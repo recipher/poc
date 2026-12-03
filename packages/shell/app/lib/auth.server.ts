@@ -15,4 +15,8 @@ export const auth = createAuth({
   returnToOrigins: Object.values(appUrls()),
   auth0: "Auth0" in Resource ? Resource.Auth0 : undefined,
   client: "ShellAuth" in Resource ? Resource.ShellAuth : undefined,
+  signOutRecord:
+    "SignOutRecord" in Resource ? Resource.SignOutRecord : undefined,
+  // Only the Shell signs out (ADR 0005).
+  ownsSignOut: true,
 });

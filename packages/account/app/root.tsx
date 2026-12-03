@@ -8,6 +8,7 @@ import {
   useRouteLoaderData,
 } from "react-router";
 
+import { useRevalidateOnVisible } from "@poc/auth/revalidate";
 import { getUser } from "@poc/auth/server";
 import { BridgeFallback, useShellReport } from "@poc/frame/app";
 import { frameLoader, frameMiddleware } from "@poc/frame/app.server";
@@ -60,6 +61,8 @@ export function loader({ context }: Route.LoaderArgs) {
 
 export default function App() {
   useShellReport();
+  // Catches a Session signed out in another tab once this one is looked at.
+  useRevalidateOnVisible();
   return <Outlet />;
 }
 
