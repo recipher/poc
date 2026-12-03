@@ -7,30 +7,29 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@poc/ui/components/sidebar";
-import { HammerIcon, LayoutDashboardIcon, UserIcon } from "lucide-react";
+import { NavLink, useMatch } from "react-router";
 
+import { type App, apps } from "../lib/apps";
 import { MenuButton } from "./menu-button";
 
-export type AppUrls = { home: string; worker: string; account: string };
+function AppNavItem({ app }: { app: App }) {
+  // Any path inside the app, e.g. /worker/jobs/42, makes it current.
+  const current = useMatch(`/${app.slug}/*`) !== null;
 
-/**
- * The nav items carry their URLs, but navigation isn't wired up yet, so the
- * items render as inert buttons.
- */
-function navItems(appUrls: AppUrls) {
-  return [
-    {
-      label: "Home",
-      icon: LayoutDashboardIcon,
-      href: appUrls.home,
-      current: false,
-    },
-    { label: "Worker", icon: HammerIcon, href: appUrls.worker, current: false },
-    { label: "Account", icon: UserIcon, href: appUrls.account, current: false },
-  ];
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton asChild isActive={current}>
+        {/* NavLink sets aria-current="page" itself when its path matches. */}
+        <NavLink to={`/${app.slug}`}>
+          <app.icon />
+          <span>{app.label}</span>
+        </NavLink>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
 }
 
-export function AppSidebar({ appUrls }: { appUrls: AppUrls }) {
+export function AppSidebar() {
   return (
     <Sidebar collapsible="icon">
       {/* Same height as the page header, so the menu button lines up with it. */}
@@ -41,17 +40,8 @@ export function AppSidebar({ appUrls }: { appUrls: AppUrls }) {
         <SidebarGroup>
           <nav aria-label="Apps">
             <SidebarMenu>
-              {navItems(appUrls).map((item) => (
-                <SidebarMenuItem key={item.label}>
-                  <SidebarMenuButton
-                    type="button"
-                    isActive={item.current}
-                    aria-current={item.current ? "page" : undefined}
-                  >
-                    <item.icon />
-                    <span>{item.label}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
+              {apps.map((app) => (
+                <AppNavItem key={app.slug} app={app} />
               ))}
             </SidebarMenu>
           </nav>

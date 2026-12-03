@@ -5,6 +5,7 @@ SST v4 monorepo on AWS (`eu-west-2`): three React Router SSR apps sharing one sh
 ## Layout
 
 - `packages/core`, `packages/home`, `packages/worker`, `packages/account`: React Router framework apps, each deployed by `sst.aws.React` from its own file in `infra/`, which `sst.config.ts` imports.
+- One `sst.aws.Router` (`infra/router.ts`) serves everything from one origin: core at `/`, each sub-app under `/_apps/<app>`. Core is the shell: `/<app>/*` frames that sub-app in an iframe, using the registry in `packages/core/app/lib/apps.ts`. A sub-app's `base` (`vite.config.ts`) and `basename` (`react-router.config.ts`) must match its Router path. In dev, ports are fixed (core 5173, home 5174, worker 5175, account 5176) to match each app's `dev.url`.
 - `packages/ui` (`@poc/ui`): shared shadcn/ui components, `cn`, and the Tailwind v4 theme in `src/styles/globals.css`. Shipped as TypeScript source: apps compile it through Vite, so it has no build step.
 
 ## Checks

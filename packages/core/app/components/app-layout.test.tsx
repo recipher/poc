@@ -1,23 +1,20 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import { AppLayout } from "./app-layout";
 
-function renderLayout({ sidebarOpen = false } = {}) {
-  const view = render(
-    <AppLayout
-      sidebarOpen={sidebarOpen}
-      user={{ name: "Ada Lovelace" }}
-      appUrls={{
-        home: "https://home.example",
-        worker: "https://worker.example",
-        account: "https://account.example",
-      }}
-    >
+function renderLayout({ sidebarOpen = false, path = "/home" } = {}) {
+  const layout = (
+    <AppLayout sidebarOpen={sidebarOpen} user={{ name: "Ada Lovelace" }}>
       <p>Page content</p>
-    </AppLayout>,
+    </AppLayout>
   );
+  const router = createMemoryRouter([{ path: "*", element: layout }], {
+    initialEntries: [path],
+  });
+  const view = render(<RouterProvider router={router} />);
   const sidebar = view.container.querySelector<HTMLElement>(
     '[data-slot="sidebar"]',
   );
@@ -62,19 +59,47 @@ describe("AppLayout", () => {
     expect(menuButton).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("lists the apps as inactive items, none of them current", () => {
+  it("links each app to its path in Core", () => {
     renderLayout();
 
     const nav = screen.getByRole("navigation", { name: "Apps" });
-    const items = within(nav).getAllByRole("button");
-    expect(items.map((item) => item.textContent)).toEqual([
-      "Home",
-      "Worker",
-      "Account",
+    const links = within(nav).getAllByRole("link");
+    expect(
+      links.map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
+      ["Home", "/home"],
+      ["Worker", "/worker"],
+      ["Account", "/account"],
     ]);
-    for (const item of items) {
-      expect(item).not.toHaveAttribute("aria-current");
+  });
+
+  it("marks the app being shown as current, including deeper paths", () => {
+    renderLayout({ path: "/worker/jobs/42" });
+
+    const nav = screen.getByRole("navigation", { name: "Apps" });
+    const worker = within(nav).getByRole("link", { name: "Worker" });
+    expect(worker).toHaveAttribute("aria-current", "page");
+    expect(worker).toHaveAttribute("data-active", "true");
+    for (const name of ["Home", "Account"]) {
+      const link = within(nav).getByRole("link", { name });
+      expect(link).not.toHaveAttribute("aria-current");
+      expect(link).not.toHaveAttribute("data-active", "true");
     }
-    expect(within(nav).queryAllByRole("link")).toHaveLength(0);
+  });
+
+  it("moves the current app when a nav link is clicked", async () => {
+    const user = userEvent.setup();
+    renderLayout();
+    const nav = screen.getByRole("navigation", { name: "Apps" });
+
+    await user.click(within(nav).getByRole("link", { name: "Account" }));
+
+    expect(within(nav).getByRole("link", { name: "Account" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(within(nav).getByRole("link", { name: "Home" })).not.toHaveAttribute(
+      "aria-current",
+    );
   });
 });

@@ -6,7 +6,6 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
-import { Resource } from "sst";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
@@ -36,11 +35,6 @@ export function loader({ request }: Route.LoaderArgs) {
     sidebarOpen: readSidebarOpen(request.headers.get("Cookie")),
     // Stub until authentication is added.
     user: { name: "Johnny Hall" },
-    appUrls: {
-      home: Resource.Home.url,
-      worker: Resource.Worker.url,
-      account: Resource.Account.url,
-    },
   };
 }
 
