@@ -14,6 +14,7 @@ The record is written before Auth0's logout, so the sign-out can be abandoned pa
 
 ## Consequences
 
+- Any package may have to finish an abandoned sign-out, so every package is given the Shell's client id to build Auth0's logout URL. It isn't a secret.
 - Every request costs one DynamoDB read, and the whole product depends on the table being up.
 - The offline e2e suite stands in for the DynamoDB table with its stub sign-in provider, which answers `GetItem` and `PutItem` at `AWS_ENDPOINT_URL_DYNAMODB`, so every package runs the same record code in e2e as on `qa`.
 - Open pages learn of the sign-out on their next request. Each package also revalidates when its page becomes visible again (throttled to about once a minute), so an open tab stops showing the User's data as soon as it's looked at.
