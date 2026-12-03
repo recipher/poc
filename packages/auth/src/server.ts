@@ -537,8 +537,9 @@ function configure(options: {
     /**
      * The User from this request's Session cookie, if it has one and it
      * hasn't been signed out. A signed-out Session's cookie is cleared
-     * through `jar`. Throws a {@link RecordError} if the sign-out record
-     * can't be read.
+     * through `jar`, as is one without a `sid`, which the record can't
+     * vouch for. Throws a {@link RecordError} if the sign-out record can't
+     * be read.
      */
     async user(jar: CookieJar): Promise<User | undefined> {
       const state = await session(jar);
@@ -549,7 +550,7 @@ function configure(options: {
         ? await record.hasEnded(sid).catch((error) => {
             throw new RecordError(error);
           })
-        : false;
+        : true;
       if (ended) {
         await stateStore.delete(sessionCookie, jar);
         return undefined;
@@ -594,7 +595,18 @@ function configure(options: {
      */
     async logout(request: Request) {
       const jar = newJar(request);
-      const sid = sidOf(await session(jar).catch(() => undefined));
+      const state = await session(jar).catch(() => undefined);
+      const sid = sidOf(state);
+      if (state?.user && !sid) {
+        // A Session the record can't end: leaving for Auth0 would look like
+        // a sign-out while recording nothing.
+        console.error("Can't sign out a Session without a sid");
+        return htmlPage(
+          "Couldn't sign out",
+          "We couldn't sign you out. Try again from the page you were on.",
+          500,
+        );
+      }
       if (sid) {
         try {
           // Before anything else: leaving for Auth0 without it would leave
@@ -644,9 +656,12 @@ function configure(options: {
         // sign-out was abandoned on its way there. Signing in to it would
         // undo the sign-out, so set no cookie and finish it instead.
         const sid = sidOf(await settingSession(jar));
+        // The middleware would clear a Session without one, and send it
+        // straight back here.
+        if (!sid) throw new Error("Auth0's ID token has no sid");
         let ended: boolean;
         try {
-          ended = sid ? await record.hasEnded(sid) : false;
+          ended = await record.hasEnded(sid);
         } catch (error) {
           return recordUnavailable(error);
         }

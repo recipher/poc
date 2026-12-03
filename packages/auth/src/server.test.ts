@@ -1,6 +1,8 @@
+import { StatelessStateStore } from "@auth0/auth0-server-js";
 import { RouterContextProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
+import { type CookieJar, cookieHandler } from "./cookies";
 import { fakeAuth0 } from "./fake-auth0";
 import { type AuthOptions, createAuth, getUser } from "./server";
 import type { SignOutRecord } from "./sign-out-record";
@@ -149,6 +151,35 @@ function cookieHeader(cookies: Map<string, { value: string }>) {
   return [...cookies].map(([name, { value }]) => `${name}=${value}`).join("; ");
 }
 
+/**
+ * The Shell's Session cookie for Alice with no `sid`, which Auth0 never
+ * issues (the callback refuses one) but a cookie could still hold.
+ */
+async function sessionWithoutSid() {
+  const jar: CookieJar = { cookies: {}, setCookies: [] };
+  const store = new StatelessStateStore<CookieJar>(
+    {
+      secret: configured.client!.cookieSecret,
+      rolling: false,
+      absoluteDuration: 3600,
+    },
+    cookieHandler,
+  );
+  await store.set(
+    "poc_shell_session",
+    {
+      user: alice,
+      idToken: undefined,
+      refreshToken: undefined,
+      tokenSets: [],
+      internal: { sid: "", createdAt: Math.floor(Date.now() / 1000) },
+    },
+    false,
+    jar,
+  );
+  return jar.setCookies.map((header) => header.split(";")[0]).join("; ");
+}
+
 async function setUp(options: Partial<AuthOptions> = {}) {
   const auth0 = await fakeAuth0("auth.example");
   const settings = {
@@ -173,7 +204,7 @@ async function setUp(options: Partial<AuthOptions> = {}) {
   async function signIn(
     returnTo: string,
     user = alice,
-    sid = "sid-1",
+    sid: string | null = "sid-1",
     { silent = false } = {},
   ) {
     const login = await startSignIn(returnTo, { silent });
@@ -319,6 +350,17 @@ describe("signing in", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // The middleware would clear it and sign in again, round and round.
+  it("refuses a Session without a sid, setting no cookie", async () => {
+    const { signIn } = await setUp();
+
+    const callback = await signIn("/", alice, null);
+
+    expect(callback.status).toBe(500);
+    expect(await callback.text()).toMatch(/couldn't sign you in/i);
+    expect(setCookies(callback).has("poc_shell_session.0")).toBe(false);
   });
 
   it("shows an error page when Auth0 won't sign in", async () => {
@@ -661,6 +703,25 @@ describe("an ended Session", () => {
     expect(next).toHaveBeenCalled();
   });
 
+  // Without `sid` the record can't say whether the Session was signed out.
+  it("includes a Session without a sid, which is cleared and treated as signed out", async () => {
+    const record = inMemoryRecord();
+    const cookie = await sessionWithoutSid();
+
+    const { next, response } = await runMiddleware(
+      { ...configured, record },
+      new Request(`${shellUrl}/worker`, {
+        headers: { "Sec-Fetch-Dest": "iframe", Cookie: cookie },
+      }),
+    );
+
+    expect(next).not.toHaveBeenCalled();
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toMatch(/^\/auth\/login\?/);
+    const cleared = setCookies(response).get("poc_shell_session.0");
+    expect(cleared?.header).toMatch(/Max-Age=0/);
+  });
+
   it("fails closed when the record can't be read", async () => {
     const { signIn } = await setUp();
     const cookie = cookieHeader(setCookies(await signIn("/")));
@@ -876,6 +937,24 @@ describe("signing out", () => {
     expect(response.status).toBeGreaterThanOrEqual(500);
     expect(response.headers.get("Location")).toBeNull();
     expect(setCookies(response).has("poc_shell_session.0")).toBe(false);
+  });
+
+  it("doesn't leave for Auth0 with a Session it can't record, having no sid", async () => {
+    const record = inMemoryRecord();
+    const { auth } = await setUp({ record, ownsSignOut: true });
+    const cookie = await sessionWithoutSid();
+
+    const response = await auth.handler(
+      new Request(`${shellUrl}/auth/logout`, {
+        method: "POST",
+        headers: { Cookie: cookie },
+      }),
+    );
+
+    expect(record.ended.size).toBe(0);
+    expect(response.status).toBeGreaterThanOrEqual(500);
+    expect(response.headers.get("Location")).toBeNull();
+    expect(await response.text()).toMatch(/couldn't sign you out/i);
   });
 
   it("signs out at Auth0 even without a Session", async () => {
