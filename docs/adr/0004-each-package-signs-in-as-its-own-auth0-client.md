@@ -16,5 +16,6 @@ Sign-in starts top-level: the Shell before it frames any App, and an App before 
 ## Consequences
 
 - Each App must allow the Shell's origin as a sign-in `returnTo`, as well as its own.
+- A Bridged Shell's own silent sign-in can fail too, and in dev it always does. Its request to the Bridge says so, and the Bridge then signs in top-level as the Shell's client instead of the App's. So the Shell must allow each App's origin as a `returnTo`, so that it can return to the Own URL.
 - Silent sign-in drops the URL fragment, because the server sees only the path and query. Top-level sign-in keeps it.
 - On `localhost`, Auth0 never completes a silent sign-in in a frame, so dev depends on the top-level fallback.
