@@ -9,7 +9,7 @@ import {
 } from "react-router";
 
 import { bridgeFallbackScript } from "@poc/frame/bridge";
-import { bridgeMiddleware } from "@poc/frame/bridge.server";
+import { shellMiddleware } from "@poc/frame/app.server";
 import { platformOrigin } from "@poc/frame/platform.server";
 import { useReportLocation } from "@poc/frame/report";
 
@@ -19,8 +19,9 @@ import "@poc/ui/globals.css";
 /** This app's path in the shell: `/worker/*`. */
 const slug = "worker";
 
-// Loaded at the top level, the app shows itself inside the shell.
-export const middleware: Route.MiddlewareFunction[] = [bridgeMiddleware(slug)];
+// Loaded at the top level, the app shows itself inside the shell; framed,
+// it lets only the shell and its own bridge frame it.
+export const middleware: Route.MiddlewareFunction[] = [shellMiddleware(slug)];
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const data = useRouteLoaderData<typeof loader>("root");

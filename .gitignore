@@ -13,3 +13,7 @@ build/
 .env
 .env.*
 *.log
+
+# playwright
+test-results/
+playwright-report/

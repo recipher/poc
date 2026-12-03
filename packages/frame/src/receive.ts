@@ -1,10 +1,16 @@
 import { type RefObject, useEffect, useEffectEvent } from "react";
 
-import { isLocationMessage, type LocationMessage } from "./message";
+import {
+  isLocationMessage,
+  type LocationMessage,
+  reportRequest,
+} from "./message";
 
 /**
  * For the shell: calls `onLocation` for each location message from the app in
- * `frame`. Messages from any other window or origin are ignored.
+ * `frame`. Messages from any other window or origin are ignored. Once
+ * listening, asks the app to report, in case it did so before anyone listened;
+ * an app still loading gets nothing, and reports itself when it's ready.
  */
 export function useFrameLocation(
   frame: RefObject<HTMLIFrameElement | null>,
@@ -23,6 +29,7 @@ export function useFrameLocation(
     }
 
     window.addEventListener("message", listener);
+    frame.current?.contentWindow?.postMessage(reportRequest, origin);
     return () => window.removeEventListener("message", listener);
   }, [frame, origin]);
 }

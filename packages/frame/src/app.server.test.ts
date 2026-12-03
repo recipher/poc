@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { bridgeMiddleware } from "./bridge.server";
+import { frameAncestors, shellMiddleware } from "./app.server";
 
 const env = { PLATFORM_URL: "https://platform.example" };
 
@@ -13,7 +13,7 @@ async function run(
     method: init.method ?? "GET",
     headers: init.dest ? { "Sec-Fetch-Dest": init.dest } : {},
   });
-  const middleware = bridgeMiddleware("worker", middlewareEnv);
+  const middleware = shellMiddleware("worker", middlewareEnv);
   const response = await middleware(
     { request } as Parameters<typeof middleware>[0],
     next,
@@ -21,7 +21,7 @@ async function run(
   return { next, response: response as Response };
 }
 
-describe("bridgeMiddleware", () => {
+describe("shellMiddleware", () => {
   it("answers a top-level page load with the bridge", async () => {
     const { next, response } = await run({ dest: "document" });
 
@@ -29,6 +29,9 @@ describe("bridgeMiddleware", () => {
     expect(response.headers.get("Content-Type")).toMatch(/^text\/html/);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(response.headers.get("Vary")).toBe("Sec-Fetch-Dest");
+    expect(response.headers.get("Content-Security-Policy")).toBe(
+      "frame-ancestors 'none'",
+    );
     const html = await response.text();
     expect(html).toContain('"platformOrigin":"https://platform.example"');
     expect(html).toContain('"slug":"worker"');
@@ -40,6 +43,9 @@ describe("bridgeMiddleware", () => {
       expect(next).toHaveBeenCalled();
       expect(await response.text()).toBe("app");
       expect(response.headers.get("Vary")).toBe("Sec-Fetch-Dest");
+      expect(response.headers.get("Content-Security-Policy")).toBe(
+        "frame-ancestors 'self' https://platform.example",
+      );
     }
   });
 
@@ -50,8 +56,17 @@ describe("bridgeMiddleware", () => {
   });
 
   it("does nothing without a shell", async () => {
-    const { next } = await run({ dest: "document" }, {});
+    const { next, response } = await run({ dest: "document" }, {});
 
     expect(next).toHaveBeenCalled();
+    expect(response.headers.has("Content-Security-Policy")).toBe(false);
+  });
+});
+
+describe("frameAncestors", () => {
+  it("lists the sources allowed to frame the page", () => {
+    expect(frameAncestors(["'self'", "https://a.example"])).toBe(
+      "frame-ancestors 'self' https://a.example",
+    );
   });
 });

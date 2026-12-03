@@ -33,3 +33,21 @@ export function isLocationMessage(data: unknown): data is LocationMessage {
     )
   );
 }
+
+/**
+ * What the shell sends its framed app once it's listening, so it hears the
+ * app's location even if the app first reported it before then.
+ */
+export interface ReportRequest {
+  type: "poc:report-location";
+}
+
+export const reportRequest: ReportRequest = { type: "poc:report-location" };
+
+export function isReportRequest(data: unknown): data is ReportRequest {
+  return (
+    typeof data === "object" &&
+    data !== null &&
+    (data as Record<string, unknown>).type === reportRequest.type
+  );
+}

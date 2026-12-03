@@ -1,0 +1,91 @@
+import { expect, test } from "@playwright/test";
+
+import { urls } from "../playwright.config";
+import { apps, bridged, frameUrl } from "./frames";
+
+test.describe("an app at its own URL", () => {
+  test("shows inside Core's layout and keeps its URL", async ({ page }) => {
+    await page.goto(`${urls.worker}/jobs/42`);
+    const { core, app } = bridged(page);
+
+    await expect(apps(core)).toBeVisible();
+    await expect(app.getByRole("heading", { name: "Job 42" })).toBeVisible();
+    await expect(page).toHaveURL(`${urls.worker}/jobs/42`);
+    await expect(page).toHaveTitle("Job 42");
+  });
+
+  test("keeps its URL and title in step as it navigates", async ({ page }) => {
+    await page.goto(`${urls.worker}/`);
+    const { app } = bridged(page);
+    await app.getByRole("link", { name: "Job 42" }).click();
+
+    await expect(page).toHaveURL(`${urls.worker}/jobs/42`);
+    await expect(page).toHaveTitle("Job 42");
+
+    await page.goBack();
+    await expect(page).toHaveURL(`${urls.worker}/`);
+    await expect(app.getByRole("heading", { name: "Worker" })).toBeVisible();
+  });
+
+  test("passes the hash through to the app", async ({ page }) => {
+    await page.goto(`${urls.worker}/jobs/42#notes`);
+
+    await expect(
+      bridged(page).app.getByRole("heading", { name: "Job 42" }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(`${urls.worker}/jobs/42#notes`);
+    await expect
+      .poll(() => frameUrl(page, urls.worker))
+      .toBe(`${urls.worker}/jobs/42#notes`);
+  });
+
+  test("leaves for another app's own URL from the sidebar", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.worker}/`);
+    await apps(bridged(page).core)
+      .getByRole("link", { name: "Account" })
+      .click();
+
+    await expect(page).toHaveURL(`${urls.account}/`);
+    await expect(
+      bridged(page).app.getByRole("heading", { name: "Account" }),
+    ).toBeVisible();
+  });
+});
+
+test.describe("framing", () => {
+  test("an app may be framed only by Core and its own bridge", async ({
+    request,
+  }) => {
+    const response = await request.get(`${urls.worker}/`, {
+      headers: { "Sec-Fetch-Dest": "iframe" },
+    });
+
+    expect(response.headers()["content-security-policy"]).toBe(
+      `frame-ancestors 'self' ${urls.platform}`,
+    );
+  });
+
+  test("Core may be framed only by the apps", async ({ request }) => {
+    const response = await request.get(`${urls.platform}/worker`);
+
+    expect(response.headers()["content-security-policy"]).toBe(
+      `frame-ancestors 'self' ${urls.home} ${urls.worker} ${urls.account}`,
+    );
+  });
+
+  test("a page elsewhere can't frame an app", async ({ page }) => {
+    // A page on the home app's origin is neither Core nor the account app's
+    // own bridge, so the account app refuses to load in its frame.
+    await page.route(`${urls.home}/elsewhere`, (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: `<iframe src="${urls.account}/"></iframe>`,
+      }),
+    );
+    await page.goto(`${urls.home}/elsewhere`);
+
+    await expect.poll(() => frameUrl(page, urls.account)).toBeUndefined();
+  });
+});

@@ -38,6 +38,21 @@ describe("useFrameLocation", () => {
     expect(onLocation).toHaveBeenCalledWith(message);
   });
 
+  it("asks the app to report once it's listening", () => {
+    const post = vi.fn();
+    vi.spyOn(
+      HTMLIFrameElement.prototype,
+      "contentWindow",
+      "get",
+    ).mockReturnValue({ postMessage: post } as unknown as Window);
+    try {
+      renderShell();
+      expect(post).toHaveBeenCalledWith({ type: "poc:report-location" }, app);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it("ignores other origins, other windows and other messages", () => {
     const { onLocation, frameWindow } = renderShell();
     post({

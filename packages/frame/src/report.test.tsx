@@ -23,13 +23,28 @@ function renderAt(
   return router;
 }
 
-/** Pretends the test window sits in a frame whose parent is a spy. */
+/**
+ * Pretends the test window sits in a frame: its parent is another window,
+ * whose postMessage is a spy.
+ */
 function frameWindow() {
-  const parent = { postMessage: vi.fn() };
-  vi.spyOn(window, "parent", "get").mockReturnValue(
-    parent as unknown as Window,
-  );
-  return parent;
+  const other = document.body.appendChild(document.createElement("iframe"));
+  const parent = other.contentWindow!;
+  vi.spyOn(parent, "postMessage").mockImplementation(() => {});
+  vi.spyOn(window, "parent", "get").mockReturnValue(parent);
+  return parent as Window & { postMessage: ReturnType<typeof vi.fn> };
+}
+
+function askFrom(origin: string, source: Window) {
+  act(() => {
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        origin,
+        source,
+        data: { type: "poc:report-location" },
+      }),
+    );
+  });
 }
 
 afterEach(() => {
@@ -60,6 +75,27 @@ describe("useReportLocation", () => {
       expect.objectContaining({ path: "/jobs/42", search: "", hash: "" }),
       shell,
     );
+  });
+
+  it("reports again when the shell asks", () => {
+    const parent = frameWindow();
+    renderAt("/jobs");
+    askFrom(shell, parent);
+
+    expect(parent.postMessage).toHaveBeenCalledTimes(2);
+    expect(parent.postMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ path: "/jobs" }),
+      shell,
+    );
+  });
+
+  it("ignores requests from anyone but the shell", () => {
+    const parent = frameWindow();
+    renderAt("/jobs");
+    askFrom("https://evil.example", parent);
+    askFrom(shell, window);
+
+    expect(parent.postMessage).toHaveBeenCalledTimes(1);
   });
 
   it("stays quiet at the top level", () => {

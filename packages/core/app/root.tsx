@@ -9,11 +9,25 @@ import {
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
+import { frameAncestors } from "@poc/frame/app.server";
 import { isBridged } from "@poc/frame/shell";
 
 import { AppLayout } from "./components/app-layout";
 import { appUrls } from "./lib/apps.server";
 import { readSidebarOpen } from "./lib/sidebar-state";
+
+// Only the apps' bridges may frame Core.
+export const middleware: Route.MiddlewareFunction[] = [
+  async (_, next) => {
+    const response = await next();
+    const origins = Object.values(appUrls()).map((url) => new URL(url).origin);
+    response.headers.set(
+      "Content-Security-Policy",
+      frameAncestors(["'self'", ...origins]),
+    );
+    return response;
+  },
+];
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
