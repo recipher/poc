@@ -31,3 +31,11 @@ A **Shell** running inside a **Bridge** rather than on its own. Going to another
 **Location report**:
 An **App** telling the **Shell** its current **Location** and title, so the **Shell** (and any **Bridge** around it) can show them.
 _Avoid_: Sync, navigation event
+
+**User**:
+A person who signs in once and is then known to the **Shell** and every **App**.
+_Avoid_: Account (an **App**'s business record, not a person's sign-in), login
+
+**Session**:
+A **User**'s single sign-in, shared by the **Shell** and every **App**. Signing out anywhere ends it everywhere.
+_Avoid_: Login, auth
