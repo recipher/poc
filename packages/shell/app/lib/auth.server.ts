@@ -11,13 +11,11 @@ import { appUrls } from "./apps.server";
  */
 export const auth = createAuth({
   name: "shell",
-  role: "shell",
+  role: { kind: "shell" },
   url: process.env.SHELL_URL,
   returnToOrigins: Object.values(appUrls()),
   auth0: "Auth0" in Resource ? Resource.Auth0 : undefined,
   client: "ShellAuth" in Resource ? Resource.ShellAuth : undefined,
   signOutRecord:
     "SignOutRecord" in Resource ? Resource.SignOutRecord : undefined,
-  // Only the Shell signs out (ADR 0005).
-  ownsSignOut: true,
 });

@@ -21,24 +21,28 @@ import { type CookieJar, cookieHandler, readCookies } from "./cookies";
 import { loopGuardSeconds, sessionCookieSeconds } from "./lifetimes";
 import { dynamoSignOutRecord, type SignOutRecord } from "./sign-out-record";
 
+/**
+ * Whether a package is the Shell or an App. It says whose sign-in a framed
+ * callback asks its parent for when silent sign-in fails, and:
+ *
+ * - The Shell alone signs out, with `POST /auth/logout` (ADR 0005). Its own
+ *   URL's `/` is where Auth0's sign-out returns.
+ * - An App finishes an abandoned sign-out at Auth0, back to the Shell's `/`:
+ *   `shellUrl` is its `SHELL_URL`.
+ */
+export type AuthRole =
+  { kind: "shell" } | { kind: "app"; shellUrl: string | undefined };
+
 /** What a package's root passes in. The library never reads links itself. */
 export type AuthOptions = {
   /** The package's name, which names its cookies: `poc_<name>_session`. */
   name: string;
   /** The package's own URL. */
   url: string | undefined;
-  /**
-   * Whether this package is the Shell or an App (the default): whose
-   * sign-in a framed callback asks its parent for when silent sign-in fails.
-   */
-  role?: "shell" | "app";
+  /** The Shell, or an App. */
+  role: AuthRole;
   /** Origins besides its own that `returnTo` may point at. */
   returnToOrigins?: string[];
-  /**
-   * The Shell's URL, whose `/` is where Auth0's sign-out returns: an App's
-   * `SHELL_URL`. The Shell leaves it out, since it's its own `url`.
-   */
-  shellUrl?: string;
   /** `Resource.Auth0`, when linked. */
   auth0: { domain: string; shellClientId: string } | undefined;
   /** `Resource.<Package>Auth`, when linked. */
@@ -47,11 +51,6 @@ export type AuthOptions = {
     | undefined;
   /** `Resource.SignOutRecord`, when linked. */
   signOutRecord: { name: string } | undefined;
-  /**
-   * Whether this package signs out, with `POST /auth/logout`: the Shell
-   * only (ADR 0005).
-   */
-  ownsSignOut?: boolean;
   /** Stands in for Auth0 in unit tests. */
   customFetch?: typeof fetch;
   /** Stands in for the sign-out record's table in unit tests. */
@@ -252,7 +251,7 @@ export function createAuth(options: AuthOptions) {
       return signIn.callback(request);
     }
     if (
-      options.ownsSignOut &&
+      options.role.kind === "shell" &&
       request.method === "POST" &&
       pathname === "/auth/logout"
     ) {
@@ -427,9 +426,8 @@ function signInButtonPage(returnTo: string) {
 function configure(options: {
   name: string;
   url: string;
-  role?: "shell" | "app";
+  role: AuthRole;
   returnToOrigins?: string[];
-  shellUrl?: string;
   auth0: { domain: string; shellClientId: string };
   client: { clientId: string; clientSecret: string; cookieSecret: string };
   record: SignOutRecord;
@@ -454,11 +452,14 @@ function configure(options: {
     own.protocol === "https:",
   );
   // Auth0's sign-out for the Shell's client, the only one with an allowed
-  // logout URL, back to the Shell's `/`, which means signing in again.
+  // logout URL, back to the Shell's `/`, which means signing in again. An
+  // App without `SHELL_URL` has no Shell, and comes back to its own.
+  const { role } = options;
+  const shell = (role.kind === "app" && role.shellUrl) || own;
   const signOutUrl = `https://${options.auth0.domain}/oidc/logout?${new URLSearchParams(
     {
       client_id: options.auth0.shellClientId,
-      post_logout_redirect_uri: new URL("/", options.shellUrl ?? own).href,
+      post_logout_redirect_uri: new URL("/", shell).href,
     },
   )}`;
   const transactionStore = new CookieTransactionStore(
@@ -689,7 +690,7 @@ function configure(options: {
           const response = topLevel
             ? signInButtonPage(safeReturnTo(topLevel))
             : signInRequiredPage(
-                options.role ?? "app",
+                role.kind,
                 safeReturnTo(started.appState.returnTo ?? null),
                 parentOrigins,
               );

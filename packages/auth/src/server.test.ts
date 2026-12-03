@@ -11,6 +11,7 @@ const shellUrl = "https://shell.example";
 
 const configured: AuthOptions = {
   name: "shell",
+  role: { kind: "shell" },
   url: shellUrl,
   returnToOrigins: ["https://worker.example"],
   auth0: { domain: "auth.example", shellClientId: "shell-client" },
@@ -385,6 +386,7 @@ const workerUrl = "https://worker.example";
 /** An App's options: the Worker, framed by the Shell. */
 const worker: Partial<AuthOptions> = {
   name: "worker",
+  role: { kind: "app", shellUrl },
   url: workerUrl,
   returnToOrigins: [shellUrl],
   client: {
@@ -514,7 +516,7 @@ describe("a silent sign-in Auth0 refuses", () => {
   });
 
   it("asks the Bridge to sign a Bridged Shell in as the Shell", async () => {
-    const { auth, auth0 } = await setUp({ role: "shell" });
+    const { auth, auth0 } = await setUp();
     const bridgedShell = `${shellUrl}/worker/jobs/42?_shell=bridge`;
     const login = await auth.handler(
       new Request(
@@ -752,7 +754,7 @@ describe("signing in to an ended Session (an abandoned sign-out)", () => {
   })}`;
 
   /** An App, which finishes a sign-out as the Shell's client. */
-  const app: Partial<AuthOptions> = { ...worker, shellUrl };
+  const app = worker;
 
   /** A record where `sid-7`, and only it, was signed out. */
   function endedRecord() {
@@ -825,7 +827,7 @@ describe("signing in to an ended Session (an abandoned sign-out)", () => {
   });
 
   it("asks a Bridged Shell's Bridge, on an App's origin, when the Shell signs in silently", async () => {
-    const { signIn } = await setUp({ role: "shell", record: endedRecord() });
+    const { signIn } = await setUp({ record: endedRecord() });
 
     const callback = await signIn(
       `${shellUrl}/worker?_shell=bridge`,
@@ -892,7 +894,7 @@ describe("signing in to an ended Session (an abandoned sign-out)", () => {
 describe("signing out", () => {
   it("records the Session as ended, clears the cookie, and signs out at Auth0", async () => {
     const record = inMemoryRecord();
-    const { auth, signIn } = await setUp({ record, ownsSignOut: true });
+    const { auth, signIn } = await setUp({ record });
     const cookie = cookieHeader(setCookies(await signIn("/", alice, "sid-7")));
 
     const response = await auth.handler(
@@ -919,7 +921,6 @@ describe("signing out", () => {
 
   it("doesn't leave for Auth0 until the record is written", async () => {
     const { auth, signIn } = await setUp({
-      ownsSignOut: true,
       record: {
         hasEnded: async () => false,
         end: () => Promise.reject(new Error("table unreachable")),
@@ -941,7 +942,7 @@ describe("signing out", () => {
 
   it("doesn't leave for Auth0 with a Session it can't record, having no sid", async () => {
     const record = inMemoryRecord();
-    const { auth } = await setUp({ record, ownsSignOut: true });
+    const { auth } = await setUp({ record });
     const cookie = await sessionWithoutSid();
 
     const response = await auth.handler(
@@ -959,7 +960,7 @@ describe("signing out", () => {
 
   it("signs out at Auth0 even without a Session", async () => {
     const record = inMemoryRecord();
-    const { auth } = await setUp({ record, ownsSignOut: true });
+    const { auth } = await setUp({ record });
 
     const response = await auth.handler(
       new Request(`${shellUrl}/auth/logout`, { method: "POST" }),
@@ -974,11 +975,11 @@ describe("signing out", () => {
 
   it("is only the Shell's: an App has no /auth/logout", async () => {
     const record = inMemoryRecord();
-    const { auth, signIn } = await setUp({ record });
+    const { auth, signIn } = await setUp({ ...worker, record });
     const cookie = cookieHeader(setCookies(await signIn("/")));
 
     const response = await auth.handler(
-      new Request(`${shellUrl}/auth/logout`, {
+      new Request(`${workerUrl}/auth/logout`, {
         method: "POST",
         headers: { Cookie: cookie },
       }),

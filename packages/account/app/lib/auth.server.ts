@@ -11,7 +11,7 @@ export const auth = createAuth({
   url: process.env.APP_URL,
   returnToOrigins: process.env.SHELL_URL ? [process.env.SHELL_URL] : [],
   // Where Auth0 returns from a sign-out this App finishes (ADR 0005).
-  shellUrl: process.env.SHELL_URL,
+  role: { kind: "app", shellUrl: process.env.SHELL_URL },
   auth0: "Auth0" in Resource ? Resource.Auth0 : undefined,
   client: "AccountAuth" in Resource ? Resource.AccountAuth : undefined,
   signOutRecord:
