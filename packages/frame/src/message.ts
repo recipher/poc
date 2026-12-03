@@ -58,11 +58,18 @@ export interface SignInRequired {
 export const signInPath = "/auth/login";
 
 /**
- * A top-level sign-in at the package on `origin`, coming back to `returnTo`:
- * how the shell and the bridge answer a {@link SignInRequired}.
+ * {@link signInUrl} up to its encoded `returnTo`, for scripts that add
+ * `returnTo` in the browser.
+ */
+export const signInUrlPrefix = `${signInPath}?returnTo=`;
+
+/**
+ * A sign-in at the package on `origin` (`""` for this package's own),
+ * coming back to `returnTo`: how the shell and the bridge answer a
+ * {@link SignInRequired}, and where `@poc/auth` sends a signed-out page.
  */
 export function signInUrl(origin: string, returnTo: string): string {
-  return `${origin}${signInPath}?returnTo=${encodeURIComponent(returnTo)}`;
+  return `${origin}${signInUrlPrefix}${encodeURIComponent(returnTo)}`;
 }
 
 /** The {@link SignInRequired} for a sign-in that was coming back to `returnTo`. */

@@ -1,7 +1,7 @@
 import {
   locationType,
-  signInPath,
   signInRequiredType,
+  signInUrlPrefix,
   signOutRequiredType,
 } from "./message";
 import { shellParam } from "./shell";
@@ -22,7 +22,7 @@ interface BridgeArgs extends BridgeOptions {
   param: string;
   messageType: string;
   signInRequiredType: string;
-  signInPath: string;
+  signInUrlPrefix: string;
   signOutRequiredType: string;
 }
 
@@ -65,7 +65,7 @@ function bridge(args: BridgeArgs) {
   function signIn(origin: string, path: string, search: string) {
     const returnTo = window.location.origin + path + search;
     window.location.assign(
-      origin + args.signInPath + "?returnTo=" + encodeURIComponent(returnTo),
+      origin + args.signInUrlPrefix + encodeURIComponent(returnTo),
     );
   }
 
@@ -128,7 +128,7 @@ function bridgeCall(options: BridgeOptions) {
     param: shellParam,
     messageType: locationType,
     signInRequiredType,
-    signInPath,
+    signInUrlPrefix,
     signOutRequiredType,
   };
   // Escapes `<` so nothing in the arguments can close the script element.
