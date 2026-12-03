@@ -20,6 +20,5 @@ Run from the root before calling work done: `npm run typecheck`, `npm run lint`,
 ## Gotchas
 
 - TypeScript is pinned to `~6.0.3` because typescript-eslint supports only `<6.1.0`. Upgrade both together.
-- If `shadcn add` fails installing packages with `EALLOWSCRIPTS`, the user's npm config sets `allow-scripts`, which npm rejects for named installs in a project. Add the component's dependencies to `packages/ui/package.json` by hand, run `npm install`, and write the files from `npx shadcn add <name> -c packages/core --dry-run --view`.
 - The root `tsconfig.json` covers only `sst.config.ts` and `infra/`, with `verbatimModuleSyntax` off because SST's platform source fails under it. It has no project references: packages typecheck with `noEmit`, which references can't point at.
 - Deploying (`npm run dev` runs `sst dev`, `npm run deploy` runs `sst deploy`) creates real AWS resources: leave it to the user.
