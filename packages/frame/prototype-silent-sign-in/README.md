@@ -11,43 +11,35 @@ There's no token exchange, so no client secret is needed.
 
 ## One-time setup (by hand: this is throwaway, not `infra/`)
 
-1. **Auth0 (`qa` tenant)**
-   - Add a custom domain `poc-auth.qa.testglobal.net` with Auth0-managed certificates. This needs a card on file. Add the CNAME it asks for to the `qa.testglobal.net` Route 53 zone, then verify it.
-     - When `infra/` comes to manage the custom domain, either import this one or delete it first.
-   - Create a **Regular Web Application**, `poc-spike-silent-sign-in`:
-     - Allowed Callback URLs: `https://spike-shell.qa.testglobal.net:8443/callback, https://spike-app.qa.testglobal.net:8443/callback`
-     - Allowed Logout URLs: `https://spike-shell.qa.testglobal.net:8443`
-     - Note the Client ID.
-   - Make sure there's a test User in a database connection that's enabled for the application.
-2. **Auth0 (dev tenant)**, for the `localhost` check: create the same application with callbacks `http://localhost:5173/callback, http://localhost:5174/callback` and logout URL `http://localhost:5173`.
-3. **Hosts**: add `127.0.0.1 spike-shell.qa.testglobal.net spike-app.qa.testglobal.net` to `/etc/hosts`.
-4. **Certificates** (HTTPS matters: Chrome's same-site check includes the scheme):
-   ```sh
-   brew install mkcert nss && mkcert -install   # nss lets Firefox trust the CA
-   cd packages/frame/prototype-silent-sign-in
-   mkcert -cert-file spike.pem -key-file spike-key.pem spike-shell.qa.testglobal.net spike-app.qa.testglobal.net
-   ```
+Run the wizard. It walks you through each step and saves the values to `.env` here (gitignored):
+
+```sh
+packages/frame/prototype-silent-sign-in/setup-wizard.sh
+```
+
+It covers:
+
+1. **Tools:** installs `mkcert` and `nss` (so Firefox trusts the certificates too).
+2. **`qa` tenant:** creates the `poc-spike-silent-sign-in` Regular Web Application and a test User.
+3. **`qa` tenant:** adds the custom domain `poc-auth.qa.testglobal.net` with Auth0-managed certificates. This needs a card on file.
+   - When `infra/` comes to manage the custom domain, either import this one or delete it first.
+4. **Route 53:** adds the CNAME record to the `qa.testglobal.net` zone, either through the AWS CLI (after a confirm) or by hand in the console.
+5. **`qa` tenant:** waits for the record to resolve, then has you verify the custom domain.
+6. **Dev tenant:** creates the same application for `localhost`.
+7. **`/etc/hosts`:** points `spike-shell.qa.testglobal.net` and `spike-app.qa.testglobal.net` at `127.0.0.1`. This needs sudo.
+8. **Certificates:** creates them with `mkcert`. HTTPS matters, because Chrome's same-site check includes the scheme.
+
+It's safe to re-run: it offers the values it already saved.
 
 ## Run
 
-The custom-domain run (the main question):
-
 ```sh
-AUTH0_DOMAIN=poc-auth.qa.testglobal.net AUTH0_CLIENT_ID=<qa client id> \
-SHELL_ORIGIN=https://spike-shell.qa.testglobal.net:8443 APP_ORIGIN=https://spike-app.qa.testglobal.net:8443 \
-TLS_CERT=packages/frame/prototype-silent-sign-in/spike.pem TLS_KEY=packages/frame/prototype-silent-sign-in/spike-key.pem \
-node packages/frame/prototype-silent-sign-in/server.mjs
+packages/frame/prototype-silent-sign-in/run.sh custom     # qa tenant through the custom domain: the main question
+packages/frame/prototype-silent-sign-in/run.sh control    # qa tenant on *.auth0.com: expect login_required in Safari and Firefox
+packages/frame/prototype-silent-sign-in/run.sh localhost  # dev tenant on localhost:5173/5174
 ```
 
-The control run: the same command with `AUTH0_DOMAIN=<qa tenant>.<region>.auth0.com`. Without the custom domain, expect `login_required` in Safari and Firefox.
-
-The `localhost` run:
-
-```sh
-AUTH0_DOMAIN=<dev tenant>.<region>.auth0.com AUTH0_CLIENT_ID=<dev client id> \
-SHELL_ORIGIN=http://localhost:5173 APP_ORIGIN=http://localhost:5174 \
-node packages/frame/prototype-silent-sign-in/server.mjs
-```
+Open `https://spike-shell.qa.testglobal.net:8443/` (`http://localhost:5173/` for the `localhost` run).
 
 ## In each browser (Chrome, Safari, Firefox; not private windows)
 
