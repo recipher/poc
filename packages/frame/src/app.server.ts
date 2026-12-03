@@ -9,7 +9,8 @@ import { shellOrigin } from "./shell-origin.server";
  * For an app's root route, so the app lives inside the shell at the shell's
  * URL and its own:
  *
- * - A top-level page load gets the bridge, before any loader runs.
+ * - A top-level page load gets the bridge, before any loader runs, except
+ *   on sign-in's own `/auth/*` pages.
  * - Everything else passes through, framable only by the shell and by this
  *   app's own bridge (which is the shell's parent, so also an ancestor).
  *
@@ -37,7 +38,9 @@ export function frameMiddleware(
 
     if (
       request.method === "GET" &&
-      request.headers.get("Sec-Fetch-Dest") === "document"
+      request.headers.get("Sec-Fetch-Dest") === "document" &&
+      // A top-level return to sign-in's callback isn't a page to bridge.
+      !new URL(request.url).pathname.startsWith("/auth/")
     ) {
       return new Response(bridgeDocument({ shellOrigin: origin, slug }), {
         headers: {
