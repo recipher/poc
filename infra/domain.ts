@@ -20,7 +20,8 @@ export function domain(name: string) {
 /**
  * Core's URL, worked out up front so the apps can be given it without linking
  * core, which links them. Undefined on deployed stages without a domain, where
- * the apps run without a shell to talk to.
+ * the apps have no shell to talk to and refuse to be framed, so Core can't show
+ * them there.
  */
 export function platformUrl() {
   if ($dev) return "http://localhost:5173";

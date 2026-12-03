@@ -9,7 +9,7 @@ import {
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
-import { frameAncestors } from "@poc/frame/app.server";
+import { frameAncestors } from "@poc/frame/csp";
 import { isBridged } from "@poc/frame/shell";
 
 import { AppLayout } from "./components/app-layout";

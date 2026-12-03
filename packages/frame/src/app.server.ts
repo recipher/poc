@@ -1,6 +1,8 @@
 import type { MiddlewareFunction } from "react-router";
 
+import type { FrameRootData } from "./app";
 import { bridgeDocument } from "./bridge";
+import { frameAncestors } from "./csp";
 import { platformOrigin } from "./platform.server";
 
 /**
@@ -11,15 +13,27 @@ import { platformOrigin } from "./platform.server";
  * - Everything else passes through, framable only by the shell and by this
  *   app's own bridge (which is the shell's parent, so also an ancestor).
  *
- * Without a shell (`PLATFORM_URL` unset) the app is left alone.
+ * Without a shell (`PLATFORM_URL` unset) there's no bridge, and nothing may
+ * frame the app: it can't tell the shell from any other site.
+ *
+ * React Router runs root middleware only for paths some route matches, so the
+ * app needs a catch-all route too.
  */
-export function shellMiddleware(
+export function frameMiddleware(
   slug: string,
   env?: Record<string, string | undefined>,
 ): MiddlewareFunction<Response> {
   return async ({ request }, next) => {
     const origin = platformOrigin(env);
-    if (!origin) return next();
+
+    if (!origin) {
+      const response = await next();
+      response.headers.set(
+        "Content-Security-Policy",
+        frameAncestors(["'none'"]),
+      );
+      return response;
+    }
 
     if (
       request.method === "GET" &&
@@ -29,7 +43,7 @@ export function shellMiddleware(
         headers: {
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "no-store",
-          "Content-Security-Policy": "frame-ancestors 'none'",
+          "Content-Security-Policy": frameAncestors(["'none'"]),
           Vary: "Sec-Fetch-Dest",
         },
       });
@@ -47,7 +61,10 @@ export function shellMiddleware(
   };
 }
 
-/** A CSP allowing only `sources` to frame the page. */
-export function frameAncestors(sources: string[]): string {
-  return `frame-ancestors ${sources.join(" ")}`;
+/**
+ * An app's root loader: `export const loader = frameLoader;`. Gives
+ * {@link BridgeFallback} and {@link useShellReport} the shell's origin.
+ */
+export function frameLoader(): FrameRootData {
+  return { platformOrigin: platformOrigin() };
 }

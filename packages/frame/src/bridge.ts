@@ -1,3 +1,4 @@
+import { locationType } from "./message";
 import { shellParam } from "./shell";
 
 export interface BridgeOptions {
@@ -66,7 +67,7 @@ function bridgeCall(options: BridgeOptions) {
     platformOrigin: options.platformOrigin,
     slug: options.slug,
     param: shellParam,
-    messageType: "poc:location",
+    messageType: locationType,
   };
   // Escapes `<` so nothing in the arguments can close the script element.
   const json = JSON.stringify(args).replace(/</g, "\\u003c");

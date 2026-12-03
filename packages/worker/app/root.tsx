@@ -5,13 +5,10 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
-  useRouteLoaderData,
 } from "react-router";
 
-import { bridgeFallbackScript } from "@poc/frame/bridge";
-import { shellMiddleware } from "@poc/frame/app.server";
-import { platformOrigin } from "@poc/frame/platform.server";
-import { useReportLocation } from "@poc/frame/report";
+import { BridgeFallback, useShellReport } from "@poc/frame/app";
+import { frameLoader, frameMiddleware } from "@poc/frame/app.server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
@@ -21,24 +18,15 @@ const slug = "worker";
 
 // Loaded at the top level, the app shows itself inside the shell; framed,
 // it lets only the shell and its own bridge frame it.
-export const middleware: Route.MiddlewareFunction[] = [shellMiddleware(slug)];
+export const middleware: Route.MiddlewareFunction[] = [frameMiddleware(slug)];
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const data = useRouteLoaderData<typeof loader>("root");
-  const shell = data?.platformOrigin;
-
   return (
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        {shell && (
-          <script
-            dangerouslySetInnerHTML={{
-              __html: bridgeFallbackScript({ platformOrigin: shell, slug }),
-            }}
-          />
-        )}
+        <BridgeFallback slug={slug} />
         <Meta />
         <Links />
       </head>
@@ -51,19 +39,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function loader() {
-  return { platformOrigin: platformOrigin() };
-}
+export const loader = frameLoader;
 
-export default function App({ loaderData }: Route.ComponentProps) {
-  useReportLocation(loaderData.platformOrigin);
+export default function App() {
+  useShellReport();
   return <Outlet />;
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  // The root loader has usually still run, e.g. for a 404, so the shell can
-  // still follow the app here.
-  useReportLocation(useRouteLoaderData<typeof loader>("root")?.platformOrigin);
+  useShellReport();
+
   let message = "Oops!";
   let details = "An unexpected error occurred.";
   let stack: string | undefined;

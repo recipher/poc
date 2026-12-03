@@ -21,10 +21,23 @@ test.describe("an app at its own URL", () => {
 
     await expect(page).toHaveURL(`${urls.worker}/jobs/42`);
     await expect(page).toHaveTitle("Job 42");
+  });
+
+  test("goes back and forward through the app's pages", async ({ page }) => {
+    await page.goto(`${urls.worker}/`);
+    const { app } = bridged(page);
+    await app.getByRole("link", { name: "Job 42" }).click();
+    await expect(page).toHaveURL(`${urls.worker}/jobs/42`);
 
     await page.goBack();
     await expect(page).toHaveURL(`${urls.worker}/`);
+    await expect(page).toHaveTitle("Worker");
     await expect(app.getByRole("heading", { name: "Worker" })).toBeVisible();
+
+    await page.goForward();
+    await expect(page).toHaveURL(`${urls.worker}/jobs/42`);
+    await expect(page).toHaveTitle("Job 42");
+    await expect(app.getByRole("heading", { name: "Job 42" })).toBeVisible();
   });
 
   test("passes the hash through to the app", async ({ page }) => {
