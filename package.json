@@ -19,7 +19,8 @@
     "build": "npm run build --workspaces --if-present",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "prepare": "husky"
+    "prepare": "husky",
+    "prototype:user-menu": "bash packages/shell/prototype-user-menu.sh"
   },
   "lint-staged": {
     "*.{js,ts,tsx}": [

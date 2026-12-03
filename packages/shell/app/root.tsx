@@ -15,6 +15,8 @@ import { isBridged } from "@poc/frame/shell";
 import { AppLayout } from "./components/app-layout";
 import { appUrls } from "./lib/apps.server";
 import { readSidebarOpen } from "./lib/sidebar-state";
+import { variantCookie } from "./components/prototype-switcher";
+import { type Variant, variants } from "./components/user-menu.prototype";
 
 // Only the shell itself and the apps' bridges may frame the shell.
 export const middleware: Route.MiddlewareFunction[] = [
@@ -54,8 +56,23 @@ export function loader({ request }: Route.LoaderArgs) {
     // URLs rather than switching apps inside this frame.
     appLinks: isBridged(request) ? appUrls() : undefined,
     // Stub until authentication is added.
-    user: { name: "Johnny Hall" },
+    user: {
+      id: "auth0|prototype",
+      name: "Johnny Hall",
+      email: "johnny@example.com",
+    },
+    variant: readVariant(request),
   };
+}
+
+// PROTOTYPE: ?variant= wins, then the switcher's cookie, then A.
+function readVariant(request: Request): Variant {
+  const fromUrl = new URL(request.url).searchParams.get("variant");
+  const fromCookie = request.headers
+    .get("Cookie")
+    ?.match(new RegExp(`${variantCookie}=([A-Z])`))?.[1];
+  const key = fromUrl ?? fromCookie;
+  return variants.find((v) => v.key === key)?.key ?? "A";
 }
 
 export default function App({ loaderData }: Route.ComponentProps) {

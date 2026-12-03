@@ -11,6 +11,11 @@ import { NavLink, useMatch } from "react-router";
 
 import { type App, type AppSlug, apps } from "../lib/apps";
 import { MenuButton } from "./menu-button";
+import {
+  SidebarUserSlot,
+  type User,
+  type Variant,
+} from "./user-menu.prototype";
 
 /**
  * Links to the app's path in the shell or, given `href`, out of this frame to that
@@ -55,8 +60,12 @@ function AppNavItem({ app, href }: { app: App; href?: string }) {
 /** `appLinks` sends each app's link to that URL instead of its path in the shell. */
 export function AppSidebar({
   appLinks,
+  user,
+  variant,
 }: {
   appLinks?: Record<AppSlug, string>;
+  user: User;
+  variant: Variant;
 }) {
   return (
     <Sidebar collapsible="icon">
@@ -79,6 +88,7 @@ export function AppSidebar({
           </nav>
         </SidebarGroup>
       </SidebarContent>
+      <SidebarUserSlot user={user} variant={variant} />
     </Sidebar>
   );
 }
