@@ -1,0 +1,20 @@
+# Each package signs in as its own Auth0 client, and framed Apps sign in silently
+
+The **Shell** and every **App** are each their own Auth0 application, with their own `/auth/*` routes and their own Session cookie on their own origin. They share one **Session** because Auth0's session cookie lives on a custom domain under `testglobal.net`, so it's same-site with every package and first-party inside the Shell's frame. Each package's server learns the **User** (`sub`, name, email) from its own ID token. The Shell never vouches for the User to an App, and nothing about the User crosses `@poc/frame`.
+
+Sign-in starts top-level: the Shell before it frames any App, and an App before it serves its **Bridge**. A framed App only signs in silently, by redirecting its own frame through Auth0's `/authorize?prompt=none` to its own callback. Auth0's login page can't be framed, and a frame can't navigate the top window without a user gesture. So when silent sign-in fails, the App asks its parent to sign in for it. The Shell sends the top window to that App's own `/auth/login`, returning to the **Shell URL**. A **Bridged Shell** passes the request up to the Bridge, which signs in on the **Own URL**. Signing in as the App's own client, rather than the Shell's, also clears Auth0's per-client consent. If the frame fails again straight after that, it shows a `target="_top"` sign-in button instead of redirecting a second time.
+
+`/auth/*` is exempt from both the sign-in requirement and the Bridge, so a top-level return to an App's callback isn't served a Bridge. The auth middleware runs before `frameMiddleware`. The shared code lives in `@poc/auth`. The one message an App sends to ask its parent to sign in is part of the Shell–App protocol, so it lives in `@poc/frame`.
+
+## Considered Options
+
+- **One Auth0 application shared by all packages**: simpler in `infra/`, but every package would hold the same client secret, and Auth0 couldn't tell which package signed in.
+- **The Shell holds the Session and hands the User to the Apps** (over `@poc/frame` or a handoff endpoint): this would make the Shell an identity provider the Apps must trust, and a Bridge has no Shell above it when it first loads. Silent sign-in in the frame makes it unnecessary.
+- **Auth0 on `<tenant>.auth0.com`**: its cookie is cross-site from the frame. Safari blocks it, and Firefox may partition it, so silent sign-in would work reliably only in Chrome.
+- **A shared parent-domain cookie**: the `qa.testglobal.net` zone is shared with other teams.
+
+## Consequences
+
+- Each App must allow the Shell's origin as a sign-in `returnTo`, as well as its own.
+- Silent sign-in drops the URL fragment, because the server sees only the path and query. Top-level sign-in keeps it.
+- On `localhost`, Auth0 never completes a silent sign-in in a frame, so dev depends on the top-level fallback.
