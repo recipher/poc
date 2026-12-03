@@ -1,10 +1,17 @@
-import { HammerIcon, LayoutDashboardIcon, UserIcon } from "lucide-react";
+import {
+  HomeIcon,
+  IdentificationIcon,
+  UsersIcon,
+} from "@heroicons/react/20/solid";
 
-/** The apps the shell frames, in sidebar order. The shell serves each at `/<slug>`. */
+/**
+ * The apps the shell frames, in sidebar order. The shell serves each at `/<slug>`.
+ * Icons are Heroicons' 20px solid set, drawn for the size the sidebar shows them at.
+ */
 export const apps = [
-  { slug: "home", label: "Home", icon: LayoutDashboardIcon },
-  { slug: "worker", label: "Worker", icon: HammerIcon },
-  { slug: "account", label: "Account", icon: UserIcon },
+  { slug: "home", label: "Home", icon: HomeIcon },
+  { slug: "worker", label: "Worker", icon: IdentificationIcon },
+  { slug: "account", label: "Account", icon: UsersIcon },
 ] as const;
 
 export type App = (typeof apps)[number];

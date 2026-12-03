@@ -1,4 +1,4 @@
-import { BoxIcon } from "lucide-react";
+import { CubeIcon } from "@heroicons/react/20/solid";
 
 /** Placeholder until there's a real logo. */
 export function Logo() {
@@ -7,7 +7,7 @@ export function Logo() {
       aria-hidden
       className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground"
     >
-      <BoxIcon className="size-4" />
+      <CubeIcon className="size-4" />
     </span>
   );
 }

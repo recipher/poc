@@ -16,7 +16,11 @@ export function AppLayout({
   children: React.ReactNode;
 }) {
   return (
-    <SidebarProvider defaultOpen={sidebarOpen}>
+    <SidebarProvider
+      defaultOpen={sidebarOpen}
+      // Wide enough for the 40px nav buttons and the group's 8px padding.
+      style={{ "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}
+    >
       <AppSidebar appLinks={appLinks} />
       <SidebarInset>
         <AppHeader user={user} />

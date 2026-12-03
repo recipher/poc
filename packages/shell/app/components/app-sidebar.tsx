@@ -21,14 +21,20 @@ function AppNavItem({ app, href }: { app: App; href?: string }) {
   const current = useMatch(`/${app.slug}/*`) !== null;
   const content = (
     <>
-      <app.icon />
+      {/* Faded until current. */}
+      <app.icon className={current ? undefined : "opacity-60"} />
       <span>{app.label}</span>
     </>
   );
 
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton asChild isActive={current}>
+      {/* 40px buttons with a 20px icon, keeping the usual padding when collapsed. */}
+      <SidebarMenuButton
+        asChild
+        isActive={current}
+        className="h-10 p-2.5 group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:p-2.5! [&_svg]:size-5"
+      >
         {href ? (
           <a
             href={href}
@@ -55,7 +61,7 @@ export function AppSidebar({
   return (
     <Sidebar collapsible="icon">
       {/* Same height as the page header, so the menu button lines up with it. */}
-      <SidebarHeader className="h-12 justify-center border-b border-sidebar-border">
+      <SidebarHeader className="h-12 justify-center border-b border-sidebar-border group-data-[collapsible=icon]:items-center">
         <MenuButton />
       </SidebarHeader>
       <SidebarContent>

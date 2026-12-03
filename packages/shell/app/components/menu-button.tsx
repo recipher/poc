@@ -1,6 +1,6 @@
 import { Button } from "@poc/ui/components/button";
 import { useSidebar } from "@poc/ui/components/sidebar";
-import { MenuIcon } from "lucide-react";
+import { Bars3Icon } from "@heroicons/react/20/solid";
 
 /** Switches the sidebar between minimal and full (or opens the mobile drawer). */
 export function MenuButton({ className }: { className?: string }) {
@@ -15,7 +15,7 @@ export function MenuButton({ className }: { className?: string }) {
       aria-expanded={isMobile ? openMobile : open}
       onClick={toggleSidebar}
     >
-      <MenuIcon />
+      <Bars3Icon />
     </Button>
   );
 }
