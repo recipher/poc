@@ -55,7 +55,7 @@ For the `localhost` run, record whether step 2 (top-level) or step 3 (framed) co
 
 | Run               | Chrome | Safari | Firefox |
 | ----------------- | ------ | ------ | ------- |
-| Custom domain     |        |        |         |
-| `*.auth0.com`     |        |        |         |
-| `localhost`       |        |        |         |
-| Safari cookie TTL | –      |        | –       |
+| Custom domain     | CODE   |CODE    |CODE     |
+| `*.auth0.com`     | CODE   |login_required|CODE     |
+| `localhost`       | consent_required|login_required|consent_required|
+| Safari cookie TTL | –      |no cookie| –       |
