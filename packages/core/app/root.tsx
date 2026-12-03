@@ -6,9 +6,12 @@ import {
   Scripts,
   ScrollRestoration,
 } from "react-router";
+import { Resource } from "sst";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
+import { AppLayout } from "./components/app-layout";
+import { readSidebarOpen } from "./lib/sidebar-state";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
@@ -28,8 +31,21 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function App() {
-  return <Outlet />;
+export function loader({ request }: Route.LoaderArgs) {
+  return {
+    sidebarOpen: readSidebarOpen(request.headers.get("Cookie")),
+    // Stub until authentication is added.
+    user: { name: "Johnny Hall" },
+    appUrls: { worker: Resource.Worker.url, account: Resource.Account.url },
+  };
+}
+
+export default function App({ loaderData }: Route.ComponentProps) {
+  return (
+    <AppLayout {...loaderData}>
+      <Outlet />
+    </AppLayout>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

@@ -15,9 +15,9 @@ export default $config({
     };
   },
   async run() {
-    const { core } = await import("./infra/core");
     const { worker } = await import("./infra/worker");
     const { account } = await import("./infra/account");
+    const { core } = await import("./infra/core");
 
     return {
       core: core.url,
