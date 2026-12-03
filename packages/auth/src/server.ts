@@ -118,13 +118,18 @@ function signInPage(url: string) {
  * - A data request or form submission reloads the document at sign-in, so
  *   React Router leaves the page, coming back to the page it was going to.
  *   A form's input is lost.
+ *
+ * `page` is React Router's URL for the request: a data request's URL without
+ * its `.data` suffix.
  */
-function requireSignIn(request: Request) {
+function requireSignIn(request: Request, page: URL) {
   const dest = request.headers.get("Sec-Fetch-Dest");
-  if (request.method === "GET" && dest !== "empty") {
-    return signInPage(request.url);
+  const isData =
+    dest === "empty" || new URL(request.url).pathname.endsWith(".data");
+  if (request.method === "GET" && !isData) {
+    return signInPage(page.href);
   }
-  return redirectDocument(signInPath(request.url));
+  return redirectDocument(signInPath(page.href));
 }
 
 /** A response with the cookies the stores set along the way. */
@@ -155,14 +160,14 @@ export function createAuth(options: AuthOptions) {
    * signed-out request to sign in. `/auth/*` passes through untouched.
    */
   const middleware: MiddlewareFunction<Response> = async (
-    { request, context },
+    { request, url, context },
     next,
   ) => {
     if (!signIn) return notConfigured();
     if (new URL(request.url).pathname.startsWith("/auth/")) return next();
 
     const user = await signIn.user(newJar(request));
-    if (!user) return requireSignIn(request);
+    if (!user) return requireSignIn(request, url);
 
     context.set(userContext, user);
     return next();

@@ -18,6 +18,16 @@ const configured: AuthOptions = {
   },
 };
 
+/**
+ * The page a request is for, as React Router gives it to middleware: a data
+ * request's URL without its `.data` suffix.
+ */
+function pageUrl(request: Request) {
+  const url = new URL(request.url);
+  url.pathname = url.pathname.replace(/\.data$/, "");
+  return url;
+}
+
 /** Runs the middleware for a request, with a `next` that renders "page". */
 async function runMiddleware(
   options: AuthOptions,
@@ -30,7 +40,7 @@ async function runMiddleware(
     {
       request,
       context,
-      url: new URL(request.url),
+      url: pageUrl(request),
       pattern: "/*",
       params: {},
     },
@@ -60,14 +70,15 @@ describe("the middleware, signed out", () => {
   });
 
   it("reloads the document for a data request, to sign in from the page", async () => {
-    for (const init of [
-      { headers: { "Sec-Fetch-Dest": "empty" } },
-      { method: "POST", headers: { "Sec-Fetch-Dest": "empty" } },
-      { method: "POST", headers: { "Sec-Fetch-Dest": "document" } },
-    ]) {
+    const data = `${shellUrl}/worker/jobs.data?q=plumb`;
+    for (const [url, init] of [
+      [data, { headers: { "Sec-Fetch-Dest": "empty" } }],
+      [data, { method: "POST", headers: { "Sec-Fetch-Dest": "empty" } }],
+      [page, { method: "POST", headers: { "Sec-Fetch-Dest": "document" } }],
+    ] as const) {
       const { next, response } = await runMiddleware(
         configured,
-        new Request(page, init),
+        new Request(url, init),
       );
 
       expect(next).not.toHaveBeenCalled();
