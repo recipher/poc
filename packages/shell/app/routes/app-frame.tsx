@@ -1,5 +1,9 @@
 import { signInUrl } from "@poc/frame/message";
-import { useFrameLocation, useSignInRequired } from "@poc/frame/receive";
+import {
+  useFrameLocation,
+  useSignInRequired,
+  useSignOutRequired,
+} from "@poc/frame/receive";
 import {
   isBridged,
   shellParam,
@@ -11,6 +15,7 @@ import { data, useLocation } from "react-router";
 
 import { findApp, frameSrc, shellPath } from "../lib/apps";
 import { appUrl } from "../lib/apps.server";
+import { auth } from "../lib/auth.server";
 
 import type { Route } from "./+types/app-frame";
 
@@ -29,6 +34,7 @@ export function loader({ params, request }: Route.LoaderArgs) {
       params["*"] ?? "",
       withoutShellParam(new URL(request.url).search),
     ),
+    signOutUrl: auth.signOutUrl,
   };
 }
 
@@ -42,7 +48,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * to the app's bridge when that's what frames the shell.
  */
 export default function AppFrame({ loaderData }: Route.ComponentProps) {
-  const { slug, label, origin, bridged, src } = loaderData;
+  const { slug, label, origin, bridged, src, signOutUrl } = loaderData;
   const frame = useRef<HTMLIFrameElement>(null);
   const location = useLocation();
 
@@ -74,6 +80,17 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
     window.location.assign(
       signInUrl(origin, new URL(shellUrl, window.location.origin).href),
     );
+  });
+
+  useSignOutRequired(frame, origin, (message) => {
+    // A bridged shell isn't the top window: its bridge finishes the sign-out.
+    if (bridged) {
+      window.parent.postMessage(message, origin);
+      return;
+    }
+    // The app signed in to a Session that was signed out, but Auth0's is
+    // still alive: the whole window finishes the sign-out there (ADR 0005).
+    if (signOutUrl) window.location.assign(signOutUrl);
   });
 
   useEffect(() => {

@@ -14,6 +14,7 @@ import {
   reportRequest,
   type SignInRequired,
   signInRequired,
+  signOutRequired,
 } from "@poc/frame/message";
 
 import { type CookieJar, cookieHandler, readCookies } from "./cookies";
@@ -33,6 +34,11 @@ export type AuthOptions = {
   role?: "shell" | "app";
   /** Origins besides its own that `returnTo` may point at. */
   returnToOrigins?: string[];
+  /**
+   * The Shell's URL, whose `/` is where Auth0's sign-out returns: an App's
+   * `SHELL_URL`. The Shell leaves it out, since it's its own `url`.
+   */
+  shellUrl?: string;
   /** `Resource.Auth0`, when linked. */
   auth0: { domain: string; shellClientId: string } | undefined;
   /** `Resource.<Package>Auth`, when linked. */
@@ -201,6 +207,12 @@ export function createAuth(options: AuthOptions) {
     url && auth0 && client && record
       ? configure({ ...options, url, auth0, client, record })
       : undefined;
+  /**
+   * Auth0's sign-out for the Shell's client, coming back to the Shell's `/`:
+   * where the window on top goes to finish an abandoned sign-out (ADR 0005).
+   * For the Shell's framed Apps and each App's Bridge, in `@poc/frame`.
+   */
+  const signOutUrl = signIn?.signOutUrl;
 
   /**
    * First in the root's middleware. Puts the User in context, or sends a
@@ -249,7 +261,7 @@ export function createAuth(options: AuthOptions) {
     return new Response("Not found", { status: 404 });
   }
 
-  return { middleware, handler };
+  return { middleware, handler, signOutUrl };
 }
 
 /** What `/auth/login` remembers through Auth0, for the callback. */
@@ -277,19 +289,50 @@ function isSilentRefusal(error: unknown) {
 
 /**
  * A framed callback's answer to a refused silent sign-in: asks the parent (the
- * Shell, or a Bridge) to sign in at the top level instead (ADR 0004). It
- * posts to each origin that may frame it; only the parent's gets it. It asks
- * again when the parent says it has started listening, as an App's Location
- * report does, in case the parent wasn't listening yet. At the top level,
- * where nobody could, it signs in there itself.
+ * Shell, or a Bridge) to sign in at the top level instead (ADR 0004). At the
+ * top level, where nobody could, it signs in there itself.
  */
 function signInRequiredPage(
   client: SignInRequired["client"],
   returnTo: string,
   parentOrigins: string[],
 ) {
-  const message = signInRequired(client, returnTo);
-  const topLevel = signInPath(returnTo);
+  return askParentPage(
+    "Signing in…",
+    signInRequired(client, returnTo),
+    signInPath(returnTo),
+    parentOrigins,
+  );
+}
+
+/**
+ * A framed callback's answer to a silent sign-in to an ended Session (an
+ * abandoned sign-out): sets no cookie, and asks the parent (the Shell, or a
+ * Bridge) to finish the sign-out at Auth0 (ADR 0005), since a frame can't
+ * send the top window anywhere. At the top level it goes there itself.
+ */
+function signOutRequiredPage(signOutUrl: string, parentOrigins: string[]) {
+  return askParentPage(
+    "Signing out…",
+    signOutRequired,
+    signOutUrl,
+    parentOrigins,
+  );
+}
+
+/**
+ * A page that posts `message` to its parent. It posts to each origin that
+ * may frame it; only the parent's gets it. It asks again when the parent says
+ * it has started listening, as an App's Location report does, in case the
+ * parent wasn't listening yet. At the top level, where there's no parent, it
+ * goes to `topLevel` instead.
+ */
+function askParentPage(
+  title: string,
+  message: object,
+  topLevel: string,
+  parentOrigins: string[],
+) {
   const script = `(function (message, origins, topLevel, listening) {
   if (window.parent === window) return window.location.replace(topLevel);
   function ask() {
@@ -304,7 +347,7 @@ function signInRequiredPage(
   return new Response(
     `<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Signing in…</title></head>
+<head><meta charset="utf-8"><title>${title}</title></head>
 <body><script>${script.replaceAll("<", "\\u003c")}</script></body>
 </html>`,
     {
@@ -386,6 +429,7 @@ function configure(options: {
   url: string;
   role?: "shell" | "app";
   returnToOrigins?: string[];
+  shellUrl?: string;
   auth0: { domain: string; shellClientId: string };
   client: { clientId: string; clientSecret: string; cookieSecret: string };
   record: SignOutRecord;
@@ -409,6 +453,14 @@ function configure(options: {
     `poc_${options.name}_top_sign_in`,
     own.protocol === "https:",
   );
+  // Auth0's sign-out for the Shell's client, the only one with an allowed
+  // logout URL, back to the Shell's `/`, which means signing in again.
+  const signOutUrl = `https://${options.auth0.domain}/oidc/logout?${new URLSearchParams(
+    {
+      client_id: options.auth0.shellClientId,
+      post_logout_redirect_uri: new URL("/", options.shellUrl ?? own).href,
+    },
+  )}`;
   const transactionStore = new CookieTransactionStore(
     { secret: cookieSecret },
     cookieHandler,
@@ -467,7 +519,21 @@ function configure(options: {
     return typeof sid === "string" && sid ? sid : undefined;
   }
 
+  /** The Session the callback is about to set, from its `Set-Cookie`s. */
+  async function settingSession(jar: CookieJar) {
+    const cookies: Record<string, string> = {};
+    for (const header of jar.setCookies) {
+      const [pair] = header.split(";");
+      const at = pair.indexOf("=");
+      const name = pair.slice(0, at);
+      if (name.startsWith(sessionCookie)) cookies[name] = pair.slice(at + 1);
+    }
+    return session({ cookies, setCookies: [] });
+  }
+
   return {
+    signOutUrl,
+
     /**
      * The User from this request's Session cookie, if it has one and it
      * hasn't been signed out. A signed-out Session's cookie is cleared
@@ -540,16 +606,10 @@ function configure(options: {
       }
       await stateStore.delete(sessionCookie, jar);
 
-      const logout = new URL(`https://${options.auth0.domain}/oidc/logout`);
-      logout.searchParams.set("client_id", options.auth0.shellClientId);
-      logout.searchParams.set(
-        "post_logout_redirect_uri",
-        new URL("/", own).href,
-      );
       return withCookies(
         new Response(null, {
           status: 302,
-          headers: { Location: logout.href, "Cache-Control": "no-store" },
+          headers: { Location: signOutUrl, "Cache-Control": "no-store" },
         }),
         jar,
       );
@@ -579,6 +639,30 @@ function configure(options: {
           new URL(`/auth/callback${search}`, own),
           jar,
         );
+
+        // Auth0 kept a Session alive that was signed out, because the
+        // sign-out was abandoned on its way there. Signing in to it would
+        // undo the sign-out, so set no cookie and finish it instead.
+        const sid = sidOf(await settingSession(jar));
+        let ended: boolean;
+        try {
+          ended = sid ? await record.hasEnded(sid) : false;
+        } catch (error) {
+          return recordUnavailable(error);
+        }
+        if (ended) {
+          jar.setCookies = jar.setCookies.filter(
+            (header) => !header.startsWith(sessionCookie),
+          );
+          const response = appState?.silent
+            ? signOutRequiredPage(signOutUrl, parentOrigins)
+            : new Response(null, {
+                status: 302,
+                headers: { Location: signOutUrl, "Cache-Control": "no-store" },
+              });
+          return withCookies(response, jar);
+        }
+
         returnTo = safeReturnTo(appState?.returnTo ?? null);
         if (!appState?.silent) loopGuard.arm(returnTo, jar);
       } catch (error) {
