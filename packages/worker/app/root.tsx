@@ -26,7 +26,7 @@ export const middleware: Route.MiddlewareFunction[] = [
   auth.middleware,
   // Loaded at the top level, the app shows itself inside the shell; framed,
   // it lets only the shell and its own bridge frame it.
-  frameMiddleware(slug),
+  frameMiddleware(slug, { signOutUrl: auth.signOutUrl }),
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -56,7 +56,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export function loader({ context }: Route.LoaderArgs) {
-  return { ...frameLoader(), user: getUser(context).name };
+  return {
+    ...frameLoader({ signOutUrl: auth.signOutUrl }),
+    user: getUser(context).name,
+  };
 }
 
 export default function App() {

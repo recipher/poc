@@ -159,16 +159,24 @@ async function setUp(options: Partial<AuthOptions> = {}) {
   const url = settings.url!;
   const auth = createAuth(settings);
 
-  /** `GET /auth/login`, coming back to `returnTo`. */
-  async function startSignIn(returnTo: string) {
+  /** `GET /auth/login`, coming back to `returnTo`, silently if asked. */
+  async function startSignIn(returnTo: string, { silent = false } = {}) {
+    const prompt = silent ? "&prompt=none" : "";
     return auth.handler(
-      new Request(`${url}/auth/login?returnTo=${encodeURIComponent(returnTo)}`),
+      new Request(
+        `${url}/auth/login?returnTo=${encodeURIComponent(returnTo)}${prompt}`,
+      ),
     );
   }
 
   /** Signs in through Auth0 as `user`, returning the callback's response. */
-  async function signIn(returnTo: string, user = alice, sid = "sid-1") {
-    const login = await startSignIn(returnTo);
+  async function signIn(
+    returnTo: string,
+    user = alice,
+    sid = "sid-1",
+    { silent = false } = {},
+  ) {
+    const login = await startSignIn(returnTo, { silent });
     const callback = auth0.authorize(login.headers.get("Location")!, user, sid);
     return auth.handler(
       new Request(callback, {
@@ -670,6 +678,153 @@ describe("an ended Session", () => {
 
     expect(next).not.toHaveBeenCalled();
     expect(response.status).toBeGreaterThanOrEqual(500);
+  });
+});
+
+describe("signing in to an ended Session (an abandoned sign-out)", () => {
+  const page = `${shellUrl}/worker/jobs/42?x=1`;
+
+  /** Auth0's sign-out for the Shell's client, back to the Shell's `/`. */
+  const shellSignOut = `https://auth.example/oidc/logout?${new URLSearchParams({
+    client_id: "shell-client",
+    post_logout_redirect_uri: `${shellUrl}/`,
+  })}`;
+
+  /** An App, which finishes a sign-out as the Shell's client. */
+  const app: Partial<AuthOptions> = { ...worker, shellUrl };
+
+  /** A record where `sid-7`, and only it, was signed out. */
+  function endedRecord() {
+    const record = inMemoryRecord();
+    record.ended.add("sid-7");
+    return record;
+  }
+
+  function sessionCookies(response: Response) {
+    return [...setCookies(response).keys()].filter((name) =>
+      name.includes("_session"),
+    );
+  }
+
+  it("finishes the sign-out at Auth0 at the top level, setting no cookie", async () => {
+    const { signIn } = await setUp({ ...app, record: endedRecord() });
+
+    const callback = await signIn(`${workerUrl}/jobs`, alice, "sid-7");
+
+    expect(callback.status).toBe(302);
+    expect(callback.headers.get("Location")).toBe(shellSignOut);
+    expect(callback.headers.get("Cache-Control")).toBe("no-store");
+    expect(sessionCookies(callback)).toEqual([]);
+    expect(setCookies(callback).has("poc_worker_top_sign_in")).toBe(false);
+  });
+
+  it("finishes the Shell's own sign-out at Auth0 too", async () => {
+    const { signIn } = await setUp({ record: endedRecord() });
+
+    const callback = await signIn("/worker", alice, "sid-7");
+
+    expect(callback.status).toBe(302);
+    expect(callback.headers.get("Location")).toBe(shellSignOut);
+    expect(sessionCookies(callback)).toEqual([]);
+  });
+
+  it("asks the parent to finish the sign-out when signing in silently, setting no cookie", async () => {
+    const { signIn } = await setUp({ ...app, record: endedRecord() });
+
+    const callback = await signIn(page, alice, "sid-7", { silent: true });
+
+    expect(callback.status).toBe(200);
+    expect(callback.headers.get("Content-Type")).toMatch(/^text\/html/);
+    expect(callback.headers.get("Cache-Control")).toBe("no-store");
+    expect(sessionCookies(callback)).toEqual([]);
+    expect(runPage(await callback.text()).posted).toEqual([
+      { message: { type: "poc:sign-out-required" }, targetOrigin: shellUrl },
+    ]);
+  });
+
+  it("asks again when the parent says it has started listening", async () => {
+    const { signIn } = await setUp({ ...app, record: endedRecord() });
+    const callback = await signIn(page, alice, "sid-7", { silent: true });
+    const run = runPage(await callback.text());
+
+    run.receive({
+      origin: "https://evil.example",
+      data: { type: "poc:report-location" },
+    });
+    run.receive({
+      origin: shellUrl,
+      source: null,
+      data: { type: "poc:report-location" },
+    });
+    expect(run.posted).toHaveLength(1);
+
+    run.receive({ origin: shellUrl, data: { type: "poc:report-location" } });
+    expect(run.posted).toHaveLength(2);
+    expect(run.posted[1]).toEqual(run.posted[0]);
+  });
+
+  it("asks a Bridged Shell's Bridge, on an App's origin, when the Shell signs in silently", async () => {
+    const { signIn } = await setUp({ role: "shell", record: endedRecord() });
+
+    const callback = await signIn(
+      `${shellUrl}/worker?_shell=bridge`,
+      alice,
+      "sid-7",
+      { silent: true },
+    );
+
+    expect(runPage(await callback.text()).posted).toEqual([
+      {
+        message: { type: "poc:sign-out-required" },
+        targetOrigin: "https://worker.example",
+      },
+    ]);
+  });
+
+  it("finishes the sign-out itself when nothing frames it", async () => {
+    const { signIn } = await setUp({ ...app, record: endedRecord() });
+    const callback = await signIn(page, alice, "sid-7", { silent: true });
+
+    const { posted, navigated } = runPage(await callback.text(), {
+      framed: false,
+    });
+
+    expect(posted).toEqual([]);
+    expect(navigated).toEqual([shellSignOut]);
+  });
+
+  it("signs in as usual when the Session hasn't ended", async () => {
+    const { signIn } = await setUp({ ...app, record: endedRecord() });
+
+    const callback = await signIn(page, alice, "sid-8", { silent: true });
+
+    expect(callback.status).toBe(302);
+    expect(callback.headers.get("Location")).toBe(page);
+    expect(sessionCookies(callback)).not.toEqual([]);
+  });
+
+  it("tells the Shell and an App's Bridge where to finish it", () => {
+    expect(createAuth(configured).signOutUrl).toBe(shellSignOut);
+    expect(createAuth({ ...configured, ...app }).signOutUrl).toBe(shellSignOut);
+    expect(
+      createAuth({ ...configured, auth0: undefined }).signOutUrl,
+    ).toBeUndefined();
+  });
+
+  it("fails closed when the record can't be read", async () => {
+    const { signIn } = await setUp({
+      ...app,
+      record: {
+        hasEnded: () => Promise.reject(new Error("table unreachable")),
+        end: () => Promise.reject(new Error("table unreachable")),
+      },
+    });
+
+    const callback = await signIn(page);
+
+    expect(callback.status).toBeGreaterThanOrEqual(500);
+    expect(callback.headers.get("Location")).toBeNull();
+    expect(sessionCookies(callback)).toEqual([]);
   });
 });
 

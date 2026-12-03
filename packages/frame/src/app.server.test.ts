@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { frameLoader, frameMiddleware } from "./app.server";
 
 const env = { SHELL_URL: "https://shell.example" };
+const signOutUrl = "https://auth.example/oidc/logout?client_id=shell";
 
 async function run(
   init: { dest?: string; method?: string; path?: string },
@@ -14,7 +15,7 @@ async function run(
     method: init.method ?? "GET",
     headers: init.dest ? { "Sec-Fetch-Dest": init.dest } : {},
   });
-  const middleware = frameMiddleware("worker", middlewareEnv);
+  const middleware = frameMiddleware("worker", { signOutUrl }, middlewareEnv);
   const response = await middleware(
     { request } as Parameters<typeof middleware>[0],
     next,
@@ -36,6 +37,8 @@ describe("frameMiddleware", () => {
     const html = await response.text();
     expect(html).toContain('"shellOrigin":"https://shell.example"');
     expect(html).toContain('"slug":"worker"');
+    // So the bridge can finish an abandoned sign-out.
+    expect(html).toContain(`"signOutUrl":${JSON.stringify(signOutUrl)}`);
   });
 
   it("lets framed loads, data requests and unknown destinations through", async () => {
@@ -85,6 +88,16 @@ describe("frameLoader", () => {
 
     expect(frameLoader()).toEqual({
       shellOrigin: "https://shell.example",
+    });
+    vi.unstubAllEnvs();
+  });
+
+  it("gives the bridge fallback where to finish a sign-out", () => {
+    vi.stubEnv("SHELL_URL", "https://shell.example");
+
+    expect(frameLoader({ signOutUrl })).toEqual({
+      shellOrigin: "https://shell.example",
+      signOutUrl,
     });
     vi.unstubAllEnvs();
   });

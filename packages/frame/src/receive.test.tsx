@@ -2,8 +2,12 @@ import { act, render } from "@testing-library/react";
 import { useRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { locationMessage, signInRequired } from "./message";
-import { useFrameLocation, useSignInRequired } from "./receive";
+import { locationMessage, signInRequired, signOutRequired } from "./message";
+import {
+  useFrameLocation,
+  useSignInRequired,
+  useSignOutRequired,
+} from "./receive";
 
 const app = "https://worker.example";
 const message = locationMessage(
@@ -106,5 +110,40 @@ describe("useSignInRequired", () => {
     });
 
     expect(onSignIn).not.toHaveBeenCalled();
+  });
+});
+
+function SignOutShell({ onSignOut }: { onSignOut: () => void }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  useSignOutRequired(frame, app, onSignOut);
+  return <iframe ref={frame} title="app" />;
+}
+
+function renderSignOutShell() {
+  const onSignOut = vi.fn();
+  const { getByTitle } = render(<SignOutShell onSignOut={onSignOut} />);
+  const frame = getByTitle("app") as HTMLIFrameElement;
+  return { onSignOut, frameWindow: frame.contentWindow };
+}
+
+describe("useSignOutRequired", () => {
+  it("passes on the framed app's request to finish signing out", () => {
+    const { onSignOut, frameWindow } = renderSignOutShell();
+    post({ data: signOutRequired, origin: app, source: frameWindow });
+
+    expect(onSignOut).toHaveBeenCalledWith(signOutRequired);
+  });
+
+  it("ignores other origins, other windows and other messages", () => {
+    const { onSignOut, frameWindow } = renderSignOutShell();
+    post({
+      data: signOutRequired,
+      origin: "https://evil.example",
+      source: frameWindow,
+    });
+    post({ data: signOutRequired, origin: app, source: window });
+    post({ data: message, origin: app, source: frameWindow });
+
+    expect(onSignOut).not.toHaveBeenCalled();
   });
 });

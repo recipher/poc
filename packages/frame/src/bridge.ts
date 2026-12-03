@@ -1,4 +1,9 @@
-import { locationType, signInPath, signInRequiredType } from "./message";
+import {
+  locationType,
+  signInPath,
+  signInRequiredType,
+  signOutRequiredType,
+} from "./message";
 import { shellParam } from "./shell";
 
 export interface BridgeOptions {
@@ -6,6 +11,11 @@ export interface BridgeOptions {
   shellOrigin: string;
   /** The app's slug in the shell, e.g. `worker` for `/worker/*`. */
   slug: string;
+  /**
+   * Auth0's sign-out for the shell's client, where the bridge sends its
+   * window to finish an abandoned sign-out (ADR 0005).
+   */
+  signOutUrl?: string;
 }
 
 interface BridgeArgs extends BridgeOptions {
@@ -13,6 +23,7 @@ interface BridgeArgs extends BridgeOptions {
   messageType: string;
   signInRequiredType: string;
   signInPath: string;
+  signOutRequiredType: string;
 }
 
 /**
@@ -99,6 +110,13 @@ function bridge(args: BridgeArgs) {
         signIn(args.shellOrigin, path, search ? "?" + search : "");
       }
     }
+
+    // An app's callback found its Session signed out, passed up by the
+    // bridged shell, or the bridged shell's own callback did: finish the
+    // sign-out at Auth0 (ADR 0005).
+    if (message.type === args.signOutRequiredType && args.signOutUrl) {
+      window.location.assign(args.signOutUrl);
+    }
   });
 }
 
@@ -106,10 +124,12 @@ function bridgeCall(options: BridgeOptions) {
   const args: BridgeArgs = {
     shellOrigin: options.shellOrigin,
     slug: options.slug,
+    signOutUrl: options.signOutUrl,
     param: shellParam,
     messageType: locationType,
     signInRequiredType,
     signInPath,
+    signOutRequiredType,
   };
   // Escapes `<` so nothing in the arguments can close the script element.
   const json = JSON.stringify(args).replace(/</g, "\\u003c");

@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   isLocationMessage,
   isSignInRequired,
+  isSignOutRequired,
   locationMessage,
   signInRequired,
+  signOutRequired,
 } from "./message";
 
 describe("locationMessage", () => {
@@ -70,5 +72,18 @@ describe("isSignInRequired", () => {
     expect(isSignInRequired({ ...message, client: "other" })).toBe(false);
     expect(isSignInRequired({ ...message, path: 42 })).toBe(false);
     expect(isSignInRequired({ ...message, search: undefined })).toBe(false);
+  });
+});
+
+describe("isSignOutRequired", () => {
+  it("accepts a sign-out request", () => {
+    expect(isSignOutRequired(signOutRequired)).toBe(true);
+    expect(isSignOutRequired({ type: "poc:sign-out-required" })).toBe(true);
+  });
+
+  it("rejects anything else", () => {
+    expect(isSignOutRequired(null)).toBe(false);
+    expect(isSignOutRequired("poc:sign-out-required")).toBe(false);
+    expect(isSignOutRequired({ type: "poc:sign-in-required" })).toBe(false);
   });
 });
