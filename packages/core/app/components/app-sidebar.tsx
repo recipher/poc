@@ -11,7 +11,7 @@ import { HammerIcon, LayoutDashboardIcon, UserIcon } from "lucide-react";
 
 import { MenuButton } from "./menu-button";
 
-export type AppUrls = { worker: string; account: string };
+export type AppUrls = { home: string; worker: string; account: string };
 
 /**
  * The nav items carry their URLs, but navigation isn't wired up yet, so the
@@ -19,7 +19,12 @@ export type AppUrls = { worker: string; account: string };
  */
 function navItems(appUrls: AppUrls) {
   return [
-    { label: "Home", icon: LayoutDashboardIcon, href: "/", current: true },
+    {
+      label: "Home",
+      icon: LayoutDashboardIcon,
+      href: appUrls.home,
+      current: false,
+    },
     { label: "Worker", icon: HammerIcon, href: appUrls.worker, current: false },
     { label: "Account", icon: UserIcon, href: appUrls.account, current: false },
   ];

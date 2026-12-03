@@ -4,7 +4,7 @@ SST v4 monorepo on AWS (`eu-west-2`): three React Router SSR apps sharing one sh
 
 ## Layout
 
-- `packages/core`, `packages/worker`, `packages/account`: React Router framework apps, each deployed by `sst.aws.React` from its own file in `infra/`, which `sst.config.ts` imports.
+- `packages/core`, `packages/home`, `packages/worker`, `packages/account`: React Router framework apps, each deployed by `sst.aws.React` from its own file in `infra/`, which `sst.config.ts` imports.
 - `packages/ui` (`@poc/ui`): shared shadcn/ui components, `cn`, and the Tailwind v4 theme in `src/styles/globals.css`. Shipped as TypeScript source: apps compile it through Vite, so it has no build step.
 
 ## Checks

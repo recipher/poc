@@ -36,7 +36,11 @@ export function loader({ request }: Route.LoaderArgs) {
     sidebarOpen: readSidebarOpen(request.headers.get("Cookie")),
     // Stub until authentication is added.
     user: { name: "Johnny Hall" },
-    appUrls: { worker: Resource.Worker.url, account: Resource.Account.url },
+    appUrls: {
+      home: Resource.Home.url,
+      worker: Resource.Worker.url,
+      account: Resource.Account.url,
+    },
   };
 }
 

@@ -14,6 +14,10 @@ declare module "sst" {
       "type": "sst.aws.React"
       "url": string
     }
+    "Home": {
+      "type": "sst.aws.React"
+      "url": string
+    }
     "Worker": {
       "type": "sst.aws.React"
       "url": string

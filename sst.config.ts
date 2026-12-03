@@ -15,12 +15,14 @@ export default $config({
     };
   },
   async run() {
+    const { home } = await import("./infra/home");
     const { worker } = await import("./infra/worker");
     const { account } = await import("./infra/account");
     const { core } = await import("./infra/core");
 
     return {
       core: core.url,
+      home: home.url,
       worker: worker.url,
       account: account.url,
     };

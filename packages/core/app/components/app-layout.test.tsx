@@ -10,6 +10,7 @@ function renderLayout({ sidebarOpen = false } = {}) {
       sidebarOpen={sidebarOpen}
       user={{ name: "Ada Lovelace" }}
       appUrls={{
+        home: "https://home.example",
         worker: "https://worker.example",
         account: "https://account.example",
       }}
@@ -61,7 +62,7 @@ describe("AppLayout", () => {
     expect(menuButton).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("lists the apps as inactive items, with Home current", () => {
+  it("lists the apps as inactive items, none of them current", () => {
     renderLayout();
 
     const nav = screen.getByRole("navigation", { name: "Apps" });
@@ -71,10 +72,9 @@ describe("AppLayout", () => {
       "Worker",
       "Account",
     ]);
-    expect(within(nav).getByRole("button", { name: "Home" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    for (const item of items) {
+      expect(item).not.toHaveAttribute("aria-current");
+    }
     expect(within(nav).queryAllByRole("link")).toHaveLength(0);
   });
 });
