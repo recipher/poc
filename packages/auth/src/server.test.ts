@@ -69,6 +69,18 @@ describe("the middleware, signed out", () => {
     expect(html).toContain(`url=${signIn.replaceAll("&", "&amp;")}`);
   });
 
+  it("sends a framed page load to sign in silently, coming back to the page", async () => {
+    const { next, response } = await runMiddleware(
+      configured,
+      new Request(page, { headers: { "Sec-Fetch-Dest": "iframe" } }),
+    );
+
+    expect(next).not.toHaveBeenCalled();
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe(`${signIn}&prompt=none`);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+
   it("reloads the document for a data request, to sign in from the page", async () => {
     const data = `${shellUrl}/worker/jobs.data?q=plumb`;
     for (const [url, init] of [
@@ -163,6 +175,20 @@ describe("signing in", () => {
     expect(authorize.searchParams.get("redirect_uri")).toBe(
       `${shellUrl}/auth/callback`,
     );
+  });
+
+  it("signs in silently at Auth0 when asked to, and interactively otherwise", async () => {
+    const { auth, startSignIn } = await setUp();
+
+    const silent = await auth.handler(
+      new Request(`${shellUrl}/auth/login?returnTo=%2Fworker&prompt=none`),
+    );
+    const interactive = await startSignIn(`${shellUrl}/worker`);
+
+    const prompt = (response: Response) =>
+      new URL(response.headers.get("Location")!).searchParams.get("prompt");
+    expect(prompt(silent)).toBe("none");
+    expect(prompt(interactive)).toBeNull();
   });
 
   it("comes back to the page it was asked for, signed in", async () => {

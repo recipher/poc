@@ -115,6 +115,8 @@ function signInPage(url: string) {
  *
  * - A top-level page load goes to this package's sign-in, coming back to
  *   the page.
+ * - A framed page load (a framed App, or a Bridged Shell) signs in silently,
+ *   since Auth0's page can't be framed. Its hops send no Location reports.
  * - A data request or form submission reloads the document at sign-in, so
  *   React Router leaves the page, coming back to the page it was going to.
  *   A form's input is lost.
@@ -124,6 +126,15 @@ function signInPage(url: string) {
  */
 function requireSignIn(request: Request, page: URL) {
   const dest = request.headers.get("Sec-Fetch-Dest");
+  if (request.method === "GET" && dest === "iframe") {
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: `${signInPath(page.href)}&prompt=none`,
+        "Cache-Control": "no-store",
+      },
+    });
+  }
   const isData =
     dest === "empty" || new URL(request.url).pathname.endsWith(".data");
   if (request.method === "GET" && !isData) {
@@ -264,14 +275,20 @@ function configure(options: {
       };
     },
 
-    /** `GET /auth/login?returnTo=…`: starts signing in at Auth0. */
+    /**
+     * `GET /auth/login?returnTo=…[&prompt=none]`: starts signing in at
+     * Auth0, silently with `prompt=none`.
+     */
     async login(request: Request) {
-      const returnTo = safeReturnTo(
-        new URL(request.url).searchParams.get("returnTo"),
-      );
+      const { searchParams } = new URL(request.url);
+      const returnTo = safeReturnTo(searchParams.get("returnTo"));
+      const silent = searchParams.get("prompt") === "none";
       const jar = newJar(request);
       const authorize = await auth0.startInteractiveLogin(
-        { appState: { returnTo } },
+        {
+          appState: { returnTo },
+          ...(silent && { authorizationParams: { prompt: "none" } }),
+        },
         jar,
       );
       return withCookies(

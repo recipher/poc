@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 import { expect, test } from "./test";
 
 import { urls } from "../playwright.config";
@@ -87,11 +89,23 @@ test.describe("an app at its own URL", () => {
   });
 });
 
+/**
+ * The page's requests, once it has signed in to the App at `url`: the App's
+ * own URL signs in at the top level, then shows the Bridge.
+ */
+async function signedInAt(page: Page, url: string) {
+  await page.goto(`${url}/`);
+  await expect(apps(bridged(page).core)).toBeVisible();
+  return page.request;
+}
+
 test.describe("framing", () => {
   test("an app may be framed only by the shell and its own bridge", async ({
-    request,
+    page,
   }) => {
+    const request = await signedInAt(page, urls.worker);
     const response = await request.get(`${urls.worker}/`, {
+      maxRedirects: 0,
       headers: { "Sec-Fetch-Dest": "iframe" },
     });
 
@@ -100,8 +114,10 @@ test.describe("framing", () => {
     );
   });
 
-  test("a missing page is restricted too", async ({ request }) => {
+  test("a missing page is restricted too", async ({ page }) => {
+    const request = await signedInAt(page, urls.worker);
     const response = await request.get(`${urls.worker}/nope`, {
+      maxRedirects: 0,
       headers: { "Sec-Fetch-Dest": "iframe" },
     });
 
