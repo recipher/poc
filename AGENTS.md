@@ -30,3 +30,17 @@ Run the e2e suite on demand with `npm run e2e` (first time: `npx playwright inst
 - TypeScript is pinned to `~6.0.3` because typescript-eslint supports only `<6.1.0`. Upgrade both together.
 - The root `tsconfig.json` covers only `sst.config.ts` and `infra/`, with `verbatimModuleSyntax` off because SST's platform source fails under it. It has no project references: packages typecheck with `noEmit`, which references can't point at.
 - Deploying (`npm run dev` runs `sst dev`, `npm run deploy` runs `sst deploy`) creates real AWS resources: leave it to the user.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues on `recipher/poc`, worked with the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels, each named for its role: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
