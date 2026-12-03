@@ -3,9 +3,11 @@ import { type RefObject, useEffect, useEffectEvent } from "react";
 import {
   isLocationMessage,
   isSignInRequired,
+  isSignOutRequired,
   type LocationMessage,
   reportRequest,
   type SignInRequired,
+  type SignOutRequired,
 } from "./message";
 
 /**
@@ -69,4 +71,17 @@ export function useSignInRequired(
   onSignInRequired: (message: SignInRequired) => void,
 ) {
   useFrameMessage(frame, origin, isAppSignInRequired, onSignInRequired);
+}
+
+/**
+ * For the shell: calls `onSignOutRequired` when the app in `frame` was signed
+ * in to a Session that was signed out, and asks for the sign-out to be
+ * finished at Auth0 (ADR 0005). Guarded like location messages.
+ */
+export function useSignOutRequired(
+  frame: RefObject<HTMLIFrameElement | null>,
+  origin: string,
+  onSignOutRequired: (message: SignOutRequired) => void,
+) {
+  useFrameMessage(frame, origin, isSignOutRequired, onSignOutRequired);
 }

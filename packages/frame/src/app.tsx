@@ -6,10 +6,15 @@ import { useReportLocation } from "./report";
 /** What an app's root loader returns: see `frameLoader` in `app.server`. */
 export interface FrameRootData {
   shellOrigin: string | undefined;
+  signOutUrl?: string;
+}
+
+function useFrameRootData() {
+  return useRouteLoaderData<FrameRootData>("root");
 }
 
 function useShellOrigin() {
-  return useRouteLoaderData<FrameRootData>("root")?.shellOrigin;
+  return useFrameRootData()?.shellOrigin;
 }
 
 /**
@@ -18,13 +23,13 @@ function useShellOrigin() {
  * without a shell.
  */
 export function BridgeFallback({ slug }: { slug: string }) {
-  const shellOrigin = useShellOrigin();
+  const { shellOrigin, signOutUrl } = useFrameRootData() ?? {};
   if (!shellOrigin) return null;
 
   return (
     <script
       dangerouslySetInnerHTML={{
-        __html: bridgeFallbackScript({ shellOrigin, slug }),
+        __html: bridgeFallbackScript({ shellOrigin, slug, signOutUrl }),
       }}
     />
   );

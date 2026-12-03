@@ -9,12 +9,16 @@ function Report() {
   return null;
 }
 
-function renderInRoot(element: React.ReactNode, shellOrigin?: string) {
+function renderInRoot(
+  element: React.ReactNode,
+  shellOrigin?: string,
+  signOutUrl?: string,
+) {
   const Stub = createRoutesStub([
     {
       id: "root",
       path: "/",
-      loader: () => ({ shellOrigin }),
+      loader: () => ({ shellOrigin, signOutUrl }),
       HydrateFallback: () => null,
       Component: () => element,
     },
@@ -32,6 +36,21 @@ describe("BridgeFallback", () => {
     await waitFor(() =>
       expect(container.querySelector("script")?.textContent).toContain(
         '"shellOrigin":"https://shell.example"',
+      ),
+    );
+  });
+
+  it("tells the bridge where to finish a sign-out", async () => {
+    const signOutUrl = "https://auth.example/oidc/logout?client_id=shell";
+    const { container } = renderInRoot(
+      <BridgeFallback slug="worker" />,
+      "https://shell.example",
+      signOutUrl,
+    );
+
+    await waitFor(() =>
+      expect(container.querySelector("script")?.textContent).toContain(
+        `"signOutUrl":${JSON.stringify(signOutUrl)}`,
       ),
     );
   });

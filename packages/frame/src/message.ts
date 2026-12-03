@@ -85,6 +85,29 @@ export function isSignInRequired(data: unknown): data is SignInRequired {
   );
 }
 
+/** The `type` of a {@link SignOutRequired}. */
+export const signOutRequiredType = "poc:sign-out-required";
+
+/**
+ * What a framed sign-in callback sends its parent when Auth0 signed it in to
+ * a Session that was signed out (an abandoned sign-out, ADR 0005), so the top
+ * window finishes the sign-out at Auth0. A Bridged Shell passes it up to its
+ * Bridge.
+ */
+export interface SignOutRequired {
+  type: typeof signOutRequiredType;
+}
+
+export const signOutRequired: SignOutRequired = { type: signOutRequiredType };
+
+export function isSignOutRequired(data: unknown): data is SignOutRequired {
+  return (
+    typeof data === "object" &&
+    data !== null &&
+    (data as Record<string, unknown>).type === signOutRequiredType
+  );
+}
+
 /**
  * What the shell sends its framed app once it's listening, so it hears the
  * app's location even if the app first reported it before then.

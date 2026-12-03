@@ -5,6 +5,15 @@ import { bridgeDocument } from "./bridge";
 import { frameAncestors } from "./csp";
 import { shellOrigin } from "./shell-origin.server";
 
+/** What the bridge needs from the app besides its slug. */
+export interface FrameOptions {
+  /**
+   * Auth0's sign-out for the shell's client, where the bridge sends its
+   * window to finish an abandoned sign-out (ADR 0005).
+   */
+  signOutUrl?: string;
+}
+
 /**
  * For an app's root route, so the app lives inside the shell at the shell's
  * URL and its own:
@@ -22,6 +31,7 @@ import { shellOrigin } from "./shell-origin.server";
  */
 export function frameMiddleware(
   slug: string,
+  { signOutUrl }: FrameOptions = {},
   env?: Record<string, string | undefined>,
 ): MiddlewareFunction<Response> {
   return async ({ request }, next) => {
@@ -42,7 +52,8 @@ export function frameMiddleware(
       // A top-level return to sign-in's callback isn't a page to bridge.
       !new URL(request.url).pathname.startsWith("/auth/")
     ) {
-      return new Response(bridgeDocument({ shellOrigin: origin, slug }), {
+      const bridge = bridgeDocument({ shellOrigin: origin, slug, signOutUrl });
+      return new Response(bridge, {
         headers: {
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "no-store",
@@ -66,8 +77,12 @@ export function frameMiddleware(
 
 /**
  * An app's root loader: `export const loader = frameLoader;`. Gives
- * {@link BridgeFallback} and {@link useShellReport} the shell's origin.
+ * {@link BridgeFallback} and {@link useShellReport} the shell's origin, and
+ * the bridge fallback where to finish a sign-out.
  */
-export function frameLoader(): FrameRootData {
-  return { shellOrigin: shellOrigin() };
+export function frameLoader({ signOutUrl }: FrameOptions = {}): FrameRootData {
+  return {
+    shellOrigin: shellOrigin(),
+    ...(signOutUrl !== undefined && { signOutUrl }),
+  };
 }
