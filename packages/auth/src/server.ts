@@ -12,6 +12,7 @@ import {
 
 import { type CookieJar, cookieHandler, readCookies } from "./cookies";
 import { sessionCookieSeconds } from "./lifetimes";
+import { dynamoSignOutRecord, type SignOutRecord } from "./sign-out-record";
 
 /** What a package's root passes in. The library never reads links itself. */
 export type AuthOptions = {
@@ -27,8 +28,17 @@ export type AuthOptions = {
   client:
     | { clientId: string; clientSecret: string; cookieSecret: string }
     | undefined;
+  /** `Resource.SignOutRecord`, when linked. */
+  signOutRecord: { name: string } | undefined;
+  /**
+   * Whether this package signs out, with `POST /auth/logout`: the Shell
+   * only (ADR 0005).
+   */
+  ownsSignOut?: boolean;
   /** Stands in for Auth0 in unit tests. */
   customFetch?: typeof fetch;
+  /** Stands in for the sign-out record's table in unit tests. */
+  record?: SignOutRecord;
 };
 
 /** The signed-in User, from this package's own ID token. */
@@ -61,6 +71,16 @@ function htmlPage(title: string, body: string, status: number) {
         "Cache-Control": "no-store",
       },
     },
+  );
+}
+
+/** The sign-out record couldn't be read or written: fail closed. */
+function recordUnavailable(error: unknown) {
+  console.error("The sign-out record is unavailable", error);
+  return htmlPage(
+    "Sign-in is unavailable",
+    "We couldn't check your sign-in just now. Try again in a moment.",
+    503,
   );
 }
 
@@ -160,10 +180,13 @@ function newJar(request: Request): CookieJar {
  * middleware that requires it on every page, and the `/auth/*` handler.
  */
 export function createAuth(options: AuthOptions) {
-  const { url, auth0, client } = options;
+  const { url, auth0, client, signOutRecord } = options;
+  const record =
+    options.record ??
+    (signOutRecord ? dynamoSignOutRecord(signOutRecord) : undefined);
   const signIn =
-    url && auth0 && client
-      ? configure({ ...options, url, auth0, client })
+    url && auth0 && client && record
+      ? configure({ ...options, url, auth0, client, record })
       : undefined;
 
   /**
@@ -177,8 +200,16 @@ export function createAuth(options: AuthOptions) {
     if (!signIn) return notConfigured();
     if (new URL(request.url).pathname.startsWith("/auth/")) return next();
 
-    const user = await signIn.user(newJar(request));
-    if (!user) return requireSignIn(request, url);
+    const jar = newJar(request);
+    let user: User | undefined;
+    try {
+      user = await signIn.user(jar);
+    } catch (error) {
+      if (error instanceof RecordError) return recordUnavailable(error.cause);
+      throw error;
+    }
+    // An ended Session's cookie is cleared on the way.
+    if (!user) return withCookies(requireSignIn(request, url), jar);
 
     context.set(userContext, user);
     return next();
@@ -195,6 +226,13 @@ export function createAuth(options: AuthOptions) {
     if (request.method === "GET" && pathname === "/auth/callback") {
       return signIn.callback(request);
     }
+    if (
+      options.ownsSignOut &&
+      request.method === "POST" &&
+      pathname === "/auth/logout"
+    ) {
+      return signIn.logout(request);
+    }
     return new Response("Not found", { status: 404 });
   }
 
@@ -205,10 +243,12 @@ function configure(options: {
   name: string;
   url: string;
   returnToOrigins?: string[];
-  auth0: { domain: string };
+  auth0: { domain: string; shellClientId: string };
   client: { clientId: string; clientSecret: string; cookieSecret: string };
+  record: SignOutRecord;
   customFetch?: typeof fetch;
 }) {
+  const { record } = options;
   const own = new URL(options.url);
   const allowedOrigins = new Set([
     own.origin,
@@ -258,16 +298,42 @@ function configure(options: {
     return new URL("/", own).href;
   }
 
+  /** This request's Session, if its cookie has one. */
+  async function session(jar: CookieJar) {
+    return stateStore.get(sessionCookie, jar).catch((error) => {
+      // Past its hour: the cookie's own expiry, checked on decryption.
+      if (error?.code === "ERR_JWT_EXPIRED") return undefined;
+      throw error;
+    });
+  }
+
+  /** Auth0's `sid` for a Session, the same in every package's ID token. */
+  function sidOf(state: Awaited<ReturnType<typeof session>>) {
+    const sid = state?.internal?.sid ?? state?.user?.sid;
+    return typeof sid === "string" && sid ? sid : undefined;
+  }
+
   return {
-    /** The User from this request's Session cookie, if it has one. */
+    /**
+     * The User from this request's Session cookie, if it has one and it
+     * hasn't been signed out. A signed-out Session's cookie is cleared
+     * through `jar`. Throws a {@link RecordError} if the sign-out record
+     * can't be read.
+     */
     async user(jar: CookieJar): Promise<User | undefined> {
-      const state = await stateStore.get(sessionCookie, jar).catch((error) => {
-        // Past its hour: the cookie's own expiry, checked on decryption.
-        if (error?.code === "ERR_JWT_EXPIRED") return undefined;
-        throw error;
-      });
+      const state = await session(jar);
       const claims = state?.user;
       if (!claims) return undefined;
+      const sid = sidOf(state);
+      const ended = sid
+        ? await record.hasEnded(sid).catch((error) => {
+            throw new RecordError(error);
+          })
+        : false;
+      if (ended) {
+        await stateStore.delete(sessionCookie, jar);
+        return undefined;
+      }
       return {
         id: claims.sub,
         name: String(claims.name ?? claims.email ?? claims.sub),
@@ -295,6 +361,40 @@ function configure(options: {
         new Response(null, {
           status: 302,
           headers: { Location: authorize.href, "Cache-Control": "no-store" },
+        }),
+        jar,
+      );
+    },
+
+    /**
+     * `POST /auth/logout`, the Shell's only: records the Session as ended,
+     * so every package treats it as signed out, clears this package's
+     * cookie, and signs out at Auth0, which comes back to the Shell's `/`.
+     */
+    async logout(request: Request) {
+      const jar = newJar(request);
+      const sid = sidOf(await session(jar).catch(() => undefined));
+      if (sid) {
+        try {
+          // Before anything else: leaving for Auth0 without it would leave
+          // every other package signed in.
+          await record.end(sid);
+        } catch (error) {
+          return recordUnavailable(error);
+        }
+      }
+      await stateStore.delete(sessionCookie, jar);
+
+      const logout = new URL(`https://${options.auth0.domain}/oidc/logout`);
+      logout.searchParams.set("client_id", options.auth0.shellClientId);
+      logout.searchParams.set(
+        "post_logout_redirect_uri",
+        new URL("/", own).href,
+      );
+      return withCookies(
+        new Response(null, {
+          status: 302,
+          headers: { Location: logout.href, "Cache-Control": "no-store" },
         }),
         jar,
       );
@@ -336,4 +436,11 @@ function configure(options: {
       );
     },
   };
+}
+
+/** The sign-out record couldn't be read. */
+class RecordError extends Error {
+  constructor(cause: unknown) {
+    super("The sign-out record couldn't be read", { cause });
+  }
 }

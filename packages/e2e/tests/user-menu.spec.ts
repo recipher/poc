@@ -1,23 +1,10 @@
-import type { Locator } from "@playwright/test";
-
 import { urls } from "../playwright.config";
-import { bridged } from "./frames";
+import { bridged, open } from "./frames";
 import { expect, test, user } from "./test";
 
 const alice = user("alice");
 const large = { width: 1280, height: 800 };
 const small = { width: 390, height: 844 };
-
-/**
- * Clicks `trigger` until `surface` shows: a click that lands before the
- * page hydrates does nothing.
- */
-async function open(trigger: Locator, surface: Locator) {
-  await expect(async () => {
-    await trigger.click();
-    await expect(surface).toBeVisible({ timeout: 1000 });
-  }).toPass();
-}
 
 test.describe("the User menu", () => {
   test("shows the User's name, and their email in its menu, on a large screen", async ({

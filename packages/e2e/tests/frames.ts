@@ -1,4 +1,9 @@
-import type { FrameLocator, Page } from "@playwright/test";
+import {
+  expect,
+  type FrameLocator,
+  type Locator,
+  type Page,
+} from "@playwright/test";
 
 /** The shell's sidebar, wherever the shell is. */
 export function apps(core: Page | FrameLocator) {
@@ -27,4 +32,15 @@ export function frameUrl(page: Page, origin: string) {
     .map((frame) => frame.url())
     .filter((url) => url.startsWith(origin))
     .at(-1);
+}
+
+/**
+ * Clicks `trigger` until `surface` shows: a click that lands before the
+ * page hydrates does nothing.
+ */
+export async function open(trigger: Locator, surface: Locator) {
+  await expect(async () => {
+    await trigger.click();
+    await expect(surface).toBeVisible({ timeout: 1000 });
+  }).toPass();
 }
