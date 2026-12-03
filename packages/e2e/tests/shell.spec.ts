@@ -1,8 +1,8 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 import { urls } from "../playwright.config";
 import { appIn, apps, frameUrl } from "./frames";
-import { alice } from "./fixtures";
+import { aliceChen } from "./workers";
 
 test.describe("an app at the shell's URL", () => {
   test("shows inside the shell's layout", async ({ page }) => {
@@ -18,36 +18,44 @@ test.describe("an app at the shell's URL", () => {
     page,
   }) => {
     await page.goto(`${urls.shell}/worker`);
-    await appIn(page).getByRole("link", { name: alice.name }).click();
+    await appIn(page).getByRole("link", { name: aliceChen.name }).click();
 
-    await expect(page).toHaveURL(`${urls.shell}/worker/workers/${alice.id}`);
-    await expect(page).toHaveTitle(alice.name);
+    await expect(page).toHaveURL(
+      `${urls.shell}/worker/workers/${aliceChen.id}`,
+    );
+    await expect(page).toHaveTitle(aliceChen.name);
   });
 
   test("goes back and forward through the app's pages", async ({ page }) => {
     await page.goto(`${urls.shell}/worker`);
     const app = appIn(page);
-    await app.getByRole("link", { name: alice.name }).click();
-    await expect(page).toHaveURL(`${urls.shell}/worker/workers/${alice.id}`);
+    await app.getByRole("link", { name: aliceChen.name }).click();
+    await expect(page).toHaveURL(
+      `${urls.shell}/worker/workers/${aliceChen.id}`,
+    );
 
     await page.goBack();
     await expect(page).toHaveURL(`${urls.shell}/worker`);
     await expect(app.getByRole("heading", { name: "Workers" })).toBeVisible();
 
     await page.goForward();
-    await expect(page).toHaveURL(`${urls.shell}/worker/workers/${alice.id}`);
-    await expect(app.getByRole("heading", { name: alice.name })).toBeVisible();
+    await expect(page).toHaveURL(
+      `${urls.shell}/worker/workers/${aliceChen.id}`,
+    );
+    await expect(
+      app.getByRole("heading", { name: aliceChen.name }),
+    ).toBeVisible();
   });
 
   test("opens deep links, hash included", async ({ page }) => {
-    await page.goto(`${urls.shell}/worker/workers/${alice.id}#notes`);
+    await page.goto(`${urls.shell}/worker/workers/${aliceChen.id}#notes`);
 
     await expect(
-      appIn(page).getByRole("heading", { name: alice.name }),
+      appIn(page).getByRole("heading", { name: aliceChen.name }),
     ).toBeVisible();
     await expect
       .poll(() => frameUrl(page, urls.worker))
-      .toBe(`${urls.worker}/workers/${alice.id}#notes`);
+      .toBe(`${urls.worker}/workers/${aliceChen.id}#notes`);
   });
 
   test("follows a search without a history entry per keystroke", async ({
@@ -65,7 +73,7 @@ test.describe("an app at the shell's URL", () => {
 
     await expect(page).toHaveURL(`${urls.shell}/worker?q=plumb`);
     await expect(app.getByRole("link", { name: "Hamza Ali" })).toBeVisible();
-    await expect(app.getByRole("link", { name: alice.name })).toBeHidden();
+    await expect(app.getByRole("link", { name: aliceChen.name })).toBeHidden();
 
     await page.goBack();
     await expect(page).toHaveURL(`${urls.shell}/account`);
