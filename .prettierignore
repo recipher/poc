@@ -1,0 +1,9 @@
+node_modules
+build
+.sst
+.react-router
+.agents
+.claude
+package-lock.json
+skills-lock.json
+sst-env.d.ts

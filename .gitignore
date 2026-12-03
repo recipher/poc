@@ -1,0 +1,15 @@
+# dependencies
+node_modules/
+
+# sst
+.sst
+
+# react router
+.react-router/
+build/
+
+# misc
+.DS_Store
+.env
+.env.*
+*.log

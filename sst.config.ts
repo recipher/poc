@@ -1,0 +1,28 @@
+/// <reference path="./.sst/platform/config.d.ts" />
+
+export default $config({
+  app(input) {
+    return {
+      name: "poc",
+      removal: input?.stage === "production" ? "retain" : "remove",
+      protect: ["production"].includes(input?.stage),
+      home: "aws",
+      providers: {
+        aws: {
+          region: "eu-west-2",
+        },
+      },
+    };
+  },
+  async run() {
+    const { core } = await import("./infra/core");
+    const { worker } = await import("./infra/worker");
+    const { account } = await import("./infra/account");
+
+    return {
+      core: core.url,
+      worker: worker.url,
+      account: account.url,
+    };
+  },
+});
