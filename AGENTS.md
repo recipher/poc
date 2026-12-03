@@ -1,13 +1,13 @@
 # poc
 
-SST v4 monorepo on AWS (`eu-west-2`): three React Router SSR apps sharing one shadcn/ui package. npm workspaces, Node 24.
+SST v4 monorepo on AWS (`eu-west-2`): four React Router SSR apps (Core, the shell, and three sub-apps it frames), plus shared packages for UI and framing and a Playwright suite. npm workspaces, Node 24.
 
 ## Layout
 
 - `packages/core`, `packages/home`, `packages/worker`, `packages/account`: React Router framework apps, each deployed by `sst.aws.React` from its own file in `infra/`, which `sst.config.ts` imports.
 - Each app is served at the root of its own origin. Core is the shell: `/<app>/*` frames that sub-app's origin in an iframe, using the registry in `packages/core/app/lib/apps.ts`. On the `qa` stage the apps get `poc-<name>.qa.testglobal.net` (core is `poc-platform`), from `infra/domain.ts`; other stages use their CloudFront URLs. In dev, ports are fixed (core 5173, home 5174, worker 5175, account 5176) to match each app's `dev.url`.
-- `packages/frame` (`@poc/frame`): how the shell and its framed apps talk. Each app's root reports its location to core (`report`), which mirrors it in its own URL and title (`receive`). Every app also has a URL of its own: loaded at the top level (`Sec-Fetch-Dest: document`), its root middleware (`app.server`) answers with a **bridge** page that frames core at `/<app>/...?_shell=bridge`, and core relays the app's location up to the bridge's address bar. A bridged core links to other apps' own URLs with `target="_top"` (`shell`). Each app can be framed only by core and its own bridge, and core only by the apps (CSP `frame-ancestors`). Apps learn core's origin from `PLATFORM_URL`, which `infra/domain.ts` works out up front because core links the apps and they can't link it back; stages without a domain don't set it. TypeScript source like `@poc/ui`.
-- `packages/e2e` (`@poc/e2e`): Playwright suite for the framing across all four apps. It has no `test` script, so `npm test` skips it.
+- `packages/frame` (`@poc/frame`): how the shell and its framed apps talk. Each app's root reports its location to core (`report`), which mirrors it in its own URL and title (`receive`). Every app also has a URL of its own: loaded at the top level (`Sec-Fetch-Dest: document`), its root middleware (`app.server`) answers with a **bridge** page that frames core at `/<app>/...?_shell=bridge`, and core relays the app's location up to the bridge's address bar. A bridged core links to other apps' own URLs with `target="_top"` (`shell`). Each app can be framed only by core and its own bridge, and core only by the apps (CSP `frame-ancestors`). Apps learn core's origin from `PLATFORM_URL`, which `infra/domain.ts` works out up front because core links the apps and they can't link it back; stages without a domain don't set it. Each sub-app has a catch-all `*` route that throws a 404, so the middleware and root loader run for every path. TypeScript source like `@poc/ui`.
+- `packages/e2e` (`@poc/e2e`): Playwright suite for the framing across all four apps, as `tests/*.spec.ts`. It has no `test` script, so `npm test` skips it.
 - `packages/ui` (`@poc/ui`): shared shadcn/ui components, `cn`, and the Tailwind v4 theme in `src/styles/globals.css`. Shipped as TypeScript source: apps compile it through Vite, so it has no build step.
 
 ## Checks

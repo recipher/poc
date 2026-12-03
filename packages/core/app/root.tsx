@@ -16,7 +16,7 @@ import { AppLayout } from "./components/app-layout";
 import { appUrls } from "./lib/apps.server";
 import { readSidebarOpen } from "./lib/sidebar-state";
 
-// Only the apps' bridges may frame Core.
+// Only Core itself and the apps' bridges may frame Core.
 export const middleware: Route.MiddlewareFunction[] = [
   async (_, next) => {
     const response = await next();

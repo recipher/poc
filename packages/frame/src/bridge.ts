@@ -81,8 +81,9 @@ export function bridgeDocument(options: BridgeOptions): string {
 /**
  * For the app's `<head>`, straight after its meta tags: the fallback for when
  * the server couldn't tell the load was top-level, because the browser sent no
- * `Sec-Fetch-Dest` or the path matched no route (so no middleware ran). Stops
- * the app loading and becomes the bridge instead.
+ * `Sec-Fetch-Dest`. Stops the app loading and becomes the bridge instead.
+ * Each app needs a catch-all route so that its middleware and root loader, and
+ * so this script, also run for paths it has no page for.
  */
 export function bridgeFallbackScript(options: BridgeOptions): string {
   return `if (window.top === window.self) { window.stop(); ${bridgeCall(options)} }`;

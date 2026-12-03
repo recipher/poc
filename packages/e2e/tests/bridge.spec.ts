@@ -39,6 +39,15 @@ test.describe("an app at its own URL", () => {
       .toBe(`${urls.worker}/jobs/42#notes`);
   });
 
+  test("shows a missing page inside Core's layout too", async ({ page }) => {
+    await page.goto(`${urls.worker}/nope`);
+    const { core, app } = bridged(page);
+
+    await expect(apps(core)).toBeVisible();
+    await expect(app.getByRole("heading", { name: "404" })).toBeVisible();
+    await expect(page).toHaveURL(`${urls.worker}/nope`);
+  });
+
   test("leaves for another app's own URL from the sidebar", async ({
     page,
   }) => {
@@ -62,6 +71,17 @@ test.describe("framing", () => {
       headers: { "Sec-Fetch-Dest": "iframe" },
     });
 
+    expect(response.headers()["content-security-policy"]).toBe(
+      `frame-ancestors 'self' ${urls.platform}`,
+    );
+  });
+
+  test("a missing page is restricted too", async ({ request }) => {
+    const response = await request.get(`${urls.worker}/nope`, {
+      headers: { "Sec-Fetch-Dest": "iframe" },
+    });
+
+    expect(response.status()).toBe(404);
     expect(response.headers()["content-security-policy"]).toBe(
       `frame-ancestors 'self' ${urls.platform}`,
     );

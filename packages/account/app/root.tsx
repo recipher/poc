@@ -61,6 +61,9 @@ export default function App({ loaderData }: Route.ComponentProps) {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  // The root loader has usually still run, e.g. for a 404, so the shell can
+  // still follow the app here.
+  useReportLocation(useRouteLoaderData<typeof loader>("root")?.platformOrigin);
   let message = "Oops!";
   let details = "An unexpected error occurred.";
   let stack: string | undefined;
