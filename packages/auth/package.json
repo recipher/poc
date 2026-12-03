@@ -12,7 +12,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@auth0/auth0-server-js": "^1.17.0"
+    "@auth0/auth0-server-js": "^1.17.0",
+    "@poc/frame": "*"
   },
   "peerDependencies": {
     "react-router": "^8.5.3"

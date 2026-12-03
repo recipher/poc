@@ -11,6 +11,7 @@ import { appUrls } from "./apps.server";
  */
 export const auth = createAuth({
   name: "shell",
+  role: "shell",
   url: process.env.SHELL_URL,
   returnToOrigins: Object.values(appUrls()),
   auth0: "Auth0" in Resource ? Resource.Auth0 : undefined,

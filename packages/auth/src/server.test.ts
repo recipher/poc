@@ -81,7 +81,9 @@ describe("the middleware, signed out", () => {
     expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
 
-  it("reloads the document for a data request, to sign in from the page", async () => {
+  // Reloaded, the page then signs in as a page load does: at the top level,
+  // or silently in a frame, where Auth0's own page can't be shown.
+  it("reloads the document at the page for a data request or a form", async () => {
     const data = `${shellUrl}/worker/jobs.data?q=plumb`;
     for (const [url, init] of [
       [data, { headers: { "Sec-Fetch-Dest": "empty" } }],
@@ -95,7 +97,7 @@ describe("the middleware, signed out", () => {
 
       expect(next).not.toHaveBeenCalled();
       expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe(signIn);
+      expect(response.headers.get("Location")).toBe("/worker/jobs?q=plumb");
       expect(response.headers.get("X-Remix-Reload-Document")).toBe("true");
     }
   });
@@ -308,6 +310,292 @@ describe("signing in", () => {
     expect(response.headers.get("Content-Type")).toMatch(/^text\/html/);
     expect(await response.text()).toMatch(/couldn't sign you in/i);
     expect(setCookies(response).has("poc_shell_session.0")).toBe(false);
+  });
+});
+
+const workerUrl = "https://worker.example";
+
+/** An App's options: the Worker, framed by the Shell. */
+const worker: Partial<AuthOptions> = {
+  name: "worker",
+  url: workerUrl,
+  returnToOrigins: [shellUrl],
+  client: {
+    clientId: "worker-client",
+    clientSecret: "worker-secret",
+    cookieSecret: "another-cookie-secret-that-is-long-enough",
+  },
+};
+
+/**
+ * Runs a page's inline scripts the way a browser would, in a window that's
+ * framed (by default) or the top window. Returns what they did.
+ */
+function runPage(html: string, { framed = true } = {}) {
+  const posted: { message: unknown; targetOrigin: string }[] = [];
+  const navigated: string[] = [];
+  const listeners: ((event: Partial<MessageEvent>) => void)[] = [];
+  const window: Record<string, unknown> = {
+    location: { replace: (url: string) => navigated.push(url) },
+    addEventListener: (type: string, listener: (typeof listeners)[number]) => {
+      if (type === "message") listeners.push(listener);
+    },
+  };
+  window.parent = framed
+    ? {
+        postMessage: (message: unknown, targetOrigin: string) =>
+          posted.push({ message, targetOrigin }),
+      }
+    : window;
+  for (const [, script] of html.matchAll(/<script>(.*?)<\/script>/gs)) {
+    new Function("window", script)(window);
+  }
+  /** A message to the page, from its parent unless `source` says otherwise. */
+  function receive(event: Partial<MessageEvent>) {
+    for (const listener of listeners) {
+      listener({ source: window.parent as MessageEventSource, ...event });
+    }
+  }
+  return { posted, navigated, receive };
+}
+
+describe("a silent sign-in Auth0 refuses", () => {
+  const page = `${workerUrl}/jobs/42?x=1`;
+
+  async function setUpWorker(options: Partial<AuthOptions> = {}) {
+    const { auth, auth0 } = await setUp({ ...worker, ...options });
+    const url = options.url ?? workerUrl;
+
+    /** A framed silent sign-in for `returnTo` that Auth0 answers with `error`. */
+    async function refused(returnTo: string, error: string, cookie = "") {
+      const login = await auth.handler(
+        new Request(
+          `${url}/auth/login?returnTo=${encodeURIComponent(returnTo)}&prompt=none`,
+        ),
+      );
+      const callback = auth0.refuse(login.headers.get("Location")!, error);
+      return auth.handler(
+        new Request(callback, {
+          headers: {
+            "Sec-Fetch-Dest": "iframe",
+            Cookie: [cookieHeader(setCookies(login)), cookie]
+              .filter(Boolean)
+              .join("; "),
+          },
+        }),
+      );
+    }
+
+    return { auth, auth0, refused };
+  }
+
+  it("asks the parent to sign the App in, back to where it was going", async () => {
+    const { refused } = await setUpWorker();
+
+    for (const error of [
+      "login_required",
+      "consent_required",
+      "interaction_required",
+    ]) {
+      const response = await refused(page, error);
+
+      expect(response.status, error).toBe(200);
+      expect(response.headers.get("Content-Type")).toMatch(/^text\/html/);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(runPage(await response.text()).posted, error).toEqual([
+        {
+          message: {
+            type: "poc:sign-in-required",
+            client: "app",
+            path: "/jobs/42",
+            search: "?x=1",
+          },
+          targetOrigin: shellUrl,
+        },
+      ]);
+    }
+  });
+
+  it("asks again when the parent says it has started listening", async () => {
+    const { refused } = await setUpWorker();
+    const run = runPage(await (await refused(page, "login_required")).text());
+
+    run.receive({
+      origin: "https://evil.example",
+      data: { type: "poc:report-location" },
+    });
+    run.receive({ origin: shellUrl, data: { type: "other" } });
+    run.receive({
+      origin: shellUrl,
+      source: null,
+      data: { type: "poc:report-location" },
+    });
+    expect(run.posted).toHaveLength(1);
+
+    run.receive({ origin: shellUrl, data: { type: "poc:report-location" } });
+    expect(run.posted).toHaveLength(2);
+    expect(run.posted[1]).toEqual(run.posted[0]);
+  });
+
+  it("signs in no one, and drops the sign-in it started", async () => {
+    const { refused } = await setUpWorker();
+
+    const cookies = setCookies(await refused(page, "login_required"));
+
+    expect([...cookies.keys()]).toEqual(["poc_worker_tx"]);
+    expect(cookies.get("poc_worker_tx")?.header).toMatch(/Max-Age=0/);
+  });
+
+  it("asks the Bridge to sign a Bridged Shell in as the Shell", async () => {
+    const { auth, auth0 } = await setUp({ role: "shell" });
+    const bridgedShell = `${shellUrl}/worker/jobs/42?_shell=bridge`;
+    const login = await auth.handler(
+      new Request(
+        `${shellUrl}/auth/login?returnTo=${encodeURIComponent(bridgedShell)}&prompt=none`,
+      ),
+    );
+    const response = await auth.handler(
+      new Request(
+        auth0.refuse(login.headers.get("Location")!, "login_required"),
+        {
+          headers: { Cookie: cookieHeader(setCookies(login)) },
+        },
+      ),
+    );
+
+    // The Bridge is on an App's origin: any the Shell may return to.
+    expect(runPage(await response.text()).posted).toEqual([
+      {
+        message: {
+          type: "poc:sign-in-required",
+          client: "shell",
+          path: "/worker/jobs/42",
+          search: "?_shell=bridge",
+        },
+        targetOrigin: "https://worker.example",
+      },
+    ]);
+  });
+
+  it("signs in at the top level itself when nothing frames it", async () => {
+    const { refused } = await setUpWorker();
+
+    const response = await refused(page, "login_required");
+
+    const { posted, navigated } = runPage(await response.text(), {
+      framed: false,
+    });
+    expect(posted).toEqual([]);
+    expect(navigated).toEqual([
+      `/auth/login?returnTo=${encodeURIComponent(page)}`,
+    ]);
+  });
+
+  describe("moments after a top-level sign-in", () => {
+    const shellPage = `${shellUrl}/worker/jobs/42?x=1`;
+
+    /** The App signs in at the top level, as the Shell sends it to. */
+    async function signInAtTopLevel(
+      auth0: Awaited<ReturnType<typeof fakeAuth0>>,
+      auth: ReturnType<typeof createAuth>,
+    ) {
+      const login = await auth.handler(
+        new Request(
+          `${workerUrl}/auth/login?returnTo=${encodeURIComponent(shellPage)}`,
+        ),
+      );
+      const callback = await auth.handler(
+        new Request(auth0.authorize(login.headers.get("Location")!, alice), {
+          headers: { Cookie: cookieHeader(setCookies(login)) },
+        }),
+      );
+      // Only what isn't the Session: the frame comes back without it.
+      const cookies = setCookies(callback);
+      for (const name of cookies.keys()) {
+        if (name.startsWith("poc_worker_session")) cookies.delete(name);
+      }
+      return cookieHeader(cookies);
+    }
+
+    it("offers a Sign in button for that same top-level sign-in, instead of asking again", async () => {
+      const { auth, auth0, refused } = await setUpWorker();
+      const cookie = await signInAtTopLevel(auth0, auth);
+
+      const response = await refused(page, "consent_required", cookie);
+
+      const html = await response.text();
+      expect(runPage(html).posted).toEqual([]);
+      const form = /<form ([^>]*)>(.*?)<\/form>/s.exec(html);
+      expect(form?.[1]).toContain('method="get"');
+      expect(form?.[1]).toContain('action="/auth/login"');
+      expect(form?.[1]).toContain('target="_top"');
+      expect(form?.[2]).toContain(
+        `name="returnTo" value="${shellPage.replaceAll("&", "&amp;")}"`,
+      );
+      expect(form?.[2]).toMatch(/<button[^>]*>Sign in<\/button>/);
+    });
+
+    it("asks the parent again once a minute has passed", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const { auth, auth0, refused } = await setUpWorker();
+        const cookie = await signInAtTopLevel(auth0, auth);
+        vi.advanceTimersByTime(61 * 1000);
+
+        const response = await refused(page, "consent_required", cookie);
+
+        expect(runPage(await response.text()).posted).toHaveLength(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  it("isn't guarded after a silent sign-in that worked", async () => {
+    const { auth, auth0, refused } = await setUpWorker();
+    const login = await auth.handler(
+      new Request(
+        `${workerUrl}/auth/login?returnTo=${encodeURIComponent(page)}&prompt=none`,
+      ),
+    );
+    const callback = await auth.handler(
+      new Request(auth0.authorize(login.headers.get("Location")!, alice), {
+        headers: { Cookie: cookieHeader(setCookies(login)) },
+      }),
+    );
+    const cookies = setCookies(callback);
+    for (const name of cookies.keys()) {
+      if (name.startsWith("poc_worker_session")) cookies.delete(name);
+    }
+
+    const response = await refused(
+      page,
+      "consent_required",
+      cookieHeader(cookies),
+    );
+
+    expect(runPage(await response.text()).posted).toHaveLength(1);
+  });
+
+  it("is an error for an interactive sign-in", async () => {
+    const { auth, auth0 } = await setUpWorker();
+    const login = await auth.handler(
+      new Request(
+        `${workerUrl}/auth/login?returnTo=${encodeURIComponent(page)}`,
+      ),
+    );
+
+    const response = await auth.handler(
+      new Request(
+        auth0.refuse(login.headers.get("Location")!, "login_required"),
+        {
+          headers: { Cookie: cookieHeader(setCookies(login)) },
+        },
+      ),
+    );
+
+    expect(response.status).toBe(500);
+    expect(await response.text()).toMatch(/couldn't sign you in/i);
   });
 });
 

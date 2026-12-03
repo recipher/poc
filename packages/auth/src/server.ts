@@ -10,8 +10,14 @@ import {
   type RouterContextProvider,
 } from "react-router";
 
+import {
+  reportRequest,
+  type SignInRequired,
+  signInRequired,
+} from "@poc/frame/message";
+
 import { type CookieJar, cookieHandler, readCookies } from "./cookies";
-import { sessionCookieSeconds } from "./lifetimes";
+import { loopGuardSeconds, sessionCookieSeconds } from "./lifetimes";
 
 /** What a package's root passes in. The library never reads links itself. */
 export type AuthOptions = {
@@ -19,6 +25,11 @@ export type AuthOptions = {
   name: string;
   /** The package's own URL. */
   url: string | undefined;
+  /**
+   * Whether this package is the Shell or an App (the default): whose
+   * sign-in a framed callback asks its parent for when silent sign-in fails.
+   */
+  role?: "shell" | "app";
   /** Origins besides its own that `returnTo` may point at. */
   returnToOrigins?: string[];
   /** `Resource.Auth0`, when linked. */
@@ -117,12 +128,14 @@ function signInPage(url: string) {
  *   the page.
  * - A framed page load (a framed App, or a Bridged Shell) signs in silently,
  *   since Auth0's page can't be framed. Its hops send no Location reports.
- * - A data request or form submission reloads the document at sign-in, so
- *   React Router leaves the page, coming back to the page it was going to.
- *   A form's input is lost.
+ * - A data request or form submission reloads the document at the page it
+ *   was going to, which then signs in as a page load does: at the top
+ *   level, or silently in a frame. Sending it straight to sign-in would put
+ *   Auth0's page in a framed App's frame, where it refuses to show. A form's
+ *   input is lost.
  *
  * `page` is React Router's URL for the request: a data request's URL without
- * its `.data` suffix.
+ * its `.data` suffix or `_routes`.
  */
 function requireSignIn(request: Request, page: URL) {
   const dest = request.headers.get("Sec-Fetch-Dest");
@@ -140,7 +153,7 @@ function requireSignIn(request: Request, page: URL) {
   if (request.method === "GET" && !isData) {
     return signInPage(page.href);
   }
-  return redirectDocument(signInPath(page.href));
+  return redirectDocument(page.pathname + page.search);
 }
 
 /** A response with the cookies the stores set along the way. */
@@ -201,9 +214,139 @@ export function createAuth(options: AuthOptions) {
   return { middleware, handler };
 }
 
+/** What `/auth/login` remembers through Auth0, for the callback. */
+type SignInState = { returnTo?: string; silent?: true };
+
+/** How Auth0 answers a silent sign-in it can't finish without the User. */
+const silentRefusals = new Set([
+  "login_required",
+  "consent_required",
+  "interaction_required",
+]);
+
+function isSilentRefusal(error: unknown) {
+  // `TokenByCodeError`, which `auth0-server-js` doesn't export.
+  const { code, cause } = (error ?? {}) as {
+    code?: unknown;
+    cause?: { error?: unknown };
+  };
+  return (
+    code === "token_by_code_error" &&
+    typeof cause?.error === "string" &&
+    silentRefusals.has(cause.error)
+  );
+}
+
+/**
+ * A framed callback's answer to a refused silent sign-in: asks the parent (the
+ * Shell, or a Bridge) to sign in at the top level instead (ADR 0004). It
+ * posts to each origin that may frame it; only the parent's gets it. It asks
+ * again when the parent says it has started listening, as an App's Location
+ * report does, in case the parent wasn't listening yet. At the top level,
+ * where nobody could, it signs in there itself.
+ */
+function signInRequiredPage(
+  client: SignInRequired["client"],
+  returnTo: string,
+  parentOrigins: string[],
+) {
+  const message = signInRequired(client, returnTo);
+  const topLevel = signInPath(returnTo);
+  const script = `(function (message, origins, topLevel, listening) {
+  if (window.parent === window) return window.location.replace(topLevel);
+  function ask() {
+    for (const origin of origins) window.parent.postMessage(message, origin);
+  }
+  window.addEventListener("message", function (event) {
+    if (event.source !== window.parent || !origins.includes(event.origin)) return;
+    if (event.data && event.data.type === listening) ask();
+  });
+  ask();
+})(${[message, parentOrigins, topLevel, reportRequest.type].map((arg) => JSON.stringify(arg)).join(", ")});`;
+  return new Response(
+    `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Signing in…</title></head>
+<body><script>${script.replaceAll("<", "\\u003c")}</script></body>
+</html>`,
+    {
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    },
+  );
+}
+
+/**
+ * The loop guard: remembers a top-level sign-in for a minute, in a cookie of
+ * its own, with where it came back to.
+ */
+function createLoopGuard(cookie: string, secure: boolean) {
+  return {
+    /** After a top-level sign-in that came back to `returnTo`. */
+    arm(returnTo: string, jar: CookieJar) {
+      const value = JSON.stringify({ at: Date.now(), returnTo });
+      cookieHandler.setCookie(
+        cookie,
+        encodeURIComponent(value),
+        {
+          path: "/",
+          maxAge: loopGuardSeconds,
+          httpOnly: true,
+          sameSite: "lax",
+          secure,
+        },
+        jar,
+      );
+    },
+
+    /** Where the last minute's top-level sign-in came back to, if any. */
+    armedFor(jar: CookieJar): string | undefined {
+      try {
+        const { at, returnTo } = JSON.parse(
+          decodeURIComponent(jar.cookies[cookie] ?? ""),
+        );
+        const recent =
+          typeof at === "number" && Date.now() - at < loopGuardSeconds * 1000;
+        return recent && typeof returnTo === "string" ? returnTo : undefined;
+      } catch {
+        return undefined;
+      }
+    },
+  };
+}
+
+/**
+ * The loop guard's answer to a refused silent sign-in: a button that runs
+ * the same top-level sign-in again, coming back to the same place.
+ */
+function signInButtonPage(returnTo: string) {
+  return new Response(
+    `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Sign in</title></head>
+<body>
+<p>This page couldn't sign you in on its own.</p>
+<form method="get" action="/auth/login" target="_top">
+<input type="hidden" name="returnTo" value="${escapeHtml(returnTo)}">
+<button type="submit">Sign in</button>
+</form>
+</body>
+</html>`,
+    {
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    },
+  );
+}
+
 function configure(options: {
   name: string;
   url: string;
+  role?: "shell" | "app";
   returnToOrigins?: string[];
   auth0: { domain: string };
   client: { clientId: string; clientSecret: string; cookieSecret: string };
@@ -215,7 +358,21 @@ function configure(options: {
     ...(options.returnToOrigins ?? []).map((origin) => new URL(origin).origin),
   ]);
   const sessionCookie = `poc_${options.name}_session`;
+  const transactionCookie = `poc_${options.name}_tx`;
   const { cookieSecret } = options.client;
+  // Who can frame this package's callback: the origins it may return to,
+  // besides its own.
+  const parentOrigins = [...allowedOrigins].filter(
+    (origin) => origin !== own.origin,
+  );
+  const loopGuard = createLoopGuard(
+    `poc_${options.name}_top_sign_in`,
+    own.protocol === "https:",
+  );
+  const transactionStore = new CookieTransactionStore(
+    { secret: cookieSecret },
+    cookieHandler,
+  );
 
   // A stateless, encrypted cookie, chunked by the library as
   // `poc_<name>_session.0`, `.1`, …
@@ -237,12 +394,9 @@ function configure(options: {
       scope,
       redirect_uri: new URL("/auth/callback", own).href,
     },
-    transactionIdentifier: `poc_${options.name}_tx`,
+    transactionIdentifier: transactionCookie,
     stateIdentifier: sessionCookie,
-    transactionStore: new CookieTransactionStore(
-      { secret: cookieSecret },
-      cookieHandler,
-    ),
+    transactionStore,
     stateStore,
     customFetch: options.customFetch,
   });
@@ -284,9 +438,10 @@ function configure(options: {
       const returnTo = safeReturnTo(searchParams.get("returnTo"));
       const silent = searchParams.get("prompt") === "none";
       const jar = newJar(request);
+      const appState: SignInState = { returnTo, ...(silent && { silent }) };
       const authorize = await auth0.startInteractiveLogin(
         {
-          appState: { returnTo },
+          appState,
           ...(silent && { authorizationParams: { prompt: "none" } }),
         },
         jar,
@@ -312,13 +467,35 @@ function configure(options: {
       const jar: CookieJar = { cookies, setCookies: [] };
       const { search } = new URL(request.url);
 
+      // How this sign-in started, read up front: Auth0's refusal leaves it
+      // unread.
+      const started = (await transactionStore
+        .get(transactionCookie, jar)
+        .catch(() => undefined)) as { appState?: SignInState } | undefined;
+
       let returnTo: string;
       try {
-        const { appState } = await auth0.completeInteractiveLogin<{
-          returnTo?: string;
-        }>(new URL(`/auth/callback${search}`, own), jar);
+        const { appState } = await auth0.completeInteractiveLogin<SignInState>(
+          new URL(`/auth/callback${search}`, own),
+          jar,
+        );
         returnTo = safeReturnTo(appState?.returnTo ?? null);
+        if (!appState?.silent) loopGuard.arm(returnTo, jar);
       } catch (error) {
+        if (started?.appState?.silent && isSilentRefusal(error)) {
+          await transactionStore.delete(transactionCookie, jar);
+          // Signed in at the top level moments ago, and still refused: asking
+          // again would loop, so let the User go round once more by hand.
+          const topLevel = loopGuard.armedFor(jar);
+          const response = topLevel
+            ? signInButtonPage(safeReturnTo(topLevel))
+            : signInRequiredPage(
+                options.role ?? "app",
+                safeReturnTo(started.appState.returnTo ?? null),
+                parentOrigins,
+              );
+          return withCookies(response, jar);
+        }
         console.error("Sign-in failed", error);
         return htmlPage(
           "Couldn't sign in",

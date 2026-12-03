@@ -1,4 +1,5 @@
-import { useFrameLocation } from "@poc/frame/receive";
+import { signInUrl } from "@poc/frame/message";
+import { useFrameLocation, useSignInRequired } from "@poc/frame/receive";
 import {
   isBridged,
   shellParam,
@@ -58,6 +59,21 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
     );
     if (message.title) document.title = message.title;
     if (bridged) window.parent.postMessage(message, origin);
+  });
+
+  useSignInRequired(frame, origin, (message) => {
+    // A bridged shell isn't the top window: its bridge signs the app in on
+    // the Own URL instead.
+    if (bridged) {
+      window.parent.postMessage(message, origin);
+      return;
+    }
+    // The whole window signs in as the app's own client (ADR 0004), and comes
+    // back to the Shell URL for where the app was going.
+    const shellUrl = shellPath(slug, { ...message, hash: "" });
+    window.location.assign(
+      signInUrl(origin, new URL(shellUrl, window.location.origin).href),
+    );
   });
 
   useEffect(() => {

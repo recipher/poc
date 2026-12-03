@@ -1,4 +1,4 @@
-import { locationType } from "./message";
+import { locationType, signInPath, signInRequiredType } from "./message";
 import { shellParam } from "./shell";
 
 export interface BridgeOptions {
@@ -11,6 +11,8 @@ export interface BridgeOptions {
 interface BridgeArgs extends BridgeOptions {
   param: string;
   messageType: string;
+  signInRequiredType: string;
+  signInPath: string;
 }
 
 /**
@@ -48,17 +50,55 @@ function bridge(args: BridgeArgs) {
 
   document.documentElement.replaceChildren(head, body);
 
+  /** A top-level sign-in at `origin`, coming back to an Own URL. */
+  function signIn(origin: string, path: string, search: string) {
+    const returnTo = window.location.origin + path + search;
+    window.location.assign(
+      origin + args.signInPath + "?returnTo=" + encodeURIComponent(returnTo),
+    );
+  }
+
   window.addEventListener("message", (event) => {
     if (event.origin !== args.shellOrigin) return;
     if (event.source !== frame.contentWindow) return;
     const message = event.data;
-    if (!message || message.type !== args.messageType) return;
-    history.replaceState(
-      null,
-      "",
-      message.path + message.search + message.hash,
-    );
-    if (message.title) document.title = message.title;
+    if (!message) return;
+
+    if (message.type === args.messageType) {
+      history.replaceState(
+        null,
+        "",
+        message.path + message.search + message.hash,
+      );
+      if (message.title) document.title = message.title;
+      return;
+    }
+
+    if (
+      message.type === args.signInRequiredType &&
+      typeof message.path === "string" &&
+      typeof message.search === "string"
+    ) {
+      // The app's silent sign-in failed, passed up by the bridged shell: sign
+      // in here, as the app, on its own origin.
+      if (message.client === "app") {
+        signIn("", message.path, message.search);
+      }
+      // The bridged shell's own failed: sign in as the shell, coming back to
+      // the Own URL for the shell's path.
+      if (message.client === "shell") {
+        const prefix = "/" + args.slug;
+        const rest = message.path.slice(prefix.length);
+        const path =
+          message.path.startsWith(prefix) && (!rest || rest[0] === "/")
+            ? rest || "/"
+            : "/";
+        const params = new URLSearchParams(message.search);
+        params.delete(args.param);
+        const search = params.toString();
+        signIn(args.shellOrigin, path, search ? "?" + search : "");
+      }
+    }
   });
 }
 
@@ -68,6 +108,8 @@ function bridgeCall(options: BridgeOptions) {
     slug: options.slug,
     param: shellParam,
     messageType: locationType,
+    signInRequiredType,
+    signInPath,
   };
   // Escapes `<` so nothing in the arguments can close the script element.
   const json = JSON.stringify(args).replace(/</g, "\\u003c");

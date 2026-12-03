@@ -87,5 +87,18 @@ export async function fakeAuth0(domain: string) {
       callback.searchParams.set("code", code);
       return callback.href;
     },
+    /**
+     * Auth0 won't sign the User in for an authorize URL, as it answers a
+     * silent sign-in it can't complete: returns the callback URL with `error`.
+     */
+    refuse(authorizeUrl: string, error: string) {
+      const url = new URL(authorizeUrl);
+      const callback = new URL(url.searchParams.get("redirect_uri")!);
+      callback.searchParams.set("error", error);
+      callback.searchParams.set("error_description", error);
+      const state = url.searchParams.get("state");
+      if (state) callback.searchParams.set("state", state);
+      return callback.href;
+    },
   };
 }

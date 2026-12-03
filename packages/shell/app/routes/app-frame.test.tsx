@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import AppFrame, { loader } from "./app-frame";
 
@@ -124,6 +124,56 @@ describe("AppFrame", () => {
       "/worker/jobs/42?x=1&_shell=bridge",
     );
     post.mockRestore();
+  });
+
+  describe("when the app's silent sign-in fails", () => {
+    const request = {
+      type: "poc:sign-in-required",
+      client: "app",
+      path: "/jobs/42",
+      search: "?x=1",
+    };
+
+    function postRequest(frame: HTMLIFrameElement) {
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            origin: worker.origin,
+            source: frame.contentWindow,
+            data: request,
+          }),
+        );
+      });
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it("signs in at the top level as the app, back to the Shell URL", () => {
+      const { frame } = renderFrame();
+      const assign = vi.fn();
+      vi.stubGlobal("location", { origin: "https://poc.example", assign });
+      postRequest(frame);
+
+      expect(assign).toHaveBeenCalledWith(
+        `https://poc-worker.example/auth/login?returnTo=${encodeURIComponent(
+          "https://poc.example/worker/jobs/42?x=1",
+        )}`,
+      );
+    });
+
+    it("passes the request up unchanged to the bridge framing the shell", () => {
+      const post = vi.spyOn(window.parent, "postMessage");
+      const { frame } = renderFrame({ bridged: true });
+      const assign = vi.fn();
+      vi.stubGlobal("location", { origin: "https://poc.example", assign });
+      postRequest(frame);
+
+      expect(post).toHaveBeenCalledWith(request, worker.origin);
+      expect(assign).not.toHaveBeenCalled();
+    });
   });
 
   it("drops the marker from a top-level shell's address", () => {
