@@ -1,23 +1,43 @@
 import { defineConfig, devices } from "@playwright/test";
 
-/** Each app's dev server, on the ports `infra/` fixes for `sst dev`. */
-export const urls = {
-  shell: "http://localhost:5173",
-  home: "http://localhost:5174",
-  worker: "http://localhost:5175",
-  account: "http://localhost:5176",
-} as const;
+/**
+ * Each package's port for the suite: its own, 100 above the ports `infra/`
+ * fixes for `sst dev`, so the suite can run while `npm run dev` is up.
+ */
+const ports = { shell: 5273, home: 5274, worker: 5275, account: 5276 } as const;
+
+type Package = keyof typeof ports;
+
+/** Each package's URL in the suite. */
+export const urls = Object.fromEntries(
+  Object.entries(ports).map(([name, port]) => [
+    name,
+    `http://localhost:${port}`,
+  ]),
+) as Record<Package, string>;
 
 /** Stands in for `sst dev`'s link: `Resource.<Name>.url` reads this. */
 function resource(url: string) {
   return JSON.stringify({ url });
 }
 
-const apps = { home: "Home", worker: "Worker", account: "Account" } as const;
+const apps = ["home", "worker", "account"] as const;
+
+/** Starts a package's dev server on its port for the suite. */
+function server(name: Package, env: Record<string, string>) {
+  return {
+    command: `npx react-router dev --port ${ports[name]} --strictPort`,
+    cwd: `../${name}`,
+    url: urls[name],
+    // Only ever the suite's own servers, left up by an earlier run.
+    reuseExistingServer: true,
+    env,
+  };
+}
 
 /**
- * Runs against `npm run dev` if it's already up; otherwise starts the four
- * dev servers itself, wired as `sst dev` would, with no AWS involved.
+ * Starts the four dev servers on the suite's own ports, wired as `sst dev`
+ * would wire them, with no AWS involved.
  */
 export default defineConfig({
   testDir: "tests",
@@ -27,23 +47,11 @@ export default defineConfig({
   use: { trace: "retain-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
-    {
-      command: "npx react-router dev",
-      cwd: "../shell",
-      url: urls.shell,
-      reuseExistingServer: true,
-      env: {
-        SST_RESOURCE_Home: resource(urls.home),
-        SST_RESOURCE_Worker: resource(urls.worker),
-        SST_RESOURCE_Account: resource(urls.account),
-      },
-    },
-    ...Object.keys(apps).map((app) => ({
-      command: "npx react-router dev",
-      cwd: `../${app}`,
-      url: urls[app as keyof typeof apps],
-      reuseExistingServer: true,
-      env: { SHELL_URL: urls.shell },
-    })),
+    server("shell", {
+      SST_RESOURCE_Home: resource(urls.home),
+      SST_RESOURCE_Worker: resource(urls.worker),
+      SST_RESOURCE_Account: resource(urls.account),
+    }),
+    ...apps.map((app) => server(app, { SHELL_URL: urls.shell })),
   ],
 });

@@ -16,7 +16,7 @@ Use the terms in `GLOSSARY.md` (Shell, App, Bridge, Own URL, Shell URL, Location
 
 Run from the root before calling work done: `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check`. Each package also has its own `typecheck`, `lint` and `test` scripts; the root ones run the root files and then every workspace. The pre-commit hook runs lint-staged and `typecheck`.
 
-Run the e2e suite on demand with `npm run e2e` (first time: `npx playwright install chromium`). It reuses the dev servers if `npm run dev` is up; otherwise it starts all four itself, standing in for SST's links with `SST_RESOURCE_*` and `SHELL_URL`, so it needs no AWS.
+Run the e2e suite on demand with `npm run e2e` (first time: `npx playwright install chromium`). It starts its own four servers on ports 5273–5276 (shell, home, worker, account), so it runs alongside `npm run dev` without touching it, and reuses only its own servers if they're already up. It stands in for SST's links with `SST_RESOURCE_*` and `SHELL_URL` on those ports, so it needs no AWS.
 
 ## Conventions
 
