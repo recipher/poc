@@ -1,17 +1,24 @@
 import type { MiddlewareFunction } from "react-router";
 
 import type { FrameRootData } from "./app";
-import { bridgeDocument } from "./bridge";
+import { bridgeDocument, bridgeFallbackScript } from "./bridge";
 import { frameAncestors } from "./csp";
 import { shellOrigin } from "./shell-origin.server";
 
-/** What the bridge needs from the app besides its slug. */
+/**
+ * How an app is framed: the same for {@link frameMiddleware} and
+ * {@link frameLoader}, so its root can build it once and pass it to both.
+ */
 export interface FrameOptions {
+  /** The app's slug in the shell, e.g. `worker` for `/worker/*`. */
+  slug: string;
   /**
    * Auth0's sign-out for the shell's client, where the bridge sends its
-   * window to finish an abandoned sign-out (ADR 0005).
+   * window to finish an abandoned sign-out (ADR 0005): `auth.signOutUrl`.
    */
   signOutUrl?: string;
+  /** Stands in for `process.env` in unit tests. */
+  env?: Record<string, string | undefined>;
 }
 
 /**
@@ -29,11 +36,11 @@ export interface FrameOptions {
  * React Router runs root middleware only for paths some route matches, so the
  * app needs a catch-all route too.
  */
-export function frameMiddleware(
-  slug: string,
-  { signOutUrl }: FrameOptions = {},
-  env?: Record<string, string | undefined>,
-): MiddlewareFunction<Response> {
+export function frameMiddleware({
+  slug,
+  signOutUrl,
+  env,
+}: FrameOptions): MiddlewareFunction<Response> {
   return async ({ request }, next) => {
     const origin = shellOrigin(env);
 
@@ -76,13 +83,28 @@ export function frameMiddleware(
 }
 
 /**
- * An app's root loader: `export const loader = frameLoader;`. Gives
- * {@link BridgeFallback} and {@link useShellReport} the shell's origin, and
- * the bridge fallback where to finish a sign-out.
+ * For an app's root loader, spread into what it returns:
+ * `return { ...frameLoader(frame), … }`. Gives {@link useShellReport} the
+ * shell's origin, and {@link BridgeFallback} its script.
+ *
+ * The script is built here, on the server only, and the browser hydrates it
+ * from the loader's data. It embeds the bridge's source, which the server's
+ * and the browser's builds would otherwise each serialise their own way.
  */
-export function frameLoader({ signOutUrl }: FrameOptions = {}): FrameRootData {
+export function frameLoader({
+  slug,
+  signOutUrl,
+  env,
+}: FrameOptions): FrameRootData {
+  const origin = shellOrigin(env);
   return {
-    shellOrigin: shellOrigin(),
-    ...(signOutUrl !== undefined && { signOutUrl }),
+    shellOrigin: origin,
+    ...(origin && {
+      bridgeFallback: bridgeFallbackScript({
+        shellOrigin: origin,
+        slug,
+        signOutUrl,
+      }),
+    }),
   };
 }
