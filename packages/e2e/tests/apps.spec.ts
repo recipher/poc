@@ -26,6 +26,24 @@ for (const [slug, title] of [
         .toBe(`${urls[slug]}/#top`);
     });
 
+    test("hydrates in the shell without a mismatch", async ({ page }) => {
+      // React logs a mismatch, such as the bridge fallback's script rendering
+      // differently on the server and in the browser, as a console error.
+      const mismatches: string[] = [];
+      page.on("console", (message) => {
+        if (/hydrat/i.test(message.text())) mismatches.push(message.text());
+      });
+
+      await page.goto(`${urls.shell}/${slug}`);
+      await expect(
+        appIn(page).getByRole("heading", { name: title }),
+      ).toBeVisible();
+      // The app has hydrated once it has reported its location.
+      await expect(page).toHaveTitle(title);
+
+      expect(mismatches).toEqual([]);
+    });
+
     test("at its own URL, shows its title and keeps the hash", async ({
       page,
     }) => {

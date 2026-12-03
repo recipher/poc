@@ -17,8 +17,8 @@ import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
 import { auth } from "./lib/auth.server";
 
-/** This app's path in the shell: `/worker/*`. */
-const slug = "worker";
+/** How this app is framed: at `/worker/*` in the shell. */
+const frame = { slug: "worker", signOutUrl: auth.signOutUrl };
 
 export const middleware: Route.MiddlewareFunction[] = [
   // Every page requires sign-in, before anything else runs: at the top level
@@ -26,7 +26,7 @@ export const middleware: Route.MiddlewareFunction[] = [
   auth.middleware,
   // Loaded at the top level, the app shows itself inside the shell; framed,
   // it lets only the shell and its own bridge frame it.
-  frameMiddleware(slug, { signOutUrl: auth.signOutUrl }),
+  frameMiddleware(frame),
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -36,7 +36,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <BridgeFallback slug={slug} />
+        <BridgeFallback />
         <Meta />
         <Links />
       </head>
@@ -57,7 +57,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 export function loader({ context }: Route.LoaderArgs) {
   return {
-    ...frameLoader({ signOutUrl: auth.signOutUrl }),
+    ...frameLoader(frame),
     user: getUser(context).name,
   };
 }

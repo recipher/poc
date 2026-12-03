@@ -14,12 +14,18 @@ export async function fakeAuth0(domain: string) {
   const jwk = { ...(await exportJWK(publicKey)), kid: "key", alg: "RS256" };
   const codes = new Map<
     string,
-    { clientId: string; user: FakeUser; sid: string }
+    { clientId: string; user: FakeUser; sid: string | null }
   >();
   let nextCode = 0;
 
-  async function idToken(clientId: string, user: FakeUser, sid: string) {
-    return new SignJWT({ name: user.name, email: user.email, sid })
+  async function idToken(clientId: string, user: FakeUser, sid: string | null) {
+    // Auth0 always sends `sid`; `null` leaves it out, to test failing closed.
+    const claims = {
+      name: user.name,
+      email: user.email,
+      ...(sid !== null && { sid }),
+    };
+    return new SignJWT(claims)
       .setProtectedHeader({ alg: "RS256", kid: "key" })
       .setIssuer(issuer)
       .setAudience(clientId)
@@ -75,7 +81,11 @@ export async function fakeAuth0(domain: string) {
      * The User signs in on Auth0's page for an authorize URL: returns the
      * callback URL Auth0 sends them back to, with a code.
      */
-    authorize(authorizeUrl: string, user: FakeUser, sid = "sid-1") {
+    authorize(
+      authorizeUrl: string,
+      user: FakeUser,
+      sid: string | null = "sid-1",
+    ) {
       const url = new URL(authorizeUrl);
       const code = `code-${nextCode++}`;
       codes.set(code, {

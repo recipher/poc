@@ -12,13 +12,13 @@ function Report() {
 function renderInRoot(
   element: React.ReactNode,
   shellOrigin?: string,
-  signOutUrl?: string,
+  bridgeFallback?: string,
 ) {
   const Stub = createRoutesStub([
     {
       id: "root",
       path: "/",
-      loader: () => ({ shellOrigin, signOutUrl }),
+      loader: () => ({ shellOrigin, bridgeFallback }),
       HydrateFallback: () => null,
       Component: () => element,
     },
@@ -27,38 +27,23 @@ function renderInRoot(
 }
 
 describe("BridgeFallback", () => {
-  it("renders the fallback script with the shell's origin", async () => {
+  it("renders the root loader's fallback script as it is", async () => {
+    const script = 'if (window.top === window.self) { "the bridge"; }';
     const { container } = renderInRoot(
-      <BridgeFallback slug="worker" />,
+      <BridgeFallback />,
       "https://shell.example",
+      script,
     );
 
     await waitFor(() =>
-      expect(container.querySelector("script")?.textContent).toContain(
-        '"shellOrigin":"https://shell.example"',
-      ),
-    );
-  });
-
-  it("tells the bridge where to finish a sign-out", async () => {
-    const signOutUrl = "https://auth.example/oidc/logout?client_id=shell";
-    const { container } = renderInRoot(
-      <BridgeFallback slug="worker" />,
-      "https://shell.example",
-      signOutUrl,
-    );
-
-    await waitFor(() =>
-      expect(container.querySelector("script")?.textContent).toContain(
-        `"signOutUrl":${JSON.stringify(signOutUrl)}`,
-      ),
+      expect(container.querySelector("script")?.textContent).toBe(script),
     );
   });
 
   it("renders nothing without a shell", async () => {
     const { container } = renderInRoot(
       <>
-        <BridgeFallback slug="worker" />
+        <BridgeFallback />
         <p>ready</p>
       </>,
     );

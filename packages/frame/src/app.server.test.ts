@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { frameLoader, frameMiddleware } from "./app.server";
+import { bridgeFallbackScript } from "./bridge";
 
 const env = { SHELL_URL: "https://shell.example" };
 const signOutUrl = "https://auth.example/oidc/logout?client_id=shell";
@@ -15,7 +16,11 @@ async function run(
     method: init.method ?? "GET",
     headers: init.dest ? { "Sec-Fetch-Dest": init.dest } : {},
   });
-  const middleware = frameMiddleware("worker", { signOutUrl }, middlewareEnv);
+  const middleware = frameMiddleware({
+    slug: "worker",
+    signOutUrl,
+    env: middlewareEnv,
+  });
   const response = await middleware(
     { request } as Parameters<typeof middleware>[0],
     next,
@@ -83,22 +88,37 @@ describe("frameMiddleware", () => {
 });
 
 describe("frameLoader", () => {
-  it("gives the app the shell's origin", () => {
-    vi.stubEnv("SHELL_URL", "https://shell.example/some/path");
-
-    expect(frameLoader()).toEqual({
-      shellOrigin: "https://shell.example",
+  it("gives the app the shell's origin, and the bridge fallback's script", () => {
+    const data = frameLoader({
+      slug: "worker",
+      signOutUrl,
+      env: { SHELL_URL: "https://shell.example/some/path" },
     });
+
+    expect(data.shellOrigin).toBe("https://shell.example");
+    // Built here, on the server only, so the browser hydrates the very same
+    // string rather than serialising the bridge its own way.
+    expect(data.bridgeFallback).toBe(
+      bridgeFallbackScript({
+        shellOrigin: "https://shell.example",
+        slug: "worker",
+        signOutUrl,
+      }),
+    );
+  });
+
+  it("reads the shell's URL from the environment by default", () => {
+    vi.stubEnv("SHELL_URL", "https://shell.example");
+
+    expect(frameLoader({ slug: "worker" }).shellOrigin).toBe(
+      "https://shell.example",
+    );
     vi.unstubAllEnvs();
   });
 
-  it("gives the bridge fallback where to finish a sign-out", () => {
-    vi.stubEnv("SHELL_URL", "https://shell.example");
-
-    expect(frameLoader({ signOutUrl })).toEqual({
-      shellOrigin: "https://shell.example",
-      signOutUrl,
+  it("gives no fallback without a shell", () => {
+    expect(frameLoader({ slug: "worker", env: {} })).toEqual({
+      shellOrigin: undefined,
     });
-    vi.unstubAllEnvs();
   });
 });

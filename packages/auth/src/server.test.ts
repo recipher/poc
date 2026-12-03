@@ -1,14 +1,23 @@
+import { StatelessStateStore } from "@auth0/auth0-server-js";
 import { RouterContextProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
+import { type CookieJar, cookieHandler } from "./cookies";
 import { fakeAuth0 } from "./fake-auth0";
-import { type AuthOptions, createAuth, getUser } from "./server";
+import {
+  appAuth,
+  type AuthOptions,
+  createAuth,
+  getUser,
+  shellAuth,
+} from "./server";
 import type { SignOutRecord } from "./sign-out-record";
 
 const shellUrl = "https://shell.example";
 
 const configured: AuthOptions = {
   name: "shell",
+  role: { kind: "shell" },
   url: shellUrl,
   returnToOrigins: ["https://worker.example"],
   auth0: { domain: "auth.example", shellClientId: "shell-client" },
@@ -149,6 +158,35 @@ function cookieHeader(cookies: Map<string, { value: string }>) {
   return [...cookies].map(([name, { value }]) => `${name}=${value}`).join("; ");
 }
 
+/**
+ * The Shell's Session cookie for Alice with no `sid`, which Auth0 never
+ * issues (the callback refuses one) but a cookie could still hold.
+ */
+async function sessionWithoutSid() {
+  const jar: CookieJar = { cookies: {}, setCookies: [] };
+  const store = new StatelessStateStore<CookieJar>(
+    {
+      secret: configured.client!.cookieSecret,
+      rolling: false,
+      absoluteDuration: 3600,
+    },
+    cookieHandler,
+  );
+  await store.set(
+    "poc_shell_session",
+    {
+      user: alice,
+      idToken: undefined,
+      refreshToken: undefined,
+      tokenSets: [],
+      internal: { sid: "", createdAt: Math.floor(Date.now() / 1000) },
+    },
+    false,
+    jar,
+  );
+  return jar.setCookies.map((header) => header.split(";")[0]).join("; ");
+}
+
 async function setUp(options: Partial<AuthOptions> = {}) {
   const auth0 = await fakeAuth0("auth.example");
   const settings = {
@@ -173,7 +211,7 @@ async function setUp(options: Partial<AuthOptions> = {}) {
   async function signIn(
     returnTo: string,
     user = alice,
-    sid = "sid-1",
+    sid: string | null = "sid-1",
     { silent = false } = {},
   ) {
     const login = await startSignIn(returnTo, { silent });
@@ -321,6 +359,17 @@ describe("signing in", () => {
     }
   });
 
+  // The middleware would clear it and sign in again, round and round.
+  it("refuses a Session without a sid, setting no cookie", async () => {
+    const { signIn } = await setUp();
+
+    const callback = await signIn("/", alice, null);
+
+    expect(callback.status).toBe(500);
+    expect(await callback.text()).toMatch(/couldn't sign you in/i);
+    expect(setCookies(callback).has("poc_shell_session.0")).toBe(false);
+  });
+
   it("shows an error page when Auth0 won't sign in", async () => {
     const { auth, startSignIn } = await setUp();
     const login = await startSignIn("/");
@@ -343,6 +392,7 @@ const workerUrl = "https://worker.example";
 /** An App's options: the Worker, framed by the Shell. */
 const worker: Partial<AuthOptions> = {
   name: "worker",
+  role: { kind: "app", shellUrl },
   url: workerUrl,
   returnToOrigins: [shellUrl],
   client: {
@@ -472,7 +522,7 @@ describe("a silent sign-in Auth0 refuses", () => {
   });
 
   it("asks the Bridge to sign a Bridged Shell in as the Shell", async () => {
-    const { auth, auth0 } = await setUp({ role: "shell" });
+    const { auth, auth0 } = await setUp();
     const bridgedShell = `${shellUrl}/worker/jobs/42?_shell=bridge`;
     const login = await auth.handler(
       new Request(
@@ -661,6 +711,25 @@ describe("an ended Session", () => {
     expect(next).toHaveBeenCalled();
   });
 
+  // Without `sid` the record can't say whether the Session was signed out.
+  it("includes a Session without a sid, which is cleared and treated as signed out", async () => {
+    const record = inMemoryRecord();
+    const cookie = await sessionWithoutSid();
+
+    const { next, response } = await runMiddleware(
+      { ...configured, record },
+      new Request(`${shellUrl}/worker`, {
+        headers: { "Sec-Fetch-Dest": "iframe", Cookie: cookie },
+      }),
+    );
+
+    expect(next).not.toHaveBeenCalled();
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toMatch(/^\/auth\/login\?/);
+    const cleared = setCookies(response).get("poc_shell_session.0");
+    expect(cleared?.header).toMatch(/Max-Age=0/);
+  });
+
   it("fails closed when the record can't be read", async () => {
     const { signIn } = await setUp();
     const cookie = cookieHeader(setCookies(await signIn("/")));
@@ -691,7 +760,7 @@ describe("signing in to an ended Session (an abandoned sign-out)", () => {
   })}`;
 
   /** An App, which finishes a sign-out as the Shell's client. */
-  const app: Partial<AuthOptions> = { ...worker, shellUrl };
+  const app = worker;
 
   /** A record where `sid-7`, and only it, was signed out. */
   function endedRecord() {
@@ -764,7 +833,7 @@ describe("signing in to an ended Session (an abandoned sign-out)", () => {
   });
 
   it("asks a Bridged Shell's Bridge, on an App's origin, when the Shell signs in silently", async () => {
-    const { signIn } = await setUp({ role: "shell", record: endedRecord() });
+    const { signIn } = await setUp({ record: endedRecord() });
 
     const callback = await signIn(
       `${shellUrl}/worker?_shell=bridge`,
@@ -831,7 +900,7 @@ describe("signing in to an ended Session (an abandoned sign-out)", () => {
 describe("signing out", () => {
   it("records the Session as ended, clears the cookie, and signs out at Auth0", async () => {
     const record = inMemoryRecord();
-    const { auth, signIn } = await setUp({ record, ownsSignOut: true });
+    const { auth, signIn } = await setUp({ record });
     const cookie = cookieHeader(setCookies(await signIn("/", alice, "sid-7")));
 
     const response = await auth.handler(
@@ -858,7 +927,6 @@ describe("signing out", () => {
 
   it("doesn't leave for Auth0 until the record is written", async () => {
     const { auth, signIn } = await setUp({
-      ownsSignOut: true,
       record: {
         hasEnded: async () => false,
         end: () => Promise.reject(new Error("table unreachable")),
@@ -878,9 +946,27 @@ describe("signing out", () => {
     expect(setCookies(response).has("poc_shell_session.0")).toBe(false);
   });
 
+  it("doesn't leave for Auth0 with a Session it can't record, having no sid", async () => {
+    const record = inMemoryRecord();
+    const { auth } = await setUp({ record });
+    const cookie = await sessionWithoutSid();
+
+    const response = await auth.handler(
+      new Request(`${shellUrl}/auth/logout`, {
+        method: "POST",
+        headers: { Cookie: cookie },
+      }),
+    );
+
+    expect(record.ended.size).toBe(0);
+    expect(response.status).toBeGreaterThanOrEqual(500);
+    expect(response.headers.get("Location")).toBeNull();
+    expect(await response.text()).toMatch(/couldn't sign you out/i);
+  });
+
   it("signs out at Auth0 even without a Session", async () => {
     const record = inMemoryRecord();
-    const { auth } = await setUp({ record, ownsSignOut: true });
+    const { auth } = await setUp({ record });
 
     const response = await auth.handler(
       new Request(`${shellUrl}/auth/logout`, { method: "POST" }),
@@ -895,11 +981,11 @@ describe("signing out", () => {
 
   it("is only the Shell's: an App has no /auth/logout", async () => {
     const record = inMemoryRecord();
-    const { auth, signIn } = await setUp({ record });
+    const { auth, signIn } = await setUp({ ...worker, record });
     const cookie = cookieHeader(setCookies(await signIn("/")));
 
     const response = await auth.handler(
-      new Request(`${shellUrl}/auth/logout`, {
+      new Request(`${workerUrl}/auth/logout`, {
         method: "POST",
         headers: { Cookie: cookie },
       }),
@@ -907,6 +993,94 @@ describe("signing out", () => {
 
     expect(response.status).toBe(404);
     expect(record.ended.size).toBe(0);
+  });
+});
+
+describe("a package's sign-in, from its name and links", () => {
+  const record = inMemoryRecord();
+  let auth0: Awaited<ReturnType<typeof fakeAuth0>>;
+
+  async function links(client: AuthOptions["client"]) {
+    auth0 = await fakeAuth0("auth.example");
+    const { customFetch } = auth0;
+    const { auth0: tenant, signOutRecord } = configured;
+    return { auth0: tenant, client, signOutRecord, customFetch, record };
+  }
+
+  /**
+   * Signs in through a route module's loader, coming back to `returnTo`.
+   * Returns the start and the callback.
+   */
+  async function signIn(
+    route: ReturnType<typeof createAuth>["route"],
+    url: string,
+    returnTo: string,
+  ) {
+    const login = await route.loader({
+      request: new Request(
+        `${url}/auth/login?returnTo=${encodeURIComponent(returnTo)}`,
+      ),
+    });
+    const callback = await route.loader({
+      request: new Request(
+        auth0.authorize(login.headers.get("Location")!, alice),
+        { headers: { Cookie: cookieHeader(setCookies(login)) } },
+      ),
+    });
+    return { login, callback };
+  }
+
+  it("gives an App its URL from APP_URL, and the Shell's from SHELL_URL", async () => {
+    const auth = appAuth("worker", await links(worker.client), {
+      APP_URL: workerUrl,
+      SHELL_URL: shellUrl,
+    });
+
+    const { login, callback } = await signIn(
+      auth.route,
+      workerUrl,
+      `${shellUrl}/worker`,
+    );
+
+    expect([...setCookies(login).keys()]).toEqual(["poc_worker_tx"]);
+    const authorize = new URL(login.headers.get("Location")!);
+    expect(authorize.searchParams.get("redirect_uri")).toBe(
+      `${workerUrl}/auth/callback`,
+    );
+    // The Shell frames it, so may be where it comes back to.
+    expect(callback.headers.get("Location")).toBe(`${shellUrl}/worker`);
+    expect(
+      new URL(auth.signOutUrl!).searchParams.get("post_logout_redirect_uri"),
+    ).toBe(`${shellUrl}/`);
+    const logout = await auth.route.action({
+      request: new Request(`${workerUrl}/auth/logout`, { method: "POST" }),
+    });
+    expect(logout.status).toBe(404);
+  });
+
+  it("gives the Shell its URL from SHELL_URL, and sign-out", async () => {
+    const auth = shellAuth(
+      { ...(await links(configured.client)), appUrls: [workerUrl] },
+      { SHELL_URL: shellUrl },
+    );
+
+    const { login, callback } = await signIn(
+      auth.route,
+      shellUrl,
+      `${workerUrl}/jobs`,
+    );
+
+    expect([...setCookies(login).keys()]).toEqual(["poc_shell_tx"]);
+    const authorize = new URL(login.headers.get("Location")!);
+    expect(authorize.searchParams.get("redirect_uri")).toBe(
+      `${shellUrl}/auth/callback`,
+    );
+    // A Bridged Shell's own sign-in comes back to an Own URL.
+    expect(callback.headers.get("Location")).toBe(`${workerUrl}/jobs`);
+    const logout = await auth.route.action({
+      request: new Request(`${shellUrl}/auth/logout`, { method: "POST" }),
+    });
+    expect(logout.status).toBe(302);
   });
 });
 
