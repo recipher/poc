@@ -1,0 +1,171 @@
+// Sign-in with Auth0 (ADRs 0004 and 0005): each package's Auth0 client, the
+// tenant's settings, the `qa` custom domain, the sign-out record, and the
+// links that hand them to the packages. Only stages with a Shell URL (`qa` and
+// `sst dev`) get any of it; deployed stages without a domain get nothing, and
+// their packages refuse every page.
+
+import { hostname, type Package, packageUrl, qaZone, shellUrl } from "./domain";
+import { auth0IdleTimeoutHours, auth0SessionLifetimeHours } from "./lifetimes";
+
+const packages: Package[] = ["shell", "home", "worker", "account"];
+
+/** The link names: `ShellAuth`, `HomeAuth`, `WorkerAuth`, `AccountAuth`. */
+function linkName(name: Package) {
+  return `${name[0].toUpperCase()}${name.slice(1)}Auth`;
+}
+
+function declare(shell: string) {
+  // The deploying machine-to-machine client, set per tenant: `--stage qa` for
+  // `qa`, `--fallback` for every personal `sst dev` stage. The domain is the
+  // tenant's canonical `*.auth0.com` one: a Management API token got through
+  // the custom domain only works through it.
+  const tenantDomain = new sst.Secret("Auth0Domain");
+  const provider = new auth0.Provider("Auth0Provider", {
+    domain: tenantDomain.value,
+    clientId: new sst.Secret("Auth0ClientId").value,
+    clientSecret: new sst.Secret("Auth0ClientSecret").value,
+  });
+  const opts = { provider };
+
+  new auth0.Tenant(
+    "Auth0Tenant",
+    {
+      sessionLifetime: auth0SessionLifetimeHours,
+      idleSessionLifetime: auth0IdleTimeoutHours,
+    },
+    opts,
+  );
+
+  // Auth0's default database connection. `infra/` doesn't own it, so each
+  // client is enabled on it one by one: the authoritative
+  // `auth0.ConnectionClients` would disable every other client on it, such as
+  // other developers' stages sharing the dev tenant.
+  const connection = auth0.getConnectionOutput(
+    { name: "Username-Password-Authentication", skipEnabledClients: true },
+    opts,
+  );
+
+  const clients = Object.fromEntries(
+    packages.map((name) => {
+      // Every package with Auth0 has a URL, since the Shell does.
+      const url = packageUrl(name)!;
+      const resource = linkName(name);
+
+      const client = new auth0.Client(
+        `${resource}Client`,
+        {
+          name: `poc-${$app.stage}-${name}`,
+          appType: "regular_web",
+          oidcConformant: true,
+          grantTypes: ["authorization_code"],
+          callbacks: [`${url}/auth/callback`],
+          webOrigins: [],
+          // Only the Shell signs out, back to its own `/`.
+          allowedLogoutUrls: name === "shell" ? [`${shell}/`] : [],
+          // Auth0 requires https here, which only `qa` has.
+          initiateLoginUri:
+            $app.stage === "qa" ? `${url}/auth/login` : undefined,
+        },
+        opts,
+      );
+
+      // Reading the secret back needs `read:client_keys`.
+      const credentials = new auth0.ClientCredentials(
+        `${resource}Credentials`,
+        {
+          clientId: client.clientId,
+          authenticationMethod: "client_secret_post",
+        },
+        opts,
+      );
+
+      new auth0.ConnectionClient(
+        `${resource}Connection`,
+        { connectionId: connection.id, clientId: client.clientId },
+        opts,
+      );
+
+      const cookieSecret = new random.RandomPassword(`${resource}Cookie`, {
+        length: 64,
+        special: false,
+      });
+
+      const link = new sst.Linkable(resource, {
+        properties: {
+          clientId: client.clientId,
+          clientSecret: credentials.clientSecret.apply((secret) => secret!),
+          cookieSecret: cookieSecret.result,
+        },
+      });
+
+      return [name, { client, link }];
+    }),
+  ) as Record<Package, { client: auth0.Client; link: sst.Linkable<object> }>;
+
+  const host = hostname("auth");
+  const domain = host ? customDomain(host, opts) : tenantDomain.value;
+
+  const auth0Link = new sst.Linkable("Auth0", {
+    properties: { domain, shellClientId: clients.shell.client.clientId },
+  });
+
+  const signOutRecord = new sst.aws.Dynamo("SignOutRecord", {
+    fields: { sid: "string" },
+    primaryIndex: { hashKey: "sid" },
+    ttl: "expiresAt",
+  });
+
+  return { auth0Link, clients, signOutRecord };
+}
+
+/**
+ * The `qa` custom domain, `poc-auth.qa.testglobal.net`, with Auth0-managed
+ * certificates, verified through a record in the pinned zone. It makes Auth0's
+ * cookie same-site with every package, so silent sign-in works in a frame.
+ * Resolves to the domain once it's verified.
+ */
+function customDomain(host: string, opts: { provider: auth0.Provider }) {
+  const domain = new auth0.CustomDomain(
+    "Auth0CustomDomain",
+    { domain: host, type: "auth0_managed_certs" },
+    opts,
+  );
+
+  const method = domain.verifications.apply(
+    (verifications) =>
+      verifications[0].methods[0] as { domain: string; record: string },
+  );
+
+  const record = new aws.route53.Record("Auth0CustomDomainRecord", {
+    zoneId: qaZone,
+    // Fully qualified, as Route 53 takes it.
+    name: method.domain,
+    type: "CNAME",
+    ttl: 300,
+    records: [method.record],
+  });
+
+  const verification = new auth0.CustomDomainVerification(
+    "Auth0CustomDomainVerification",
+    { customDomainId: domain.id },
+    { ...opts, dependsOn: [record], customTimeouts: { create: "15m" } },
+  );
+
+  return $resolve([verification.id, domain.domain]).apply(([, name]) => name);
+}
+
+const shell = shellUrl();
+const declared = shell ? declare(shell) : undefined;
+
+/**
+ * What a package links for sign-in: `Auth0`, its own `<Package>Auth` and
+ * `SignOutRecord`. Nothing on deployed stages without a domain.
+ */
+export function authLinks(name: Package) {
+  if (!declared) return [];
+  return [
+    declared.auth0Link,
+    declared.clients[name].link,
+    declared.signOutRecord,
+  ];
+}

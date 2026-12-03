@@ -11,6 +11,8 @@ export default $config({
         aws: {
           region: "eu-west-2",
         },
+        auth0: "3.57.0",
+        random: "4.21.6",
       },
     };
   },
