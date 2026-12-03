@@ -1,13 +1,6 @@
-import { CubeIcon } from "@heroicons/react/20/solid";
+import { CubeIcon } from "@heroicons/react/24/solid";
 
 /** Placeholder until there's a real logo. */
 export function Logo() {
-  return (
-    <span
-      aria-hidden
-      className="flex size-7 items-center justify-center rounded-md bg-primary text-primary-foreground"
-    >
-      <CubeIcon className="size-4" />
-    </span>
-  );
+  return <CubeIcon aria-hidden className="size-6 text-primary" />;
 }
