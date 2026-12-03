@@ -18,7 +18,7 @@ function renderLayout({
   const layout = (
     <AppLayout
       sidebarOpen={sidebarOpen}
-      user={{ name: "Ada Lovelace" }}
+      user={{ id: "1", name: "Ada Lovelace", email: "ada@example.com" }}
       appLinks={appLinks}
     >
       <p>Page content</p>

@@ -1,7 +1,8 @@
 import { Logo } from "./logo";
 import { MenuButton } from "./menu-button";
+import { SignOutForm, type User, UserMenu } from "./user-menu";
 
-export type User = { name: string };
+export type { User };
 
 export function AppHeader({ user }: { user: User }) {
   return (
@@ -10,7 +11,8 @@ export function AppHeader({ user }: { user: User }) {
       <MenuButton className="md:hidden" />
       <Logo />
       <span className="font-semibold">POC</span>
-      <span className="ml-auto text-sm text-muted-foreground">{user.name}</span>
+      <SignOutForm />
+      <UserMenu user={user} />
     </header>
   );
 }
