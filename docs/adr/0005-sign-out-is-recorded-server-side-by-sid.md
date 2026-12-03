@@ -15,6 +15,6 @@ The record is written before Auth0's logout, so the sign-out can be abandoned pa
 ## Consequences
 
 - Every request costs one DynamoDB read, and the whole product depends on the table being up.
-- `@poc/auth` takes the record through an interface, so the offline e2e suite can provide its own version.
+- The offline e2e suite stands in for the DynamoDB table with its stub sign-in provider, which answers `GetItem` and `PutItem` at `AWS_ENDPOINT_URL_DYNAMODB`, so every package runs the same record code in e2e as on `qa`.
 - Open pages learn of the sign-out only on their next request.
 - Sessions that Auth0 ends by itself (idle timeout or expiry) aren't caught by the record.
