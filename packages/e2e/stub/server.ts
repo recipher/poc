@@ -36,6 +36,13 @@ const cookieOptions = {
 
 const scope = "openid profile email";
 
+/**
+ * Stub sessions (by `uid`) whose clients each need consent before they can
+ * sign in silently, as Auth0's per-client consent does: set by a test with
+ * `requireConsent`.
+ */
+const requireConsent = new Set<string>();
+
 /** Auth0 asks for no consent: every client gets a grant for its scopes. */
 async function grantFor(ctx: KoaContextWithOIDC) {
   const { oidc } = ctx;
@@ -110,6 +117,14 @@ const provider = new Provider(`${stubUrl}/`, {
       oidc.result?.consent?.grantId ||
       oidc.session!.grantIdFor(oidc.client!.clientId);
     if (grantId) return oidc.provider.Grant.find(grantId);
+    // No grant, so a silent sign-in fails with `consent_required`, until
+    // this client signs in at the top level (see the interaction below).
+    if (
+      requireConsent.has(oidc.session!.uid) &&
+      oidc.params?.prompt === "none"
+    ) {
+      return undefined;
+    }
     return grantFor(ctx);
   },
   interactions: {
@@ -183,10 +198,13 @@ provider.use(async (ctx, next) => {
     return;
   }
 
-  // Test-only: signs this browser context in as a User, without the form.
-  // Each context has its own cookie, so its own stub session.
+  // Test-only: signs this browser context in as a User, without the form,
+  // optionally with `requireConsent`. Each context has its own cookie, so
+  // its own stub session.
   if (ctx.method === "POST" && ctx.path === "/__test/session") {
-    const { user } = JSON.parse((await readBody(ctx.req)) || "{}");
+    const { user, requireConsent: consent } = JSON.parse(
+      (await readBody(ctx.req)) || "{}",
+    );
     if (!isUser(user)) {
       ctx.status = 400;
       ctx.body = { error: "unknown user" };
@@ -195,6 +213,7 @@ provider.use(async (ctx, next) => {
     const session = new provider.Session();
     session.loginAccount({ accountId: user });
     await session.save(14 * 24 * 60 * 60);
+    if (consent) requireConsent.add(session.uid);
     ctx.cookies.set(provider.cookieName("session"), session.jti, cookieOptions);
     // The `sid` every client's ID token will carry.
     ctx.body = { sid: session.uid };

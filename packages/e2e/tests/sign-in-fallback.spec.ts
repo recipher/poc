@@ -1,0 +1,155 @@
+import type { BrowserContext, Page } from "@playwright/test";
+
+import { urls } from "../playwright.config";
+import { clients, type Package, stubUrl } from "../stub/config.ts";
+import { appIn, bridged } from "./frames";
+import { expect, signInAtStub, test, user } from "./test";
+import { aliceChen } from "./workers";
+
+const workerPage = `/workers/${aliceChen.id}?tab=jobs`;
+
+/** Every sign-in at the stub the whole window starts, by client. */
+function topLevelSignIns(page: Page) {
+  const signIns: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (
+      request.frame() === page.mainFrame() &&
+      url.href.startsWith(`${stubUrl}/authorize`)
+    ) {
+      signIns.push(url.searchParams.get("client_id") ?? "");
+    }
+  });
+  return signIns;
+}
+
+/** Whether `name`'s own client signed in at the top level. */
+function asClientOf(name: Package) {
+  return clients[name].clientId;
+}
+
+/** Forgets the Worker's Session (and its loop guard), as when it lapses. */
+async function dropWorkerSession(
+  context: BrowserContext,
+  { guard = true } = {},
+) {
+  await context.clearCookies({
+    name: guard ? /^poc_worker_/ : /^poc_worker_session/,
+  });
+}
+
+test.describe("when a framed silent sign-in is refused", () => {
+  test.use({ requireConsent: true });
+
+  test("a framed App signs in at the top level as itself, back to the Shell URL", async ({
+    page,
+  }) => {
+    const signIns = topLevelSignIns(page);
+    const shellUrl = `${urls.shell}/worker${workerPage}`;
+    await page.goto(shellUrl);
+
+    await expect(
+      appIn(page).getByRole("heading", { name: aliceChen.name }),
+    ).toBeVisible();
+    await expect(appIn(page).getByTestId("user")).toHaveText(
+      user("alice").name,
+    );
+    await expect(page).toHaveURL(shellUrl);
+    expect(signIns).toEqual([asClientOf("shell"), asClientOf("worker")]);
+  });
+
+  test("a Bridged Shell signs in at the top level as the Shell, back to the Own URL", async ({
+    page,
+  }) => {
+    const signIns = topLevelSignIns(page);
+    const ownUrl = `${urls.worker}${workerPage}`;
+    await page.goto(ownUrl);
+
+    const { core, app } = bridged(page);
+    await expect(
+      app.getByRole("heading", { name: aliceChen.name }),
+    ).toBeVisible();
+    await expect(core.locator("header")).toContainText(user("alice").name);
+    await expect(page).toHaveURL(ownUrl);
+    expect(signIns).toEqual([asClientOf("worker"), asClientOf("shell")]);
+  });
+
+  test("the loop guard offers a Sign in button instead of going round again", async ({
+    page,
+    context,
+  }) => {
+    const shellUrl = `${urls.shell}/worker${workerPage}`;
+    await page.goto(shellUrl);
+    await expect(
+      appIn(page).getByRole("heading", { name: aliceChen.name }),
+    ).toBeVisible();
+
+    // Straight after its top-level sign-in, the Worker's frame is refused
+    // again: a new stub session, and the Worker's Session gone.
+    await signInAtStub(context, "alice", { requireConsent: true });
+    await dropWorkerSession(context, { guard: false });
+    const signIns = topLevelSignIns(page);
+    await page.reload();
+
+    const button = appIn(page).getByRole("button", { name: "Sign in" });
+    await expect(button).toBeVisible();
+    await expect(page).toHaveURL(shellUrl);
+    expect(signIns).toEqual([]);
+
+    await button.click();
+    await expect(
+      appIn(page).getByRole("heading", { name: aliceChen.name }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(shellUrl);
+    expect(signIns).toEqual([asClientOf("worker")]);
+  });
+});
+
+test("an App in a Bridge whose silent sign-in is refused signs in at the top level, back to the Own URL", async ({
+  page,
+  context,
+}) => {
+  await page.goto(`${urls.worker}/`);
+  const { core, app } = bridged(page);
+  await expect(app.getByRole("heading", { name: "Workers" })).toBeVisible();
+
+  // The Worker's Session lapses, and the stub now refuses it silently.
+  await signInAtStub(context, "alice", { requireConsent: true });
+  await dropWorkerSession(context);
+  const signIns = topLevelSignIns(page);
+  await core.locator("iframe").evaluate((frame: HTMLIFrameElement, url) => {
+    frame.contentWindow!.location.replace(url);
+  }, `${urls.worker}${workerPage}`);
+
+  await expect(page).toHaveURL(`${urls.worker}${workerPage}`);
+  await expect(
+    bridged(page).app.getByRole("heading", { name: aliceChen.name }),
+  ).toBeVisible();
+  expect(signIns).toEqual([asClientOf("worker")]);
+});
+
+test("a framed App whose Session lapsed signs in silently on its next navigation", async ({
+  page,
+  context,
+}) => {
+  await page.goto(`${urls.shell}/worker`);
+  const app = appIn(page);
+  await expect(app.getByRole("heading", { name: "Workers" })).toBeVisible();
+
+  await dropWorkerSession(context);
+  const silent = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return (
+      url.origin === urls.worker &&
+      url.pathname === "/auth/login" &&
+      url.searchParams.get("prompt") === "none"
+    );
+  });
+  await app.getByRole("link", { name: aliceChen.name }).click();
+
+  await silent;
+  await expect(
+    app.getByRole("heading", { name: aliceChen.name }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(`${urls.shell}/worker/workers/${aliceChen.id}`);
+});

@@ -2,8 +2,8 @@ import { act, render } from "@testing-library/react";
 import { useRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { locationMessage } from "./message";
-import { useFrameLocation } from "./receive";
+import { locationMessage, signInRequired } from "./message";
+import { useFrameLocation, useSignInRequired } from "./receive";
 
 const app = "https://worker.example";
 const message = locationMessage(
@@ -64,5 +64,47 @@ describe("useFrameLocation", () => {
     post({ data: { type: "other" }, origin: app, source: frameWindow });
 
     expect(onLocation).not.toHaveBeenCalled();
+  });
+});
+
+function SignInShell({ onSignIn }: { onSignIn: () => void }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  useSignInRequired(frame, app, onSignIn);
+  return <iframe ref={frame} title="app" />;
+}
+
+function renderSignInShell() {
+  const onSignIn = vi.fn();
+  const { getByTitle } = render(<SignInShell onSignIn={onSignIn} />);
+  const frame = getByTitle("app") as HTMLIFrameElement;
+  return { onSignIn, frameWindow: frame.contentWindow };
+}
+
+describe("useSignInRequired", () => {
+  const request = signInRequired("app", `${app}/jobs/42?x=1`);
+
+  it("passes on the framed app's request to sign in", () => {
+    const { onSignIn, frameWindow } = renderSignInShell();
+    post({ data: request, origin: app, source: frameWindow });
+
+    expect(onSignIn).toHaveBeenCalledWith(request);
+  });
+
+  it("ignores other origins, other windows, other messages, and a claim to be the shell", () => {
+    const { onSignIn, frameWindow } = renderSignInShell();
+    post({
+      data: request,
+      origin: "https://evil.example",
+      source: frameWindow,
+    });
+    post({ data: request, origin: app, source: window });
+    post({ data: message, origin: app, source: frameWindow });
+    post({
+      data: { ...request, client: "shell" },
+      origin: app,
+      source: frameWindow,
+    });
+
+    expect(onSignIn).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { isLocationMessage, locationMessage } from "./message";
+import {
+  isLocationMessage,
+  isSignInRequired,
+  locationMessage,
+  signInRequired,
+} from "./message";
 
 describe("locationMessage", () => {
   it("captures the location and title", () => {
@@ -34,5 +39,36 @@ describe("isLocationMessage", () => {
     expect(isLocationMessage("poc:location")).toBe(false);
     expect(isLocationMessage({ ...message, type: "other" })).toBe(false);
     expect(isLocationMessage({ ...message, path: 42 })).toBe(false);
+  });
+});
+
+describe("signInRequired", () => {
+  it("carries whose sign-in failed and the Location to come back to", () => {
+    expect(
+      signInRequired("app", "https://worker.example/jobs/42?x=1#notes"),
+    ).toEqual({
+      type: "poc:sign-in-required",
+      client: "app",
+      path: "/jobs/42",
+      search: "?x=1",
+    });
+  });
+});
+
+describe("isSignInRequired", () => {
+  const message = signInRequired("shell", "https://shell.example/worker");
+
+  it("accepts a sign-in request from either client", () => {
+    expect(isSignInRequired(message)).toBe(true);
+    expect(isSignInRequired({ ...message, client: "app" })).toBe(true);
+  });
+
+  it("rejects anything else", () => {
+    expect(isSignInRequired(null)).toBe(false);
+    expect(isSignInRequired("poc:sign-in-required")).toBe(false);
+    expect(isSignInRequired({ ...message, type: "poc:location" })).toBe(false);
+    expect(isSignInRequired({ ...message, client: "other" })).toBe(false);
+    expect(isSignInRequired({ ...message, path: 42 })).toBe(false);
+    expect(isSignInRequired({ ...message, search: undefined })).toBe(false);
   });
 });
