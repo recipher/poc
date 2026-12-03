@@ -2,17 +2,11 @@ import { reactRouter } from "@react-router/dev/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
-// Served under /_apps/home by the Router (infra/home.ts), so builds need a
-// `base` matching `basename` in react-router.config.ts. The dev server must go
-// without: SST insists `base` ends in a slash and `basename` doesn't, but
-// React Router's dev server insists `basename` starts with `base`. SST reads
-// the base path with a regex on this file, so keep it a string literal.
-export default defineConfig(({ command }) => ({
+export default defineConfig({
   plugins: [tailwindcss(), reactRouter()],
-  ...(command === "build" && { base: "/_apps/home/" }),
   // Fixed to match `dev.url` in infra/home.ts.
   server: { port: 5174, strictPort: true },
   resolve: {
     tsconfigPaths: true,
   },
-}));
+});

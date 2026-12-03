@@ -5,9 +5,9 @@ import AppFrame, { loader } from "./app-frame";
 
 vi.mock("sst", () => ({
   Resource: {
-    Home: { url: "https://poc.example/_apps/home" },
-    Worker: { url: "https://poc.example/_apps/worker" },
-    Account: { url: "https://poc.example/_apps/account" },
+    Home: { url: "https://poc-home.example" },
+    Worker: { url: "https://poc-worker.example" },
+    Account: { url: "https://poc-account.example" },
   },
 }));
 
@@ -25,13 +25,13 @@ describe("app frame loader", () => {
     expect(load("/home")).toEqual({
       slug: "home",
       label: "Home",
-      src: "https://poc.example/_apps/home/",
+      src: "https://poc-home.example/",
     });
   });
 
   it("passes the deeper path and query through to the app", () => {
     expect(load("/worker/jobs/42?x=1").src).toBe(
-      "https://poc.example/_apps/worker/jobs/42?x=1",
+      "https://poc-worker.example/jobs/42?x=1",
     );
   });
 
@@ -50,7 +50,7 @@ describe("AppFrame", () => {
           loaderData: {
             slug: "worker",
             label: "Worker",
-            src: "https://poc.example/_apps/worker/",
+            src: "https://poc-worker.example/",
           },
         } as Parameters<typeof AppFrame>[0])}
       />,
@@ -58,7 +58,7 @@ describe("AppFrame", () => {
 
     expect(screen.getByTitle("Worker")).toHaveAttribute(
       "src",
-      "https://poc.example/_apps/worker/",
+      "https://poc-worker.example/",
     );
   });
 });

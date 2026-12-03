@@ -14,21 +14,21 @@ describe("findApp", () => {
 });
 
 describe("frameSrc", () => {
-  const url = "https://example.com/_apps/worker";
+  const url = "https://poc-worker.example.com";
 
   it("frames the app root", () => {
-    expect(frameSrc(url, "", "")).toBe("https://example.com/_apps/worker/");
+    expect(frameSrc(url, "", "")).toBe("https://poc-worker.example.com/");
   });
 
   it("passes the path and query through", () => {
     expect(frameSrc(url, "jobs/42", "?x=1")).toBe(
-      "https://example.com/_apps/worker/jobs/42?x=1",
+      "https://poc-worker.example.com/jobs/42?x=1",
     );
   });
 
   it("copes with a trailing slash on the app URL", () => {
     expect(frameSrc(`${url}/`, "jobs", "")).toBe(
-      "https://example.com/_apps/worker/jobs",
+      "https://poc-worker.example.com/jobs",
     );
   });
 });
