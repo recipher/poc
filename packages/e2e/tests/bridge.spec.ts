@@ -90,24 +90,29 @@ test.describe("an app at its own URL", () => {
 });
 
 /**
- * The page's requests, once it has signed in to the App at `url`: the App's
- * own URL signs in at the top level, then shows the Bridge.
+ * The final response to the Shell's frame of the worker App at `path`, the
+ * framed load (`Sec-Fetch-Dest: iframe`) the App's CSP guards. Read from the
+ * browser, since only it resolves the packages' `*.localhost` hostnames.
  */
-async function signedInAt(page: Page, url: string) {
-  await page.goto(`${url}/`);
-  await expect(apps(bridged(page).core)).toBeVisible();
-  return page.request;
+async function framedAt(page: Page, path: string) {
+  const framed = page.waitForResponse((response) => {
+    const request = response.request();
+    return (
+      response.url() === `${urls.worker}${path}` &&
+      request.resourceType() === "document" &&
+      request.frame() !== page.mainFrame() &&
+      (response.status() < 300 || response.status() >= 400)
+    );
+  });
+  await page.goto(`${urls.shell}/worker${path}`);
+  return framed;
 }
 
 test.describe("framing", () => {
   test("an app may be framed only by the shell and its own bridge", async ({
     page,
   }) => {
-    const request = await signedInAt(page, urls.worker);
-    const response = await request.get(`${urls.worker}/`, {
-      maxRedirects: 0,
-      headers: { "Sec-Fetch-Dest": "iframe" },
-    });
+    const response = await framedAt(page, "/");
 
     expect(response.headers()["content-security-policy"]).toBe(
       `frame-ancestors 'self' ${urls.shell}`,
@@ -115,11 +120,7 @@ test.describe("framing", () => {
   });
 
   test("a missing page is restricted too", async ({ page }) => {
-    const request = await signedInAt(page, urls.worker);
-    const response = await request.get(`${urls.worker}/nope`, {
-      maxRedirects: 0,
-      headers: { "Sec-Fetch-Dest": "iframe" },
-    });
+    const response = await framedAt(page, "/nope");
 
     expect(response.status()).toBe(404);
     expect(response.headers()["content-security-policy"]).toBe(
@@ -127,10 +128,10 @@ test.describe("framing", () => {
     );
   });
 
-  test("the shell may be framed only by the apps", async ({ request }) => {
-    const response = await request.get(`${urls.shell}/worker`);
+  test("the shell may be framed only by the apps", async ({ page }) => {
+    const response = await page.goto(`${urls.shell}/worker`);
 
-    expect(response.headers()["content-security-policy"]).toBe(
+    expect(response?.headers()["content-security-policy"]).toBe(
       `frame-ancestors 'self' ${urls.home} ${urls.worker} ${urls.account}`,
     );
   });

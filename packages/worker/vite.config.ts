@@ -4,7 +4,7 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [tailwindcss(), reactRouter()],
-  // Fixed to match `dev.url` in infra/worker.ts.
+  // Fixed to match this package's port in infra/domain.ts.
   server: { port: 5175, strictPort: true },
   resolve: {
     tsconfigPaths: true,

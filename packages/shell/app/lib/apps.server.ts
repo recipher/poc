@@ -2,7 +2,7 @@ import { Resource } from "sst";
 
 import { type AppSlug, apps } from "./apps";
 
-/** Where each app is served: its own domain when deployed, localhost in dev. */
+/** Where each app is served: its own domain when deployed, its `poc.localhost` hostname in dev. */
 export function appUrl(slug: AppSlug): string {
   switch (slug) {
     case "home":

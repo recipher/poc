@@ -1,5 +1,5 @@
 import { authLinks } from "./auth";
-import { domain, packageUrl, shellUrl } from "./domain";
+import { devUrl, domain, packageUrl, shellUrl } from "./domain";
 
 const shell = shellUrl();
 const url = packageUrl("worker");
@@ -12,6 +12,5 @@ export const worker = new sst.aws.React("Worker", {
   // for signing in. Unset on deployed stages without a domain, which have
   // neither.
   environment: shell && url ? { SHELL_URL: shell, APP_URL: url } : {},
-  // Matches the fixed port in packages/worker/vite.config.ts.
-  dev: { url: "http://localhost:5175" },
+  dev: { url: devUrl("worker") },
 });

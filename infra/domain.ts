@@ -32,14 +32,25 @@ export function domain(name: string) {
 }
 
 /**
- * A package's URL, worked out up front: its fixed port in dev, its domain on
+ * A package's URL under `sst dev`: its own `poc.localhost` hostname, on the
+ * fixed port in its `vite.config.ts`. Its own hostname, as on `qa`, keeps
+ * each package's cookies to itself: on one shared `localhost`, every request
+ * carried every package's Auth0 Session and passed the dev servers' 16 KB
+ * limit on headers.
+ */
+export function devUrl(name: Package) {
+  const { label, port } = packages[name];
+  return `http://${label}.poc.localhost:${port}`;
+}
+
+/**
+ * A package's URL, worked out up front: its `devUrl` in dev, its domain on
  * `qa`. Undefined on deployed stages without a domain, whose CloudFront URLs
  * aren't known until they deploy.
  */
 export function packageUrl(name: Package) {
-  const { label, port } = packages[name];
-  if ($dev) return `http://localhost:${port}`;
-  const host = hostname(label);
+  if ($dev) return devUrl(name);
+  const host = hostname(packages[name].label);
   return host && `https://${host}`;
 }
 

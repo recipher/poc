@@ -19,8 +19,21 @@ export type Package = keyof typeof ports;
 
 export const packages = Object.keys(ports) as Package[];
 
-/** Each package's URL in the suite. */
+/**
+ * Each package's URL in the suite: its own hostname under `poc.localhost`,
+ * as `sst dev` gives it, so each package gets only its own cookies.
+ * Browsers resolve `*.localhost` themselves; Node can't, so the suite
+ * waits on each server at plain `localhost` (`readyUrls`).
+ */
 export const urls = Object.fromEntries(
+  packages.map((name) => [
+    name,
+    `http://${name === "shell" ? "platform" : name}.poc.localhost:${ports[name]}`,
+  ]),
+) as Record<Package, string>;
+
+/** Where the suite waits for each package's server to come up. */
+export const readyUrls = Object.fromEntries(
   packages.map((name) => [name, `http://localhost:${ports[name]}`]),
 ) as Record<Package, string>;
 

@@ -5,6 +5,7 @@ import {
   clients,
   type Package,
   ports,
+  readyUrls,
   stubHost,
   stubUrl,
   urls,
@@ -54,7 +55,7 @@ function server(name: Package, env: Record<string, string>) {
   return {
     command: `npx react-router dev --port ${ports[name]} --strictPort`,
     cwd: `../${name}`,
-    url: urls[name],
+    url: readyUrls[name],
     // Only ever the suite's own servers, left up by an earlier run.
     reuseExistingServer: true,
     // Trusts the stub's self-signed certificate.
