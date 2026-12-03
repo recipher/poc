@@ -22,7 +22,10 @@ function resource(url: string) {
   return JSON.stringify({ url });
 }
 
-/** A package's sign-in links, `Auth0` and `<Package>Auth`, at the stub. */
+/**
+ * A package's sign-in links, `Auth0`, `<Package>Auth` and `SignOutRecord`,
+ * at the stub.
+ */
 function authLinks(name: Package) {
   const linkName = `${name[0].toUpperCase()}${name.slice(1)}Auth`;
   return {
@@ -31,6 +34,16 @@ function authLinks(name: Package) {
       shellClientId: clients.shell.clientId,
     }),
     [`SST_RESOURCE_${linkName}`]: link(clients[name]),
+    SST_RESOURCE_SignOutRecord: JSON.stringify({
+      name: "poc-e2e-SignOutRecord",
+      type: "sst.aws.Dynamo",
+    }),
+    // The same DynamoDB client as on `qa`, at the stub, which ignores the
+    // dummy credentials' signature.
+    AWS_ENDPOINT_URL_DYNAMODB: stubUrl,
+    AWS_REGION: "eu-west-2",
+    AWS_ACCESS_KEY_ID: "e2e",
+    AWS_SECRET_ACCESS_KEY: "e2e",
   };
 }
 

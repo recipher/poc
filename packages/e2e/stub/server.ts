@@ -161,7 +161,43 @@ function escapeHtml(text: string) {
     .replaceAll("<", "&lt;");
 }
 
+/**
+ * The sign-out record's DynamoDB table, by `sid`: in memory for the run,
+ * ignoring the TTL. The packages reach it at `AWS_ENDPOINT_URL_DYNAMODB`.
+ */
+const signOutRecord = new Map<string, unknown>();
+
+/** Answers DynamoDB's `GetItem` and `PutItem`, as JSON over HTTP. */
+async function dynamo(target: string, body: string) {
+  const request = JSON.parse(body || "{}");
+  switch (target) {
+    case "DynamoDB_20120810.GetItem": {
+      const item = signOutRecord.get(request.Key?.sid?.S);
+      return { status: 200, body: item ? { Item: item } : {} };
+    }
+    case "DynamoDB_20120810.PutItem":
+      signOutRecord.set(request.Item?.sid?.S, request.Item);
+      return { status: 200, body: {} };
+  }
+  return {
+    status: 400,
+    body: {
+      __type: "com.amazonaws.dynamodb.v20120810#UnknownOperationException",
+      message: `The stub doesn't answer ${target}`,
+    },
+  };
+}
+
 provider.use(async (ctx, next) => {
+  const target = ctx.get("X-Amz-Target");
+  if (ctx.method === "POST" && ctx.path === "/" && target) {
+    const { status, body } = await dynamo(target, await readBody(ctx.req));
+    ctx.status = status;
+    ctx.type = "application/x-amz-json-1.0";
+    ctx.body = JSON.stringify(body);
+    return;
+  }
+
   // Test-only: signs this browser context in as a User, without the form,
   // optionally with `requireConsent`. Each context has its own cookie, so
   // its own stub session.

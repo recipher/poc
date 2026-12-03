@@ -12,4 +12,6 @@ export const auth = createAuth({
   returnToOrigins: process.env.SHELL_URL ? [process.env.SHELL_URL] : [],
   auth0: "Auth0" in Resource ? Resource.Auth0 : undefined,
   client: "AccountAuth" in Resource ? Resource.AccountAuth : undefined,
+  signOutRecord:
+    "SignOutRecord" in Resource ? Resource.SignOutRecord : undefined,
 });

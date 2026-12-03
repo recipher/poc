@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { fakeAuth0 } from "./fake-auth0";
 import { type AuthOptions, createAuth, getUser } from "./server";
+import type { SignOutRecord } from "./sign-out-record";
 
 const shellUrl = "https://shell.example";
 
@@ -16,7 +17,23 @@ const configured: AuthOptions = {
     clientSecret: "shell-secret",
     cookieSecret: "a-cookie-secret-that-is-long-enough-to-use",
   },
+  signOutRecord: { name: "sign-out-record" },
+  record: inMemoryRecord(),
 };
+
+/** A sign-out record in memory, standing in for the DynamoDB table. */
+function inMemoryRecord(): SignOutRecord & { ended: Set<string> } {
+  const ended = new Set<string>();
+  return {
+    ended,
+    async hasEnded(sid) {
+      return ended.has(sid);
+    },
+    async end(sid) {
+      ended.add(sid);
+    },
+  };
+}
 
 /**
  * The page a request is for, as React Router gives it to middleware: a data
@@ -150,9 +167,9 @@ async function setUp(options: Partial<AuthOptions> = {}) {
   }
 
   /** Signs in through Auth0 as `user`, returning the callback's response. */
-  async function signIn(returnTo: string, user = alice) {
+  async function signIn(returnTo: string, user = alice, sid = "sid-1") {
     const login = await startSignIn(returnTo);
-    const callback = auth0.authorize(login.headers.get("Location")!, user);
+    const callback = auth0.authorize(login.headers.get("Location")!, user, sid);
     return auth.handler(
       new Request(callback, {
         headers: { Cookie: cookieHeader(setCookies(login)) },
@@ -599,11 +616,151 @@ describe("a silent sign-in Auth0 refuses", () => {
   });
 });
 
+describe("an ended Session", () => {
+  it("is cleared and treated as signed out", async () => {
+    const record = inMemoryRecord();
+    const { signIn } = await setUp({ record });
+    const cookie = cookieHeader(setCookies(await signIn("/", alice, "sid-7")));
+    await record.end("sid-7");
+
+    const { next, response } = await runMiddleware(
+      { ...configured, record },
+      new Request(`${shellUrl}/worker`, {
+        headers: { "Sec-Fetch-Dest": "iframe", Cookie: cookie },
+      }),
+    );
+
+    expect(next).not.toHaveBeenCalled();
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toMatch(/^\/auth\/login\?/);
+    const cleared = setCookies(response).get("poc_shell_session.0");
+    expect(cleared?.header).toMatch(/Max-Age=0/);
+  });
+
+  it("leaves other Sessions signed in", async () => {
+    const record = inMemoryRecord();
+    const { signIn } = await setUp({ record });
+    const cookie = cookieHeader(setCookies(await signIn("/", alice, "sid-7")));
+    await record.end("sid-8");
+
+    const { next } = await runMiddleware(
+      { ...configured, record },
+      new Request(`${shellUrl}/worker`, {
+        headers: { "Sec-Fetch-Dest": "document", Cookie: cookie },
+      }),
+    );
+
+    expect(next).toHaveBeenCalled();
+  });
+
+  it("fails closed when the record can't be read", async () => {
+    const { signIn } = await setUp();
+    const cookie = cookieHeader(setCookies(await signIn("/")));
+    const failing: SignOutRecord = {
+      hasEnded: () => Promise.reject(new Error("table unreachable")),
+      end: () => Promise.reject(new Error("table unreachable")),
+    };
+
+    const { next, response } = await runMiddleware(
+      { ...configured, record: failing },
+      new Request(`${shellUrl}/worker`, {
+        headers: { "Sec-Fetch-Dest": "document", Cookie: cookie },
+      }),
+    );
+
+    expect(next).not.toHaveBeenCalled();
+    expect(response.status).toBeGreaterThanOrEqual(500);
+  });
+});
+
+describe("signing out", () => {
+  it("records the Session as ended, clears the cookie, and signs out at Auth0", async () => {
+    const record = inMemoryRecord();
+    const { auth, signIn } = await setUp({ record, ownsSignOut: true });
+    const cookie = cookieHeader(setCookies(await signIn("/", alice, "sid-7")));
+
+    const response = await auth.handler(
+      new Request(`${shellUrl}/auth/logout`, {
+        method: "POST",
+        headers: { Cookie: cookie },
+      }),
+    );
+
+    expect(record.ended).toEqual(new Set(["sid-7"]));
+    expect(response.status).toBe(302);
+    const logout = new URL(response.headers.get("Location")!);
+    expect(logout.origin + logout.pathname).toBe(
+      "https://auth.example/oidc/logout",
+    );
+    expect(logout.searchParams.get("client_id")).toBe("shell-client");
+    expect(logout.searchParams.get("post_logout_redirect_uri")).toBe(
+      `${shellUrl}/`,
+    );
+    expect(setCookies(response).get("poc_shell_session.0")?.header).toMatch(
+      /Max-Age=0/,
+    );
+  });
+
+  it("doesn't leave for Auth0 until the record is written", async () => {
+    const { auth, signIn } = await setUp({
+      ownsSignOut: true,
+      record: {
+        hasEnded: async () => false,
+        end: () => Promise.reject(new Error("table unreachable")),
+      },
+    });
+    const cookie = cookieHeader(setCookies(await signIn("/")));
+
+    const response = await auth.handler(
+      new Request(`${shellUrl}/auth/logout`, {
+        method: "POST",
+        headers: { Cookie: cookie },
+      }),
+    );
+
+    expect(response.status).toBeGreaterThanOrEqual(500);
+    expect(response.headers.get("Location")).toBeNull();
+    expect(setCookies(response).has("poc_shell_session.0")).toBe(false);
+  });
+
+  it("signs out at Auth0 even without a Session", async () => {
+    const record = inMemoryRecord();
+    const { auth } = await setUp({ record, ownsSignOut: true });
+
+    const response = await auth.handler(
+      new Request(`${shellUrl}/auth/logout`, { method: "POST" }),
+    );
+
+    expect(record.ended.size).toBe(0);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toMatch(
+      /^https:\/\/auth\.example\/oidc\/logout\?/,
+    );
+  });
+
+  it("is only the Shell's: an App has no /auth/logout", async () => {
+    const record = inMemoryRecord();
+    const { auth, signIn } = await setUp({ record });
+    const cookie = cookieHeader(setCookies(await signIn("/")));
+
+    const response = await auth.handler(
+      new Request(`${shellUrl}/auth/logout`, {
+        method: "POST",
+        headers: { Cookie: cookie },
+      }),
+    );
+
+    expect(response.status).toBe(404);
+    expect(record.ended.size).toBe(0);
+  });
+});
+
 describe("without the links", () => {
   const unconfigured = [
     { ...configured, auth0: undefined },
     { ...configured, client: undefined },
     { ...configured, url: undefined },
+    { ...configured, signOutRecord: undefined, record: undefined },
   ];
 
   it("refuses every page, saying sign-in isn't configured", async () => {

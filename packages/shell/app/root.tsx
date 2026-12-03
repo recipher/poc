@@ -9,6 +9,7 @@ import {
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
+import { useRevalidateOnVisible } from "@poc/auth/revalidate";
 import { getUser } from "@poc/auth/server";
 import { frameAncestors } from "@poc/frame/csp";
 import { isBridged } from "@poc/frame/shell";
@@ -63,6 +64,8 @@ export function loader({ request, context }: Route.LoaderArgs) {
 }
 
 export default function App({ loaderData }: Route.ComponentProps) {
+  // Catches a Session signed out in another tab once this one is looked at.
+  useRevalidateOnVisible();
   return (
     <AppLayout {...loaderData}>
       <Outlet />
