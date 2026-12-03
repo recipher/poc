@@ -55,6 +55,8 @@ export function createAuth(options: AuthOptions) {
     url && auth0 && client && record
       ? createClient({ ...options, url, auth0, client, record })
       : undefined;
+  const handler = createHandler(configured);
+  const handle = ({ request }: { request: Request }) => handler(request);
 
   return {
     /**
@@ -62,8 +64,14 @@ export function createAuth(options: AuthOptions) {
      * signed-out request to sign in. `/auth/*` passes through untouched.
      */
     middleware: createMiddleware(configured),
-    /** The `/auth/*` splat route's loader and action. */
-    handler: createHandler(configured),
+    /** Answers a request to `/auth/*`. */
+    handler,
+    /**
+     * The `/auth/*` splat route module's loader and action:
+     * `export const loader = auth.route.loader;` and the same for `action`.
+     * (React Router can't strip a destructured export from the client build.)
+     */
+    route: { loader: handle, action: handle },
     /**
      * Auth0's sign-out for the Shell's client, coming back to the Shell's
      * `/`: where the window on top goes to finish an abandoned sign-out (ADR
@@ -72,4 +80,52 @@ export function createAuth(options: AuthOptions) {
      */
     signOutUrl: configured?.signOutUrl,
   };
+}
+
+/**
+ * A package's links, which it reads itself with `"X" in Resource ? … :
+ * undefined` (an absent link is `undefined`), and the unit tests' stand-ins.
+ */
+export type AuthLinks = Pick<
+  AuthOptions,
+  "auth0" | "client" | "signOutRecord" | "customFetch" | "record"
+>;
+
+type Env = Record<string, string | undefined>;
+
+/**
+ * An App's sign-in. Its own URL is `APP_URL`; it may return to the Shell's
+ * origin, which frames it, and finishes a sign-out back to the Shell's `/`,
+ * both from `SHELL_URL`.
+ */
+export function appAuth(
+  name: string,
+  links: AuthLinks,
+  env: Env = process.env,
+) {
+  const shellUrl = env.SHELL_URL;
+  return createAuth({
+    ...links,
+    name,
+    url: env.APP_URL,
+    role: { kind: "app", shellUrl },
+    returnToOrigins: shellUrl ? [shellUrl] : [],
+  });
+}
+
+/**
+ * The Shell's sign-in. Its own URL is `SHELL_URL`; it may return to each
+ * App's origin in `appUrls`, for a Bridged Shell's own sign-in on an Own URL.
+ */
+export function shellAuth(
+  { appUrls, ...links }: AuthLinks & { appUrls: string[] },
+  env: Env = process.env,
+) {
+  return createAuth({
+    ...links,
+    name: "shell",
+    url: env.SHELL_URL,
+    role: { kind: "shell" },
+    returnToOrigins: appUrls,
+  });
 }

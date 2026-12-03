@@ -4,7 +4,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import { type CookieJar, cookieHandler } from "./cookies";
 import { fakeAuth0 } from "./fake-auth0";
-import { type AuthOptions, createAuth, getUser } from "./server";
+import {
+  appAuth,
+  type AuthOptions,
+  createAuth,
+  getUser,
+  shellAuth,
+} from "./server";
 import type { SignOutRecord } from "./sign-out-record";
 
 const shellUrl = "https://shell.example";
@@ -987,6 +993,94 @@ describe("signing out", () => {
 
     expect(response.status).toBe(404);
     expect(record.ended.size).toBe(0);
+  });
+});
+
+describe("a package's sign-in, from its name and links", () => {
+  const record = inMemoryRecord();
+  let auth0: Awaited<ReturnType<typeof fakeAuth0>>;
+
+  async function links(client: AuthOptions["client"]) {
+    auth0 = await fakeAuth0("auth.example");
+    const { customFetch } = auth0;
+    const { auth0: tenant, signOutRecord } = configured;
+    return { auth0: tenant, client, signOutRecord, customFetch, record };
+  }
+
+  /**
+   * Signs in through a route module's loader, coming back to `returnTo`.
+   * Returns the start and the callback.
+   */
+  async function signIn(
+    route: ReturnType<typeof createAuth>["route"],
+    url: string,
+    returnTo: string,
+  ) {
+    const login = await route.loader({
+      request: new Request(
+        `${url}/auth/login?returnTo=${encodeURIComponent(returnTo)}`,
+      ),
+    });
+    const callback = await route.loader({
+      request: new Request(
+        auth0.authorize(login.headers.get("Location")!, alice),
+        { headers: { Cookie: cookieHeader(setCookies(login)) } },
+      ),
+    });
+    return { login, callback };
+  }
+
+  it("gives an App its URL from APP_URL, and the Shell's from SHELL_URL", async () => {
+    const auth = appAuth("worker", await links(worker.client), {
+      APP_URL: workerUrl,
+      SHELL_URL: shellUrl,
+    });
+
+    const { login, callback } = await signIn(
+      auth.route,
+      workerUrl,
+      `${shellUrl}/worker`,
+    );
+
+    expect([...setCookies(login).keys()]).toEqual(["poc_worker_tx"]);
+    const authorize = new URL(login.headers.get("Location")!);
+    expect(authorize.searchParams.get("redirect_uri")).toBe(
+      `${workerUrl}/auth/callback`,
+    );
+    // The Shell frames it, so may be where it comes back to.
+    expect(callback.headers.get("Location")).toBe(`${shellUrl}/worker`);
+    expect(
+      new URL(auth.signOutUrl!).searchParams.get("post_logout_redirect_uri"),
+    ).toBe(`${shellUrl}/`);
+    const logout = await auth.route.action({
+      request: new Request(`${workerUrl}/auth/logout`, { method: "POST" }),
+    });
+    expect(logout.status).toBe(404);
+  });
+
+  it("gives the Shell its URL from SHELL_URL, and sign-out", async () => {
+    const auth = shellAuth(
+      { ...(await links(configured.client)), appUrls: [workerUrl] },
+      { SHELL_URL: shellUrl },
+    );
+
+    const { login, callback } = await signIn(
+      auth.route,
+      shellUrl,
+      `${workerUrl}/jobs`,
+    );
+
+    expect([...setCookies(login).keys()]).toEqual(["poc_shell_tx"]);
+    const authorize = new URL(login.headers.get("Location")!);
+    expect(authorize.searchParams.get("redirect_uri")).toBe(
+      `${shellUrl}/auth/callback`,
+    );
+    // A Bridged Shell's own sign-in comes back to an Own URL.
+    expect(callback.headers.get("Location")).toBe(`${workerUrl}/jobs`);
+    const logout = await auth.route.action({
+      request: new Request(`${shellUrl}/auth/logout`, { method: "POST" }),
+    });
+    expect(logout.status).toBe(302);
   });
 });
 
