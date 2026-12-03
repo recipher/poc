@@ -38,7 +38,7 @@ describe("app frame loader", () => {
     );
   });
 
-  it("notices a bridge framing Core, and keeps the marker from the app", () => {
+  it("notices a bridge framing the shell, and keeps the marker from the app", () => {
     const framed = load("/worker/jobs?x=1&_shell=bridge");
 
     expect(framed.bridged).toBe(true);
@@ -114,7 +114,7 @@ describe("AppFrame", () => {
     expect(screen.getByTitle("Worker")).toBe(frame);
   });
 
-  it("passes the app's location on to the bridge framing Core", () => {
+  it("passes the app's location on to the bridge framing the shell", () => {
     const post = vi.spyOn(window.parent, "postMessage");
     const { frame } = renderFrame({ bridged: true });
     postFromApp(frame);
@@ -126,14 +126,14 @@ describe("AppFrame", () => {
     post.mockRestore();
   });
 
-  it("drops the marker from a top-level Core's address", () => {
+  it("drops the marker from a top-level shell's address", () => {
     window.history.replaceState(null, "", "/worker?x=1&_shell=bridge");
     renderFrame();
 
     expect(window.location.search).toBe("?x=1");
   });
 
-  it("reloads the app when Core navigates, even to the same app", async () => {
+  it("reloads the app when the shell navigates, even to the same app", async () => {
     const { router, frame } = renderFrame();
     await act(() => router.navigate("/worker"));
 

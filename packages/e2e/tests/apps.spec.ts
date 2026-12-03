@@ -11,16 +11,16 @@ for (const [slug, title] of [
   ["account", "Account"],
 ] as const) {
   test.describe(`the ${slug} app`, () => {
-    test("at Core's URL, shows its title and keeps the hash", async ({
+    test("at the shell's URL, shows its title and keeps the hash", async ({
       page,
     }) => {
-      await page.goto(`${urls.platform}/${slug}#top`);
+      await page.goto(`${urls.shell}/${slug}#top`);
 
       await expect(
         appIn(page).getByRole("heading", { name: title }),
       ).toBeVisible();
       await expect(page).toHaveTitle(title);
-      await expect(page).toHaveURL(`${urls.platform}/${slug}#top`);
+      await expect(page).toHaveURL(`${urls.shell}/${slug}#top`);
       await expect
         .poll(() => frameUrl(page, urls[slug]))
         .toBe(`${urls[slug]}/#top`);

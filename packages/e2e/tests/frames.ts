@@ -1,16 +1,16 @@
 import type { FrameLocator, Page } from "@playwright/test";
 
-/** Core's sidebar, wherever Core is. */
+/** The shell's sidebar, wherever the shell is. */
 export function apps(core: Page | FrameLocator) {
   return core.getByRole("navigation", { name: "Apps" });
 }
 
-/** The app Core frames, when Core is the page. */
+/** The app the shell frames, when the shell is the page. */
 export function appIn(page: Page) {
   return page.frameLocator("iframe");
 }
 
-/** Core and the app inside it, when an app's bridge is the page. */
+/** The shell and the app inside it, when an app's bridge is the page. */
 export function bridged(page: Page) {
   const core = page.frameLocator("iframe");
   return { core, app: core.frameLocator("iframe") };

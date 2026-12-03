@@ -13,7 +13,7 @@ import { type App, type AppSlug, apps } from "../lib/apps";
 import { MenuButton } from "./menu-button";
 
 /**
- * Links to the app's path in Core or, given `href`, out of this frame to that
+ * Links to the app's path in the shell or, given `href`, out of this frame to that
  * URL in the whole window.
  */
 function AppNavItem({ app, href }: { app: App; href?: string }) {
@@ -46,7 +46,7 @@ function AppNavItem({ app, href }: { app: App; href?: string }) {
   );
 }
 
-/** `appLinks` sends each app's link to that URL instead of its path in Core. */
+/** `appLinks` sends each app's link to that URL instead of its path in the shell. */
 export function AppSidebar({
   appLinks,
 }: {

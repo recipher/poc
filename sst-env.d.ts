@@ -10,11 +10,11 @@ declare module "sst" {
       "type": "sst.aws.React"
       "url": string
     }
-    "Core": {
+    "Home": {
       "type": "sst.aws.React"
       "url": string
     }
-    "Home": {
+    "Shell": {
       "type": "sst.aws.React"
       "url": string
     }

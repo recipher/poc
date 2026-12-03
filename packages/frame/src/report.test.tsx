@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useReportLocation } from "./report";
 
-const shell = "https://platform.example";
+const shell = "https://shell.example";
 
 function Reporter({ origin }: { origin: string | undefined }) {
   useReportLocation(origin);

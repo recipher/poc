@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 /** Each app's dev server, on the ports `infra/` fixes for `sst dev`. */
 export const urls = {
-  platform: "http://localhost:5173",
+  shell: "http://localhost:5173",
   home: "http://localhost:5174",
   worker: "http://localhost:5175",
   account: "http://localhost:5176",
@@ -29,8 +29,8 @@ export default defineConfig({
   webServer: [
     {
       command: "npx react-router dev",
-      cwd: "../core",
-      url: urls.platform,
+      cwd: "../shell",
+      url: urls.shell,
       reuseExistingServer: true,
       env: {
         SST_RESOURCE_Home: resource(urls.home),
@@ -43,7 +43,7 @@ export default defineConfig({
       cwd: `../${app}`,
       url: urls[app as keyof typeof apps],
       reuseExistingServer: true,
-      env: { PLATFORM_URL: urls.platform },
+      env: { SHELL_URL: urls.shell },
     })),
   ],
 });

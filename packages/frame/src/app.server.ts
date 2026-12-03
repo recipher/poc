@@ -3,7 +3,7 @@ import type { MiddlewareFunction } from "react-router";
 import type { FrameRootData } from "./app";
 import { bridgeDocument } from "./bridge";
 import { frameAncestors } from "./csp";
-import { platformOrigin } from "./platform.server";
+import { shellOrigin } from "./shell-origin.server";
 
 /**
  * For an app's root route, so the app lives inside the shell at the shell's
@@ -13,7 +13,7 @@ import { platformOrigin } from "./platform.server";
  * - Everything else passes through, framable only by the shell and by this
  *   app's own bridge (which is the shell's parent, so also an ancestor).
  *
- * Without a shell (`PLATFORM_URL` unset) there's no bridge, and nothing may
+ * Without a shell (`SHELL_URL` unset) there's no bridge, and nothing may
  * frame the app: it can't tell the shell from any other site.
  *
  * React Router runs root middleware only for paths some route matches, so the
@@ -24,7 +24,7 @@ export function frameMiddleware(
   env?: Record<string, string | undefined>,
 ): MiddlewareFunction<Response> {
   return async ({ request }, next) => {
-    const origin = platformOrigin(env);
+    const origin = shellOrigin(env);
 
     if (!origin) {
       const response = await next();
@@ -39,7 +39,7 @@ export function frameMiddleware(
       request.method === "GET" &&
       request.headers.get("Sec-Fetch-Dest") === "document"
     ) {
-      return new Response(bridgeDocument({ platformOrigin: origin, slug }), {
+      return new Response(bridgeDocument({ shellOrigin: origin, slug }), {
         headers: {
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "no-store",
@@ -66,5 +66,5 @@ export function frameMiddleware(
  * {@link BridgeFallback} and {@link useShellReport} the shell's origin.
  */
 export function frameLoader(): FrameRootData {
-  return { platformOrigin: platformOrigin() };
+  return { shellOrigin: shellOrigin() };
 }

@@ -1,6 +1,6 @@
 import { HammerIcon, LayoutDashboardIcon, UserIcon } from "lucide-react";
 
-/** The sub-apps Core frames, in sidebar order. Core serves each at `/<slug>`. */
+/** The apps the shell frames, in sidebar order. The shell serves each at `/<slug>`. */
 export const apps = [
   { slug: "home", label: "Home", icon: LayoutDashboardIcon },
   { slug: "worker", label: "Worker", icon: HammerIcon },
@@ -23,7 +23,7 @@ export function frameSrc(appUrl: string, splat: string, search: string) {
 }
 
 /**
- * Core's URL for a location inside an app: `/jobs/42?x=1` in the worker is
+ * The shell's URL for a location inside an app: `/jobs/42?x=1` in the worker is
  * `/worker/jobs/42?x=1`, and the app's root is plain `/worker`.
  */
 export function shellPath(

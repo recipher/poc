@@ -9,12 +9,12 @@ function Report() {
   return null;
 }
 
-function renderInRoot(element: React.ReactNode, platformOrigin?: string) {
+function renderInRoot(element: React.ReactNode, shellOrigin?: string) {
   const Stub = createRoutesStub([
     {
       id: "root",
       path: "/",
-      loader: () => ({ platformOrigin }),
+      loader: () => ({ shellOrigin }),
       HydrateFallback: () => null,
       Component: () => element,
     },
@@ -26,12 +26,12 @@ describe("BridgeFallback", () => {
   it("renders the fallback script with the shell's origin", async () => {
     const { container } = renderInRoot(
       <BridgeFallback slug="worker" />,
-      "https://platform.example",
+      "https://shell.example",
     );
 
     await waitFor(() =>
       expect(container.querySelector("script")?.textContent).toContain(
-        '"platformOrigin":"https://platform.example"',
+        '"shellOrigin":"https://shell.example"',
       ),
     );
   });
@@ -59,12 +59,12 @@ describe("useShellReport", () => {
     vi.spyOn(window, "parent", "get").mockReturnValue(
       parent as unknown as Window,
     );
-    renderInRoot(<Report />, "https://platform.example");
+    renderInRoot(<Report />, "https://shell.example");
 
     await waitFor(() =>
       expect(parent.postMessage).toHaveBeenCalledWith(
         expect.objectContaining({ type: "poc:location", path: "/" }),
-        "https://platform.example",
+        "https://shell.example",
       ),
     );
   });

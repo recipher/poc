@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { frameLoader, frameMiddleware } from "./app.server";
 
-const env = { PLATFORM_URL: "https://platform.example" };
+const env = { SHELL_URL: "https://shell.example" };
 
 async function run(
   init: { dest?: string; method?: string },
@@ -33,7 +33,7 @@ describe("frameMiddleware", () => {
       "frame-ancestors 'none'",
     );
     const html = await response.text();
-    expect(html).toContain('"platformOrigin":"https://platform.example"');
+    expect(html).toContain('"shellOrigin":"https://shell.example"');
     expect(html).toContain('"slug":"worker"');
   });
 
@@ -44,7 +44,7 @@ describe("frameMiddleware", () => {
       expect(await response.text()).toBe("app");
       expect(response.headers.get("Vary")).toBe("Sec-Fetch-Dest");
       expect(response.headers.get("Content-Security-Policy")).toBe(
-        "frame-ancestors 'self' https://platform.example",
+        "frame-ancestors 'self' https://shell.example",
       );
     }
   });
@@ -68,10 +68,10 @@ describe("frameMiddleware", () => {
 
 describe("frameLoader", () => {
   it("gives the app the shell's origin", () => {
-    vi.stubEnv("PLATFORM_URL", "https://platform.example/some/path");
+    vi.stubEnv("SHELL_URL", "https://shell.example/some/path");
 
     expect(frameLoader()).toEqual({
-      platformOrigin: "https://platform.example",
+      shellOrigin: "https://shell.example",
     });
     vi.unstubAllEnvs();
   });

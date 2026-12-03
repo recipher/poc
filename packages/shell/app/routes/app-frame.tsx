@@ -38,7 +38,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
 /**
  * Fills the content area with the app; the app scrolls inside its frame.
  * Mirrors the app's location and title as it navigates, and passes them on
- * to the app's bridge when that's what frames Core.
+ * to the app's bridge when that's what frames the shell.
  */
 export default function AppFrame({ loaderData }: Route.ComponentProps) {
   const { slug, label, origin, bridged, src } = loaderData;
@@ -48,7 +48,7 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
   useFrameLocation(frame, origin, (message) => {
     // Behind React Router's back: telling it would rerun the loader and point
     // the frame at the URL the app is already showing. Keeping the history
-    // state keeps React Router's place in the session history. A bridged Core
+    // state keeps React Router's place in the session history. A bridged shell
     // stays marked, so it stays bridged if its frame reloads.
     const search = bridged ? withShellParam(message.search) : message.search;
     window.history.replaceState(
@@ -74,7 +74,7 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
   }, [bridged, src, location.key]);
 
   return (
-    // Remounted on each Core navigation (including a click on the app it's
+    // Remounted on each shell navigation (including a click on the app it's
     // already showing, which resets the app) rather than changing its src,
     // which would add entries to the shared session history. React Router
     // never sees the app's own navigations, so they keep the frame.

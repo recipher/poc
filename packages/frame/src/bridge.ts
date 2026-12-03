@@ -3,7 +3,7 @@ import { shellParam } from "./shell";
 
 export interface BridgeOptions {
   /** The shell's origin, e.g. `https://poc-platform.qa.testglobal.net`. */
-  platformOrigin: string;
+  shellOrigin: string;
   /** The app's slug in the shell, e.g. `worker` for `/worker/*`. */
   slug: string;
 }
@@ -22,7 +22,7 @@ interface BridgeArgs extends BridgeOptions {
 function bridge(args: BridgeArgs) {
   const { pathname, search, hash } = window.location;
   const path = pathname === "/" ? "" : pathname;
-  const src = new URL(`/${args.slug}${path}${search}`, args.platformOrigin);
+  const src = new URL(`/${args.slug}${path}${search}`, args.shellOrigin);
   src.searchParams.set(args.param, "bridge");
   src.hash = hash;
 
@@ -49,7 +49,7 @@ function bridge(args: BridgeArgs) {
   document.documentElement.replaceChildren(head, body);
 
   window.addEventListener("message", (event) => {
-    if (event.origin !== args.platformOrigin) return;
+    if (event.origin !== args.shellOrigin) return;
     if (event.source !== frame.contentWindow) return;
     const message = event.data;
     if (!message || message.type !== args.messageType) return;
@@ -64,7 +64,7 @@ function bridge(args: BridgeArgs) {
 
 function bridgeCall(options: BridgeOptions) {
   const args: BridgeArgs = {
-    platformOrigin: options.platformOrigin,
+    shellOrigin: options.shellOrigin,
     slug: options.slug,
     param: shellParam,
     messageType: locationType,

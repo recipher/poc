@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { bridgeDocument, bridgeFallbackScript } from "./bridge";
 
-const platformOrigin = "https://platform.example";
-const options = { platformOrigin, slug: "worker" };
+const shellOrigin = "https://shell.example";
+const options = { shellOrigin, slug: "worker" };
 
 /** Runs the bridge's script the way the browser would: on its own. */
 function runBridge() {
@@ -26,7 +26,7 @@ describe("bridge", () => {
     const frame = runBridge();
 
     expect(frame.src).toBe(
-      "https://platform.example/worker/jobs/42?x=1&_shell=bridge#notes",
+      "https://shell.example/worker/jobs/42?x=1&_shell=bridge#notes",
     );
     expect(document.body.children).toHaveLength(1);
   });
@@ -35,14 +35,14 @@ describe("bridge", () => {
     history.replaceState(null, "", "/");
     const frame = runBridge();
 
-    expect(frame.src).toBe("https://platform.example/worker?_shell=bridge");
+    expect(frame.src).toBe("https://shell.example/worker?_shell=bridge");
   });
 
   it("follows the app's location and title as the shell relays them", () => {
     const frame = runBridge();
     window.dispatchEvent(
       new MessageEvent("message", {
-        origin: platformOrigin,
+        origin: shellOrigin,
         source: frame.contentWindow,
         data: {
           type: "poc:location",
@@ -78,7 +78,7 @@ describe("bridge", () => {
     );
     window.dispatchEvent(
       new MessageEvent("message", {
-        origin: platformOrigin,
+        origin: shellOrigin,
         source: window,
         data,
       }),
@@ -89,7 +89,7 @@ describe("bridge", () => {
 
   it("can't be broken out of by its arguments", () => {
     expect(
-      bridgeDocument({ platformOrigin, slug: "</script><script>alert(1)" }),
+      bridgeDocument({ shellOrigin, slug: "</script><script>alert(1)" }),
     ).not.toContain("</script><script>alert");
   });
 });

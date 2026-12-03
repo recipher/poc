@@ -9,7 +9,7 @@ function request(url: string, dest?: string) {
 }
 
 describe("isBridged", () => {
-  const marked = "https://platform.example/worker?_shell=bridge";
+  const marked = "https://shell.example/worker?_shell=bridge";
 
   it("is true for a marked, framed load", () => {
     expect(isBridged(request(marked, "iframe"))).toBe(true);
@@ -25,9 +25,9 @@ describe("isBridged", () => {
   });
 
   it("is false without the marker", () => {
-    expect(
-      isBridged(request("https://platform.example/worker", "iframe")),
-    ).toBe(false);
+    expect(isBridged(request("https://shell.example/worker", "iframe"))).toBe(
+      false,
+    );
   });
 });
 

@@ -5,11 +5,11 @@ import { useReportLocation } from "./report";
 
 /** What an app's root loader returns: see `frameLoader` in `app.server`. */
 export interface FrameRootData {
-  platformOrigin: string | undefined;
+  shellOrigin: string | undefined;
 }
 
-function usePlatformOrigin() {
-  return useRouteLoaderData<FrameRootData>("root")?.platformOrigin;
+function useShellOrigin() {
+  return useRouteLoaderData<FrameRootData>("root")?.shellOrigin;
 }
 
 /**
@@ -18,13 +18,13 @@ function usePlatformOrigin() {
  * without a shell.
  */
 export function BridgeFallback({ slug }: { slug: string }) {
-  const platformOrigin = usePlatformOrigin();
-  if (!platformOrigin) return null;
+  const shellOrigin = useShellOrigin();
+  if (!shellOrigin) return null;
 
   return (
     <script
       dangerouslySetInnerHTML={{
-        __html: bridgeFallbackScript({ platformOrigin, slug }),
+        __html: bridgeFallbackScript({ shellOrigin, slug }),
       }}
     />
   );
@@ -36,5 +36,5 @@ export function BridgeFallback({ slug }: { slug: string }) {
  * the error boundary shows, e.g. for a 404, so the shell can follow it there.
  */
 export function useShellReport() {
-  useReportLocation(usePlatformOrigin());
+  useReportLocation(useShellOrigin());
 }

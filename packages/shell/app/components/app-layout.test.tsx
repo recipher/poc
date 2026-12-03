@@ -72,7 +72,7 @@ describe("AppLayout", () => {
     expect(menuButton).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("links each app to its path in Core", () => {
+  it("links each app to its path in the shell", () => {
     renderLayout();
 
     const nav = screen.getByRole("navigation", { name: "Apps" });

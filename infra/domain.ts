@@ -18,12 +18,12 @@ export function domain(name: string) {
 }
 
 /**
- * Core's URL, worked out up front so the apps can be given it without linking
- * core, which links them. Undefined on deployed stages without a domain, where
- * the apps have no shell to talk to and refuse to be framed, so Core can't show
+ * The shell's URL, worked out up front so the apps can be given it without
+ * linking the shell, which links them. Undefined on deployed stages without a domain, where
+ * the apps have no shell to talk to and refuse to be framed, so the shell can't show
  * them there.
  */
-export function platformUrl() {
+export function shellUrl() {
   if ($dev) return "http://localhost:5173";
   const host = hostname("platform");
   return host && `https://${host}`;

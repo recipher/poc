@@ -4,7 +4,9 @@ import { urls } from "../playwright.config";
 import { apps, bridged, frameUrl } from "./frames";
 
 test.describe("an app at its own URL", () => {
-  test("shows inside Core's layout and keeps its URL", async ({ page }) => {
+  test("shows inside the shell's layout and keeps its URL", async ({
+    page,
+  }) => {
     await page.goto(`${urls.worker}/jobs/42`);
     const { core, app } = bridged(page);
 
@@ -52,7 +54,9 @@ test.describe("an app at its own URL", () => {
       .toBe(`${urls.worker}/jobs/42#notes`);
   });
 
-  test("shows a missing page inside Core's layout too", async ({ page }) => {
+  test("shows a missing page inside the shell's layout too", async ({
+    page,
+  }) => {
     await page.goto(`${urls.worker}/nope`);
     const { core, app } = bridged(page);
 
@@ -77,7 +81,7 @@ test.describe("an app at its own URL", () => {
 });
 
 test.describe("framing", () => {
-  test("an app may be framed only by Core and its own bridge", async ({
+  test("an app may be framed only by the shell and its own bridge", async ({
     request,
   }) => {
     const response = await request.get(`${urls.worker}/`, {
@@ -85,7 +89,7 @@ test.describe("framing", () => {
     });
 
     expect(response.headers()["content-security-policy"]).toBe(
-      `frame-ancestors 'self' ${urls.platform}`,
+      `frame-ancestors 'self' ${urls.shell}`,
     );
   });
 
@@ -96,12 +100,12 @@ test.describe("framing", () => {
 
     expect(response.status()).toBe(404);
     expect(response.headers()["content-security-policy"]).toBe(
-      `frame-ancestors 'self' ${urls.platform}`,
+      `frame-ancestors 'self' ${urls.shell}`,
     );
   });
 
-  test("Core may be framed only by the apps", async ({ request }) => {
-    const response = await request.get(`${urls.platform}/worker`);
+  test("the shell may be framed only by the apps", async ({ request }) => {
+    const response = await request.get(`${urls.shell}/worker`);
 
     expect(response.headers()["content-security-policy"]).toBe(
       `frame-ancestors 'self' ${urls.home} ${urls.worker} ${urls.account}`,
@@ -109,7 +113,7 @@ test.describe("framing", () => {
   });
 
   test("a page elsewhere can't frame an app", async ({ page }) => {
-    // A page on the home app's origin is neither Core nor the account app's
+    // A page on the home app's origin is neither the shell nor the account app's
     // own bridge, so the account app refuses to load in its frame.
     await page.route(`${urls.home}/elsewhere`, (route) =>
       route.fulfill({
