@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./test";
 
 import { urls } from "../playwright.config";
 import { appIn, bridged, frameUrl } from "./frames";

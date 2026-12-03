@@ -4,13 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "e2e": "playwright test",
+    "e2e": "node stub/certificate.ts && playwright test",
     "typecheck": "tsc",
     "lint": "eslint ."
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
     "@types/node": "^24",
+    "@types/oidc-provider": "^9.15.0",
+    "oidc-provider": "^9.16.0",
+    "selfsigned": "^5.5.0",
     "typescript": "~6.0.3"
   }
 }

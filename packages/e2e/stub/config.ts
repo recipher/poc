@@ -1,0 +1,63 @@
+// What the suite's servers and the stub sign-in provider agree on: ports,
+// URLs, the stub's Auth0 clients and its Users. Plain TypeScript Node runs
+// directly, since the stub runs outside Playwright.
+
+import { fileURLToPath } from "node:url";
+
+/**
+ * Each package's port for the suite: its own, 100 above the ports `infra/`
+ * fixes for `sst dev`, so the suite can run while `npm run dev` is up.
+ */
+export const ports = {
+  shell: 5273,
+  home: 5274,
+  worker: 5275,
+  account: 5276,
+} as const;
+
+export type Package = keyof typeof ports;
+
+export const packages = Object.keys(ports) as Package[];
+
+/** Each package's URL in the suite. */
+export const urls = Object.fromEntries(
+  packages.map((name) => [name, `http://localhost:${ports[name]}`]),
+) as Record<Package, string>;
+
+/** The stub sign-in provider, standing in for Auth0's domain. */
+export const stubPort = 5280;
+export const stubHost = `localhost:${stubPort}`;
+export const stubUrl = `https://${stubHost}`;
+
+/** Each package's Auth0 client at the stub, in `<Package>Auth`'s shape. */
+export const clients = Object.fromEntries(
+  packages.map((name) => [
+    name,
+    {
+      clientId: `poc-e2e-${name}`,
+      clientSecret: `poc-e2e-${name}-secret`,
+      cookieSecret: `poc-e2e-${name}-cookie-secret-long-enough-to-encrypt`,
+    },
+  ]),
+) as Record<
+  Package,
+  { clientId: string; clientSecret: string; cookieSecret: string }
+>;
+
+/** The stub's Users, who sign in without a password. */
+export const users = {
+  alice: { name: "Alice Martin", email: "alice@example.com" },
+  bob: { name: "Bob Okafor", email: "bob@example.com" },
+} as const;
+
+export type UserName = keyof typeof users;
+
+/**
+ * The stub's self-signed certificate, made before the suite starts, in a
+ * git-ignored folder.
+ */
+export const certificateDir = fileURLToPath(
+  new URL("../.certificate/", import.meta.url),
+);
+export const certificateFile = `${certificateDir}cert.pem`;
+export const keyFile = `${certificateDir}key.pem`;
