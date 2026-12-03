@@ -22,6 +22,18 @@ function resource(url: string) {
   return JSON.stringify({ url });
 }
 
+/** A package's sign-in links, `Auth0` and `<Package>Auth`, at the stub. */
+function authLinks(name: Package) {
+  const linkName = `${name[0].toUpperCase()}${name.slice(1)}Auth`;
+  return {
+    SST_RESOURCE_Auth0: link({
+      domain: stubHost,
+      shellClientId: clients.shell.clientId,
+    }),
+    [`SST_RESOURCE_${linkName}`]: link(clients[name]),
+  };
+}
+
 const apps = ["home", "worker", "account"] as const;
 
 /** Starts a package's dev server on its port for the suite. */
@@ -62,12 +74,14 @@ export default defineConfig({
       SST_RESOURCE_Home: resource(urls.home),
       SST_RESOURCE_Worker: resource(urls.worker),
       SST_RESOURCE_Account: resource(urls.account),
-      SST_RESOURCE_Auth0: link({
-        domain: stubHost,
-        shellClientId: clients.shell.clientId,
-      }),
-      SST_RESOURCE_ShellAuth: link(clients.shell),
+      ...authLinks("shell"),
     }),
-    ...apps.map((app) => server(app, { SHELL_URL: urls.shell })),
+    ...apps.map((app) =>
+      server(app, {
+        SHELL_URL: urls.shell,
+        APP_URL: urls[app],
+        ...authLinks(app),
+      }),
+    ),
   ],
 });
