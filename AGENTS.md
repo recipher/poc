@@ -22,6 +22,7 @@ Run the e2e suite on demand with `npm run e2e` (first time: `npx playwright inst
 
 - Shared UI goes in `packages/ui`; app-specific components go in that app's `app/components`. Import shared pieces as `@poc/ui/components/<name>`, `@poc/ui/lib/utils` and `@poc/ui/globals.css`.
 - Add a shadcn component from any app: `npx shadcn add <name> -c packages/shell`. The app's `components.json` routes it into `packages/ui`. The style is `radix-vega` (shadcn v4's successor to `new-york`) with the `neutral` palette.
+- Icons are Heroicons (`@heroicons/react`): `16/solid` at `size-4`, `20/solid` at `size-5`. shadcn can't generate Heroicons (its `iconLibrary` stays `lucide`), so swap the `lucide-react` imports in anything `shadcn add` brings in, and don't add `lucide-react` back.
 - Apps keep `vitest.config.ts` separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code as `*.test.tsx`.
 
 ## Gotchas

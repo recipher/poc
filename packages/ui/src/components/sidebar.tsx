@@ -22,7 +22,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
-import { PanelLeftIcon } from "lucide-react";
+import { ViewColumnsIcon } from "@heroicons/react/16/solid";
 
 const SIDEBAR_COOKIE_NAME = "sidebar_state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
@@ -270,7 +270,7 @@ function SidebarTrigger({
       }}
       {...props}
     >
-      <PanelLeftIcon />
+      <ViewColumnsIcon />
       <span className="sr-only">Toggle Sidebar</span>
     </Button>
   );

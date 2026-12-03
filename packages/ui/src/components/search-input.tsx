@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cn } from "cn";
-import { SearchIcon } from "lucide-react";
+import { MagnifyingGlassIcon } from "@heroicons/react/16/solid";
 
 import { Input } from "./input";
 
@@ -57,7 +57,7 @@ function SearchInput({
         onSearch(input.current?.value ?? "");
       }}
     >
-      <SearchIcon
+      <MagnifyingGlassIcon
         aria-hidden
         className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
       />

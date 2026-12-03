@@ -1,3 +1,4 @@
+import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { data, Link, useLocation } from "react-router";
 
 import { PlanBadge, StatusBadge } from "../components/badges";
@@ -22,8 +23,12 @@ export default function Account({ loaderData }: Route.ComponentProps) {
 
   return (
     <article className="flex flex-col gap-4">
-      <Link to={{ pathname: "/", search }} className="underline md:hidden">
-        All accounts
+      <Link
+        to={{ pathname: "/", search }}
+        aria-label="All accounts"
+        className="-ml-2 inline-flex size-9 items-center justify-center self-start rounded-md hover:bg-muted md:hidden"
+      >
+        <ArrowLeftIcon aria-hidden className="size-5" />
       </Link>
       <header className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">{account.name}</h2>
