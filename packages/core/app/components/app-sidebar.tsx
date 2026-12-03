@@ -40,7 +40,6 @@ export function AppSidebar({ appUrls }: { appUrls: AppUrls }) {
                 <SidebarMenuItem key={item.label}>
                   <SidebarMenuButton
                     type="button"
-                    tooltip={item.label}
                     isActive={item.current}
                     aria-current={item.current ? "page" : undefined}
                   >
