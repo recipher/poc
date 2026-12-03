@@ -51,3 +51,16 @@ export const cookieHandler: CookieHandler<CookieJar> = {
     jar?.setCookies.push(serialize(name, "", { ...options, maxAge: 0 }));
   },
 };
+
+/** A request's jar: its cookies, and none set yet. */
+export function newJar(request: Request): CookieJar {
+  return { cookies: readCookies(request), setCookies: [] };
+}
+
+/** `response`, with the cookies the stores set along the way. */
+export function withCookies(response: Response, jar: CookieJar) {
+  for (const cookie of jar.setCookies) {
+    response.headers.append("Set-Cookie", cookie);
+  }
+  return response;
+}
