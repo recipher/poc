@@ -9,7 +9,10 @@ import {
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
+import { isBridged } from "@poc/frame/shell";
+
 import { AppLayout } from "./components/app-layout";
+import { appUrls } from "./lib/apps.server";
 import { readSidebarOpen } from "./lib/sidebar-state";
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -33,6 +36,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 export function loader({ request }: Route.LoaderArgs) {
   return {
     sidebarOpen: readSidebarOpen(request.headers.get("Cookie")),
+    // Framed by an app's bridge, the sidebar leaves for the other apps' own
+    // URLs rather than switching apps inside this frame.
+    appLinks: isBridged(request) ? appUrls() : undefined,
     // Stub until authentication is added.
     user: { name: "Johnny Hall" },
   };

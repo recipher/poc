@@ -3,11 +3,24 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
+import type { AppSlug } from "../lib/apps";
 import { AppLayout } from "./app-layout";
 
-function renderLayout({ sidebarOpen = false, path = "/home" } = {}) {
+function renderLayout({
+  sidebarOpen = false,
+  path = "/home",
+  appLinks,
+}: {
+  sidebarOpen?: boolean;
+  path?: string;
+  appLinks?: Record<AppSlug, string>;
+} = {}) {
   const layout = (
-    <AppLayout sidebarOpen={sidebarOpen} user={{ name: "Ada Lovelace" }}>
+    <AppLayout
+      sidebarOpen={sidebarOpen}
+      user={{ name: "Ada Lovelace" }}
+      appLinks={appLinks}
+    >
       <p>Page content</p>
     </AppLayout>
   );
@@ -71,6 +84,35 @@ describe("AppLayout", () => {
       ["Worker", "/worker"],
       ["Account", "/account"],
     ]);
+  });
+
+  it("links each app out to its own URL when framed by a bridge", () => {
+    renderLayout({
+      path: "/worker",
+      appLinks: {
+        home: "https://poc-home.example",
+        worker: "https://poc-worker.example",
+        account: "https://poc-account.example",
+      },
+    });
+
+    const nav = screen.getByRole("navigation", { name: "Apps" });
+    const links = within(nav).getAllByRole("link");
+    expect(
+      links.map((link) => [
+        link.textContent,
+        link.getAttribute("href"),
+        link.getAttribute("target"),
+      ]),
+    ).toEqual([
+      ["Home", "https://poc-home.example", "_top"],
+      ["Worker", "https://poc-worker.example", "_top"],
+      ["Account", "https://poc-account.example", "_top"],
+    ]);
+    expect(within(nav).getByRole("link", { name: "Worker" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   it("marks the app being shown as current, including deeper paths", () => {

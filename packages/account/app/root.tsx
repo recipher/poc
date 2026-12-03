@@ -5,20 +5,39 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useRouteLoaderData,
 } from "react-router";
 
+import { bridgeFallbackScript } from "@poc/frame/bridge";
+import { bridgeMiddleware } from "@poc/frame/bridge.server";
 import { platformOrigin } from "@poc/frame/platform.server";
 import { useReportLocation } from "@poc/frame/report";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
 
+/** This app's path in the shell: `/account/*`. */
+const slug = "account";
+
+// Loaded at the top level, the app shows itself inside the shell.
+export const middleware: Route.MiddlewareFunction[] = [bridgeMiddleware(slug)];
+
 export function Layout({ children }: { children: React.ReactNode }) {
+  const data = useRouteLoaderData<typeof loader>("root");
+  const shell = data?.platformOrigin;
+
   return (
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        {shell && (
+          <script
+            dangerouslySetInnerHTML={{
+              __html: bridgeFallbackScript({ platformOrigin: shell, slug }),
+            }}
+          />
+        )}
         <Meta />
         <Links />
       </head>

@@ -12,12 +12,12 @@ vi.mock("sst", () => ({
   },
 }));
 
-function load(path: string) {
+function load(path: string, dest = "iframe") {
   const url = new URL(path, "https://poc.example");
   const [, app = "", ...rest] = url.pathname.split("/");
   return loader({
     params: { app, "*": rest.join("/") },
-    request: new Request(url),
+    request: new Request(url, { headers: { "Sec-Fetch-Dest": dest } }),
   } as Parameters<typeof loader>[0]);
 }
 
@@ -27,6 +27,7 @@ describe("app frame loader", () => {
       slug: "home",
       label: "Home",
       origin: "https://poc-home.example",
+      bridged: false,
       src: "https://poc-home.example/",
     });
   });
@@ -35,6 +36,17 @@ describe("app frame loader", () => {
     expect(load("/worker/jobs/42?x=1").src).toBe(
       "https://poc-worker.example/jobs/42?x=1",
     );
+  });
+
+  it("notices a bridge framing Core, and keeps the marker from the app", () => {
+    const framed = load("/worker/jobs?x=1&_shell=bridge");
+
+    expect(framed.bridged).toBe(true);
+    expect(framed.src).toBe("https://poc-worker.example/jobs?x=1");
+  });
+
+  it("ignores the marker on a top-level load", () => {
+    expect(load("/worker?_shell=bridge", "document").bridged).toBe(false);
   });
 
   it("responds 404 for an unknown app", () => {
@@ -48,18 +60,40 @@ const worker = {
   slug: "worker",
   label: "Worker",
   origin: "https://poc-worker.example",
+  bridged: false,
   src: "https://poc-worker.example/",
 } as const;
 
-function renderFrame() {
+const jobMessage = {
+  type: "poc:location",
+  path: "/jobs/42",
+  search: "?x=1",
+  hash: "",
+  title: "Job 42",
+};
+
+function renderFrame({ bridged = false } = {}) {
+  const loaderData = { ...worker, bridged };
   const element = (
-    <AppFrame {...({ loaderData: worker } as Parameters<typeof AppFrame>[0])} />
+    <AppFrame {...({ loaderData } as Parameters<typeof AppFrame>[0])} />
   );
   const router = createMemoryRouter([{ path: "*", element }], {
     initialEntries: ["/worker"],
   });
   render(<RouterProvider router={router} />);
   return { router, frame: screen.getByTitle("Worker") as HTMLIFrameElement };
+}
+
+function postFromApp(frame: HTMLIFrameElement) {
+  act(() => {
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        origin: worker.origin,
+        source: frame.contentWindow,
+        data: jobMessage,
+      }),
+    );
+  });
 }
 
 describe("AppFrame", () => {
@@ -71,27 +105,32 @@ describe("AppFrame", () => {
 
   it("mirrors the app's location and title without reloading it", () => {
     const { frame } = renderFrame();
-    act(() => {
-      window.dispatchEvent(
-        new MessageEvent("message", {
-          origin: worker.origin,
-          source: frame.contentWindow,
-          data: {
-            type: "poc:location",
-            path: "/jobs/42",
-            search: "?x=1",
-            hash: "",
-            title: "Job 42",
-          },
-        }),
-      );
-    });
+    postFromApp(frame);
 
     expect(window.location.pathname + window.location.search).toBe(
       "/worker/jobs/42?x=1",
     );
     expect(document.title).toBe("Job 42");
     expect(screen.getByTitle("Worker")).toBe(frame);
+  });
+
+  it("passes the app's location on to the bridge framing Core", () => {
+    const post = vi.spyOn(window.parent, "postMessage");
+    const { frame } = renderFrame({ bridged: true });
+    postFromApp(frame);
+
+    expect(post).toHaveBeenCalledWith(jobMessage, worker.origin);
+    expect(window.location.pathname + window.location.search).toBe(
+      "/worker/jobs/42?x=1&_shell=bridge",
+    );
+    post.mockRestore();
+  });
+
+  it("drops the marker from a top-level Core's address", () => {
+    window.history.replaceState(null, "", "/worker?x=1&_shell=bridge");
+    renderFrame();
+
+    expect(window.location.search).toBe("?x=1");
   });
 
   it("reloads the app when Core navigates, even to the same app", async () => {

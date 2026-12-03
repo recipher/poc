@@ -1,5 +1,11 @@
 import { useFrameLocation } from "@poc/frame/receive";
-import { useRef } from "react";
+import {
+  isBridged,
+  shellParam,
+  withoutShellParam,
+  withShellParam,
+} from "@poc/frame/shell";
+import { useEffect, useRef } from "react";
 import { data, useLocation } from "react-router";
 
 import { findApp, frameSrc, shellPath } from "../lib/apps";
@@ -16,7 +22,12 @@ export function loader({ params, request }: Route.LoaderArgs) {
     slug: app.slug,
     label: app.label,
     origin: new URL(url).origin,
-    src: frameSrc(url, params["*"] ?? "", new URL(request.url).search),
+    bridged: isBridged(request),
+    src: frameSrc(
+      url,
+      params["*"] ?? "",
+      withoutShellParam(new URL(request.url).search),
+    ),
   };
 }
 
@@ -26,24 +37,41 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 /**
  * Fills the content area with the app; the app scrolls inside its frame.
- * Mirrors the app's location and title as it navigates.
+ * Mirrors the app's location and title as it navigates, and passes them on
+ * to the app's bridge when that's what frames Core.
  */
 export default function AppFrame({ loaderData }: Route.ComponentProps) {
-  const { slug, label, origin, src } = loaderData;
+  const { slug, label, origin, bridged, src } = loaderData;
   const frame = useRef<HTMLIFrameElement>(null);
   const location = useLocation();
 
   useFrameLocation(frame, origin, (message) => {
     // Behind React Router's back: telling it would rerun the loader and point
     // the frame at the URL the app is already showing. Keeping the history
-    // state keeps React Router's place in the session history.
+    // state keeps React Router's place in the session history. A bridged Core
+    // stays marked, so it stays bridged if its frame reloads.
+    const search = bridged ? withShellParam(message.search) : message.search;
     window.history.replaceState(
       window.history.state,
       "",
-      shellPath(slug, message),
+      shellPath(slug, { ...message, search }),
     );
     if (message.title) document.title = message.title;
+    if (bridged) window.parent.postMessage(message, origin);
   });
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    // A marked URL loaded at the top level: drop the marker it doesn't need.
+    if (!bridged && url.searchParams.has(shellParam)) {
+      url.search = withoutShellParam(url.search);
+      window.history.replaceState(window.history.state, "", url);
+    }
+    // The server never sees the hash, so hand it to the app now. Replacing
+    // the frame's location, rather than its src, adds no history entry.
+    if (url.hash)
+      frame.current?.contentWindow?.location.replace(src + url.hash);
+  }, [bridged, src, location.key]);
 
   return (
     // Remounted on each Core navigation (including a click on the app it's
