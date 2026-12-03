@@ -7,6 +7,9 @@ import {
   ScrollRestoration,
 } from "react-router";
 
+import { platformOrigin } from "@poc/frame/platform.server";
+import { useReportLocation } from "@poc/frame/report";
+
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
 
@@ -28,7 +31,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function App() {
+export function loader() {
+  return { platformOrigin: platformOrigin() };
+}
+
+export default function App({ loaderData }: Route.ComponentProps) {
+  useReportLocation(loaderData.platformOrigin);
   return <Outlet />;
 }
 

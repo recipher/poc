@@ -3,14 +3,27 @@
 const qaZone = "Z02698343MTWGK6697R45";
 
 /**
- * The custom domain for an app: `poc-<name>.qa.testglobal.net` on the `qa`
- * stage, none elsewhere, so other stages use their CloudFront URLs. The `poc-`
- * prefix keeps clear of other teams' records in the shared zone.
+ * An app's hostname: `poc-<name>.qa.testglobal.net` on the `qa` stage, none
+ * elsewhere, so other stages use their CloudFront URLs. The `poc-` prefix keeps
+ * clear of other teams' records in the shared zone.
  */
+function hostname(name: string) {
+  return $app.stage === "qa" ? `poc-${name}.qa.testglobal.net` : undefined;
+}
+
+/** The custom domain for an app, if its stage has one. */
 export function domain(name: string) {
-  if ($app.stage !== "qa") return undefined;
-  return {
-    name: `poc-${name}.qa.testglobal.net`,
-    dns: sst.aws.dns({ zone: qaZone }),
-  };
+  const host = hostname(name);
+  return host && { name: host, dns: sst.aws.dns({ zone: qaZone }) };
+}
+
+/**
+ * Core's URL, worked out up front so the apps can be given it without linking
+ * core, which links them. Undefined on deployed stages without a domain, where
+ * the apps run without a shell to talk to.
+ */
+export function platformUrl() {
+  if ($dev) return "http://localhost:5173";
+  const host = hostname("platform");
+  return host && `https://${host}`;
 }

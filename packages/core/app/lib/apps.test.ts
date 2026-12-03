@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findApp, frameSrc } from "./apps";
+import { findApp, frameSrc, shellPath } from "./apps";
 
 describe("findApp", () => {
   it("finds an app by slug", () => {
@@ -29,6 +29,20 @@ describe("frameSrc", () => {
   it("copes with a trailing slash on the app URL", () => {
     expect(frameSrc(`${url}/`, "jobs", "")).toBe(
       "https://poc-worker.example.com/jobs",
+    );
+  });
+});
+
+describe("shellPath", () => {
+  it("puts the app's location under its slug", () => {
+    expect(
+      shellPath("worker", { path: "/jobs/42", search: "?x=1", hash: "#notes" }),
+    ).toBe("/worker/jobs/42?x=1#notes");
+  });
+
+  it("maps the app's root to the bare slug", () => {
+    expect(shellPath("worker", { path: "/", search: "", hash: "" })).toBe(
+      "/worker",
     );
   });
 });

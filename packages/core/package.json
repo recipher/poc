@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@poc/frame": "*",
     "@poc/ui": "*",
     "@react-router/node": "^8.5.3",
     "isbot": "^5.2.5",
