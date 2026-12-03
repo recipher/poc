@@ -1,0 +1,86 @@
+import { cn } from "@poc/ui/lib/utils";
+import { SearchInput } from "@poc/ui/components/search-input";
+import { NavLink, Outlet, useLocation, useParams } from "react-router";
+
+import { PlanBadge } from "../components/badges";
+import { searchAccounts } from "../data/accounts";
+import { queryOf, useSearch } from "../lib/search";
+
+import type { Route } from "./+types/accounts";
+
+export function loader({ request }: Route.LoaderArgs) {
+  const query = queryOf(request);
+  return { query, accounts: searchAccounts(query) };
+}
+
+export function meta() {
+  return [{ title: "Accounts" }];
+}
+
+/**
+ * The list of accounts beside the one selected, if any. Narrow, it shows only
+ * one of them: the list at `/`, the account at `/accounts/:id`.
+ */
+export default function Accounts({ loaderData }: Route.ComponentProps) {
+  const { query, accounts } = loaderData;
+  const selected = Boolean(useParams().id);
+  const { search } = useLocation();
+  const onSearch = useSearch();
+
+  return (
+    <main className="flex min-h-svh flex-col gap-6 p-6 md:flex-row">
+      <section
+        aria-labelledby="accounts-heading"
+        className={cn(
+          "flex flex-col gap-4 md:flex md:w-80 md:shrink-0 md:border-r md:pr-6",
+          selected && "hidden",
+        )}
+      >
+        <h1 id="accounts-heading" className="text-2xl font-semibold">
+          Accounts
+        </h1>
+        <SearchInput
+          label="Search accounts"
+          placeholder="Name or owner"
+          value={query}
+          onSearch={onSearch}
+        />
+        {accounts.length > 0 ? (
+          <ul className="flex flex-col gap-1">
+            {accounts.map((account) => (
+              <li key={account.id}>
+                <NavLink
+                  to={{ pathname: `/accounts/${account.id}`, search }}
+                  className={({ isActive }) =>
+                    cn(
+                      "flex items-center justify-between gap-3 rounded-md px-3 py-2 hover:bg-muted",
+                      isActive && "bg-muted",
+                    )
+                  }
+                >
+                  <span className="flex flex-col">
+                    <span className="font-medium">{account.name}</span>
+                    <span className="text-sm text-muted-foreground">
+                      {account.status}
+                    </span>
+                  </span>
+                  <PlanBadge plan={account.plan} />
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            No accounts match ‘{query}’.
+          </p>
+        )}
+      </section>
+      <section
+        aria-label="Selected account"
+        className={cn("min-w-0 flex-1 md:block", !selected && "hidden")}
+      >
+        <Outlet />
+      </section>
+    </main>
+  );
+}

@@ -1,0 +1,55 @@
+import { data, Link, useLocation } from "react-router";
+
+import { PlanBadge, StatusBadge } from "../components/badges";
+import { findAccount } from "../data/accounts";
+import { formatDate } from "../lib/format";
+
+import type { Route } from "./+types/account";
+
+export function loader({ params }: Route.LoaderArgs) {
+  const account = findAccount(params.id);
+  if (!account) throw data(null, { status: 404 });
+  return { account };
+}
+
+export function meta({ loaderData }: Route.MetaArgs) {
+  return [{ title: loaderData?.account.name ?? "Accounts" }];
+}
+
+export default function Account({ loaderData }: Route.ComponentProps) {
+  const { account } = loaderData;
+  const { search } = useLocation();
+
+  return (
+    <article className="flex flex-col gap-4">
+      <Link to={{ pathname: "/", search }} className="underline md:hidden">
+        All accounts
+      </Link>
+      <header className="flex flex-col gap-1">
+        <h2 className="text-xl font-semibold">{account.name}</h2>
+        <p className="text-sm text-muted-foreground">
+          Owned by {account.owner}
+        </p>
+      </header>
+      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
+        <dt className="text-muted-foreground">Plan</dt>
+        <dd>
+          <PlanBadge plan={account.plan} />
+        </dd>
+        <dt className="text-muted-foreground">Status</dt>
+        <dd>
+          <StatusBadge status={account.status} />
+        </dd>
+        <dt className="text-muted-foreground">Seats</dt>
+        <dd>{account.seats}</dd>
+        <dt className="text-muted-foreground">Created</dt>
+        <dd>{formatDate(account.created)}</dd>
+      </dl>
+      {/* Far enough down that opening `#notes` has to scroll to it. */}
+      <section id="notes" className="mt-[150vh]">
+        <h3 className="text-lg font-semibold">Notes</h3>
+        <p className="text-sm text-muted-foreground">No notes yet.</p>
+      </section>
+    </article>
+  );
+}

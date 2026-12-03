@@ -1,7 +1,15 @@
-import { type RouteConfig, index, route } from "@react-router/dev/routes";
+import {
+  type RouteConfig,
+  index,
+  layout,
+  route,
+} from "@react-router/dev/routes";
 
 export default [
-  index("routes/home.tsx"),
-  route("jobs/:id", "routes/job.tsx"),
+  layout("routes/workers.tsx", [
+    index("routes/workers-index.tsx"),
+    route("workers/:id", "routes/worker.tsx"),
+  ]),
+  route("workers", "routes/workers-redirect.tsx"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

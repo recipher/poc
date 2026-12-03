@@ -7,8 +7,8 @@ import { appIn, bridged, frameUrl } from "./frames";
 // both URL styles.
 for (const [slug, title] of [
   ["home", "Home"],
-  ["worker", "Worker"],
-  ["account", "Account"],
+  ["worker", "Workers"],
+  ["account", "Accounts"],
 ] as const) {
   test.describe(`the ${slug} app`, () => {
     test("at the shell's URL, shows its title and keeps the hash", async ({
