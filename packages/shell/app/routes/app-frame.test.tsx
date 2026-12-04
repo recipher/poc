@@ -141,6 +141,32 @@ describe("AppFrame", () => {
     post.mockRestore();
   });
 
+  describe("with the Shell's theme chosen as dark", () => {
+    beforeEach(() => {
+      document.cookie = "theme=dark; Path=/";
+      document.documentElement.classList.add("dark");
+    });
+
+    afterEach(() => {
+      document.cookie = "theme=; Max-Age=0; Path=/";
+      document.documentElement.classList.remove("dark");
+      vi.restoreAllMocks();
+    });
+
+    it("tells the App its theme when it first speaks", () => {
+      const { frame } = renderFrame();
+      const post = vi
+        .spyOn(frame.contentWindow!, "postMessage")
+        .mockImplementation(() => {});
+      postFromApp(frame);
+
+      expect(post).toHaveBeenCalledWith(
+        { type: "poc:theme", theme: "dark" },
+        worker.origin,
+      );
+    });
+  });
+
   describe("when the app signed in to a Session that was signed out", () => {
     function postRequest(frame: HTMLIFrameElement) {
       act(() => {
