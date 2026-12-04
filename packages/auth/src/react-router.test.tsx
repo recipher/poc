@@ -5,7 +5,6 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useRevalidateOnVisible } from "./react-router";
-import * as revalidate from "./revalidate";
 
 let visibility: DocumentVisibilityState = "visible";
 
@@ -80,11 +79,5 @@ describe("useRevalidateOnVisible", () => {
 
     await hideAndShow(0.5);
     expect(loader).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("the old revalidate entry", () => {
-  it("is the React Router adapter", () => {
-    expect(revalidate.useRevalidateOnVisible).toBe(useRevalidateOnVisible);
   });
 });

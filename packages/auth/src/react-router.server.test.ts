@@ -10,7 +10,6 @@ import {
   getUser,
   shellAuth,
 } from "./react-router.server";
-import * as server from "./server";
 
 // How React Router plugs in the core, whose behaviour `core/auth.test.ts`
 // covers: its middleware and context, and the `/auth/*` route module.
@@ -184,14 +183,5 @@ describe("a package's sign-in, from its name and links", () => {
     expect(
       new URL(auth.signOutUrl!).searchParams.get("post_logout_redirect_uri"),
     ).toBe(`${shellUrl}/`);
-  });
-});
-
-describe("the old server entry", () => {
-  it("is the React Router adapter", () => {
-    expect(server.createAuth).toBe(createAuth);
-    expect(server.appAuth).toBe(appAuth);
-    expect(server.shellAuth).toBe(shellAuth);
-    expect(server.getUser).toBe(getUser);
   });
 });
