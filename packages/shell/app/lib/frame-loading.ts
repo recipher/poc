@@ -1,7 +1,12 @@
 import { findApp } from "@poc/chrome/apps";
 import { useFrameReady } from "@poc/frame/receive";
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { matchPath, useLocation, useNavigation } from "react-router";
+import {
+  type Location,
+  matchPath,
+  useLocation,
+  useNavigation,
+} from "react-router";
 
 /** How long a load runs before the indicator shows, so quick ones don't flash. */
 const indicatorDelay = 200;
@@ -29,10 +34,8 @@ export function useFrameLoading(
 ) {
   const location = useLocation();
   const navigation = useNavigation();
-  const going = navigation.location;
-  const target =
-    going && findApp(matchPath("/:app/*", going.pathname)?.params.app);
-  const navigating = Boolean(target);
+  const toApp = navigation.location && navigationToApp(navigation.location);
+  const navigating = Boolean(toApp);
 
   // Each Shell navigation remounts the frame under a new location key, so
   // readiness is per key: a new navigation starts afresh.
@@ -41,7 +44,7 @@ export function useFrameLoading(
   const loading = navigating || readyKey !== location.key;
 
   // The load being shown: the navigation's until it settles, then the frame's.
-  const loadKey = target && going ? going.key : location.key;
+  const loadKey = toApp ? toApp.key : location.key;
   const [shownKey, setShownKey] = useState<string>();
   useEffect(() => {
     if (!loading) return;
@@ -68,9 +71,18 @@ export function useFrameLoading(
     loading,
     navigating,
     indicator: loading && shownKey === loadKey,
-    label: target ? target.label : label,
+    label: toApp ? toApp.label : label,
     onLoad: () => startGrace(location.key),
   };
+}
+
+/**
+ * A Shell navigation to `going`, if it's to an App: its key, and the App's
+ * label.
+ */
+function navigationToApp(going: Location) {
+  const app = findApp(matchPath("/:app/*", going.pathname)?.params.app);
+  return app && { key: going.key, label: app.label };
 }
 
 /** Whether `frame` already shows a page other than its blank first one. */
