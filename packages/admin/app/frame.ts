@@ -1,6 +1,6 @@
 import type { FrameOptions } from "@poc/frame/next.server";
 
-import { auth } from "./auth.server";
+import { auth } from "./lib/auth.server";
 
 /** This App's slug in the Shell, and its own entry in the navigation. */
 export const slug = "admin";

@@ -3,13 +3,14 @@
 import { Button } from "@poc/ui/components/button";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { api } from "../../lib/api";
+import { api } from "../lib/api";
+import { userKey, userPath, usersKey } from "../lib/queries";
 import {
   type BlockRequest,
   selfBlockRefusal,
   type UserDetails,
-} from "../../lib/users";
-import { useSignedInId } from "../../lib/signed-in";
+} from "../lib/users";
+import { useSignedInId } from "./signed-in";
 
 /**
  * Block or Unblock on a User's page. A block takes effect at the User's
@@ -21,13 +22,10 @@ export function Block({ user }: { user: UserDetails }) {
   const yourself = useSignedInId() === user.id;
   const mutation = useMutation({
     mutationFn: (request: BlockRequest) =>
-      api<UserDetails>(`/api/users/${encodeURIComponent(user.id)}`, {
-        method: "PATCH",
-        body: request,
-      }),
+      api<UserDetails>(userPath(user.id), { method: "PATCH", body: request }),
     onSuccess: async (updated) => {
-      queryClient.setQueryData(["user", user.id], updated);
-      await queryClient.invalidateQueries({ queryKey: ["users"] });
+      queryClient.setQueryData(userKey(user.id), updated);
+      await queryClient.invalidateQueries({ queryKey: usersKey });
     },
   });
 

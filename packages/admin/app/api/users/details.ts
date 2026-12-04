@@ -1,8 +1,8 @@
-import type { ManagementUser } from "../../lib/management.server";
+import type { ManagementUser } from "../../lib/management-client.server";
 import type { UserDetails } from "../../lib/users";
 
 /** A Management API User as Admin's API gives it to the browser. */
-export function details(user: ManagementUser): UserDetails {
+export function toUserDetails(user: ManagementUser): UserDetails {
   return {
     id: user.user_id,
     name: user.name ?? "",

@@ -2,7 +2,7 @@ import {
   ManagementError,
   searchLimit,
   usersPerPage,
-} from "../../lib/management.server";
+} from "../../lib/management-client.server";
 import {
   type Invitation,
   type InviteRequest,
@@ -10,7 +10,7 @@ import {
   type UserPage,
 } from "../../lib/users";
 import { forAdministrators, refuse } from "../administrators.server";
-import { details } from "./details";
+import { toUserDetails } from "./details";
 
 /** The furthest page of a search the Management API will give. */
 const lastPage = Math.ceil(searchLimit / usersPerPage);
@@ -31,7 +31,7 @@ export const GET = forAdministrators(async (request, { management }) => {
     Math.ceil(Math.min(found.total, searchLimit) / usersPerPage),
   );
   return Response.json({
-    users: found.users.map(details),
+    users: found.users.map(toUserDetails),
     page,
     pages,
   } satisfies UserPage);
@@ -73,7 +73,10 @@ export const POST = forAdministrators(async (request, { management }) => {
     throw error;
   }
   const link = await management.createPasswordTicket(created.user_id);
-  return Response.json({ user: details(created), link } satisfies Invitation, {
-    status: 201,
-  });
+  return Response.json(
+    { user: toUserDetails(created), link } satisfies Invitation,
+    {
+      status: 201,
+    },
+  );
 });

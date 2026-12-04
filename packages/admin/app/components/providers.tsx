@@ -7,7 +7,7 @@ import {
   QueryClientProvider,
 } from "@tanstack/react-query";
 
-import { ApiError } from "./lib/api";
+import { ApiError } from "../lib/api";
 
 /**
  * Retries a failed query twice, but never a refusal (4xx): a 403, 404 or
