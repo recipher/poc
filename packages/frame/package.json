@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./app": "./src/app.tsx",
+    "./react-router": "./src/react-router.tsx",
     "./*": "./src/*.ts"
   },
   "scripts": {
