@@ -1,7 +1,7 @@
-import type { Page } from "@playwright/test";
+import type { FrameLocator, Page } from "@playwright/test";
 
 import { isolatedWorkerUrl as worker, urls } from "../playwright.config";
-import { appIn } from "./frames";
+import { appIn, apps, bridged } from "./frames";
 import { expect, test, user } from "./test";
 
 const alice = user("alice");
@@ -10,8 +10,8 @@ const year = 60 * 60 * 24 * 365;
 // The system's theme, unless a test says otherwise.
 test.use({ colorScheme: "light" });
 
-/** The theme toggle in the page's header. */
-function toggle(page: Page, to: "dark" | "light") {
+/** The theme toggle in the header of the page, or of a Bridged Shell. */
+function toggle(page: Page | FrameLocator, to: "dark" | "light") {
   return page
     .locator("header")
     .getByRole("button", { name: `Switch to ${to} theme` });
@@ -21,7 +21,7 @@ function toggle(page: Page, to: "dark" | "light") {
  * Clicks the toggle to switch to `to` until it has: a click that lands
  * before the page hydrates does nothing.
  */
-async function switchTo(page: Page, to: "dark" | "light") {
+async function switchTo(page: Page | FrameLocator, to: "dark" | "light") {
   const back = to === "dark" ? "light" : "dark";
   await expect(async () => {
     await toggle(page, to).click({ timeout: 1000 });
@@ -70,7 +70,7 @@ function hydrationWarnings(page: Page) {
   return messages;
 }
 
-const html = (page: Page) => page.locator("html");
+const html = (page: Page | FrameLocator) => page.locator("html");
 
 test.describe("the theme toggle in the Shell", () => {
   test("switches the Shell to dark and back, saying what it will do", async ({
@@ -165,6 +165,62 @@ test.describe("the theme toggle in the Shell", () => {
   });
 });
 
+test.describe("the App in the Shell's frame", () => {
+  test("follows the toggle in the Shell both ways", async ({ page }) => {
+    await page.goto(`${urls.shell}/home`);
+    const app = appIn(page);
+    await expect(app.getByTestId("user")).toHaveText(alice.name);
+    await expect(html(app)).not.toHaveClass(/\bdark\b/);
+
+    await switchTo(page, "dark");
+    await expect(html(app)).toHaveClass(/\bdark\b/);
+    await expect(html(app)).toHaveCSS("color-scheme", "dark");
+
+    await switchTo(page, "light");
+    await expect(html(app)).not.toHaveClass(/\bdark\b/);
+    await expect(html(app)).toHaveCSS("color-scheme", "light");
+  });
+
+  test("opens in the chosen theme when switching Apps, and on Back", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/home`);
+    await expect(appIn(page).getByTestId("user")).toHaveText(alice.name);
+    await switchTo(page, "dark");
+
+    // The Worker has never been told, so its own cookie holds no choice: only
+    // the Shell's message makes it dark.
+    await apps(page).getByRole("link", { name: "Worker" }).click();
+    await expect(page).toHaveURL(`${urls.shell}/worker`);
+    await expect(
+      appIn(page).getByRole("heading", { name: "Workers" }),
+    ).toBeVisible();
+    await expect(html(appIn(page))).toHaveClass(/\bdark\b/);
+
+    await page.goBack();
+    await expect(page).toHaveURL(`${urls.shell}/home`);
+    await expect(appIn(page).getByTestId("user")).toHaveText(alice.name);
+    await expect(html(appIn(page))).toHaveClass(/\bdark\b/);
+  });
+});
+
+test.describe("the toggle in a Bridged Shell", () => {
+  test("switches the Bridged Shell and its App both ways", async ({ page }) => {
+    await page.goto(`${urls.worker}/`);
+    const { core, app } = bridged(page);
+    await expect(app.getByRole("heading", { name: "Workers" })).toBeVisible();
+    await expect(html(core)).not.toHaveClass(/\bdark\b/);
+
+    await switchTo(core, "dark");
+    await expect(html(core)).toHaveClass(/\bdark\b/);
+    await expect(html(app)).toHaveClass(/\bdark\b/);
+
+    await switchTo(core, "light");
+    await expect(html(core)).not.toHaveClass(/\bdark\b/);
+    await expect(html(app)).not.toHaveClass(/\bdark\b/);
+  });
+});
+
 test.describe("with no choice", () => {
   test.use({ colorScheme: "dark" });
 
@@ -186,6 +242,21 @@ test.describe("with no choice", () => {
     await page.goto(`${urls.shell}/home`);
 
     await expect(appIn(page).locator("html")).toHaveClass(/\bdark\b/);
+  });
+
+  test("the framed App follows the system's changes through the Shell", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/home`);
+    const app = appIn(page);
+    await expect(app.getByTestId("user")).toHaveText(alice.name);
+    await expect(html(app)).toHaveClass(/\bdark\b/);
+
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(html(app)).not.toHaveClass(/\bdark\b/);
+
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(html(app)).toHaveClass(/\bdark\b/);
   });
 });
 
