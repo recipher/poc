@@ -7,6 +7,7 @@ import {
   RouterProvider,
   useLoaderData,
 } from "react-router";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AppFrame, { loader } from "./app-frame";
@@ -123,7 +124,8 @@ const jobMessage = {
   title: "Job 42",
 };
 
-function renderFrame({ bridged = false } = {}) {
+/** A router showing the Worker's App frame at `/worker`. */
+function frameRouter({ bridged = false } = {}) {
   const loaderData = { ...worker, bridged };
   const element = (
     <AppFrame {...({ loaderData } as Parameters<typeof AppFrame>[0])} />
@@ -131,17 +133,25 @@ function renderFrame({ bridged = false } = {}) {
   const router = createMemoryRouter([{ path: "*", element }], {
     initialEntries: ["/worker"],
   });
-  render(<RouterProvider router={router} />);
+  return { router, element: <RouterProvider router={router} /> };
+}
+
+function renderFrame(options: { bridged?: boolean } = {}) {
+  const { router, element } = frameRouter(options);
+  render(element);
   return { router, frame: screen.getByTitle("Worker") as HTMLIFrameElement };
 }
 
-function postFromApp(frame: HTMLIFrameElement) {
+function postFromApp(
+  frame: HTMLIFrameElement,
+  location: Partial<typeof jobMessage> = {},
+) {
   act(() => {
     window.dispatchEvent(
       new MessageEvent("message", {
         origin: worker.origin,
         source: frame.contentWindow,
-        data: jobMessage,
+        data: { ...jobMessage, ...location },
       }),
     );
   });
@@ -300,6 +310,45 @@ describe("AppFrame", () => {
     renderFrame();
 
     expect(window.location.search).toBe("?x=1");
+  });
+
+  describe("at a Shell URL with a fragment", () => {
+    beforeEach(() => window.history.replaceState(null, "", "/worker#notes"));
+    afterEach(() => window.history.replaceState(null, "", "/"));
+
+    it("loads the App at it, as part of its first address", () => {
+      const { frame } = renderFrame();
+
+      expect(frame).toHaveAttribute("src", "https://poc-worker.example/#notes");
+    });
+
+    it("loads the App at it once the server-rendered Shell hydrates", () => {
+      // The server never sees the fragment.
+      const container = document.createElement("div");
+      container.innerHTML = renderToString(frameRouter().element);
+      expect(container.querySelector("iframe")).toHaveAttribute(
+        "src",
+        "https://poc-worker.example/",
+      );
+      document.body.append(container);
+
+      render(frameRouter().element, { container, hydrate: true });
+
+      expect(screen.getByTitle("Worker")).toHaveAttribute(
+        "src",
+        "https://poc-worker.example/#notes",
+      );
+      container.remove();
+    });
+
+    it("keeps the frame as it is when the App moves to another fragment", () => {
+      const { frame } = renderFrame();
+      postFromApp(frame, { hash: "#jobs" });
+      postFromApp(frame, { hash: "#jobs" });
+
+      expect(screen.getByTitle("Worker")).toBe(frame);
+      expect(frame).toHaveAttribute("src", "https://poc-worker.example/#notes");
+    });
   });
 
   it("reloads the app when the shell navigates, even to the same app", async () => {
