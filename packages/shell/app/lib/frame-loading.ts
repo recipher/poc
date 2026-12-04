@@ -51,17 +51,35 @@ export function useFrameLoading(
 
   const grace = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(grace.current), []);
-  function onLoad() {
-    const key = location.key;
+  function startGrace(key: string) {
     clearTimeout(grace.current);
     grace.current = setTimeout(() => setReadyKey(key), readyGrace);
   }
+
+  // A frame the server rendered can load before the Shell hydrates, and
+  // React never hears its `load`. One that has left its blank first document
+  // for its App's page (on another origin, so unreadable) has at least begun
+  // loading: count from now.
+  useEffect(() => {
+    if (loadedBeforeMount(frame.current)) startGrace(location.key);
+  }, [frame, location.key]);
 
   return {
     loading,
     navigating,
     indicator: loading && shownKey === loadKey,
     label: target ? target.label : label,
-    onLoad,
+    onLoad: () => startGrace(location.key),
   };
+}
+
+/** Whether `frame` already shows a page other than its blank first one. */
+function loadedBeforeMount(frame: HTMLIFrameElement | null) {
+  const window = frame?.contentWindow;
+  if (!window) return false;
+  try {
+    return window.location.href !== "about:blank";
+  } catch {
+    return true;
+  }
 }

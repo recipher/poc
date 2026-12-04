@@ -412,6 +412,33 @@ describe("AppFrame while the Shell switches Apps", () => {
     expect(frameOf("Worker")).toBeVisible();
   });
 
+  it("shows the App about a second after the Shell hydrates, if its frame had already loaded", async () => {
+    // A frame showing its App's page, on another origin, rather than the
+    // blank document it starts with: it loaded before anyone listened.
+    const crossOrigin = {
+      postMessage: vi.fn(),
+      get location(): Location {
+        throw new DOMException("Blocked a frame", "SecurityError");
+      },
+    } as unknown as Window;
+    vi.spyOn(
+      HTMLIFrameElement.prototype,
+      "contentWindow",
+      "get",
+    ).mockReturnValue(crossOrigin);
+    try {
+      await renderShell();
+      wait(200);
+      expect(indicator()).toHaveTextContent("Loading Worker…");
+      wait(1000);
+
+      expect(indicator()).toBeNull();
+      expect(frameOf("Worker")).toBeVisible();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it("starts loading as soon as the Shell starts navigating to an App", async () => {
     const router = await renderShell();
     post(frameOf("Worker"), jobMessage);
