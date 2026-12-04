@@ -75,7 +75,19 @@ export default defineConfig({
   reporter: "list",
   // The stub's certificate is self-signed.
   use: { trace: "retain-on-failure", ignoreHTTPSErrors: true },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    {
+      name: "chromium",
+      testIgnore: /\.webkit\.spec\.ts$/,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    // Safari's rules on framed cookies, which Chromium doesn't share.
+    {
+      name: "webkit",
+      testMatch: /\.webkit\.spec\.ts$/,
+      use: { ...devices["Desktop Safari"] },
+    },
+  ],
   webServer: [
     {
       command: "node stub/server.ts",

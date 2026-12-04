@@ -1,7 +1,9 @@
 #!/bin/sh
 # Points the packages' dev hostnames (devUrl in infra/domain.ts) at
-# 127.0.0.1 in /etc/hosts, for browsers that don't resolve *.localhost
-# themselves, such as Safari. Chrome and Firefox don't need it.
+# loopback in /etc/hosts, for browsers that don't resolve *.localhost
+# themselves, such as Safari. Chrome and Firefox don't need it. Both
+# addresses, since Vite listens on whichever `localhost` resolves to
+# first, which on macOS can be IPv6's ::1.
 #
 #   npm run dev:hosts           adds the entries (asks for your password)
 #   npm run dev:hosts -- remove takes them out again
@@ -14,9 +16,14 @@ marker="# poc dev hostnames"
 # Keep in step with the labels in infra/domain.ts.
 names="platform.poc.localhost home.poc.localhost worker.poc.localhost account.poc.localhost"
 
-# /etc/hosts without our marker and the line after it.
+# /etc/hosts without our entries: the marker, and any line that maps
+# exactly our hostnames, whichever address it maps them to.
 without_entries() {
-  awk -v marker="$marker" '$0 == marker { skip = 1; next } skip { skip = 0; next } { print }' "$hosts_file"
+  awk -v marker="$marker" -v names="$names" '
+    { mapped = $0; sub(/^[^ \t]+[ \t]+/, "", mapped) }
+    $0 == marker || mapped == names { next }
+    { print }
+  ' "$hosts_file"
 }
 
 updated=$(mktemp)
@@ -25,7 +32,7 @@ trap 'rm -f "$updated"' EXIT
 case "${1:-add}" in
   add)
     without_entries >"$updated"
-    printf '%s\n127.0.0.1 %s\n' "$marker" "$names" >>"$updated"
+    printf '%s\n127.0.0.1 %s\n::1 %s\n' "$marker" "$names" "$names" >>"$updated"
     ;;
   remove)
     without_entries >"$updated"
