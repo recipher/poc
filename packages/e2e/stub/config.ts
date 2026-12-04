@@ -68,10 +68,24 @@ export const clients = Object.fromEntries(
   { clientId: string; clientSecret: string; cookieSecret: string }
 >;
 
-/** The stub's Users, who sign in without a password. */
+/**
+ * The ID token claim with the User's Auth0 roles, which Auth0's post-login
+ * Action adds. Repeats `@poc/auth`'s `rolesClaim` (`core/user`), since the
+ * stub runs in plain Node, outside the workspace's packages.
+ */
+export const rolesClaim = "https://poc.testglobal.net/roles";
+
+/**
+ * The stub's Users, who sign in without a password, with their roles: alice
+ * is an Administrator, and bob isn't.
+ */
 export const users = {
-  alice: { name: "Alice Martin", email: "alice@example.com" },
-  bob: { name: "Bob Okafor", email: "bob@example.com" },
+  alice: {
+    name: "Alice Martin",
+    email: "alice@example.com",
+    roles: ["administrator"],
+  },
+  bob: { name: "Bob Okafor", email: "bob@example.com", roles: [] },
 } as const;
 
 export type UserName = keyof typeof users;

@@ -3,7 +3,7 @@ import type { FrameLocator, Page } from "@playwright/test";
 import { urls } from "../playwright.config";
 import { stubUrl } from "../stub/config.ts";
 import { appIn, bridged } from "./frames";
-import { expect, test, user } from "./test";
+import { expect, signInAtStub, test, user } from "./test";
 import { aliceChen } from "./workers";
 
 const apps = [
@@ -104,19 +104,33 @@ test("framed Admin signs in silently, and the Shell URL is kept", async ({
 });
 
 test.describe("a User header the browser forges", () => {
-  test.use({ user: "bob" });
-
   test("never reaches Admin's pages", async ({ page, context }) => {
+    // The Shell signs in as alice, who may see Admin, and then the stub's
+    // session becomes bob's, so Admin signs in as bob, who may not.
+    await page.goto(`${urls.shell}/home`);
+    await expect(
+      appIn(page).getByRole("heading", { name: "Home" }),
+    ).toBeVisible();
+    await signInAtStub(context, "bob");
     const alice = user("alice");
     await context.setExtraHTTPHeaders({
       "X-Poc-User": encodeURIComponent(
-        JSON.stringify({ id: "alice", name: alice.name, email: alice.email }),
+        JSON.stringify({
+          id: "alice",
+          name: alice.name,
+          email: alice.email,
+          roles: ["administrator"],
+        }),
       ),
     });
 
     await page.goto(`${urls.shell}/admin`);
 
-    await expect(appIn(page).getByTestId("user")).toHaveText(user("bob").name);
+    const app = appIn(page);
+    await expect(app.getByTestId("user")).toHaveText(user("bob").name);
+    await expect(
+      app.getByRole("heading", { name: "Not permitted" }),
+    ).toBeVisible();
   });
 });
 
@@ -124,7 +138,11 @@ for (const name of ["alice", "bob"] as const) {
   test.describe(`signed in as ${name}`, () => {
     test.use({ user: name });
 
-    for (const [slug, title] of apps) {
+    // Admin is only for Administrators, which bob isn't (roles.spec.ts).
+    const shown = apps.filter(
+      ([slug]) => slug !== "admin" || user(name).roles.length > 0,
+    );
+    for (const [slug, title] of shown) {
       test(`the ${slug} App knows the User, framed in the Shell`, async ({
         page,
       }) => {

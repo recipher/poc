@@ -16,6 +16,7 @@ import {
   keyFile,
   type Package,
   packages,
+  rolesClaim,
   stubPort,
   stubUrl,
   urls,
@@ -94,7 +95,9 @@ const provider = new Provider(`${stubUrl}/`, {
   },
   scopes: ["openid", "profile", "email"],
   claims: {
-    openid: ["sub"],
+    // Every package asks for `openid`, so every ID token gets the roles, as
+    // Auth0's post-login Action gives them to every client.
+    openid: ["sub", rolesClaim],
     profile: ["name"],
     email: ["email", "email_verified"],
   },
@@ -125,6 +128,7 @@ const provider = new Provider(`${stubUrl}/`, {
           name: user.name,
           email: user.email,
           email_verified: true,
+          [rolesClaim]: user.roles,
         };
       },
     };
