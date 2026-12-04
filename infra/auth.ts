@@ -58,6 +58,9 @@ function declare(shell: string) {
           appType: "regular_web",
           oidcConformant: true,
           grantTypes: ["authorization_code"],
+          // Auth0's default, pinned so a dashboard switch to HS256 (signed
+          // with the client secret) gets reverted on deploy.
+          jwtConfiguration: { alg: "RS256" },
           callbacks: [`${url}/auth/callback`],
           webOrigins: [],
           // Only the Shell signs out, back to its own `/`.
