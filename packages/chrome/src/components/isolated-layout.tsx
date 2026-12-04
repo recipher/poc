@@ -1,28 +1,32 @@
 import type { AppSlug } from "../apps";
 import { readSidebarOpen } from "../sidebar-state";
+import { readTheme, type Theme } from "../theme";
 import { AppLayout, type User } from "./app-layout";
 
 /**
  * An Isolated App's navigation and header around its page (ADR 0006): its
  * own entry is current on every page and goes to its own `/`, and the other
  * Apps' entries are inert, since they aren't running. Sign out posts to the
- * App's own `/auth/logout`.
+ * App's own `/auth/logout`, and the theme toggle keeps the App's own choice.
  */
 export function IsolatedLayout({
   slug,
   sidebarOpen,
   user,
+  theme,
   children,
 }: {
   slug: AppSlug;
   sidebarOpen: boolean;
   user: User;
+  theme?: Theme;
   children: React.ReactNode;
 }) {
   return (
     <AppLayout
       sidebarOpen={sidebarOpen}
       user={user}
+      theme={theme}
       current={slug}
       // A plain link, not a NavLink: a NavLink to `/` is current only at `/`.
       links={{ [slug]: { href: "/" } }}
@@ -33,14 +37,19 @@ export function IsolatedLayout({
 }
 
 /** What an Isolated App's root loader hands {@link ChromeInIsolation}. */
-export type Isolation = { user: User; sidebarOpen: boolean };
+export type Isolation = { user: User; sidebarOpen: boolean; theme?: Theme };
 
 /**
  * For an Isolated App's root loader: the User, and the sidebar's saved mode
- * from the request's cookie.
+ * and the chosen theme from the request's cookie.
  */
 export function isolationData(request: Request, user: User): Isolation {
-  return { user, sidebarOpen: readSidebarOpen(request.headers.get("Cookie")) };
+  const cookie = request.headers.get("Cookie");
+  return {
+    user,
+    sidebarOpen: readSidebarOpen(cookie),
+    theme: readTheme(cookie),
+  };
 }
 
 /**

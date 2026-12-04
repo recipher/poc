@@ -4,10 +4,12 @@ import {
   isLocationMessage,
   isSignInRequired,
   isSignOutRequired,
+  isThemeMessage,
   isTypedMessage,
   locationMessage,
   signInRequired,
   signOutRequired,
+  themeMessage,
 } from "./message";
 
 describe("isTypedMessage", () => {
@@ -100,5 +102,29 @@ describe("isSignOutRequired", () => {
     expect(isSignOutRequired(null)).toBe(false);
     expect(isSignOutRequired("poc:sign-out-required")).toBe(false);
     expect(isSignOutRequired({ type: "poc:sign-in-required" })).toBe(false);
+  });
+});
+
+describe("themeMessage", () => {
+  it("carries the chosen theme, or null to follow the system", () => {
+    expect(themeMessage("dark")).toEqual({ type: "poc:theme", theme: "dark" });
+    expect(themeMessage(null)).toEqual({ type: "poc:theme", theme: null });
+  });
+});
+
+describe("isThemeMessage", () => {
+  it("accepts a theme message for either theme or the system", () => {
+    expect(isThemeMessage({ type: "poc:theme", theme: "light" })).toBe(true);
+    expect(isThemeMessage({ type: "poc:theme", theme: "dark" })).toBe(true);
+    expect(isThemeMessage({ type: "poc:theme", theme: null })).toBe(true);
+  });
+
+  it("rejects anything else", () => {
+    expect(isThemeMessage(null)).toBe(false);
+    expect(isThemeMessage("poc:theme")).toBe(false);
+    expect(isThemeMessage({ type: "poc:location", theme: "dark" })).toBe(false);
+    expect(isThemeMessage({ type: "poc:theme" })).toBe(false);
+    expect(isThemeMessage({ type: "poc:theme", theme: "blue" })).toBe(false);
+    expect(isThemeMessage({ type: "poc:theme", theme: true })).toBe(false);
   });
 });

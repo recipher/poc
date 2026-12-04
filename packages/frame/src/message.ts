@@ -136,3 +136,31 @@ export const reportRequest: ReportRequest = { type: "poc:report-location" };
 export function isReportRequest(data: unknown): data is ReportRequest {
   return isTypedMessage(data) && data.type === reportRequest.type;
 }
+
+/** The two themes a page can show: `@poc/ui`'s light tokens or its dark ones. */
+export type Theme = "light" | "dark";
+
+/** The `type` of a {@link ThemeMessage}. */
+export const themeType = "poc:theme";
+
+/**
+ * What the Shell sends the App in its frame so that it shows the Shell's theme (ADR
+ * 0007): the theme chosen, or `null` to follow the system. Sent when the App
+ * first speaks and whenever the Shell's shown or chosen theme changes.
+ */
+export interface ThemeMessage {
+  type: typeof themeType;
+  theme: Theme | null;
+}
+
+export function themeMessage(theme: ThemeMessage["theme"]): ThemeMessage {
+  return { type: themeType, theme };
+}
+
+export function isThemeMessage(data: unknown): data is ThemeMessage {
+  return (
+    isTypedMessage(data) &&
+    data.type === themeType &&
+    (data.theme === "light" || data.theme === "dark" || data.theme === null)
+  );
+}

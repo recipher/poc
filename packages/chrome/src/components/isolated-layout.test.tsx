@@ -38,6 +38,26 @@ describe("IsolatedLayout", () => {
     }
     expect(screen.getByText("Page content")).toBeInTheDocument();
   });
+
+  it("has the theme toggle in its header, showing the chosen theme", () => {
+    renderAt(
+      "/",
+      <IsolatedLayout
+        slug="worker"
+        sidebarOpen={false}
+        user={user}
+        theme="dark"
+      >
+        <p>Page content</p>
+      </IsolatedLayout>,
+    );
+
+    expect(
+      within(screen.getByRole("banner")).getByRole("button", {
+        name: /^Switch to (dark|light) theme$/,
+      }),
+    ).toBeInTheDocument();
+  });
 });
 
 describe("ChromeInIsolation", () => {
@@ -73,11 +93,25 @@ describe("ChromeInIsolation", () => {
 });
 
 describe("isolationData", () => {
-  it("reads the sidebar's saved mode from the request's cookie", () => {
+  it("reads the sidebar's saved mode and the chosen theme from the request's cookie", () => {
     const request = new Request("https://worker.example/", {
-      headers: { Cookie: "sidebar_state=true" },
+      headers: { Cookie: "sidebar_state=true; theme=dark" },
     });
 
-    expect(isolationData(request, user)).toEqual({ user, sidebarOpen: true });
+    expect(isolationData(request, user)).toEqual({
+      user,
+      sidebarOpen: true,
+      theme: "dark",
+    });
+  });
+
+  it("has no theme when none is chosen", () => {
+    const request = new Request("https://worker.example/");
+
+    expect(isolationData(request, user)).toEqual({
+      user,
+      sidebarOpen: false,
+      theme: undefined,
+    });
   });
 });

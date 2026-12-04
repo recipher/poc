@@ -48,7 +48,7 @@ export function UserMenu({ user }: { user: User }) {
           <Button
             variant="ghost"
             size="sm"
-            className="ml-auto cursor-pointer max-md:hidden"
+            className="cursor-pointer max-md:hidden"
           >
             {user.name}
             <ChevronDownIcon />
@@ -72,7 +72,7 @@ export function UserMenu({ user }: { user: User }) {
           <Button
             variant="ghost"
             size="icon-sm"
-            className="ml-auto cursor-pointer md:hidden"
+            className="cursor-pointer md:hidden"
             aria-label={`Account: ${user.name}`}
           >
             <UserCircleIcon className="size-5" />

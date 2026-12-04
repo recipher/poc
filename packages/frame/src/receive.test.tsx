@@ -4,8 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { locationMessage, signInRequired, signOutRequired } from "./message";
 import {
+  type FrameTheme,
   useFrameLocation,
   useFrameReady,
+  useFrameTheme,
   useSignInRequired,
   useSignOutRequired,
 } from "./receive";
@@ -193,5 +195,120 @@ describe("useFrameReady", () => {
     post({ data: message, origin: app, source: window });
 
     expect(onReady).not.toHaveBeenCalled();
+  });
+});
+
+function ThemeShell({ theme }: { theme: FrameTheme }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  useFrameTheme(frame, app, theme);
+  return <iframe ref={frame} title="app" />;
+}
+
+function renderThemeShell(theme: FrameTheme) {
+  const { getByTitle, rerender } = render(<ThemeShell theme={theme} />);
+  const frameWindow = (getByTitle("app") as HTMLIFrameElement).contentWindow!;
+  const sent = vi
+    .spyOn(frameWindow, "postMessage")
+    .mockImplementation(() => {});
+  return {
+    frameWindow,
+    sent,
+    rethemed: (theme: FrameTheme) => rerender(<ThemeShell theme={theme} />),
+  };
+}
+
+describe("useFrameTheme", () => {
+  it("tells the App nothing before its first message", () => {
+    const post = vi.fn();
+    vi.spyOn(
+      HTMLIFrameElement.prototype,
+      "contentWindow",
+      "get",
+    ).mockReturnValue({ postMessage: post } as unknown as Window);
+    try {
+      const { rerender } = render(
+        <ThemeShell theme={{ shown: "light", chosen: undefined }} />,
+      );
+      rerender(<ThemeShell theme={{ shown: "dark", chosen: "dark" }} />);
+
+      expect(post).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("tells the App frame the chosen theme when it first speaks", () => {
+    const { frameWindow, sent } = renderThemeShell({
+      shown: "dark",
+      chosen: "dark",
+    });
+    post({ data: message, origin: app, source: frameWindow });
+
+    expect(sent).toHaveBeenCalledOnce();
+    expect(sent).toHaveBeenCalledWith(
+      { type: "poc:theme", theme: "dark" },
+      app,
+    );
+  });
+
+  it("tells it to follow the system when nothing is chosen", () => {
+    const { frameWindow, sent } = renderThemeShell({
+      shown: "dark",
+      chosen: undefined,
+    });
+    post({ data: message, origin: app, source: frameWindow });
+
+    expect(sent).toHaveBeenCalledWith({ type: "poc:theme", theme: null }, app);
+  });
+
+  it("tells it again when the chosen theme changes", () => {
+    const { frameWindow, sent, rethemed } = renderThemeShell({
+      shown: "light",
+      chosen: undefined,
+    });
+    post({ data: message, origin: app, source: frameWindow });
+    sent.mockClear();
+    rethemed({ shown: "dark", chosen: "dark" });
+    rethemed({ shown: "light", chosen: "light" });
+
+    expect(sent).toHaveBeenCalledTimes(2);
+    expect(sent).toHaveBeenNthCalledWith(
+      1,
+      { type: "poc:theme", theme: "dark" },
+      app,
+    );
+    expect(sent).toHaveBeenNthCalledWith(
+      2,
+      { type: "poc:theme", theme: "light" },
+      app,
+    );
+  });
+
+  it("tells it again when the system changes the shown theme", () => {
+    const { frameWindow, sent, rethemed } = renderThemeShell({
+      shown: "light",
+      chosen: undefined,
+    });
+    post({ data: message, origin: app, source: frameWindow });
+    sent.mockClear();
+    rethemed({ shown: "dark", chosen: undefined });
+
+    expect(sent).toHaveBeenCalledOnce();
+    expect(sent).toHaveBeenCalledWith({ type: "poc:theme", theme: null }, app);
+  });
+
+  it("ignores first messages from other origins and other windows", () => {
+    const { frameWindow, sent } = renderThemeShell({
+      shown: "dark",
+      chosen: "dark",
+    });
+    post({
+      data: message,
+      origin: "https://evil.example",
+      source: frameWindow,
+    });
+    post({ data: message, origin: app, source: window });
+
+    expect(sent).not.toHaveBeenCalled();
   });
 });

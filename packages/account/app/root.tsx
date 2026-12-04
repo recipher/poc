@@ -14,7 +14,9 @@ import {
   ChromeInIsolation,
   isolationData,
 } from "@poc/chrome/components/isolated-layout";
-import { BridgeFallback, useShellReport } from "@poc/frame/app";
+import { ThemeScript } from "@poc/chrome/components/theme-script";
+import { chooseTheme } from "@poc/chrome/theme";
+import { BridgeFallback, useShellReport, useShellTheme } from "@poc/frame/app";
 import {
   frameLoader,
   frameMiddleware,
@@ -47,10 +49,12 @@ export const middleware: Route.MiddlewareFunction[] = [
 export function Layout({ children }: { children: React.ReactNode }) {
   const user = useRouteLoaderData<typeof loader>("root")?.user.name;
   return (
-    <html lang="en">
+    // The theme script sets its class and color-scheme before hydration.
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <ThemeScript />
         <BridgeFallback />
         <Meta />
         <Links />
@@ -82,6 +86,8 @@ export function loader({ request, context }: Route.LoaderArgs) {
 
 export default function App({ loaderData }: Route.ComponentProps) {
   useShellReport();
+  // Framed, show the Shell's theme (ADR 0007).
+  useShellTheme(chooseTheme);
   // Catches a Session signed out in another tab once this one is looked at.
   useRevalidateOnVisible();
   return (
@@ -93,6 +99,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   useShellReport();
+  useShellTheme(chooseTheme);
   // Undefined if the root loader itself failed.
   const isolation = useRouteLoaderData<typeof loader>("root")?.isolation;
 

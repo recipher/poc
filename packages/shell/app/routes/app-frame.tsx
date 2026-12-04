@@ -1,7 +1,9 @@
 import { findApp } from "@poc/chrome/apps";
+import { useTheme } from "@poc/chrome/theme";
 import { signInUrl } from "@poc/frame/message";
 import {
   useFrameLocation,
+  useFrameTheme,
   useSignInRequired,
   useSignOutRequired,
 } from "@poc/frame/receive";
@@ -48,15 +50,17 @@ export function meta({ loaderData }: Route.MetaArgs) {
 /**
  * Fills the content area with the App; the App scrolls inside its frame.
  * Mirrors the App's location and title as it navigates, and passes them on
- * to the App's Bridge when that's what frames the Shell. While the Shell
- * replaces the frame, the frame is hidden and, after a moment, a loading
- * indicator shows in its place.
+ * to the App's Bridge when that's what frames the Shell. Tells the App the
+ * Shell's theme (ADR 0007). While the Shell replaces the frame, the frame is
+ * hidden and, after a moment, a loading indicator shows in its place.
  */
 export default function AppFrame({ loaderData }: Route.ComponentProps) {
   const { slug, label, origin, bridged, src, signOutUrl } = loaderData;
   const frame = useRef<HTMLIFrameElement>(null);
   const location = useLocation();
   const frameLoad = useFrameLoading(frame, origin, label);
+  // The App shows the Shell's theme, even where its own cookie is blocked.
+  useFrameTheme(frame, origin, useTheme());
 
   useFrameLocation(frame, origin, (message) => {
     // Behind React Router's back: telling it would rerun the loader and point
