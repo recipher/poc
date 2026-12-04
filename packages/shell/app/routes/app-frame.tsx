@@ -139,7 +139,7 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
           role="status"
           className="absolute inset-0 flex animate-in flex-col items-center justify-center gap-3 text-sm text-muted-foreground duration-300 fade-in"
         >
-          <Spinner aria-hidden />
+          <Spinner />
           Loading {loading.label}…
         </div>
       )}
