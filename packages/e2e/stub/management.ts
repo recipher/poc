@@ -25,8 +25,8 @@ export interface ManagementUser {
 const created = "2026-01-01T09:00:00.000Z";
 
 /**
- * Every User the fake Management API knows, by `user_id`: alice and bob,
- * whose ids are their stub accounts' (their ID tokens' `sub`), so they're
+ * Every User the fake Management API knows, by `user_id`: alice, bob and
+ * carol, whose ids are their stub accounts' (their ID tokens' `sub`), so they're
  * the same Users who sign in, and sixty Members, enough for two pages of a
  * search for "member", who never sign in.
  */
@@ -51,6 +51,15 @@ add({
   email: users.bob.email,
   email_verified: true,
   name: users.bob.name,
+  created_at: created,
+  updated_at: created,
+  logins_count: 0,
+});
+add({
+  user_id: "carol",
+  email: users.carol.email,
+  email_verified: true,
+  name: users.carol.name,
   created_at: created,
   updated_at: created,
   logins_count: 0,
@@ -279,6 +288,37 @@ function passwordTicket(body: Record<string, unknown>): ManagementResponse {
 }
 
 /**
+ * `PATCH /api/v2/users/:id`: only `blocked`, which is all Admin changes.
+ * Auth0 keeps `blocked: false` once unblocked rather than dropping it.
+ */
+function updateUser(
+  id: string,
+  body: Record<string, unknown>,
+): ManagementResponse {
+  const user = directory.get(id);
+  if (!user) {
+    return error(404, "Not Found", "User not found", "inexistent_user");
+  }
+  const { blocked, ...rest } = body;
+  if (typeof blocked !== "boolean" || Object.keys(rest).length > 0) {
+    return error(
+      400,
+      "Bad Request",
+      "Payload validation error: the stub only updates 'blocked'.",
+      "invalid_body",
+    );
+  }
+  const updated = { ...user, blocked, updated_at: new Date().toISOString() };
+  directory.set(id, updated);
+  return { status: 200, body: updated };
+}
+
+/** Whether the User `id` is blocked, so the stub refuses to sign them in. */
+export function isBlocked(id: string) {
+  return directory.get(id)?.blocked === true;
+}
+
+/**
  * Answers a request to the fake Management API, or returns undefined for
  * one it doesn't handle, for oidc-provider to answer. Its token is a JSON
  * `POST /oauth/token`, which tells it apart from the packages' form-encoded
@@ -306,6 +346,12 @@ export async function management(
 
   const user = /^\/api\/v2\/users\/([^/]+)$/.exec(path);
   if (method === "GET" && user) return getUser(decodeURIComponent(user[1]));
+  if (method === "PATCH" && user) {
+    return updateUser(
+      decodeURIComponent(user[1]),
+      (await request.body()) as Record<string, unknown>,
+    );
+  }
 
   if (method === "POST" && path === "/api/v2/users") {
     return createUser((await request.body()) as Record<string, unknown>);

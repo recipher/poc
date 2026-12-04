@@ -203,6 +203,16 @@ export function managementClient(link: ManagementLink) {
       );
       return ticket;
     },
+
+    /**
+     * Blocks or unblocks a User, by id, answering with the User; a 404 if
+     * there's none. A block takes effect at their next sign-in.
+     */
+    setBlocked(id: string, blocked: boolean) {
+      return call<ManagementUser>("PATCH", `users/${encodeURIComponent(id)}`, {
+        blocked,
+      });
+    },
   };
 }
 

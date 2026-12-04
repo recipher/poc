@@ -4,7 +4,7 @@ import { stubUrl, type UserName, users } from "../stub/config.ts";
 
 export { expect } from "@playwright/test";
 
-/** A User the stub knows: `alice` or `bob`. */
+/** A User the stub knows: `alice`, `bob` or `carol`. */
 export function user(name: UserName) {
   return users[name];
 }

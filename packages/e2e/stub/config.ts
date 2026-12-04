@@ -93,7 +93,8 @@ export const rolesClaim = "https://poc.testglobal.net/roles";
 
 /**
  * The stub's Users, who sign in without a password, with their roles: alice
- * is an Administrator, and bob isn't.
+ * is an Administrator, and bob and carol aren't. carol is the one
+ * `block.spec.ts` blocks, so no other spec signs her in.
  */
 export const users = {
   alice: {
@@ -102,6 +103,7 @@ export const users = {
     roles: ["administrator"],
   },
   bob: { name: "Bob Okafor", email: "bob@example.com", roles: [] },
+  carol: { name: "Carol Diaz", email: "carol@example.com", roles: [] },
 } as const;
 
 export type UserName = keyof typeof users;

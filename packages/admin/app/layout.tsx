@@ -16,6 +16,7 @@ import { IsolatedChrome } from "./isolated-chrome";
 import { NotPermitted } from "./not-permitted";
 import { Providers } from "./providers";
 import { ShellLink } from "./shell-link";
+import { SignedIn } from "./signed-in";
 
 /**
  * In Isolation (ADR 0006), what the navigation and header need: the User
@@ -76,7 +77,13 @@ export default async function RootLayout({
         <ShellLink shellOrigin={shellOrigin} />
         {/* In Isolation, the navigation and header the Shell would draw. */}
         <IsolatedChrome slug={slug} isolation={isolation(requestHeaders, user)}>
-          {permitted ? <Providers>{children}</Providers> : <NotPermitted />}
+          {permitted ? (
+            <SignedIn id={user.id}>
+              <Providers>{children}</Providers>
+            </SignedIn>
+          ) : (
+            <NotPermitted />
+          )}
         </IsolatedChrome>
       </body>
     </html>

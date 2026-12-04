@@ -1,0 +1,154 @@
+import type { Browser, FrameLocator, Page } from "@playwright/test";
+
+import { urls } from "../playwright.config";
+import { appIn, bridged } from "./frames";
+import { expect, signInAtStub, test, user } from "./test";
+
+// An Administrator blocks and unblocks a User from the User's page, through
+// Admin's `/api/*` and the stub's fake Management API, whose blocked Users
+// the stub refuses to sign in. The User blocked is carol, whom no other spec
+// signs in, so blocking her can't break the rest of the suite when it runs
+// in parallel.
+
+const alice = user("alice");
+const carol = user("carol");
+
+/** The User's page's field `term`, such as "Blocked". */
+function field(app: FrameLocator, term: string) {
+  return app
+    .getByRole("term")
+    .filter({ hasText: new RegExp(`^${term}$`) })
+    .locator("xpath=following-sibling::dd[1]");
+}
+
+/** Opens `id`'s page in Admin in the Shell. */
+async function openUser(page: Page, id: string, name: string) {
+  await page.goto(`${urls.shell}/admin/users/${id}`);
+  const app = appIn(page);
+  await expect(app.getByRole("heading", { name })).toBeVisible();
+  return app;
+}
+
+/**
+ * Tries to sign carol in to the Shell in a browser context of her own, as
+ * she would after a block, with a fresh stub session, which still checks
+ * whether she's blocked.
+ */
+async function signInAsCarol(browser: Browser) {
+  const context = await browser.newContext();
+  await signInAtStub(context, "carol");
+  const page = await context.newPage();
+  await page.goto(`${urls.shell}/home`);
+  return { context, page };
+}
+
+test.describe("blocking a User", () => {
+  test.describe.configure({ mode: "serial" });
+
+  test("alice blocks carol, the list and her page show it, and she can't sign in", async ({
+    page,
+    browser,
+  }) => {
+    const app = await openUser(page, "carol", carol.name);
+    await expect(field(app, "Blocked")).toHaveText("No");
+    await expect(
+      app.getByText(
+        "A block takes effect at their next sign-in, within an hour. Their current Session continues until then.",
+      ),
+    ).toBeVisible();
+
+    await app.getByRole("button", { name: "Block" }).click();
+
+    await expect(field(app, "Blocked")).toHaveText("Yes");
+    await expect(app.getByRole("button", { name: "Unblock" })).toBeVisible();
+
+    await page.goto(`${urls.shell}/admin/users?q=carol`);
+    await expect(
+      appIn(page).getByRole("row").filter({ hasText: carol.name }),
+    ).toContainText("Yes");
+
+    const { context, page: carols } = await signInAsCarol(browser);
+    await expect(
+      carols.getByRole("heading", { name: "Couldn't sign in" }),
+    ).toBeVisible();
+    await expect(carols.locator("header")).toHaveCount(0);
+    await context.close();
+  });
+
+  test("alice unblocks carol, and she can sign in again", async ({
+    page,
+    browser,
+  }) => {
+    const app = await openUser(page, "carol", carol.name);
+    await expect(field(app, "Blocked")).toHaveText("Yes");
+
+    await app.getByRole("button", { name: "Unblock" }).click();
+
+    await expect(field(app, "Blocked")).toHaveText("No");
+    await expect(app.getByRole("button", { name: "Block" })).toBeVisible();
+
+    const { context, page: carols } = await signInAsCarol(browser);
+    await expect(carols.locator("header")).toContainText(carol.name);
+    await context.close();
+  });
+});
+
+test.describe("blocking yourself", () => {
+  test("the control is disabled on your own page", async ({ page }) => {
+    const app = await openUser(page, "alice", alice.name);
+
+    await expect(app.getByRole("button", { name: "Block" })).toBeDisabled();
+    await expect(app.getByText("You can't block yourself.")).toBeVisible();
+  });
+
+  test("Admin's API answers 409", async ({ page }) => {
+    // Admin's Own URL signs alice in to Admin at the top level.
+    await page.goto(`${urls.admin}/users/alice`);
+    await expect(
+      bridged(page).app.getByRole("heading", { name: alice.name }),
+    ).toBeVisible();
+
+    const response = await page.evaluate(async () => {
+      const response = await fetch("/api/users/alice", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ blocked: true }),
+      });
+      return { status: response.status, body: await response.json() };
+    });
+
+    expect(response).toEqual({
+      status: 409,
+      body: { error: "You can't block yourself." },
+    });
+    // Still not blocked.
+    const app = await openUser(page, "alice", alice.name);
+    await expect(field(app, "Blocked")).toHaveText("No");
+  });
+});
+
+test.describe("a User who isn't an Administrator", () => {
+  test.use({ user: "bob" });
+
+  test("can't block anyone through Admin's API", async ({ page }) => {
+    // Admin's Own URL signs bob in to Admin at the top level, before the
+    // Shell says not found.
+    await page.goto(`${urls.admin}/users`);
+    await expect(
+      bridged(page).core.getByRole("heading", { name: "404" }),
+    ).toBeVisible();
+
+    const status = await page.evaluate(
+      async () =>
+        (
+          await fetch("/api/users/carol", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ blocked: true }),
+          })
+        ).status,
+    );
+
+    expect(status).toBe(403);
+  });
+});

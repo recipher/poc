@@ -7,7 +7,10 @@ import { readFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import https from "node:https";
 
-import Provider, { type KoaContextWithOIDC } from "oidc-provider";
+import Provider, {
+  interactionPolicy,
+  type KoaContextWithOIDC,
+} from "oidc-provider";
 
 import {
   certificateFile,
@@ -23,7 +26,7 @@ import {
   urls,
   users,
 } from "./config.ts";
-import { management } from "./management.ts";
+import { isBlocked, management } from "./management.ts";
 
 type UserId = keyof typeof users;
 
@@ -84,6 +87,28 @@ function signOutUrls(name: Package) {
   const isolated = isolatedUrls[name];
   return isolated ? [`${isolated}/`] : [];
 }
+
+/**
+ * oidc-provider's prompts, and first a refusal for a User an Administrator
+ * blocked through the fake Management API: Auth0 checks at every sign-in,
+ * silent or not, and sends the client back with `unauthorized`. A silent
+ * one fails with it here; otherwise the interaction below ends with it.
+ */
+const policy = interactionPolicy.base();
+policy.add(
+  new interactionPolicy.Prompt(
+    { name: "blocked" },
+    new interactionPolicy.Check(
+      "user_blocked",
+      "user is blocked",
+      "unauthorized",
+      (ctx) =>
+        ctx.oidc.session?.accountId !== undefined &&
+        isBlocked(ctx.oidc.session.accountId),
+    ),
+  ),
+  0,
+);
 
 const provider = new Provider(`${stubUrl}/`, {
   clients: packages.map((name) => ({
@@ -160,6 +185,7 @@ const provider = new Provider(`${stubUrl}/`, {
     return grantFor(ctx);
   },
   interactions: {
+    policy,
     url: (_ctx, interaction) => `/interaction/${interaction.uid}`,
   },
   async renderError(ctx, out) {
@@ -272,6 +298,15 @@ provider.use(async (ctx, next) => {
   const interaction = /^\/interaction\/([^/]+)(\/login)?$/.exec(ctx.path);
   if (interaction) {
     const details = await provider.interactionDetails(ctx.req, ctx.res);
+    if (details.prompt.name === "blocked") {
+      ctx.redirect(
+        await provider.interactionResult(ctx.req, ctx.res, {
+          error: "unauthorized",
+          error_description: "user is blocked",
+        }),
+      );
+      return;
+    }
     if (details.prompt.name === "consent") {
       const grant = new provider.Grant({
         clientId: String(details.params.client_id),
