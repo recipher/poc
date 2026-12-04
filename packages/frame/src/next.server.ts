@@ -2,7 +2,7 @@
  * `@poc/frame`'s Next.js adapter, on the server (ADR 0009): the core's steps
  * run in an App's `proxy.ts`, and what its root layout needs from them.
  */
-import { NextResponse, type NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { createElement } from "react";
 
 import * as core from "./core/frame.server";
@@ -42,21 +42,61 @@ export type ProxyStep = (
 ) => ProxyResult | Promise<ProxyResult>;
 
 /**
- * An App's proxy (`proxy.ts`'s `proxy`), running `steps` in order: the first
- * step to answer does, and otherwise the request goes on to its page or
- * route handler, with the request headers the steps set in place of the
- * browser's copies. Either way the response gets every header the steps
- * before it added.
+ * `request`, at the URL the browser asked for. Under `next dev`, the proxy
+ * sees the server's own hostname (`localhost`); behind CloudFront, the
+ * function's. The hostname the browser used is in `X-Forwarded-Host` (which
+ * CloudFront and `next dev` set) or `Host`. A step needs it: sign-in comes
+ * back to the page, and Isolation redirects from any other hostname.
+ */
+function asAsked(request: NextRequest): NextRequest {
+  const { headers } = request;
+  const host = headers.get("x-forwarded-host") ?? headers.get("host");
+  if (!host) return request;
+  const proto = headers.get("x-forwarded-proto")?.split(",")[0];
+  const url = new URL(request.url);
+  url.host = host;
+  if (proto === "http" || proto === "https") url.protocol = `${proto}:`;
+  if (url.href === request.url) return request;
+  // No body: a step reads only the method, URL and headers.
+  return new NextRequest(url, { method: request.method, headers });
+}
+
+/**
+ * A step's answer, its headers made changeable (`Response.redirect`'s
+ * aren't), and a redirect to a path made absolute: Next refuses a relative
+ * `Location` from a proxy.
+ */
+function answer(response: Response, url: string) {
+  const headers = new Headers(response.headers);
+  const location = headers.get("Location");
+  if (location) headers.set("Location", new URL(location, url).href);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+/**
+ * An App's proxy (`proxy.ts`'s `proxy`), running `steps` in order on the
+ * request as the browser asked for it: the first step to answer does, and
+ * otherwise the request goes on to its page or route handler, with the
+ * request headers the steps set in place of the browser's copies. Either way
+ * the response gets every header the steps before it added.
  */
 export function proxySteps(...steps: ProxyStep[]) {
-  return async (request: NextRequest): Promise<Response> => {
+  return async (incoming: NextRequest): Promise<Response> => {
+    const request = asAsked(incoming);
     // Collects the headers as each step would add them to a response.
     const added = new Response();
-    const forwarded = new Headers(request.headers);
+    const forwarded = new Headers(incoming.headers);
     for (const step of steps) {
       const result = await step(request);
       if ("response" in result) {
-        return core.withHeaders(result.response, added.headers);
+        return core.withHeaders(
+          answer(result.response, request.url),
+          added.headers,
+        );
       }
       if (result.headers) core.withHeaders(added, result.headers);
       result.requestHeaders?.forEach((value, name) => {

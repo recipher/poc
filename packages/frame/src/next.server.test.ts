@@ -97,6 +97,46 @@ describe("proxySteps", () => {
     expect(response.headers.get("X-First")).toBe("1");
   });
 
+  // `next dev` gives the proxy its own hostname (`localhost`), not the one
+  // the browser asked for.
+  it("gives its steps the URL the browser asked for, from its Host header", async () => {
+    const urls: string[] = [];
+    const proxy = proxySteps((request) => {
+      urls.push(request.url, request.nextUrl.href);
+      return { headers: new Headers() };
+    });
+
+    await proxy(
+      new NextRequest("http://localhost:5278/users?q=bob", {
+        headers: { Host: "admin.poc.localhost:5278" },
+      }),
+    );
+
+    expect(urls).toEqual([
+      "http://admin.poc.localhost:5278/users?q=bob",
+      "http://admin.poc.localhost:5278/users?q=bob",
+    ]);
+  });
+
+  it("makes a step's redirect to a path absolute, as Next requires", async () => {
+    const proxy = proxySteps(() => ({
+      response: new Response(null, {
+        status: 302,
+        headers: { Location: "/auth/login?returnTo=%2F" },
+      }),
+    }));
+
+    const response = await proxy(
+      new NextRequest("http://localhost:5278/", {
+        headers: { Host: "admin.poc.localhost:5278" },
+      }),
+    );
+
+    expect(response.headers.get("Location")).toBe(
+      "http://admin.poc.localhost:5278/auth/login?returnTo=%2F",
+    );
+  });
+
   it("forwards the request headers a step sets to the route, in place of the browser's", async () => {
     const proxy = proxySteps(() => ({
       headers: new Headers(),
