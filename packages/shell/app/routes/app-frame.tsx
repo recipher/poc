@@ -11,10 +11,12 @@ import {
   withoutShellParam,
   withShellParam,
 } from "@poc/frame/shell";
+import { Spinner } from "@poc/ui/components/spinner";
 import { useEffect, useRef } from "react";
 import { data, useLocation } from "react-router";
 
 import { frameSrc, shellPath } from "../lib/apps";
+import { useFrameLoading } from "../lib/frame-loading";
 import { appUrl } from "../lib/apps.server";
 import { auth } from "../lib/auth.server";
 
@@ -46,12 +48,15 @@ export function meta({ loaderData }: Route.MetaArgs) {
 /**
  * Fills the content area with the app; the app scrolls inside its frame.
  * Mirrors the app's location and title as it navigates, and passes them on
- * to the app's bridge when that's what frames the shell.
+ * to the app's bridge when that's what frames the shell. While the Shell
+ * replaces the frame, the frame is hidden and, after a moment, a loading
+ * indicator shows in its place.
  */
 export default function AppFrame({ loaderData }: Route.ComponentProps) {
   const { slug, label, origin, bridged, src, signOutUrl } = loaderData;
   const frame = useRef<HTMLIFrameElement>(null);
   const location = useLocation();
+  const loading = useFrameLoading(frame, origin, label);
 
   useFrameLocation(frame, origin, (message) => {
     // Behind React Router's back: telling it would rerun the loader and point
@@ -108,16 +113,36 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
   }, [bridged, src, location.key]);
 
   return (
-    // Remounted on each shell navigation (including a click on the app it's
-    // already showing, which resets the app) rather than changing its src,
-    // which would add entries to the shared session history. React Router
-    // never sees the app's own navigations, so they keep the frame.
-    <iframe
-      key={location.key}
-      ref={frame}
-      title={label}
-      src={src}
-      className="w-full flex-1 border-0"
-    />
+    <div
+      aria-busy={loading.loading}
+      className="relative flex min-h-0 flex-1 flex-col"
+    >
+      {/* Remounted on each shell navigation (including a click on the app
+          it's already showing, which resets the app) rather than changing its
+          src, which would add entries to the shared session history. React
+          Router never sees the app's own navigations, so they keep the frame.
+          Gone while the Shell navigates, and hidden (but still loading) until
+          the new app speaks. */}
+      {!loading.navigating && (
+        <iframe
+          key={location.key}
+          ref={frame}
+          title={label}
+          src={src}
+          onLoad={loading.onLoad}
+          style={loading.loading ? { visibility: "hidden" } : undefined}
+          className="w-full flex-1 border-0"
+        />
+      )}
+      {loading.indicator && (
+        <div
+          role="status"
+          className="absolute inset-0 flex animate-in flex-col items-center justify-center gap-3 text-sm text-muted-foreground duration-300 fade-in"
+        >
+          <Spinner aria-hidden />
+          Loading {loading.label}…
+        </div>
+      )}
+    </div>
   );
 }
