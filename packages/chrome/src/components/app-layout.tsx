@@ -1,5 +1,4 @@
 import { SidebarInset, SidebarProvider } from "@poc/ui/components/sidebar";
-import { TooltipProvider } from "@poc/ui/components/tooltip";
 
 import type { AppSlug } from "../apps";
 import { AppHeader, type User } from "./app-header";
@@ -27,19 +26,16 @@ export function AppLayout({
   children: React.ReactNode;
 }) {
   return (
-    // For the inert entries' tooltips.
-    <TooltipProvider>
-      <SidebarProvider
-        defaultOpen={sidebarOpen}
-        // Wide enough for the 40px nav buttons and the group's 8px padding.
-        style={{ "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}
-      >
-        <AppSidebar current={current} links={links} />
-        <SidebarInset>
-          <AppHeader user={user} />
-          {children}
-        </SidebarInset>
-      </SidebarProvider>
-    </TooltipProvider>
+    <SidebarProvider
+      defaultOpen={sidebarOpen}
+      // Wide enough for the 40px nav buttons and the group's 8px padding.
+      style={{ "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}
+    >
+      <AppSidebar current={current} links={links} />
+      <SidebarInset>
+        <AppHeader user={user} />
+        {children}
+      </SidebarInset>
+    </SidebarProvider>
   );
 }

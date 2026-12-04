@@ -4,9 +4,8 @@ import { useReportLocation } from "./report";
 
 /** What an app's root loader returns: see `frameLoader` in `app.server`. */
 export interface FrameRootData {
+  /** Undefined without a shell, or in Isolation (ADR 0006). */
   shellOrigin: string | undefined;
-  /** Whether the app runs in Isolation, with no shell (ADR 0006). */
-  isolated: boolean;
   /** {@link BridgeFallback}'s script, when there's a shell. */
   bridgeFallback?: string;
 }

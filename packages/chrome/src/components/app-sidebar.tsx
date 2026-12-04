@@ -11,16 +11,19 @@ import {
 import {
   Tooltip,
   TooltipContent,
+  TooltipProvider,
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
-import { Link } from "react-router";
+import { NavLink } from "react-router";
 
 import { type App, type AppSlug, apps } from "../apps";
 import { MenuButton } from "./menu-button";
 
 /**
- * Where an App's entry goes: a router link (`to`), or an `href` in the window
- * its `target` names. An App with none is an inert entry.
+ * Where an App's entry goes: a router `NavLink` (`to`), current and `active`
+ * while the route is at or under it, as the Shell's are; or an `href` in the
+ * window its `target` names, current when it's the `current` App. An App with
+ * none is an inert entry.
  */
 export type AppLink = { to: string } | { href: string; target?: string };
 export type AppLinks = Partial<Record<AppSlug, AppLink>>;
@@ -53,9 +56,10 @@ function AppNavItem({
       {content}
     </a>
   ) : "to" in link ? (
-    <Link to={link.to} aria-current={ariaCurrent} onClick={close}>
+    // NavLink sets aria-current="page" itself while the route is under it.
+    <NavLink to={link.to} onClick={close}>
       {content}
-    </Link>
+    </NavLink>
   ) : (
     <a
       href={link.href}
@@ -83,13 +87,18 @@ function AppNavItem({
       {link ? (
         button
       ) : (
-        <Tooltip>
-          {/* On a wrapper: the disabled entry itself takes no pointer events. */}
-          <TooltipTrigger asChild>
-            <span className="block">{button}</span>
-          </TooltipTrigger>
-          <TooltipContent side="right">Not running in Isolation</TooltipContent>
-        </Tooltip>
+        // Its own provider, so only an Isolated App's chrome has one.
+        <TooltipProvider>
+          <Tooltip>
+            {/* On a wrapper: the disabled entry itself takes no pointer events. */}
+            <TooltipTrigger asChild>
+              <span className="block">{button}</span>
+            </TooltipTrigger>
+            <TooltipContent side="right">
+              Not running in Isolation
+            </TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
       )}
     </SidebarMenuItem>
   );

@@ -10,14 +10,17 @@ import {
 
 import { useRevalidateOnVisible } from "@poc/auth/revalidate";
 import { getUser } from "@poc/auth/server";
-import { IsolatedLayout } from "@poc/chrome/components/isolated-layout";
-import { readSidebarOpen } from "@poc/chrome/sidebar-state";
+import {
+  ChromeInIsolation,
+  isolationData,
+} from "@poc/chrome/components/isolated-layout";
 import { BridgeFallback, useShellReport } from "@poc/frame/app";
 import {
   frameLoader,
   frameMiddleware,
   isolationMiddleware,
 } from "@poc/frame/app.server";
+import { isolated } from "@poc/frame/isolation.server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
@@ -31,7 +34,7 @@ const frame = { slug, signOutUrl: auth.signOutUrl };
 
 export const middleware: Route.MiddlewareFunction[] = [
   // In Isolation, nothing may frame any response, sign-in's own included.
-  isolationMiddleware(frame),
+  isolationMiddleware(),
   // Every page requires sign-in, before anything else runs: at the top level
   // before the bridge is served, silently when framed.
   auth.middleware,
@@ -68,46 +71,30 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export function loader({ request, context }: Route.LoaderArgs) {
+  const user = getUser(context);
   return {
     ...frameLoader(frame),
-    user: getUser(context),
-    sidebarOpen: readSidebarOpen(request.headers.get("Cookie")),
+    user,
+    // In Isolation, the navigation and header the shell would draw (ADR 0006).
+    isolation: isolated() ? isolationData(request, user) : undefined,
   };
 }
 
-/**
- * In Isolation, the navigation and header the shell would draw, around the
- * page (ADR 0006). Inside the shell, or without the root's data (its loader
- * failed), just the page.
- */
-function Chrome({ children }: { children: React.ReactNode }) {
-  const data = useRouteLoaderData<typeof loader>("root");
-  if (!data?.isolated) return children;
-  return (
-    <IsolatedLayout
-      // Not `frame.slug`: `frame` reads the server-only `auth`.
-      slug={slug}
-      sidebarOpen={data.sidebarOpen}
-      user={data.user}
-    >
-      {children}
-    </IsolatedLayout>
-  );
-}
-
-export default function App() {
+export default function App({ loaderData }: Route.ComponentProps) {
   useShellReport();
   // Catches a Session signed out in another tab once this one is looked at.
   useRevalidateOnVisible();
   return (
-    <Chrome>
+    <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
       <Outlet />
-    </Chrome>
+    </ChromeInIsolation>
   );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   useShellReport();
+  // Undefined if the root loader itself failed.
+  const isolation = useRouteLoaderData<typeof loader>("root")?.isolation;
 
   let message = "Oops!";
   let details = "An unexpected error occurred.";
@@ -125,7 +112,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
 
   return (
-    <Chrome>
+    <ChromeInIsolation slug={slug} isolation={isolation}>
       <main className="container mx-auto p-4 pt-16">
         <h1>{message}</h1>
         <p>{details}</p>
@@ -135,6 +122,6 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
           </pre>
         )}
       </main>
-    </Chrome>
+    </ChromeInIsolation>
   );
 }

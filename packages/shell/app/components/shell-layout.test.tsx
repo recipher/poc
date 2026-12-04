@@ -90,6 +90,17 @@ describe("ShellLayout", () => {
     }
   });
 
+  it("links in place with NavLinks, active while the route is under them", () => {
+    const nav = renderLayout({ path: "/worker/jobs/42" });
+
+    expect(within(nav).getByRole("link", { name: "Worker" })).toHaveClass(
+      "active",
+    );
+    for (const name of ["Home", "Account"]) {
+      expect(within(nav).getByRole("link", { name })).not.toHaveClass("active");
+    }
+  });
+
   it("marks no app as current outside the apps", () => {
     const nav = renderLayout({ path: "/" });
 

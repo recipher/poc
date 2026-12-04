@@ -8,11 +8,12 @@ import {
 import { bridgeFallbackScript } from "./bridge";
 
 const env = { SHELL_URL: "https://shell.example" };
+type Env = Record<string, string | undefined>;
 const signOutUrl = "https://auth.example/oidc/logout?client_id=shell";
 
 async function run(
   init: { dest?: string; method?: string; path?: string },
-  middlewareEnv: Record<string, string | undefined> = env,
+  middlewareEnv: Env = env,
   dev = true,
 ) {
   const next = vi.fn(async () => new Response("app"));
@@ -24,8 +25,7 @@ async function run(
   const middleware = frameMiddleware({
     slug: "worker",
     signOutUrl,
-    env: middlewareEnv,
-    dev,
+    runtime: { env: middlewareEnv, dev },
   });
   const response = await middleware(
     { request } as Parameters<typeof middleware>[0],
@@ -139,18 +139,11 @@ describe("frameMiddleware in Isolation", () => {
 });
 
 describe("isolationMiddleware", () => {
-  async function runFirst(
-    middlewareEnv: Record<string, string | undefined>,
-    dev = true,
-  ) {
+  async function runFirst(middlewareEnv: Env, dev = true) {
     // Stands in for the auth middleware's own sign-in page, which answers
     // before frameMiddleware runs.
     const next = vi.fn(async () => new Response("sign in"));
-    const middleware = isolationMiddleware({
-      slug: "worker",
-      env: middlewareEnv,
-      dev,
-    });
+    const middleware = isolationMiddleware({ env: middlewareEnv, dev });
     const request = new Request("https://worker.example/", {
       headers: { "Sec-Fetch-Dest": "document" },
     });
@@ -189,7 +182,10 @@ describe("frameLoader", () => {
     const data = frameLoader({
       slug: "worker",
       signOutUrl,
-      env: { SHELL_URL: "https://shell.example/some/path" },
+      runtime: {
+        env: { SHELL_URL: "https://shell.example/some/path" },
+        dev: true,
+      },
     });
 
     expect(data.shellOrigin).toBe("https://shell.example");
@@ -214,31 +210,27 @@ describe("frameLoader", () => {
   });
 
   it("gives no fallback without a shell", () => {
-    expect(frameLoader({ slug: "worker", env: {} })).toEqual({
-      shellOrigin: undefined,
-      isolated: false,
-    });
+    expect(
+      frameLoader({ slug: "worker", runtime: { env: {}, dev: true } }),
+    ).toEqual({ shellOrigin: undefined });
   });
 
-  it("in Isolation, gives no shell and no fallback, and says so", () => {
+  it("in Isolation, gives no shell and no fallback", () => {
     expect(
       frameLoader({
         slug: "worker",
         signOutUrl,
-        env: { ...env, POC_ISOLATED: "1" },
-        dev: true,
+        runtime: { env: { ...env, POC_ISOLATED: "1" }, dev: true },
       }),
-    ).toEqual({ shellOrigin: undefined, isolated: true });
+    ).toEqual({ shellOrigin: undefined });
   });
 
   it("ignores Isolation outside a dev server", () => {
     const data = frameLoader({
       slug: "worker",
-      env: { ...env, POC_ISOLATED: "1" },
-      dev: false,
+      runtime: { env: { ...env, POC_ISOLATED: "1" }, dev: false },
     });
 
-    expect(data.isolated).toBe(false);
     expect(data.shellOrigin).toBe("https://shell.example");
     expect(data.bridgeFallback).toBeDefined();
   });

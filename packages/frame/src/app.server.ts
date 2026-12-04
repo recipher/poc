@@ -3,7 +3,7 @@ import type { MiddlewareFunction } from "react-router";
 import type { FrameRootData } from "./app";
 import { bridgeDocument, bridgeFallbackScript } from "./bridge";
 import { frameAncestors } from "./csp";
-import { isolated } from "./isolation.server";
+import { currentRuntime, isolated, type Runtime } from "./isolation.server";
 import { shellOrigin } from "./shell-origin.server";
 
 /**
@@ -18,18 +18,16 @@ export interface FrameOptions {
    * window to finish an abandoned sign-out (ADR 0005): `auth.signOutUrl`.
    */
   signOutUrl?: string;
-  /** Stands in for `process.env` in unit tests. */
-  env?: Record<string, string | undefined>;
-  /** Stands in for `import.meta.env.DEV` in unit tests. */
-  dev?: boolean;
+  /** Stands in for this server's environment in unit tests. */
+  runtime?: Runtime;
 }
 
 /**
  * The shell's origin, except in Isolation (ADR 0006), where the app has no
  * shell even if `SHELL_URL` is set.
  */
-function framingShellOrigin({ env, dev }: FrameOptions) {
-  return isolated(env, dev) ? undefined : shellOrigin(env);
+function shellOriginUnlessIsolated(runtime = currentRuntime()) {
+  return isolated(runtime) ? undefined : shellOrigin(runtime.env);
 }
 
 /**
@@ -52,9 +50,9 @@ function framingShellOrigin({ env, dev }: FrameOptions) {
 export function frameMiddleware(
   options: FrameOptions,
 ): MiddlewareFunction<Response> {
-  const { slug, signOutUrl } = options;
+  const { slug, signOutUrl, runtime } = options;
   return async ({ request }, next) => {
-    const origin = framingShellOrigin(options);
+    const origin = shellOriginUnlessIsolated(runtime);
 
     if (!origin) {
       const response = await next();
@@ -98,16 +96,16 @@ export function frameMiddleware(
  * First in an app's root middleware, before the auth middleware: in
  * Isolation, lets nothing frame any response, including the sign-in pages
  * and redirects the auth middleware answers with before
- * {@link frameMiddleware} runs. Inside the shell it does nothing, so Shell
- * mode is as it was.
+ * {@link frameMiddleware} runs. In Shell mode it does nothing.
+ *
+ * `runtime` stands in for this server's environment in unit tests.
  */
-export function isolationMiddleware({
-  env,
-  dev,
-}: FrameOptions): MiddlewareFunction<Response> {
+export function isolationMiddleware(
+  runtime: Runtime = currentRuntime(),
+): MiddlewareFunction<Response> {
   return async (_, next) => {
     const response = await next();
-    if (isolated(env, dev)) {
+    if (isolated(runtime)) {
       response.headers.set(
         "Content-Security-Policy",
         frameAncestors(["'none'"]),
@@ -125,16 +123,12 @@ export function isolationMiddleware({
  * The script is built here, on the server only, and the browser hydrates it
  * from the loader's data. It embeds the bridge's source, which the server's
  * and the browser's builds would otherwise each serialise their own way.
- *
- * Also says whether the app runs in Isolation, where its root draws the
- * navigation and header itself, and there's no shell or bridge.
  */
 export function frameLoader(options: FrameOptions): FrameRootData {
-  const { slug, signOutUrl, env, dev } = options;
-  const origin = framingShellOrigin(options);
+  const { slug, signOutUrl, runtime } = options;
+  const origin = shellOriginUnlessIsolated(runtime);
   return {
     shellOrigin: origin,
-    isolated: isolated(env, dev),
     ...(origin && {
       bridgeFallback: bridgeFallbackScript({
         shellOrigin: origin,

@@ -13,10 +13,12 @@ const routerLinks: AppLinks = {
 };
 
 function renderLayout({
+  path = "/",
   sidebarOpen = false,
   current,
   links = routerLinks,
 }: {
+  path?: string;
   sidebarOpen?: boolean;
   current?: AppSlug;
   links?: AppLinks;
@@ -31,7 +33,9 @@ function renderLayout({
       <p>Page content</p>
     </AppLayout>
   );
-  const router = createMemoryRouter([{ path: "*", element: layout }]);
+  const router = createMemoryRouter([{ path: "*", element: layout }], {
+    initialEntries: [path],
+  });
   const view = render(<RouterProvider router={router} />);
   // The desktop sidebar; small screens show a drawer instead.
   const sidebar = view.container.querySelector<HTMLElement>(
@@ -115,7 +119,7 @@ describe("AppLayout", () => {
   });
 
   it("marks only the current app as current", () => {
-    renderLayout({ current: "worker" });
+    renderLayout({ path: "/worker/jobs/42", current: "worker" });
     const nav = appsNav();
 
     const worker = within(nav).getByRole("link", { name: "Worker" });
@@ -128,6 +132,24 @@ describe("AppLayout", () => {
     }
   });
 
+  it("makes a router link a NavLink, active while the route is under it", async () => {
+    const user = userEvent.setup();
+    renderLayout({ path: "/worker/jobs/42", current: "worker" });
+    const nav = appsNav();
+
+    expect(within(nav).getByRole("link", { name: "Worker" })).toHaveClass(
+      "active",
+    );
+    expect(within(nav).getByRole("link", { name: "Home" })).not.toHaveClass(
+      "active",
+    );
+
+    await user.click(within(nav).getByRole("link", { name: "Home" }));
+    expect(within(nav).getByRole("link", { name: "Home" })).toHaveClass(
+      "active",
+    );
+  });
+
   it("marks no app as current when none is", () => {
     renderLayout();
 
@@ -138,7 +160,7 @@ describe("AppLayout", () => {
 
   it("shows an app with no link as an inert entry beside the current one", async () => {
     const user = userEvent.setup();
-    renderLayout({ current: "worker", links: { worker: { to: "/" } } });
+    renderLayout({ current: "worker", links: { worker: { href: "/" } } });
     const nav = appsNav();
 
     const worker = within(nav).getByRole("link", { name: "Worker" });
