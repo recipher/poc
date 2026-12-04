@@ -3,6 +3,9 @@ import { defineConfig, devices } from "@playwright/test";
 import {
   certificateFile,
   clients,
+  isolatedWorkerPort,
+  isolatedWorkerReadyUrl,
+  isolatedWorkerUrl,
   type Package,
   ports,
   readyUrls,
@@ -11,7 +14,7 @@ import {
   urls,
 } from "./stub/config.ts";
 
-export { urls };
+export { isolatedWorkerUrl, urls };
 
 /** Stands in for an `sst.Linkable`'s link: `Resource.<Name>` reads this. */
 function link(properties: object) {
@@ -51,11 +54,18 @@ function authLinks(name: Package) {
 const apps = ["home", "worker", "account"] as const;
 
 /** Starts a package's dev server on its port for the suite. */
-function server(name: Package, env: Record<string, string>) {
+function server(
+  name: Package,
+  env: Record<string, string>,
+  {
+    port = ports[name],
+    url = readyUrls[name],
+  }: { port?: number; url?: string } = {},
+) {
   return {
-    command: `npx react-router dev --port ${ports[name]} --strictPort`,
+    command: `npx react-router dev --port ${port} --strictPort`,
     cwd: `../${name}`,
-    url: readyUrls[name],
+    url,
     // Only ever the suite's own servers, left up by an earlier run.
     reuseExistingServer: true,
     // Trusts the stub's self-signed certificate.
@@ -65,8 +75,9 @@ function server(name: Package, env: Record<string, string>) {
 
 /**
  * Starts the four dev servers on the suite's own ports, wired as `sst dev`
- * would wire them, and the stub sign-in provider standing in for Auth0, with
- * no AWS involved. `npm run e2e` makes the stub's certificate first.
+ * would wire them, a fifth for the Worker in Isolation, and the stub sign-in
+ * provider standing in for Auth0, with no AWS involved. `npm run e2e` makes
+ * the stub's certificate first.
  */
 export default defineConfig({
   testDir: "tests",
@@ -108,6 +119,18 @@ export default defineConfig({
         APP_URL: urls[app],
         ...authLinks(app),
       }),
+    ),
+    // As `dev:isolated` runs it. `SHELL_URL` is set, as `sst shell` may set
+    // it too, to show that Isolation wins.
+    server(
+      "worker",
+      {
+        POC_ISOLATED: "1",
+        SHELL_URL: urls.shell,
+        APP_URL: isolatedWorkerUrl,
+        ...authLinks("worker"),
+      },
+      { port: isolatedWorkerPort, url: isolatedWorkerReadyUrl },
     ),
   ],
 });

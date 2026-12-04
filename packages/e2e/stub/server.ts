@@ -12,6 +12,7 @@ import Provider, { type KoaContextWithOIDC } from "oidc-provider";
 import {
   certificateFile,
   clients,
+  isolatedWorkerUrl,
   keyFile,
   packages,
   stubPort,
@@ -59,7 +60,11 @@ const provider = new Provider(`${stubUrl}/`, {
   clients: packages.map((name) => ({
     client_id: clients[name].clientId,
     client_secret: clients[name].clientSecret,
-    redirect_uris: [`${urls[name]}/auth/callback`],
+    redirect_uris: [
+      `${urls[name]}/auth/callback`,
+      // The Isolated Worker signs in as the Worker's client.
+      ...(name === "worker" ? [`${isolatedWorkerUrl}/auth/callback`] : []),
+    ],
     // Only the Shell signs out, back to its own `/`.
     post_logout_redirect_uris: name === "shell" ? [`${urls.shell}/`] : [],
     grant_types: ["authorization_code"],
