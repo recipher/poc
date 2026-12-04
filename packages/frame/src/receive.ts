@@ -57,10 +57,10 @@ export function useFrameLocation(
 }
 
 /**
- * For the shell: calls `onReady` once, for the first message of any type
+ * For the Shell: calls `onReady` once, for the first message of any type
  * (a Location report, `poc:sign-in-required`, `poc:sign-out-required`, or any
- * added later) from the app in `frame`, guarded like location messages: the
- * app has loaded and is speaking to the shell. Fires again for a frame that
+ * added later) from the App in `frame`, guarded like location messages: the
+ * App has loaded and is speaking to the Shell. Fires again for a frame that
  * replaces it.
  */
 export function useFrameReady(

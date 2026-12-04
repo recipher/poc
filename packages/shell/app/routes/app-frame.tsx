@@ -46,9 +46,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 /**
- * Fills the content area with the app; the app scrolls inside its frame.
- * Mirrors the app's location and title as it navigates, and passes them on
- * to the app's bridge when that's what frames the shell. While the Shell
+ * Fills the content area with the App; the App scrolls inside its frame.
+ * Mirrors the App's location and title as it navigates, and passes them on
+ * to the App's Bridge when that's what frames the Shell. While the Shell
  * replaces the frame, the frame is hidden and, after a moment, a loading
  * indicator shows in its place.
  */
@@ -117,12 +117,12 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
       aria-busy={frameLoad.loading}
       className="relative flex min-h-0 flex-1 flex-col"
     >
-      {/* Remounted on each shell navigation (including a click on the app
-          it's already showing, which resets the app) rather than changing its
+      {/* Remounted on each Shell navigation (including a click on the App
+          it's already showing, which resets the App) rather than changing its
           src, which would add entries to the shared session history. React
-          Router never sees the app's own navigations, so they keep the frame.
+          Router never sees the App's own navigations, so they keep the frame.
           Gone while the Shell navigates, and hidden (but still loading) until
-          the new app speaks. */}
+          the new App speaks. */}
       {!frameLoad.navigating && (
         <iframe
           key={location.key}

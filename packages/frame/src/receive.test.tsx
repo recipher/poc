@@ -168,7 +168,7 @@ describe("useFrameReady", () => {
     ["a request to sign in", signInRequired("app", `${app}/jobs/42`)],
     ["a request to finish signing out", signOutRequired],
     ["a message of a type added later", { type: "poc:something-new" }],
-  ])("fires for %s from the framed app", (_, data) => {
+  ])("fires for %s from the framed App", (_, data) => {
     const { onReady, frameWindow } = renderReadyShell();
     post({ data, origin: app, source: frameWindow });
 
