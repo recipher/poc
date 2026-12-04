@@ -160,6 +160,16 @@ export function managementClient(link: ManagementLink) {
     getUser(id: string) {
       return call<ManagementUser>("GET", `users/${encodeURIComponent(id)}`);
     },
+
+    /**
+     * Blocks or unblocks a User, by id, answering with the User; a 404 if
+     * there's none. A block takes effect at their next sign-in.
+     */
+    setBlocked(id: string, blocked: boolean) {
+      return call<ManagementUser>("PATCH", `users/${encodeURIComponent(id)}`, {
+        blocked,
+      });
+    },
   };
 }
 

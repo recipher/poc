@@ -26,6 +26,17 @@ export interface UserPage {
   pages: number;
 }
 
+/** `PATCH /api/users/<id>`'s body: block the User, or unblock them. */
+export interface BlockRequest {
+  blocked: boolean;
+}
+
+/**
+ * Why an Administrator can't block themselves: the API's 409, and what
+ * their own page says beside its disabled control.
+ */
+export const selfBlockRefusal = "You can't block yourself.";
+
 /** A refusal from Admin's API: `{ error }`, with its status. */
 export interface ApiErrorBody {
   error: string;
