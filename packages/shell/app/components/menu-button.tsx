@@ -11,9 +11,9 @@ export function MenuButton({ className }: { className?: string }) {
     <Button
       variant="ghost"
       size="icon-sm"
-      // No fill on hover or while open: just the icon.
+      // No fill on hover or while open: just the icon, with the nav links' pointer.
       className={cn(
-        "hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent",
+        "cursor-pointer hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent",
         className,
       )}
       aria-label="Toggle navigation"

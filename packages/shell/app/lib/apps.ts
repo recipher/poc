@@ -10,8 +10,8 @@ import {
  */
 export const apps = [
   { slug: "home", label: "Home", icon: HomeIcon },
-  { slug: "worker", label: "Worker", icon: IdentificationIcon },
-  { slug: "account", label: "Account", icon: UsersIcon },
+  { slug: "worker", label: "Worker", icon: UsersIcon },
+  { slug: "account", label: "Account", icon: IdentificationIcon },
 ] as const;
 
 export type App = (typeof apps)[number];

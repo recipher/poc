@@ -45,7 +45,11 @@ export function UserMenu({ user }: { user: User }) {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm" className="ml-auto max-md:hidden">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ml-auto cursor-pointer max-md:hidden"
+          >
             {user.name}
             <ChevronDownIcon />
           </Button>
@@ -55,7 +59,7 @@ export function UserMenu({ user }: { user: User }) {
             {user.email}
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem asChild>
+          <DropdownMenuItem asChild className="cursor-pointer">
             <button type="submit" form={signOutForm} className="w-full">
               <ArrowRightStartOnRectangleIcon />
               Sign out
@@ -68,7 +72,7 @@ export function UserMenu({ user }: { user: User }) {
           <Button
             variant="ghost"
             size="icon-sm"
-            className="ml-auto md:hidden"
+            className="ml-auto cursor-pointer md:hidden"
             aria-label={`Account: ${user.name}`}
           >
             <UserCircleIcon className="size-5" />
@@ -84,7 +88,7 @@ export function UserMenu({ user }: { user: User }) {
               type="submit"
               form={signOutForm}
               variant="outline"
-              className="w-full"
+              className="w-full cursor-pointer"
             >
               <ArrowRightStartOnRectangleIcon />
               Sign out
