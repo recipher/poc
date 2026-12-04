@@ -9,8 +9,8 @@ import {
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
-import { useRevalidateOnVisible } from "@poc/auth/revalidate";
-import { getUser } from "@poc/auth/server";
+import { useRevalidateOnVisible } from "@poc/auth/react-router";
+import { getUser } from "@poc/auth/react-router.server";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { readSidebarOpen } from "@poc/chrome/sidebar-state";
 import { readTheme } from "@poc/chrome/theme";

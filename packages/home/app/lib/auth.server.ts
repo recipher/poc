@@ -1,4 +1,4 @@
-import { appAuth } from "@poc/auth/server";
+import { appAuth } from "@poc/auth/react-router.server";
 import { isolated } from "@poc/frame/isolation.server";
 import { Resource } from "sst";
 

@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-import * as appServer from "./app.server";
 import {
   frameLoader,
   frameMiddleware,
@@ -91,17 +90,5 @@ describe("frameLoader", () => {
 
     expect(data.shellOrigin).toBe("https://shell.example");
     expect(data.bridgeFallback).toContain("worker");
-  });
-});
-
-describe("the old app.server entry", () => {
-  it("exports the React Router adapter's middleware and loader", () => {
-    expect(appServer).toEqual(
-      expect.objectContaining({
-        frameLoader,
-        frameMiddleware,
-        isolationMiddleware,
-      }),
-    );
   });
 });
