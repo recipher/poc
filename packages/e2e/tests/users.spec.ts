@@ -5,77 +5,79 @@ import { stubUrl } from "../stub/config.ts";
 import { appIn, bridged, open } from "./frames";
 import { expect, test, user } from "./test";
 
-// An Administrator lists, searches and views Users in Access, through its
+// An Administrator lists, searches and views Users in Access, the list
+// beside the User selected, through its
 // `/api/*` and the stub's fake Management API, which holds alice, bob and
 // sixty Members (`stub/management.ts`).
 
 const alice = user("alice");
 const bob = user("bob");
 
-/** The list of Users, as a table with a row per User. */
+/** The list of Users, an item per User. */
+function list(app: FrameLocator) {
+  return app.getByRole("region", { name: "Users", exact: true });
+}
+
 function rows(app: FrameLocator) {
-  return app.getByRole("table").getByRole("row");
+  return list(app).getByRole("listitem");
 }
 
 function row(app: FrameLocator, name: string) {
   return rows(app).filter({ hasText: name });
 }
 
+/** The pane beside the list, showing the User selected. */
+function selected(app: FrameLocator) {
+  return app.getByRole("region", { name: "Selected User" });
+}
+
 test.describe("the list of Users", () => {
-  test("is where Access's entry lands, with name, email, blocked and last sign-in", async ({
+  test("is where Access's entry lands, with name, email and blocked, and no User selected", async ({
     page,
   }) => {
     await page.goto(`${urls.shell}/access`);
     const app = appIn(page);
 
     await expect(app.getByRole("heading", { name: "Users" })).toBeVisible();
-    await expect(page).toHaveURL(`${urls.shell}/access/users`);
+    await expect(page).toHaveURL(`${urls.shell}/access`);
     await expect(page).toHaveTitle("Users");
-    const header = rows(app).first();
-    for (const column of ["Name", "Email", "Blocked", "Last sign-in"]) {
-      await expect(
-        header.getByRole("columnheader", { name: column }),
-      ).toBeVisible();
-    }
     await expect(row(app, alice.name)).toContainText(alice.email);
-    await expect(row(app, alice.name)).toContainText("No");
-    // Seeded as never having signed in at the stub's Management API.
-    await expect(row(app, "Member 07")).toContainText("Never");
+    await expect(row(app, alice.name)).not.toContainText("Blocked");
+    await expect(selected(app)).toHaveText("Select a User");
   });
 
-  test("shows 50 Users to a page", async ({ page }) => {
-    await page.goto(`${urls.shell}/access/users`);
+  test("shows 20 Users to a page", async ({ page }) => {
+    await page.goto(`${urls.shell}/access`);
     const app = appIn(page);
 
     await expect(row(app, alice.name)).toBeVisible();
-    // A header row, and one per User.
-    await expect(rows(app)).toHaveCount(51);
+    await expect(rows(app)).toHaveCount(20);
   });
 
   test("searches, with the search in the Shell URL, surviving a reload", async ({
     page,
   }) => {
-    await page.goto(`${urls.shell}/access/users`);
+    await page.goto(`${urls.shell}/access`);
     const app = appIn(page);
     await expect(row(app, alice.name)).toBeVisible();
 
     await app.getByRole("searchbox", { name: "Search Users" }).fill("okafor");
 
-    await expect(page).toHaveURL(`${urls.shell}/access/users?q=okafor`);
+    await expect(page).toHaveURL(`${urls.shell}/access?q=okafor`);
     await expect(row(app, bob.name)).toBeVisible();
-    await expect(rows(app)).toHaveCount(2);
+    await expect(rows(app)).toHaveCount(1);
 
     await page.reload();
 
     await expect(row(appIn(page), bob.name)).toBeVisible();
-    await expect(rows(appIn(page))).toHaveCount(2);
+    await expect(rows(appIn(page))).toHaveCount(1);
     await expect(
       appIn(page).getByRole("searchbox", { name: "Search Users" }),
     ).toHaveValue("okafor");
   });
 
   test("says when nothing matches", async ({ page }) => {
-    await page.goto(`${urls.shell}/access/users?q=nobody-like-this`);
+    await page.goto(`${urls.shell}/access?q=nobody-like-this`);
 
     await expect(appIn(page).getByText("No Users match")).toBeVisible();
   });
@@ -83,48 +85,95 @@ test.describe("the list of Users", () => {
   test("pages through a search, with the page in the Shell URL, surviving a reload", async ({
     page,
   }) => {
-    await page.goto(`${urls.shell}/access/users?q=member`);
+    await page.goto(`${urls.shell}/access?q=member`);
     const app = appIn(page);
-    await expect(app.getByText("Page 1 of 2")).toBeVisible();
+    await expect(app.getByText("Page 1 of 3")).toBeVisible();
     await expect(row(app, "Member 01")).toBeVisible();
 
     await app.getByRole("link", { name: "Next page" }).click();
 
-    await expect(page).toHaveURL(`${urls.shell}/access/users?q=member&page=2`);
-    await expect(app.getByText("Page 2 of 2")).toBeVisible();
-    await expect(row(app, "Member 60")).toBeVisible();
+    await expect(page).toHaveURL(`${urls.shell}/access?q=member&page=2`);
+    await expect(app.getByText("Page 2 of 3")).toBeVisible();
+    await expect(row(app, "Member 21")).toBeVisible();
     await expect(row(app, "Member 01")).toHaveCount(0);
-    await expect(rows(app)).toHaveCount(11);
+    await expect(rows(app)).toHaveCount(20);
+
+    await app.getByRole("link", { name: "Next page" }).click();
+
+    await expect(page).toHaveURL(`${urls.shell}/access?q=member&page=3`);
+    await expect(app.getByText("Page 3 of 3")).toBeVisible();
+    await expect(row(app, "Member 60")).toBeVisible();
+    await expect(app.getByRole("button", { name: "Next page" })).toBeDisabled();
 
     await page.reload();
 
-    await expect(appIn(page).getByText("Page 2 of 2")).toBeVisible();
+    await expect(appIn(page).getByText("Page 3 of 3")).toBeVisible();
     await expect(row(appIn(page), "Member 60")).toBeVisible();
 
     await appIn(page).getByRole("link", { name: "Previous page" }).click();
 
-    await expect(page).toHaveURL(`${urls.shell}/access/users?q=member`);
-    await expect(row(appIn(page), "Member 01")).toBeVisible();
+    await expect(page).toHaveURL(`${urls.shell}/access?q=member&page=2`);
+    await expect(row(appIn(page), "Member 21")).toBeVisible();
   });
 
   test("keeps its search and page at Access's Own URL", async ({ page }) => {
-    await page.goto(`${urls.access}/users?q=member&page=2`);
+    await page.goto(`${urls.access}/?q=member&page=2`);
     const { app } = bridged(page);
 
-    await expect(row(app, "Member 60")).toBeVisible();
-    await expect(page).toHaveURL(`${urls.access}/users?q=member&page=2`);
+    await expect(row(app, "Member 21")).toBeVisible();
+    await expect(page).toHaveURL(`${urls.access}/?q=member&page=2`);
+  });
+
+  test("is still reached at /users, which keeps its search and page", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/access/users?q=member&page=2`);
+
+    await expect(row(appIn(page), "Member 21")).toBeVisible();
+    await expect(page).toHaveURL(`${urls.shell}/access?q=member&page=2`);
   });
 });
 
-test.describe("a User's page", () => {
-  test("opens from the list, at its own address", async ({ page }) => {
-    await page.goto(`${urls.shell}/access/users?q=okafor`);
+test.describe("a User, beside the list", () => {
+  test("opens from the list at its own address, keeping the search", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/access?q=okafor`);
     const app = appIn(page);
 
     await app.getByRole("link", { name: bob.name }).click();
 
-    await expect(page).toHaveURL(`${urls.shell}/access/users/bob`);
-    await expect(app.getByRole("heading", { name: bob.name })).toBeVisible();
+    await expect(page).toHaveURL(`${urls.shell}/access/users/bob?q=okafor`);
+    await expect(
+      selected(app).getByRole("heading", { name: bob.name }),
+    ).toBeVisible();
+    await expect(page).toHaveTitle(bob.name);
+    await expect(
+      list(app).getByRole("link", { name: bob.name }),
+    ).toHaveAttribute("aria-current", "page");
+  });
+
+  test("stays open while searching and paging the list", async ({ page }) => {
+    await page.goto(`${urls.shell}/access/users/bob`);
+    const app = appIn(page);
+    await expect(
+      selected(app).getByRole("heading", { name: bob.name }),
+    ).toBeVisible();
+
+    await app.getByRole("searchbox", { name: "Search Users" }).fill("member");
+
+    await expect(page).toHaveURL(`${urls.shell}/access/users/bob?q=member`);
+    await expect(row(app, "Member 01")).toBeVisible();
+
+    await app.getByRole("link", { name: "Next page" }).click();
+
+    await expect(page).toHaveURL(
+      `${urls.shell}/access/users/bob?q=member&page=2`,
+    );
+    await expect(row(app, "Member 21")).toBeVisible();
+    await expect(
+      selected(app).getByRole("heading", { name: bob.name }),
+    ).toBeVisible();
   });
 
   test("shows name, email, verified, blocked, created, last sign-in, sign-in count and user id", async ({
@@ -164,10 +213,12 @@ test.describe("a User's page", () => {
   test("opens a User whose id has a connection prefix, and survives a reload", async ({
     page,
   }) => {
-    await page.goto(`${urls.shell}/access/users?q=member`);
+    await page.goto(`${urls.shell}/access?q=member`);
     await appIn(page).getByRole("link", { name: "Member 07" }).click();
 
-    await expect(page).toHaveURL(`${urls.shell}/access/users/auth0%7Cmember07`);
+    await expect(page).toHaveURL(
+      `${urls.shell}/access/users/auth0%7Cmember07?q=member`,
+    );
     await expect(
       appIn(page).getByRole("definition").filter({ hasText: "auth0|member07" }),
     ).toBeVisible();
@@ -175,14 +226,67 @@ test.describe("a User's page", () => {
     await page.reload();
 
     await expect(
-      appIn(page).getByRole("heading", { name: "Member 07" }),
+      selected(appIn(page)).getByRole("heading", { name: "Member 07" }),
     ).toBeVisible();
+    await expect(
+      list(appIn(page)).getByRole("link", { name: "Member 07" }),
+    ).toHaveAttribute("aria-current", "page");
   });
 
-  test("says so for a User who doesn't exist", async ({ page }) => {
-    await page.goto(`${urls.shell}/access/users/nobody`);
+  test("says a name is Not set when the User has none, and is headed by their email", async ({
+    page,
+  }) => {
+    // Auth0 gives someone created without a name their email as one.
+    await page.goto(`${urls.shell}/access/users/auth0%7Cnameless`);
+    const app = appIn(page);
 
-    await expect(appIn(page).getByText("No such User")).toBeVisible();
+    await expect(
+      selected(app).getByRole("heading", { name: "nameless@example.com" }),
+    ).toBeVisible();
+    await expect(page).toHaveTitle("nameless@example.com");
+    await expect(
+      app
+        .getByRole("term")
+        .filter({ hasText: /^Name$/ })
+        .locator("xpath=following-sibling::dd[1]"),
+    ).toHaveText("Not set");
+  });
+
+  test("says so for a User who doesn't exist, beside the list", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/access/users/nobody`);
+    const app = appIn(page);
+
+    await expect(selected(app).getByText("No such User")).toBeVisible();
+    await expect(row(app, alice.name)).toBeVisible();
+    await expect(page).toHaveTitle("Users");
+  });
+});
+
+test.describe("narrow", () => {
+  test.use({ viewport: { width: 600, height: 800 } });
+
+  test("shows the list or the User, and goes back to the list with its search", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/access?q=okafor`);
+    const app = appIn(page);
+    await expect(row(app, bob.name)).toBeVisible();
+    await expect(selected(app)).toBeHidden();
+
+    await app.getByRole("link", { name: bob.name }).click();
+
+    await expect(
+      selected(app).getByRole("heading", { name: bob.name }),
+    ).toBeVisible();
+    await expect(list(app)).toBeHidden();
+
+    await app.getByRole("link", { name: "All Users" }).click();
+
+    await expect(page).toHaveURL(`${urls.shell}/access?q=okafor`);
+    await expect(row(app, bob.name)).toBeVisible();
+    await expect(selected(app)).toBeHidden();
   });
 });
 
@@ -212,7 +316,7 @@ test.describe("returning to the tab", () => {
   for (const event of ["visibilitychange", "focus"] as const) {
     test(`refetches the list on ${event}`, async ({ page }) => {
       const requests = apiRequests(page);
-      await page.goto(`${urls.shell}/access/users`);
+      await page.goto(`${urls.shell}/access`);
       await expect(row(appIn(page), alice.name)).toBeVisible();
       const before = requests.length;
 
@@ -240,8 +344,8 @@ test.describe("returning to the tab", () => {
       document.dispatchEvent(new Event("visibilitychange", { bubbles: true })),
     );
 
-    await expect.poll(() => requests.length).toBeGreaterThan(before);
-    expect(requests.at(-1)).toBe("/api/users/bob");
+    // The list beside them refetches too, in no set order.
+    await expect.poll(() => requests.slice(before)).toContain("/api/users/bob");
   });
 });
 
@@ -253,7 +357,7 @@ test.describe("after the Session ends", () => {
     context,
   }) => {
     const other = await context.newPage();
-    await other.goto(`${urls.shell}/access/users`);
+    await other.goto(`${urls.shell}/access`);
     await expect(row(appIn(other), alice.name)).toBeVisible();
 
     // Signs out from the Shell in another tab, which ends Access's Session.
@@ -292,7 +396,7 @@ test.describe("a User who isn't an Administrator", () => {
   test("gets 403 from every call to Access's API", async ({ page }) => {
     // Access's Own URL signs bob in to Access at the top level and serves the
     // Bridge, on Access's origin, before the Shell says not found.
-    await page.goto(`${urls.access}/users`);
+    await page.goto(`${urls.access}/`);
     await expect(
       bridged(page).core.getByRole("heading", { name: "404" }),
     ).toBeVisible();

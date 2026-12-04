@@ -1,5 +1,12 @@
+import type { QueryClient } from "@tanstack/react-query";
+
 import { api } from "./api";
-import { type UserDetails, type UserPage, usersHref } from "./users";
+import {
+  type ListSearch,
+  searchFor,
+  type UserDetails,
+  type UserPage,
+} from "./users";
 
 /**
  * Access's queries, keyed as the pages' addresses are, so a mutation can
@@ -25,11 +32,11 @@ export function userPath(id: string) {
 }
 
 /** A page (one-based) of the list, for a search. */
-export function usersQuery({ q, page }: { q: string; page: number }) {
+export function usersQuery({ q, page }: ListSearch) {
   return {
     queryKey: [...usersKey, { q, page }],
-    // The list's own address, under `/api`.
-    queryFn: () => api<UserPage>(`/api${usersHref({ q, page })}`),
+    // The list's own search, on its API.
+    queryFn: () => api<UserPage>(`${usersPath}${searchFor({ q, page })}`),
   };
 }
 
@@ -39,4 +46,37 @@ export function userQuery(id: string) {
     queryKey: userKey(id),
     queryFn: () => api<UserDetails>(userPath(id)),
   };
+}
+
+/**
+ * A User as some page of the list already has them, if any does: what their
+ * detail shows while it fetches them afresh, so picking one from the list
+ * shows them at once.
+ */
+export function listedUser(queryClient: QueryClient, id: string) {
+  for (const [, page] of queryClient.getQueriesData<UserPage>({
+    queryKey: usersKey,
+  })) {
+    const user = page?.users.find((user) => user.id === id);
+    if (user) return user;
+  }
+  return undefined;
+}
+
+/**
+ * Puts a User just changed into every page of the list that has them, and
+ * their own query. The list isn't refetched instead: it comes from Auth0's
+ * search, which hears of a change only a moment later, so it would still
+ * show them as they were.
+ */
+export function updateListedUser(queryClient: QueryClient, user: UserDetails) {
+  queryClient.setQueryData(userKey(user.id), user);
+  queryClient.setQueriesData<UserPage>(
+    { queryKey: usersKey },
+    (page) =>
+      page && {
+        ...page,
+        users: page.users.map((each) => (each.id === user.id ? user : each)),
+      },
+  );
 }

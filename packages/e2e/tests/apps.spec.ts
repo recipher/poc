@@ -4,17 +4,13 @@ import { urls } from "../playwright.config";
 import { appIn, bridged, frameUrl } from "./frames";
 
 // Every app, not just the worker, shows its title and keeps a URL's hash in
-// both URL styles. Each with where its `/` lands: Access's redirects to its
-// list of Users.
-for (const [slug, title, landing] of [
-  ["home", "Home", "/"],
-  ["worker", "Workers", "/"],
-  ["account", "Accounts", "/"],
-  ["access", "Users", "/users"],
+// both URL styles.
+for (const [slug, title] of [
+  ["home", "Home"],
+  ["worker", "Workers"],
+  ["account", "Accounts"],
+  ["access", "Users"],
 ] as const) {
-  // The Shell URL of where the App's `/` lands.
-  const shellPath = landing === "/" ? `/${slug}` : `/${slug}${landing}`;
-
   test.describe(`the ${slug} app`, () => {
     test("at the shell's URL, shows its title and keeps the hash", async ({
       page,
@@ -25,10 +21,10 @@ for (const [slug, title, landing] of [
         appIn(page).getByRole("heading", { name: title }),
       ).toBeVisible();
       await expect(page).toHaveTitle(title);
-      await expect(page).toHaveURL(`${urls.shell}${shellPath}#top`);
+      await expect(page).toHaveURL(`${urls.shell}/${slug}#top`);
       await expect
         .poll(() => frameUrl(page, urls[slug]))
-        .toBe(`${urls[slug]}${landing}#top`);
+        .toBe(`${urls[slug]}/#top`);
     });
 
     test("hydrates in the shell without a mismatch", async ({ page }) => {
@@ -58,10 +54,10 @@ for (const [slug, title, landing] of [
         bridged(page).app.getByRole("heading", { name: title }),
       ).toBeVisible();
       await expect(page).toHaveTitle(title);
-      await expect(page).toHaveURL(`${urls[slug]}${landing}#top`);
+      await expect(page).toHaveURL(`${urls[slug]}/#top`);
       await expect
         .poll(() => frameUrl(page, urls[slug]))
-        .toBe(`${urls[slug]}${landing}#top`);
+        .toBe(`${urls[slug]}/#top`);
     });
   });
 }

@@ -6,13 +6,12 @@ import { appIn, bridged } from "./frames";
 import { expect, signInAtStub, test, user } from "./test";
 import { aliceChen } from "./workers";
 
-/** Each App, its title, and where its `/` lands. */
+/** Each App, and its title. */
 const apps = [
-  ["home", "Home", "/"],
-  ["worker", "Workers", "/"],
-  ["account", "Accounts", "/"],
-  // Access's `/` redirects to its list of Users.
-  ["access", "Users", "/users"],
+  ["home", "Home"],
+  ["worker", "Workers"],
+  ["account", "Accounts"],
+  ["access", "Users"],
 ] as const;
 
 /** The App's hidden User element, which proves its server knows the User. */
@@ -56,7 +55,7 @@ test.describe("signed out", () => {
   test("Access's Own URL signs in at the top level, comes back, and shows the Bridge", async ({
     page,
   }) => {
-    const ownUrl = `${urls.access}/users?q=okafor`;
+    const ownUrl = `${urls.access}/?q=okafor`;
     await page.goto(ownUrl);
 
     await expect(page).toHaveURL((url) => url.href.startsWith(stubUrl));
@@ -96,7 +95,7 @@ test("a framed App signs in silently, and the Shell URL is kept", async ({
 test("framed Access signs in silently, and the Shell URL is kept", async ({
   page,
 }) => {
-  const shellUrl = `${urls.shell}/access/users?q=okafor#top`;
+  const shellUrl = `${urls.shell}/access?q=okafor#top`;
   const signedIn = silentSignIn(page, urls.access);
   await page.goto(shellUrl);
 
@@ -144,7 +143,7 @@ for (const name of ["alice", "bob"] as const) {
     const shown = apps.filter(
       ([slug]) => slug !== "access" || user(name).roles.length > 0,
     );
-    for (const [slug, title, landing] of shown) {
+    for (const [slug, title] of shown) {
       test(`the ${slug} App knows the User, framed in the Shell`, async ({
         page,
       }) => {
@@ -162,7 +161,7 @@ for (const name of ["alice", "bob"] as const) {
         const { app } = bridged(page);
         await expect(app.getByRole("heading", { name: title })).toBeVisible();
         await expect(appUser(app)).toHaveText(user(name).name);
-        await expect(page).toHaveURL(`${urls[slug]}${landing}`);
+        await expect(page).toHaveURL(`${urls[slug]}/`);
       });
     }
   });

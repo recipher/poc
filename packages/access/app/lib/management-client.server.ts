@@ -53,7 +53,7 @@ export class ManagementError extends Error {
 }
 
 /** Users to a page of a search, as Access shows them. */
-export const usersPerPage = 50;
+export const usersPerPage = 20;
 
 /**
  * How far into a search the Management API lets a client page: the first

@@ -1,24 +1,30 @@
 import { describe, expect, it } from "vitest";
 
-import { pageOf, userHref, usersHref } from "./users";
+import {
+  displayName,
+  pageOf,
+  searchFor,
+  type UserDetails,
+  userHref,
+} from "./users";
 
-describe("usersHref", () => {
-  it("is plain /users for everyone's first page", () => {
-    expect(usersHref({ q: "", page: 1 })).toBe("/users");
+describe("searchFor", () => {
+  it("is empty for everyone's first page", () => {
+    expect(searchFor({ q: "", page: 1 })).toBe("");
   });
 
   it("carries a search, and a page past the first", () => {
-    expect(usersHref({ q: "ada lovelace", page: 3 })).toBe(
-      "/users?q=ada+lovelace&page=3",
+    expect(searchFor({ q: "ada lovelace", page: 3 })).toBe(
+      "?q=ada+lovelace&page=3",
     );
   });
 
   it("leaves out the first page of a search", () => {
-    expect(usersHref({ q: "okafor", page: 1 })).toBe("/users?q=okafor");
+    expect(searchFor({ q: "okafor", page: 1 })).toBe("?q=okafor");
   });
 
   it("leaves out the search when there's none", () => {
-    expect(usersHref({ q: "", page: 2 })).toBe("/users?page=2");
+    expect(searchFor({ q: "", page: 2 })).toBe("?page=2");
   });
 });
 
@@ -37,6 +43,30 @@ describe("pageOf", () => {
 
 describe("userHref", () => {
   it("encodes the id, | included", () => {
-    expect(userHref("auth0|abc")).toBe("/users/auth0%7Cabc");
+    expect(userHref("auth0|abc", "")).toBe("/users/auth0%7Cabc");
+  });
+
+  it("keeps the list's search and page", () => {
+    expect(userHref("bob", "?q=okafor&page=2")).toBe(
+      "/users/bob?q=okafor&page=2",
+    );
+  });
+});
+
+describe("displayName", () => {
+  const ada = { id: "auth0|a", name: "Ada", email: "ada@example.com" };
+  const named = (fields: Pick<UserDetails, "id" | "name" | "email">) =>
+    displayName(fields as UserDetails);
+
+  it("is the name", () => {
+    expect(named(ada)).toBe("Ada");
+  });
+
+  it("is the email without a name", () => {
+    expect(named({ ...ada, name: "" })).toBe("ada@example.com");
+  });
+
+  it("is the id without either", () => {
+    expect(named({ ...ada, name: "", email: "" })).toBe("auth0|a");
   });
 });

@@ -29,8 +29,7 @@ test("switching to Access, the Next.js App, ends the loading state once it repor
 
   await apps(page).getByRole("link", { name: "Access" }).click();
 
-  // Access's `/` redirects to its list of Users.
-  await expect(page).toHaveURL(`${urls.shell}/access/users`);
+  await expect(page).toHaveURL(`${urls.shell}/access`);
   await expect(page.getByRole("status")).toHaveCount(0);
   await expect(page.getByTitle("Access")).toBeVisible();
   await expect(

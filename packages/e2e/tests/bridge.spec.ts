@@ -93,12 +93,12 @@ test.describe("Access, the Next.js App, at its own URL", () => {
   test("shows inside the shell's layout and keeps its URL and hash", async ({
     page,
   }) => {
-    await page.goto(`${urls.access}/users?q=okafor#top`);
+    await page.goto(`${urls.access}/?q=okafor#top`);
     const { core, app } = bridged(page);
 
     await expect(apps(core)).toBeVisible();
     await expect(app.getByRole("heading", { name: "Users" })).toBeVisible();
-    await expect(page).toHaveURL(`${urls.access}/users?q=okafor#top`);
+    await expect(page).toHaveURL(`${urls.access}/?q=okafor#top`);
     await expect(page).toHaveTitle("Users");
   });
 
@@ -143,12 +143,7 @@ test.describe("framing", () => {
     test(`the ${slug} app may be framed only by the shell and its own bridge`, async ({
       page,
     }) => {
-      // Access's `/` redirects to its list of Users.
-      const response = await framedAt(
-        page,
-        slug === "access" ? "/users" : "/",
-        slug,
-      );
+      const response = await framedAt(page, "/", slug);
 
       expect(response.headers()["content-security-policy"]).toBe(
         `frame-ancestors 'self' ${urls.shell}`,

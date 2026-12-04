@@ -23,13 +23,16 @@ function newcomer() {
   return { name: `Zara Newcomer ${id}`, email: `zara.${id}@example.com` };
 }
 
+/** The list of Users, an item per User. */
 function rows(app: FrameLocator) {
-  return app.getByRole("table").getByRole("row");
+  return app
+    .getByRole("region", { name: "Users", exact: true })
+    .getByRole("listitem");
 }
 
 /** Opens the invite form from the list's header and fills it in. */
 async function invite(page: Page, someone: { name: string; email: string }) {
-  await page.goto(`${urls.shell}/access/users`);
+  await page.goto(`${urls.shell}/access`);
   const app = appIn(page);
   await app.getByRole("button", { name: "Invite a User" }).click();
   const dialog = app.getByRole("dialog", { name: "Invite a User" });
@@ -40,7 +43,7 @@ async function invite(page: Page, someone: { name: string; email: string }) {
 }
 
 test.describe("inviting a User", () => {
-  test("gives a link to set a password, and the new User is in the list", async ({
+  test("gives a link to set a password, then selects the new User, who is in the list", async ({
     page,
   }) => {
     const someone = newcomer();
@@ -57,6 +60,16 @@ test.describe("inviting a User", () => {
 
     await dialog.getByRole("button", { name: "Done" }).click();
     await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(
+      new RegExp(`^${urls.shell}/access/users/[^/?#]+$`),
+    );
+    await expect(
+      app
+        .getByRole("region", { name: "Selected User" })
+        .getByRole("heading", { name: someone.name }),
+    ).toBeVisible();
+    await expect(page).toHaveTitle(someone.name);
+
     await app
       .getByRole("searchbox", { name: "Search Users" })
       .fill(someone.email);
@@ -82,7 +95,7 @@ test.describe("inviting a User", () => {
     ).toHaveCount(0);
 
     await page.goto(
-      `${urls.shell}/access/users?q=${encodeURIComponent(alice.email)}`,
+      `${urls.shell}/access?q=${encodeURIComponent(alice.email)}`,
     );
     await expect(rows(app).filter({ hasText: alice.email })).toHaveCount(1);
     await expect(rows(app).filter({ hasText: "Another Alice" })).toHaveCount(0);
@@ -93,7 +106,7 @@ test.describe("a User who isn't an Administrator", () => {
   test.use({ user: "bob" });
 
   test("can't invite: Access's API answers 403", async ({ page }) => {
-    await page.goto(`${urls.access}/users`);
+    await page.goto(`${urls.access}/`);
     await expect(
       bridged(page).core.getByRole("heading", { name: "404" }),
     ).toBeVisible();

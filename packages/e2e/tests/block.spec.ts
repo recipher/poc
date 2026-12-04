@@ -21,12 +21,21 @@ function field(app: FrameLocator, term: string) {
     .locator("xpath=following-sibling::dd[1]");
 }
 
-/** Opens `id`'s page in Access in the Shell. */
+/** Opens `id`'s page in Access in the Shell, beside a search for them. */
 async function openUser(page: Page, id: string, name: string) {
-  await page.goto(`${urls.shell}/access/users/${id}`);
+  await page.goto(`${urls.shell}/access/users/${id}?q=${id}`);
   const app = appIn(page);
   await expect(app.getByRole("heading", { name })).toBeVisible();
+  await expect(listed(app, name)).toBeVisible();
   return app;
+}
+
+/** `name`'s entry in the list beside the User's page. */
+function listed(app: FrameLocator, name: string) {
+  return app
+    .getByRole("region", { name: "Users", exact: true })
+    .getByRole("listitem")
+    .filter({ hasText: name });
 }
 
 /**
@@ -45,7 +54,7 @@ async function signInAsCarol(browser: Browser) {
 test.describe("blocking a User", () => {
   test.describe.configure({ mode: "serial" });
 
-  test("alice blocks carol, the list and her page show it, and she can't sign in", async ({
+  test("alice blocks carol, her page and the list show it, and she can't sign in", async ({
     page,
     browser,
   }) => {
@@ -62,10 +71,9 @@ test.describe("blocking a User", () => {
     await expect(field(app, "Blocked")).toHaveText("Yes");
     await expect(app.getByRole("button", { name: "Unblock" })).toBeVisible();
 
-    await page.goto(`${urls.shell}/access/users?q=carol`);
-    await expect(
-      appIn(page).getByRole("row").filter({ hasText: carol.name }),
-    ).toContainText("Yes");
+    // The list beside her shows it at once, though Auth0's search, which the
+    // list comes from, hears of the block only a moment later.
+    await expect(listed(app, carol.name)).toContainText("Blocked");
 
     const { context, page: carols } = await signInAsCarol(browser);
     await expect(
@@ -86,6 +94,7 @@ test.describe("blocking a User", () => {
 
     await expect(field(app, "Blocked")).toHaveText("No");
     await expect(app.getByRole("button", { name: "Block" })).toBeVisible();
+    await expect(listed(app, carol.name)).not.toContainText("Blocked");
 
     const { context, page: carols } = await signInAsCarol(browser);
     await expect(carols.locator("header")).toContainText(carol.name);
@@ -133,7 +142,7 @@ test.describe("a User who isn't an Administrator", () => {
   test("can't block anyone through Access's API", async ({ page }) => {
     // Access's Own URL signs bob in to Access at the top level, before the
     // Shell says not found.
-    await page.goto(`${urls.access}/users`);
+    await page.goto(`${urls.access}/`);
     await expect(
       bridged(page).core.getByRole("heading", { name: "404" }),
     ).toBeVisible();

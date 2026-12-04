@@ -4,7 +4,7 @@ import { Button } from "@poc/ui/components/button";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { api } from "../lib/api";
-import { userKey, userPath, usersKey } from "../lib/queries";
+import { updateListedUser, userPath } from "../lib/queries";
 import {
   type BlockRequest,
   selfBlockRefusal,
@@ -23,10 +23,7 @@ export function Block({ user }: { user: UserDetails }) {
   const mutation = useMutation({
     mutationFn: (request: BlockRequest) =>
       api<UserDetails>(userPath(user.id), { method: "PATCH", body: request }),
-    onSuccess: async (updated) => {
-      queryClient.setQueryData(userKey(user.id), updated);
-      await queryClient.invalidateQueries({ queryKey: usersKey });
-    },
+    onSuccess: (updated) => updateListedUser(queryClient, updated),
   });
 
   return (

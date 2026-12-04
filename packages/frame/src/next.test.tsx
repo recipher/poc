@@ -91,6 +91,35 @@ describe("useShellReport", () => {
     );
   });
 
+  it("reports again when a page sets its title after rendering, as on its data's arrival", async () => {
+    const parent = framed();
+    render(<Report />);
+
+    await act(async () => {
+      document.title = "Bob Okafor";
+      // The observer that notices calls back in a microtask.
+      await Promise.resolve();
+    });
+
+    expect(parent.postMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ path: "/", title: "Bob Okafor" }),
+      shell,
+    );
+  });
+
+  it("doesn't report for a change in the head that leaves the title alone", async () => {
+    const parent = framed();
+    render(<Report />);
+    parent.postMessage.mockClear();
+
+    await act(async () => {
+      document.head.appendChild(document.createElement("meta"));
+      await Promise.resolve();
+    });
+
+    expect(parent.postMessage).not.toHaveBeenCalled();
+  });
+
   it("reports when the Shell asks", () => {
     const parent = framed();
     render(<Report />);
