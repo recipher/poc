@@ -18,16 +18,19 @@ function renderLayout({
   sidebarOpen = false,
   current,
   links = routerLinks,
+  roles = ["administrator"],
 }: {
   path?: string;
   sidebarOpen?: boolean;
   current?: AppSlug;
   links?: AppLinks;
+  roles?: string[];
 } = {}) {
   const layout = (
     <AppLayout
       sidebarOpen={sidebarOpen}
       user={{ id: "1", name: "Ada Lovelace", email: "ada@example.com" }}
+      roles={roles}
       current={current}
       links={links}
     >
@@ -118,6 +121,24 @@ describe("AppLayout", () => {
     const worker = within(appsNav()).getByRole("link", { name: "Worker" });
     expect(worker).toHaveAttribute("href", "https://platform.example/worker");
     expect(worker).toHaveAttribute("target", "_top");
+  });
+
+  it("leaves out an app whose role the User doesn't have", () => {
+    renderLayout({ roles: [] });
+
+    expect(
+      within(appsNav())
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Home", "Worker", "Account"]);
+  });
+
+  it("keeps an app whose role the User has", () => {
+    renderLayout({ roles: ["administrator"] });
+
+    expect(
+      within(appsNav()).getByRole("link", { name: "Admin" }),
+    ).toHaveAttribute("href", "/admin");
   });
 
   it("marks only the current app as current", () => {

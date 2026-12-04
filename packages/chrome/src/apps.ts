@@ -8,12 +8,19 @@ import {
 /**
  * The Apps, in sidebar order. The Shell serves each at `/<slug>`.
  * Icons are Heroicons' 20px solid set, drawn for the size the sidebar shows them at.
+ * An App with a `role` is only for Users with that Auth0 role (ADR 0004):
+ * the others don't see it at all.
  */
 export const apps = [
   { slug: "home", label: "Home", icon: HomeIcon },
   { slug: "worker", label: "Worker", icon: UsersIcon },
   { slug: "account", label: "Account", icon: IdentificationIcon },
-  { slug: "admin", label: "Admin", icon: ShieldCheckIcon },
+  {
+    slug: "admin",
+    label: "Admin",
+    icon: ShieldCheckIcon,
+    role: "administrator",
+  },
 ] as const;
 
 export type App = (typeof apps)[number];
@@ -21,4 +28,12 @@ export type AppSlug = App["slug"];
 
 export function findApp(slug: string | undefined): App | undefined {
   return apps.find((app) => app.slug === slug);
+}
+
+/**
+ * Whether a User with `roles` (the names of their Auth0 roles) may see an
+ * App: any App without a `role`, and one with a `role` they have.
+ */
+export function canSee(app: App, roles: readonly string[]): boolean {
+  return !("role" in app) || roles.includes(app.role);
 }

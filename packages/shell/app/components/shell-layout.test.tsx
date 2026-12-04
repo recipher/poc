@@ -8,14 +8,21 @@ import { ShellLayout } from "./shell-layout";
 function renderLayout({
   path = "/home",
   shellUrl,
+  roles = ["administrator"],
 }: {
   path?: string;
   shellUrl?: string;
+  roles?: string[];
 } = {}) {
   const layout = (
     <ShellLayout
       sidebarOpen={false}
-      user={{ id: "1", name: "Ada Lovelace", email: "ada@example.com" }}
+      user={{
+        id: "1",
+        name: "Ada Lovelace",
+        email: "ada@example.com",
+        roles,
+      }}
       shellUrl={shellUrl}
     >
       <p>Page content</p>
@@ -53,6 +60,16 @@ describe("ShellLayout", () => {
       ["Account", "/account", null],
       ["Admin", "/admin", null],
     ]);
+  });
+
+  it("leaves out Admin for a User who isn't an Administrator", () => {
+    const nav = renderLayout({ roles: [] });
+
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Home", "Worker", "Account"]);
   });
 
   it("links each app out to its Shell URL when framed by a bridge", () => {

@@ -11,7 +11,8 @@ import { useMatch } from "react-router";
  * The Shell's navigation and header around a page. The App shown is the one
  * the route is in (any path under `/<slug>`). Each App's entry switches to it
  * in place or, given `shellUrl` (in a Bridged Shell), leaves the Bridge for
- * its Shell URL in the whole window (ADR 0002).
+ * its Shell URL in the whole window (ADR 0002). It leaves out the Apps the
+ * User has no role for (ADR 0004).
  */
 export function ShellLayout({
   sidebarOpen,
@@ -21,7 +22,7 @@ export function ShellLayout({
   children,
 }: {
   sidebarOpen: boolean;
-  user: User;
+  user: User & { roles: readonly string[] };
   theme?: Theme;
   shellUrl?: string;
   children: React.ReactNode;
@@ -40,6 +41,7 @@ export function ShellLayout({
     <AppLayout
       sidebarOpen={sidebarOpen}
       user={user}
+      roles={user.roles}
       theme={theme}
       current={current}
       links={links}

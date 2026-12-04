@@ -9,7 +9,8 @@ export type { AppLink, AppLinks } from "./app-sidebar";
 export type { User };
 
 /**
- * The navigation and header around a page, from plain props: the User, the
+ * The navigation and header around a page, from plain props: the User and
+ * the names of their roles (leaving out the Apps they have no role for), the
  * App being shown (if any), where each App's entry goes, whether the
  * sidebar starts in full mode (`readSidebarOpen`), and the chosen theme
  * (`readTheme`), for the theme toggle's server-rendered icon.
@@ -17,6 +18,7 @@ export type { User };
 export function AppLayout({
   sidebarOpen,
   user,
+  roles,
   theme,
   current,
   links,
@@ -24,6 +26,7 @@ export function AppLayout({
 }: {
   sidebarOpen: boolean;
   user: User;
+  roles: readonly string[];
   theme?: Theme;
   current?: AppSlug;
   links: AppLinks;
@@ -35,7 +38,7 @@ export function AppLayout({
       // Wide enough for the 40px nav buttons and the group's 8px padding.
       style={{ "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}
     >
-      <AppSidebar current={current} links={links} />
+      <AppSidebar current={current} links={links} roles={roles} />
       <SidebarInset>
         <AppHeader user={user} theme={theme} />
         {children}
