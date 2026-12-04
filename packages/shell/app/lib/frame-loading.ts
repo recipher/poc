@@ -38,10 +38,13 @@ export function useFrameLoading(
   const navigating = Boolean(toApp);
 
   // Each Shell navigation remounts the frame under a new location key, so
-  // readiness is per key: a new navigation starts afresh.
-  const [readyKey, setReadyKey] = useState<string>();
+  // readiness is the frame's under that key. Back or Forward returns to a key
+  // seen before, with a new frame, so arriving at a key starts afresh.
+  const [ready, setReady] = useState({ key: location.key, ready: false });
+  if (ready.key !== location.key) setReady({ key: location.key, ready: false });
+  const setReadyKey = (key: string) => setReady({ key, ready: true });
   useFrameReady(frame, origin, () => setReadyKey(location.key));
-  const loading = navigating || readyKey !== location.key;
+  const loading = navigating || !ready.ready;
 
   // The load being shown: the navigation's until it settles, then the frame's.
   const loadKey = toApp ? toApp.key : location.key;
@@ -53,7 +56,7 @@ export function useFrameLoading(
   }, [loading, loadKey]);
 
   const grace = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(grace.current), []);
+  useEffect(() => () => clearTimeout(grace.current), [location.key]);
   function startGrace(key: string) {
     clearTimeout(grace.current);
     grace.current = setTimeout(() => setReadyKey(key), readyGrace);

@@ -513,6 +513,23 @@ describe("AppFrame while the Shell switches Apps", () => {
     expect(content()).toHaveAttribute("aria-busy", "false");
   });
 
+  it("loads again on Back to an App before the App left had spoken", async () => {
+    const router = await renderShell();
+    post(frameOf("Worker"), jobMessage);
+    await navigate(router, "/home");
+    await act(() => router.navigate(-1));
+
+    expect(frameOf("Worker")).not.toBeVisible();
+    wait(199);
+    expect(indicator()).toBeNull();
+    wait(1);
+    expect(indicator()).toHaveTextContent("Loading Worker…");
+
+    post(frameOf("Worker"), jobMessage);
+    expect(indicator()).toBeNull();
+    expect(frameOf("Worker")).toBeVisible();
+  });
+
   it("loads again when the App already shown is clicked", async () => {
     await renderShell();
     const old = frameOf("Worker");
