@@ -1,7 +1,9 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { userContext } from "@poc/auth/react-router.server";
 import {
   createMemoryRouter,
   NavLink,
+  RouterContextProvider,
   RouterProvider,
   useLoaderData,
 } from "react-router";
@@ -26,13 +28,30 @@ const { signOutUrl } = vi.hoisted(() => ({
 
 vi.mock("../lib/auth.server", () => ({ auth: { signOutUrl } }));
 
-function load(path: string, dest = "iframe") {
+/**
+ * The router context the Shell's auth middleware leaves for a signed-in User
+ * with `roles` (an Administrator unless told otherwise).
+ */
+function signedIn(roles: string[] = ["administrator"]) {
+  const context = new RouterContextProvider();
+  context.set(userContext, {
+    id: "auth0|ada",
+    name: "Ada Lovelace",
+    email: "ada@example.com",
+    roles,
+  });
+  return context;
+}
+
+/** The loader for a Shell URL, loaded in a frame unless `dest` says otherwise. */
+function load(path: string, dest = "iframe", roles?: string[]) {
   const url = new URL(path, "https://poc.example");
   const [, app = "", ...rest] = url.pathname.split("/");
   return loader({
     params: { app, "*": rest.join("/") },
     request: new Request(url, { headers: { "Sec-Fetch-Dest": dest } }),
-  } as Parameters<typeof loader>[0]);
+    context: signedIn(roles),
+  } as unknown as Parameters<typeof loader>[0]);
 }
 
 describe("app frame loader", () => {
@@ -74,6 +93,16 @@ describe("app frame loader", () => {
     expect(() => load("/nope")).toThrow(
       expect.objectContaining({ init: { status: 404 } }),
     );
+  });
+
+  // As if Admin didn't exist, with no frame. A Bridged Shell asks the same
+  // loader, so Admin's Own URLs answer the same.
+  it("responds 404 for an app the User has no role for", () => {
+    for (const path of ["/admin", "/admin/users/42", "/admin?_shell=bridge"]) {
+      expect(() => load(path, "iframe", []), path).toThrow(
+        expect.objectContaining({ init: { status: 404 } }),
+      );
+    }
   });
 });
 
@@ -309,7 +338,7 @@ describe("AppFrame while the Shell switches Apps", () => {
           ErrorBoundary: () => <p>Not found</p>,
         },
       ],
-      { initialEntries: [path] },
+      { initialEntries: [path], getContext: () => signedIn() },
     );
     render(<RouterProvider router={router} />);
     await act(async () => {});
