@@ -1,7 +1,8 @@
 import { createContext, type RouterContextProvider } from "react-router";
 
-/** The signed-in User, from this package's own ID token. */
-export type User = { id: string; name: string; email: string };
+import type { User } from "./core/user";
+
+export type { User } from "./core/user";
 
 /** Where the middleware puts the User for loaders and actions. */
 export const userContext = createContext<User>();

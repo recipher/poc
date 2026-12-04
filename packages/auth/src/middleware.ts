@@ -2,14 +2,14 @@ import { type MiddlewareFunction, redirectDocument } from "react-router";
 
 import { signInUrl } from "@poc/frame/message";
 
-import { type Client, RecordError } from "./client";
-import { newJar, withCookies } from "./cookies";
+import { type Client, RecordError } from "./core/client";
+import { newJar, withCookies } from "./core/cookies";
 import {
   notConfigured,
   recordUnavailable,
   redirect,
   signInPage,
-} from "./pages";
+} from "./core/pages";
 import { type User, userContext } from "./user";
 
 /**

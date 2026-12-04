@@ -2,8 +2,8 @@ import { StatelessStateStore } from "@auth0/auth0-server-js";
 import { RouterContextProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
-import { type CookieJar, cookieHandler } from "./cookies";
-import { fakeAuth0 } from "./fake-auth0";
+import { type CookieJar, cookieHandler } from "./core/cookies";
+import { fakeAuth0 } from "./core/fake-auth0";
 import {
   appAuth,
   type AuthOptions,
@@ -11,7 +11,7 @@ import {
   getUser,
   shellAuth,
 } from "./server";
-import type { SignOutRecord } from "./sign-out-record";
+import type { SignOutRecord } from "./core/sign-out-record";
 
 const shellUrl = "https://shell.example";
 

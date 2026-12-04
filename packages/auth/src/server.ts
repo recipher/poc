@@ -1,10 +1,13 @@
-import { createClient } from "./client";
-import { createHandler } from "./handler";
+import { createClient } from "./core/client";
+import { createHandler } from "./core/handler";
 import { createMiddleware } from "./middleware";
-import type { AuthRole } from "./role";
-import { dynamoSignOutRecord, type SignOutRecord } from "./sign-out-record";
+import type { AuthRole } from "./core/role";
+import {
+  dynamoSignOutRecord,
+  type SignOutRecord,
+} from "./core/sign-out-record";
 
-export type { AuthRole } from "./role";
+export type { AuthRole } from "./core/role";
 export { getUser, type User } from "./user";
 
 /** What a package's root passes in. The library never reads links itself. */
