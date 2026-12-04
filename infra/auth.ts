@@ -213,10 +213,10 @@ const rolesClaim = "https://poc.testglobal.net/roles";
  * and a second `administrator` would fail to create. So only `qa` declares
  * the role, on a tenant of its own; personal stages look the dev tenant's up
  * by name, which fails the deploy until it has been made there once (see
- * CLAUDE.md). The Action is one per stage, named for it, and bound with
- * `TriggerAction`, which adds it to the post-login trigger: the authoritative
- * `TriggerActions` would unbind every other stage's. Several stages' Actions
- * on the dev tenant set the same claim, which is harmless.
+ * docs/development.md). The Action is one per stage, named for it, and bound
+ * with `TriggerAction`, which adds it to the post-login trigger: the
+ * authoritative `TriggerActions` would unbind every other stage's. Several
+ * stages' Actions on the dev tenant set the same claim, which is harmless.
  */
 function declareRoles(opts: { provider: auth0.Provider }) {
   const administrator = "administrator";
