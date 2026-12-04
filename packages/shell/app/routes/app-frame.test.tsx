@@ -1,6 +1,11 @@
-import { act, render, screen } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  createMemoryRouter,
+  NavLink,
+  RouterProvider,
+  useLoaderData,
+} from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AppFrame, { loader } from "./app-frame";
 
@@ -240,5 +245,317 @@ describe("AppFrame", () => {
     await act(() => router.navigate("/worker"));
 
     expect(screen.getByTitle("Worker")).not.toBe(frame);
+  });
+});
+
+describe("AppFrame while the Shell switches Apps", () => {
+  /** Holds the Shell's loader back until released, when set. */
+  let gate: { promise: Promise<void>; resolve: () => void } | undefined;
+
+  function Page() {
+    const loaderData = useLoaderData<typeof loader>();
+    return (
+      <>
+        {/* The Worker's entry in the Shell's navigation. */}
+        <NavLink to="/worker">Worker</NavLink>
+        <AppFrame {...({ loaderData } as Parameters<typeof AppFrame>[0])} />
+      </>
+    );
+  }
+
+  async function renderShell(path = "/worker") {
+    const router = createMemoryRouter(
+      [
+        {
+          path: ":app/*",
+          loader: async (args) => {
+            await gate?.promise;
+            return loader(args as Parameters<typeof loader>[0]);
+          },
+          Component: Page,
+          ErrorBoundary: () => <p>Not found</p>,
+        },
+      ],
+      { initialEntries: [path] },
+    );
+    render(<RouterProvider router={router} />);
+    await act(async () => {});
+    return router;
+  }
+
+  type Router = Awaited<ReturnType<typeof renderShell>>;
+
+  /** Starts a Shell navigation held in its loader; returns its release. */
+  function navigateSlowly(router: Router, to: string) {
+    let resolve = () => {};
+    const promise = new Promise<void>((r) => (resolve = r));
+    gate = { promise, resolve };
+    const done = router.navigate(to);
+    return async () => {
+      await act(async () => {
+        gate?.resolve();
+        gate = undefined;
+        await done;
+      });
+    };
+  }
+
+  async function navigate(router: Router, to: string) {
+    await act(() => router.navigate(to));
+  }
+
+  function post(
+    frame: HTMLIFrameElement,
+    data: unknown,
+    {
+      origin = new URL(frame.src).origin,
+      source = frame.contentWindow,
+    }: { origin?: string; source?: Window | null } = {},
+  ) {
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", { origin, source, data }),
+      );
+    });
+  }
+
+  function wait(ms: number) {
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  }
+
+  const frameOf = (label: string) =>
+    screen.getByTitle(label) as HTMLIFrameElement;
+  const content = () => document.querySelector("[aria-busy]");
+  const indicator = () => screen.queryByRole("status");
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    window.history.replaceState(null, "", "/");
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    gate = undefined;
+  });
+
+  it("hides the App on the first load and shows the indicator after 200 ms", async () => {
+    await renderShell();
+
+    expect(frameOf("Worker")).not.toBeVisible();
+    wait(199);
+    expect(indicator()).toBeNull();
+    wait(1);
+    expect(indicator()).toHaveTextContent("Loading Worker…");
+    expect(content()).toHaveAttribute("aria-busy", "true");
+  });
+
+  it.each([
+    ["a Location report", jobMessage],
+    [
+      "a request to sign in",
+      { type: "poc:sign-in-required", client: "app", path: "/", search: "" },
+    ],
+    ["a request to finish signing out", { type: "poc:sign-out-required" }],
+  ])("shows the App once it sends %s", async (_, data) => {
+    await renderShell();
+    vi.stubGlobal("location", {
+      href: "https://poc.example/worker",
+      origin: "https://poc.example",
+      assign: vi.fn(),
+    });
+    wait(200);
+    post(frameOf("Worker"), data);
+
+    expect(indicator()).toBeNull();
+    expect(frameOf("Worker")).toBeVisible();
+    expect(content()).toHaveAttribute("aria-busy", "false");
+  });
+
+  it("shows no indicator for the App's own navigations", async () => {
+    await renderShell();
+    post(frameOf("Worker"), jobMessage);
+    post(frameOf("Worker"), { ...jobMessage, path: "/jobs/43" });
+    wait(2000);
+
+    expect(indicator()).toBeNull();
+    expect(frameOf("Worker")).toBeVisible();
+  });
+
+  it("keeps loading for a message from another origin or window", async () => {
+    await renderShell();
+    wait(200);
+    post(frameOf("Worker"), jobMessage, { origin: "https://evil.example" });
+    post(frameOf("Worker"), jobMessage, { source: window });
+
+    expect(indicator()).toHaveTextContent("Loading Worker…");
+    expect(frameOf("Worker")).not.toBeVisible();
+  });
+
+  it("keeps loading for a message from a frame that has been replaced", async () => {
+    const router = await renderShell();
+    const old = frameOf("Worker");
+    const oldWindow = old.contentWindow;
+    await navigate(router, "/worker");
+    wait(200);
+    post(old, jobMessage, { source: oldWindow });
+
+    expect(indicator()).toHaveTextContent("Loading Worker…");
+    expect(frameOf("Worker")).not.toBe(old);
+    expect(frameOf("Worker")).not.toBeVisible();
+  });
+
+  it("shows the App about a second after it loads, if it never speaks", async () => {
+    await renderShell();
+    wait(200);
+    fireEvent.load(frameOf("Worker"));
+    wait(999);
+    expect(indicator()).toHaveTextContent("Loading Worker…");
+    wait(1);
+
+    expect(indicator()).toBeNull();
+    expect(frameOf("Worker")).toBeVisible();
+  });
+
+  it("shows the App about a second after the Shell hydrates, if its frame had already loaded", async () => {
+    // A frame showing its App's page, on another origin, rather than the
+    // blank document it starts with: it loaded before anyone listened.
+    const crossOrigin = {
+      postMessage: vi.fn(),
+      get location(): Location {
+        throw new DOMException("Blocked a frame", "SecurityError");
+      },
+    } as unknown as Window;
+    vi.spyOn(
+      HTMLIFrameElement.prototype,
+      "contentWindow",
+      "get",
+    ).mockReturnValue(crossOrigin);
+    try {
+      await renderShell();
+      wait(200);
+      expect(indicator()).toHaveTextContent("Loading Worker…");
+      wait(1000);
+
+      expect(indicator()).toBeNull();
+      expect(frameOf("Worker")).toBeVisible();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("starts loading as soon as the Shell starts navigating to an App", async () => {
+    const router = await renderShell();
+    post(frameOf("Worker"), jobMessage);
+    const release = navigateSlowly(router, "/home");
+
+    await act(async () => {});
+    expect(screen.queryByTitle("Worker")).toBeNull();
+    expect(content()).toHaveAttribute("aria-busy", "true");
+    wait(199);
+    expect(indicator()).toBeNull();
+    wait(1);
+    expect(indicator()).toHaveTextContent("Loading Home…");
+
+    await release();
+    expect(indicator()).toHaveTextContent("Loading Home…");
+    expect(frameOf("Home")).not.toBeVisible();
+    post(frameOf("Home"), jobMessage);
+    expect(indicator()).toBeNull();
+    expect(frameOf("Home")).toBeVisible();
+  });
+
+  it("starts again for a new Shell navigation during a load", async () => {
+    const router = await renderShell();
+    wait(200);
+    const oldWindow = frameOf("Worker").contentWindow;
+    const release = navigateSlowly(router, "/account");
+
+    await act(async () => {});
+    expect(indicator()).toBeNull();
+    wait(200);
+    expect(indicator()).toHaveTextContent("Loading Account…");
+
+    await release();
+    post(frameOf("Account"), jobMessage, {
+      origin: "https://poc-worker.example",
+      source: oldWindow,
+    });
+    expect(indicator()).toHaveTextContent("Loading Account…");
+  });
+
+  it.each([
+    ["Back", -1, "Worker"],
+    ["Forward", 1, "Home"],
+  ])("loads again on %s between Shell entries", async (_, delta, label) => {
+    const router = await renderShell();
+    post(frameOf("Worker"), jobMessage);
+    await navigate(router, "/home");
+    post(frameOf("Home"), jobMessage);
+    if (delta > 0) {
+      await act(() => router.navigate(-1));
+      post(frameOf("Worker"), jobMessage);
+    }
+
+    await act(() => router.navigate(delta));
+    expect(frameOf(label)).not.toBeVisible();
+    expect(content()).toHaveAttribute("aria-busy", "true");
+    wait(199);
+    expect(indicator()).toBeNull();
+    wait(1);
+    expect(indicator()).toHaveTextContent(`Loading ${label}…`);
+
+    post(frameOf(label), jobMessage);
+    expect(indicator()).toBeNull();
+    expect(frameOf(label)).toBeVisible();
+    expect(content()).toHaveAttribute("aria-busy", "false");
+  });
+
+  it("loads again on Back to an App before the App left had spoken", async () => {
+    const router = await renderShell();
+    post(frameOf("Worker"), jobMessage);
+    await navigate(router, "/home");
+    await act(() => router.navigate(-1));
+
+    expect(frameOf("Worker")).not.toBeVisible();
+    wait(199);
+    expect(indicator()).toBeNull();
+    wait(1);
+    expect(indicator()).toHaveTextContent("Loading Worker…");
+
+    post(frameOf("Worker"), jobMessage);
+    expect(indicator()).toBeNull();
+    expect(frameOf("Worker")).toBeVisible();
+  });
+
+  it("loads again when the App already shown is clicked", async () => {
+    await renderShell();
+    const old = frameOf("Worker");
+    post(old, jobMessage);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("link", { name: "Worker" }));
+    });
+    expect(frameOf("Worker")).not.toBe(old);
+    expect(frameOf("Worker")).not.toBeVisible();
+    expect(content()).toHaveAttribute("aria-busy", "true");
+    wait(200);
+    expect(indicator()).toHaveTextContent("Loading Worker…");
+
+    post(frameOf("Worker"), jobMessage);
+    expect(indicator()).toBeNull();
+    expect(frameOf("Worker")).toBeVisible();
+    expect(content()).toHaveAttribute("aria-busy", "false");
+  });
+
+  it("shows no indicator over an unknown App's 404", async () => {
+    const router = await renderShell();
+    await navigate(router, "/nope");
+    wait(2000);
+
+    expect(screen.getByText("Not found")).toBeInTheDocument();
+    expect(indicator()).toBeNull();
   });
 });

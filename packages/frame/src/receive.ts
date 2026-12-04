@@ -1,9 +1,10 @@
-import { type RefObject, useEffect, useEffectEvent } from "react";
+import { type RefObject, useEffect, useEffectEvent, useRef } from "react";
 
 import {
   isLocationMessage,
   isSignInRequired,
   isSignOutRequired,
+  isTypedMessage,
   type LocationMessage,
   reportRequest,
   type SignInRequired,
@@ -53,6 +54,27 @@ export function useFrameLocation(
   useEffect(() => {
     frame.current?.contentWindow?.postMessage(reportRequest, origin);
   }, [frame, origin]);
+}
+
+/**
+ * For the Shell: calls `onReady` once, for the first message of any type
+ * (a Location report, `poc:sign-in-required`, `poc:sign-out-required`, or any
+ * added later) from the App in `frame`, guarded like location messages: the
+ * App has loaded and is speaking to the Shell. Fires again for a frame that
+ * replaces it.
+ */
+export function useFrameReady(
+  frame: RefObject<HTMLIFrameElement | null>,
+  origin: string,
+  onReady: () => void,
+) {
+  const ready = useRef<HTMLIFrameElement | null>(null);
+
+  useFrameMessage(frame, origin, isTypedMessage, () => {
+    if (ready.current === frame.current) return;
+    ready.current = frame.current;
+    onReady();
+  });
 }
 
 /** An app can only ask for its own sign-in, never the shell's. */

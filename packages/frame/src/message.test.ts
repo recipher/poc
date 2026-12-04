@@ -4,10 +4,25 @@ import {
   isLocationMessage,
   isSignInRequired,
   isSignOutRequired,
+  isTypedMessage,
   locationMessage,
   signInRequired,
   signOutRequired,
 } from "./message";
+
+describe("isTypedMessage", () => {
+  it("accepts an object with a string type, of any type", () => {
+    expect(isTypedMessage({ type: "poc:location" })).toBe(true);
+    expect(isTypedMessage({ type: "poc:added-later", extra: 1 })).toBe(true);
+  });
+
+  it("rejects anything else", () => {
+    expect(isTypedMessage(null)).toBe(false);
+    expect(isTypedMessage("poc:location")).toBe(false);
+    expect(isTypedMessage({})).toBe(false);
+    expect(isTypedMessage({ type: 42 })).toBe(false);
+  });
+});
 
 describe("locationMessage", () => {
   it("captures the location and title", () => {
