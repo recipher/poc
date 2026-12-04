@@ -4,6 +4,7 @@ import {
   AppLayout,
   type User,
 } from "@poc/chrome/components/app-layout";
+import type { Theme } from "@poc/chrome/theme";
 import { useMatch } from "react-router";
 
 /**
@@ -15,11 +16,13 @@ import { useMatch } from "react-router";
 export function ShellLayout({
   sidebarOpen,
   user,
+  theme,
   shellUrl,
   children,
 }: {
   sidebarOpen: boolean;
   user: User;
+  theme?: Theme;
   shellUrl?: string;
   children: React.ReactNode;
 }) {
@@ -37,6 +40,7 @@ export function ShellLayout({
     <AppLayout
       sidebarOpen={sidebarOpen}
       user={user}
+      theme={theme}
       current={current}
       links={links}
     >

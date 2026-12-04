@@ -14,6 +14,7 @@ import {
   ChromeInIsolation,
   isolationData,
 } from "@poc/chrome/components/isolated-layout";
+import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { BridgeFallback, useShellReport } from "@poc/frame/app";
 import {
   frameLoader,
@@ -47,10 +48,12 @@ export const middleware: Route.MiddlewareFunction[] = [
 export function Layout({ children }: { children: React.ReactNode }) {
   const user = useRouteLoaderData<typeof loader>("root")?.user.name;
   return (
-    <html lang="en">
+    // The theme script sets its class and color-scheme before hydration.
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <ThemeScript />
         <BridgeFallback />
         <Meta />
         <Links />

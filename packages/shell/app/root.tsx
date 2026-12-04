@@ -11,7 +11,9 @@ import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
 import { useRevalidateOnVisible } from "@poc/auth/revalidate";
 import { getUser } from "@poc/auth/server";
+import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { readSidebarOpen } from "@poc/chrome/sidebar-state";
+import { readTheme } from "@poc/chrome/theme";
 import { frameAncestors } from "@poc/frame/csp";
 import { isBridged } from "@poc/frame/shell";
 
@@ -37,10 +39,12 @@ export const middleware: Route.MiddlewareFunction[] = [
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    // The theme script sets its class and color-scheme before hydration.
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <ThemeScript />
         <Meta />
         <Links />
       </head>
@@ -56,6 +60,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 export function loader({ request, context }: Route.LoaderArgs) {
   return {
     sidebarOpen: readSidebarOpen(request.headers.get("Cookie")),
+    theme: readTheme(request.headers.get("Cookie")),
     // Framed by an app's Bridge, the sidebar leaves it for the Shell URLs
     // rather than switching apps inside this frame (ADR 0002).
     shellUrl: isBridged(request) ? process.env.SHELL_URL : undefined,
