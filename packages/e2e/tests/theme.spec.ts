@@ -1,4 +1,4 @@
-import type { FrameLocator, Page } from "@playwright/test";
+import type { BrowserContext, FrameLocator, Page } from "@playwright/test";
 
 import { isolatedWorkerUrl as worker, urls } from "../playwright.config";
 import { appIn, apps, bridged } from "./frames";
@@ -71,6 +71,11 @@ function hydrationWarnings(page: Page) {
 }
 
 const html = (page: Page | FrameLocator) => page.locator("html");
+
+/** Forgets the theme chosen in the package at `url`, in its own cookie. */
+function forgetChoice(context: BrowserContext, url: string) {
+  return context.clearCookies({ name: "theme", domain: new URL(url).hostname });
+}
 
 test.describe("the theme toggle in the Shell", () => {
   test("switches the Shell to dark and back, saying what it will do", async ({
@@ -200,6 +205,51 @@ test.describe("the App in the Shell's frame", () => {
     await page.goBack();
     await expect(page).toHaveURL(`${urls.shell}/home`);
     await expect(appIn(page).getByTestId("user")).toHaveText(alice.name);
+    await expect(html(appIn(page))).toHaveClass(/\bdark\b/);
+  });
+
+  test("opens in the chosen theme on Forward", async ({ page, context }) => {
+    await page.goto(`${urls.shell}/home`);
+    await expect(appIn(page).getByTestId("user")).toHaveText(alice.name);
+    await switchTo(page, "dark");
+    await apps(page).getByRole("link", { name: "Worker" }).click();
+    await expect(html(appIn(page))).toHaveClass(/\bdark\b/);
+    await page.goBack();
+    await expect(page).toHaveURL(`${urls.shell}/home`);
+    await expect(appIn(page).getByTestId("user")).toHaveText(alice.name);
+
+    // Only the Shell's message can make the Worker dark again.
+    await forgetChoice(context, urls.worker);
+    await page.goForward();
+    await expect(page).toHaveURL(`${urls.shell}/worker`);
+    await expect(
+      appIn(page).getByRole("heading", { name: "Workers" }),
+    ).toBeVisible();
+    await expect(html(appIn(page))).toHaveClass(/\bdark\b/);
+  });
+
+  test("opens in the chosen theme on a click on the current App", async ({
+    page,
+    context,
+  }) => {
+    await page.goto(`${urls.shell}/worker`);
+    await expect(
+      appIn(page).getByRole("heading", { name: "Workers" }),
+    ).toBeVisible();
+    await switchTo(page, "dark");
+    await expect(html(appIn(page))).toHaveClass(/\bdark\b/);
+
+    // Only the Shell's message can make the Worker dark again.
+    await forgetChoice(context, urls.worker);
+    const replaced = page.waitForEvent(
+      "framenavigated",
+      (frame) => frame.parentFrame() === page.mainFrame(),
+    );
+    await apps(page).getByRole("link", { name: "Worker" }).click();
+    await replaced;
+    await expect(
+      appIn(page).getByRole("heading", { name: "Workers" }),
+    ).toBeVisible();
     await expect(html(appIn(page))).toHaveClass(/\bdark\b/);
   });
 });
