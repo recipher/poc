@@ -1,5 +1,7 @@
+import { useEffect, useEffectEvent } from "react";
 import { useRouteLoaderData } from "react-router";
 
+import { isThemeMessage, type ThemeMessage } from "./message";
 import { useReportLocation } from "./report";
 
 /** What an app's root loader returns: see `frameLoader` in `app.server`. */
@@ -38,4 +40,30 @@ export function BridgeFallback() {
  */
 export function useShellReport() {
   useReportLocation(useShellOrigin());
+}
+
+/**
+ * For the App's root component and error boundary, beside
+ * {@link useShellReport}: calls `onTheme` with each theme the Shell sends
+ * (`poc:theme`, ADR 0007), `null` meaning the system's. Accepts it only from
+ * the Shell's origin and the parent window, and does nothing without a Shell
+ * origin, so it's inert in Isolation. Each App passes `@poc/chrome`'s
+ * `chooseTheme`, which keeps this package from depending on that one.
+ */
+export function useShellTheme(onTheme: (theme: ThemeMessage["theme"]) => void) {
+  const shellOrigin = useShellOrigin();
+  const handle = useEffectEvent(onTheme);
+
+  useEffect(() => {
+    if (!shellOrigin) return;
+
+    function listener(event: MessageEvent) {
+      if (event.origin !== shellOrigin) return;
+      if (event.source !== window.parent) return;
+      if (isThemeMessage(event.data)) handle(event.data.theme);
+    }
+
+    window.addEventListener("message", listener);
+    return () => window.removeEventListener("message", listener);
+  }, [shellOrigin]);
 }
