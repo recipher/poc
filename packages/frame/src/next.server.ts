@@ -42,21 +42,30 @@ export type ProxyStep = (
 ) => ProxyResult | Promise<ProxyResult>;
 
 /**
- * `request`, at the URL the browser asked for. Under `next dev`, the proxy
- * sees the server's own hostname (`localhost`); behind CloudFront, the
- * function's. The hostname the browser used is in `X-Forwarded-Host` (which
- * CloudFront and `next dev` set) or `Host`. A step needs it: sign-in comes
- * back to the page, and Isolation redirects from any other hostname.
+ * The request header in which a proxy step (`@poc/auth`'s sign-in) hands the
+ * route the User. Only a step may set it: {@link proxySteps} drops any the
+ * browser sent before its steps run.
+ */
+export const userHeader = "x-poc-user";
+
+/**
+ * `request`, at the URL the browser asked for, without a User header. Under
+ * `next dev`, the proxy sees the server's own hostname (`localhost`); behind
+ * CloudFront, the function's. The hostname the browser used is in
+ * `X-Forwarded-Host` (which CloudFront and `next dev` set) or `Host`. A step
+ * needs it: sign-in comes back to the page, and Isolation redirects from any
+ * other hostname.
  */
 function asAsked(request: NextRequest): NextRequest {
-  const { headers } = request;
+  const headers = new Headers(request.headers);
+  headers.delete(userHeader);
   const host = headers.get("x-forwarded-host") ?? headers.get("host");
-  if (!host) return request;
   const proto = headers.get("x-forwarded-proto")?.split(",")[0];
   const url = new URL(request.url);
-  url.host = host;
-  if (proto === "http" || proto === "https") url.protocol = `${proto}:`;
-  if (url.href === request.url) return request;
+  if (host) url.host = host;
+  if (host && (proto === "http" || proto === "https")) {
+    url.protocol = `${proto}:`;
+  }
   // No body: a step reads only the method, URL and headers.
   return new NextRequest(url, { method: request.method, headers });
 }
@@ -83,13 +92,16 @@ function answer(response: Response, url: string) {
  * otherwise the request goes on to its page or route handler, with the
  * request headers the steps set in place of the browser's copies. Either way
  * the response gets every header the steps before it added.
+ *
+ * A User header ({@link userHeader}) the browser sent never reaches a step
+ * or the route, whichever steps run, in whatever order.
  */
 export function proxySteps(...steps: ProxyStep[]) {
   return async (incoming: NextRequest): Promise<Response> => {
     const request = asAsked(incoming);
     // Collects the headers as each step would add them to a response.
     const added = new Response();
-    const forwarded = new Headers(incoming.headers);
+    const forwarded = new Headers(request.headers);
     for (const step of steps) {
       const result = await step(request);
       if ("response" in result) {

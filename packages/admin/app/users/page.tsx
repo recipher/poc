@@ -18,7 +18,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { formatDateTime, yesNo } from "../lib/format";
 import { usersQuery } from "../lib/queries";
 import { pageOf, userHref, usersHref } from "../lib/users";
-import { Invite } from "./invite";
+import { Invite } from "../components/invite";
 
 /**
  * The list of Users: `/users?q=<search>&page=<n>`, 50 to a page. The search

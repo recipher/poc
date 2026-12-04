@@ -1,13 +1,12 @@
-import { canSee, findApp } from "@poc/chrome/apps";
 import { getUser, type User } from "@poc/auth/next.server";
 
-import { slug } from "../frame";
+import { isAdministrator } from "../lib/administrator";
 import {
   type ManagementClient,
   ManagementError,
-} from "../lib/management.server";
+} from "../lib/management-client.server";
+import { management } from "../lib/management.server";
 import type { ApiErrorBody } from "../lib/users";
-import { management } from "../management.server";
 
 /** What a handler of Admin's API gets besides the request. */
 export interface AdministratorContext<Params> {
@@ -42,7 +41,7 @@ export function forAdministrators<Params = Record<string, never>>(
   ): Promise<Response> => {
     const user = getUser(request.headers);
     if (!user) return refuse(401, "sign-in required");
-    if (!canSee(findApp(slug)!, user.roles)) {
+    if (!isAdministrator(user)) {
       return refuse(403, "only Administrators can use Admin");
     }
     if (!management) {

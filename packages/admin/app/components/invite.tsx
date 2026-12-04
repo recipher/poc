@@ -17,6 +17,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
 import { api } from "../lib/api";
+import { usersKey, usersPath } from "../lib/queries";
 import type { Invitation, InviteRequest } from "../lib/users";
 
 /**
@@ -30,9 +31,9 @@ export function Invite() {
   const queryClient = useQueryClient();
   const invite = useMutation({
     mutationFn: (request: InviteRequest) =>
-      api<Invitation>("/api/users", { method: "POST", body: request }),
+      api<Invitation>(usersPath, { method: "POST", body: request }),
     // The new User belongs in the list.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["users"] }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: usersKey }),
   });
 
   return (

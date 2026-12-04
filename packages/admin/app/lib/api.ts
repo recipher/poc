@@ -14,8 +14,8 @@ export class ApiError extends Error {
 /**
  * Calls Admin's own API at `path` from the browser, answering with its
  * JSON, and throws an {@link ApiError} for a refusal. Without a Session
- * (401), it first reloads the document (ADR 0008), whose load signs in at
- * the top level or silently, as any page's does.
+ * (401), it reloads the document (ADR 0008), whose load signs in at the top
+ * level or silently, as any page's does, and never settles.
  *
  * Mutations pass `init`: a `method`, and a JSON `body`.
  */
@@ -33,7 +33,11 @@ export async function api<T>(
     },
     body: init?.body === undefined ? undefined : JSON.stringify(init.body),
   });
-  if (response.status === 401) window.location.reload();
+  if (response.status === 401) {
+    window.location.reload();
+    // The page is going: nothing waiting on the call should show an error.
+    return new Promise<never>(() => {});
+  }
   if (!response.ok) {
     const body = (await response
       .json()

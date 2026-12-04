@@ -8,7 +8,7 @@ import { ApiError } from "../../lib/api";
 import { formatDateTime, yesNo } from "../../lib/format";
 import { userQuery } from "../../lib/queries";
 import type { UserDetails } from "../../lib/users";
-import { Block } from "./block";
+import { Block } from "../../components/block";
 
 /**
  * One User: `/users/<user_id>`, its own address, so it can be shared. Shows

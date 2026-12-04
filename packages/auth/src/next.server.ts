@@ -3,7 +3,7 @@
  * sign-in requirement as a step of an App's proxy, which hands the route the
  * User in a request header, and its `/auth/*` handler as a route handler.
  */
-import type { ProxyStep } from "@poc/frame/next.server";
+import { type ProxyStep, userHeader } from "@poc/frame/next.server";
 
 import {
   appAuthOptions,
@@ -16,13 +16,6 @@ import {
 } from "./core/auth";
 
 export type { AuthLinks, AuthOptions, AuthRole, User } from "./core/auth";
-
-/**
- * The request header the proxy hands the route the User in. The proxy
- * always sets it, empty when there's no User (on `/auth/*`), so a copy the
- * browser sent never reaches the route.
- */
-const userHeader = "x-poc-user";
 
 /**
  * The User, as a header value: JSON, percent-encoded, since a header takes

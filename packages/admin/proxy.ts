@@ -1,6 +1,6 @@
 import { frameStep, isolationStep, proxySteps } from "@poc/frame/next.server";
 
-import { auth } from "./app/auth.server";
+import { auth } from "./app/lib/auth.server";
 import { frame } from "./app/frame";
 
 /**

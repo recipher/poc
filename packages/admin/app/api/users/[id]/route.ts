@@ -4,13 +4,13 @@ import {
   type UserDetails,
 } from "../../../lib/users";
 import { forAdministrators, refuse } from "../../administrators.server";
-import { details } from "../details";
+import { toUserDetails } from "../details";
 
 /** `GET /api/users/<id>`: one User, or a 404. */
 export const GET = forAdministrators<{ id: string }>(
   async (_request, { management, params }) =>
     Response.json(
-      details(await management.getUser(params.id)) satisfies UserDetails,
+      toUserDetails(await management.getUser(params.id)) satisfies UserDetails,
     ),
 );
 
@@ -30,7 +30,7 @@ export const PATCH = forAdministrators<{ id: string }>(
       return refuse(409, selfBlockRefusal);
     }
     return Response.json(
-      details(
+      toUserDetails(
         await management.setBlocked(params.id, body.blocked),
       ) satisfies UserDetails,
     );

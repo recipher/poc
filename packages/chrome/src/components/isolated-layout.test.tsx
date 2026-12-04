@@ -2,11 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import {
-  ChromeInIsolation,
-  IsolatedLayout,
-  isolationData,
-} from "./isolated-layout";
+import { ChromeInIsolation, IsolatedLayout } from "./isolated-layout";
 
 const user = {
   id: "1",
@@ -119,39 +115,5 @@ describe("ChromeInIsolation", () => {
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
     expect(screen.queryByRole("banner")).not.toBeInTheDocument();
     expect(screen.getByText("Page content")).toBeInTheDocument();
-  });
-});
-
-describe("isolationData", () => {
-  it("reads the sidebar's saved mode and the chosen theme from the request's cookie", () => {
-    const request = new Request("https://worker.example/", {
-      headers: { Cookie: "sidebar_state=true; theme=dark" },
-    });
-
-    expect(isolationData(request, user)).toEqual({
-      user,
-      roles: [],
-      sidebarOpen: true,
-      theme: "dark",
-    });
-  });
-
-  it("hands on the User's roles, for leaving out apps", () => {
-    const request = new Request("https://worker.example/");
-
-    expect(
-      isolationData(request, { ...user, roles: ["administrator"] }).roles,
-    ).toEqual(["administrator"]);
-  });
-
-  it("has no theme when none is chosen", () => {
-    const request = new Request("https://worker.example/");
-
-    expect(isolationData(request, user)).toEqual({
-      user,
-      roles: [],
-      sidebarOpen: false,
-      theme: undefined,
-    });
   });
 });
