@@ -1,7 +1,17 @@
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 
-/** A User as the fake Auth0 knows them. */
-export type FakeUser = { sub: string; name: string; email: string };
+import { rolesClaim } from "./user";
+
+/**
+ * A User as the fake Auth0 knows them. Given `roles`, their ID token carries
+ * the roles claim, as Auth0's post-login Action adds it.
+ */
+export type FakeUser = {
+  sub: string;
+  name: string;
+  email: string;
+  roles?: string[];
+};
 
 /**
  * Just enough of Auth0 for the unit tests, behind `customFetch`: discovery,
@@ -26,6 +36,7 @@ export async function fakeAuth0(domain: string, { padding = 0 } = {}) {
       name: user.name,
       email: user.email,
       ...(sid !== null && { sid }),
+      ...(user.roles && { [rolesClaim]: user.roles }),
       ...(padding && { padding: "x".repeat(padding) }),
     };
     return new SignJWT(claims)

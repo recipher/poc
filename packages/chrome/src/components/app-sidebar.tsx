@@ -16,7 +16,7 @@ import {
 } from "@poc/ui/components/tooltip";
 import { NavLink } from "react-router";
 
-import { type App, type AppSlug, apps } from "../apps";
+import { type App, type AppSlug, apps, canSee } from "../apps";
 import { MenuButton } from "./menu-button";
 
 /**
@@ -106,14 +106,17 @@ function AppNavItem({
 
 /**
  * The Apps' navigation: `current` is the App being shown, if any, and `links`
- * says where each App's entry goes.
+ * says where each App's entry goes. It leaves out each App whose role isn't
+ * among the User's `roles`.
  */
 export function AppSidebar({
   current,
   links,
+  roles,
 }: {
   current?: AppSlug;
   links: AppLinks;
+  roles: readonly string[];
 }) {
   return (
     <Sidebar collapsible="icon">
@@ -129,14 +132,16 @@ export function AppSidebar({
         <SidebarGroup>
           <nav aria-label="Apps">
             <SidebarMenu>
-              {apps.map((app) => (
-                <AppNavItem
-                  key={app.slug}
-                  app={app}
-                  link={links[app.slug]}
-                  current={app.slug === current}
-                />
-              ))}
+              {apps
+                .filter((app) => canSee(app, roles))
+                .map((app) => (
+                  <AppNavItem
+                    key={app.slug}
+                    app={app}
+                    link={links[app.slug]}
+                    current={app.slug === current}
+                  />
+                ))}
             </SidebarMenu>
           </nav>
         </SidebarGroup>
