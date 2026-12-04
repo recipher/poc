@@ -1015,7 +1015,7 @@ describe("signing out", () => {
     );
   });
 
-  it("is only the Shell's: an App has no /auth/logout", async () => {
+  it("isn't a plain App's: an App under the Shell has no /auth/logout", async () => {
     const record = inMemoryRecord();
     const { auth, signIn } = await setUp({ ...worker, record });
     const cookie = cookieHeader(setCookies(await signIn("/")));

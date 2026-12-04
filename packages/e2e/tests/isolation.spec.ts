@@ -1,8 +1,9 @@
 import type { Page, Response } from "@playwright/test";
 
 import { isolatedWorkerUrl as worker, urls } from "../playwright.config";
-import { apps, frameUrl, open } from "./frames";
-import { expect, test, user } from "./test";
+import { clients, stubUrl } from "../stub/config.ts";
+import { apps, appIn, frameUrl, open } from "./frames";
+import { expect, isSignedOut, signInAtStub, test, user } from "./test";
 
 const alice = user("alice");
 const large = { width: 1280, height: 800 };
@@ -27,6 +28,17 @@ function served(page: Page) {
   return responses;
 }
 
+/** Every URL the whole window asks for, from now on. */
+function topLevelRequests(page: Page) {
+  const requests: URL[] = [];
+  page.on("request", (request) => {
+    if (request.frame() === page.mainFrame()) {
+      requests.push(new URL(request.url()));
+    }
+  });
+  return requests;
+}
+
 test.describe("an App in Isolation", () => {
   test("shows its page itself, inside the navigation and header, not a Bridge", async ({
     page,
@@ -43,7 +55,7 @@ test.describe("an App in Isolation", () => {
     await expect(page).toHaveURL(`${worker}/`);
   });
 
-  test("shows the User's email in the User menu, with no Sign out", async ({
+  test("shows the User's email and Sign out in the User menu", async ({
     page,
   }) => {
     await page.setViewportSize(large);
@@ -56,10 +68,12 @@ test.describe("an App in Isolation", () => {
     );
 
     await expect(menu.getByText(alice.email)).toBeVisible();
-    await expect(menu.getByText("Sign out")).toHaveCount(0);
+    await expect(
+      menu.getByRole("menuitem", { name: "Sign out" }),
+    ).toBeVisible();
   });
 
-  test("shows the User's name and email in the sheet on a small screen, with no Sign out", async ({
+  test("shows the User's name, email and Sign out in the sheet on a small screen", async ({
     page,
   }) => {
     await page.setViewportSize(small);
@@ -77,7 +91,7 @@ test.describe("an App in Isolation", () => {
       sheet.getByRole("heading", { name: alice.name }),
     ).toBeVisible();
     await expect(sheet.getByText(alice.email)).toBeVisible();
-    await expect(sheet.getByText("Sign out")).toHaveCount(0);
+    await expect(sheet.getByRole("button", { name: "Sign out" })).toBeVisible();
   });
 
   test("marks its own entry current, leading to its `/`, and the other Apps' inert", async ({
@@ -154,6 +168,52 @@ test.describe("an App in Isolation", () => {
         response.url(),
       ).toBe("frame-ancestors 'none'");
     }
+  });
+
+  test("signs out itself, ending the Session for every package, and lands at its own sign-in", async ({
+    page,
+    context,
+  }) => {
+    await page.setViewportSize(large);
+    const sid = await signInAtStub(context, "alice");
+    // Another package signed in to the same Session.
+    const other = await context.newPage();
+    await other.goto(`${urls.shell}/home`);
+    await expect(appIn(other).getByTestId("user")).toHaveText(alice.name);
+    await page.goto(`${worker}/`);
+    await expect(page.getByRole("heading", { name: "Workers" })).toBeVisible();
+    const visited = topLevelRequests(page);
+
+    const menu = page.getByRole("menu");
+    await open(
+      page.locator("header").getByRole("button", { name: alice.name }),
+      menu,
+    );
+    await menu.getByRole("menuitem", { name: "Sign out" }).click();
+
+    // At the stub's sign-in, for the Worker's own sign-in.
+    await expect(page).toHaveURL((url) => url.href.startsWith(stubUrl));
+    await expect(
+      page.getByRole("heading", { name: "Sign in as…" }),
+    ).toBeVisible();
+    expect(await isSignedOut(context, sid)).toBe(true);
+    const logout = visited.find(
+      (url) => url.origin + url.pathname === `${stubUrl}/oidc/logout`,
+    );
+    expect(logout?.searchParams.get("client_id")).toBe(clients.worker.clientId);
+    expect(logout?.searchParams.get("post_logout_redirect_uri")).toBe(
+      `${worker}/`,
+    );
+    const authorize = visited.find(
+      (url) => url.origin + url.pathname === `${stubUrl}/authorize`,
+    );
+    expect(authorize?.searchParams.get("redirect_uri")).toBe(
+      `${worker}/auth/callback`,
+    );
+
+    // The Shell's own cookie is ended by the record, not by the stub.
+    await other.reload();
+    await expect(other).toHaveURL((url) => url.href.startsWith(stubUrl));
   });
 
   test("refuses to be framed, even by the Shell", async ({ page }) => {

@@ -4,8 +4,8 @@ import { AppLayout, type User } from "./app-layout";
 /**
  * An Isolated App's navigation and header around its page (ADR 0006): its
  * own entry is current and goes to its own `/`, and the other Apps' entries
- * are inert, since they aren't running. No Sign out yet: the App has no
- * `/auth/logout` of its own.
+ * are inert, since they aren't running. Sign out posts to the App's own
+ * `/auth/logout`.
  */
 export function IsolatedLayout({
   slug,
@@ -24,7 +24,6 @@ export function IsolatedLayout({
       user={user}
       current={slug}
       links={{ [slug]: { to: "/" } }}
-      canSignOut={false}
     >
       {children}
     </AppLayout>

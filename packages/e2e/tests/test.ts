@@ -73,3 +73,28 @@ export async function abandonSignOut(context: BrowserContext, sid: string) {
     throw new Error(`Couldn't write the sign-out record: ${response.status()}`);
   }
 }
+
+/**
+ * Whether `sid` is in the sign-out record, read through the stub's fake
+ * DynamoDB `GetItem` as each package's middleware reads it.
+ */
+export async function isSignedOut(
+  context: BrowserContext,
+  sid: string,
+): Promise<boolean> {
+  const response = await context.request.post(stubUrl, {
+    headers: {
+      "Content-Type": "application/x-amz-json-1.0",
+      "X-Amz-Target": "DynamoDB_20120810.GetItem",
+    },
+    data: JSON.stringify({
+      TableName: "poc-e2e-SignOutRecord",
+      Key: { sid: { S: sid } },
+    }),
+  });
+  if (!response.ok()) {
+    throw new Error(`Couldn't read the sign-out record: ${response.status()}`);
+  }
+  const { Item } = await response.json();
+  return Item !== undefined;
+}

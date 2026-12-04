@@ -39,15 +39,8 @@ export function SignOutForm() {
 /**
  * Who is signed in: the name opens a menu on large screens, and an
  * Account button opens a sheet on small ones. CSS shows one at a time.
- * Each offers Sign out only with `canSignOut`, which needs `SignOutForm`.
  */
-export function UserMenu({
-  user,
-  canSignOut = true,
-}: {
-  user: User;
-  canSignOut?: boolean;
-}) {
+export function UserMenu({ user }: { user: User }) {
   return (
     <>
       <DropdownMenu>
@@ -65,17 +58,13 @@ export function UserMenu({
           <DropdownMenuLabel className="font-normal text-muted-foreground">
             {user.email}
           </DropdownMenuLabel>
-          {canSignOut && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild className="cursor-pointer">
-                <button type="submit" form={signOutForm} className="w-full">
-                  <ArrowRightStartOnRectangleIcon />
-                  Sign out
-                </button>
-              </DropdownMenuItem>
-            </>
-          )}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem asChild className="cursor-pointer">
+            <button type="submit" form={signOutForm} className="w-full">
+              <ArrowRightStartOnRectangleIcon />
+              Sign out
+            </button>
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <Sheet>
@@ -94,19 +83,17 @@ export function UserMenu({
             <SheetTitle>{user.name}</SheetTitle>
             <SheetDescription>{user.email}</SheetDescription>
           </SheetHeader>
-          {canSignOut && (
-            <div className="px-4">
-              <Button
-                type="submit"
-                form={signOutForm}
-                variant="outline"
-                className="w-full cursor-pointer"
-              >
-                <ArrowRightStartOnRectangleIcon />
-                Sign out
-              </Button>
-            </div>
-          )}
+          <div className="px-4">
+            <Button
+              type="submit"
+              form={signOutForm}
+              variant="outline"
+              className="w-full cursor-pointer"
+            >
+              <ArrowRightStartOnRectangleIcon />
+              Sign out
+            </Button>
+          </div>
         </SheetContent>
       </Sheet>
     </>

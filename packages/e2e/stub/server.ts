@@ -65,8 +65,14 @@ const provider = new Provider(`${stubUrl}/`, {
       // The Isolated Worker signs in as the Worker's client.
       ...(name === "worker" ? [`${isolatedWorkerUrl}/auth/callback`] : []),
     ],
-    // Only the Shell signs out, back to its own `/`.
-    post_logout_redirect_uris: name === "shell" ? [`${urls.shell}/`] : [],
+    // The Shell signs out, back to its own `/`, and so does the Isolated
+    // Worker, as the Worker's client.
+    post_logout_redirect_uris:
+      name === "shell"
+        ? [`${urls.shell}/`]
+        : name === "worker"
+          ? [`${isolatedWorkerUrl}/`]
+          : [],
     grant_types: ["authorization_code"],
     response_types: ["code"],
     token_endpoint_auth_method: "client_secret_post",
