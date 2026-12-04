@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev --port 5177",
+    "dev:isolated": "sst shell --target Admin -- env POC_ISOLATED=1 APP_URL=http://admin.poc.localhost:5177 next dev --port 5177",
     "build": "next build",
     "typecheck": "next typegen && tsc",
     "lint": "eslint ."

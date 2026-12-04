@@ -1,13 +1,37 @@
+import type { Isolation } from "@poc/chrome/components/isolated-layout";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
-import { getUser } from "@poc/auth/next.server";
-import { BridgeFallback, frameData } from "@poc/frame/next.server";
+import { readSidebarOpen } from "@poc/chrome/sidebar-state";
+import { readTheme } from "@poc/chrome/theme-script";
+import { getUser, type User } from "@poc/auth/next.server";
+import { isolated } from "@poc/frame/isolation.server";
+import { BridgeFallback, frameData, nextRuntime } from "@poc/frame/next.server";
 
 import { headers } from "next/headers";
 import { connection } from "next/server";
 
 import "@poc/ui/globals.css";
-import { frame } from "./frame";
+import { frame, slug } from "./frame";
+import { IsolatedChrome } from "./isolated-chrome";
 import { ShellLink } from "./shell-link";
+
+/**
+ * In Isolation (ADR 0006), what the navigation and header need: the User,
+ * and the sidebar's saved mode and the chosen theme from the cookies. What
+ * `isolationData` gives the other Apps' root loaders, which a server
+ * component can't call: it lives beside the layout's client components.
+ */
+function isolation(
+  requestHeaders: Headers,
+  user: User | undefined,
+): Isolation | undefined {
+  if (!isolated(nextRuntime()) || !user) return undefined;
+  const cookie = requestHeaders.get("Cookie");
+  return {
+    user,
+    sidebarOpen: readSidebarOpen(cookie),
+    theme: readTheme(cookie),
+  };
+}
 
 /**
  * Admin's root layout, rendered on the server for every page (ADR 0008),
@@ -24,7 +48,8 @@ export default async function RootLayout({
   await connection();
   const { shellOrigin, bridgeFallback } = frameData(frame);
   // Past the proxy's sign-in step, which hands it on.
-  const user = getUser(await headers());
+  const requestHeaders = await headers();
+  const user = getUser(requestHeaders);
   return (
     // The theme script sets its class and color-scheme before hydration.
     <html lang="en" suppressHydrationWarning>
@@ -42,7 +67,10 @@ export default async function RootLayout({
           </p>
         )}
         <ShellLink shellOrigin={shellOrigin} />
-        {children}
+        {/* In Isolation, the navigation and header the Shell would draw. */}
+        <IsolatedChrome slug={slug} isolation={isolation(requestHeaders, user)}>
+          {children}
+        </IsolatedChrome>
       </body>
     </html>
   );
