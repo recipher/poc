@@ -56,7 +56,7 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
   const { slug, label, origin, bridged, src, signOutUrl } = loaderData;
   const frame = useRef<HTMLIFrameElement>(null);
   const location = useLocation();
-  const loading = useFrameLoading(frame, origin, label);
+  const frameLoad = useFrameLoading(frame, origin, label);
 
   useFrameLocation(frame, origin, (message) => {
     // Behind React Router's back: telling it would rerun the loader and point
@@ -114,7 +114,7 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
 
   return (
     <div
-      aria-busy={loading.loading}
+      aria-busy={frameLoad.loading}
       className="relative flex min-h-0 flex-1 flex-col"
     >
       {/* Remounted on each shell navigation (including a click on the app
@@ -123,24 +123,24 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
           Router never sees the app's own navigations, so they keep the frame.
           Gone while the Shell navigates, and hidden (but still loading) until
           the new app speaks. */}
-      {!loading.navigating && (
+      {!frameLoad.navigating && (
         <iframe
           key={location.key}
           ref={frame}
           title={label}
           src={src}
-          onLoad={loading.onLoad}
-          style={loading.loading ? { visibility: "hidden" } : undefined}
+          onLoad={frameLoad.onLoad}
+          style={frameLoad.loading ? { visibility: "hidden" } : undefined}
           className="w-full flex-1 border-0"
         />
       )}
-      {loading.indicator && (
+      {frameLoad.indicator && (
         <div
           role="status"
           className="absolute inset-0 flex animate-in flex-col items-center justify-center gap-3 text-sm text-muted-foreground duration-300 fade-in"
         >
           <Spinner />
-          Loading {loading.label}…
+          Loading {frameLoad.label}…
         </div>
       )}
     </div>
