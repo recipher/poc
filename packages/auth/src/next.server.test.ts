@@ -14,7 +14,12 @@ import { appAuth, type AuthLinks, getUser } from "./next.server";
 const adminUrl = "https://admin.example";
 const shellUrl = "https://shell.example";
 const env = { APP_URL: adminUrl, SHELL_URL: shellUrl };
-const alice = { sub: "auth0|alice", name: "Alice", email: "alice@example.com" };
+const alice = {
+  sub: "auth0|alice",
+  name: "Alice",
+  email: "alice@example.com",
+  roles: ["administrator"],
+};
 
 const record: SignOutRecord = {
   hasEnded: async () => false,
@@ -91,6 +96,7 @@ describe("the sign-in step", () => {
       id: alice.sub,
       name: alice.name,
       email: alice.email,
+      roles: ["administrator"],
     });
   });
 });

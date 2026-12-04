@@ -10,7 +10,7 @@ import {
   shellAuthOptions,
 } from "./auth";
 import { type CookieJar, cookieHandler } from "./cookies";
-import { fakeAuth0 } from "./fake-auth0";
+import { type FakeUser, fakeAuth0 } from "./fake-auth0";
 import type { SignOutRecord } from "./sign-out-record";
 
 const shellUrl = "https://shell.example";
@@ -285,7 +285,39 @@ describe("signing in", () => {
       id: alice.sub,
       name: alice.name,
       email: alice.email,
+      roles: [],
     });
+  });
+
+  /** The User the package reads back from the Session a sign-in sets. */
+  async function userAfterSigningIn(user: FakeUser) {
+    const { signIn } = await setUp();
+    const callback = await signIn(`${shellUrl}/`, user);
+    const { user: signedIn } = await requireSignInFor(
+      configured,
+      new Request(`${shellUrl}/`, {
+        headers: {
+          "Sec-Fetch-Dest": "document",
+          Cookie: cookieHeader(setCookies(callback)),
+        },
+      }),
+    );
+    return signedIn;
+  }
+
+  it("knows the User's roles from the ID token's roles claim", async () => {
+    const user = await userAfterSigningIn({
+      ...alice,
+      roles: ["administrator"],
+    });
+
+    expect(user?.roles).toEqual(["administrator"]);
+  });
+
+  it("gives the User no roles when the ID token has no roles claim", async () => {
+    const user = await userAfterSigningIn(alice);
+
+    expect(user?.roles).toEqual([]);
   });
 
   it("comes back to its own origin or an allowed one, and otherwise to /", async () => {

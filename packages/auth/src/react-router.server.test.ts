@@ -16,7 +16,12 @@ import {
 
 const shellUrl = "https://shell.example";
 const workerUrl = "https://worker.example";
-const alice = { sub: "auth0|alice", name: "Alice", email: "alice@example.com" };
+const alice = {
+  sub: "auth0|alice",
+  name: "Alice",
+  email: "alice@example.com",
+  roles: ["administrator"],
+};
 
 const record: SignOutRecord = {
   hasEnded: async () => false,
@@ -93,6 +98,7 @@ describe("the middleware", () => {
       id: alice.sub,
       name: alice.name,
       email: alice.email,
+      roles: ["administrator"],
     });
   });
 

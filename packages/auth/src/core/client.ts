@@ -10,14 +10,14 @@ import { sessionCookieSeconds } from "./lifetimes";
 import { createLoopGuard } from "./loop-guard";
 import { type AuthRole, capabilities } from "./role";
 import type { SignOutRecord } from "./sign-out-record";
-import type { User } from "./user";
+import { rolesClaim, rolesIn, type User } from "./user";
 
 /** Identity only: no API access, no refresh tokens. */
 const scope = "openid profile email";
 
 /**
  * The Session cookie, keeping only what the packages use: the User's `sub`,
- * `name`, `email` and `sid`, and the store's own bookkeeping. Left to
+ * `name`, `email`, `sid` and roles claim, and the store's own bookkeeping. Left to
  * itself, the library keeps every ID token claim, the ID token and the
  * access token, each encrypted and base64-encoded again. Real Auth0 tokens
  * took that to four 3 KB cookies, past the 10 KB of request headers the
@@ -33,7 +33,7 @@ class SessionStore extends StatelessStateStore<CookieJar> {
     const { user, internal, sessionExpiresAt } = state;
     const kept = user && {
       sub: user.sub,
-      ...pick(user, ["name", "email", "sid"]),
+      ...pick(user, ["name", "email", "sid", rolesClaim]),
     };
     return super.set(
       identifier,
@@ -214,6 +214,7 @@ export function createClient(options: ClientOptions) {
         id: claims.sub,
         name: String(claims.name ?? claims.email ?? claims.sub),
         email: String(claims.email ?? ""),
+        roles: rolesIn(claims),
       };
     },
 
