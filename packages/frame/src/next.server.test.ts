@@ -7,6 +7,7 @@ import {
   BridgeFallback,
   frameData,
   frameStep,
+  isolationStep,
   nextRuntime,
   proxySteps,
 } from "./next.server";
@@ -77,6 +78,95 @@ describe("a proxy running the frame step", () => {
     expect(passedThrough(response)).toBe(true);
     expect(response.headers.get("Content-Security-Policy")).toBe(
       "frame-ancestors 'none'",
+    );
+  });
+});
+
+describe("a proxy running the isolation step first", () => {
+  const isolatedRuntime = {
+    env: {
+      POC_ISOLATED: "1",
+      APP_URL: "http://admin.poc.localhost:5177",
+      SHELL_URL: "https://shell.example",
+    },
+    dev: true,
+  };
+  const proxy = proxySteps(isolationStep(isolatedRuntime), () => ({
+    response: new Response("sign in first", { status: 401 }),
+  }));
+
+  it("lets nothing frame an answer a later step gives, sign-in's included", async () => {
+    const response = await proxy(
+      new NextRequest("http://localhost:5177/", {
+        headers: { Host: "admin.poc.localhost:5177" },
+      }),
+    );
+
+    expect(await response.text()).toBe("sign in first");
+    expect(response.headers.get("Content-Security-Policy")).toBe(
+      "frame-ancestors 'none'",
+    );
+  });
+
+  it("sends a request at any other hostname to the same path at its own", async () => {
+    const response = await proxy(
+      new NextRequest("http://localhost:5177/users?q=bob", {
+        headers: { Host: "localhost:5177" },
+      }),
+    );
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe(
+      "http://admin.poc.localhost:5177/users?q=bob",
+    );
+    expect(response.headers.get("Content-Security-Policy")).toBe(
+      "frame-ancestors 'none'",
+    );
+  });
+
+  it("does nothing in Shell mode", async () => {
+    const shellMode = proxySteps(isolationStep(shell));
+
+    const response = await shellMode(
+      new NextRequest("http://localhost:5177/", {
+        headers: { Host: "localhost:5177" },
+      }),
+    );
+
+    expect(passedThrough(response)).toBe(true);
+    expect(response.headers.get("Content-Security-Policy")).toBeNull();
+  });
+
+  it("ignores POC_ISOLATED in a production build", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("POC_ISOLATED", "1");
+    vi.stubEnv("APP_URL", "http://admin.poc.localhost:5177");
+    const built = proxySteps(isolationStep());
+
+    const response = await built(
+      new NextRequest("http://localhost:5177/", {
+        headers: { Host: "localhost:5177" },
+      }),
+    );
+
+    expect(passedThrough(response)).toBe(true);
+    expect(response.headers.get("Content-Security-Policy")).toBeNull();
+  });
+
+  it("reads next dev's environment by default", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("POC_ISOLATED", "1");
+    vi.stubEnv("APP_URL", "http://admin.poc.localhost:5177");
+    const dev = proxySteps(isolationStep());
+
+    const response = await dev(
+      new NextRequest("http://localhost:5177/", {
+        headers: { Host: "localhost:5177" },
+      }),
+    );
+
+    expect(response.headers.get("Location")).toBe(
+      "http://admin.poc.localhost:5177/",
     );
   });
 });
