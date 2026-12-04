@@ -8,6 +8,7 @@ import { ApiError } from "../../lib/api";
 import { formatDateTime, yesNo } from "../../lib/format";
 import { userQuery } from "../../lib/queries";
 import type { UserDetails } from "../../lib/users";
+import { Block } from "./block";
 
 /**
  * One User: `/users/<user_id>`, its own address, so it can be shared. Shows
@@ -74,6 +75,7 @@ function Details({ user }: { user: UserDetails }) {
           </div>
         ))}
       </dl>
+      <Block user={user} />
     </>
   );
 }
