@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import {
   createMemoryRouter,
+  NavLink,
   RouterProvider,
   useLoaderData,
 } from "react-router";
@@ -253,7 +254,13 @@ describe("AppFrame while the Shell switches Apps", () => {
 
   function Page() {
     const loaderData = useLoaderData<typeof loader>();
-    return <AppFrame {...({ loaderData } as Parameters<typeof AppFrame>[0])} />;
+    return (
+      <>
+        {/* The Worker's entry in the Shell's navigation. */}
+        <NavLink to="/worker">Worker</NavLink>
+        <AppFrame {...({ loaderData } as Parameters<typeof AppFrame>[0])} />
+      </>
+    );
   }
 
   async function renderShell(path = "/worker") {
@@ -477,6 +484,53 @@ describe("AppFrame while the Shell switches Apps", () => {
       source: oldWindow,
     });
     expect(indicator()).toHaveTextContent("Loading Account…");
+  });
+
+  it.each([
+    ["Back", -1, "Worker"],
+    ["Forward", 1, "Home"],
+  ])("loads again on %s between Shell entries", async (_, delta, label) => {
+    const router = await renderShell();
+    post(frameOf("Worker"), jobMessage);
+    await navigate(router, "/home");
+    post(frameOf("Home"), jobMessage);
+    if (delta > 0) {
+      await act(() => router.navigate(-1));
+      post(frameOf("Worker"), jobMessage);
+    }
+
+    await act(() => router.navigate(delta));
+    expect(frameOf(label)).not.toBeVisible();
+    expect(content()).toHaveAttribute("aria-busy", "true");
+    wait(199);
+    expect(indicator()).toBeNull();
+    wait(1);
+    expect(indicator()).toHaveTextContent(`Loading ${label}…`);
+
+    post(frameOf(label), jobMessage);
+    expect(indicator()).toBeNull();
+    expect(frameOf(label)).toBeVisible();
+    expect(content()).toHaveAttribute("aria-busy", "false");
+  });
+
+  it("loads again when the App already shown is clicked", async () => {
+    await renderShell();
+    const old = frameOf("Worker");
+    post(old, jobMessage);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("link", { name: "Worker" }));
+    });
+    expect(frameOf("Worker")).not.toBe(old);
+    expect(frameOf("Worker")).not.toBeVisible();
+    expect(content()).toHaveAttribute("aria-busy", "true");
+    wait(200);
+    expect(indicator()).toHaveTextContent("Loading Worker…");
+
+    post(frameOf("Worker"), jobMessage);
+    expect(indicator()).toBeNull();
+    expect(frameOf("Worker")).toBeVisible();
+    expect(content()).toHaveAttribute("aria-busy", "false");
   });
 
   it("shows no indicator over an unknown App's 404", async () => {
