@@ -6,6 +6,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@poc/ui/components/sidebar";
 import { NavLink, useMatch } from "react-router";
 
@@ -19,6 +20,9 @@ import { MenuButton } from "./menu-button";
 function AppNavItem({ app, href }: { app: App; href?: string }) {
   // Any path inside the app, e.g. /worker/jobs/42, makes it current.
   const current = useMatch(`/${app.slug}/*`) !== null;
+  // On small screens the sidebar is a drawer over the page: choosing closes it.
+  const { setOpenMobile } = useSidebar();
+  const close = () => setOpenMobile(false);
   const content = (
     <>
       {/* Faded until current. */}
@@ -40,12 +44,15 @@ function AppNavItem({ app, href }: { app: App; href?: string }) {
             href={href}
             target="_top"
             aria-current={current ? "page" : undefined}
+            onClick={close}
           >
             {content}
           </a>
         ) : (
           // NavLink sets aria-current="page" itself when its path matches.
-          <NavLink to={`/${app.slug}`}>{content}</NavLink>
+          <NavLink to={`/${app.slug}`} onClick={close}>
+            {content}
+          </NavLink>
         )}
       </SidebarMenuButton>
     </SidebarMenuItem>

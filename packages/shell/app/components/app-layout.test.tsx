@@ -1,7 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { AppLayout } from "./app-layout";
 
@@ -27,10 +27,10 @@ function renderLayout({
     initialEntries: [path],
   });
   const view = render(<RouterProvider router={router} />);
+  // The desktop sidebar; small screens show a drawer instead.
   const sidebar = view.container.querySelector<HTMLElement>(
     '[data-slot="sidebar"]',
   );
-  if (!sidebar) throw new Error("sidebar not rendered");
   return { sidebar };
 }
 
@@ -58,6 +58,7 @@ describe("AppLayout", () => {
   it("switches between minimal and full from the sidebar's menu button", async () => {
     const user = userEvent.setup();
     const { sidebar } = renderLayout();
+    if (!sidebar) throw new Error("sidebar not rendered");
     const menuButton = within(sidebar).getByRole("button", {
       name: "Toggle navigation",
     });
@@ -135,5 +136,30 @@ describe("AppLayout", () => {
     expect(within(nav).getByRole("link", { name: "Home" })).not.toHaveAttribute(
       "aria-current",
     );
+  });
+
+  describe("on small screens", () => {
+    const width = window.innerWidth;
+    beforeEach(() => {
+      window.innerWidth = 500;
+    });
+    afterEach(() => {
+      window.innerWidth = width;
+    });
+
+    it("closes the sidebar when an app is chosen", async () => {
+      const user = userEvent.setup();
+      renderLayout();
+
+      await user.click(
+        screen.getByRole("button", { name: "Toggle navigation" }),
+      );
+      const drawer = await screen.findByRole("dialog");
+      await user.click(within(drawer).getByRole("link", { name: "Account" }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
+    });
   });
 });
