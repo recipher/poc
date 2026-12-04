@@ -10,6 +10,8 @@ export function appUrl(slug: AppSlug): string {
       return Resource.Worker.url;
     case "account":
       return Resource.Account.url;
+    case "admin":
+      return Resource.Admin.url;
   }
 }
 

@@ -4,7 +4,12 @@ import { apps, findApp } from "./apps";
 
 describe("apps", () => {
   it("lists the Apps in sidebar order", () => {
-    expect(apps.map((app) => app.label)).toEqual(["Home", "Worker", "Account"]);
+    expect(apps.map((app) => app.label)).toEqual([
+      "Home",
+      "Worker",
+      "Account",
+      "Admin",
+    ]);
   });
 });
 

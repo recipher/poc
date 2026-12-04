@@ -51,6 +51,7 @@ describe("ShellLayout", () => {
       ["Home", "/home", null],
       ["Worker", "/worker", null],
       ["Account", "/account", null],
+      ["Admin", "/admin", null],
     ]);
   });
 
@@ -71,6 +72,7 @@ describe("ShellLayout", () => {
       ["Home", "https://platform.example/home", "_top"],
       ["Worker", "https://platform.example/worker", "_top"],
       ["Account", "https://platform.example/account", "_top"],
+      ["Admin", "https://platform.example/admin", "_top"],
     ]);
     expect(within(nav).getByRole("link", { name: "Worker" })).toHaveAttribute(
       "aria-current",
