@@ -1,3 +1,17 @@
+/**
+ * A message of any `type`, including types added later: what every message
+ * between the Shell and an App is.
+ */
+export function isTypedMessage(
+  data: unknown,
+): data is { type: string } & Record<string, unknown> {
+  return (
+    typeof data === "object" &&
+    data !== null &&
+    typeof (data as Record<string, unknown>).type === "string"
+  );
+}
+
 /** The `type` of a {@link LocationMessage}. */
 export const locationType = "poc:location";
 
@@ -27,12 +41,11 @@ export function locationMessage(
 }
 
 export function isLocationMessage(data: unknown): data is LocationMessage {
-  if (typeof data !== "object" || data === null) return false;
-  const message = data as Record<string, unknown>;
   return (
-    message.type === locationType &&
+    isTypedMessage(data) &&
+    data.type === locationType &&
     ["path", "search", "hash", "title"].every(
-      (key) => typeof message[key] === "string",
+      (key) => typeof data[key] === "string",
     )
   );
 }
@@ -82,13 +95,12 @@ export function signInRequired(
 }
 
 export function isSignInRequired(data: unknown): data is SignInRequired {
-  if (typeof data !== "object" || data === null) return false;
-  const message = data as Record<string, unknown>;
   return (
-    message.type === signInRequiredType &&
-    (message.client === "app" || message.client === "shell") &&
-    typeof message.path === "string" &&
-    typeof message.search === "string"
+    isTypedMessage(data) &&
+    data.type === signInRequiredType &&
+    (data.client === "app" || data.client === "shell") &&
+    typeof data.path === "string" &&
+    typeof data.search === "string"
   );
 }
 
@@ -108,11 +120,7 @@ export interface SignOutRequired {
 export const signOutRequired: SignOutRequired = { type: signOutRequiredType };
 
 export function isSignOutRequired(data: unknown): data is SignOutRequired {
-  return (
-    typeof data === "object" &&
-    data !== null &&
-    (data as Record<string, unknown>).type === signOutRequiredType
-  );
+  return isTypedMessage(data) && data.type === signOutRequiredType;
 }
 
 /**
@@ -126,9 +134,5 @@ export interface ReportRequest {
 export const reportRequest: ReportRequest = { type: "poc:report-location" };
 
 export function isReportRequest(data: unknown): data is ReportRequest {
-  return (
-    typeof data === "object" &&
-    data !== null &&
-    (data as Record<string, unknown>).type === reportRequest.type
-  );
+  return isTypedMessage(data) && data.type === reportRequest.type;
 }

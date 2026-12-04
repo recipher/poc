@@ -4,6 +4,7 @@ import {
   isLocationMessage,
   isSignInRequired,
   isSignOutRequired,
+  isTypedMessage,
   type LocationMessage,
   reportRequest,
   type SignInRequired,
@@ -53,15 +54,6 @@ export function useFrameLocation(
   useEffect(() => {
     frame.current?.contentWindow?.postMessage(reportRequest, origin);
   }, [frame, origin]);
-}
-
-/** A message of any `type`, including types added later. */
-function isTypedMessage(data: unknown): data is { type: string } {
-  return (
-    typeof data === "object" &&
-    data !== null &&
-    typeof (data as Record<string, unknown>).type === "string"
-  );
 }
 
 /**
