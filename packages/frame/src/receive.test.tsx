@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { locationMessage, signInRequired, signOutRequired } from "./message";
 import {
   useFrameLocation,
+  useFrameReady,
   useSignInRequired,
   useSignOutRequired,
 } from "./receive";
@@ -145,5 +146,52 @@ describe("useSignOutRequired", () => {
     post({ data: message, origin: app, source: frameWindow });
 
     expect(onSignOut).not.toHaveBeenCalled();
+  });
+});
+
+function ReadyShell({ onReady }: { onReady: () => void }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  useFrameReady(frame, app, onReady);
+  return <iframe ref={frame} title="app" />;
+}
+
+function renderReadyShell() {
+  const onReady = vi.fn();
+  const { getByTitle } = render(<ReadyShell onReady={onReady} />);
+  const frame = getByTitle("app") as HTMLIFrameElement;
+  return { onReady, frameWindow: frame.contentWindow };
+}
+
+describe("useFrameReady", () => {
+  it.each([
+    ["a Location report", message],
+    ["a request to sign in", signInRequired("app", `${app}/jobs/42`)],
+    ["a request to finish signing out", signOutRequired],
+    ["a message of a type added later", { type: "poc:something-new" }],
+  ])("fires for %s from the framed app", (_, data) => {
+    const { onReady, frameWindow } = renderReadyShell();
+    post({ data, origin: app, source: frameWindow });
+
+    expect(onReady).toHaveBeenCalledOnce();
+  });
+
+  it("fires only for the first message", () => {
+    const { onReady, frameWindow } = renderReadyShell();
+    post({ data: message, origin: app, source: frameWindow });
+    post({ data: signOutRequired, origin: app, source: frameWindow });
+
+    expect(onReady).toHaveBeenCalledOnce();
+  });
+
+  it("ignores other origins and other windows", () => {
+    const { onReady, frameWindow } = renderReadyShell();
+    post({
+      data: message,
+      origin: "https://evil.example",
+      source: frameWindow,
+    });
+    post({ data: message, origin: app, source: window });
+
+    expect(onReady).not.toHaveBeenCalled();
   });
 });
