@@ -6,11 +6,13 @@ import { appIn, bridged } from "./frames";
 import { expect, signInAtStub, test, user } from "./test";
 import { aliceChen } from "./workers";
 
+/** Each App, its title, and where its `/` lands. */
 const apps = [
-  ["home", "Home"],
-  ["worker", "Workers"],
-  ["account", "Accounts"],
-  ["admin", "Admin"],
+  ["home", "Home", "/"],
+  ["worker", "Workers", "/"],
+  ["account", "Accounts", "/"],
+  // Admin's `/` redirects to its list of Users.
+  ["admin", "Users", "/users"],
 ] as const;
 
 /** The App's hidden User element, which proves its server knows the User. */
@@ -54,7 +56,7 @@ test.describe("signed out", () => {
   test("Admin's Own URL signs in at the top level, comes back, and shows the Bridge", async ({
     page,
   }) => {
-    const ownUrl = `${urls.admin}/`;
+    const ownUrl = `${urls.admin}/users?q=okafor`;
     await page.goto(ownUrl);
 
     await expect(page).toHaveURL((url) => url.href.startsWith(stubUrl));
@@ -62,7 +64,7 @@ test.describe("signed out", () => {
 
     await expect(page).toHaveURL(ownUrl);
     const { app } = bridged(page);
-    await expect(app.getByRole("heading", { name: "Admin" })).toBeVisible();
+    await expect(app.getByRole("heading", { name: "Users" })).toBeVisible();
     await expect(appUser(app)).toHaveText(user("alice").name);
   });
 
@@ -94,7 +96,7 @@ test("a framed App signs in silently, and the Shell URL is kept", async ({
 test("framed Admin signs in silently, and the Shell URL is kept", async ({
   page,
 }) => {
-  const shellUrl = `${urls.shell}/admin#top`;
+  const shellUrl = `${urls.shell}/admin/users?q=okafor#top`;
   const signedIn = silentSignIn(page, urls.admin);
   await page.goto(shellUrl);
 
@@ -142,7 +144,7 @@ for (const name of ["alice", "bob"] as const) {
     const shown = apps.filter(
       ([slug]) => slug !== "admin" || user(name).roles.length > 0,
     );
-    for (const [slug, title] of shown) {
+    for (const [slug, title, landing] of shown) {
       test(`the ${slug} App knows the User, framed in the Shell`, async ({
         page,
       }) => {
@@ -160,7 +162,7 @@ for (const name of ["alice", "bob"] as const) {
         const { app } = bridged(page);
         await expect(app.getByRole("heading", { name: title })).toBeVisible();
         await expect(appUser(app)).toHaveText(user(name).name);
-        await expect(page).toHaveURL(`${urls[slug]}/`);
+        await expect(page).toHaveURL(`${urls[slug]}${landing}`);
       });
     }
   });

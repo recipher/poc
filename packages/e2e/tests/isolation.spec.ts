@@ -16,13 +16,15 @@ const small = { width: 390, height: 844 };
 
 /**
  * The Apps the suite runs in Isolation: the Worker, a React Router App, and
- * Admin, a Next.js App (ADR 0008). Each with its Isolated URL, the heading
- * its `/` shows, a deeper page and its heading, and its client at the stub.
+ * Admin, a Next.js App (ADR 0008). Each with its Isolated URL, where its `/`
+ * lands and the heading it shows there, a deeper page and its heading, and
+ * its client at the stub.
  */
 const isolatedApps = [
   {
     name: "Worker",
     url: worker,
+    home: "/",
     heading: "Workers",
     deeper: {
       path: `/workers/${aliceChen.id}?tab=jobs`,
@@ -33,9 +35,10 @@ const isolatedApps = [
   {
     name: "Admin",
     url: isolatedAdminUrl,
-    heading: "Admin",
-    // Admin has one page so far: its query is kept.
-    deeper: { path: "/?q=bob", heading: "Admin" },
+    // Admin's `/` redirects to its list of Users.
+    home: "/users",
+    heading: "Users",
+    deeper: { path: "/users?q=okafor&page=1", heading: "Users" },
     client: clients.admin,
   },
 ] as const;
@@ -78,7 +81,7 @@ for (const app of isolatedApps) {
       page,
     }) => {
       await page.setViewportSize(large);
-      await page.goto(`${app.url}/`);
+      await page.goto(`${app.url}${app.home}`);
 
       await expect(
         page.getByRole("heading", { name: app.heading }),
@@ -88,7 +91,7 @@ for (const app of isolatedApps) {
         page.locator("header").getByRole("button", { name: alice.name }),
       ).toBeVisible();
       await expect(page.locator("iframe")).toHaveCount(0);
-      await expect(page).toHaveURL(`${app.url}/`);
+      await expect(page).toHaveURL(`${app.url}${app.home}`);
     });
 
     test("signs in when opened at the localhost its dev server prints, at its own URL", async ({
@@ -129,7 +132,7 @@ for (const app of isolatedApps) {
       await expect(tooltip).toHaveText("Not running in Isolation");
 
       await own.click();
-      await expect(page).toHaveURL(`${app.url}/`);
+      await expect(page).toHaveURL(`${app.url}${app.home}`);
     });
 
     test("shows a missing page inside the navigation and header", async ({
@@ -137,7 +140,7 @@ for (const app of isolatedApps) {
     }) => {
       await page.setViewportSize(large);
       // Signed in first, so the response is the page's, not sign-in's.
-      await page.goto(`${app.url}/`);
+      await page.goto(`${app.url}${app.home}`);
       const response = await page.goto(`${app.url}/nope`);
 
       expect(response?.status()).toBe(404);
@@ -154,7 +157,7 @@ for (const app of isolatedApps) {
       const responses = served(page, app.url);
 
       // Signs in on the way: the page, `/auth/login` and `/auth/callback`.
-      await page.goto(`${app.url}/`);
+      await page.goto(`${app.url}${app.home}`);
       await expect(
         page.getByRole("heading", { name: app.heading }),
       ).toBeVisible();
@@ -164,7 +167,12 @@ for (const app of isolatedApps) {
         (response) => new URL(response.url()).pathname,
       );
       expect(paths).toEqual(
-        expect.arrayContaining(["/", "/auth/login", "/auth/callback", "/nope"]),
+        expect.arrayContaining([
+          app.home,
+          "/auth/login",
+          "/auth/callback",
+          "/nope",
+        ]),
       );
       for (const response of responses) {
         expect(
@@ -184,7 +192,7 @@ for (const app of isolatedApps) {
       const other = await context.newPage();
       await other.goto(`${urls.shell}/home`);
       await expect(appIn(other).getByTestId("user")).toHaveText(alice.name);
-      await page.goto(`${app.url}/`);
+      await page.goto(`${app.url}${app.home}`);
       await expect(
         page.getByRole("heading", { name: app.heading }),
       ).toBeVisible();
@@ -225,7 +233,7 @@ for (const app of isolatedApps) {
     test("refuses to be framed, even by the Shell", async ({ page }) => {
       // Signed in at the top level first, so the frame asks for the page
       // itself.
-      await page.goto(`${app.url}/`);
+      await page.goto(`${app.url}${app.home}`);
       await expect(
         page.getByRole("heading", { name: app.heading }),
       ).toBeVisible();
