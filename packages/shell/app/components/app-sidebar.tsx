@@ -60,8 +60,12 @@ export function AppSidebar({
 }) {
   return (
     <Sidebar collapsible="icon">
-      {/* Same height as the page header, so the menu button lines up with it. */}
-      <SidebarHeader className="h-12 justify-center border-b border-sidebar-border group-data-[collapsible=icon]:items-center">
+      {/*
+        Same height as the page header, so the menu button lines up with it.
+        12px each side centres the 32px button in the 56px collapsed sidebar,
+        and keeps it there when the sidebar opens.
+      */}
+      <SidebarHeader className="h-12 items-start justify-center border-b border-sidebar-border px-3">
         <MenuButton />
       </SidebarHeader>
       <SidebarContent>

@@ -1,5 +1,6 @@
 import { Button } from "@poc/ui/components/button";
 import { useSidebar } from "@poc/ui/components/sidebar";
+import { cn } from "@poc/ui/lib/utils";
 import { Bars3Icon } from "@heroicons/react/20/solid";
 
 /** Switches the sidebar between minimal and full (or opens the mobile drawer). */
@@ -10,12 +11,16 @@ export function MenuButton({ className }: { className?: string }) {
     <Button
       variant="ghost"
       size="icon-sm"
-      className={className}
+      // No fill on hover or while open: just the icon.
+      className={cn(
+        "hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent",
+        className,
+      )}
       aria-label="Toggle navigation"
       aria-expanded={isMobile ? openMobile : open}
       onClick={toggleSidebar}
     >
-      <Bars3Icon />
+      <Bars3Icon className="size-5" />
     </Button>
   );
 }
