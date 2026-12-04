@@ -58,6 +58,50 @@ test.describe("when a framed silent sign-in is refused", () => {
     expect(signIns).toEqual([asClientOf("shell"), asClientOf("worker")]);
   });
 
+  test("framed Admin signs in at the top level as itself, back to the Shell URL", async ({
+    page,
+  }) => {
+    const signIns = topLevelSignIns(page);
+    const shellUrl = `${urls.shell}/admin`;
+    await page.goto(shellUrl);
+
+    await expect(appIn(page).getByTestId("user")).toHaveText(
+      user("alice").name,
+    );
+    await expect(page).toHaveURL(shellUrl);
+    expect(signIns).toEqual([asClientOf("shell"), asClientOf("admin")]);
+  });
+
+  test("Admin's loop guard offers a Sign in button instead of going round again", async ({
+    page,
+    context,
+  }) => {
+    const shellUrl = `${urls.shell}/admin`;
+    await page.goto(shellUrl);
+    await expect(appIn(page).getByTestId("user")).toHaveText(
+      user("alice").name,
+    );
+
+    // Straight after its top-level sign-in, Admin's frame is refused again:
+    // a new stub session, and Admin's Session gone.
+    await signInAtStub(context, "alice", { requireConsent: true });
+    await context.clearCookies({ name: /^poc_admin_session/ });
+    const signIns = topLevelSignIns(page);
+    await page.reload();
+
+    const button = appIn(page).getByRole("button", { name: "Sign in" });
+    await expect(button).toBeVisible();
+    await expect(page).toHaveURL(shellUrl);
+    expect(signIns).toEqual([]);
+
+    await button.click();
+    await expect(appIn(page).getByTestId("user")).toHaveText(
+      user("alice").name,
+    );
+    await expect(page).toHaveURL(shellUrl);
+    expect(signIns).toEqual([asClientOf("admin")]);
+  });
+
   test("a Bridged Shell signs in at the top level as the Shell, back to the Own URL", async ({
     page,
   }) => {

@@ -11,13 +11,12 @@ test("each package's cookies go only to that package", async ({
   page,
   context,
 }) => {
-  for (const slug of ["home", "worker", "account"]) {
+  for (const slug of ["home", "worker", "account", "admin"]) {
     await page.goto(`${urls.shell}/${slug}`);
     await expect(appIn(page).getByTestId("user")).not.toBeEmpty();
   }
 
-  // Admin doesn't sign in yet.
-  for (const name of packages.filter((name) => name !== "admin")) {
+  for (const name of packages) {
     const cookies = await context.cookies(urls[name]);
     expect(cookies.map((cookie) => cookie.name)).toContain(
       `poc_${name}_session.0`,

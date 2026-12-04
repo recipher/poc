@@ -1,3 +1,4 @@
+import { authLinks } from "./auth";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
 
 const shell = shellUrl();
@@ -6,6 +7,7 @@ const url = packageUrl("admin");
 /** Admin, the Next.js App (ADR 0008), built with OpenNext. */
 export const admin = new sst.aws.Nextjs("Admin", {
   path: "packages/admin",
+  link: authLinks("admin"),
   domain: domain("admin"),
   // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's own,
   // for signing in. Unset on deployed stages without a domain, which have

@@ -1,7 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "types": ["node"]
+    // `vite/client` for `@poc/frame`'s source, which the Next adapter's
+    // proxy step plugs into, and which reads Vite's `import.meta.env`.
+    "types": ["node", "vite/client"]
   },
   "include": ["src"]
 }
