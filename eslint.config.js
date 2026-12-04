@@ -33,6 +33,24 @@ export default defineConfig([
     extends: [reactHooks.configs.flat.recommended],
   },
   {
+    // A shared package's framework-neutral core (ADR 0009): only its
+    // adapters know a framework.
+    files: ["packages/*/src/core/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["react-router", "react-router/*", "next", "next/*"],
+              message: "The core is framework-neutral: use an adapter.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Apps only: shadcn components in packages/ui export variant helpers
     // alongside the component by design.
     files: ["packages/*/app/**/*.tsx"],
