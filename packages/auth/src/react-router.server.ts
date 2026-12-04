@@ -1,0 +1,116 @@
+/**
+ * `@poc/auth`'s React Router adapter, on the server (ADR 0009): the core's
+ * sign-in requirement as root middleware that puts the User in context, and
+ * its `/auth/*` handler as a route module's loader and action.
+ */
+import {
+  createContext,
+  type MiddlewareFunction,
+  redirectDocument,
+  type RouterContextProvider,
+} from "react-router";
+
+import {
+  appAuthOptions,
+  type AuthLinks,
+  type AuthOptions,
+  createAuthClient,
+  handleAuth,
+  requireSignIn,
+  shellAuthOptions,
+  type User,
+} from "./core/auth";
+
+export type { AuthLinks, AuthOptions, AuthRole, User } from "./core/auth";
+
+/** Where the middleware puts the User for loaders and actions. */
+export const userContext = createContext<User>();
+
+/**
+ * The signed-in User, in a loader or action. Always there past the auth
+ * middleware, which lets no signed-out request through.
+ */
+export function getUser(context: Readonly<RouterContextProvider>): User {
+  return context.get(userContext);
+}
+
+/**
+ * Sign-in for one package, as its own Auth0 client (ADR 0004): the
+ * middleware that requires it on every page, and the `/auth/*` handler.
+ * Without all its links, both say sign-in isn't configured.
+ */
+export function createAuth(options: AuthOptions) {
+  const client = createAuthClient(options);
+  const handler = (request: Request) => handleAuth(client, request);
+  const handle = ({ request }: { request: Request }) => handler(request);
+
+  /**
+   * First in the root's middleware. Puts the User in context, or sends a
+   * signed-out request to sign in. `/auth/*` passes through untouched.
+   */
+  const middleware: MiddlewareFunction<Response> = async (
+    { request, url, context },
+    next,
+  ) => {
+    const result = await requireSignIn(client, request, {
+      // React Router's URL for the request: a data request's URL without
+      // its `.data` suffix or `_routes`.
+      page: url,
+      isData:
+        request.headers.get("Sec-Fetch-Dest") === "empty" ||
+        new URL(request.url).pathname.endsWith(".data"),
+      reloadDocument: (page) => redirectDocument(page.pathname + page.search),
+    });
+    if (result.kind === "respond") return result.response;
+    if (result.kind === "signed-in") context.set(userContext, result.user);
+    return next();
+  };
+
+  return {
+    middleware,
+    /** Answers a request to `/auth/*`. */
+    handler,
+    /**
+     * The `/auth/*` splat route module's loader and action:
+     * `export const loader = auth.route.loader;` and the same for `action`.
+     * (React Router can't strip a destructured export from the client build.)
+     */
+    route: { loader: handle, action: handle },
+    /**
+     * Auth0's sign-out for the Shell's client, coming back to the Shell's
+     * `/`: where the window on top goes to finish an abandoned sign-out (ADR
+     * 0005). For the Shell's framed Apps and each App's Bridge, in
+     * `@poc/frame`. An Isolated App's is its own client's, back to its own
+     * `/`.
+     */
+    signOutUrl: client?.signOutUrl,
+  };
+}
+
+type Env = Record<string, string | undefined>;
+
+/**
+ * An App's sign-in. Its own URL is `APP_URL`; it may return to the Shell's
+ * origin, which frames it, and finishes a sign-out back to the Shell's `/`,
+ * both from `SHELL_URL`. Given `isolated` (the App runs in Isolation:
+ * `isolated()` from `@poc/frame/isolation.server`), it's an Isolated App: it
+ * returns only to its own origin, and signs out itself (ADR 0006).
+ */
+export function appAuth(
+  name: string,
+  links: AuthLinks & { isolated: boolean },
+  env: Env = process.env,
+) {
+  return createAuth(appAuthOptions(name, links, env));
+}
+
+/**
+ * The Shell's sign-in. Its own URL is `SHELL_URL`; it may return to each
+ * App's origin in `appUrls`, for a Bridged Shell's own sign-in on an Own URL.
+ */
+export function shellAuth(
+  links: AuthLinks & { appUrls: string[] },
+  env: Env = process.env,
+) {
+  return createAuth(shellAuthOptions(links, env));
+}

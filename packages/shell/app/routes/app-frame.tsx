@@ -1,4 +1,5 @@
-import { findApp } from "@poc/chrome/apps";
+import { getUser } from "@poc/auth/react-router.server";
+import { canSee, findApp } from "@poc/chrome/apps";
 import { useTheme } from "@poc/chrome/theme";
 import { signInUrl } from "@poc/frame/message";
 import {
@@ -14,7 +15,7 @@ import {
   withShellParam,
 } from "@poc/frame/shell";
 import { Spinner } from "@poc/ui/components/spinner";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { data, useLocation } from "react-router";
 
 import { frameSrc, shellPath } from "../lib/apps";
@@ -24,9 +25,13 @@ import { auth } from "../lib/auth.server";
 
 import type { Route } from "./+types/app-frame";
 
-export function loader({ params, request }: Route.LoaderArgs) {
+export function loader({ params, request, context }: Route.LoaderArgs) {
   const app = findApp(params.app);
-  if (!app) throw data(null, { status: 404 });
+  // An App the User has no role for is as missing as one that doesn't exist
+  // (ADR 0004), at its Shell URLs and, through the Bridge, its Own URLs.
+  if (!app || !canSee(app, getUser(context).roles)) {
+    throw data(null, { status: 404 });
+  }
 
   const url = appUrl(app.slug);
   return {
@@ -110,11 +115,9 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
       url.search = withoutShellParam(url.search);
       window.history.replaceState(window.history.state, "", url);
     }
-    // The server never sees the hash, so hand it to the app now. Replacing
-    // the frame's location, rather than its src, adds no history entry.
-    if (url.hash)
-      frame.current?.contentWindow?.location.replace(src + url.hash);
-  }, [bridged, src, location.key]);
+  }, [bridged, location.key]);
+
+  const fragment = useFragment(location.key);
 
   return (
     <div
@@ -126,13 +129,14 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
           src, which would add entries to the shared session history. React
           Router never sees the App's own navigations, so they keep the frame.
           Gone while the Shell navigates, and hidden (but still loading) until
-          the new App speaks. */}
+          the new App speaks. Remounted too when the Shell hydrates at a URL
+          with a fragment, to load the App at it. */}
       {!frameLoad.navigating && (
         <iframe
-          key={location.key}
+          key={location.key + fragment}
           ref={frame}
           title={label}
-          src={src}
+          src={src + fragment}
           onLoad={frameLoad.onLoad}
           style={frameLoad.loading ? { visibility: "hidden" } : undefined}
           className="w-full flex-1 border-0"
@@ -149,4 +153,31 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
       )}
     </div>
   );
+}
+
+function subscribeToNothing() {
+  return () => {};
+}
+
+/**
+ * The fragment to load the App at for the Shell navigation `key`: the Shell
+ * URL's as the navigation arrived, which the server never sees, so none
+ * until the Shell has hydrated. Kept for the navigation, since the Shell's
+ * address follows the App's own fragment from then on.
+ *
+ * It goes in the frame's first address rather than to a frame already
+ * loading: a fragment navigation of a page whose router has started can be
+ * undone by the router's next history write, as Next's is.
+ */
+function useFragment(key: string) {
+  const hydrated = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
+  const [arrived, setArrived] = useState<{ key: string; hash: string }>();
+  if (hydrated && arrived?.key !== key) {
+    setArrived({ key, hash: window.location.hash });
+  }
+  return arrived?.key === key ? arrived.hash : "";
 }

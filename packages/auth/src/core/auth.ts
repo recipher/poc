@@ -1,0 +1,122 @@
+/**
+ * `@poc/auth`'s framework-neutral core (ADR 0009): one package's sign-in,
+ * as functions from a `Request` to a `Response` that take the client
+ * {@link createAuthClient} builds. Apps import an adapter, never this.
+ */
+import { type Client, createClient } from "./client";
+import type { AuthRole } from "./role";
+import { dynamoSignOutRecord, type SignOutRecord } from "./sign-out-record";
+
+export { handleAuth } from "./handler";
+export type { AuthRole } from "./role";
+export {
+  type RequestInFramework,
+  requireSignIn,
+  type SignInRequirement,
+} from "./sign-in";
+export type { User } from "./user";
+
+/** What a package's root passes in. The library never reads links itself. */
+export type AuthOptions = {
+  /** The package's name, which names its cookies: `poc_<name>_session`. */
+  name: string;
+  /** The package's own URL. */
+  url: string | undefined;
+  /** The Shell, an App, or an Isolated App. */
+  role: AuthRole;
+  /** Origins besides its own that `returnTo` may point at. */
+  returnToOrigins?: string[];
+  /** `Resource.Auth0`, when linked. */
+  auth0: { domain: string; shellClientId: string } | undefined;
+  /** `Resource.<Package>Auth`, when linked. */
+  client:
+    | { clientId: string; clientSecret: string; cookieSecret: string }
+    | undefined;
+  /** `Resource.SignOutRecord`, when linked. */
+  signOutRecord: { name: string } | undefined;
+  /** Stands in for Auth0 in unit tests. */
+  customFetch?: typeof fetch;
+  /** Stands in for the sign-out record's table in unit tests. */
+  record?: SignOutRecord;
+};
+
+/**
+ * One package's sign-in, wired up, or `undefined` if sign-in isn't
+ * configured (a link is missing), in which case every page and `/auth/*`
+ * say so.
+ */
+export type AuthClient = Client | undefined;
+
+/**
+ * Sign-in for one package, as its own Auth0 client (ADR 0004), for
+ * {@link requireSignIn} and {@link handleAuth}. Without all its links, it's
+ * `undefined`. Its `signOutUrl` is Auth0's sign-out for the Shell's client,
+ * coming back to the Shell's `/`: where the window on top goes to finish an
+ * abandoned sign-out (ADR 0005). An Isolated App's is its own client's, back
+ * to its own `/`.
+ */
+export function createAuthClient(options: AuthOptions): AuthClient {
+  const { url, auth0, client, signOutRecord } = options;
+  const record =
+    options.record ??
+    (signOutRecord ? dynamoSignOutRecord(signOutRecord) : undefined);
+  return url && auth0 && client && record
+    ? createClient({ ...options, url, auth0, client, record })
+    : undefined;
+}
+
+/**
+ * A package's links, which it reads itself with `"X" in Resource ? … :
+ * undefined` (an absent link is `undefined`), and the unit tests' stand-ins.
+ */
+export type AuthLinks = Pick<
+  AuthOptions,
+  "auth0" | "client" | "signOutRecord" | "customFetch" | "record"
+>;
+
+type Env = Record<string, string | undefined>;
+
+/**
+ * An App's sign-in options. Its own URL is `APP_URL`; it may return to the
+ * Shell's origin, which frames it, and finishes a sign-out back to the
+ * Shell's `/`, both from `SHELL_URL`. Given `isolated` (the App runs in
+ * Isolation: `isolated()` from `@poc/frame/isolation.server`), it's an
+ * Isolated App: it returns only to its own origin, and signs out itself
+ * (ADR 0006).
+ */
+export function appAuthOptions(
+  name: string,
+  { isolated, ...links }: AuthLinks & { isolated: boolean },
+  env: Env = process.env,
+): AuthOptions {
+  const url = env.APP_URL;
+  if (isolated) {
+    return { ...links, name, url, role: { kind: "isolated-app" } };
+  }
+  const shellUrl = env.SHELL_URL;
+  return {
+    ...links,
+    name,
+    url,
+    role: { kind: "app", shellUrl },
+    returnToOrigins: shellUrl ? [shellUrl] : [],
+  };
+}
+
+/**
+ * The Shell's sign-in options. Its own URL is `SHELL_URL`; it may return to
+ * each App's origin in `appUrls`, for a Bridged Shell's own sign-in on an
+ * Own URL.
+ */
+export function shellAuthOptions(
+  { appUrls, ...links }: AuthLinks & { appUrls: string[] },
+  env: Env = process.env,
+): AuthOptions {
+  return {
+    ...links,
+    name: "shell",
+    url: env.SHELL_URL,
+    role: { kind: "shell" },
+    returnToOrigins: appUrls,
+  };
+}

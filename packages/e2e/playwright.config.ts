@@ -3,9 +3,13 @@ import { defineConfig, devices } from "@playwright/test";
 import {
   certificateFile,
   clients,
+  isolatedAccessPort,
+  isolatedAccessReadyUrl,
+  isolatedAccessUrl,
   isolatedWorkerPort,
   isolatedWorkerReadyUrl,
   isolatedWorkerUrl,
+  managementClient,
   type Package,
   ports,
   readyUrls,
@@ -14,7 +18,7 @@ import {
   urls,
 } from "./stub/config.ts";
 
-export { isolatedWorkerUrl, urls };
+export { isolatedAccessUrl, isolatedWorkerUrl, urls };
 
 /** Stands in for an `sst.Linkable`'s link: `Resource.<Name>` reads this. */
 function link(properties: object) {
@@ -51,6 +55,18 @@ function authLinks(name: Package) {
   };
 }
 
+/**
+ * Access's link to the Management API, `AccessManagement`, at the stub's fake
+ * one.
+ */
+const managementLinks = {
+  SST_RESOURCE_AccessManagement: link({
+    domain: stubHost,
+    ...managementClient,
+  }),
+};
+
+/** The React Router Apps. Access is a Next.js App, with its own command. */
 const apps = ["home", "worker", "account"] as const;
 
 /** Starts a package's dev server on its port for the suite. */
@@ -63,7 +79,10 @@ function server(
   }: { port?: number; url?: string } = {},
 ) {
   return {
-    command: `npx react-router dev --port ${port} --strictPort`,
+    command:
+      name === "access"
+        ? `npx next dev --port ${port}`
+        : `npx react-router dev --port ${port} --strictPort`,
     cwd: `../${name}`,
     url,
     // Only ever the suite's own servers, left up by an earlier run.
@@ -74,9 +93,10 @@ function server(
 }
 
 /**
- * Starts the four dev servers on the suite's own ports, wired as `sst dev`
- * would wire them, a fifth for the Worker in Isolation, and the stub sign-in
- * provider standing in for Auth0, with no AWS involved. `npm run e2e` makes
+ * Starts the five dev servers on the suite's own ports, wired as `sst dev`
+ * would wire them, a sixth and a seventh for the Worker and Access in
+ * Isolation, and the stub sign-in provider standing in for Auth0, with no
+ * AWS involved. `npm run e2e` makes
  * the stub's certificate first.
  */
 export default defineConfig({
@@ -91,6 +111,13 @@ export default defineConfig({
       name: "chromium",
       testIgnore: /\.webkit\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
+    },
+    // Firefox's rules on cookies after a cross-site redirect into a frame,
+    // which Chromium doesn't share: sign-in only.
+    {
+      name: "firefox",
+      testMatch: /\/(app-sign-in|sign-in-fallback)\.spec\.ts$/,
+      use: { ...devices["Desktop Firefox"] },
     },
     // Safari's rules on framed cookies, which Chromium doesn't share.
     {
@@ -111,6 +138,7 @@ export default defineConfig({
       SST_RESOURCE_Home: resource(urls.home),
       SST_RESOURCE_Worker: resource(urls.worker),
       SST_RESOURCE_Account: resource(urls.account),
+      SST_RESOURCE_Access: resource(urls.access),
       ...authLinks("shell"),
     }),
     ...apps.map((app) =>
@@ -120,6 +148,15 @@ export default defineConfig({
         ...authLinks(app),
       }),
     ),
+    // Access gets its own `distDir`, since a `next dev` locks the one it
+    // uses, and `sst dev`'s may be running in the same package.
+    server("access", {
+      SHELL_URL: urls.shell,
+      APP_URL: urls.access,
+      NEXT_DIST_DIR: ".next-e2e",
+      ...authLinks("access"),
+      ...managementLinks,
+    }),
     // As `dev:isolated` runs it. `SHELL_URL` is set, as `sst shell` may set
     // it too, to show that Isolation wins.
     server(
@@ -131,6 +168,20 @@ export default defineConfig({
         ...authLinks("worker"),
       },
       { port: isolatedWorkerPort, url: isolatedWorkerReadyUrl },
+    ),
+    // As Access's `dev:isolated` runs it, likewise, with a `distDir` of its
+    // own beside the suite's other Access.
+    server(
+      "access",
+      {
+        POC_ISOLATED: "1",
+        SHELL_URL: urls.shell,
+        APP_URL: isolatedAccessUrl,
+        NEXT_DIST_DIR: ".next-e2e-isolated",
+        ...authLinks("access"),
+        ...managementLinks,
+      },
+      { port: isolatedAccessPort, url: isolatedAccessReadyUrl },
     ),
   ],
 });

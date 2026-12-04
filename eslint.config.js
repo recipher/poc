@@ -11,6 +11,10 @@ export default defineConfig([
     "**/node_modules",
     "**/build",
     "**/.react-router",
+    "**/.next",
+    "**/.next-*",
+    "**/.open-next",
+    "**/next-env.d.ts",
     "**/.sst",
     "**/sst-env.d.ts",
     ".agents",
@@ -57,6 +61,25 @@ export default defineConfig([
             "shouldRevalidate",
             "middleware",
             "clientMiddleware",
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The Shell–App contract's framework-neutral core (ADR 0009): only the
+    // adapters beside it may know a router.
+    files: ["packages/*/src/core/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["react-router", "react-router/*", "next", "next/*"],
+              message:
+                "The core is framework-neutral (ADR 0009): put this in an adapter.",
+            },
           ],
         },
       ],

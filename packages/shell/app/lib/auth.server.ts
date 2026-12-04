@@ -1,4 +1,4 @@
-import { shellAuth } from "@poc/auth/server";
+import { shellAuth } from "@poc/auth/react-router.server";
 import { Resource } from "sst";
 
 import { appUrls } from "./apps.server";

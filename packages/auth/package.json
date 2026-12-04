@@ -17,8 +17,17 @@
     "@poc/frame": "*"
   },
   "peerDependencies": {
+    "next": "^16.5.0",
     "react": "^19.3.1",
     "react-router": "^8.5.3"
+  },
+  "peerDependenciesMeta": {
+    "next": {
+      "optional": true
+    },
+    "react-router": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",
@@ -28,10 +37,12 @@
     "@types/react-dom": "^19.3.0",
     "jose": "^6.2.19",
     "jsdom": "^31.0.1",
+    "next": "^16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.3",
     "typescript": "~6.0.3",
+    "vite": "^8.4.1",
     "vitest": "^5.1.2"
   }
 }

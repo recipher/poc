@@ -1,0 +1,1466 @@
+import { StatelessStateStore } from "@auth0/auth0-server-js";
+import { describe, expect, it, vi } from "vitest";
+
+import {
+  appAuthOptions,
+  type AuthOptions,
+  createAuthClient,
+  handleAuth,
+  requireSignIn,
+  shellAuthOptions,
+} from "./auth";
+import { type CookieJar, cookieHandler } from "./cookies";
+import { type FakeUser, fakeAuth0 } from "./fake-auth0";
+import type { SignOutRecord } from "./sign-out-record";
+
+const shellUrl = "https://shell.example";
+
+const configured: AuthOptions = {
+  name: "shell",
+  role: { kind: "shell" },
+  url: shellUrl,
+  returnToOrigins: ["https://worker.example"],
+  auth0: { domain: "auth.example", shellClientId: "shell-client" },
+  client: {
+    clientId: "shell-client",
+    clientSecret: "shell-secret",
+    cookieSecret: "a-cookie-secret-that-is-long-enough-to-use",
+  },
+  signOutRecord: { name: "sign-out-record" },
+  record: inMemoryRecord(),
+};
+
+/** A sign-out record in memory, standing in for the DynamoDB table. */
+function inMemoryRecord(): SignOutRecord & { ended: Set<string> } {
+  const ended = new Set<string>();
+  return {
+    ended,
+    async hasEnded(sid) {
+      return ended.has(sid);
+    },
+    async end(sid) {
+      ended.add(sid);
+    },
+  };
+}
+
+/** One package's sign-in, from its options: its handler and sign-out. */
+function authFor(options: AuthOptions) {
+  const client = createAuthClient(options);
+  return {
+    handler: (request: Request) => handleAuth(client, request),
+    signOutUrl: client?.signOutUrl,
+  };
+}
+
+/**
+ * Requires sign-in for a request, as an adapter would: for the page the
+ * request is for (a data request's URL without its `.data` suffix), with a
+ * reload that says where it reloads. Says whether the request was let
+ * through, with its User, and what was answered: "page" when let through.
+ */
+async function requireSignInFor(options: AuthOptions, request: Request) {
+  const page = new URL(request.url);
+  page.pathname = page.pathname.replace(/\.data$/, "");
+  const result = await requireSignIn(createAuthClient(options), request, {
+    page,
+    reloadDocument: (at) =>
+      new Response(null, {
+        status: 401,
+        headers: { "X-Reload": at.pathname + at.search },
+      }),
+  });
+  return {
+    passed: result.kind !== "respond",
+    user: result.kind === "signed-in" ? result.user : undefined,
+    response:
+      result.kind === "respond" ? result.response : new Response("page"),
+  };
+}
+
+describe("the sign-in requirement, signed out", () => {
+  const page = `${shellUrl}/worker/jobs?q=plumb`;
+  const signIn = `/auth/login?returnTo=${encodeURIComponent(page)}`;
+
+  it("sends a top-level page load to sign in, coming back to the page", async () => {
+    const { passed, response } = await requireSignInFor(
+      configured,
+      new Request(page, { headers: { "Sec-Fetch-Dest": "document" } }),
+    );
+
+    expect(passed).toBe(false);
+    // A page, not a 302, so the browser can add the fragment, which the
+    // server never sees.
+    expect(response.headers.get("Content-Type")).toMatch(/^text\/html/);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const html = await response.text();
+    expect(html).toContain("location.hash");
+    expect(html).toContain(`url=${signIn.replaceAll("&", "&amp;")}`);
+  });
+
+  it("sends a framed page load to sign in silently, coming back to the page", async () => {
+    const { passed, response } = await requireSignInFor(
+      configured,
+      new Request(page, { headers: { "Sec-Fetch-Dest": "iframe" } }),
+    );
+
+    expect(passed).toBe(false);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe(`${signIn}&prompt=none`);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  // Reloaded, the page then signs in as a page load does: at the top level,
+  // or silently in a frame, where Auth0's own page can't be shown.
+  it("reloads the document at the page for a data request or a form", async () => {
+    const data = `${shellUrl}/worker/jobs.data?q=plumb`;
+    for (const [url, init] of [
+      [data, { headers: { "Sec-Fetch-Dest": "empty" } }],
+      [data, { method: "POST", headers: { "Sec-Fetch-Dest": "empty" } }],
+      [page, { method: "POST", headers: { "Sec-Fetch-Dest": "document" } }],
+    ] as const) {
+      const { passed, response } = await requireSignInFor(
+        configured,
+        new Request(url, init),
+      );
+
+      expect(passed).toBe(false);
+      expect(response.status).toBe(401);
+      expect(response.headers.get("X-Reload")).toBe("/worker/jobs?q=plumb");
+    }
+  });
+
+  it("lets /auth/* through, with no User", async () => {
+    const { passed, user } = await requireSignInFor(
+      configured,
+      new Request(`${shellUrl}/auth/callback?code=x`, {
+        headers: { "Sec-Fetch-Dest": "document" },
+      }),
+    );
+
+    expect(passed).toBe(true);
+    expect(user).toBeUndefined();
+  });
+});
+
+const alice = { sub: "auth0|alice", name: "Alice", email: "alice@example.com" };
+
+/** Name → value, from a response's `Set-Cookie` headers. */
+function setCookies(response: Response) {
+  return new Map(
+    response.headers.getSetCookie().map((header) => {
+      const [pair] = header.split(";");
+      const at = pair.indexOf("=");
+      return [pair.slice(0, at), { header, value: pair.slice(at + 1) }];
+    }),
+  );
+}
+
+/**
+ * Only the cookies a browser like Firefox sends on a cross-site redirect into
+ * a frame, such as Auth0's in dev back to a framed callback: `SameSite=None`.
+ */
+function crossSite(cookies: Map<string, { header: string; value: string }>) {
+  return new Map(
+    [...cookies].filter(([, { header }]) => /SameSite=None/.test(header)),
+  );
+}
+
+function cookieHeader(cookies: Map<string, { value: string }>) {
+  return [...cookies].map(([name, { value }]) => `${name}=${value}`).join("; ");
+}
+
+/**
+ * A package's Session cookie for Alice with no `sid` (the Shell's unless
+ * told otherwise), which Auth0 never issues (the callback refuses one) but a
+ * cookie could still hold.
+ */
+async function sessionWithoutSid({
+  name,
+  client,
+}: Pick<AuthOptions, "name" | "client"> = configured) {
+  const jar: CookieJar = { cookies: {}, setCookies: [] };
+  const store = new StatelessStateStore<CookieJar>(
+    {
+      secret: client!.cookieSecret,
+      rolling: false,
+      absoluteDuration: 3600,
+    },
+    cookieHandler,
+  );
+  await store.set(
+    `poc_${name}_session`,
+    {
+      user: alice,
+      idToken: undefined,
+      refreshToken: undefined,
+      tokenSets: [],
+      internal: { sid: "", createdAt: Math.floor(Date.now() / 1000) },
+    },
+    false,
+    jar,
+  );
+  return jar.setCookies.map((header) => header.split(";")[0]).join("; ");
+}
+
+async function setUp(options: Partial<AuthOptions> = {}, { padding = 0 } = {}) {
+  const auth0 = await fakeAuth0("auth.example", { padding });
+  const settings = {
+    ...configured,
+    customFetch: auth0.customFetch,
+    ...options,
+  };
+  const url = settings.url!;
+  const auth = authFor(settings);
+
+  /** `GET /auth/login`, coming back to `returnTo`, silently if asked. */
+  async function startSignIn(returnTo: string, { silent = false } = {}) {
+    const prompt = silent ? "&prompt=none" : "";
+    return auth.handler(
+      new Request(
+        `${url}/auth/login?returnTo=${encodeURIComponent(returnTo)}${prompt}`,
+      ),
+    );
+  }
+
+  /** Signs in through Auth0 as `user`, returning the callback's response. */
+  async function signIn(
+    returnTo: string,
+    user = alice,
+    sid: string | null = "sid-1",
+    { silent = false } = {},
+  ) {
+    const login = await startSignIn(returnTo, { silent });
+    const callback = auth0.authorize(login.headers.get("Location")!, user, sid);
+    return auth.handler(
+      new Request(callback, {
+        headers: { Cookie: cookieHeader(setCookies(login)) },
+      }),
+    );
+  }
+
+  return { auth, auth0, settings, startSignIn, signIn };
+}
+
+describe("signing in", () => {
+  it("starts at Auth0, as this package's client, for the User's name and email only", async () => {
+    const { startSignIn } = await setUp();
+
+    const response = await startSignIn(`${shellUrl}/worker`);
+
+    expect(response.status).toBe(302);
+    const authorize = new URL(response.headers.get("Location")!);
+    expect(authorize.origin).toBe("https://auth.example");
+    expect(authorize.searchParams.get("client_id")).toBe("shell-client");
+    expect(authorize.searchParams.get("scope")).toBe("openid profile email");
+    expect(authorize.searchParams.get("redirect_uri")).toBe(
+      `${shellUrl}/auth/callback`,
+    );
+  });
+
+  it("signs in silently at Auth0 when asked to, and interactively otherwise", async () => {
+    const { auth, startSignIn } = await setUp();
+
+    const silent = await auth.handler(
+      new Request(`${shellUrl}/auth/login?returnTo=%2Fworker&prompt=none`),
+    );
+    const interactive = await startSignIn(`${shellUrl}/worker`);
+
+    const prompt = (response: Response) =>
+      new URL(response.headers.get("Location")!).searchParams.get("prompt");
+    expect(prompt(silent)).toBe("none");
+    expect(prompt(interactive)).toBeNull();
+  });
+
+  it("comes back to the page it was asked for, signed in", async () => {
+    const { signIn } = await setUp();
+    const page = `${shellUrl}/worker/jobs?q=plumb#notes`;
+
+    const callback = await signIn(page);
+
+    expect(callback.status).toBe(302);
+    expect(callback.headers.get("Location")).toBe(page);
+
+    const { passed, user } = await requireSignInFor(
+      configured,
+      new Request(page, {
+        headers: {
+          "Sec-Fetch-Dest": "document",
+          Cookie: cookieHeader(setCookies(callback)),
+        },
+      }),
+    );
+    expect(passed).toBe(true);
+    expect(user).toEqual({
+      id: alice.sub,
+      name: alice.name,
+      email: alice.email,
+      roles: [],
+    });
+  });
+
+  /** The User the package reads back from the Session a sign-in sets. */
+  async function userAfterSigningIn(user: FakeUser) {
+    const { signIn } = await setUp();
+    const callback = await signIn(`${shellUrl}/`, user);
+    const { user: signedIn } = await requireSignInFor(
+      configured,
+      new Request(`${shellUrl}/`, {
+        headers: {
+          "Sec-Fetch-Dest": "document",
+          Cookie: cookieHeader(setCookies(callback)),
+        },
+      }),
+    );
+    return signedIn;
+  }
+
+  it("knows the User's roles from the ID token's roles claim", async () => {
+    const user = await userAfterSigningIn({
+      ...alice,
+      roles: ["administrator"],
+    });
+
+    expect(user?.roles).toEqual(["administrator"]);
+  });
+
+  it("gives the User no roles when the ID token has no roles claim", async () => {
+    const user = await userAfterSigningIn(alice);
+
+    expect(user?.roles).toEqual([]);
+  });
+
+  it("comes back to its own origin or an allowed one, and otherwise to /", async () => {
+    const { signIn } = await setUp();
+
+    for (const [returnTo, expected] of [
+      ["/worker?x=1", `${shellUrl}/worker?x=1`],
+      ["https://worker.example/jobs#top", "https://worker.example/jobs#top"],
+      ["https://evil.example/jobs", `${shellUrl}/`],
+      ["//evil.example/jobs", `${shellUrl}/`],
+      ["javascript:alert(1)", `${shellUrl}/`],
+      ["", `${shellUrl}/`],
+    ]) {
+      const callback = await signIn(returnTo);
+      expect(callback.headers.get("Location"), returnTo).toBe(expected);
+    }
+  });
+
+  it("names its cookies after the package, and keeps the Session for an hour", async () => {
+    const { startSignIn, signIn } = await setUp();
+
+    const started = setCookies(await startSignIn("/"));
+    expect([...started.keys()]).toEqual([
+      "poc_shell_tx",
+      "poc_shell_tx_framed",
+    ]);
+    // The framed callback's copy, for a browser that withholds the original
+    // on a cross-site redirect into a frame.
+    expect(started.get("poc_shell_tx")?.header).toMatch(/SameSite=Lax/);
+    expect(started.get("poc_shell_tx_framed")?.header).toMatch(
+      /Secure; SameSite=None/,
+    );
+    expect(started.get("poc_shell_tx_framed")?.value).toBe(
+      started.get("poc_shell_tx")?.value,
+    );
+
+    const session = [...setCookies(await signIn("/"))].filter(([name]) =>
+      name.startsWith("poc_shell_session"),
+    );
+    expect(session).not.toHaveLength(0);
+    for (const [, { header }] of session) {
+      expect(header).toMatch(/Max-Age=3600(;|$)/);
+      expect(header).toMatch(/HttpOnly/);
+      expect(header).toMatch(/Secure/);
+    }
+  });
+
+  it("keeps only the User and the sid in the Session, however bulky Auth0's tokens", async () => {
+    // Auth0's tokens took a qa Session to four cookies, past what the CDN
+    // in front of each package lets through.
+    const { signIn } = await setUp({}, { padding: 4000 });
+
+    const session = [...setCookies(await signIn("/"))].filter(([name]) =>
+      name.startsWith("poc_shell_session"),
+    );
+    expect(session.map(([name]) => name)).toEqual(["poc_shell_session.0"]);
+
+    const store = new StatelessStateStore<CookieJar>(
+      {
+        secret: configured.client!.cookieSecret,
+        rolling: false,
+        absoluteDuration: 3600,
+      },
+      cookieHandler,
+    );
+    const state = await store.get("poc_shell_session", {
+      cookies: Object.fromEntries(
+        session.map(([name, { value }]) => [name, value]),
+      ),
+      setCookies: [],
+    });
+    expect(state).toEqual({
+      user: { ...alice, sid: "sid-1" },
+      tokenSets: [],
+      internal: { sid: "sid-1", createdAt: expect.any(Number) },
+      exp: expect.any(Number),
+    });
+  });
+
+  it("makes the Session cookie Secure only on https", async () => {
+    const { signIn } = await setUp({ url: "http://localhost:5173" });
+
+    const callback = await signIn("/");
+
+    const session = [...setCookies(callback)].filter(([name]) =>
+      name.startsWith("poc_shell_session"),
+    );
+    expect(session).not.toHaveLength(0);
+    for (const [, { header }] of session) {
+      expect(header).not.toMatch(/Secure/);
+    }
+  });
+
+  it("never slides the Session: an hour after signing in, it's over", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const { signIn } = await setUp();
+      const callback = await signIn("/");
+      const cookie = cookieHeader(setCookies(callback));
+
+      async function load() {
+        const { passed } = await requireSignInFor(
+          configured,
+          new Request(`${shellUrl}/worker`, {
+            headers: { "Sec-Fetch-Dest": "document", Cookie: cookie },
+          }),
+        );
+        return passed;
+      }
+
+      vi.advanceTimersByTime(59 * 60 * 1000);
+      expect(await load()).toBe(true);
+      vi.advanceTimersByTime(2 * 60 * 1000);
+      expect(await load()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // The middleware would clear it and sign in again, round and round.
+  it("refuses a Session without a sid, setting no cookie", async () => {
+    const { signIn } = await setUp();
+
+    const callback = await signIn("/", alice, null);
+
+    expect(callback.status).toBe(500);
+    expect(await callback.text()).toMatch(/couldn't sign you in/i);
+    expect(setCookies(callback).has("poc_shell_session.0")).toBe(false);
+  });
+
+  it("shows an error page when Auth0 won't sign in", async () => {
+    const { auth, startSignIn } = await setUp();
+    const login = await startSignIn("/");
+
+    const response = await auth.handler(
+      new Request(`${shellUrl}/auth/callback?code=not-a-code`, {
+        headers: { Cookie: cookieHeader(setCookies(login)) },
+      }),
+    );
+
+    expect(response.status).toBe(500);
+    expect(response.headers.get("Content-Type")).toMatch(/^text\/html/);
+    expect(await response.text()).toMatch(/couldn't sign you in/i);
+    expect(setCookies(response).has("poc_shell_session.0")).toBe(false);
+  });
+});
+
+const workerUrl = "https://worker.example";
+
+/** An App's options: the Worker, framed by the Shell. */
+const worker: Partial<AuthOptions> = {
+  name: "worker",
+  role: { kind: "app", shellUrl },
+  url: workerUrl,
+  returnToOrigins: [shellUrl],
+  client: {
+    clientId: "worker-client",
+    clientSecret: "worker-secret",
+    cookieSecret: "another-cookie-secret-that-is-long-enough",
+  },
+};
+
+/**
+ * Runs a page's inline scripts the way a browser would, in a window that's
+ * framed (by default) or the top window. Returns what they did.
+ */
+function runPage(html: string, { framed = true, hash = "" } = {}) {
+  const posted: { message: unknown; targetOrigin: string }[] = [];
+  const navigated: string[] = [];
+  const listeners: ((event: Partial<MessageEvent>) => void)[] = [];
+  const window: Record<string, unknown> = {
+    location: { hash, replace: (url: string) => navigated.push(url) },
+    addEventListener: (type: string, listener: (typeof listeners)[number]) => {
+      if (type === "message") listeners.push(listener);
+    },
+  };
+  window.parent = framed
+    ? {
+        postMessage: (message: unknown, targetOrigin: string) =>
+          posted.push({ message, targetOrigin }),
+      }
+    : window;
+  for (const [, script] of html.matchAll(/<script>(.*?)<\/script>/gs)) {
+    new Function("window", script)(window);
+  }
+  /** A message to the page, from its parent unless `source` says otherwise. */
+  function receive(event: Partial<MessageEvent>) {
+    for (const listener of listeners) {
+      listener({ source: window.parent as MessageEventSource, ...event });
+    }
+  }
+  return { posted, navigated, receive };
+}
+
+describe("a silent sign-in Auth0 refuses", () => {
+  const page = `${workerUrl}/jobs/42?x=1`;
+
+  async function setUpWorker(options: Partial<AuthOptions> = {}) {
+    const { auth, auth0 } = await setUp({ ...worker, ...options });
+    const url = options.url ?? workerUrl;
+
+    /**
+     * A framed silent sign-in for `returnTo` that Auth0 answers with `error`,
+     * its callback carrying only `SameSite=None` cookies when `crossSite`.
+     */
+    async function refused(
+      returnTo: string,
+      error: string,
+      cookie = "",
+      { crossSite: fromCrossSite = false } = {},
+    ) {
+      const login = await auth.handler(
+        new Request(
+          `${url}/auth/login?returnTo=${encodeURIComponent(returnTo)}&prompt=none`,
+        ),
+      );
+      const callback = auth0.refuse(login.headers.get("Location")!, error);
+      const started = setCookies(login);
+      return auth.handler(
+        new Request(callback, {
+          headers: {
+            "Sec-Fetch-Dest": "iframe",
+            Cookie: [
+              cookieHeader(fromCrossSite ? crossSite(started) : started),
+              cookie,
+            ]
+              .filter(Boolean)
+              .join("; "),
+          },
+        }),
+      );
+    }
+
+    return { auth, auth0, refused };
+  }
+
+  it("asks the parent to sign the App in, back to where it was going", async () => {
+    const { refused } = await setUpWorker();
+
+    for (const error of [
+      "login_required",
+      "consent_required",
+      "interaction_required",
+    ]) {
+      const response = await refused(page, error);
+
+      expect(response.status, error).toBe(200);
+      expect(response.headers.get("Content-Type")).toMatch(/^text\/html/);
+      expect(response.headers.get("Cache-Control")).toBe("no-store");
+      expect(runPage(await response.text()).posted, error).toEqual([
+        {
+          message: {
+            type: "poc:sign-in-required",
+            client: "app",
+            path: "/jobs/42",
+            search: "?x=1",
+          },
+          targetOrigin: shellUrl,
+        },
+      ]);
+    }
+  });
+
+  it("asks again when the parent says it has started listening", async () => {
+    const { refused } = await setUpWorker();
+    const run = runPage(await (await refused(page, "login_required")).text());
+
+    run.receive({
+      origin: "https://evil.example",
+      data: { type: "poc:report-location" },
+    });
+    run.receive({ origin: shellUrl, data: { type: "other" } });
+    run.receive({
+      origin: shellUrl,
+      source: null,
+      data: { type: "poc:report-location" },
+    });
+    expect(run.posted).toHaveLength(1);
+
+    run.receive({ origin: shellUrl, data: { type: "poc:report-location" } });
+    expect(run.posted).toHaveLength(2);
+    expect(run.posted[1]).toEqual(run.posted[0]);
+  });
+
+  it("asks the parent even when the browser withholds SameSite=Lax cookies from the callback, as Firefox does after a cross-site Auth0", async () => {
+    const { refused } = await setUpWorker();
+
+    const response = await refused(page, "login_required", "", {
+      crossSite: true,
+    });
+
+    expect(response.status).toBe(200);
+    expect(runPage(await response.text()).posted).toHaveLength(1);
+  });
+
+  it("signs in no one, and drops the sign-in it started", async () => {
+    const { refused } = await setUpWorker();
+
+    const cookies = setCookies(await refused(page, "login_required"));
+
+    expect([...cookies.keys()]).toEqual([
+      "poc_worker_tx",
+      "poc_worker_tx_framed",
+    ]);
+    for (const { header } of cookies.values()) {
+      expect(header).toMatch(/Max-Age=0/);
+    }
+  });
+
+  it("asks the Bridge to sign a Bridged Shell in as the Shell", async () => {
+    const { auth, auth0 } = await setUp();
+    const bridgedShell = `${shellUrl}/worker/jobs/42?_shell=bridge`;
+    const login = await auth.handler(
+      new Request(
+        `${shellUrl}/auth/login?returnTo=${encodeURIComponent(bridgedShell)}&prompt=none`,
+      ),
+    );
+    const response = await auth.handler(
+      new Request(
+        auth0.refuse(login.headers.get("Location")!, "login_required"),
+        {
+          headers: { Cookie: cookieHeader(setCookies(login)) },
+        },
+      ),
+    );
+
+    // The Bridge is on an App's origin: any the Shell may return to.
+    expect(runPage(await response.text()).posted).toEqual([
+      {
+        message: {
+          type: "poc:sign-in-required",
+          client: "shell",
+          path: "/worker/jobs/42",
+          search: "?_shell=bridge",
+        },
+        targetOrigin: "https://worker.example",
+      },
+    ]);
+  });
+
+  it("signs in at the top level itself when nothing frames it", async () => {
+    const { refused } = await setUpWorker();
+
+    const response = await refused(page, "login_required");
+
+    const { posted, navigated } = runPage(await response.text(), {
+      framed: false,
+    });
+    expect(posted).toEqual([]);
+    expect(navigated).toEqual([
+      `/auth/login?returnTo=${encodeURIComponent(page)}`,
+    ]);
+  });
+
+  describe("moments after a top-level sign-in", () => {
+    const shellPage = `${shellUrl}/worker/jobs/42?x=1`;
+
+    /**
+     * The App signs in at the top level, as the Shell sends it to. With
+     * `crossSite`, only the cookies a framed callback gets after a cross-site
+     * redirect.
+     */
+    async function signInAtTopLevel(
+      auth0: Awaited<ReturnType<typeof fakeAuth0>>,
+      auth: ReturnType<typeof authFor>,
+      { crossSite: fromCrossSite = false } = {},
+    ) {
+      const login = await auth.handler(
+        new Request(
+          `${workerUrl}/auth/login?returnTo=${encodeURIComponent(shellPage)}`,
+        ),
+      );
+      const callback = await auth.handler(
+        new Request(auth0.authorize(login.headers.get("Location")!, alice), {
+          headers: { Cookie: cookieHeader(setCookies(login)) },
+        }),
+      );
+      // Only what isn't the Session: the frame comes back without it.
+      const cookies = setCookies(callback);
+      for (const name of cookies.keys()) {
+        if (name.startsWith("poc_worker_session")) cookies.delete(name);
+      }
+      return cookieHeader(fromCrossSite ? crossSite(cookies) : cookies);
+    }
+
+    it("offers a Sign in button for that same top-level sign-in, instead of asking again", async () => {
+      const { auth, auth0, refused } = await setUpWorker();
+      const cookie = await signInAtTopLevel(auth0, auth);
+
+      const response = await refused(page, "consent_required", cookie);
+
+      const html = await response.text();
+      expect(runPage(html).posted).toEqual([]);
+      const form = /<form ([^>]*)>(.*?)<\/form>/s.exec(html);
+      expect(form?.[1]).toContain('method="get"');
+      expect(form?.[1]).toContain('action="/auth/login"');
+      expect(form?.[1]).toContain('target="_top"');
+      expect(form?.[2]).toContain(
+        `name="returnTo" value="${shellPage.replaceAll("&", "&amp;")}"`,
+      );
+      expect(form?.[2]).toMatch(/<button[^>]*>Sign in<\/button>/);
+    });
+
+    it("offers the Sign in button even when the browser withholds SameSite=Lax cookies from the callback", async () => {
+      const { auth, auth0, refused } = await setUpWorker();
+      const cookie = await signInAtTopLevel(auth0, auth, { crossSite: true });
+
+      const response = await refused(page, "consent_required", cookie, {
+        crossSite: true,
+      });
+
+      const html = await response.text();
+      expect(runPage(html).posted).toEqual([]);
+      expect(html).toMatch(/<button[^>]*>Sign in<\/button>/);
+    });
+
+    it("asks the parent again once a minute has passed", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const { auth, auth0, refused } = await setUpWorker();
+        const cookie = await signInAtTopLevel(auth0, auth);
+        vi.advanceTimersByTime(61 * 1000);
+
+        const response = await refused(page, "consent_required", cookie);
+
+        expect(runPage(await response.text()).posted).toHaveLength(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  describe("a silent sign-in that works", () => {
+    async function signInSilently(returnTo: string) {
+      const { auth, auth0 } = await setUpWorker();
+      const login = await auth.handler(
+        new Request(
+          `${workerUrl}/auth/login?returnTo=${encodeURIComponent(returnTo)}&prompt=none`,
+        ),
+      );
+      return auth.handler(
+        new Request(auth0.authorize(login.headers.get("Location")!, alice), {
+          headers: {
+            "Sec-Fetch-Dest": "iframe",
+            Cookie: cookieHeader(setCookies(login)),
+          },
+        }),
+      );
+    }
+
+    it("goes on from a page of its own, not a redirect, so a browser that withholds SameSite=Lax cookies after a cross-site redirect still sends the new Session's", async () => {
+      const callback = await signInSilently(page);
+
+      expect(callback.status).toBe(200);
+      expect(callback.headers.get("Location")).toBeNull();
+      expect(callback.headers.get("Content-Type")).toMatch(/^text\/html/);
+      expect(callback.headers.get("Cache-Control")).toBe("no-store");
+      expect(
+        [...setCookies(callback).keys()].some((name) =>
+          name.startsWith("poc_worker_session"),
+        ),
+      ).toBe(true);
+      expect(runPage(await callback.text()).navigated).toEqual([page]);
+    });
+
+    it("keeps the fragment the browser carried to the callback", async () => {
+      const callback = await signInSilently(page);
+
+      expect(
+        runPage(await callback.text(), { hash: "#top" }).navigated,
+      ).toEqual([`${page}#top`]);
+    });
+
+    it("keeps a fragment its returnTo has of its own", async () => {
+      const callback = await signInSilently(`${page}#jobs`);
+
+      expect(
+        runPage(await callback.text(), { hash: "#top" }).navigated,
+      ).toEqual([`${page}#jobs`]);
+    });
+  });
+
+  it("isn't guarded after a silent sign-in that worked", async () => {
+    const { auth, auth0, refused } = await setUpWorker();
+    const login = await auth.handler(
+      new Request(
+        `${workerUrl}/auth/login?returnTo=${encodeURIComponent(page)}&prompt=none`,
+      ),
+    );
+    const callback = await auth.handler(
+      new Request(auth0.authorize(login.headers.get("Location")!, alice), {
+        headers: { Cookie: cookieHeader(setCookies(login)) },
+      }),
+    );
+    const cookies = setCookies(callback);
+    for (const name of cookies.keys()) {
+      if (name.startsWith("poc_worker_session")) cookies.delete(name);
+    }
+
+    const response = await refused(
+      page,
+      "consent_required",
+      cookieHeader(cookies),
+    );
+
+    expect(runPage(await response.text()).posted).toHaveLength(1);
+  });
+
+  it("is an error for an interactive sign-in", async () => {
+    const { auth, auth0 } = await setUpWorker();
+    const login = await auth.handler(
+      new Request(
+        `${workerUrl}/auth/login?returnTo=${encodeURIComponent(page)}`,
+      ),
+    );
+
+    const response = await auth.handler(
+      new Request(
+        auth0.refuse(login.headers.get("Location")!, "login_required"),
+        {
+          headers: { Cookie: cookieHeader(setCookies(login)) },
+        },
+      ),
+    );
+
+    expect(response.status).toBe(500);
+    expect(await response.text()).toMatch(/couldn't sign you in/i);
+  });
+});
+
+describe("an ended Session", () => {
+  it("is cleared and treated as signed out", async () => {
+    const record = inMemoryRecord();
+    const { signIn } = await setUp({ record });
+    const cookie = cookieHeader(setCookies(await signIn("/", alice, "sid-7")));
+    await record.end("sid-7");
+
+    const { passed, response } = await requireSignInFor(
+      { ...configured, record },
+      new Request(`${shellUrl}/worker`, {
+        headers: { "Sec-Fetch-Dest": "iframe", Cookie: cookie },
+      }),
+    );
+
+    expect(passed).toBe(false);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toMatch(/^\/auth\/login\?/);
+    const cleared = setCookies(response).get("poc_shell_session.0");
+    expect(cleared?.header).toMatch(/Max-Age=0/);
+  });
+
+  it("leaves other Sessions signed in", async () => {
+    const record = inMemoryRecord();
+    const { signIn } = await setUp({ record });
+    const cookie = cookieHeader(setCookies(await signIn("/", alice, "sid-7")));
+    await record.end("sid-8");
+
+    const { passed } = await requireSignInFor(
+      { ...configured, record },
+      new Request(`${shellUrl}/worker`, {
+        headers: { "Sec-Fetch-Dest": "document", Cookie: cookie },
+      }),
+    );
+
+    expect(passed).toBe(true);
+  });
+
+  // Without `sid` the record can't say whether the Session was signed out.
+  it("includes a Session without a sid, which is cleared and treated as signed out", async () => {
+    const record = inMemoryRecord();
+    const cookie = await sessionWithoutSid();
+
+    const { passed, response } = await requireSignInFor(
+      { ...configured, record },
+      new Request(`${shellUrl}/worker`, {
+        headers: { "Sec-Fetch-Dest": "iframe", Cookie: cookie },
+      }),
+    );
+
+    expect(passed).toBe(false);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toMatch(/^\/auth\/login\?/);
+    const cleared = setCookies(response).get("poc_shell_session.0");
+    expect(cleared?.header).toMatch(/Max-Age=0/);
+  });
+
+  it("fails closed when the record can't be read", async () => {
+    const { signIn } = await setUp();
+    const cookie = cookieHeader(setCookies(await signIn("/")));
+    const failing: SignOutRecord = {
+      hasEnded: () => Promise.reject(new Error("table unreachable")),
+      end: () => Promise.reject(new Error("table unreachable")),
+    };
+
+    const { passed, response } = await requireSignInFor(
+      { ...configured, record: failing },
+      new Request(`${shellUrl}/worker`, {
+        headers: { "Sec-Fetch-Dest": "document", Cookie: cookie },
+      }),
+    );
+
+    expect(passed).toBe(false);
+    expect(response.status).toBeGreaterThanOrEqual(500);
+  });
+});
+
+describe("signing in to an ended Session (an abandoned sign-out)", () => {
+  const page = `${shellUrl}/worker/jobs/42?x=1`;
+
+  /** Auth0's sign-out for the Shell's client, back to the Shell's `/`. */
+  const shellSignOut = `https://auth.example/oidc/logout?${new URLSearchParams({
+    client_id: "shell-client",
+    post_logout_redirect_uri: `${shellUrl}/`,
+  })}`;
+
+  /** An App, which finishes a sign-out as the Shell's client. */
+  const app = worker;
+
+  /** A record where `sid-7`, and only it, was signed out. */
+  function endedRecord() {
+    const record = inMemoryRecord();
+    record.ended.add("sid-7");
+    return record;
+  }
+
+  function sessionCookies(response: Response) {
+    return [...setCookies(response).keys()].filter((name) =>
+      name.includes("_session"),
+    );
+  }
+
+  it("finishes the sign-out at Auth0 at the top level, setting no cookie", async () => {
+    const { signIn } = await setUp({ ...app, record: endedRecord() });
+
+    const callback = await signIn(`${workerUrl}/jobs`, alice, "sid-7");
+
+    expect(callback.status).toBe(302);
+    expect(callback.headers.get("Location")).toBe(shellSignOut);
+    expect(callback.headers.get("Cache-Control")).toBe("no-store");
+    expect(sessionCookies(callback)).toEqual([]);
+    expect(setCookies(callback).has("poc_worker_top_sign_in")).toBe(false);
+  });
+
+  it("finishes the Shell's own sign-out at Auth0 too", async () => {
+    const { signIn } = await setUp({ record: endedRecord() });
+
+    const callback = await signIn("/worker", alice, "sid-7");
+
+    expect(callback.status).toBe(302);
+    expect(callback.headers.get("Location")).toBe(shellSignOut);
+    expect(sessionCookies(callback)).toEqual([]);
+  });
+
+  it("asks the parent to finish the sign-out when signing in silently, setting no cookie", async () => {
+    const { signIn } = await setUp({ ...app, record: endedRecord() });
+
+    const callback = await signIn(page, alice, "sid-7", { silent: true });
+
+    expect(callback.status).toBe(200);
+    expect(callback.headers.get("Content-Type")).toMatch(/^text\/html/);
+    expect(callback.headers.get("Cache-Control")).toBe("no-store");
+    expect(sessionCookies(callback)).toEqual([]);
+    expect(runPage(await callback.text()).posted).toEqual([
+      { message: { type: "poc:sign-out-required" }, targetOrigin: shellUrl },
+    ]);
+  });
+
+  it("asks again when the parent says it has started listening", async () => {
+    const { signIn } = await setUp({ ...app, record: endedRecord() });
+    const callback = await signIn(page, alice, "sid-7", { silent: true });
+    const run = runPage(await callback.text());
+
+    run.receive({
+      origin: "https://evil.example",
+      data: { type: "poc:report-location" },
+    });
+    run.receive({
+      origin: shellUrl,
+      source: null,
+      data: { type: "poc:report-location" },
+    });
+    expect(run.posted).toHaveLength(1);
+
+    run.receive({ origin: shellUrl, data: { type: "poc:report-location" } });
+    expect(run.posted).toHaveLength(2);
+    expect(run.posted[1]).toEqual(run.posted[0]);
+  });
+
+  it("asks a Bridged Shell's Bridge, on an App's origin, when the Shell signs in silently", async () => {
+    const { signIn } = await setUp({ record: endedRecord() });
+
+    const callback = await signIn(
+      `${shellUrl}/worker?_shell=bridge`,
+      alice,
+      "sid-7",
+      { silent: true },
+    );
+
+    expect(runPage(await callback.text()).posted).toEqual([
+      {
+        message: { type: "poc:sign-out-required" },
+        targetOrigin: "https://worker.example",
+      },
+    ]);
+  });
+
+  it("finishes the sign-out itself when nothing frames it", async () => {
+    const { signIn } = await setUp({ ...app, record: endedRecord() });
+    const callback = await signIn(page, alice, "sid-7", { silent: true });
+
+    const { posted, navigated } = runPage(await callback.text(), {
+      framed: false,
+    });
+
+    expect(posted).toEqual([]);
+    expect(navigated).toEqual([shellSignOut]);
+  });
+
+  it("signs in as usual when the Session hasn't ended", async () => {
+    const { signIn } = await setUp({ ...app, record: endedRecord() });
+
+    const callback = await signIn(page, alice, "sid-8", { silent: true });
+
+    expect(callback.status).toBe(200);
+    expect(runPage(await callback.text()).navigated).toEqual([page]);
+    expect(sessionCookies(callback)).not.toEqual([]);
+  });
+
+  it("tells the Shell and an App's Bridge where to finish it", () => {
+    expect(authFor(configured).signOutUrl).toBe(shellSignOut);
+    expect(authFor({ ...configured, ...app }).signOutUrl).toBe(shellSignOut);
+    expect(
+      authFor({ ...configured, auth0: undefined }).signOutUrl,
+    ).toBeUndefined();
+  });
+
+  it("fails closed when the record can't be read", async () => {
+    const { signIn } = await setUp({
+      ...app,
+      record: {
+        hasEnded: () => Promise.reject(new Error("table unreachable")),
+        end: () => Promise.reject(new Error("table unreachable")),
+      },
+    });
+
+    const callback = await signIn(page);
+
+    expect(callback.status).toBeGreaterThanOrEqual(500);
+    expect(callback.headers.get("Location")).toBeNull();
+    expect(sessionCookies(callback)).toEqual([]);
+  });
+});
+
+describe("signing out", () => {
+  it("records the Session as ended, clears the cookie, and signs out at Auth0", async () => {
+    const record = inMemoryRecord();
+    const { auth, signIn } = await setUp({ record });
+    const cookie = cookieHeader(setCookies(await signIn("/", alice, "sid-7")));
+
+    const response = await auth.handler(
+      new Request(`${shellUrl}/auth/logout`, {
+        method: "POST",
+        headers: { Cookie: cookie },
+      }),
+    );
+
+    expect(record.ended).toEqual(new Set(["sid-7"]));
+    expect(response.status).toBe(302);
+    const logout = new URL(response.headers.get("Location")!);
+    expect(logout.origin + logout.pathname).toBe(
+      "https://auth.example/oidc/logout",
+    );
+    expect(logout.searchParams.get("client_id")).toBe("shell-client");
+    expect(logout.searchParams.get("post_logout_redirect_uri")).toBe(
+      `${shellUrl}/`,
+    );
+    expect(setCookies(response).get("poc_shell_session.0")?.header).toMatch(
+      /Max-Age=0/,
+    );
+  });
+
+  it("doesn't leave for Auth0 until the record is written", async () => {
+    const { auth, signIn } = await setUp({
+      record: {
+        hasEnded: async () => false,
+        end: () => Promise.reject(new Error("table unreachable")),
+      },
+    });
+    const cookie = cookieHeader(setCookies(await signIn("/")));
+
+    const response = await auth.handler(
+      new Request(`${shellUrl}/auth/logout`, {
+        method: "POST",
+        headers: { Cookie: cookie },
+      }),
+    );
+
+    expect(response.status).toBeGreaterThanOrEqual(500);
+    expect(response.headers.get("Location")).toBeNull();
+    expect(setCookies(response).has("poc_shell_session.0")).toBe(false);
+  });
+
+  it("doesn't leave for Auth0 with a Session it can't record, having no sid", async () => {
+    const record = inMemoryRecord();
+    const { auth } = await setUp({ record });
+    const cookie = await sessionWithoutSid();
+
+    const response = await auth.handler(
+      new Request(`${shellUrl}/auth/logout`, {
+        method: "POST",
+        headers: { Cookie: cookie },
+      }),
+    );
+
+    expect(record.ended.size).toBe(0);
+    expect(response.status).toBeGreaterThanOrEqual(500);
+    expect(response.headers.get("Location")).toBeNull();
+    expect(await response.text()).toMatch(/couldn't sign you out/i);
+  });
+
+  it("signs out at Auth0 even without a Session", async () => {
+    const record = inMemoryRecord();
+    const { auth } = await setUp({ record });
+
+    const response = await auth.handler(
+      new Request(`${shellUrl}/auth/logout`, { method: "POST" }),
+    );
+
+    expect(record.ended.size).toBe(0);
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toMatch(
+      /^https:\/\/auth\.example\/oidc\/logout\?/,
+    );
+  });
+
+  it("isn't a plain App's: an App under the Shell has no /auth/logout", async () => {
+    const record = inMemoryRecord();
+    const { auth, signIn } = await setUp({ ...worker, record });
+    const cookie = cookieHeader(setCookies(await signIn("/")));
+
+    const response = await auth.handler(
+      new Request(`${workerUrl}/auth/logout`, {
+        method: "POST",
+        headers: { Cookie: cookie },
+      }),
+    );
+
+    expect(response.status).toBe(404);
+    expect(record.ended.size).toBe(0);
+  });
+});
+
+/** An App in Isolation (ADR 0006): the Worker, with no Shell. */
+const isolatedWorker: Partial<AuthOptions> = {
+  ...worker,
+  role: { kind: "isolated-app" },
+  returnToOrigins: [],
+};
+
+/** Auth0's sign-out for the Worker's own client, back to the Worker's `/`. */
+const isolatedSignOut = `https://auth.example/oidc/logout?${new URLSearchParams(
+  {
+    client_id: "worker-client",
+    post_logout_redirect_uri: `${workerUrl}/`,
+  },
+)}`;
+
+describe("an Isolated App", () => {
+  function logout(auth: ReturnType<typeof authFor>, cookie?: string) {
+    return auth.handler(
+      new Request(`${workerUrl}/auth/logout`, {
+        method: "POST",
+        headers: cookie ? { Cookie: cookie } : {},
+      }),
+    );
+  }
+
+  it("signs in at the top level, even for a framed page load", async () => {
+    const page = `${workerUrl}/jobs?q=plumb`;
+
+    const { passed, response } = await requireSignInFor(
+      { ...configured, ...isolatedWorker },
+      new Request(page, { headers: { "Sec-Fetch-Dest": "iframe" } }),
+    );
+
+    expect(passed).toBe(false);
+    expect(response.headers.get("Content-Type")).toMatch(/^text\/html/);
+    expect(await response.text()).toContain(
+      `url=/auth/login?returnTo=${encodeURIComponent(page)}`,
+    );
+  });
+
+  it("signs in interactively, even when asked to sign in silently", async () => {
+    const { auth } = await setUp(isolatedWorker);
+
+    const login = await auth.handler(
+      new Request(`${workerUrl}/auth/login?returnTo=%2Fjobs&prompt=none`),
+    );
+
+    const authorize = new URL(login.headers.get("Location")!);
+    expect(authorize.searchParams.get("client_id")).toBe("worker-client");
+    expect(authorize.searchParams.get("prompt")).toBeNull();
+  });
+
+  it("comes back only to its own origin, and otherwise to /", async () => {
+    const { signIn } = await setUp(isolatedWorker);
+
+    for (const [returnTo, expected] of [
+      ["/jobs?x=1", `${workerUrl}/jobs?x=1`],
+      [`${workerUrl}/jobs#top`, `${workerUrl}/jobs#top`],
+      [`${shellUrl}/worker`, `${workerUrl}/`],
+      ["https://evil.example/jobs", `${workerUrl}/`],
+    ]) {
+      const callback = await signIn(returnTo);
+      expect(callback.headers.get("Location"), returnTo).toBe(expected);
+    }
+  });
+
+  it("finishes an abandoned sign-out at Auth0 as its own client, setting no cookie", async () => {
+    const record = inMemoryRecord();
+    record.ended.add("sid-7");
+    const { auth, signIn } = await setUp({ ...isolatedWorker, record });
+
+    const callback = await signIn(`${workerUrl}/jobs`, alice, "sid-7");
+
+    expect(auth.signOutUrl).toBe(isolatedSignOut);
+    expect(callback.status).toBe(302);
+    expect(callback.headers.get("Location")).toBe(isolatedSignOut);
+    expect(
+      [...setCookies(callback).keys()].filter((name) =>
+        name.includes("_session"),
+      ),
+    ).toEqual([]);
+  });
+
+  it("signs out itself: records the Session as ended, clears its cookie, and signs out at Auth0 as its own client, back to its `/`", async () => {
+    const record = inMemoryRecord();
+    const { auth, signIn } = await setUp({ ...isolatedWorker, record });
+    const cookie = cookieHeader(setCookies(await signIn("/", alice, "sid-7")));
+
+    const response = await logout(auth, cookie);
+
+    expect(record.ended).toEqual(new Set(["sid-7"]));
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe(isolatedSignOut);
+    expect(setCookies(response).get("poc_worker_session.0")?.header).toMatch(
+      /Max-Age=0/,
+    );
+  });
+
+  it("doesn't leave for Auth0 until the record is written", async () => {
+    const { auth, signIn } = await setUp({
+      ...isolatedWorker,
+      record: {
+        hasEnded: async () => false,
+        end: () => Promise.reject(new Error("table unreachable")),
+      },
+    });
+    const cookie = cookieHeader(setCookies(await signIn("/")));
+
+    const response = await logout(auth, cookie);
+
+    expect(response.status).toBeGreaterThanOrEqual(500);
+    expect(response.headers.get("Location")).toBeNull();
+    expect(setCookies(response).has("poc_worker_session.0")).toBe(false);
+  });
+
+  it("doesn't leave for Auth0 with a Session it can't record, having no sid", async () => {
+    const record = inMemoryRecord();
+    const { auth } = await setUp({ ...isolatedWorker, record });
+
+    const response = await logout(
+      auth,
+      await sessionWithoutSid({ name: "worker", client: worker.client }),
+    );
+
+    expect(record.ended.size).toBe(0);
+    expect(response.status).toBe(500);
+    expect(response.headers.get("Location")).toBeNull();
+  });
+});
+
+describe("a package's sign-in, from its name and links", () => {
+  const record = inMemoryRecord();
+  let auth0: Awaited<ReturnType<typeof fakeAuth0>>;
+
+  async function links(client: AuthOptions["client"]) {
+    auth0 = await fakeAuth0("auth.example");
+    const { customFetch } = auth0;
+    const { auth0: tenant, signOutRecord } = configured;
+    return { auth0: tenant, client, signOutRecord, customFetch, record };
+  }
+
+  /**
+   * Signs in through a package's `/auth/*` handler, coming back to
+   * `returnTo`. Returns the start and the callback.
+   */
+  async function signIn(
+    handler: ReturnType<typeof authFor>["handler"],
+    url: string,
+    returnTo: string,
+  ) {
+    const login = await handler(
+      new Request(`${url}/auth/login?returnTo=${encodeURIComponent(returnTo)}`),
+    );
+    const callback = await handler(
+      new Request(auth0.authorize(login.headers.get("Location")!, alice), {
+        headers: { Cookie: cookieHeader(setCookies(login)) },
+      }),
+    );
+    return { login, callback };
+  }
+
+  it("gives an App its URL from APP_URL, and the Shell's from SHELL_URL", async () => {
+    const auth = authFor(
+      appAuthOptions(
+        "worker",
+        { ...(await links(worker.client)), isolated: false },
+        { APP_URL: workerUrl, SHELL_URL: shellUrl },
+      ),
+    );
+
+    const { login, callback } = await signIn(
+      auth.handler,
+      workerUrl,
+      `${shellUrl}/worker`,
+    );
+
+    expect([...setCookies(login).keys()]).toEqual([
+      "poc_worker_tx",
+      "poc_worker_tx_framed",
+    ]);
+    const authorize = new URL(login.headers.get("Location")!);
+    expect(authorize.searchParams.get("redirect_uri")).toBe(
+      `${workerUrl}/auth/callback`,
+    );
+    // The Shell frames it, so may be where it comes back to.
+    expect(callback.headers.get("Location")).toBe(`${shellUrl}/worker`);
+    expect(
+      new URL(auth.signOutUrl!).searchParams.get("post_logout_redirect_uri"),
+    ).toBe(`${shellUrl}/`);
+    const logout = await auth.handler(
+      new Request(`${workerUrl}/auth/logout`, { method: "POST" }),
+    );
+    expect(logout.status).toBe(404);
+  });
+
+  it("makes an App in Isolation an Isolated App, signing out itself and coming back only to its own origin", async () => {
+    const auth = authFor(
+      appAuthOptions(
+        "worker",
+        { ...(await links(worker.client)), isolated: true },
+        { APP_URL: workerUrl, SHELL_URL: shellUrl },
+      ),
+    );
+
+    const { callback } = await signIn(
+      auth.handler,
+      workerUrl,
+      `${shellUrl}/worker`,
+    );
+
+    expect(callback.headers.get("Location")).toBe(`${workerUrl}/`);
+    expect(auth.signOutUrl).toBe(isolatedSignOut);
+    const logout = await auth.handler(
+      new Request(`${workerUrl}/auth/logout`, { method: "POST" }),
+    );
+    expect(logout.status).toBe(302);
+    expect(logout.headers.get("Location")).toBe(isolatedSignOut);
+  });
+
+  it("gives the Shell its URL from SHELL_URL, and sign-out", async () => {
+    const auth = authFor(
+      shellAuthOptions(
+        { ...(await links(configured.client)), appUrls: [workerUrl] },
+        { SHELL_URL: shellUrl },
+      ),
+    );
+
+    const { login, callback } = await signIn(
+      auth.handler,
+      shellUrl,
+      `${workerUrl}/jobs`,
+    );
+
+    expect([...setCookies(login).keys()]).toEqual([
+      "poc_shell_tx",
+      "poc_shell_tx_framed",
+    ]);
+    const authorize = new URL(login.headers.get("Location")!);
+    expect(authorize.searchParams.get("redirect_uri")).toBe(
+      `${shellUrl}/auth/callback`,
+    );
+    // A Bridged Shell's own sign-in comes back to an Own URL.
+    expect(callback.headers.get("Location")).toBe(`${workerUrl}/jobs`);
+    const logout = await auth.handler(
+      new Request(`${shellUrl}/auth/logout`, { method: "POST" }),
+    );
+    expect(logout.status).toBe(302);
+  });
+});
+
+describe("without the links", () => {
+  const unconfigured = [
+    { ...configured, auth0: undefined },
+    { ...configured, client: undefined },
+    { ...configured, url: undefined },
+    { ...configured, signOutRecord: undefined, record: undefined },
+  ];
+
+  it("refuses every page, saying sign-in isn't configured", async () => {
+    for (const options of unconfigured) {
+      const { passed, response } = await requireSignInFor(
+        options,
+        new Request(`${shellUrl}/worker`, {
+          headers: { "Sec-Fetch-Dest": "document" },
+        }),
+      );
+
+      expect(passed).toBe(false);
+      expect(response.status).toBe(500);
+      expect(await response.text()).toMatch(/sign-in isn't configured/i);
+    }
+  });
+
+  it("refuses sign-in too", async () => {
+    for (const options of unconfigured) {
+      const response = await authFor(options).handler(
+        new Request(`${shellUrl}/auth/login?returnTo=/`),
+      );
+
+      expect(response.status).toBe(500);
+      expect(await response.text()).toMatch(/sign-in isn't configured/i);
+    }
+  });
+});

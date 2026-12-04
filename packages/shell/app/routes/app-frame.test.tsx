@@ -1,10 +1,13 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { userContext } from "@poc/auth/react-router.server";
 import {
   createMemoryRouter,
   NavLink,
+  RouterContextProvider,
   RouterProvider,
   useLoaderData,
 } from "react-router";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AppFrame, { loader } from "./app-frame";
@@ -14,6 +17,7 @@ vi.mock("sst", () => ({
     Home: { url: "https://poc-home.example" },
     Worker: { url: "https://poc-worker.example" },
     Account: { url: "https://poc-account.example" },
+    Access: { url: "https://poc-access.example" },
   },
 }));
 
@@ -25,13 +29,30 @@ const { signOutUrl } = vi.hoisted(() => ({
 
 vi.mock("../lib/auth.server", () => ({ auth: { signOutUrl } }));
 
-function load(path: string, dest = "iframe") {
+/**
+ * The router context the Shell's auth middleware leaves for a signed-in User
+ * with `roles` (an Administrator unless told otherwise).
+ */
+function signedIn(roles: string[] = ["administrator"]) {
+  const context = new RouterContextProvider();
+  context.set(userContext, {
+    id: "auth0|ada",
+    name: "Ada Lovelace",
+    email: "ada@example.com",
+    roles,
+  });
+  return context;
+}
+
+/** The loader for a Shell URL, loaded in a frame unless `dest` says otherwise. */
+function load(path: string, dest = "iframe", roles?: string[]) {
   const url = new URL(path, "https://poc.example");
   const [, app = "", ...rest] = url.pathname.split("/");
   return loader({
     params: { app, "*": rest.join("/") },
     request: new Request(url, { headers: { "Sec-Fetch-Dest": dest } }),
-  } as Parameters<typeof loader>[0]);
+    context: signedIn(roles),
+  } as unknown as Parameters<typeof loader>[0]);
 }
 
 describe("app frame loader", () => {
@@ -59,6 +80,12 @@ describe("app frame loader", () => {
     expect(framed.src).toBe("https://poc-worker.example/jobs?x=1");
   });
 
+  it("frames Access, the Next.js App, at its own URL", () => {
+    expect(load("/access/users?q=a").src).toBe(
+      "https://poc-access.example/users?q=a",
+    );
+  });
+
   it("ignores the marker on a top-level load", () => {
     expect(load("/worker?_shell=bridge", "document").bridged).toBe(false);
   });
@@ -67,6 +94,20 @@ describe("app frame loader", () => {
     expect(() => load("/nope")).toThrow(
       expect.objectContaining({ init: { status: 404 } }),
     );
+  });
+
+  // As if Access didn't exist, with no frame. A Bridged Shell asks the same
+  // loader, so Access's Own URLs answer the same.
+  it("responds 404 for an app the User has no role for", () => {
+    for (const path of [
+      "/access",
+      "/access/users/42",
+      "/access?_shell=bridge",
+    ]) {
+      expect(() => load(path, "iframe", []), path).toThrow(
+        expect.objectContaining({ init: { status: 404 } }),
+      );
+    }
   });
 });
 
@@ -87,7 +128,8 @@ const jobMessage = {
   title: "Job 42",
 };
 
-function renderFrame({ bridged = false } = {}) {
+/** A router showing the Worker's App frame at `/worker`. */
+function frameRouter({ bridged = false } = {}) {
   const loaderData = { ...worker, bridged };
   const element = (
     <AppFrame {...({ loaderData } as Parameters<typeof AppFrame>[0])} />
@@ -95,17 +137,25 @@ function renderFrame({ bridged = false } = {}) {
   const router = createMemoryRouter([{ path: "*", element }], {
     initialEntries: ["/worker"],
   });
-  render(<RouterProvider router={router} />);
+  return { router, element: <RouterProvider router={router} /> };
+}
+
+function renderFrame(options: { bridged?: boolean } = {}) {
+  const { router, element } = frameRouter(options);
+  render(element);
   return { router, frame: screen.getByTitle("Worker") as HTMLIFrameElement };
 }
 
-function postFromApp(frame: HTMLIFrameElement) {
+function postFromApp(
+  frame: HTMLIFrameElement,
+  location: Partial<typeof jobMessage> = {},
+) {
   act(() => {
     window.dispatchEvent(
       new MessageEvent("message", {
         origin: worker.origin,
         source: frame.contentWindow,
-        data: jobMessage,
+        data: { ...jobMessage, ...location },
       }),
     );
   });
@@ -266,6 +316,45 @@ describe("AppFrame", () => {
     expect(window.location.search).toBe("?x=1");
   });
 
+  describe("at a Shell URL with a fragment", () => {
+    beforeEach(() => window.history.replaceState(null, "", "/worker#notes"));
+    afterEach(() => window.history.replaceState(null, "", "/"));
+
+    it("loads the App at it, as part of its first address", () => {
+      const { frame } = renderFrame();
+
+      expect(frame).toHaveAttribute("src", "https://poc-worker.example/#notes");
+    });
+
+    it("loads the App at it once the server-rendered Shell hydrates", () => {
+      // The server never sees the fragment.
+      const container = document.createElement("div");
+      container.innerHTML = renderToString(frameRouter().element);
+      expect(container.querySelector("iframe")).toHaveAttribute(
+        "src",
+        "https://poc-worker.example/",
+      );
+      document.body.append(container);
+
+      render(frameRouter().element, { container, hydrate: true });
+
+      expect(screen.getByTitle("Worker")).toHaveAttribute(
+        "src",
+        "https://poc-worker.example/#notes",
+      );
+      container.remove();
+    });
+
+    it("keeps the frame as it is when the App moves to another fragment", () => {
+      const { frame } = renderFrame();
+      postFromApp(frame, { hash: "#jobs" });
+      postFromApp(frame, { hash: "#jobs" });
+
+      expect(screen.getByTitle("Worker")).toBe(frame);
+      expect(frame).toHaveAttribute("src", "https://poc-worker.example/#notes");
+    });
+  });
+
   it("reloads the app when the shell navigates, even to the same app", async () => {
     const { router, frame } = renderFrame();
     await act(() => router.navigate("/worker"));
@@ -302,7 +391,7 @@ describe("AppFrame while the Shell switches Apps", () => {
           ErrorBoundary: () => <p>Not found</p>,
         },
       ],
-      { initialEntries: [path] },
+      { initialEntries: [path], getContext: () => signedIn() },
     );
     render(<RouterProvider router={router} />);
     await act(async () => {});

@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { apps, findApp } from "./apps";
+import { apps, canSee, findApp } from "./apps";
 
 describe("apps", () => {
   it("lists the Apps in sidebar order", () => {
-    expect(apps.map((app) => app.label)).toEqual(["Home", "Worker", "Account"]);
+    expect(apps.map((app) => app.label)).toEqual([
+      "Home",
+      "Worker",
+      "Account",
+      "Access",
+    ]);
   });
 });
 
@@ -16,5 +21,19 @@ describe("findApp", () => {
   it("finds nothing for an unknown or missing slug", () => {
     expect(findApp("nope")).toBeUndefined();
     expect(findApp(undefined)).toBeUndefined();
+  });
+});
+
+describe("canSee", () => {
+  it("lets an Administrator see Access, and no one else", () => {
+    const access = findApp("access")!;
+
+    expect(canSee(access, ["administrator"])).toBe(true);
+    expect(canSee(access, [])).toBe(false);
+    expect(canSee(access, ["something-else"])).toBe(false);
+  });
+
+  it("lets everyone see an App with no role", () => {
+    expect(canSee(findApp("worker")!, [])).toBe(true);
   });
 });

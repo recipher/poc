@@ -1,15 +1,18 @@
 // Sign-in with Auth0 (ADRs 0004 and 0005): each package's Auth0 client, the
-// tenant's settings, the `qa` custom domain, the sign-out record, and the
-// links that hand them to the packages. Only stages with a Shell URL (`qa` and
-// `sst dev`) get any of it; deployed stages without a domain get nothing, and
-// their packages refuse every page.
+// tenant's settings, the roles and their claim, the `qa` custom domain, the
+// sign-out record, and the links that hand them to the packages. Only stages
+// with a Shell URL (`qa` and `sst dev`) get any of it; deployed stages without
+// a domain get nothing, and their packages refuse every page.
 
 import { hostname, type Package, packageUrl, qaZone, shellUrl } from "./domain";
 import { auth0IdleTimeoutHours, auth0SessionLifetimeHours } from "./lifetimes";
 
-const packages: Package[] = ["shell", "home", "worker", "account"];
+const packages: Package[] = ["shell", "home", "worker", "account", "access"];
 
-/** The link names: `ShellAuth`, `HomeAuth`, `WorkerAuth`, `AccountAuth`. */
+/**
+ * The link names: `ShellAuth`, `HomeAuth`, `WorkerAuth`, `AccountAuth`,
+ * `AccessAuth`.
+ */
 function linkName(name: Package) {
   return `${name[0].toUpperCase()}${name.slice(1)}Auth`;
 }
@@ -53,6 +56,8 @@ function declare() {
     { name: "Username-Password-Authentication", skipEnabledClients: true },
     opts,
   );
+
+  declareRoles(opts);
 
   const clients = Object.fromEntries(
     packages.map((name) => {
@@ -126,7 +131,126 @@ function declare() {
     ttl: "expiresAt",
   });
 
-  return { auth0Link, clients, signOutRecord };
+  const accessManagement = declareAccessManagement(tenantDomain, opts);
+
+  return { auth0Link, clients, signOutRecord, accessManagement };
+}
+
+/**
+ * Access's own machine-to-machine client for Auth0's Management API (ADR
+ * 0008), separate from its sign-in client, which stays an ordinary web client
+ * with no grant. Granted only what Access does with Users: read, invite (create
+ * and a password-change ticket) and block. Its link, `AccessManagement`, goes
+ * to Access alone, with the tenant's canonical domain, since a Management API
+ * token is for the domain it was got through. It isn't enabled on the
+ * database connection: it has no Users of its own.
+ *
+ * On a personal stage this manages the dev tenant's Users, which every
+ * developer shares.
+ */
+function declareAccessManagement(
+  tenantDomain: sst.Secret,
+  opts: { provider: auth0.Provider },
+) {
+  const client = new auth0.Client(
+    "AccessManagementClient",
+    {
+      name: `poc-${$app.stage}-access-management`,
+      appType: "non_interactive",
+      grantTypes: ["client_credentials"],
+      jwtConfiguration: { alg: "RS256" },
+    },
+    opts,
+  );
+
+  // Reading the secret back needs `read:client_keys`.
+  const credentials = new auth0.ClientCredentials(
+    "AccessManagementCredentials",
+    { clientId: client.clientId, authenticationMethod: "client_secret_post" },
+    opts,
+  );
+
+  new auth0.ClientGrant(
+    "AccessManagementGrant",
+    {
+      clientId: client.clientId,
+      audience: tenantDomain.value.apply(
+        (domain) => `https://${domain}/api/v2/`,
+      ),
+      scopes: [
+        "read:users",
+        "create:users",
+        "update:users",
+        "create:user_tickets",
+      ],
+    },
+    opts,
+  );
+
+  return new sst.Linkable("AccessManagement", {
+    properties: {
+      domain: tenantDomain.value,
+      clientId: client.clientId,
+      clientSecret: credentials.clientSecret.apply((secret) => secret!),
+    },
+  });
+}
+
+/**
+ * The ID token claim with the User's roles. Namespaced, since Auth0
+ * restricts a bare `roles`; it needn't resolve. Repeats `@poc/auth`'s
+ * `rolesClaim`, which reads it.
+ */
+const rolesClaim = "https://poc.testglobal.net/roles";
+
+/**
+ * Roles (ADR 0004's note): the `administrator` role, whose Users see Access,
+ * and a post-login Action that adds the names of the User's roles to every
+ * client's ID token. Roles are granted in the dashboard or by a script, not
+ * here.
+ *
+ * Every personal stage shares the dev tenant, where a role's name is unique
+ * and a second `administrator` would fail to create. So only `qa` declares
+ * the role, on a tenant of its own; personal stages look the dev tenant's up
+ * by name, which fails the deploy until it has been made there once (see
+ * CLAUDE.md). The Action is one per stage, named for it, and bound with
+ * `TriggerAction`, which adds it to the post-login trigger: the authoritative
+ * `TriggerActions` would unbind every other stage's. Several stages' Actions
+ * on the dev tenant set the same claim, which is harmless.
+ */
+function declareRoles(opts: { provider: auth0.Provider }) {
+  const administrator = "administrator";
+  if ($app.stage === "qa") {
+    new auth0.Role(
+      "AdministratorRole",
+      { name: administrator, description: "Manages Users in Access" },
+      opts,
+    );
+  } else {
+    auth0.getRoleOutput({ name: administrator }, opts);
+  }
+
+  const action = new auth0.Action(
+    "RolesClaimAction",
+    {
+      name: `poc-${$app.stage}-roles-claim`,
+      runtime: "node22",
+      // Deploys each new version, which a bound Action runs at once.
+      deploy: true,
+      supportedTriggers: { id: "post-login", version: "v3" },
+      code: `exports.onExecutePostLogin = async (event, api) => {
+  api.idToken.setCustomClaim(${JSON.stringify(rolesClaim)}, event.authorization?.roles ?? []);
+};
+`,
+    },
+    opts,
+  );
+
+  new auth0.TriggerAction(
+    "RolesClaimBinding",
+    { trigger: "post-login", actionId: action.id },
+    opts,
+  );
 }
 
 /**
@@ -178,4 +302,12 @@ export function authLinks(name: Package) {
     declared.clients[name].link,
     declared.signOutRecord,
   ];
+}
+
+/**
+ * Access's link to Auth0's Management API, `AccessManagement`, which no other
+ * package gets. Nothing on deployed stages without a domain.
+ */
+export function accessManagementLinks() {
+  return declared ? [declared.accessManagement] : [];
 }

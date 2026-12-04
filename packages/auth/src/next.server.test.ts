@@ -1,0 +1,230 @@
+// @vitest-environment node
+import { proxySteps } from "@poc/frame/next.server";
+import { NextRequest } from "next/server";
+import { describe, expect, it } from "vitest";
+
+import { fakeAuth0, type FakeUser } from "./core/fake-auth0";
+import type { SignOutRecord } from "./core/sign-out-record";
+import { appAuth, type AuthLinks, getUser } from "./next.server";
+
+// How Next plugs in the core, whose behaviour `core/auth.test.ts` covers:
+// the proxy's sign-in step, the User in a request header, and the `/auth/*`
+// route handler.
+
+const accessUrl = "https://access.example";
+const shellUrl = "https://shell.example";
+const env = { APP_URL: accessUrl, SHELL_URL: shellUrl };
+const alice = {
+  sub: "auth0|alice",
+  name: "Alice",
+  email: "alice@example.com",
+  roles: ["administrator"],
+};
+
+const record: SignOutRecord = {
+  hasEnded: async () => false,
+  end: async () => {},
+};
+
+async function setUp() {
+  const auth0 = await fakeAuth0("auth.example");
+  const links: AuthLinks = {
+    auth0: { domain: "auth.example", shellClientId: "shell-client" },
+    client: {
+      clientId: "access-client",
+      clientSecret: "access-secret",
+      cookieSecret: "a-cookie-secret-that-is-long-enough-to-use",
+    },
+    signOutRecord: { name: "sign-out-record" },
+    record,
+    customFetch: auth0.customFetch,
+  };
+  const auth = appAuth("access", { ...links, isolated: false }, env);
+  const proxy = proxySteps(auth.step);
+
+  /** Signs `user` in through the route handler, returning their cookie. */
+  async function signIn(user: FakeUser = alice) {
+    const login = await auth.handler(
+      new NextRequest(`${accessUrl}/auth/login?returnTo=%2F`),
+    );
+    const callback = await auth.handler(
+      new NextRequest(auth0.authorize(login.headers.get("Location")!, user), {
+        headers: { Cookie: cookiesFrom(login) },
+      }),
+    );
+    return cookiesFrom(callback);
+  }
+
+  return { auth, proxy, signIn };
+}
+
+function cookiesFrom(response: Response) {
+  return response.headers
+    .getSetCookie()
+    .map((header) => header.split(";")[0])
+    .join("; ");
+}
+
+function request(path: string, headers: Record<string, string> = {}) {
+  return new NextRequest(`${accessUrl}${path}`, { headers });
+}
+
+/** Whether Next goes on to the route after the proxy. */
+function passedThrough(response: Response) {
+  return response.headers.get("x-middleware-next") === "1";
+}
+
+/** The request headers the route receives after the proxy. */
+function forwardedHeaders(response: Response) {
+  const headers = new Headers();
+  const names = response.headers.get("x-middleware-override-headers");
+  for (const name of names ? names.split(",") : []) {
+    headers.set(name, response.headers.get(`x-middleware-request-${name}`)!);
+  }
+  return headers;
+}
+
+describe("the sign-in step", () => {
+  it("lets a signed-in request through, handing the route the User", async () => {
+    const { proxy, signIn } = await setUp();
+    const cookie = await signIn();
+
+    const response = await proxy(request("/users", { Cookie: cookie }));
+
+    expect(passedThrough(response)).toBe(true);
+    expect(getUser(forwardedHeaders(response))).toEqual({
+      id: alice.sub,
+      name: alice.name,
+      email: alice.email,
+      roles: ["administrator"],
+    });
+  });
+});
+
+describe("the sign-in step, with a forged User header", () => {
+  const forged = encodeURIComponent(
+    JSON.stringify({ id: "auth0|mallory", name: "Mallory", email: "m@x" }),
+  );
+
+  it("hands the route the signed-in User, not the browser's", async () => {
+    const { proxy, signIn } = await setUp();
+    const cookie = await signIn();
+
+    const response = await proxy(
+      request("/users", { Cookie: cookie, "X-Poc-User": forged }),
+    );
+
+    expect(getUser(forwardedHeaders(response))?.id).toBe(alice.sub);
+  });
+
+  it("still sends a signed-out request to sign in", async () => {
+    const { proxy } = await setUp();
+
+    const response = await proxy(
+      request("/users", { "Sec-Fetch-Dest": "document", "X-Poc-User": forged }),
+    );
+
+    expect(passedThrough(response)).toBe(false);
+    expect(await response.text()).toContain("/auth/login?returnTo=");
+  });
+
+  it("hands /auth/* no User", async () => {
+    const { proxy } = await setUp();
+
+    const response = await proxy(
+      request("/auth/callback?code=x", { "X-Poc-User": forged }),
+    );
+
+    expect(passedThrough(response)).toBe(true);
+    expect(getUser(forwardedHeaders(response))).toBeUndefined();
+  });
+});
+
+describe("the sign-in step, signed out", () => {
+  it("sends a framed page load to sign in silently", async () => {
+    const { proxy } = await setUp();
+
+    const response = await proxy(
+      request("/users?q=bob", { "Sec-Fetch-Dest": "iframe" }),
+    );
+
+    const location = new URL(response.headers.get("Location")!, accessUrl);
+    expect(location.pathname).toBe("/auth/login");
+    expect(location.searchParams.get("prompt")).toBe("none");
+    expect(location.searchParams.get("returnTo")).toBe(
+      `${accessUrl}/users?q=bob`,
+    );
+  });
+
+  it("answers a data request 401, for the page to reload", async () => {
+    const { proxy } = await setUp();
+
+    const response = await proxy(
+      request("/api/users", { "Sec-Fetch-Dest": "empty" }),
+    );
+
+    expect(response.status).toBe(401);
+  });
+
+  it("sends a form posted as a document back to its page", async () => {
+    const { proxy } = await setUp();
+
+    const response = await proxy(
+      new NextRequest(`${accessUrl}/users?q=bob`, {
+        method: "POST",
+        headers: { "Sec-Fetch-Dest": "iframe" },
+      }),
+    );
+
+    expect(response.status).toBe(303);
+    expect(response.headers.get("Location")).toBe(`${accessUrl}/users?q=bob`);
+  });
+});
+
+describe("the User header", () => {
+  it("carries a name a header couldn't hold as it is", async () => {
+    const { proxy, signIn } = await setUp();
+    const zoe = { ...alice, name: "Zoë Łukasiewicz 李" };
+    const cookie = await signIn(zoe);
+
+    const response = await proxy(request("/", { Cookie: cookie }));
+
+    expect(getUser(forwardedHeaders(response))?.name).toBe(zoe.name);
+  });
+
+  it("is absent from headers the proxy never saw", () => {
+    expect(getUser(new Headers())).toBeUndefined();
+  });
+});
+
+describe("the /auth/* route handler", () => {
+  it("starts sign-in at Auth0 as the App's own client", async () => {
+    const { auth } = await setUp();
+
+    const response = await auth.handler(
+      new NextRequest(`${accessUrl}/auth/login?returnTo=%2Fusers`),
+    );
+
+    const location = new URL(response.headers.get("Location")!);
+    expect(location.origin).toBe("https://auth.example");
+    expect(location.searchParams.get("client_id")).toBe("access-client");
+  });
+
+  it("has no /auth/logout in Shell mode", async () => {
+    const { auth } = await setUp();
+
+    const response = await auth.handler(
+      new NextRequest(`${accessUrl}/auth/logout`, { method: "POST" }),
+    );
+
+    expect(response.status).toBe(404);
+  });
+
+  it("gives the Bridge the Shell's sign-out, back to the Shell's /", async () => {
+    const { auth } = await setUp();
+
+    expect(
+      new URL(auth.signOutUrl!).searchParams.get("post_logout_redirect_uri"),
+    ).toBe(`${shellUrl}/`);
+  });
+});

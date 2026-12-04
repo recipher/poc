@@ -1,24 +1,31 @@
+"use client";
+
 import type { AppSlug } from "../apps";
-import { readSidebarOpen } from "../sidebar-state";
-import { readTheme, type Theme } from "../theme";
+import type { Isolation } from "../isolation";
+import type { Theme } from "../theme-script";
 import { AppLayout, type User } from "./app-layout";
+
+export { type Isolation, isolationData } from "../isolation";
 
 /**
  * An Isolated App's navigation and header around its page (ADR 0006): its
  * own entry is current on every page and goes to its own `/`, and the other
- * Apps' entries are inert, since they aren't running. Sign out posts to the
+ * Apps' entries are inert, since they aren't running. It leaves out the Apps
+ * the User has no role for, as the Shell does. Sign out posts to the
  * App's own `/auth/logout`, and the theme toggle keeps the App's own choice.
  */
 export function IsolatedLayout({
   slug,
   sidebarOpen,
   user,
+  roles,
   theme,
   children,
 }: {
   slug: AppSlug;
   sidebarOpen: boolean;
   user: User;
+  roles: readonly string[];
   theme?: Theme;
   children: React.ReactNode;
 }) {
@@ -26,6 +33,7 @@ export function IsolatedLayout({
     <AppLayout
       sidebarOpen={sidebarOpen}
       user={user}
+      roles={roles}
       theme={theme}
       current={slug}
       // A plain link, not a NavLink: a NavLink to `/` is current only at `/`.
@@ -36,25 +44,9 @@ export function IsolatedLayout({
   );
 }
 
-/** What an Isolated App's root loader hands {@link ChromeInIsolation}. */
-export type Isolation = { user: User; sidebarOpen: boolean; theme?: Theme };
-
 /**
- * For an Isolated App's root loader: the User, and the sidebar's saved mode
- * and the chosen theme from the request's cookie.
- */
-export function isolationData(request: Request, user: User): Isolation {
-  const cookie = request.headers.get("Cookie");
-  return {
-    user,
-    sidebarOpen: readSidebarOpen(cookie),
-    theme: readTheme(cookie),
-  };
-}
-
-/**
- * An App's page, in an {@link IsolatedLayout} given `isolation` (the root
- * loader's {@link isolationData}, in Isolation), and on its own otherwise:
+ * An App's page, in an {@link IsolatedLayout} given `isolation` (the root's
+ * `isolationData`, in Isolation), and on its own otherwise:
  * in Shell mode, where the Shell draws the navigation and header, or when
  * the root's loader failed.
  */

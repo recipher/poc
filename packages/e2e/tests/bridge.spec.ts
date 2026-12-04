@@ -89,50 +89,89 @@ test.describe("an app at its own URL", () => {
   });
 });
 
+test.describe("Access, the Next.js App, at its own URL", () => {
+  test("shows inside the shell's layout and keeps its URL and hash", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.access}/users?q=okafor#top`);
+    const { core, app } = bridged(page);
+
+    await expect(apps(core)).toBeVisible();
+    await expect(app.getByRole("heading", { name: "Users" })).toBeVisible();
+    await expect(page).toHaveURL(`${urls.access}/users?q=okafor#top`);
+    await expect(page).toHaveTitle("Users");
+  });
+
+  test("shows a missing page inside the shell's layout too", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.access}/nope`);
+    const { core, app } = bridged(page);
+
+    await expect(apps(core)).toBeVisible();
+    await expect(app.getByRole("heading", { name: "404" })).toBeVisible();
+    await expect(page).toHaveURL(`${urls.access}/nope`);
+  });
+});
+
 /**
- * The final response to the Shell's frame of the worker App at `path`, the
- * framed load (`Sec-Fetch-Dest: iframe`) the App's CSP guards. Read from the
- * browser, since only it resolves the packages' `*.localhost` hostnames.
+ * The final response to the Shell's frame of the App at `slug` and `path`,
+ * the framed load (`Sec-Fetch-Dest: iframe`) the App's CSP guards. Read from
+ * the browser, since only it resolves the packages' `*.localhost` hostnames.
  */
-async function framedAt(page: Page, path: string) {
+async function framedAt(
+  page: Page,
+  path: string,
+  slug: "worker" | "access" = "worker",
+) {
   const framed = page.waitForResponse((response) => {
     const request = response.request();
     return (
-      response.url() === `${urls.worker}${path}` &&
+      response.url() === `${urls[slug]}${path}` &&
       request.resourceType() === "document" &&
       request.frame() !== page.mainFrame() &&
       (response.status() < 300 || response.status() >= 400)
     );
   });
-  await page.goto(`${urls.shell}/worker${path}`);
+  await page.goto(`${urls.shell}/${slug}${path}`);
   return framed;
 }
 
 test.describe("framing", () => {
-  test("an app may be framed only by the shell and its own bridge", async ({
-    page,
-  }) => {
-    const response = await framedAt(page, "/");
+  // A React Router App, and Access, the Next.js one.
+  for (const slug of ["worker", "access"] as const) {
+    test(`the ${slug} app may be framed only by the shell and its own bridge`, async ({
+      page,
+    }) => {
+      // Access's `/` redirects to its list of Users.
+      const response = await framedAt(
+        page,
+        slug === "access" ? "/users" : "/",
+        slug,
+      );
 
-    expect(response.headers()["content-security-policy"]).toBe(
-      `frame-ancestors 'self' ${urls.shell}`,
-    );
-  });
+      expect(response.headers()["content-security-policy"]).toBe(
+        `frame-ancestors 'self' ${urls.shell}`,
+      );
+    });
 
-  test("a missing page is restricted too", async ({ page }) => {
-    const response = await framedAt(page, "/nope");
+    test(`a missing page of the ${slug} app is restricted too`, async ({
+      page,
+    }) => {
+      const response = await framedAt(page, "/nope", slug);
 
-    expect(response.status()).toBe(404);
-    expect(response.headers()["content-security-policy"]).toBe(
-      `frame-ancestors 'self' ${urls.shell}`,
-    );
-  });
+      expect(response.status()).toBe(404);
+      expect(response.headers()["content-security-policy"]).toBe(
+        `frame-ancestors 'self' ${urls.shell}`,
+      );
+    });
+  }
 
   test("the shell may be framed only by the apps", async ({ page }) => {
     const response = await page.goto(`${urls.shell}/worker`);
 
     expect(response?.headers()["content-security-policy"]).toBe(
-      `frame-ancestors 'self' ${urls.home} ${urls.worker} ${urls.account}`,
+      `frame-ancestors 'self' ${urls.home} ${urls.worker} ${urls.account} ${urls.access}`,
     );
   });
 

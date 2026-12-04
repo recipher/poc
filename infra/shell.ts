@@ -1,4 +1,5 @@
 import { account } from "./account";
+import { access } from "./access";
 import { authLinks } from "./auth";
 import { devUrl, domain, shellUrl } from "./domain";
 import { home } from "./home";
@@ -8,7 +9,7 @@ const url = shellUrl();
 
 export const shell = new sst.aws.React("Shell", {
   path: "packages/shell",
-  link: [home, worker, account, ...authLinks("shell")],
+  link: [home, worker, account, access, ...authLinks("shell")],
   domain: domain("platform"),
   // The Shell's own URL, for signing in. Unset on deployed stages without a
   // domain, which have no sign-in.

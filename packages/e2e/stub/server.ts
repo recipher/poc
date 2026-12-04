@@ -7,20 +7,26 @@ import { readFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import https from "node:https";
 
-import Provider, { type KoaContextWithOIDC } from "oidc-provider";
+import Provider, {
+  interactionPolicy,
+  type KoaContextWithOIDC,
+} from "oidc-provider";
 
 import {
   certificateFile,
   clients,
+  isolatedAccessUrl,
   isolatedWorkerUrl,
   keyFile,
   type Package,
   packages,
+  rolesClaim,
   stubPort,
   stubUrl,
   urls,
   users,
 } from "./config.ts";
+import { isBlocked, management } from "./management.ts";
 
 type UserId = keyof typeof users;
 
@@ -57,29 +63,59 @@ async function grantFor(ctx: KoaContextWithOIDC) {
   return grant;
 }
 
+/** The Apps the suite also runs in Isolation, at their Isolated URLs. */
+const isolatedUrls: Partial<Record<Package, string>> = {
+  worker: isolatedWorkerUrl,
+  access: isolatedAccessUrl,
+};
+
 /**
- * The URLs that sign in as a package's client: its own, and for the Worker,
- * the Isolated Worker's too.
+ * The URLs that sign in as a package's client: its own, and for the Worker
+ * and Access, their Isolated servers' too.
  */
 function signInUrls(name: Package) {
-  return name === "worker" ? [urls.worker, isolatedWorkerUrl] : [urls[name]];
+  const isolated = isolatedUrls[name];
+  return isolated ? [urls[name], isolated] : [urls[name]];
 }
 
 /**
  * Where a client may sign out back to: the Shell to its own `/` (ADR 0005),
- * and the Worker to the Isolated Worker's (ADR 0006).
+ * and the Worker and Access to their Isolated servers' (ADR 0006).
  */
-const signOutUrls: Partial<Record<Package, string[]>> = {
-  shell: [`${urls.shell}/`],
-  worker: [`${isolatedWorkerUrl}/`],
-};
+function signOutUrls(name: Package) {
+  if (name === "shell") return [`${urls.shell}/`];
+  const isolated = isolatedUrls[name];
+  return isolated ? [`${isolated}/`] : [];
+}
+
+/**
+ * oidc-provider's prompts, and first a refusal for a User an Administrator
+ * blocked through the fake Management API: Auth0 checks at every sign-in,
+ * silent or not, and sends the client back with `unauthorized`. A silent
+ * one fails with it here; otherwise the interaction below ends with it.
+ */
+const policy = interactionPolicy.base();
+policy.add(
+  new interactionPolicy.Prompt(
+    { name: "blocked" },
+    new interactionPolicy.Check(
+      "user_blocked",
+      "user is blocked",
+      "unauthorized",
+      (ctx) =>
+        ctx.oidc.session?.accountId !== undefined &&
+        isBlocked(ctx.oidc.session.accountId),
+    ),
+  ),
+  0,
+);
 
 const provider = new Provider(`${stubUrl}/`, {
   clients: packages.map((name) => ({
     client_id: clients[name].clientId,
     client_secret: clients[name].clientSecret,
     redirect_uris: signInUrls(name).map((url) => `${url}/auth/callback`),
-    post_logout_redirect_uris: signOutUrls[name] ?? [],
+    post_logout_redirect_uris: signOutUrls(name),
     grant_types: ["authorization_code"],
     response_types: ["code"],
     token_endpoint_auth_method: "client_secret_post",
@@ -94,7 +130,9 @@ const provider = new Provider(`${stubUrl}/`, {
   },
   scopes: ["openid", "profile", "email"],
   claims: {
-    openid: ["sub"],
+    // Every package asks for `openid`, so every ID token gets the roles, as
+    // Auth0's post-login Action gives them to every client.
+    openid: ["sub", rolesClaim],
     profile: ["name"],
     email: ["email", "email_verified"],
   },
@@ -125,6 +163,7 @@ const provider = new Provider(`${stubUrl}/`, {
           name: user.name,
           email: user.email,
           email_verified: true,
+          [rolesClaim]: user.roles,
         };
       },
     };
@@ -146,6 +185,7 @@ const provider = new Provider(`${stubUrl}/`, {
     return grantFor(ctx);
   },
   interactions: {
+    policy,
     url: (_ctx, interaction) => `/interaction/${interaction.uid}`,
   },
   async renderError(ctx, out) {
@@ -207,6 +247,22 @@ async function dynamo(target: string, body: string) {
 }
 
 provider.use(async (ctx, next) => {
+  // Access's calls to the Management API, and its token for them.
+  const answer = await management({
+    method: ctx.method,
+    path: ctx.path,
+    query: new URLSearchParams(ctx.querystring),
+    json: ctx.is("application/json") === "application/json",
+    authorization: ctx.get("Authorization") || undefined,
+    body: async () => JSON.parse((await readBody(ctx.req)) || "{}"),
+  });
+  if (answer) {
+    ctx.status = answer.status;
+    ctx.type = "application/json";
+    ctx.body = JSON.stringify(answer.body);
+    return;
+  }
+
   const target = ctx.get("X-Amz-Target");
   if (ctx.method === "POST" && ctx.path === "/" && target) {
     const { status, body } = await dynamo(target, await readBody(ctx.req));
@@ -242,6 +298,15 @@ provider.use(async (ctx, next) => {
   const interaction = /^\/interaction\/([^/]+)(\/login)?$/.exec(ctx.path);
   if (interaction) {
     const details = await provider.interactionDetails(ctx.req, ctx.res);
+    if (details.prompt.name === "blocked") {
+      ctx.redirect(
+        await provider.interactionResult(ctx.req, ctx.res, {
+          error: "unauthorized",
+          error_description: "user is blocked",
+        }),
+      );
+      return;
+    }
     if (details.prompt.name === "consent") {
       const grant = new provider.Grant({
         clientId: String(details.params.client_id),

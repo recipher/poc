@@ -8,14 +8,21 @@ import { ShellLayout } from "./shell-layout";
 function renderLayout({
   path = "/home",
   shellUrl,
+  roles = ["administrator"],
 }: {
   path?: string;
   shellUrl?: string;
+  roles?: string[];
 } = {}) {
   const layout = (
     <ShellLayout
       sidebarOpen={false}
-      user={{ id: "1", name: "Ada Lovelace", email: "ada@example.com" }}
+      user={{
+        id: "1",
+        name: "Ada Lovelace",
+        email: "ada@example.com",
+        roles,
+      }}
       shellUrl={shellUrl}
     >
       <p>Page content</p>
@@ -51,7 +58,18 @@ describe("ShellLayout", () => {
       ["Home", "/home", null],
       ["Worker", "/worker", null],
       ["Account", "/account", null],
+      ["Access", "/access", null],
     ]);
+  });
+
+  it("leaves out Access for a User who isn't an Administrator", () => {
+    const nav = renderLayout({ roles: [] });
+
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Home", "Worker", "Account"]);
   });
 
   it("links each app out to its Shell URL when framed by a bridge", () => {
@@ -71,6 +89,7 @@ describe("ShellLayout", () => {
       ["Home", "https://platform.example/home", "_top"],
       ["Worker", "https://platform.example/worker", "_top"],
       ["Account", "https://platform.example/account", "_top"],
+      ["Access", "https://platform.example/access", "_top"],
     ]);
     expect(within(nav).getByRole("link", { name: "Worker" })).toHaveAttribute(
       "aria-current",
