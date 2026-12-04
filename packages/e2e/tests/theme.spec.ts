@@ -288,13 +288,13 @@ test.describe("with no choice", () => {
     await expect(html(page)).toHaveClass(/\bdark\b/);
   });
 
-  test("the framed App shows the system's theme on load", async ({ page }) => {
+  test("the App frame shows the system's theme on load", async ({ page }) => {
     await page.goto(`${urls.shell}/home`);
 
     await expect(appIn(page).locator("html")).toHaveClass(/\bdark\b/);
   });
 
-  test("the framed App follows the system's changes through the Shell", async ({
+  test("the App frame follows the system's changes through the Shell", async ({
     page,
   }) => {
     await page.goto(`${urls.shell}/home`);

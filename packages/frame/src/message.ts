@@ -144,7 +144,7 @@ export type Theme = "light" | "dark";
 export const themeType = "poc:theme";
 
 /**
- * What the Shell sends its framed App so that it shows the Shell's theme (ADR
+ * What the Shell sends the App in its frame so that it shows the Shell's theme (ADR
  * 0007): the theme chosen, or `null` to follow the system. Sent when the App
  * first speaks and whenever the Shell's shown or chosen theme changes.
  */

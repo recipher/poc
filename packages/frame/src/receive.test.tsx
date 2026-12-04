@@ -237,7 +237,7 @@ describe("useFrameTheme", () => {
     }
   });
 
-  it("tells the framed App the chosen theme when it first speaks", () => {
+  it("tells the App frame the chosen theme when it first speaks", () => {
     const { frameWindow, sent } = renderThemeShell({
       shown: "dark",
       chosen: "dark",

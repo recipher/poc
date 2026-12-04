@@ -61,7 +61,7 @@ const listeners = new Set<() => void>();
 /**
  * Stores `theme` as this package's choice, or forgets it given `null`, and
  * shows it at once: shown from the argument rather than the cookie, so it
- * shows even where the cookie can't be written (a framed App in Safari).
+ * shows even where the cookie can't be written (an App frame in Safari).
  */
 export function chooseTheme(theme: Theme | null) {
   const secure = location.protocol === "https:" ? "; Secure" : "";
