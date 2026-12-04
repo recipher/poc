@@ -7,7 +7,7 @@ import { stubUrl } from "../stub/config.ts";
 import { appIn, bridged } from "./frames";
 import { expect, test, user } from "./test";
 
-// An Administrator invites someone from the list of Users: Admin creates
+// An Administrator invites someone from the list of Users: Access creates
 // the User through the stub's fake Management API, with a password that's
 // never shown, and shows a password-change ticket's link to copy.
 
@@ -29,7 +29,7 @@ function rows(app: FrameLocator) {
 
 /** Opens the invite form from the list's header and fills it in. */
 async function invite(page: Page, someone: { name: string; email: string }) {
-  await page.goto(`${urls.shell}/admin/users`);
+  await page.goto(`${urls.shell}/access/users`);
   const app = appIn(page);
   await app.getByRole("button", { name: "Invite a User" }).click();
   const dialog = app.getByRole("dialog", { name: "Invite a User" });
@@ -82,7 +82,7 @@ test.describe("inviting a User", () => {
     ).toHaveCount(0);
 
     await page.goto(
-      `${urls.shell}/admin/users?q=${encodeURIComponent(alice.email)}`,
+      `${urls.shell}/access/users?q=${encodeURIComponent(alice.email)}`,
     );
     await expect(rows(app).filter({ hasText: alice.email })).toHaveCount(1);
     await expect(rows(app).filter({ hasText: "Another Alice" })).toHaveCount(0);
@@ -92,8 +92,8 @@ test.describe("inviting a User", () => {
 test.describe("a User who isn't an Administrator", () => {
   test.use({ user: "bob" });
 
-  test("can't invite: Admin's API answers 403", async ({ page }) => {
-    await page.goto(`${urls.admin}/users`);
+  test("can't invite: Access's API answers 403", async ({ page }) => {
+    await page.goto(`${urls.access}/users`);
     await expect(
       bridged(page).core.getByRole("heading", { name: "404" }),
     ).toBeVisible();

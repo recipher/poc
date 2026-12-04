@@ -1,7 +1,7 @@
 /**
  * What an Isolated App's root reads from the request for its navigation and
  * header (ADR 0006). No components here, so a server component, such as
- * Admin's root layout, can call it as well as a React Router root loader.
+ * Access's root layout, can call it as well as a React Router root loader.
  */
 import { readSidebarOpen } from "./sidebar-state";
 import { readTheme, type Theme } from "./theme-script";

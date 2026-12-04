@@ -21,7 +21,7 @@ playwright-report/
 # e2e stub certificate
 packages/e2e/.certificate/
 
-# next (Admin): one dist dir per `next dev`, the generated types reference,
+# next (Access): one dist dir per `next dev`, the generated types reference,
 # and OpenNext's build for SST
 .next/
 .next-*/

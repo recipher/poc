@@ -36,7 +36,7 @@ describe("IsolatedLayout", () => {
     const own = within(nav).getByRole("link", { name: "Worker" });
     expect(own).toHaveAttribute("href", "/");
     expect(own).toHaveAttribute("aria-current", "page");
-    for (const name of ["Home", "Account", "Admin"]) {
+    for (const name of ["Home", "Account", "Access"]) {
       expect(within(nav).getByRole("link", { name })).toHaveAttribute(
         "aria-disabled",
         "true",

@@ -5,7 +5,7 @@ import { appIn, bridged } from "./frames";
 import { expect, signInAtStub, test, user } from "./test";
 
 // An Administrator blocks and unblocks a User from the User's page, through
-// Admin's `/api/*` and the stub's fake Management API, whose blocked Users
+// Access's `/api/*` and the stub's fake Management API, whose blocked Users
 // the stub refuses to sign in. The User blocked is carol, whom no other spec
 // signs in, so blocking her can't break the rest of the suite when it runs
 // in parallel.
@@ -21,9 +21,9 @@ function field(app: FrameLocator, term: string) {
     .locator("xpath=following-sibling::dd[1]");
 }
 
-/** Opens `id`'s page in Admin in the Shell. */
+/** Opens `id`'s page in Access in the Shell. */
 async function openUser(page: Page, id: string, name: string) {
-  await page.goto(`${urls.shell}/admin/users/${id}`);
+  await page.goto(`${urls.shell}/access/users/${id}`);
   const app = appIn(page);
   await expect(app.getByRole("heading", { name })).toBeVisible();
   return app;
@@ -62,7 +62,7 @@ test.describe("blocking a User", () => {
     await expect(field(app, "Blocked")).toHaveText("Yes");
     await expect(app.getByRole("button", { name: "Unblock" })).toBeVisible();
 
-    await page.goto(`${urls.shell}/admin/users?q=carol`);
+    await page.goto(`${urls.shell}/access/users?q=carol`);
     await expect(
       appIn(page).getByRole("row").filter({ hasText: carol.name }),
     ).toContainText("Yes");
@@ -101,9 +101,9 @@ test.describe("blocking yourself", () => {
     await expect(app.getByText("You can't block yourself.")).toBeVisible();
   });
 
-  test("Admin's API answers 409", async ({ page }) => {
-    // Admin's Own URL signs alice in to Admin at the top level.
-    await page.goto(`${urls.admin}/users/alice`);
+  test("Access's API answers 409", async ({ page }) => {
+    // Access's Own URL signs alice in to Access at the top level.
+    await page.goto(`${urls.access}/users/alice`);
     await expect(
       bridged(page).app.getByRole("heading", { name: alice.name }),
     ).toBeVisible();
@@ -130,10 +130,10 @@ test.describe("blocking yourself", () => {
 test.describe("a User who isn't an Administrator", () => {
   test.use({ user: "bob" });
 
-  test("can't block anyone through Admin's API", async ({ page }) => {
-    // Admin's Own URL signs bob in to Admin at the top level, before the
+  test("can't block anyone through Access's API", async ({ page }) => {
+    // Access's Own URL signs bob in to Access at the top level, before the
     // Shell says not found.
-    await page.goto(`${urls.admin}/users`);
+    await page.goto(`${urls.access}/users`);
     await expect(
       bridged(page).core.getByRole("heading", { name: "404" }),
     ).toBeVisible();

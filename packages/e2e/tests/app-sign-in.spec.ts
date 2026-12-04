@@ -11,8 +11,8 @@ const apps = [
   ["home", "Home", "/"],
   ["worker", "Workers", "/"],
   ["account", "Accounts", "/"],
-  // Admin's `/` redirects to its list of Users.
-  ["admin", "Users", "/users"],
+  // Access's `/` redirects to its list of Users.
+  ["access", "Users", "/users"],
 ] as const;
 
 /** The App's hidden User element, which proves its server knows the User. */
@@ -53,10 +53,10 @@ test.describe("signed out", () => {
     await expect(appUser(app)).toHaveText(user("alice").name);
   });
 
-  test("Admin's Own URL signs in at the top level, comes back, and shows the Bridge", async ({
+  test("Access's Own URL signs in at the top level, comes back, and shows the Bridge", async ({
     page,
   }) => {
-    const ownUrl = `${urls.admin}/users?q=okafor`;
+    const ownUrl = `${urls.access}/users?q=okafor`;
     await page.goto(ownUrl);
 
     await expect(page).toHaveURL((url) => url.href.startsWith(stubUrl));
@@ -93,11 +93,11 @@ test("a framed App signs in silently, and the Shell URL is kept", async ({
   await expect(page).toHaveTitle(aliceChen.name);
 });
 
-test("framed Admin signs in silently, and the Shell URL is kept", async ({
+test("framed Access signs in silently, and the Shell URL is kept", async ({
   page,
 }) => {
-  const shellUrl = `${urls.shell}/admin/users?q=okafor#top`;
-  const signedIn = silentSignIn(page, urls.admin);
+  const shellUrl = `${urls.shell}/access/users?q=okafor#top`;
+  const signedIn = silentSignIn(page, urls.access);
   await page.goto(shellUrl);
 
   await signedIn;
@@ -106,9 +106,9 @@ test("framed Admin signs in silently, and the Shell URL is kept", async ({
 });
 
 test.describe("a User header the browser forges", () => {
-  test("never reaches Admin's pages", async ({ page, context }) => {
-    // The Shell signs in as alice, who may see Admin, and then the stub's
-    // session becomes bob's, so Admin signs in as bob, who may not.
+  test("never reaches Access's pages", async ({ page, context }) => {
+    // The Shell signs in as alice, who may see Access, and then the stub's
+    // session becomes bob's, so Access signs in as bob, who may not.
     await page.goto(`${urls.shell}/home`);
     await expect(
       appIn(page).getByRole("heading", { name: "Home" }),
@@ -126,7 +126,7 @@ test.describe("a User header the browser forges", () => {
       ),
     });
 
-    await page.goto(`${urls.shell}/admin`);
+    await page.goto(`${urls.shell}/access`);
 
     const app = appIn(page);
     await expect(app.getByTestId("user")).toHaveText(user("bob").name);
@@ -140,9 +140,9 @@ for (const name of ["alice", "bob"] as const) {
   test.describe(`signed in as ${name}`, () => {
     test.use({ user: name });
 
-    // Admin is only for Administrators, which bob isn't (roles.spec.ts).
+    // Access is only for Administrators, which bob isn't (roles.spec.ts).
     const shown = apps.filter(
-      ([slug]) => slug !== "admin" || user(name).roles.length > 0,
+      ([slug]) => slug !== "access" || user(name).roles.length > 0,
     );
     for (const [slug, title, landing] of shown) {
       test(`the ${slug} App knows the User, framed in the Shell`, async ({

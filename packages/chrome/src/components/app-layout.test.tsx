@@ -10,7 +10,7 @@ const routerLinks: AppLinks = {
   home: { to: "/home" },
   worker: { to: "/worker" },
   account: { to: "/account" },
-  admin: { to: "/admin" },
+  access: { to: "/access" },
 };
 
 function renderLayout({
@@ -103,7 +103,7 @@ describe("AppLayout", () => {
       ["Home", "/home"],
       ["Worker", "/worker"],
       ["Account", "/account"],
-      ["Admin", "/admin"],
+      ["Access", "/access"],
     ]);
 
     await user.click(within(nav).getByRole("link", { name: "Account" }));
@@ -137,8 +137,8 @@ describe("AppLayout", () => {
     renderLayout({ roles: ["administrator"] });
 
     expect(
-      within(appsNav()).getByRole("link", { name: "Admin" }),
-    ).toHaveAttribute("href", "/admin");
+      within(appsNav()).getByRole("link", { name: "Access" }),
+    ).toHaveAttribute("href", "/access");
   });
 
   it("marks only the current app as current", () => {

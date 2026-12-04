@@ -45,13 +45,15 @@ afterEach(() => {
 });
 
 describe("a proxy running the frame step", () => {
-  const proxy = proxySteps(frameStep({ slug: "admin", runtime: shell }));
+  const proxy = proxySteps(frameStep({ slug: "access", runtime: shell }));
 
   it("answers a top-level page load with the Bridge", async () => {
-    const response = await proxy(request("https://admin.example/", "document"));
+    const response = await proxy(
+      request("https://access.example/", "document"),
+    );
 
     expect(passedThrough(response)).toBe(false);
-    expect(await response.text()).toContain('"slug":"admin"');
+    expect(await response.text()).toContain('"slug":"access"');
     expect(response.headers.get("Content-Security-Policy")).toBe(
       "frame-ancestors 'none'",
     );
@@ -59,7 +61,7 @@ describe("a proxy running the frame step", () => {
 
   it("lets a framed load through to the page, framable by the Shell and its Bridge", async () => {
     const response = await proxy(
-      request("https://admin.example/users", "iframe"),
+      request("https://access.example/users", "iframe"),
     );
 
     expect(passedThrough(response)).toBe(true);
@@ -69,12 +71,14 @@ describe("a proxy running the frame step", () => {
     expect(response.headers.get("Vary")).toBe("Sec-Fetch-Dest");
   });
 
-  it("lets nothing frame Admin without a Shell", async () => {
+  it("lets nothing frame Access without a Shell", async () => {
     const alone = proxySteps(
-      frameStep({ slug: "admin", runtime: { env: {}, dev: false } }),
+      frameStep({ slug: "access", runtime: { env: {}, dev: false } }),
     );
 
-    const response = await alone(request("https://admin.example/", "document"));
+    const response = await alone(
+      request("https://access.example/", "document"),
+    );
 
     expect(passedThrough(response)).toBe(true);
     expect(response.headers.get("Content-Security-Policy")).toBe(
@@ -87,7 +91,7 @@ describe("a proxy running the isolation step first", () => {
   const isolatedRuntime = {
     env: {
       POC_ISOLATED: "1",
-      APP_URL: "http://admin.poc.localhost:5177",
+      APP_URL: "http://access.poc.localhost:5177",
       SHELL_URL: "https://shell.example",
     },
     dev: true,
@@ -99,7 +103,7 @@ describe("a proxy running the isolation step first", () => {
   it("lets nothing frame an answer a later step gives, sign-in's included", async () => {
     const response = await proxy(
       new NextRequest("http://localhost:5177/", {
-        headers: { Host: "admin.poc.localhost:5177" },
+        headers: { Host: "access.poc.localhost:5177" },
       }),
     );
 
@@ -118,7 +122,7 @@ describe("a proxy running the isolation step first", () => {
 
     expect(response.status).toBe(302);
     expect(response.headers.get("Location")).toBe(
-      "http://admin.poc.localhost:5177/users?q=bob",
+      "http://access.poc.localhost:5177/users?q=bob",
     );
     expect(response.headers.get("Content-Security-Policy")).toBe(
       "frame-ancestors 'none'",
@@ -141,7 +145,7 @@ describe("a proxy running the isolation step first", () => {
   it("ignores POC_ISOLATED in a production build", async () => {
     vi.stubEnv("NODE_ENV", "production");
     vi.stubEnv("POC_ISOLATED", "1");
-    vi.stubEnv("APP_URL", "http://admin.poc.localhost:5177");
+    vi.stubEnv("APP_URL", "http://access.poc.localhost:5177");
     const built = proxySteps(isolationStep());
 
     const response = await built(
@@ -157,7 +161,7 @@ describe("a proxy running the isolation step first", () => {
   it("reads next dev's environment by default", async () => {
     vi.stubEnv("NODE_ENV", "development");
     vi.stubEnv("POC_ISOLATED", "1");
-    vi.stubEnv("APP_URL", "http://admin.poc.localhost:5177");
+    vi.stubEnv("APP_URL", "http://access.poc.localhost:5177");
     const dev = proxySteps(isolationStep());
 
     const response = await dev(
@@ -167,7 +171,7 @@ describe("a proxy running the isolation step first", () => {
     );
 
     expect(response.headers.get("Location")).toBe(
-      "http://admin.poc.localhost:5177/",
+      "http://access.poc.localhost:5177/",
     );
   });
 });
@@ -182,7 +186,7 @@ describe("proxySteps", () => {
       },
     );
 
-    const response = await proxy(request("https://admin.example/"));
+    const response = await proxy(request("https://access.example/"));
 
     expect(response.status).toBe(418);
     expect(response.headers.get("X-First")).toBe("1");
@@ -199,13 +203,13 @@ describe("proxySteps", () => {
 
     await proxy(
       new NextRequest("http://localhost:5278/users?q=bob", {
-        headers: { Host: "admin.poc.localhost:5278" },
+        headers: { Host: "access.poc.localhost:5278" },
       }),
     );
 
     expect(urls).toEqual([
-      "http://admin.poc.localhost:5278/users?q=bob",
-      "http://admin.poc.localhost:5278/users?q=bob",
+      "http://access.poc.localhost:5278/users?q=bob",
+      "http://access.poc.localhost:5278/users?q=bob",
     ]);
   });
 
@@ -219,12 +223,12 @@ describe("proxySteps", () => {
 
     const response = await proxy(
       new NextRequest("http://localhost:5278/", {
-        headers: { Host: "admin.poc.localhost:5278" },
+        headers: { Host: "access.poc.localhost:5278" },
       }),
     );
 
     expect(response.headers.get("Location")).toBe(
-      "http://admin.poc.localhost:5278/auth/login?returnTo=%2F",
+      "http://access.poc.localhost:5278/auth/login?returnTo=%2F",
     );
   });
 
@@ -235,7 +239,7 @@ describe("proxySteps", () => {
     }));
 
     const response = await proxy(
-      new NextRequest("https://admin.example/", {
+      new NextRequest("https://access.example/", {
         headers: { "X-Poc-User": "forged", Accept: "text/html" },
       }),
     );
@@ -255,7 +259,7 @@ describe("proxySteps", () => {
     });
 
     const response = await proxy(
-      new NextRequest("https://admin.example/", {
+      new NextRequest("https://access.example/", {
         headers: { "X-Poc-User": "forged", Accept: "text/html" },
       }),
     );
@@ -268,10 +272,10 @@ describe("proxySteps", () => {
 
 describe("frameData", () => {
   it("gives the root layout the Shell's origin and the Bridge fallback", () => {
-    const data = frameData({ slug: "admin", runtime: shell });
+    const data = frameData({ slug: "access", runtime: shell });
 
     expect(data.shellOrigin).toBe("https://shell.example");
-    expect(data.bridgeFallback).toContain('"slug":"admin"');
+    expect(data.bridgeFallback).toContain('"slug":"access"');
   });
 });
 
@@ -292,9 +296,9 @@ describe("nextRuntime", () => {
 
   it("is what the frame step reads by default", async () => {
     vi.stubEnv("SHELL_URL", "https://shell.example");
-    const proxy = proxySteps(frameStep({ slug: "admin" }));
+    const proxy = proxySteps(frameStep({ slug: "access" }));
 
-    const response = await proxy(request("https://admin.example/", "iframe"));
+    const response = await proxy(request("https://access.example/", "iframe"));
 
     expect(response.headers.get("Content-Security-Policy")).toBe(
       "frame-ancestors 'self' https://shell.example",

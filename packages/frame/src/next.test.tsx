@@ -37,7 +37,7 @@ function Report() {
 
 beforeEach(() => {
   navigate("/");
-  document.title = "Admin";
+  document.title = "Access";
 });
 
 afterEach(() => {
@@ -57,7 +57,7 @@ describe("useShellReport", () => {
         path: "/users",
         search: "?q=a",
         hash: "#top",
-        title: "Admin",
+        title: "Access",
       },
       shell,
     );

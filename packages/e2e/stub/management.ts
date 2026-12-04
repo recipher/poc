@@ -1,13 +1,13 @@
-// The stub's fake Auth0 Management API, for Admin's `AdminManagement`
+// The stub's fake Auth0 Management API, for Access's `AccessManagement`
 // client: a client-credentials token, and Users with search and paging, in
 // Auth0's shapes. In memory for the run, shared by every test, like the
-// sign-out record. Admin reaches it at the link's `domain`, the stub's.
+// sign-out record. Access reaches it at the link's `domain`, the stub's.
 
 import { randomBytes } from "node:crypto";
 
 import { managementClient, stubUrl, users } from "./config.ts";
 
-/** A User as the Management API returns one (the fields Admin reads). */
+/** A User as the Management API returns one (the fields Access reads). */
 export interface ManagementUser {
   user_id: string;
   email: string;
@@ -77,7 +77,7 @@ for (let n = 1; n <= 60; n += 1) {
   });
 }
 
-/** The access tokens the stub has issued to Admin's client. */
+/** The access tokens the stub has issued to Access's client. */
 const tokens = new Set<string>();
 
 export interface ManagementRequest {
@@ -151,7 +151,7 @@ function escapeRegExp(text: string) {
 }
 
 /**
- * A matcher for a Lucene query as Admin builds it: `field:pattern` clauses
+ * A matcher for a Lucene query as Access builds it: `field:pattern` clauses
  * joined by ` OR `, with `*` wildcards and backslash escapes, matched
  * case-insensitively as Auth0 matches `name` and `email`. Enough of the
  * syntax for the suite, not all of it.
@@ -288,7 +288,7 @@ function passwordTicket(body: Record<string, unknown>): ManagementResponse {
 }
 
 /**
- * `PATCH /api/v2/users/:id`: only `blocked`, which is all Admin changes.
+ * `PATCH /api/v2/users/:id`: only `blocked`, which is all Access changes.
  * Auth0 keeps `blocked: false` once unblocked rather than dropping it.
  */
 function updateUser(

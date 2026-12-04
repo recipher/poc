@@ -4,25 +4,25 @@ import { isolatedWorkerUrl, urls } from "../playwright.config";
 import { appIn, apps, bridged } from "./frames";
 import { expect, signInAtStub, test } from "./test";
 
-// Only Administrators see Admin (ADR 0004): the stub makes alice one, and
+// Only Administrators see Access (ADR 0004): the stub makes alice one, and
 // not bob.
 
 test.describe("an Administrator", () => {
-  test("sees Admin in the Shell's navigation", async ({ page }) => {
+  test("sees Access in the Shell's navigation", async ({ page }) => {
     await page.goto(`${urls.shell}/home`);
 
     await expect(
-      apps(page).getByRole("link", { name: "Admin" }),
-    ).toHaveAttribute("href", "/admin");
+      apps(page).getByRole("link", { name: "Access" }),
+    ).toHaveAttribute("href", "/access");
   });
 
-  test("sees Admin, inert, in an Isolated App's navigation", async ({
+  test("sees Access, inert, in an Isolated App's navigation", async ({
     page,
   }) => {
     await page.goto(`${isolatedWorkerUrl}/`);
 
     await expect(
-      apps(page).getByRole("link", { name: "Admin" }),
+      apps(page).getByRole("link", { name: "Access" }),
     ).toHaveAttribute("aria-disabled", "true");
   });
 });
@@ -30,25 +30,25 @@ test.describe("an Administrator", () => {
 test.describe("a User who isn't an Administrator", () => {
   test.use({ user: "bob" });
 
-  test("doesn't see Admin in the Shell's navigation", async ({ page }) => {
+  test("doesn't see Access in the Shell's navigation", async ({ page }) => {
     await page.goto(`${urls.shell}/home`);
 
     const nav = apps(page);
     await expect(nav.getByRole("link", { name: "Account" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Admin" })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Access" })).toHaveCount(0);
   });
 
-  test("doesn't see Admin in an Isolated App's navigation", async ({
+  test("doesn't see Access in an Isolated App's navigation", async ({
     page,
   }) => {
     await page.goto(`${isolatedWorkerUrl}/`);
 
     const nav = apps(page);
     await expect(nav.getByRole("link", { name: "Account" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Admin" })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Access" })).toHaveCount(0);
   });
 
-  for (const path of ["/admin", "/admin/anything"]) {
+  for (const path of ["/access", "/access/anything"]) {
     test(`gets not found at the Shell URL ${path}, with no frame`, async ({
       page,
     }) => {
@@ -65,24 +65,24 @@ test.describe("a User who isn't an Administrator", () => {
     });
   }
 
-  test("gets not found at Admin's Own URL, through the Bridge", async ({
+  test("gets not found at Access's Own URL, through the Bridge", async ({
     page,
   }) => {
-    await page.goto(`${urls.admin}/anything`);
+    await page.goto(`${urls.access}/anything`);
     const { core } = bridged(page);
 
     await expect(core.getByRole("heading", { name: "404" })).toBeVisible();
     await expect(core.locator("iframe")).toHaveCount(0);
-    await expect(page).toHaveURL(`${urls.admin}/anything`);
+    await expect(page).toHaveURL(`${urls.access}/anything`);
   });
 });
 
 /**
- * Makes the Shell's Session and Admin's disagree: the Shell signs in as
+ * Makes the Shell's Session and Access's disagree: the Shell signs in as
  * alice, an Administrator, and then the stub's session becomes bob's, so
- * Admin, which hasn't signed in yet, signs in as bob.
+ * Access, which hasn't signed in yet, signs in as bob.
  */
-async function shellAsAliceAdminAsBob(page: Page, context: BrowserContext) {
+async function shellAsAliceAccessAsBob(page: Page, context: BrowserContext) {
   await page.goto(`${urls.shell}/home`);
   await expect(
     appIn(page).getByRole("heading", { name: "Home" }),
@@ -90,14 +90,14 @@ async function shellAsAliceAdminAsBob(page: Page, context: BrowserContext) {
   await signInAtStub(context, "bob");
 }
 
-test.describe("a User who isn't an Administrator, reaching Admin anyway", () => {
-  test("sees Not permitted, and Admin still reports its Location", async ({
+test.describe("a User who isn't an Administrator, reaching Access anyway", () => {
+  test("sees Not permitted, and Access still reports its Location", async ({
     page,
     context,
   }) => {
-    await shellAsAliceAdminAsBob(page, context);
+    await shellAsAliceAccessAsBob(page, context);
 
-    await page.goto(`${urls.shell}/admin/users?q=a#top`);
+    await page.goto(`${urls.shell}/access/users?q=a#top`);
 
     const app = appIn(page);
     await expect(
@@ -105,17 +105,17 @@ test.describe("a User who isn't an Administrator, reaching Admin anyway", () => 
     ).toBeVisible();
     await expect(app.getByTestId("user")).toHaveText("Bob Okafor");
     await expect(page).toHaveTitle("Not permitted");
-    await expect(page).toHaveURL(`${urls.shell}/admin/users?q=a#top`);
+    await expect(page).toHaveURL(`${urls.shell}/access/users?q=a#top`);
   });
 
   test("still follows the Shell's theme", async ({ page, context }) => {
-    await shellAsAliceAdminAsBob(page, context);
-    await page.goto(`${urls.shell}/admin`);
+    await shellAsAliceAccessAsBob(page, context);
+    await page.goto(`${urls.shell}/access`);
     const app = appIn(page);
     await expect(
       app.getByRole("heading", { name: "Not permitted" }),
     ).toBeVisible();
-    // Admin has hydrated once it has reported its Location.
+    // Access has hydrated once it has reported its Location.
     await expect(page).toHaveTitle("Not permitted");
 
     const header = page.locator("header");

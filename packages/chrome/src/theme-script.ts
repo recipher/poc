@@ -1,5 +1,5 @@
 // The theme's head script and cookie, apart from `theme`'s hooks so a React
-// Server Component (Admin's root layout) can render the one and read the
+// Server Component (Access's root layout) can render the one and read the
 // other: nothing here imports React.
 
 // Each package's own host-only cookie: each package has its own hostname.

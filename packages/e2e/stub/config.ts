@@ -7,14 +7,14 @@ import { fileURLToPath } from "node:url";
 /**
  * Each package's port for the suite: its own, 100 above the ports `infra/`
  * fixes for `sst dev`, so the suite can run while `npm run dev` is up.
- * Admin's is 101 above, since the Isolated Worker came first at 5277.
+ * Access's is 101 above, since the Isolated Worker came first at 5277.
  */
 export const ports = {
   shell: 5273,
   home: 5274,
   worker: 5275,
   account: 5276,
-  admin: 5278,
+  access: 5278,
 } as const;
 
 export type Package = keyof typeof ports;
@@ -48,12 +48,12 @@ export const isolatedWorkerPort = 5277;
 export const isolatedWorkerUrl = `http://worker.poc.localhost:${isolatedWorkerPort}`;
 export const isolatedWorkerReadyUrl = `http://localhost:${isolatedWorkerPort}`;
 
-/** Another: Admin in Isolation, likewise at Admin's hostname, as its client. */
-export const isolatedAdminPort = 5279;
-export const isolatedAdminUrl = `http://admin.poc.localhost:${isolatedAdminPort}`;
+/** Another: Access in Isolation, likewise at Access's hostname, as its client. */
+export const isolatedAccessPort = 5279;
+export const isolatedAccessUrl = `http://access.poc.localhost:${isolatedAccessPort}`;
 // At a path its proxy leaves alone: anywhere else, Isolation redirects to
 // its own hostname, which the readiness check follows and Node can't resolve.
-export const isolatedAdminReadyUrl = `http://localhost:${isolatedAdminPort}/favicon.ico`;
+export const isolatedAccessReadyUrl = `http://localhost:${isolatedAccessPort}/favicon.ico`;
 
 /** The stub sign-in provider, standing in for Auth0's domain. */
 export const stubPort = 5280;
@@ -76,12 +76,12 @@ export const clients = Object.fromEntries(
 >;
 
 /**
- * Admin's machine-to-machine client for the stub's fake Management API, in
- * the `AdminManagement` link's shape but for its `domain`, the stub's.
+ * Access's machine-to-machine client for the stub's fake Management API, in
+ * the `AccessManagement` link's shape but for its `domain`, the stub's.
  */
 export const managementClient = {
-  clientId: "poc-e2e-admin-management",
-  clientSecret: "poc-e2e-admin-management-secret",
+  clientId: "poc-e2e-access-management",
+  clientSecret: "poc-e2e-access-management-secret",
 };
 
 /**

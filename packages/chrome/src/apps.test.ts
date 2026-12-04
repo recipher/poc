@@ -8,7 +8,7 @@ describe("apps", () => {
       "Home",
       "Worker",
       "Account",
-      "Admin",
+      "Access",
     ]);
   });
 });
@@ -25,12 +25,12 @@ describe("findApp", () => {
 });
 
 describe("canSee", () => {
-  it("lets an Administrator see Admin, and no one else", () => {
-    const admin = findApp("admin")!;
+  it("lets an Administrator see Access, and no one else", () => {
+    const access = findApp("access")!;
 
-    expect(canSee(admin, ["administrator"])).toBe(true);
-    expect(canSee(admin, [])).toBe(false);
-    expect(canSee(admin, ["something-else"])).toBe(false);
+    expect(canSee(access, ["administrator"])).toBe(true);
+    expect(canSee(access, [])).toBe(false);
+    expect(canSee(access, ["something-else"])).toBe(false);
   });
 
   it("lets everyone see an App with no role", () => {

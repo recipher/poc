@@ -7,11 +7,11 @@
 import { hostname, type Package, packageUrl, qaZone, shellUrl } from "./domain";
 import { auth0IdleTimeoutHours, auth0SessionLifetimeHours } from "./lifetimes";
 
-const packages: Package[] = ["shell", "home", "worker", "account", "admin"];
+const packages: Package[] = ["shell", "home", "worker", "account", "access"];
 
 /**
  * The link names: `ShellAuth`, `HomeAuth`, `WorkerAuth`, `AccountAuth`,
- * `AdminAuth`.
+ * `AccessAuth`.
  */
 function linkName(name: Package) {
   return `${name[0].toUpperCase()}${name.slice(1)}Auth`;
@@ -131,31 +131,31 @@ function declare() {
     ttl: "expiresAt",
   });
 
-  const adminManagement = declareAdminManagement(tenantDomain, opts);
+  const accessManagement = declareAccessManagement(tenantDomain, opts);
 
-  return { auth0Link, clients, signOutRecord, adminManagement };
+  return { auth0Link, clients, signOutRecord, accessManagement };
 }
 
 /**
- * Admin's own machine-to-machine client for Auth0's Management API (ADR
+ * Access's own machine-to-machine client for Auth0's Management API (ADR
  * 0008), separate from its sign-in client, which stays an ordinary web client
- * with no grant. Granted only what Admin does with Users: read, invite (create
- * and a password-change ticket) and block. Its link, `AdminManagement`, goes
- * to Admin alone, with the tenant's canonical domain, since a Management API
+ * with no grant. Granted only what Access does with Users: read, invite (create
+ * and a password-change ticket) and block. Its link, `AccessManagement`, goes
+ * to Access alone, with the tenant's canonical domain, since a Management API
  * token is for the domain it was got through. It isn't enabled on the
  * database connection: it has no Users of its own.
  *
  * On a personal stage this manages the dev tenant's Users, which every
  * developer shares.
  */
-function declareAdminManagement(
+function declareAccessManagement(
   tenantDomain: sst.Secret,
   opts: { provider: auth0.Provider },
 ) {
   const client = new auth0.Client(
-    "AdminManagementClient",
+    "AccessManagementClient",
     {
-      name: `poc-${$app.stage}-admin-management`,
+      name: `poc-${$app.stage}-access-management`,
       appType: "non_interactive",
       grantTypes: ["client_credentials"],
       jwtConfiguration: { alg: "RS256" },
@@ -165,13 +165,13 @@ function declareAdminManagement(
 
   // Reading the secret back needs `read:client_keys`.
   const credentials = new auth0.ClientCredentials(
-    "AdminManagementCredentials",
+    "AccessManagementCredentials",
     { clientId: client.clientId, authenticationMethod: "client_secret_post" },
     opts,
   );
 
   new auth0.ClientGrant(
-    "AdminManagementGrant",
+    "AccessManagementGrant",
     {
       clientId: client.clientId,
       audience: tenantDomain.value.apply(
@@ -187,7 +187,7 @@ function declareAdminManagement(
     opts,
   );
 
-  return new sst.Linkable("AdminManagement", {
+  return new sst.Linkable("AccessManagement", {
     properties: {
       domain: tenantDomain.value,
       clientId: client.clientId,
@@ -204,7 +204,7 @@ function declareAdminManagement(
 const rolesClaim = "https://poc.testglobal.net/roles";
 
 /**
- * Roles (ADR 0004's note): the `administrator` role, whose Users see Admin,
+ * Roles (ADR 0004's note): the `administrator` role, whose Users see Access,
  * and a post-login Action that adds the names of the User's roles to every
  * client's ID token. Roles are granted in the dashboard or by a script, not
  * here.
@@ -223,7 +223,7 @@ function declareRoles(opts: { provider: auth0.Provider }) {
   if ($app.stage === "qa") {
     new auth0.Role(
       "AdministratorRole",
-      { name: administrator, description: "Manages Users in Admin" },
+      { name: administrator, description: "Manages Users in Access" },
       opts,
     );
   } else {
@@ -305,9 +305,9 @@ export function authLinks(name: Package) {
 }
 
 /**
- * Admin's link to Auth0's Management API, `AdminManagement`, which no other
+ * Access's link to Auth0's Management API, `AccessManagement`, which no other
  * package gets. Nothing on deployed stages without a domain.
  */
-export function adminManagementLinks() {
-  return declared ? [declared.adminManagement] : [];
+export function accessManagementLinks() {
+  return declared ? [declared.accessManagement] : [];
 }

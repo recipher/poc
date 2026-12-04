@@ -10,6 +10,18 @@ declare module "sst" {
       "type": "sst.aws.Nextjs"
       "url": string
     }
+    "AccessAuth": {
+      "clientId": string
+      "clientSecret": string
+      "cookieSecret": string
+      "type": "sst.sst.Linkable"
+    }
+    "AccessManagement": {
+      "clientId": string
+      "clientSecret": string
+      "domain": string
+      "type": "sst.sst.Linkable"
+    }
     "Account": {
       "type": "sst.aws.React"
       "url": string
@@ -18,18 +30,6 @@ declare module "sst" {
       "clientId": string
       "clientSecret": string
       "cookieSecret": string
-      "type": "sst.sst.Linkable"
-    }
-    "AdminAuth": {
-      "clientId": string
-      "clientSecret": string
-      "cookieSecret": string
-      "type": "sst.sst.Linkable"
-    }
-    "AdminManagement": {
-      "clientId": string
-      "clientSecret": string
-      "domain": string
       "type": "sst.sst.Linkable"
     }
     "Auth0": {

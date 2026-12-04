@@ -89,28 +89,28 @@ test.describe("an app at its own URL", () => {
   });
 });
 
-test.describe("Admin, the Next.js App, at its own URL", () => {
+test.describe("Access, the Next.js App, at its own URL", () => {
   test("shows inside the shell's layout and keeps its URL and hash", async ({
     page,
   }) => {
-    await page.goto(`${urls.admin}/users?q=okafor#top`);
+    await page.goto(`${urls.access}/users?q=okafor#top`);
     const { core, app } = bridged(page);
 
     await expect(apps(core)).toBeVisible();
     await expect(app.getByRole("heading", { name: "Users" })).toBeVisible();
-    await expect(page).toHaveURL(`${urls.admin}/users?q=okafor#top`);
+    await expect(page).toHaveURL(`${urls.access}/users?q=okafor#top`);
     await expect(page).toHaveTitle("Users");
   });
 
   test("shows a missing page inside the shell's layout too", async ({
     page,
   }) => {
-    await page.goto(`${urls.admin}/nope`);
+    await page.goto(`${urls.access}/nope`);
     const { core, app } = bridged(page);
 
     await expect(apps(core)).toBeVisible();
     await expect(app.getByRole("heading", { name: "404" })).toBeVisible();
-    await expect(page).toHaveURL(`${urls.admin}/nope`);
+    await expect(page).toHaveURL(`${urls.access}/nope`);
   });
 });
 
@@ -122,7 +122,7 @@ test.describe("Admin, the Next.js App, at its own URL", () => {
 async function framedAt(
   page: Page,
   path: string,
-  slug: "worker" | "admin" = "worker",
+  slug: "worker" | "access" = "worker",
 ) {
   const framed = page.waitForResponse((response) => {
     const request = response.request();
@@ -138,15 +138,15 @@ async function framedAt(
 }
 
 test.describe("framing", () => {
-  // A React Router App, and Admin, the Next.js one.
-  for (const slug of ["worker", "admin"] as const) {
+  // A React Router App, and Access, the Next.js one.
+  for (const slug of ["worker", "access"] as const) {
     test(`the ${slug} app may be framed only by the shell and its own bridge`, async ({
       page,
     }) => {
-      // Admin's `/` redirects to its list of Users.
+      // Access's `/` redirects to its list of Users.
       const response = await framedAt(
         page,
-        slug === "admin" ? "/users" : "/",
+        slug === "access" ? "/users" : "/",
         slug,
       );
 
@@ -171,7 +171,7 @@ test.describe("framing", () => {
     const response = await page.goto(`${urls.shell}/worker`);
 
     expect(response?.headers()["content-security-policy"]).toBe(
-      `frame-ancestors 'self' ${urls.home} ${urls.worker} ${urls.account} ${urls.admin}`,
+      `frame-ancestors 'self' ${urls.home} ${urls.worker} ${urls.account} ${urls.access}`,
     );
   });
 

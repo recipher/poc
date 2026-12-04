@@ -4,13 +4,13 @@ import { urls } from "../playwright.config";
 import { appIn, bridged, frameUrl } from "./frames";
 
 // Every app, not just the worker, shows its title and keeps a URL's hash in
-// both URL styles. Each with where its `/` lands: Admin's redirects to its
+// both URL styles. Each with where its `/` lands: Access's redirects to its
 // list of Users.
 for (const [slug, title, landing] of [
   ["home", "Home", "/"],
   ["worker", "Workers", "/"],
   ["account", "Accounts", "/"],
-  ["admin", "Users", "/users"],
+  ["access", "Users", "/users"],
 ] as const) {
   // The Shell URL of where the App's `/` lands.
   const shellPath = landing === "/" ? `/${slug}` : `/${slug}${landing}`;

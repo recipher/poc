@@ -16,8 +16,8 @@ export const apps = [
   { slug: "worker", label: "Worker", icon: UsersIcon },
   { slug: "account", label: "Account", icon: IdentificationIcon },
   {
-    slug: "admin",
-    label: "Admin",
+    slug: "access",
+    label: "Access",
     icon: ShieldCheckIcon,
     role: "administrator",
   },

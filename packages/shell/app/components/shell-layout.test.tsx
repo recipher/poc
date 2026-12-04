@@ -58,11 +58,11 @@ describe("ShellLayout", () => {
       ["Home", "/home", null],
       ["Worker", "/worker", null],
       ["Account", "/account", null],
-      ["Admin", "/admin", null],
+      ["Access", "/access", null],
     ]);
   });
 
-  it("leaves out Admin for a User who isn't an Administrator", () => {
+  it("leaves out Access for a User who isn't an Administrator", () => {
     const nav = renderLayout({ roles: [] });
 
     expect(
@@ -89,7 +89,7 @@ describe("ShellLayout", () => {
       ["Home", "https://platform.example/home", "_top"],
       ["Worker", "https://platform.example/worker", "_top"],
       ["Account", "https://platform.example/account", "_top"],
-      ["Admin", "https://platform.example/admin", "_top"],
+      ["Access", "https://platform.example/access", "_top"],
     ]);
     expect(within(nav).getByRole("link", { name: "Worker" })).toHaveAttribute(
       "aria-current",

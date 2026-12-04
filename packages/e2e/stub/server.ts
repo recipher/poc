@@ -15,7 +15,7 @@ import Provider, {
 import {
   certificateFile,
   clients,
-  isolatedAdminUrl,
+  isolatedAccessUrl,
   isolatedWorkerUrl,
   keyFile,
   type Package,
@@ -66,12 +66,12 @@ async function grantFor(ctx: KoaContextWithOIDC) {
 /** The Apps the suite also runs in Isolation, at their Isolated URLs. */
 const isolatedUrls: Partial<Record<Package, string>> = {
   worker: isolatedWorkerUrl,
-  admin: isolatedAdminUrl,
+  access: isolatedAccessUrl,
 };
 
 /**
  * The URLs that sign in as a package's client: its own, and for the Worker
- * and Admin, their Isolated servers' too.
+ * and Access, their Isolated servers' too.
  */
 function signInUrls(name: Package) {
   const isolated = isolatedUrls[name];
@@ -80,7 +80,7 @@ function signInUrls(name: Package) {
 
 /**
  * Where a client may sign out back to: the Shell to its own `/` (ADR 0005),
- * and the Worker and Admin to their Isolated servers' (ADR 0006).
+ * and the Worker and Access to their Isolated servers' (ADR 0006).
  */
 function signOutUrls(name: Package) {
   if (name === "shell") return [`${urls.shell}/`];
@@ -247,7 +247,7 @@ async function dynamo(target: string, body: string) {
 }
 
 provider.use(async (ctx, next) => {
-  // Admin's calls to the Management API, and its token for them.
+  // Access's calls to the Management API, and its token for them.
   const answer = await management({
     method: ctx.method,
     path: ctx.path,

@@ -14,7 +14,7 @@ set -eu
 hosts_file=/etc/hosts
 marker="# poc dev hostnames"
 # Keep in step with the labels in infra/domain.ts.
-names="platform.poc.localhost home.poc.localhost worker.poc.localhost account.poc.localhost admin.poc.localhost"
+names="platform.poc.localhost home.poc.localhost worker.poc.localhost account.poc.localhost access.poc.localhost"
 
 # /etc/hosts without our entries: the marker, and any line that maps
 # exactly our hostnames, whichever address it maps them to.

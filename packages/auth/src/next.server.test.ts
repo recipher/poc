@@ -11,9 +11,9 @@ import { appAuth, type AuthLinks, getUser } from "./next.server";
 // the proxy's sign-in step, the User in a request header, and the `/auth/*`
 // route handler.
 
-const adminUrl = "https://admin.example";
+const accessUrl = "https://access.example";
 const shellUrl = "https://shell.example";
-const env = { APP_URL: adminUrl, SHELL_URL: shellUrl };
+const env = { APP_URL: accessUrl, SHELL_URL: shellUrl };
 const alice = {
   sub: "auth0|alice",
   name: "Alice",
@@ -31,21 +31,21 @@ async function setUp() {
   const links: AuthLinks = {
     auth0: { domain: "auth.example", shellClientId: "shell-client" },
     client: {
-      clientId: "admin-client",
-      clientSecret: "admin-secret",
+      clientId: "access-client",
+      clientSecret: "access-secret",
       cookieSecret: "a-cookie-secret-that-is-long-enough-to-use",
     },
     signOutRecord: { name: "sign-out-record" },
     record,
     customFetch: auth0.customFetch,
   };
-  const auth = appAuth("admin", { ...links, isolated: false }, env);
+  const auth = appAuth("access", { ...links, isolated: false }, env);
   const proxy = proxySteps(auth.step);
 
   /** Signs `user` in through the route handler, returning their cookie. */
   async function signIn(user: FakeUser = alice) {
     const login = await auth.handler(
-      new NextRequest(`${adminUrl}/auth/login?returnTo=%2F`),
+      new NextRequest(`${accessUrl}/auth/login?returnTo=%2F`),
     );
     const callback = await auth.handler(
       new NextRequest(auth0.authorize(login.headers.get("Location")!, user), {
@@ -66,7 +66,7 @@ function cookiesFrom(response: Response) {
 }
 
 function request(path: string, headers: Record<string, string> = {}) {
-  return new NextRequest(`${adminUrl}${path}`, { headers });
+  return new NextRequest(`${accessUrl}${path}`, { headers });
 }
 
 /** Whether Next goes on to the route after the proxy. */
@@ -148,11 +148,11 @@ describe("the sign-in step, signed out", () => {
       request("/users?q=bob", { "Sec-Fetch-Dest": "iframe" }),
     );
 
-    const location = new URL(response.headers.get("Location")!, adminUrl);
+    const location = new URL(response.headers.get("Location")!, accessUrl);
     expect(location.pathname).toBe("/auth/login");
     expect(location.searchParams.get("prompt")).toBe("none");
     expect(location.searchParams.get("returnTo")).toBe(
-      `${adminUrl}/users?q=bob`,
+      `${accessUrl}/users?q=bob`,
     );
   });
 
@@ -170,14 +170,14 @@ describe("the sign-in step, signed out", () => {
     const { proxy } = await setUp();
 
     const response = await proxy(
-      new NextRequest(`${adminUrl}/users?q=bob`, {
+      new NextRequest(`${accessUrl}/users?q=bob`, {
         method: "POST",
         headers: { "Sec-Fetch-Dest": "iframe" },
       }),
     );
 
     expect(response.status).toBe(303);
-    expect(response.headers.get("Location")).toBe(`${adminUrl}/users?q=bob`);
+    expect(response.headers.get("Location")).toBe(`${accessUrl}/users?q=bob`);
   });
 });
 
@@ -202,19 +202,19 @@ describe("the /auth/* route handler", () => {
     const { auth } = await setUp();
 
     const response = await auth.handler(
-      new NextRequest(`${adminUrl}/auth/login?returnTo=%2Fusers`),
+      new NextRequest(`${accessUrl}/auth/login?returnTo=%2Fusers`),
     );
 
     const location = new URL(response.headers.get("Location")!);
     expect(location.origin).toBe("https://auth.example");
-    expect(location.searchParams.get("client_id")).toBe("admin-client");
+    expect(location.searchParams.get("client_id")).toBe("access-client");
   });
 
   it("has no /auth/logout in Shell mode", async () => {
     const { auth } = await setUp();
 
     const response = await auth.handler(
-      new NextRequest(`${adminUrl}/auth/logout`, { method: "POST" }),
+      new NextRequest(`${accessUrl}/auth/logout`, { method: "POST" }),
     );
 
     expect(response.status).toBe(404);

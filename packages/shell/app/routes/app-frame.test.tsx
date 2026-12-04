@@ -17,7 +17,7 @@ vi.mock("sst", () => ({
     Home: { url: "https://poc-home.example" },
     Worker: { url: "https://poc-worker.example" },
     Account: { url: "https://poc-account.example" },
-    Access: { url: "https://poc-admin.example" },
+    Access: { url: "https://poc-access.example" },
   },
 }));
 
@@ -80,9 +80,9 @@ describe("app frame loader", () => {
     expect(framed.src).toBe("https://poc-worker.example/jobs?x=1");
   });
 
-  it("frames Admin, the Next.js App, at its own URL", () => {
-    expect(load("/admin/users?q=a").src).toBe(
-      "https://poc-admin.example/users?q=a",
+  it("frames Access, the Next.js App, at its own URL", () => {
+    expect(load("/access/users?q=a").src).toBe(
+      "https://poc-access.example/users?q=a",
     );
   });
 
@@ -96,10 +96,14 @@ describe("app frame loader", () => {
     );
   });
 
-  // As if Admin didn't exist, with no frame. A Bridged Shell asks the same
-  // loader, so Admin's Own URLs answer the same.
+  // As if Access didn't exist, with no frame. A Bridged Shell asks the same
+  // loader, so Access's Own URLs answer the same.
   it("responds 404 for an app the User has no role for", () => {
-    for (const path of ["/admin", "/admin/users/42", "/admin?_shell=bridge"]) {
+    for (const path of [
+      "/access",
+      "/access/users/42",
+      "/access?_shell=bridge",
+    ]) {
       expect(() => load(path, "iframe", []), path).toThrow(
         expect.objectContaining({ init: { status: 404 } }),
       );

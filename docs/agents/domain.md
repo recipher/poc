@@ -24,7 +24,7 @@ This repo is single-context: one glossary and one set of ADRs cover every packag
 │   ├── 0005-sign-out-is-recorded-server-side-by-sid.md
 │   ├── 0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md
 │   ├── 0007-the-shell-tells-each-app-frame-its-theme.md
-│   ├── 0008-admin-is-a-nextjs-app-with-a-server-and-pages-rendered-in-the-browser.md
+│   ├── 0008-access-is-a-nextjs-app-with-a-server-and-pages-rendered-in-the-browser.md
 │   └── 0009-the-shell-app-contract-has-a-framework-neutral-core.md
 └── packages/
 ```
