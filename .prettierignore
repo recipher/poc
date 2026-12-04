@@ -7,3 +7,7 @@ build
 package-lock.json
 skills-lock.json
 sst-env.d.ts
+.next
+.next-*
+.open-next
+next-env.d.ts
