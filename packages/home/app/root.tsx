@@ -15,7 +15,8 @@ import {
   isolationData,
 } from "@poc/chrome/components/isolated-layout";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
-import { BridgeFallback, useShellReport } from "@poc/frame/app";
+import { chooseTheme } from "@poc/chrome/theme";
+import { BridgeFallback, useShellReport, useShellTheme } from "@poc/frame/app";
 import {
   frameLoader,
   frameMiddleware,
@@ -85,6 +86,8 @@ export function loader({ request, context }: Route.LoaderArgs) {
 
 export default function App({ loaderData }: Route.ComponentProps) {
   useShellReport();
+  // Framed, show the Shell's theme (ADR 0007).
+  useShellTheme(chooseTheme);
   // Catches a Session signed out in another tab once this one is looked at.
   useRevalidateOnVisible();
   return (
@@ -96,6 +99,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   useShellReport();
+  useShellTheme(chooseTheme);
   // Undefined if the root loader itself failed.
   const isolation = useRouteLoaderData<typeof loader>("root")?.isolation;
 
