@@ -11,13 +11,13 @@ import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
 import { useRevalidateOnVisible } from "@poc/auth/revalidate";
 import { getUser } from "@poc/auth/server";
+import { readSidebarOpen } from "@poc/chrome/sidebar-state";
 import { frameAncestors } from "@poc/frame/csp";
 import { isBridged } from "@poc/frame/shell";
 
-import { AppLayout } from "./components/app-layout";
+import { ShellLayout } from "./components/shell-layout";
 import { appUrls } from "./lib/apps.server";
 import { auth } from "./lib/auth.server";
-import { readSidebarOpen } from "./lib/sidebar-state";
 
 export const middleware: Route.MiddlewareFunction[] = [
   // Only the shell itself and the apps' bridges may frame the shell. Outside
@@ -67,9 +67,9 @@ export default function App({ loaderData }: Route.ComponentProps) {
   // Catches a Session signed out in another tab once this one is looked at.
   useRevalidateOnVisible();
   return (
-    <AppLayout {...loaderData}>
+    <ShellLayout {...loaderData}>
       <Outlet />
-    </AppLayout>
+    </ShellLayout>
   );
 }
 

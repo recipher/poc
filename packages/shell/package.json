@@ -11,8 +11,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@heroicons/react": "^2.2.0",
     "@poc/auth": "*",
+    "@poc/chrome": "*",
     "@poc/frame": "*",
     "@poc/ui": "*",
     "@react-router/node": "^8.5.3",

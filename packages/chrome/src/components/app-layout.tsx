@@ -1,17 +1,28 @@
 import { SidebarInset, SidebarProvider } from "@poc/ui/components/sidebar";
 
+import type { AppSlug } from "../apps";
 import { AppHeader, type User } from "./app-header";
-import { AppSidebar } from "./app-sidebar";
+import { type AppLinks, AppSidebar } from "./app-sidebar";
 
+export type { AppLink, AppLinks } from "./app-sidebar";
+export type { User };
+
+/**
+ * The navigation and header around a page, from plain props: the User, the
+ * App being shown (if any), where each App's entry goes, and whether the
+ * sidebar starts in full mode (`readSidebarOpen`).
+ */
 export function AppLayout({
   sidebarOpen,
   user,
-  shellUrl,
+  current,
+  links,
   children,
 }: {
   sidebarOpen: boolean;
   user: User;
-  shellUrl?: string;
+  current?: AppSlug;
+  links: AppLinks;
   children: React.ReactNode;
 }) {
   return (
@@ -20,7 +31,7 @@ export function AppLayout({
       // Wide enough for the 40px nav buttons and the group's 8px padding.
       style={{ "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}
     >
-      <AppSidebar shellUrl={shellUrl} />
+      <AppSidebar current={current} links={links} />
       <SidebarInset>
         <AppHeader user={user} />
         {children}

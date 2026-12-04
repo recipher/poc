@@ -54,22 +54,49 @@ export async function signInAtStub(
 }
 
 /**
- * Leaves a sign-out half-finished: writes `sid` to the sign-out record,
- * through the stub's fake DynamoDB `PutItem` as `/auth/logout` does, but
- * leaves the stub's session alive, as if the tab closed on its way to Auth0.
+ * A request to the sign-out record through the stub's fake DynamoDB, as the
+ * packages make it: `target` with `body` on the record's table. Returns
+ * DynamoDB's answer.
  */
-export async function abandonSignOut(context: BrowserContext, sid: string) {
+async function recordRequest(
+  context: BrowserContext,
+  target: "GetItem" | "PutItem",
+  body: object,
+) {
   const response = await context.request.post(stubUrl, {
     headers: {
       "Content-Type": "application/x-amz-json-1.0",
-      "X-Amz-Target": "DynamoDB_20120810.PutItem",
+      "X-Amz-Target": `DynamoDB_20120810.${target}`,
     },
-    data: JSON.stringify({
-      TableName: "poc-e2e-SignOutRecord",
-      Item: { sid: { S: sid } },
-    }),
+    data: JSON.stringify({ TableName: "poc-e2e-SignOutRecord", ...body }),
   });
   if (!response.ok()) {
-    throw new Error(`Couldn't write the sign-out record: ${response.status()}`);
+    throw new Error(
+      `The sign-out record's ${target} failed: ${response.status()}`,
+    );
   }
+  return response.json();
+}
+
+/**
+ * Leaves a sign-out half-finished: writes `sid` to the sign-out record, as
+ * `/auth/logout` does, but leaves the stub's session alive, as if the tab
+ * closed on its way to Auth0.
+ */
+export async function abandonSignOut(context: BrowserContext, sid: string) {
+  await recordRequest(context, "PutItem", { Item: { sid: { S: sid } } });
+}
+
+/**
+ * Whether `sid` is in the sign-out record, read as each package's
+ * middleware reads it.
+ */
+export async function isSignedOut(
+  context: BrowserContext,
+  sid: string,
+): Promise<boolean> {
+  const { Item } = await recordRequest(context, "GetItem", {
+    Key: { sid: { S: sid } },
+  });
+  return Item !== undefined;
 }

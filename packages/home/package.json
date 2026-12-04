@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "react-router dev",
+    "dev:isolated": "sst shell --target Home -- env POC_ISOLATED=1 APP_URL=http://home.poc.localhost:5174 react-router dev",
     "build": "react-router build",
     "typecheck": "react-router typegen && tsc",
     "lint": "eslint .",
@@ -12,6 +13,7 @@
   },
   "dependencies": {
     "@poc/auth": "*",
+    "@poc/chrome": "*",
     "@poc/frame": "*",
     "@poc/ui": "*",
     "@react-router/node": "^8.5.3",

@@ -8,7 +8,7 @@ import {
 import { type CookieJar, cookieHandler, readCookies } from "./cookies";
 import { sessionCookieSeconds } from "./lifetimes";
 import { createLoopGuard } from "./loop-guard";
-import type { AuthRole } from "./server";
+import { type AuthRole, capabilities } from "./role";
 import type { SignOutRecord } from "./sign-out-record";
 import type { User } from "./user";
 
@@ -89,7 +89,8 @@ export class RecordError extends Error {
  * `/auth/*` handler work through.
  */
 export function createClient(options: ClientOptions) {
-  const { record, role } = options;
+  const { record } = options;
+  const can = capabilities(options.role);
   const own = new URL(options.url);
   const allowedOrigins = new Set([
     own.origin,
@@ -98,14 +99,15 @@ export function createClient(options: ClientOptions) {
   const sessionCookie = `poc_${options.name}_session`;
   const transactionCookie = `poc_${options.name}_tx`;
   const { cookieSecret } = options.client;
-  // Auth0's sign-out for the Shell's client, the only one with an allowed
-  // logout URL, back to the Shell's `/`, which means signing in again. An
-  // App without `SHELL_URL` has no Shell, and comes back to its own.
-  const shell = (role.kind === "app" && role.shellUrl) || own;
+  // Auth0's sign-out, back to a `/` that means signing in again.
+  const { signOutAt } = can;
   const signOutUrl = `https://${options.auth0.domain}/oidc/logout?${new URLSearchParams(
     {
-      client_id: options.auth0.shellClientId,
-      post_logout_redirect_uri: new URL("/", shell).href,
+      client_id:
+        signOutAt.client === "own"
+          ? options.client.clientId
+          : options.auth0.shellClientId,
+      post_logout_redirect_uri: new URL("/", signOutAt.to ?? own).href,
     },
   )}`;
   const transactionStore = new CookieTransactionStore(
@@ -160,7 +162,8 @@ export function createClient(options: ClientOptions) {
   }
 
   return {
-    role,
+    /** What this package's sign-in does, given its role. */
+    can,
     signOutUrl,
     record,
     loopGuard: createLoopGuard(

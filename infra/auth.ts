@@ -14,7 +14,16 @@ function linkName(name: Package) {
   return `${name[0].toUpperCase()}${name.slice(1)}Auth`;
 }
 
-function declare(shell: string) {
+/**
+ * Whether a package's client may sign out, back to its own `/`: the Shell's
+ * always (ADR 0005), and off `qa` each App's too, for when it runs in
+ * Isolation (ADR 0006).
+ */
+function signsOut(name: Package) {
+  return name === "shell" || $app.stage !== "qa";
+}
+
+function declare() {
   // The deploying machine-to-machine client, set per tenant: `--stage qa` for
   // `qa`, `--fallback` for every personal `sst dev` stage. The domain is the
   // tenant's canonical `*.auth0.com` one: a Management API token got through
@@ -63,8 +72,7 @@ function declare(shell: string) {
           jwtConfiguration: { alg: "RS256" },
           callbacks: [`${url}/auth/callback`],
           webOrigins: [],
-          // Only the Shell signs out, back to its own `/`.
-          allowedLogoutUrls: name === "shell" ? [`${shell}/`] : [],
+          allowedLogoutUrls: signsOut(name) ? [`${url}/`] : [],
           // Auth0 requires https here, which only `qa` has.
           initiateLoginUri:
             $app.stage === "qa" ? `${url}/auth/login` : undefined,
@@ -157,8 +165,7 @@ function customDomain(host: string, opts: { provider: auth0.Provider }) {
   return $resolve([verification.id, domain.domain]).apply(([, name]) => name);
 }
 
-const shell = shellUrl();
-const declared = shell ? declare(shell) : undefined;
+const declared = shellUrl() ? declare() : undefined;
 
 /**
  * What a package links for sign-in: `Auth0`, its own `<Package>Auth` and

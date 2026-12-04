@@ -1,6 +1,5 @@
+import { type AppSlug, apps } from "@poc/chrome/apps";
 import { Resource } from "sst";
-
-import { type AppSlug, apps } from "./apps";
 
 /** Where each app is served: its own domain when deployed, its `poc.localhost` hostname in dev. */
 export function appUrl(slug: AppSlug): string {

@@ -3,6 +3,7 @@ import type { MiddlewareFunction } from "react-router";
 import type { FrameRootData } from "./app";
 import { bridgeDocument, bridgeFallbackScript } from "./bridge";
 import { frameAncestors } from "./csp";
+import { currentRuntime, isolated, type Runtime } from "./isolation.server";
 import { shellOrigin } from "./shell-origin.server";
 
 /**
@@ -17,8 +18,16 @@ export interface FrameOptions {
    * window to finish an abandoned sign-out (ADR 0005): `auth.signOutUrl`.
    */
   signOutUrl?: string;
-  /** Stands in for `process.env` in unit tests. */
-  env?: Record<string, string | undefined>;
+  /** Stands in for this server's environment in unit tests. */
+  runtime?: Runtime;
+}
+
+/**
+ * The shell's origin, except in Isolation (ADR 0006), where the app has no
+ * shell even if `SHELL_URL` is set.
+ */
+function shellOriginUnlessIsolated(runtime = currentRuntime()) {
+  return isolated(runtime) ? undefined : shellOrigin(runtime.env);
 }
 
 /**
@@ -31,18 +40,19 @@ export interface FrameOptions {
  *   app's own bridge (which is the shell's parent, so also an ancestor).
  *
  * Without a shell (`SHELL_URL` unset) there's no bridge, and nothing may
- * frame the app: it can't tell the shell from any other site.
+ * frame the app: it can't tell the shell from any other site. The same goes
+ * in Isolation, where the app draws its own navigation and header, so the
+ * shell mustn't frame it either.
  *
  * React Router runs root middleware only for paths some route matches, so the
  * app needs a catch-all route too.
  */
-export function frameMiddleware({
-  slug,
-  signOutUrl,
-  env,
-}: FrameOptions): MiddlewareFunction<Response> {
+export function frameMiddleware(
+  options: FrameOptions,
+): MiddlewareFunction<Response> {
+  const { slug, signOutUrl, runtime } = options;
   return async ({ request }, next) => {
-    const origin = shellOrigin(env);
+    const origin = shellOriginUnlessIsolated(runtime);
 
     if (!origin) {
       const response = await next();
@@ -83,6 +93,42 @@ export function frameMiddleware({
 }
 
 /**
+ * First in an app's root middleware, before the auth middleware: in
+ * Isolation, lets nothing frame any response, including the sign-in pages
+ * and redirects the auth middleware answers with before
+ * {@link frameMiddleware} runs. In Shell mode it does nothing.
+ *
+ * It also sends a request at any hostname but `APP_URL`'s (such as the
+ * `localhost` the dev server prints) to the same path there: sign-in's
+ * cookies belong to one hostname, and Auth0 calls back to `APP_URL`'s, so a
+ * sign-in started anywhere else would find no transaction.
+ *
+ * `runtime` stands in for this server's environment in unit tests.
+ */
+export function isolationMiddleware(
+  runtime: Runtime = currentRuntime(),
+): MiddlewareFunction<Response> {
+  return async ({ request }, next) => {
+    if (!isolated(runtime)) return next();
+    const response = elsewhere(request, runtime.env.APP_URL) ?? (await next());
+    response.headers.set("Content-Security-Policy", frameAncestors(["'none'"]));
+    return response;
+  };
+}
+
+/** A redirect to `request`'s path at `appUrl`, if it isn't already there. */
+function elsewhere(request: Request, appUrl: string | undefined) {
+  if (!appUrl) return undefined;
+  const url = new URL(request.url);
+  const own = new URL(appUrl);
+  if (url.host === own.host) return undefined;
+  return new Response(null, {
+    status: 302,
+    headers: { Location: new URL(url.pathname + url.search, own).href },
+  });
+}
+
+/**
  * For an app's root loader, spread into what it returns:
  * `return { ...frameLoader(frame), … }`. Gives {@link useShellReport} the
  * shell's origin, and {@link BridgeFallback} its script.
@@ -91,12 +137,9 @@ export function frameMiddleware({
  * from the loader's data. It embeds the bridge's source, which the server's
  * and the browser's builds would otherwise each serialise their own way.
  */
-export function frameLoader({
-  slug,
-  signOutUrl,
-  env,
-}: FrameOptions): FrameRootData {
-  const origin = shellOrigin(env);
+export function frameLoader(options: FrameOptions): FrameRootData {
+  const { slug, signOutUrl, runtime } = options;
+  const origin = shellOriginUnlessIsolated(runtime);
   return {
     shellOrigin: origin,
     ...(origin && {

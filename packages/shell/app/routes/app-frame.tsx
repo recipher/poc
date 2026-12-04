@@ -1,3 +1,4 @@
+import { findApp } from "@poc/chrome/apps";
 import { signInUrl } from "@poc/frame/message";
 import {
   useFrameLocation,
@@ -13,7 +14,7 @@ import {
 import { useEffect, useRef } from "react";
 import { data, useLocation } from "react-router";
 
-import { findApp, frameSrc, shellPath } from "../lib/apps";
+import { frameSrc, shellPath } from "../lib/apps";
 import { appUrl } from "../lib/apps.server";
 import { auth } from "../lib/auth.server";
 

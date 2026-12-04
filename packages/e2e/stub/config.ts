@@ -37,6 +37,15 @@ export const readyUrls = Object.fromEntries(
   packages.map((name) => [name, `http://localhost:${ports[name]}`]),
 ) as Record<Package, string>;
 
+/**
+ * A fifth server: the Worker in Isolation (`POC_ISOLATED=1`), with no Shell.
+ * At the Worker's hostname, signing in as the Worker's client, on a port of
+ * its own. Cookies ignore ports, so it shares the suite's Worker's Session.
+ */
+export const isolatedWorkerPort = 5277;
+export const isolatedWorkerUrl = `http://worker.poc.localhost:${isolatedWorkerPort}`;
+export const isolatedWorkerReadyUrl = `http://localhost:${isolatedWorkerPort}`;
+
 /** The stub sign-in provider, standing in for Auth0's domain. */
 export const stubPort = 5280;
 export const stubHost = `localhost:${stubPort}`;

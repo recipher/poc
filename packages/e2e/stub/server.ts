@@ -12,7 +12,9 @@ import Provider, { type KoaContextWithOIDC } from "oidc-provider";
 import {
   certificateFile,
   clients,
+  isolatedWorkerUrl,
   keyFile,
+  type Package,
   packages,
   stubPort,
   stubUrl,
@@ -55,13 +57,29 @@ async function grantFor(ctx: KoaContextWithOIDC) {
   return grant;
 }
 
+/**
+ * The URLs that sign in as a package's client: its own, and for the Worker,
+ * the Isolated Worker's too.
+ */
+function signInUrls(name: Package) {
+  return name === "worker" ? [urls.worker, isolatedWorkerUrl] : [urls[name]];
+}
+
+/**
+ * Where a client may sign out back to: the Shell to its own `/` (ADR 0005),
+ * and the Worker to the Isolated Worker's (ADR 0006).
+ */
+const signOutUrls: Partial<Record<Package, string[]>> = {
+  shell: [`${urls.shell}/`],
+  worker: [`${isolatedWorkerUrl}/`],
+};
+
 const provider = new Provider(`${stubUrl}/`, {
   clients: packages.map((name) => ({
     client_id: clients[name].clientId,
     client_secret: clients[name].clientSecret,
-    redirect_uris: [`${urls[name]}/auth/callback`],
-    // Only the Shell signs out, back to its own `/`.
-    post_logout_redirect_uris: name === "shell" ? [`${urls.shell}/`] : [],
+    redirect_uris: signInUrls(name).map((url) => `${url}/auth/callback`),
+    post_logout_redirect_uris: signOutUrls[name] ?? [],
     grant_types: ["authorization_code"],
     response_types: ["code"],
     token_endpoint_auth_method: "client_secret_post",
