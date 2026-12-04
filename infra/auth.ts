@@ -63,8 +63,15 @@ function declare(shell: string) {
           jwtConfiguration: { alg: "RS256" },
           callbacks: [`${url}/auth/callback`],
           webOrigins: [],
-          // Only the Shell signs out, back to its own `/`.
-          allowedLogoutUrls: name === "shell" ? [`${shell}/`] : [],
+          // The Shell signs out, back to its own `/` (ADR 0005). Off `qa`, an
+          // App in Isolation signs out too, as its own client, back to its
+          // own `/` (ADR 0006).
+          allowedLogoutUrls:
+            name === "shell"
+              ? [`${shell}/`]
+              : $app.stage === "qa"
+                ? []
+                : [`${url}/`],
           // Auth0 requires https here, which only `qa` has.
           initiateLoginUri:
             $app.stage === "qa" ? `${url}/auth/login` : undefined,
