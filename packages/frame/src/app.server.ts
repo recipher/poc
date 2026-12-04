@@ -98,21 +98,34 @@ export function frameMiddleware(
  * and redirects the auth middleware answers with before
  * {@link frameMiddleware} runs. In Shell mode it does nothing.
  *
+ * It also sends a request at any hostname but `APP_URL`'s (such as the
+ * `localhost` the dev server prints) to the same path there: sign-in's
+ * cookies belong to one hostname, and Auth0 calls back to `APP_URL`'s, so a
+ * sign-in started anywhere else would find no transaction.
+ *
  * `runtime` stands in for this server's environment in unit tests.
  */
 export function isolationMiddleware(
   runtime: Runtime = currentRuntime(),
 ): MiddlewareFunction<Response> {
-  return async (_, next) => {
-    const response = await next();
-    if (isolated(runtime)) {
-      response.headers.set(
-        "Content-Security-Policy",
-        frameAncestors(["'none'"]),
-      );
-    }
+  return async ({ request }, next) => {
+    if (!isolated(runtime)) return next();
+    const response = elsewhere(request, runtime.env.APP_URL) ?? (await next());
+    response.headers.set("Content-Security-Policy", frameAncestors(["'none'"]));
     return response;
   };
+}
+
+/** A redirect to `request`'s path at `appUrl`, if it isn't already there. */
+function elsewhere(request: Request, appUrl: string | undefined) {
+  if (!appUrl) return undefined;
+  const url = new URL(request.url);
+  const own = new URL(appUrl);
+  if (url.host === own.host) return undefined;
+  return new Response(null, {
+    status: 302,
+    headers: { Location: new URL(url.pathname + url.search, own).href },
+  });
 }
 
 /**

@@ -4,6 +4,7 @@ import { isolatedWorkerUrl as worker, urls } from "../playwright.config";
 import { clients, stubUrl } from "../stub/config.ts";
 import { apps, appIn, frameUrl, open } from "./frames";
 import { expect, isSignedOut, signInAtStub, test, user } from "./test";
+import { aliceChen } from "./workers";
 
 const alice = user("alice");
 const large = { width: 1280, height: 800 };
@@ -53,6 +54,18 @@ test.describe("an App in Isolation", () => {
     ).toBeVisible();
     await expect(page.locator("iframe")).toHaveCount(0);
     await expect(page).toHaveURL(`${worker}/`);
+  });
+
+  test("signs in when opened at the localhost its dev server prints, at its own URL", async ({
+    page,
+  }) => {
+    const path = `/workers/${aliceChen.id}?tab=jobs`;
+    await page.goto(`http://localhost:${new URL(worker).port}${path}`);
+
+    await expect(
+      page.getByRole("heading", { name: aliceChen.name }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(`${worker}${path}`);
   });
 
   test("shows the User's email and Sign out in the User menu", async ({

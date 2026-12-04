@@ -175,6 +175,46 @@ describe("isolationMiddleware", () => {
       expect(response.headers.get("Content-Security-Policy")).toBeNull();
     }
   });
+
+  it("in Isolation, sends a load at any other hostname, such as the dev server's localhost, to the same path at its own URL", async () => {
+    // Sign-in's cookies belong to one hostname, and Auth0 calls back to
+    // APP_URL's: started anywhere else, the callback finds no transaction.
+    const next = vi.fn(async () => new Response("app"));
+    const middleware = isolationMiddleware({
+      env: { POC_ISOLATED: "1", APP_URL: "http://worker.poc.localhost:5175" },
+      dev: true,
+    });
+    const request = new Request("http://localhost:5175/jobs/42?tab=notes");
+    const response = (await middleware(
+      { request } as Parameters<typeof middleware>[0],
+      next,
+    )) as Response;
+
+    expect(next).not.toHaveBeenCalled();
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe(
+      "http://worker.poc.localhost:5175/jobs/42?tab=notes",
+    );
+    expect(response.headers.get("Content-Security-Policy")).toBe(
+      "frame-ancestors 'none'",
+    );
+  });
+
+  it("in Isolation, serves a load at its own URL's hostname", async () => {
+    const next = vi.fn(async () => new Response("app"));
+    const middleware = isolationMiddleware({
+      env: { POC_ISOLATED: "1", APP_URL: "http://worker.poc.localhost:5175" },
+      dev: true,
+    });
+    const request = new Request("http://worker.poc.localhost:5175/jobs/42");
+    const response = (await middleware(
+      { request } as Parameters<typeof middleware>[0],
+      next,
+    )) as Response;
+
+    expect(next).toHaveBeenCalled();
+    expect(await response.text()).toBe("app");
+  });
 });
 
 describe("frameLoader", () => {
