@@ -1,40 +1,52 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { bridgeFallbackScript } from "../bridge";
+import type { Runtime } from "../isolation.server";
 import {
-  frameLoader,
-  frameMiddleware,
-  isolationMiddleware,
-} from "./app.server";
-import { bridgeFallbackScript } from "./bridge";
+  frameData,
+  frameStep,
+  isolationStep,
+  type Step,
+  withHeaders,
+} from "./frame.server";
 
 const env = { SHELL_URL: "https://shell.example" };
 type Env = Record<string, string | undefined>;
 const signOutUrl = "https://auth.example/oidc/logout?client_id=shell";
 
+/**
+ * What every adapter does with a step: answers with its response, or lets
+ * the request through to the App (`next`) and adds its headers to the App's.
+ */
+async function complete(step: Step, body = "app") {
+  const next = vi.fn(async () => new Response(body));
+  const response =
+    "response" in step
+      ? step.response
+      : withHeaders(await next(), step.headers);
+  return { next, response };
+}
+
 async function run(
   init: { dest?: string; method?: string; path?: string },
-  middlewareEnv: Env = env,
+  stepEnv: Env = env,
   dev = true,
 ) {
-  const next = vi.fn(async () => new Response("app"));
   const url = `https://worker.example${init.path ?? "/jobs/42"}`;
   const request = new Request(url, {
     method: init.method ?? "GET",
     headers: init.dest ? { "Sec-Fetch-Dest": init.dest } : {},
   });
-  const middleware = frameMiddleware({
-    slug: "worker",
-    signOutUrl,
-    runtime: { env: middlewareEnv, dev },
-  });
-  const response = await middleware(
-    { request } as Parameters<typeof middleware>[0],
-    next,
+  return complete(
+    frameStep(request, {
+      slug: "worker",
+      signOutUrl,
+      runtime: { env: stepEnv, dev },
+    }),
   );
-  return { next, response: response as Response };
 }
 
-describe("frameMiddleware", () => {
+describe("frameStep", () => {
   it("answers a top-level page load with the bridge", async () => {
     const { next, response } = await run({ dest: "document" });
 
@@ -93,7 +105,7 @@ describe("frameMiddleware", () => {
   });
 });
 
-describe("frameMiddleware in Isolation", () => {
+describe("frameStep in Isolation", () => {
   const isolated = { ...env, POC_ISOLATED: "1" };
 
   it("answers a top-level page load with the app, not the bridge, and lets nothing frame it", async () => {
@@ -138,20 +150,22 @@ describe("frameMiddleware in Isolation", () => {
   });
 });
 
-describe("isolationMiddleware", () => {
-  async function runFirst(middlewareEnv: Env, dev = true) {
+describe("isolationStep", () => {
+  function runFirst(stepEnv: Env, dev = true) {
     // Stands in for the auth middleware's own sign-in page, which answers
-    // before frameMiddleware runs.
-    const next = vi.fn(async () => new Response("sign in"));
-    const middleware = isolationMiddleware({ env: middlewareEnv, dev });
+    // before frameStep runs.
     const request = new Request("https://worker.example/", {
       headers: { "Sec-Fetch-Dest": "document" },
     });
-    const response = (await middleware(
-      { request } as Parameters<typeof middleware>[0],
-      next,
-    )) as Response;
-    return { next, response };
+    return complete(isolationStep(request, { env: stepEnv, dev }), "sign in");
+  }
+
+  function runAt(url: string) {
+    const runtime: Runtime = {
+      env: { POC_ISOLATED: "1", APP_URL: "http://worker.poc.localhost:5175" },
+      dev: true,
+    };
+    return complete(isolationStep(new Request(url), runtime));
   }
 
   it("in Isolation, lets nothing frame what the middleware after it answers", async () => {
@@ -165,11 +179,11 @@ describe("isolationMiddleware", () => {
   });
 
   it("does nothing inside the shell, or outside a dev server", async () => {
-    for (const [middlewareEnv, dev] of [
+    for (const [stepEnv, dev] of [
       [env, true],
       [{ ...env, POC_ISOLATED: "1" }, false],
     ] as const) {
-      const { next, response } = await runFirst(middlewareEnv, dev);
+      const { next, response } = await runFirst(stepEnv, dev);
 
       expect(next).toHaveBeenCalled();
       expect(response.headers.get("Content-Security-Policy")).toBeNull();
@@ -179,16 +193,9 @@ describe("isolationMiddleware", () => {
   it("in Isolation, sends a load at any other hostname, such as the dev server's localhost, to the same path at its own URL", async () => {
     // Sign-in's cookies belong to one hostname, and Auth0 calls back to
     // APP_URL's: started anywhere else, the callback finds no transaction.
-    const next = vi.fn(async () => new Response("app"));
-    const middleware = isolationMiddleware({
-      env: { POC_ISOLATED: "1", APP_URL: "http://worker.poc.localhost:5175" },
-      dev: true,
-    });
-    const request = new Request("http://localhost:5175/jobs/42?tab=notes");
-    const response = (await middleware(
-      { request } as Parameters<typeof middleware>[0],
-      next,
-    )) as Response;
+    const { next, response } = await runAt(
+      "http://localhost:5175/jobs/42?tab=notes",
+    );
 
     expect(next).not.toHaveBeenCalled();
     expect(response.status).toBe(302);
@@ -201,25 +208,42 @@ describe("isolationMiddleware", () => {
   });
 
   it("in Isolation, serves a load at its own URL's hostname", async () => {
-    const next = vi.fn(async () => new Response("app"));
-    const middleware = isolationMiddleware({
-      env: { POC_ISOLATED: "1", APP_URL: "http://worker.poc.localhost:5175" },
-      dev: true,
-    });
-    const request = new Request("http://worker.poc.localhost:5175/jobs/42");
-    const response = (await middleware(
-      { request } as Parameters<typeof middleware>[0],
-      next,
-    )) as Response;
+    const { next, response } = await runAt(
+      "http://worker.poc.localhost:5175/jobs/42",
+    );
 
     expect(next).toHaveBeenCalled();
     expect(await response.text()).toBe("app");
   });
 });
 
-describe("frameLoader", () => {
+describe("withHeaders", () => {
+  it("sets each header, but adds to Vary rather than replace it", () => {
+    const response = withHeaders(
+      new Response("app", {
+        headers: {
+          Vary: "Accept-Encoding",
+          "Content-Security-Policy": "frame-ancestors *",
+        },
+      }),
+      new Headers({
+        Vary: "Sec-Fetch-Dest",
+        "Content-Security-Policy": "frame-ancestors 'none'",
+      }),
+    );
+
+    expect(response.headers.get("Vary")).toBe(
+      "Accept-Encoding, Sec-Fetch-Dest",
+    );
+    expect(response.headers.get("Content-Security-Policy")).toBe(
+      "frame-ancestors 'none'",
+    );
+  });
+});
+
+describe("frameData", () => {
   it("gives the app the shell's origin, and the bridge fallback's script", () => {
-    const data = frameLoader({
+    const data = frameData({
       slug: "worker",
       signOutUrl,
       runtime: {
@@ -243,7 +267,7 @@ describe("frameLoader", () => {
   it("reads the shell's URL from the environment by default", () => {
     vi.stubEnv("SHELL_URL", "https://shell.example");
 
-    expect(frameLoader({ slug: "worker" }).shellOrigin).toBe(
+    expect(frameData({ slug: "worker" }).shellOrigin).toBe(
       "https://shell.example",
     );
     vi.unstubAllEnvs();
@@ -251,13 +275,13 @@ describe("frameLoader", () => {
 
   it("gives no fallback without a shell", () => {
     expect(
-      frameLoader({ slug: "worker", runtime: { env: {}, dev: true } }),
+      frameData({ slug: "worker", runtime: { env: {}, dev: true } }),
     ).toEqual({ shellOrigin: undefined });
   });
 
   it("in Isolation, gives no shell and no fallback", () => {
     expect(
-      frameLoader({
+      frameData({
         slug: "worker",
         signOutUrl,
         runtime: { env: { ...env, POC_ISOLATED: "1" }, dev: true },
@@ -266,7 +290,7 @@ describe("frameLoader", () => {
   });
 
   it("ignores Isolation outside a dev server", () => {
-    const data = frameLoader({
+    const data = frameData({
       slug: "worker",
       runtime: { env: { ...env, POC_ISOLATED: "1" }, dev: false },
     });
