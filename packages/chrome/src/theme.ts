@@ -85,6 +85,9 @@ function subscribe(onChange: () => void) {
   };
 }
 
+// A string, not an object: useSyncExternalStore compares snapshots with
+// Object.is and needs the same value back while nothing has changed, which a
+// fresh object on each call never is (it would re-render forever).
 type Snapshot = `${Theme}/${Theme | "system"}`;
 
 function snapshot(): Snapshot {
