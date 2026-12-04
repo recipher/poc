@@ -19,7 +19,11 @@ This repo is single-context: one glossary and one set of ADRs cover every packag
 ├── docs/adr/
 │   ├── 0001-compose-apps-with-cross-origin-iframes.md
 │   ├── 0002-the-app-owns-its-location.md
-│   └── 0003-framing-is-allow-listed-and-fails-closed.md
+│   ├── 0003-framing-is-allow-listed-and-fails-closed.md
+│   ├── 0004-each-package-signs-in-as-its-own-auth0-client.md
+│   ├── 0005-sign-out-is-recorded-server-side-by-sid.md
+│   ├── 0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md
+│   └── 0007-the-shell-tells-each-app-frame-its-theme.md
 └── packages/
 ```
 
