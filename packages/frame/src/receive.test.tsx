@@ -60,6 +60,31 @@ describe("useFrameLocation", () => {
     }
   });
 
+  it("doesn't ask a frame still on its first blank page, which has the Shell's origin and would log a mismatch", () => {
+    // The frame's real (blank, same-origin) window, with its posts recorded.
+    const contentWindow = Object.getOwnPropertyDescriptor(
+      HTMLIFrameElement.prototype,
+      "contentWindow",
+    )!.get!;
+    const post = vi.fn();
+    vi.spyOn(
+      HTMLIFrameElement.prototype,
+      "contentWindow",
+      "get",
+    ).mockImplementation(function (this: HTMLIFrameElement) {
+      const frameWindow = contentWindow.call(this) as Window | null;
+      if (frameWindow) frameWindow.postMessage = post;
+      return frameWindow;
+    });
+    try {
+      const { frameWindow } = renderShell();
+      expect(frameWindow?.location.href).toBe("about:blank");
+      expect(post).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it("ignores other origins, other windows and other messages", () => {
     const { onLocation, frameWindow } = renderShell();
     post({

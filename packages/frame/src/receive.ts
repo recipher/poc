@@ -44,7 +44,8 @@ function useFrameMessage<T>(
  * For the shell: calls `onLocation` for each location message from the app in
  * `frame`. Messages from any other window or origin are ignored. Once
  * listening, asks the app to report, in case it did so before anyone listened;
- * an app still loading gets nothing, and reports itself when it's ready.
+ * a frame still blank or loading gets nothing, and the app reports itself
+ * when it's ready.
  */
 export function useFrameLocation(
   frame: RefObject<HTMLIFrameElement | null>,
@@ -54,8 +55,23 @@ export function useFrameLocation(
   useFrameMessage(frame, origin, isLocationMessage, onLocation);
 
   useEffect(() => {
-    frame.current?.contentWindow?.postMessage(reportRequest, origin);
+    const app = frame.current?.contentWindow;
+    if (app && !stillBlank(app)) app.postMessage(reportRequest, origin);
   }, [frame, origin]);
+}
+
+/**
+ * Whether `frame` is still on the blank page a new frame starts with, which
+ * has the Shell's origin: posting to it at the App's would only log a
+ * mismatch. Readable only while it's that page: the App's, at another
+ * origin, throws.
+ */
+function stillBlank(frame: Window) {
+  try {
+    return frame.location.href === "about:blank";
+  } catch {
+    return false;
+  }
 }
 
 /**

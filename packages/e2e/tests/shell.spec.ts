@@ -14,6 +14,29 @@ test.describe("an app at the shell's URL", () => {
     ).toBeVisible();
   });
 
+  test("posts nothing to a frame that hasn't loaded its app yet", async ({
+    page,
+  }) => {
+    // Chrome logs a post to a window at another origin than the one it names,
+    // such as a new frame's first blank page, which has the Shell's.
+    const mismatches: string[] = [];
+    page.on("console", (message) => {
+      if (/does not match the recipient window's origin/.test(message.text()))
+        mismatches.push(message.text());
+    });
+
+    await page.goto(`${urls.shell}/home`);
+    await expect(
+      appIn(page).getByRole("heading", { name: "Home" }),
+    ).toBeVisible();
+    await apps(page).getByRole("link", { name: "Worker" }).click();
+    await expect(
+      appIn(page).getByRole("heading", { name: "Workers" }),
+    ).toBeVisible();
+
+    expect(mismatches).toEqual([]);
+  });
+
   test("keeps the shell's URL and title in step as it navigates", async ({
     page,
   }) => {
