@@ -1,8 +1,15 @@
 // @vitest-environment node
 import { NextRequest } from "next/server";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { frameData, frameStep, nextRuntime, proxySteps } from "./next.server";
+import {
+  BridgeFallback,
+  frameData,
+  frameStep,
+  nextRuntime,
+  proxySteps,
+} from "./next.server";
 
 const shell = { env: { SHELL_URL: "https://shell.example" }, dev: false };
 
@@ -110,5 +117,19 @@ describe("nextRuntime", () => {
     expect(response.headers.get("Content-Security-Policy")).toBe(
       "frame-ancestors 'self' https://shell.example",
     );
+  });
+});
+
+describe("BridgeFallback", () => {
+  it("renders the script it's given as it is", () => {
+    const script = 'if (window.top === window.self) { "the <bridge>"; }';
+
+    expect(renderToStaticMarkup(BridgeFallback({ script }))).toBe(
+      `<script>${script}</script>`,
+    );
+  });
+
+  it("renders nothing without a script", () => {
+    expect(BridgeFallback({ script: undefined })).toBeNull();
   });
 });

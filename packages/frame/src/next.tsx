@@ -1,26 +1,15 @@
+"use client";
+
 /**
  * `@poc/frame`'s Next.js adapter, in the browser (ADR 0009): the App-side
- * hooks for a client component under the root layout, which passes them the
- * Shell's origin from `frameData` (`@poc/frame/next.server`), and the Bridge
- * fallback for the root layout itself.
+ * hooks, for a client component under the root layout, which passes them the
+ * Shell's origin from `frameData` (`@poc/frame/next.server`).
  */
 import { usePathname, useSearchParams } from "next/navigation";
 import { useSyncExternalStore } from "react";
 
 import * as core from "./core/app";
 import type { ThemeMessage } from "./message";
-
-/**
- * For the App's root layout's `<head>`, straight after its meta tags, with
- * `frameData`'s script: the client-side fallback that turns a top-level load
- * into the Bridge. Keep it in the server layout: React warns about a script
- * a client component creates, though not one it hydrates. Renders nothing
- * without a Shell.
- */
-export function BridgeFallback({ script }: { script: string | undefined }) {
-  if (!script) return null;
-  return <script dangerouslySetInnerHTML={{ __html: script }} />;
-}
 
 function onHashChange(changed: () => void) {
   window.addEventListener("hashchange", changed);

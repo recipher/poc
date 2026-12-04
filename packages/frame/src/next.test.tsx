@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BridgeFallback, useShellReport, useShellTheme } from "./next";
+import { useShellReport, useShellTheme } from "./next";
 
 /** Where Next's router is: its path and query, but never the fragment. */
 const router = vi.hoisted(() => ({ pathname: "/", search: "" }));
@@ -147,21 +147,5 @@ describe("useShellTheme", () => {
     });
 
     expect(onTheme).toHaveBeenCalledWith("dark");
-  });
-});
-
-describe("BridgeFallback", () => {
-  it("renders the script it's given as it is", () => {
-    const script = 'if (window.top === window.self) { "the bridge"; }';
-
-    const { container } = render(<BridgeFallback script={script} />);
-
-    expect(container.querySelector("script")?.textContent).toBe(script);
-  });
-
-  it("renders nothing without a script", () => {
-    const { container } = render(<BridgeFallback script={undefined} />);
-
-    expect(container).toBeEmptyDOMElement();
   });
 });

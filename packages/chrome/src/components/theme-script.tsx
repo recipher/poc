@@ -1,4 +1,4 @@
-import { themeScript } from "../theme";
+import { themeScript } from "../theme-script";
 
 /**
  * The theme's inline script, for every package's `<head>` before `<Meta />`

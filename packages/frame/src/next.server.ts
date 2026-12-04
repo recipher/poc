@@ -3,6 +3,7 @@
  * run in an App's `proxy.ts`, and what its root layout needs from them.
  */
 import { NextResponse, type NextRequest } from "next/server";
+import { createElement } from "react";
 
 import * as core from "./core/frame.server";
 import type { FrameOptions, FrameRootData, Step } from "./core/frame.server";
@@ -64,9 +65,23 @@ export function frameStep(options: FrameOptions): ProxyStep {
 
 /**
  * For the App's root layout, a server component: the Shell's origin for
- * `useShellReport` and `useShellTheme`, and the script for `BridgeFallback`
- * (all from `@poc/frame/next`).
+ * `useShellReport` and `useShellTheme` (`@poc/frame/next`), and the script
+ * for {@link BridgeFallback}.
  */
 export function frameData(options: FrameOptions): FrameRootData {
   return core.frameData(withRuntime(options));
+}
+
+/**
+ * For the App's root layout's `<head>`, straight after its meta tags, with
+ * {@link frameData}'s script: the client-side fallback that turns a top-level
+ * load into the Bridge. A server component, so the browser hydrates the very
+ * script the server built; React warns about a script a client component
+ * creates. Renders nothing without a Shell.
+ */
+export function BridgeFallback({ script }: { script: string | undefined }) {
+  if (!script) return null;
+  return createElement("script", {
+    dangerouslySetInnerHTML: { __html: script },
+  });
 }
