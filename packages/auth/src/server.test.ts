@@ -1197,10 +1197,11 @@ describe("a package's sign-in, from its name and links", () => {
   }
 
   it("gives an App its URL from APP_URL, and the Shell's from SHELL_URL", async () => {
-    const auth = appAuth("worker", await links(worker.client), {
-      APP_URL: workerUrl,
-      SHELL_URL: shellUrl,
-    });
+    const auth = appAuth(
+      "worker",
+      { ...(await links(worker.client)), isolated: false },
+      { APP_URL: workerUrl, SHELL_URL: shellUrl },
+    );
 
     const { login, callback } = await signIn(
       auth.route,
@@ -1227,9 +1228,8 @@ describe("a package's sign-in, from its name and links", () => {
   it("makes an App in Isolation an Isolated App, signing out itself and coming back only to its own origin", async () => {
     const auth = appAuth(
       "worker",
-      await links(worker.client),
-      { APP_URL: workerUrl, SHELL_URL: shellUrl, POC_ISOLATED: "1" },
-      true,
+      { ...(await links(worker.client)), isolated: true },
+      { APP_URL: workerUrl, SHELL_URL: shellUrl },
     );
 
     const { callback } = await signIn(
@@ -1245,20 +1245,6 @@ describe("a package's sign-in, from its name and links", () => {
     });
     expect(logout.status).toBe(302);
     expect(logout.headers.get("Location")).toBe(isolatedSignOut);
-  });
-
-  it("keeps an App under the Shell outside a dev server, even with POC_ISOLATED", async () => {
-    const auth = appAuth(
-      "worker",
-      await links(worker.client),
-      { APP_URL: workerUrl, SHELL_URL: shellUrl, POC_ISOLATED: "1" },
-      false,
-    );
-
-    const logout = await auth.route.action({
-      request: new Request(`${workerUrl}/auth/logout`, { method: "POST" }),
-    });
-    expect(logout.status).toBe(404);
   });
 
   it("gives the Shell its URL from SHELL_URL, and sign-out", async () => {

@@ -40,7 +40,7 @@ async function login(client: Client, request: Request) {
   const { searchParams } = new URL(request.url);
   const returnTo = client.safeReturnTo(searchParams.get("returnTo"));
   const silent =
-    client.role.kind !== "isolated-app" &&
+    client.can.silentSignIn !== undefined &&
     searchParams.get("prompt") === "none";
   const jar = newJar(request);
   const appState: SignInState = { returnTo, ...(silent && { silent }) };
@@ -84,13 +84,9 @@ async function callback(client: Client, request: Request) {
     returnTo = client.safeReturnTo(appState?.returnTo);
     if (!appState?.silent) client.loopGuard.arm(returnTo, jar);
   } catch (error) {
-    // An Isolated App never signs in silently, so has no parent to ask.
-    const { role } = client;
-    if (
-      role.kind !== "isolated-app" &&
-      started?.silent &&
-      isSilentRefusal(error)
-    ) {
+    // Only a package that signs in silently has a parent to ask.
+    const { silentSignIn } = client.can;
+    if (silentSignIn && started?.silent && isSilentRefusal(error)) {
       await client.dropSignIn(jar);
       // Signed in at the top level moments ago, and still refused: asking
       // again would loop, so let the User go round once more by hand.
@@ -98,7 +94,7 @@ async function callback(client: Client, request: Request) {
       const response = topLevel
         ? signInButtonPage(client.safeReturnTo(topLevel))
         : signInRequiredPage(
-            role.kind,
+            silentSignIn.client,
             client.safeReturnTo(started.returnTo),
             client.parentOrigins,
           );
@@ -153,7 +149,7 @@ export function createHandler(client: Client | undefined) {
       return callback(client, request);
     }
     if (
-      client.role.kind !== "app" &&
+      client.can.signsOut &&
       request.method === "POST" &&
       pathname === "/auth/logout"
     ) {

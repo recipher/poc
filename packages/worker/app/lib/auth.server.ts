@@ -1,4 +1,5 @@
 import { appAuth } from "@poc/auth/server";
+import { isolated } from "@poc/frame/isolation.server";
 import { Resource } from "sst";
 
 /**
@@ -7,6 +8,8 @@ import { Resource } from "sst";
  * isn't configured.
  */
 export const auth = appAuth("worker", {
+  // In Isolation, it signs in and out as an Isolated App (ADR 0006).
+  isolated: isolated(),
   auth0: "Auth0" in Resource ? Resource.Auth0 : undefined,
   client: "WorkerAuth" in Resource ? Resource.WorkerAuth : undefined,
   signOutRecord:

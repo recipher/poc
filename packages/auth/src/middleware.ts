@@ -34,7 +34,7 @@ import { type User, userContext } from "./user";
 function requireSignIn(client: Client, request: Request, page: URL) {
   const dest = request.headers.get("Sec-Fetch-Dest");
   if (
-    client.role.kind !== "isolated-app" &&
+    client.can.silentSignIn &&
     request.method === "GET" &&
     dest === "iframe"
   ) {
