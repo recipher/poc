@@ -221,6 +221,63 @@ function getUser(id: string): ManagementResponse {
   return { status: 200, body: user };
 }
 
+/** The one connection the stub's Users live in, the tenant's default. */
+const databaseConnection = "Username-Password-Authentication";
+
+/**
+ * `POST /api/v2/users`: a new User in the database connection, never
+ * signed in; Auth0's 409 for an email the directory already holds.
+ */
+function createUser(body: Record<string, unknown>): ManagementResponse {
+  const { connection, email, name, password } = body;
+  if (connection !== databaseConnection) {
+    return error(
+      400,
+      "Bad Request",
+      `Unknown connection: ${String(connection)}`,
+    );
+  }
+  if (typeof email !== "string" || typeof password !== "string") {
+    return error(400, "Bad Request", "Payload validation error");
+  }
+  const taken = [...directory.values()].some(
+    (user) => user.email.toLowerCase() === email.toLowerCase(),
+  );
+  if (taken) {
+    return error(
+      409,
+      "Conflict",
+      "The user already exists.",
+      "auth0_idp_error",
+    );
+  }
+  const now = new Date().toISOString();
+  const user: ManagementUser = {
+    user_id: `auth0|${randomBytes(12).toString("hex")}`,
+    email,
+    email_verified: body.email_verified === true,
+    name: typeof name === "string" ? name : email,
+    created_at: now,
+    updated_at: now,
+    logins_count: 0,
+  };
+  add(user);
+  return { status: 201, body: user };
+}
+
+/** `POST /api/v2/tickets/password-change`: a link at the stub. */
+function passwordTicket(body: Record<string, unknown>): ManagementResponse {
+  const id = body.user_id;
+  if (typeof id !== "string" || !directory.has(id)) {
+    return error(404, "Not Found", "User not found", "inexistent_user");
+  }
+  const ticket = randomBytes(16).toString("hex");
+  return {
+    status: 201,
+    body: { ticket: `${stubUrl}/lo/reset?ticket=${ticket}#` },
+  };
+}
+
 /**
  * Answers a request to the fake Management API, or returns undefined for
  * one it doesn't handle, for oidc-provider to answer. Its token is a JSON
@@ -249,6 +306,13 @@ export async function management(
 
   const user = /^\/api\/v2\/users\/([^/]+)$/.exec(path);
   if (method === "GET" && user) return getUser(decodeURIComponent(user[1]));
+
+  if (method === "POST" && path === "/api/v2/users") {
+    return createUser((await request.body()) as Record<string, unknown>);
+  }
+  if (method === "POST" && path === "/api/v2/tickets/password-change") {
+    return passwordTicket((await request.body()) as Record<string, unknown>);
+  }
 
   return error(404, "Not Found", `The stub doesn't answer ${method} ${path}`);
 }

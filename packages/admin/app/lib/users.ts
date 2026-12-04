@@ -26,6 +26,19 @@ export interface UserPage {
   pages: number;
 }
 
+/** Someone to invite: `POST /api/users`'s body. */
+export interface InviteRequest {
+  email: string;
+  name: string;
+}
+
+/** What `POST /api/users` answers: the new User, and the link to send them. */
+export interface Invitation {
+  user: UserDetails;
+  /** A password-change ticket's link, for the new User to set a password. */
+  link: string;
+}
+
 /** A refusal from Admin's API: `{ error }`, with its status. */
 export interface ApiErrorBody {
   error: string;

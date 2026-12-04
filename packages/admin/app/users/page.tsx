@@ -18,6 +18,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { formatDateTime, yesNo } from "../lib/format";
 import { usersQuery } from "../lib/queries";
 import { pageOf, userHref, usersHref } from "../lib/users";
+import { Invite } from "./invite";
 
 /**
  * The list of Users: `/users?q=<search>&page=<n>`, 50 to a page. The search
@@ -34,7 +35,10 @@ export default function UsersPage() {
   return (
     <main className="flex min-h-svh flex-col gap-6 p-6">
       <title>Users</title>
-      <h1 className="text-2xl font-semibold">Users</h1>
+      <header className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold">Users</h1>
+        <Invite />
+      </header>
       <SearchInput
         label="Search Users"
         placeholder="Name or email"

@@ -5,6 +5,8 @@
  * handlers use it, so only on the server.
  */
 
+import { randomBytes } from "node:crypto";
+
 /** The `AdminManagement` link: the tenant's canonical domain, and the client. */
 export interface ManagementLink {
   domain: string;
@@ -73,6 +75,18 @@ export function searchQuery(text: string): string | undefined {
   if (!term) return undefined;
   const pattern = text.trim().length < 3 ? `${term}*` : `*${term}*`;
   return `name:${pattern} OR email:${pattern}`;
+}
+
+/** The tenant's default database connection, where invited Users go. */
+const databaseConnection = "Username-Password-Authentication";
+
+/**
+ * A password nobody will know, until the invited User sets their own: 32
+ * random bytes, with every character class a password policy might ask
+ * for.
+ */
+function randomPassword() {
+  return `${randomBytes(32).toString("base64url")}aA1!`;
 }
 
 /** Renew the token this long before Auth0 says it expires. */
@@ -159,6 +173,35 @@ export function managementClient(link: ManagementLink) {
     /** One User, by id; a 404 if there's none. */
     getUser(id: string) {
       return call<ManagementUser>("GET", `users/${encodeURIComponent(id)}`);
+    },
+
+    /**
+     * A new User in the default database connection, with a random
+     * password nobody is shown, and no email sent; a 409 if one with that
+     * email exists.
+     */
+    createUser({ email, name }: { email: string; name: string }) {
+      return call<ManagementUser>("POST", "users", {
+        connection: databaseConnection,
+        email,
+        name,
+        password: randomPassword(),
+        email_verified: false,
+        verify_email: false,
+      });
+    },
+
+    /**
+     * A link for the User to set their password, which also verifies their
+     * email when used, valid for Auth0's default of five days.
+     */
+    async createPasswordTicket(userId: string) {
+      const { ticket } = await call<{ ticket: string }>(
+        "POST",
+        "tickets/password-change",
+        { user_id: userId, mark_email_as_verified: true },
+      );
+      return ticket;
     },
   };
 }

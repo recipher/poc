@@ -1,6 +1,15 @@
-import { searchLimit, usersPerPage } from "../../lib/management.server";
-import { pageOf, type UserPage } from "../../lib/users";
-import { forAdministrators } from "../administrators.server";
+import {
+  ManagementError,
+  searchLimit,
+  usersPerPage,
+} from "../../lib/management.server";
+import {
+  type Invitation,
+  type InviteRequest,
+  pageOf,
+  type UserPage,
+} from "../../lib/users";
+import { forAdministrators, refuse } from "../administrators.server";
 import { details } from "./details";
 
 /** The furthest page of a search the Management API will give. */
@@ -26,4 +35,45 @@ export const GET = forAdministrators(async (request, { management }) => {
     page,
     pages,
   } satisfies UserPage);
+});
+
+/** Enough of an email address to be worth sending to Auth0. */
+const emailPattern = /^[^\s@]+@[^\s@]+$/;
+
+/** `POST /api/users`'s body, trimmed, or undefined if it isn't one. */
+async function inviteRequest(
+  request: Request,
+): Promise<InviteRequest | undefined> {
+  const body = (await request.json().catch(() => undefined)) as unknown;
+  if (typeof body !== "object" || body === null) return undefined;
+  const { email, name } = body as Record<string, unknown>;
+  if (typeof email !== "string" || typeof name !== "string") return undefined;
+  const invite = { email: email.trim(), name: name.trim() };
+  if (!emailPattern.test(invite.email) || !invite.name) return undefined;
+  return invite;
+}
+
+/**
+ * `POST /api/users` with `{ email, name }`: invites someone. Creates the
+ * User in the default database connection, with a password nobody is
+ * shown, then a password-change ticket, and answers 201 with the User and
+ * the ticket's link, for the Administrator to send. A 409 if a User has
+ * that email already, having created nothing.
+ */
+export const POST = forAdministrators(async (request, { management }) => {
+  const invite = await inviteRequest(request);
+  if (!invite) return refuse(400, "An invite needs an email and a name.");
+  let created;
+  try {
+    created = await management.createUser(invite);
+  } catch (error) {
+    if (error instanceof ManagementError && error.status === 409) {
+      return refuse(409, "A User with that email already exists.");
+    }
+    throw error;
+  }
+  const link = await management.createPasswordTicket(created.user_id);
+  return Response.json({ user: details(created), link } satisfies Invitation, {
+    status: 201,
+  });
 });
