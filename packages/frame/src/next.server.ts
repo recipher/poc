@@ -113,6 +113,18 @@ export function proxySteps(...steps: ProxyStep[]) {
 }
 
 /**
+ * The core's `isolationStep`, first in an App's proxy, before sign-in, reading
+ * {@link nextRuntime} unless `runtime` stands in for it. In Isolation
+ * (ADR 0006), lets nothing frame any response, including the sign-in pages
+ * and redirects that answer before {@link frameStep} runs, and sends a
+ * request at any hostname but `APP_URL`'s to the same path there. In Shell
+ * mode, and always in a production build, it does nothing.
+ */
+export function isolationStep(runtime?: Runtime): ProxyStep {
+  return (request) => core.isolationStep(request, runtime ?? nextRuntime());
+}
+
+/**
  * The core's `frameStep`, for an App's proxy, reading {@link nextRuntime}
  * unless `options` stands in for it: a top-level page load gets the Bridge,
  * and everything else is framable only by the Shell and the App's own

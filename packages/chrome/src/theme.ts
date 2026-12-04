@@ -1,25 +1,13 @@
 import { useSyncExternalStore } from "react";
 
-import { DARK_QUERY, THEME_COOKIE } from "./theme-script";
+import {
+  DARK_QUERY,
+  readTheme,
+  THEME_COOKIE,
+  type Theme,
+} from "./theme-script";
 
-export { themeScript } from "./theme-script";
-
-/** The two themes, from `@poc/ui`'s light tokens and its `.dark` ones. */
-export type Theme = "light" | "dark";
-
-/**
- * Reads the theme chosen in this package, from a request's `Cookie` header
- * or `document.cookie`. Undefined with no choice: the page follows the system.
- */
-export function readTheme(cookieHeader: string | null): Theme | undefined {
-  for (const part of cookieHeader?.split(";") ?? []) {
-    const [name, value] = part.trim().split("=");
-    if (name === THEME_COOKIE && (value === "light" || value === "dark")) {
-      return value;
-    }
-  }
-  return undefined;
-}
+export { readTheme, type Theme, themeScript } from "./theme-script";
 
 const YEAR = 60 * 60 * 24 * 365;
 

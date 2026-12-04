@@ -1,8 +1,26 @@
-// The theme's head script, apart from `theme`'s hooks so a React Server
-// Component (Admin's root layout) can render it: nothing here imports React.
+// The theme's head script and cookie, apart from `theme`'s hooks so a React
+// Server Component (Admin's root layout) can render the one and read the
+// other: nothing here imports React.
 
 // Each package's own host-only cookie: each package has its own hostname.
 export const THEME_COOKIE = "theme";
+
+/** The two themes, from `@poc/ui`'s light tokens and its `.dark` ones. */
+export type Theme = "light" | "dark";
+
+/**
+ * Reads the theme chosen in this package, from a request's `Cookie` header
+ * or `document.cookie`. Undefined with no choice: the page follows the system.
+ */
+export function readTheme(cookieHeader: string | null): Theme | undefined {
+  for (const part of cookieHeader?.split(";") ?? []) {
+    const [name, value] = part.trim().split("=");
+    if (name === THEME_COOKIE && (value === "light" || value === "dark")) {
+      return value;
+    }
+  }
+  return undefined;
+}
 
 export const DARK_QUERY = "(prefers-color-scheme: dark)";
 

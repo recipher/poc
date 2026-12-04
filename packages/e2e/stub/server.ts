@@ -12,6 +12,7 @@ import Provider, { type KoaContextWithOIDC } from "oidc-provider";
 import {
   certificateFile,
   clients,
+  isolatedAdminUrl,
   isolatedWorkerUrl,
   keyFile,
   type Package,
@@ -58,29 +59,37 @@ async function grantFor(ctx: KoaContextWithOIDC) {
   return grant;
 }
 
+/** The Apps the suite also runs in Isolation, at their Isolated URLs. */
+const isolatedUrls: Partial<Record<Package, string>> = {
+  worker: isolatedWorkerUrl,
+  admin: isolatedAdminUrl,
+};
+
 /**
- * The URLs that sign in as a package's client: its own, and for the Worker,
- * the Isolated Worker's too.
+ * The URLs that sign in as a package's client: its own, and for the Worker
+ * and Admin, their Isolated servers' too.
  */
 function signInUrls(name: Package) {
-  return name === "worker" ? [urls.worker, isolatedWorkerUrl] : [urls[name]];
+  const isolated = isolatedUrls[name];
+  return isolated ? [urls[name], isolated] : [urls[name]];
 }
 
 /**
  * Where a client may sign out back to: the Shell to its own `/` (ADR 0005),
- * and the Worker to the Isolated Worker's (ADR 0006).
+ * and the Worker and Admin to their Isolated servers' (ADR 0006).
  */
-const signOutUrls: Partial<Record<Package, string[]>> = {
-  shell: [`${urls.shell}/`],
-  worker: [`${isolatedWorkerUrl}/`],
-};
+function signOutUrls(name: Package) {
+  if (name === "shell") return [`${urls.shell}/`];
+  const isolated = isolatedUrls[name];
+  return isolated ? [`${isolated}/`] : [];
+}
 
 const provider = new Provider(`${stubUrl}/`, {
   clients: packages.map((name) => ({
     client_id: clients[name].clientId,
     client_secret: clients[name].clientSecret,
     redirect_uris: signInUrls(name).map((url) => `${url}/auth/callback`),
-    post_logout_redirect_uris: signOutUrls[name] ?? [],
+    post_logout_redirect_uris: signOutUrls(name),
     grant_types: ["authorization_code"],
     response_types: ["code"],
     token_endpoint_auth_method: "client_secret_post",
