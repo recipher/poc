@@ -26,7 +26,7 @@ _Avoid_: Direct URL, standalone URL
 What an **App** shows when its **Own URL** is opened: the **Shell** with that **App** inside it, keeping the **Own URL** in the address bar.
 
 **Bridged Shell**:
-A **Shell** running inside a **Bridge** rather than on its own. Going to another **App** from it leaves for that **App**'s **Own URL**.
+A **Shell** running inside a **Bridge** rather than on its own. Going to an **App** from its navigation leaves the **Bridge** for that **App**'s **Shell URL**.
 
 **Location report**:
 An **App** telling the **Shell** its current **Location** and title, so the **Shell** (and any **Bridge** around it) can show them.

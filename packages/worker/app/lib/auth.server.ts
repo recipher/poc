@@ -1,0 +1,14 @@
+import { appAuth } from "@poc/auth/server";
+import { Resource } from "sst";
+
+/**
+ * This App's sign-in, as its own Auth0 client (ADR 0004). Deployed stages
+ * without a domain have no links and no `APP_URL`, so every page says sign-in
+ * isn't configured.
+ */
+export const auth = appAuth("worker", {
+  auth0: "Auth0" in Resource ? Resource.Auth0 : undefined,
+  client: "WorkerAuth" in Resource ? Resource.WorkerAuth : undefined,
+  signOutRecord:
+    "SignOutRecord" in Resource ? Resource.SignOutRecord : undefined,
+});

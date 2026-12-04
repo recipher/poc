@@ -17,3 +17,6 @@ build/
 # playwright
 test-results/
 playwright-report/
+
+# e2e stub certificate
+packages/e2e/.certificate/

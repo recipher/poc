@@ -11,5 +11,6 @@ export default [
     route("accounts/:id", "routes/account.tsx"),
   ]),
   route("accounts", "routes/accounts-redirect.tsx"),
+  route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

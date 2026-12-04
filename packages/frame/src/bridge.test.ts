@@ -1,9 +1,11 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { bridgeDocument, bridgeFallbackScript } from "./bridge";
 
 const shellOrigin = "https://shell.example";
-const options = { shellOrigin, slug: "worker" };
+const signOutUrl =
+  "https://auth.example/oidc/logout?client_id=shell&post_logout_redirect_uri=https%3A%2F%2Fshell.example%2F";
+const options = { shellOrigin, slug: "worker", signOutUrl };
 
 /** Runs the bridge's script the way the browser would: on its own. */
 function runBridge() {
@@ -85,6 +87,151 @@ describe("bridge", () => {
     );
 
     expect(location.pathname).toBe("/jobs/42");
+  });
+
+  describe("when a silent sign-in fails", () => {
+    const appOrigin = "https://worker.example";
+
+    /** Where the bridge's script sends its window. */
+    function watchNavigation() {
+      const assign = vi.fn();
+      vi.stubGlobal("location", { origin: appOrigin, assign });
+      return assign;
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    function postFromShell(frame: HTMLIFrameElement, data: unknown) {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: shellOrigin,
+          source: frame.contentWindow,
+          data,
+        }),
+      );
+    }
+
+    it("signs the app in at the top level, back to the Own URL", () => {
+      const frame = runBridge();
+      const assign = watchNavigation();
+      postFromShell(frame, {
+        type: "poc:sign-in-required",
+        client: "app",
+        path: "/jobs/43",
+        search: "?y=2",
+      });
+
+      expect(assign).toHaveBeenCalledWith(
+        `/auth/login?returnTo=${encodeURIComponent(`${appOrigin}/jobs/43?y=2`)}`,
+      );
+    });
+
+    it("signs the bridged shell in at the top level, as the shell, back to the Own URL", () => {
+      const frame = runBridge();
+      const assign = watchNavigation();
+      postFromShell(frame, {
+        type: "poc:sign-in-required",
+        client: "shell",
+        path: "/worker/jobs/43",
+        search: "?y=2&_shell=bridge",
+      });
+      postFromShell(frame, {
+        type: "poc:sign-in-required",
+        client: "shell",
+        path: "/worker",
+        search: "?_shell=bridge",
+      });
+
+      expect(assign.mock.calls).toEqual([
+        [
+          `${shellOrigin}/auth/login?returnTo=${encodeURIComponent(`${appOrigin}/jobs/43?y=2`)}`,
+        ],
+        [
+          `${shellOrigin}/auth/login?returnTo=${encodeURIComponent(`${appOrigin}/`)}`,
+        ],
+      ]);
+    });
+
+    it("ignores requests from anywhere but the shell's frame, and malformed ones", () => {
+      const frame = runBridge();
+      const assign = watchNavigation();
+      const data = {
+        type: "poc:sign-in-required",
+        client: "app",
+        path: "/jobs/43",
+        search: "",
+      };
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: "https://evil.example",
+          source: frame.contentWindow,
+          data,
+        }),
+      );
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: shellOrigin,
+          source: window,
+          data,
+        }),
+      );
+      postFromShell(frame, { ...data, client: "other" });
+      postFromShell(frame, { ...data, path: 42 });
+
+      expect(assign).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("when a sign-out was abandoned", () => {
+    const signOutRequired = { type: "poc:sign-out-required" };
+
+    /** Where the bridge's script sends its window. */
+    function watchNavigation() {
+      const assign = vi.fn();
+      vi.stubGlobal("location", { origin: "https://worker.example", assign });
+      return assign;
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("finishes the sign-out at Auth0 when the shell's frame asks", () => {
+      const frame = runBridge();
+      const assign = watchNavigation();
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: shellOrigin,
+          source: frame.contentWindow,
+          data: signOutRequired,
+        }),
+      );
+
+      expect(assign).toHaveBeenCalledExactlyOnceWith(signOutUrl);
+    });
+
+    it("ignores requests from anywhere but the shell's frame", () => {
+      const frame = runBridge();
+      const assign = watchNavigation();
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: "https://evil.example",
+          source: frame.contentWindow,
+          data: signOutRequired,
+        }),
+      );
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: shellOrigin,
+          source: window,
+          data: signOutRequired,
+        }),
+      );
+
+      expect(assign).not.toHaveBeenCalled();
+    });
   });
 
   it("can't be broken out of by its arguments", () => {

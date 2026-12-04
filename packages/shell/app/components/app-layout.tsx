@@ -2,17 +2,16 @@ import { SidebarInset, SidebarProvider } from "@poc/ui/components/sidebar";
 
 import { AppHeader, type User } from "./app-header";
 import { AppSidebar } from "./app-sidebar";
-import type { AppSlug } from "../lib/apps";
 
 export function AppLayout({
   sidebarOpen,
   user,
-  appLinks,
+  shellUrl,
   children,
 }: {
   sidebarOpen: boolean;
   user: User;
-  appLinks?: Record<AppSlug, string>;
+  shellUrl?: string;
   children: React.ReactNode;
 }) {
   return (
@@ -21,7 +20,7 @@ export function AppLayout({
       // Wide enough for the 40px nav buttons and the group's 8px padding.
       style={{ "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}
     >
-      <AppSidebar appLinks={appLinks} />
+      <AppSidebar shellUrl={shellUrl} />
       <SidebarInset>
         <AppHeader user={user} />
         {children}

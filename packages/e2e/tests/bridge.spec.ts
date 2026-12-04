@@ -1,36 +1,40 @@
-import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+import { expect, test } from "./test";
 
 import { urls } from "../playwright.config";
-import { alice } from "./fixtures";
-import { apps, bridged, frameUrl } from "./frames";
+import { aliceChen } from "./workers";
+import { appIn, apps, bridged, frameUrl } from "./frames";
 
 test.describe("an app at its own URL", () => {
   test("shows inside the shell's layout and keeps its URL", async ({
     page,
   }) => {
-    await page.goto(`${urls.worker}/workers/${alice.id}`);
+    await page.goto(`${urls.worker}/workers/${aliceChen.id}`);
     const { core, app } = bridged(page);
 
     await expect(apps(core)).toBeVisible();
-    await expect(app.getByRole("heading", { name: alice.name })).toBeVisible();
-    await expect(page).toHaveURL(`${urls.worker}/workers/${alice.id}`);
-    await expect(page).toHaveTitle(alice.name);
+    await expect(
+      app.getByRole("heading", { name: aliceChen.name }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(`${urls.worker}/workers/${aliceChen.id}`);
+    await expect(page).toHaveTitle(aliceChen.name);
   });
 
   test("keeps its URL and title in step as it navigates", async ({ page }) => {
     await page.goto(`${urls.worker}/`);
     const { app } = bridged(page);
-    await app.getByRole("link", { name: alice.name }).click();
+    await app.getByRole("link", { name: aliceChen.name }).click();
 
-    await expect(page).toHaveURL(`${urls.worker}/workers/${alice.id}`);
-    await expect(page).toHaveTitle(alice.name);
+    await expect(page).toHaveURL(`${urls.worker}/workers/${aliceChen.id}`);
+    await expect(page).toHaveTitle(aliceChen.name);
   });
 
   test("goes back and forward through the app's pages", async ({ page }) => {
     await page.goto(`${urls.worker}/`);
     const { app } = bridged(page);
-    await app.getByRole("link", { name: alice.name }).click();
-    await expect(page).toHaveURL(`${urls.worker}/workers/${alice.id}`);
+    await app.getByRole("link", { name: aliceChen.name }).click();
+    await expect(page).toHaveURL(`${urls.worker}/workers/${aliceChen.id}`);
 
     await page.goBack();
     await expect(page).toHaveURL(`${urls.worker}/`);
@@ -38,21 +42,25 @@ test.describe("an app at its own URL", () => {
     await expect(app.getByRole("heading", { name: "Workers" })).toBeVisible();
 
     await page.goForward();
-    await expect(page).toHaveURL(`${urls.worker}/workers/${alice.id}`);
-    await expect(page).toHaveTitle(alice.name);
-    await expect(app.getByRole("heading", { name: alice.name })).toBeVisible();
+    await expect(page).toHaveURL(`${urls.worker}/workers/${aliceChen.id}`);
+    await expect(page).toHaveTitle(aliceChen.name);
+    await expect(
+      app.getByRole("heading", { name: aliceChen.name }),
+    ).toBeVisible();
   });
 
   test("passes the hash through to the app", async ({ page }) => {
-    await page.goto(`${urls.worker}/workers/${alice.id}#notes`);
+    await page.goto(`${urls.worker}/workers/${aliceChen.id}#notes`);
 
     await expect(
-      bridged(page).app.getByRole("heading", { name: alice.name }),
+      bridged(page).app.getByRole("heading", { name: aliceChen.name }),
     ).toBeVisible();
-    await expect(page).toHaveURL(`${urls.worker}/workers/${alice.id}#notes`);
+    await expect(page).toHaveURL(
+      `${urls.worker}/workers/${aliceChen.id}#notes`,
+    );
     await expect
       .poll(() => frameUrl(page, urls.worker))
-      .toBe(`${urls.worker}/workers/${alice.id}#notes`);
+      .toBe(`${urls.worker}/workers/${aliceChen.id}#notes`);
   });
 
   test("shows a missing page inside the shell's layout too", async ({
@@ -66,7 +74,7 @@ test.describe("an app at its own URL", () => {
     await expect(page).toHaveURL(`${urls.worker}/nope`);
   });
 
-  test("leaves for another app's own URL from the sidebar", async ({
+  test("leaves for another app's Shell URL from the sidebar", async ({
     page,
   }) => {
     await page.goto(`${urls.worker}/`);
@@ -74,30 +82,45 @@ test.describe("an app at its own URL", () => {
       .getByRole("link", { name: "Account" })
       .click();
 
-    await expect(page).toHaveURL(`${urls.account}/`);
+    await expect(page).toHaveURL(`${urls.shell}/account`);
     await expect(
-      bridged(page).app.getByRole("heading", { name: "Accounts" }),
+      appIn(page).getByRole("heading", { name: "Accounts" }),
     ).toBeVisible();
   });
 });
 
+/**
+ * The final response to the Shell's frame of the worker App at `path`, the
+ * framed load (`Sec-Fetch-Dest: iframe`) the App's CSP guards. Read from the
+ * browser, since only it resolves the packages' `*.localhost` hostnames.
+ */
+async function framedAt(page: Page, path: string) {
+  const framed = page.waitForResponse((response) => {
+    const request = response.request();
+    return (
+      response.url() === `${urls.worker}${path}` &&
+      request.resourceType() === "document" &&
+      request.frame() !== page.mainFrame() &&
+      (response.status() < 300 || response.status() >= 400)
+    );
+  });
+  await page.goto(`${urls.shell}/worker${path}`);
+  return framed;
+}
+
 test.describe("framing", () => {
   test("an app may be framed only by the shell and its own bridge", async ({
-    request,
+    page,
   }) => {
-    const response = await request.get(`${urls.worker}/`, {
-      headers: { "Sec-Fetch-Dest": "iframe" },
-    });
+    const response = await framedAt(page, "/");
 
     expect(response.headers()["content-security-policy"]).toBe(
       `frame-ancestors 'self' ${urls.shell}`,
     );
   });
 
-  test("a missing page is restricted too", async ({ request }) => {
-    const response = await request.get(`${urls.worker}/nope`, {
-      headers: { "Sec-Fetch-Dest": "iframe" },
-    });
+  test("a missing page is restricted too", async ({ page }) => {
+    const response = await framedAt(page, "/nope");
 
     expect(response.status()).toBe(404);
     expect(response.headers()["content-security-policy"]).toBe(
@@ -105,10 +128,10 @@ test.describe("framing", () => {
     );
   });
 
-  test("the shell may be framed only by the apps", async ({ request }) => {
-    const response = await request.get(`${urls.shell}/worker`);
+  test("the shell may be framed only by the apps", async ({ page }) => {
+    const response = await page.goto(`${urls.shell}/worker`);
 
-    expect(response.headers()["content-security-policy"]).toBe(
+    expect(response?.headers()["content-security-policy"]).toBe(
       `frame-ancestors 'self' ${urls.home} ${urls.worker} ${urls.account}`,
     );
   });

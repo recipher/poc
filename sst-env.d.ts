@@ -10,17 +10,62 @@ declare module "sst" {
       "type": "sst.aws.React"
       "url": string
     }
+    "AccountAuth": {
+      "clientId": string
+      "clientSecret": string
+      "cookieSecret": string
+      "type": "sst.sst.Linkable"
+    }
+    "Auth0": {
+      "domain": string
+      "shellClientId": string
+      "type": "sst.sst.Linkable"
+    }
+    "Auth0ClientId": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
+    "Auth0ClientSecret": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
+    "Auth0Domain": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
     "Home": {
       "type": "sst.aws.React"
       "url": string
+    }
+    "HomeAuth": {
+      "clientId": string
+      "clientSecret": string
+      "cookieSecret": string
+      "type": "sst.sst.Linkable"
     }
     "Shell": {
       "type": "sst.aws.React"
       "url": string
     }
+    "ShellAuth": {
+      "clientId": string
+      "clientSecret": string
+      "cookieSecret": string
+      "type": "sst.sst.Linkable"
+    }
+    "SignOutRecord": {
+      "name": string
+      "type": "sst.aws.Dynamo"
+    }
     "Worker": {
       "type": "sst.aws.React"
       "url": string
+    }
+    "WorkerAuth": {
+      "clientId": string
+      "clientSecret": string
+      "cookieSecret": string
+      "type": "sst.sst.Linkable"
     }
   }
 }

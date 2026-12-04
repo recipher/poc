@@ -6,10 +6,11 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@poc/ui/components/sidebar";
 import { NavLink, useMatch } from "react-router";
 
-import { type App, type AppSlug, apps } from "../lib/apps";
+import { type App, apps } from "../lib/apps";
 import { MenuButton } from "./menu-button";
 
 /**
@@ -19,6 +20,9 @@ import { MenuButton } from "./menu-button";
 function AppNavItem({ app, href }: { app: App; href?: string }) {
   // Any path inside the app, e.g. /worker/jobs/42, makes it current.
   const current = useMatch(`/${app.slug}/*`) !== null;
+  // On small screens the sidebar is a drawer over the page: choosing closes it.
+  const { setOpenMobile } = useSidebar();
+  const close = () => setOpenMobile(false);
   const content = (
     <>
       {/* Faded until current. */}
@@ -40,28 +44,34 @@ function AppNavItem({ app, href }: { app: App; href?: string }) {
             href={href}
             target="_top"
             aria-current={current ? "page" : undefined}
+            onClick={close}
           >
             {content}
           </a>
         ) : (
           // NavLink sets aria-current="page" itself when its path matches.
-          <NavLink to={`/${app.slug}`}>{content}</NavLink>
+          <NavLink to={`/${app.slug}`} onClick={close}>
+            {content}
+          </NavLink>
         )}
       </SidebarMenuButton>
     </SidebarMenuItem>
   );
 }
 
-/** `appLinks` sends each app's link to that URL instead of its path in the shell. */
-export function AppSidebar({
-  appLinks,
-}: {
-  appLinks?: Record<AppSlug, string>;
-}) {
+/**
+ * Given `shellUrl` (in a Bridged Shell), each app's link leaves the Bridge for
+ * its Shell URL there, instead of switching apps inside this frame.
+ */
+export function AppSidebar({ shellUrl }: { shellUrl?: string }) {
   return (
     <Sidebar collapsible="icon">
-      {/* Same height as the page header, so the menu button lines up with it. */}
-      <SidebarHeader className="h-12 justify-center border-b border-sidebar-border group-data-[collapsible=icon]:items-center">
+      {/*
+        Same height as the page header, so the menu button lines up with it.
+        12px each side centres the 32px button in the 56px collapsed sidebar,
+        and keeps it there when the sidebar opens.
+      */}
+      <SidebarHeader className="h-12 items-start justify-center border-b border-sidebar-border px-3">
         <MenuButton />
       </SidebarHeader>
       <SidebarContent>
@@ -72,7 +82,7 @@ export function AppSidebar({
                 <AppNavItem
                   key={app.slug}
                   app={app}
-                  href={appLinks?.[app.slug]}
+                  href={shellUrl && new URL(`/${app.slug}`, shellUrl).href}
                 />
               ))}
             </SidebarMenu>

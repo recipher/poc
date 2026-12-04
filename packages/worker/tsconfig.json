@@ -12,6 +12,7 @@
     "**/.server/**/*",
     "**/.client/**/*",
     ".react-router/types/**/*",
+    "sst-env.d.ts",
     "react-router.config.ts",
     "vite.config.ts",
     "vitest.config.ts",

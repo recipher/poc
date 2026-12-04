@@ -9,12 +9,16 @@ function Report() {
   return null;
 }
 
-function renderInRoot(element: React.ReactNode, shellOrigin?: string) {
+function renderInRoot(
+  element: React.ReactNode,
+  shellOrigin?: string,
+  bridgeFallback?: string,
+) {
   const Stub = createRoutesStub([
     {
       id: "root",
       path: "/",
-      loader: () => ({ shellOrigin }),
+      loader: () => ({ shellOrigin, bridgeFallback }),
       HydrateFallback: () => null,
       Component: () => element,
     },
@@ -23,23 +27,23 @@ function renderInRoot(element: React.ReactNode, shellOrigin?: string) {
 }
 
 describe("BridgeFallback", () => {
-  it("renders the fallback script with the shell's origin", async () => {
+  it("renders the root loader's fallback script as it is", async () => {
+    const script = 'if (window.top === window.self) { "the bridge"; }';
     const { container } = renderInRoot(
-      <BridgeFallback slug="worker" />,
+      <BridgeFallback />,
       "https://shell.example",
+      script,
     );
 
     await waitFor(() =>
-      expect(container.querySelector("script")?.textContent).toContain(
-        '"shellOrigin":"https://shell.example"',
-      ),
+      expect(container.querySelector("script")?.textContent).toBe(script),
     );
   });
 
   it("renders nothing without a shell", async () => {
     const { container } = renderInRoot(
       <>
-        <BridgeFallback slug="worker" />
+        <BridgeFallback />
         <p>ready</p>
       </>,
     );

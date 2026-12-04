@@ -1,49 +1,113 @@
 import { defineConfig, devices } from "@playwright/test";
 
-/** Each app's dev server, on the ports `infra/` fixes for `sst dev`. */
-export const urls = {
-  shell: "http://localhost:5173",
-  home: "http://localhost:5174",
-  worker: "http://localhost:5175",
-  account: "http://localhost:5176",
-} as const;
+import {
+  certificateFile,
+  clients,
+  type Package,
+  ports,
+  readyUrls,
+  stubHost,
+  stubUrl,
+  urls,
+} from "./stub/config.ts";
 
-/** Stands in for `sst dev`'s link: `Resource.<Name>.url` reads this. */
+export { urls };
+
+/** Stands in for an `sst.Linkable`'s link: `Resource.<Name>` reads this. */
+function link(properties: object) {
+  return JSON.stringify({ ...properties, type: "sst.sst.Linkable" });
+}
+
+/** Stands in for `sst dev`'s link to an app: `Resource.<Name>.url`. */
 function resource(url: string) {
   return JSON.stringify({ url });
 }
 
-const apps = { home: "Home", worker: "Worker", account: "Account" } as const;
+/**
+ * A package's sign-in links, `Auth0`, `<Package>Auth` and `SignOutRecord`,
+ * at the stub.
+ */
+function authLinks(name: Package) {
+  const linkName = `${name[0].toUpperCase()}${name.slice(1)}Auth`;
+  return {
+    SST_RESOURCE_Auth0: link({
+      domain: stubHost,
+      shellClientId: clients.shell.clientId,
+    }),
+    [`SST_RESOURCE_${linkName}`]: link(clients[name]),
+    SST_RESOURCE_SignOutRecord: JSON.stringify({
+      name: "poc-e2e-SignOutRecord",
+      type: "sst.aws.Dynamo",
+    }),
+    // The same DynamoDB client as on `qa`, at the stub, which ignores the
+    // dummy credentials' signature.
+    AWS_ENDPOINT_URL_DYNAMODB: stubUrl,
+    AWS_REGION: "eu-west-2",
+    AWS_ACCESS_KEY_ID: "e2e",
+    AWS_SECRET_ACCESS_KEY: "e2e",
+  };
+}
+
+const apps = ["home", "worker", "account"] as const;
+
+/** Starts a package's dev server on its port for the suite. */
+function server(name: Package, env: Record<string, string>) {
+  return {
+    command: `npx react-router dev --port ${ports[name]} --strictPort`,
+    cwd: `../${name}`,
+    url: readyUrls[name],
+    // Only ever the suite's own servers, left up by an earlier run.
+    reuseExistingServer: true,
+    // Trusts the stub's self-signed certificate.
+    env: { NODE_EXTRA_CA_CERTS: certificateFile, ...env },
+  };
+}
 
 /**
- * Runs against `npm run dev` if it's already up; otherwise starts the four
- * dev servers itself, wired as `sst dev` would, with no AWS involved.
+ * Starts the four dev servers on the suite's own ports, wired as `sst dev`
+ * would wire them, and the stub sign-in provider standing in for Auth0, with
+ * no AWS involved. `npm run e2e` makes the stub's certificate first.
  */
 export default defineConfig({
   testDir: "tests",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: "list",
-  use: { trace: "retain-on-failure" },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // The stub's certificate is self-signed.
+  use: { trace: "retain-on-failure", ignoreHTTPSErrors: true },
+  projects: [
+    {
+      name: "chromium",
+      testIgnore: /\.webkit\.spec\.ts$/,
+      use: { ...devices["Desktop Chrome"] },
+    },
+    // Safari's rules on framed cookies, which Chromium doesn't share.
+    {
+      name: "webkit",
+      testMatch: /\.webkit\.spec\.ts$/,
+      use: { ...devices["Desktop Safari"] },
+    },
+  ],
   webServer: [
     {
-      command: "npx react-router dev",
-      cwd: "../shell",
-      url: urls.shell,
+      command: "node stub/server.ts",
+      url: `${stubUrl}/.well-known/openid-configuration`,
+      ignoreHTTPSErrors: true,
       reuseExistingServer: true,
-      env: {
-        SST_RESOURCE_Home: resource(urls.home),
-        SST_RESOURCE_Worker: resource(urls.worker),
-        SST_RESOURCE_Account: resource(urls.account),
-      },
     },
-    ...Object.keys(apps).map((app) => ({
-      command: "npx react-router dev",
-      cwd: `../${app}`,
-      url: urls[app as keyof typeof apps],
-      reuseExistingServer: true,
-      env: { SHELL_URL: urls.shell },
-    })),
+    server("shell", {
+      SHELL_URL: urls.shell,
+      SST_RESOURCE_Home: resource(urls.home),
+      SST_RESOURCE_Worker: resource(urls.worker),
+      SST_RESOURCE_Account: resource(urls.account),
+      ...authLinks("shell"),
+    }),
+    ...apps.map((app) =>
+      server(app, {
+        SHELL_URL: urls.shell,
+        APP_URL: urls[app],
+        ...authLinks(app),
+      }),
+    ),
   ],
 });

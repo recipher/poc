@@ -1,0 +1,298 @@
+import {
+  CookieTransactionStore,
+  ServerClient,
+  type StateData,
+  StatelessStateStore,
+} from "@auth0/auth0-server-js";
+
+import { type CookieJar, cookieHandler, readCookies } from "./cookies";
+import { sessionCookieSeconds } from "./lifetimes";
+import { createLoopGuard } from "./loop-guard";
+import type { AuthRole } from "./server";
+import type { SignOutRecord } from "./sign-out-record";
+import type { User } from "./user";
+
+/** Identity only: no API access, no refresh tokens. */
+const scope = "openid profile email";
+
+/**
+ * The Session cookie, keeping only what the packages use: the User's `sub`,
+ * `name`, `email` and `sid`, and the store's own bookkeeping. Left to
+ * itself, the library keeps every ID token claim, the ID token and the
+ * access token, each encrypted and base64-encoded again. Real Auth0 tokens
+ * took that to four 3 KB cookies, past the 10 KB of request headers the
+ * CloudFront function in front of each package lets through (a 431).
+ */
+class SessionStore extends StatelessStateStore<CookieJar> {
+  override set(
+    identifier: string,
+    state: StateData,
+    removeIfExists?: boolean,
+    jar?: CookieJar,
+  ) {
+    const { user, internal, sessionExpiresAt } = state;
+    const kept = user && {
+      sub: user.sub,
+      ...pick(user, ["name", "email", "sid"]),
+    };
+    return super.set(
+      identifier,
+      {
+        user: kept,
+        idToken: undefined,
+        refreshToken: undefined,
+        tokenSets: [],
+        internal,
+        ...(sessionExpiresAt !== undefined && { sessionExpiresAt }),
+      },
+      removeIfExists,
+      jar,
+    );
+  }
+}
+
+function pick<T extends object, K extends keyof T>(from: T, keys: K[]) {
+  return Object.fromEntries(
+    keys
+      .filter((key) => from[key] !== undefined)
+      .map((key) => [key, from[key]]),
+  ) as Pick<T, K>;
+}
+
+/** What `/auth/login` remembers through Auth0, for the callback. */
+export type SignInState = { returnTo?: string; silent?: true };
+
+/** Everything {@link createClient} needs: a package's options, all linked. */
+export type ClientOptions = {
+  name: string;
+  url: string;
+  role: AuthRole;
+  returnToOrigins?: string[];
+  auth0: { domain: string; shellClientId: string };
+  client: { clientId: string; clientSecret: string; cookieSecret: string };
+  record: SignOutRecord;
+  customFetch?: typeof fetch;
+};
+
+export type Client = ReturnType<typeof createClient>;
+
+/** The sign-out record couldn't be read. */
+export class RecordError extends Error {
+  constructor(cause: unknown) {
+    super("The sign-out record couldn't be read", { cause });
+  }
+}
+
+/**
+ * One package's sign-in, wired up: its Auth0 client, its Session and
+ * transaction cookies, and the sign-out record. What the middleware and the
+ * `/auth/*` handler work through.
+ */
+export function createClient(options: ClientOptions) {
+  const { record, role } = options;
+  const own = new URL(options.url);
+  const allowedOrigins = new Set([
+    own.origin,
+    ...(options.returnToOrigins ?? []).map((origin) => new URL(origin).origin),
+  ]);
+  const sessionCookie = `poc_${options.name}_session`;
+  const transactionCookie = `poc_${options.name}_tx`;
+  const { cookieSecret } = options.client;
+  // Auth0's sign-out for the Shell's client, the only one with an allowed
+  // logout URL, back to the Shell's `/`, which means signing in again. An
+  // App without `SHELL_URL` has no Shell, and comes back to its own.
+  const shell = (role.kind === "app" && role.shellUrl) || own;
+  const signOutUrl = `https://${options.auth0.domain}/oidc/logout?${new URLSearchParams(
+    {
+      client_id: options.auth0.shellClientId,
+      post_logout_redirect_uri: new URL("/", shell).href,
+    },
+  )}`;
+  const transactionStore = new CookieTransactionStore(
+    { secret: cookieSecret },
+    cookieHandler,
+  );
+
+  // A stateless, encrypted cookie, chunked by the library as
+  // `poc_<name>_session.0`, `.1`, …
+  const stateStore = new SessionStore(
+    {
+      secret: cookieSecret,
+      rolling: false,
+      absoluteDuration: sessionCookieSeconds,
+      cookie: { secure: own.protocol === "https:" },
+    },
+    cookieHandler,
+  );
+
+  const auth0 = new ServerClient<CookieJar>({
+    domain: options.auth0.domain,
+    clientId: options.client.clientId,
+    clientSecret: options.client.clientSecret,
+    authorizationParams: {
+      scope,
+      redirect_uri: new URL("/auth/callback", own).href,
+    },
+    transactionIdentifier: transactionCookie,
+    stateIdentifier: sessionCookie,
+    transactionStore,
+    stateStore,
+    customFetch: options.customFetch,
+  });
+
+  /** This request's Session, if its cookie has one. */
+  async function session(jar: CookieJar) {
+    return stateStore.get(sessionCookie, jar).catch((error) => {
+      // Past its hour: the cookie's own expiry, checked on decryption.
+      if (error?.code === "ERR_JWT_EXPIRED") return undefined;
+      throw error;
+    });
+  }
+
+  /** Auth0's `sid` for a Session, the same in every package's ID token. */
+  function sidOf(state: Awaited<ReturnType<typeof session>>) {
+    const sid = state?.internal?.sid ?? state?.user?.sid;
+    return typeof sid === "string" && sid ? sid : undefined;
+  }
+
+  function isSessionCookie(name: string) {
+    return name.startsWith(sessionCookie);
+  }
+
+  return {
+    role,
+    signOutUrl,
+    record,
+    loopGuard: createLoopGuard(
+      `poc_${options.name}_top_sign_in`,
+      own.protocol === "https:",
+    ),
+    /**
+     * Who can frame this package's callback: the origins it may return to,
+     * besides its own.
+     */
+    parentOrigins: [...allowedOrigins].filter(
+      (origin) => origin !== own.origin,
+    ),
+
+    /** `returnTo` if it's on an allowed origin, otherwise this package's `/`. */
+    safeReturnTo(returnTo: string | null | undefined) {
+      try {
+        const url = new URL(returnTo ?? "", own);
+        if (allowedOrigins.has(url.origin)) return url.href;
+      } catch {
+        // Not a URL: fall through to `/`.
+      }
+      return new URL("/", own).href;
+    },
+
+    /**
+     * The User from this request's Session cookie, if it has one and it
+     * hasn't been signed out. A signed-out Session's cookie is cleared
+     * through `jar`, as is one without a `sid`, which the record can't
+     * vouch for. Throws a {@link RecordError} if the sign-out record can't
+     * be read.
+     */
+    async user(jar: CookieJar): Promise<User | undefined> {
+      const state = await session(jar);
+      const claims = state?.user;
+      if (!claims) return undefined;
+      const sid = sidOf(state);
+      const ended = sid
+        ? await record.hasEnded(sid).catch((error) => {
+            throw new RecordError(error);
+          })
+        : true;
+      if (ended) {
+        await stateStore.delete(sessionCookie, jar);
+        return undefined;
+      }
+      return {
+        id: claims.sub,
+        name: String(claims.name ?? claims.email ?? claims.sub),
+        email: String(claims.email ?? ""),
+      };
+    },
+
+    /**
+     * This request's signed-in Session, with its `sid` if it has one, or
+     * undefined if there's none to read.
+     */
+    async currentSession(jar: CookieJar) {
+      const state = await session(jar).catch(() => undefined);
+      return state?.user ? { sid: sidOf(state) } : undefined;
+    },
+
+    /** Clears this package's Session cookie through `jar`. */
+    async clearSession(jar: CookieJar) {
+      await stateStore.delete(sessionCookie, jar);
+    },
+
+    /** Auth0's authorize URL for a sign-in, silent with `prompt=none`. */
+    async startSignIn(appState: SignInState, jar: CookieJar) {
+      return auth0.startInteractiveLogin(
+        {
+          appState,
+          ...(appState.silent && { authorizationParams: { prompt: "none" } }),
+        },
+        jar,
+      );
+    },
+
+    /**
+     * The callback's jar. It hides any Session cookie the request already
+     * has, so signing in starts a new Session (with its own hour) instead of
+     * topping up the old one.
+     */
+    callbackJar(request: Request): CookieJar {
+      const cookies = Object.fromEntries(
+        Object.entries(readCookies(request)).filter(
+          ([name]) => !isSessionCookie(name),
+        ),
+      );
+      return { cookies, setCookies: [] };
+    },
+
+    /** How the sign-in the callback finishes started, if it can tell. */
+    async startedSignIn(jar: CookieJar) {
+      const started = (await transactionStore
+        .get(transactionCookie, jar)
+        .catch(() => undefined)) as { appState?: SignInState } | undefined;
+      return started?.appState;
+    },
+
+    /** Forgets a sign-in that won't finish. */
+    async dropSignIn(jar: CookieJar) {
+      await transactionStore.delete(transactionCookie, jar);
+    },
+
+    /**
+     * Finishes a sign-in at Auth0 from the callback's `search`, setting the
+     * new Session's cookie through `jar`. Returns how it started and the new
+     * Session's `sid`. Throws if Auth0 refuses.
+     */
+    async finishSignIn(search: string, jar: CookieJar) {
+      const { appState } = await auth0.completeInteractiveLogin<SignInState>(
+        new URL(`/auth/callback${search}`, own),
+        jar,
+      );
+      // The Session it's about to set, read back from its `Set-Cookie`s.
+      const cookies: Record<string, string> = {};
+      for (const header of jar.setCookies) {
+        const [pair] = header.split(";");
+        const at = pair.indexOf("=");
+        const name = pair.slice(0, at);
+        if (isSessionCookie(name)) cookies[name] = pair.slice(at + 1);
+      }
+      const sid = sidOf(await session({ cookies, setCookies: [] }));
+      return { appState, sid };
+    },
+
+    /** Takes back the new Session's cookie a finished sign-in set. */
+    dropNewSession(jar: CookieJar) {
+      jar.setCookies = jar.setCookies.filter(
+        (header) => !isSessionCookie(header),
+      );
+    },
+  };
+}

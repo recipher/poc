@@ -9,15 +9,19 @@ import {
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
+import { useRevalidateOnVisible } from "@poc/auth/revalidate";
+import { getUser } from "@poc/auth/server";
 import { frameAncestors } from "@poc/frame/csp";
 import { isBridged } from "@poc/frame/shell";
 
 import { AppLayout } from "./components/app-layout";
 import { appUrls } from "./lib/apps.server";
+import { auth } from "./lib/auth.server";
 import { readSidebarOpen } from "./lib/sidebar-state";
 
-// Only the shell itself and the apps' bridges may frame the shell.
 export const middleware: Route.MiddlewareFunction[] = [
+  // Only the shell itself and the apps' bridges may frame the shell. Outside
+  // sign-in, so it covers sign-in's own responses too; it only adds a header.
   async (_, next) => {
     const response = await next();
     const origins = Object.values(appUrls()).map((url) => new URL(url).origin);
@@ -27,6 +31,8 @@ export const middleware: Route.MiddlewareFunction[] = [
     );
     return response;
   },
+  // Every page requires sign-in, before anything else runs.
+  auth.middleware,
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -47,18 +53,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function loader({ request }: Route.LoaderArgs) {
+export function loader({ request, context }: Route.LoaderArgs) {
   return {
     sidebarOpen: readSidebarOpen(request.headers.get("Cookie")),
-    // Framed by an app's bridge, the sidebar leaves for the other apps' own
-    // URLs rather than switching apps inside this frame.
-    appLinks: isBridged(request) ? appUrls() : undefined,
-    // Stub until authentication is added.
-    user: { name: "Johnny Hall" },
+    // Framed by an app's Bridge, the sidebar leaves it for the Shell URLs
+    // rather than switching apps inside this frame (ADR 0002).
+    shellUrl: isBridged(request) ? process.env.SHELL_URL : undefined,
+    user: getUser(context),
   };
 }
 
 export default function App({ loaderData }: Route.ComponentProps) {
+  // Catches a Session signed out in another tab once this one is looked at.
+  useRevalidateOnVisible();
   return (
     <AppLayout {...loaderData}>
       <Outlet />

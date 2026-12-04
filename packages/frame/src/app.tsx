@@ -1,33 +1,33 @@
 import { useRouteLoaderData } from "react-router";
 
-import { bridgeFallbackScript } from "./bridge";
 import { useReportLocation } from "./report";
 
 /** What an app's root loader returns: see `frameLoader` in `app.server`. */
 export interface FrameRootData {
   shellOrigin: string | undefined;
+  /** {@link BridgeFallback}'s script, when there's a shell. */
+  bridgeFallback?: string;
+}
+
+function useFrameRootData() {
+  return useRouteLoaderData<FrameRootData>("root");
 }
 
 function useShellOrigin() {
-  return useRouteLoaderData<FrameRootData>("root")?.shellOrigin;
+  return useFrameRootData()?.shellOrigin;
 }
 
 /**
  * For the app's `<head>`, straight after its meta tags: the client-side
- * fallback that turns a top-level load into the bridge. Renders nothing
- * without a shell.
+ * fallback that turns a top-level load into the bridge. Renders the script
+ * the root loader built (`frameLoader`), so the server and the browser render
+ * the same string. Renders nothing without a shell.
  */
-export function BridgeFallback({ slug }: { slug: string }) {
-  const shellOrigin = useShellOrigin();
-  if (!shellOrigin) return null;
+export function BridgeFallback() {
+  const script = useFrameRootData()?.bridgeFallback;
+  if (!script) return null;
 
-  return (
-    <script
-      dangerouslySetInnerHTML={{
-        __html: bridgeFallbackScript({ shellOrigin, slug }),
-      }}
-    />
-  );
+  return <script dangerouslySetInnerHTML={{ __html: script }} />;
 }
 
 /**

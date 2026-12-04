@@ -1,0 +1,104 @@
+import type { FrameLocator, Page } from "@playwright/test";
+
+import { urls } from "../playwright.config";
+import { stubUrl } from "../stub/config.ts";
+import { appIn, bridged } from "./frames";
+import { expect, test, user } from "./test";
+import { aliceChen } from "./workers";
+
+const apps = [
+  ["home", "Home"],
+  ["worker", "Workers"],
+  ["account", "Accounts"],
+] as const;
+
+/** The App's hidden User element, which proves its server knows the User. */
+function appUser(app: FrameLocator) {
+  return app.getByTestId("user");
+}
+
+/** Resolves with the first silent sign-in the App's frame starts. */
+function silentSignIn(page: Page, origin: string) {
+  return page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return (
+      url.origin === origin &&
+      url.pathname === "/auth/login" &&
+      url.searchParams.get("prompt") === "none"
+    );
+  });
+}
+
+test.describe("signed out", () => {
+  test.use({ user: null });
+
+  test("an App's Own URL signs in at the top level, comes back, and shows the Bridge", async ({
+    page,
+  }) => {
+    const ownUrl = `${urls.worker}/workers/${aliceChen.id}?tab=jobs`;
+    await page.goto(ownUrl);
+
+    await expect(page).toHaveURL((url) => url.href.startsWith(stubUrl));
+    await page.getByRole("button", { name: user("alice").name }).click();
+
+    await expect(page).toHaveURL(ownUrl);
+    const { core, app } = bridged(page);
+    await expect(core.locator("header")).toContainText(user("alice").name);
+    await expect(
+      app.getByRole("heading", { name: aliceChen.name }),
+    ).toBeVisible();
+    await expect(appUser(app)).toHaveText(user("alice").name);
+  });
+
+  test("an App's 404 page requires sign-in", async ({ page }) => {
+    await page.goto(`${urls.worker}/nowhere/at/all`);
+
+    await expect(page).toHaveURL((url) => url.href.startsWith(stubUrl));
+    await expect(
+      page.getByRole("heading", { name: "Sign in as…" }),
+    ).toBeVisible();
+  });
+});
+
+test("a framed App signs in silently, and the Shell URL is kept", async ({
+  page,
+}) => {
+  const shellUrl = `${urls.shell}/worker/workers/${aliceChen.id}?tab=jobs`;
+  const signedIn = silentSignIn(page, urls.worker);
+  await page.goto(shellUrl);
+
+  await signedIn;
+  await expect(
+    appIn(page).getByRole("heading", { name: aliceChen.name }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(shellUrl);
+  await expect(page).toHaveTitle(aliceChen.name);
+});
+
+for (const name of ["alice", "bob"] as const) {
+  test.describe(`signed in as ${name}`, () => {
+    test.use({ user: name });
+
+    for (const [slug, title] of apps) {
+      test(`the ${slug} App knows the User, framed in the Shell`, async ({
+        page,
+      }) => {
+        await page.goto(`${urls.shell}/${slug}`);
+
+        const app = appIn(page);
+        await expect(app.getByRole("heading", { name: title })).toBeVisible();
+        await expect(appUser(app)).toHaveText(user(name).name);
+        await expect(appUser(app)).toBeHidden();
+      });
+
+      test(`the ${slug} App knows the User, in a Bridge`, async ({ page }) => {
+        await page.goto(`${urls[slug]}/`);
+
+        const { app } = bridged(page);
+        await expect(app.getByRole("heading", { name: title })).toBeVisible();
+        await expect(appUser(app)).toHaveText(user(name).name);
+        await expect(page).toHaveURL(`${urls[slug]}/`);
+      });
+    }
+  });
+}

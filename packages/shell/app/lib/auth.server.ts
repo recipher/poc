@@ -1,0 +1,17 @@
+import { shellAuth } from "@poc/auth/server";
+import { Resource } from "sst";
+
+import { appUrls } from "./apps.server";
+
+/**
+ * The Shell's sign-in, as its own Auth0 client (ADR 0004). Deployed stages
+ * without a domain have no links and no `SHELL_URL`, so every page says
+ * sign-in isn't configured.
+ */
+export const auth = shellAuth({
+  appUrls: Object.values(appUrls()),
+  auth0: "Auth0" in Resource ? Resource.Auth0 : undefined,
+  client: "ShellAuth" in Resource ? Resource.ShellAuth : undefined,
+  signOutRecord:
+    "SignOutRecord" in Resource ? Resource.SignOutRecord : undefined,
+});

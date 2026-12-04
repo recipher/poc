@@ -1,25 +1,24 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { AppSlug } from "../lib/apps";
 import { AppLayout } from "./app-layout";
 
 function renderLayout({
   sidebarOpen = false,
   path = "/home",
-  appLinks,
+  shellUrl,
 }: {
   sidebarOpen?: boolean;
   path?: string;
-  appLinks?: Record<AppSlug, string>;
+  shellUrl?: string;
 } = {}) {
   const layout = (
     <AppLayout
       sidebarOpen={sidebarOpen}
-      user={{ name: "Ada Lovelace" }}
-      appLinks={appLinks}
+      user={{ id: "1", name: "Ada Lovelace", email: "ada@example.com" }}
+      shellUrl={shellUrl}
     >
       <p>Page content</p>
     </AppLayout>
@@ -28,10 +27,10 @@ function renderLayout({
     initialEntries: [path],
   });
   const view = render(<RouterProvider router={router} />);
+  // The desktop sidebar; small screens show a drawer instead.
   const sidebar = view.container.querySelector<HTMLElement>(
     '[data-slot="sidebar"]',
   );
-  if (!sidebar) throw new Error("sidebar not rendered");
   return { sidebar };
 }
 
@@ -59,6 +58,7 @@ describe("AppLayout", () => {
   it("switches between minimal and full from the sidebar's menu button", async () => {
     const user = userEvent.setup();
     const { sidebar } = renderLayout();
+    if (!sidebar) throw new Error("sidebar not rendered");
     const menuButton = within(sidebar).getByRole("button", {
       name: "Toggle navigation",
     });
@@ -86,15 +86,8 @@ describe("AppLayout", () => {
     ]);
   });
 
-  it("links each app out to its own URL when framed by a bridge", () => {
-    renderLayout({
-      path: "/worker",
-      appLinks: {
-        home: "https://poc-home.example",
-        worker: "https://poc-worker.example",
-        account: "https://poc-account.example",
-      },
-    });
+  it("links each app out to its Shell URL when framed by a bridge", () => {
+    renderLayout({ path: "/worker", shellUrl: "https://platform.example" });
 
     const nav = screen.getByRole("navigation", { name: "Apps" });
     const links = within(nav).getAllByRole("link");
@@ -105,9 +98,9 @@ describe("AppLayout", () => {
         link.getAttribute("target"),
       ]),
     ).toEqual([
-      ["Home", "https://poc-home.example", "_top"],
-      ["Worker", "https://poc-worker.example", "_top"],
-      ["Account", "https://poc-account.example", "_top"],
+      ["Home", "https://platform.example/home", "_top"],
+      ["Worker", "https://platform.example/worker", "_top"],
+      ["Account", "https://platform.example/account", "_top"],
     ]);
     expect(within(nav).getByRole("link", { name: "Worker" })).toHaveAttribute(
       "aria-current",
@@ -143,5 +136,30 @@ describe("AppLayout", () => {
     expect(within(nav).getByRole("link", { name: "Home" })).not.toHaveAttribute(
       "aria-current",
     );
+  });
+
+  describe("on small screens", () => {
+    const width = window.innerWidth;
+    beforeEach(() => {
+      window.innerWidth = 500;
+    });
+    afterEach(() => {
+      window.innerWidth = width;
+    });
+
+    it("closes the sidebar when an app is chosen", async () => {
+      const user = userEvent.setup();
+      renderLayout();
+
+      await user.click(
+        screen.getByRole("button", { name: "Toggle navigation" }),
+      );
+      const drawer = await screen.findByRole("dialog");
+      await user.click(within(drawer).getByRole("link", { name: "Account" }));
+
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
+    });
   });
 });

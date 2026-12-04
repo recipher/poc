@@ -11,6 +11,7 @@
   },
   "scripts": {
     "dev": "sst dev",
+    "dev:hosts": "sh scripts/dev-hosts.sh",
     "deploy": "sst deploy",
     "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces",
     "lint": "eslint sst.config.ts infra eslint.config.js && npm run lint --workspaces",

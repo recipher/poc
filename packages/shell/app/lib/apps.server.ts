@@ -2,7 +2,7 @@ import { Resource } from "sst";
 
 import { type AppSlug, apps } from "./apps";
 
-/** Where each app is served: its own domain when deployed, localhost in dev. */
+/** Where each app is served: its own domain when deployed, its `poc.localhost` hostname in dev. */
 export function appUrl(slug: AppSlug): string {
   switch (slug) {
     case "home":
@@ -14,10 +14,7 @@ export function appUrl(slug: AppSlug): string {
   }
 }
 
-/**
- * Every app's own URL, for leaving a bridge for another app's bridge: framed
- * by the worker's bridge, the Account link goes to the account app itself.
- */
+/** Every app's own URL: the origins that may frame the shell, and sign-in's `returnTo`s. */
 export function appUrls(): Record<AppSlug, string> {
   return Object.fromEntries(
     apps.map((app) => [app.slug, appUrl(app.slug)]),

@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import AppFrame, { loader } from "./app-frame";
 
@@ -11,6 +11,14 @@ vi.mock("sst", () => ({
     Account: { url: "https://poc-account.example" },
   },
 }));
+
+/** Auth0's sign-out for the Shell's client, from the Shell's sign-in. */
+const { signOutUrl } = vi.hoisted(() => ({
+  signOutUrl:
+    "https://auth.example/oidc/logout?client_id=shell&post_logout_redirect_uri=https%3A%2F%2Fpoc.example%2F",
+}));
+
+vi.mock("../lib/auth.server", () => ({ auth: { signOutUrl } }));
 
 function load(path: string, dest = "iframe") {
   const url = new URL(path, "https://poc.example");
@@ -29,6 +37,7 @@ describe("app frame loader", () => {
       origin: "https://poc-home.example",
       bridged: false,
       src: "https://poc-home.example/",
+      signOutUrl,
     });
   });
 
@@ -62,6 +71,7 @@ const worker = {
   origin: "https://poc-worker.example",
   bridged: false,
   src: "https://poc-worker.example/",
+  signOutUrl,
 } as const;
 
 const jobMessage = {
@@ -124,6 +134,98 @@ describe("AppFrame", () => {
       "/worker/jobs/42?x=1&_shell=bridge",
     );
     post.mockRestore();
+  });
+
+  describe("when the app signed in to a Session that was signed out", () => {
+    function postRequest(frame: HTMLIFrameElement) {
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            origin: worker.origin,
+            source: frame.contentWindow,
+            data: { type: "poc:sign-out-required" },
+          }),
+        );
+      });
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it("finishes the sign-out at Auth0 with the whole window", () => {
+      const { frame } = renderFrame();
+      const assign = vi.fn();
+      vi.stubGlobal("location", { origin: "https://poc.example", assign });
+      postRequest(frame);
+
+      expect(assign).toHaveBeenCalledExactlyOnceWith(signOutUrl);
+    });
+
+    it("passes the request up unchanged to the bridge framing the shell", () => {
+      const post = vi.spyOn(window.parent, "postMessage");
+      const { frame } = renderFrame({ bridged: true });
+      const assign = vi.fn();
+      vi.stubGlobal("location", { origin: "https://poc.example", assign });
+      postRequest(frame);
+
+      expect(post).toHaveBeenCalledWith(
+        { type: "poc:sign-out-required" },
+        worker.origin,
+      );
+      expect(assign).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("when the app's silent sign-in fails", () => {
+    const request = {
+      type: "poc:sign-in-required",
+      client: "app",
+      path: "/jobs/42",
+      search: "?x=1",
+    };
+
+    function postRequest(frame: HTMLIFrameElement) {
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            origin: worker.origin,
+            source: frame.contentWindow,
+            data: request,
+          }),
+        );
+      });
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it("signs in at the top level as the app, back to the Shell URL", () => {
+      const { frame } = renderFrame();
+      const assign = vi.fn();
+      vi.stubGlobal("location", { origin: "https://poc.example", assign });
+      postRequest(frame);
+
+      expect(assign).toHaveBeenCalledWith(
+        `https://poc-worker.example/auth/login?returnTo=${encodeURIComponent(
+          "https://poc.example/worker/jobs/42?x=1",
+        )}`,
+      );
+    });
+
+    it("passes the request up unchanged to the bridge framing the shell", () => {
+      const post = vi.spyOn(window.parent, "postMessage");
+      const { frame } = renderFrame({ bridged: true });
+      const assign = vi.fn();
+      vi.stubGlobal("location", { origin: "https://poc.example", assign });
+      postRequest(frame);
+
+      expect(post).toHaveBeenCalledWith(request, worker.origin);
+      expect(assign).not.toHaveBeenCalled();
+    });
   });
 
   it("drops the marker from a top-level shell's address", () => {
