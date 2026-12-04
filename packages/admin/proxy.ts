@@ -1,4 +1,4 @@
-import { frameStep, proxySteps } from "@poc/frame/next.server";
+import { frameStep, isolationStep, proxySteps } from "@poc/frame/next.server";
 
 import { auth } from "./app/auth.server";
 import { frame } from "./app/frame";
@@ -7,6 +7,10 @@ import { frame } from "./app/frame";
  * Every request to Admin, before Next routes it (ADR 0008), in the order the
  * other Apps' root middleware runs:
  *
+ * - Isolation (ADR 0006), first: in Isolation, nothing may frame any
+ *   response, sign-in's included, and a request at any other hostname goes
+ *   to Admin's own, where sign-in's transaction cookie is. In Shell mode,
+ *   and in a production build, it does nothing.
  * - Sign-in, required on every page: at the top level before the Bridge is
  *   served, silently when framed. It hands the root layout and route
  *   handlers the User in a request header, replacing any the browser sent.
@@ -16,7 +20,7 @@ import { frame } from "./app/frame";
  * It runs for every path, unknown ones included, so Admin needs no
  * catch-all route.
  */
-export const proxy = proxySteps(auth.step, frameStep(frame));
+export const proxy = proxySteps(isolationStep(), auth.step, frameStep(frame));
 
 export const config = {
   // Not Next's own assets: they're never framed or bridged, as Vite serves

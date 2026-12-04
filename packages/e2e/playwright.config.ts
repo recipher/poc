@@ -3,6 +3,9 @@ import { defineConfig, devices } from "@playwright/test";
 import {
   certificateFile,
   clients,
+  isolatedAdminPort,
+  isolatedAdminReadyUrl,
+  isolatedAdminUrl,
   isolatedWorkerPort,
   isolatedWorkerReadyUrl,
   isolatedWorkerUrl,
@@ -14,7 +17,7 @@ import {
   urls,
 } from "./stub/config.ts";
 
-export { isolatedWorkerUrl, urls };
+export { isolatedAdminUrl, isolatedWorkerUrl, urls };
 
 /** Stands in for an `sst.Linkable`'s link: `Resource.<Name>` reads this. */
 function link(properties: object) {
@@ -79,8 +82,9 @@ function server(
 
 /**
  * Starts the five dev servers on the suite's own ports, wired as `sst dev`
- * would wire them, a sixth for the Worker in Isolation, and the stub sign-in
- * provider standing in for Auth0, with no AWS involved. `npm run e2e` makes
+ * would wire them, a sixth and a seventh for the Worker and Admin in
+ * Isolation, and the stub sign-in provider standing in for Auth0, with no
+ * AWS involved. `npm run e2e` makes
  * the stub's certificate first.
  */
 export default defineConfig({
@@ -144,6 +148,19 @@ export default defineConfig({
         ...authLinks("worker"),
       },
       { port: isolatedWorkerPort, url: isolatedWorkerReadyUrl },
+    ),
+    // As Admin's `dev:isolated` runs it, likewise, with a `distDir` of its
+    // own beside the suite's other Admin.
+    server(
+      "admin",
+      {
+        POC_ISOLATED: "1",
+        SHELL_URL: urls.shell,
+        APP_URL: isolatedAdminUrl,
+        NEXT_DIST_DIR: ".next-e2e-isolated",
+        ...authLinks("admin"),
+      },
+      { port: isolatedAdminPort, url: isolatedAdminReadyUrl },
     ),
   ],
 });

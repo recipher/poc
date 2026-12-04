@@ -48,6 +48,13 @@ export const isolatedWorkerPort = 5277;
 export const isolatedWorkerUrl = `http://worker.poc.localhost:${isolatedWorkerPort}`;
 export const isolatedWorkerReadyUrl = `http://localhost:${isolatedWorkerPort}`;
 
+/** Another: Admin in Isolation, likewise at Admin's hostname, as its client. */
+export const isolatedAdminPort = 5279;
+export const isolatedAdminUrl = `http://admin.poc.localhost:${isolatedAdminPort}`;
+// At a path its proxy leaves alone: anywhere else, Isolation redirects to
+// its own hostname, which the readiness check follows and Node can't resolve.
+export const isolatedAdminReadyUrl = `http://localhost:${isolatedAdminPort}/favicon.ico`;
+
 /** The stub sign-in provider, standing in for Auth0's domain. */
 export const stubPort = 5280;
 export const stubHost = `localhost:${stubPort}`;
