@@ -9,6 +9,7 @@ import {
   reportRequest,
   type SignInRequired,
   type SignOutRequired,
+  themeMessage,
 } from "./message";
 
 /**
@@ -106,4 +107,39 @@ export function useSignOutRequired(
   onSignOutRequired: (message: SignOutRequired) => void,
 ) {
   useFrameMessage(frame, origin, isSignOutRequired, onSignOutRequired);
+}
+
+/**
+ * The Shell's theme, as `@poc/chrome`'s `useTheme()` gives it: the theme its
+ * page shows, and the one chosen (undefined when it follows the system).
+ */
+export interface FrameTheme {
+  shown: "light" | "dark";
+  chosen: "light" | "dark" | undefined;
+}
+
+/**
+ * For the Shell: tells the App in `frame`, at its `origin`, which theme to
+ * show (`poc:theme`, ADR 0007). Sent when the App first speaks, which covers
+ * any message it missed while it hydrated, and whenever `theme` changes. A
+ * change to the shown theme alone is the system's, which the App follows
+ * itself when told `null`.
+ */
+export function useFrameTheme(
+  frame: RefObject<HTMLIFrameElement | null>,
+  origin: string,
+  { shown, chosen }: FrameTheme,
+) {
+  const send = useEffectEvent(() => {
+    frame.current?.contentWindow?.postMessage(
+      themeMessage(chosen ?? null),
+      origin,
+    );
+  });
+
+  useFrameReady(frame, origin, send);
+
+  useEffect(() => {
+    send();
+  }, [shown, chosen]);
 }
