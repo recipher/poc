@@ -55,16 +55,22 @@ export interface ApiErrorBody {
   error: string;
 }
 
+/** Where the list is: a search (`""` for everyone) and a one-based page. */
+export interface ListSearch {
+  q: string;
+  page: number;
+}
+
 /**
- * The address of a page of the list, as it appears in the address bar:
- * `/users`, with `q` for a search and `page` past the first.
+ * The list's search and page as an address's query: `?q=…&page=…`, leaving
+ * out an empty search and the first page, so everyone's first page is `""`.
  */
-export function usersHref({ q, page }: { q: string; page: number }) {
+export function searchFor({ q, page }: ListSearch) {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (page > 1) params.set("page", String(page));
   const search = params.toString();
-  return search ? `/users?${search}` : "/users";
+  return search ? `?${search}` : "";
 }
 
 /** A one-based page number from the address; 1 for anything else. */
@@ -73,7 +79,10 @@ export function pageOf(value: string | null) {
   return Number.isInteger(page) && page >= 1 ? page : 1;
 }
 
-/** A User's page: `/users/<id>`, the id encoded, `|` included. */
-export function userHref(id: string) {
-  return `/users/${encodeURIComponent(id)}`;
+/**
+ * A User's address, `/users/<id>`, the id encoded, `|` included, with the
+ * list's query (`?…`, or `""`) beside them.
+ */
+export function userHref(id: string, search: string) {
+  return `/users/${encodeURIComponent(id)}${search}`;
 }

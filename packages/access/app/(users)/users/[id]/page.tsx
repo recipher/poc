@@ -1,38 +1,46 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { ArrowLeftIcon } from "@heroicons/react/20/solid";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
-import { ApiError } from "../../lib/api";
-import { formatDateTime, yesNo } from "../../lib/format";
-import { userQuery } from "../../lib/queries";
-import type { UserDetails } from "../../lib/users";
-import { Block } from "../../components/block";
+import { ApiError } from "../../../lib/api";
+import { formatDateTime, yesNo } from "../../../lib/format";
+import { listedUser, userQuery } from "../../../lib/queries";
+import { useListSearch, userIdOf } from "../../../lib/search";
+import type { UserDetails } from "../../../lib/users";
+import { Block } from "../../../components/block";
 
 /**
- * One User: `/users/<user_id>`, its own address, so it can be shared. Shows
- * everything Access knows of them.
+ * One User, beside the list: `/users/<user_id>`, its own address, so it can
+ * be shared. Shows everything Access knows of them, starting from what the
+ * list already has while it fetches them afresh.
  */
-export default function UserPage() {
-  // Next's `useParams` gives the segment as the address has it, encoded
-  // (`auth0%7C…`), though route handlers get it decoded.
-  const id = decodeURIComponent(useParams<{ id: string }>().id);
-  const { data, error } = useQuery(userQuery(id));
+export default function SelectedUser() {
+  const id = userIdOf(useParams<{ id: string }>().id);
+  const { search } = useListSearch();
+  const queryClient = useQueryClient();
+  const { data, error } = useQuery({
+    ...userQuery(id),
+    placeholderData: () => listedUser(queryClient, id),
+  });
 
   return (
-    <main className="flex min-h-svh flex-col gap-6 p-6">
-      <title>User</title>
+    <article className="flex flex-col gap-4">
+      <title>{data ? data.name || data.id : "Users"}</title>
+      {/* Narrow, the list is hidden while a User is selected. */}
       <Link
-        href="/users"
-        className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+        href={`/${search}`}
+        aria-label="All Users"
+        className="-ml-2 inline-flex size-9 items-center justify-center self-start rounded-md hover:bg-muted md:hidden"
       >
-        ← Users
+        <ArrowLeftIcon aria-hidden className="size-5" />
       </Link>
       {error ? (
         error instanceof ApiError && error.status === 404 ? (
           <>
-            <h1 className="text-2xl font-semibold">No such User</h1>
+            <h2 className="text-xl font-semibold">No such User</h2>
             <p className="text-muted-foreground">
               There’s no User with the id {id}.
             </p>
@@ -43,19 +51,19 @@ export default function UserPage() {
           </p>
         )
       ) : !data ? (
-        <p role="status" className="text-muted-foreground">
+        <p role="status" className="text-sm text-muted-foreground">
           Loading the User…
         </p>
       ) : (
         <Details user={data} />
       )}
-    </main>
+    </article>
   );
 }
 
 function Details({ user }: { user: UserDetails }) {
-  const fields: [string, string][] = [
-    ["Name", user.name],
+  const fields: [string, React.ReactNode][] = [
+    ["Name", user.name || <NotSet />],
     ["Email", user.email],
     ["Email verified", yesNo(user.emailVerified)],
     ["Blocked", yesNo(user.blocked)],
@@ -66,8 +74,8 @@ function Details({ user }: { user: UserDetails }) {
   ];
   return (
     <>
-      <h1 className="text-2xl font-semibold">{user.name || user.id}</h1>
-      <dl className="grid max-w-xl grid-cols-[max-content_1fr] gap-x-6 gap-y-2">
+      <h2 className="text-xl font-semibold">{user.name || user.id}</h2>
+      <dl className="grid max-w-xl grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
         {fields.map(([term, value]) => (
           <div key={term} className="contents">
             <dt className="text-muted-foreground">{term}</dt>
@@ -78,4 +86,9 @@ function Details({ user }: { user: UserDetails }) {
       <Block user={user} />
     </>
   );
+}
+
+/** In place of a field the User has no value for, such as a name. */
+function NotSet() {
+  return <span className="text-muted-foreground">Not set</span>;
 }

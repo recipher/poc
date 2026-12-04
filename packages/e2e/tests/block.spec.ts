@@ -45,7 +45,7 @@ async function signInAsCarol(browser: Browser) {
 test.describe("blocking a User", () => {
   test.describe.configure({ mode: "serial" });
 
-  test("alice blocks carol, the list and her page show it, and she can't sign in", async ({
+  test("alice blocks carol, her page and the list show it, and she can't sign in", async ({
     page,
     browser,
   }) => {
@@ -62,10 +62,14 @@ test.describe("blocking a User", () => {
     await expect(field(app, "Blocked")).toHaveText("Yes");
     await expect(app.getByRole("button", { name: "Unblock" })).toBeVisible();
 
-    await page.goto(`${urls.shell}/access/users?q=carol`);
+    // The list beside her shows it too.
+    await app.getByRole("searchbox", { name: "Search Users" }).fill("carol");
     await expect(
-      appIn(page).getByRole("row").filter({ hasText: carol.name }),
-    ).toContainText("Yes");
+      app
+        .getByRole("region", { name: "Users", exact: true })
+        .getByRole("listitem")
+        .filter({ hasText: carol.name }),
+    ).toContainText("Blocked");
 
     const { context, page: carols } = await signInAsCarol(browser);
     await expect(
@@ -133,7 +137,7 @@ test.describe("a User who isn't an Administrator", () => {
   test("can't block anyone through Access's API", async ({ page }) => {
     // Access's Own URL signs bob in to Access at the top level, before the
     // Shell says not found.
-    await page.goto(`${urls.access}/users`);
+    await page.goto(`${urls.access}/`);
     await expect(
       bridged(page).core.getByRole("heading", { name: "404" }),
     ).toBeVisible();

@@ -97,7 +97,7 @@ test.describe("a User who isn't an Administrator, reaching Access anyway", () =>
   }) => {
     await shellAsAliceAccessAsBob(page, context);
 
-    await page.goto(`${urls.shell}/access/users?q=a#top`);
+    await page.goto(`${urls.shell}/access?q=a#top`);
 
     const app = appIn(page);
     await expect(
@@ -105,7 +105,7 @@ test.describe("a User who isn't an Administrator, reaching Access anyway", () =>
     ).toBeVisible();
     await expect(app.getByTestId("user")).toHaveText("Bob Okafor");
     await expect(page).toHaveTitle("Not permitted");
-    await expect(page).toHaveURL(`${urls.shell}/access/users?q=a#top`);
+    await expect(page).toHaveURL(`${urls.shell}/access?q=a#top`);
   });
 
   test("still follows the Shell's theme", async ({ page, context }) => {

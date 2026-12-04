@@ -35,10 +35,9 @@ const isolatedApps = [
   {
     name: "Access",
     url: isolatedAccessUrl,
-    // Access's `/` redirects to its list of Users.
-    home: "/users",
+    home: "/",
     heading: "Users",
-    deeper: { path: "/users?q=okafor&page=1", heading: "Users" },
+    deeper: { path: "/users/bob?q=okafor", heading: "Bob Okafor" },
     client: clients.access,
   },
 ] as const;

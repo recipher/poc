@@ -1,12 +1,13 @@
 # @poc/access
 
-Access, where an Administrator manages Users: a Next.js App (App Router) with a server, whose pages are all client components ([ADR 0008](../../docs/adr/0008-access-is-a-nextjs-app-with-a-server-and-pages-rendered-in-the-browser.md)). It runs the same contract as every App, through `@poc/frame`'s and `@poc/auth`'s Next adapters ([ADR 0009](../../docs/adr/0009-the-shell-app-contract-has-a-framework-neutral-core.md)).
+Access, where an Administrator manages Users: a Next.js App (App Router) with a server, whose pages are all client components, but for the `/users` redirect ([ADR 0008](../../docs/adr/0008-access-is-a-nextjs-app-with-a-server-and-pages-rendered-in-the-browser.md)). It runs the same contract as every App, through `@poc/frame`'s and `@poc/auth`'s Next adapters ([ADR 0009](../../docs/adr/0009-the-shell-app-contract-has-a-framework-neutral-core.md)).
 
 **On a personal stage, Access manages the shared dev tenant's Users**: blocking one blocks them for every developer ([docs/development.md](../../docs/development.md)).
 
 ## Wiring
 
 - `proxy.ts` is `proxySteps(isolationStep(), auth.step, frameStep(frame))`: Isolation, then sign-in, then framing, as in the other Apps' middleware. It runs for every path but Next's own assets, so Access needs no catch-all route.
+- The pages are one master-detail page, as in the other Apps: `app/(users)/layout.tsx` holds the list of Users, at `/`, beside the User selected, at `/users/<id>`. The list's search and page (`?q=&page=`) follow the selection, and `app/users/page.tsx` redirects `/users` to `/`, keeping them. It's the one page rendered on the server, since it only redirects.
 - Pages get data only from the route handlers under `app/api/`, each wrapped in `forAdministrators`. Browser code fetches through `app/lib/api.ts`'s `api`, which on a 401 reloads the document and never settles, so nothing shows an error.
 - The Management API is a separate machine-to-machine client, linked as `AccessManagement` (`infra/auth.ts`). Its `domain` is the tenant's canonical one, not `qa`'s custom domain, since a token is for the domain it was got through.
 
@@ -14,7 +15,7 @@ Access, where an Administrator manages Users: a Next.js App (App Router) with a 
 
 - **`ThemeScript` and `BridgeFallback` must stay in the server root layout.** React warns about a script a client component creates.
 - **The root layout calls `connection()`** so that `SHELL_URL` is read per request, not at build.
-- **Next's `useParams` gives the User's id still encoded**, so the page decodes it.
+- **Next's `useParams` gives the User's id still encoded**, so `app/lib/search.ts`'s `userIdOf` decodes it.
 - **Who is an Administrator is decided in one place**, `app/lib/administrator.ts`, which the root layout and `forAdministrators` both ask. The layout renders "Not permitted" for a User who isn't one, for when Access's Session and the Shell's disagree.
 - **Blocking takes effect at the User's next sign-in**, within an hour; their current Session continues. An Administrator can't block themselves.
 - **An invitation's link stays selectable**, since a frame may not be allowed the clipboard. Inviting an existing email creates nothing.

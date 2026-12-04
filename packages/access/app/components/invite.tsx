@@ -18,15 +18,20 @@ import { useId, useState } from "react";
 
 import { api } from "../lib/api";
 import { usersKey, usersPath } from "../lib/queries";
-import type { Invitation, InviteRequest } from "../lib/users";
+import type { Invitation, InviteRequest, UserDetails } from "../lib/users";
 
 /**
  * Inviting someone, from the list's header: a dialog asking for an email
  * and a name. Access creates the User with a password nobody is shown, and
  * gives back a link for them to set their own, which the Administrator
- * copies and sends themselves, since the tenant may send no email.
+ * copies and sends themselves, since the tenant may send no email. Done
+ * hands the new User to `onInvited`, to select them.
  */
-export function Invite() {
+export function Invite({
+  onInvited,
+}: {
+  onInvited: (user: UserDetails) => void;
+}) {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
   const invite = useMutation({
@@ -35,6 +40,7 @@ export function Invite() {
     // The new User belongs in the list.
     onSuccess: () => queryClient.invalidateQueries({ queryKey: usersKey }),
   });
+  const invited = invite.data;
 
   return (
     <Dialog
@@ -46,22 +52,33 @@ export function Invite() {
       }}
     >
       <DialogTrigger asChild>
-        <Button>
-          <UserPlusIcon className="size-4" />
-          Invite a User
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Invite a User"
+          title="Invite a User"
+        >
+          <UserPlusIcon aria-hidden className="size-4" />
         </Button>
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Invite a User</DialogTitle>
           <DialogDescription>
-            {invite.data
+            {invited
               ? "Send them this link to set their password. It works for five days."
               : "Access creates their account, and gives you a link to send them, where they set their password."}
           </DialogDescription>
         </DialogHeader>
-        {invite.data ? (
-          <Invited invitation={invite.data} onDone={() => setOpen(false)} />
+        {invited ? (
+          <Invited
+            invitation={invited}
+            onDone={() => {
+              setOpen(false);
+              invite.reset();
+              onInvited(invited.user);
+            }}
+          />
         ) : (
           <InviteForm
             pending={invite.isPending}

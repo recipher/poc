@@ -12,7 +12,8 @@ export interface ManagementUser {
   user_id: string;
   email: string;
   email_verified: boolean;
-  name: string;
+  /** Absent for someone who has none. */
+  name?: string;
   /** Absent until blocked, as in Auth0. */
   blocked?: boolean;
   created_at: string;
@@ -27,8 +28,8 @@ const created = "2026-01-01T09:00:00.000Z";
 /**
  * Every User the fake Management API knows, by `user_id`: alice, bob and
  * carol, whose ids are their stub accounts' (their ID tokens' `sub`), so they're
- * the same Users who sign in, and sixty Members, enough for two pages of a
- * search for "member", who never sign in.
+ * the same Users who sign in, sixty Members, enough for three pages of a
+ * search for "member", who never sign in, and someone with no name.
  */
 export const directory = new Map<string, ManagementUser>();
 
@@ -76,6 +77,17 @@ for (let n = 1; n <= 60; n += 1) {
     logins_count: 0,
   });
 }
+
+// Someone with no name, after the Members so the list's first page is the
+// same without them.
+add({
+  user_id: "auth0|nameless",
+  email: "nameless@example.com",
+  email_verified: false,
+  created_at: created,
+  updated_at: created,
+  logins_count: 0,
+});
 
 /** The access tokens the stub has issued to Access's client. */
 const tokens = new Set<string>();

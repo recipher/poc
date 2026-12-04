@@ -279,7 +279,7 @@ test.describe("Access, the Next.js App, in the Shell's frame", () => {
 
     // Access has never been told, so only the Shell's message makes it dark.
     await apps(page).getByRole("link", { name: "Access" }).click();
-    await expect(page).toHaveURL(`${urls.shell}/access/users`);
+    await expect(page).toHaveURL(`${urls.shell}/access`);
     await expect(
       appIn(page).getByRole("heading", { name: "Users" }),
     ).toBeVisible();

@@ -17,7 +17,7 @@ const lastPage = Math.ceil(searchLimit / usersPerPage);
 
 /**
  * `GET /api/users?q=<search>&page=<n>`: a page (one-based) of Users whose
- * name or email matches the search, 50 to a page.
+ * name or email matches the search, 20 to a page.
  */
 export const GET = forAdministrators(async (request, { management }) => {
   const query = new URL(request.url).searchParams;

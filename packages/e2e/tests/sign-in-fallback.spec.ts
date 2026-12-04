@@ -62,7 +62,7 @@ test.describe("when a framed silent sign-in is refused", () => {
     page,
   }) => {
     const signIns = topLevelSignIns(page);
-    const shellUrl = `${urls.shell}/access/users`;
+    const shellUrl = `${urls.shell}/access/users/bob`;
     await page.goto(shellUrl);
 
     await expect(appIn(page).getByTestId("user")).toHaveText(
@@ -76,7 +76,7 @@ test.describe("when a framed silent sign-in is refused", () => {
     page,
     context,
   }) => {
-    const shellUrl = `${urls.shell}/access/users`;
+    const shellUrl = `${urls.shell}/access/users/bob`;
     await page.goto(shellUrl);
     await expect(appIn(page).getByTestId("user")).toHaveText(
       user("alice").name,
