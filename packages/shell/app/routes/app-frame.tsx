@@ -137,7 +137,7 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
       {frameLoad.indicator && (
         <div
           role="status"
-          className="absolute inset-0 flex animate-in flex-col items-center justify-center gap-3 text-sm text-muted-foreground duration-300 fade-in"
+          className="absolute top-0 left-0 flex animate-in items-center gap-2 p-4 text-sm text-muted-foreground duration-300 fade-in"
         >
           <Spinner />
           Loading {frameLoad.label}…
