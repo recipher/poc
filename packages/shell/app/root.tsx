@@ -56,9 +56,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 export function loader({ request, context }: Route.LoaderArgs) {
   return {
     sidebarOpen: readSidebarOpen(request.headers.get("Cookie")),
-    // Framed by an app's bridge, the sidebar leaves for the other apps' own
-    // URLs rather than switching apps inside this frame.
-    appLinks: isBridged(request) ? appUrls() : undefined,
+    // Framed by an app's Bridge, the sidebar leaves it for the Shell URLs
+    // rather than switching apps inside this frame (ADR 0002).
+    shellUrl: isBridged(request) ? process.env.SHELL_URL : undefined,
     user: getUser(context),
   };
 }

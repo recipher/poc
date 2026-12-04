@@ -3,23 +3,22 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import type { AppSlug } from "../lib/apps";
 import { AppLayout } from "./app-layout";
 
 function renderLayout({
   sidebarOpen = false,
   path = "/home",
-  appLinks,
+  shellUrl,
 }: {
   sidebarOpen?: boolean;
   path?: string;
-  appLinks?: Record<AppSlug, string>;
+  shellUrl?: string;
 } = {}) {
   const layout = (
     <AppLayout
       sidebarOpen={sidebarOpen}
       user={{ id: "1", name: "Ada Lovelace", email: "ada@example.com" }}
-      appLinks={appLinks}
+      shellUrl={shellUrl}
     >
       <p>Page content</p>
     </AppLayout>
@@ -86,15 +85,8 @@ describe("AppLayout", () => {
     ]);
   });
 
-  it("links each app out to its own URL when framed by a bridge", () => {
-    renderLayout({
-      path: "/worker",
-      appLinks: {
-        home: "https://poc-home.example",
-        worker: "https://poc-worker.example",
-        account: "https://poc-account.example",
-      },
-    });
+  it("links each app out to its Shell URL when framed by a bridge", () => {
+    renderLayout({ path: "/worker", shellUrl: "https://platform.example" });
 
     const nav = screen.getByRole("navigation", { name: "Apps" });
     const links = within(nav).getAllByRole("link");
@@ -105,9 +97,9 @@ describe("AppLayout", () => {
         link.getAttribute("target"),
       ]),
     ).toEqual([
-      ["Home", "https://poc-home.example", "_top"],
-      ["Worker", "https://poc-worker.example", "_top"],
-      ["Account", "https://poc-account.example", "_top"],
+      ["Home", "https://platform.example/home", "_top"],
+      ["Worker", "https://platform.example/worker", "_top"],
+      ["Account", "https://platform.example/account", "_top"],
     ]);
     expect(within(nav).getByRole("link", { name: "Worker" })).toHaveAttribute(
       "aria-current",

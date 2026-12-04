@@ -4,7 +4,7 @@ import { expect, test } from "./test";
 
 import { urls } from "../playwright.config";
 import { aliceChen } from "./workers";
-import { apps, bridged, frameUrl } from "./frames";
+import { appIn, apps, bridged, frameUrl } from "./frames";
 
 test.describe("an app at its own URL", () => {
   test("shows inside the shell's layout and keeps its URL", async ({
@@ -74,7 +74,7 @@ test.describe("an app at its own URL", () => {
     await expect(page).toHaveURL(`${urls.worker}/nope`);
   });
 
-  test("leaves for another app's own URL from the sidebar", async ({
+  test("leaves for another app's Shell URL from the sidebar", async ({
     page,
   }) => {
     await page.goto(`${urls.worker}/`);
@@ -82,9 +82,9 @@ test.describe("an app at its own URL", () => {
       .getByRole("link", { name: "Account" })
       .click();
 
-    await expect(page).toHaveURL(`${urls.account}/`);
+    await expect(page).toHaveURL(`${urls.shell}/account`);
     await expect(
-      bridged(page).app.getByRole("heading", { name: "Accounts" }),
+      appIn(page).getByRole("heading", { name: "Accounts" }),
     ).toBeVisible();
   });
 });

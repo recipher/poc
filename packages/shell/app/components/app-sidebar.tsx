@@ -9,7 +9,7 @@ import {
 } from "@poc/ui/components/sidebar";
 import { NavLink, useMatch } from "react-router";
 
-import { type App, type AppSlug, apps } from "../lib/apps";
+import { type App, apps } from "../lib/apps";
 import { MenuButton } from "./menu-button";
 
 /**
@@ -52,12 +52,11 @@ function AppNavItem({ app, href }: { app: App; href?: string }) {
   );
 }
 
-/** `appLinks` sends each app's link to that URL instead of its path in the shell. */
-export function AppSidebar({
-  appLinks,
-}: {
-  appLinks?: Record<AppSlug, string>;
-}) {
+/**
+ * Given `shellUrl` (in a Bridged Shell), each app's link leaves the Bridge for
+ * its Shell URL there, instead of switching apps inside this frame.
+ */
+export function AppSidebar({ shellUrl }: { shellUrl?: string }) {
   return (
     <Sidebar collapsible="icon">
       {/*
@@ -76,7 +75,7 @@ export function AppSidebar({
                 <AppNavItem
                   key={app.slug}
                   app={app}
-                  href={appLinks?.[app.slug]}
+                  href={shellUrl && new URL(`/${app.slug}`, shellUrl).href}
                 />
               ))}
             </SidebarMenu>
