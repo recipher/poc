@@ -1,0 +1,12 @@
+# Admin is a Next.js App with a server, and its pages render in the browser
+
+Admin, where an **Administrator** manages **Users**, is built with Next.js (App Router), unlike the React Router **Apps**. It's there to show that an App can join the **Shell** without being built the way the others are. It is "an SPA" only in the browser. Every page below a server-rendered root layout is a client component that gets its data from Admin's own `/api/*` route handlers. Admin still has a server, deployed by `sst.aws.Nextjs`, and its `proxy.ts` runs the same isolation, sign-in and framing steps as an App's root middleware, in the same order (see [0009](./0009-the-shell-app-contract-has-a-framework-neutral-core.md)). Admin's behaviour is the same as every other App's: **Shell mode**, the **Bridge**, **Isolation**, silent sign-in, **Location reports** and the Shell's theme.
+
+The server is needed because the contract is decided per request. The Bridge is served or not from `Sec-Fetch-Dest` ([0002](./0002-the-app-owns-its-location.md)), and `frame-ancestors` is a response header that fails closed ([0003](./0003-framing-is-allow-listed-and-fails-closed.md)). Sign-in is a confidential Auth0 client with its own Session cookie ([0004](./0004-each-package-signs-in-as-its-own-auth0-client.md)), checked against the sign-out record on every request ([0005](./0005-sign-out-is-recorded-server-side-by-sid.md)). The Management API needs a secret too, so Admin uses its own machine-to-machine client for it, separate from its sign-in client.
+
+The proxy passes the signed-in User to the root layout and the route handlers in a request header, after deleting any header of that name the request brought with it. A route handler that finds no Session answers 401, and the client then reloads the document, which signs in at the top level or silently like any other page load. That reload stands in for the auth middleware's document reload in the React Router Apps, and refetching when the window regains focus or visibility stands in for `useRevalidateOnVisible`.
+
+## Considered Options
+
+- **A static export** (`output: 'export'` on S3 and CloudFront): no server per request. A CloudFront Function would have to choose the Bridge and set the headers, and a separate API would have to hold sign-in and the Management API. Either the browser would hold tokens, against 0004, or Admin would sign in in a way unlike every other App.
+- **Another React Router App**: the obvious path, but it would show nothing about whether the contract holds outside React Router.
