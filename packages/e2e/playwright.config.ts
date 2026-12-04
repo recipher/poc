@@ -51,6 +51,7 @@ function authLinks(name: Package) {
   };
 }
 
+/** The React Router Apps. Admin is a Next.js App, with its own command. */
 const apps = ["home", "worker", "account"] as const;
 
 /** Starts a package's dev server on its port for the suite. */
@@ -63,7 +64,10 @@ function server(
   }: { port?: number; url?: string } = {},
 ) {
   return {
-    command: `npx react-router dev --port ${port} --strictPort`,
+    command:
+      name === "admin"
+        ? `npx next dev --port ${port}`
+        : `npx react-router dev --port ${port} --strictPort`,
     cwd: `../${name}`,
     url,
     // Only ever the suite's own servers, left up by an earlier run.
@@ -74,8 +78,8 @@ function server(
 }
 
 /**
- * Starts the four dev servers on the suite's own ports, wired as `sst dev`
- * would wire them, a fifth for the Worker in Isolation, and the stub sign-in
+ * Starts the five dev servers on the suite's own ports, wired as `sst dev`
+ * would wire them, a sixth for the Worker in Isolation, and the stub sign-in
  * provider standing in for Auth0, with no AWS involved. `npm run e2e` makes
  * the stub's certificate first.
  */
@@ -111,6 +115,7 @@ export default defineConfig({
       SST_RESOURCE_Home: resource(urls.home),
       SST_RESOURCE_Worker: resource(urls.worker),
       SST_RESOURCE_Account: resource(urls.account),
+      SST_RESOURCE_Admin: resource(urls.admin),
       ...authLinks("shell"),
     }),
     ...apps.map((app) =>
@@ -120,6 +125,14 @@ export default defineConfig({
         ...authLinks(app),
       }),
     ),
+    // Admin doesn't sign in yet, so it has no sign-in links. It gets its own
+    // `distDir`, since a `next dev` locks the one it uses, and `sst dev`'s
+    // may be running in the same package.
+    server("admin", {
+      SHELL_URL: urls.shell,
+      APP_URL: urls.admin,
+      NEXT_DIST_DIR: ".next-e2e",
+    }),
     // As `dev:isolated` runs it. `SHELL_URL` is set, as `sst shell` may set
     // it too, to show that Isolation wins.
     server(

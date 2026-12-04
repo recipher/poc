@@ -7,12 +7,14 @@ import { fileURLToPath } from "node:url";
 /**
  * Each package's port for the suite: its own, 100 above the ports `infra/`
  * fixes for `sst dev`, so the suite can run while `npm run dev` is up.
+ * Admin's is 101 above, since the Isolated Worker came first at 5277.
  */
 export const ports = {
   shell: 5273,
   home: 5274,
   worker: 5275,
   account: 5276,
+  admin: 5278,
 } as const;
 
 export type Package = keyof typeof ports;
