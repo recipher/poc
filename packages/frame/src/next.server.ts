@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createElement } from "react";
 
 import * as core from "./core/frame.server";
-import type { FrameOptions, FrameRootData, Step } from "./core/frame.server";
+import type { FrameOptions, FrameRootData } from "./core/frame.server";
 import type { Runtime } from "./isolation.server";
 
 export type { FrameOptions, FrameRootData, Step } from "./core/frame.server";
@@ -27,27 +27,48 @@ function withRuntime(options: FrameOptions): FrameOptions {
   return { ...options, runtime: options.runtime ?? nextRuntime() };
 }
 
+/**
+ * What one step of an App's proxy decides, like the core's `Step`: answer
+ * the request with `response`, or let it through with the `headers` to add
+ * to its response and the `requestHeaders` to set on the request as the
+ * route receives it (such as sign-in's User).
+ */
+export type ProxyResult =
+  { response: Response } | { headers?: Headers; requestHeaders?: Headers };
+
 /** One step of an App's proxy: answers the request, or adds headers. */
-export type ProxyStep = (request: NextRequest) => Step | Promise<Step>;
+export type ProxyStep = (
+  request: NextRequest,
+) => ProxyResult | Promise<ProxyResult>;
 
 /**
  * An App's proxy (`proxy.ts`'s `proxy`), running `steps` in order: the first
  * step to answer does, and otherwise the request goes on to its page or
- * route handler. Either way the response gets every header the steps before
- * it added.
+ * route handler, with the request headers the steps set in place of the
+ * browser's copies. Either way the response gets every header the steps
+ * before it added.
  */
 export function proxySteps(...steps: ProxyStep[]) {
   return async (request: NextRequest): Promise<Response> => {
     // Collects the headers as each step would add them to a response.
     const added = new Response();
+    const forwarded = new Headers(request.headers);
     for (const step of steps) {
       const result = await step(request);
       if ("response" in result) {
         return core.withHeaders(result.response, added.headers);
       }
-      core.withHeaders(added, result.headers);
+      if (result.headers) core.withHeaders(added, result.headers);
+      result.requestHeaders?.forEach((value, name) => {
+        forwarded.set(name, value);
+      });
     }
-    return core.withHeaders(NextResponse.next(), added.headers);
+    // Always overriding: Next then forwards only these, so nothing the
+    // browser sent survives under a name a step set.
+    return core.withHeaders(
+      NextResponse.next({ request: { headers: forwarded } }),
+      added.headers,
+    );
   };
 }
 

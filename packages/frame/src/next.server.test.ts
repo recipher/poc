@@ -24,6 +24,20 @@ function passedThrough(response: Response) {
   return response.headers.get("x-middleware-next") === "1";
 }
 
+/**
+ * The request headers Next hands the route after the proxy: those it lists
+ * in `x-middleware-override-headers`, which replace the browser's entirely.
+ */
+function forwarded(response: Response) {
+  const names = response.headers.get("x-middleware-override-headers");
+  return Object.fromEntries(
+    (names ? names.split(",") : []).map((name) => [
+      name,
+      response.headers.get(`x-middleware-request-${name}`),
+    ]),
+  );
+}
+
 afterEach(() => {
   vi.unstubAllEnvs();
 });
@@ -81,6 +95,25 @@ describe("proxySteps", () => {
 
     expect(response.status).toBe(418);
     expect(response.headers.get("X-First")).toBe("1");
+  });
+
+  it("forwards the request headers a step sets to the route, in place of the browser's", async () => {
+    const proxy = proxySteps(() => ({
+      headers: new Headers(),
+      requestHeaders: new Headers({ "X-Poc-User": "from-the-proxy" }),
+    }));
+
+    const response = await proxy(
+      new NextRequest("https://admin.example/", {
+        headers: { "X-Poc-User": "forged", Accept: "text/html" },
+      }),
+    );
+
+    expect(passedThrough(response)).toBe(true);
+    expect(forwarded(response)).toEqual({
+      accept: "text/html",
+      "x-poc-user": "from-the-proxy",
+    });
   });
 });
 
