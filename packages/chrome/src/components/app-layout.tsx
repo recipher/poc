@@ -11,19 +11,22 @@ export type { User };
 /**
  * The navigation and header around a page, from plain props: the User, the
  * App being shown (if any), where each App's entry goes, and whether the
- * sidebar starts in full mode (`readSidebarOpen`).
+ * sidebar starts in full mode (`readSidebarOpen`). `canSignOut={false}`
+ * leaves Sign out out of the User menu.
  */
 export function AppLayout({
   sidebarOpen,
   user,
   current,
   links,
+  canSignOut,
   children,
 }: {
   sidebarOpen: boolean;
   user: User;
   current?: AppSlug;
   links: AppLinks;
+  canSignOut?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -36,7 +39,7 @@ export function AppLayout({
       >
         <AppSidebar current={current} links={links} />
         <SidebarInset>
-          <AppHeader user={user} />
+          <AppHeader user={user} canSignOut={canSignOut} />
           {children}
         </SidebarInset>
       </SidebarProvider>
