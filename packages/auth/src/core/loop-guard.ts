@@ -1,18 +1,24 @@
-import { type CookieJar, cookieHandler } from "./cookies";
+import type { CookieHandler } from "@auth0/auth0-server-js";
+import type { CookieJar } from "./cookies";
 import { loopGuardSeconds } from "./lifetimes";
 
 /**
  * The loop guard: remembers a top-level sign-in for a minute, in a cookie of
  * its own, with where it came back to. A silent sign-in Auth0 refuses within
  * that minute would only loop, so the callback offers a Sign in button
- * instead of asking the parent again.
+ * instead of asking the parent again. `cookies` is how it reads and writes
+ * its cookie: a framed callback must read it (`withFramedCopies`).
  */
-export function createLoopGuard(cookie: string, secure: boolean) {
+export function createLoopGuard(
+  cookie: string,
+  secure: boolean,
+  cookies: CookieHandler<CookieJar>,
+) {
   return {
     /** After a top-level sign-in that came back to `returnTo`. */
     arm(returnTo: string, jar: CookieJar) {
       const value = JSON.stringify({ at: Date.now(), returnTo });
-      cookieHandler.setCookie(
+      cookies.setCookie(
         cookie,
         encodeURIComponent(value),
         {
@@ -30,7 +36,7 @@ export function createLoopGuard(cookie: string, secure: boolean) {
     armedFor(jar: CookieJar): string | undefined {
       try {
         const { at, returnTo } = JSON.parse(
-          decodeURIComponent(jar.cookies[cookie] ?? ""),
+          decodeURIComponent(cookies.getCookie(cookie, jar) ?? ""),
         );
         const recent =
           typeof at === "number" && Date.now() - at < loopGuardSeconds * 1000;

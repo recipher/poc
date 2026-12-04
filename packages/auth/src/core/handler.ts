@@ -1,6 +1,7 @@
 import type { Client, SignInState } from "./client";
 import { newJar, withCookies } from "./cookies";
 import {
+  continuePage,
   notConfigured,
   recordUnavailable,
   redirect,
@@ -58,6 +59,7 @@ async function callback(client: Client, request: Request) {
   const started = await client.startedSignIn(jar);
 
   let returnTo: string;
+  let silent: boolean;
   try {
     const { appState, sid } = await client.finishSignIn(search, jar);
     // The middleware would clear a Session without one, and send it
@@ -82,7 +84,8 @@ async function callback(client: Client, request: Request) {
     }
 
     returnTo = client.safeReturnTo(appState?.returnTo);
-    if (!appState?.silent) client.loopGuard.arm(returnTo, jar);
+    silent = appState?.silent === true;
+    if (!silent) client.loopGuard.arm(returnTo, jar);
   } catch (error) {
     // Only a package that signs in silently has a parent to ask.
     const { silentSignIn } = client.can;
@@ -103,7 +106,8 @@ async function callback(client: Client, request: Request) {
     return signInFailed(error);
   }
 
-  return withCookies(redirect(returnTo), jar);
+  // Framed: go on from a page, not a redirect (`continuePage`).
+  return withCookies(silent ? continuePage(returnTo) : redirect(returnTo), jar);
 }
 
 /**

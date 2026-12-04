@@ -112,6 +112,13 @@ export default defineConfig({
       testIgnore: /\.webkit\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
     },
+    // Firefox's rules on cookies after a cross-site redirect into a frame,
+    // which Chromium doesn't share: sign-in only.
+    {
+      name: "firefox",
+      testMatch: /\/(app-sign-in|sign-in-fallback)\.spec\.ts$/,
+      use: { ...devices["Desktop Firefox"] },
+    },
     // Safari's rules on framed cookies, which Chromium doesn't share.
     {
       name: "webkit",

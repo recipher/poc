@@ -156,6 +156,16 @@ function setCookies(response: Response) {
   );
 }
 
+/**
+ * Only the cookies a browser like Firefox sends on a cross-site redirect into
+ * a frame, such as Auth0's in dev back to a framed callback: `SameSite=None`.
+ */
+function crossSite(cookies: Map<string, { header: string; value: string }>) {
+  return new Map(
+    [...cookies].filter(([, { header }]) => /SameSite=None/.test(header)),
+  );
+}
+
 function cookieHeader(cookies: Map<string, { value: string }>) {
   return [...cookies].map(([name, { value }]) => `${name}=${value}`).join("; ");
 }
@@ -339,9 +349,20 @@ describe("signing in", () => {
   it("names its cookies after the package, and keeps the Session for an hour", async () => {
     const { startSignIn, signIn } = await setUp();
 
-    expect([...setCookies(await startSignIn("/")).keys()]).toEqual([
+    const started = setCookies(await startSignIn("/"));
+    expect([...started.keys()]).toEqual([
       "poc_shell_tx",
+      "poc_shell_tx_framed",
     ]);
+    // The framed callback's copy, for a browser that withholds the original
+    // on a cross-site redirect into a frame.
+    expect(started.get("poc_shell_tx")?.header).toMatch(/SameSite=Lax/);
+    expect(started.get("poc_shell_tx_framed")?.header).toMatch(
+      /Secure; SameSite=None/,
+    );
+    expect(started.get("poc_shell_tx_framed")?.value).toBe(
+      started.get("poc_shell_tx")?.value,
+    );
 
     const session = [...setCookies(await signIn("/"))].filter(([name]) =>
       name.startsWith("poc_shell_session"),
@@ -473,12 +494,12 @@ const worker: Partial<AuthOptions> = {
  * Runs a page's inline scripts the way a browser would, in a window that's
  * framed (by default) or the top window. Returns what they did.
  */
-function runPage(html: string, { framed = true } = {}) {
+function runPage(html: string, { framed = true, hash = "" } = {}) {
   const posted: { message: unknown; targetOrigin: string }[] = [];
   const navigated: string[] = [];
   const listeners: ((event: Partial<MessageEvent>) => void)[] = [];
   const window: Record<string, unknown> = {
-    location: { replace: (url: string) => navigated.push(url) },
+    location: { hash, replace: (url: string) => navigated.push(url) },
     addEventListener: (type: string, listener: (typeof listeners)[number]) => {
       if (type === "message") listeners.push(listener);
     },
@@ -508,19 +529,31 @@ describe("a silent sign-in Auth0 refuses", () => {
     const { auth, auth0 } = await setUp({ ...worker, ...options });
     const url = options.url ?? workerUrl;
 
-    /** A framed silent sign-in for `returnTo` that Auth0 answers with `error`. */
-    async function refused(returnTo: string, error: string, cookie = "") {
+    /**
+     * A framed silent sign-in for `returnTo` that Auth0 answers with `error`,
+     * its callback carrying only `SameSite=None` cookies when `crossSite`.
+     */
+    async function refused(
+      returnTo: string,
+      error: string,
+      cookie = "",
+      { crossSite: fromCrossSite = false } = {},
+    ) {
       const login = await auth.handler(
         new Request(
           `${url}/auth/login?returnTo=${encodeURIComponent(returnTo)}&prompt=none`,
         ),
       );
       const callback = auth0.refuse(login.headers.get("Location")!, error);
+      const started = setCookies(login);
       return auth.handler(
         new Request(callback, {
           headers: {
             "Sec-Fetch-Dest": "iframe",
-            Cookie: [cookieHeader(setCookies(login)), cookie]
+            Cookie: [
+              cookieHeader(fromCrossSite ? crossSite(started) : started),
+              cookie,
+            ]
               .filter(Boolean)
               .join("; "),
           },
@@ -579,13 +612,29 @@ describe("a silent sign-in Auth0 refuses", () => {
     expect(run.posted[1]).toEqual(run.posted[0]);
   });
 
+  it("asks the parent even when the browser withholds SameSite=Lax cookies from the callback, as Firefox does after a cross-site Auth0", async () => {
+    const { refused } = await setUpWorker();
+
+    const response = await refused(page, "login_required", "", {
+      crossSite: true,
+    });
+
+    expect(response.status).toBe(200);
+    expect(runPage(await response.text()).posted).toHaveLength(1);
+  });
+
   it("signs in no one, and drops the sign-in it started", async () => {
     const { refused } = await setUpWorker();
 
     const cookies = setCookies(await refused(page, "login_required"));
 
-    expect([...cookies.keys()]).toEqual(["poc_worker_tx"]);
-    expect(cookies.get("poc_worker_tx")?.header).toMatch(/Max-Age=0/);
+    expect([...cookies.keys()]).toEqual([
+      "poc_worker_tx",
+      "poc_worker_tx_framed",
+    ]);
+    for (const { header } of cookies.values()) {
+      expect(header).toMatch(/Max-Age=0/);
+    }
   });
 
   it("asks the Bridge to sign a Bridged Shell in as the Shell", async () => {
@@ -636,10 +685,15 @@ describe("a silent sign-in Auth0 refuses", () => {
   describe("moments after a top-level sign-in", () => {
     const shellPage = `${shellUrl}/worker/jobs/42?x=1`;
 
-    /** The App signs in at the top level, as the Shell sends it to. */
+    /**
+     * The App signs in at the top level, as the Shell sends it to. With
+     * `crossSite`, only the cookies a framed callback gets after a cross-site
+     * redirect.
+     */
     async function signInAtTopLevel(
       auth0: Awaited<ReturnType<typeof fakeAuth0>>,
       auth: ReturnType<typeof authFor>,
+      { crossSite: fromCrossSite = false } = {},
     ) {
       const login = await auth.handler(
         new Request(
@@ -656,7 +710,7 @@ describe("a silent sign-in Auth0 refuses", () => {
       for (const name of cookies.keys()) {
         if (name.startsWith("poc_worker_session")) cookies.delete(name);
       }
-      return cookieHeader(cookies);
+      return cookieHeader(fromCrossSite ? crossSite(cookies) : cookies);
     }
 
     it("offers a Sign in button for that same top-level sign-in, instead of asking again", async () => {
@@ -677,6 +731,19 @@ describe("a silent sign-in Auth0 refuses", () => {
       expect(form?.[2]).toMatch(/<button[^>]*>Sign in<\/button>/);
     });
 
+    it("offers the Sign in button even when the browser withholds SameSite=Lax cookies from the callback", async () => {
+      const { auth, auth0, refused } = await setUpWorker();
+      const cookie = await signInAtTopLevel(auth0, auth, { crossSite: true });
+
+      const response = await refused(page, "consent_required", cookie, {
+        crossSite: true,
+      });
+
+      const html = await response.text();
+      expect(runPage(html).posted).toEqual([]);
+      expect(html).toMatch(/<button[^>]*>Sign in<\/button>/);
+    });
+
     it("asks the parent again once a minute has passed", async () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       try {
@@ -690,6 +757,56 @@ describe("a silent sign-in Auth0 refuses", () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+
+  describe("a silent sign-in that works", () => {
+    async function signInSilently(returnTo: string) {
+      const { auth, auth0 } = await setUpWorker();
+      const login = await auth.handler(
+        new Request(
+          `${workerUrl}/auth/login?returnTo=${encodeURIComponent(returnTo)}&prompt=none`,
+        ),
+      );
+      return auth.handler(
+        new Request(auth0.authorize(login.headers.get("Location")!, alice), {
+          headers: {
+            "Sec-Fetch-Dest": "iframe",
+            Cookie: cookieHeader(setCookies(login)),
+          },
+        }),
+      );
+    }
+
+    it("goes on from a page of its own, not a redirect, so a browser that withholds SameSite=Lax cookies after a cross-site redirect still sends the new Session's", async () => {
+      const callback = await signInSilently(page);
+
+      expect(callback.status).toBe(200);
+      expect(callback.headers.get("Location")).toBeNull();
+      expect(callback.headers.get("Content-Type")).toMatch(/^text\/html/);
+      expect(callback.headers.get("Cache-Control")).toBe("no-store");
+      expect(
+        [...setCookies(callback).keys()].some((name) =>
+          name.startsWith("poc_worker_session"),
+        ),
+      ).toBe(true);
+      expect(runPage(await callback.text()).navigated).toEqual([page]);
+    });
+
+    it("keeps the fragment the browser carried to the callback", async () => {
+      const callback = await signInSilently(page);
+
+      expect(
+        runPage(await callback.text(), { hash: "#top" }).navigated,
+      ).toEqual([`${page}#top`]);
+    });
+
+    it("keeps a fragment its returnTo has of its own", async () => {
+      const callback = await signInSilently(`${page}#jobs`);
+
+      expect(
+        runPage(await callback.text(), { hash: "#top" }).navigated,
+      ).toEqual([`${page}#jobs`]);
     });
   });
 
@@ -934,8 +1051,8 @@ describe("signing in to an ended Session (an abandoned sign-out)", () => {
 
     const callback = await signIn(page, alice, "sid-8", { silent: true });
 
-    expect(callback.status).toBe(302);
-    expect(callback.headers.get("Location")).toBe(page);
+    expect(callback.status).toBe(200);
+    expect(runPage(await callback.text()).navigated).toEqual([page]);
     expect(sessionCookies(callback)).not.toEqual([]);
   });
 
@@ -1239,7 +1356,10 @@ describe("a package's sign-in, from its name and links", () => {
       `${shellUrl}/worker`,
     );
 
-    expect([...setCookies(login).keys()]).toEqual(["poc_worker_tx"]);
+    expect([...setCookies(login).keys()]).toEqual([
+      "poc_worker_tx",
+      "poc_worker_tx_framed",
+    ]);
     const authorize = new URL(login.headers.get("Location")!);
     expect(authorize.searchParams.get("redirect_uri")).toBe(
       `${workerUrl}/auth/callback`,
@@ -1293,7 +1413,10 @@ describe("a package's sign-in, from its name and links", () => {
       `${workerUrl}/jobs`,
     );
 
-    expect([...setCookies(login).keys()]).toEqual(["poc_shell_tx"]);
+    expect([...setCookies(login).keys()]).toEqual([
+      "poc_shell_tx",
+      "poc_shell_tx_framed",
+    ]);
     const authorize = new URL(login.headers.get("Location")!);
     expect(authorize.searchParams.get("redirect_uri")).toBe(
       `${shellUrl}/auth/callback`,

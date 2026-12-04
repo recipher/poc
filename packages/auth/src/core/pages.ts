@@ -174,6 +174,30 @@ function askParentPage(
 }
 
 /**
+ * A framed silent sign-in's way on to `returnTo`, in place of a redirect.
+ * The callback is still in the redirect chain from Auth0, which in dev is
+ * cross-site, and Firefox withholds `SameSite=Lax` cookies from the rest of
+ * that chain, so a redirect would reach the page without the Session cookie
+ * the callback just set, and sign in silently again, for ever. Navigating
+ * from this page starts a same-site chain of its own. It keeps the fragment
+ * the browser carried to the callback, as a redirect would have, unless
+ * `returnTo` has one of its own.
+ */
+export function continuePage(returnTo: string) {
+  const script = `(function (to) {
+  window.location.replace(to.indexOf("#") === -1 ? to + window.location.hash : to);
+})(${JSON.stringify(returnTo)});`;
+  return new Response(
+    `<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Signing in…</title></head>
+<body><script>${scriptSource(script)}</script></body>
+</html>`,
+    { headers: html },
+  );
+}
+
+/**
  * The loop guard's answer to a refused silent sign-in: a button that runs
  * the same top-level sign-in again, coming back to the same place.
  */

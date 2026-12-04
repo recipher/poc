@@ -5,7 +5,12 @@ import {
   StatelessStateStore,
 } from "@auth0/auth0-server-js";
 
-import { type CookieJar, cookieHandler, readCookies } from "./cookies";
+import {
+  type CookieJar,
+  cookieHandler,
+  readCookies,
+  withFramedCopies,
+} from "./cookies";
 import { sessionCookieSeconds } from "./lifetimes";
 import { createLoopGuard } from "./loop-guard";
 import { type AuthRole, capabilities } from "./role";
@@ -110,9 +115,15 @@ export function createClient(options: ClientOptions) {
       post_logout_redirect_uri: new URL("/", signOutAt.to ?? own).href,
     },
   )}`;
+  const loopGuardCookie = `poc_${options.name}_top_sign_in`;
+  // What a framed callback reads, arriving from Auth0 (`withFramedCopies`).
+  const callbackCookies = withFramedCopies([
+    transactionCookie,
+    loopGuardCookie,
+  ]);
   const transactionStore = new CookieTransactionStore(
     { secret: cookieSecret },
-    cookieHandler,
+    callbackCookies,
   );
 
   // A stateless, encrypted cookie, chunked by the library as
@@ -167,8 +178,9 @@ export function createClient(options: ClientOptions) {
     signOutUrl,
     record,
     loopGuard: createLoopGuard(
-      `poc_${options.name}_top_sign_in`,
+      loopGuardCookie,
       own.protocol === "https:",
+      callbackCookies,
     ),
     /**
      * Who can frame this package's callback: the origins it may return to,
