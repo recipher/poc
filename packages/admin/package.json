@@ -8,7 +8,8 @@
     "dev:isolated": "sst shell --target Admin -- env POC_ISOLATED=1 APP_URL=http://admin.poc.localhost:5177 next dev --port 5177",
     "build": "next build",
     "typecheck": "next typegen && tsc",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
@@ -29,6 +30,7 @@
     "@types/react-dom": "^19.3.0",
     "postcss": "^8.5.6",
     "tailwindcss": "^4.3.5",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   }
 }

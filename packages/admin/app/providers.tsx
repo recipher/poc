@@ -10,8 +10,8 @@ import {
 import { ApiError } from "./lib/api";
 
 /**
- * Retries a failed query twice, but never a refusal (4xx): a 401 has
- * already reloaded the page, and a 403, 404 or 409 won't change.
+ * Retries a failed query twice, but never a refusal (4xx): a 403, 404 or
+ * 409 won't change. (A 401 never fails: the page reloads instead.)
  */
 function retry(failures: number, error: Error) {
   if (error instanceof ApiError && error.status < 500) return false;
