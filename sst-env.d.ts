@@ -6,6 +6,10 @@
 
 declare module "sst" {
   export interface Resource {
+    "Access": {
+      "type": "sst.aws.Nextjs"
+      "url": string
+    }
     "Account": {
       "type": "sst.aws.React"
       "url": string
@@ -15,10 +19,6 @@ declare module "sst" {
       "clientSecret": string
       "cookieSecret": string
       "type": "sst.sst.Linkable"
-    }
-    "Admin": {
-      "type": "sst.aws.Nextjs"
-      "url": string
     }
     "AdminAuth": {
       "clientId": string

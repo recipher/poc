@@ -4,8 +4,12 @@ import { devUrl, domain, packageUrl, shellUrl } from "./domain";
 const shell = shellUrl();
 const url = packageUrl("admin");
 
-/** Admin, the Next.js App (ADR 0008), built with OpenNext. */
-export const admin = new sst.aws.Nextjs("Admin", {
+/**
+ * Admin, the Next.js App (ADR 0008), built with OpenNext. Its SST name is
+ * `Access`, not `Admin`: SST names the component's IAM roles after it, and the
+ * AWS accounts deny creating any role whose name contains `admin` or `Admin`.
+ */
+export const admin = new sst.aws.Nextjs("Access", {
   path: "packages/admin",
   // Sign-in, and the Management API, which only Admin may call.
   link: [...authLinks("admin"), ...adminManagementLinks()],

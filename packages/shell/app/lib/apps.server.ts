@@ -11,7 +11,7 @@ export function appUrl(slug: AppSlug): string {
     case "account":
       return Resource.Account.url;
     case "admin":
-      return Resource.Admin.url;
+      return Resource.Access.url;
   }
 }
 

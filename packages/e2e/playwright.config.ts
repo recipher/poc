@@ -128,7 +128,7 @@ export default defineConfig({
       SST_RESOURCE_Home: resource(urls.home),
       SST_RESOURCE_Worker: resource(urls.worker),
       SST_RESOURCE_Account: resource(urls.account),
-      SST_RESOURCE_Admin: resource(urls.admin),
+      SST_RESOURCE_Access: resource(urls.admin),
       ...authLinks("shell"),
     }),
     ...apps.map((app) =>

@@ -17,7 +17,7 @@ vi.mock("sst", () => ({
     Home: { url: "https://poc-home.example" },
     Worker: { url: "https://poc-worker.example" },
     Account: { url: "https://poc-account.example" },
-    Admin: { url: "https://poc-admin.example" },
+    Access: { url: "https://poc-admin.example" },
   },
 }));
 
