@@ -7,6 +7,7 @@
 import { hostname, type Package, packageUrl, qaZone, shellUrl } from "./domain";
 import { auth0IdleTimeoutHours, auth0SessionLifetimeHours } from "./lifetimes";
 
+// Not Admin yet: it serves its placeholder without signing in.
 const packages: Package[] = ["shell", "home", "worker", "account"];
 
 /** The link names: `ShellAuth`, `HomeAuth`, `WorkerAuth`, `AccountAuth`. */

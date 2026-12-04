@@ -46,6 +46,33 @@ export function useShellMessage<T>(
 }
 
 /**
+ * Sends the Shell at `shellOrigin` a Location report, of the Location `read`
+ * returns when it's sent, whenever anything in `changed` changes and whenever
+ * the Shell asks. Does nothing at the top level or without a Shell origin,
+ * and the browser drops the message if the parent isn't that origin.
+ */
+function useReport(
+  shellOrigin: string | undefined,
+  read: () => Omit<Location, "key">,
+  changed: unknown[],
+) {
+  const report = useEffectEvent(() => {
+    if (!shellOrigin || window.parent === window) return;
+    window.parent.postMessage(
+      locationMessage(read(), document.title),
+      shellOrigin,
+    );
+  });
+
+  useEffect(() => {
+    report();
+    // Reports when what the caller says has changed, and only then.
+  }, changed);
+
+  useShellMessage(shellOrigin, isReportRequest, () => report());
+}
+
+/**
  * For a framed App: after every navigation to `location`, and whenever the
  * Shell asks, tells the Shell at `shellOrigin` where the App is (a Location
  * report). Does nothing at the top level or without a Shell origin, and the
@@ -56,20 +83,26 @@ export function useShellReport(
   location: Location,
 ) {
   const { pathname, search, hash, key } = location;
+  useReport(shellOrigin, () => ({ pathname, search, hash }), [
+    pathname,
+    search,
+    hash,
+    key,
+  ]);
+}
 
-  const report = useEffectEvent(() => {
-    if (!shellOrigin || window.parent === window) return;
-    window.parent.postMessage(
-      locationMessage({ pathname, search, hash }, document.title),
-      shellOrigin,
-    );
-  });
-
-  useEffect(() => {
-    report();
-  }, [pathname, search, hash, key]);
-
-  useShellMessage(shellOrigin, isReportRequest, () => report());
+/**
+ * {@link useShellReport} for a router that doesn't know the whole Location
+ * as it renders, such as Next's, which has no fragment and updates the
+ * browser's address only after rendering: each report reads the Location
+ * from the browser as it's sent, once anything in `changed` (what the router
+ * does know, and the fragment) has changed.
+ */
+export function useBrowserLocationReport(
+  shellOrigin: string | undefined,
+  changed: unknown[],
+) {
+  useReport(shellOrigin, () => window.location, changed);
 }
 
 /**

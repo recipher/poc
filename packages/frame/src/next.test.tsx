@@ -1,0 +1,151 @@
+import { act, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { useShellReport, useShellTheme } from "./next";
+
+/** Where Next's router is: its path and query, but never the fragment. */
+const router = vi.hoisted(() => ({ pathname: "/", search: "" }));
+
+vi.mock("next/navigation", () => ({
+  usePathname: () => router.pathname,
+  useSearchParams: () => new URLSearchParams(router.search),
+}));
+
+const shell = "https://shell.example";
+
+/** Pretends the test window sits in a frame, under another window. */
+function framed() {
+  const other = document.body.appendChild(document.createElement("iframe"));
+  const parent = other.contentWindow!;
+  vi.spyOn(parent, "postMessage").mockImplementation(() => {});
+  vi.spyOn(window, "parent", "get").mockReturnValue(parent);
+  return parent as Window & { postMessage: ReturnType<typeof vi.fn> };
+}
+
+/** Moves the browser and Next's router to `url`, as a client navigation does. */
+function navigate(url: string) {
+  const { pathname, search } = new URL(url, window.location.href);
+  window.history.pushState(null, "", url);
+  router.pathname = pathname;
+  router.search = search;
+}
+
+function Report() {
+  useShellReport(shell);
+  return <p>ready</p>;
+}
+
+beforeEach(() => {
+  navigate("/");
+  document.title = "Admin";
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("useShellReport", () => {
+  it("reports where the browser is, fragment included", () => {
+    const parent = framed();
+    navigate("/users?q=a#top");
+
+    render(<Report />);
+
+    expect(parent.postMessage).toHaveBeenLastCalledWith(
+      {
+        type: "poc:location",
+        path: "/users",
+        search: "?q=a",
+        hash: "#top",
+        title: "Admin",
+      },
+      shell,
+    );
+  });
+
+  it("reports again after each navigation of Next's router", () => {
+    const parent = framed();
+    const { rerender } = render(<Report />);
+
+    navigate("/users/1#notes");
+    rerender(<Report />);
+
+    expect(parent.postMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ path: "/users/1", hash: "#notes" }),
+      shell,
+    );
+  });
+
+  it("reports again when only the fragment changes", () => {
+    const parent = framed();
+    render(<Report />);
+
+    act(() => {
+      window.location.hash = "#later";
+      window.dispatchEvent(new HashChangeEvent("hashchange"));
+    });
+
+    expect(parent.postMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ path: "/", hash: "#later" }),
+      shell,
+    );
+  });
+
+  it("reports when the Shell asks", () => {
+    const parent = framed();
+    render(<Report />);
+    parent.postMessage.mockClear();
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { type: "poc:report-location" },
+          origin: shell,
+          source: parent,
+        }),
+      );
+    });
+
+    expect(parent.postMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "poc:location", path: "/" }),
+      shell,
+    );
+  });
+
+  it("says nothing without a Shell", () => {
+    const parent = framed();
+    function Alone() {
+      useShellReport(undefined);
+      return null;
+    }
+
+    render(<Alone />);
+
+    expect(parent.postMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe("useShellTheme", () => {
+  it("takes the Shell's theme from its origin", async () => {
+    const parent = framed();
+    const onTheme = vi.fn();
+    function Themed() {
+      useShellTheme(shell, onTheme);
+      return <p>ready</p>;
+    }
+    render(<Themed />);
+    await screen.findByText("ready");
+
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { type: "poc:theme", theme: "dark" },
+          origin: shell,
+          source: parent,
+        }),
+      );
+    });
+
+    expect(onTheme).toHaveBeenCalledWith("dark");
+  });
+});

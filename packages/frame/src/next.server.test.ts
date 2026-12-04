@@ -1,0 +1,135 @@
+// @vitest-environment node
+import { NextRequest } from "next/server";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import {
+  BridgeFallback,
+  frameData,
+  frameStep,
+  nextRuntime,
+  proxySteps,
+} from "./next.server";
+
+const shell = { env: { SHELL_URL: "https://shell.example" }, dev: false };
+
+function request(url: string, dest?: string) {
+  return new NextRequest(url, {
+    headers: dest ? { "Sec-Fetch-Dest": dest } : {},
+  });
+}
+
+/** Whether Next goes on to the route after the proxy (`NextResponse.next()`). */
+function passedThrough(response: Response) {
+  return response.headers.get("x-middleware-next") === "1";
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("a proxy running the frame step", () => {
+  const proxy = proxySteps(frameStep({ slug: "admin", runtime: shell }));
+
+  it("answers a top-level page load with the Bridge", async () => {
+    const response = await proxy(request("https://admin.example/", "document"));
+
+    expect(passedThrough(response)).toBe(false);
+    expect(await response.text()).toContain('"slug":"admin"');
+    expect(response.headers.get("Content-Security-Policy")).toBe(
+      "frame-ancestors 'none'",
+    );
+  });
+
+  it("lets a framed load through to the page, framable by the Shell and its Bridge", async () => {
+    const response = await proxy(
+      request("https://admin.example/users", "iframe"),
+    );
+
+    expect(passedThrough(response)).toBe(true);
+    expect(response.headers.get("Content-Security-Policy")).toBe(
+      "frame-ancestors 'self' https://shell.example",
+    );
+    expect(response.headers.get("Vary")).toBe("Sec-Fetch-Dest");
+  });
+
+  it("lets nothing frame Admin without a Shell", async () => {
+    const alone = proxySteps(
+      frameStep({ slug: "admin", runtime: { env: {}, dev: false } }),
+    );
+
+    const response = await alone(request("https://admin.example/", "document"));
+
+    expect(passedThrough(response)).toBe(true);
+    expect(response.headers.get("Content-Security-Policy")).toBe(
+      "frame-ancestors 'none'",
+    );
+  });
+});
+
+describe("proxySteps", () => {
+  it("runs its steps in order, keeping earlier steps' headers on a later answer", async () => {
+    const proxy = proxySteps(
+      () => ({ headers: new Headers({ "X-First": "1" }) }),
+      () => ({ response: new Response("answered", { status: 418 }) }),
+      () => {
+        throw new Error("never runs");
+      },
+    );
+
+    const response = await proxy(request("https://admin.example/"));
+
+    expect(response.status).toBe(418);
+    expect(response.headers.get("X-First")).toBe("1");
+  });
+});
+
+describe("frameData", () => {
+  it("gives the root layout the Shell's origin and the Bridge fallback", () => {
+    const data = frameData({ slug: "admin", runtime: shell });
+
+    expect(data.shellOrigin).toBe("https://shell.example");
+    expect(data.bridgeFallback).toContain('"slug":"admin"');
+  });
+});
+
+describe("nextRuntime", () => {
+  it("is a dev server only under next dev", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    expect(nextRuntime().dev).toBe(true);
+
+    vi.stubEnv("NODE_ENV", "production");
+    expect(nextRuntime().dev).toBe(false);
+  });
+
+  it("reads the server's environment as it is now", () => {
+    vi.stubEnv("SHELL_URL", "https://later.example");
+
+    expect(nextRuntime().env.SHELL_URL).toBe("https://later.example");
+  });
+
+  it("is what the frame step reads by default", async () => {
+    vi.stubEnv("SHELL_URL", "https://shell.example");
+    const proxy = proxySteps(frameStep({ slug: "admin" }));
+
+    const response = await proxy(request("https://admin.example/", "iframe"));
+
+    expect(response.headers.get("Content-Security-Policy")).toBe(
+      "frame-ancestors 'self' https://shell.example",
+    );
+  });
+});
+
+describe("BridgeFallback", () => {
+  it("renders the script it's given as it is", () => {
+    const script = 'if (window.top === window.self) { "the <bridge>"; }';
+
+    expect(renderToStaticMarkup(BridgeFallback({ script }))).toBe(
+      `<script>${script}</script>`,
+    );
+  });
+
+  it("renders nothing without a script", () => {
+    expect(BridgeFallback({ script: undefined })).toBeNull();
+  });
+});

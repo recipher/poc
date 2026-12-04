@@ -9,6 +9,7 @@ for (const [slug, title] of [
   ["home", "Home"],
   ["worker", "Workers"],
   ["account", "Accounts"],
+  ["admin", "Admin"],
 ] as const) {
   test.describe(`the ${slug} app`, () => {
     test("at the shell's URL, shows its title and keeps the hash", async ({

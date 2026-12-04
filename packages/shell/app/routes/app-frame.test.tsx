@@ -14,6 +14,7 @@ vi.mock("sst", () => ({
     Home: { url: "https://poc-home.example" },
     Worker: { url: "https://poc-worker.example" },
     Account: { url: "https://poc-account.example" },
+    Admin: { url: "https://poc-admin.example" },
   },
 }));
 
@@ -57,6 +58,12 @@ describe("app frame loader", () => {
 
     expect(framed.bridged).toBe(true);
     expect(framed.src).toBe("https://poc-worker.example/jobs?x=1");
+  });
+
+  it("frames Admin, the Next.js App, at its own URL", () => {
+    expect(load("/admin/users?q=a").src).toBe(
+      "https://poc-admin.example/users?q=a",
+    );
   });
 
   it("ignores the marker on a top-level load", () => {

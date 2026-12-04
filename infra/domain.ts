@@ -15,18 +15,19 @@ export function qaZone() {
   }).zoneId);
 }
 
-/** The packages: the Shell and the three Apps. */
-export type Package = "shell" | "home" | "worker" | "account";
+/** The packages: the Shell and the four Apps. */
+export type Package = "shell" | "home" | "worker" | "account" | "admin";
 
 /**
  * Each package's hostname label, and its fixed dev port, which matches the
- * port in that package's `vite.config.ts`.
+ * port in that package's `vite.config.ts` (Admin's `dev` script).
  */
 const packages: Record<Package, { label: string; port: number }> = {
   shell: { label: "platform", port: 5173 },
   home: { label: "home", port: 5174 },
   worker: { label: "worker", port: 5175 },
   account: { label: "account", port: 5176 },
+  admin: { label: "admin", port: 5177 },
 };
 
 /**

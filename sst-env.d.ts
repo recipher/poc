@@ -16,6 +16,10 @@ declare module "sst" {
       "cookieSecret": string
       "type": "sst.sst.Linkable"
     }
+    "Admin": {
+      "type": "sst.aws.Nextjs"
+      "url": string
+    }
     "Auth0": {
       "domain": string
       "shellClientId": string

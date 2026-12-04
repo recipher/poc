@@ -254,6 +254,39 @@ test.describe("the App in the Shell's frame", () => {
   });
 });
 
+test.describe("Admin, the Next.js App, in the Shell's frame", () => {
+  test("follows the toggle in the Shell both ways", async ({ page }) => {
+    await page.goto(`${urls.shell}/admin`);
+    const app = appIn(page);
+    await expect(app.getByRole("heading", { name: "Admin" })).toBeVisible();
+    // Admin has hydrated once it has reported its Location.
+    await expect(page).toHaveTitle("Admin");
+    await expect(html(app)).not.toHaveClass(/\bdark\b/);
+
+    await switchTo(page, "dark");
+    await expect(html(app)).toHaveClass(/\bdark\b/);
+    await expect(html(app)).toHaveCSS("color-scheme", "dark");
+
+    await switchTo(page, "light");
+    await expect(html(app)).not.toHaveClass(/\bdark\b/);
+    await expect(html(app)).toHaveCSS("color-scheme", "light");
+  });
+
+  test("opens in the chosen theme when switching to it", async ({ page }) => {
+    await page.goto(`${urls.shell}/home`);
+    await expect(appIn(page).getByTestId("user")).toHaveText(alice.name);
+    await switchTo(page, "dark");
+
+    // Admin has never been told, so only the Shell's message makes it dark.
+    await apps(page).getByRole("link", { name: "Admin" }).click();
+    await expect(page).toHaveURL(`${urls.shell}/admin`);
+    await expect(
+      appIn(page).getByRole("heading", { name: "Admin" }),
+    ).toBeVisible();
+    await expect(html(appIn(page))).toHaveClass(/\bdark\b/);
+  });
+});
+
 test.describe("the toggle in a Bridged Shell", () => {
   test("switches the Bridged Shell and its App both ways", async ({ page }) => {
     await page.goto(`${urls.worker}/`);

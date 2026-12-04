@@ -1,6 +1,7 @@
 import {
   HomeIcon,
   IdentificationIcon,
+  ShieldCheckIcon,
   UsersIcon,
 } from "@heroicons/react/20/solid";
 
@@ -12,6 +13,7 @@ export const apps = [
   { slug: "home", label: "Home", icon: HomeIcon },
   { slug: "worker", label: "Worker", icon: UsersIcon },
   { slug: "account", label: "Account", icon: IdentificationIcon },
+  { slug: "admin", label: "Admin", icon: ShieldCheckIcon },
 ] as const;
 
 export type App = (typeof apps)[number];
