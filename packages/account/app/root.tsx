@@ -8,20 +8,24 @@ import {
   useRouteLoaderData,
 } from "react-router";
 
-import { useRevalidateOnVisible } from "@poc/auth/revalidate";
-import { getUser } from "@poc/auth/server";
+import { useRevalidateOnVisible } from "@poc/auth/react-router";
+import { getUser } from "@poc/auth/react-router.server";
 import {
   ChromeInIsolation,
   isolationData,
 } from "@poc/chrome/components/isolated-layout";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { chooseTheme } from "@poc/chrome/theme";
-import { BridgeFallback, useShellReport, useShellTheme } from "@poc/frame/app";
+import {
+  BridgeFallback,
+  useShellReport,
+  useShellTheme,
+} from "@poc/frame/react-router";
 import {
   frameLoader,
   frameMiddleware,
   isolationMiddleware,
-} from "@poc/frame/app.server";
+} from "@poc/frame/react-router.server";
 import { isolated } from "@poc/frame/isolation.server";
 
 import type { Route } from "./+types/root";
