@@ -33,12 +33,15 @@ function isSilentRefusal(error: unknown) {
 
 /**
  * `GET /auth/login?returnTo=…[&prompt=none]`: starts signing in at Auth0,
- * silently with `prompt=none`.
+ * silently with `prompt=none`, except in an Isolated App, which has no
+ * parent to ask when a silent sign-in is refused.
  */
 async function login(client: Client, request: Request) {
   const { searchParams } = new URL(request.url);
   const returnTo = client.safeReturnTo(searchParams.get("returnTo"));
-  const silent = searchParams.get("prompt") === "none";
+  const silent =
+    client.role.kind !== "isolated-app" &&
+    searchParams.get("prompt") === "none";
   const jar = newJar(request);
   const appState: SignInState = { returnTo, ...(silent && { silent }) };
   const authorize = await client.startSignIn(appState, jar);
@@ -81,7 +84,13 @@ async function callback(client: Client, request: Request) {
     returnTo = client.safeReturnTo(appState?.returnTo);
     if (!appState?.silent) client.loopGuard.arm(returnTo, jar);
   } catch (error) {
-    if (started?.silent && isSilentRefusal(error)) {
+    // An Isolated App never signs in silently, so has no parent to ask.
+    const { role } = client;
+    if (
+      role.kind !== "isolated-app" &&
+      started?.silent &&
+      isSilentRefusal(error)
+    ) {
       await client.dropSignIn(jar);
       // Signed in at the top level moments ago, and still refused: asking
       // again would loop, so let the User go round once more by hand.
@@ -89,7 +98,7 @@ async function callback(client: Client, request: Request) {
       const response = topLevel
         ? signInButtonPage(client.safeReturnTo(topLevel))
         : signInRequiredPage(
-            client.role.kind,
+            role.kind,
             client.safeReturnTo(started.returnTo),
             client.parentOrigins,
           );
@@ -102,9 +111,10 @@ async function callback(client: Client, request: Request) {
 }
 
 /**
- * `POST /auth/logout`, the Shell's only: records the Session as ended, so
- * every package treats it as signed out, clears this package's cookie, and
- * signs out at Auth0, which comes back to the Shell's `/`.
+ * `POST /auth/logout`, the Shell's and an Isolated App's only: records the
+ * Session as ended, so every package treats it as signed out, clears this
+ * package's cookie, and signs out at Auth0, which comes back to the Shell's
+ * `/`, or to an Isolated App's own.
  */
 async function logout(client: Client, request: Request) {
   const jar = newJar(request);
@@ -143,7 +153,7 @@ export function createHandler(client: Client | undefined) {
       return callback(client, request);
     }
     if (
-      client.role.kind === "shell" &&
+      client.role.kind !== "app" &&
       request.method === "POST" &&
       pathname === "/auth/logout"
     ) {

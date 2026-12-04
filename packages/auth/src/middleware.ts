@@ -25,12 +25,19 @@ import { type User, userContext } from "./user";
  *   Auth0's page in a framed App's frame, where it refuses to show. A form's
  *   input is lost.
  *
+ * An Isolated App, which has no Shell to ask, signs in at the top level even
+ * when framed: it lets nothing frame it anyway (ADR 0006).
+ *
  * `page` is React Router's URL for the request: a data request's URL without
  * its `.data` suffix or `_routes`.
  */
-function requireSignIn(request: Request, page: URL) {
+function requireSignIn(client: Client, request: Request, page: URL) {
   const dest = request.headers.get("Sec-Fetch-Dest");
-  if (request.method === "GET" && dest === "iframe") {
+  if (
+    client.role.kind !== "isolated-app" &&
+    request.method === "GET" &&
+    dest === "iframe"
+  ) {
     return redirect(`${signInUrl("", page.href)}&prompt=none`);
   }
   const isData =
@@ -62,7 +69,7 @@ export function createMiddleware(
       throw error;
     }
     // An ended Session's cookie is cleared on the way.
-    if (!user) return withCookies(requireSignIn(request, url), jar);
+    if (!user) return withCookies(requireSignIn(client, request, url), jar);
 
     context.set(userContext, user);
     return next();

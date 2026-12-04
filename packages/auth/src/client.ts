@@ -98,14 +98,19 @@ export function createClient(options: ClientOptions) {
   const sessionCookie = `poc_${options.name}_session`;
   const transactionCookie = `poc_${options.name}_tx`;
   const { cookieSecret } = options.client;
-  // Auth0's sign-out for the Shell's client, the only one with an allowed
-  // logout URL, back to the Shell's `/`, which means signing in again. An
-  // App without `SHELL_URL` has no Shell, and comes back to its own.
+  // Auth0's sign-out, back to a `/` that means signing in again. Under the
+  // Shell, as the Shell's client, the only one with an allowed logout URL
+  // there, back to the Shell's `/` (an App without `SHELL_URL` has no Shell,
+  // and comes back to its own). In Isolation, as the App's own client, back
+  // to its own `/` (ADR 0006).
+  const isolated = role.kind === "isolated-app";
   const shell = (role.kind === "app" && role.shellUrl) || own;
   const signOutUrl = `https://${options.auth0.domain}/oidc/logout?${new URLSearchParams(
     {
-      client_id: options.auth0.shellClientId,
-      post_logout_redirect_uri: new URL("/", shell).href,
+      client_id: isolated
+        ? options.client.clientId
+        : options.auth0.shellClientId,
+      post_logout_redirect_uri: new URL("/", isolated ? own : shell).href,
     },
   )}`;
   const transactionStore = new CookieTransactionStore(

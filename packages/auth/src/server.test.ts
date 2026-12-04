@@ -159,21 +159,25 @@ function cookieHeader(cookies: Map<string, { value: string }>) {
 }
 
 /**
- * The Shell's Session cookie for Alice with no `sid`, which Auth0 never
- * issues (the callback refuses one) but a cookie could still hold.
+ * A package's Session cookie for Alice with no `sid` (the Shell's unless
+ * told otherwise), which Auth0 never issues (the callback refuses one) but a
+ * cookie could still hold.
  */
-async function sessionWithoutSid() {
+async function sessionWithoutSid({
+  name,
+  client,
+}: Pick<AuthOptions, "name" | "client"> = configured) {
   const jar: CookieJar = { cookies: {}, setCookies: [] };
   const store = new StatelessStateStore<CookieJar>(
     {
-      secret: configured.client!.cookieSecret,
+      secret: client!.cookieSecret,
       rolling: false,
       absoluteDuration: 3600,
     },
     cookieHandler,
   );
   await store.set(
-    "poc_shell_session",
+    `poc_${name}_session`,
     {
       user: alice,
       idToken: undefined,
@@ -1028,6 +1032,136 @@ describe("signing out", () => {
   });
 });
 
+/** An App in Isolation (ADR 0006): the Worker, with no Shell. */
+const isolatedWorker: Partial<AuthOptions> = {
+  ...worker,
+  role: { kind: "isolated-app" },
+  returnToOrigins: [],
+};
+
+/** Auth0's sign-out for the Worker's own client, back to the Worker's `/`. */
+const isolatedSignOut = `https://auth.example/oidc/logout?${new URLSearchParams(
+  {
+    client_id: "worker-client",
+    post_logout_redirect_uri: `${workerUrl}/`,
+  },
+)}`;
+
+describe("an Isolated App", () => {
+  function logout(auth: ReturnType<typeof createAuth>, cookie?: string) {
+    return auth.handler(
+      new Request(`${workerUrl}/auth/logout`, {
+        method: "POST",
+        headers: cookie ? { Cookie: cookie } : {},
+      }),
+    );
+  }
+
+  it("signs in at the top level, even for a framed page load", async () => {
+    const page = `${workerUrl}/jobs?q=plumb`;
+
+    const { next, response } = await runMiddleware(
+      { ...configured, ...isolatedWorker },
+      new Request(page, { headers: { "Sec-Fetch-Dest": "iframe" } }),
+    );
+
+    expect(next).not.toHaveBeenCalled();
+    expect(response.headers.get("Content-Type")).toMatch(/^text\/html/);
+    expect(await response.text()).toContain(
+      `url=/auth/login?returnTo=${encodeURIComponent(page)}`,
+    );
+  });
+
+  it("signs in interactively, even when asked to sign in silently", async () => {
+    const { auth } = await setUp(isolatedWorker);
+
+    const login = await auth.handler(
+      new Request(`${workerUrl}/auth/login?returnTo=%2Fjobs&prompt=none`),
+    );
+
+    const authorize = new URL(login.headers.get("Location")!);
+    expect(authorize.searchParams.get("client_id")).toBe("worker-client");
+    expect(authorize.searchParams.get("prompt")).toBeNull();
+  });
+
+  it("comes back only to its own origin, and otherwise to /", async () => {
+    const { signIn } = await setUp(isolatedWorker);
+
+    for (const [returnTo, expected] of [
+      ["/jobs?x=1", `${workerUrl}/jobs?x=1`],
+      [`${workerUrl}/jobs#top`, `${workerUrl}/jobs#top`],
+      [`${shellUrl}/worker`, `${workerUrl}/`],
+      ["https://evil.example/jobs", `${workerUrl}/`],
+    ]) {
+      const callback = await signIn(returnTo);
+      expect(callback.headers.get("Location"), returnTo).toBe(expected);
+    }
+  });
+
+  it("finishes an abandoned sign-out at Auth0 as its own client, setting no cookie", async () => {
+    const record = inMemoryRecord();
+    record.ended.add("sid-7");
+    const { auth, signIn } = await setUp({ ...isolatedWorker, record });
+
+    const callback = await signIn(`${workerUrl}/jobs`, alice, "sid-7");
+
+    expect(auth.signOutUrl).toBe(isolatedSignOut);
+    expect(callback.status).toBe(302);
+    expect(callback.headers.get("Location")).toBe(isolatedSignOut);
+    expect(
+      [...setCookies(callback).keys()].filter((name) =>
+        name.includes("_session"),
+      ),
+    ).toEqual([]);
+  });
+
+  it("signs out itself: records the Session as ended, clears its cookie, and signs out at Auth0 as its own client, back to its `/`", async () => {
+    const record = inMemoryRecord();
+    const { auth, signIn } = await setUp({ ...isolatedWorker, record });
+    const cookie = cookieHeader(setCookies(await signIn("/", alice, "sid-7")));
+
+    const response = await logout(auth, cookie);
+
+    expect(record.ended).toEqual(new Set(["sid-7"]));
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe(isolatedSignOut);
+    expect(setCookies(response).get("poc_worker_session.0")?.header).toMatch(
+      /Max-Age=0/,
+    );
+  });
+
+  it("doesn't leave for Auth0 until the record is written", async () => {
+    const { auth, signIn } = await setUp({
+      ...isolatedWorker,
+      record: {
+        hasEnded: async () => false,
+        end: () => Promise.reject(new Error("table unreachable")),
+      },
+    });
+    const cookie = cookieHeader(setCookies(await signIn("/")));
+
+    const response = await logout(auth, cookie);
+
+    expect(response.status).toBeGreaterThanOrEqual(500);
+    expect(response.headers.get("Location")).toBeNull();
+    expect(setCookies(response).has("poc_worker_session.0")).toBe(false);
+  });
+
+  it("doesn't leave for Auth0 with a Session it can't record, having no sid", async () => {
+    const record = inMemoryRecord();
+    const { auth } = await setUp({ ...isolatedWorker, record });
+
+    const response = await logout(
+      auth,
+      await sessionWithoutSid({ name: "worker", client: worker.client }),
+    );
+
+    expect(record.ended.size).toBe(0);
+    expect(response.status).toBe(500);
+    expect(response.headers.get("Location")).toBeNull();
+  });
+});
+
 describe("a package's sign-in, from its name and links", () => {
   const record = inMemoryRecord();
   let auth0: Awaited<ReturnType<typeof fakeAuth0>>;
@@ -1084,6 +1218,43 @@ describe("a package's sign-in, from its name and links", () => {
     expect(
       new URL(auth.signOutUrl!).searchParams.get("post_logout_redirect_uri"),
     ).toBe(`${shellUrl}/`);
+    const logout = await auth.route.action({
+      request: new Request(`${workerUrl}/auth/logout`, { method: "POST" }),
+    });
+    expect(logout.status).toBe(404);
+  });
+
+  it("makes an App in Isolation an Isolated App, signing out itself and coming back only to its own origin", async () => {
+    const auth = appAuth(
+      "worker",
+      await links(worker.client),
+      { APP_URL: workerUrl, SHELL_URL: shellUrl, POC_ISOLATED: "1" },
+      true,
+    );
+
+    const { callback } = await signIn(
+      auth.route,
+      workerUrl,
+      `${shellUrl}/worker`,
+    );
+
+    expect(callback.headers.get("Location")).toBe(`${workerUrl}/`);
+    expect(auth.signOutUrl).toBe(isolatedSignOut);
+    const logout = await auth.route.action({
+      request: new Request(`${workerUrl}/auth/logout`, { method: "POST" }),
+    });
+    expect(logout.status).toBe(302);
+    expect(logout.headers.get("Location")).toBe(isolatedSignOut);
+  });
+
+  it("keeps an App under the Shell outside a dev server, even with POC_ISOLATED", async () => {
+    const auth = appAuth(
+      "worker",
+      await links(worker.client),
+      { APP_URL: workerUrl, SHELL_URL: shellUrl, POC_ISOLATED: "1" },
+      false,
+    );
+
     const logout = await auth.route.action({
       request: new Request(`${workerUrl}/auth/logout`, { method: "POST" }),
     });
