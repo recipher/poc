@@ -10,6 +10,7 @@ import {
   isolationStep,
   nextRuntime,
   proxySteps,
+  userHeader,
 } from "./next.server";
 
 const shell = { env: { SHELL_URL: "https://shell.example" }, dev: false };
@@ -244,6 +245,24 @@ describe("proxySteps", () => {
       accept: "text/html",
       "x-poc-user": "from-the-proxy",
     });
+  });
+
+  it("never forwards a User header the browser sent, whatever its steps do", async () => {
+    const seen: (string | null)[] = [];
+    const proxy = proxySteps((request) => {
+      seen.push(request.headers.get(userHeader));
+      return {};
+    });
+
+    const response = await proxy(
+      new NextRequest("https://admin.example/", {
+        headers: { "X-Poc-User": "forged", Accept: "text/html" },
+      }),
+    );
+
+    expect(seen).toEqual([null]);
+    expect(passedThrough(response)).toBe(true);
+    expect(forwarded(response)).toEqual({ accept: "text/html" });
   });
 });
 
