@@ -1,6 +1,7 @@
 import {
   CookieTransactionStore,
   ServerClient,
+  type StateData,
   StatelessStateStore,
 } from "@auth0/auth0-server-js";
 
@@ -13,6 +14,50 @@ import type { User } from "./user";
 
 /** Identity only: no API access, no refresh tokens. */
 const scope = "openid profile email";
+
+/**
+ * The Session cookie, keeping only what the packages use: the User's `sub`,
+ * `name`, `email` and `sid`, and the store's own bookkeeping. Left to
+ * itself, the library keeps every ID token claim, the ID token and the
+ * access token, each encrypted and base64-encoded again. Real Auth0 tokens
+ * took that to four 3 KB cookies, past the 10 KB of request headers the
+ * CloudFront function in front of each package lets through (a 431).
+ */
+class SessionStore extends StatelessStateStore<CookieJar> {
+  override set(
+    identifier: string,
+    state: StateData,
+    removeIfExists?: boolean,
+    jar?: CookieJar,
+  ) {
+    const { user, internal, sessionExpiresAt } = state;
+    const kept = user && {
+      sub: user.sub,
+      ...pick(user, ["name", "email", "sid"]),
+    };
+    return super.set(
+      identifier,
+      {
+        user: kept,
+        idToken: undefined,
+        refreshToken: undefined,
+        tokenSets: [],
+        internal,
+        ...(sessionExpiresAt !== undefined && { sessionExpiresAt }),
+      },
+      removeIfExists,
+      jar,
+    );
+  }
+}
+
+function pick<T extends object, K extends keyof T>(from: T, keys: K[]) {
+  return Object.fromEntries(
+    keys
+      .filter((key) => from[key] !== undefined)
+      .map((key) => [key, from[key]]),
+  ) as Pick<T, K>;
+}
 
 /** What `/auth/login` remembers through Auth0, for the callback. */
 export type SignInState = { returnTo?: string; silent?: true };
@@ -70,7 +115,7 @@ export function createClient(options: ClientOptions) {
 
   // A stateless, encrypted cookie, chunked by the library as
   // `poc_<name>_session.0`, `.1`, …
-  const stateStore = new StatelessStateStore<CookieJar>(
+  const stateStore = new SessionStore(
     {
       secret: cookieSecret,
       rolling: false,

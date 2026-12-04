@@ -187,8 +187,8 @@ async function sessionWithoutSid() {
   return jar.setCookies.map((header) => header.split(";")[0]).join("; ");
 }
 
-async function setUp(options: Partial<AuthOptions> = {}) {
-  const auth0 = await fakeAuth0("auth.example");
+async function setUp(options: Partial<AuthOptions> = {}, { padding = 0 } = {}) {
+  const auth0 = await fakeAuth0("auth.example", { padding });
   const settings = {
     ...configured,
     customFetch: auth0.customFetch,
@@ -317,6 +317,38 @@ describe("signing in", () => {
       expect(header).toMatch(/HttpOnly/);
       expect(header).toMatch(/Secure/);
     }
+  });
+
+  it("keeps only the User and the sid in the Session, however bulky Auth0's tokens", async () => {
+    // Auth0's tokens took a qa Session to four cookies, past what the CDN
+    // in front of each package lets through.
+    const { signIn } = await setUp({}, { padding: 4000 });
+
+    const session = [...setCookies(await signIn("/"))].filter(([name]) =>
+      name.startsWith("poc_shell_session"),
+    );
+    expect(session.map(([name]) => name)).toEqual(["poc_shell_session.0"]);
+
+    const store = new StatelessStateStore<CookieJar>(
+      {
+        secret: configured.client!.cookieSecret,
+        rolling: false,
+        absoluteDuration: 3600,
+      },
+      cookieHandler,
+    );
+    const state = await store.get("poc_shell_session", {
+      cookies: Object.fromEntries(
+        session.map(([name, { value }]) => [name, value]),
+      ),
+      setCookies: [],
+    });
+    expect(state).toEqual({
+      user: { ...alice, sid: "sid-1" },
+      tokenSets: [],
+      internal: { sid: "sid-1", createdAt: expect.any(Number) },
+      exp: expect.any(Number),
+    });
   });
 
   it("makes the Session cookie Secure only on https", async () => {

@@ -6,9 +6,11 @@ export type FakeUser = { sub: string; name: string; email: string };
 /**
  * Just enough of Auth0 for the unit tests, behind `customFetch`: discovery,
  * its keys, and the token endpoint. {@link FakeAuth0.authorize} stands in for
- * the User signing in on Auth0's page.
+ * the User signing in on Auth0's page. `padding` bulks out the ID token (as a
+ * claim) and the access token by that many characters, as Auth0's real ones
+ * are bulky.
  */
-export async function fakeAuth0(domain: string) {
+export async function fakeAuth0(domain: string, { padding = 0 } = {}) {
   const issuer = `https://${domain}/`;
   const { privateKey, publicKey } = await generateKeyPair("RS256");
   const jwk = { ...(await exportJWK(publicKey)), kid: "key", alg: "RS256" };
@@ -24,6 +26,7 @@ export async function fakeAuth0(domain: string) {
       name: user.name,
       email: user.email,
       ...(sid !== null && { sid }),
+      ...(padding && { padding: "x".repeat(padding) }),
     };
     return new SignJWT(claims)
       .setProtectedHeader({ alg: "RS256", kid: "key" })
@@ -64,7 +67,7 @@ export async function fakeAuth0(domain: string) {
         }
         codes.delete(form.get("code")!);
         return Response.json({
-          access_token: "access-token",
+          access_token: `access-token${"x".repeat(padding)}`,
           id_token: await idToken(grant.clientId, grant.user, grant.sid),
           token_type: "Bearer",
           expires_in: 86400,
