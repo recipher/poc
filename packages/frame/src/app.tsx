@@ -1,8 +1,7 @@
-import { useEffect, useEffectEvent } from "react";
 import { useRouteLoaderData } from "react-router";
 
 import { isThemeMessage, type ThemeMessage } from "./message";
-import { useReportLocation } from "./report";
+import { useReportLocation, useShellMessage } from "./report";
 
 /** What an app's root loader returns: see `frameLoader` in `app.server`. */
 export interface FrameRootData {
@@ -51,19 +50,7 @@ export function useShellReport() {
  * `chooseTheme`, which keeps this package from depending on that one.
  */
 export function useShellTheme(onTheme: (theme: ThemeMessage["theme"]) => void) {
-  const shellOrigin = useShellOrigin();
-  const handle = useEffectEvent(onTheme);
-
-  useEffect(() => {
-    if (!shellOrigin) return;
-
-    function listener(event: MessageEvent) {
-      if (event.origin !== shellOrigin) return;
-      if (event.source !== window.parent) return;
-      if (isThemeMessage(event.data)) handle(event.data.theme);
-    }
-
-    window.addEventListener("message", listener);
-    return () => window.removeEventListener("message", listener);
-  }, [shellOrigin]);
+  useShellMessage(useShellOrigin(), isThemeMessage, (message) =>
+    onTheme(message.theme),
+  );
 }
