@@ -25,5 +25,5 @@ Access wires the same steps through Next: see [its README](../access/README.md).
 - **The Shell ends its loading indicator on an App's first message of any type** (`useFrameReady`).
 - **`proxySteps` drops a browser-sent User header** before any step runs, so a forged one never reaches a step or the route.
 - **`next dev` gives the proxy `localhost`**, so `proxySteps` rebuilds the URL from `X-Forwarded-Host` or `Host`.
-- **Next's router has no fragment** and moves the address bar only after rendering. So Next's Location reports read the whole Location from `window.location` as they send, on a change of path, query or fragment (`hashchange`).
+- **Next's router has no fragment** and moves the address bar only after rendering. So Next's Location reports read the whole Location from `window.location` as they send, on a change of path, query or fragment (`hashchange`), and of the title, which a client page often sets only once its data arrives.
 - **The App's `theme` cookie is a best-effort copy** for its next first paint. Safari blocks it when framed, which is why the Shell sends `poc:theme`.

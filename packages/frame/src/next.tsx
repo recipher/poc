@@ -16,6 +16,33 @@ function onHashChange(changed: () => void) {
   return () => window.removeEventListener("hashchange", changed);
 }
 
+/** Whether a change in the head touched a `<title>`, or the text in one. */
+function touchesTitle(record: MutationRecord) {
+  const isTitle = (node: Node | null) => node?.nodeName === "TITLE";
+  return (
+    isTitle(record.target) ||
+    isTitle(record.target.parentNode) ||
+    [...record.addedNodes, ...record.removedNodes].some(isTitle)
+  );
+}
+
+/**
+ * Calls `changed` whenever the document's title may have changed: a
+ * `<title>` in the head added, removed or edited, as React does when a page
+ * renders one. Any other change in the head is ignored.
+ */
+function onTitleChange(changed: () => void) {
+  const observer = new MutationObserver((records) => {
+    if (records.some(touchesTitle)) changed();
+  });
+  observer.observe(document.head, {
+    childList: true,
+    subtree: true,
+    characterData: true,
+  });
+  return () => observer.disconnect();
+}
+
 /**
  * For a client component under the App's root layout, rendered on every
  * page and on the not-found and error pages: tells the Shell at
@@ -26,7 +53,9 @@ function onHashChange(changed: () => void) {
  * Next's router tracks the path and query but not the fragment, and updates
  * the browser's address only once it has rendered the new page, so each
  * report reads the whole Location from the browser as it's sent, after that.
- * The router's path and query, and the browser's fragment, say when.
+ * The router's path and query, and the browser's fragment, say when, and so
+ * does the title: a client page often sets it after rendering, once its data
+ * arrives, where a React Router App's loader has it before the navigation.
  */
 export function useShellReport(shellOrigin: string | undefined) {
   const pathname = usePathname();
@@ -37,7 +66,13 @@ export function useShellReport(shellOrigin: string | undefined) {
     () => "",
   );
 
-  core.useBrowserLocationReport(shellOrigin, [pathname, search, hash]);
+  const title = useSyncExternalStore(
+    onTitleChange,
+    () => document.title,
+    () => "",
+  );
+
+  core.useBrowserLocationReport(shellOrigin, [pathname, search, hash, title]);
 }
 
 /**
