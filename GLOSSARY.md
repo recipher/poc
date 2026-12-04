@@ -15,6 +15,13 @@ _Avoid_: Sub-app, framed app, micro-frontend
 **Location**:
 Where the user is inside an **App**: its path, query and fragment. The **App** owns it; the **Shell** only follows it.
 
+**Isolation**:
+An **App** running on its own, without the **Shell**, a **Bridge** or the other **Apps**, so that it can be worked on locally. It shows navigation and a header that look like the **Shell**'s, but only its own entry in the navigation leads anywhere.
+_Avoid_: No-shell mode, standalone
+
+**Isolated App**:
+An **App** running in **Isolation**. Nothing frames it, and it signs its **User** out itself.
+
 **Shell URL**:
 The address of a **Location** under the **Shell**, such as `/worker/jobs/42`. Equal to the **Own URL**: either one opens the same page.
 
