@@ -29,12 +29,13 @@ test("switching to Admin, the Next.js App, ends the loading state once it report
 
   await apps(page).getByRole("link", { name: "Admin" }).click();
 
-  await expect(page).toHaveURL(`${urls.shell}/admin`);
+  // Admin's `/` redirects to its list of Users.
+  await expect(page).toHaveURL(`${urls.shell}/admin/users`);
   await expect(page.getByRole("status")).toHaveCount(0);
   await expect(page.getByTitle("Admin")).toBeVisible();
   await expect(
-    appIn(page).getByRole("heading", { name: "Admin" }),
+    appIn(page).getByRole("heading", { name: "Users" }),
   ).toBeVisible();
   // Only Admin's first Location report sets the Shell's title.
-  await expect(page).toHaveTitle("Admin");
+  await expect(page).toHaveTitle("Users");
 });

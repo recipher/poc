@@ -26,6 +26,12 @@ declare module "sst" {
       "cookieSecret": string
       "type": "sst.sst.Linkable"
     }
+    "AdminManagement": {
+      "clientId": string
+      "clientSecret": string
+      "domain": string
+      "type": "sst.sst.Linkable"
+    }
     "Auth0": {
       "domain": string
       "shellClientId": string

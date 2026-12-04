@@ -258,9 +258,9 @@ test.describe("Admin, the Next.js App, in the Shell's frame", () => {
   test("follows the toggle in the Shell both ways", async ({ page }) => {
     await page.goto(`${urls.shell}/admin`);
     const app = appIn(page);
-    await expect(app.getByRole("heading", { name: "Admin" })).toBeVisible();
+    await expect(app.getByRole("heading", { name: "Users" })).toBeVisible();
     // Admin has hydrated once it has reported its Location.
-    await expect(page).toHaveTitle("Admin");
+    await expect(page).toHaveTitle("Users");
     await expect(html(app)).not.toHaveClass(/\bdark\b/);
 
     await switchTo(page, "dark");
@@ -279,9 +279,9 @@ test.describe("Admin, the Next.js App, in the Shell's frame", () => {
 
     // Admin has never been told, so only the Shell's message makes it dark.
     await apps(page).getByRole("link", { name: "Admin" }).click();
-    await expect(page).toHaveURL(`${urls.shell}/admin`);
+    await expect(page).toHaveURL(`${urls.shell}/admin/users`);
     await expect(
-      appIn(page).getByRole("heading", { name: "Admin" }),
+      appIn(page).getByRole("heading", { name: "Users" }),
     ).toBeVisible();
     await expect(html(appIn(page))).toHaveClass(/\bdark\b/);
   });

@@ -1,0 +1,254 @@
+// The stub's fake Auth0 Management API, for Admin's `AdminManagement`
+// client: a client-credentials token, and Users with search and paging, in
+// Auth0's shapes. In memory for the run, shared by every test, like the
+// sign-out record. Admin reaches it at the link's `domain`, the stub's.
+
+import { randomBytes } from "node:crypto";
+
+import { managementClient, stubUrl, users } from "./config.ts";
+
+/** A User as the Management API returns one (the fields Admin reads). */
+export interface ManagementUser {
+  user_id: string;
+  email: string;
+  email_verified: boolean;
+  name: string;
+  /** Absent until blocked, as in Auth0. */
+  blocked?: boolean;
+  created_at: string;
+  updated_at: string;
+  /** Absent until the User first signs in. */
+  last_login?: string;
+  logins_count: number;
+}
+
+const created = "2026-01-01T09:00:00.000Z";
+
+/**
+ * Every User the fake Management API knows, by `user_id`: alice and bob,
+ * whose ids are their stub accounts' (their ID tokens' `sub`), so they're
+ * the same Users who sign in, and sixty Members, enough for two pages of a
+ * search for "member", who never sign in.
+ */
+export const directory = new Map<string, ManagementUser>();
+
+function add(user: ManagementUser) {
+  directory.set(user.user_id, user);
+}
+
+add({
+  user_id: "alice",
+  email: users.alice.email,
+  email_verified: true,
+  name: users.alice.name,
+  created_at: created,
+  updated_at: created,
+  last_login: "2026-11-30T08:30:00.000Z",
+  logins_count: 12,
+});
+add({
+  user_id: "bob",
+  email: users.bob.email,
+  email_verified: true,
+  name: users.bob.name,
+  created_at: created,
+  updated_at: created,
+  logins_count: 0,
+});
+for (let n = 1; n <= 60; n += 1) {
+  const number = String(n).padStart(2, "0");
+  add({
+    user_id: `auth0|member${number}`,
+    email: `member${number}@example.com`,
+    email_verified: false,
+    name: `Member ${number}`,
+    created_at: created,
+    updated_at: created,
+    logins_count: 0,
+  });
+}
+
+/** The access tokens the stub has issued to Admin's client. */
+const tokens = new Set<string>();
+
+export interface ManagementRequest {
+  method: string;
+  path: string;
+  query: URLSearchParams;
+  /** Whether the body is JSON. */
+  json: boolean;
+  /** The `Authorization` header. */
+  authorization: string | undefined;
+  /** The request's JSON body, parsed, or undefined without one. */
+  body: () => Promise<unknown>;
+}
+
+export interface ManagementResponse {
+  status: number;
+  body: unknown;
+}
+
+/** Auth0's error body: `{ statusCode, error, message, errorCode? }`. */
+function error(
+  status: number,
+  error: string,
+  message: string,
+  errorCode?: string,
+): ManagementResponse {
+  return {
+    status,
+    body: { statusCode: status, error, message, errorCode },
+  };
+}
+
+/** `POST /oauth/token` with `grant_type: "client_credentials"`. */
+function token(body: Record<string, unknown>): ManagementResponse {
+  if (
+    body.client_id !== managementClient.clientId ||
+    body.client_secret !== managementClient.clientSecret
+  ) {
+    return {
+      status: 401,
+      body: {
+        error: "access_denied",
+        error_description: "Unauthorized",
+      },
+    };
+  }
+  if (body.audience !== `${stubUrl}/api/v2/`) {
+    return {
+      status: 403,
+      body: {
+        error: "access_denied",
+        error_description: `Service not found: ${String(body.audience)}`,
+      },
+    };
+  }
+  const accessToken = randomBytes(24).toString("base64url");
+  tokens.add(accessToken);
+  return {
+    status: 200,
+    body: {
+      access_token: accessToken,
+      expires_in: 86400,
+      scope: "read:users create:users update:users create:user_tickets",
+      token_type: "Bearer",
+    },
+  };
+}
+
+function escapeRegExp(text: string) {
+  return text.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+}
+
+/**
+ * A matcher for a Lucene query as Admin builds it: `field:pattern` clauses
+ * joined by ` OR `, with `*` wildcards and backslash escapes, matched
+ * case-insensitively as Auth0 matches `name` and `email`. Enough of the
+ * syntax for the suite, not all of it.
+ */
+function matcher(q: string) {
+  const clauses = q.split(/(?<!\\) OR /).map((clause) => {
+    const colon = clause.indexOf(":");
+    const field = clause.slice(0, colon) as keyof ManagementUser;
+    const pattern = clause
+      .slice(colon + 1)
+      .split(/(\\.)/)
+      .map((part) =>
+        part.startsWith("\\")
+          ? escapeRegExp(part.slice(1))
+          : part.split("*").map(escapeRegExp).join(".*"),
+      )
+      .join("");
+    return { field, pattern: new RegExp(`^${pattern}$`, "i") };
+  });
+  return (user: ManagementUser) =>
+    clauses.some(({ field, pattern }) => pattern.test(String(user[field])));
+}
+
+/** `GET /api/v2/users`: search, sort and page. */
+function listUsers(query: URLSearchParams): ManagementResponse {
+  const page = Number(query.get("page") ?? 0);
+  const perPage = Number(query.get("per_page") ?? 50);
+  if (page * perPage + perPage > 1000) {
+    return error(
+      400,
+      "Bad Request",
+      "You can only page through the first 1000 records.",
+      "invalid_paging",
+    );
+  }
+  const q = query.get("q");
+  let found = [...directory.values()];
+  if (q) found = found.filter(matcher(q));
+  const sort = query.get("sort");
+  if (sort) {
+    const [field, order] = sort.split(":") as [keyof ManagementUser, string];
+    const direction = order === "-1" ? -1 : 1;
+    found.sort(
+      (a, b) =>
+        direction *
+        String(a[field] ?? "").localeCompare(String(b[field] ?? "")),
+    );
+  }
+  const start = page * perPage;
+  const users = found.slice(start, start + perPage);
+  if (query.get("include_totals") !== "true")
+    return { status: 200, body: users };
+  return {
+    status: 200,
+    body: {
+      start,
+      limit: perPage,
+      length: users.length,
+      total: found.length,
+      users,
+    },
+  };
+}
+
+/** `GET /api/v2/users/:id`. */
+function getUser(id: string): ManagementResponse {
+  const user = directory.get(id);
+  if (!user) {
+    return error(
+      404,
+      "Not Found",
+      "The user does not exist.",
+      "inexistent_user",
+    );
+  }
+  return { status: 200, body: user };
+}
+
+/**
+ * Answers a request to the fake Management API, or returns undefined for
+ * one it doesn't handle, for oidc-provider to answer. Its token is a JSON
+ * `POST /oauth/token`, which tells it apart from the packages' form-encoded
+ * sign-ins at the same path.
+ */
+export async function management(
+  request: ManagementRequest,
+): Promise<ManagementResponse | undefined> {
+  const { method, path, query, authorization } = request;
+
+  if (method === "POST" && path === "/oauth/token" && request.json) {
+    const body = (await request.body()) as Record<string, unknown>;
+    if (body.grant_type === "client_credentials") return token(body);
+    return undefined;
+  }
+
+  if (!path.startsWith("/api/v2/")) return undefined;
+
+  const bearer = authorization?.replace(/^Bearer /, "");
+  if (!bearer || !tokens.has(bearer)) {
+    return error(401, "Unauthorized", "Invalid token", "invalid_token");
+  }
+
+  if (method === "GET" && path === "/api/v2/users") return listUsers(query);
+
+  const user = /^\/api\/v2\/users\/([^/]+)$/.exec(path);
+  if (method === "GET" && user) return getUser(decodeURIComponent(user[1]));
+
+  return error(404, "Not Found", `The stub doesn't answer ${method} ${path}`);
+}

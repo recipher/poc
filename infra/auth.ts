@@ -131,7 +131,69 @@ function declare() {
     ttl: "expiresAt",
   });
 
-  return { auth0Link, clients, signOutRecord };
+  const adminManagement = declareAdminManagement(tenantDomain, opts);
+
+  return { auth0Link, clients, signOutRecord, adminManagement };
+}
+
+/**
+ * Admin's own machine-to-machine client for Auth0's Management API (ADR
+ * 0008), separate from its sign-in client, which stays an ordinary web client
+ * with no grant. Granted only what Admin does with Users: read, invite (create
+ * and a password-change ticket) and block. Its link, `AdminManagement`, goes
+ * to Admin alone, with the tenant's canonical domain, since a Management API
+ * token is for the domain it was got through. It isn't enabled on the
+ * database connection: it has no Users of its own.
+ *
+ * On a personal stage this manages the dev tenant's Users, which every
+ * developer shares.
+ */
+function declareAdminManagement(
+  tenantDomain: sst.Secret,
+  opts: { provider: auth0.Provider },
+) {
+  const client = new auth0.Client(
+    "AdminManagementClient",
+    {
+      name: `poc-${$app.stage}-admin-management`,
+      appType: "non_interactive",
+      grantTypes: ["client_credentials"],
+      jwtConfiguration: { alg: "RS256" },
+    },
+    opts,
+  );
+
+  // Reading the secret back needs `read:client_keys`.
+  const credentials = new auth0.ClientCredentials(
+    "AdminManagementCredentials",
+    { clientId: client.clientId, authenticationMethod: "client_secret_post" },
+    opts,
+  );
+
+  new auth0.ClientGrant(
+    "AdminManagementGrant",
+    {
+      clientId: client.clientId,
+      audience: tenantDomain.value.apply(
+        (domain) => `https://${domain}/api/v2/`,
+      ),
+      scopes: [
+        "read:users",
+        "create:users",
+        "update:users",
+        "create:user_tickets",
+      ],
+    },
+    opts,
+  );
+
+  return new sst.Linkable("AdminManagement", {
+    properties: {
+      domain: tenantDomain.value,
+      clientId: client.clientId,
+      clientSecret: credentials.clientSecret.apply((secret) => secret!),
+    },
+  });
 }
 
 /**
@@ -240,4 +302,12 @@ export function authLinks(name: Package) {
     declared.clients[name].link,
     declared.signOutRecord,
   ];
+}
+
+/**
+ * Admin's link to Auth0's Management API, `AdminManagement`, which no other
+ * package gets. Nothing on deployed stages without a domain.
+ */
+export function adminManagementLinks() {
+  return declared ? [declared.adminManagement] : [];
 }

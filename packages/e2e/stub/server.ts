@@ -23,6 +23,7 @@ import {
   urls,
   users,
 } from "./config.ts";
+import { management } from "./management.ts";
 
 type UserId = keyof typeof users;
 
@@ -220,6 +221,22 @@ async function dynamo(target: string, body: string) {
 }
 
 provider.use(async (ctx, next) => {
+  // Admin's calls to the Management API, and its token for them.
+  const answer = await management({
+    method: ctx.method,
+    path: ctx.path,
+    query: new URLSearchParams(ctx.querystring),
+    json: ctx.is("application/json") === "application/json",
+    authorization: ctx.get("Authorization") || undefined,
+    body: async () => JSON.parse((await readBody(ctx.req)) || "{}"),
+  });
+  if (answer) {
+    ctx.status = answer.status;
+    ctx.type = "application/json";
+    ctx.body = JSON.stringify(answer.body);
+    return;
+  }
+
   const target = ctx.get("X-Amz-Target");
   if (ctx.method === "POST" && ctx.path === "/" && target) {
     const { status, body } = await dynamo(target, await readBody(ctx.req));

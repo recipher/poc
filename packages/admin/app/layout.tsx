@@ -14,6 +14,7 @@ import "@poc/ui/globals.css";
 import { frame, slug } from "./frame";
 import { IsolatedChrome } from "./isolated-chrome";
 import { NotPermitted } from "./not-permitted";
+import { Providers } from "./providers";
 import { ShellLink } from "./shell-link";
 
 /**
@@ -75,7 +76,7 @@ export default async function RootLayout({
         <ShellLink shellOrigin={shellOrigin} />
         {/* In Isolation, the navigation and header the Shell would draw. */}
         <IsolatedChrome slug={slug} isolation={isolation(requestHeaders, user)}>
-          {permitted ? children : <NotPermitted />}
+          {permitted ? <Providers>{children}</Providers> : <NotPermitted />}
         </IsolatedChrome>
       </body>
     </html>
