@@ -3,35 +3,46 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { AppLayout } from "./app-layout";
+import type { AppSlug } from "../apps";
+import { type AppLinks, AppLayout } from "./app-layout";
+
+const routerLinks: AppLinks = {
+  home: { to: "/home" },
+  worker: { to: "/worker" },
+  account: { to: "/account" },
+};
 
 function renderLayout({
   sidebarOpen = false,
-  path = "/home",
-  shellUrl,
+  current,
+  links = routerLinks,
 }: {
   sidebarOpen?: boolean;
-  path?: string;
-  shellUrl?: string;
+  current?: AppSlug;
+  links?: AppLinks;
 } = {}) {
   const layout = (
     <AppLayout
       sidebarOpen={sidebarOpen}
       user={{ id: "1", name: "Ada Lovelace", email: "ada@example.com" }}
-      shellUrl={shellUrl}
+      current={current}
+      links={links}
     >
       <p>Page content</p>
     </AppLayout>
   );
-  const router = createMemoryRouter([{ path: "*", element: layout }], {
-    initialEntries: [path],
-  });
+  const router = createMemoryRouter([{ path: "*", element: layout }]);
   const view = render(<RouterProvider router={router} />);
   // The desktop sidebar; small screens show a drawer instead.
   const sidebar = view.container.querySelector<HTMLElement>(
     '[data-slot="sidebar"]',
   );
-  return { sidebar };
+  return { sidebar, router };
+}
+
+/** The desktop sidebar's navigation. */
+function appsNav() {
+  return screen.getByRole("navigation", { name: "Apps" });
 }
 
 describe("AppLayout", () => {
@@ -72,10 +83,11 @@ describe("AppLayout", () => {
     expect(menuButton).toHaveAttribute("aria-expanded", "false");
   });
 
-  it("links each app to its path in the shell", () => {
-    renderLayout();
+  it("lists the apps in order, each following its router link", async () => {
+    const user = userEvent.setup();
+    const { router } = renderLayout();
+    const nav = appsNav();
 
-    const nav = screen.getByRole("navigation", { name: "Apps" });
     const links = within(nav).getAllByRole("link");
     expect(
       links.map((link) => [link.textContent, link.getAttribute("href")]),
@@ -84,34 +96,28 @@ describe("AppLayout", () => {
       ["Worker", "/worker"],
       ["Account", "/account"],
     ]);
+
+    await user.click(within(nav).getByRole("link", { name: "Account" }));
+    expect(router.state.location.pathname).toBe("/account");
   });
 
-  it("links each app out to its Shell URL when framed by a bridge", () => {
-    renderLayout({ path: "/worker", shellUrl: "https://platform.example" });
+  it("links an app to an href, in the window its target names", () => {
+    renderLayout({
+      links: {
+        ...routerLinks,
+        worker: { href: "https://platform.example/worker", target: "_top" },
+      },
+    });
 
-    const nav = screen.getByRole("navigation", { name: "Apps" });
-    const links = within(nav).getAllByRole("link");
-    expect(
-      links.map((link) => [
-        link.textContent,
-        link.getAttribute("href"),
-        link.getAttribute("target"),
-      ]),
-    ).toEqual([
-      ["Home", "https://platform.example/home", "_top"],
-      ["Worker", "https://platform.example/worker", "_top"],
-      ["Account", "https://platform.example/account", "_top"],
-    ]);
-    expect(within(nav).getByRole("link", { name: "Worker" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    const worker = within(appsNav()).getByRole("link", { name: "Worker" });
+    expect(worker).toHaveAttribute("href", "https://platform.example/worker");
+    expect(worker).toHaveAttribute("target", "_top");
   });
 
-  it("marks the app being shown as current, including deeper paths", () => {
-    renderLayout({ path: "/worker/jobs/42" });
+  it("marks only the current app as current", () => {
+    renderLayout({ current: "worker" });
+    const nav = appsNav();
 
-    const nav = screen.getByRole("navigation", { name: "Apps" });
     const worker = within(nav).getByRole("link", { name: "Worker" });
     expect(worker).toHaveAttribute("aria-current", "page");
     expect(worker).toHaveAttribute("data-active", "true");
@@ -122,20 +128,41 @@ describe("AppLayout", () => {
     }
   });
 
-  it("moves the current app when a nav link is clicked", async () => {
-    const user = userEvent.setup();
+  it("marks no app as current when none is", () => {
     renderLayout();
-    const nav = screen.getByRole("navigation", { name: "Apps" });
 
-    await user.click(within(nav).getByRole("link", { name: "Account" }));
+    for (const link of within(appsNav()).getAllByRole("link")) {
+      expect(link).not.toHaveAttribute("aria-current");
+    }
+  });
 
-    expect(within(nav).getByRole("link", { name: "Account" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    expect(within(nav).getByRole("link", { name: "Home" })).not.toHaveAttribute(
-      "aria-current",
-    );
+  it("shows an app with no link as an inert entry beside the current one", async () => {
+    const user = userEvent.setup();
+    renderLayout({ current: "worker", links: { worker: { to: "/" } } });
+    const nav = appsNav();
+
+    const worker = within(nav).getByRole("link", { name: "Worker" });
+    expect(worker).toHaveAttribute("href", "/");
+    expect(worker).toHaveAttribute("aria-current", "page");
+    expect(worker).not.toHaveAttribute("aria-disabled");
+
+    for (const name of ["Home", "Account"]) {
+      const entry = within(nav).getByRole("link", { name });
+      expect(entry).not.toHaveAttribute("href");
+      expect(entry).toHaveAttribute("aria-disabled", "true");
+      expect(entry).not.toHaveAttribute("aria-current");
+
+      await user.hover(entry);
+      expect(
+        await screen.findByRole("tooltip", {
+          name: "Not running in Isolation",
+        }),
+      ).toBeInTheDocument();
+      await user.keyboard("{Escape}");
+      await waitFor(() => {
+        expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+      });
+    }
   });
 
   describe("on small screens", () => {

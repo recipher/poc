@@ -1,25 +1,4 @@
-import {
-  HomeIcon,
-  IdentificationIcon,
-  UsersIcon,
-} from "@heroicons/react/20/solid";
-
-/**
- * The apps the shell frames, in sidebar order. The shell serves each at `/<slug>`.
- * Icons are Heroicons' 20px solid set, drawn for the size the sidebar shows them at.
- */
-export const apps = [
-  { slug: "home", label: "Home", icon: HomeIcon },
-  { slug: "worker", label: "Worker", icon: UsersIcon },
-  { slug: "account", label: "Account", icon: IdentificationIcon },
-] as const;
-
-export type App = (typeof apps)[number];
-export type AppSlug = App["slug"];
-
-export function findApp(slug: string | undefined): App | undefined {
-  return apps.find((app) => app.slug === slug);
-}
+import type { AppSlug } from "@poc/chrome/apps";
 
 /**
  * The iframe URL for a path inside an app: `/worker/jobs/42?x=1` frames
