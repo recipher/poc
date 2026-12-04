@@ -9,6 +9,7 @@ import {
   isolatedWorkerPort,
   isolatedWorkerReadyUrl,
   isolatedWorkerUrl,
+  managementClient,
   type Package,
   ports,
   readyUrls,
@@ -53,6 +54,14 @@ function authLinks(name: Package) {
     AWS_SECRET_ACCESS_KEY: "e2e",
   };
 }
+
+/**
+ * Admin's link to the Management API, `AdminManagement`, at the stub's fake
+ * one.
+ */
+const managementLinks = {
+  SST_RESOURCE_AdminManagement: link({ domain: stubHost, ...managementClient }),
+};
 
 /** The React Router Apps. Admin is a Next.js App, with its own command. */
 const apps = ["home", "worker", "account"] as const;
@@ -136,6 +145,7 @@ export default defineConfig({
       APP_URL: urls.admin,
       NEXT_DIST_DIR: ".next-e2e",
       ...authLinks("admin"),
+      ...managementLinks,
     }),
     // As `dev:isolated` runs it. `SHELL_URL` is set, as `sst shell` may set
     // it too, to show that Isolation wins.
@@ -159,6 +169,7 @@ export default defineConfig({
         APP_URL: isolatedAdminUrl,
         NEXT_DIST_DIR: ".next-e2e-isolated",
         ...authLinks("admin"),
+        ...managementLinks,
       },
       { port: isolatedAdminPort, url: isolatedAdminReadyUrl },
     ),

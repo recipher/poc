@@ -76,6 +76,15 @@ export const clients = Object.fromEntries(
 >;
 
 /**
+ * Admin's machine-to-machine client for the stub's fake Management API, in
+ * the `AdminManagement` link's shape but for its `domain`, the stub's.
+ */
+export const managementClient = {
+  clientId: "poc-e2e-admin-management",
+  clientSecret: "poc-e2e-admin-management-secret",
+};
+
+/**
  * The ID token claim with the User's Auth0 roles, which Auth0's post-login
  * Action adds. Repeats `@poc/auth`'s `rolesClaim` (`core/user`), since the
  * stub runs in plain Node, outside the workspace's packages.
