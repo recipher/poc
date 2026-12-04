@@ -1,16 +1,16 @@
 import { StatelessStateStore } from "@auth0/auth0-server-js";
-import { RouterContextProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
+import {
+  appAuthOptions,
+  type AuthOptions,
+  createAuthClient,
+  handleAuth,
+  requireSignIn,
+  shellAuthOptions,
+} from "./auth";
 import { type CookieJar, cookieHandler } from "./cookies";
 import { fakeAuth0 } from "./fake-auth0";
-import {
-  appAuth,
-  type AuthOptions,
-  createAuth,
-  getUser,
-  shellAuth,
-} from "./server";
 import type { SignOutRecord } from "./sign-out-record";
 
 const shellUrl = "https://shell.example";
@@ -44,48 +44,51 @@ function inMemoryRecord(): SignOutRecord & { ended: Set<string> } {
   };
 }
 
+/** One package's sign-in, from its options: its handler and sign-out. */
+function authFor(options: AuthOptions) {
+  const client = createAuthClient(options);
+  return {
+    handler: (request: Request) => handleAuth(client, request),
+    signOutUrl: client?.signOutUrl,
+  };
+}
+
 /**
- * The page a request is for, as React Router gives it to middleware: a data
- * request's URL without its `.data` suffix.
+ * Requires sign-in for a request, as an adapter would: for the page the
+ * request is for (a data request's URL without its `.data` suffix), with a
+ * reload that says where it reloads. Says whether the request was let
+ * through, with its User, and what was answered: "page" when let through.
  */
-function pageUrl(request: Request) {
-  const url = new URL(request.url);
-  url.pathname = url.pathname.replace(/\.data$/, "");
-  return url;
+async function requireSignInFor(options: AuthOptions, request: Request) {
+  const page = new URL(request.url);
+  page.pathname = page.pathname.replace(/\.data$/, "");
+  const result = await requireSignIn(createAuthClient(options), request, {
+    page,
+    reloadDocument: (at) =>
+      new Response(null, {
+        status: 401,
+        headers: { "X-Reload": at.pathname + at.search },
+      }),
+  });
+  return {
+    passed: result.kind !== "respond",
+    user: result.kind === "signed-in" ? result.user : undefined,
+    response:
+      result.kind === "respond" ? result.response : new Response("page"),
+  };
 }
 
-/** Runs the middleware for a request, with a `next` that renders "page". */
-async function runMiddleware(
-  options: AuthOptions,
-  request: Request,
-  context = new RouterContextProvider(),
-) {
-  const next = vi.fn(async () => new Response("page"));
-  const { middleware } = createAuth(options);
-  const response = (await middleware(
-    {
-      request,
-      context,
-      url: pageUrl(request),
-      pattern: "/*",
-      params: {},
-    },
-    next,
-  )) as Response;
-  return { next, response, context };
-}
-
-describe("the middleware, signed out", () => {
+describe("the sign-in requirement, signed out", () => {
   const page = `${shellUrl}/worker/jobs?q=plumb`;
   const signIn = `/auth/login?returnTo=${encodeURIComponent(page)}`;
 
   it("sends a top-level page load to sign in, coming back to the page", async () => {
-    const { next, response } = await runMiddleware(
+    const { passed, response } = await requireSignInFor(
       configured,
       new Request(page, { headers: { "Sec-Fetch-Dest": "document" } }),
     );
 
-    expect(next).not.toHaveBeenCalled();
+    expect(passed).toBe(false);
     // A page, not a 302, so the browser can add the fragment, which the
     // server never sees.
     expect(response.headers.get("Content-Type")).toMatch(/^text\/html/);
@@ -96,12 +99,12 @@ describe("the middleware, signed out", () => {
   });
 
   it("sends a framed page load to sign in silently, coming back to the page", async () => {
-    const { next, response } = await runMiddleware(
+    const { passed, response } = await requireSignInFor(
       configured,
       new Request(page, { headers: { "Sec-Fetch-Dest": "iframe" } }),
     );
 
-    expect(next).not.toHaveBeenCalled();
+    expect(passed).toBe(false);
     expect(response.status).toBe(302);
     expect(response.headers.get("Location")).toBe(`${signIn}&prompt=none`);
     expect(response.headers.get("Cache-Control")).toBe("no-store");
@@ -116,28 +119,27 @@ describe("the middleware, signed out", () => {
       [data, { method: "POST", headers: { "Sec-Fetch-Dest": "empty" } }],
       [page, { method: "POST", headers: { "Sec-Fetch-Dest": "document" } }],
     ] as const) {
-      const { next, response } = await runMiddleware(
+      const { passed, response } = await requireSignInFor(
         configured,
         new Request(url, init),
       );
 
-      expect(next).not.toHaveBeenCalled();
-      expect(response.status).toBe(302);
-      expect(response.headers.get("Location")).toBe("/worker/jobs?q=plumb");
-      expect(response.headers.get("X-Remix-Reload-Document")).toBe("true");
+      expect(passed).toBe(false);
+      expect(response.status).toBe(401);
+      expect(response.headers.get("X-Reload")).toBe("/worker/jobs?q=plumb");
     }
   });
 
-  it("lets /auth/* through", async () => {
-    const { next, response } = await runMiddleware(
+  it("lets /auth/* through, with no User", async () => {
+    const { passed, user } = await requireSignInFor(
       configured,
       new Request(`${shellUrl}/auth/callback?code=x`, {
         headers: { "Sec-Fetch-Dest": "document" },
       }),
     );
 
-    expect(next).toHaveBeenCalled();
-    expect(await response.text()).toBe("page");
+    expect(passed).toBe(true);
+    expect(user).toBeUndefined();
   });
 });
 
@@ -199,7 +201,7 @@ async function setUp(options: Partial<AuthOptions> = {}, { padding = 0 } = {}) {
     ...options,
   };
   const url = settings.url!;
-  const auth = createAuth(settings);
+  const auth = authFor(settings);
 
   /** `GET /auth/login`, coming back to `returnTo`, silently if asked. */
   async function startSignIn(returnTo: string, { silent = false } = {}) {
@@ -269,8 +271,7 @@ describe("signing in", () => {
     expect(callback.status).toBe(302);
     expect(callback.headers.get("Location")).toBe(page);
 
-    const context = new RouterContextProvider();
-    const { next, response } = await runMiddleware(
+    const { passed, user } = await requireSignInFor(
       configured,
       new Request(page, {
         headers: {
@@ -278,11 +279,9 @@ describe("signing in", () => {
           Cookie: cookieHeader(setCookies(callback)),
         },
       }),
-      context,
     );
-    expect(next).toHaveBeenCalled();
-    expect(await response.text()).toBe("page");
-    expect(getUser(context)).toEqual({
+    expect(passed).toBe(true);
+    expect(user).toEqual({
       id: alice.sub,
       name: alice.name,
       email: alice.email,
@@ -377,13 +376,13 @@ describe("signing in", () => {
       const cookie = cookieHeader(setCookies(callback));
 
       async function load() {
-        const { next } = await runMiddleware(
+        const { passed } = await requireSignInFor(
           configured,
           new Request(`${shellUrl}/worker`, {
             headers: { "Sec-Fetch-Dest": "document", Cookie: cookie },
           }),
         );
-        return next.mock.calls.length > 0;
+        return passed;
       }
 
       vi.advanceTimersByTime(59 * 60 * 1000);
@@ -608,7 +607,7 @@ describe("a silent sign-in Auth0 refuses", () => {
     /** The App signs in at the top level, as the Shell sends it to. */
     async function signInAtTopLevel(
       auth0: Awaited<ReturnType<typeof fakeAuth0>>,
-      auth: ReturnType<typeof createAuth>,
+      auth: ReturnType<typeof authFor>,
     ) {
       const login = await auth.handler(
         new Request(
@@ -717,14 +716,14 @@ describe("an ended Session", () => {
     const cookie = cookieHeader(setCookies(await signIn("/", alice, "sid-7")));
     await record.end("sid-7");
 
-    const { next, response } = await runMiddleware(
+    const { passed, response } = await requireSignInFor(
       { ...configured, record },
       new Request(`${shellUrl}/worker`, {
         headers: { "Sec-Fetch-Dest": "iframe", Cookie: cookie },
       }),
     );
 
-    expect(next).not.toHaveBeenCalled();
+    expect(passed).toBe(false);
     expect(response.status).toBe(302);
     expect(response.headers.get("Location")).toMatch(/^\/auth\/login\?/);
     const cleared = setCookies(response).get("poc_shell_session.0");
@@ -737,14 +736,14 @@ describe("an ended Session", () => {
     const cookie = cookieHeader(setCookies(await signIn("/", alice, "sid-7")));
     await record.end("sid-8");
 
-    const { next } = await runMiddleware(
+    const { passed } = await requireSignInFor(
       { ...configured, record },
       new Request(`${shellUrl}/worker`, {
         headers: { "Sec-Fetch-Dest": "document", Cookie: cookie },
       }),
     );
 
-    expect(next).toHaveBeenCalled();
+    expect(passed).toBe(true);
   });
 
   // Without `sid` the record can't say whether the Session was signed out.
@@ -752,14 +751,14 @@ describe("an ended Session", () => {
     const record = inMemoryRecord();
     const cookie = await sessionWithoutSid();
 
-    const { next, response } = await runMiddleware(
+    const { passed, response } = await requireSignInFor(
       { ...configured, record },
       new Request(`${shellUrl}/worker`, {
         headers: { "Sec-Fetch-Dest": "iframe", Cookie: cookie },
       }),
     );
 
-    expect(next).not.toHaveBeenCalled();
+    expect(passed).toBe(false);
     expect(response.status).toBe(302);
     expect(response.headers.get("Location")).toMatch(/^\/auth\/login\?/);
     const cleared = setCookies(response).get("poc_shell_session.0");
@@ -774,14 +773,14 @@ describe("an ended Session", () => {
       end: () => Promise.reject(new Error("table unreachable")),
     };
 
-    const { next, response } = await runMiddleware(
+    const { passed, response } = await requireSignInFor(
       { ...configured, record: failing },
       new Request(`${shellUrl}/worker`, {
         headers: { "Sec-Fetch-Dest": "document", Cookie: cookie },
       }),
     );
 
-    expect(next).not.toHaveBeenCalled();
+    expect(passed).toBe(false);
     expect(response.status).toBeGreaterThanOrEqual(500);
   });
 });
@@ -909,10 +908,10 @@ describe("signing in to an ended Session (an abandoned sign-out)", () => {
   });
 
   it("tells the Shell and an App's Bridge where to finish it", () => {
-    expect(createAuth(configured).signOutUrl).toBe(shellSignOut);
-    expect(createAuth({ ...configured, ...app }).signOutUrl).toBe(shellSignOut);
+    expect(authFor(configured).signOutUrl).toBe(shellSignOut);
+    expect(authFor({ ...configured, ...app }).signOutUrl).toBe(shellSignOut);
     expect(
-      createAuth({ ...configured, auth0: undefined }).signOutUrl,
+      authFor({ ...configured, auth0: undefined }).signOutUrl,
     ).toBeUndefined();
   });
 
@@ -1048,7 +1047,7 @@ const isolatedSignOut = `https://auth.example/oidc/logout?${new URLSearchParams(
 )}`;
 
 describe("an Isolated App", () => {
-  function logout(auth: ReturnType<typeof createAuth>, cookie?: string) {
+  function logout(auth: ReturnType<typeof authFor>, cookie?: string) {
     return auth.handler(
       new Request(`${workerUrl}/auth/logout`, {
         method: "POST",
@@ -1060,12 +1059,12 @@ describe("an Isolated App", () => {
   it("signs in at the top level, even for a framed page load", async () => {
     const page = `${workerUrl}/jobs?q=plumb`;
 
-    const { next, response } = await runMiddleware(
+    const { passed, response } = await requireSignInFor(
       { ...configured, ...isolatedWorker },
       new Request(page, { headers: { "Sec-Fetch-Dest": "iframe" } }),
     );
 
-    expect(next).not.toHaveBeenCalled();
+    expect(passed).toBe(false);
     expect(response.headers.get("Content-Type")).toMatch(/^text\/html/);
     expect(await response.text()).toContain(
       `url=/auth/login?returnTo=${encodeURIComponent(page)}`,
@@ -1174,37 +1173,36 @@ describe("a package's sign-in, from its name and links", () => {
   }
 
   /**
-   * Signs in through a route module's loader, coming back to `returnTo`.
-   * Returns the start and the callback.
+   * Signs in through a package's `/auth/*` handler, coming back to
+   * `returnTo`. Returns the start and the callback.
    */
   async function signIn(
-    route: ReturnType<typeof createAuth>["route"],
+    handler: ReturnType<typeof authFor>["handler"],
     url: string,
     returnTo: string,
   ) {
-    const login = await route.loader({
-      request: new Request(
-        `${url}/auth/login?returnTo=${encodeURIComponent(returnTo)}`,
-      ),
-    });
-    const callback = await route.loader({
-      request: new Request(
-        auth0.authorize(login.headers.get("Location")!, alice),
-        { headers: { Cookie: cookieHeader(setCookies(login)) } },
-      ),
-    });
+    const login = await handler(
+      new Request(`${url}/auth/login?returnTo=${encodeURIComponent(returnTo)}`),
+    );
+    const callback = await handler(
+      new Request(auth0.authorize(login.headers.get("Location")!, alice), {
+        headers: { Cookie: cookieHeader(setCookies(login)) },
+      }),
+    );
     return { login, callback };
   }
 
   it("gives an App its URL from APP_URL, and the Shell's from SHELL_URL", async () => {
-    const auth = appAuth(
-      "worker",
-      { ...(await links(worker.client)), isolated: false },
-      { APP_URL: workerUrl, SHELL_URL: shellUrl },
+    const auth = authFor(
+      appAuthOptions(
+        "worker",
+        { ...(await links(worker.client)), isolated: false },
+        { APP_URL: workerUrl, SHELL_URL: shellUrl },
+      ),
     );
 
     const { login, callback } = await signIn(
-      auth.route,
+      auth.handler,
       workerUrl,
       `${shellUrl}/worker`,
     );
@@ -1219,42 +1217,46 @@ describe("a package's sign-in, from its name and links", () => {
     expect(
       new URL(auth.signOutUrl!).searchParams.get("post_logout_redirect_uri"),
     ).toBe(`${shellUrl}/`);
-    const logout = await auth.route.action({
-      request: new Request(`${workerUrl}/auth/logout`, { method: "POST" }),
-    });
+    const logout = await auth.handler(
+      new Request(`${workerUrl}/auth/logout`, { method: "POST" }),
+    );
     expect(logout.status).toBe(404);
   });
 
   it("makes an App in Isolation an Isolated App, signing out itself and coming back only to its own origin", async () => {
-    const auth = appAuth(
-      "worker",
-      { ...(await links(worker.client)), isolated: true },
-      { APP_URL: workerUrl, SHELL_URL: shellUrl },
+    const auth = authFor(
+      appAuthOptions(
+        "worker",
+        { ...(await links(worker.client)), isolated: true },
+        { APP_URL: workerUrl, SHELL_URL: shellUrl },
+      ),
     );
 
     const { callback } = await signIn(
-      auth.route,
+      auth.handler,
       workerUrl,
       `${shellUrl}/worker`,
     );
 
     expect(callback.headers.get("Location")).toBe(`${workerUrl}/`);
     expect(auth.signOutUrl).toBe(isolatedSignOut);
-    const logout = await auth.route.action({
-      request: new Request(`${workerUrl}/auth/logout`, { method: "POST" }),
-    });
+    const logout = await auth.handler(
+      new Request(`${workerUrl}/auth/logout`, { method: "POST" }),
+    );
     expect(logout.status).toBe(302);
     expect(logout.headers.get("Location")).toBe(isolatedSignOut);
   });
 
   it("gives the Shell its URL from SHELL_URL, and sign-out", async () => {
-    const auth = shellAuth(
-      { ...(await links(configured.client)), appUrls: [workerUrl] },
-      { SHELL_URL: shellUrl },
+    const auth = authFor(
+      shellAuthOptions(
+        { ...(await links(configured.client)), appUrls: [workerUrl] },
+        { SHELL_URL: shellUrl },
+      ),
     );
 
     const { login, callback } = await signIn(
-      auth.route,
+      auth.handler,
       shellUrl,
       `${workerUrl}/jobs`,
     );
@@ -1266,9 +1268,9 @@ describe("a package's sign-in, from its name and links", () => {
     );
     // A Bridged Shell's own sign-in comes back to an Own URL.
     expect(callback.headers.get("Location")).toBe(`${workerUrl}/jobs`);
-    const logout = await auth.route.action({
-      request: new Request(`${shellUrl}/auth/logout`, { method: "POST" }),
-    });
+    const logout = await auth.handler(
+      new Request(`${shellUrl}/auth/logout`, { method: "POST" }),
+    );
     expect(logout.status).toBe(302);
   });
 });
@@ -1283,14 +1285,14 @@ describe("without the links", () => {
 
   it("refuses every page, saying sign-in isn't configured", async () => {
     for (const options of unconfigured) {
-      const { next, response } = await runMiddleware(
+      const { passed, response } = await requireSignInFor(
         options,
         new Request(`${shellUrl}/worker`, {
           headers: { "Sec-Fetch-Dest": "document" },
         }),
       );
 
-      expect(next).not.toHaveBeenCalled();
+      expect(passed).toBe(false);
       expect(response.status).toBe(500);
       expect(await response.text()).toMatch(/sign-in isn't configured/i);
     }
@@ -1298,7 +1300,7 @@ describe("without the links", () => {
 
   it("refuses sign-in too", async () => {
     for (const options of unconfigured) {
-      const response = await createAuth(options).handler(
+      const response = await authFor(options).handler(
         new Request(`${shellUrl}/auth/login?returnTo=/`),
       );
 

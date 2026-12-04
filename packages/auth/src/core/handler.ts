@@ -134,27 +134,29 @@ async function logout(client: Client, request: Request) {
 }
 
 /**
- * The `/auth/*` splat route's loader and action. Without `client` (sign-in
- * isn't configured) it refuses everything.
+ * Answers a request to `/auth/*`: `GET /auth/login`, `GET /auth/callback`,
+ * and `POST /auth/logout` where the package signs out. Without `client`
+ * (sign-in isn't configured) it refuses everything.
  */
-export function createHandler(client: Client | undefined) {
-  return async function handler(request: Request): Promise<Response> {
-    if (!client) return notConfigured();
+export async function handleAuth(
+  client: Client | undefined,
+  request: Request,
+): Promise<Response> {
+  if (!client) return notConfigured();
 
-    const { pathname } = new URL(request.url);
-    if (request.method === "GET" && pathname === "/auth/login") {
-      return login(client, request);
-    }
-    if (request.method === "GET" && pathname === "/auth/callback") {
-      return callback(client, request);
-    }
-    if (
-      client.can.signsOut &&
-      request.method === "POST" &&
-      pathname === "/auth/logout"
-    ) {
-      return logout(client, request);
-    }
-    return new Response("Not found", { status: 404 });
-  };
+  const { pathname } = new URL(request.url);
+  if (request.method === "GET" && pathname === "/auth/login") {
+    return login(client, request);
+  }
+  if (request.method === "GET" && pathname === "/auth/callback") {
+    return callback(client, request);
+  }
+  if (
+    client.can.signsOut &&
+    request.method === "POST" &&
+    pathname === "/auth/logout"
+  ) {
+    return logout(client, request);
+  }
+  return new Response("Not found", { status: 404 });
 }
