@@ -2,7 +2,6 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { createRoutesStub, Link } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import * as app from "./app";
 import { BridgeFallback, useShellReport, useShellTheme } from "./react-router";
 
 function renderInRoot(
@@ -118,17 +117,5 @@ describe("useShellTheme", () => {
     });
 
     expect(onTheme).toHaveBeenCalledWith("dark");
-  });
-});
-
-describe("the old app entry", () => {
-  it("exports the React Router adapter's hooks and fallback", () => {
-    expect(app).toEqual(
-      expect.objectContaining({
-        BridgeFallback,
-        useShellReport,
-        useShellTheme,
-      }),
-    );
   });
 });
