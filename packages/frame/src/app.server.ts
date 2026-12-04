@@ -3,6 +3,7 @@ import type { MiddlewareFunction } from "react-router";
 import type { FrameRootData } from "./app";
 import { bridgeDocument, bridgeFallbackScript } from "./bridge";
 import { frameAncestors } from "./csp";
+import { isolated } from "./isolation.server";
 import { shellOrigin } from "./shell-origin.server";
 
 /**
@@ -19,6 +20,16 @@ export interface FrameOptions {
   signOutUrl?: string;
   /** Stands in for `process.env` in unit tests. */
   env?: Record<string, string | undefined>;
+  /** Stands in for `import.meta.env.DEV` in unit tests. */
+  dev?: boolean;
+}
+
+/**
+ * The shell's origin, except in Isolation (ADR 0006), where the app has no
+ * shell even if `SHELL_URL` is set.
+ */
+function framingShellOrigin({ env, dev }: FrameOptions) {
+  return isolated(env, dev) ? undefined : shellOrigin(env);
 }
 
 /**
@@ -31,18 +42,19 @@ export interface FrameOptions {
  *   app's own bridge (which is the shell's parent, so also an ancestor).
  *
  * Without a shell (`SHELL_URL` unset) there's no bridge, and nothing may
- * frame the app: it can't tell the shell from any other site.
+ * frame the app: it can't tell the shell from any other site. The same goes
+ * in Isolation, where the app draws its own navigation and header, so the
+ * shell mustn't frame it either.
  *
  * React Router runs root middleware only for paths some route matches, so the
  * app needs a catch-all route too.
  */
-export function frameMiddleware({
-  slug,
-  signOutUrl,
-  env,
-}: FrameOptions): MiddlewareFunction<Response> {
+export function frameMiddleware(
+  options: FrameOptions,
+): MiddlewareFunction<Response> {
+  const { slug, signOutUrl } = options;
   return async ({ request }, next) => {
-    const origin = shellOrigin(env);
+    const origin = framingShellOrigin(options);
 
     if (!origin) {
       const response = await next();
@@ -90,15 +102,16 @@ export function frameMiddleware({
  * The script is built here, on the server only, and the browser hydrates it
  * from the loader's data. It embeds the bridge's source, which the server's
  * and the browser's builds would otherwise each serialise their own way.
+ *
+ * Also says whether the app runs in Isolation, where its root draws the
+ * navigation and header itself, and there's no shell or bridge.
  */
-export function frameLoader({
-  slug,
-  signOutUrl,
-  env,
-}: FrameOptions): FrameRootData {
-  const origin = shellOrigin(env);
+export function frameLoader(options: FrameOptions): FrameRootData {
+  const { slug, signOutUrl, env, dev } = options;
+  const origin = framingShellOrigin(options);
   return {
     shellOrigin: origin,
+    isolated: isolated(env, dev),
     ...(origin && {
       bridgeFallback: bridgeFallbackScript({
         shellOrigin: origin,

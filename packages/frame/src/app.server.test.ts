@@ -9,6 +9,7 @@ const signOutUrl = "https://auth.example/oidc/logout?client_id=shell";
 async function run(
   init: { dest?: string; method?: string; path?: string },
   middlewareEnv: Record<string, string | undefined> = env,
+  dev = true,
 ) {
   const next = vi.fn(async () => new Response("app"));
   const url = `https://worker.example${init.path ?? "/jobs/42"}`;
@@ -20,6 +21,7 @@ async function run(
     slug: "worker",
     signOutUrl,
     env: middlewareEnv,
+    dev,
   });
   const response = await middleware(
     { request } as Parameters<typeof middleware>[0],
@@ -87,6 +89,51 @@ describe("frameMiddleware", () => {
   });
 });
 
+describe("frameMiddleware in Isolation", () => {
+  const isolated = { ...env, POC_ISOLATED: "1" };
+
+  it("answers a top-level page load with the app, not the bridge, and lets nothing frame it", async () => {
+    const { next, response } = await run({ dest: "document" }, isolated);
+
+    expect(next).toHaveBeenCalled();
+    expect(await response.text()).toBe("app");
+    expect(response.headers.get("Content-Security-Policy")).toBe(
+      "frame-ancestors 'none'",
+    );
+  });
+
+  it("lets nothing frame any response, sign-in's own pages included", async () => {
+    const requests = [
+      { dest: "iframe" },
+      { dest: "empty" },
+      { dest: "document", method: "POST" },
+      { dest: "document", path: "/auth/login?returnTo=%2F" },
+      { dest: "iframe", path: "/auth/callback?code=x" },
+    ];
+    for (const init of requests) {
+      const { next, response } = await run(init, isolated);
+
+      expect(next).toHaveBeenCalled();
+      expect(response.headers.get("Content-Security-Policy")).toBe(
+        "frame-ancestors 'none'",
+      );
+    }
+  });
+
+  it("is ignored outside a dev server", async () => {
+    const { next, response } = await run({ dest: "document" }, isolated, false);
+
+    expect(next).not.toHaveBeenCalled();
+    expect(await response.text()).toContain('"slug":"worker"');
+  });
+
+  it("is off unless POC_ISOLATED is 1", async () => {
+    const { next } = await run({ dest: "document" }, env);
+
+    expect(next).not.toHaveBeenCalled();
+  });
+});
+
 describe("frameLoader", () => {
   it("gives the app the shell's origin, and the bridge fallback's script", () => {
     const data = frameLoader({
@@ -119,6 +166,30 @@ describe("frameLoader", () => {
   it("gives no fallback without a shell", () => {
     expect(frameLoader({ slug: "worker", env: {} })).toEqual({
       shellOrigin: undefined,
+      isolated: false,
     });
+  });
+
+  it("in Isolation, gives no shell and no fallback, and says so", () => {
+    expect(
+      frameLoader({
+        slug: "worker",
+        signOutUrl,
+        env: { ...env, POC_ISOLATED: "1" },
+        dev: true,
+      }),
+    ).toEqual({ shellOrigin: undefined, isolated: true });
+  });
+
+  it("ignores Isolation outside a dev server", () => {
+    const data = frameLoader({
+      slug: "worker",
+      env: { ...env, POC_ISOLATED: "1" },
+      dev: false,
+    });
+
+    expect(data.isolated).toBe(false);
+    expect(data.shellOrigin).toBe("https://shell.example");
+    expect(data.bridgeFallback).toBeDefined();
   });
 });
