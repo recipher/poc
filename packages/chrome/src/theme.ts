@@ -6,6 +6,8 @@ export type Theme = "light" | "dark";
 // Each package's own host-only cookie: each package has its own hostname.
 const THEME_COOKIE = "theme";
 
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
 /**
  * Reads the theme chosen in this package, from a request's `Cookie` header
  * or `document.cookie`. Undefined with no choice: the page follows the system.
@@ -31,7 +33,7 @@ export function readTheme(cookieHeader: string | null): Theme | undefined {
  */
 export const themeScript = `(function () {
   var root = document.documentElement;
-  var system = window.matchMedia("(prefers-color-scheme: dark)");
+  var system = window.matchMedia("${DARK_QUERY}");
   function show() {
     var chosen = document.cookie.match(/(?:^|;\\s*)${THEME_COOKIE}=(light|dark)(?:;|$)/);
     var dark = chosen ? chosen[1] === "dark" : system.matches;
@@ -45,8 +47,6 @@ export const themeScript = `(function () {
 })();`;
 
 const YEAR = 60 * 60 * 24 * 365;
-
-const DARK_QUERY = "(prefers-color-scheme: dark)";
 
 /** Shows `theme` on `<html>`, as the head script does. */
 function show(theme: Theme) {
