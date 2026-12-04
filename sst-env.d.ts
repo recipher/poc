@@ -20,6 +20,12 @@ declare module "sst" {
       "type": "sst.aws.Nextjs"
       "url": string
     }
+    "AdminAuth": {
+      "clientId": string
+      "clientSecret": string
+      "cookieSecret": string
+      "type": "sst.sst.Linkable"
+    }
     "Auth0": {
       "domain": string
       "shellClientId": string

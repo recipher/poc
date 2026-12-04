@@ -1,7 +1,12 @@
 import type { FrameOptions } from "@poc/frame/next.server";
 
+import { auth } from "./auth.server";
+
 /** This App's slug in the Shell, and its own entry in the navigation. */
 export const slug = "admin";
 
-/** How Admin is framed: at `/admin/*` in the Shell. */
-export const frame: FrameOptions = { slug };
+/**
+ * How Admin is framed: at `/admin/*` in the Shell, its Bridge finishing an
+ * abandoned sign-out at the Shell's sign-out (ADR 0005).
+ */
+export const frame: FrameOptions = { slug, signOutUrl: auth.signOutUrl };

@@ -5,7 +5,7 @@ const config: NextConfig = {
   // and the e2e suite runs its own servers here beside `sst dev`'s.
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
   // The shared packages are TypeScript source, as for the other Apps.
-  transpilePackages: ["@poc/chrome", "@poc/frame", "@poc/ui"],
+  transpilePackages: ["@poc/auth", "@poc/chrome", "@poc/frame", "@poc/ui"],
   // Keeps `next dev` from writing an AGENTS.md here: the repo's own
   // CLAUDE.md and AGENTS.md cover Admin.
   agentRules: false,

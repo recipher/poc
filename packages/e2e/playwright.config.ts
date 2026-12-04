@@ -125,13 +125,13 @@ export default defineConfig({
         ...authLinks(app),
       }),
     ),
-    // Admin doesn't sign in yet, so it has no sign-in links. It gets its own
-    // `distDir`, since a `next dev` locks the one it uses, and `sst dev`'s
-    // may be running in the same package.
+    // Admin gets its own `distDir`, since a `next dev` locks the one it
+    // uses, and `sst dev`'s may be running in the same package.
     server("admin", {
       SHELL_URL: urls.shell,
       APP_URL: urls.admin,
       NEXT_DIST_DIR: ".next-e2e",
+      ...authLinks("admin"),
     }),
     // As `dev:isolated` runs it. `SHELL_URL` is set, as `sst shell` may set
     // it too, to show that Isolation wins.

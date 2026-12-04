@@ -10,6 +10,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "@poc/auth": "*",
     "@poc/chrome": "*",
     "@poc/frame": "*",
     "@poc/ui": "*",
