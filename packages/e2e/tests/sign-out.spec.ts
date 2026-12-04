@@ -171,6 +171,43 @@ test.describe("an abandoned sign-out", () => {
     await expectSignedOut(page, context);
   });
 
+  test("is finished by Admin's next top-level sign-in, at the Shell's sign-out", async ({
+    page,
+    context,
+  }) => {
+    const sid = await signInAtStub(context, "alice");
+    await abandonSignOut(context, sid);
+    const signOuts = topLevelSignOuts(page);
+
+    await page.goto(`${urls.admin}/`);
+
+    await expectSignIn(page);
+    expect(signOuts).toEqual([clients.shell.clientId]);
+    expect(
+      (await context.cookies(urls.admin)).filter((cookie) =>
+        cookie.name.startsWith("poc_admin_session"),
+      ),
+    ).toEqual([]);
+    await expectSignedOut(page, context);
+  });
+
+  test("is finished by framed Admin's next sign-in, through the Shell", async ({
+    page,
+    context,
+  }) => {
+    const sid = await signInAtStub(context, "alice");
+    await page.goto(`${urls.shell}/admin`);
+    await expect(appIn(page).getByTestId("user")).toHaveText(alice.name);
+    await abandonSignOut(context, sid);
+    const signOuts = topLevelSignOuts(page);
+
+    await reloadFrame(page, urls.admin);
+
+    await expectSignIn(page);
+    expect(signOuts).toEqual([clients.shell.clientId]);
+    await expectSignedOut(page, context);
+  });
+
   test("is finished by a framed App's next sign-in, through a Bridge", async ({
     page,
     context,

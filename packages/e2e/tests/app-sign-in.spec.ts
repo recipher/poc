@@ -10,6 +10,7 @@ const apps = [
   ["home", "Home"],
   ["worker", "Workers"],
   ["account", "Accounts"],
+  ["admin", "Admin"],
 ] as const;
 
 /** The App's hidden User element, which proves its server knows the User. */
@@ -50,6 +51,21 @@ test.describe("signed out", () => {
     await expect(appUser(app)).toHaveText(user("alice").name);
   });
 
+  test("Admin's Own URL signs in at the top level, comes back, and shows the Bridge", async ({
+    page,
+  }) => {
+    const ownUrl = `${urls.admin}/`;
+    await page.goto(ownUrl);
+
+    await expect(page).toHaveURL((url) => url.href.startsWith(stubUrl));
+    await page.getByRole("button", { name: user("alice").name }).click();
+
+    await expect(page).toHaveURL(ownUrl);
+    const { app } = bridged(page);
+    await expect(app.getByRole("heading", { name: "Admin" })).toBeVisible();
+    await expect(appUser(app)).toHaveText(user("alice").name);
+  });
+
   test("an App's 404 page requires sign-in", async ({ page }) => {
     await page.goto(`${urls.worker}/nowhere/at/all`);
 
@@ -73,6 +89,35 @@ test("a framed App signs in silently, and the Shell URL is kept", async ({
   ).toBeVisible();
   await expect(page).toHaveURL(shellUrl);
   await expect(page).toHaveTitle(aliceChen.name);
+});
+
+test("framed Admin signs in silently, and the Shell URL is kept", async ({
+  page,
+}) => {
+  const shellUrl = `${urls.shell}/admin#top`;
+  const signedIn = silentSignIn(page, urls.admin);
+  await page.goto(shellUrl);
+
+  await signedIn;
+  await expect(appIn(page).getByTestId("user")).toHaveText(user("alice").name);
+  await expect(page).toHaveURL(shellUrl);
+});
+
+test.describe("a User header the browser forges", () => {
+  test.use({ user: "bob" });
+
+  test("never reaches Admin's pages", async ({ page, context }) => {
+    const alice = user("alice");
+    await context.setExtraHTTPHeaders({
+      "X-Poc-User": encodeURIComponent(
+        JSON.stringify({ id: "alice", name: alice.name, email: alice.email }),
+      ),
+    });
+
+    await page.goto(`${urls.shell}/admin`);
+
+    await expect(appIn(page).getByTestId("user")).toHaveText(user("bob").name);
+  });
 });
 
 for (const name of ["alice", "bob"] as const) {
