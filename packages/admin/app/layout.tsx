@@ -1,3 +1,4 @@
+import { canSee, findApp } from "@poc/chrome/apps";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { getUser } from "@poc/auth/next.server";
 import { BridgeFallback, frameData } from "@poc/frame/next.server";
@@ -7,6 +8,7 @@ import { connection } from "next/server";
 
 import "@poc/ui/globals.css";
 import { frame } from "./frame";
+import { NotPermitted } from "./not-permitted";
 import { ShellLink } from "./shell-link";
 
 /**
@@ -25,6 +27,9 @@ export default async function RootLayout({
   const { shellOrigin, bridgeFallback } = frameData(frame);
   // Past the proxy's sign-in step, which hands it on.
   const user = getUser(await headers());
+  // Only an Administrator sees a page. The rest still get the App's side of
+  // the contract (`ShellLink`), so the Shell hears from the frame.
+  const permitted = !!user && canSee(findApp("admin")!, user.roles);
   return (
     // The theme script sets its class and color-scheme before hydration.
     <html lang="en" suppressHydrationWarning>
@@ -42,7 +47,7 @@ export default async function RootLayout({
           </p>
         )}
         <ShellLink shellOrigin={shellOrigin} />
-        {children}
+        {permitted ? children : <NotPermitted />}
       </body>
     </html>
   );
