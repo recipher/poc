@@ -1,0 +1,44 @@
+import type { ApiErrorBody } from "./users";
+
+/** A refusal from Admin's API: its status, and its `{ error }`. */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+/**
+ * Calls Admin's own API at `path` from the browser, answering with its
+ * JSON, and throws an {@link ApiError} for a refusal. Without a Session
+ * (401), it first reloads the document (ADR 0008), whose load signs in at
+ * the top level or silently, as any page's does.
+ *
+ * Mutations pass `init`: a `method`, and a JSON `body`.
+ */
+export async function api<T>(
+  path: string,
+  init?: { method: "POST" | "PATCH" | "DELETE"; body?: unknown },
+): Promise<T> {
+  const response = await fetch(path, {
+    method: init?.method ?? "GET",
+    headers: {
+      Accept: "application/json",
+      ...(init?.body === undefined
+        ? {}
+        : { "Content-Type": "application/json" }),
+    },
+    body: init?.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+  if (response.status === 401) window.location.reload();
+  if (!response.ok) {
+    const body = (await response
+      .json()
+      .catch(() => ({}))) as Partial<ApiErrorBody>;
+    throw new ApiError(response.status, body.error ?? response.statusText);
+  }
+  return (await response.json()) as T;
+}
