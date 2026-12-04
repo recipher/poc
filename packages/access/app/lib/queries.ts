@@ -62,3 +62,21 @@ export function listedUser(queryClient: QueryClient, id: string) {
   }
   return undefined;
 }
+
+/**
+ * Puts a User just changed into every page of the list that has them, and
+ * their own query. The list isn't refetched instead: it comes from Auth0's
+ * search, which hears of a change only a moment later, so it would still
+ * show them as they were.
+ */
+export function updateListedUser(queryClient: QueryClient, user: UserDetails) {
+  queryClient.setQueryData(userKey(user.id), user);
+  queryClient.setQueriesData<UserPage>(
+    { queryKey: usersKey },
+    (page) =>
+      page && {
+        ...page,
+        users: page.users.map((each) => (each.id === user.id ? user : each)),
+      },
+  );
+}

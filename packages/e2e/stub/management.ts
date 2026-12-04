@@ -12,8 +12,7 @@ export interface ManagementUser {
   user_id: string;
   email: string;
   email_verified: boolean;
-  /** Absent for someone who has none. */
-  name?: string;
+  name: string;
   /** Absent until blocked, as in Auth0. */
   blocked?: boolean;
   created_at: string;
@@ -29,12 +28,24 @@ const created = "2026-01-01T09:00:00.000Z";
  * Every User the fake Management API knows, by `user_id`: alice, bob and
  * carol, whose ids are their stub accounts' (their ID tokens' `sub`), so they're
  * the same Users who sign in, sixty Members, enough for three pages of a
- * search for "member", who never sign in, and someone with no name.
+ * search for "member", who never sign in, and someone with no name. A
+ * change to a User reaches the search a moment later, as in Auth0.
  */
 export const directory = new Map<string, ManagementUser>();
 
+/**
+ * The Users as a search sees them. Auth0's search is eventually consistent:
+ * a change reaches it a moment after it reaches `directory`, which fetching
+ * one User by id reads.
+ */
+const searchIndex = new Map<string, ManagementUser>();
+
+/** How long a change takes to reach the search, in milliseconds. */
+const searchLag = 3000;
+
 function add(user: ManagementUser) {
   directory.set(user.user_id, user);
+  searchIndex.set(user.user_id, user);
 }
 
 add({
@@ -78,11 +89,12 @@ for (let n = 1; n <= 60; n += 1) {
   });
 }
 
-// Someone with no name, after the Members so the list's first page is the
-// same without them.
+// Someone created without a name, after the Members so the list's first
+// page is the same without them. Auth0 gives them their email as a name.
 add({
   user_id: "auth0|nameless",
   email: "nameless@example.com",
+  name: "nameless@example.com",
   email_verified: false,
   created_at: created,
   updated_at: created,
@@ -200,7 +212,7 @@ function listUsers(query: URLSearchParams): ManagementResponse {
     );
   }
   const q = query.get("q");
-  let found = [...directory.values()];
+  let found = [...searchIndex.values()];
   if (q) found = found.filter(matcher(q));
   const sort = query.get("sort");
   if (sort) {
@@ -322,6 +334,7 @@ function updateUser(
   }
   const updated = { ...user, blocked, updated_at: new Date().toISOString() };
   directory.set(id, updated);
+  setTimeout(() => searchIndex.set(id, updated), searchLag);
   return { status: 200, body: updated };
 }
 
