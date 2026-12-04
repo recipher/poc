@@ -122,8 +122,8 @@ function declare(shell: string) {
 }
 
 /**
- * The `qa` custom domain, `poc-auth.qa.testglobal.net`, with Auth0-managed
- * certificates, verified through a record in the pinned zone. It makes Auth0's
+ * The `qa` custom domain, `auth.poc.qa.testglobal.net`, with Auth0-managed
+ * certificates, verified through a record in the `qa` zone. It makes Auth0's
  * cookie same-site with every package, so silent sign-in works in a frame.
  * Resolves to the domain once it's verified.
  */
@@ -140,7 +140,7 @@ function customDomain(host: string, opts: { provider: auth0.Provider }) {
   );
 
   const record = new aws.route53.Record("Auth0CustomDomainRecord", {
-    zoneId: qaZone,
+    zoneId: qaZone(),
     // Fully qualified, as Route 53 takes it.
     name: method.domain,
     type: "CNAME",

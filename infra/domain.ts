@@ -1,6 +1,19 @@
-// The public `qa.testglobal.net` zone, pinned because the account also holds
-// its parent, `testglobal.net`.
-export const qaZone = "Z02698343MTWGK6697R45";
+// The `qa` stage's public zone, delegated to this account from
+// `qa.testglobal.net`, which lives in an account we can't deploy to.
+const qaZoneName = "poc.qa.testglobal.net";
+
+let qaZoneId: $util.Output<string> | undefined;
+
+/**
+ * The `qa` zone's ID, looked up by name on first use: only `qa` has a domain,
+ * and other stages can't see the zone.
+ */
+export function qaZone() {
+  return (qaZoneId ??= aws.route53.getZoneOutput({
+    name: qaZoneName,
+    privateZone: false,
+  }).zoneId);
+}
 
 /** The packages: the Shell and the three Apps. */
 export type Package = "shell" | "home" | "worker" | "account";
@@ -17,18 +30,17 @@ const packages: Record<Package, { label: string; port: number }> = {
 };
 
 /**
- * A hostname under the pinned zone: `poc-<label>.qa.testglobal.net` on the
- * `qa` stage, none elsewhere, so other stages use their CloudFront URLs. The
- * `poc-` prefix keeps clear of other teams' records in the shared zone.
+ * A hostname under the `qa` zone: `<label>.poc.qa.testglobal.net` on the
+ * `qa` stage, none elsewhere, so other stages use their CloudFront URLs.
  */
 export function hostname(label: string) {
-  return $app.stage === "qa" ? `poc-${label}.qa.testglobal.net` : undefined;
+  return $app.stage === "qa" ? `${label}.${qaZoneName}` : undefined;
 }
 
 /** The custom domain for an app, if its stage has one. */
 export function domain(name: string) {
   const host = hostname(name);
-  return host && { name: host, dns: sst.aws.dns({ zone: qaZone }) };
+  return host && { name: host, dns: sst.aws.dns({ zone: qaZone() }) };
 }
 
 /**

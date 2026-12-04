@@ -7,7 +7,7 @@ import {
 import { shellParam } from "./shell";
 
 export interface BridgeOptions {
-  /** The shell's origin, e.g. `https://poc-platform.qa.testglobal.net`. */
+  /** The shell's origin, e.g. `https://platform.poc.qa.testglobal.net`. */
   shellOrigin: string;
   /** The app's slug in the shell, e.g. `worker` for `/worker/*`. */
   slug: string;
