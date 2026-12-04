@@ -218,6 +218,25 @@ function renderThemeShell(theme: FrameTheme) {
 }
 
 describe("useFrameTheme", () => {
+  it("tells the App nothing before its first message", () => {
+    const post = vi.fn();
+    vi.spyOn(
+      HTMLIFrameElement.prototype,
+      "contentWindow",
+      "get",
+    ).mockReturnValue({ postMessage: post } as unknown as Window);
+    try {
+      const { rerender } = render(
+        <ThemeShell theme={{ shown: "light", chosen: undefined }} />,
+      );
+      rerender(<ThemeShell theme={{ shown: "dark", chosen: "dark" }} />);
+
+      expect(post).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
   it("tells the framed App the chosen theme when it first speaks", () => {
     const { frameWindow, sent } = renderThemeShell({
       shown: "dark",
@@ -243,10 +262,12 @@ describe("useFrameTheme", () => {
   });
 
   it("tells it again when the chosen theme changes", () => {
-    const { sent, rethemed } = renderThemeShell({
+    const { frameWindow, sent, rethemed } = renderThemeShell({
       shown: "light",
       chosen: undefined,
     });
+    post({ data: message, origin: app, source: frameWindow });
+    sent.mockClear();
     rethemed({ shown: "dark", chosen: "dark" });
     rethemed({ shown: "light", chosen: "light" });
 
@@ -264,10 +285,12 @@ describe("useFrameTheme", () => {
   });
 
   it("tells it again when the system changes the shown theme", () => {
-    const { sent, rethemed } = renderThemeShell({
+    const { frameWindow, sent, rethemed } = renderThemeShell({
       shown: "light",
       chosen: undefined,
     });
+    post({ data: message, origin: app, source: frameWindow });
+    sent.mockClear();
     rethemed({ shown: "dark", chosen: undefined });
 
     expect(sent).toHaveBeenCalledOnce();

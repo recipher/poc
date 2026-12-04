@@ -120,24 +120,34 @@ export interface FrameTheme {
 
 /**
  * For the Shell: tells the App in `frame`, at its `origin`, which theme to
- * show (`poc:theme`, ADR 0007). Sent when the App first speaks, which covers
- * any message it missed while it hydrated, and whenever `theme` changes. A
- * change to the shown theme alone is the system's, which the App follows
- * itself when told `null`.
+ * show (`poc:theme`, ADR 0007). Sends nothing until the App first speaks
+ * (`useFrameReady`): before then it may still be blank, which drops the
+ * message, or still hydrating, which would take the Shell's server-rendered
+ * theme for its own. Then sends on that first message, which covers anything
+ * the App missed while it hydrated, and whenever `theme` changes. A change to
+ * the shown theme alone is the system's, which the App follows itself when
+ * told `null`.
  */
 export function useFrameTheme(
   frame: RefObject<HTMLIFrameElement | null>,
   origin: string,
   { shown, chosen }: FrameTheme,
 ) {
+  // The frame that has spoken: a replacement must speak again.
+  const spoken = useRef<HTMLIFrameElement | null>(null);
+
   const send = useEffectEvent(() => {
-    frame.current?.contentWindow?.postMessage(
+    if (!spoken.current || spoken.current !== frame.current) return;
+    frame.current.contentWindow?.postMessage(
       themeMessage(chosen ?? null),
       origin,
     );
   });
 
-  useFrameReady(frame, origin, send);
+  useFrameReady(frame, origin, () => {
+    spoken.current = frame.current;
+    send();
+  });
 
   useEffect(() => {
     send();
