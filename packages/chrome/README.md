@@ -1,0 +1,22 @@
+# @poc/chrome
+
+The navigation and header around a page, shared so an Isolated App can draw the Shell's ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)). Everything takes plain props: chrome never works out the current App from the router. The Shell's `ShellLayout` does that from its route.
+
+`apps` is the registry of Apps, with each App's optional `role` and `canSee(app, roles)`.
+
+## The theme script
+
+Every package's root `Layout` (the Shell and each App):
+
+- puts `ThemeScript` in `<head>` before `<Meta />` and `<Links />` (and an App's `<BridgeFallback />`);
+- gives `<html>` `suppressHydrationWarning`.
+
+The script sets `<html>`'s `dark` class and `color-scheme` before anything paints, so before hydration. With no choice, a page follows the system. At the top level it shows the theme again when the system changes and on `visibilitychange`, so a tab catches up with a choice made in another. Framed, it applies the theme once and adds no listeners: the Shell's `poc:theme` keeps the App in step (see `@poc/frame`).
+
+## Things the code won't tell you
+
+- **`theme-script` imports no React**, so a React Server Component (Access's root layout) can render `ThemeScript` and read the theme.
+- **`isolation` holds no components**, so a server component can call `isolationData`. `components/isolated-layout` is `"use client"`, so a server layout can render `ChromeInIsolation`.
+- **An Isolated App's own entry is `{ href: "/" }`, not a `NavLink`**, because a `NavLink` to `/` is current only at `/`.
+- **An inert entry has its own `TooltipProvider`**, and so does `ThemeToggle`, so the Shell needs none.
+- **`@poc/ui`'s `globals.css` scans this package's source** for Tailwind classes.

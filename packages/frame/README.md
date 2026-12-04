@@ -1,0 +1,29 @@
+# @poc/frame
+
+How the Shell and the Apps talk: the Bridge, `frame-ancestors`, Isolation, Location reports and the theme ([ADRs 0001–0003](../../docs/adr/), [0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md), [0007](../../docs/adr/0007-the-shell-tells-each-app-frame-its-theme.md)).
+
+The contract lives in a framework-neutral core under `core/`, with a thin adapter per framework ([ADR 0009](../../docs/adr/0009-the-shell-app-contract-has-a-framework-neutral-core.md)). Apps import only the adapters: `react-router` and `react-router.server`, or `next` and `next.server`. The Shell's side (`receive`, `shell`) depends on no router.
+
+## Wiring a React Router App
+
+An App's root:
+
+1. Builds one `FrameOptions` (`{ slug, signOutUrl: auth.signOutUrl }`) and passes it to `frameMiddleware` and `frameLoader`.
+2. Runs its middleware in this order: `isolationMiddleware()`, then `auth.middleware` (`@poc/auth`), then `frameMiddleware`. `isolationMiddleware` must come first, because it puts `frame-ancestors 'none'` on the auth middleware's own sign-in redirects and pages, which never reach `frameMiddleware`.
+3. Puts `<BridgeFallback />` in its `<head>`.
+4. Calls `useShellReport()` and `useShellTheme(chooseTheme)` in its component and error boundary. `chooseTheme` comes from `@poc/chrome/theme`; passing it in keeps `@poc/frame` from depending on `@poc/chrome`.
+5. Keeps its catch-all `*` route, which throws a 404, so the middleware and root loader run for every path.
+
+Access wires the same steps through Next: see [its README](../access/README.md).
+
+## Things the code won't tell you
+
+- **`frameLoader` builds the fallback script on the server** and hands it over in the loader data. The script embeds `bridge.toString()`, which Vite's server and client builds serialise differently, so building it in the component would fail hydration.
+- **The Bridge is served on a top-level load** (`Sec-Fetch-Dest: document`), except on `/auth/*`.
+- **Isolation** (`isolated()`) is honoured only on a dev server. An Isolated App lets every request through with `frame-ancestors 'none'`, even with `SHELL_URL` set, and redirects any other hostname (such as the `localhost` Vite prints) to `APP_URL`'s, since sign-in's transaction cookie belongs to the hostname Auth0 calls back to.
+- **Every message is guarded once on each side.** The Shell accepts a message only from the frame's origin and window. An App accepts one only from the Shell's origin and `window.parent`, and with no Shell origin (in Isolation) accepts nothing.
+- **The Shell ends its loading indicator on an App's first message of any type** (`useFrameReady`).
+- **`proxySteps` drops a browser-sent User header** before any step runs, so a forged one never reaches a step or the route.
+- **`next dev` gives the proxy `localhost`**, so `proxySteps` rebuilds the URL from `X-Forwarded-Host` or `Host`.
+- **Next's router has no fragment** and moves the address bar only after rendering. So Next's Location reports read the whole Location from `window.location` as they send, on a change of path, query or fragment (`hashchange`).
+- **The App's `theme` cookie is a best-effort copy** for its next first paint. Safari blocks it when framed, which is why the Shell sends `poc:theme`.
