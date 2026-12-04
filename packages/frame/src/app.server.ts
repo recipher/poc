@@ -95,6 +95,29 @@ export function frameMiddleware(
 }
 
 /**
+ * First in an app's root middleware, before the auth middleware: in
+ * Isolation, lets nothing frame any response, including the sign-in pages
+ * and redirects the auth middleware answers with before
+ * {@link frameMiddleware} runs. Inside the shell it does nothing, so Shell
+ * mode is as it was.
+ */
+export function isolationMiddleware({
+  env,
+  dev,
+}: FrameOptions): MiddlewareFunction<Response> {
+  return async (_, next) => {
+    const response = await next();
+    if (isolated(env, dev)) {
+      response.headers.set(
+        "Content-Security-Policy",
+        frameAncestors(["'none'"]),
+      );
+    }
+    return response;
+  };
+}
+
+/**
  * For an app's root loader, spread into what it returns:
  * `return { ...frameLoader(frame), … }`. Gives {@link useShellReport} the
  * shell's origin, and {@link BridgeFallback} its script.

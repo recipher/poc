@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { frameLoader, frameMiddleware } from "./app.server";
+import {
+  frameLoader,
+  frameMiddleware,
+  isolationMiddleware,
+} from "./app.server";
 import { bridgeFallbackScript } from "./bridge";
 
 const env = { SHELL_URL: "https://shell.example" };
@@ -131,6 +135,52 @@ describe("frameMiddleware in Isolation", () => {
     const { next } = await run({ dest: "document" }, env);
 
     expect(next).not.toHaveBeenCalled();
+  });
+});
+
+describe("isolationMiddleware", () => {
+  async function runFirst(
+    middlewareEnv: Record<string, string | undefined>,
+    dev = true,
+  ) {
+    // Stands in for the auth middleware's own sign-in page, which answers
+    // before frameMiddleware runs.
+    const next = vi.fn(async () => new Response("sign in"));
+    const middleware = isolationMiddleware({
+      slug: "worker",
+      env: middlewareEnv,
+      dev,
+    });
+    const request = new Request("https://worker.example/", {
+      headers: { "Sec-Fetch-Dest": "document" },
+    });
+    const response = (await middleware(
+      { request } as Parameters<typeof middleware>[0],
+      next,
+    )) as Response;
+    return { next, response };
+  }
+
+  it("in Isolation, lets nothing frame what the middleware after it answers", async () => {
+    const { next, response } = await runFirst({ ...env, POC_ISOLATED: "1" });
+
+    expect(next).toHaveBeenCalled();
+    expect(await response.text()).toBe("sign in");
+    expect(response.headers.get("Content-Security-Policy")).toBe(
+      "frame-ancestors 'none'",
+    );
+  });
+
+  it("does nothing inside the shell, or outside a dev server", async () => {
+    for (const [middlewareEnv, dev] of [
+      [env, true],
+      [{ ...env, POC_ISOLATED: "1" }, false],
+    ] as const) {
+      const { next, response } = await runFirst(middlewareEnv, dev);
+
+      expect(next).toHaveBeenCalled();
+      expect(response.headers.get("Content-Security-Policy")).toBeNull();
+    }
   });
 });
 
