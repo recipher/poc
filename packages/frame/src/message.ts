@@ -137,6 +137,9 @@ export function isReportRequest(data: unknown): data is ReportRequest {
   return isTypedMessage(data) && data.type === reportRequest.type;
 }
 
+/** The two themes a page can show: `@poc/ui`'s light tokens or its dark ones. */
+export type Theme = "light" | "dark";
+
 /** The `type` of a {@link ThemeMessage}. */
 export const themeType = "poc:theme";
 
@@ -147,7 +150,7 @@ export const themeType = "poc:theme";
  */
 export interface ThemeMessage {
   type: typeof themeType;
-  theme: "light" | "dark" | null;
+  theme: Theme | null;
 }
 
 export function themeMessage(theme: ThemeMessage["theme"]): ThemeMessage {

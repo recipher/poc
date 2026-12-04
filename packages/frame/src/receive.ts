@@ -9,6 +9,7 @@ import {
   reportRequest,
   type SignInRequired,
   type SignOutRequired,
+  type Theme,
   themeMessage,
 } from "./message";
 
@@ -114,8 +115,8 @@ export function useSignOutRequired(
  * page shows, and the one chosen (undefined when it follows the system).
  */
 export interface FrameTheme {
-  shown: "light" | "dark";
-  chosen: "light" | "dark" | undefined;
+  shown: Theme;
+  chosen: Theme | undefined;
 }
 
 /**
