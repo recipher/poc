@@ -17,6 +17,11 @@ export interface UserDetails {
   signInCount: number;
 }
 
+/** What to call a User: their name, or else their email, or else their id. */
+export function displayName(user: UserDetails) {
+  return user.name || user.email || user.id;
+}
+
 /** A page of a search: `GET /api/users?q=&page=`. */
 export interface UserPage {
   users: UserDetails[];

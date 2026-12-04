@@ -9,7 +9,7 @@ import { ApiError } from "../../../lib/api";
 import { formatDateTime, yesNo } from "../../../lib/format";
 import { listedUser, userQuery } from "../../../lib/queries";
 import { useListSearch, userIdOf } from "../../../lib/search";
-import type { UserDetails } from "../../../lib/users";
+import { displayName, type UserDetails } from "../../../lib/users";
 import { Block } from "../../../components/block";
 
 /**
@@ -28,7 +28,7 @@ export default function SelectedUser() {
 
   return (
     <article className="flex flex-col gap-4">
-      <title>{data ? data.name || data.id : "Users"}</title>
+      <title>{data ? displayName(data) : "Users"}</title>
       {/* Narrow, the list is hidden while a User is selected. */}
       <Link
         href={`/${search}`}
@@ -74,7 +74,7 @@ function Details({ user }: { user: UserDetails }) {
   ];
   return (
     <>
-      <h2 className="text-xl font-semibold">{user.name || user.id}</h2>
+      <h2 className="text-xl font-semibold">{displayName(user)}</h2>
       <dl className="grid max-w-xl grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
         {fields.map(([term, value]) => (
           <div key={term} className="contents">

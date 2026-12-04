@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { pageOf, searchFor, userHref } from "./users";
+import {
+  displayName,
+  pageOf,
+  searchFor,
+  type UserDetails,
+  userHref,
+} from "./users";
 
 describe("searchFor", () => {
   it("is empty for everyone's first page", () => {
@@ -44,5 +50,23 @@ describe("userHref", () => {
     expect(userHref("bob", "?q=okafor&page=2")).toBe(
       "/users/bob?q=okafor&page=2",
     );
+  });
+});
+
+describe("displayName", () => {
+  const ada = { id: "auth0|a", name: "Ada", email: "ada@example.com" };
+  const named = (fields: Pick<UserDetails, "id" | "name" | "email">) =>
+    displayName(fields as UserDetails);
+
+  it("is the name", () => {
+    expect(named(ada)).toBe("Ada");
+  });
+
+  it("is the email without a name", () => {
+    expect(named({ ...ada, name: "" })).toBe("ada@example.com");
+  });
+
+  it("is the id without either", () => {
+    expect(named({ ...ada, name: "", email: "" })).toBe("auth0|a");
   });
 });

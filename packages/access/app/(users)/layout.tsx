@@ -13,6 +13,7 @@ import { Invite } from "../components/invite";
 import { usersQuery } from "../lib/queries";
 import { useListSearch, useSelectedId } from "../lib/search";
 import {
+  displayName,
   type ListSearch,
   searchFor,
   userHref,
@@ -130,10 +131,13 @@ function UserLink({
       )}
     >
       <span className="flex min-w-0 flex-col">
-        <span className="truncate font-medium">{user.name || user.id}</span>
-        <span className="truncate text-sm text-muted-foreground">
-          {user.email}
-        </span>
+        <span className="truncate font-medium">{displayName(user)}</span>
+        {/* Shown once: without a name, it's what the User is called. */}
+        {user.name && (
+          <span className="truncate text-sm text-muted-foreground">
+            {user.email}
+          </span>
+        )}
       </span>
       {user.blocked && <Badge variant="destructive">Blocked</Badge>}
     </Link>

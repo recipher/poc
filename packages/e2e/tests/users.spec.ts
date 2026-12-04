@@ -233,15 +233,17 @@ test.describe("a User, beside the list", () => {
     ).toHaveAttribute("aria-current", "page");
   });
 
-  test("says a name is Not set when the User has none, and is headed by their id", async ({
+  test("says a name is Not set when the User has none, and is headed by their email", async ({
     page,
   }) => {
+    // Auth0 gives someone created without a name their email as one.
     await page.goto(`${urls.shell}/access/users/auth0%7Cnameless`);
     const app = appIn(page);
 
     await expect(
-      selected(app).getByRole("heading", { name: "auth0|nameless" }),
+      selected(app).getByRole("heading", { name: "nameless@example.com" }),
     ).toBeVisible();
+    await expect(page).toHaveTitle("nameless@example.com");
     await expect(
       app
         .getByRole("term")
