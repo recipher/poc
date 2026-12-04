@@ -22,6 +22,10 @@ _Avoid_: No-shell mode, standalone
 **Isolated App**:
 An **App** running in **Isolation**. Nothing frames it, and it signs its **User** out itself.
 
+**Shell mode**:
+How an **App** runs when it isn't in **Isolation**: shown by the **Shell**, with a **Bridge** on its **Own URL**, and signed out only through the **Shell**. Every deployed **App** runs in **Shell mode**.
+_Avoid_: Framed mode, normal mode
+
 **Shell URL**:
 The address of a **Location** under the **Shell**, such as `/worker/jobs/42`. Equal to the **Own URL**: either one opens the same page.
 
