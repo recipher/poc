@@ -2,19 +2,24 @@ import type { Author } from "@poc/db";
 import type { Kysely, Selectable } from "kysely";
 import { createContext } from "react-router";
 
-import type { Activity as ActivityRow, DB, Stats } from "../../db/types.ts";
+import type {
+  Activity as ActivityRow,
+  DB,
+  Stats,
+  Week,
+} from "../../db/types.ts";
 
 /** A key figure. `value` is preformatted, and `change` is how it moved since last week, such as `+12%`. */
 export type Stat = Pick<Selectable<Stats>, "label" | "value" | "change">;
 
 /** Something that happened, `at` a moment. */
-export type Activity = Selectable<ActivityRow>;
+export type Activity = Pick<Selectable<ActivityRow>, "id" | "at" | "text">;
 
-export interface DayCount {
+/** Jobs completed on a day, named rather than the stored ISO weekday. */
+export type DayCount = Pick<Selectable<Week>, "jobs"> & {
   /** `Mon` to `Sun`. */
   day: string;
-  jobs: number;
-}
+};
 
 export interface Dashboard {
   stats: Stat[];
