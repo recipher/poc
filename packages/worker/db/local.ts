@@ -13,11 +13,13 @@ export const worker: LocalApp = {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
     columns: {
       "workers.status": "WorkerStatus",
+      "workers.country": "Country",
       "workers.created_by": "Author",
       "workers.updated_by": "Author",
     },
     imports: {
       Author: "@poc/db#Author",
+      Country: "@poc/ui/lib/countries#Country",
       WorkerStatus: "./values.ts#WorkerStatus",
     },
   },

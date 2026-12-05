@@ -9,7 +9,7 @@ import {
 import { clients, stubUrl } from "../stub/config.ts";
 import { apps, appIn, frameUrl, open } from "./frames";
 import { expect, isSignedOut, signInAtStub, test, user } from "./test";
-import { aliceChen } from "./workers";
+import { sanneVisser } from "./workers";
 
 const alice = user("alice");
 const large = { width: 1280, height: 800 };
@@ -28,8 +28,8 @@ const isolatedApps = [
     home: "/",
     heading: "Workers",
     deeper: {
-      path: `/workers/${aliceChen.id}?tab=jobs`,
-      heading: aliceChen.name,
+      path: `/workers/${sanneVisser.id}?tab=jobs`,
+      heading: sanneVisser.name,
     },
     client: clients.worker,
   },
@@ -298,9 +298,9 @@ test.describe("the Worker in Isolation", () => {
     await expect(page.getByRole("heading", { name: "Workers" })).toBeVisible();
     // A data request, once the page has hydrated and navigates client-side.
     await page.waitForLoadState("networkidle");
-    await page.getByRole("link", { name: "Alice Chen" }).click();
+    await page.getByRole("link", { name: "Sanne Visser" }).click();
     await expect(
-      page.getByRole("heading", { name: "Alice Chen" }),
+      page.getByRole("heading", { name: "Sanne Visser" }),
     ).toBeVisible();
 
     const data = responses.filter((response) =>

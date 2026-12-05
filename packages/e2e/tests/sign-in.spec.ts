@@ -18,7 +18,7 @@ test.describe("signed out", () => {
     await expect(page).toHaveURL(shellUrl);
     await expect(page.locator("header")).toContainText(user("alice").name);
     await expect(
-      appIn(page).getByRole("link", { name: "Hamza Ali" }),
+      appIn(page).getByRole("link", { name: "Lotte Peeters" }),
     ).toBeVisible();
   });
 

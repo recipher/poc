@@ -6,6 +6,7 @@ import {
   within,
 } from "@testing-library/react";
 import { testDb } from "@poc/db/testing";
+import { countryName } from "@poc/ui/lib/countries";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
@@ -19,7 +20,7 @@ import { loader as redirectLoader } from "./workers-redirect";
 
 const db = await testDb<DB>();
 
-const alice = workers.find((worker) => worker.name === "Alice Chen")!;
+const sanne = workers.find((worker) => worker.name === "Sanne Visser")!;
 
 const user = {
   id: "auth0|alice",
@@ -68,22 +69,57 @@ describe("Workers", () => {
     expect(screen.getByText("Select a worker")).toBeInTheDocument();
   });
 
+  it("leads each worker's row with their country's flag", async () => {
+    renderAt("/");
+
+    const list = within(await screen.findByRole("list"));
+    for (const worker of workers) {
+      const row = list.getByText(worker.name).closest("a")!;
+      expect(
+        await within(row).findByRole("img", {
+          name: countryName(worker.country),
+        }),
+      ).toBeInTheDocument();
+    }
+  });
+
+  it("shows the selected worker's country beside their location", async () => {
+    renderAt(`/workers/${sanne.id}`);
+
+    const details = within(
+      await screen.findByRole("region", { name: "Selected worker" }),
+    );
+    await details.findByRole("heading", { name: "Sanne Visser" });
+    const terms = details.getAllByRole("term").map((term) => term.textContent);
+    expect(
+      terms.slice(terms.indexOf("Location"), terms.indexOf("Location") + 2),
+    ).toEqual(["Location", "Country"]);
+
+    const country = details.getByText("Country").nextElementSibling!;
+    expect(country).toHaveTextContent("Netherlands");
+    // Once the flag has loaded, it isn't announced beside the name.
+    await waitFor(() =>
+      expect(country.querySelector('[data-slot="flag"]')).not.toBeNull(),
+    );
+    expect(within(country as HTMLElement).queryByRole("img")).toBeNull();
+  });
+
   it("shows the selected worker beside the list, keeping the search", async () => {
-    renderAt(`/workers/${alice.id}?q=chen`);
+    renderAt(`/workers/${sanne.id}?q=visser`);
 
     expect(
-      await screen.findByRole("heading", { name: "Alice Chen" }),
+      await screen.findByRole("heading", { name: "Sanne Visser" }),
     ).toBeInTheDocument();
-    expect(screen.getByText(alice.email)).toBeInTheDocument();
+    expect(screen.getByText(sanne.email)).toBeInTheDocument();
     expect(screen.getByText("15 Mar 2021")).toBeInTheDocument();
 
     const links = within(screen.getByRole("list")).getAllByRole("link");
     expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAttribute("href", `/workers/${alice.id}?q=chen`);
+    expect(links[0]).toHaveAttribute("href", `/workers/${sanne.id}?q=visser`);
     expect(links[0]).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "All workers" })).toHaveAttribute(
       "href",
-      "/?q=chen",
+      "/?q=visser",
     );
   });
 
@@ -97,25 +133,25 @@ describe("Workers", () => {
   });
 
   it("searches without losing the selection", async () => {
-    renderAt(`/workers/${alice.id}`);
-    await screen.findByRole("heading", { name: "Alice Chen" });
+    renderAt(`/workers/${sanne.id}`);
+    await screen.findByRole("heading", { name: "Sanne Visser" });
 
     fireEvent.change(screen.getByRole("searchbox"), {
       target: { value: "plumber" },
     });
     fireEvent.submit(screen.getByRole("search"));
 
-    // Hamza Ali is in the list before the search too.
+    // Íñigo Fernández is in the list before the search too.
     await waitFor(() =>
       expect(
         within(screen.getByRole("list")).getAllByRole("link"),
       ).toHaveLength(2),
     );
     const list = within(screen.getByRole("list"));
-    expect(list.getByText("Chloe Martin")).toBeInTheDocument();
-    expect(list.getByText("Hamza Ali")).toBeInTheDocument();
+    expect(list.getByText("Lotte Peeters")).toBeInTheDocument();
+    expect(list.getByText("Íñigo Fernández")).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Alice Chen" }),
+      screen.getByRole("heading", { name: "Sanne Visser" }),
     ).toBeInTheDocument();
   });
 });
@@ -134,17 +170,17 @@ describe("a worker's loader", () => {
   });
 
   it("finds a known worker", async () => {
-    expect(await load(alice.id)).toEqual({ worker: alice });
+    expect(await load(sanne.id)).toEqual({ worker: sanne });
   });
 });
 
 describe("/workers", () => {
   it("redirects to the list, keeping the search", () => {
     const response = redirectLoader({
-      request: new Request("http://worker.test/workers?q=chen"),
+      request: new Request("http://worker.test/workers?q=visser"),
     } as Parameters<typeof redirectLoader>[0]);
 
     expect(response.status).toBe(302);
-    expect(response.headers.get("Location")).toBe("/?q=chen");
+    expect(response.headers.get("Location")).toBe("/?q=visser");
   });
 });

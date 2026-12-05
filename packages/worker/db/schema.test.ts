@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import { countries } from "@poc/ui/lib/countries";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "./types.ts";
@@ -13,6 +14,7 @@ const worker = {
   role: "Painter",
   status: "Active" as const,
   location: "York",
+  country: "GB" as const,
   email: "mia.novak@example.com",
   startDate: "2026-02-02",
   createdBy: SYSTEM,
@@ -48,11 +50,60 @@ describe("workers", () => {
     ).rejects.toThrow(/check constraint/);
   });
 
+  it("defaults a Worker's country to GB", async () => {
+    await insert({
+      id: "01KH00000000000000000000AF",
+      email: "c@example.com",
+      country: undefined,
+    });
+
+    expect(
+      await owner
+        .selectFrom("workers")
+        .select("country")
+        .where("id", "=", "01KH00000000000000000000AF")
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ country: "GB" });
+  });
+
+  it.each(["UK", "EU", "fr", "XK", "CQ"])(
+    "rejects %s, which isn't an assigned ISO 3166-1 alpha-2 code",
+    async (country) => {
+      await expect(
+        insert({ id: "01KH00000000000000000000AG", country }),
+      ).rejects.toThrow(/check constraint/);
+    },
+  );
+
+  it("rejects a null country", async () => {
+    await expect(
+      insert({ id: "01KH00000000000000000000AH", country: null }),
+    ).rejects.toThrow(/null value/);
+  });
+
+  it("accepts every assigned ISO 3166-1 alpha-2 code", async () => {
+    const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+    const rows = countries.map((country, i) => ({
+      ...worker,
+      id: `01KJ00000000000000000000${crockford[i >> 5]}${crockford[i & 31]}`,
+      email: `${country}@example.com`,
+      country,
+    }));
+    const rollback = new Error("rollback");
+
+    await expect(
+      owner.transaction().execute(async (trx) => {
+        await trx.insertInto("workers").values(rows).execute();
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
+  });
+
   it("rejects an email another Worker has, in any case", async () => {
     await expect(
       insert({
         id: "01KH00000000000000000000AC",
-        email: "ALICE.CHEN@example.com",
+        email: "SANNE.VISSER@example.com",
       }),
     ).rejects.toThrow(/duplicate key/);
   });

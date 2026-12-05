@@ -1,5 +1,5 @@
 /** A Worker from the Worker App's seed (`db/seed.ts`). */
-export const aliceChen = {
+export const sanneVisser = {
   id: "01KE5Q8600QHD3G5NVDNREMKPT",
-  name: "Alice Chen",
+  name: "Sanne Visser",
 };

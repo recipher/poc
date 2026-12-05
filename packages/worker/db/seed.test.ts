@@ -10,13 +10,14 @@ const owner = await testDb<DB>({ owner: true });
 
 const seededAt = new Date("2026-01-01T00:00:00Z");
 
-const alice = {
+const sanne = {
   id: "01KE5Q8600QHD3G5NVDNREMKPT",
-  name: "Alice Chen",
+  name: "Sanne Visser",
   role: "Site supervisor",
   status: "Active",
-  location: "London",
-  email: "alice.chen@example.com",
+  location: "Utrecht",
+  country: "NL",
+  email: "sanne.visser@example.com",
   startDate: "2021-03-15",
   createdAt: seededAt,
   createdBy: SYSTEM,
@@ -32,10 +33,11 @@ describe("Worker's seed", () => {
     const workers = await everyone();
 
     expect(workers).toHaveLength(12);
-    expect(workers[0]).toEqual(alice);
+    expect(workers[0]).toEqual(sanne);
     expect(workers.at(-1)).toMatchObject({
       id: "01KGTPBX000HKZ0MSA7EGMGBZ3",
-      name: "Liam O'Brien",
+      name: "Guðrún Sigurðardóttir",
+      country: "IS",
     });
     for (const worker of workers) {
       expect(worker).toMatchObject({
@@ -45,6 +47,38 @@ describe("Worker's seed", () => {
         updatedBy: SYSTEM,
       });
     }
+  });
+
+  it("keeps the original Workers' ids", async () => {
+    const ids = (await everyone()).map((worker) => worker.id);
+
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        "01KE5Q8600QHD3G5NVDNREMKPT",
+        "01KEDEEB00QN9NMTWKHRHS5RQ9",
+        "01KEN5MG00JT6C9RPDZ898H13J",
+        "01KEWWTN000RMEAVBM6D9MP0P7",
+        "01KF4M0T00691G39BZTM87XE93",
+        "01KFCB6Z00P9WYQPCBDYCNY8PJ",
+        "01KFM2D400AGV8W5RHVXCPFA91",
+        "01KFVSK900D2X72RNEB6CCWT4Q",
+        "01KG3GSE00C070YDQQ7Z21VMTR",
+        "01KGB7ZK00RNAE14MTFYBH4GX5",
+        "01KGJZ5R002GTBMH8JMEDVCW5B",
+        "01KGTPBX000HKZ0MSA7EGMGBZ3",
+      ]),
+    );
+  });
+
+  it("gives every Worker a unique, ASCII first.last email", async () => {
+    const emails = (await everyone()).map((worker) => worker.email);
+
+    for (const email of emails) {
+      expect(email).toMatch(/^[a-z]+\.[a-z]+@example\.com$/);
+    }
+    expect(new Set(emails.map((email) => email.toLowerCase())).size).toBe(
+      emails.length,
+    );
   });
 
   it("changes nothing when run again", async () => {
@@ -59,12 +93,13 @@ describe("Worker's seed", () => {
     await owner
       .updateTable("workers")
       .set({
-        name: "Alice Smith",
+        name: "Sanne Smith",
         status: "Inactive",
+        country: "GB",
         updatedAt: new Date(),
         updatedBy: { id: "auth0|1", name: "Bob", email: "bob@example.com" },
       })
-      .where("id", "=", alice.id)
+      .where("id", "=", sanne.id)
       .execute();
 
     await runSeed(owner, seed);
@@ -73,8 +108,8 @@ describe("Worker's seed", () => {
       await owner
         .selectFrom("workers")
         .selectAll()
-        .where("id", "=", alice.id)
+        .where("id", "=", sanne.id)
         .executeTakeFirst(),
-    ).toEqual(alice);
+    ).toEqual(sanne);
   });
 });

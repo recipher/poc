@@ -14,6 +14,7 @@ const newWorker = {
   role: "Painter",
   status: "Active" as const,
   location: "York",
+  country: "GB" as const,
   email: "mia.novak@example.com",
   startDate: "2026-02-02",
   createdBy: SYSTEM,
@@ -24,12 +25,12 @@ describe("worker_app", () => {
   it("can read workers, after the role step runs again", async () => {
     await grantAppRole(owner, "worker", "worker_app");
 
-    const alice = await app
+    const sanne = await app
       .selectFrom("workers")
       .select("name")
-      .where("email", "=", "alice.chen@example.com")
+      .where("email", "=", "sanne.visser@example.com")
       .executeTakeFirst();
-    expect(alice).toEqual({ name: "Alice Chen" });
+    expect(sanne).toEqual({ name: "Sanne Visser" });
   });
 
   it("can't insert, update or delete workers, or create tables", async () => {

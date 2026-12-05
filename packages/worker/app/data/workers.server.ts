@@ -7,7 +7,14 @@ import type { DB, Workers } from "../../db/types.ts";
 /** A Worker as the pages show one: no audit columns. */
 export type Worker = Pick<
   Selectable<Workers>,
-  "id" | "name" | "role" | "status" | "location" | "email" | "startDate"
+  | "id"
+  | "name"
+  | "role"
+  | "status"
+  | "location"
+  | "country"
+  | "email"
+  | "startDate"
 >;
 
 /** What Worker's loaders read, for one request's User. */
@@ -24,6 +31,7 @@ const columns = [
   "role",
   "status",
   "location",
+  "country",
   "email",
   "startDate",
 ] as const;

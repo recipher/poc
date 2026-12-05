@@ -1,7 +1,6 @@
 import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
 
-import { workers as seeded } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData } from "./workers.server.ts";
 
@@ -22,11 +21,12 @@ describe("Worker's data", () => {
   it("finds a Worker by id, with today's fields and no audit columns", async () => {
     expect(await data.findWorker("01KE5Q8600QHD3G5NVDNREMKPT")).toEqual({
       id: "01KE5Q8600QHD3G5NVDNREMKPT",
-      name: "Alice Chen",
+      name: "Sanne Visser",
       role: "Site supervisor",
       status: "Active",
-      location: "London",
-      email: "alice.chen@example.com",
+      location: "Utrecht",
+      country: "NL",
+      email: "sanne.visser@example.com",
       startDate: "2021-03-15",
     });
   });
@@ -38,24 +38,44 @@ describe("Worker's data", () => {
   });
 
   it("lists every Worker by name for a blank query", async () => {
-    const everyone = names(seeded).sort();
+    const everyone = [
+      "Aminata Diop",
+      "Andrés Paredes",
+      "Catalina Muñoz",
+      "Guðrún Sigurðardóttir",
+      "Íñigo Fernández",
+      "Lotte Peeters",
+      "Luka Kovačević",
+      "Mariana Quispe",
+      "Sanne Visser",
+      "Sione Taufa",
+      "Tendai Moyo",
+      "Valentina Rodríguez",
+    ];
 
     expect(names(await data.searchWorkers(""))).toEqual(everyone);
     expect(names(await data.searchWorkers("  "))).toEqual(everyone);
   });
 
   it("searches names and roles for a substring, ignoring case", async () => {
-    expect(names(await data.searchWorkers("CHEN"))).toEqual(["Alice Chen"]);
+    expect(names(await data.searchWorkers("VISSER"))).toEqual(["Sanne Visser"]);
     expect(names(await data.searchWorkers("plumb"))).toEqual([
-      "Chloe Martin",
-      "Hamza Ali",
+      "Íñigo Fernández",
+      "Lotte Peeters",
     ]);
-    // "Electrician" twice, and "Evans".
+    // "Electrician" twice, and Andrés, Mariana and Sanne.
     expect(names(await data.searchWorkers("an"))).toEqual([
-      "Ben Okafor",
-      "Dev Patel",
-      "Jack Evans",
+      "Andrés Paredes",
+      "Luka Kovačević",
+      "Mariana Quispe",
+      "Sanne Visser",
+      "Tendai Moyo",
     ]);
+  });
+
+  it("doesn't search cities or countries", async () => {
+    expect(await data.searchWorkers("Utrecht")).toEqual([]);
+    expect(await data.searchWorkers("NL")).toEqual([]);
   });
 
   it("lists nothing when nothing matches", async () => {

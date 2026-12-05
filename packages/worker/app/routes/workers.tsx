@@ -1,4 +1,5 @@
 import { cn } from "@poc/ui/lib/utils";
+import { Flag } from "@poc/ui/components/flag";
 import { SearchInput } from "@poc/ui/components/search-input";
 import { NavLink, Outlet, useLocation, useParams } from "react-router";
 
@@ -61,10 +62,16 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
                     )
                   }
                 >
-                  <span className="flex flex-col">
-                    <span className="font-medium">{worker.name}</span>
-                    <span className="text-sm text-muted-foreground">
-                      {worker.role}
+                  <span className="flex min-w-0 flex-1 items-center gap-3">
+                    <Flag
+                      country={worker.country}
+                      className="h-4 w-auto shrink-0"
+                    />
+                    <span className="flex flex-col">
+                      <span className="font-medium">{worker.name}</span>
+                      <span className="text-sm text-muted-foreground">
+                        {worker.role}
+                      </span>
                     </span>
                   </span>
                   <StatusBadge status={worker.status} />
