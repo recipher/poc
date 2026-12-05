@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { apps, canSee, findApp } from "./apps";
+import { apps, canSee, canUse, findApp } from "./apps";
 
 describe("apps", () => {
   it("lists the Apps in sidebar order", () => {
@@ -44,5 +44,18 @@ describe("canSee", () => {
 
   it("lets everyone see an App with no role", () => {
     expect(canSee(findApp("worker")!, [])).toBe(true);
+  });
+});
+
+describe("canUse", () => {
+  it("lets an Administrator use Service and Access, and no one else", () => {
+    expect(canUse("service", ["administrator"])).toBe(true);
+    expect(canUse("access", ["administrator"])).toBe(true);
+    expect(canUse("service", [])).toBe(false);
+    expect(canUse("access", ["something-else"])).toBe(false);
+  });
+
+  it("lets everyone use an App with no role", () => {
+    expect(canUse("worker", [])).toBe(true);
   });
 });

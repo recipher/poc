@@ -46,3 +46,11 @@ export function findApp(slug: string | undefined): App | undefined {
 export function canSee(app: App, roles: readonly string[]): boolean {
   return !("role" in app) || roles.includes(app.role);
 }
+
+/**
+ * Whether a User with `roles` may use the App at `slug`: the check an App
+ * makes of its own pages, the same one the Shell makes to show it.
+ */
+export function canUse(slug: AppSlug, roles: readonly string[]): boolean {
+  return canSee(findApp(slug)!, roles);
+}
