@@ -8,6 +8,7 @@ Each App's own Postgres database ([ADR 0010](../../docs/adr/0010-each-app-owns-i
   - `createDb<DB>(connection, { max, connectionTimeoutMillis })`: a `Kysely<DB>` over a `pg.Pool` (`max` defaults to 3). `connection` is `{ host, port, database, user, password, ssl }`, the shape of an `<App>Database` link; `ssl` (verified TLS) is on for deployed clusters and off locally. It maps camelCase in TypeScript to snake_case in the database, returns `date` columns as `'YYYY-MM-DD'` strings (`timestamptz` stays a `Date`), and waits 20 s for a connection by default. When nothing answers on `localhost`, its error says to run `npm run db:up`.
   - `contains(query)`: the `ILIKE` pattern for a case-insensitive substring match, with `\`, `%` and `_` escaped, or `undefined` for a blank query, so the caller adds no condition.
   - `Author`, `{ id, name, email }`, and `SYSTEM`, the Author of seeded rows.
+  - `Result<T, Failure>`: what a data factory's write returns, `{ ok: true, value }` or `{ ok: false, failure }` for an expected failure such as `notFound`. Anything unexpected throws.
   - `newId()`: a new record's id, a ULID (monotonic within the process), as every `id` column's check requires.
   - `migrate(db, { app, appPassword, migrations, direction })`: the role step, then Kysely's `Migrator` over the App's static index. Throws the migration's error; returns `{ migration }`, the latest applied. `grantAppRole` is the role step alone, and `appRole(app)` is `<app>_app`.
   - `runSeed(db, seed)`: runs a `Seed<DB>` in one transaction.
