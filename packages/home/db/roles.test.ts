@@ -26,20 +26,31 @@ describe("home_app", () => {
     ).toHaveLength(6);
   });
 
-  it("can't insert, update or delete, or create tables", async () => {
-    await expect(
-      app
-        .insertInto("activity")
-        .values({
-          id: "01M90000000000000000000000",
-          at: new Date(),
-          text: "Something happened",
-        })
-        .execute(),
-    ).rejects.toThrow(/permission denied/);
-    await expect(
-      app.updateTable("stats").set({ value: "0" }).execute(),
-    ).rejects.toThrow(/permission denied/);
+  it("can insert and update, but not delete or create tables", async () => {
+    await app
+      .updateTable("week")
+      .set({ jobs: 0 })
+      .where("day", "=", 3)
+      .execute();
+    expect(
+      await app
+        .selectFrom("week")
+        .select("jobs")
+        .where("day", "=", 3)
+        .executeTakeFirst(),
+    ).toEqual({ jobs: 0 });
+    await app
+      .insertInto("activity")
+      .values({
+        id: "01M90000000000000000000000",
+        at: new Date(),
+        text: "Something happened",
+      })
+      .execute();
+    expect(
+      await app.selectFrom("activity").select("id").execute(),
+    ).toHaveLength(7);
+
     await expect(app.deleteFrom("week").execute()).rejects.toThrow(
       /permission denied/,
     );

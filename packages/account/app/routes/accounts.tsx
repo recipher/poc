@@ -1,7 +1,9 @@
+import { PlusIcon } from "@heroicons/react/16/solid";
+import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
 import { Flag } from "@poc/ui/components/flag";
 import { SearchInput } from "@poc/ui/components/search-input";
-import { NavLink, Outlet, useLocation, useParams } from "react-router";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
 
 import { PlanBadge } from "../components/badges";
 import { accountDataContext } from "../data/accounts.server";
@@ -22,13 +24,14 @@ export function meta() {
 }
 
 /**
- * The list of accounts beside the one selected, if any. Narrow, it shows only
- * one of them: the list at `/`, the account at `/accounts/:id`.
+ * The list of accounts beside the one selected or the form open, if any.
+ * Narrow, it shows only one of them: the list at `/`, the rest at
+ * `/accounts/…`.
  */
 export default function Accounts({ loaderData }: Route.ComponentProps) {
   const { query, accounts } = loaderData;
-  const selected = Boolean(useParams().id);
-  const { search } = useLocation();
+  const { pathname, search } = useLocation();
+  const selected = pathname !== "/";
   const onSearch = useSearch();
 
   return (
@@ -40,9 +43,17 @@ export default function Accounts({ loaderData }: Route.ComponentProps) {
           selected && "hidden",
         )}
       >
-        <h1 id="accounts-heading" className="text-2xl font-semibold">
-          Accounts
-        </h1>
+        <header className="flex items-center justify-between gap-4">
+          <h1 id="accounts-heading" className="text-2xl font-semibold">
+            Accounts
+          </h1>
+          <Button size="sm" asChild>
+            <Link to={{ pathname: "/accounts/new", search }}>
+              <PlusIcon aria-hidden className="size-4" />
+              Add
+            </Link>
+          </Button>
+        </header>
         <SearchInput
           label="Search accounts"
           placeholder="Name or owner"

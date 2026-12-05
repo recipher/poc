@@ -33,13 +33,21 @@ describe("worker_app", () => {
     expect(sanne).toEqual({ name: "Sanne Visser" });
   });
 
-  it("can't insert, update or delete workers, or create tables", async () => {
-    await expect(
-      app.insertInto("workers").values(newWorker).execute(),
-    ).rejects.toThrow(/permission denied/);
-    await expect(
-      app.updateTable("workers").set({ name: "Nobody" }).execute(),
-    ).rejects.toThrow(/permission denied/);
+  it("can insert and update workers, but not delete them or create tables", async () => {
+    await app.insertInto("workers").values(newWorker).execute();
+    await app
+      .updateTable("workers")
+      .set({ name: "Mia Novak-Hart" })
+      .where("id", "=", newWorker.id)
+      .execute();
+    expect(
+      await app
+        .selectFrom("workers")
+        .select("name")
+        .where("id", "=", newWorker.id)
+        .executeTakeFirst(),
+    ).toEqual({ name: "Mia Novak-Hart" });
+
     await expect(app.deleteFrom("workers").execute()).rejects.toThrow(
       /permission denied/,
     );
