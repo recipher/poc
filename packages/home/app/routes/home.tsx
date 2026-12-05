@@ -6,12 +6,12 @@ import {
   CardTitle,
 } from "@poc/ui/components/card";
 
-import { dashboard } from "../data/dashboard";
+import { dashboardDataContext } from "../data/dashboard.server";
 
 import type { Route } from "./+types/home";
 
-export function loader() {
-  return dashboard;
+export function loader({ context }: Route.LoaderArgs) {
+  return context.get(dashboardDataContext).getDashboard();
 }
 
 export function meta() {
@@ -29,8 +29,8 @@ const timeFormat = new Intl.DateTimeFormat("en-GB", {
  * `Wed 09:42`. Fixed to one locale and time zone, so the server and the
  * browser render the same text.
  */
-function formatTime(iso: string) {
-  return timeFormat.format(new Date(iso));
+function formatTime(at: Date) {
+  return timeFormat.format(at);
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
@@ -70,7 +70,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
               {activity.map((item) => (
                 <li key={item.id} className="flex gap-3 text-sm">
                   <time
-                    dateTime={item.at}
+                    dateTime={item.at.toISOString()}
                     className="w-20 shrink-0 text-muted-foreground"
                   >
                     {formatTime(item.at)}
