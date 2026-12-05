@@ -7,6 +7,13 @@ import type { ColumnType } from "kysely";
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface AccountCopies {
+  archived: boolean;
+  id: string;
+  status: string;
+  version: number;
+}
+
 export interface Activity {
   at: Timestamp;
   id: string;
@@ -25,8 +32,17 @@ export interface Week {
   jobs: number;
 }
 
+export interface WorkerCopies {
+  archived: boolean;
+  id: string;
+  status: string;
+  version: number;
+}
+
 export interface DB {
+  accountCopies: AccountCopies;
   activity: Activity;
   stats: Stats;
   week: Week;
+  workerCopies: WorkerCopies;
 }
