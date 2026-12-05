@@ -4,18 +4,19 @@ SST v4 monorepo on AWS (`eu-west-2`): the Shell and the Apps it frames, plus sha
 
 - **Vocabulary**: use the terms in `GLOSSARY.md`.
 - **Changing how the Shell and Apps fit together** (framing, sign-in, sign-out, Isolation, roles, the theme): read the ADRs in `docs/adr/` first.
-- **Working in a package**: read its `README.md` first (`auth`, `frame`, `chrome`, `access`, `service`, `e2e`).
-- **Running locally, Isolation, or setting up a stage or Auth0 tenant**: `docs/development.md`.
+- **Working in a package**: read its `README.md` first (`auth`, `frame`, `chrome`, `access`, `service`, `db`, `e2e`).
+- **Running locally, Isolation, databases, or setting up a stage or Auth0 tenant**: `docs/development.md`.
 
 ## Checks
 
-Run from the root before calling work done: `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check`. Run the e2e suite on demand with `npm run e2e` (see `packages/e2e/README.md`).
+Run from the root before calling work done: `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check`. Run the e2e suite on demand with `npm run e2e` (see `packages/e2e/README.md`). `npm test` and `npm run e2e` need Docker running, for the local Postgres.
 
 ## Conventions
 
 - Shared UI goes in `packages/ui`, the navigation and header in `packages/chrome`; app-specific components go in that app's `app/components`. Import shared pieces as `@poc/ui/components/<name>`, `@poc/ui/lib/utils` and `@poc/ui/globals.css`.
 - Add a shadcn component from any app: `npx shadcn add <name> -c packages/shell`. The app's `components.json` routes it into `packages/ui`.
 - Icons are Heroicons (`@heroicons/react`): `16/solid` at `size-4`, `20/solid` at `size-5`. shadcn generates `lucide-react` imports: swap them for Heroicons in anything `shadcn add` brings in.
+- Loaders read data only through the App's `app/data` factory, from the router context (`context.get(workerDataContext)`), never through Kysely. See `packages/db/README.md`.
 - Apps keep `vitest.config.ts` separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code.
 
 ## Gotchas

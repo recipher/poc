@@ -16,6 +16,53 @@ Chrome and Firefox resolve `*.localhost` themselves. Safari needs `npm run dev:h
 
 `npm run dev:isolated -w @poc/<app>` runs one App without the Shell ([ADR 0006](adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)). It takes its links from your personal stage through `sst shell`, so `sst dev` must have deployed that stage once. It uses the App's usual port, so it can't run alongside `sst dev`'s copy of the App. `POC_ISOLATED` is honoured only on a dev server: a production build ignores it.
 
+An App with a database reads the local one through those links, so the container must be up ([Databases](#databases)). Isolation doesn't start it: run `npm run db:up` if `sst dev` hasn't since Docker last restarted.
+
+## Databases
+
+Worker has its own Postgres database ([ADR 0010](adr/0010-each-app-owns-its-database.md)); Account and Home follow. Locally every App's database lives in one Docker container, `postgres:17` on port 5433, defined by `@poc/db` ([README](../packages/db/README.md)).
+
+- **Docker is a prerequisite** for `npm run dev`, `npm test` and `npm run e2e`. Packages without data (the Shell, UI, chrome, frame, Access, Service) test without it.
+- **`npm run dev` brings it up**: a `Databases` pane in `sst dev` runs `db:up`, `db:migrate` and `db:seed`. The container keeps running after `sst dev` exits, for tests, Isolation and e2e, until `npm run db:down`. `npm run db:down -- -v` deletes its data too.
+- **When the container is down**, an App's page says to run `npm run db:up`. That's the fix.
+
+### Scripts
+
+Each runs against the local container with the committed credentials, not `sst shell`, so it needs no personal stage and no AWS credentials.
+
+| Script            | Does                                                                    |
+| ----------------- | ----------------------------------------------------------------------- |
+| `db:up`           | starts the container and provisions each App's roles and database       |
+| `db:down`         | stops the container (`-- -v` deletes its data)                          |
+| `db:migrate`      | runs the role step, then every pending migration                        |
+| `db:seed`         | upserts the seed's rows                                                 |
+| `db:reset`        | drops the database, then creates, migrates and seeds it again           |
+| `db:types`        | regenerates the App's `db/types.ts` from its migrations, without Docker |
+| `db:migrate:down` | reverts the latest migration (per App only)                             |
+
+At the root, each fans out to every App with a database. In an App, `npm run db:<script> -w @poc/worker` acts on that App alone.
+
+### Roles
+
+- **The owner**, named after the App (`worker`, password `worker`), owns the database, migrates and seeds it.
+- **`<app>_app`** (`worker_app`, password `worker_app`) is what the App connects as, in `sst dev`, Isolation, tests and e2e, and on deployed stages. It can only read, so a missing grant shows up locally.
+
+The passwords are committed: they're local only, never SST secrets.
+
+### Test and e2e databases
+
+- **`npm test`** gives each test file its own copy of a migrated, seeded template, `<app>_test_…`, dropped when the run ends. Copies left by a crashed run are dropped by a later run after an hour.
+- **`npm run e2e`** drops and recreates `<app>_e2e`, migrated and seeded, on every run, so it never touches your dev data.
+
+### Writing a migration
+
+1. Add `packages/<app>/db/migrations/<timestamp>_<what>.ts` (such as `2026120500_create_workers.ts`), exporting `up` and `down` on `Kysely<any>`, and list it in `migrations/index.ts` (a test fails if you don't).
+2. Run `npm run db:migrate -w @poc/<app>`, and `db:migrate:down` to step back while you work on it.
+3. Run `npm run db:types` and commit `db/types.ts`. `npm run typecheck` fails until you do.
+4. Update `db/seed.ts` if the seeded rows change.
+
+Never edit a migration once it's merged: add another.
+
 ## The dev tenant is shared
 
 Every personal stage signs in with the same Auth0 dev tenant.
