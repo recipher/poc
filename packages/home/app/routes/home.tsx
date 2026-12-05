@@ -1,3 +1,4 @@
+import { ShellLink } from "@poc/frame/react-router";
 import {
   Card,
   CardContent,
@@ -5,6 +6,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@poc/ui/components/card";
+import { Fragment } from "react";
 
 import { dashboardDataContext } from "../data/dashboard.server";
 
@@ -17,6 +19,15 @@ export function loader({ context }: Route.LoaderArgs) {
 export function meta() {
   return [{ title: "Home" }];
 }
+
+/**
+ * The App whose list is behind a figure, by the figure's label: its whole
+ * card links there. Jobs and Revenue have no list yet.
+ */
+const lists: Partial<Record<string, string>> = {
+  "Active workers": "worker",
+  "Open accounts": "account",
+};
 
 const timeFormat = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
@@ -45,17 +56,35 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         aria-label="Key figures"
         className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
-        {stats.map((stat) => (
-          <Card key={stat.label} size="sm">
-            <CardHeader>
-              <CardDescription>{stat.label}</CardDescription>
-              <CardTitle className="text-2xl">{stat.value}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
-              {stat.change}
-            </CardContent>
-          </Card>
-        ))}
+        {stats.map((stat) => {
+          const card = (
+            <Card
+              size="sm"
+              className="h-full transition-colors group-hover/link:bg-muted/50"
+            >
+              <CardHeader>
+                <CardDescription>{stat.label}</CardDescription>
+                <CardTitle className="text-2xl">{stat.value}</CardTitle>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                {stat.change}
+              </CardContent>
+            </Card>
+          );
+          const list = lists[stat.label];
+          return list ? (
+            <ShellLink
+              key={stat.label}
+              app={list}
+              to="/"
+              className="group/link rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              {card}
+            </ShellLink>
+          ) : (
+            <Fragment key={stat.label}>{card}</Fragment>
+          );
+        })}
       </section>
 
       <div className="grid gap-4 lg:grid-cols-2">
