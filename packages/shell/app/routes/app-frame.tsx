@@ -11,6 +11,7 @@ import {
 import {
   isBridged,
   shellParam,
+  shellPath,
   withoutShellParam,
   withShellParam,
 } from "@poc/frame/shell";
@@ -18,7 +19,7 @@ import { Spinner } from "@poc/ui/components/spinner";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { data, useLocation } from "react-router";
 
-import { frameSrc, shellPath } from "../lib/apps";
+import { frameSrc } from "../lib/apps";
 import { useFrameLoading } from "../lib/frame-loading";
 import { appUrl } from "../lib/apps.server";
 import { auth } from "../lib/auth.server";
