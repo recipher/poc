@@ -1,8 +1,9 @@
-import { contains, type Author } from "@poc/db";
-import type { Kysely, Selectable } from "kysely";
+import { contains, newId, type Author, type Result } from "@poc/db";
+import { sql, type Kysely, type Selectable } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB, Workers } from "../../db/types.ts";
+import type { WorkerInput } from "./worker-input.server.ts";
 
 /** A Worker as the pages show one: no audit columns. */
 export type Worker = Pick<
@@ -17,12 +18,26 @@ export type Worker = Pick<
   | "startDate"
 >;
 
-/** What Worker's loaders read, for one request's User. */
+/** What Worker's loaders read and its actions write, for one request's User. */
 export interface WorkerData {
   /** The Workers whose name or role contains `query`, ignoring case, by name. Everyone for a blank query. */
   searchWorkers(query: string): Promise<Worker[]>;
   /** The Worker with `id`, or `undefined` if there's none. */
   findWorker(id: string | undefined): Promise<Worker | undefined>;
+  /**
+   * Adds a Worker with a new id, by the User. `emailTaken` if another Worker
+   * has its email, ignoring case.
+   */
+  addWorker(input: WorkerInput): Promise<Result<Worker, "emailTaken">>;
+  /**
+   * Replaces every field of the Worker with `id`, by the User. An edit that
+   * changes nothing writes nothing, leaving its last change as it was.
+   * `emailTaken` if another Worker has its email, ignoring case.
+   */
+  editWorker(
+    id: string,
+    input: WorkerInput,
+  ): Promise<Result<Worker, "notFound" | "emailTaken">>;
 }
 
 const columns = [
@@ -41,9 +56,8 @@ const columns = [
  * email, never their roles, for when writes record who made them.
  */
 export function createWorkerData(db: Kysely<DB>, author: Author): WorkerData {
-  // What writes will record as the Author: a User from `getUser` also
-  // carries roles, which must never be stored.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- no writes yet
+  // What writes record as the Author: a User from `getUser` also carries
+  // roles, which must never be stored.
   const by: Author = { id: author.id, name: author.name, email: author.email };
 
   return {
@@ -66,7 +80,82 @@ export function createWorkerData(db: Kysely<DB>, author: Author): WorkerData {
         .where("id", "=", id)
         .executeTakeFirst();
     },
+
+    async addWorker(input) {
+      return emailUnique(() =>
+        db.transaction().execute(async (trx) => {
+          const worker = await trx
+            .insertInto("workers")
+            .values({ id: newId(), ...input, createdBy: by, updatedBy: by })
+            .returning(columns)
+            .executeTakeFirstOrThrow();
+          return { ok: true as const, value: worker };
+        }),
+      );
+    },
+
+    async editWorker(id, input) {
+      return emailUnique(() =>
+        db
+          .transaction()
+          .execute(
+            async (trx): Promise<Result<Worker, "notFound" | "emailTaken">> => {
+              const current = await trx
+                .selectFrom("workers")
+                .select(columns)
+                .where("id", "=", id)
+                .forUpdate()
+                .executeTakeFirst();
+              if (!current) return { ok: false, failure: "notFound" };
+              if (sameFields(current, input)) {
+                return { ok: true, value: current };
+              }
+
+              const worker = await trx
+                .updateTable("workers")
+                .set({ ...input, updatedAt: sql`now()`, updatedBy: by })
+                .where("id", "=", id)
+                .returning(columns)
+                .executeTakeFirstOrThrow();
+              return { ok: true, value: worker };
+            },
+          ),
+      );
+    },
   };
+}
+
+/** Whether `input` would leave every field of `worker` as it is. */
+function sameFields(worker: Worker, input: WorkerInput) {
+  return (Object.keys(input) as (keyof WorkerInput)[]).every(
+    (field) => worker[field] === input[field],
+  );
+}
+
+/**
+ * Runs `write`, turning a clash on `workers_email_key`, the unique index on
+ * `lower(email)`, into `emailTaken`. The index decides, so two Users saving
+ * the same email at once can't both have it.
+ */
+async function emailUnique<T>(
+  write: () => Promise<T>,
+): Promise<T | { ok: false; failure: "emailTaken" }> {
+  try {
+    return await write();
+  } catch (error) {
+    if (isEmailTaken(error)) return { ok: false, failure: "emailTaken" };
+    throw error;
+  }
+}
+
+function isEmailTaken(error: unknown) {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    error.code === "23505" &&
+    "constraint" in error &&
+    error.constraint === "workers_email_key"
+  );
 }
 
 /**
