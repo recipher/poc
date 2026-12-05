@@ -1,6 +1,11 @@
 import { lazy, Suspense, type ComponentType, type SVGProps } from "react";
 
-import { countries, countryName, type Country } from "../lib/countries";
+import {
+  countries,
+  countryName,
+  flagViewBox,
+  type Country,
+} from "../lib/countries";
 
 type FlagComponent = ComponentType<SVGProps<SVGSVGElement>>;
 
@@ -40,7 +45,7 @@ export function Flag({ country, decorative = false, className }: FlagProps) {
     <Suspense
       fallback={
         <svg
-          viewBox="0 5 36 26"
+          viewBox={flagViewBox}
           aria-hidden
           data-slot="flag-placeholder"
           className={className}

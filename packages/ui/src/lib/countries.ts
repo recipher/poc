@@ -262,3 +262,6 @@ const names = new Intl.DisplayNames(["en-GB"], { type: "region" });
 export function countryName(country: Country): string {
   return names.of(country) ?? country;
 }
+
+/** The box each country's flag is drawn in: 36 wide by 26 high. */
+export const flagViewBox = "0 5 36 26";
