@@ -17,6 +17,8 @@ export default $config({
     };
   },
   async run() {
+    // Brings the local databases up under `sst dev`, before the Apps.
+    await import("./infra/database");
     const { home } = await import("./infra/home");
     const { worker } = await import("./infra/worker");
     const { account } = await import("./infra/account");

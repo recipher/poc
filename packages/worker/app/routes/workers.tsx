@@ -3,14 +3,17 @@ import { SearchInput } from "@poc/ui/components/search-input";
 import { NavLink, Outlet, useLocation, useParams } from "react-router";
 
 import { StatusBadge } from "../components/status-badge";
-import { searchWorkers } from "../data/workers";
+import { workerDataContext } from "../data/workers.server";
 import { queryOf, useSearch } from "../lib/search";
 
 import type { Route } from "./+types/workers";
 
-export function loader({ request }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   const query = queryOf(request);
-  return { query, workers: searchWorkers(query) };
+  return {
+    query,
+    workers: await context.get(workerDataContext).searchWorkers(query),
+  };
 }
 
 export function meta() {

@@ -1,28 +1,68 @@
+import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
 
-import { accounts, findAccount, searchAccounts } from "./accounts";
+import { accounts as seeded } from "../../db/seed.ts";
+import type { DB } from "../../db/types.ts";
+import { createAccountData } from "./accounts.server.ts";
 
-describe("accounts", () => {
-  it("have unique ULIDs", () => {
-    const ids = accounts.map((account) => account.id);
-    expect(new Set(ids).size).toBe(ids.length);
-    for (const id of ids) expect(id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+const db = await testDb<DB>();
+
+const author = {
+  id: "auth0|alice",
+  name: "Alice",
+  email: "alice@example.com",
+  roles: ["administrator"],
+};
+const data = createAccountData(db, author);
+
+const names = (accounts: { name: string }[]) =>
+  accounts.map((account) => account.name);
+
+describe("Account's data", () => {
+  it("finds an Account by id, with today's fields and no audit columns", async () => {
+    expect(await data.findAccount("01KH2DJ200SHCYE5YWRWCEN6CD")).toEqual({
+      id: "01KH2DJ200SHCYE5YWRWCEN6CD",
+      name: "Acme Construction",
+      plan: "Enterprise",
+      status: "Active",
+      owner: "Priya Shah",
+      customerSince: "2020-02-11",
+      seats: 120,
+    });
   });
 
-  it("finds an account by id", () => {
-    expect(findAccount(accounts[0].id)).toBe(accounts[0]);
-    expect(findAccount("nope")).toBeUndefined();
-    expect(findAccount(undefined)).toBeUndefined();
+  it("finds nothing for an unknown or missing id", async () => {
+    expect(
+      await data.findAccount("01KH00000000000000000000AA"),
+    ).toBeUndefined();
+    expect(await data.findAccount("nope")).toBeUndefined();
+    expect(await data.findAccount(undefined)).toBeUndefined();
   });
 
-  it("searches names and owners, ignoring case", () => {
-    expect(searchAccounts("ACME").map((account) => account.name)).toEqual([
+  it("lists every Account by name for a blank query", async () => {
+    const everyone = names(seeded).sort();
+
+    expect(names(await data.searchAccounts(""))).toEqual(everyone);
+    expect(names(await data.searchAccounts("  "))).toEqual(everyone);
+  });
+
+  it("searches names and owners for a substring, ignoring case", async () => {
+    expect(names(await data.searchAccounts("ACME"))).toEqual([
       "Acme Construction",
     ]);
-    expect(searchAccounts("tanaka").map((account) => account.name)).toEqual([
+    expect(names(await data.searchAccounts("tanaka"))).toEqual([
       "Evergreen Maintenance",
     ]);
-    expect(searchAccounts("  ")).toEqual(accounts);
-    expect(searchAccounts("zzz")).toEqual([]);
+    // "Maintenance" and "Granite", and Daniel Moreau, owner of Harbour.
+    expect(names(await data.searchAccounts("AN"))).toEqual([
+      "Evergreen Maintenance",
+      "Granite & Co",
+      "Harbour Property Group",
+    ]);
+  });
+
+  it("lists nothing when nothing matches", async () => {
+    expect(await data.searchAccounts("zzz")).toEqual([]);
+    expect(await data.searchAccounts("%")).toEqual([]);
   });
 });

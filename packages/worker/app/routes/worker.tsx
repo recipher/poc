@@ -2,13 +2,13 @@ import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { data, Link, useLocation } from "react-router";
 
 import { StatusBadge } from "../components/status-badge";
-import { findWorker } from "../data/workers";
+import { workerDataContext } from "../data/workers.server";
 import { formatDate } from "../lib/format";
 
 import type { Route } from "./+types/worker";
 
-export function loader({ params }: Route.LoaderArgs) {
-  const worker = findWorker(params.id);
+export async function loader({ params, context }: Route.LoaderArgs) {
+  const worker = await context.get(workerDataContext).findWorker(params.id);
   if (!worker) throw data(null, { status: 404 });
   return { worker };
 }
