@@ -18,6 +18,7 @@ vi.mock("sst", () => ({
     Worker: { url: "https://poc-worker.example" },
     Account: { url: "https://poc-account.example" },
     Access: { url: "https://poc-access.example" },
+    Service: { url: "https://poc-service.example" },
   },
 }));
 
@@ -86,6 +87,10 @@ describe("app frame loader", () => {
     );
   });
 
+  it("frames Service at its own URL for an Administrator", () => {
+    expect(load("/service").src).toBe("https://poc-service.example/");
+  });
+
   it("ignores the marker on a top-level load", () => {
     expect(load("/worker?_shell=bridge", "document").bridged).toBe(false);
   });
@@ -96,13 +101,15 @@ describe("app frame loader", () => {
     );
   });
 
-  // As if Access didn't exist, with no frame. A Bridged Shell asks the same
-  // loader, so Access's Own URLs answer the same.
+  // As if Access and Service didn't exist, with no frame. A Bridged Shell asks
+  // the same loader, so their Own URLs answer the same.
   it("responds 404 for an app the User has no role for", () => {
     for (const path of [
       "/access",
       "/access/users/42",
       "/access?_shell=bridge",
+      "/service",
+      "/service/anything",
     ]) {
       expect(() => load(path, "iframe", []), path).toThrow(
         expect.objectContaining({ init: { status: 404 } }),

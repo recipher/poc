@@ -1,6 +1,7 @@
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarHeader,
   SidebarMenu,
@@ -107,7 +108,7 @@ function AppNavItem({
 /**
  * The Apps' navigation: `current` is the App being shown, if any, and `links`
  * says where each App's entry goes. It leaves out each App whose role isn't
- * among the User's `roles`.
+ * among the User's `roles`, and pins the footer Apps to the bottom.
  */
 export function AppSidebar({
   current,
@@ -118,6 +119,18 @@ export function AppSidebar({
   links: AppLinks;
   roles: readonly string[];
 }) {
+  const visible = apps.filter((app) => canSee(app, roles));
+  const renderItems = (list: readonly App[]) =>
+    list.map((app) => (
+      <AppNavItem
+        key={app.slug}
+        app={app}
+        link={links[app.slug]}
+        current={app.slug === current}
+      />
+    ));
+  const footer = visible.filter(inFooter);
+
   return (
     <Sidebar collapsible="icon">
       {/*
@@ -128,24 +141,29 @@ export function AppSidebar({
       <SidebarHeader className="h-12 items-start justify-center border-b border-sidebar-border px-3">
         <MenuButton />
       </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup>
-          <nav aria-label="Apps">
+      {/*
+        One navigation for both the main list and the footer, filling the
+        rest of the sidebar so the footer sits at its bottom.
+      */}
+      <nav aria-label="Apps" className="flex min-h-0 flex-1 flex-col">
+        <SidebarContent>
+          <SidebarGroup>
             <SidebarMenu>
-              {apps
-                .filter((app) => canSee(app, roles))
-                .map((app) => (
-                  <AppNavItem
-                    key={app.slug}
-                    app={app}
-                    link={links[app.slug]}
-                    current={app.slug === current}
-                  />
-                ))}
+              {renderItems(visible.filter((app) => !inFooter(app)))}
             </SidebarMenu>
-          </nav>
-        </SidebarGroup>
-      </SidebarContent>
+          </SidebarGroup>
+        </SidebarContent>
+        {footer.length > 0 && (
+          <SidebarFooter>
+            <SidebarMenu>{renderItems(footer)}</SidebarMenu>
+          </SidebarFooter>
+        )}
+      </nav>
     </Sidebar>
   );
+}
+
+/** Whether an App is pinned to the bottom of the sidebar. */
+function inFooter(app: App): boolean {
+  return "placement" in app && app.placement === "footer";
 }

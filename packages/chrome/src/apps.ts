@@ -1,4 +1,5 @@
 import {
+  Cog6ToothIcon,
   HomeIcon,
   IdentificationIcon,
   ShieldCheckIcon,
@@ -9,7 +10,8 @@ import {
  * The Apps, in sidebar order. The Shell serves each at `/<slug>`.
  * Icons are Heroicons' 20px solid set, drawn for the size the sidebar shows them at.
  * An App with a `role` is only for Users with that Auth0 role (ADR 0004):
- * the others don't see it at all.
+ * the others don't see it at all. An App with `placement: "footer"` is pinned
+ * to the bottom of the sidebar, apart from the main list.
  */
 export const apps = [
   { slug: "home", label: "Home", icon: HomeIcon },
@@ -20,6 +22,13 @@ export const apps = [
     label: "Access",
     icon: ShieldCheckIcon,
     role: "administrator",
+  },
+  {
+    slug: "service",
+    label: "Service",
+    icon: Cog6ToothIcon,
+    role: "administrator",
+    placement: "footer",
   },
 ] as const;
 
@@ -36,4 +45,12 @@ export function findApp(slug: string | undefined): App | undefined {
  */
 export function canSee(app: App, roles: readonly string[]): boolean {
   return !("role" in app) || roles.includes(app.role);
+}
+
+/**
+ * Whether a User with `roles` may use the App at `slug`: the check an App
+ * makes of its own pages, the same one the Shell makes to show it.
+ */
+export function canUse(slug: AppSlug, roles: readonly string[]): boolean {
+  return canSee(findApp(slug)!, roles);
 }

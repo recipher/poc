@@ -4,7 +4,7 @@ SST v4 monorepo on AWS (`eu-west-2`): the Shell and the Apps it frames, plus sha
 
 - **Vocabulary**: use the terms in `GLOSSARY.md`.
 - **Changing how the Shell and Apps fit together** (framing, sign-in, sign-out, Isolation, roles, the theme): read the ADRs in `docs/adr/` first.
-- **Working in a package**: read its `README.md` first (`auth`, `frame`, `chrome`, `access`, `e2e`).
+- **Working in a package**: read its `README.md` first (`auth`, `frame`, `chrome`, `access`, `service`, `e2e`).
 - **Running locally, Isolation, or setting up a stage or Auth0 tenant**: `docs/development.md`.
 
 ## Checks

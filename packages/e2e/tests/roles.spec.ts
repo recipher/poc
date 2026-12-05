@@ -4,8 +4,8 @@ import { isolatedWorkerUrl, urls } from "../playwright.config";
 import { appIn, apps, bridged } from "./frames";
 import { expect, signInAtStub, test } from "./test";
 
-// Only Administrators see Access (ADR 0004): the stub makes alice one, and
-// not bob.
+// Only Administrators see Access and Service (ADR 0004): the stub makes alice
+// one, and not bob.
 
 test.describe("an Administrator", () => {
   test("sees Access in the Shell's navigation", async ({ page }) => {
@@ -14,6 +14,46 @@ test.describe("an Administrator", () => {
     await expect(
       apps(page).getByRole("link", { name: "Access" }),
     ).toHaveAttribute("href", "/access");
+  });
+
+  test("sees Service in the Shell's navigation, and opens it", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/home`);
+    const service = apps(page).getByRole("link", { name: "Service" });
+    await expect(service).toHaveAttribute("href", "/service");
+
+    await service.click();
+
+    await expect(page).toHaveURL(`${urls.shell}/service`);
+    await expect(
+      appIn(page).getByRole("heading", { name: "Service" }),
+    ).toBeVisible();
+    await expect(page).toHaveTitle("Service");
+  });
+
+  test("sees Service pinned to the bottom of the Shell's sidebar", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/home`);
+    const nav = apps(page);
+    const footer = nav.locator('[data-sidebar="footer"]');
+    const service = footer.getByRole("link", { name: "Service" });
+    await expect(service).toBeVisible();
+
+    // Below the main list, at the bottom of the window.
+    const serviceBox = await service.boundingBox();
+    const accessBox = await nav
+      .getByRole("link", { name: "Access" })
+      .boundingBox();
+    const viewport = page.viewportSize();
+    if (!serviceBox || !accessBox || !viewport) {
+      throw new Error("not laid out");
+    }
+    expect(serviceBox.y).toBeGreaterThan(accessBox.y + accessBox.height);
+    expect(viewport.height - (serviceBox.y + serviceBox.height)).toBeLessThan(
+      24,
+    );
   });
 
   test("sees Access, inert, in an Isolated App's navigation", async ({
@@ -38,6 +78,14 @@ test.describe("a User who isn't an Administrator", () => {
     await expect(nav.getByRole("link", { name: "Access" })).toHaveCount(0);
   });
 
+  test("doesn't see Service in the Shell's navigation", async ({ page }) => {
+    await page.goto(`${urls.shell}/home`);
+
+    const nav = apps(page);
+    await expect(nav.getByRole("link", { name: "Account" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Service" })).toHaveCount(0);
+  });
+
   test("doesn't see Access in an Isolated App's navigation", async ({
     page,
   }) => {
@@ -48,7 +96,12 @@ test.describe("a User who isn't an Administrator", () => {
     await expect(nav.getByRole("link", { name: "Access" })).toHaveCount(0);
   });
 
-  for (const path of ["/access", "/access/anything"]) {
+  for (const path of [
+    "/access",
+    "/access/anything",
+    "/service",
+    "/service/anything",
+  ]) {
     test(`gets not found at the Shell URL ${path}, with no frame`, async ({
       page,
     }) => {
@@ -78,11 +131,11 @@ test.describe("a User who isn't an Administrator", () => {
 });
 
 /**
- * Makes the Shell's Session and Access's disagree: the Shell signs in as
- * alice, an Administrator, and then the stub's session becomes bob's, so
- * Access, which hasn't signed in yet, signs in as bob.
+ * Makes the Shell's Session and an App's disagree: the Shell signs in as
+ * alice, an Administrator, and then the stub's session becomes bob's, so the
+ * App (Access or Service), which hasn't signed in yet, signs in as bob.
  */
-async function shellAsAliceAccessAsBob(page: Page, context: BrowserContext) {
+async function shellAsAliceAppAsBob(page: Page, context: BrowserContext) {
   await page.goto(`${urls.shell}/home`);
   await expect(
     appIn(page).getByRole("heading", { name: "Home" }),
@@ -95,7 +148,7 @@ test.describe("a User who isn't an Administrator, reaching Access anyway", () =>
     page,
     context,
   }) => {
-    await shellAsAliceAccessAsBob(page, context);
+    await shellAsAliceAppAsBob(page, context);
 
     await page.goto(`${urls.shell}/access?q=a#top`);
 
@@ -108,14 +161,93 @@ test.describe("a User who isn't an Administrator, reaching Access anyway", () =>
     await expect(page).toHaveURL(`${urls.shell}/access?q=a#top`);
   });
 
+  test("sees Not permitted, not a 404, at a path Access has no page for", async ({
+    page,
+    context,
+  }) => {
+    await shellAsAliceAppAsBob(page, context);
+
+    await page.goto(`${urls.shell}/access/nope`);
+
+    const app = appIn(page);
+    await expect(
+      app.getByRole("heading", { name: "Not permitted" }),
+    ).toBeVisible();
+    await expect(app.getByRole("heading", { name: "404" })).toHaveCount(0);
+    await expect(page).toHaveTitle("Not permitted");
+    await expect(page).toHaveURL(`${urls.shell}/access/nope`);
+  });
+
   test("still follows the Shell's theme", async ({ page, context }) => {
-    await shellAsAliceAccessAsBob(page, context);
+    await shellAsAliceAppAsBob(page, context);
     await page.goto(`${urls.shell}/access`);
     const app = appIn(page);
     await expect(
       app.getByRole("heading", { name: "Not permitted" }),
     ).toBeVisible();
     // Access has hydrated once it has reported its Location.
+    await expect(page).toHaveTitle("Not permitted");
+
+    const header = page.locator("header");
+    await expect(async () => {
+      await header
+        .getByRole("button", { name: "Switch to dark theme" })
+        .click({ timeout: 1000 });
+      await expect(
+        header.getByRole("button", { name: "Switch to light theme" }),
+      ).toBeVisible({ timeout: 1000 });
+    }).toPass();
+
+    await expect(app.locator("html")).toHaveClass(/\bdark\b/);
+  });
+});
+
+test.describe("a User who isn't an Administrator, reaching Service anyway", () => {
+  test("sees Not permitted, and Service still reports its Location", async ({
+    page,
+    context,
+  }) => {
+    await shellAsAliceAppAsBob(page, context);
+
+    await page.goto(`${urls.shell}/service?q=a#top`);
+
+    const app = appIn(page);
+    await expect(
+      app.getByRole("heading", { name: "Not permitted" }),
+    ).toBeVisible();
+    await expect(
+      app.getByText("Only Administrators can use Service."),
+    ).toBeVisible();
+    await expect(app.getByTestId("user")).toHaveText("Bob Okafor");
+    await expect(page).toHaveTitle("Not permitted");
+    await expect(page).toHaveURL(`${urls.shell}/service?q=a#top`);
+  });
+
+  test("sees Not permitted, not a 404, at a path Service has no page for", async ({
+    page,
+    context,
+  }) => {
+    await shellAsAliceAppAsBob(page, context);
+
+    await page.goto(`${urls.shell}/service/nope`);
+
+    const app = appIn(page);
+    await expect(
+      app.getByRole("heading", { name: "Not permitted" }),
+    ).toBeVisible();
+    await expect(app.getByRole("heading", { name: "404" })).toHaveCount(0);
+    await expect(page).toHaveTitle("Not permitted");
+    await expect(page).toHaveURL(`${urls.shell}/service/nope`);
+  });
+
+  test("still follows the Shell's theme", async ({ page, context }) => {
+    await shellAsAliceAppAsBob(page, context);
+    await page.goto(`${urls.shell}/service`);
+    const app = appIn(page);
+    await expect(
+      app.getByRole("heading", { name: "Not permitted" }),
+    ).toBeVisible();
+    // Service has hydrated once it has reported its Location.
     await expect(page).toHaveTitle("Not permitted");
 
     const header = page.locator("header");

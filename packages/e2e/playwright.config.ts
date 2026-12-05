@@ -6,6 +6,9 @@ import {
   isolatedAccessPort,
   isolatedAccessReadyUrl,
   isolatedAccessUrl,
+  isolatedServicePort,
+  isolatedServiceReadyUrl,
+  isolatedServiceUrl,
   isolatedWorkerPort,
   isolatedWorkerReadyUrl,
   isolatedWorkerUrl,
@@ -18,7 +21,7 @@ import {
   urls,
 } from "./stub/config.ts";
 
-export { isolatedAccessUrl, isolatedWorkerUrl, urls };
+export { isolatedAccessUrl, isolatedServiceUrl, isolatedWorkerUrl, urls };
 
 /** Stands in for an `sst.Linkable`'s link: `Resource.<Name>` reads this. */
 function link(properties: object) {
@@ -67,7 +70,7 @@ const managementLinks = {
 };
 
 /** The React Router Apps. Access is a Next.js App, with its own command. */
-const apps = ["home", "worker", "account"] as const;
+const apps = ["home", "worker", "account", "service"] as const;
 
 /** Starts a package's dev server on its port for the suite. */
 function server(
@@ -93,11 +96,10 @@ function server(
 }
 
 /**
- * Starts the five dev servers on the suite's own ports, wired as `sst dev`
- * would wire them, a sixth and a seventh for the Worker and Access in
+ * Starts the six dev servers on the suite's own ports, wired as `sst dev`
+ * would wire them, three more for the Worker, Access and Service in
  * Isolation, and the stub sign-in provider standing in for Auth0, with no
- * AWS involved. `npm run e2e` makes
- * the stub's certificate first.
+ * AWS involved. `npm run e2e` makes the stub's certificate first.
  */
 export default defineConfig({
   testDir: "tests",
@@ -139,6 +141,7 @@ export default defineConfig({
       SST_RESOURCE_Worker: resource(urls.worker),
       SST_RESOURCE_Account: resource(urls.account),
       SST_RESOURCE_Access: resource(urls.access),
+      SST_RESOURCE_Service: resource(urls.service),
       ...authLinks("shell"),
     }),
     ...apps.map((app) =>
@@ -182,6 +185,17 @@ export default defineConfig({
         ...managementLinks,
       },
       { port: isolatedAccessPort, url: isolatedAccessReadyUrl },
+    ),
+    // As Service's `dev:isolated` runs it, likewise.
+    server(
+      "service",
+      {
+        POC_ISOLATED: "1",
+        SHELL_URL: urls.shell,
+        APP_URL: isolatedServiceUrl,
+        ...authLinks("service"),
+      },
+      { port: isolatedServicePort, url: isolatedServiceReadyUrl },
     ),
   ],
 });

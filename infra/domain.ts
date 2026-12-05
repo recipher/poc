@@ -15,8 +15,9 @@ export function qaZone() {
   }).zoneId);
 }
 
-/** The packages: the Shell and the four Apps. */
-export type Package = "shell" | "home" | "worker" | "account" | "access";
+/** The packages: the Shell and the Apps. */
+export type Package =
+  "shell" | "home" | "worker" | "account" | "access" | "service";
 
 /**
  * Each package's hostname label, and its fixed dev port, which matches the
@@ -28,6 +29,7 @@ const packages: Record<Package, { label: string; port: number }> = {
   worker: { label: "worker", port: 5175 },
   account: { label: "account", port: 5176 },
   access: { label: "access", port: 5177 },
+  service: { label: "service", port: 5178 },
 };
 
 /**

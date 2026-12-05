@@ -9,7 +9,7 @@ The frame around every **App**: it owns the navigation and the address the user 
 _Avoid_: Core, platform, host, container
 
 **App**:
-A separately deployed part of the product (Home, Worker, Account, Access) that the **Shell** shows. The **Shell** is not an **App**.
+A separately deployed part of the product (Home, Worker, Account, Access, Service) that the **Shell** shows. The **Shell** is not an **App**.
 _Avoid_: Sub-app, framed app, micro-frontend
 
 **Location**:
@@ -48,7 +48,7 @@ A person who signs in once and is then known to the **Shell** and every **App**.
 _Avoid_: Account (an **App**'s business record, not a person's sign-in), login
 
 **Administrator**:
-A **User** allowed to manage other **Users** in Access.
+A **User** allowed to use the **Apps** only for Administrators: Access, where they manage other **Users**, and Service, where they keep the platform and its **Apps** running. Other **Users** don't see those **Apps** at all.
 _Avoid_: admin, Access (that's the **App**), superuser, staff
 
 **Session**:
