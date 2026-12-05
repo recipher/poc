@@ -1,11 +1,10 @@
 import { migratorHandler } from "@poc/db/migrator";
-import { drainOutbox, eventBridgePublisher } from "@poc/events/server";
+import { drainOutbox } from "@poc/events/server";
 import { Resource } from "sst";
 
+import { accountPublisher } from "../app/lib/publisher.server.ts";
 import { migrations } from "./migrations/index.ts";
 import { seed } from "./seed.ts";
-
-const publisher = eventBridgePublisher(() => Resource.Bus.name);
 
 /**
  * `AccountMigrator`, invoked on every deploy (ADR 0012). Publishes what the
@@ -19,5 +18,5 @@ export const handler = migratorHandler({
     cluster: Resource.AccountCluster,
     database: Resource.AccountDatabase,
   }),
-  publish: (db) => drainOutbox(db, publisher),
+  publish: (db) => drainOutbox(db, accountPublisher),
 });

@@ -48,7 +48,7 @@ A no-op write (an edit that changes nothing, Archiving something already Archive
 
 ### The sweep
 
-Each publishing App has an `<App>OutboxSweep`, a `CronV2` declared with `declareOutboxSweep` in `infra/database.ts`, in the stage's VPC and linked to the App's database and the Bus, with a 30 s timeout. Its handler, `packages/<app>/db/sweep.ts`, is `sweepHandler` wired to `Resource.<App>Database` and the EventBridge publisher. It drains the outbox as `<app>_app`, and throws when the drain does, so a failed run shows.
+Each publishing App has an `<App>OutboxSweep`, a `CronV2` declared with `declareOutboxSweep` in `infra/database.ts`, in the stage's VPC and linked to the App's database and the Bus, with a 30 s timeout. Its handler, `packages/<app>/db/sweep.ts`, is `sweepHandler` wired to `Resource.<App>Database` and the App's one publisher, from `app/lib/publisher.server.ts`. It drains the outbox as `<app>_app`, and throws when the drain does, so a failed run shows.
 
 Its schedule follows the clusters' `minCapacity`, beside which the rule is written: `rate(1 day)` at `"0 ACU"`, since sweeping every minute would keep a pausable cluster awake, otherwise `rate(1 minute)`. So raising production's `minCapacity` at go-live is the only edit.
 
@@ -71,7 +71,7 @@ Each receiving App has one subscriber, `<App>Subscriber`, declared with `declare
 
 ## Publishers
 
-- **`eventBridgePublisher(() => Resource.Bus.name)`**, built once per server (each App's is `app/lib/publisher.server.ts`, passed in by the root middleware). It puts each Event as one entry, `Detail` the JSON `detail`. PutEvents answers 200 even when entries fail, so it checks each entry's result and throws a `PublishError` naming the refused ones. It reads the Bus's name when it publishes, so a server without the `Bus` link still serves and its Events wait in the outbox. It makes at most 2 attempts, each with 300 ms to connect and 600 ms to answer, so both fit in a write's 2 s drain, and cancels the request when the `signal` aborts. Region, credentials and endpoint come from the environment, and `AWS_ENDPOINT_URL_EVENTBRIDGE` points it elsewhere, as its test does at a fake `PutEvents` endpoint.
+- **`eventBridgePublisher(() => Resource.Bus.name)`**, built once per App, in `app/lib/publisher.server.ts`: the root middleware passes it to the data factory, and the sweep and migrator import it. It puts each Event as one entry, `Detail` the JSON `detail`. PutEvents answers 200 even when entries fail, so it checks each entry's result and throws a `PublishError` naming the refused ones. It reads the Bus's name when it publishes, so a server without the `Bus` link still serves and its Events wait in the outbox. It makes at most 2 attempts, each with 300 ms to connect and 600 ms to answer, so both fit in a write's 2 s drain, and cancels the request when the `signal` aborts. Region, credentials and endpoint come from the environment, and `AWS_ENDPOINT_URL_EVENTBRIDGE` points it elsewhere, as its test does at a fake `PutEvents` endpoint.
 - **`memoryPublisher()`** keeps what it's given in `published` (and each call's Events in `batches`). `refuses: (event) => boolean` refuses some, as EventBridge refuses single entries; `throws: error` fails every call. `npm test` needs no AWS.
 
 ## Infra
