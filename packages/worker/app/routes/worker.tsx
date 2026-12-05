@@ -1,12 +1,15 @@
-import { PencilIcon } from "@heroicons/react/16/solid";
+import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
+import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
-import { data, Link, useLocation } from "react-router";
+import { data, Form, Link, useLocation } from "react-router";
 
+import { ArchiveWorker } from "../components/archive-worker";
 import { StatusBadge } from "../components/status-badge";
 import { workerDataContext } from "../data/workers.server";
 import { formatDate } from "../lib/format";
+import { toWorker } from "../lib/worker-form.server";
 
 import type { Route } from "./+types/worker";
 
@@ -14,6 +17,21 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const worker = await context.get(workerDataContext).findWorker(params.id);
   if (!worker) throw data(null, { status: 404 });
   return { worker };
+}
+
+/** Archives or restores the Worker, as the form's `intent` says. */
+export async function action({ request, params, context }: Route.ActionArgs) {
+  const intent = (await request.formData()).get("intent");
+  const workers = context.get(workerDataContext);
+  const written =
+    intent === "archive"
+      ? await workers.archiveWorker(params.id)
+      : intent === "restore"
+        ? await workers.restoreWorker(params.id)
+        : undefined;
+  if (!written) throw data(null, { status: 400 });
+  if (!written.ok) throw data(null, { status: 404 });
+  return toWorker(request, params.id);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -35,15 +53,37 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
       </Link>
       <header className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h2 className="text-xl font-semibold">{worker.name}</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-xl font-semibold">{worker.name}</h2>
+            {worker.archived && <ArchivedBadge />}
+          </div>
           <p className="text-sm text-muted-foreground">{worker.role}</p>
         </div>
-        <Button variant="outline" size="sm" asChild>
-          <Link to={{ pathname: `/workers/${worker.id}/edit`, search }}>
-            <PencilIcon aria-hidden className="size-4" />
-            Edit
-          </Link>
-        </Button>
+        {worker.archived ? (
+          // Restoring is quick to undo, so it doesn't ask.
+          <Form method="post">
+            <Button
+              type="submit"
+              name="intent"
+              value="restore"
+              variant="outline"
+              size="sm"
+            >
+              <ArrowUturnLeftIcon aria-hidden className="size-4" />
+              Restore
+            </Button>
+          </Form>
+        ) : (
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <Link to={{ pathname: `/workers/${worker.id}/edit`, search }}>
+                <PencilIcon aria-hidden className="size-4" />
+                Edit
+              </Link>
+            </Button>
+            <ArchiveWorker name={worker.name} />
+          </div>
+        )}
       </header>
       <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
         <dt className="text-muted-foreground">Status</dt>

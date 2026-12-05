@@ -28,6 +28,7 @@ describe("Worker's data", () => {
       country: "NL",
       email: "sanne.visser@example.com",
       startDate: "2021-03-15",
+      archived: false,
     });
   });
 

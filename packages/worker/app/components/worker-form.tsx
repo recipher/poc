@@ -14,9 +14,11 @@ import type { ReactNode } from "react";
 import { Form, Link, useNavigation, type To } from "react-router";
 
 import { workerStatuses } from "../../db/values.ts";
+import type { WorkerInput } from "../data/worker-input.server";
 import type { Worker } from "../data/workers.server";
 
-type Field = Exclude<keyof Worker, "id">;
+/** A field the form submits: every one but the id and Archived. */
+type Field = keyof WorkerInput;
 
 /** What the action returns for a form that didn't validate. */
 export type WorkerFormErrors = {
