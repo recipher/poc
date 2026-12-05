@@ -178,6 +178,25 @@ describe("AppLayout", () => {
     expect(appsNav()).toContainElement(footer);
   });
 
+  it("shows a footer app as just its icon while the sidebar is collapsed, as it does the main list's", () => {
+    const { sidebar } = renderLayout({ sidebarOpen: false });
+    if (!sidebar) throw new Error("sidebar not rendered");
+    // Collapsed to icons. jsdom doesn't lay out, so the label being clipped by
+    // the icon-sized entry is checked as the footer entry collapsing exactly
+    // as a main-list entry does.
+    expect(sidebar).toHaveAttribute("data-collapsible", "icon");
+
+    const service = within(footerOf(sidebar)).getByRole("link", {
+      name: "Service",
+    });
+    const home = within(mainListOf(sidebar)).getByRole("link", {
+      name: "Home",
+    });
+    expect(service.querySelector("svg")).toBeInTheDocument();
+    expect(service).toHaveAttribute("data-sidebar", "menu-button");
+    expect(service.className).toBe(home.className);
+  });
+
   it("leaves out a footer app whose role the User doesn't have", () => {
     const { sidebar } = renderLayout({ roles: [] });
     if (!sidebar) throw new Error("sidebar not rendered");
