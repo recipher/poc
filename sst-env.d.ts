@@ -98,6 +98,7 @@ declare module "sst" {
       "host": string
       "password": string
       "port": number
+      "ssl": boolean
       "type": "sst.sst.Linkable"
       "user": string
     }
