@@ -21,9 +21,11 @@
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
+    "@poc/account": "*",
     "@poc/auth": "*",
     "@poc/chrome": "*",
     "@poc/db": "*",
+    "@poc/events": "*",
     "@poc/frame": "*",
     "@poc/ui": "*",
     "@react-router/node": "^8.5.3",
