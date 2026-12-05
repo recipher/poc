@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { testDb } from "@poc/db/testing";
-import { createRoutesStub, RouterContextProvider } from "react-router";
+import { createRoutesStub, Outlet, RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -26,11 +26,19 @@ function requestContext() {
   return context;
 }
 
-async function renderHome() {
+/** Home under a root whose loader gives `shellOrigin`, as the App's does. */
+async function renderHome({ isolated = false } = {}) {
+  const shellOrigin = isolated ? undefined : "https://shell.example";
   const Stub = createRoutesStub(
-    [{ path: "/", Component: Home, loader }] as Parameters<
-      typeof createRoutesStub
-    >[0],
+    [
+      {
+        id: "root",
+        path: "/",
+        loader: () => ({ shellOrigin }),
+        Component: Outlet,
+        children: [{ index: true, Component: Home, loader }],
+      },
+    ] as Parameters<typeof createRoutesStub>[0],
     requestContext(),
   );
   render(<Stub />);
@@ -46,6 +54,35 @@ describe("Home", () => {
     expect(within(figures).getByText("42")).toBeInTheDocument();
     expect(within(figures).getByText("Revenue")).toBeInTheDocument();
     expect(within(figures).getByText("£48,250")).toBeInTheDocument();
+  });
+
+  it("links the whole Active workers and Open accounts cards to their Apps' lists, through the Shell", async () => {
+    await renderHome();
+
+    const figures = screen.getByRole("region", { name: "Key figures" });
+    const workers = within(figures).getByRole("link", {
+      name: /Active workers/,
+    });
+    expect(workers).toHaveAttribute("href", "https://shell.example/worker");
+    expect(workers).toHaveTextContent("42");
+    const accounts = within(figures).getByRole("link", {
+      name: /Open accounts/,
+    });
+    expect(accounts).toHaveAttribute("href", "https://shell.example/account");
+    expect(accounts).toHaveTextContent("128");
+    expect(within(figures).getAllByRole("link")).toHaveLength(2);
+  });
+
+  it("shows the cards' links disabled without a Shell, as in Isolation", async () => {
+    await renderHome({ isolated: true });
+
+    const figures = screen.getByRole("region", { name: "Key figures" });
+    const links = within(figures).getAllByRole("link");
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link).not.toHaveAttribute("href");
+      expect(link).toHaveAttribute("aria-disabled", "true");
+    }
   });
 
   it("shows recent activity newest first, with fixed times", async () => {

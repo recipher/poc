@@ -1,5 +1,6 @@
 import {
   locationType,
+  navigateType,
   signInRequiredType,
   signInUrlPrefix,
   signOutRequiredType,
@@ -24,6 +25,7 @@ interface BridgeArgs extends BridgeOptions {
   signInRequiredType: string;
   signInUrlPrefix: string;
   signOutRequiredType: string;
+  navigateType: string;
 }
 
 // Coverage can't see `bridge` run: its tests run it as the browser does,
@@ -114,6 +116,27 @@ function bridge(args: BridgeArgs) {
       }
     }
 
+    // The app followed a link to another App, passed up by the bridged
+    // shell: leave for the target's Shell URL, so the Bridge doesn't keep
+    // showing this App. Only on the Shell's origin, whatever the request.
+    if (
+      message.type === args.navigateType &&
+      typeof message.slug === "string" &&
+      typeof message.path === "string" &&
+      typeof message.search === "string" &&
+      typeof message.hash === "string"
+    ) {
+      const path = message.path === "/" ? "" : message.path;
+      const target = new URL(
+        "/" + message.slug + path + message.search + message.hash,
+        args.shellOrigin,
+      );
+      if (target.origin === args.shellOrigin) {
+        window.location.assign(target.href);
+      }
+      return;
+    }
+
     // An app's callback found its Session signed out, passed up by the
     // bridged shell, or the bridged shell's own callback did: finish the
     // sign-out at Auth0 (ADR 0005).
@@ -134,6 +157,7 @@ function bridgeCall(options: BridgeOptions) {
     signInRequiredType,
     signInUrlPrefix,
     signOutRequiredType,
+    navigateType,
   };
   // Escapes `<` so nothing in the arguments can close the script element.
   const json = JSON.stringify(args).replace(/</g, "\\u003c");

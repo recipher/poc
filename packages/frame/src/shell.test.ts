@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { isBridged, withoutShellParam, withShellParam } from "./shell";
+import {
+  isBridged,
+  shellHref,
+  shellPath,
+  withoutShellParam,
+  withShellParam,
+} from "./shell";
 
 function request(url: string, dest?: string) {
   return new Request(url, {
@@ -44,5 +50,41 @@ describe("withShellParam", () => {
     expect(withShellParam("?x=1")).toBe("?x=1&_shell=bridge");
     expect(withShellParam("?_shell=bridge")).toBe("?_shell=bridge");
     expect(withShellParam("")).toBe("?_shell=bridge");
+  });
+});
+
+describe("shellPath", () => {
+  it("puts the app's location under its slug", () => {
+    expect(
+      shellPath("worker", { path: "/jobs/42", search: "?x=1", hash: "#notes" }),
+    ).toBe("/worker/jobs/42?x=1#notes");
+  });
+
+  it("maps the app's root to the bare slug", () => {
+    expect(shellPath("worker", { path: "/", search: "", hash: "" })).toBe(
+      "/worker",
+    );
+  });
+});
+
+describe("shellHref", () => {
+  it("is the Shell URL for a Location in an App, on the Shell's origin", () => {
+    expect(
+      shellHref("https://shell.example", "account", {
+        path: "/accounts/7",
+        search: "?tab=notes",
+        hash: "#top",
+      }),
+    ).toBe("https://shell.example/account/accounts/7?tab=notes#top");
+  });
+
+  it("is the bare slug for the App's root", () => {
+    expect(
+      shellHref("https://shell.example", "worker", {
+        path: "/",
+        search: "",
+        hash: "",
+      }),
+    ).toBe("https://shell.example/worker");
   });
 });
