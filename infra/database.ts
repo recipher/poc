@@ -2,13 +2,14 @@
 // App declares its own database from its own infra module, through
 // `declareAppDatabase`: under `sst dev` only its `<App>Database` link to the
 // one local Docker container from `@poc/db`; on deployed stages its own Aurora
-// Serverless v2 cluster in the stage's VPC (ADR 0011), migrated on every
+// Serverless v2 cluster in the stage's private network (ADR 0011), migrated on every
 // deploy (ADR 0012). This module also starts the local container, and holds
 // the settings the three share.
 
 import { appRole } from "@poc/db/local/constants";
 
 import { type DatabaseApp, localDatabase } from "./local-database";
+import type { Network } from "./vpc";
 
 /**
  * Under `sst dev`: brings the local container up, provisions each App's
@@ -55,7 +56,7 @@ const migratorEnvironment = {
 
 /**
  * An App's database, for the App's own infra module to declare. Under `sst
- * dev` (no `vpc`), only `<App>Database`, to the local container. On a
+ * dev` (no `network`), only `<App>Database`, to the local container. On a
  * deployed stage, `<App>Cluster`, `<App>Database` as `<app>_app`, and
  * `<App>Migrator`, run on every deploy by `<App>Migration`.
  *
@@ -64,17 +65,20 @@ const migratorEnvironment = {
  * `<APP>_DATABASE_MIGRATION`, so the server waits for the migrator and
  * updates only when the schema changes.
  */
-export function declareAppDatabase(app: DatabaseApp, vpc?: sst.aws.Vpc) {
+export function declareAppDatabase(app: DatabaseApp, network?: Network) {
   const name = `${app[0].toUpperCase()}${app.slice(1)}`;
 
-  if (!vpc) {
+  if (!network) {
     const database = new sst.Linkable(`${name}Database`, {
       properties: localDatabase(app),
     });
     return { database, migration: undefined };
   }
 
-  const cluster = new sst.aws.Aurora(`${name}Cluster`, clusterArgs(app, vpc));
+  const cluster = new sst.aws.Aurora(
+    `${name}Cluster`,
+    clusterArgs(app, network),
+  );
 
   // To rotate `<app>_app`'s password, bump `rotation` and deploy: the
   // migrator sets the new one before the server gets it.
@@ -97,7 +101,7 @@ export function declareAppDatabase(app: DatabaseApp, vpc?: sst.aws.Vpc) {
 
   const migrator = new sst.aws.Function(`${name}Migrator`, {
     handler: `packages/${app}/db/migrator.handler`,
-    vpc,
+    vpc: network,
     timeout: "5 minutes",
     // The master user (the cluster), and the password `<app>_app` gets.
     link: [cluster, database],
@@ -117,14 +121,18 @@ export function declareAppDatabase(app: DatabaseApp, vpc?: sst.aws.Vpc) {
 
 /**
  * An App's `<App>Cluster` settings: Postgres 17 with the App's database, in
- * the stage's VPC, pausing when idle, with production's protections.
+ * the stage's private subnets, pausing when idle, with production's
+ * protections.
  */
-function clusterArgs(app: DatabaseApp, vpc: sst.aws.Vpc): sst.aws.AuroraArgs {
+function clusterArgs(app: DatabaseApp, network: Network): sst.aws.AuroraArgs {
   return {
     engine: "postgres",
     version: "17",
     database: app,
-    vpc,
+    vpc: {
+      subnets: network.privateSubnets,
+      securityGroups: network.securityGroups,
+    },
     scaling: { min: minCapacity, max: "2 ACU", pauseAfter: "30 minutes" },
     transform: {
       clusterParameterGroup: (args) => {

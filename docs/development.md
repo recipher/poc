@@ -66,18 +66,19 @@ Never edit a migration once it's merged: add another. Migrations run on every de
 
 ### Deployed stages
 
-Each App with a database gets its own Aurora Serverless v2 cluster, `<App>Cluster`, in the stage's VPC ([ADR 0011](adr/0011-aurora-serverless-over-pg-in-a-vpc-with-docker-locally.md)). On every deploy `<App>Migrator` migrates it, and seeds it everywhere but production. A failed migration or seed fails the deploy and leaves the old server running. Off production a cluster pauses after 30 minutes idle, so the first page after that takes about 15 s.
+Each App with a database gets its own Aurora Serverless v2 cluster, `<App>Cluster`, in the stage's private subnets ([ADR 0011](adr/0011-aurora-serverless-over-pg-in-a-vpc-with-docker-locally.md)). On every deploy `<App>Migrator` migrates it, and seeds it everywhere but production. A failed migration or seed fails the deploy and leaves the old server running. Off production a cluster pauses after 30 minutes idle, so the first page after that takes about 15 s.
 
 To rotate an App's `<app>_app` password, bump `rotation` in its `<App>DatabasePassword` keepers in the App's infra module (such as `infra/worker.ts`) and deploy.
 
 ### Reaching a deployed cluster
 
-The clusters are private to the stage's VPC. Its NAT instance doubles as a bastion, so `sst tunnel` reaches them from your machine:
+The clusters are private to the stage's subnets, in the account's default VPC. A stage builds that network itself, since the account can't create VPCs ([ADR 0011](adr/0011-aurora-serverless-over-pg-in-a-vpc-with-docker-locally.md)): `infra/vpc.ts` lists each deployed stage's two subnet ranges, so add a new stage there before its first deploy. The stage's NAT instance runs the SSM agent, so Session Manager forwards a local port through it to a cluster:
 
-1. Once per machine: `sudo npx sst tunnel install`.
-2. `npx sst tunnel --stage <stage>`, and leave it running.
+1. Once per machine: install the AWS CLI's [Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html).
+2. Find the stage's NAT instance, tagged `poc-<stage>-nat`: `aws ec2 describe-instances --region eu-west-2 --filters Name=tag:Name,Values=poc-<stage>-nat Name=instance-state-name,Values=running --query "Reservations[].Instances[].InstanceId" --output text`.
 3. Read the connection from the stage's links: `npx sst shell --stage <stage> -- printenv SST_RESOURCE_WorkerDatabase` (as `worker_app`), or `SST_RESOURCE_WorkerCluster` for the master user, `postgres`.
-4. Connect to that host and port with TLS, for example `psql "host=<host> port=5432 dbname=worker user=worker_app sslmode=require"`.
+4. Forward a port to the cluster's host, and leave it running: `aws ssm start-session --region eu-west-2 --target <instance id> --document-name AWS-StartPortForwardingSessionToRemoteHost --parameters host=<host>,portNumber=5432,localPortNumber=15432`.
+5. Connect through it with TLS, for example `psql "host=localhost port=15432 dbname=worker user=worker_app sslmode=require"`. The certificate names the cluster's host, not `localhost`, so use `sslmode=require` rather than `verify-full`.
 
 Treat production's data with care: connect as `<app>_app` (from `<App>Database`) to look, not as the master user.
 

@@ -1,7 +1,7 @@
 import { authLinks } from "./auth";
 import { declareAppDatabase, withRdsCertificates } from "./database";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
-import { vpc } from "./vpc";
+import { network } from "./vpc";
 
 const shell = shellUrl();
 const url = packageUrl("worker");
@@ -11,7 +11,7 @@ const url = packageUrl("worker");
  * container; on deployed stages `WorkerCluster`, `WorkerDatabase` as
  * `worker_app`, and `WorkerMigrator`, run on every deploy.
  */
-const { database, migration } = declareAppDatabase("worker", vpc);
+const { database, migration } = declareAppDatabase("worker", network);
 
 export const worker = new sst.aws.React("Worker", {
   path: "packages/worker",
@@ -26,9 +26,10 @@ export const worker = new sst.aws.React("Worker", {
     // updates after its migrations and only when they change.
     ...(migration ? { WORKER_DATABASE_MIGRATION: migration } : {}),
   },
-  // In the stage's VPC, to reach the cluster; out to Auth0 through its NAT
-  // and to DynamoDB through its gateway endpoint. None under `sst dev`.
-  vpc,
+  // In the stage's private network, to reach the cluster; out to Auth0
+  // through its NAT instance and to DynamoDB through its gateway endpoint.
+  // None under `sst dev`.
+  vpc: network,
   // A paused cluster takes about 15 s to resume.
   server: { timeout: "30 seconds" },
   transform: { server: withRdsCertificates },
