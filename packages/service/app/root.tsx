@@ -10,10 +10,12 @@ import {
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
 import { getUser } from "@poc/auth/react-router.server";
+import { canSee, findApp } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
   isolationData,
 } from "@poc/chrome/components/isolated-layout";
+import { NotPermitted } from "@poc/chrome/components/not-permitted";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { chooseTheme } from "@poc/chrome/theme";
 import {
@@ -51,7 +53,8 @@ export const middleware: Route.MiddlewareFunction[] = [
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const user = useRouteLoaderData<typeof loader>("root")?.user.name;
+  const root = useRouteLoaderData<typeof loader>("root");
+  const user = root?.user.name;
   return (
     // The theme script sets its class and color-scheme before hydration.
     <html lang="en" suppressHydrationWarning>
@@ -60,7 +63,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <ThemeScript />
         <BridgeFallback />
-        <Meta />
+        {/* Not permitted, the panel's title is the page's, not the route's. */}
+        {root?.permitted !== false && <Meta />}
         <Links />
       </head>
       <body>
@@ -83,6 +87,9 @@ export function loader({ request, context }: Route.LoaderArgs) {
   return {
     ...frameLoader(frame),
     user,
+    // Only an Administrator sees a page (ADR 0004): the Shell hides Service
+    // from the rest, but their Session for it and the Shell's can disagree.
+    permitted: canSee(findApp(slug)!, user.roles),
     // In Isolation, the navigation and header the shell would draw (ADR 0006).
     isolation: isolated() ? isolationData(request, user) : undefined,
   };
@@ -96,7 +103,9 @@ export default function App({ loaderData }: Route.ComponentProps) {
   useRevalidateOnVisible();
   return (
     <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
-      <Outlet />
+      {/* The rest still get the frame wiring above, so the Shell hears from
+          the frame and its theme still applies. */}
+      {loaderData.permitted ? <Outlet /> : <NotPermitted app="Service" />}
     </ChromeInIsolation>
   );
 }
