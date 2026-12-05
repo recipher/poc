@@ -1,7 +1,9 @@
+import { accounts } from "@poc/account/seed";
 import type { Seed } from "@poc/db";
-import type { Insertable } from "kysely";
+import { workers } from "@poc/worker/seed";
+import type { Insertable, Kysely } from "kysely";
 
-import type { Activity, DB, Stats, Week } from "./types.ts";
+import type { DB, Stats, Week } from "./types.ts";
 
 /**
  * Today's seeded key figures, in order: the only copy. Active workers and
@@ -22,40 +24,6 @@ export const stats = [
   },
 ] satisfies Insertable<Stats>[];
 
-/** Today's recent activity, each ULID's time its `at`. */
-export const activity = [
-  {
-    id: "01M8XMGFJ069AZ61PTSJ3HJ5K9",
-    at: new Date("2026-12-03T09:42:00Z"),
-    text: "Alice Chen completed a boiler service in London",
-  },
-  {
-    id: "01M8XJZ1H0JKK658V5E4HQGHD6",
-    at: new Date("2026-12-03T09:15:00Z"),
-    text: "Cobalt Facilities started a trial",
-  },
-  {
-    id: "01M8XHH8P0H87A5BMGY2B0GEZG",
-    at: new Date("2026-12-03T08:50:00Z"),
-    text: "Ben Okafor was assigned a rewiring job in Manchester",
-  },
-  {
-    id: "01M8VVEXK0XTKSCJ79F507RTZT",
-    at: new Date("2026-12-02T17:05:00Z"),
-    text: "Harbour Property Group added 12 seats",
-  },
-  {
-    id: "01M8VJK3J0A922XGX9SB15G77T",
-    at: new Date("2026-12-02T14:30:00Z"),
-    text: "Chloe Martin went on leave",
-  },
-  {
-    id: "01M8V7Q6R0PXAD0SY773TBN78C",
-    at: new Date("2026-12-02T11:20:00Z"),
-    text: "Fairway Lettings cancelled their plan",
-  },
-] satisfies Insertable<Activity>[];
-
 /** Today's jobs each day, by ISO weekday: 1 is Monday. */
 export const week = [
   { day: 1, jobs: 58 },
@@ -68,8 +36,9 @@ export const week = [
 ] satisfies Insertable<Week>[];
 
 /**
- * Today's dashboard. Upserts, so it puts a changed row back and leaves other
- * rows alone.
+ * Today's dashboard and Home's Copies. Upserts the dashboard, so it puts a
+ * changed row back and leaves other rows alone. It no longer seeds activity:
+ * the `activity` table stays, unread, until a later contract migration.
  */
 export const seed: Seed<DB> = async (db) => {
   await db
@@ -85,21 +54,48 @@ export const seed: Seed<DB> = async (db) => {
     .execute();
 
   await db
-    .insertInto("activity")
-    .values(activity)
-    .onConflict((oc) =>
-      oc.column("id").doUpdateSet((eb) => ({
-        at: eb.ref("excluded.at"),
-        text: eb.ref("excluded.text"),
-      })),
-    )
-    .execute();
-
-  await db
     .insertInto("week")
     .values(week)
     .onConflict((oc) =>
       oc.column("day").doUpdateSet((eb) => ({ jobs: eb.ref("excluded.jobs") })),
     )
     .execute();
+
+  await seedCopies(db);
 };
+
+/**
+ * Home's Copies of the Workers Worker seeds and the Accounts Account seeds,
+ * built from their own seed lists so they agree. It adds missing rows at
+ * `version 1`, and updates a row only when the seed's `version` is higher,
+ * so it never rolls back a Copy that Events have moved on.
+ */
+async function seedCopies(db: Kysely<DB>) {
+  const copies = [
+    ["workerCopies", workers],
+    ["accountCopies", accounts],
+  ] as const;
+  for (const [table, records] of copies) {
+    await db
+      .insertInto(table)
+      .values(
+        records.map(({ id, status }) => ({
+          id,
+          status,
+          archived: false,
+          version: 1,
+        })),
+      )
+      .onConflict((oc) =>
+        oc
+          .column("id")
+          .doUpdateSet((eb) => ({
+            status: eb.ref("excluded.status"),
+            archived: eb.ref("excluded.archived"),
+            version: eb.ref("excluded.version"),
+          }))
+          .where(`${table}.version`, "<", (eb) => eb.ref("excluded.version")),
+      )
+      .execute();
+  }
+}

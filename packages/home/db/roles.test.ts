@@ -22,8 +22,11 @@ describe("home_app", () => {
       await app.selectFrom("stats").select("label").execute(),
     ).toHaveLength(2);
     expect(
-      await app.selectFrom("activity").select("id").execute(),
-    ).toHaveLength(6);
+      await app.selectFrom("workerCopies").select("id").execute(),
+    ).toHaveLength(48);
+    expect(
+      await app.selectFrom("accountCopies").select("id").execute(),
+    ).toHaveLength(8);
   });
 
   it("can insert and update, but not delete or create tables", async () => {
@@ -49,7 +52,7 @@ describe("home_app", () => {
       .execute();
     expect(
       await app.selectFrom("activity").select("id").execute(),
-    ).toHaveLength(7);
+    ).toHaveLength(1);
 
     for (const table of ["workerCopies", "accountCopies"] as const) {
       const id = "01M90000000000000000000001";

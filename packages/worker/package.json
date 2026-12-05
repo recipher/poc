@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./seed": "./db/seed.ts"
+  },
   "scripts": {
     "dev": "react-router dev",
     "dev:isolated": "sst shell --target Worker -- env POC_ISOLATED=1 APP_URL=http://worker.poc.localhost:5175 react-router dev",
