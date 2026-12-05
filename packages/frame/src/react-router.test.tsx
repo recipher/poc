@@ -2,7 +2,12 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import { createRoutesStub, Link } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { BridgeFallback, useShellReport, useShellTheme } from "./react-router";
+import {
+  BridgeFallback,
+  ShellLink,
+  useShellReport,
+  useShellTheme,
+} from "./react-router";
 
 function renderInRoot(
   element: React.ReactNode,
@@ -117,5 +122,32 @@ describe("useShellTheme", () => {
     });
 
     expect(onTheme).toHaveBeenCalledWith("dark");
+  });
+});
+
+describe("ShellLink", () => {
+  it("links to the Shell URL on the root loader's Shell origin", async () => {
+    renderInRoot(
+      <ShellLink app="worker" to="/">
+        Active workers
+      </ShellLink>,
+      "https://shell.example",
+    );
+
+    expect(
+      await screen.findByRole("link", { name: "Active workers" }),
+    ).toHaveAttribute("href", "https://shell.example/worker");
+  });
+
+  it("is disabled without a Shell origin", async () => {
+    renderInRoot(
+      <ShellLink app="worker" to="/">
+        Active workers
+      </ShellLink>,
+    );
+
+    const link = await screen.findByRole("link", { name: "Active workers" });
+    expect(link).not.toHaveAttribute("href");
+    expect(link).toHaveAttribute("aria-disabled", "true");
   });
 });

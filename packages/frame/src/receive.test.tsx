@@ -2,12 +2,18 @@ import { act, render } from "@testing-library/react";
 import { useRef } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import { locationMessage, signInRequired, signOutRequired } from "./message";
+import {
+  locationMessage,
+  navigateMessage,
+  signInRequired,
+  signOutRequired,
+} from "./message";
 import {
   type FrameTheme,
   useFrameLocation,
   useFrameReady,
   useFrameTheme,
+  useNavigateRequest,
   useSignInRequired,
   useSignOutRequired,
 } from "./receive";
@@ -54,10 +60,28 @@ describe("useFrameLocation", () => {
     ).mockReturnValue({ postMessage: post } as unknown as Window);
     try {
       renderShell();
-      expect(post).toHaveBeenCalledWith({ type: "poc:report-location" }, app);
+      expect(post).toHaveBeenCalledWith(
+        { type: "poc:report-location", navigate: true },
+        app,
+      );
     } finally {
       vi.restoreAllMocks();
     }
+  });
+
+  it("asks once more on a frame's first Location report, so an App loaded since hears that the Shell carries out Navigation requests", () => {
+    const { frameWindow } = renderShell();
+    const sent = vi
+      .spyOn(frameWindow!, "postMessage")
+      .mockImplementation(() => {});
+    post({ data: message, origin: app, source: frameWindow });
+    post({ data: message, origin: app, source: frameWindow });
+
+    expect(sent).toHaveBeenCalledOnce();
+    expect(sent).toHaveBeenCalledWith(
+      { type: "poc:report-location", navigate: true },
+      app,
+    );
   });
 
   it("doesn't ask a frame still on its first blank page, which has the Shell's origin and would log a mismatch", () => {
@@ -173,6 +197,47 @@ describe("useSignOutRequired", () => {
     post({ data: message, origin: app, source: frameWindow });
 
     expect(onSignOut).not.toHaveBeenCalled();
+  });
+});
+
+function NavigateShell({ onNavigate }: { onNavigate: () => void }) {
+  const frame = useRef<HTMLIFrameElement>(null);
+  useNavigateRequest(frame, app, onNavigate);
+  return <iframe ref={frame} title="app" />;
+}
+
+describe("useNavigateRequest", () => {
+  const request = navigateMessage("account", "/accounts/7?x=1#top");
+
+  function renderNavigateShell() {
+    const onNavigate = vi.fn();
+    const { getByTitle } = render(<NavigateShell onNavigate={onNavigate} />);
+    const frame = getByTitle("app") as HTMLIFrameElement;
+    return { onNavigate, frameWindow: frame.contentWindow };
+  }
+
+  it("passes on the framed App's Navigation request", () => {
+    const { onNavigate, frameWindow } = renderNavigateShell();
+    post({ data: request, origin: app, source: frameWindow });
+
+    expect(onNavigate).toHaveBeenCalledWith(request);
+  });
+
+  it("ignores other origins, other windows, and a path off the Shell's origin", () => {
+    const { onNavigate, frameWindow } = renderNavigateShell();
+    post({
+      data: request,
+      origin: "https://evil.example",
+      source: frameWindow,
+    });
+    post({ data: request, origin: app, source: window });
+    post({
+      data: { ...request, path: "//evil.example/x" },
+      origin: app,
+      source: frameWindow,
+    });
+
+    expect(onNavigate).not.toHaveBeenCalled();
   });
 });
 

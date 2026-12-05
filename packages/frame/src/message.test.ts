@@ -2,11 +2,15 @@ import { describe, expect, it } from "vitest";
 
 import {
   isLocationMessage,
+  isNavigateMessage,
+  isReportRequest,
   isSignInRequired,
   isSignOutRequired,
   isThemeMessage,
   isTypedMessage,
   locationMessage,
+  navigateMessage,
+  reportRequest,
   signInRequired,
   signInUrl,
   signOutRequired,
@@ -141,5 +145,78 @@ describe("signInUrl", () => {
 
   it("signs in at this package's own origin given none", () => {
     expect(signInUrl("", "/jobs")).toBe("/auth/login?returnTo=%2Fjobs");
+  });
+});
+
+describe("navigateMessage", () => {
+  it("asks the Shell to show a Location in another App", () => {
+    expect(navigateMessage("account", "/accounts/7?tab=notes#top")).toEqual({
+      type: "poc:navigate",
+      slug: "account",
+      path: "/accounts/7",
+      search: "?tab=notes",
+      hash: "#top",
+    });
+  });
+
+  it("asks for the App's root", () => {
+    expect(navigateMessage("worker", "/")).toEqual({
+      type: "poc:navigate",
+      slug: "worker",
+      path: "/",
+      search: "",
+      hash: "",
+    });
+  });
+});
+
+describe("isNavigateMessage", () => {
+  const valid = {
+    type: "poc:navigate",
+    slug: "worker",
+    path: "/jobs/42",
+    search: "?x=1",
+    hash: "#notes",
+  };
+
+  it("accepts a Navigation request", () => {
+    expect(isNavigateMessage(valid)).toBe(true);
+    expect(
+      isNavigateMessage({ ...valid, path: "/", search: "", hash: "" }),
+    ).toBe(true);
+  });
+
+  it("rejects a path that doesn't start with a single slash", () => {
+    for (const path of ["", "jobs", "//evil.example/x", "/\\evil.example"]) {
+      expect(isNavigateMessage({ ...valid, path })).toBe(false);
+    }
+  });
+
+  it("rejects a search or hash that would change the path", () => {
+    expect(isNavigateMessage({ ...valid, search: "/x" })).toBe(false);
+    expect(isNavigateMessage({ ...valid, hash: "/x" })).toBe(false);
+  });
+
+  it("rejects anything missing a part", () => {
+    for (const key of ["slug", "path", "search", "hash"]) {
+      expect(isNavigateMessage({ ...valid, [key]: undefined })).toBe(false);
+    }
+    expect(isNavigateMessage({ ...valid, type: "poc:location" })).toBe(false);
+  });
+});
+
+describe("reportRequest", () => {
+  it("flags that the Shell carries out Navigation requests", () => {
+    expect(reportRequest).toEqual({
+      type: "poc:report-location",
+      navigate: true,
+    });
+  });
+});
+
+describe("isReportRequest", () => {
+  it("accepts a request with or without the navigate flag", () => {
+    expect(isReportRequest({ type: "poc:report-location" })).toBe(true);
+    expect(isReportRequest(reportRequest)).toBe(true);
   });
 });

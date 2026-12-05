@@ -2,10 +2,12 @@ import { type RefObject, useEffect, useEffectEvent, useRef } from "react";
 
 import {
   isLocationMessage,
+  isNavigateMessage,
   isSignInRequired,
   isSignOutRequired,
   isTypedMessage,
   type LocationMessage,
+  type NavigateMessage,
   reportRequest,
   type SignInRequired,
   type SignOutRequired,
@@ -45,14 +47,25 @@ function useFrameMessage<T>(
  * `frame`. Messages from any other window or origin are ignored. Once
  * listening, asks the app to report, in case it did so before anyone listened;
  * a frame still blank or loading gets nothing, and the app reports itself
- * when it's ready.
+ * when it's ready. Asks once more on each frame's first report, since the
+ * request also flags that the Shell carries out Navigation requests, which
+ * an App loaded since the Shell mounted hasn't heard.
  */
 export function useFrameLocation(
   frame: RefObject<HTMLIFrameElement | null>,
   origin: string,
   onLocation: (message: LocationMessage) => void,
 ) {
-  useFrameMessage(frame, origin, isLocationMessage, onLocation);
+  // The frame that has been asked since it first reported.
+  const asked = useRef<HTMLIFrameElement | null>(null);
+
+  useFrameMessage(frame, origin, isLocationMessage, (message) => {
+    onLocation(message);
+    if (frame.current && asked.current !== frame.current) {
+      asked.current = frame.current;
+      frame.current.contentWindow?.postMessage(reportRequest, origin);
+    }
+  });
 
   useEffect(() => {
     const app = frame.current?.contentWindow;
@@ -124,6 +137,21 @@ export function useSignOutRequired(
   onSignOutRequired: (message: SignOutRequired) => void,
 ) {
   useFrameMessage(frame, origin, isSignOutRequired, onSignOutRequired);
+}
+
+/**
+ * For the Shell: calls `onNavigate` when the App in `frame` sends a
+ * Navigation request, for the Shell to show a Location in another App.
+ * Guarded like location messages, and dropped unless well-formed
+ * ({@link isNavigateMessage}); whether its slug is an App's is the Shell's
+ * to check.
+ */
+export function useNavigateRequest(
+  frame: RefObject<HTMLIFrameElement | null>,
+  origin: string,
+  onNavigate: (message: NavigateMessage) => void,
+) {
+  useFrameMessage(frame, origin, isNavigateMessage, onNavigate);
 }
 
 /**

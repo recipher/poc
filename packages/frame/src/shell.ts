@@ -29,3 +29,31 @@ export function withShellParam(search: string): string {
   params.set(shellParam, "bridge");
   return `?${params}`;
 }
+
+/** A Location in an App, as a Location report gives it. */
+export interface AppLocation {
+  path: string;
+  search: string;
+  hash: string;
+}
+
+/**
+ * The Shell's path for a Location in the App at `slug`: `/jobs/42?x=1` in
+ * Worker is `/worker/jobs/42?x=1`, and the App's root is plain `/worker`.
+ */
+export function shellPath(slug: string, location: AppLocation): string {
+  const path = location.path === "/" ? "" : location.path;
+  return `/${slug}${path}${location.search}${location.hash}`;
+}
+
+/**
+ * The Shell URL for a Location in the App at `slug`, on the Shell at
+ * `shellOrigin`: where a link to another App's Location points.
+ */
+export function shellHref(
+  shellOrigin: string,
+  slug: string,
+  location: AppLocation,
+): string {
+  return shellOrigin + shellPath(slug, location);
+}
