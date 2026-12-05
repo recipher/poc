@@ -1,5 +1,3 @@
-import { apps } from "@poc/chrome/apps";
-
 import {
   locationType,
   navigatePatterns,
@@ -20,6 +18,12 @@ export interface BridgeOptions {
    * window to finish an abandoned sign-out (ADR 0005).
    */
   signOutUrl?: string;
+  /**
+   * Every App's slug in the Shell, this one's included: the Apps a link may
+   * leave the Bridge for. Each App passes `@poc/chrome`'s `apps`' slugs,
+   * which keeps `@poc/frame` from depending on `@poc/chrome`.
+   */
+  appSlugs: readonly string[];
 }
 
 interface BridgeArgs extends BridgeOptions {
@@ -30,7 +34,6 @@ interface BridgeArgs extends BridgeOptions {
   signOutRequiredType: string;
   navigateType: string;
   navigatePatterns: typeof navigatePatterns;
-  appSlugs: string[];
 }
 
 // Coverage can't see `bridge` run: its tests run it as the browser does,
@@ -172,7 +175,7 @@ function bridgeCall(options: BridgeOptions) {
     signOutRequiredType,
     navigateType,
     navigatePatterns,
-    appSlugs: apps.map((app) => app.slug),
+    appSlugs: options.appSlugs,
   };
   // Escapes `<` so nothing in the arguments can close the script element.
   const json = JSON.stringify(args).replace(/</g, "\\u003c");

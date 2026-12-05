@@ -13,6 +13,7 @@ import {
   userHeader,
 } from "./next.server";
 
+const appSlugs = ["access", "worker"];
 const shell = { env: { SHELL_URL: "https://shell.example" }, dev: false };
 
 function request(url: string, dest?: string) {
@@ -45,7 +46,9 @@ afterEach(() => {
 });
 
 describe("a proxy running the frame step", () => {
-  const proxy = proxySteps(frameStep({ slug: "access", runtime: shell }));
+  const proxy = proxySteps(
+    frameStep({ slug: "access", appSlugs, runtime: shell }),
+  );
 
   it("answers a top-level page load with the Bridge", async () => {
     const response = await proxy(
@@ -73,7 +76,7 @@ describe("a proxy running the frame step", () => {
 
   it("lets nothing frame Access without a Shell", async () => {
     const alone = proxySteps(
-      frameStep({ slug: "access", runtime: { env: {}, dev: false } }),
+      frameStep({ slug: "access", appSlugs, runtime: { env: {}, dev: false } }),
     );
 
     const response = await alone(
@@ -321,7 +324,7 @@ describe("the request a proxy's steps see", () => {
 
 describe("frameData", () => {
   it("gives the root layout the Shell's origin and the Bridge fallback", () => {
-    const data = frameData({ slug: "access", runtime: shell });
+    const data = frameData({ slug: "access", appSlugs, runtime: shell });
 
     expect(data.shellOrigin).toBe("https://shell.example");
     expect(data.bridgeFallback).toContain('"slug":"access"');
@@ -345,7 +348,7 @@ describe("nextRuntime", () => {
 
   it("is what the frame step reads by default", async () => {
     vi.stubEnv("SHELL_URL", "https://shell.example");
-    const proxy = proxySteps(frameStep({ slug: "access" }));
+    const proxy = proxySteps(frameStep({ slug: "access", appSlugs }));
 
     const response = await proxy(request("https://access.example/", "iframe"));
 

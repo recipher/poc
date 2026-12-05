@@ -15,6 +15,12 @@ export interface FrameOptions {
    * window to finish an abandoned sign-out (ADR 0005): `auth.signOutUrl`.
    */
   signOutUrl?: string;
+  /**
+   * Every App's slug in the Shell, the Apps a link may leave the Bridge for:
+   * `@poc/chrome`'s `apps`' slugs, passed in so `@poc/frame` needn't depend
+   * on `@poc/chrome`.
+   */
+  appSlugs: readonly string[];
   /** Stands in for this server's environment in unit tests. */
   runtime?: Runtime;
 }
@@ -73,7 +79,7 @@ function csp(sources: string[]) {
  * Shell mustn't frame it either.
  */
 export function frameStep(request: Request, options: FrameOptions): Step {
-  const { slug, signOutUrl, runtime } = options;
+  const { slug, signOutUrl, appSlugs, runtime } = options;
   const origin = shellOriginUnlessIsolated(runtime);
 
   if (!origin) return { headers: csp(["'none'"]) };
@@ -84,7 +90,12 @@ export function frameStep(request: Request, options: FrameOptions): Step {
     // A top-level return to sign-in's callback isn't a page to bridge.
     !new URL(request.url).pathname.startsWith("/auth/")
   ) {
-    const bridge = bridgeDocument({ shellOrigin: origin, slug, signOutUrl });
+    const bridge = bridgeDocument({
+      shellOrigin: origin,
+      slug,
+      signOutUrl,
+      appSlugs,
+    });
     return {
       response: new Response(bridge, {
         headers: {
@@ -148,7 +159,7 @@ function elsewhere(request: Request, appUrl: string | undefined) {
  * the browser's builds would otherwise each serialise their own way.
  */
 export function frameData(options: FrameOptions): FrameRootData {
-  const { slug, signOutUrl, runtime } = options;
+  const { slug, signOutUrl, appSlugs, runtime } = options;
   const origin = shellOriginUnlessIsolated(runtime);
   return {
     shellOrigin: origin,
@@ -157,6 +168,7 @@ export function frameData(options: FrameOptions): FrameRootData {
         shellOrigin: origin,
         slug,
         signOutUrl,
+        appSlugs,
       }),
     }),
   };
