@@ -14,9 +14,10 @@ import { expect, test, user } from "./test";
 const alice = user("alice");
 
 /**
- * Someone new, unique to the test. Their name sorts after the stub's
- * Members and holds neither "member" nor "okafor", so the list's own specs,
- * which count rows on the first page and in searches, never see them.
+ * Someone new, unique to the test. Never signed in, they come after the
+ * stub's Members, and their name holds neither "member" nor "okafor", so
+ * the list's own specs, which count rows on the first page and in
+ * searches, never see them.
  */
 function newcomer() {
   const id = randomBytes(4).toString("hex");

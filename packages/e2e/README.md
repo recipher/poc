@@ -14,7 +14,7 @@ It starts its own servers (`playwright.config.ts`, with ports and URLs in `stub/
 - Import `test` and `expect` from `tests/test.ts`. Its `user` fixture signs each test in at the stub as `alice`; `test.use({ user: "bob" })` picks another User, or `null` for signed out.
 - `alice` is an Administrator; `bob` has no role.
 - `test.use({ requireConsent: true })` makes silent sign-ins fail with `consent_required` until that client signs in at the top level.
-- The fake Management API's directory is shared by every test for the run. A test that changes it uses its own Users, as `invite.spec.ts` and `block.spec.ts` do. Invitees' names must sort after the Members and contain neither `member` nor `okafor`, which `users.spec.ts` counts.
+- The fake Management API's directory is shared by every test for the run. A test that changes it uses its own Users, as `invite.spec.ts` and `block.spec.ts` do. Invitees have never signed in, so they come after the Members in the list, and their names must contain neither `member` nor `okafor`, which `users.spec.ts` counts.
 
 ## Browsers
 

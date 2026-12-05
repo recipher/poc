@@ -155,7 +155,8 @@ export function managementClient(link: ManagementLink) {
   return {
     /**
      * A page (zero-based) of Users whose name or email matches `search`,
-     * or of everyone without one, by name, {@link usersPerPage} to a page.
+     * or of everyone without one, latest sign-in first, {@link usersPerPage}
+     * to a page.
      */
     searchUsers({ search, page }: { search: string; page: number }) {
       const params = new URLSearchParams({
@@ -163,7 +164,7 @@ export function managementClient(link: ManagementLink) {
         per_page: String(usersPerPage),
         include_totals: "true",
         search_engine: "v3",
-        sort: "name:1",
+        sort: "last_login:-1",
       });
       const q = searchQuery(search);
       if (q) params.set("q", q);
