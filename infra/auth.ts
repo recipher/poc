@@ -7,11 +7,18 @@
 import { hostname, type Package, packageUrl, qaZone, shellUrl } from "./domain";
 import { auth0IdleTimeoutHours, auth0SessionLifetimeHours } from "./lifetimes";
 
-const packages: Package[] = ["shell", "home", "worker", "account", "access"];
+const packages: Package[] = [
+  "shell",
+  "home",
+  "worker",
+  "account",
+  "access",
+  "service",
+];
 
 /**
  * The link names: `ShellAuth`, `HomeAuth`, `WorkerAuth`, `AccountAuth`,
- * `AccessAuth`.
+ * `AccessAuth`, `ServiceAuth`.
  */
 function linkName(name: Package) {
   return `${name[0].toUpperCase()}${name.slice(1)}Auth`;
@@ -204,10 +211,10 @@ function declareAccessManagement(
 const rolesClaim = "https://poc.testglobal.net/roles";
 
 /**
- * Roles (ADR 0004's note): the `administrator` role, whose Users see Access,
- * and a post-login Action that adds the names of the User's roles to every
- * client's ID token. Roles are granted in the dashboard or by a script, not
- * here.
+ * Roles (ADR 0004's note): the `administrator` role, whose Users see Access
+ * and Service, and a post-login Action that adds the names of the User's roles
+ * to every client's ID token. Roles are granted in the dashboard or by a
+ * script, not here.
  *
  * Every personal stage shares the dev tenant, where a role's name is unique
  * and a second `administrator` would fail to create. So only `qa` declares

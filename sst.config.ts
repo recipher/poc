@@ -21,6 +21,7 @@ export default $config({
     const { worker } = await import("./infra/worker");
     const { account } = await import("./infra/account");
     const { access } = await import("./infra/access");
+    const { service } = await import("./infra/service");
     const { shell } = await import("./infra/shell");
 
     return {
@@ -29,6 +30,7 @@ export default $config({
       worker: worker.url,
       account: account.url,
       access: access.url,
+      service: service.url,
     };
   },
 });

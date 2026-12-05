@@ -2,6 +2,7 @@ import type { Page, Response } from "@playwright/test";
 
 import {
   isolatedAccessUrl,
+  isolatedServiceUrl,
   isolatedWorkerUrl as worker,
   urls,
 } from "../playwright.config";
@@ -15,8 +16,8 @@ const large = { width: 1280, height: 800 };
 const small = { width: 390, height: 844 };
 
 /**
- * The Apps the suite runs in Isolation: the Worker, a React Router App, and
- * Access, a Next.js App (ADR 0008). Each with its Isolated URL, where its `/`
+ * The Apps the suite runs in Isolation: the Worker and Service, React Router
+ * Apps, and Access, a Next.js App (ADR 0008). Each with its Isolated URL, where its `/`
  * lands and the heading it shows there, a deeper page and its heading, and
  * its client at the stub.
  */
@@ -40,9 +41,18 @@ const isolatedApps = [
     deeper: { path: "/users/bob?q=okafor", heading: "Bob Okafor" },
     client: clients.access,
   },
+  {
+    name: "Service",
+    url: isolatedServiceUrl,
+    home: "/",
+    heading: "Service",
+    // Service has only its `/`.
+    deeper: { path: "/?tab=x", heading: "Service" },
+    client: clients.service,
+  },
 ] as const;
 
-const appNames = ["Home", "Worker", "Account", "Access"];
+const appNames = ["Home", "Worker", "Account", "Access", "Service"];
 
 /**
  * Every response from an Isolated App's server itself: its pages, its

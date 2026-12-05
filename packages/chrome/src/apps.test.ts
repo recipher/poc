@@ -9,6 +9,7 @@ describe("apps", () => {
       "Worker",
       "Account",
       "Access",
+      "Service",
     ]);
   });
 });
@@ -31,6 +32,14 @@ describe("canSee", () => {
     expect(canSee(access, ["administrator"])).toBe(true);
     expect(canSee(access, [])).toBe(false);
     expect(canSee(access, ["something-else"])).toBe(false);
+  });
+
+  it("lets an Administrator see Service, and no one else", () => {
+    const service = findApp("service")!;
+
+    expect(canSee(service, ["administrator"])).toBe(true);
+    expect(canSee(service, [])).toBe(false);
+    expect(canSee(service, ["something-else"])).toBe(false);
   });
 
   it("lets everyone see an App with no role", () => {
