@@ -37,7 +37,7 @@ afterEach(() => {
 describe("Worker's migrator", () => {
   it("migrates Worker's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026120700_drop_worker_country_default",
+      migration: "2026120800_add_worker_archived",
     });
   });
 
