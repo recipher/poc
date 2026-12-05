@@ -1,11 +1,12 @@
-// Each App's own Postgres database (ADR 0010). Under `sst dev`, they live in
-// the one local Docker container from `@poc/db`; on deployed stages, each App
-// has its own Aurora Serverless v2 cluster in the stage's VPC (ADR 0011),
-// migrated on every deploy (ADR 0012).
+// What Worker, Account and Home's databases have in common (ADR 0010). Each
+// App declares its own database in its own infra module: under `sst dev`
+// only its `<App>Database` link to the one local Docker container from
+// `@poc/db`; on deployed stages its own Aurora Serverless v2 cluster in the
+// stage's VPC (ADR 0011), migrated on every deploy (ADR 0012). This module
+// starts the local container, and holds the settings and small helpers the
+// three share.
 
-import { appConnection, appRole } from "@poc/db/local/constants";
-
-import { vpc } from "./vpc";
+import { appConnection } from "@poc/db/local/constants";
 
 /**
  * Under `sst dev`: brings the local container up, provisions each App's
@@ -43,34 +44,24 @@ const minCapacity = "0 ACU";
 const rdsCertificates = { NODE_EXTRA_CA_CERTS: "/var/runtime/ca-cert.pem" };
 
 /**
- * An App's database. `link` is `<App>Database`, what the App links: its
- * read-only `<app>_app` role as `{ host, port, database, user, password,
- * ssl }`, what `createDb` takes. Under `sst dev`, the local container's,
- * from the same constants the `db:*` scripts use, so the personal stage's
- * links (which Isolation reads through `sst shell`) hold the local values,
- * and nothing else is created.
- *
- * On deployed stages it also makes `<App>Cluster`, `<App>Migrator` and its
- * invocation on every deploy, and returns `migration`, the latest
- * migration's name once the migrator has run. Give it to the App's server as
- * `<APP>_DATABASE_MIGRATION`, so the server waits for the migrator and
- * updates only when the schema changes. The App's `sst.aws.React` also needs
- * the stage's `vpc`, a 30 second `server.timeout` (a paused cluster resumes
- * in about 15 s), and `withRdsCertificates` as its `transform.server`.
+ * An App's `<App>Database` properties under `sst dev`: its `<app>_app` role
+ * on the local container, from the same constants the `db:*` scripts use,
+ * so the personal stage's links (which Isolation reads through `sst shell`)
+ * hold the local values.
  */
-export function appDatabase(app: DatabaseApp) {
-  const Name = `${app[0].toUpperCase()}${app.slice(1)}`;
-  const link = (properties: Record<string, $util.Input<unknown>>) =>
-    new sst.Linkable(`${Name}Database`, { properties });
+export function localDatabase(app: DatabaseApp) {
+  return { ...appConnection(app), ssl: false };
+}
 
-  if (!vpc) {
-    return {
-      link: link({ ...appConnection(app), ssl: false }),
-      migration: undefined,
-    };
-  }
-
-  const cluster = new sst.aws.Aurora(`${Name}Cluster`, {
+/**
+ * An App's `<App>Cluster` settings: Postgres 17 with the App's database, in
+ * the stage's VPC, pausing when idle, with production's protections.
+ */
+export function clusterArgs(
+  app: DatabaseApp,
+  vpc: sst.aws.Vpc,
+): sst.aws.AuroraArgs {
+  return {
     engine: "postgres",
     version: "17",
     database: app,
@@ -92,52 +83,27 @@ export function appDatabase(app: DatabaseApp) {
         args.backupRetentionPeriod = 35;
       },
     },
-  });
-
-  // To rotate `<app>_app`'s password, bump `rotation` and deploy: the
-  // migrator sets the new one before the App's server gets it.
-  const password = new random.RandomPassword(`${Name}DatabasePassword`, {
-    length: 32,
-    special: false,
-    keepers: { rotation: "1" },
-  });
-
-  const database = link({
-    host: cluster.host,
-    port: cluster.port,
-    database: cluster.database,
-    user: appRole(app),
-    password: password.result,
-    ssl: true,
-  });
-
-  const migrator = new sst.aws.Function(`${Name}Migrator`, {
-    handler: `packages/${app}/db/migrator.handler`,
-    vpc,
-    timeout: "5 minutes",
-    // The master user (the cluster), and the password `<app>_app` gets.
-    link: [cluster, database],
-    environment: {
-      ...rdsCertificates,
-      // Never on production, whose data isn't fixtures.
-      ...(production ? {} : { SEED: "true" }),
-    },
-  });
-
-  // Runs the migrator on every deploy, synchronously. If it throws, the
-  // deploy fails here and the App's server isn't updated.
-  const invocation = new aws.lambda.Invocation(`${Name}Migration`, {
-    functionName: migrator.name,
-    input: JSON.stringify({}),
-    triggers: { deploy: Date.now().toString() },
-  });
-
-  return {
-    link: database,
-    migration: invocation.result.apply(
-      (result) => (JSON.parse(result) as { migration: string }).migration,
-    ),
   };
+}
+
+/**
+ * An `<App>Migrator`'s environment: the RDS certificates, and `SEED` off
+ * production, whose data isn't fixtures.
+ */
+export const migratorEnvironment = {
+  ...rdsCertificates,
+  ...(production ? {} : { SEED: "true" }),
+};
+
+/**
+ * The latest migration's name, from an `<App>Migrator` invocation's result.
+ * Give it to the App's server as `<APP>_DATABASE_MIGRATION`, so the server
+ * waits for the migrator and updates only when the schema changes.
+ */
+export function latestMigration(invocation: aws.lambda.Invocation) {
+  return invocation.result.apply(
+    (result) => (JSON.parse(result) as { migration: string }).migration,
+  );
 }
 
 /**

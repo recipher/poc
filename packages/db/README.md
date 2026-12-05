@@ -22,7 +22,7 @@ On deployed stages, each App's `<App>Migrator` Lambda runs on every deploy, befo
 - `<App>Cluster`, the Aurora cluster's master user, which it connects as (one connection, waiting up to 60 s for a paused cluster to resume);
 - `<App>Database`, for `<app>_app`'s password, which the role step sets, and whether to use TLS.
 
-It runs `migrate` (role step first), then, only if `SEED` is set, `runSeed`. A migration or seed error throws, which fails the deploy, and a failed migration seeds nothing. It closes its pool and returns `{ migration }`, the latest migration's name, which infra hands the App's server as `<APP>_DATABASE_MIGRATION`. It never looks at the stage: infra sets `SEED` only off production. The infra is `appDatabase(app)` in `infra/database.ts`.
+It runs `migrate` (role step first), then, only if `SEED` is set, `runSeed`. A migration or seed error throws, which fails the deploy, and a failed migration seeds nothing. It closes its pool and returns `{ migration }`, the latest migration's name, which infra hands the App's server as `<APP>_DATABASE_MIGRATION`. It never looks at the stage: infra sets `SEED` only off production. The infra is in each App's own module (`infra/worker.ts`, `infra/account.ts`, `infra/home.ts`), with what they share in `infra/database.ts`.
 
 ## Roles
 
@@ -53,6 +53,7 @@ Worker is the model; Account and Home copy it.
 - **`app/data/<name>.server.ts`**: a factory, `createWorkerData(db, author)`, returning the App's reads (`WorkerData`), with a router context, `workerDataContext`. It keeps only `{ id, name, email }` from the Author, selects only the columns the pages show, and its row types are `Pick`s of the generated `Selectable` rows.
 - **`app/lib/db.server.ts`**: the process's one `Kysely`, made on first use from `Resource.<App>Database`.
 - **`app/root.tsx`**: a middleware right after `auth.middleware` sets the factory's result, built with `getUser(context)`, on the context. Loaders call `context.get(workerDataContext)` and never see Kysely. Route tests give `createRoutesStub` a `RouterContextProvider` holding the factory on `testDb()`.
+- **`infra/<app>.ts`**, the App's own infra module: under `sst dev` only `<App>Database`, to the local container (`localDatabase(app)`); on deployed stages `<App>Cluster` (`clusterArgs(app, vpc)`), `<App>Database` as `<app>_app` with a `RandomPassword`, `<App>Migrator` and its invocation on every deploy. Its `sst.aws.React` joins the VPC, links `<App>Database`, takes `<APP>_DATABASE_MIGRATION` (`latestMigration(invocation)`), sets `server.timeout: "30 seconds"` and `transform.server: withRdsCertificates`. The shared settings and helpers, including the minimum capacity to raise for production, are in `infra/database.ts`.
 
 ## Things the code won't tell you
 

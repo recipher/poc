@@ -67,7 +67,7 @@ Never edit a migration once it's merged: add another. Migrations run on every de
 
 Each App with a database gets its own Aurora Serverless v2 cluster, `<App>Cluster`, in the stage's VPC ([ADR 0011](adr/0011-aurora-serverless-over-pg-in-a-vpc-with-docker-locally.md)). On every deploy `<App>Migrator` migrates it, and seeds it everywhere but production. A failed migration or seed fails the deploy and leaves the old server running. Off production a cluster pauses after 30 minutes idle, so the first page after that takes about 15 s.
 
-To rotate an App's `<app>_app` password, bump `rotation` in its `<App>DatabasePassword` keepers in `infra/database.ts` and deploy.
+To rotate an App's `<app>_app` password, bump `rotation` in its `<App>DatabasePassword` keepers in the App's infra module (such as `infra/worker.ts`) and deploy.
 
 ### Reaching a deployed cluster
 
