@@ -9,5 +9,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
+    // A migrated, seeded copy of Account's database for each test file.
+    globalSetup: ["./vitest.global-setup.ts"],
   },
 });
