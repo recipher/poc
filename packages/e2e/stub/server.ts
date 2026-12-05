@@ -1,6 +1,7 @@
 // The e2e suite's stand-in for Auth0: `oidc-provider`, set up to behave like
 // Auth0 for the packages' `auth0-server-js`, on https with the suite's
-// self-signed certificate. Nothing test-only reaches the packages: tests
+// self-signed certificate. It fakes DynamoDB's sign-out record, Auth0's
+// Management API and EventBridge (`events.ts`) too. Nothing test-only reaches the packages: tests
 // drive it only through the browser and `/__test/*`.
 
 import { readFileSync } from "node:fs";
@@ -27,6 +28,7 @@ import {
   urls,
   users,
 } from "./config.ts";
+import { putEvents } from "./events.ts";
 import { isBlocked, management } from "./management.ts";
 
 type UserId = keyof typeof users;
@@ -267,6 +269,17 @@ provider.use(async (ctx, next) => {
   }
 
   const target = ctx.get("X-Amz-Target");
+  // The Apps' Events, at `AWS_ENDPOINT_URL_EVENTBRIDGE`: answered first,
+  // then delivered.
+  if (ctx.method === "POST" && target === "AWSEvents.PutEvents") {
+    const { status, body, deliver } = putEvents(await readBody(ctx.req));
+    ctx.status = status;
+    ctx.type = "application/x-amz-json-1.1";
+    ctx.body = JSON.stringify(body);
+    ctx.res.once("finish", deliver);
+    return;
+  }
+
   if (ctx.method === "POST" && ctx.path === "/" && target) {
     const { status, body } = await dynamo(target, await readBody(ctx.req));
     ctx.status = status;

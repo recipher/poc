@@ -1,0 +1,109 @@
+import { randomBytes } from "node:crypto";
+
+import type { FrameLocator, Locator, Page } from "@playwright/test";
+
+import { urls } from "../playwright.config";
+import { appIn } from "./frames";
+import { expect, test } from "./test";
+
+// An Event end to end, with no AWS: Account's write publishes through its
+// real EventBridge publisher to the stub, which hands it to Worker's real
+// subscriber handler, which updates Worker's Copy of Accounts. The test
+// uses its own Account and Worker, so it runs beside the others.
+
+/** How long an Event may take to reach Worker's Copy. */
+const delivery = { timeout: 10_000 };
+
+/** A name no seeded or other test's record has. */
+function unique(name: string) {
+  return `${name} ${randomBytes(4).toString("hex")}`;
+}
+
+/** Picks `option` from the Radix Select labelled `label`. */
+async function choose(app: FrameLocator, label: string, option: string) {
+  await app.getByRole("combobox", { name: label }).click();
+  await app.getByRole("option", { name: option, exact: true }).click();
+}
+
+/** Saves the form, then waits for the detail page it goes to. */
+async function save(app: FrameLocator, region: string, name: string) {
+  await app.getByRole("button", { name: "Save" }).click();
+  await expect(
+    app.getByRole("region", { name: region }).getByRole("heading", { name }),
+  ).toBeVisible();
+}
+
+/** Fills in an Account's form with `name` and the rest. */
+async function fillAccount(app: FrameLocator, name: string) {
+  await app.getByRole("textbox", { name: "Name" }).fill(name);
+  await app.getByRole("textbox", { name: "Owner" }).fill("Eve Ventura");
+  await choose(app, "Plan", "Team");
+  await choose(app, "Status", "Active");
+  await choose(app, "Country", "Portugal");
+  await app.getByLabel("Customer since").fill("2026-01-15");
+  await app.getByRole("spinbutton", { name: "Seats" }).fill("12");
+}
+
+/**
+ * Opens the new-Worker form, reloading until Worker's combobox offers
+ * `account`, which comes only once its Event has.
+ */
+async function newWorkerOffering(page: Page, account: string) {
+  const app = appIn(page);
+  const combobox = app.getByRole("combobox", { name: "Account" });
+  const option = app.getByRole("option", { name: account, exact: true });
+  await expect(async () => {
+    await page.goto(`${urls.shell}/worker/workers/new`);
+    await combobox.click();
+    await expect(option).toBeVisible({ timeout: 1000 });
+  }).toPass(delivery);
+  return option;
+}
+
+/** The Account row of a Worker's page. */
+function accountOf(app: FrameLocator): Locator {
+  return app
+    .getByRole("region", { name: "Selected worker" })
+    .getByRole("definition")
+    .first();
+}
+
+test.describe("an Account's Events", () => {
+  test("carry its new name to its Workers' pages in Worker", async ({
+    page,
+  }) => {
+    const app = appIn(page);
+    const account = unique("Evergreen Events");
+    const renamed = unique("Evergreen Renamed");
+    const worker = unique("Ezra Eventide");
+
+    await page.goto(`${urls.shell}/account/accounts/new`);
+    await fillAccount(app, account);
+    await save(app, "Selected account", account);
+    const accountUrl = page.url();
+
+    await (await newWorkerOffering(page, account)).click();
+    await app.getByRole("textbox", { name: "Name" }).fill(worker);
+    await app.getByRole("textbox", { name: "Role" }).fill("Site supervisor");
+    await app.getByRole("textbox", { name: "Location" }).fill("Porto");
+    await choose(app, "Status", "Active");
+    await choose(app, "Country", "Portugal");
+    await app
+      .getByRole("textbox", { name: "Email" })
+      .fill(`${worker.replaceAll(" ", ".").toLowerCase()}@example.com`);
+    await app.getByLabel("Start date").fill("2026-02-01");
+    await save(app, "Selected worker", worker);
+    const workerUrl = page.url();
+    await expect(accountOf(app)).toHaveText(account);
+
+    await page.goto(accountUrl);
+    await app.getByRole("link", { name: "Edit" }).click();
+    await app.getByRole("textbox", { name: "Name" }).fill(renamed);
+    await save(app, "Selected account", renamed);
+
+    await expect(async () => {
+      await page.goto(workerUrl);
+      await expect(accountOf(app)).toHaveText(renamed, { timeout: 1000 });
+    }).toPass(delivery);
+  });
+});

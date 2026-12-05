@@ -15,6 +15,16 @@ It needs Docker. `global-setup.ts` brings up the local Postgres container (`npm 
 
 Each App server gets an `SST_RESOURCE_<App>Database` link to its e2e database as `<app>_app` (`stub/databases.ts`), built by infra's own `localDatabase` (`infra/local-database.ts`), the same way it gets faked auth links. To add an App's database, add it to `DatabaseApp` in `infra/local-database.ts`, its `LocalApp` to `global-setup.ts`, and its link to its servers in `playwright.config.ts`. Expected Workers come from Worker's seed (`tests/workers.ts`).
 
+## Events
+
+The stub fakes EventBridge too (`stub/events.ts`), so an Event goes end to end with no AWS.
+
+- **Publishing.** Every App server that writes (Worker, Account and the Isolated Worker) gets a faked `SST_RESOURCE_Bus` link and `AWS_ENDPOINT_URL_EVENTBRIDGE` at the stub. The Apps publish through their real EventBridge publisher after each write, as on a stage. No sweep runs, so an Event whose drain fails stays in the outbox.
+- **Delivering.** The stub answers `PutEvents` with 200, accepting every entry, then routes each Event by `source`, as `infra/` subscribes the Apps: `poc.account` to Worker and Home, `poc.worker` to Home.
+  - Each receiving App's real subscriber handler (`packages/<app>/db/subscriber.ts`) runs in a process of its own (`stub/subscriber.ts`), forked on its first Event and kept, as a Lambda container is. It gets an EventBridge-shaped event and the App's `<App>Database` link to its e2e database.
+  - Nothing retries. A handler's error is logged in the stub's output and the Event dropped.
+- A test waits for an Event by reloading inside `toPass`, as `events.spec.ts` does: delivery takes a moment after the write's page has loaded.
+
 ## Writing a test
 
 - Import `test` and `expect` from `tests/test.ts`. Its `user` fixture signs each test in at the stub as `alice`; `test.use({ user: "bob" })` picks another User, or `null` for signed out.
