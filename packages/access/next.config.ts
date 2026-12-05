@@ -10,6 +10,8 @@ const config: NextConfig = {
   // and the repo's AGENTS.md cover it.
   agentRules: false,
   experimental: { agentUpgrade: false },
+  // Hides the Next.js devtools button `next dev` puts in the corner.
+  devIndicators: false,
 };
 
 export default config;
