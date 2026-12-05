@@ -23,6 +23,7 @@ const sanne = {
   // Acme Construction.
   accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
   archived: false,
+  version: 1,
   createdAt: seededAt,
   createdBy: SYSTEM,
   updatedAt: seededAt,

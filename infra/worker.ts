@@ -4,6 +4,7 @@ import { authLinks } from "./auth";
 import { bus } from "./bus";
 import {
   declareAppDatabase,
+  declareOutboxSweep,
   declareSubscriber,
   withRdsCertificates,
 } from "./database";
@@ -32,9 +33,16 @@ declareSubscriber("worker", {
   sources: [accountSource],
 });
 
+/**
+ * `WorkerOutboxSweep`: publishes the Events Worker's writes left in its
+ * outbox, daily while its cluster can pause.
+ */
+declareOutboxSweep("worker", { database, bus, network });
+
 export const worker = new sst.aws.React("Worker", {
   path: "packages/worker",
-  link: [...authLinks("worker"), database],
+  // The Bus, for its writes to publish their Events.
+  link: [...authLinks("worker"), database, bus],
   domain: domain("worker"),
   environment: {
     // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's
@@ -45,8 +53,9 @@ export const worker = new sst.aws.React("Worker", {
     // updates after its migrations and only when they change.
     ...(migration ? { WORKER_DATABASE_MIGRATION: migration } : {}),
   },
-  // In the stage's private network, to reach the cluster; out to Auth0
-  // through its NAT instance and to DynamoDB through its gateway endpoint.
+  // In the stage's private network, to reach the cluster; out to Auth0 and
+  // EventBridge through its NAT instance and to DynamoDB through its gateway
+  // endpoint.
   // None under `sst dev`.
   vpc: network,
   // A paused cluster takes about 15 s to resume.

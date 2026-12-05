@@ -1,3 +1,4 @@
+import { memoryPublisher } from "@poc/events/server";
 import {
   fireEvent,
   render,
@@ -32,7 +33,7 @@ const user = {
   email: "alice@example.com",
   roles: [],
 };
-const data = createWorkerData(db, user);
+const data = createWorkerData(db, user, memoryPublisher());
 
 const seeded = (name: string) =>
   workers.find((worker) => worker.name === name)!;

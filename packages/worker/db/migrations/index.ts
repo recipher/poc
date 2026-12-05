@@ -5,6 +5,8 @@ import * as addWorkerCountry from "./2026120600_add_worker_country.ts";
 import * as dropWorkerCountryDefault from "./2026120700_drop_worker_country_default.ts";
 import * as addWorkerArchived from "./2026120800_add_worker_archived.ts";
 import * as addAccountCopies from "./2026120900_add_account_copies.ts";
+import * as addWorkerVersion from "./2026121000_add_worker_version.ts";
+import * as createWorkerOutbox from "./2026121100_create_worker_outbox.ts";
 
 /** Every migration, in order. A test checks this matches the folder. */
 export const migrations: Migrations = {
@@ -13,4 +15,6 @@ export const migrations: Migrations = {
   "2026120700_drop_worker_country_default": dropWorkerCountryDefault,
   "2026120800_add_worker_archived": addWorkerArchived,
   "2026120900_add_account_copies": addAccountCopies,
+  "2026121000_add_worker_version": addWorkerVersion,
+  "2026121100_create_worker_outbox": createWorkerOutbox,
 };
