@@ -1,0 +1,159 @@
+// The shapes of Events: what Worker and Account announce over EventBridge
+// when one of their records changes. Shapes only, safe to import anywhere;
+// publishing is in `@poc/events/server`.
+//
+// A shape changes only by adding fields, which receivers treat as optional;
+// anything else becomes a new `detail-type`. Parsing strips fields a schema
+// doesn't know, so a receiver one deploy behind its publisher still parses.
+
+import { z } from "zod";
+
+/** A ULID, as every record's and Event's id is. */
+const ulid = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+
+/** Who made the change, as the record's `updatedBy` holds it. */
+export const author = z.object({
+  id: z.string(),
+  name: z.string(),
+  email: z.string(),
+});
+
+/**
+ * Columns with a fixed set of values (status, plan, country) are plain
+ * strings here: the owner's check constraints decide them, and a value the
+ * owner adds later mustn't make a receiver one deploy behind refuse the
+ * Event.
+ */
+const audited = {
+  archived: z.boolean(),
+  /** Bumped by every real change; receivers apply only a higher one. */
+  version: z.int().positive(),
+  updatedAt: z.iso.datetime(),
+  updatedBy: author,
+};
+
+/** An Account after the write: every column but `created_*`. */
+export const accountRecord = z.object({
+  id: ulid,
+  name: z.string(),
+  owner: z.string(),
+  country: z.string(),
+  plan: z.string(),
+  status: z.string(),
+  customerSince: z.iso.date(),
+  seats: z.int().nonnegative(),
+  ...audited,
+});
+
+/** A Worker after the write: every column but `created_*`. */
+export const workerRecord = z.object({
+  id: ulid,
+  name: z.string(),
+  role: z.string(),
+  location: z.string(),
+  status: z.string(),
+  email: z.string(),
+  country: z.string(),
+  startDate: z.iso.date(),
+  /** The Account the Worker works for, if any. */
+  accountId: ulid.nullable(),
+  ...audited,
+});
+
+/** An Account Event's `detail`: its own id, its Author, and the Account. */
+export const accountDetail = z.object({
+  id: ulid,
+  by: author,
+  account: accountRecord,
+});
+
+/** A Worker Event's `detail`: its own id, its Author, and the Worker. */
+export const workerDetail = z.object({
+  id: ulid,
+  by: author,
+  worker: workerRecord,
+});
+
+export type Author = z.infer<typeof author>;
+export type AccountRecord = z.infer<typeof accountRecord>;
+export type WorkerRecord = z.infer<typeof workerRecord>;
+export type AccountDetail = z.infer<typeof accountDetail>;
+export type WorkerDetail = z.infer<typeof workerDetail>;
+
+/** Account's Events' `source`. */
+export const accountSource = "poc.account";
+/** Worker's Events' `source`. */
+export const workerSource = "poc.worker";
+
+/** What happened to a record. */
+export type Change = "added" | "changed" | "archived" | "restored";
+
+/** Account's Events' `detail-type`s, by what happened. */
+export const accountDetailTypes = {
+  added: "Account added",
+  changed: "Account changed",
+  archived: "Account archived",
+  restored: "Account restored",
+} as const satisfies Record<Change, string>;
+
+/** Worker's Events' `detail-type`s, by what happened. */
+export const workerDetailTypes = {
+  added: "Worker added",
+  changed: "Worker changed",
+  archived: "Worker archived",
+  restored: "Worker restored",
+} as const satisfies Record<Change, string>;
+
+export type AccountDetailType =
+  (typeof accountDetailTypes)[keyof typeof accountDetailTypes];
+export type WorkerDetailType =
+  (typeof workerDetailTypes)[keyof typeof workerDetailTypes];
+
+/** An Event Account announces. */
+export type AccountEvent = {
+  source: typeof accountSource;
+  detailType: AccountDetailType;
+  detail: AccountDetail;
+};
+
+/** An Event Worker announces. */
+export type WorkerEvent = {
+  source: typeof workerSource;
+  detailType: WorkerDetailType;
+  detail: WorkerDetail;
+};
+
+/** Every Event, told apart by `source`, then `detailType`. */
+export type Event = AccountEvent | WorkerEvent;
+
+/**
+ * Each known `detail-type`'s `source` and the schema its `detail` must
+ * pass, for a receiver to validate what arrives.
+ */
+export const detailSchemas = {
+  ...forEach(accountDetailTypes, accountSource, accountDetail),
+  ...forEach(workerDetailTypes, workerSource, workerDetail),
+} as {
+  [T in AccountDetailType]: {
+    source: typeof accountSource;
+    schema: typeof accountDetail;
+  };
+} & {
+  [T in WorkerDetailType]: {
+    source: typeof workerSource;
+    schema: typeof workerDetail;
+  };
+};
+
+function forEach<Source extends string, Schema>(
+  detailTypes: Record<Change, string>,
+  source: Source,
+  schema: Schema,
+) {
+  return Object.fromEntries(
+    Object.values(detailTypes).map((detailType) => [
+      detailType,
+      { source, schema },
+    ]),
+  );
+}

@@ -1,0 +1,58 @@
+import {
+  EventBridgeClient,
+  PutEventsCommand,
+} from "@aws-sdk/client-eventbridge";
+
+import { PublishError, type Publisher } from "./publisher.ts";
+
+/**
+ * A `Publisher` that puts Events on the linked Bus with PutEvents, one entry
+ * each, at most 10 at a time (as the outbox's drain gives them).
+ *
+ * `busName` is read on each publish, not when the publisher is made, so a
+ * server without the `Bus` link still starts; its writes just leave their
+ * Events in the outbox. PutEvents answers 200 even when entries fail, so each
+ * entry's result is checked, and the refused ones are named in a
+ * `PublishError`. Region, credentials and endpoint come from the
+ * environment: e2e points it at its stub with `AWS_ENDPOINT_URL_EVENTBRIDGE`.
+ */
+export function eventBridgePublisher(busName: () => string): Publisher {
+  let client: EventBridgeClient | undefined;
+  return {
+    async publish(events) {
+      const name = busName();
+      // Short timeouts: a write waits about 2 s for its drain.
+      client ??= new EventBridgeClient({
+        maxAttempts: 2,
+        requestHandler: { connectionTimeout: 1000, requestTimeout: 1500 },
+      });
+      const { FailedEntryCount = 0, Entries = [] } = await client.send(
+        new PutEventsCommand({
+          Entries: events.map((event) => ({
+            EventBusName: name,
+            Source: event.source,
+            DetailType: event.detailType,
+            Detail: JSON.stringify(event.detail),
+          })),
+        }),
+      );
+      if (FailedEntryCount === 0) return;
+
+      const refused = events.flatMap((event, index) => {
+        const entry = Entries[index];
+        return entry?.ErrorCode || !entry?.EventId
+          ? [
+              {
+                id: event.detail.id,
+                reason: `${entry?.ErrorCode ?? "Unknown"}: ${entry?.ErrorMessage ?? ""}`,
+              },
+            ]
+          : [];
+      });
+      throw new PublishError(
+        refused.map(({ id }) => id),
+        refused.map(({ reason }) => reason),
+      );
+    },
+  };
+}
