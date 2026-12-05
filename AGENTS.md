@@ -9,7 +9,7 @@ SST v4 monorepo on AWS (`eu-west-2`): the Shell and the Apps it frames, plus sha
 
 ## Checks
 
-Run from the root before calling work done: `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check`. Run the e2e suite on demand with `npm run e2e` (see `packages/e2e/README.md`). `npm test` and `npm run e2e` need Docker running, for the local Postgres.
+Run from the root before calling work done: `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check`. Run the e2e suite on demand with `npm run e2e` (see `packages/e2e/README.md`), and coverage with `npm run test:coverage` (see `docs/development.md`). `npm test` and `npm run e2e` need Docker running, for the local Postgres.
 
 ## Conventions
 

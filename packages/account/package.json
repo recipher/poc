@@ -10,6 +10,7 @@
     "typecheck": "react-router typegen && tsc && node db/scripts.ts types --verify",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "db:up": "node db/scripts.ts up",
     "db:down": "node db/scripts.ts down",
     "db:migrate": "node db/scripts.ts migrate",

@@ -82,6 +82,14 @@ The clusters are private to the stage's subnets, in the account's default VPC. A
 
 Treat production's data with care: connect as `<app>_app` (from `<App>Database`) to look, not as the master user.
 
+## Test coverage
+
+`npm run test:coverage` runs `npm test`'s suites with coverage, on demand: it's not one of the checks, and it reports without failing on low numbers. Like `npm test`, it needs Docker. `npm run test:coverage -w @poc/<name>` runs one package's.
+
+- **One report per package**, in `packages/<name>/coverage/`: open `index.html`, or point an editor at `lcov.info`. The terminal shows a summary table for each. `infra/`'s lands in `coverage/` at the root.
+- **Every source file counts**, tested or not: each package's `vitest.config.ts` passes its source globs to `coverage()` in the root's `vitest.coverage.ts`, which holds the settings they share. Generated output and test scaffolding are left out.
+- The e2e suite isn't covered.
+
 ## The dev tenant is shared
 
 Every personal stage signs in with the same Auth0 dev tenant.

@@ -16,6 +16,7 @@ export default defineConfig([
     "**/.open-next",
     "**/next-env.d.ts",
     "**/.sst",
+    "**/coverage",
     "**/sst-env.d.ts",
     ".agents",
     ".claude",

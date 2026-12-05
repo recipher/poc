@@ -11,3 +11,4 @@ sst-env.d.ts
 .next-*
 .open-next
 next-env.d.ts
+coverage

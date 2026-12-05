@@ -1,4 +1,5 @@
 import { defineConfig } from "vitest/config";
+import { coverage } from "../../vitest.coverage";
 
 // Kept separate from vite.config.ts: the React Router plugin isn't meant to
 // run under Vitest.
@@ -7,6 +8,7 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   test: {
+    coverage: coverage(["app/**/*.{ts,tsx}", "db/**/*.{ts,tsx}"]),
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
     // A migrated, seeded copy of Worker's database for each test file.

@@ -9,5 +9,11 @@
     // infra/ imports @poc/db's local constants, written for Node directly.
     "allowImportingTsExtensions": true
   },
-  "include": ["sst.config.ts", "sst-env.d.ts", "infra"]
+  "include": [
+    "sst.config.ts",
+    "sst-env.d.ts",
+    "infra",
+    "vitest.config.ts",
+    "vitest.coverage.ts"
+  ]
 }

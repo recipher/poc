@@ -5,5 +5,5 @@
     // proxy step plugs into, and which reads Vite's `import.meta.env`.
     "types": ["node", "vite/client"]
   },
-  "include": ["src"]
+  "include": ["src", "vitest.config.ts"]
 }

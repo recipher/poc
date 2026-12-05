@@ -29,3 +29,6 @@ next-env.d.ts
 .open-next/
 *.tsbuildinfo
 *.tsbuildinfo
+
+# vitest coverage reports
+coverage/
