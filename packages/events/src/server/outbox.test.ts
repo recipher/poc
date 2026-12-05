@@ -175,6 +175,19 @@ describe("draining after a write", () => {
     // Lets the slow drain finish before the file's connections close.
     await new Promise((resolve) => setTimeout(resolve, 600));
   });
+
+  it("leaves what a timed-out drain took for the next drain", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const [event] = await addEvents(1);
+    const stuck: Publisher = { publish: () => new Promise(() => {}) };
+
+    await drainAfterWrite(db, stuck, { timeoutMs: 50 });
+
+    const next = memoryPublisher();
+    await drainOutbox(db, next);
+    expect(next.published).toEqual([event]);
+    expect(await pending()).toEqual([]);
+  });
 });
 
 /**

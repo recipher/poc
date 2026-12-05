@@ -1,4 +1,4 @@
-import type { ColumnType, Kysely } from "kysely";
+import { sql, type ColumnType, type Kysely } from "kysely";
 
 import type { Event } from "../index.ts";
 import { PublishError, type Publisher } from "./publisher.ts";
@@ -32,6 +32,13 @@ type WithOutbox = Kysely<any>;
 const BATCH = 10;
 
 /**
+ * How long a drain's transaction may sit idle, its rows locked, while it
+ * waits on the publisher. If the drain never comes back (a Lambda frozen
+ * mid-publish), Postgres ends the session after this, releasing the rows.
+ */
+const DRAIN_IDLE_LIMIT = "10s";
+
+/**
  * Adds `event` to the outbox, in the write's own transaction `trx`, so it
  * commits with the write or not at all.
  */
@@ -57,15 +64,24 @@ export async function addToOutbox(
  * locked, so two drains never publish the same row at once. Throws the
  * publisher's error once it has deleted what was accepted, leaving the rest
  * for a later drain.
+ *
+ * Aborting `signal` stops the drain: the batch being published rolls back,
+ * so its rows are free for the next drain at once, and the drain throws the
+ * signal's reason. Events already sent may go out again, as delivery allows.
  */
 export async function drainOutbox(
   db: WithOutbox,
   publisher: Publisher,
+  { signal }: { signal?: AbortSignal } = {},
 ): Promise<void> {
   for (;;) {
+    signal?.throwIfAborted();
     const { taken, error } = await outbox(db)
       .transaction()
       .execute(async (trx) => {
+        await sql`set local idle_in_transaction_session_timeout = ${sql.lit(DRAIN_IDLE_LIMIT)}`.execute(
+          trx,
+        );
         const rows = await trx
           .selectFrom("outbox")
           .select(["id", "source", "detailType", "detail"])
@@ -79,13 +95,19 @@ export async function drainOutbox(
         let refused: string[] = [];
         let error: unknown;
         try {
-          await publisher.publish(
-            rows.map(
-              ({ source, detailType, detail }) =>
-                ({ source, detailType, detail }) as Event,
+          await abortable(
+            publisher.publish(
+              rows.map(
+                ({ source, detailType, detail }) =>
+                  ({ source, detailType, detail }) as Event,
+              ),
+              { signal },
             ),
+            signal,
           );
         } catch (caught) {
+          // Rolls the batch back, unlocking its rows.
+          if (signal?.aborted) throw signal.reason;
           error = caught;
           refused =
             caught instanceof PublishError
@@ -110,20 +132,28 @@ export async function drainOutbox(
 /** How long a write waits for its drain before carrying on. */
 const DRAIN_TIMEOUT_MS = 2000;
 
+/** How long a timed-out drain is given to roll back. */
+const ROLLBACK_TIMEOUT_MS = 500;
+
 /**
  * Drains the outbox after a write commits, for the write's own request to
  * await. A failed drain, or one still going after `timeoutMs`, is logged and
  * never fails the write: its Events stay in the outbox for the next drain or
- * the sweep.
+ * the sweep. A timed-out drain is aborted, and awaited while it rolls back,
+ * so its rows are unlocked before the response goes and Lambda freezes.
  */
 export async function drainAfterWrite(
   db: WithOutbox,
   publisher: Publisher,
   { timeoutMs = DRAIN_TIMEOUT_MS }: { timeoutMs?: number } = {},
 ): Promise<void> {
-  const drain = drainOutbox(db, publisher).then(
+  const controller = new AbortController();
+  const drain = drainOutbox(db, publisher, {
+    signal: controller.signal,
+  }).then(
     () => "drained" as const,
     (error: unknown) => {
+      if (controller.signal.aborted) return "aborted" as const;
       console.error(
         "Couldn't publish the outbox after a write; the sweep will.",
         error,
@@ -131,17 +161,32 @@ export async function drainAfterWrite(
       return "failed" as const;
     },
   );
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const slow = new Promise<"slow">((resolve) => {
-    timer = setTimeout(() => resolve("slow"), timeoutMs);
-  });
-  const outcome = await Promise.race([drain, slow]);
-  clearTimeout(timer);
+  const outcome = await Promise.race([drain, after(timeoutMs, "slow")]);
   if (outcome === "slow") {
+    controller.abort(new Error("The outbox's drain timed out."));
+    await Promise.race([drain, after(ROLLBACK_TIMEOUT_MS, "slow")]);
     console.error(
       `The outbox's drain took over ${timeoutMs} ms; the write carries on, and the sweep will publish what it leaves.`,
     );
   }
+}
+
+/** Resolves to `value` after `ms`, without keeping the process alive. */
+function after<T>(ms: number, value: T): Promise<T> {
+  return new Promise((resolve) => setTimeout(() => resolve(value), ms).unref());
+}
+
+/** `promise`, or the signal's reason once it's aborted, whichever is first. */
+function abortable<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return promise;
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(signal.reason as Error);
+    if (signal.aborted) return abort();
+    signal.addEventListener("abort", abort, { once: true });
+    promise.then(resolve, reject).finally(() => {
+      signal.removeEventListener("abort", abort);
+    });
+  });
 }
 
 /** The outbox, typed whatever else the App's database holds. */

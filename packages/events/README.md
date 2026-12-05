@@ -11,8 +11,8 @@ Events: what Worker and Account announce over EventBridge when one of their reco
   - `AccountEvent`, `WorkerEvent` and their union `Event`: `{ source, detailType, detail }`.
   - `detailSchemas`: each `detail-type`'s `source` and `detail` schema, for a receiver to validate what arrives.
 - **`@poc/events/server`**, for the publishing App's server and its sweep, and the receiving App's subscriber:
-  - `addToOutbox(trx, event)`, `drainOutbox(db, publisher)` and `drainAfterWrite(db, publisher)`.
-  - `Publisher`, the port: `publish(events)`, with `PublishError` naming the Events refused.
+  - `addToOutbox(trx, event)`, `drainOutbox(db, publisher, { signal })` and `drainAfterWrite(db, publisher)`.
+  - `Publisher`, the port: `publish(events, { signal })`, with `PublishError` naming the Events refused.
   - `eventBridgePublisher(busName)`, the adapter for the linked Bus, and `memoryPublisher()`, the fake for tests.
   - `sweepHandler({ connection, publisher })`, an `<App>OutboxSweep`'s Lambda handler.
   - `reseed(trx, { table, rows, seededAt })`, an owner's seed (`accounts` or `workers`) as a write by System: it inserts missing rows silently, puts back a row that differs from the seed or is Archived with `version` bumped and a `changed` or `restored` Event in the outbox, and leaves the rest alone. Its migrator publishes those Events once the seed commits (see `@poc/db`'s README).
@@ -44,7 +44,7 @@ A no-op write (an edit that changes nothing, Archiving something already Archive
 
 `drainOutbox` publishes everything pending, older rows from earlier failed drains included. It takes rows `FOR UPDATE SKIP LOCKED`, oldest id first, in batches of 10 (PutEvents' limit), so concurrent drains take different rows and never wait on each other. It deletes only the rows the publisher accepted, then throws the publisher's error if there was one. Delivery is at-least-once: an Event published but not deleted goes out again, and receivers must handle duplicates.
 
-`drainAfterWrite` never throws: a failed drain, or one still going after about 2 s, is logged, and the write succeeds. Its Events wait for the next write's drain or the sweep.
+`drainAfterWrite` never throws: a failed drain, or one still going after about 2 s, is logged, and the write succeeds. Its Events wait for the next write's drain or the sweep. A drain that runs out of time is aborted through its `signal`: the in-flight PutEvents is cancelled and the batch rolls back, so its rows are unlocked before the response goes and Lambda freezes. As a backstop, each batch's transaction sets `idle_in_transaction_session_timeout` to 10 s, so Postgres frees the rows of a drain frozen mid-publish.
 
 ### The sweep
 
@@ -71,7 +71,7 @@ Each receiving App has one subscriber, `<App>Subscriber`, declared with `declare
 
 ## Publishers
 
-- **`eventBridgePublisher(() => Resource.Bus.name)`**, built once per server (each App's is `app/lib/publisher.server.ts`, passed in by the root middleware). It puts each Event as one entry, `Detail` the JSON `detail`. PutEvents answers 200 even when entries fail, so it checks each entry's result and throws a `PublishError` naming the refused ones. It reads the Bus's name when it publishes, so a server without the `Bus` link still serves and its Events wait in the outbox. Region, credentials and endpoint come from the environment, and `AWS_ENDPOINT_URL_EVENTBRIDGE` points it elsewhere, as its test does at a fake `PutEvents` endpoint.
+- **`eventBridgePublisher(() => Resource.Bus.name)`**, built once per server (each App's is `app/lib/publisher.server.ts`, passed in by the root middleware). It puts each Event as one entry, `Detail` the JSON `detail`. PutEvents answers 200 even when entries fail, so it checks each entry's result and throws a `PublishError` naming the refused ones. It reads the Bus's name when it publishes, so a server without the `Bus` link still serves and its Events wait in the outbox. It makes at most 2 attempts, each with 300 ms to connect and 600 ms to answer, so both fit in a write's 2 s drain, and cancels the request when the `signal` aborts. Region, credentials and endpoint come from the environment, and `AWS_ENDPOINT_URL_EVENTBRIDGE` points it elsewhere, as its test does at a fake `PutEvents` endpoint.
 - **`memoryPublisher()`** keeps what it's given in `published` (and each call's Events in `batches`). `refuses: (event) => boolean` refuses some, as EventBridge refuses single entries; `throws: error` fails every call. `npm test` needs no AWS.
 
 ## Infra
