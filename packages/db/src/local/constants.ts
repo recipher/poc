@@ -1,4 +1,4 @@
-import { appRole } from "../migrate.ts";
+import { appRole } from "../app-role.ts";
 import type { Connection } from "../create-db.ts";
 
 /** The local container's host port: not 5432, to keep clear of any other Postgres. */

@@ -6,11 +6,12 @@ import { PORT } from "./constants.ts";
 
 const run = promisify(execFile);
 
-const composeFile = fileURLToPath(
-  new URL("../../compose.yaml", import.meta.url),
-);
-
 function compose(args: string[]) {
+  // Resolved here, not on import: test files import this module through
+  // `@poc/db/testing`, and under jsdom `import.meta.url` isn't a file URL.
+  const composeFile = fileURLToPath(
+    new URL("../../compose.yaml", import.meta.url),
+  );
   return run("docker", ["compose", "-f", composeFile, ...args], {
     env: { ...process.env, POC_DB_PORT: String(PORT) },
   });

@@ -1,8 +1,8 @@
 export { SYSTEM, type Author } from "./author.ts";
 export { contains } from "./contains.ts";
 export { createDb, type Connection } from "./create-db.ts";
+export { appRole } from "./app-role.ts";
 export {
-  appRole,
   grantAppRole,
   migrate,
   type MigrateOptions,

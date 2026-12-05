@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./local": "./src/local/index.ts",
+    "./local/constants": "./src/local/constants.ts",
     "./testing": "./src/testing/index.ts"
   },
   "scripts": {

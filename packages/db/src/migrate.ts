@@ -1,13 +1,10 @@
 import { sql, type Kysely } from "kysely";
 import { Migrator, type Migration } from "kysely/migration";
 
+import { appRole } from "./app-role.ts";
+
 /** An App's migrations, keyed by their timestamp-prefixed names. */
 export type Migrations = Record<string, Migration>;
-
-/** The read-only role an App connects as: `<app>_app`. */
-export function appRole(app: string): string {
-  return `${app}_app`;
-}
 
 export interface MigrateOptions {
   /** The App's name, which is also its owner role's and database's. */

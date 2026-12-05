@@ -19,11 +19,15 @@ export interface LocalApp {
 const usage =
   "Usage: up | down [-v] | migrate | migrate:down | seed | reset | types [--verify]";
 
+/** An App's database: what migrates and seeds it. */
+type AppDatabase = Pick<LocalApp, "app" | "migrations" | "seed">;
+
 async function withOwner(
   app: string,
+  database: string,
   fn: (db: ReturnType<typeof createDb>) => Promise<void>,
 ): Promise<void> {
-  const db = createDb(ownerConnection(app), { max: 1 });
+  const db = createDb(ownerConnection(app, database), { max: 1 });
   try {
     await fn(db);
   } finally {
@@ -32,23 +36,48 @@ async function withOwner(
 }
 
 async function runMigrate(
-  { app, migrations }: LocalApp,
+  { app, migrations }: AppDatabase,
   direction: "latest" | "down",
+  database = app,
 ): Promise<void> {
-  await withOwner(app, async (db) => {
+  await withOwner(app, database, async (db) => {
     const { migration } = await migrate(db, {
       app,
       appPassword: appConnection(app).password,
       migrations,
       direction,
     });
-    console.log(`${app}: migrated to ${migration ?? "nothing"}`);
+    console.log(`${database}: migrated to ${migration ?? "nothing"}`);
   });
 }
 
-async function runSeedScript({ app, seed }: LocalApp): Promise<void> {
-  await withOwner(app, (db) => runSeed(db, seed));
-  console.log(`${app}: seeded`);
+async function runSeedScript(
+  { app, seed }: AppDatabase,
+  database = app,
+): Promise<void> {
+  await withOwner(app, database, (db) => runSeed(db, seed));
+  console.log(`${database}: seeded`);
+}
+
+/**
+ * Drops one of an App's local databases, closing anything connected to it,
+ * then creates it again for the App's owner role, migrates and seeds it.
+ * The App's database by default; e2e passes its own, such as `worker_e2e`.
+ * Provisions the App's roles first.
+ */
+export async function recreateDatabase(
+  local: AppDatabase,
+  database = local.app,
+): Promise<void> {
+  await provision(local.app);
+  await asSuperuser(async (client) => {
+    await dropDatabase(client, database);
+    await client.query(
+      `create database ${client.escapeIdentifier(database)} owner ${client.escapeIdentifier(local.app)}`,
+    );
+  });
+  await runMigrate(local, "latest", database);
+  await runSeedScript(local, database);
 }
 
 /**
@@ -73,10 +102,7 @@ export async function runScript(
     case "seed":
       return runSeedScript(local);
     case "reset":
-      await asSuperuser((client) => dropDatabase(client, local.app));
-      await provision(local.app);
-      await runMigrate(local, "latest");
-      return runSeedScript(local);
+      return recreateDatabase(local);
     case "types":
       return generateTypes({
         ...local.types,
