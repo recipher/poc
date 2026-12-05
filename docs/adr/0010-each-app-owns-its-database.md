@@ -1,8 +1,8 @@
 # Each App owns its database
 
-Worker, Account and Home each get a Postgres database of their own, which only that **App** reads or writes. There's no shared database and no reading across Apps: Home doesn't query Worker's or Account's tables, so it keeps its own copy of the figures and activity it shows. When Home needs those to follow what happens in Worker and Account, the Apps will send each other events, which come later.
+Worker, Account and Home each get a Postgres database of their own, which only that **App** reads or writes. There's no shared database and no reading across Apps: Home doesn't query Worker's or Account's tables. An App that shows another App's records keeps a **Copy** of them, kept up to date by the owner's **Events** ([0014](./0014-apps-share-data-by-events-into-copies.md)).
 
-Each App owns its schema, its migrations, its seed and its roles, in a `db/` folder of its own, and connects as its own read-only `<app>_app` role. The pieces they share (the connection, the migrate and seed runners, the local container and the test harness) live in `@poc/db`, which knows nothing about any App's tables. Locally the databases share one Docker container; on deployed stages each App gets its own cluster.
+Each App owns its schema, its migrations, its seed and its roles, in a `db/` folder of its own, and connects as its own `<app>_app` role, which reads and writes but never deletes a record. The pieces they share (the connection, the migrate and seed runners, the local container and the test harness) live in `@poc/db`, which knows nothing about any App's tables. Locally the databases share one Docker container; on deployed stages each App gets its own cluster.
 
 This keeps Apps separately deployable, as they already are separately framed ([ADR 0001](./0001-compose-apps-with-cross-origin-iframes.md)): an App's migration can't break another App, and its schema can change without coordinating a release.
 
