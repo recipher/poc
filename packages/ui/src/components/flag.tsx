@@ -1,0 +1,53 @@
+import { lazy, Suspense, type ComponentType, type SVGProps } from "react";
+
+import { countries, countryName, type Country } from "../lib/countries";
+
+type FlagComponent = ComponentType<SVGProps<SVGSVGElement>>;
+
+/**
+ * Each country's flag, loaded the first time it renders: one chunk per
+ * country, cached once loaded.
+ */
+const flags = {} as Record<Country, FlagComponent>;
+for (const country of countries) {
+  flags[country] = lazy(
+    () =>
+      import(`../flags/${country.toLowerCase()}.tsx`) as Promise<{
+        default: FlagComponent;
+      }>,
+  );
+}
+
+type FlagProps = {
+  country: Country;
+  /** Hides the flag from assistive technology, e.g. beside the country's name. */
+  decorative?: boolean;
+  className?: string;
+};
+
+/**
+ * A country's flag, labelled with the country's name unless `decorative`.
+ * Loads the flag on demand, holding its 36:26 box until it arrives; server
+ * rendering waits for it.
+ */
+export function Flag({ country, decorative = false, className }: FlagProps) {
+  const CountryFlag = flags[country];
+  const accessibility = decorative
+    ? { "aria-hidden": true }
+    : { role: "img", "aria-label": countryName(country) };
+
+  return (
+    <Suspense
+      fallback={
+        <svg
+          viewBox="0 5 36 26"
+          aria-hidden
+          data-slot="flag-placeholder"
+          className={className}
+        />
+      }
+    >
+      <CountryFlag data-slot="flag" className={className} {...accessibility} />
+    </Suspense>
+  );
+}
