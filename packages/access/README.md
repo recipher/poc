@@ -16,7 +16,7 @@ Access, where an Administrator manages Users: a Next.js App (App Router) with a 
 - **`ThemeScript` and `BridgeFallback` must stay in the server root layout.** React warns about a script a client component creates.
 - **The root layout calls `connection()`** so that `SHELL_URL` is read per request, not at build.
 - **Next's `useParams` gives the User's id still encoded**, so `app/lib/search.ts`'s `userIdOf` decodes it.
-- **Who is an Administrator is decided in one place**, `app/lib/administrator.ts`, which the root layout and `forAdministrators` both ask. The layout renders "Not permitted" for a User who isn't one, for when Access's Session and the Shell's disagree.
+- **Who is an Administrator is decided in one place**, `app/lib/administrator.ts`, which the root layout and `forAdministrators` both ask. The layout renders `@poc/chrome`'s "Not permitted" panel for a User who isn't one, for when Access's Session and the Shell's disagree.
 - **The list comes from Auth0's user search, which is eventually consistent**: a change reaches it a moment later. So Block writes the User into the cached list rather than refetching it, and a search made straight after a change may still show the old state. A User's own page fetches them by id, which is always current. Auth0 also gives someone created without a name their email as one, which Access shows as no name.
 - **Blocking takes effect at the User's next sign-in**, within an hour; their current Session continues. An Administrator can't block themselves.
 - **An invitation's link stays selectable**, since a frame may not be allowed the clipboard. Inviting an existing email creates nothing.
