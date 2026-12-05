@@ -266,7 +266,9 @@ export async function up(db: Kysely<any>): Promise<void> {
       col
         .notNull()
         .defaultTo("GB")
-        .check(sql`country in (${sql.join(countries.map((c) => sql.lit(c)))})`),
+        .check(
+          sql`country in (${sql.join(countries.map((code) => sql.lit(code)))})`,
+        ),
     )
     .execute();
 }
