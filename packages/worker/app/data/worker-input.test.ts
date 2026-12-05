@@ -1,0 +1,70 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+
+import { fieldErrors, workerInput } from "./worker-input.server.ts";
+
+const valid = {
+  name: "  Mia Novak ",
+  role: " Painter",
+  location: "York ",
+  status: "On leave",
+  country: "GB",
+  email: " mia.novak@example.com ",
+  startDate: "2024-02-29",
+};
+
+const errorsFor = (input: Record<string, unknown>) => {
+  const result = workerInput.safeParse(input);
+  return result.success ? {} : fieldErrors(result.error);
+};
+
+describe("a Worker's input", () => {
+  it("accepts a valid Worker from a form, trimmed", () => {
+    expect(workerInput.parse(valid)).toEqual({
+      name: "Mia Novak",
+      role: "Painter",
+      location: "York",
+      status: "On leave",
+      country: "GB",
+      email: "mia.novak@example.com",
+      startDate: "2024-02-29",
+    });
+  });
+
+  it("requires a name, role and location", () => {
+    expect(
+      errorsFor({ ...valid, name: "  ", role: undefined, location: "" }),
+    ).toEqual({
+      name: "Enter a name",
+      role: "Enter a role",
+      location: "Enter a location",
+    });
+  });
+
+  it("requires a status and country from their lists", () => {
+    expect(errorsFor({ ...valid, status: "Retired", country: "XX" })).toEqual({
+      status: "Choose a status",
+      country: "Choose a country",
+    });
+    expect(errorsFor({ ...valid, status: undefined, country: "" })).toEqual({
+      status: "Choose a status",
+      country: "Choose a country",
+    });
+  });
+
+  it("requires a valid email", () => {
+    for (const email of ["", "  ", "mia", "mia@", "@example.com", undefined]) {
+      expect(errorsFor({ ...valid, email })).toEqual({
+        email: "Enter a valid email",
+      });
+    }
+  });
+
+  it("requires a real date", () => {
+    for (const startDate of ["", "2026-02-30", "2025-02-29", "1/2/2024"]) {
+      expect(errorsFor({ ...valid, startDate })).toEqual({
+        startDate: "Enter a real date",
+      });
+    }
+  });
+});
