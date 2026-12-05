@@ -1,7 +1,7 @@
 /**
  * A stand-in publishing App for `@poc/events`' own tests: just an outbox,
- * created as an App's migration creates it, and `DELETE` on it for
- * `events_app`.
+ * created as an App's migration creates it. `migrate` lets `events_app`
+ * delete from it.
  */
 import type { Migrations, Seed } from "@poc/db";
 import { sql, type Kysely } from "kysely";
@@ -24,7 +24,6 @@ export const migrations: Migrations = {
           created_at timestamptz not null default now()
         )
       `.execute(db);
-      await sql`grant delete on outbox to events_app`.execute(db);
     },
     async down(db: Kysely<unknown>) {
       await sql`drop table outbox`.execute(db);

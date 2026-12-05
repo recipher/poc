@@ -19,6 +19,7 @@ const acme = {
   customerSince: "2020-02-11",
   seats: 120,
   archived: false,
+  version: 1,
   createdAt: seededAt,
   createdBy: SYSTEM,
   updatedAt: seededAt,

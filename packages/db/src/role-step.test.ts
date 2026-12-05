@@ -63,6 +63,17 @@ describe("the role step", () => {
     );
   });
 
+  it("lets <app>_app delete from the outbox, the one table it may", async () => {
+    await owner.schema.createTable("outbox").addColumn("id", "text").execute();
+    await grantAppRole(owner, "fixture", "fixture_app");
+    const outbox = app.withTables<{ outbox: { id: string } }>();
+
+    await outbox.insertInto("outbox").values({ id: "1" }).execute();
+    await outbox.deleteFrom("outbox").execute();
+
+    expect(await outbox.selectFrom("outbox").selectAll().execute()).toEqual([]);
+  });
+
   it("lets <app>_app read tables the owner creates later", async () => {
     await owner.schema.createTable("later").addColumn("id", "text").execute();
 
