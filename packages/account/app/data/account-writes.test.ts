@@ -42,11 +42,21 @@ describe("adding an Account", () => {
 
     expect(added).toEqual({
       ok: true,
-      value: { id: expect.stringMatching(/^[0-9A-Z]{26}$/), ...juniper },
+      value: {
+        id: expect.stringMatching(/^[0-9A-Z]{26}$/),
+        ...juniper,
+        archived: false,
+      },
     });
     const { id } = (added as { value: { id: string } }).value;
-    expect(await data.findAccount(id)).toEqual({ id, ...juniper });
-    expect(await data.searchAccounts("juniper")).toEqual([{ id, ...juniper }]);
+    expect(await data.findAccount(id)).toEqual({
+      id,
+      ...juniper,
+      archived: false,
+    });
+    expect(await data.searchAccounts("juniper")).toEqual([
+      { id, ...juniper, archived: false },
+    ]);
     expect(await audit(id)).toMatchObject({
       createdBy: alice,
       updatedBy: alice,
@@ -67,9 +77,13 @@ describe("editing an Account", () => {
 
     expect(await data.editAccount(acmeId, juniper)).toEqual({
       ok: true,
-      value: { id: acmeId, ...juniper },
+      value: { id: acmeId, ...juniper, archived: false },
     });
-    expect(await data.findAccount(acmeId)).toEqual({ id: acmeId, ...juniper });
+    expect(await data.findAccount(acmeId)).toEqual({
+      id: acmeId,
+      ...juniper,
+      archived: false,
+    });
     const after = await audit(acmeId);
     expect(after).toMatchObject({ createdBy: SYSTEM, updatedBy: alice });
     expect(after.updatedAt.getTime()).toBeGreaterThan(
@@ -84,7 +98,7 @@ describe("editing an Account", () => {
 
     expect(await data.editAccount(id, unchanged)).toEqual({
       ok: true,
-      value: brightside,
+      value: { ...brightside, archived: false },
     });
     expect(await audit(id)).toEqual(before);
     expect(before.updatedBy).toEqual(SYSTEM);
@@ -95,6 +109,119 @@ describe("editing an Account", () => {
       await data.editAccount("01KH00000000000000000000AA", acmeInput),
     ).toEqual({ ok: false, failure: "notFound" });
     expect(await data.editAccount("nope", acmeInput)).toEqual({
+      ok: false,
+      failure: "notFound",
+    });
+  });
+});
+
+describe("archiving an Account", () => {
+  const cobalt = seeded.find((a) => a.name === "Cobalt Facilities")!;
+
+  it("Archives it, by the User, leaving it out of the list but open by id", async () => {
+    const before = await audit(cobalt.id);
+
+    expect(await data.archiveAccount(cobalt.id)).toEqual({
+      ok: true,
+      value: { ...cobalt, archived: true },
+    });
+    expect(await data.findAccount(cobalt.id)).toEqual({
+      ...cobalt,
+      archived: true,
+    });
+    expect(await data.searchAccounts("cobalt")).toEqual([]);
+    const after = await audit(cobalt.id);
+    expect(after).toMatchObject({ createdBy: SYSTEM, updatedBy: alice });
+    expect(after.updatedAt.getTime()).toBeGreaterThan(
+      before.updatedAt.getTime(),
+    );
+  });
+
+  it("writes nothing to Archive an Account that's already Archived", async () => {
+    const dunmore = seeded.find((a) => a.name === "Dunmore Estates")!;
+    await data.archiveAccount(dunmore.id);
+    const before = await audit(dunmore.id);
+
+    expect(await data.archiveAccount(dunmore.id)).toEqual({
+      ok: true,
+      value: { ...dunmore, archived: true },
+    });
+    expect(await audit(dunmore.id)).toEqual(before);
+  });
+
+  it("finds nothing to Archive for an unknown id", async () => {
+    expect(await data.archiveAccount("01KH00000000000000000000AA")).toEqual({
+      ok: false,
+      failure: "notFound",
+    });
+  });
+
+  it("lists only Archived Accounts when asked, still searching", async () => {
+    const harbour = seeded.find((a) => a.name === "Harbour Property Group")!;
+    await data.archiveAccount(harbour.id);
+
+    const archived = await data.searchAccounts("", { archived: true });
+    expect(archived).toContainEqual({ ...harbour, archived: true });
+    expect(archived.every((account) => account.archived)).toBe(true);
+    expect(await data.searchAccounts("HARBOUR", { archived: true })).toEqual([
+      { ...harbour, archived: true },
+    ]);
+    expect(await data.searchAccounts("brightside", { archived: true })).toEqual(
+      [],
+    );
+  });
+
+  it("refuses to edit an Archived Account, changing nothing", async () => {
+    const granite = seeded.find((a) => a.name === "Granite & Co")!;
+    await data.archiveAccount(granite.id);
+    const before = await audit(granite.id);
+
+    expect(await data.editAccount(granite.id, juniper)).toEqual({
+      ok: false,
+      failure: "archived",
+    });
+    expect(await data.findAccount(granite.id)).toEqual({
+      ...granite,
+      archived: true,
+    });
+    expect(await audit(granite.id)).toEqual(before);
+  });
+});
+
+describe("restoring an Account", () => {
+  it("restores an Archived Account, by the User, back into the list", async () => {
+    const evergreen = seeded.find((a) => a.name === "Evergreen Maintenance")!;
+    await data.archiveAccount(evergreen.id);
+    const before = await audit(evergreen.id);
+
+    expect(await data.restoreAccount(evergreen.id)).toEqual({
+      ok: true,
+      value: { ...evergreen, archived: false },
+    });
+    expect(await data.searchAccounts("evergreen")).toEqual([
+      { ...evergreen, archived: false },
+    ]);
+    const after = await audit(evergreen.id);
+    expect(after.updatedBy).toEqual(alice);
+    expect(after.updatedAt.getTime()).toBeGreaterThan(
+      before.updatedAt.getTime(),
+    );
+  });
+
+  it("writes nothing to restore an Account that isn't Archived", async () => {
+    const fairway = seeded.find((a) => a.name === "Fairway Lettings")!;
+    const before = await audit(fairway.id);
+
+    expect(await data.restoreAccount(fairway.id)).toEqual({
+      ok: true,
+      value: { ...fairway, archived: false },
+    });
+    expect(await audit(fairway.id)).toEqual(before);
+    expect(before.updatedBy).toEqual(SYSTEM);
+  });
+
+  it("finds nothing to restore for an unknown id", async () => {
+    expect(await data.restoreAccount("nope")).toEqual({
       ok: false,
       failure: "notFound",
     });

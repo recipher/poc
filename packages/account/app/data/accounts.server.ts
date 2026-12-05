@@ -16,24 +16,43 @@ export type Account = Pick<
   | "owner"
   | "customerSince"
   | "seats"
+  | "archived"
 >;
 
 /** What Account's loaders read and its actions write, for one request's User. */
 export interface AccountData {
-  /** The Accounts whose name or owner contains `query`, ignoring case, by name. Everyone for a blank query. */
-  searchAccounts(query: string): Promise<Account[]>;
+  /**
+   * The Accounts whose name or owner contains `query`, ignoring case, by
+   * name. Everyone for a blank query. Leaves Archived Accounts out, or, with
+   * `archived`, lists only them.
+   */
+  searchAccounts(
+    query: string,
+    options?: { archived?: boolean },
+  ): Promise<Account[]>;
   /** The Account with `id`, or `undefined` if there's none. */
   findAccount(id: string | undefined): Promise<Account | undefined>;
   /** Adds an Account with a new id, by the User. */
   addAccount(input: AccountInput): Promise<Result<Account>>;
   /**
    * Replaces every field of the Account with `id`, by the User. An edit that
-   * changes nothing writes nothing, leaving its last change as it was.
+   * changes nothing writes nothing, leaving its last change as it was. An
+   * Archived Account is read-only.
    */
   editAccount(
     id: string,
     input: AccountInput,
-  ): Promise<Result<Account, "notFound">>;
+  ): Promise<Result<Account, "notFound" | "archived">>;
+  /**
+   * Archives the Account with `id`, by the User: it leaves the list but still
+   * opens by its id. Archiving an Archived Account writes nothing.
+   */
+  archiveAccount(id: string): Promise<Result<Account, "notFound">>;
+  /**
+   * Restores the Archived Account with `id` to the list, by the User.
+   * Restoring an Account that isn't Archived writes nothing.
+   */
+  restoreAccount(id: string): Promise<Result<Account, "notFound">>;
 }
 
 const columns = [
@@ -45,6 +64,7 @@ const columns = [
   "owner",
   "customerSince",
   "seats",
+  "archived",
 ] as const;
 
 /**
@@ -57,9 +77,13 @@ export function createAccountData(db: Kysely<DB>, author: Author): AccountData {
   const by: Author = { id: author.id, name: author.name, email: author.email };
 
   return {
-    async searchAccounts(query) {
+    async searchAccounts(query, { archived = false } = {}) {
       const pattern = contains(query);
-      let select = db.selectFrom("accounts").select(columns).orderBy("name");
+      let select = db
+        .selectFrom("accounts")
+        .select(columns)
+        .where("archived", "=", archived)
+        .orderBy("name");
       if (pattern) {
         select = select.where((eb) =>
           eb.or([eb("name", "ilike", pattern), eb("owner", "ilike", pattern)]),
@@ -97,6 +121,7 @@ export function createAccountData(db: Kysely<DB>, author: Author): AccountData {
           .forUpdate()
           .executeTakeFirst();
         if (!current) return { ok: false, failure: "notFound" };
+        if (current.archived) return { ok: false, failure: "archived" };
         if (sameFields(current, input)) return { ok: true, value: current };
 
         const account = await trx
@@ -108,7 +133,40 @@ export function createAccountData(db: Kysely<DB>, author: Author): AccountData {
         return { ok: true, value: account };
       });
     },
+
+    async archiveAccount(id) {
+      return setArchived(id, true);
+    },
+
+    async restoreAccount(id) {
+      return setArchived(id, false);
+    },
   };
+
+  /** Archives or restores the Account with `id`, writing only a change. */
+  async function setArchived(
+    id: string,
+    archived: boolean,
+  ): Promise<Result<Account, "notFound">> {
+    return db.transaction().execute(async (trx) => {
+      const current = await trx
+        .selectFrom("accounts")
+        .select(columns)
+        .where("id", "=", id)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!current) return { ok: false, failure: "notFound" };
+      if (current.archived === archived) return { ok: true, value: current };
+
+      const account = await trx
+        .updateTable("accounts")
+        .set({ archived, updatedAt: sql`now()`, updatedBy: by })
+        .where("id", "=", id)
+        .returning(columns)
+        .executeTakeFirstOrThrow();
+      return { ok: true, value: account };
+    });
+  }
 }
 
 /** Whether `input` would leave every field of `account` as it is. */
