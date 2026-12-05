@@ -11,7 +11,7 @@ Each App's own Postgres database ([ADR 0010](../../docs/adr/0010-each-app-owns-i
   - `migrate(db, { app, appPassword, migrations, direction })`: the role step, then Kysely's `Migrator` over the App's static index. Throws the migration's error; returns `{ migration }`, the latest applied. `grantAppRole` is the role step alone, and `appRole(app)` is `<app>_app`.
   - `runSeed(db, seed)`: runs a `Seed<DB>` in one transaction.
 - **`@poc/db/local`**, for the `db:*` scripts and e2e: the container (`up`, `down`), `provision(app)`, `recreateDatabase(local, database)`, `generateTypes`, and `runScript(local, argv)`, the one CLI behind every App's `db:*` scripts.
-- **`@poc/db/local/constants`**: the port (5433), the committed local credentials and `ownerConnection` / `appConnection` / `superuserConnection`. It imports nothing at run time, so `infra/` builds the dev links from it.
+- **`@poc/db/local/constants`**: the port (5433), the committed local credentials and `ownerConnection` / `appConnection` / `superuserConnection`, and `appRole` again. It imports nothing at run time, so `infra/` builds the dev links from it and takes `appRole` from it for the deployed `<App>Database`'s user.
 - **`@poc/db/migrator`**: `migratorHandler({ app, migrations, seed, connection })`, the deployed migrator's Lambda handler ([below](#the-migrator)), and its `ClusterConnection` and `MigratorConnection` types.
 - **`@poc/db/testing`**: `databaseSetup(local)`, a Vitest globalSetup, and `testDb<DB>({ owner })`.
 
