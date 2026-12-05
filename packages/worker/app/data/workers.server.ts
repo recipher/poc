@@ -16,12 +16,20 @@ export type Worker = Pick<
   | "country"
   | "email"
   | "startDate"
+  | "archived"
 >;
 
 /** What Worker's loaders read and its actions write, for one request's User. */
 export interface WorkerData {
-  /** The Workers whose name or role contains `query`, ignoring case, by name. Everyone for a blank query. */
-  searchWorkers(query: string): Promise<Worker[]>;
+  /**
+   * The Workers whose name or role contains `query`, ignoring case, by name.
+   * Everyone for a blank query. Leaves Archived Workers out, or, with
+   * `archived`, lists only them.
+   */
+  searchWorkers(
+    query: string,
+    options?: { archived?: boolean },
+  ): Promise<Worker[]>;
   /** The Worker with `id`, or `undefined` if there's none. */
   findWorker(id: string | undefined): Promise<Worker | undefined>;
   /**
@@ -32,12 +40,23 @@ export interface WorkerData {
   /**
    * Replaces every field of the Worker with `id`, by the User. An edit that
    * changes nothing writes nothing, leaving its last change as it was.
-   * `emailTaken` if another Worker has its email, ignoring case.
+   * `emailTaken` if another Worker has its email, ignoring case. An
+   * Archived Worker is read-only.
    */
   editWorker(
     id: string,
     input: WorkerInput,
-  ): Promise<Result<Worker, "notFound" | "emailTaken">>;
+  ): Promise<Result<Worker, "notFound" | "archived" | "emailTaken">>;
+  /**
+   * Archives the Worker with `id`, by the User: it leaves the list but still
+   * opens by its id. Archiving an Archived Worker writes nothing.
+   */
+  archiveWorker(id: string): Promise<Result<Worker, "notFound">>;
+  /**
+   * Restores the Archived Worker with `id` to the list, by the User.
+   * Restoring a Worker that isn't Archived writes nothing.
+   */
+  restoreWorker(id: string): Promise<Result<Worker, "notFound">>;
 }
 
 const columns = [
@@ -49,6 +68,7 @@ const columns = [
   "country",
   "email",
   "startDate",
+  "archived",
 ] as const;
 
 /**
@@ -61,9 +81,13 @@ export function createWorkerData(db: Kysely<DB>, author: Author): WorkerData {
   const by: Author = { id: author.id, name: author.name, email: author.email };
 
   return {
-    async searchWorkers(query) {
+    async searchWorkers(query, { archived = false } = {}) {
       const pattern = contains(query);
-      let select = db.selectFrom("workers").select(columns).orderBy("name");
+      let select = db
+        .selectFrom("workers")
+        .select(columns)
+        .where("archived", "=", archived)
+        .orderBy("name");
       if (pattern) {
         select = select.where((eb) =>
           eb.or([eb("name", "ilike", pattern), eb("role", "ilike", pattern)]),
@@ -99,7 +123,11 @@ export function createWorkerData(db: Kysely<DB>, author: Author): WorkerData {
         db
           .transaction()
           .execute(
-            async (trx): Promise<Result<Worker, "notFound" | "emailTaken">> => {
+            async (
+              trx,
+            ): Promise<
+              Result<Worker, "notFound" | "archived" | "emailTaken">
+            > => {
               const current = await trx
                 .selectFrom("workers")
                 .select(columns)
@@ -107,6 +135,7 @@ export function createWorkerData(db: Kysely<DB>, author: Author): WorkerData {
                 .forUpdate()
                 .executeTakeFirst();
               if (!current) return { ok: false, failure: "notFound" };
+              if (current.archived) return { ok: false, failure: "archived" };
               if (sameFields(current, input)) {
                 return { ok: true, value: current };
               }
@@ -122,7 +151,40 @@ export function createWorkerData(db: Kysely<DB>, author: Author): WorkerData {
           ),
       );
     },
+
+    async archiveWorker(id) {
+      return setArchived(id, true);
+    },
+
+    async restoreWorker(id) {
+      return setArchived(id, false);
+    },
   };
+
+  /** Archives or restores the Worker with `id`, writing only a change. */
+  async function setArchived(
+    id: string,
+    archived: boolean,
+  ): Promise<Result<Worker, "notFound">> {
+    return db.transaction().execute(async (trx) => {
+      const current = await trx
+        .selectFrom("workers")
+        .select(columns)
+        .where("id", "=", id)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!current) return { ok: false, failure: "notFound" };
+      if (current.archived === archived) return { ok: true, value: current };
+
+      const worker = await trx
+        .updateTable("workers")
+        .set({ archived, updatedAt: sql`now()`, updatedBy: by })
+        .where("id", "=", id)
+        .returning(columns)
+        .executeTakeFirstOrThrow();
+      return { ok: true, value: worker };
+    });
+  }
 }
 
 /** Whether `input` would leave every field of `worker` as it is. */
