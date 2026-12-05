@@ -8,7 +8,7 @@ import {
   createDashboardData,
   dashboardDataContext,
 } from "../data/dashboard.server";
-import Home, { loader } from "./home";
+import Home, { loader, meta } from "./home";
 
 const db = await testDb<DB>();
 
@@ -83,5 +83,11 @@ describe("Home", () => {
     expect(
       wednesday.querySelector<HTMLElement>("[aria-hidden]")!.style.height,
     ).toBe("100%");
+  });
+});
+
+describe("Home's title", () => {
+  it("is Home", () => {
+    expect(meta()).toEqual([{ title: "Home" }]);
   });
 });
