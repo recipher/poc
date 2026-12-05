@@ -8,7 +8,9 @@ import {
 export default [
   layout("routes/accounts.tsx", [
     index("routes/accounts-index.tsx"),
+    route("accounts/new", "routes/account-new.tsx"),
     route("accounts/:id", "routes/account.tsx"),
+    route("accounts/:id/edit", "routes/account-edit.tsx"),
   ]),
   route("accounts", "routes/accounts-redirect.tsx"),
   route("auth/*", "routes/auth.ts"),

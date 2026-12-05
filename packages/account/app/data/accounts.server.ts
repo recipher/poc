@@ -1,8 +1,9 @@
-import { contains, type Author } from "@poc/db";
-import type { Kysely, Selectable } from "kysely";
+import { contains, newId, type Author, type Result } from "@poc/db";
+import { sql, type Kysely, type Selectable } from "kysely";
 import { createContext } from "react-router";
 
 import type { Accounts, DB } from "../../db/types.ts";
+import type { AccountInput } from "./account-input.server.ts";
 
 /** An Account as the pages show one: no audit columns. */
 export type Account = Pick<
@@ -17,12 +18,22 @@ export type Account = Pick<
   | "seats"
 >;
 
-/** What Account's loaders read, for one request's User. */
+/** What Account's loaders read and its actions write, for one request's User. */
 export interface AccountData {
   /** The Accounts whose name or owner contains `query`, ignoring case, by name. Everyone for a blank query. */
   searchAccounts(query: string): Promise<Account[]>;
   /** The Account with `id`, or `undefined` if there's none. */
   findAccount(id: string | undefined): Promise<Account | undefined>;
+  /** Adds an Account with a new id, by the User. */
+  addAccount(input: AccountInput): Promise<Result<Account>>;
+  /**
+   * Replaces every field of the Account with `id`, by the User. An edit that
+   * changes nothing writes nothing, leaving its last change as it was.
+   */
+  editAccount(
+    id: string,
+    input: AccountInput,
+  ): Promise<Result<Account, "notFound">>;
 }
 
 const columns = [
@@ -41,9 +52,8 @@ const columns = [
  * email, never their roles, for when writes record who made them.
  */
 export function createAccountData(db: Kysely<DB>, author: Author): AccountData {
-  // What writes will record as the Author: a User from `getUser` also
-  // carries roles, which must never be stored.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- no writes yet
+  // What writes record as the Author: a User from `getUser` also carries
+  // roles, which must never be stored.
   const by: Author = { id: author.id, name: author.name, email: author.email };
 
   return {
@@ -66,7 +76,46 @@ export function createAccountData(db: Kysely<DB>, author: Author): AccountData {
         .where("id", "=", id)
         .executeTakeFirst();
     },
+
+    async addAccount(input) {
+      return db.transaction().execute(async (trx) => {
+        const account = await trx
+          .insertInto("accounts")
+          .values({ id: newId(), ...input, createdBy: by, updatedBy: by })
+          .returning(columns)
+          .executeTakeFirstOrThrow();
+        return { ok: true, value: account };
+      });
+    },
+
+    async editAccount(id, input) {
+      return db.transaction().execute(async (trx) => {
+        const current = await trx
+          .selectFrom("accounts")
+          .select(columns)
+          .where("id", "=", id)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!current) return { ok: false, failure: "notFound" };
+        if (sameFields(current, input)) return { ok: true, value: current };
+
+        const account = await trx
+          .updateTable("accounts")
+          .set({ ...input, updatedAt: sql`now()`, updatedBy: by })
+          .where("id", "=", id)
+          .returning(columns)
+          .executeTakeFirstOrThrow();
+        return { ok: true, value: account };
+      });
+    },
   };
+}
+
+/** Whether `input` would leave every field of `account` as it is. */
+function sameFields(account: Account, input: AccountInput) {
+  return (Object.keys(input) as (keyof AccountInput)[]).every(
+    (field) => account[field] === input[field],
+  );
 }
 
 /**
