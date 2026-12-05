@@ -4,9 +4,9 @@ import { urls } from "../playwright.config";
 import { clients, type Package, stubUrl } from "../stub/config.ts";
 import { appIn, bridged } from "./frames";
 import { expect, signInAtStub, test, user } from "./test";
-import { sanneVisser } from "./workers";
+import { seededWorker } from "./workers";
 
-const workerPage = `/workers/${sanneVisser.id}?tab=jobs`;
+const workerPage = `/workers/${seededWorker.id}?tab=jobs`;
 
 /** Every sign-in at the stub the whole window starts, by client. */
 function topLevelSignIns(page: Page) {
@@ -49,7 +49,7 @@ test.describe("when a framed silent sign-in is refused", () => {
     await page.goto(shellUrl);
 
     await expect(
-      appIn(page).getByRole("heading", { name: sanneVisser.name }),
+      appIn(page).getByRole("heading", { name: seededWorker.name }),
     ).toBeVisible();
     await expect(appIn(page).getByTestId("user")).toHaveText(
       user("alice").name,
@@ -111,7 +111,7 @@ test.describe("when a framed silent sign-in is refused", () => {
 
     const { core, app } = bridged(page);
     await expect(
-      app.getByRole("heading", { name: sanneVisser.name }),
+      app.getByRole("heading", { name: seededWorker.name }),
     ).toBeVisible();
     await expect(core.locator("header")).toContainText(user("alice").name);
     await expect(page).toHaveURL(ownUrl);
@@ -125,7 +125,7 @@ test.describe("when a framed silent sign-in is refused", () => {
     const shellUrl = `${urls.shell}/worker${workerPage}`;
     await page.goto(shellUrl);
     await expect(
-      appIn(page).getByRole("heading", { name: sanneVisser.name }),
+      appIn(page).getByRole("heading", { name: seededWorker.name }),
     ).toBeVisible();
 
     // Straight after its top-level sign-in, the Worker's frame is refused
@@ -142,7 +142,7 @@ test.describe("when a framed silent sign-in is refused", () => {
 
     await button.click();
     await expect(
-      appIn(page).getByRole("heading", { name: sanneVisser.name }),
+      appIn(page).getByRole("heading", { name: seededWorker.name }),
     ).toBeVisible();
     await expect(page).toHaveURL(shellUrl);
     expect(signIns).toEqual([asClientOf("worker")]);
@@ -167,7 +167,7 @@ test("an App in a Bridge whose silent sign-in is refused signs in at the top lev
 
   await expect(page).toHaveURL(`${urls.worker}${workerPage}`);
   await expect(
-    bridged(page).app.getByRole("heading", { name: sanneVisser.name }),
+    bridged(page).app.getByRole("heading", { name: seededWorker.name }),
   ).toBeVisible();
   expect(signIns).toEqual([asClientOf("worker")]);
 });
@@ -189,13 +189,13 @@ test("a framed App whose Session lapsed signs in silently on its next navigation
       url.searchParams.get("prompt") === "none"
     );
   });
-  await app.getByRole("link", { name: sanneVisser.name }).click();
+  await app.getByRole("link", { name: seededWorker.name }).click();
 
   await silent;
   await expect(
-    app.getByRole("heading", { name: sanneVisser.name }),
+    app.getByRole("heading", { name: seededWorker.name }),
   ).toBeVisible();
   await expect(page).toHaveURL(
-    `${urls.shell}/worker/workers/${sanneVisser.id}`,
+    `${urls.shell}/worker/workers/${seededWorker.id}`,
   );
 });

@@ -3,38 +3,38 @@ import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 
 import { urls } from "../playwright.config";
-import { sanneVisser } from "./workers";
+import { seededWorker } from "./workers";
 import { appIn, apps, bridged, frameUrl } from "./frames";
 
 test.describe("an app at its own URL", () => {
   test("shows inside the shell's layout and keeps its URL", async ({
     page,
   }) => {
-    await page.goto(`${urls.worker}/workers/${sanneVisser.id}`);
+    await page.goto(`${urls.worker}/workers/${seededWorker.id}`);
     const { core, app } = bridged(page);
 
     await expect(apps(core)).toBeVisible();
     await expect(
-      app.getByRole("heading", { name: sanneVisser.name }),
+      app.getByRole("heading", { name: seededWorker.name }),
     ).toBeVisible();
-    await expect(page).toHaveURL(`${urls.worker}/workers/${sanneVisser.id}`);
-    await expect(page).toHaveTitle(sanneVisser.name);
+    await expect(page).toHaveURL(`${urls.worker}/workers/${seededWorker.id}`);
+    await expect(page).toHaveTitle(seededWorker.name);
   });
 
   test("keeps its URL and title in step as it navigates", async ({ page }) => {
     await page.goto(`${urls.worker}/`);
     const { app } = bridged(page);
-    await app.getByRole("link", { name: sanneVisser.name }).click();
+    await app.getByRole("link", { name: seededWorker.name }).click();
 
-    await expect(page).toHaveURL(`${urls.worker}/workers/${sanneVisser.id}`);
-    await expect(page).toHaveTitle(sanneVisser.name);
+    await expect(page).toHaveURL(`${urls.worker}/workers/${seededWorker.id}`);
+    await expect(page).toHaveTitle(seededWorker.name);
   });
 
   test("goes back and forward through the app's pages", async ({ page }) => {
     await page.goto(`${urls.worker}/`);
     const { app } = bridged(page);
-    await app.getByRole("link", { name: sanneVisser.name }).click();
-    await expect(page).toHaveURL(`${urls.worker}/workers/${sanneVisser.id}`);
+    await app.getByRole("link", { name: seededWorker.name }).click();
+    await expect(page).toHaveURL(`${urls.worker}/workers/${seededWorker.id}`);
 
     await page.goBack();
     await expect(page).toHaveURL(`${urls.worker}/`);
@@ -42,25 +42,25 @@ test.describe("an app at its own URL", () => {
     await expect(app.getByRole("heading", { name: "Workers" })).toBeVisible();
 
     await page.goForward();
-    await expect(page).toHaveURL(`${urls.worker}/workers/${sanneVisser.id}`);
-    await expect(page).toHaveTitle(sanneVisser.name);
+    await expect(page).toHaveURL(`${urls.worker}/workers/${seededWorker.id}`);
+    await expect(page).toHaveTitle(seededWorker.name);
     await expect(
-      app.getByRole("heading", { name: sanneVisser.name }),
+      app.getByRole("heading", { name: seededWorker.name }),
     ).toBeVisible();
   });
 
   test("passes the hash through to the app", async ({ page }) => {
-    await page.goto(`${urls.worker}/workers/${sanneVisser.id}#notes`);
+    await page.goto(`${urls.worker}/workers/${seededWorker.id}#notes`);
 
     await expect(
-      bridged(page).app.getByRole("heading", { name: sanneVisser.name }),
+      bridged(page).app.getByRole("heading", { name: seededWorker.name }),
     ).toBeVisible();
     await expect(page).toHaveURL(
-      `${urls.worker}/workers/${sanneVisser.id}#notes`,
+      `${urls.worker}/workers/${seededWorker.id}#notes`,
     );
     await expect
       .poll(() => frameUrl(page, urls.worker))
-      .toBe(`${urls.worker}/workers/${sanneVisser.id}#notes`);
+      .toBe(`${urls.worker}/workers/${seededWorker.id}#notes`);
   });
 
   test("shows a missing page inside the shell's layout too", async ({

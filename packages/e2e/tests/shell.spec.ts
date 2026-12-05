@@ -2,7 +2,7 @@ import { expect, test } from "./test";
 
 import { urls } from "../playwright.config";
 import { appIn, apps, frameUrl } from "./frames";
-import { sanneVisser } from "./workers";
+import { seededWorker } from "./workers";
 
 test.describe("an app at the shell's URL", () => {
   test("shows inside the shell's layout", async ({ page }) => {
@@ -41,20 +41,20 @@ test.describe("an app at the shell's URL", () => {
     page,
   }) => {
     await page.goto(`${urls.shell}/worker`);
-    await appIn(page).getByRole("link", { name: sanneVisser.name }).click();
+    await appIn(page).getByRole("link", { name: seededWorker.name }).click();
 
     await expect(page).toHaveURL(
-      `${urls.shell}/worker/workers/${sanneVisser.id}`,
+      `${urls.shell}/worker/workers/${seededWorker.id}`,
     );
-    await expect(page).toHaveTitle(sanneVisser.name);
+    await expect(page).toHaveTitle(seededWorker.name);
   });
 
   test("goes back and forward through the app's pages", async ({ page }) => {
     await page.goto(`${urls.shell}/worker`);
     const app = appIn(page);
-    await app.getByRole("link", { name: sanneVisser.name }).click();
+    await app.getByRole("link", { name: seededWorker.name }).click();
     await expect(page).toHaveURL(
-      `${urls.shell}/worker/workers/${sanneVisser.id}`,
+      `${urls.shell}/worker/workers/${seededWorker.id}`,
     );
 
     await page.goBack();
@@ -63,22 +63,22 @@ test.describe("an app at the shell's URL", () => {
 
     await page.goForward();
     await expect(page).toHaveURL(
-      `${urls.shell}/worker/workers/${sanneVisser.id}`,
+      `${urls.shell}/worker/workers/${seededWorker.id}`,
     );
     await expect(
-      app.getByRole("heading", { name: sanneVisser.name }),
+      app.getByRole("heading", { name: seededWorker.name }),
     ).toBeVisible();
   });
 
   test("opens deep links, hash included", async ({ page }) => {
-    await page.goto(`${urls.shell}/worker/workers/${sanneVisser.id}#notes`);
+    await page.goto(`${urls.shell}/worker/workers/${seededWorker.id}#notes`);
 
     await expect(
-      appIn(page).getByRole("heading", { name: sanneVisser.name }),
+      appIn(page).getByRole("heading", { name: seededWorker.name }),
     ).toBeVisible();
     await expect
       .poll(() => frameUrl(page, urls.worker))
-      .toBe(`${urls.worker}/workers/${sanneVisser.id}#notes`);
+      .toBe(`${urls.worker}/workers/${seededWorker.id}#notes`);
   });
 
   test("follows a search without a history entry per keystroke", async ({
@@ -99,7 +99,7 @@ test.describe("an app at the shell's URL", () => {
       app.getByRole("link", { name: "Lotte Peeters" }),
     ).toBeVisible();
     await expect(
-      app.getByRole("link", { name: sanneVisser.name }),
+      app.getByRole("link", { name: seededWorker.name }),
     ).toBeHidden();
 
     await page.goBack();

@@ -4,7 +4,7 @@ import { urls } from "../playwright.config";
 import { stubUrl } from "../stub/config.ts";
 import { appIn, bridged } from "./frames";
 import { expect, signInAtStub, test, user } from "./test";
-import { sanneVisser } from "./workers";
+import { seededWorker } from "./workers";
 
 /** Each App, and its title. */
 const apps = [
@@ -37,7 +37,7 @@ test.describe("signed out", () => {
   test("an App's Own URL signs in at the top level, comes back, and shows the Bridge", async ({
     page,
   }) => {
-    const ownUrl = `${urls.worker}/workers/${sanneVisser.id}?tab=jobs`;
+    const ownUrl = `${urls.worker}/workers/${seededWorker.id}?tab=jobs`;
     await page.goto(ownUrl);
 
     await expect(page).toHaveURL((url) => url.href.startsWith(stubUrl));
@@ -47,7 +47,7 @@ test.describe("signed out", () => {
     const { core, app } = bridged(page);
     await expect(core.locator("header")).toContainText(user("alice").name);
     await expect(
-      app.getByRole("heading", { name: sanneVisser.name }),
+      app.getByRole("heading", { name: seededWorker.name }),
     ).toBeVisible();
     await expect(appUser(app)).toHaveText(user("alice").name);
   });
@@ -80,16 +80,16 @@ test.describe("signed out", () => {
 test("a framed App signs in silently, and the Shell URL is kept", async ({
   page,
 }) => {
-  const shellUrl = `${urls.shell}/worker/workers/${sanneVisser.id}?tab=jobs`;
+  const shellUrl = `${urls.shell}/worker/workers/${seededWorker.id}?tab=jobs`;
   const signedIn = silentSignIn(page, urls.worker);
   await page.goto(shellUrl);
 
   await signedIn;
   await expect(
-    appIn(page).getByRole("heading", { name: sanneVisser.name }),
+    appIn(page).getByRole("heading", { name: seededWorker.name }),
   ).toBeVisible();
   await expect(page).toHaveURL(shellUrl);
-  await expect(page).toHaveTitle(sanneVisser.name);
+  await expect(page).toHaveTitle(seededWorker.name);
 });
 
 test("framed Access signs in silently, and the Shell URL is kept", async ({

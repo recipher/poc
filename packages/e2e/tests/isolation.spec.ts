@@ -9,7 +9,7 @@ import {
 import { clients, stubUrl } from "../stub/config.ts";
 import { apps, appIn, frameUrl, open } from "./frames";
 import { expect, isSignedOut, signInAtStub, test, user } from "./test";
-import { sanneVisser } from "./workers";
+import { seededWorker } from "./workers";
 
 const alice = user("alice");
 const large = { width: 1280, height: 800 };
@@ -28,8 +28,8 @@ const isolatedApps = [
     home: "/",
     heading: "Workers",
     deeper: {
-      path: `/workers/${sanneVisser.id}?tab=jobs`,
-      heading: sanneVisser.name,
+      path: `/workers/${seededWorker.id}?tab=jobs`,
+      heading: seededWorker.name,
     },
     client: clients.worker,
   },
