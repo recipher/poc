@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./local": "./src/local/index.ts",
     "./local/constants": "./src/local/constants.ts",
+    "./migrator": "./src/migrator.ts",
     "./testing": "./src/testing/index.ts"
   },
   "scripts": {
@@ -16,7 +17,8 @@
   },
   "dependencies": {
     "kysely": "^0.29.9",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "sst": "4.17.2"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",

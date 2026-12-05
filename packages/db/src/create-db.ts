@@ -8,6 +8,12 @@ export interface Connection {
   database: string;
   user: string;
   password: string;
+  /**
+   * Whether to connect over TLS and verify the server's certificate. Aurora
+   * Postgres 17 refuses connections without it; the local container has no
+   * TLS. On Lambda, the RDS certificates need `NODE_EXTRA_CA_CERTS`.
+   */
+  ssl?: boolean;
 }
 
 /**
@@ -30,17 +36,21 @@ const types: pg.CustomTypesConfig = {
  */
 export function createDb<DB>(
   connection: Connection,
-  { max = 3 }: { max?: number } = {},
+  {
+    max = 3,
+    connectionTimeoutMillis = 20_000,
+  }: { max?: number; connectionTimeoutMillis?: number } = {},
 ): Kysely<DB> {
-  const { host, port, database, user, password } = connection;
+  const { host, port, database, user, password, ssl = false } = connection;
   const pool = new pg.Pool({
     host,
     port,
     database,
     user,
     password,
+    ssl,
     max,
-    connectionTimeoutMillis: 20_000,
+    connectionTimeoutMillis,
     types,
   });
   // An idle connection the server closed, such as when e2e drops its
