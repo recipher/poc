@@ -6,7 +6,7 @@ import { worker } from "../worker/db/local.ts";
 import { type DatabaseApp, e2eDatabase } from "./stub/databases.ts";
 
 /** Each App's migrations and seed, by App. */
-const locals: Record<DatabaseApp, LocalApp> = { worker, account, home };
+const localApps: Record<DatabaseApp, LocalApp> = { worker, account, home };
 
 /**
  * Brings the local container up, then makes each App's e2e database afresh:
@@ -15,7 +15,7 @@ const locals: Record<DatabaseApp, LocalApp> = { worker, account, home };
  */
 export default async function globalSetup() {
   await up();
-  for (const [app, local] of Object.entries(locals)) {
+  for (const [app, local] of Object.entries(localApps)) {
     await recreateDatabase(local, e2eDatabase(app as DatabaseApp));
   }
 }
