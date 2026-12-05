@@ -97,7 +97,11 @@ function declare() {
       sourceDestCheck: false,
       vpcSecurityGroupIds: [natSecurityGroup.id],
       iamInstanceProfile: natInstanceProfile.name,
+      // The organisation's service control policy denies launching an
+      // instance with an unencrypted volume.
+      rootBlockDevice: { encrypted: true },
       tags: { Name: `${prefix}-nat` },
+      volumeTags: { Name: `${prefix}-nat` },
     },
     // A newer fck-nat release doesn't replace the running instance.
     { ignoreChanges: ["ami"] },
