@@ -120,7 +120,7 @@ export function AppSidebar({
   roles: readonly string[];
 }) {
   const visible = apps.filter((app) => canSee(app, roles));
-  const items = (list: readonly App[]) =>
+  const renderItems = (list: readonly App[]) =>
     list.map((app) => (
       <AppNavItem
         key={app.slug}
@@ -149,13 +149,13 @@ export function AppSidebar({
         <SidebarContent>
           <SidebarGroup>
             <SidebarMenu>
-              {items(visible.filter((app) => !inFooter(app)))}
+              {renderItems(visible.filter((app) => !inFooter(app)))}
             </SidebarMenu>
           </SidebarGroup>
         </SidebarContent>
         {footer.length > 0 && (
           <SidebarFooter>
-            <SidebarMenu>{items(footer)}</SidebarMenu>
+            <SidebarMenu>{renderItems(footer)}</SidebarMenu>
           </SidebarFooter>
         )}
       </nav>
