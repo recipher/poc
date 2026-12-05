@@ -67,6 +67,14 @@ declare module "sst" {
       "cookieSecret": string
       "type": "sst.sst.Linkable"
     }
+    "HomeDatabase": {
+      "database": string
+      "host": string
+      "password": string
+      "port": number
+      "type": "sst.sst.Linkable"
+      "user": string
+    }
     "Service": {
       "type": "sst.aws.React"
       "url": string
