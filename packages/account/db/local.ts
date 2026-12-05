@@ -12,6 +12,7 @@ export const account: LocalApp = {
   types: {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
     columns: {
+      "accounts.country": "Country",
       "accounts.plan": "Plan",
       "accounts.status": "AccountStatus",
       "accounts.created_by": "Author",
@@ -20,6 +21,7 @@ export const account: LocalApp = {
     imports: {
       AccountStatus: "./values.ts#AccountStatus",
       Author: "@poc/db#Author",
+      Country: "@poc/ui/lib/countries#Country",
       Plan: "./values.ts#Plan",
     },
   },

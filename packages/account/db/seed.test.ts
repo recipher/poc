@@ -13,6 +13,7 @@ const acme = {
   id: "01KH2DJ200SHCYE5YWRWCEN6CD",
   name: "Acme Construction",
   owner: "Priya Shah",
+  country: "GB",
   plan: "Enterprise",
   status: "Active",
   customerSince: "2020-02-11",
@@ -46,6 +47,13 @@ describe("Account's seed", () => {
     }
   });
 
+  it("puts its 8 Accounts in 8 different countries", async () => {
+    const accounts = await everyone();
+
+    expect(accounts).toHaveLength(8);
+    expect(new Set(accounts.map((account) => account.country)).size).toBe(8);
+  });
+
   it("changes nothing when run again", async () => {
     const before = await everyone();
 
@@ -59,6 +67,7 @@ describe("Account's seed", () => {
       .updateTable("accounts")
       .set({
         name: "Acme Demolition",
+        country: "FR",
         plan: "Free",
         seats: 0,
         updatedAt: new Date(),

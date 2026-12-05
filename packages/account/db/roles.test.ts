@@ -11,6 +11,7 @@ const newAccount = {
   id: "01KH00000000000000000000AA",
   name: "Juniper Builds",
   owner: "Ada Byrne",
+  country: "IE" as const,
   plan: "Team" as const,
   status: "Active" as const,
   customerSince: "2026-02-02",

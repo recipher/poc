@@ -37,7 +37,7 @@ afterEach(() => {
 describe("Account's migrator", () => {
   it("migrates Account's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026120500_create_accounts",
+      migration: "2026120600_add_account_country",
     });
   });
 

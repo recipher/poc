@@ -5,6 +5,7 @@
 
 import type { AccountStatus, Plan } from "./values.ts";
 import type { Author } from "@poc/db";
+import type { Country } from "@poc/ui/lib/countries";
 import type { ColumnType } from "kysely";
 
 export type Generated<T> =
@@ -15,6 +16,7 @@ export type Generated<T> =
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export interface Accounts {
+  country: Country;
   createdAt: Generated<Timestamp>;
   createdBy: Author;
   customerSince: string;
