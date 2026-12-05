@@ -54,3 +54,10 @@ _Avoid_: admin, Access (that's the **App**), superuser, staff
 **Session**:
 A **User**'s single sign-in, shared by the **Shell** and every **App**. Signing out anywhere ends it everywhere.
 _Avoid_: Login, auth
+
+**Author**:
+The **User** recorded as having created or last changed a record, as they were at the time.
+_Avoid_: Owner, creator, editor
+
+**System**:
+The **Author** of records that no **User** made.
