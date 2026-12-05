@@ -3,7 +3,8 @@ import { data, useLocation } from "react-router";
 import { WorkerForm } from "../components/worker-form";
 import { workerDataContext } from "../data/workers.server";
 import {
-  emailTaken,
+  accountOptions,
+  failed,
   invalid,
   readWorker,
   toWorker,
@@ -13,10 +14,11 @@ import type { Route } from "./+types/worker-edit";
 
 /** An Archived Worker is read-only, so its edit URL shows its detail page. */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
-  const worker = await context.get(workerDataContext).findWorker(params.id);
+  const workers = context.get(workerDataContext);
+  const worker = await workers.findWorker(params.id);
   if (!worker) throw data(null, { status: 404 });
   if (worker.archived) throw toWorker(request, worker.id);
-  return { worker };
+  return { worker, accounts: await accountOptions(workers, worker) };
 }
 
 export async function action({ request, params, context }: Route.ActionArgs) {
@@ -27,8 +29,11 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     .get(workerDataContext)
     .editWorker(params.id, submitted.input);
   if (!edited.ok) {
-    if (edited.failure === "emailTaken") {
-      return invalid(emailTaken, submitted.values);
+    if (
+      edited.failure === "emailTaken" ||
+      edited.failure === "accountUnavailable"
+    ) {
+      return invalid(failed(edited.failure), submitted.values);
     }
     // Archived since the form opened: it's read-only now, so show it as it is.
     if (edited.failure === "notFound") throw data(null, { status: 404 });
@@ -45,13 +50,14 @@ export default function WorkerEdit({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { worker } = loaderData;
+  const { worker, accounts } = loaderData;
   const { search } = useLocation();
 
   return (
     <WorkerForm
       title={`Edit ${worker.name}`}
       worker={worker}
+      accounts={accounts}
       invalid={actionData}
       cancelTo={{ pathname: `/workers/${worker.id}`, search }}
     />

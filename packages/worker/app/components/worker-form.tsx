@@ -1,4 +1,5 @@
 import { Button } from "@poc/ui/components/button";
+import { Combobox, type ComboboxOption } from "@poc/ui/components/combobox";
 import { CountrySelect } from "@poc/ui/components/country-select";
 import { Input } from "@poc/ui/components/input";
 import { Label } from "@poc/ui/components/label";
@@ -30,6 +31,8 @@ type WorkerFormProps = {
   title: string;
   /** The Worker being edited, or nothing for a new one. */
   worker?: Worker;
+  /** The Accounts it may be assigned to, by name. */
+  accounts: ComboboxOption[];
   /** The last submission's errors and input, if it didn't validate. */
   invalid?: WorkerFormErrors;
   cancelTo: To;
@@ -42,6 +45,7 @@ type WorkerFormProps = {
 export function WorkerForm({
   title,
   worker,
+  accounts,
   invalid,
   cancelTo,
 }: WorkerFormProps) {
@@ -84,6 +88,20 @@ export function WorkerForm({
       <h2 className="text-xl font-semibold">{title}</h2>
       {row("name", "Name", text("name", { autoComplete: "off" }))}
       {row("role", "Role", text("role", { autoComplete: "off" }))}
+      {row(
+        "accountId",
+        "Account",
+        <Combobox
+          id="accountId"
+          name="accountId"
+          options={accounts}
+          none="No account"
+          searchPlaceholder="Search accounts"
+          defaultValue={value("accountId") ?? undefined}
+          className="w-full"
+          {...described("accountId")}
+        />,
+      )}
       {row("location", "Location", text("location", { autoComplete: "off" }))}
       {row(
         "status",

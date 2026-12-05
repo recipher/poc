@@ -47,7 +47,7 @@ const byLabel = (_value: string, search: string, keywords?: string[]) =>
 /**
  * Picks one of many options by name, or none, filtering as the User types,
  * and submits the chosen option's value ("" for none). Options keep the
- * order given.
+ * order given. A `defaultValue` it doesn't offer chooses none.
  */
 function Combobox({
   name,
@@ -59,7 +59,12 @@ function Combobox({
   ...trigger
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false);
-  const [value, setValue] = React.useState(defaultValue ?? "");
+  // Only ever one of the options, so it never submits what it doesn't show.
+  const [value, setValue] = React.useState(() =>
+    options.some((option) => option.value === defaultValue)
+      ? defaultValue!
+      : "",
+  );
   const chosen = options.find((option) => option.value === value);
 
   const choose = (next: string) => {

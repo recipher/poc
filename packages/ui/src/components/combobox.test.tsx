@@ -53,6 +53,15 @@ describe("Combobox", () => {
     expect(submitted(form, "accountId")).toBe("");
   });
 
+  it("chooses none for a default value it doesn't offer", () => {
+    const form = renderInForm("01Z");
+
+    expect(screen.getByRole("combobox", { name: "Account" })).toHaveTextContent(
+      "No account",
+    );
+    expect(submitted(form, "accountId")).toBe("");
+  });
+
   it("offers none and every option by name, marking an Archived one", async () => {
     renderInForm();
 

@@ -90,7 +90,9 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
                     <span className="flex flex-col">
                       <span className="font-medium">{worker.name}</span>
                       <span className="text-sm text-muted-foreground">
-                        {worker.role}
+                        {[worker.role, worker.account?.name]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
                     </span>
                   </span>

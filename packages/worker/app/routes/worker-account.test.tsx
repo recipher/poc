@@ -1,0 +1,408 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { accounts } from "@poc/account/seed";
+import { testDb } from "@poc/db/testing";
+import { createRoutesStub, Outlet, RouterContextProvider } from "react-router";
+import { describe, expect, it } from "vitest";
+
+import { workers } from "../../db/seed.ts";
+import type { DB } from "../../db/types.ts";
+import { createWorkerData, workerDataContext } from "../data/workers.server";
+import Worker, { loader as workerLoader } from "./worker";
+import WorkerEdit, {
+  action as editAction,
+  loader as editLoader,
+} from "./worker-edit";
+import WorkerNew, {
+  action as newAction,
+  loader as newLoader,
+} from "./worker-new";
+import Workers, { loader as workersLoader } from "./workers";
+import WorkersIndex from "./workers-index";
+
+// Assigning writes, and the tests change the Copy, so they get their own
+// database.
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+
+const user = {
+  id: "auth0|alice",
+  name: "Alice",
+  email: "alice@example.com",
+  roles: [],
+};
+
+const worker = (name: string) => workers.find((w) => w.name === name)!;
+const account = (name: string) => accounts.find((a) => a.name === name)!;
+const acme = account("Acme Construction");
+const unknownId = "01KH00000000000000000000ZZ";
+
+/** Sets a Worker's Account directly, as no form could. */
+const assign = (id: string, accountId: string | null) =>
+  owner
+    .updateTable("workers")
+    .set({ accountId })
+    .where("id", "=", id)
+    .execute();
+
+/** Archives an Account in Worker's Copy, as Account's Event would. */
+const archiveInCopy = (id: string) =>
+  owner
+    .updateTable("accountCopies")
+    .set({ archived: true, version: 2 })
+    .where("id", "=", id)
+    .execute();
+
+/** A request's context, as the root middleware leaves it. */
+function requestContext() {
+  const context = new RouterContextProvider();
+  context.set(workerDataContext, createWorkerData(db, user));
+  return context;
+}
+
+/** Worker's routes under a root whose loader gives `shellOrigin`. */
+function renderAt(url: string, { isolated = false } = {}) {
+  const shellOrigin = isolated ? undefined : "https://shell.example";
+  const Stub = createRoutesStub(
+    [
+      {
+        id: "root",
+        loader: () => ({ shellOrigin }),
+        Component: Outlet,
+        children: [
+          {
+            Component: Workers,
+            loader: workersLoader,
+            children: [
+              { index: true, Component: WorkersIndex },
+              {
+                path: "/workers/new",
+                Component: WorkerNew,
+                loader: newLoader,
+                action: newAction,
+              },
+              {
+                path: "/workers/:id",
+                Component: Worker,
+                loader: workerLoader,
+              },
+              {
+                path: "/workers/:id/edit",
+                Component: WorkerEdit,
+                loader: editLoader,
+                action: editAction,
+              },
+            ],
+          },
+        ],
+      },
+    ] as Parameters<typeof createRoutesStub>[0],
+    requestContext(),
+  );
+  render(<Stub initialEntries={[url]} />);
+}
+
+const pane = () => screen.getByRole("region", { name: "Selected worker" });
+
+/** The Worker's detail page's Account row. */
+async function accountRow(name: string) {
+  await screen.findByRole("heading", { name });
+  return within(
+    within(pane()).getByText("Account", { selector: "dt" })
+      .nextElementSibling as HTMLElement,
+  );
+}
+
+const picker = () => within(pane()).getByRole("combobox", { name: "Account" });
+
+/** The names the Account picker offers. */
+async function offered() {
+  fireEvent.click(picker());
+  const listbox = await screen.findByRole("listbox");
+  return within(listbox)
+    .getAllByRole("option")
+    .map((option) => option.textContent);
+}
+
+async function pick(name: string) {
+  fireEvent.click(picker());
+  fireEvent.click(await screen.findByRole("option", { name }));
+}
+
+const save = () =>
+  fireEvent.click(within(pane()).getByRole("button", { name: "Save" }));
+
+describe("a Worker's detail page", () => {
+  it("shows its Account after its role, flagged, linked to Account through the Shell", async () => {
+    renderAt(`/workers/${worker("Sanne Visser").id}`);
+
+    const row = await accountRow("Sanne Visser");
+    const terms = within(pane())
+      .getAllByRole("term")
+      .map((term) => term.textContent);
+    expect(terms[0]).toBe("Account");
+    const link = row.getByRole("link", { name: "Acme Construction" });
+    expect(link).toHaveAttribute(
+      "href",
+      `https://shell.example/account/accounts/${acme.id}`,
+    );
+    expect(link).toHaveAttribute("target", "_top");
+    await waitFor(() =>
+      expect(
+        row.getByText("Acme Construction").closest("dd")!.querySelector("svg"),
+      ).not.toBeNull(),
+    );
+    expect(row.queryByText("Archived")).toBeNull();
+  });
+
+  it("marks an Account that's been Archived", async () => {
+    const brice = worker("Brice Ngono");
+    const granite = account("Granite & Co");
+    await assign(brice.id, granite.id);
+    await archiveInCopy(granite.id);
+    renderAt(`/workers/${brice.id}`);
+
+    const row = await accountRow("Brice Ngono");
+    expect(row.getByRole("link", { name: "Granite & Co" })).toBeInTheDocument();
+    expect(row.getByText("Archived")).toBeInTheDocument();
+  });
+
+  it("says None without an Account", async () => {
+    renderAt(`/workers/${worker("Aminata Diop").id}`);
+
+    const row = await accountRow("Aminata Diop");
+    expect(row.getByText("None")).toBeInTheDocument();
+    expect(row.queryByRole("link")).toBeNull();
+  });
+
+  it("says Unknown account, still linked, when the Copy doesn't know it", async () => {
+    const kenji = worker("Kenji Watanabe");
+    await assign(kenji.id, unknownId);
+    renderAt(`/workers/${kenji.id}`);
+
+    const row = await accountRow("Kenji Watanabe");
+    expect(row.getByRole("link", { name: "Unknown account" })).toHaveAttribute(
+      "href",
+      `https://shell.example/account/accounts/${unknownId}`,
+    );
+  });
+
+  it("disables the Account's link in Isolation", async () => {
+    renderAt(`/workers/${worker("Sanne Visser").id}`, { isolated: true });
+
+    const row = await accountRow("Sanne Visser");
+    const link = row.getByRole("link", { name: "Acme Construction" });
+    expect(link).toHaveAttribute("aria-disabled", "true");
+    expect(link).not.toHaveAttribute("href");
+  });
+});
+
+describe("the list", () => {
+  it("reads Role · Account name, or just the role without one", async () => {
+    renderAt("/");
+
+    const list = within(await screen.findByRole("list"));
+    const line = (name: string) =>
+      list.getByText(name).nextElementSibling!.textContent;
+    expect(line("Sanne Visser")).toBe("Site supervisor · Acme Construction");
+    expect(line("Aminata Diop")).toBe("Surveyor");
+  });
+
+  it("still searches only names and roles", async () => {
+    renderAt("/?q=acme");
+
+    expect(
+      await screen.findByText("No workers match ‘acme’."),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("assigning a Worker's Account", () => {
+  it("starts a new Worker with No account, offering the Copy's Accounts by name", async () => {
+    await archiveInCopy(account("Granite & Co").id);
+    renderAt("/workers/new");
+    await screen.findByRole("heading", { name: "New worker" });
+
+    expect(picker()).toHaveTextContent("No account");
+    expect(await offered()).toEqual([
+      "No account",
+      "Acme Construction",
+      "Brightside Homes",
+      "Cobalt Facilities",
+      "Dunmore Estates",
+      "Evergreen Maintenance",
+      "Fairway Lettings",
+      "Harbour Property Group",
+    ]);
+  });
+
+  it("picks an Account for a new Worker, showing it", async () => {
+    renderAt("/workers/new");
+    await screen.findByRole("heading", { name: "New worker" });
+    const type = (label: string, value: string) =>
+      fireEvent.change(within(pane()).getByLabelText(label), {
+        target: { value },
+      });
+    type("Name", "Mia Novak");
+    type("Role", "Painter");
+    type("Location", "York");
+    fireEvent.keyDown(
+      within(pane()).getByRole("combobox", { name: "Status" }),
+      { key: "Enter" },
+    );
+    fireEvent.click(await screen.findByRole("option", { name: "Active" }));
+    fireEvent.keyDown(
+      within(pane()).getByRole("combobox", { name: "Country" }),
+      { key: "Enter" },
+    );
+    fireEvent.click(
+      await screen.findByRole("option", { name: "United Kingdom" }),
+    );
+    type("Email", "mia.novak@example.com");
+    type("Start date", "2026-02-02");
+    await pick("Dunmore Estates");
+    save();
+
+    const row = await accountRow("Mia Novak");
+    expect(
+      row.getByRole("link", { name: "Dunmore Estates" }),
+    ).toBeInTheDocument();
+  });
+
+  it("changes a Worker's Account", async () => {
+    const luka = worker("Luka Kovačević");
+    renderAt(`/workers/${luka.id}/edit`);
+    await screen.findByRole("heading", { name: "Edit Luka Kovačević" });
+
+    expect(picker()).toHaveTextContent("Brightside Homes");
+    await pick("Evergreen Maintenance");
+    save();
+
+    const row = await accountRow("Luka Kovačević");
+    expect(
+      row.getByRole("link", { name: "Evergreen Maintenance" }),
+    ).toBeInTheDocument();
+  });
+
+  it("clears a Worker's Account with No account", async () => {
+    const lotte = worker("Lotte Peeters");
+    renderAt(`/workers/${lotte.id}/edit`);
+    await screen.findByRole("heading", { name: "Edit Lotte Peeters" });
+
+    await pick("No account");
+    save();
+
+    const row = await accountRow("Lotte Peeters");
+    expect(row.getByText("None")).toBeInTheDocument();
+  });
+
+  it("offers a Worker's current Account though Archived, marked, and keeps it", async () => {
+    const tendai = worker("Tendai Moyo");
+    const dunmore = account("Dunmore Estates");
+    await assign(tendai.id, dunmore.id);
+    await archiveInCopy(dunmore.id);
+    renderAt(`/workers/${tendai.id}/edit`);
+    await screen.findByRole("heading", { name: "Edit Tendai Moyo" });
+
+    expect(picker()).toHaveTextContent("Dunmore EstatesArchived");
+    expect(await offered()).toContain("Dunmore EstatesArchived");
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    fireEvent.change(within(pane()).getByLabelText("Role"), {
+      target: { value: "Foreman" },
+    });
+    save();
+
+    const row = await accountRow("Tendai Moyo");
+    expect(within(pane()).getByText("Foreman")).toBeInTheDocument();
+    expect(
+      row.getByRole("link", { name: "Dunmore Estates" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows an Account the Copy doesn't know as Unknown account, and keeps it", async () => {
+    const mariana = worker("Mariana Quispe");
+    await assign(mariana.id, unknownId);
+    renderAt(`/workers/${mariana.id}/edit`);
+    await screen.findByRole("heading", { name: "Edit Mariana Quispe" });
+
+    expect(picker()).toHaveTextContent("Unknown account");
+    save();
+
+    const row = await accountRow("Mariana Quispe");
+    expect(
+      row.getByRole("link", { name: "Unknown account" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("the new and edit actions", () => {
+  const post = (url: string, fields: Record<string, string>) =>
+    new Request(url, { method: "POST", body: new URLSearchParams(fields) });
+  const valid = {
+    name: "Ana Lima",
+    role: "Painter",
+    location: "Porto",
+    status: "Active",
+    country: "PT",
+    email: "ana.lima@example.com",
+    startDate: "2026-02-02",
+  };
+  const unavailable = {
+    init: { status: 400 },
+    data: { errors: { accountId: "That account is no longer available" } },
+  };
+
+  it("refuses an unknown or Archived Account as a field error", async () => {
+    const cobalt = account("Cobalt Facilities");
+    await archiveInCopy(cobalt.id);
+
+    for (const accountId of [unknownId, cobalt.id]) {
+      const fields = { ...valid, accountId };
+      expect(
+        await newAction({
+          request: post("http://worker.test/workers/new", fields),
+          params: {},
+          context: requestContext(),
+        } as unknown as Parameters<typeof newAction>[0]),
+      ).toMatchObject({
+        ...unavailable,
+        data: { ...unavailable.data, values: fields },
+      });
+
+      const sione = worker("Sione Taufa");
+      expect(
+        await editAction({
+          request: post(`http://worker.test/workers/${sione.id}/edit`, {
+            ...fields,
+            email: sione.email,
+          }),
+          params: { id: sione.id },
+          context: requestContext(),
+        } as unknown as Parameters<typeof editAction>[0]),
+      ).toMatchObject(unavailable);
+    }
+  });
+
+  it("shows the error on the Account field", async () => {
+    const harbour = account("Harbour Property Group");
+    const juliana = worker("Juliana Ospina");
+    renderAt(`/workers/${juliana.id}/edit`);
+    await screen.findByRole("heading", { name: "Edit Juliana Ospina" });
+
+    await pick("Harbour Property Group");
+    await archiveInCopy(harbour.id);
+    save();
+
+    expect(
+      await within(pane()).findByText("That account is no longer available"),
+    ).toBeInTheDocument();
+    expect(picker()).toHaveAccessibleDescription(
+      "That account is no longer available",
+    );
+  });
+});
