@@ -1,10 +1,11 @@
 import { type LocalApp, recreateDatabase, up } from "@poc/db/local";
 
+import { home } from "../home/db/local.ts";
 import { worker } from "../worker/db/local.ts";
 import { type DatabaseApp, e2eDatabase } from "./stub/databases.ts";
 
 /** Each App's migrations and seed, by App. Account and Home add theirs. */
-const locals: Record<DatabaseApp, LocalApp> = { worker };
+const locals: Record<DatabaseApp, LocalApp> = { worker, home };
 
 /**
  * Brings the local container up, then makes each App's e2e database afresh:

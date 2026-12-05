@@ -20,7 +20,7 @@ An App with a database reads the local one through those links, so the container
 
 ## Databases
 
-Worker has its own Postgres database ([ADR 0010](adr/0010-each-app-owns-its-database.md)); Account and Home follow. Locally every App's database lives in one Docker container, `postgres:17` on port 5433, defined by `@poc/db` ([README](../packages/db/README.md)).
+Worker and Home each have their own Postgres database ([ADR 0010](adr/0010-each-app-owns-its-database.md)); Account follows. Locally every App's database lives in one Docker container, `postgres:17` on port 5433, defined by `@poc/db` ([README](../packages/db/README.md)).
 
 - **Docker is a prerequisite** for `npm run dev`, `npm test` and `npm run e2e`. Packages without data (the Shell, UI, chrome, frame, Access, Service) test without it.
 - **`npm run dev` brings it up**: a `Databases` pane in `sst dev` runs `db:up`, `db:migrate` and `db:seed`. The container keeps running after `sst dev` exits, for tests, Isolation and e2e, until `npm run db:down`. `npm run db:down -- -v` deletes its data too.
