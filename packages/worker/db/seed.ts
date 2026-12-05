@@ -6,7 +6,25 @@ import type { DB, Workers } from "./types.ts";
 
 type Audit = "createdAt" | "createdBy" | "updatedAt" | "updatedBy";
 
-/** Today's Workers, ULIDs included: the only copy. */
+/** The id of the Account Account seeds as `name`, for Workers to work for. */
+const seededAccount = (name: string) => {
+  const account = accounts.find((account) => account.name === name);
+  if (!account) throw new Error(`Account doesn't seed ${name}`);
+  return account.id;
+};
+const acme = seededAccount("Acme Construction");
+const brightside = seededAccount("Brightside Homes");
+const cobalt = seededAccount("Cobalt Facilities");
+const dunmore = seededAccount("Dunmore Estates");
+const evergreen = seededAccount("Evergreen Maintenance");
+const fairway = seededAccount("Fairway Lettings");
+const granite = seededAccount("Granite & Co");
+const harbour = seededAccount("Harbour Property Group");
+
+/**
+ * Today's Workers, ULIDs included: the only copy. 40 of them work for one of
+ * Account's seeded Accounts, 5 to each.
+ */
 export const workers = [
   {
     id: "01KE5Q8600QHD3G5NVDNREMKPT",
@@ -17,6 +35,7 @@ export const workers = [
     country: "NL",
     email: "sanne.visser@example.com",
     startDate: "2021-03-15",
+    accountId: acme,
   },
   {
     id: "01KEDEEB00QN9NMTWKHRHS5RQ9",
@@ -27,6 +46,7 @@ export const workers = [
     country: "HR",
     email: "luka.kovacevic@example.com",
     startDate: "2022-07-04",
+    accountId: brightside,
   },
   {
     id: "01KEN5MG00JT6C9RPDZ898H13J",
@@ -37,6 +57,7 @@ export const workers = [
     country: "BE",
     email: "lotte.peeters@example.com",
     startDate: "2020-11-23",
+    accountId: cobalt,
   },
   {
     id: "01KEWWTN000RMEAVBM6D9MP0P7",
@@ -47,6 +68,7 @@ export const workers = [
     country: "ZW",
     email: "tendai.moyo@example.com",
     startDate: "2023-01-09",
+    accountId: dunmore,
   },
   {
     id: "01KF4M0T00691G39BZTM87XE93",
@@ -57,6 +79,7 @@ export const workers = [
     country: "BO",
     email: "mariana.quispe@example.com",
     startDate: "2019-05-20",
+    accountId: evergreen,
   },
   {
     id: "01KFCB6Z00P9WYQPCBDYCNY8PJ",
@@ -67,6 +90,7 @@ export const workers = [
     country: "TO",
     email: "sione.taufa@example.com",
     startDate: "2025-09-01",
+    accountId: null,
   },
   {
     id: "01KFM2D400AGV8W5RHVXCPFA91",
@@ -77,6 +101,7 @@ export const workers = [
     country: "SN",
     email: "aminata.diop@example.com",
     startDate: "2018-02-12",
+    accountId: null,
   },
   {
     id: "01KFVSK900D2X72RNEB6CCWT4Q",
@@ -87,6 +112,7 @@ export const workers = [
     country: "ES",
     email: "inigo.fernandez@example.com",
     startDate: "2022-10-17",
+    accountId: fairway,
   },
   {
     id: "01KG3GSE00C070YDQQ7Z21VMTR",
@@ -97,6 +123,7 @@ export const workers = [
     country: "UY",
     email: "valentina.rodriguez@example.com",
     startDate: "2020-06-29",
+    accountId: granite,
   },
   {
     id: "01KGB7ZK00RNAE14MTFYBH4GX5",
@@ -107,6 +134,7 @@ export const workers = [
     country: "EC",
     email: "andres.paredes@example.com",
     startDate: "2021-08-02",
+    accountId: harbour,
   },
   {
     id: "01KGJZ5R002GTBMH8JMEDVCW5B",
@@ -117,6 +145,7 @@ export const workers = [
     country: "CL",
     email: "catalina.munoz@example.com",
     startDate: "2024-04-15",
+    accountId: acme,
   },
   {
     id: "01KGTPBX000HKZ0MSA7EGMGBZ3",
@@ -127,6 +156,7 @@ export const workers = [
     country: "IS",
     email: "gudrun.sigurdardottir@example.com",
     startDate: "2025-01-06",
+    accountId: null,
   },
   {
     id: "01KH2DJ200ANPDR339BN0RCDS5",
@@ -137,6 +167,7 @@ export const workers = [
     country: "JP",
     email: "kenji.watanabe@example.com",
     startDate: "2019-09-02",
+    accountId: brightside,
   },
   {
     id: "01KHA4R700H6PMAAAB4520HPZK",
@@ -147,6 +178,7 @@ export const workers = [
     country: "GT",
     email: "sofia.morales@example.com",
     startDate: "2021-02-08",
+    accountId: cobalt,
   },
   {
     id: "01KHHVYC003C6T84H33JTK1TKK",
@@ -157,6 +189,7 @@ export const workers = [
     country: "WS",
     email: "sefo.tuilagi@example.com",
     startDate: "2022-05-16",
+    accountId: dunmore,
   },
   {
     id: "01KHSK4H00EXBPT3C5M8ZTG74Z",
@@ -167,6 +200,7 @@ export const workers = [
     country: "UG",
     email: "grace.nakato@example.com",
     startDate: "2020-03-09",
+    accountId: evergreen,
   },
   {
     id: "01KJ1AAP003E07WAV1S2X050AV",
@@ -177,6 +211,7 @@ export const workers = [
     country: "EG",
     email: "youssef.mansour@example.com",
     startDate: "2017-10-23",
+    accountId: fairway,
   },
   {
     id: "01KJ91GV003VMD37H1RYDNJF8X",
@@ -187,6 +222,7 @@ export const workers = [
     country: "FR",
     email: "camille.lefevre@example.com",
     startDate: "2025-03-03",
+    accountId: granite,
   },
   {
     id: "01KJGRQ000RNKTT3VE3ST7GXYF",
@@ -197,6 +233,7 @@ export const workers = [
     country: "NP",
     email: "sita.gurung@example.com",
     startDate: "2023-06-12",
+    accountId: harbour,
   },
   {
     id: "01KJRFX500RTGZPY9QA2DZXS2B",
@@ -207,6 +244,7 @@ export const workers = [
     country: "HN",
     email: "jose.alvarado@example.com",
     startDate: "2018-08-20",
+    accountId: acme,
   },
   {
     id: "01KK073A004WPDE1EXJYQ35EFR",
@@ -217,6 +255,7 @@ export const workers = [
     country: "SB",
     email: "esther.maetala@example.com",
     startDate: "2024-01-15",
+    accountId: brightside,
   },
   {
     id: "01KK7Y9F00A8N1PZGJ6N6ECKAY",
@@ -227,6 +266,7 @@ export const workers = [
     country: "TZ",
     email: "neema.mushi@example.com",
     startDate: "2019-04-01",
+    accountId: cobalt,
   },
   {
     id: "01KKFNFM00378EZZ63BVG4F60M",
@@ -237,6 +277,7 @@ export const workers = [
     country: "VU",
     email: "jimmy.kalsakau@example.com",
     startDate: "2025-06-30",
+    accountId: dunmore,
   },
   {
     id: "01KKQCNS009WWWWPAKG4TGYM6Y",
@@ -247,6 +288,7 @@ export const workers = [
     country: "DO",
     email: "carolina.pena@example.com",
     startDate: "2021-11-22",
+    accountId: evergreen,
   },
   {
     id: "01KKZ3VY00E2TXXXHSRZ4Z4JW5",
@@ -257,6 +299,7 @@ export const workers = [
     country: "KZ",
     email: "aigerim.seitkali@example.com",
     startDate: "2018-12-03",
+    accountId: null,
   },
   {
     id: "01KM6V2300JMWNWVJ0QE0K7ASY",
@@ -267,6 +310,7 @@ export const workers = [
     country: "PY",
     email: "rodrigo.benitez@example.com",
     startDate: "2022-02-14",
+    accountId: fairway,
   },
   {
     id: "01KMEJ88006W8PAFMVQ64ZZSKY",
@@ -277,6 +321,7 @@ export const workers = [
     country: "CM",
     email: "brice.ngono@example.com",
     startDate: "2020-07-27",
+    accountId: granite,
   },
   {
     id: "01KMP9ED00M8Y46TM51W1QFHTW",
@@ -287,6 +332,7 @@ export const workers = [
     country: "GT",
     email: "hector.cifuentes@example.com",
     startDate: "2016-05-09",
+    accountId: harbour,
   },
   {
     id: "01KMY0MJ00JPMSS8V72MFBK88T",
@@ -297,6 +343,7 @@ export const workers = [
     country: "VN",
     email: "lan.nguyen@example.com",
     startDate: "2023-09-18",
+    accountId: acme,
   },
   {
     id: "01KN5QTQ00B7AF40PE8YEEC8NM",
@@ -307,6 +354,7 @@ export const workers = [
     country: "IS",
     email: "jon.einarsson@example.com",
     startDate: "2024-08-05",
+    accountId: null,
   },
   {
     id: "01KNDF0W00S0T55M7BWP6PB2YB",
@@ -317,6 +365,7 @@ export const workers = [
     country: "LK",
     email: "nimal.perera@example.com",
     startDate: "2021-05-03",
+    accountId: brightside,
   },
   {
     id: "01KNN67100MTQSW1C5ZPDENHY1",
@@ -327,6 +376,7 @@ export const workers = [
     country: "VU",
     email: "anna.molisa@example.com",
     startDate: "2022-12-12",
+    accountId: cobalt,
   },
   {
     id: "01KNWXD6001ZS9KBNSV3TV7WKN",
@@ -337,6 +387,7 @@ export const workers = [
     country: "UY",
     email: "martin.pereira@example.com",
     startDate: "2017-03-20",
+    accountId: null,
   },
   {
     id: "01KP4MKB00KP2M73DQX8205RFH",
@@ -347,6 +398,7 @@ export const workers = [
     country: "ZA",
     email: "thandiwe.nkosi@example.com",
     startDate: "2020-10-05",
+    accountId: dunmore,
   },
   {
     id: "01KPCBSG00JSBTZMJFQ3QH3BCM",
@@ -357,6 +409,7 @@ export const workers = [
     country: "HN",
     email: "maria.zelaya@example.com",
     startDate: "2019-07-15",
+    accountId: evergreen,
   },
   {
     id: "01KPM2ZN00NW91CGNDTH3Z81VP",
@@ -367,6 +420,7 @@ export const workers = [
     country: "MY",
     email: "farah.ismail@example.com",
     startDate: "2025-01-27",
+    accountId: fairway,
   },
   {
     id: "01KPVT5T00MYXQJRXJZ1HM0WHK",
@@ -377,6 +431,7 @@ export const workers = [
     country: "BE",
     email: "thomas.dubois@example.com",
     startDate: "2018-04-16",
+    accountId: granite,
   },
   {
     id: "01KQ3HBZ00885T94C1XW33QN31",
@@ -387,6 +442,7 @@ export const workers = [
     country: "SB",
     email: "robert.fugui@example.com",
     startDate: "2023-03-06",
+    accountId: harbour,
   },
   {
     id: "01KQB8J400XPR4HY1B514F8G13",
@@ -397,6 +453,7 @@ export const workers = [
     country: "SN",
     email: "moussa.ndiaye@example.com",
     startDate: "2021-08-23",
+    accountId: acme,
   },
   {
     id: "01KQJZR90030N7D00RKG5ZQPFK",
@@ -407,6 +464,7 @@ export const workers = [
     country: "GT",
     email: "rosa.tzul@example.com",
     startDate: "2024-05-20",
+    accountId: brightside,
   },
   {
     id: "01KQTPYE00YZQMF8YAN4HJN1HK",
@@ -417,6 +475,7 @@ export const workers = [
     country: "PH",
     email: "paolo.reyes@example.com",
     startDate: "2022-09-12",
+    accountId: cobalt,
   },
   {
     id: "01KR2E4K0044HNFQ178444K040",
@@ -427,6 +486,7 @@ export const workers = [
     country: "NP",
     email: "bikash.shrestha@example.com",
     startDate: "2020-01-13",
+    accountId: dunmore,
   },
   {
     id: "01KRA5AR00JWRSN2GCACSRAMYC",
@@ -437,6 +497,7 @@ export const workers = [
     country: "DO",
     email: "rafael.almonte@example.com",
     startDate: "2025-07-07",
+    accountId: evergreen,
   },
   {
     id: "01KRHWGX0028WY03WXP5S8H7DD",
@@ -447,6 +508,7 @@ export const workers = [
     country: "EC",
     email: "gabriela.andrade@example.com",
     startDate: "2022-03-28",
+    accountId: fairway,
   },
   {
     id: "01KRSKQ200EKHRBZAW4Y4K299E",
@@ -457,6 +519,7 @@ export const workers = [
     country: "SB",
     email: "lily.wale@example.com",
     startDate: "2019-01-21",
+    accountId: null,
   },
   {
     id: "01KS1AX700RGNXXFPWBKBFMSE9",
@@ -467,6 +530,7 @@ export const workers = [
     country: "CO",
     email: "juliana.ospina@example.com",
     startDate: "2021-04-12",
+    accountId: granite,
   },
   {
     id: "01KS923C00T16SHZXHD0EWXFKS",
@@ -477,6 +541,7 @@ export const workers = [
     country: "HN",
     email: "oscar.mejia@example.com",
     startDate: "2025-04-14",
+    accountId: null,
   },
   {
     id: "01KSGS9H00GVR18RF6K59JWMV2",
@@ -487,6 +552,7 @@ export const workers = [
     country: "VU",
     email: "serah.naupa@example.com",
     startDate: "2023-07-31",
+    accountId: harbour,
   },
 ] satisfies Omit<Insertable<Workers>, Audit>[];
 
@@ -557,6 +623,7 @@ async function seedWorkers(db: Kysely<DB>) {
         country: eb.ref("excluded.country"),
         email: eb.ref("excluded.email"),
         startDate: eb.ref("excluded.startDate"),
+        accountId: eb.ref("excluded.accountId"),
         createdAt: eb.ref("excluded.createdAt"),
         createdBy: eb.ref("excluded.createdBy"),
         updatedAt: eb.ref("excluded.updatedAt"),

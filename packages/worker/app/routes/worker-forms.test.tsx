@@ -11,7 +11,10 @@ import WorkerEdit, {
   action as editAction,
   loader as editLoader,
 } from "./worker-edit";
-import WorkerNew, { action as newAction } from "./worker-new";
+import WorkerNew, {
+  action as newAction,
+  loader as newLoader,
+} from "./worker-new";
 import Workers, { loader as workersLoader } from "./workers";
 import WorkersIndex from "./workers-index";
 
@@ -46,7 +49,12 @@ function renderAt(url: string) {
         loader: workersLoader,
         children: [
           { index: true, Component: WorkersIndex },
-          { path: "/workers/new", Component: WorkerNew, action: newAction },
+          {
+            path: "/workers/new",
+            Component: WorkerNew,
+            loader: newLoader,
+            action: newAction,
+          },
           { path: "/workers/:id", Component: Worker, loader: workerLoader },
           {
             path: "/workers/:id/edit",

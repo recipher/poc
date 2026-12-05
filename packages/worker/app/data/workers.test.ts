@@ -18,7 +18,7 @@ const names = (workers: { name: string }[]) =>
   workers.map((worker) => worker.name);
 
 describe("Worker's data", () => {
-  it("finds a Worker by id, with today's fields and no audit columns", async () => {
+  it("finds a Worker by id, with today's fields, its Account and no audit columns", async () => {
     expect(await data.findWorker("01KE5Q8600QHD3G5NVDNREMKPT")).toEqual({
       id: "01KE5Q8600QHD3G5NVDNREMKPT",
       name: "Sanne Visser",
@@ -28,7 +28,14 @@ describe("Worker's data", () => {
       country: "NL",
       email: "sanne.visser@example.com",
       startDate: "2021-03-15",
+      accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
       archived: false,
+      account: {
+        id: "01KH2DJ200SHCYE5YWRWCEN6CD",
+        name: "Acme Construction",
+        country: "GB",
+        archived: false,
+      },
     });
   });
 

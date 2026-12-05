@@ -1,3 +1,4 @@
+import { accounts } from "@poc/account/seed";
 import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
@@ -23,11 +24,29 @@ const mia: WorkerInput = {
   country: "GB",
   email: "mia.novak@example.com",
   startDate: "2026-02-02",
+  accountId: null,
 };
 
 const sanne = seeded.find((worker) => worker.name === "Sanne Visser")!;
 const { id: sanneId, ...sanneInput } = sanne;
 const luka = seeded.find((worker) => worker.name === "Luka Kovačević")!;
+
+/** A seeded Worker as the reads show it, with its seeded Account. */
+const shown = (worker: (typeof seeded)[number], archived: boolean) => {
+  const account = accounts.find(({ id }) => id === worker.accountId);
+  return {
+    ...worker,
+    archived,
+    account: account
+      ? {
+          id: account.id,
+          name: account.name,
+          country: account.country,
+          archived: false,
+        }
+      : null,
+  };
+};
 
 /** Who created and last changed a Worker, and when: no page shows them. */
 const audit = (id: string) =>
@@ -50,9 +69,14 @@ describe("adding a Worker", () => {
       },
     });
     const { id } = (added as { value: { id: string } }).value;
-    expect(await data.findWorker(id)).toEqual({ id, ...mia, archived: false });
+    expect(await data.findWorker(id)).toEqual({
+      id,
+      ...mia,
+      archived: false,
+      account: null,
+    });
     expect(await data.searchWorkers("mia novak")).toEqual([
-      { id, ...mia, archived: false },
+      { id, ...mia, archived: false, account: null },
     ]);
     expect(await audit(id)).toMatchObject({
       createdBy: alice,
@@ -88,6 +112,7 @@ describe("editing a Worker", () => {
       id: sanneId,
       ...changed,
       archived: false,
+      account: null,
     });
     const after = await audit(sanneId);
     expect(after).toMatchObject({ createdBy: SYSTEM, updatedBy: alice });
@@ -118,7 +143,7 @@ describe("editing a Worker", () => {
         email: "LUKA.kovacevic@example.com",
       }),
     ).toEqual({ ok: false, failure: "emailTaken" });
-    expect(await data.findWorker(id)).toEqual({ ...lotte, archived: false });
+    expect(await data.findWorker(id)).toEqual(shown(lotte, false));
     expect(await audit(id)).toEqual(before);
   });
 
@@ -158,10 +183,7 @@ describe("archiving a Worker", () => {
       ok: true,
       value: { ...tendai, archived: true },
     });
-    expect(await data.findWorker(tendai.id)).toEqual({
-      ...tendai,
-      archived: true,
-    });
+    expect(await data.findWorker(tendai.id)).toEqual(shown(tendai, true));
     expect(await data.searchWorkers("tendai")).toEqual([]);
     const after = await audit(tendai.id);
     expect(after).toMatchObject({ createdBy: SYSTEM, updatedBy: alice });
@@ -194,10 +216,10 @@ describe("archiving a Worker", () => {
     await data.archiveWorker(aminata.id);
 
     const archived = await data.searchWorkers("", { archived: true });
-    expect(archived).toContainEqual({ ...aminata, archived: true });
+    expect(archived).toContainEqual(shown(aminata, true));
     expect(archived.every((worker) => worker.archived)).toBe(true);
     expect(await data.searchWorkers("DIOP", { archived: true })).toEqual([
-      { ...aminata, archived: true },
+      shown(aminata, true),
     ]);
     expect(await data.searchWorkers("visser", { archived: true })).toEqual([]);
   });
@@ -212,7 +234,7 @@ describe("archiving a Worker", () => {
       ok: false,
       failure: "archived",
     });
-    expect(await data.findWorker(id)).toEqual({ ...inigo, archived: true });
+    expect(await data.findWorker(id)).toEqual(shown(inigo, true));
     expect(await audit(id)).toEqual(before);
   });
 });
@@ -231,7 +253,7 @@ describe("restoring a Worker", () => {
       value: { ...valentina, archived: false },
     });
     expect(await data.searchWorkers("valentina")).toEqual([
-      { ...valentina, archived: false },
+      shown(valentina, false),
     ]);
     const after = await audit(valentina.id);
     expect(after.updatedBy).toEqual(alice);

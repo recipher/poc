@@ -7,6 +7,7 @@ import { data, Form, Link, useLocation } from "react-router";
 
 import { ArchiveWorker } from "../components/archive-worker";
 import { StatusBadge } from "../components/status-badge";
+import { WorkerAccount } from "../components/worker-account";
 import { workerDataContext } from "../data/workers.server";
 import { formatDate } from "../lib/format";
 import { toWorker } from "../lib/worker-form.server";
@@ -86,6 +87,13 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
         )}
       </header>
       <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
+        <dt className="text-muted-foreground">Account</dt>
+        <dd>
+          <WorkerAccount
+            accountId={worker.accountId}
+            account={worker.account}
+          />
+        </dd>
         <dt className="text-muted-foreground">Status</dt>
         <dd>
           <StatusBadge status={worker.status} />

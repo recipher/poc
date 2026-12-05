@@ -171,7 +171,16 @@ describe("a worker's loader", () => {
 
   it("finds a known worker", async () => {
     expect(await load(sanne.id)).toEqual({
-      worker: { ...sanne, archived: false },
+      worker: {
+        ...sanne,
+        archived: false,
+        account: {
+          id: sanne.accountId,
+          name: "Acme Construction",
+          country: "GB",
+          archived: false,
+        },
+      },
     });
   });
 });

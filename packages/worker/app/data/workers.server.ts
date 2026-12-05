@@ -1,8 +1,9 @@
 import { contains, newId, type Author, type Result } from "@poc/db";
-import { sql, type Kysely, type Selectable } from "kysely";
+import { sql, type Kysely, type Selectable, type Transaction } from "kysely";
+import { jsonObjectFrom } from "kysely/helpers/postgres";
 import { createContext } from "react-router";
 
-import type { DB, Workers } from "../../db/types.ts";
+import type { AccountCopies, DB, Workers } from "../../db/types.ts";
 import type { WorkerInput } from "./worker-input.server.ts";
 
 /** A Worker as the pages show one: no audit columns. */
@@ -16,8 +17,26 @@ export type Worker = Pick<
   | "country"
   | "email"
   | "startDate"
+  | "accountId"
   | "archived"
 >;
+
+/**
+ * The Account a Worker works for, as Worker's Copy of Accounts knows it.
+ */
+export type WorkerAccount = Pick<
+  Selectable<AccountCopies>,
+  "id" | "name" | "country" | "archived"
+>;
+
+/**
+ * A Worker as its pages show one: with its Account, or `null` if it has
+ * none or the Copy doesn't know its `accountId`.
+ */
+export type WorkerWithAccount = Worker & { account: WorkerAccount | null };
+
+/** An Account a Worker may be assigned to. */
+export type AssignableAccount = Pick<Selectable<AccountCopies>, "id" | "name">;
 
 /** What Worker's loaders read and its actions write, for one request's User. */
 export interface WorkerData {
@@ -29,24 +48,38 @@ export interface WorkerData {
   searchWorkers(
     query: string,
     options?: { archived?: boolean },
-  ): Promise<Worker[]>;
+  ): Promise<WorkerWithAccount[]>;
   /** The Worker with `id`, or `undefined` if there's none. */
-  findWorker(id: string | undefined): Promise<Worker | undefined>;
+  findWorker(id: string | undefined): Promise<WorkerWithAccount | undefined>;
+  /**
+   * The Accounts in Worker's Copy that a Worker may be assigned to: every
+   * one that isn't Archived, by name.
+   */
+  listAccounts(): Promise<AssignableAccount[]>;
   /**
    * Adds a Worker with a new id, by the User. `emailTaken` if another Worker
-   * has its email, ignoring case.
+   * has its email, ignoring case. `accountUnavailable` if its Account isn't
+   * in the Copy or is Archived.
    */
-  addWorker(input: WorkerInput): Promise<Result<Worker, "emailTaken">>;
+  addWorker(
+    input: WorkerInput,
+  ): Promise<Result<Worker, "emailTaken" | "accountUnavailable">>;
   /**
    * Replaces every field of the Worker with `id`, by the User. An edit that
    * changes nothing writes nothing, leaving its last change as it was.
    * `emailTaken` if another Worker has its email, ignoring case. An
-   * Archived Worker is read-only.
+   * Archived Worker is read-only. `accountUnavailable` if its Account isn't
+   * in the Copy or is Archived, unless it's the one the Worker has already.
    */
   editWorker(
     id: string,
     input: WorkerInput,
-  ): Promise<Result<Worker, "notFound" | "archived" | "emailTaken">>;
+  ): Promise<
+    Result<
+      Worker,
+      "notFound" | "archived" | "emailTaken" | "accountUnavailable"
+    >
+  >;
   /**
    * Archives the Worker with `id`, by the User: it leaves the list but still
    * opens by its id. Archiving an Archived Worker writes nothing.
@@ -68,6 +101,7 @@ const columns = [
   "country",
   "email",
   "startDate",
+  "accountId",
   "archived",
 ] as const;
 
@@ -80,12 +114,24 @@ export function createWorkerData(db: Kysely<DB>, author: Author): WorkerData {
   // roles, which must never be stored.
   const by: Author = { id: author.id, name: author.name, email: author.email };
 
+  /** Workers with their Account from the Copy, if it knows it. */
+  const withAccount = () =>
+    db
+      .selectFrom("workers")
+      .select(columns)
+      .select((eb) =>
+        jsonObjectFrom(
+          eb
+            .selectFrom("accountCopies")
+            .select(["id", "name", "country", "archived"])
+            .whereRef("accountCopies.id", "=", "workers.accountId"),
+        ).as("account"),
+      );
+
   return {
     async searchWorkers(query, { archived = false } = {}) {
       const pattern = contains(query);
-      let select = db
-        .selectFrom("workers")
-        .select(columns)
+      let select = withAccount()
         .where("archived", "=", archived)
         .orderBy("name");
       if (pattern) {
@@ -98,16 +144,28 @@ export function createWorkerData(db: Kysely<DB>, author: Author): WorkerData {
 
     async findWorker(id) {
       if (id === undefined) return undefined;
+      return withAccount().where("id", "=", id).executeTakeFirst();
+    },
+
+    async listAccounts() {
       return db
-        .selectFrom("workers")
-        .select(columns)
-        .where("id", "=", id)
-        .executeTakeFirst();
+        .selectFrom("accountCopies")
+        .select(["id", "name"])
+        .where("archived", "=", false)
+        .orderBy("name")
+        .orderBy("id")
+        .execute();
     },
 
     async addWorker(input) {
       return emailUnique(() =>
         db.transaction().execute(async (trx) => {
+          if (!(await mayWorkFor(trx, input.accountId))) {
+            return {
+              ok: false as const,
+              failure: "accountUnavailable" as const,
+            };
+          }
           const worker = await trx
             .insertInto("workers")
             .values({ id: newId(), ...input, createdBy: by, updatedBy: by })
@@ -126,7 +184,10 @@ export function createWorkerData(db: Kysely<DB>, author: Author): WorkerData {
             async (
               trx,
             ): Promise<
-              Result<Worker, "notFound" | "archived" | "emailTaken">
+              Result<
+                Worker,
+                "notFound" | "archived" | "emailTaken" | "accountUnavailable"
+              >
             > => {
               const current = await trx
                 .selectFrom("workers")
@@ -138,6 +199,9 @@ export function createWorkerData(db: Kysely<DB>, author: Author): WorkerData {
               if (current.archived) return { ok: false, failure: "archived" };
               if (sameFields(current, input)) {
                 return { ok: true, value: current };
+              }
+              if (!(await mayWorkFor(trx, input.accountId, current))) {
+                return { ok: false, failure: "accountUnavailable" };
               }
 
               const worker = await trx
@@ -185,6 +249,26 @@ export function createWorkerData(db: Kysely<DB>, author: Author): WorkerData {
       return { ok: true, value: worker };
     });
   }
+}
+
+/**
+ * Whether a Worker may be assigned to the Account with `accountId`: none, the
+ * one it has already (though Archived or unknown since), or one in the Copy
+ * that isn't Archived.
+ */
+async function mayWorkFor(
+  trx: Transaction<DB>,
+  accountId: string | null,
+  current?: Worker,
+) {
+  if (accountId === null || accountId === current?.accountId) return true;
+  const account = await trx
+    .selectFrom("accountCopies")
+    .select("id")
+    .where("id", "=", accountId)
+    .where("archived", "=", false)
+    .executeTakeFirst();
+  return account !== undefined;
 }
 
 /** Whether `input` would leave every field of `worker` as it is. */
