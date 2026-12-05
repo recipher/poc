@@ -61,3 +61,23 @@ _Avoid_: Owner, creator, editor
 
 **System**:
 The **Author** of records that no **User** made.
+
+**Worker**:
+A person who does the work, kept by the Worker **App**. Each has at most one **Account**.
+_Avoid_: Employee, staff, technician
+
+**Account**:
+A business the **Workers** work for, kept by the Account **App**. Not a **User**'s sign-in.
+_Avoid_: Customer, client, tenant
+
+**Archived**:
+A **Worker** or **Account** taken out of everyday use without being deleted: left out of lists, still found by its address, and able to be restored. Separate from its status.
+_Avoid_: Deleted, removed, inactive
+
+**Copy**:
+An **App**'s read-only record of another **App**'s **Worker** or **Account**, holding only what that **App** needs and kept up to date by the owning **App**'s **Events**.
+_Avoid_: Replica, cache, mirror, projection
+
+**Event**:
+What an **App** announces when one of its **Workers** or **Accounts** is added, changed, **Archived** or restored, so that other **Apps** can keep their **Copies** up to date.
+_Avoid_: Message, notification
