@@ -1,4 +1,5 @@
-import { SYSTEM, type Seed } from "@poc/db";
+import type { Seed } from "@poc/db";
+import { reseed } from "@poc/events/server";
 import type { Insertable } from "kysely";
 
 import type { Accounts, DB } from "./types.ts";
@@ -92,35 +93,10 @@ export const accounts = [
 const seededAt = new Date("2026-01-01T00:00:00Z");
 
 /**
- * Today's Accounts, ULIDs included, authored by System. Upserts, so it puts
- * a changed row back and leaves other rows alone.
+ * Today's Accounts, ULIDs included, authored by System. A reseed is a write
+ * by System: it inserts a missing Account, puts back one that differs from
+ * the seed or is Archived, bumping its `version` and announcing it, and
+ * leaves the others exactly as they are.
  */
-export const seed: Seed<DB> = async (db) => {
-  await db
-    .insertInto("accounts")
-    .values(
-      accounts.map((account) => ({
-        ...account,
-        createdAt: seededAt,
-        createdBy: SYSTEM,
-        updatedAt: seededAt,
-        updatedBy: SYSTEM,
-      })),
-    )
-    .onConflict((oc) =>
-      oc.column("id").doUpdateSet((eb) => ({
-        name: eb.ref("excluded.name"),
-        country: eb.ref("excluded.country"),
-        plan: eb.ref("excluded.plan"),
-        status: eb.ref("excluded.status"),
-        owner: eb.ref("excluded.owner"),
-        customerSince: eb.ref("excluded.customerSince"),
-        seats: eb.ref("excluded.seats"),
-        createdAt: eb.ref("excluded.createdAt"),
-        createdBy: eb.ref("excluded.createdBy"),
-        updatedAt: eb.ref("excluded.updatedAt"),
-        updatedBy: eb.ref("excluded.updatedBy"),
-      })),
-    )
-    .execute();
-};
+export const seed: Seed<DB> = (db) =>
+  reseed(db, { table: "accounts", rows: accounts, seededAt });
