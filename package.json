@@ -13,6 +13,7 @@
     "dev": "sst dev",
     "dev:hosts": "sh scripts/dev-hosts.sh",
     "deploy": "sst deploy",
+    "db:dev": "npm run db:up && npm run db:migrate && npm run db:seed",
     "db:up": "npm run db:up --workspaces --if-present --",
     "db:down": "npm run db:down --workspaces --if-present --",
     "db:migrate": "npm run db:migrate --workspaces --if-present --",

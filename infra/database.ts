@@ -12,15 +12,17 @@ import { type DatabaseApp, localDatabase } from "./local-database";
 
 /**
  * Under `sst dev`: brings the local container up, provisions each App's
- * roles and database, then migrates and seeds them, through the root `db:*`
- * scripts, which fan out to every App. The container keeps running after
- * `sst dev` exits, for tests, Isolation and e2e.
+ * roles and database, then migrates and seeds them, through the root
+ * `db:dev` script, which chains the `db:*` scripts that fan out to every App.
+ * The chain lives in `package.json` because SST runs `command` without a
+ * shell: `&&` here would reach `db:up` as arguments. The container keeps
+ * running after `sst dev` exits, for tests, Isolation and e2e.
  */
 if ($dev) {
   new sst.x.DevCommand("Databases", {
     dev: {
       autostart: true,
-      command: "npm run db:up && npm run db:migrate && npm run db:seed",
+      command: "npm run db:dev",
       title: "Databases",
     },
   });

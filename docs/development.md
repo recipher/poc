@@ -23,7 +23,7 @@ An App with a database reads the local one through those links, so the container
 Worker, Account and Home each have their own Postgres database ([ADR 0010](adr/0010-each-app-owns-its-database.md)). On deployed stages, each is its own Aurora cluster ([below](#deployed-stages)). Locally every App's database lives in one Docker container, `postgres:17` on port 5433, defined by `@poc/db` ([README](../packages/db/README.md)).
 
 - **Docker is a prerequisite** for `npm run dev`, `npm test` and `npm run e2e`. Packages without data (the Shell, UI, chrome, frame, Access, Service) test without it.
-- **`npm run dev` brings it up**: a `Databases` pane in `sst dev` runs `db:up`, `db:migrate` and `db:seed`. The container keeps running after `sst dev` exits, for tests, Isolation and e2e, until `npm run db:down`. `npm run db:down -- -v` deletes its data too.
+- **`npm run dev` brings it up**: a `Databases` pane in `sst dev` runs `db:dev`, which runs `db:up`, `db:migrate` and `db:seed`. If it fails, its pane says why; `npm run db:dev` runs the same steps by hand. The container keeps running after `sst dev` exits, for tests, Isolation and e2e, until `npm run db:down`. `npm run db:down -- -v` deletes its data too.
 - **When the container is down**, an App's page says to run `npm run db:up`. That's the fix.
 
 ### Scripts
@@ -32,6 +32,7 @@ Each runs against the local container with the committed credentials, not `sst s
 
 | Script            | Does                                                                    |
 | ----------------- | ----------------------------------------------------------------------- |
+| `db:dev`          | `db:up`, `db:migrate`, then `db:seed`: what `sst dev` runs (root only)  |
 | `db:up`           | starts the container and provisions each App's roles and database       |
 | `db:down`         | stops the container (`-- -v` deletes its data)                          |
 | `db:migrate`      | runs the role step, then every pending migration                        |

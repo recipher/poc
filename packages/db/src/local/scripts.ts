@@ -19,6 +19,19 @@ export interface LocalApp {
 const usage =
   "Usage: up | down [-v] | migrate | migrate:down | seed | reset | types [--verify]";
 
+/** Each command, and the only arguments it takes. */
+const allowedArguments = {
+  up: [],
+  down: ["-v"],
+  migrate: [],
+  "migrate:down": [],
+  seed: [],
+  reset: [],
+  types: ["--verify"],
+} satisfies Record<string, string[]>;
+
+type Command = keyof typeof allowedArguments;
+
 /** An App's database: what migrates and seeds it. */
 type AppDatabase = Pick<LocalApp, "app" | "migrations" | "seed">;
 
@@ -81,13 +94,38 @@ export async function recreateDatabase(
 }
 
 /**
+ * Reads a `db:*` script's command line, rejecting an unknown command or any
+ * argument the command doesn't take. Stray arguments mean the caller expected
+ * something else to happen: `sst dev` runs a DevCommand without a shell, so
+ * `npm run db:up && npm run db:migrate` once reached `up` as arguments, and
+ * only `up` ran.
+ */
+export function parseScript([command, ...args]: string[]): {
+  command: Command;
+  args: string[];
+} {
+  if (!command || !Object.hasOwn(allowedArguments, command)) {
+    throw new Error(usage);
+  }
+  const allowed: readonly string[] = allowedArguments[command as Command];
+  const unexpected = args.filter((arg) => !allowed.includes(arg));
+  if (unexpected.length > 0) {
+    throw new Error(
+      `Unexpected arguments to ${command}: ${unexpected.join(" ")}\n${usage}`,
+    );
+  }
+  return { command: command as Command, args };
+}
+
+/**
  * Runs one `db:*` script for an App against the local container, with the
  * committed local credentials.
  */
 export async function runScript(
   local: LocalApp,
-  [command, ...args]: string[],
+  argv: string[],
 ): Promise<void> {
+  const { command, args } = parseScript(argv);
   switch (command) {
     case "up":
       await up();
@@ -109,7 +147,5 @@ export async function runScript(
         migrations: local.migrations,
         verify: args.includes("--verify"),
       });
-    default:
-      throw new Error(usage);
   }
 }
