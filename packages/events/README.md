@@ -34,7 +34,7 @@ Columns with a fixed set of values (status, plan, country) are plain strings in 
 
 ## How a write publishes its Event
 
-A write that changes something, in the owning App's data factory (`createAccountData(db, author, publisher)`):
+A write that changes something, in the owning App's data factory (`createAccountData(db, author, publisher)`, `createWorkerData(db, author, publisher)`):
 
 1. In its transaction, writes the record with `RETURNING`, bumping `version`, and calls `addToOutbox(trx, event)` with the Event built from the returned row. A rollback leaves no row, so a write that fails never announces.
 2. After the commit, awaits `drainAfterWrite(db, publisher)` in the same request, since Lambda freezes once the response is sent.
@@ -70,12 +70,12 @@ Each receiving App has one subscriber, `<App>Subscriber`, declared with `declare
 
 ## Publishers
 
-- **`eventBridgePublisher(() => Resource.Bus.name)`**, built once per server (Account's is `app/lib/publisher.server.ts`, passed in by the root middleware). It puts each Event as one entry, `Detail` the JSON `detail`. PutEvents answers 200 even when entries fail, so it checks each entry's result and throws a `PublishError` naming the refused ones. It reads the Bus's name when it publishes, so a server without the `Bus` link still serves and its Events wait in the outbox. Region, credentials and endpoint come from the environment, and `AWS_ENDPOINT_URL_EVENTBRIDGE` points it elsewhere, as its test does at a fake `PutEvents` endpoint.
+- **`eventBridgePublisher(() => Resource.Bus.name)`**, built once per server (each App's is `app/lib/publisher.server.ts`, passed in by the root middleware). It puts each Event as one entry, `Detail` the JSON `detail`. PutEvents answers 200 even when entries fail, so it checks each entry's result and throws a `PublishError` naming the refused ones. It reads the Bus's name when it publishes, so a server without the `Bus` link still serves and its Events wait in the outbox. Region, credentials and endpoint come from the environment, and `AWS_ENDPOINT_URL_EVENTBRIDGE` points it elsewhere, as its test does at a fake `PutEvents` endpoint.
 - **`memoryPublisher()`** keeps what it's given in `published` (and each call's Events in `batches`). `refuses: (event) => boolean` refuses some, as EventBridge refuses single entries; `throws: error` fails every call. `npm test` needs no AWS.
 
 ## Infra
 
-One `sst.aws.Bus` per stage (`infra/bus.ts`), a Classic bus. It's real AWS even under `sst dev`, where it's the personal stage's own, and Account's local server publishes to it with `sst dev`'s credentials. Account's server and sweep link it. Each stage creates one, against a quota of 100 Classic buses per account per Region.
+One `sst.aws.Bus` per stage (`infra/bus.ts`), a Classic bus. It's real AWS even under `sst dev`, where it's the personal stage's own, and Account's and Worker's local servers publish to it with `sst dev`'s credentials. Account's and Worker's servers and sweeps link it. Each stage creates one, against a quota of 100 Classic buses per account per Region.
 
 ## Things the code won't tell you
 

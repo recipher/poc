@@ -1,3 +1,4 @@
+import { memoryPublisher } from "@poc/events/server";
 import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
 
@@ -12,7 +13,7 @@ const author = {
   email: "alice@example.com",
   roles: ["administrator"],
 };
-const data = createWorkerData(db, author);
+const data = createWorkerData(db, author, memoryPublisher());
 
 const names = (workers: { name: string }[]) =>
   workers.map((worker) => worker.name);

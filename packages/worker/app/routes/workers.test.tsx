@@ -1,3 +1,4 @@
+import { memoryPublisher } from "@poc/events/server";
 import {
   fireEvent,
   render,
@@ -32,7 +33,7 @@ const user = {
 /** A request's context, as the root middleware leaves it. */
 function requestContext() {
   const context = new RouterContextProvider();
-  context.set(workerDataContext, createWorkerData(db, user));
+  context.set(workerDataContext, createWorkerData(db, user, memoryPublisher()));
   return context;
 }
 

@@ -1,3 +1,4 @@
+import { memoryPublisher } from "@poc/events/server";
 import { accounts } from "@poc/account/seed";
 import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
@@ -17,7 +18,7 @@ const user = {
   email: "alice@example.com",
   roles: [],
 };
-const data = createWorkerData(db, user);
+const data = createWorkerData(db, user, memoryPublisher());
 
 const accountNamed = (name: string) =>
   accounts.find((account) => account.name === name)!;

@@ -1,4 +1,15 @@
 import { contains, newId, type Author, type Result } from "@poc/db";
+import {
+  workerDetailTypes,
+  workerSource,
+  type Change,
+  type WorkerRecord,
+} from "@poc/events";
+import {
+  addToOutbox,
+  drainAfterWrite,
+  type Publisher,
+} from "@poc/events/server";
 import { sql, type Kysely, type Selectable, type Transaction } from "kysely";
 import { jsonObjectFrom } from "kysely/helpers/postgres";
 import { createContext } from "react-router";
@@ -105,14 +116,41 @@ const columns = [
   "archived",
 ] as const;
 
+/** The row a write returns, for its Event: every column but `created_*`. */
+const written = [...columns, "version", "updatedAt", "updatedBy"] as const;
+
+type Written = Pick<Selectable<Workers>, (typeof written)[number]>;
+
+/** What a write did: its result, and, for a real change, the row it wrote. */
+interface Outcome<R> {
+  result: R;
+  change?: { kind: Change; worker: Written };
+}
+
 /**
- * Worker's data, read as `author`. Keeps only the Author's id, name and
- * email, never their roles, for when writes record who made them.
+ * Worker's data, read and written as `author`. Keeps only the Author's id,
+ * name and email, never their roles, for when writes record who made them.
+ *
+ * A write that changes something bumps the Worker's `version` and adds its
+ * Event to the outbox in its own transaction, then, once that commits,
+ * drains the outbox to `publisher`. A failed or slow drain is logged and
+ * leaves the Event for the sweep: the write still succeeds.
  */
-export function createWorkerData(db: Kysely<DB>, author: Author): WorkerData {
+export function createWorkerData(
+  db: Kysely<DB>,
+  author: Author,
+  publisher: Publisher,
+): WorkerData {
   // What writes record as the Author: a User from `getUser` also carries
   // roles, which must never be stored.
   const by: Author = { id: author.id, name: author.name, email: author.email };
+
+  /** What every real change sets besides its fields. */
+  const change = () => ({
+    updatedAt: sql<Date>`now()`,
+    updatedBy: by,
+    version: sql<number>`version + 1`,
+  });
 
   /** Workers with their Account from the Copy, if it knows it. */
   const withAccount = () =>
@@ -159,60 +197,66 @@ export function createWorkerData(db: Kysely<DB>, author: Author): WorkerData {
 
     async addWorker(input) {
       return emailUnique(() =>
-        db.transaction().execute(async (trx) => {
-          if (!(await mayWorkFor(trx, input.accountId))) {
+        announcing(
+          async (
+            trx,
+          ): Promise<Outcome<Result<Worker, "accountUnavailable">>> => {
+            if (!(await mayWorkFor(trx, input.accountId))) {
+              return { result: { ok: false, failure: "accountUnavailable" } };
+            }
+            const worker = await trx
+              .insertInto("workers")
+              .values({ id: newId(), ...input, createdBy: by, updatedBy: by })
+              .returning(written)
+              .executeTakeFirstOrThrow();
             return {
-              ok: false as const,
-              failure: "accountUnavailable" as const,
+              result: { ok: true, value: shown(worker) },
+              change: { kind: "added", worker },
             };
-          }
-          const worker = await trx
-            .insertInto("workers")
-            .values({ id: newId(), ...input, createdBy: by, updatedBy: by })
-            .returning(columns)
-            .executeTakeFirstOrThrow();
-          return { ok: true as const, value: worker };
-        }),
+          },
+        ),
       );
     },
 
     async editWorker(id, input) {
       return emailUnique(() =>
-        db
-          .transaction()
-          .execute(
-            async (
-              trx,
-            ): Promise<
-              Result<
-                Worker,
-                "notFound" | "archived" | "emailTaken" | "accountUnavailable"
-              >
-            > => {
-              const current = await trx
-                .selectFrom("workers")
-                .select(columns)
-                .where("id", "=", id)
-                .forUpdate()
-                .executeTakeFirst();
-              if (!current) return { ok: false, failure: "notFound" };
-              if (current.archived) return { ok: false, failure: "archived" };
-              if (sameFields(current, input)) {
-                return { ok: true, value: current };
-              }
-              if (!(await mayWorkFor(trx, input.accountId, current))) {
-                return { ok: false, failure: "accountUnavailable" };
-              }
+        announcing(
+          async (
+            trx,
+          ): Promise<
+            Outcome<
+              Result<Worker, "notFound" | "archived" | "accountUnavailable">
+            >
+          > => {
+            const current = await trx
+              .selectFrom("workers")
+              .select(columns)
+              .where("id", "=", id)
+              .forUpdate()
+              .executeTakeFirst();
+            if (!current) return { result: { ok: false, failure: "notFound" } };
+            if (current.archived) {
+              return { result: { ok: false, failure: "archived" } };
+            }
+            if (sameFields(current, input)) {
+              return { result: { ok: true, value: current } };
+            }
+            if (!(await mayWorkFor(trx, input.accountId, current))) {
+              return { result: { ok: false, failure: "accountUnavailable" } };
+            }
 
-              const worker = await trx
-                .updateTable("workers")
-                .set({ ...input, updatedAt: sql`now()`, updatedBy: by })
-                .where("id", "=", id)
-                .returning(columns)
-                .executeTakeFirstOrThrow();
-              return { ok: true, value: worker };
-            },
-          ),
+            const worker = await trx
+              .updateTable("workers")
+              .set({ ...input, ...change() })
+              .where("id", "=", id)
+              .returning(written)
+              .executeTakeFirstOrThrow();
+            return {
+              result: { ok: true, value: shown(worker) },
+              change: { kind: "changed", worker },
+            };
+          },
+        ),
       );
     },
 
@@ -230,25 +274,67 @@ export function createWorkerData(db: Kysely<DB>, author: Author): WorkerData {
     id: string,
     archived: boolean,
   ): Promise<Result<Worker, "notFound">> {
-    return db.transaction().execute(async (trx) => {
-      const current = await trx
-        .selectFrom("workers")
-        .select(columns)
-        .where("id", "=", id)
-        .forUpdate()
-        .executeTakeFirst();
-      if (!current) return { ok: false, failure: "notFound" };
-      if (current.archived === archived) return { ok: true, value: current };
+    return announcing(
+      async (trx): Promise<Outcome<Result<Worker, "notFound">>> => {
+        const current = await trx
+          .selectFrom("workers")
+          .select(columns)
+          .where("id", "=", id)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!current) return { result: { ok: false, failure: "notFound" } };
+        if (current.archived === archived) {
+          return { result: { ok: true, value: current } };
+        }
 
-      const worker = await trx
-        .updateTable("workers")
-        .set({ archived, updatedAt: sql`now()`, updatedBy: by })
-        .where("id", "=", id)
-        .returning(columns)
-        .executeTakeFirstOrThrow();
-      return { ok: true, value: worker };
-    });
+        const worker = await trx
+          .updateTable("workers")
+          .set({ archived, ...change() })
+          .where("id", "=", id)
+          .returning(written)
+          .executeTakeFirstOrThrow();
+        return {
+          result: { ok: true, value: shown(worker) },
+          change: { kind: archived ? "archived" : "restored", worker },
+        };
+      },
+    );
   }
+
+  /**
+   * Runs `write` in one transaction, adding the Event for any change it
+   * made to the outbox in that transaction, then drains the outbox once it
+   * commits. A write that fails or rolls back announces nothing.
+   */
+  async function announcing<R>(
+    write: (trx: Transaction<DB>) => Promise<Outcome<R>>,
+  ): Promise<R> {
+    const { result, change } = await db.transaction().execute(async (trx) => {
+      const outcome = await write(trx);
+      if (outcome.change) {
+        await addToOutbox(trx, {
+          source: workerSource,
+          detailType: workerDetailTypes[outcome.change.kind],
+          detail: { id: newId(), by, worker: record(outcome.change.worker) },
+        });
+      }
+      return outcome;
+    });
+    if (change) await drainAfterWrite(db, publisher);
+    return result;
+  }
+}
+
+/** A Worker as a page shows it, from the row a write returned. */
+function shown(worker: Written): Worker {
+  return Object.fromEntries(
+    columns.map((column) => [column, worker[column]]),
+  ) as Worker;
+}
+
+/** A Worker as its Events carry it. */
+function record({ updatedAt, ...worker }: Written): WorkerRecord {
+  return { ...worker, updatedAt: updatedAt.toISOString() };
 }
 
 /**

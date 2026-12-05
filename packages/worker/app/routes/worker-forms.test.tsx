@@ -1,3 +1,4 @@
+import { memoryPublisher } from "@poc/events/server";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { testDb } from "@poc/db/testing";
 import { createRoutesStub, RouterContextProvider } from "react-router";
@@ -37,7 +38,7 @@ const user = {
 /** A request's context, as the root middleware leaves it. */
 function requestContext() {
   const context = new RouterContextProvider();
-  context.set(workerDataContext, createWorkerData(db, user));
+  context.set(workerDataContext, createWorkerData(db, user, memoryPublisher()));
   return context;
 }
 
