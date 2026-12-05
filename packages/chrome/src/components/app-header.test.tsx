@@ -85,11 +85,11 @@ describe("the theme toggle", () => {
     return renderToString(<Icon className="size-5" />);
   }
 
-  it("shows a sun in light mode, offering to switch to dark", () => {
+  it("shows a moon in light mode, offering to switch to dark", () => {
     renderHeader();
 
     const toggle = screen.getByRole("button", { name: "Switch to dark theme" });
-    expect(toggle.innerHTML).toContain(icon(SunIcon));
+    expect(toggle.innerHTML).toContain(icon(MoonIcon));
   });
 
   it("switches to dark and back, storing each choice in the cookie", async () => {
@@ -106,7 +106,7 @@ describe("the theme toggle", () => {
     const toggle = screen.getByRole("button", {
       name: "Switch to light theme",
     });
-    expect(toggle.innerHTML).toContain(icon(MoonIcon));
+    expect(toggle.innerHTML).toContain(icon(SunIcon));
 
     await user.click(toggle);
 
@@ -131,11 +131,11 @@ describe("the theme toggle", () => {
     );
   });
 
-  it("renders the chosen theme's icon on the server", () => {
+  it("renders the icon of the theme it switches to on the server", () => {
     const router = createMemoryRouter([{ path: "*", element: header("dark") }]);
     const markup = renderToString(<RouterProvider router={router} />);
 
     expect(markup).toContain('aria-label="Switch to light theme"');
-    expect(markup).toContain(icon(MoonIcon));
+    expect(markup).toContain(icon(SunIcon));
   });
 });

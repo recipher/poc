@@ -10,7 +10,8 @@ import {
 import { chooseTheme, type Theme, useTheme } from "../theme";
 
 /**
- * Switches between light and dark: a sun while light, a moon while dark.
+ * Switches between light and dark, showing the theme it switches to: a moon
+ * while light, a sun while dark.
  * A click stores the opposite of what's shown as this package's choice.
  * `theme` is the chosen theme the server read, for the server-rendered icon.
  * It takes `ml-auto`, pushing itself and the user menu to the right.
@@ -19,7 +20,7 @@ export function ThemeToggle({ theme }: { theme?: Theme }) {
   const { shown } = useTheme(theme);
   const next = shown === "dark" ? "light" : "dark";
   const label = `Switch to ${next} theme`;
-  const Icon = shown === "dark" ? MoonIcon : SunIcon;
+  const Icon = next === "dark" ? MoonIcon : SunIcon;
 
   return (
     // Its own provider, so the Shell needs none.
