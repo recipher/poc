@@ -46,7 +46,7 @@ At the root, each fans out to every App with a database. In an App, `npm run db:
 ### Roles
 
 - **The owner**, named after the App (`worker`, password `worker`), owns the database, migrates and seeds it.
-- **`<app>_app`** (`worker_app`, password `worker_app`) is what the App connects as, in `sst dev`, Isolation, tests and e2e, and on deployed stages. It can only read, so a missing grant shows up locally.
+- **`<app>_app`** (`worker_app`, password `worker_app`) is what the App connects as, in `sst dev`, Isolation, tests and e2e, and on deployed stages. It can read, insert and update, but never delete or create tables, so a missing grant shows up locally.
 
 The passwords are committed: they're local only, never SST secrets.
 

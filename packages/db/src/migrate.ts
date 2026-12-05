@@ -45,8 +45,8 @@ export async function migrate<DB>(
 
 /**
  * The role step: creates `<app>_app`, or resets its password, and lets it
- * read every table, today's and those the owner creates later. Safe to run
- * any number of times.
+ * read, insert into and update every table, today's and those the owner
+ * creates later, but never delete from one. Safe to run any number of times.
  */
 export async function grantAppRole<DB>(
   db: Kysely<DB>,
@@ -101,10 +101,10 @@ async function roleStep<DB>(
       trx,
     );
     await sql`grant usage on schema public to ${role}`.execute(trx);
-    await sql`alter default privileges in schema public grant select on tables to ${role}`.execute(
+    await sql`alter default privileges in schema public grant select, insert, update on tables to ${role}`.execute(
       trx,
     );
-    await sql`grant select on all tables in schema public to ${role}`.execute(
+    await sql`grant select, insert, update on all tables in schema public to ${role}`.execute(
       trx,
     );
   });

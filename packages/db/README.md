@@ -8,6 +8,7 @@ Each App's own Postgres database ([ADR 0010](../../docs/adr/0010-each-app-owns-i
   - `createDb<DB>(connection, { max, connectionTimeoutMillis })`: a `Kysely<DB>` over a `pg.Pool` (`max` defaults to 3). `connection` is `{ host, port, database, user, password, ssl }`, the shape of an `<App>Database` link; `ssl` (verified TLS) is on for deployed clusters and off locally. It maps camelCase in TypeScript to snake_case in the database, returns `date` columns as `'YYYY-MM-DD'` strings (`timestamptz` stays a `Date`), and waits 20 s for a connection by default. When nothing answers on `localhost`, its error says to run `npm run db:up`.
   - `contains(query)`: the `ILIKE` pattern for a case-insensitive substring match, with `\`, `%` and `_` escaped, or `undefined` for a blank query, so the caller adds no condition.
   - `Author`, `{ id, name, email }`, and `SYSTEM`, the Author of seeded rows.
+  - `newId()`: a new record's id, a ULID (monotonic within the process), as every `id` column's check requires.
   - `migrate(db, { app, appPassword, migrations, direction })`: the role step, then Kysely's `Migrator` over the App's static index. Throws the migration's error; returns `{ migration }`, the latest applied. `grantAppRole` is the role step alone, and `appRole(app)` is `<app>_app`.
   - `runSeed(db, seed)`: runs a `Seed<DB>` in one transaction.
 - **`@poc/db/local`**, for the `db:*` scripts and e2e: the container (`up`, `down`), `provision(app)`, `recreateDatabase(local, database)`, `generateTypes`, and `runScript(local, argv)`, the one CLI behind every App's `db:*` scripts.
@@ -29,7 +30,7 @@ It runs `migrate` (role step first), then, only if `SEED` is set, `runSeed`. A m
 ## Roles
 
 - **The owner** migrates and seeds: locally the `worker` role (password `worker`), which provisioning creates with `CREATEROLE`; on Aurora the master user.
-- **`<app>_app`** is what the App connects as, read-only. The role step, which every path that migrates runs first, creates it or resets its password, grants `CONNECT` and `USAGE` on `public`, sets default privileges so it can `SELECT` tables the owner creates later, and grants `SELECT` on today's. Locally its password is `worker_app`. The writes effort adds `INSERT` and `UPDATE` here.
+- **`<app>_app`** is what the App connects as. It reads and writes but never deletes: no App deletes a record. The role step, which every path that migrates runs first, creates it or resets its password, grants `CONNECT` and `USAGE` on `public`, sets default privileges so it can `SELECT`, `INSERT` and `UPDATE` tables the owner creates later, and grants the same on today's. Never `DELETE`. Locally its password is `worker_app`.
 
 Always run the role step as the same role. The role that creates `<app>_app` holds `ADMIN` on it, which it needs to change the password later.
 
