@@ -1,5 +1,8 @@
+import { apps } from "@poc/chrome/apps";
+
 import {
   locationType,
+  navigatePatterns,
   navigateType,
   signInRequiredType,
   signInUrlPrefix,
@@ -26,6 +29,8 @@ interface BridgeArgs extends BridgeOptions {
   signInUrlPrefix: string;
   signOutRequiredType: string;
   navigateType: string;
+  navigatePatterns: typeof navigatePatterns;
+  appSlugs: string[];
 }
 
 // Coverage can't see `bridge` run: its tests run it as the browser does,
@@ -118,14 +123,22 @@ function bridge(args: BridgeArgs) {
 
     // The app followed a link to another App, passed up by the bridged
     // shell: leave for the target's Shell URL, so the Bridge doesn't keep
-    // showing this App. Only on the Shell's origin, whatever the request.
-    if (
-      message.type === args.navigateType &&
-      typeof message.slug === "string" &&
-      typeof message.path === "string" &&
-      typeof message.search === "string" &&
-      typeof message.hash === "string"
-    ) {
+    // showing this App. Only to an App the Shell has, at a well-formed path
+    // on the Shell's origin, as the Shell checks too.
+    if (message.type === args.navigateType) {
+      const patterns = args.navigatePatterns;
+      if (
+        typeof message.slug !== "string" ||
+        !args.appSlugs.includes(message.slug) ||
+        typeof message.path !== "string" ||
+        !new RegExp(patterns.path).test(message.path) ||
+        typeof message.search !== "string" ||
+        !new RegExp(patterns.search).test(message.search) ||
+        typeof message.hash !== "string" ||
+        !new RegExp(patterns.hash).test(message.hash)
+      ) {
+        return;
+      }
       const path = message.path === "/" ? "" : message.path;
       const target = new URL(
         "/" + message.slug + path + message.search + message.hash,
@@ -158,6 +171,8 @@ function bridgeCall(options: BridgeOptions) {
     signInUrlPrefix,
     signOutRequiredType,
     navigateType,
+    navigatePatterns,
+    appSlugs: apps.map((app) => app.slug),
   };
   // Escapes `<` so nothing in the arguments can close the script element.
   const json = JSON.stringify(args).replace(/</g, "\\u003c");

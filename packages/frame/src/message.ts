@@ -172,10 +172,20 @@ export function navigateMessage(slug: string, to: string): NavigateMessage {
 }
 
 /**
- * A well-formed {@link NavigateMessage}: its path starts with a single `/`
- * (not `//` or `/\`, which a browser reads as another host), its search with
- * `?` and its hash with `#`, each part if present. Whether the slug is an
- * App's is for the Shell to check.
+ * The parts of a well-formed {@link NavigateMessage}, as patterns: its path
+ * starts with a single `/` (not `//` or `/\`, which a browser reads as
+ * another host), its search with `?` and its hash with `#`, each if present.
+ * Strings, so the Bridge's self-contained script can take them too.
+ */
+export const navigatePatterns = {
+  path: "^/(?![/\\\\])",
+  search: "^(\\?|$)",
+  hash: "^(#|$)",
+} as const;
+
+/**
+ * A well-formed {@link NavigateMessage}, by {@link navigatePatterns}. Whether
+ * the slug is an App's is for the Shell, and the Bridge, to check.
  */
 export function isNavigateMessage(data: unknown): data is NavigateMessage {
   return (
@@ -183,11 +193,11 @@ export function isNavigateMessage(data: unknown): data is NavigateMessage {
     data.type === navigateType &&
     typeof data.slug === "string" &&
     typeof data.path === "string" &&
-    /^\/(?![/\\])/.test(data.path) &&
+    new RegExp(navigatePatterns.path).test(data.path) &&
     typeof data.search === "string" &&
-    (data.search === "" || data.search.startsWith("?")) &&
+    new RegExp(navigatePatterns.search).test(data.search) &&
     typeof data.hash === "string" &&
-    (data.hash === "" || data.hash.startsWith("#"))
+    new RegExp(navigatePatterns.hash).test(data.hash)
   );
 }
 
