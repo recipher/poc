@@ -70,12 +70,19 @@ const migratorEnvironment = {
  * deployed stage, `<App>Cluster`, `<App>Database` as `<app>_app`, and
  * `<App>Migrator`, run on every deploy by `<App>Migration`.
  *
+ * Given `bus` (Account and Worker, which publish Events), the migrator links
+ * it, to publish what a reseed announces once the seed commits.
+ *
  * `migration` is the latest migration's name once the migrator has run
  * (`undefined` under `sst dev`). Give it to the App's server as
  * `<APP>_DATABASE_MIGRATION`, so the server waits for the migrator and
  * updates only when the schema changes.
  */
-export function declareAppDatabase(app: DatabaseApp, network?: Network) {
+export function declareAppDatabase(
+  app: DatabaseApp,
+  network?: Network,
+  { bus }: { bus?: sst.aws.Bus } = {},
+) {
   const name = `${app[0].toUpperCase()}${app.slice(1)}`;
 
   if (!network) {
@@ -113,8 +120,9 @@ export function declareAppDatabase(app: DatabaseApp, network?: Network) {
     handler: `packages/${app}/db/migrator.handler`,
     vpc: network,
     timeout: "5 minutes",
-    // The master user (the cluster), and the password `<app>_app` gets.
-    link: [cluster, database],
+    // The master user (the cluster), and the password `<app>_app` gets;
+    // for an App that publishes Events, the Bus its reseed announces to.
+    link: [cluster, database, ...(bus ? [bus] : [])],
     environment: migratorEnvironment,
   });
 

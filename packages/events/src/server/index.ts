@@ -17,3 +17,4 @@ export {
   type EventBridgeEnvelope,
   type SubscriberOptions,
 } from "./subscriber.ts";
+export { reseed, type ReseedOptions } from "./reseed.ts";

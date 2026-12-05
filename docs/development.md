@@ -36,7 +36,7 @@ Each runs against the local container with the committed credentials, not `sst s
 | `db:up`           | starts the container and provisions each App's roles and database       |
 | `db:down`         | stops the container (`-- -v` deletes its data)                          |
 | `db:migrate`      | runs the role step, then every pending migration                        |
-| `db:seed`         | upserts the seed's rows                                                 |
+| `db:seed`         | reseeds: puts back the seed's rows, changing only those that differ     |
 | `db:reset`        | drops the database, then creates, migrates and seeds it again           |
 | `db:types`        | regenerates the App's `db/types.ts` from its migrations, without Docker |
 | `db:migrate:down` | reverts the latest migration (per App only)                             |

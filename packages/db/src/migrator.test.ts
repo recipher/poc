@@ -1,5 +1,5 @@
 import { sql } from "kysely";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { fixture, type FixtureDatabase } from "../test/fixture.ts";
 import { appConnection, ownerConnection } from "./local/constants.ts";
@@ -97,5 +97,54 @@ describe("migratorHandler", () => {
     });
 
     await expect(broken()).rejects.toThrow("Broken seed");
+  });
+
+  it("publishes after the seed commits, once it can see the seeded rows", async () => {
+    await owner.deleteFrom("things").execute();
+    process.env.SEED = "true";
+    const seen: string[][] = [];
+
+    const publishing = migratorHandler({
+      ...options,
+      // Reads through another connection, so sees only what's committed.
+      publish: async () => {
+        seen.push(await names());
+      },
+    });
+
+    expect(await publishing()).toEqual({
+      migration: "2026120500_create_things",
+    });
+    expect(seen).toEqual([["50% off_cuts\\", "Spanner"]]);
+  });
+
+  it("doesn't publish when it doesn't seed", async () => {
+    let published = false;
+
+    await migratorHandler({
+      ...options,
+      publish: async () => {
+        published = true;
+      },
+    })();
+
+    expect(published).toBe(false);
+  });
+
+  it("logs a failure to publish, and still succeeds", async () => {
+    process.env.SEED = "true";
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failure = new Error("No Bus");
+
+    const failing = migratorHandler({
+      ...options,
+      publish: async () => {
+        throw failure;
+      },
+    });
+
+    expect(await failing()).toEqual({ migration: "2026120500_create_things" });
+    expect(logged).toHaveBeenCalledWith(expect.any(String), failure);
+    logged.mockRestore();
   });
 });

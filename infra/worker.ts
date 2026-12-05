@@ -17,9 +17,12 @@ const url = packageUrl("worker");
 /**
  * Worker's database: under `sst dev` only `WorkerDatabase`, to the local
  * container; on deployed stages `WorkerCluster`, `WorkerDatabase` as
- * `worker_app`, and `WorkerMigrator`, run on every deploy.
+ * `worker_app`, and `WorkerMigrator`, run on every deploy, linked to the
+ * Bus to publish what a reseed announces.
  */
-const { database, migration } = declareAppDatabase("worker", network);
+const { database, migration } = declareAppDatabase("worker", network, {
+  bus,
+});
 
 /**
  * `WorkerSubscriber`: applies Account's Events to Worker's Copy of Accounts,

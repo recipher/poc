@@ -14,9 +14,12 @@ const url = packageUrl("account");
 /**
  * Account's database: under `sst dev` only `AccountDatabase`, to the local
  * container; on deployed stages `AccountCluster`, `AccountDatabase` as
- * `account_app`, and `AccountMigrator`, run on every deploy.
+ * `account_app`, and `AccountMigrator`, run on every deploy, linked to the
+ * Bus to publish what a reseed announces.
  */
-const { database, migration } = declareAppDatabase("account", network);
+const { database, migration } = declareAppDatabase("account", network, {
+  bus,
+});
 
 /**
  * `AccountOutboxSweep`: publishes the Events Account's writes left in its

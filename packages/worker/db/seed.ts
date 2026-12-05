@@ -1,5 +1,6 @@
 import { accounts } from "@poc/account/seed";
-import { SYSTEM, type Seed } from "@poc/db";
+import type { Seed } from "@poc/db";
+import { reseed } from "@poc/events/server";
 import type { Insertable, Kysely } from "kysely";
 
 import type { DB, Workers } from "./types.ts";
@@ -559,12 +560,14 @@ export const workers = [
 const seededAt = new Date("2026-01-01T00:00:00Z");
 
 /**
- * Today's Workers, ULIDs included, authored by System. Upserts, so it puts
- * a changed row back and leaves other rows alone. Then Worker's Copy of
+ * Today's Workers, ULIDs included, authored by System. A reseed is a write
+ * by System: it inserts a missing Worker, puts back one that differs from
+ * the seed or is Archived, bumping its `version` and announcing it, and
+ * leaves the others exactly as they are. Then Worker's Copy of
  * Account's seeded Accounts.
  */
 export const seed: Seed<DB> = async (db) => {
-  await seedWorkers(db);
+  await reseed(db, { table: "workers", rows: workers, seededAt });
   await seedAccountCopies(db);
 };
 
@@ -598,37 +601,6 @@ async function seedAccountCopies(db: Kysely<DB>) {
         .where("accountCopies.version", "<", (eb) =>
           eb.ref("excluded.version"),
         ),
-    )
-    .execute();
-}
-
-async function seedWorkers(db: Kysely<DB>) {
-  await db
-    .insertInto("workers")
-    .values(
-      workers.map((worker) => ({
-        ...worker,
-        createdAt: seededAt,
-        createdBy: SYSTEM,
-        updatedAt: seededAt,
-        updatedBy: SYSTEM,
-      })),
-    )
-    .onConflict((oc) =>
-      oc.column("id").doUpdateSet((eb) => ({
-        name: eb.ref("excluded.name"),
-        role: eb.ref("excluded.role"),
-        status: eb.ref("excluded.status"),
-        location: eb.ref("excluded.location"),
-        country: eb.ref("excluded.country"),
-        email: eb.ref("excluded.email"),
-        startDate: eb.ref("excluded.startDate"),
-        accountId: eb.ref("excluded.accountId"),
-        createdAt: eb.ref("excluded.createdAt"),
-        createdBy: eb.ref("excluded.createdBy"),
-        updatedAt: eb.ref("excluded.updatedAt"),
-        updatedBy: eb.ref("excluded.updatedBy"),
-      })),
     )
     .execute();
 }

@@ -1,7 +1,7 @@
 import { appConnection, ownerConnection } from "@poc/db/local/constants";
 import { testDb } from "@poc/db/testing";
 import { sql } from "kysely";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { handler } from "./migrator.ts";
 import type { DB } from "./types.ts";
@@ -49,5 +49,26 @@ describe("Account's migrator", () => {
 
     const accounts = await owner.selectFrom("accounts").select("id").execute();
     expect(accounts).toHaveLength(8);
+  });
+
+  it("keeps the reseed's Events in the outbox, and succeeds, when it can't publish them", async () => {
+    await owner
+      .updateTable("accounts")
+      .set({ archived: true })
+      .where("id", "=", "01KH2DJ200SHCYE5YWRWCEN6CD")
+      .execute();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    process.env.SEED = "true";
+    // No Bus is linked here, so publishing fails.
+    await handler();
+
+    expect(logged).toHaveBeenCalledOnce();
+    logged.mockRestore();
+    const events = await owner
+      .selectFrom("outbox")
+      .select("detailType")
+      .execute();
+    expect(events).toEqual([{ detailType: "Account restored" }]);
   });
 });
