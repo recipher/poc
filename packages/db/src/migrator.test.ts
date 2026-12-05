@@ -8,32 +8,37 @@ import { testDb } from "./testing/index.ts";
 
 const owner = await testDb<FixtureDatabase>({ owner: true });
 
-/**
- * The links the deployed migrator gets, pointed at this file's copy: the
- * cluster's master user (here the owner) and the App's database link.
- */
+let database: string;
+
 beforeAll(async () => {
-  const {
+  ({
     rows: [{ database }],
   } = await sql<{
     database: string;
-  }>`select current_database() as database`.execute(owner);
-  const { user, ...cluster } = ownerConnection("fixture", database);
-  process.env.SST_RESOURCE_FixtureCluster = JSON.stringify({
-    ...cluster,
-    username: user,
-  });
-  process.env.SST_RESOURCE_FixtureDatabase = JSON.stringify({
-    ...appConnection("fixture", database),
-    ssl: false,
-  });
+  }>`select current_database() as database`.execute(owner));
 });
 
 afterEach(() => {
   delete process.env.SEED;
 });
 
-const handler = migratorHandler(fixture);
+/**
+ * What the deployed migrator reads from its links, pointed at this file's
+ * copy once it's known: the cluster's master user (here the owner) and the
+ * App's database.
+ */
+const options = {
+  ...fixture,
+  connection: () => {
+    const { user, ...cluster } = ownerConnection("fixture", database);
+    return {
+      cluster: { ...cluster, username: user },
+      database: { ...appConnection("fixture", database), ssl: false },
+    };
+  },
+};
+
+const handler = migratorHandler(options);
 
 async function names(): Promise<string[]> {
   const rows = await owner
@@ -66,7 +71,7 @@ describe("migratorHandler", () => {
     process.env.SEED = "true";
 
     const broken = migratorHandler({
-      ...fixture,
+      ...options,
       migrations: {
         ...fixture.migrations,
         "2026120501_broken": {
@@ -85,7 +90,7 @@ describe("migratorHandler", () => {
     process.env.SEED = "true";
 
     const broken = migratorHandler({
-      ...fixture,
+      ...options,
       seed: async () => {
         throw new Error("Broken seed");
       },

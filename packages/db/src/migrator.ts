@@ -1,23 +1,35 @@
-import { Resource } from "sst";
-
 import { createDb, type Connection } from "./create-db.ts";
 import { migrate, type Migrations } from "./migrate.ts";
 import { runSeed, type Seed } from "./seed.ts";
 
-export interface MigratorOptions<DB> {
-  /** The App's name: its links are `<App>Cluster` and `<App>Database`. */
-  app: string;
-  migrations: Migrations;
-  seed: Seed<DB>;
-}
-
-/** `<App>Cluster`'s link, an `sst.aws.Aurora`'s: its master user. */
-interface ClusterLink {
+/** The cluster's master user, as an `sst.aws.Aurora` link gives it. */
+export interface ClusterConnection {
   host: string;
   port: number;
   database: string;
   username: string;
   password: string;
+}
+
+/** What the migrator connects with. */
+export interface MigratorConnection {
+  /** `<App>Cluster`: the master user, which migrates and seeds. */
+  cluster: ClusterConnection;
+  /** `<App>Database`: `<app>_app`'s password, and whether to use TLS. */
+  database: Connection;
+}
+
+export interface MigratorOptions<DB> {
+  /** The App's name, for its `<app>_app` role. */
+  app: string;
+  migrations: Migrations;
+  seed: Seed<DB>;
+  /**
+   * The links, read on each invocation, not when the handler is made:
+   * `() => ({ cluster: Resource.WorkerCluster, database:
+   * Resource.WorkerDatabase })`.
+   */
+  connection: () => MigratorConnection;
 }
 
 /**
@@ -33,12 +45,10 @@ export function migratorHandler<DB>({
   app,
   migrations,
   seed,
+  connection,
 }: MigratorOptions<DB>): () => Promise<{ migration: string | undefined }> {
-  const name = `${app[0].toUpperCase()}${app.slice(1)}`;
   return async () => {
-    const links = Resource as unknown as Record<string, unknown>;
-    const cluster = links[`${name}Cluster`] as ClusterLink;
-    const database = links[`${name}Database`] as Connection;
+    const { cluster, database } = connection();
 
     const db = createDb<DB>(
       {
