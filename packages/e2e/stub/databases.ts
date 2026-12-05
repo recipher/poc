@@ -3,8 +3,8 @@
 
 import { appConnection } from "@poc/db/local/constants";
 
-/** The Apps with a database. Account and Home join it. */
-export type DatabaseApp = "worker";
+/** The Apps with a database. Home joins it. */
+export type DatabaseApp = "worker" | "account";
 
 export function e2eDatabase(app: DatabaseApp): string {
   return `${app}_e2e`;
