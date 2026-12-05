@@ -55,4 +55,28 @@ describe("worker_app", () => {
       app.schema.createTable("others").addColumn("id", "text").execute(),
     ).rejects.toThrow(/permission denied/);
   });
+
+  it("can insert and update the Copy of Accounts, but not delete from it", async () => {
+    const id = "01KH00000000000000000000CA";
+    await app
+      .insertInto("accountCopies")
+      .values({ id, name: "Acme", country: "GB", archived: false, version: 1 })
+      .execute();
+    await app
+      .updateTable("accountCopies")
+      .set({ name: "Acme Construction", version: 2 })
+      .where("id", "=", id)
+      .execute();
+    expect(
+      await app
+        .selectFrom("accountCopies")
+        .select(["name", "version"])
+        .where("id", "=", id)
+        .executeTakeFirst(),
+    ).toEqual({ name: "Acme Construction", version: 2 });
+
+    await expect(app.deleteFrom("accountCopies").execute()).rejects.toThrow(
+      /permission denied/,
+    );
+  });
 });

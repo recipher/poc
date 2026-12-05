@@ -137,3 +137,71 @@ describe("workers", () => {
     ).rejects.toThrow(/check constraint/);
   });
 });
+
+describe("a Worker's Account", () => {
+  it("starts a Worker with no Account", async () => {
+    await insert({ id: "01KH00000000000000000000BA", email: "ba@example.com" });
+
+    const mia = await owner
+      .selectFrom("workers")
+      .select("accountId")
+      .where("id", "=", "01KH00000000000000000000BA")
+      .executeTakeFirstOrThrow();
+    expect(mia.accountId).toBeNull();
+  });
+
+  it("takes an Account the Copy doesn't hold, since the Copy can lag", async () => {
+    await insert({
+      id: "01KH00000000000000000000BB",
+      email: "bb@example.com",
+      accountId: "01KH00000000000000000000ZZ",
+    });
+
+    const mia = await owner
+      .selectFrom("workers")
+      .select("accountId")
+      .where("id", "=", "01KH00000000000000000000BB")
+      .executeTakeFirstOrThrow();
+    expect(mia.accountId).toBe("01KH00000000000000000000ZZ");
+  });
+});
+
+describe("account_copies", () => {
+  const copy = {
+    id: "01KH00000000000000000000CA",
+    name: "Acme Construction",
+    country: "GB",
+    archived: false,
+    version: 3,
+  };
+
+  it("holds an Account's id, name, country, archived and version", async () => {
+    await owner.insertInto("accountCopies").values(copy).execute();
+
+    expect(
+      await owner
+        .selectFrom("accountCopies")
+        .selectAll()
+        .where("id", "=", copy.id)
+        .executeTakeFirst(),
+    ).toEqual(copy);
+  });
+
+  it("holds each Account once", async () => {
+    await expect(
+      owner.insertInto("accountCopies").values(copy).execute(),
+    ).rejects.toThrow(/duplicate key/);
+  });
+
+  it.each(["name", "country", "archived", "version"])(
+    "never lets %s be null",
+    async (column) => {
+      await expect(
+        owner
+          .insertInto("accountCopies")
+          .values({ ...copy, id: "01KH00000000000000000000CB", [column]: null })
+          .execute(),
+      ).rejects.toThrow(/not-null constraint/);
+    },
+  );
+});

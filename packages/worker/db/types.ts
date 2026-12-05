@@ -15,7 +15,16 @@ export type Generated<T> =
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface AccountCopies {
+  archived: boolean;
+  country: string;
+  id: string;
+  name: string;
+  version: number;
+}
+
 export interface Workers {
+  accountId: string | null;
   archived: Generated<boolean>;
   country: Country;
   createdAt: Generated<Timestamp>;
@@ -32,5 +41,6 @@ export interface Workers {
 }
 
 export interface DB {
+  accountCopies: AccountCopies;
   workers: Workers;
 }
