@@ -214,6 +214,17 @@ describe("the list", () => {
     expect(line("Aminata Diop")).toBe("Surveyor");
   });
 
+  it("reads Role · Unknown account when the Copy doesn't know the Account", async () => {
+    const kenji = worker("Kenji Watanabe");
+    await assign(kenji.id, unknownId);
+    renderAt("/");
+
+    const list = within(await screen.findByRole("list"));
+    expect(
+      list.getByText("Kenji Watanabe").nextElementSibling!.textContent,
+    ).toBe(`${kenji.role} · Unknown account`);
+  });
+
   it("still searches only names and roles", async () => {
     renderAt("/?q=acme");
 

@@ -11,6 +11,8 @@ let requests: { target: string; entries: Record<string, string>[] }[] = [];
 /** How the fake endpoint answers each entry, by its position. */
 let answer: (index: number) => object = () => ({ EventId: "e" });
 let status = 200;
+/** Whether the fake endpoint holds each request without answering. */
+let hangs = false;
 
 let server: Server;
 
@@ -19,6 +21,7 @@ beforeAll(async () => {
     let body = "";
     request.on("data", (chunk) => (body += chunk));
     request.on("end", () => {
+      if (hangs) return;
       const { Entries } = JSON.parse(body) as {
         Entries: Record<string, string>[];
       };
@@ -62,6 +65,7 @@ beforeEach(() => {
   requests = [];
   answer = () => ({ EventId: "e" });
   status = 200;
+  hangs = false;
 });
 
 const by = { id: "auth0|alice", name: "Alice Admin", email: "alice@x.test" };
@@ -135,6 +139,21 @@ describe("the EventBridge publisher", () => {
 
     await expect(publishing).rejects.toThrow();
     await expect(publishing).rejects.not.toBeInstanceOf(PublishError);
+  });
+
+  it("gives up on PutEvents once its signal aborts", async () => {
+    hangs = true;
+    const controller = new AbortController();
+
+    const started = Date.now();
+    const publishing = eventBridgePublisher(() => "poc-qa-Bus").publish(
+      events,
+      { signal: controller.signal },
+    );
+    setTimeout(() => controller.abort(), 50);
+
+    await expect(publishing).rejects.toThrow();
+    expect(Date.now() - started).toBeLessThan(500);
   });
 
   it("fails without calling PutEvents when there's no Bus", async () => {

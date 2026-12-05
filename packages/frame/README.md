@@ -29,7 +29,7 @@ Access wires the same steps through Next: see [its README](../access/README.md).
 - It renders `<a href={shellUrl} target="_top">`, the URL built with `shellHref(shellOrigin, slug, location)` from `@poc/frame/shell` on the root loader's `shellOrigin`.
 - While framed, a plain click (left button, no modifier keys, not `defaultPrevented`) sends the Shell a Navigation request, `poc:navigate` with `{ slug, path, search, hash }`, once the Shell has flagged support with `navigate: true` on `poc:report-location`. Every other click follows the `href`.
 - Without a Shell origin (Isolation) it renders `<a role="link" aria-disabled="true">` with no `href`.
-- The Shell takes the request with `useNavigateRequest` (`receive`), and builds the Shell URL itself with `shellPath`. A Bridged Shell passes it to its Bridge.
+- The Shell takes the request with `useNavigateRequest` (`receive`), and builds the Shell URL itself with `shellPath`, only for an App it has (`findApp`) and a well-formed request (`isNavigateMessage`). A Bridged Shell passes it to its Bridge, which checks it again the same way (the slug against `@poc/chrome`'s `apps`, the parts against `navigatePatterns`) before leaving for the Shell URL.
 - There's no Next adapter yet.
 
 ## Things the code won't tell you

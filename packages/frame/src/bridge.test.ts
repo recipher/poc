@@ -285,12 +285,17 @@ describe("bridge", () => {
       );
     });
 
-    it("goes nowhere off the Shell's origin, or for a request from anywhere but the shell's frame", () => {
+    it("goes nowhere for an unknown App, a malformed path or a request from anywhere but the shell's frame", () => {
       const frame = runBridge();
       const assign = watchNavigation();
       postFromShell(frame, { ...request, slug: "/evil.example" });
       postFromShell(frame, { ...request, slug: "", path: "//evil.example" });
       postFromShell(frame, { ...request, slug: 42 });
+      postFromShell(frame, { ...request, slug: "nowhere" });
+      postFromShell(frame, { ...request, path: "accounts/7" });
+      postFromShell(frame, { ...request, path: "//accounts/7" });
+      postFromShell(frame, { ...request, path: "/\\accounts/7" });
+      postFromShell(frame, { ...request, search: "x=1" });
       postFromShell(frame, request, "https://evil.example");
       postFromShell(frame, request, shellOrigin, window);
 

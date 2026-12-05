@@ -5,9 +5,11 @@ import type { Event } from "../index.ts";
  * tests. `publish` resolves once every Event is accepted. It throws a
  * `PublishError` naming the ones refused when only some are, and any other
  * error when it can't tell, so the outbox keeps every Event not accepted.
+ * `signal` is aborted once the caller has stopped waiting, so a publisher
+ * can cancel what it's sending.
  */
 export interface Publisher {
-  publish(events: Event[]): Promise<void>;
+  publish(events: Event[], options?: { signal?: AbortSignal }): Promise<void>;
 }
 
 /** Some of a `publish`'s Events were refused; the rest were accepted. */

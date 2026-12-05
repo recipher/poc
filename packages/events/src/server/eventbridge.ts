@@ -19,12 +19,14 @@ import { PublishError, type Publisher } from "./publisher.ts";
 export function eventBridgePublisher(busName: () => string): Publisher {
   let client: EventBridgeClient | undefined;
   return {
-    async publish(events) {
+    async publish(events, { signal } = {}) {
       const name = busName();
-      // Short timeouts: a write waits about 2 s for its drain.
+      // A write waits about 2 s for its drain: two attempts of at most
+      // 300 ms to connect and 600 ms to answer, with the retry's backoff
+      // (under 100 ms at first), fit inside it. PutEvents takes tens of ms.
       client ??= new EventBridgeClient({
         maxAttempts: 2,
-        requestHandler: { connectionTimeout: 1000, requestTimeout: 1500 },
+        requestHandler: { connectionTimeout: 300, requestTimeout: 600 },
       });
       const { FailedEntryCount = 0, Entries = [] } = await client.send(
         new PutEventsCommand({
@@ -35,6 +37,7 @@ export function eventBridgePublisher(busName: () => string): Publisher {
             Detail: JSON.stringify(event.detail),
           })),
         }),
+        { abortSignal: signal },
       );
       if (FailedEntryCount === 0) return;
 

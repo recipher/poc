@@ -1,7 +1,7 @@
 /**
- * A stand-in publishing App for `@poc/events`' own tests: just an outbox,
- * created as an App's migration creates it. `migrate` lets `events_app`
- * delete from it.
+ * A stand-in App for `@poc/events`' own tests: an outbox, created as a
+ * publishing App's migration creates it, and a Copy, as a receiving App's
+ * does. `migrate` lets `events_app` delete from the outbox.
  */
 import type { Migrations, Seed } from "@poc/db";
 import { sql, type Kysely } from "kysely";
@@ -10,6 +10,15 @@ import type { OutboxTable } from "../src/server/index.ts";
 
 export interface FixtureDatabase {
   outbox: OutboxTable;
+  thingCopies: ThingCopiesTable;
+}
+
+/** A Copy of some owner's records, keeping each one's name. */
+export interface ThingCopiesTable {
+  id: string;
+  name: string;
+  archived: boolean;
+  version: number;
 }
 
 export const migrations: Migrations = {
@@ -27,6 +36,21 @@ export const migrations: Migrations = {
     },
     async down(db: Kysely<unknown>) {
       await sql`drop table outbox`.execute(db);
+    },
+  },
+  "2026120901_create_thing_copies": {
+    async up(db: Kysely<unknown>) {
+      await sql`
+        create table thing_copies (
+          id text primary key,
+          name text not null,
+          archived boolean not null,
+          version integer not null
+        )
+      `.execute(db);
+    },
+    async down(db: Kysely<unknown>) {
+      await sql`drop table thing_copies`.execute(db);
     },
   },
 };

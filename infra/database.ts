@@ -9,6 +9,7 @@
 import { appRole } from "@poc/db/local/constants";
 
 import { type DatabaseApp, localDatabase } from "./local-database";
+import { titleCase } from "./names";
 import type { Network } from "./vpc";
 
 /**
@@ -83,7 +84,7 @@ export function declareAppDatabase(
   network?: Network,
   { bus }: { bus?: sst.aws.Bus } = {},
 ) {
-  const name = `${app[0].toUpperCase()}${app.slice(1)}`;
+  const name = titleCase(app);
 
   if (!network) {
     const database = new sst.Linkable(`${name}Database`, {
@@ -152,7 +153,7 @@ export function declareOutboxSweep(
     network,
   }: { database: sst.Linkable<object>; bus: sst.aws.Bus; network?: Network },
 ) {
-  const name = `${app[0].toUpperCase()}${app.slice(1)}`;
+  const name = titleCase(app);
   return new sst.aws.CronV2(`${name}OutboxSweep`, {
     schedule: outboxSweepSchedule,
     function: {
@@ -199,7 +200,7 @@ export function declareSubscriber(
     sources: string[];
   },
 ) {
-  const name = `${app[0].toUpperCase()}${app.slice(1)}`;
+  const name = titleCase(app);
 
   const failedEvents = new sst.aws.Queue(`${name}FailedEvents`, {
     transform: {
