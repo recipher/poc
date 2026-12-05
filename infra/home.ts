@@ -1,12 +1,15 @@
 import { authLinks } from "./auth";
-import { databaseLink } from "./database";
+import { appDatabase } from "./database";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
 
 const shell = shellUrl();
 const url = packageUrl("home");
 
-/** `HomeDatabase`: under `sst dev` only, until deployed stages get one. */
-const database = databaseLink("home");
+/**
+ * `HomeDatabase`: under `sst dev` only, until deployed stages get one,
+ * following `infra/worker.ts`.
+ */
+const database = $dev ? appDatabase("home").link : undefined;
 
 export const home = new sst.aws.React("Home", {
   path: "packages/home",

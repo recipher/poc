@@ -1,6 +1,8 @@
 import { appRole } from "../app-role.ts";
 import type { Connection } from "../create-db.ts";
 
+export { appRole };
+
 /** The local container's host port: not 5432, to keep clear of any other Postgres. */
 export const PORT = 5433;
 

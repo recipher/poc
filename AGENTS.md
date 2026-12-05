@@ -23,6 +23,7 @@ Run from the root before calling work done: `npm run typecheck`, `npm run lint`,
 
 - TypeScript is pinned to `~6.0.3` because typescript-eslint supports only `<6.1.0`. Upgrade both together.
 - Deploying (`npm run dev` runs `sst dev`, `npm run deploy` runs `sst deploy`) creates real AWS resources: leave it to the user.
+- Migrations run automatically on every deploy, before the App's new server, so each must stay backwards-compatible with the code one deploy behind: expand now, contract in a later deploy ([ADR 0012](docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)). Never edit an applied migration: add another.
 
 ## Agent skills
 

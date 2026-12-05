@@ -20,7 +20,7 @@ An App with a database reads the local one through those links, so the container
 
 ## Databases
 
-Worker, Account and Home each have their own Postgres database ([ADR 0010](adr/0010-each-app-owns-its-database.md)). Locally every App's database lives in one Docker container, `postgres:17` on port 5433, defined by `@poc/db` ([README](../packages/db/README.md)).
+Worker, Account and Home each have their own Postgres database ([ADR 0010](adr/0010-each-app-owns-its-database.md)). On deployed stages, Worker's is an Aurora cluster ([below](#deployed-stages)), and Account's and Home's follow. Locally every App's database lives in one Docker container, `postgres:17` on port 5433, defined by `@poc/db` ([README](../packages/db/README.md)).
 
 - **Docker is a prerequisite** for `npm run dev`, `npm test` and `npm run e2e`. Packages without data (the Shell, UI, chrome, frame, Access, Service) test without it.
 - **`npm run dev` brings it up**: a `Databases` pane in `sst dev` runs `db:up`, `db:migrate` and `db:seed`. The container keeps running after `sst dev` exits, for tests, Isolation and e2e, until `npm run db:down`. `npm run db:down -- -v` deletes its data too.
@@ -61,7 +61,24 @@ The passwords are committed: they're local only, never SST secrets.
 3. Run `npm run db:types` and commit `db/types.ts`. `npm run typecheck` fails until you do.
 4. Update `db/seed.ts` if the seeded rows change.
 
-Never edit a migration once it's merged: add another.
+Never edit a migration once it's merged: add another. Migrations run on every deploy, before the App's new server, so each must work with the code one deploy behind: expand now, and drop or rename only in a later deploy ([ADR 0012](adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)).
+
+### Deployed stages
+
+Each App with a database gets its own Aurora Serverless v2 cluster, `<App>Cluster`, in the stage's VPC ([ADR 0011](adr/0011-aurora-serverless-over-pg-in-a-vpc-with-docker-locally.md)). On every deploy `<App>Migrator` migrates it, and seeds it everywhere but production. A failed migration or seed fails the deploy and leaves the old server running. Off production a cluster pauses after 30 minutes idle, so the first page after that takes about 15 s.
+
+To rotate an App's `<app>_app` password, bump `rotation` in its `<App>DatabasePassword` keepers in `infra/database.ts` and deploy.
+
+### Reaching a deployed cluster
+
+The clusters are private to the stage's VPC. Its NAT instance doubles as a bastion, so `sst tunnel` reaches them from your machine:
+
+1. Once per machine: `sudo npx sst tunnel install`.
+2. `npx sst tunnel --stage <stage>`, and leave it running.
+3. Read the connection from the stage's links: `npx sst shell --stage <stage> -- printenv SST_RESOURCE_WorkerDatabase` (as `worker_app`), or `SST_RESOURCE_WorkerCluster` for the master user, `postgres`.
+4. Connect to that host and port with TLS, for example `psql "host=<host> port=5432 dbname=worker user=worker_app sslmode=require"`.
+
+Treat production's data with care: connect as `<app>_app` (from `<App>Database`) to look, not as the master user.
 
 ## The dev tenant is shared
 

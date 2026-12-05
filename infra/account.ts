@@ -1,12 +1,15 @@
 import { authLinks } from "./auth";
-import { databaseLink } from "./database";
+import { appDatabase } from "./database";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
 
 const shell = shellUrl();
 const url = packageUrl("account");
 
-/** `AccountDatabase`: under `sst dev` only, until deployed stages get one. */
-const database = databaseLink("account");
+/**
+ * `AccountDatabase`: under `sst dev` only, until deployed stages get one,
+ * following `infra/worker.ts`.
+ */
+const database = $dev ? appDatabase("account").link : undefined;
 
 export const account = new sst.aws.React("Account", {
   path: "packages/account",

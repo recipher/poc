@@ -12,8 +12,12 @@ let db: Kysely<DB> | undefined;
  */
 export function accountDb(): Kysely<DB> {
   if (!db) {
-    const { host, port, database, user, password } = Resource.AccountDatabase;
-    db = createDb<DB>({ host, port, database, user, password }, { max: 3 });
+    const { host, port, database, user, password, ssl } =
+      Resource.AccountDatabase;
+    db = createDb<DB>(
+      { host, port, database, user, password, ssl },
+      { max: 3 },
+    );
   }
   return db;
 }

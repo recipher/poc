@@ -19,6 +19,7 @@ export function databaseLink(app: DatabaseApp): Record<string, string> {
   return {
     [`SST_RESOURCE_${name}`]: JSON.stringify({
       ...appConnection(app, e2eDatabase(app)),
+      ssl: false,
       type: "sst.sst.Linkable",
     }),
   };
