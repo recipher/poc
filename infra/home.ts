@@ -1,5 +1,12 @@
+import { accountSource, workerSource } from "@poc/events";
+
 import { authLinks } from "./auth";
-import { declareAppDatabase, withRdsCertificates } from "./database";
+import { bus } from "./bus";
+import {
+  declareAppDatabase,
+  declareSubscriber,
+  withRdsCertificates,
+} from "./database";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
 import { network } from "./vpc";
 
@@ -12,6 +19,19 @@ const url = packageUrl("home");
  * `home_app`, and `HomeMigrator`, run on every deploy.
  */
 const { database, migration } = declareAppDatabase("home", network);
+
+/**
+ * `HomeSubscriber`: applies Worker's and Account's Events to Home's Copies of
+ * Workers and Accounts, after Home's migrations, with failures kept in
+ * `HomeFailedEvents`.
+ */
+declareSubscriber("home", {
+  database,
+  bus,
+  network,
+  migration,
+  sources: [workerSource, accountSource],
+});
 
 export const home = new sst.aws.React("Home", {
   path: "packages/home",

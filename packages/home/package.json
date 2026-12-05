@@ -23,6 +23,7 @@
     "@poc/auth": "*",
     "@poc/chrome": "*",
     "@poc/db": "*",
+    "@poc/events": "^0.0.0",
     "@poc/frame": "*",
     "@poc/ui": "*",
     "@react-router/node": "^8.5.3",
