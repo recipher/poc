@@ -21,7 +21,7 @@
     "db:types": "npm run db:types --workspaces --if-present --",
     "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces",
     "lint": "eslint sst.config.ts infra eslint.config.js && npm run lint --workspaces",
-    "test": "npm run test --workspaces --if-present",
+    "test": "vitest run --dir infra && npm run test --workspaces --if-present",
     "e2e": "npm run e2e -w @poc/e2e",
     "build": "npm run build --workspaces --if-present",
     "format": "prettier --write .",
@@ -52,6 +52,7 @@
     "prettier": "^3.10.2",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
   }
 }

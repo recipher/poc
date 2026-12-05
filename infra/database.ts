@@ -6,7 +6,9 @@
 // starts the local container, and holds the settings and small helpers the
 // three share.
 
-import { appConnection } from "@poc/db/local/constants";
+import type { DatabaseApp } from "./local-database";
+
+export { type DatabaseApp, localDatabase } from "./local-database";
 
 /**
  * Under `sst dev`: brings the local container up, provisions each App's
@@ -24,9 +26,6 @@ if ($dev) {
   });
 }
 
-/** The Apps with a database of their own. */
-export type DatabaseApp = "worker" | "account" | "home";
-
 const production = $app.stage === "production";
 
 /**
@@ -42,16 +41,6 @@ const minCapacity = "0 ACU";
  * them by default).
  */
 const rdsCertificates = { NODE_EXTRA_CA_CERTS: "/var/runtime/ca-cert.pem" };
-
-/**
- * An App's `<App>Database` properties under `sst dev`: its `<app>_app` role
- * on the local container, from the same constants the `db:*` scripts use,
- * so the personal stage's links (which Isolation reads through `sst shell`)
- * hold the local values.
- */
-export function localDatabase(app: DatabaseApp) {
-  return { ...appConnection(app), ssl: false };
-}
 
 /**
  * An App's `<App>Cluster` settings: Postgres 17 with the App's database, in
