@@ -18,6 +18,8 @@ Chrome and Firefox resolve `*.localhost` themselves. Safari needs `npm run dev:h
 
 An App with a database reads the local one through those links, so the container must be up ([Databases](#databases)). Isolation doesn't start it: run `npm run db:up` if `sst dev` hasn't since Docker last restarted.
 
+An Isolated App's writes still publish their Events, to your personal stage's Bus, but it receives none: its subscriber runs only under `sst dev`, so its Copies don't move ([Events](#events)).
+
 ## Databases
 
 Worker, Account and Home each have their own Postgres database ([ADR 0010](adr/0010-each-app-owns-its-database.md)). On deployed stages, each is its own Aurora cluster ([below](#deployed-stages)). Locally every App's database lives in one Docker container, `postgres:17` on port 5433, defined by `@poc/db` ([README](../packages/db/README.md)).
@@ -46,7 +48,7 @@ At the root, each fans out to every App with a database. In an App, `npm run db:
 ### Roles
 
 - **The owner**, named after the App (`worker`, password `worker`), owns the database, migrates and seeds it.
-- **`<app>_app`** (`worker_app`, password `worker_app`) is what the App connects as, in `sst dev`, Isolation, tests and e2e, and on deployed stages. It can read, insert and update, but never delete or create tables, so a missing grant shows up locally.
+- **`<app>_app`** (`worker_app`, password `worker_app`) is what the App connects as, in `sst dev`, Isolation, tests and e2e, and on deployed stages. It can read, insert and update, but never create tables or delete, except the published rows of its own `outbox` ([Events](#events)), so a missing grant shows up locally.
 
 The passwords are committed: they're local only, never SST secrets.
 
@@ -81,6 +83,16 @@ The clusters are private to the stage's subnets, in the account's default VPC. A
 5. Connect through it with TLS, for example `psql "host=localhost port=15432 dbname=worker user=worker_app sslmode=require"`. The certificate names the cluster's host, not `localhost`, so use `sslmode=require` rather than `verify-full`.
 
 Treat production's data with care: connect as `<app>_app` (from `<App>Database`) to look, not as the master user.
+
+## Events
+
+Worker and Account announce each change to their records as an Event, and Worker and Home keep Copies from them ([ADR 0014](adr/0014-apps-share-data-by-events-into-copies.md), [`@poc/events`](../packages/events/README.md)).
+
+- **Under `npm run dev`** Events go through your personal stage's real Bus. Account's and Worker's local servers publish to it, and its rules forward each Event back to `sst dev`, where Worker's and Home's subscribers run on your laptop against Docker Postgres. A Copy follows its owner within a second or two.
+- **With `sst dev` off**, the Bus still takes Events (a reseed's, or an Isolated App's) but drops them as delivered, so local Copies drift from their owners. Reseeding brings the seeded rows back: `db:seed`, which `npm run dev` runs on start, puts each owner's changed rows back to the seed and announces them, and those Events go out with the next write's drain, or the sweep, while `sst dev` runs. A record added while `sst dev` was off stays missing from the Copies until it changes again.
+- **An Isolated App** publishes but receives nothing ([Isolation](#isolation)).
+- **`npm test`** needs no AWS: the factories publish to an in-memory fake.
+- **`npm run e2e`** needs no AWS either: its stub fakes EventBridge and calls the receiving Apps' real subscriber handlers ([e2e README](../packages/e2e/README.md#events)).
 
 ## Test coverage
 
