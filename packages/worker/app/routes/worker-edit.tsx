@@ -11,9 +11,11 @@ import {
 
 import type { Route } from "./+types/worker-edit";
 
-export async function loader({ params, context }: Route.LoaderArgs) {
+/** An Archived Worker is read-only, so its edit URL shows its detail page. */
+export async function loader({ request, params, context }: Route.LoaderArgs) {
   const worker = await context.get(workerDataContext).findWorker(params.id);
   if (!worker) throw data(null, { status: 404 });
+  if (worker.archived) throw toWorker(request, worker.id);
   return { worker };
 }
 
@@ -28,7 +30,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     if (edited.failure === "emailTaken") {
       return invalid(emailTaken, submitted.values);
     }
-    throw data(null, { status: 404 });
+    // Archived since the form opened: it's read-only now, so show it as it is.
+    if (edited.failure === "notFound") throw data(null, { status: 404 });
   }
   return toWorker(request, params.id);
 }
