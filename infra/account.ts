@@ -1,5 +1,10 @@
 import { authLinks } from "./auth";
-import { declareAppDatabase, withRdsCertificates } from "./database";
+import { bus } from "./bus";
+import {
+  declareAppDatabase,
+  declareOutboxSweep,
+  withRdsCertificates,
+} from "./database";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
 import { network } from "./vpc";
 
@@ -13,9 +18,16 @@ const url = packageUrl("account");
  */
 const { database, migration } = declareAppDatabase("account", network);
 
+/**
+ * `AccountOutboxSweep`: publishes the Events Account's writes left in its
+ * outbox, daily while its cluster can pause.
+ */
+declareOutboxSweep("account", { database, bus, network });
+
 export const account = new sst.aws.React("Account", {
   path: "packages/account",
-  link: [...authLinks("account"), database],
+  // The Bus, for its writes to publish their Events.
+  link: [...authLinks("account"), database, bus],
   domain: domain("account"),
   environment: {
     // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's
@@ -26,8 +38,9 @@ export const account = new sst.aws.React("Account", {
     // updates after its migrations and only when they change.
     ...(migration ? { ACCOUNT_DATABASE_MIGRATION: migration } : {}),
   },
-  // In the stage's private network, to reach the cluster; out to Auth0
-  // through its NAT instance and to DynamoDB through its gateway endpoint.
+  // In the stage's private network, to reach the cluster; out to Auth0 and
+  // EventBridge through its NAT instance and to DynamoDB through its gateway
+  // endpoint.
   // None under `sst dev`.
   vpc: network,
   // A paused cluster takes about 15 s to resume.
