@@ -25,6 +25,26 @@ const sanne = {
   updatedBy: SYSTEM,
 };
 
+/** Where each country the seed may use lies. */
+const regions = {
+  Europe: ["BE", "ES", "FR", "HR", "IS", "NL"],
+  Africa: ["CM", "EG", "SN", "TZ", "UG", "ZA", "ZW"],
+  Asia: ["JP", "KZ", "LK", "MY", "NP", "PH", "VN"],
+  "North America": ["DO", "GT", "HN"],
+  "South America": ["BO", "CL", "CO", "EC", "PY", "UY"],
+  Oceania: ["SB", "TO", "VU", "WS"],
+};
+const regionOf = (country: string) =>
+  Object.entries(regions).find(([, countries]) =>
+    countries.includes(country),
+  )?.[0] ?? `no region for ${country}`;
+
+const count = (keys: string[]) =>
+  keys.reduce(
+    (counts, key) => counts.set(key, (counts.get(key) ?? 0) + 1),
+    new Map<string, number>(),
+  );
+
 const everyone = () =>
   owner.selectFrom("workers").selectAll().orderBy("id").execute();
 
@@ -32,12 +52,12 @@ describe("Worker's seed", () => {
   it("holds today's Workers, authored by System at 2026-01-01", async () => {
     const workers = await everyone();
 
-    expect(workers).toHaveLength(12);
+    expect(workers).toHaveLength(48);
     expect(workers[0]).toEqual(sanne);
     expect(workers.at(-1)).toMatchObject({
-      id: "01KGTPBX000HKZ0MSA7EGMGBZ3",
-      name: "Guðrún Sigurðardóttir",
-      country: "IS",
+      id: "01KSGS9H00GVR18RF6K59JWMV2",
+      name: "Serah Naupa",
+      country: "VU",
     });
     for (const worker of workers) {
       expect(worker).toMatchObject({
@@ -68,6 +88,20 @@ describe("Worker's seed", () => {
         "01KGTPBX000HKZ0MSA7EGMGBZ3",
       ]),
     );
+  });
+
+  it("spreads the Workers around the world, 1 to 4 to a country", async () => {
+    const countries = (await everyone()).map((worker) => worker.country);
+    const perCountry = count(countries);
+    const perRegion = count(countries.map(regionOf));
+
+    for (const [country, workers] of perCountry) {
+      expect(workers, country).toBeLessThanOrEqual(4);
+    }
+    expect([...perRegion.keys()].sort()).toEqual(Object.keys(regions).sort());
+    for (const [region, workers] of perRegion) {
+      expect(workers, region).toBeGreaterThanOrEqual(6);
+    }
   });
 
   it("gives every Worker a unique, ASCII first.last email", async () => {

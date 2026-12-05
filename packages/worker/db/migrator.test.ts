@@ -48,6 +48,6 @@ describe("Worker's migrator", () => {
     await handler();
 
     const workers = await owner.selectFrom("workers").select("id").execute();
-    expect(workers).toHaveLength(12);
+    expect(workers).toHaveLength(48);
   });
 });

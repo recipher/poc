@@ -38,37 +38,42 @@ describe("Worker's data", () => {
   });
 
   it("lists every Worker by name for a blank query", async () => {
-    const everyone = [
-      "Aminata Diop",
-      "Andrés Paredes",
-      "Catalina Muñoz",
-      "Guðrún Sigurðardóttir",
-      "Íñigo Fernández",
-      "Lotte Peeters",
-      "Luka Kovačević",
-      "Mariana Quispe",
-      "Sanne Visser",
-      "Sione Taufa",
-      "Tendai Moyo",
-      "Valentina Rodríguez",
-    ];
+    for (const query of ["", "  "]) {
+      const everyone = names(await data.searchWorkers(query));
 
-    expect(names(await data.searchWorkers(""))).toEqual(everyone);
-    expect(names(await data.searchWorkers("  "))).toEqual(everyone);
+      expect(everyone).toHaveLength(48);
+      expect(everyone.slice(0, 4)).toEqual([
+        "Aigerim Seitkali",
+        "Aminata Diop",
+        "Andrés Paredes",
+        "Anna Molisa",
+      ]);
+      expect(everyone.slice(-3)).toEqual([
+        "Thomas Dubois",
+        "Valentina Rodríguez",
+        "Youssef Mansour",
+      ]);
+    }
   });
 
   it("searches names and roles for a substring, ignoring case", async () => {
     expect(names(await data.searchWorkers("VISSER"))).toEqual(["Sanne Visser"]);
     expect(names(await data.searchWorkers("plumb"))).toEqual([
+      "Anna Molisa",
+      "Brice Ngono",
+      "Esther Maetala",
+      "Gabriela Andrade",
       "Íñigo Fernández",
       "Lotte Peeters",
+      "Moussa Ndiaye",
+      "Sofía Morales",
     ]);
-    // "Electrician" twice, and Andrés, Mariana and Sanne.
-    expect(names(await data.searchWorkers("an"))).toEqual([
-      "Andrés Paredes",
-      "Luka Kovačević",
-      "Mariana Quispe",
-      "Sanne Visser",
+    // No role holds "mo": Molisa, Moussa, Almonte, Morales and Moyo.
+    expect(names(await data.searchWorkers("mo"))).toEqual([
+      "Anna Molisa",
+      "Moussa Ndiaye",
+      "Rafael Almonte",
+      "Sofía Morales",
       "Tendai Moyo",
     ]);
   });

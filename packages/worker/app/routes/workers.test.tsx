@@ -141,11 +141,11 @@ describe("Workers", () => {
     });
     fireEvent.submit(screen.getByRole("search"));
 
-    // Íñigo Fernández is in the list before the search too.
+    // The list holds all 48 Workers before the search, 8 Plumbers after.
     await waitFor(() =>
       expect(
         within(screen.getByRole("list")).getAllByRole("link"),
-      ).toHaveLength(2),
+      ).toHaveLength(8),
     );
     const list = within(screen.getByRole("list"));
     expect(list.getByText("Lotte Peeters")).toBeInTheDocument();
