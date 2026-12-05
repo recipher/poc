@@ -1,0 +1,58 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { CountrySelect } from "./country-select";
+
+/** The value the form would submit for `name`. */
+const submitted = (form: HTMLFormElement, name: string) =>
+  new FormData(form).get(name);
+
+function renderInForm(defaultValue?: "FR") {
+  render(
+    <form aria-label="Account">
+      <CountrySelect
+        name="country"
+        aria-label="Country"
+        defaultValue={defaultValue}
+      />
+    </form>,
+  );
+  return screen.getByRole<HTMLFormElement>("form");
+}
+
+describe("CountrySelect", () => {
+  it("submits the chosen country's code, showing its name", () => {
+    const form = renderInForm("FR");
+
+    expect(screen.getByRole("combobox", { name: "Country" })).toHaveTextContent(
+      /^France$/,
+    );
+    expect(submitted(form, "country")).toBe("FR");
+  });
+
+  it("starts with no country, submitting nothing", () => {
+    const form = renderInForm();
+
+    expect(screen.getByRole("combobox", { name: "Country" })).toHaveTextContent(
+      "Choose a country",
+    );
+    expect(submitted(form, "country")).toBe("");
+  });
+
+  it("offers every country by name, each with its flag", async () => {
+    const form = renderInForm();
+
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Country" }), {
+      key: "Enter",
+    });
+
+    const listbox = await screen.findByRole("listbox");
+    const options = within(listbox).getAllByRole("option");
+    expect(options).toHaveLength(249);
+    expect(options[0]).toHaveTextContent("Afghanistan");
+    expect(options.every((option) => option.querySelector("svg"))).toBe(true);
+
+    fireEvent.click(within(listbox).getByRole("option", { name: "Japan" }));
+    expect(submitted(form, "country")).toBe("JP");
+  });
+});
