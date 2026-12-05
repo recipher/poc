@@ -70,6 +70,23 @@ const managementLinks = {
   }),
 };
 
+/**
+ * A writing App's `Bus` link, and its EventBridge client pointed at the
+ * stub, which answers `PutEvents` and hands each Event to its subscribers'
+ * real handlers. Region and dummy credentials come with `authLinks`.
+ */
+const busLinks = {
+  SST_RESOURCE_Bus: JSON.stringify({
+    name: "poc-e2e-Bus",
+    arn: "arn:aws:events:eu-west-2:000000000000:event-bus/poc-e2e-Bus",
+    type: "sst.aws.Bus",
+  }),
+  AWS_ENDPOINT_URL_EVENTBRIDGE: stubUrl,
+};
+
+/** The Apps whose writes publish Events. */
+const writers: readonly Package[] = ["worker", "account"];
+
 /** The React Router Apps. Access is a Next.js App, with its own command. */
 const apps = ["home", "worker", "account", "service"] as const;
 
@@ -156,6 +173,7 @@ export default defineConfig({
         ...(app === "worker" || app === "account" || app === "home"
           ? databaseLink(app)
           : {}),
+        ...(writers.includes(app) ? busLinks : {}),
       }),
     ),
     // Access gets its own `distDir`, since a `next dev` locks the one it
@@ -177,6 +195,7 @@ export default defineConfig({
         APP_URL: isolatedWorkerUrl,
         ...authLinks("worker"),
         ...databaseLink("worker"),
+        ...busLinks,
       },
       { port: isolatedWorkerPort, url: isolatedWorkerReadyUrl },
     ),
