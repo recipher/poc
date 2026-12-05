@@ -20,7 +20,8 @@ const sanne = {
   country: "NL",
   email: "sanne.visser@example.com",
   startDate: "2021-03-15",
-  accountId: null,
+  // Acme Construction.
+  accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
   archived: false,
   createdAt: seededAt,
   createdBy: SYSTEM,
@@ -118,6 +119,18 @@ describe("Worker's seed", () => {
     );
   });
 
+  it("assigns 40 Workers to Account's seeded Accounts, 5 to each", async () => {
+    const workers = await everyone();
+    const assigned = workers.flatMap((worker) =>
+      worker.accountId ? [worker.accountId] : [],
+    );
+
+    expect(assigned).toHaveLength(40);
+    expect([...count(assigned)].sort()).toEqual(
+      accounts.map(({ id }) => [id, 5]).sort(),
+    );
+  });
+
   it("changes nothing when run again", async () => {
     const before = await everyone();
 
@@ -133,6 +146,7 @@ describe("Worker's seed", () => {
         name: "Sanne Smith",
         status: "Inactive",
         country: "GB",
+        accountId: null,
         updatedAt: new Date(),
         updatedBy: { id: "auth0|1", name: "Bob", email: "bob@example.com" },
       })

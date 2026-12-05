@@ -28,7 +28,21 @@ describe("a Worker's input", () => {
       country: "GB",
       email: "mia.novak@example.com",
       startDate: "2024-02-29",
+      accountId: null,
     });
+  });
+
+  it("takes an Account's id, trimmed, and no Account for blank or missing", () => {
+    expect(
+      workerInput.parse({
+        ...valid,
+        accountId: " 01KH2DJ200SHCYE5YWRWCEN6CD ",
+      }),
+    ).toMatchObject({ accountId: "01KH2DJ200SHCYE5YWRWCEN6CD" });
+    expect(workerInput.parse({ ...valid, accountId: "" })).toMatchObject({
+      accountId: null,
+    });
+    expect(workerInput.parse(valid)).toMatchObject({ accountId: null });
   });
 
   it("requires a name, role and location", () => {

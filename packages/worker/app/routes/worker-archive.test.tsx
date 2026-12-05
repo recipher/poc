@@ -203,8 +203,12 @@ describe("an Archived Worker's edit URL", () => {
   it("redirects a save to its detail page without editing", async () => {
     await data.archiveWorker(inigo.id);
 
-    const { id, ...fields } = inigo;
-    const form = new URLSearchParams({ ...fields, name: "Íñigo Renamed" });
+    const { id, accountId, ...fields } = inigo;
+    const form = new URLSearchParams({
+      ...fields,
+      accountId: accountId ?? "",
+      name: "Íñigo Renamed",
+    });
 
     const response = await editAction({
       request: new Request(`http://localhost/workers/${id}/edit?q=i`, {

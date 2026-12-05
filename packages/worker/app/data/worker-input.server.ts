@@ -25,6 +25,13 @@ export const workerInput = z.object({
     .trim()
     .pipe(z.email({ error: validEmail })),
   startDate: z.iso.date({ error: "Enter a real date" }),
+  // The Account's id, or "" or nothing for none. Whether the Worker may work
+  // for it is the data's to say.
+  accountId: z
+    .string({ error: "Choose an account" })
+    .trim()
+    .optional()
+    .transform((id) => id || null),
 });
 
 /** A Worker's every field, parsed: what `addWorker` and `editWorker` take. */
