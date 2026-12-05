@@ -1,0 +1,113 @@
+// @vitest-environment node
+import { appConnection } from "@poc/db/local/constants";
+import { testDb } from "@poc/db/testing";
+import { sql } from "kysely";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { handler } from "./subscriber.ts";
+import type { DB } from "./types.ts";
+
+const db = await testDb<DB>();
+
+/** The link `HomeSubscriber` gets, pointed at this file's copy. */
+beforeAll(async () => {
+  const {
+    rows: [{ database }],
+  } = await sql<{
+    database: string;
+  }>`select current_database() as database`.execute(db);
+  process.env.SST_RESOURCE_HomeDatabase = JSON.stringify({
+    ...appConnection("home", database),
+    ssl: false,
+  });
+});
+
+const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
+
+/** What EventBridge hands a subscriber, around an Event's detail. */
+const envelope = (source: string, detailType: string, detail: object) => ({
+  version: "0",
+  id: "6a7e8feb-b491-4cf7-a9f1-bf3703467718",
+  "detail-type": detailType,
+  source,
+  account: "123456789012",
+  time: "2026-12-05T10:00:01Z",
+  region: "eu-west-2",
+  resources: [],
+  detail,
+});
+
+describe("HomeSubscriber", () => {
+  it("applies a Worker Event from EventBridge to Home's Copy of Workers", async () => {
+    await handler(
+      envelope("poc.worker", "Worker archived", {
+        id: "01KH0000000000000000000EW1",
+        by,
+        worker: {
+          id: "01KH00000000000000000000W1",
+          name: "Mia Novak",
+          role: "Painter",
+          location: "York",
+          status: "Active",
+          email: "mia.novak@example.com",
+          country: "GB",
+          startDate: "2026-02-02",
+          accountId: null,
+          archived: true,
+          version: 4,
+          updatedAt: "2026-12-05T10:00:00.000Z",
+          updatedBy: by,
+        },
+      }),
+    );
+
+    expect(
+      await db
+        .selectFrom("workerCopies")
+        .selectAll()
+        .where("id", "=", "01KH00000000000000000000W1")
+        .executeTakeFirst(),
+    ).toEqual({
+      id: "01KH00000000000000000000W1",
+      status: "Active",
+      archived: true,
+      version: 4,
+    });
+  });
+
+  it("applies an Account Event from EventBridge to Home's Copy of Accounts", async () => {
+    await handler(
+      envelope("poc.account", "Account changed", {
+        id: "01KH0000000000000000000EA1",
+        by,
+        account: {
+          id: "01KH00000000000000000000B1",
+          name: "Brightside Homes",
+          owner: "Tom Hughes",
+          country: "US",
+          plan: "Team",
+          status: "Churned",
+          customerSince: "2021-06-30",
+          seats: 24,
+          archived: false,
+          version: 7,
+          updatedAt: "2026-12-05T10:00:00.000Z",
+          updatedBy: by,
+        },
+      }),
+    );
+
+    expect(
+      await db
+        .selectFrom("accountCopies")
+        .selectAll()
+        .where("id", "=", "01KH00000000000000000000B1")
+        .executeTakeFirst(),
+    ).toEqual({
+      id: "01KH00000000000000000000B1",
+      status: "Churned",
+      archived: false,
+      version: 7,
+    });
+  });
+});

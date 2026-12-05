@@ -37,17 +37,20 @@ afterEach(() => {
 describe("Home's migrator", () => {
   it("migrates Home's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026120500_create_dashboard",
+      migration: "2026120900_add_copies",
     });
   });
 
-  it("puts back the seed's activity when SEED is set", async () => {
-    await owner.deleteFrom("activity").execute();
+  it("puts back the seed's Copies when SEED is set", async () => {
+    await owner.deleteFrom("workerCopies").execute();
 
     process.env.SEED = "true";
     await handler();
 
-    const activity = await owner.selectFrom("activity").select("id").execute();
-    expect(activity).toHaveLength(6);
+    const copies = await owner
+      .selectFrom("workerCopies")
+      .select("id")
+      .execute();
+    expect(copies).toHaveLength(48);
   });
 });

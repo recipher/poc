@@ -29,23 +29,8 @@ const lists: Partial<Record<string, string>> = {
   "Open accounts": "account",
 };
 
-const timeFormat = new Intl.DateTimeFormat("en-GB", {
-  weekday: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "UTC",
-});
-
-/**
- * `Wed 09:42`. Fixed to one locale and time zone, so the server and the
- * browser render the same text.
- */
-function formatTime(at: Date) {
-  return timeFormat.format(at);
-}
-
 export default function Home({ loaderData }: Route.ComponentProps) {
-  const { stats, activity, week } = loaderData;
+  const { stats, week } = loaderData;
   const busiest = Math.max(...week.map((day) => day.jobs));
 
   return (
@@ -67,7 +52,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
                 <CardTitle className="text-2xl">{stat.value}</CardTitle>
               </CardHeader>
               <CardContent className="text-xs text-muted-foreground">
-                {stat.change}
+                {stat.detail}
               </CardContent>
             </Card>
           );
@@ -87,59 +72,34 @@ export default function Home({ loaderData }: Route.ComponentProps) {
         })}
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>Recent activity</h2>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ol className="flex flex-col gap-3">
-              {activity.map((item) => (
-                <li key={item.id} className="flex gap-3 text-sm">
-                  <time
-                    dateTime={item.at.toISOString()}
-                    className="w-20 shrink-0 text-muted-foreground"
-                  >
-                    {formatTime(item.at)}
-                  </time>
-                  <span>{item.text}</span>
-                </li>
-              ))}
-            </ol>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              <h2>This week</h2>
-            </CardTitle>
-            <CardDescription>Jobs completed each day</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ul className="flex h-40 items-end gap-2">
-              {week.map((day) => (
-                <li
-                  key={day.day}
-                  className="flex h-full flex-1 flex-col items-center justify-end gap-1"
-                >
-                  <span className="text-xs text-muted-foreground">
-                    {day.jobs}
-                  </span>
-                  <span
-                    aria-hidden
-                    className="w-full rounded-t-sm bg-primary"
-                    style={{ height: `${(day.jobs / busiest) * 100}%` }}
-                  />
-                  <span className="text-xs">{day.day}</span>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2>This week</h2>
+          </CardTitle>
+          <CardDescription>Jobs completed each day</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ul className="flex h-40 items-end gap-2">
+            {week.map((day) => (
+              <li
+                key={day.day}
+                className="flex h-full flex-1 flex-col items-center justify-end gap-1"
+              >
+                <span className="text-xs text-muted-foreground">
+                  {day.jobs}
+                </span>
+                <span
+                  aria-hidden
+                  className="w-full rounded-t-sm bg-primary"
+                  style={{ height: `${(day.jobs / busiest) * 100}%` }}
+                />
+                <span className="text-xs">{day.day}</span>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
     </main>
   );
 }

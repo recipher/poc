@@ -46,14 +46,17 @@ async function renderHome({ isolated = false } = {}) {
 }
 
 describe("Home", () => {
-  it("shows the key figures", async () => {
+  it("shows the seeded Workers and Accounts counted first, then the seeded figures", async () => {
     await renderHome();
 
     const figures = screen.getByRole("region", { name: "Key figures" });
-    expect(within(figures).getByText("Active workers")).toBeInTheDocument();
-    expect(within(figures).getByText("42")).toBeInTheDocument();
-    expect(within(figures).getByText("Revenue")).toBeInTheDocument();
-    expect(within(figures).getByText("£48,250")).toBeInTheDocument();
+    const cards = figures.querySelectorAll("[data-slot=card]");
+    expect([...cards].map((card) => card.textContent)).toEqual([
+      "Active workers36of 48 Workers",
+      "Open accounts7of 8 Accounts",
+      "Jobs this week317+12% on last week",
+      "Revenue£48,250+8% on last week",
+    ]);
   });
 
   it("links the whole Active workers and Open accounts cards to their Apps' lists, through the Shell", async () => {
@@ -64,12 +67,12 @@ describe("Home", () => {
       name: /Active workers/,
     });
     expect(workers).toHaveAttribute("href", "https://shell.example/worker");
-    expect(workers).toHaveTextContent("42");
+    expect(workers).toHaveTextContent("36of 48 Workers");
     const accounts = within(figures).getByRole("link", {
       name: /Open accounts/,
     });
     expect(accounts).toHaveAttribute("href", "https://shell.example/account");
-    expect(accounts).toHaveTextContent("128");
+    expect(accounts).toHaveTextContent("7of 8 Accounts");
     expect(within(figures).getAllByRole("link")).toHaveLength(2);
   });
 
@@ -85,34 +88,23 @@ describe("Home", () => {
     }
   });
 
-  it("shows recent activity newest first, with fixed times", async () => {
+  it("shows no recent activity", async () => {
     await renderHome();
 
     expect(
-      screen.getByRole("heading", { name: "Recent activity" }),
-    ).toBeInTheDocument();
-    const items = within(
-      screen
-        .getByRole("heading", { name: "Recent activity" })
-        .closest("[data-slot=card]") as HTMLElement,
-    ).getAllByRole("listitem");
-    expect(items).toHaveLength(6);
-    expect(items[0]).toHaveTextContent(
-      "Alice Chen completed a boiler service in London",
-    );
-    expect(within(items[0]).getByText("Thu 09:42")).toHaveAttribute(
-      "datetime",
-      "2026-12-03T09:42:00.000Z",
-    );
-    expect(items[5]).toHaveTextContent("Fairway Lettings cancelled their plan");
+      screen.queryByRole("heading", { name: "Recent activity" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("charts the week from Mon to Sun, the busiest day full height", async () => {
+  it("charts the week from Mon to Sun, full width, the busiest day full height", async () => {
     await renderHome();
 
-    expect(
-      screen.getByRole("heading", { name: "This week" }),
-    ).toBeInTheDocument();
+    const heading = screen.getByRole("heading", { name: "This week" });
+    // Full width: the card sits straight in the page, not in a grid beside
+    // another card.
+    expect(heading.closest("[data-slot=card]")?.parentElement).toBe(
+      screen.getByRole("main"),
+    );
     for (const day of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]) {
       expect(screen.getByText(day)).toBeInTheDocument();
     }
