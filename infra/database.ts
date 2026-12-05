@@ -28,7 +28,7 @@ if ($dev) {
  * Isolation reads through `sst shell`) hold the local values. None yet on
  * deployed stages.
  */
-export function databaseLink(app: "worker") {
+export function databaseLink(app: "worker" | "account") {
   if (!$dev) return undefined;
   const name = `${app[0].toUpperCase()}${app.slice(1)}Database`;
   return new sst.Linkable(name, { properties: { ...appConnection(app) } });

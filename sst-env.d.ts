@@ -32,6 +32,14 @@ declare module "sst" {
       "cookieSecret": string
       "type": "sst.sst.Linkable"
     }
+    "AccountDatabase": {
+      "database": string
+      "host": string
+      "password": string
+      "port": number
+      "type": "sst.sst.Linkable"
+      "user": string
+    }
     "Auth0": {
       "domain": string
       "shellClientId": string

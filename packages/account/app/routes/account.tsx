@@ -2,13 +2,13 @@ import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { data, Link, useLocation } from "react-router";
 
 import { PlanBadge, StatusBadge } from "../components/badges";
-import { findAccount } from "../data/accounts";
+import { accountDataContext } from "../data/accounts.server";
 import { formatDate } from "../lib/format";
 
 import type { Route } from "./+types/account";
 
-export function loader({ params }: Route.LoaderArgs) {
-  const account = findAccount(params.id);
+export async function loader({ params, context }: Route.LoaderArgs) {
+  const account = await context.get(accountDataContext).findAccount(params.id);
   if (!account) throw data(null, { status: 404 });
   return { account };
 }
@@ -47,8 +47,8 @@ export default function Account({ loaderData }: Route.ComponentProps) {
         </dd>
         <dt className="text-muted-foreground">Seats</dt>
         <dd>{account.seats}</dd>
-        <dt className="text-muted-foreground">Created</dt>
-        <dd>{formatDate(account.created)}</dd>
+        <dt className="text-muted-foreground">Customer since</dt>
+        <dd>{formatDate(account.customerSince)}</dd>
       </dl>
       {/* Far enough down that opening `#notes` has to scroll to it. */}
       <section id="notes" className="mt-[150vh]">

@@ -30,7 +30,9 @@ import { isolated } from "@poc/frame/isolation.server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
+import { accountDataContext, createAccountData } from "./data/accounts.server";
 import { auth } from "./lib/auth.server";
+import { accountDb } from "./lib/db.server";
 
 /** This app's slug in the shell, and its own entry in the navigation. */
 const slug = "account";
@@ -44,6 +46,17 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Every page requires sign-in, before anything else runs: at the top level
   // before the bridge is served, silently when framed.
   auth.middleware,
+  // Account's data for the request, read as its User. `/auth/*` has no User,
+  // as `auth.middleware` lets it through signed out, and reads no data.
+  ({ context, url }, next) => {
+    if (!url.pathname.startsWith("/auth/")) {
+      context.set(
+        accountDataContext,
+        createAccountData(accountDb(), getUser(context)),
+      );
+    }
+    return next();
+  },
   // Loaded at the top level, the app shows itself inside the shell; framed,
   // it lets only the shell and its own bridge frame it. In Isolation there's
   // no shell or bridge.
