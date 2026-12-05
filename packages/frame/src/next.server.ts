@@ -62,7 +62,12 @@ function asAsked(request: NextRequest): NextRequest {
   const host = headers.get("x-forwarded-host") ?? headers.get("host");
   const proto = headers.get("x-forwarded-proto")?.split(",")[0];
   const url = new URL(request.url);
-  if (host) url.host = host;
+  if (host) {
+    // Its port too, or none: setting `host` alone keeps the request's port.
+    const asked = new URL(`http://${host}`);
+    url.hostname = asked.hostname;
+    url.port = asked.port;
+  }
   if (host && (proto === "http" || proto === "https")) {
     url.protocol = `${proto}:`;
   }

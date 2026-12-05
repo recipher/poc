@@ -270,6 +270,55 @@ describe("proxySteps", () => {
   });
 });
 
+describe("the request a proxy's steps see", () => {
+  /** The URL each step is given, for a request with `headers`. */
+  async function seenUrl(
+    headers: Record<string, string>,
+    url = "http://internal.example/users?q=a",
+  ) {
+    const seen: string[] = [];
+    const proxy = proxySteps((request) => {
+      seen.push(request.url);
+      return {};
+    });
+    await proxy(new NextRequest(url, { headers }));
+    return seen[0];
+  }
+
+  it("is at the host and protocol CloudFront forwards", async () => {
+    expect(
+      await seenUrl({
+        "X-Forwarded-Host": "access.example",
+        "X-Forwarded-Proto": "https,http",
+      }),
+    ).toBe("https://access.example/users?q=a");
+  });
+
+  it("is at the forwarded host's port, or none, whatever the request's", async () => {
+    expect(
+      await seenUrl(
+        { "X-Forwarded-Host": "access.example" },
+        "http://localhost:3000/users?q=a",
+      ),
+    ).toBe("http://access.example/users?q=a");
+    expect(
+      await seenUrl(
+        { "X-Forwarded-Host": "access.poc.localhost:5177" },
+        "http://localhost:3000/users?q=a",
+      ),
+    ).toBe("http://access.poc.localhost:5177/users?q=a");
+  });
+
+  it("keeps its protocol when the forwarded one isn't http or https", async () => {
+    expect(
+      await seenUrl({
+        "X-Forwarded-Host": "access.example",
+        "X-Forwarded-Proto": "ftp",
+      }),
+    ).toBe("http://access.example/users?q=a");
+  });
+});
+
 describe("frameData", () => {
   it("gives the root layout the Shell's origin and the Bridge fallback", () => {
     const data = frameData({ slug: "access", runtime: shell });
