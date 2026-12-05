@@ -1,5 +1,6 @@
 import { getUser } from "@poc/auth/next.server";
 import { ChromeInIsolation } from "@poc/chrome/components/isolated-layout";
+import { NotPermitted } from "@poc/chrome/components/not-permitted";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { isolationData } from "@poc/chrome/isolation";
 import { isolated } from "@poc/frame/isolation.server";
@@ -9,7 +10,6 @@ import { headers } from "next/headers";
 import { connection } from "next/server";
 
 import "@poc/ui/globals.css";
-import { NotPermitted } from "./components/not-permitted";
 import { Providers } from "./components/providers";
 import { ShellLink } from "./components/shell-link";
 import { SignedIn } from "./components/signed-in";
@@ -65,7 +65,7 @@ export default async function RootLayout({
               <Providers>{children}</Providers>
             </SignedIn>
           ) : (
-            <NotPermitted />
+            <NotPermitted app="Access" />
           )}
         </ChromeInIsolation>
       </body>

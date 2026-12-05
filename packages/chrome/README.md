@@ -4,6 +4,8 @@ The navigation and header around a page, shared so an Isolated App can draw the 
 
 `apps` is the registry of Apps, with each App's optional `role` and `canSee(app, roles)`.
 
+`components/not-permitted`'s `NotPermitted` is what an App only Administrators can use shows a User who isn't one, in place of any page, when their Session for the App and the Shell's disagree. It takes the App's label.
+
 ## The theme script
 
 Every package's root `Layout` (the Shell and each App):
@@ -16,6 +18,7 @@ The script sets `<html>`'s `dark` class and `color-scheme` before anything paint
 ## Things the code won't tell you
 
 - **`theme-script` imports no React**, so a React Server Component (Access's root layout) can render `ThemeScript` and read the theme.
+- **`not-permitted` uses no hooks and isn't `"use client"`**, so Access's server root layout can render it.
 - **`isolation` holds no components**, so a server component can call `isolationData`. `components/isolated-layout` is `"use client"`, so a server layout can render `ChromeInIsolation`.
 - **An Isolated App's own entry is `{ href: "/" }`, not a `NavLink`**, because a `NavLink` to `/` is current only at `/`.
 - **An inert entry has its own `TooltipProvider`**, and so does `ThemeToggle`, so the Shell needs none.
