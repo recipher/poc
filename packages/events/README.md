@@ -12,6 +12,7 @@ Events: what Worker and Account announce over EventBridge when one of their reco
   - `detailSchemas`: each `detail-type`'s `source` and `detail` schema, for a receiver to validate what arrives.
 - **`@poc/events/server`**, for the publishing App's server and its sweep, and the receiving App's subscriber:
   - `addToOutbox(trx, event)`, `drainOutbox(db, publisher, { signal })` and `drainAfterWrite(db, publisher)`.
+  - `writeAndAnnounce(db, publisher, write)`, an owner's write that announces its change, with `Announced`, what `write` gives back: `{ result, announce? }`.
   - `Publisher`, the port: `publish(events, { signal })`, with `PublishError` naming the Events refused.
   - `eventBridgePublisher(busName)`, the adapter for the linked Bus, and `memoryPublisher()`, the fake for tests.
   - `sweepHandler({ connection, publisher })`, an `<App>OutboxSweep`'s Lambda handler.
@@ -36,10 +37,12 @@ Columns with a fixed set of values (status, plan, country) are plain strings in 
 
 ## How a write publishes its Event
 
-A write that changes something, in the owning App's data factory (`createAccountData(db, author, publisher)`, `createWorkerData(db, author, publisher)`):
+A write that changes something, in the owning App's data factory (`createAccountData(db, user, publisher)`, `createWorkerData(db, user, publisher)`), runs through `writeAndAnnounce(db, publisher, write)`:
 
-1. In its transaction, writes the record with `RETURNING`, bumping `version`, and calls `addToOutbox(trx, event)` with the Event built from the returned row. A rollback leaves no row, so a write that fails never announces.
-2. After the commit, awaits `drainAfterWrite(db, publisher)` in the same request, since Lambda freezes once the response is sent.
+1. `write`, in one transaction, writes the record with `RETURNING`, bumping `version`, and returns `{ result, announce }`, `announce` the Event built from the returned row. `writeAndAnnounce` adds it to the outbox with `addToOutbox` in the same transaction. A rollback leaves no row, so a write that fails never announces.
+2. After the commit, it awaits `drainAfterWrite(db, publisher)` in the same request, since Lambda freezes once the response is sent, and resolves to `result`.
+
+Building the Event, and what counts as a change, stay in the App.
 
 A no-op write (an edit that changes nothing, Archiving something already Archived) writes nothing, announces nothing, and doesn't drain.
 

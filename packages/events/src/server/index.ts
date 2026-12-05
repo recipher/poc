@@ -19,3 +19,4 @@ export {
 } from "./subscriber.ts";
 export { reseed, type ReseedOptions } from "./reseed.ts";
 export { applyToCopy } from "./copies.ts";
+export { writeAndAnnounce, type Announced } from "./announce.ts";
