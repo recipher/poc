@@ -79,4 +79,22 @@ describe("worker_app", () => {
       /permission denied/,
     );
   });
+
+  it("can add to the outbox and delete from it, once published", async () => {
+    await grantAppRole(owner, "worker", "worker_app");
+    const id = "01KH00000000000000000000EW";
+
+    await app
+      .insertInto("outbox")
+      .values({
+        id,
+        source: "poc.worker",
+        detailType: "Worker added",
+        detail: JSON.stringify({ id }),
+      })
+      .execute();
+    await app.deleteFrom("outbox").where("id", "=", id).execute();
+
+    expect(await app.selectFrom("outbox").select("id").execute()).toEqual([]);
+  });
 });
