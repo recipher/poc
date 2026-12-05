@@ -29,6 +29,7 @@ describe("Account's data", () => {
       owner: "Priya Shah",
       customerSince: "2020-02-11",
       seats: 120,
+      archived: false,
     });
   });
 

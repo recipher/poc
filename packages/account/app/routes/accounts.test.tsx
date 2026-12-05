@@ -171,7 +171,9 @@ describe("an account's loader", () => {
   });
 
   it("finds a known account", async () => {
-    expect(await load(acme.id)).toEqual({ account: acme });
+    expect(await load(acme.id)).toEqual({
+      account: { ...acme, archived: false },
+    });
   });
 });
 

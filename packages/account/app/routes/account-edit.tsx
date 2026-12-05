@@ -6,9 +6,11 @@ import { readAccount, toAccount } from "../lib/account-form.server";
 
 import type { Route } from "./+types/account-edit";
 
-export async function loader({ params, context }: Route.LoaderArgs) {
+/** An Archived Account is read-only, so its edit URL shows its detail page. */
+export async function loader({ request, params, context }: Route.LoaderArgs) {
   const account = await context.get(accountDataContext).findAccount(params.id);
   if (!account) throw data(null, { status: 404 });
+  if (account.archived) throw toAccount(request, account.id);
   return { account };
 }
 
@@ -19,7 +21,10 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const edited = await context
     .get(accountDataContext)
     .editAccount(params.id, submitted.input);
-  if (!edited.ok) throw data(null, { status: 404 });
+  // Archived since the form opened: it's read-only now, so show it as it is.
+  if (!edited.ok && edited.failure === "notFound") {
+    throw data(null, { status: 404 });
+  }
   return toAccount(request, params.id);
 }
 

@@ -7,16 +7,25 @@ import { Link, NavLink, Outlet, useLocation } from "react-router";
 
 import { PlanBadge } from "../components/badges";
 import { accountDataContext } from "../data/accounts.server";
-import { queryOf, useSearch } from "../lib/search";
+import { listSearchOfRequest, searchFor, useSearch } from "../lib/search";
 
 import type { Route } from "./+types/accounts";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const query = queryOf(request);
+  const { query, archived } = listSearchOfRequest(request);
   return {
     query,
-    accounts: await context.get(accountDataContext).searchAccounts(query),
+    archived,
+    accounts: await context
+      .get(accountDataContext)
+      .searchAccounts(query, { archived }),
   };
+}
+
+/** What the list says when it lists nothing. */
+function emptyMessage(query: string, archived: boolean) {
+  const accounts = archived ? "archived accounts" : "accounts";
+  return query.trim() ? `No ${accounts} match ‘${query}’.` : `No ${accounts}.`;
 }
 
 export function meta() {
@@ -29,7 +38,7 @@ export function meta() {
  * `/accounts/…`.
  */
 export default function Accounts({ loaderData }: Route.ComponentProps) {
-  const { query, accounts } = loaderData;
+  const { query, archived, accounts } = loaderData;
   const { pathname, search } = useLocation();
   const selected = pathname !== "/";
   const onSearch = useSearch();
@@ -92,9 +101,18 @@ export default function Accounts({ loaderData }: Route.ComponentProps) {
           </ul>
         ) : (
           <p className="text-sm text-muted-foreground">
-            No accounts match ‘{query}’.
+            {emptyMessage(query, archived)}
           </p>
         )}
+        <Link
+          to={{
+            pathname: "/",
+            search: searchFor({ query, archived: !archived }),
+          }}
+          className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
+          {archived ? "Hide archived" : "Show archived"}
+        </Link>
       </section>
       <section
         aria-label="Selected account"
