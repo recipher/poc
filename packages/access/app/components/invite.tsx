@@ -1,6 +1,6 @@
 "use client";
 
-import { UserPlusIcon } from "@heroicons/react/16/solid";
+import { PlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import {
   Dialog,
@@ -58,7 +58,7 @@ export function Invite({
           aria-label="Invite a User"
           title="Invite a User"
         >
-          <UserPlusIcon aria-hidden className="size-4" />
+          <PlusIcon aria-hidden className="size-4" />
         </Button>
       </DialogTrigger>
       <DialogContent>
