@@ -23,6 +23,7 @@ describe("Account's data", () => {
     expect(await data.findAccount("01KH2DJ200SHCYE5YWRWCEN6CD")).toEqual({
       id: "01KH2DJ200SHCYE5YWRWCEN6CD",
       name: "Acme Construction",
+      country: "GB",
       plan: "Enterprise",
       status: "Active",
       owner: "Priya Shah",

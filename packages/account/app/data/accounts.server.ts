@@ -7,7 +7,14 @@ import type { Accounts, DB } from "../../db/types.ts";
 /** An Account as the pages show one: no audit columns. */
 export type Account = Pick<
   Selectable<Accounts>,
-  "id" | "name" | "plan" | "status" | "owner" | "customerSince" | "seats"
+  | "id"
+  | "name"
+  | "country"
+  | "plan"
+  | "status"
+  | "owner"
+  | "customerSince"
+  | "seats"
 >;
 
 /** What Account's loaders read, for one request's User. */
@@ -21,6 +28,7 @@ export interface AccountData {
 const columns = [
   "id",
   "name",
+  "country",
   "plan",
   "status",
   "owner",

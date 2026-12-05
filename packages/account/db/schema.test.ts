@@ -1,8 +1,10 @@
 import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import { countries } from "@poc/ui/lib/countries";
+import type { Insertable } from "kysely";
 import { describe, expect, it } from "vitest";
 
-import type { DB } from "./types.ts";
+import type { Accounts, DB } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
 
@@ -10,6 +12,7 @@ const account = {
   id: "01KH00000000000000000000AA",
   name: "Juniper Builds",
   owner: "Ada Byrne",
+  country: "IE" as const,
   plan: "Team" as const,
   status: "Active" as const,
   customerSince: "2026-02-02",
@@ -70,5 +73,52 @@ describe("accounts", () => {
         updatedBy: { id: 1, name: "System", email: "" },
       }),
     ).rejects.toThrow(/check constraint/);
+  });
+
+  it("defaults the country to GB when it's left out", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { country, ...withoutCountry } = account;
+    await owner
+      .insertInto("accounts")
+      // As a server that doesn't know the column yet would insert it.
+      .values({
+        ...withoutCountry,
+        id: "01KH00000000000000000000AG",
+      } as Insertable<Accounts>)
+      .execute();
+
+    const stored = await owner
+      .selectFrom("accounts")
+      .select("country")
+      .where("id", "=", "01KH00000000000000000000AG")
+      .executeTakeFirstOrThrow();
+    expect(stored.country).toBe("GB");
+  });
+
+  it("rejects a country that isn't an assigned ISO 3166-1 alpha-2 code", async () => {
+    for (const [i, country] of ["UK", "EU", "fr", "XK", "GBR"].entries()) {
+      await expect(
+        insert({ id: `01KH00000000000000000000B${i}`, country }),
+      ).rejects.toThrow(/check constraint/);
+    }
+  });
+
+  it("rejects a null country", async () => {
+    await expect(
+      insert({ id: "01KH00000000000000000000AH", country: null }),
+    ).rejects.toThrow(/not-null constraint/);
+  });
+
+  it("accepts every assigned ISO 3166-1 alpha-2 code", async () => {
+    await owner
+      .insertInto("accounts")
+      .values(
+        countries.map((country, i) => ({
+          ...account,
+          id: `01KH1${String(i).padStart(21, "0")}`,
+          country,
+        })),
+      )
+      .execute();
   });
 });

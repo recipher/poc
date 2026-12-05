@@ -1,4 +1,5 @@
 import { cn } from "@poc/ui/lib/utils";
+import { Flag } from "@poc/ui/components/flag";
 import { SearchInput } from "@poc/ui/components/search-input";
 import { NavLink, Outlet, useLocation, useParams } from "react-router";
 
@@ -61,10 +62,16 @@ export default function Accounts({ loaderData }: Route.ComponentProps) {
                     )
                   }
                 >
-                  <span className="flex flex-col">
-                    <span className="font-medium">{account.name}</span>
-                    <span className="text-sm text-muted-foreground">
-                      {account.status}
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Flag
+                      country={account.country}
+                      className="h-4 w-auto shrink-0"
+                    />
+                    <span className="flex flex-col">
+                      <span className="font-medium">{account.name}</span>
+                      <span className="text-sm text-muted-foreground">
+                        {account.status}
+                      </span>
                     </span>
                   </span>
                   <PlanBadge plan={account.plan} />

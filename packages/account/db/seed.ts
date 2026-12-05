@@ -10,6 +10,7 @@ export const accounts = [
   {
     id: "01KH2DJ200SHCYE5YWRWCEN6CD",
     name: "Acme Construction",
+    country: "GB",
     plan: "Enterprise",
     status: "Active",
     owner: "Priya Shah",
@@ -19,6 +20,7 @@ export const accounts = [
   {
     id: "01KHA4R700G65WGGBC6TEJW7C0",
     name: "Brightside Homes",
+    country: "US",
     plan: "Team",
     status: "Active",
     owner: "Tom Hughes",
@@ -28,6 +30,7 @@ export const accounts = [
   {
     id: "01KHHVYC00NXFW6B26SM9D5VRJ",
     name: "Cobalt Facilities",
+    country: "DE",
     plan: "Team",
     status: "Trial",
     owner: "Sara Nilsson",
@@ -37,6 +40,7 @@ export const accounts = [
   {
     id: "01KHSK4H004SR7C4EFY1NCMP2G",
     name: "Dunmore Estates",
+    country: "ZA",
     plan: "Free",
     status: "Active",
     owner: "Owen Price",
@@ -46,6 +50,7 @@ export const accounts = [
   {
     id: "01KJ1AAP00PSEQBBXCNDT44NS0",
     name: "Evergreen Maintenance",
+    country: "JP",
     plan: "Enterprise",
     status: "Active",
     owner: "Mei Tanaka",
@@ -55,6 +60,7 @@ export const accounts = [
   {
     id: "01KJ91GV009EH32Y3ZDAE4GTMA",
     name: "Fairway Lettings",
+    country: "IN",
     plan: "Team",
     status: "Churned",
     owner: "Ravi Kumar",
@@ -64,6 +70,7 @@ export const accounts = [
   {
     id: "01KJGRQ000DBGVB49K713GZJ9S",
     name: "Granite & Co",
+    country: "AU",
     plan: "Free",
     status: "Trial",
     owner: "Lucy Fraser",
@@ -73,6 +80,7 @@ export const accounts = [
   {
     id: "01KJRFX500SHZX7MWT5JRFK92V",
     name: "Harbour Property Group",
+    country: "BR",
     plan: "Enterprise",
     status: "Active",
     owner: "Daniel Moreau",
@@ -102,6 +110,7 @@ export const seed: Seed<DB> = async (db) => {
     .onConflict((oc) =>
       oc.column("id").doUpdateSet((eb) => ({
         name: eb.ref("excluded.name"),
+        country: eb.ref("excluded.country"),
         plan: eb.ref("excluded.plan"),
         status: eb.ref("excluded.status"),
         owner: eb.ref("excluded.owner"),

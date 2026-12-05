@@ -68,6 +68,28 @@ describe("Accounts", () => {
     expect(screen.getByText("Select an account")).toBeInTheDocument();
   });
 
+  it("leads each account's row with its country's flag", async () => {
+    renderAt("/");
+
+    const list = await screen.findByRole("list");
+    for (const [name, country] of [
+      ["Acme Construction", "United Kingdom"],
+      ["Brightside Homes", "United States"],
+      ["Cobalt Facilities", "Germany"],
+      ["Dunmore Estates", "South Africa"],
+      ["Evergreen Maintenance", "Japan"],
+      ["Fairway Lettings", "India"],
+      ["Granite & Co", "Australia"],
+      ["Harbour Property Group", "Brazil"],
+    ]) {
+      const row = within(list).getByText(name).closest("a")!;
+      expect(
+        await within(row).findByRole("img", { name: country }),
+      ).toBeInTheDocument();
+      expect(row).toHaveAccessibleName(new RegExp(`^${country}\\s*${name}`));
+    }
+  });
+
   it("shows the selected account beside the list, keeping the search", async () => {
     renderAt(`/accounts/${acme.id}?q=acme`);
 
@@ -86,6 +108,20 @@ describe("Accounts", () => {
       "href",
       "/?q=acme",
     );
+  });
+
+  it("shows the account's country by name, its flag left unannounced", async () => {
+    renderAt(`/accounts/${acme.id}`);
+
+    const details = await screen.findByRole("article");
+    const country = within(details).getByText("Country");
+    expect(country.tagName).toBe("DT");
+    const value = country.nextElementSibling as HTMLElement;
+    expect(value).toHaveTextContent(/^United Kingdom$/);
+    await waitFor(() =>
+      expect(value.querySelector('[data-slot="flag"]')).toBeInTheDocument(),
+    );
+    expect(within(details).queryByRole("img")).not.toBeInTheDocument();
   });
 
   it("says when nothing matches", async () => {
