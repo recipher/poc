@@ -316,6 +316,88 @@ describe("AppFrame", () => {
     });
   });
 
+  describe("when the App sends a Navigation request", () => {
+    const request = {
+      type: "poc:navigate",
+      slug: "account",
+      path: "/accounts/7",
+      search: "?x=1",
+      hash: "#top",
+    };
+
+    function postRequest(
+      frame: HTMLIFrameElement,
+      data: object = request,
+      origin: string = worker.origin,
+    ) {
+      act(() => {
+        window.dispatchEvent(
+          new MessageEvent("message", {
+            origin,
+            source: frame.contentWindow,
+            data,
+          }),
+        );
+      });
+    }
+
+    function shownAt(router: ReturnType<typeof renderFrame>["router"]) {
+      const { pathname, search, hash } = router.state.location;
+      return pathname + search + hash;
+    }
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it("shows the target at its Shell URL, as a Shell navigation", async () => {
+      const { router, frame } = renderFrame();
+      postRequest(frame);
+
+      await vi.waitFor(() =>
+        expect(shownAt(router)).toBe("/account/accounts/7?x=1#top"),
+      );
+      expect(router.state.historyAction).toBe("PUSH");
+    });
+
+    it("shows an App's root at its bare slug", async () => {
+      const { router, frame } = renderFrame();
+      postRequest(frame, { ...request, path: "/", search: "", hash: "" });
+
+      await vi.waitFor(() => expect(shownAt(router)).toBe("/account"));
+    });
+
+    it("drops a request for an unknown App, a path off the Shell, or from elsewhere", async () => {
+      const { router, frame } = renderFrame();
+      postRequest(frame, { ...request, slug: "nope" });
+      postRequest(frame, { ...request, path: "//evil.example/x" });
+      postRequest(frame, { ...request, path: "accounts" });
+      postRequest(frame, request, "https://evil.example");
+      await act(() => Promise.resolve());
+
+      expect(shownAt(router)).toBe("/worker");
+    });
+
+    it("passes the request up unchanged to the bridge framing the shell", async () => {
+      const post = vi.spyOn(window.parent, "postMessage");
+      const { router, frame } = renderFrame({ bridged: true });
+      postRequest(frame);
+      await act(() => Promise.resolve());
+
+      expect(post).toHaveBeenCalledWith(request, worker.origin);
+      expect(shownAt(router)).toBe("/worker");
+    });
+
+    it("passes nothing to the bridge for an unknown App", () => {
+      const post = vi.spyOn(window.parent, "postMessage");
+      const { frame } = renderFrame({ bridged: true });
+      postRequest(frame, { ...request, slug: "nope" });
+
+      expect(post).not.toHaveBeenCalledWith(
+        expect.objectContaining({ type: "poc:navigate" }),
+        expect.anything(),
+      );
+    });
+  });
+
   it("drops the marker from a top-level shell's address", () => {
     window.history.replaceState(null, "", "/worker?x=1&_shell=bridge");
     renderFrame();

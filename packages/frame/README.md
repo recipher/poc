@@ -1,6 +1,6 @@
 # @poc/frame
 
-How the Shell and the Apps talk: the Bridge, `frame-ancestors`, Isolation, Location reports and the theme ([ADRs 0001–0003](../../docs/adr/), [0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md), [0007](../../docs/adr/0007-the-shell-tells-each-app-frame-its-theme.md)).
+How the Shell and the Apps talk: the Bridge, `frame-ancestors`, Isolation, Location reports, the theme and links between Apps ([ADRs 0001–0003](../../docs/adr/), [0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md), [0007](../../docs/adr/0007-the-shell-tells-each-app-frame-its-theme.md), [0013](../../docs/adr/0013-how-an-app-links-to-another-apps-location.md)).
 
 The contract lives in a framework-neutral core under `core/`, with a thin adapter per framework ([ADR 0009](../../docs/adr/0009-the-shell-app-contract-has-a-framework-neutral-core.md)). Apps import only the adapters: `react-router` and `react-router.server`, or `next` and `next.server`. The Shell's side (`receive`, `shell`) depends on no router.
 
@@ -16,12 +16,29 @@ An App's root:
 
 Access wires the same steps through Next: see [its README](../access/README.md).
 
+## Linking to another App
+
+`ShellLink` from `@poc/frame/react-router` links to a Location in another App through the Shell ([ADR 0013](../../docs/adr/0013-how-an-app-links-to-another-apps-location.md)):
+
+```tsx
+<ShellLink app="account" to={`/accounts/${id}`} className="underline">
+  {name}
+</ShellLink>
+```
+
+- It renders `<a href={shellUrl} target="_top">`, the URL built with `shellHref(shellOrigin, slug, location)` from `@poc/frame/shell` on the root loader's `shellOrigin`.
+- While framed, a plain click (left button, no modifier keys, not `defaultPrevented`) sends the Shell a Navigation request, `poc:navigate` with `{ slug, path, search, hash }`, once the Shell has flagged support with `navigate: true` on `poc:report-location`. Every other click follows the `href`.
+- Without a Shell origin (Isolation) it renders `<a role="link" aria-disabled="true">` with no `href`.
+- The Shell takes the request with `useNavigateRequest` (`receive`), and builds the Shell URL itself with `shellPath`. A Bridged Shell passes it to its Bridge.
+- There's no Next adapter yet.
+
 ## Things the code won't tell you
 
 - **`frameLoader` builds the fallback script on the server** and hands it over in the loader data. The script embeds `bridge.toString()`, which Vite's server and client builds serialise differently, so building it in the component would fail hydration.
 - **The Bridge is served on a top-level load** (`Sec-Fetch-Dest: document`), except on `/auth/*`.
 - **Isolation** (`isolated()`) is honoured only on a dev server. An Isolated App lets every request through with `frame-ancestors 'none'`, even with `SHELL_URL` set, and redirects any other hostname (such as the `localhost` Vite prints) to `APP_URL`'s, since sign-in's transaction cookie belongs to the hostname Auth0 calls back to.
 - **Every message is guarded once on each side.** The Shell accepts a message only from the frame's origin and window. An App accepts one only from the Shell's origin and `window.parent`, and with no Shell origin (in Isolation) accepts nothing.
+- **The App hears the Shell's `navigate` flag through the root's `useShellReport`**, which stores it for the whole page, so `ShellLink` needs that hook mounted. The Shell asks for a report, with the flag, at mount and again on each frame's first Location report, so the App re-reports once per load.
 - **The Shell ends its loading indicator on an App's first message of any type** (`useFrameReady`).
 - **`proxySteps` drops a browser-sent User header** before any step runs, so a forged one never reaches a step or the route.
 - **`next dev` gives the proxy `localhost`**, so `proxySteps` rebuilds the URL from `X-Forwarded-Host` or `Host`.

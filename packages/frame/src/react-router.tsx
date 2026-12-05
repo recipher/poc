@@ -2,6 +2,7 @@ import { useLocation, useRouteLoaderData } from "react-router";
 
 import * as core from "./core/app";
 import type { FrameRootData } from "./core/frame.server";
+import { ShellLink as CoreShellLink, type ShellLinkProps } from "./core/link";
 import type { ThemeMessage } from "./message";
 
 export type { FrameRootData } from "./core/frame.server";
@@ -44,4 +45,16 @@ export function useShellReport() {
  */
 export function useShellTheme(onTheme: (theme: ThemeMessage["theme"]) => void) {
   core.useShellTheme(useShellOrigin(), onTheme);
+}
+
+/**
+ * A link to `to`, a Location in the App at `app`, at its Shell URL on the
+ * root loader's Shell origin. While framed, a plain click asks the Shell to
+ * show it without reloading (`poc:navigate`); every other click follows the
+ * link. Disabled without a Shell origin, so in Isolation. Needs the root's
+ * {@link useShellReport}, which hears whether the Shell carries out
+ * Navigation requests.
+ */
+export function ShellLink(props: Omit<ShellLinkProps, "shellOrigin">) {
+  return <CoreShellLink shellOrigin={useShellOrigin()} {...props} />;
 }
