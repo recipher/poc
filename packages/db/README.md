@@ -14,19 +14,21 @@ Each App's own Postgres database ([ADR 0010](../../docs/adr/0010-each-app-owns-i
   - `runSeed(db, seed)`: runs a `Seed<DB>` in one transaction.
 - **`@poc/db/local`**, for the `db:*` scripts and e2e: the container (`up`, `down`), `provision(app)`, `recreateDatabase(local, database)`, `generateTypes`, and `runScript(local, argv)`, the one CLI behind every App's `db:*` scripts.
 - **`@poc/db/local/constants`**: the port (5433), the committed local credentials and `ownerConnection` / `appConnection` / `superuserConnection`, and `appRole` again. It imports nothing at run time, so `infra/` builds the dev links from it and takes `appRole` from it for the deployed `<App>Database`'s user.
-- **`@poc/db/migrator`**: `migratorHandler({ app, migrations, seed, connection })`, the deployed migrator's Lambda handler ([below](#the-migrator)), and its `ClusterConnection` and `MigratorConnection` types.
+- **`@poc/db/migrator`**: `migratorHandler({ app, migrations, seed, connection, publish })`, the deployed migrator's Lambda handler ([below](#the-migrator)), and its `ClusterConnection` and `MigratorConnection` types.
 - **`@poc/db/testing`**: `databaseSetup(local)`, a Vitest globalSetup, and `testDb<DB>({ owner })`.
 
 ## The migrator
 
-On deployed stages, each App's `<App>Migrator` Lambda runs on every deploy, before the App's server updates ([ADR 0012](../../docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)). Its handler is `migratorHandler({ app, migrations, seed, connection })`, exported as `handler` from the App's `db/migrator.ts`. `connection` returns two links, and the handler calls it on each invocation:
+On deployed stages, each App's `<App>Migrator` Lambda runs on every deploy, before the App's server updates ([ADR 0012](../../docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)). Its handler is `migratorHandler({ app, migrations, seed, connection, publish })`, exported as `handler` from the App's `db/migrator.ts`. `connection` returns two links, and the handler calls it on each invocation:
 
 - `cluster`, `<App>Cluster`, the Aurora cluster's master user (`host`, `port`, `database`, `username`, `password`), which it connects as (one connection, waiting up to 60 s for a paused cluster to resume);
 - `database`, `<App>Database`, for `<app>_app`'s password, which the role step sets, and whether to use TLS.
 
 `@poc/db` doesn't depend on `sst`: the App reads its links, `() => ({ cluster: Resource.WorkerCluster, database: Resource.WorkerDatabase })`, so they're type-checked against its `Resource`. `<App>Cluster` exists only on deployed stages, so `sst dev`'s `sst-env.d.ts` lacks it, and each App declares it in `db/cluster-link.d.ts`, matching SST's generated type.
 
-It runs `migrate` (role step first), then, only if `SEED` is set, `runSeed`. A migration or seed error throws, which fails the deploy, and a failed migration seeds nothing. It closes its pool and returns `{ migration }`, the latest migration's name, which infra hands the App's server as `<APP>_DATABASE_MIGRATION`. It never looks at the stage: infra sets `SEED` only off production. The infra is in each App's own module (`infra/worker.ts`, `infra/account.ts`, `infra/home.ts`), with what they share in `infra/database.ts`.
+It runs `migrate` (role step first), then, only if `SEED` is set, `runSeed`. A migration or seed error throws, which fails the deploy, and a failed migration seeds nothing.
+
+**Publishing after the seed.** An App that publishes Events (Account, Worker) gives it `publish: (db) => drainOutbox(db, publisher)`, with the EventBridge publisher for the linked Bus, so its migrator links the Bus too (`declareAppDatabase(app, network, { bus })`). Once the seed commits, the handler awaits `publish`, which sends what the reseed announced ([below](#the-per-app-pattern)). A failed publish is logged and doesn't fail the deploy: the Events wait in the outbox for the App's sweep. Home publishes nothing, so its migrator has no `publish` and no Bus. Locally, `db:seed` never publishes, so a local reseed's Events wait in the outbox for the next write's drain or the sweep. It closes its pool and returns `{ migration }`, the latest migration's name, which infra hands the App's server as `<APP>_DATABASE_MIGRATION`. It never looks at the stage: infra sets `SEED` only off production. The infra is in each App's own module (`infra/worker.ts`, `infra/account.ts`, `infra/home.ts`), with what they share in `infra/database.ts`.
 
 ## Roles
 
@@ -49,7 +51,9 @@ Worker is the model; Account and Home copy it.
 
 - **`db/`**, outside `app/`, as the deployed migrator is its own Lambda:
   - `migrations/`: timestamp-prefixed TypeScript files, each exporting `up` and `down` on `Kysely<any>`, listed in `migrations/index.ts`. A test checks the index matches the folder.
-  - `seed.ts`: the App's fixture rows, the only copy, upserted with `ON CONFLICT (id) DO UPDATE` and authored by `SYSTEM` at `2026-01-01T00:00:00Z`.
+  - `seed.ts`: the App's fixture rows, the only copy, authored by `SYSTEM` at `2026-01-01T00:00:00Z`.
+    - **An owner's reseed is a write by System** (Account's and Worker's, through `reseed` from `@poc/events/server`). A missing seeded row is inserted at `version 1` and announces nothing, so a fresh database, such as a test template or e2e's, has an empty outbox. A seeded row changes only when one of its seeded fields differs from the seed, or it's Archived (`version`, `archived` and the audit columns don't count otherwise): it's put back to the seed and un-Archived, its `version` bumped, `updated_*` set to now and System and `created_*` restored, and an Event added to the outbox in the seed's transaction, `restored` if the reseed only un-Archived it, `changed` otherwise. Every other row is left exactly as it is, audit columns included, and the seed never lowers `version`. Its tests check each case and the outbox.
+    - **A Copy's seed** (Worker's Copy of Accounts, Home's Copies) inserts missing rows at `version 1` and updates a row only when the seed's `version` is higher, so it never rolls back a Copy that Events have moved on.
   - `types.ts`: generated by `npm run db:types`, never edited. `typecheck` fails if it drifts from the migrations.
   - `values.ts`: the unions for checked columns, such as `WorkerStatus`. The exception is `country`, which maps to `Country` from `@poc/ui/lib/countries`, so the 249 codes have one TypeScript home shared by the flags and both Apps. Each migration's `CHECK` still lists the codes as literals, since migrations import no app code (ADR 0012).
   - `migrator.ts`: `export const handler = migratorHandler({ app, migrations, seed, connection })`, the deployed migrator, with `cluster-link.d.ts` declaring `<App>Cluster`'s link.
