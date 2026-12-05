@@ -25,8 +25,8 @@ describe("Home's seed", () => {
   it("holds today's figures, activity and week", async () => {
     const { stats, activity, week } = await everything();
 
-    expect(stats).toHaveLength(4);
-    expect(stats[3]).toEqual({
+    expect(stats).toHaveLength(2);
+    expect(stats[1]).toEqual({
       position: 4,
       label: "Revenue",
       value: "£48,250",

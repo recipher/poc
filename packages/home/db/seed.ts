@@ -3,20 +3,11 @@ import type { Insertable } from "kysely";
 
 import type { Activity, DB, Stats, Week } from "./types.ts";
 
-/** Today's key figures, in order: the only copy. */
+/**
+ * Today's seeded key figures, in order: the only copy. Active workers and
+ * Open accounts, once positions 1 and 2, are counted from the Copies.
+ */
 export const stats = [
-  {
-    position: 1,
-    label: "Active workers",
-    value: "42",
-    change: "+3 since last week",
-  },
-  {
-    position: 2,
-    label: "Open accounts",
-    value: "128",
-    change: "+5 since last week",
-  },
   {
     position: 3,
     label: "Jobs this week",
