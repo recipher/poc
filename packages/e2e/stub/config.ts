@@ -60,7 +60,9 @@ export const isolatedAccessReadyUrl = `http://localhost:${isolatedAccessPort}/fa
 /** And Service in Isolation, at Service's hostname, as its client. */
 export const isolatedServicePort = 5282;
 export const isolatedServiceUrl = `http://service.poc.localhost:${isolatedServicePort}`;
-export const isolatedServiceReadyUrl = `http://localhost:${isolatedServicePort}`;
+// At a static asset, as for Access: Isolation redirects its pages to its own
+// hostname, which Node can't resolve.
+export const isolatedServiceReadyUrl = `http://localhost:${isolatedServicePort}/favicon.ico`;
 
 /** The stub sign-in provider, standing in for Auth0's domain. */
 export const stubPort = 5280;
