@@ -11,13 +11,6 @@ let db: Kysely<DB> | undefined;
  * first use, which connects only when a query needs it.
  */
 export function accountDb(): Kysely<DB> {
-  if (!db) {
-    const { host, port, database, user, password, ssl } =
-      Resource.AccountDatabase;
-    db = createDb<DB>(
-      { host, port, database, user, password, ssl },
-      { max: 3 },
-    );
-  }
+  db ??= createDb<DB>(Resource.AccountDatabase);
   return db;
 }
