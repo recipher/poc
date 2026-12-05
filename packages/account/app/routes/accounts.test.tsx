@@ -1,30 +1,58 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { createRoutesStub } from "react-router";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { testDb } from "@poc/db/testing";
+import { createRoutesStub, RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import { accounts, findAccount } from "../data/accounts";
+import { accounts } from "../../db/seed.ts";
+import type { DB } from "../../db/types.ts";
+import { accountDataContext, createAccountData } from "../data/accounts.server";
 import Account, { loader as accountLoader } from "./account";
 import Accounts, { loader as accountsLoader } from "./accounts";
 import AccountsIndex from "./accounts-index";
 import { loader as redirectLoader } from "./accounts-redirect";
 
+const db = await testDb<DB>();
+
 const acme = accounts.find((account) => account.name === "Acme Construction")!;
 
+const user = {
+  id: "auth0|alice",
+  name: "Alice",
+  email: "alice@example.com",
+  roles: [],
+};
+
+/** A request's context, as the root middleware leaves it. */
+function requestContext() {
+  const context = new RouterContextProvider();
+  context.set(accountDataContext, createAccountData(db, user));
+  return context;
+}
+
 function renderAt(url: string) {
-  const Stub = createRoutesStub([
-    {
-      Component: Accounts,
-      loader: accountsLoader,
-      children: [
-        { index: true, Component: AccountsIndex },
-        {
-          path: "/accounts/:id",
-          Component: Account,
-          loader: accountLoader,
-        },
-      ],
-    },
-  ] as Parameters<typeof createRoutesStub>[0]);
+  const Stub = createRoutesStub(
+    [
+      {
+        Component: Accounts,
+        loader: accountsLoader,
+        children: [
+          { index: true, Component: AccountsIndex },
+          {
+            path: "/accounts/:id",
+            Component: Account,
+            loader: accountLoader,
+          },
+        ],
+      },
+    ] as Parameters<typeof createRoutesStub>[0],
+    requestContext(),
+  );
   render(<Stub initialEntries={[url]} />);
 }
 
@@ -47,6 +75,7 @@ describe("Accounts", () => {
       await screen.findByRole("heading", { name: "Acme Construction" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Owned by Priya Shah")).toBeInTheDocument();
+    expect(screen.getByText("Customer since")).toBeInTheDocument();
     expect(screen.getByText("11 Feb 2020")).toBeInTheDocument();
 
     const links = within(screen.getByRole("list")).getAllByRole("link");
@@ -77,10 +106,15 @@ describe("Accounts", () => {
     });
     fireEvent.submit(screen.getByRole("search"));
 
-    expect(await screen.findByText("Dunmore Estates")).toBeInTheDocument();
-    expect(within(screen.getByRole("list")).getAllByRole("link")).toHaveLength(
-      1,
+    // Dunmore Estates is in the list before the search too.
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("list")).getAllByRole("link"),
+      ).toHaveLength(1),
     );
+    expect(
+      within(screen.getByRole("list")).getByText("Dunmore Estates"),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Acme Construction" }),
     ).toBeInTheDocument();
@@ -88,20 +122,20 @@ describe("Accounts", () => {
 });
 
 describe("an account's loader", () => {
-  it("responds 404 for an unknown account", () => {
-    expect(() =>
-      accountLoader({ params: { id: "nope" } } as Parameters<
-        typeof accountLoader
-      >[0]),
-    ).toThrow(expect.objectContaining({ init: { status: 404 } }));
+  const load = (id: string) =>
+    accountLoader({
+      params: { id },
+      context: requestContext(),
+    } as unknown as Parameters<typeof accountLoader>[0]);
+
+  it("responds 404 for an unknown account", async () => {
+    await expect(load("nope")).rejects.toEqual(
+      expect.objectContaining({ init: { status: 404 } }),
+    );
   });
 
-  it("finds a known account", () => {
-    expect(
-      accountLoader({ params: { id: acme.id } } as Parameters<
-        typeof accountLoader
-      >[0]),
-    ).toEqual({ account: findAccount(acme.id) });
+  it("finds a known account", async () => {
+    expect(await load(acme.id)).toEqual({ account: acme });
   });
 });
 

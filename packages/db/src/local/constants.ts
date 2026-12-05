@@ -1,0 +1,30 @@
+import { appRole } from "../app-role.ts";
+import type { Connection } from "../create-db.ts";
+
+export { appRole };
+
+/** The local container's host port: not 5432, to keep clear of any other Postgres. */
+export const PORT = 5433;
+
+export const HOST = "localhost";
+
+/** The container's superuser, as `compose.yaml` sets it. */
+export const SUPERUSER = { user: "postgres", password: "postgres" };
+
+/**
+ * The App's owner role, which owns its databases, migrates and seeds them.
+ * Locally its password is its name.
+ */
+export function ownerConnection(app: string, database = app): Connection {
+  return { host: HOST, port: PORT, database, user: app, password: app };
+}
+
+/** The read-only `<app>_app` role the App connects as. Locally its password is its name. */
+export function appConnection(app: string, database = app): Connection {
+  const role = appRole(app);
+  return { host: HOST, port: PORT, database, user: role, password: role };
+}
+
+export function superuserConnection(database = "postgres"): Connection {
+  return { host: HOST, port: PORT, database, ...SUPERUSER };
+}

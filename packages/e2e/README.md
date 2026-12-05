@@ -9,6 +9,12 @@ npm run e2e
 
 It starts its own servers (`playwright.config.ts`, with ports and URLs in `stub/config.ts`), three of them in Isolation, and reuses only its own if they're already up, so it runs alongside `npm run dev`. It needs no AWS and no Auth0: a stub stands in for Auth0, DynamoDB's sign-out record and Auth0's Management API, at `https://localhost:5280` with a self-signed certificate the servers trust through `NODE_EXTRA_CA_CERTS`.
 
+## Databases
+
+It needs Docker. `global-setup.ts` brings up the local Postgres container (`npm run db:up`'s), then drops each App's own e2e database (`worker_e2e`, `account_e2e`, `home_e2e`) `WITH (FORCE)`, and creates, migrates and seeds it again, on every run, so each run starts from the seed and never touches dev data. Playwright starts the servers before the globalSetup runs; a reused server's connections are closed by the drop, and it reconnects on the next page.
+
+Each App server gets an `SST_RESOURCE_<App>Database` link to its e2e database as `<app>_app` (`stub/databases.ts`), built by infra's own `localDatabase` (`infra/local-database.ts`), the same way it gets faked auth links. To add an App's database, add it to `DatabaseApp` in `infra/local-database.ts`, its `LocalApp` to `global-setup.ts`, and its link to its servers in `playwright.config.ts`. Expected Workers come from Worker's seed (`tests/workers.ts`).
+
 ## Writing a test
 
 - Import `test` and `expect` from `tests/test.ts`. Its `user` fixture signs each test in at the stub as `alice`; `test.use({ user: "bob" })` picks another User, or `null` for signed out.

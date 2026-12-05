@@ -3,14 +3,17 @@ import { SearchInput } from "@poc/ui/components/search-input";
 import { NavLink, Outlet, useLocation, useParams } from "react-router";
 
 import { PlanBadge } from "../components/badges";
-import { searchAccounts } from "../data/accounts";
+import { accountDataContext } from "../data/accounts.server";
 import { queryOf, useSearch } from "../lib/search";
 
 import type { Route } from "./+types/accounts";
 
-export function loader({ request }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   const query = queryOf(request);
-  return { query, accounts: searchAccounts(query) };
+  return {
+    query,
+    accounts: await context.get(accountDataContext).searchAccounts(query),
+  };
 }
 
 export function meta() {

@@ -1,6 +1,6 @@
 import { Badge } from "@poc/ui/components/badge";
 
-import type { AccountStatus, Plan } from "../data/accounts";
+import type { AccountStatus, Plan } from "../../db/values.ts";
 
 const planVariants = {
   Free: "outline",

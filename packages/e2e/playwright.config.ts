@@ -20,6 +20,7 @@ import {
   stubUrl,
   urls,
 } from "./stub/config.ts";
+import { databaseLink } from "./stub/databases.ts";
 
 export { isolatedAccessUrl, isolatedServiceUrl, isolatedWorkerUrl, urls };
 
@@ -103,6 +104,9 @@ function server(
  */
 export default defineConfig({
   testDir: "tests",
+  // Recreates each App's e2e database. Playwright starts the servers first,
+  // but they connect only when a page reads data.
+  globalSetup: "./global-setup.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: "list",
@@ -149,6 +153,9 @@ export default defineConfig({
         SHELL_URL: urls.shell,
         APP_URL: urls[app],
         ...authLinks(app),
+        ...(app === "worker" || app === "account" || app === "home"
+          ? databaseLink(app)
+          : {}),
       }),
     ),
     // Access gets its own `distDir`, since a `next dev` locks the one it
@@ -169,6 +176,7 @@ export default defineConfig({
         SHELL_URL: urls.shell,
         APP_URL: isolatedWorkerUrl,
         ...authLinks("worker"),
+        ...databaseLink("worker"),
       },
       { port: isolatedWorkerPort, url: isolatedWorkerReadyUrl },
     ),

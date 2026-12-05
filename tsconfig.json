@@ -5,7 +5,9 @@
     // sst.config.ts pulls in SST's platform source, which isn't written for
     // these stricter module options.
     "verbatimModuleSyntax": false,
-    "isolatedModules": false
+    "isolatedModules": false,
+    // infra/ imports @poc/db's local constants, written for Node directly.
+    "allowImportingTsExtensions": true
   },
   "include": ["sst.config.ts", "sst-env.d.ts", "infra"]
 }

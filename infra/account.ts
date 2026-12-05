@@ -1,16 +1,36 @@
 import { authLinks } from "./auth";
+import { declareAppDatabase, withRdsCertificates } from "./database";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
+import { vpc } from "./vpc";
 
 const shell = shellUrl();
 const url = packageUrl("account");
 
+/**
+ * Account's database: under `sst dev` only `AccountDatabase`, to the local
+ * container; on deployed stages `AccountCluster`, `AccountDatabase` as
+ * `account_app`, and `AccountMigrator`, run on every deploy.
+ */
+const { database, migration } = declareAppDatabase("account", vpc);
+
 export const account = new sst.aws.React("Account", {
   path: "packages/account",
-  link: authLinks("account"),
+  link: [...authLinks("account"), database],
   domain: domain("account"),
-  // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's own,
-  // for signing in. Unset on deployed stages without a domain, which have
-  // neither.
-  environment: shell && url ? { SHELL_URL: shell, APP_URL: url } : {},
+  environment: {
+    // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's
+    // own, for signing in. Unset on deployed stages without a domain, which
+    // have neither.
+    ...(shell && url ? { SHELL_URL: shell, APP_URL: url } : {}),
+    // Waits for the migrator, and changes only with the schema, so the server
+    // updates after its migrations and only when they change.
+    ...(migration ? { ACCOUNT_DATABASE_MIGRATION: migration } : {}),
+  },
+  // In the stage's VPC, to reach the cluster; out to Auth0 through its NAT
+  // and to DynamoDB through its gateway endpoint. None under `sst dev`.
+  vpc,
+  // A paused cluster takes about 15 s to resume.
+  server: { timeout: "30 seconds" },
+  transform: { server: withRdsCertificates },
   dev: { url: devUrl("account") },
 });

@@ -1,0 +1,65 @@
+# @poc/db
+
+Each App's own Postgres database ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md)), reached through Kysely and the `pg` driver: the connection, the migrate and seed runners, the local container and its scripts, and the test harness. Running it locally is in [docs/development.md](../../docs/development.md#databases).
+
+## Exports
+
+- **`@poc/db`**, for the Apps:
+  - `createDb<DB>(connection, { max, connectionTimeoutMillis })`: a `Kysely<DB>` over a `pg.Pool` (`max` defaults to 3). `connection` is `{ host, port, database, user, password, ssl }`, the shape of an `<App>Database` link; `ssl` (verified TLS) is on for deployed clusters and off locally. It maps camelCase in TypeScript to snake_case in the database, returns `date` columns as `'YYYY-MM-DD'` strings (`timestamptz` stays a `Date`), and waits 20 s for a connection by default. When nothing answers on `localhost`, its error says to run `npm run db:up`.
+  - `contains(query)`: the `ILIKE` pattern for a case-insensitive substring match, with `\`, `%` and `_` escaped, or `undefined` for a blank query, so the caller adds no condition.
+  - `Author`, `{ id, name, email }`, and `SYSTEM`, the Author of seeded rows.
+  - `migrate(db, { app, appPassword, migrations, direction })`: the role step, then Kysely's `Migrator` over the App's static index. Throws the migration's error; returns `{ migration }`, the latest applied. `grantAppRole` is the role step alone, and `appRole(app)` is `<app>_app`.
+  - `runSeed(db, seed)`: runs a `Seed<DB>` in one transaction.
+- **`@poc/db/local`**, for the `db:*` scripts and e2e: the container (`up`, `down`), `provision(app)`, `recreateDatabase(local, database)`, `generateTypes`, and `runScript(local, argv)`, the one CLI behind every App's `db:*` scripts.
+- **`@poc/db/local/constants`**: the port (5433), the committed local credentials and `ownerConnection` / `appConnection` / `superuserConnection`, and `appRole` again. It imports nothing at run time, so `infra/` builds the dev links from it and takes `appRole` from it for the deployed `<App>Database`'s user.
+- **`@poc/db/migrator`**: `migratorHandler({ app, migrations, seed, connection })`, the deployed migrator's Lambda handler ([below](#the-migrator)), and its `ClusterConnection` and `MigratorConnection` types.
+- **`@poc/db/testing`**: `databaseSetup(local)`, a Vitest globalSetup, and `testDb<DB>({ owner })`.
+
+## The migrator
+
+On deployed stages, each App's `<App>Migrator` Lambda runs on every deploy, before the App's server updates ([ADR 0012](../../docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)). Its handler is `migratorHandler({ app, migrations, seed, connection })`, exported as `handler` from the App's `db/migrator.ts`. `connection` returns two links, and the handler calls it on each invocation:
+
+- `cluster`, `<App>Cluster`, the Aurora cluster's master user (`host`, `port`, `database`, `username`, `password`), which it connects as (one connection, waiting up to 60 s for a paused cluster to resume);
+- `database`, `<App>Database`, for `<app>_app`'s password, which the role step sets, and whether to use TLS.
+
+`@poc/db` doesn't depend on `sst`: the App reads its links, `() => ({ cluster: Resource.WorkerCluster, database: Resource.WorkerDatabase })`, so they're type-checked against its `Resource`. `<App>Cluster` exists only on deployed stages, so `sst dev`'s `sst-env.d.ts` lacks it, and each App declares it in `db/cluster-link.d.ts`, matching SST's generated type.
+
+It runs `migrate` (role step first), then, only if `SEED` is set, `runSeed`. A migration or seed error throws, which fails the deploy, and a failed migration seeds nothing. It closes its pool and returns `{ migration }`, the latest migration's name, which infra hands the App's server as `<APP>_DATABASE_MIGRATION`. It never looks at the stage: infra sets `SEED` only off production. The infra is in each App's own module (`infra/worker.ts`, `infra/account.ts`, `infra/home.ts`), with what they share in `infra/database.ts`.
+
+## Roles
+
+- **The owner** migrates and seeds: locally the `worker` role (password `worker`), which provisioning creates with `CREATEROLE`; on Aurora the master user.
+- **`<app>_app`** is what the App connects as, read-only. The role step, which every path that migrates runs first, creates it or resets its password, grants `CONNECT` and `USAGE` on `public`, sets default privileges so it can `SELECT` tables the owner creates later, and grants `SELECT` on today's. Locally its password is `worker_app`. The writes effort adds `INSERT` and `UPDATE` here.
+
+Always run the role step as the same role. The role that creates `<app>_app` holds `ADMIN` on it, which it needs to change the password later.
+
+## The test harness
+
+An App's single Vitest project points `globalSetup` at `databaseSetup({ app, migrations, seed })`. It brings the container up (failing at once if Docker isn't running), drops test databases left by runs over an hour old, and builds a migrated, seeded template for this run. Each test file then gets its own copy from `testDb()`, made with `CREATE DATABASE … TEMPLATE` and connected as `<app>_app`; `testDb({ owner: true })` connects to the same copy as the owner, to change rows or run the role step. Call it at the top level of the file, where it registers its own `afterAll` to close the pool. Teardown drops the run's copies and template.
+
+It works under jsdom too, so route tests use it directly.
+
+**Why not PGlite**: it allows one connection, so nothing about concurrency can be tested; it's a different driver from production's `pg`; and an instance per file is slow and heavy on memory. `generateTypes` still uses it, since it only needs the schema and must run without Docker.
+
+## The per-App pattern
+
+Worker is the model; Account and Home copy it.
+
+- **`db/`**, outside `app/`, as the deployed migrator is its own Lambda:
+  - `migrations/`: timestamp-prefixed TypeScript files, each exporting `up` and `down` on `Kysely<any>`, listed in `migrations/index.ts`. A test checks the index matches the folder.
+  - `seed.ts`: the App's fixture rows, the only copy, upserted with `ON CONFLICT (id) DO UPDATE` and authored by `SYSTEM` at `2026-01-01T00:00:00Z`.
+  - `types.ts`: generated by `npm run db:types`, never edited. `typecheck` fails if it drifts from the migrations.
+  - `values.ts`: the unions for checked columns, such as `WorkerStatus`.
+  - `migrator.ts`: `export const handler = migratorHandler({ app, migrations, seed, connection })`, the deployed migrator, with `cluster-link.d.ts` declaring `<App>Cluster`'s link.
+  - `local.ts`: the App's `LocalApp`, used by `scripts.ts` (`node db/scripts.ts <command>`, behind the App's `db:*` scripts) and `vitest.global-setup.ts`.
+- **`app/data/<name>.server.ts`**: a factory, `createWorkerData(db, author)`, returning the App's reads (`WorkerData`), with a router context, `workerDataContext`. It keeps only `{ id, name, email }` from the Author, selects only the columns the pages show, and its row types are `Pick`s of the generated `Selectable` rows.
+- **`app/lib/db.server.ts`**: the process's one `Kysely`, made on first use from `Resource.<App>Database`.
+- **`app/root.tsx`**: right after `auth.middleware`, `withUser` from `@poc/auth/react-router.server` sets the factory's result, built with the User, on the context (skipping `/auth/*`, which has no User). Loaders call `context.get(workerDataContext)` and never see Kysely. Route tests give `createRoutesStub` a `RouterContextProvider` holding the factory on `testDb()`.
+- **`infra/<app>.ts`**, the App's own infra module: `declareAppDatabase(app, vpc)` from `infra/database.ts` declares, from that module, under `sst dev` only `<App>Database`, to the local container; on deployed stages `<App>Cluster`, `<App>Database` as `<app>_app` with a `RandomPassword`, `<App>Migrator` and its invocation on every deploy. It returns `{ database, migration }`. The App's `sst.aws.React` joins the VPC, links `database`, takes `migration` as `<APP>_DATABASE_MIGRATION`, sets `server.timeout: "30 seconds"` and `transform.server: withRdsCertificates`. The shared settings, including the minimum capacity to raise for production, are in `infra/database.ts`; `DatabaseApp` and the dev link's properties, `localDatabase(app)`, are in `infra/local-database.ts`, free of SST's globals, so its test and e2e's stand-in links use it too.
+
+## Things the code won't tell you
+
+- **Never edit an applied migration.** Add a new one, and regenerate the types.
+- **One container for every checkout.** The Compose project is named `poc`, so every worktree shares one container and volume.
+- **An idle connection the server closes is dropped, not fatal.** `createDb` handles the pool's `error` event, since e2e drops its databases `WITH (FORCE)` under running servers.
+- **Role steps on different databases at once can collide** in the shared catalogs ("tuple concurrently updated"), so `grantAppRole` retries.

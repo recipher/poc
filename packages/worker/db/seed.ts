@@ -1,20 +1,12 @@
-/** Example people, standing in for a real data source. */
+import { SYSTEM, type Seed } from "@poc/db";
+import type { Insertable } from "kysely";
 
-export type WorkerStatus = "Active" | "On leave" | "Inactive";
+import type { DB, Workers } from "./types.ts";
 
-export interface Worker {
-  /** A ULID, fixed so every server instance agrees on it. */
-  id: string;
-  name: string;
-  role: string;
-  status: WorkerStatus;
-  location: string;
-  email: string;
-  /** An ISO date, `YYYY-MM-DD`. */
-  startDate: string;
-}
+type Audit = "createdAt" | "createdBy" | "updatedAt" | "updatedBy";
 
-export const workers: readonly Worker[] = [
+/** Today's Workers, ULIDs included: the only copy. */
+export const workers = [
   {
     id: "01KE5Q8600QHD3G5NVDNREMKPT",
     name: "Alice Chen",
@@ -123,18 +115,39 @@ export const workers: readonly Worker[] = [
     email: "liam.obrien@example.com",
     startDate: "2025-01-06",
   },
-];
+] satisfies Omit<Insertable<Workers>, Audit>[];
 
-export function findWorker(id: string | undefined): Worker | undefined {
-  return workers.find((worker) => worker.id === id);
-}
+const seededAt = new Date("2026-01-01T00:00:00Z");
 
-/** The workers whose name or role contains `query`, ignoring case. */
-export function searchWorkers(query: string): Worker[] {
-  const needle = query.trim().toLowerCase();
-  return workers.filter((worker) =>
-    [worker.name, worker.role].some((field) =>
-      field.toLowerCase().includes(needle),
-    ),
-  );
-}
+/**
+ * Today's Workers, ULIDs included, authored by System. Upserts, so it puts
+ * a changed row back and leaves other rows alone.
+ */
+export const seed: Seed<DB> = async (db) => {
+  await db
+    .insertInto("workers")
+    .values(
+      workers.map((worker) => ({
+        ...worker,
+        createdAt: seededAt,
+        createdBy: SYSTEM,
+        updatedAt: seededAt,
+        updatedBy: SYSTEM,
+      })),
+    )
+    .onConflict((oc) =>
+      oc.column("id").doUpdateSet((eb) => ({
+        name: eb.ref("excluded.name"),
+        role: eb.ref("excluded.role"),
+        status: eb.ref("excluded.status"),
+        location: eb.ref("excluded.location"),
+        email: eb.ref("excluded.email"),
+        startDate: eb.ref("excluded.startDate"),
+        createdAt: eb.ref("excluded.createdAt"),
+        createdBy: eb.ref("excluded.createdBy"),
+        updatedAt: eb.ref("excluded.updatedAt"),
+        updatedBy: eb.ref("excluded.updatedBy"),
+      })),
+    )
+    .execute();
+};
