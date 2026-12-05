@@ -25,7 +25,7 @@ export interface AccountData {
   /** The Account with `id`, or `undefined` if there's none. */
   findAccount(id: string | undefined): Promise<Account | undefined>;
   /** Adds an Account with a new id, by the User. */
-  addAccount(input: AccountInput): Promise<Result<Account, never>>;
+  addAccount(input: AccountInput): Promise<Result<Account>>;
   /**
    * Replaces every field of the Account with `id`, by the User. An edit that
    * changes nothing writes nothing, leaving its last change as it was.
