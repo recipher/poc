@@ -16,6 +16,7 @@ export type Generated<T> =
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export interface Workers {
+  archived: Generated<boolean>;
   country: Country;
   createdAt: Generated<Timestamp>;
   createdBy: Author;

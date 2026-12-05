@@ -170,7 +170,9 @@ describe("a worker's loader", () => {
   });
 
   it("finds a known worker", async () => {
-    expect(await load(sanne.id)).toEqual({ worker: sanne });
+    expect(await load(sanne.id)).toEqual({
+      worker: { ...sanne, archived: false },
+    });
   });
 });
 

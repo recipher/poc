@@ -40,6 +40,24 @@ describe("workers", () => {
     expect(mia.updatedAt).toBeInstanceOf(Date);
   });
 
+  it("starts a Worker not Archived, and never lets Archived be null", async () => {
+    await insert({ id: "01KH00000000000000000000AJ", email: "aj@example.com" });
+
+    const mia = await owner
+      .selectFrom("workers")
+      .select("archived")
+      .where("id", "=", "01KH00000000000000000000AJ")
+      .executeTakeFirstOrThrow();
+    expect(mia.archived).toBe(false);
+    await expect(
+      insert({
+        id: "01KH00000000000000000000AK",
+        email: "ak@example.com",
+        archived: null,
+      }),
+    ).rejects.toThrow(/not-null constraint/);
+  });
+
   it("rejects an id that isn't a ULID", async () => {
     await expect(insert({ id: "w1" })).rejects.toThrow(/check constraint/);
   });

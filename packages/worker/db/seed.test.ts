@@ -19,6 +19,7 @@ const sanne = {
   country: "NL",
   email: "sanne.visser@example.com",
   startDate: "2021-03-15",
+  archived: false,
   createdAt: seededAt,
   createdBy: SYSTEM,
   updatedAt: seededAt,
