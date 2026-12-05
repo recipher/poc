@@ -110,6 +110,20 @@ describe("Accounts", () => {
     );
   });
 
+  it("shows the account's country by name, its flag left unannounced", async () => {
+    renderAt(`/accounts/${acme.id}`);
+
+    const details = await screen.findByRole("article");
+    const country = within(details).getByText("Country");
+    expect(country.tagName).toBe("DT");
+    const value = country.nextElementSibling as HTMLElement;
+    expect(value).toHaveTextContent(/^United Kingdom$/);
+    await waitFor(() =>
+      expect(value.querySelector('[data-slot="flag"]')).toBeInTheDocument(),
+    );
+    expect(within(details).queryByRole("img")).not.toBeInTheDocument();
+  });
+
   it("says when nothing matches", async () => {
     renderAt("/?q=zzz");
 
