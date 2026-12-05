@@ -166,7 +166,7 @@ test.describe("framing", () => {
     const response = await page.goto(`${urls.shell}/worker`);
 
     expect(response?.headers()["content-security-policy"]).toBe(
-      `frame-ancestors 'self' ${urls.home} ${urls.worker} ${urls.account} ${urls.access}`,
+      `frame-ancestors 'self' ${urls.home} ${urls.worker} ${urls.account} ${urls.access} ${urls.service}`,
     );
   });
 

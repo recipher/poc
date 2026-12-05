@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 /**
  * Each package's port for the suite: its own, 100 above the ports `infra/`
  * fixes for `sst dev`, so the suite can run while `npm run dev` is up.
- * Access's is 101 above, since the Isolated Worker came first at 5277.
+ * Access's is 101 above, since the Isolated Worker came first at 5277, and
+ * Service's 103, past the Isolated Access and the stub.
  */
 export const ports = {
   shell: 5273,
@@ -15,6 +16,7 @@ export const ports = {
   worker: 5275,
   account: 5276,
   access: 5278,
+  service: 5281,
 } as const;
 
 export type Package = keyof typeof ports;
@@ -54,6 +56,11 @@ export const isolatedAccessUrl = `http://access.poc.localhost:${isolatedAccessPo
 // At a path its proxy leaves alone: anywhere else, Isolation redirects to
 // its own hostname, which the readiness check follows and Node can't resolve.
 export const isolatedAccessReadyUrl = `http://localhost:${isolatedAccessPort}/favicon.ico`;
+
+/** And Service in Isolation, at Service's hostname, as its client. */
+export const isolatedServicePort = 5282;
+export const isolatedServiceUrl = `http://service.poc.localhost:${isolatedServicePort}`;
+export const isolatedServiceReadyUrl = `http://localhost:${isolatedServicePort}`;
 
 /** The stub sign-in provider, standing in for Auth0's domain. */
 export const stubPort = 5280;

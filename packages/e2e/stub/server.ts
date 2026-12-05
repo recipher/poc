@@ -16,6 +16,7 @@ import {
   certificateFile,
   clients,
   isolatedAccessUrl,
+  isolatedServiceUrl,
   isolatedWorkerUrl,
   keyFile,
   type Package,
@@ -67,11 +68,12 @@ async function grantFor(ctx: KoaContextWithOIDC) {
 const isolatedUrls: Partial<Record<Package, string>> = {
   worker: isolatedWorkerUrl,
   access: isolatedAccessUrl,
+  service: isolatedServiceUrl,
 };
 
 /**
- * The URLs that sign in as a package's client: its own, and for the Worker
- * and Access, their Isolated servers' too.
+ * The URLs that sign in as a package's client: its own, and for the Apps
+ * the suite runs in Isolation, their Isolated servers' too.
  */
 function signInUrls(name: Package) {
   const isolated = isolatedUrls[name];
@@ -80,7 +82,8 @@ function signInUrls(name: Package) {
 
 /**
  * Where a client may sign out back to: the Shell to its own `/` (ADR 0005),
- * and the Worker and Access to their Isolated servers' (ADR 0006).
+ * and the Apps the suite runs in Isolation to their Isolated servers' (ADR
+ * 0006).
  */
 function signOutUrls(name: Package) {
   if (name === "shell") return [`${urls.shell}/`];

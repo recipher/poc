@@ -59,6 +59,16 @@ declare module "sst" {
       "cookieSecret": string
       "type": "sst.sst.Linkable"
     }
+    "Service": {
+      "type": "sst.aws.React"
+      "url": string
+    }
+    "ServiceAuth": {
+      "clientId": string
+      "clientSecret": string
+      "cookieSecret": string
+      "type": "sst.sst.Linkable"
+    }
     "Shell": {
       "type": "sst.aws.React"
       "url": string

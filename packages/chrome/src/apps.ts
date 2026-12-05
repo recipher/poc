@@ -1,4 +1,5 @@
 import {
+  Cog6ToothIcon,
   HomeIcon,
   IdentificationIcon,
   ShieldCheckIcon,
@@ -19,6 +20,12 @@ export const apps = [
     slug: "access",
     label: "Access",
     icon: ShieldCheckIcon,
+    role: "administrator",
+  },
+  {
+    slug: "service",
+    label: "Service",
+    icon: Cog6ToothIcon,
     role: "administrator",
   },
 ] as const;

@@ -11,6 +11,7 @@ const routerLinks: AppLinks = {
   worker: { to: "/worker" },
   account: { to: "/account" },
   access: { to: "/access" },
+  service: { to: "/service" },
 };
 
 function renderLayout({
@@ -104,6 +105,7 @@ describe("AppLayout", () => {
       ["Worker", "/worker"],
       ["Account", "/account"],
       ["Access", "/access"],
+      ["Service", "/service"],
     ]);
 
     await user.click(within(nav).getByRole("link", { name: "Account" }));

@@ -4,8 +4,8 @@ import { isolatedWorkerUrl, urls } from "../playwright.config";
 import { appIn, apps, bridged } from "./frames";
 import { expect, signInAtStub, test } from "./test";
 
-// Only Administrators see Access (ADR 0004): the stub makes alice one, and
-// not bob.
+// Only Administrators see Access and Service (ADR 0004): the stub makes alice
+// one, and not bob.
 
 test.describe("an Administrator", () => {
   test("sees Access in the Shell's navigation", async ({ page }) => {
@@ -14,6 +14,22 @@ test.describe("an Administrator", () => {
     await expect(
       apps(page).getByRole("link", { name: "Access" }),
     ).toHaveAttribute("href", "/access");
+  });
+
+  test("sees Service in the Shell's navigation, and opens it", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/home`);
+    const service = apps(page).getByRole("link", { name: "Service" });
+    await expect(service).toHaveAttribute("href", "/service");
+
+    await service.click();
+
+    await expect(page).toHaveURL(`${urls.shell}/service`);
+    await expect(
+      appIn(page).getByRole("heading", { name: "Service" }),
+    ).toBeVisible();
+    await expect(page).toHaveTitle("Service");
   });
 
   test("sees Access, inert, in an Isolated App's navigation", async ({
@@ -38,6 +54,14 @@ test.describe("a User who isn't an Administrator", () => {
     await expect(nav.getByRole("link", { name: "Access" })).toHaveCount(0);
   });
 
+  test("doesn't see Service in the Shell's navigation", async ({ page }) => {
+    await page.goto(`${urls.shell}/home`);
+
+    const nav = apps(page);
+    await expect(nav.getByRole("link", { name: "Account" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Service" })).toHaveCount(0);
+  });
+
   test("doesn't see Access in an Isolated App's navigation", async ({
     page,
   }) => {
@@ -48,7 +72,12 @@ test.describe("a User who isn't an Administrator", () => {
     await expect(nav.getByRole("link", { name: "Access" })).toHaveCount(0);
   });
 
-  for (const path of ["/access", "/access/anything"]) {
+  for (const path of [
+    "/access",
+    "/access/anything",
+    "/service",
+    "/service/anything",
+  ]) {
     test(`gets not found at the Shell URL ${path}, with no frame`, async ({
       page,
     }) => {
