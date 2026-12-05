@@ -8,6 +8,7 @@ The framework-neutral core is under `core/` ([ADR 0009](../../docs/adr/0009-the-
 
 - `app/lib/auth.server.ts` calls `appAuth(name, { isolated: isolated(), ...links })`, or `shellAuth({ appUrls, ...links })` in the Shell. It reads each link as `"X" in Resource`: without every link, every page says sign-in isn't configured. `@poc/auth` doesn't read the Isolation switch itself; the package passes it.
 - The middleware goes after `@poc/frame`'s `isolationMiddleware` and before `frameMiddleware` (see [its README](../frame/README.md)).
+- An App that reads data per User follows it with `withUser((user, context) => …)`, which hands the middleware's User on for every request but `/auth/*`, which has none.
 - The `auth/*` splat route is `export const loader = auth.route.loader;`, and the same for `action`. React Router can't strip a destructured export.
 - Each root component calls `useRevalidateOnVisible()`.
 - In an App, the root renders the User's name in a `hidden` `data-testid="user"` element for e2e: in Shell mode Apps have no visible User UI.

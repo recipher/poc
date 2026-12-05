@@ -9,7 +9,7 @@ import {
 } from "react-router";
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
-import { getUser } from "@poc/auth/react-router.server";
+import { getUser, withUser } from "@poc/auth/react-router.server";
 import {
   ChromeInIsolation,
   isolationData,
@@ -46,17 +46,10 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Every page requires sign-in, before anything else runs: at the top level
   // before the bridge is served, silently when framed.
   auth.middleware,
-  // Worker's data for the request, read as its User. `/auth/*` has no User,
-  // as `auth.middleware` lets it through signed out, and reads no data.
-  ({ context, url }, next) => {
-    if (!url.pathname.startsWith("/auth/")) {
-      context.set(
-        workerDataContext,
-        createWorkerData(workerDb(), getUser(context)),
-      );
-    }
-    return next();
-  },
+  // Worker's data for the request, read as its User.
+  withUser((user, context) =>
+    context.set(workerDataContext, createWorkerData(workerDb(), user)),
+  ),
   // Loaded at the top level, the app shows itself inside the shell; framed,
   // it lets only the shell and its own bridge frame it. In Isolation there's
   // no shell or bridge.
