@@ -18,6 +18,7 @@ const acme = {
   status: "Active",
   customerSince: "2020-02-11",
   seats: 120,
+  archived: false,
   createdAt: seededAt,
   createdBy: SYSTEM,
   updatedAt: seededAt,

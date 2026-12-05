@@ -3,10 +3,12 @@ import type { Migrations } from "@poc/db";
 import * as createAccounts from "./2026120500_create_accounts.ts";
 import * as addAccountCountry from "./2026120600_add_account_country.ts";
 import * as dropAccountCountryDefault from "./2026120700_drop_account_country_default.ts";
+import * as addAccountArchived from "./2026120800_add_account_archived.ts";
 
 /** Every migration, in order. A test checks this matches the folder. */
 export const migrations: Migrations = {
   "2026120500_create_accounts": createAccounts,
   "2026120600_add_account_country": addAccountCountry,
   "2026120700_drop_account_country_default": dropAccountCountryDefault,
+  "2026120800_add_account_archived": addAccountArchived,
 };
