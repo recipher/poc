@@ -1,4 +1,5 @@
 import { act, render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useShellReport, useShellTheme } from "./next";
@@ -176,5 +177,11 @@ describe("useShellTheme", () => {
     });
 
     expect(onTheme).toHaveBeenCalledWith("dark");
+  });
+});
+
+describe("on the server", () => {
+  it("renders with no fragment or title, as the browser's first render does", () => {
+    expect(renderToString(<Report />)).toBe("<p>ready</p>");
   });
 });

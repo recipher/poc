@@ -23,4 +23,4 @@ Access, where an Administrator manages Users: a Next.js App (App Router) with a 
 - **`openNextVersion` is pinned** (`infra/access.ts` says why).
 - **`next.config.ts` reads `distDir` from `NEXT_DIST_DIR`**, since a `next dev` locks its own and the e2e suite runs others beside `sst dev`'s.
 - **`typecheck` runs `next typegen` first.**
-- **Unit tests cover Access's own logic**; the adapters' are in `@poc/frame` and `@poc/auth`, and e2e covers the rest.
+- **Unit tests cover Access's own logic, pages and components**; the adapters' are in `@poc/frame` and `@poc/auth`, and e2e covers the rest. Pages and components render in jsdom against `testing/`'s stand-ins: `next.tsx` for `next/navigation` and `next/link`, `api.ts` for Access's own `/api/*`, and `render.tsx` for the providers the root layout gives them. Server code's tests run on Node (`// @vitest-environment node`).

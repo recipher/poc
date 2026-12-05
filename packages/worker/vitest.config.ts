@@ -1,5 +1,5 @@
 import { defineConfig } from "vitest/config";
-import { coverage } from "../../vitest.coverage";
+import { coverage } from "../../vitest.coverage.ts";
 
 // Kept separate from vite.config.ts: the React Router plugin isn't meant to
 // run under Vitest.

@@ -18,6 +18,9 @@ export function coverage(include: string[]): CoverageOptions {
       "**/vitest.global-setup.ts",
       "**/test/**",
       "**/testing/**",
+      // Run by each test run's global setup, outside the workers coverage
+      // measures; schema.test.ts checks what they build.
+      "**/db/migrations/**",
     ],
     reporter: ["text", "html", "lcov"],
     reportsDirectory: "./coverage",

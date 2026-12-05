@@ -26,6 +26,9 @@ interface BridgeArgs extends BridgeOptions {
   signOutRequiredType: string;
 }
 
+// Coverage can't see `bridge` run: its tests run it as the browser does,
+// from `bridgeDocument`'s script, which v8 counts as a script of its own.
+/* v8 ignore start */
 /**
  * Turns the current document into the bridge: a full-window frame of the shell
  * at this app's location, whose address bar and title follow the app as the
@@ -119,6 +122,7 @@ function bridge(args: BridgeArgs) {
     }
   });
 }
+/* v8 ignore stop */
 
 function bridgeCall(options: BridgeOptions) {
   const args: BridgeArgs = {

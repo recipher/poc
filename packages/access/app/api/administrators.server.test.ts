@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { userHeader } from "@poc/frame/next.server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

@@ -14,4 +14,4 @@ Service, where an Administrator keeps the platform and its Apps running: a React
 - **Service checks the role itself too**, as its Session and the Shell's can disagree: the root loader asks `canSee` on Service's registry entry, and the root renders `@poc/chrome`'s "Not permitted" panel in place of any page for a User who isn't an Administrator. It keeps the frame wiring, so the Location reports and the theme still work, and leaves out `<Meta />`, so the panel's title is the page's.
 - **No SST name may contain `admin`**: SST names IAM roles after components, and the AWS accounts deny those names (`infra/access.ts`).
 - **`typecheck` runs `react-router typegen` first.**
-- **Unit tests cover only the not-found route**; the adapters' are in `@poc/frame` and `@poc/auth`, and e2e covers the rest.
+- **Unit tests cover the root and its pages**, as Worker's do: `app/root.test.tsx` renders the root route around the page for an Administrator and for anyone else. The adapters' are in `@poc/frame` and `@poc/auth`, and e2e covers the rest.

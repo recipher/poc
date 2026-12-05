@@ -10,7 +10,7 @@ import {
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import AppFrame, { loader } from "./app-frame";
+import AppFrame, { loader, meta } from "./app-frame";
 
 vi.mock("sst", () => ({
   Resource: {
@@ -679,5 +679,21 @@ describe("AppFrame while the Shell switches Apps", () => {
 
     expect(screen.getByText("Not found")).toBeInTheDocument();
     expect(indicator()).toBeNull();
+  });
+});
+
+describe("the App frame's title", () => {
+  type MetaArgs = Parameters<typeof meta>[0];
+
+  it("is the App's label", () => {
+    expect(
+      meta({ loaderData: { label: "Worker" } } as unknown as MetaArgs),
+    ).toEqual([{ title: "Worker" }]);
+  });
+
+  it("is the platform's name when the loader failed", () => {
+    expect(meta({ loaderData: undefined } as unknown as MetaArgs)).toEqual([
+      { title: "POC" },
+    ]);
   });
 });

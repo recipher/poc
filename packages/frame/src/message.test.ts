@@ -8,6 +8,7 @@ import {
   isTypedMessage,
   locationMessage,
   signInRequired,
+  signInUrl,
   signOutRequired,
   themeMessage,
 } from "./message";
@@ -126,5 +127,19 @@ describe("isThemeMessage", () => {
     expect(isThemeMessage({ type: "poc:theme" })).toBe(false);
     expect(isThemeMessage({ type: "poc:theme", theme: "blue" })).toBe(false);
     expect(isThemeMessage({ type: "poc:theme", theme: true })).toBe(false);
+  });
+});
+
+describe("signInUrl", () => {
+  it("signs in at a package's origin, coming back to an encoded returnTo", () => {
+    expect(
+      signInUrl("https://shell.example", "https://access.example/users?q=a b"),
+    ).toBe(
+      "https://shell.example/auth/login?returnTo=https%3A%2F%2Faccess.example%2Fusers%3Fq%3Da%20b",
+    );
+  });
+
+  it("signs in at this package's own origin given none", () => {
+    expect(signInUrl("", "/jobs")).toBe("/auth/login?returnTo=%2Fjobs");
   });
 });
