@@ -5,6 +5,7 @@ import { signInUrl } from "@poc/frame/message";
 import {
   useFrameLocation,
   useFrameTheme,
+  useNavigateRequest,
   useSignInRequired,
   useSignOutRequired,
 } from "@poc/frame/receive";
@@ -17,7 +18,7 @@ import {
 } from "@poc/frame/shell";
 import { Spinner } from "@poc/ui/components/spinner";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { data, useLocation } from "react-router";
+import { data, useLocation, useNavigate } from "react-router";
 
 import { frameSrc } from "../lib/apps";
 import { useFrameLoading } from "../lib/frame-loading";
@@ -57,13 +58,15 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * Fills the content area with the App; the App scrolls inside its frame.
  * Mirrors the App's location and title as it navigates, and passes them on
  * to the App's Bridge when that's what frames the Shell. Tells the App the
- * Shell's theme (ADR 0007). While the Shell replaces the frame, the frame is
+ * Shell's theme (ADR 0007). Carries out the App's Navigation requests to
+ * another App's Location, itself or through its Bridge. While the Shell replaces the frame, the frame is
  * hidden and, after a moment, a loading indicator shows in its place.
  */
 export default function AppFrame({ loaderData }: Route.ComponentProps) {
   const { slug, label, origin, bridged, src, signOutUrl } = loaderData;
   const frame = useRef<HTMLIFrameElement>(null);
   const location = useLocation();
+  const navigate = useNavigate();
   const frameLoad = useFrameLoading(frame, origin, label);
   // The App shows the Shell's theme, even where its own cookie is blocked.
   useFrameTheme(frame, origin, useTheme());
@@ -107,6 +110,20 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
     // The app signed in to a Session that was signed out, but Auth0's is
     // still alive: the whole window finishes the sign-out there (ADR 0005).
     if (signOutUrl) window.location.assign(signOutUrl);
+  });
+
+  useNavigateRequest(frame, origin, (message) => {
+    // Only to an App the Shell knows, at a path it builds itself on its own
+    // origin, so the App can't send the window anywhere else.
+    if (!findApp(message.slug)) return;
+    // A bridged shell isn't the top window: its bridge leaves for the Shell
+    // URL.
+    if (bridged) {
+      window.parent.postMessage(message, origin);
+      return;
+    }
+    // As a sidebar click does: the target's frame replaces this one.
+    void navigate(shellPath(message.slug, message));
   });
 
   useEffect(() => {
