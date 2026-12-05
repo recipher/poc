@@ -54,6 +54,24 @@ function appsNav() {
   return screen.getByRole("navigation", { name: "Apps" });
 }
 
+/** The sidebar's footer, pinned to its bottom. */
+function footerOf(sidebar: HTMLElement) {
+  const footer = sidebar.querySelector<HTMLElement>(
+    '[data-slot="sidebar-footer"]',
+  );
+  if (!footer) throw new Error("sidebar footer not rendered");
+  return footer;
+}
+
+/** The sidebar's main list of Apps, above its footer. */
+function mainListOf(sidebar: HTMLElement) {
+  const content = sidebar.querySelector<HTMLElement>(
+    '[data-slot="sidebar-content"]',
+  );
+  if (!content) throw new Error("sidebar content not rendered");
+  return content;
+}
+
 describe("AppLayout", () => {
   it("shows the app name, user and page content", () => {
     renderLayout();
@@ -141,6 +159,88 @@ describe("AppLayout", () => {
     expect(
       within(appsNav()).getByRole("link", { name: "Access" }),
     ).toHaveAttribute("href", "/access");
+  });
+
+  it("pins a footer app to the bottom of the sidebar, inside the Apps navigation", () => {
+    const { sidebar } = renderLayout();
+    if (!sidebar) throw new Error("sidebar not rendered");
+    const footer = footerOf(sidebar);
+
+    expect(
+      within(footer)
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([["Service", "/service"]]);
+    expect(
+      within(mainListOf(sidebar)).queryByRole("link", { name: "Service" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getAllByRole("navigation", { name: "Apps" })).toHaveLength(1);
+    expect(appsNav()).toContainElement(footer);
+  });
+
+  it("leaves out a footer app whose role the User doesn't have", () => {
+    const { sidebar } = renderLayout({ roles: [] });
+    if (!sidebar) throw new Error("sidebar not rendered");
+
+    expect(
+      within(appsNav()).queryByRole("link", { name: "Service" }),
+    ).not.toBeInTheDocument();
+    expect(
+      sidebar.querySelector('[data-slot="sidebar-footer"]'),
+    ).not.toBeInTheDocument();
+  });
+
+  it("marks a footer app as current, active while the route is under it", () => {
+    const { sidebar } = renderLayout({
+      path: "/service/anything",
+      current: "service",
+    });
+    if (!sidebar) throw new Error("sidebar not rendered");
+
+    const service = within(footerOf(sidebar)).getByRole("link", {
+      name: "Service",
+    });
+    expect(service).toHaveAttribute("aria-current", "page");
+    expect(service).toHaveAttribute("data-active", "true");
+    expect(service).toHaveClass("active");
+    expect(
+      within(mainListOf(sidebar)).getByRole("link", { name: "Home" }),
+    ).not.toHaveAttribute("aria-current");
+  });
+
+  it("marks a footer app with an href as current when it's the current app", () => {
+    const { sidebar } = renderLayout({
+      current: "service",
+      links: { service: { href: "/" } },
+    });
+    if (!sidebar) throw new Error("sidebar not rendered");
+
+    const service = within(footerOf(sidebar)).getByRole("link", {
+      name: "Service",
+    });
+    expect(service).toHaveAttribute("href", "/");
+    expect(service).toHaveAttribute("aria-current", "page");
+  });
+
+  it("shows a footer app with no link as an inert entry", async () => {
+    const user = userEvent.setup();
+    const { sidebar } = renderLayout({
+      current: "worker",
+      links: { worker: { href: "/" } },
+    });
+    if (!sidebar) throw new Error("sidebar not rendered");
+
+    const service = within(footerOf(sidebar)).getByRole("link", {
+      name: "Service",
+    });
+    expect(service).not.toHaveAttribute("href");
+    expect(service).toHaveAttribute("aria-disabled", "true");
+    expect(service).not.toHaveAttribute("aria-current");
+
+    await user.hover(service);
+    expect(
+      await screen.findByRole("tooltip", { name: "Not running in Isolation" }),
+    ).toBeInTheDocument();
   });
 
   it("marks only the current app as current", () => {
@@ -231,6 +331,26 @@ describe("AppLayout", () => {
       const drawer = await screen.findByRole("dialog");
       await user.click(within(drawer).getByRole("link", { name: "Account" }));
 
+      await waitFor(() => {
+        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      });
+    });
+
+    it("closes the sidebar when a footer app is chosen", async () => {
+      const user = userEvent.setup();
+      const { router } = renderLayout();
+
+      await user.click(
+        screen.getByRole("button", { name: "Toggle navigation" }),
+      );
+      const drawer = await screen.findByRole("dialog");
+      const footer = drawer.querySelector<HTMLElement>(
+        '[data-slot="sidebar-footer"]',
+      );
+      if (!footer) throw new Error("drawer footer not rendered");
+      await user.click(within(footer).getByRole("link", { name: "Service" }));
+
+      expect(router.state.location.pathname).toBe("/service");
       await waitFor(() => {
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       });

@@ -32,6 +32,30 @@ test.describe("an Administrator", () => {
     await expect(page).toHaveTitle("Service");
   });
 
+  test("sees Service pinned to the bottom of the Shell's sidebar", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/home`);
+    const nav = apps(page);
+    const footer = nav.locator('[data-sidebar="footer"]');
+    const service = footer.getByRole("link", { name: "Service" });
+    await expect(service).toBeVisible();
+
+    // Below the main list, at the bottom of the window.
+    const serviceBox = await service.boundingBox();
+    const accessBox = await nav
+      .getByRole("link", { name: "Access" })
+      .boundingBox();
+    const viewport = page.viewportSize();
+    if (!serviceBox || !accessBox || !viewport) {
+      throw new Error("not laid out");
+    }
+    expect(serviceBox.y).toBeGreaterThan(accessBox.y + accessBox.height);
+    expect(viewport.height - (serviceBox.y + serviceBox.height)).toBeLessThan(
+      24,
+    );
+  });
+
   test("sees Access, inert, in an Isolated App's navigation", async ({
     page,
   }) => {
