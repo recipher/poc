@@ -1,0 +1,24 @@
+# The one local Postgres every App's database lives in. Start it through
+# `npm run db:up`, which passes the host port from `src/local/constants.ts`.
+name: poc
+
+services:
+  postgres:
+    # The clusters' major version.
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "${POC_DB_PORT:?run this through npm run db:up}:5432"
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP, which the image's first-run setup server doesn't listen on.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+volumes:
+  data:

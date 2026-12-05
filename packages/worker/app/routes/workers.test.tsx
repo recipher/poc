@@ -1,30 +1,58 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { createRoutesStub } from "react-router";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { testDb } from "@poc/db/testing";
+import { createRoutesStub, RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import { findWorker, workers } from "../data/workers";
+import { workers } from "../../db/seed.ts";
+import type { DB } from "../../db/types.ts";
+import { createWorkerData, workerDataContext } from "../data/workers.server";
 import Worker, { loader as workerLoader } from "./worker";
 import Workers, { loader as workersLoader } from "./workers";
 import WorkersIndex from "./workers-index";
 import { loader as redirectLoader } from "./workers-redirect";
 
+const db = await testDb<DB>();
+
 const alice = workers.find((worker) => worker.name === "Alice Chen")!;
 
+const user = {
+  id: "auth0|alice",
+  name: "Alice",
+  email: "alice@example.com",
+  roles: [],
+};
+
+/** A request's context, as the root middleware leaves it. */
+function requestContext() {
+  const context = new RouterContextProvider();
+  context.set(workerDataContext, createWorkerData(db, user));
+  return context;
+}
+
 function renderAt(url: string) {
-  const Stub = createRoutesStub([
-    {
-      Component: Workers,
-      loader: workersLoader,
-      children: [
-        { index: true, Component: WorkersIndex },
-        {
-          path: "/workers/:id",
-          Component: Worker,
-          loader: workerLoader,
-        },
-      ],
-    },
-  ] as Parameters<typeof createRoutesStub>[0]);
+  const Stub = createRoutesStub(
+    [
+      {
+        Component: Workers,
+        loader: workersLoader,
+        children: [
+          { index: true, Component: WorkersIndex },
+          {
+            path: "/workers/:id",
+            Component: Worker,
+            loader: workerLoader,
+          },
+        ],
+      },
+    ] as Parameters<typeof createRoutesStub>[0],
+    requestContext(),
+  );
   render(<Stub initialEntries={[url]} />);
 }
 
@@ -77,10 +105,15 @@ describe("Workers", () => {
     });
     fireEvent.submit(screen.getByRole("search"));
 
-    expect(await screen.findByText("Hamza Ali")).toBeInTheDocument();
-    expect(within(screen.getByRole("list")).getAllByRole("link")).toHaveLength(
-      2,
+    // Hamza Ali is in the list before the search too.
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("list")).getAllByRole("link"),
+      ).toHaveLength(2),
     );
+    const list = within(screen.getByRole("list"));
+    expect(list.getByText("Chloe Martin")).toBeInTheDocument();
+    expect(list.getByText("Hamza Ali")).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Alice Chen" }),
     ).toBeInTheDocument();
@@ -88,20 +121,20 @@ describe("Workers", () => {
 });
 
 describe("a worker's loader", () => {
-  it("responds 404 for an unknown worker", () => {
-    expect(() =>
-      workerLoader({ params: { id: "nope" } } as Parameters<
-        typeof workerLoader
-      >[0]),
-    ).toThrow(expect.objectContaining({ init: { status: 404 } }));
+  const load = (id: string) =>
+    workerLoader({
+      params: { id },
+      context: requestContext(),
+    } as unknown as Parameters<typeof workerLoader>[0]);
+
+  it("responds 404 for an unknown worker", async () => {
+    await expect(load("nope")).rejects.toEqual(
+      expect.objectContaining({ init: { status: 404 } }),
+    );
   });
 
-  it("finds a known worker", () => {
-    expect(
-      workerLoader({ params: { id: alice.id } } as Parameters<
-        typeof workerLoader
-      >[0]),
-    ).toEqual({ worker: findWorker(alice.id) });
+  it("finds a known worker", async () => {
+    expect(await load(alice.id)).toEqual({ worker: alice });
   });
 });
 

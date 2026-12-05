@@ -6,5 +6,5 @@
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["playwright.config.ts", "tests", "stub"]
+  "include": ["playwright.config.ts", "global-setup.ts", "tests", "stub"]
 }

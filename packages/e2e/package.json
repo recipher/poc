@@ -10,6 +10,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
+    "@poc/db": "*",
     "@types/node": "^24",
     "@types/oidc-provider": "^9.15.0",
     "oidc-provider": "^9.16.0",

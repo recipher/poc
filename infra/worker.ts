@@ -1,16 +1,37 @@
 import { authLinks } from "./auth";
+import { declareAppDatabase, withRdsCertificates } from "./database";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
+import { network } from "./vpc";
 
 const shell = shellUrl();
 const url = packageUrl("worker");
 
+/**
+ * Worker's database: under `sst dev` only `WorkerDatabase`, to the local
+ * container; on deployed stages `WorkerCluster`, `WorkerDatabase` as
+ * `worker_app`, and `WorkerMigrator`, run on every deploy.
+ */
+const { database, migration } = declareAppDatabase("worker", network);
+
 export const worker = new sst.aws.React("Worker", {
   path: "packages/worker",
-  link: authLinks("worker"),
+  link: [...authLinks("worker"), database],
   domain: domain("worker"),
-  // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's own,
-  // for signing in. Unset on deployed stages without a domain, which have
-  // neither.
-  environment: shell && url ? { SHELL_URL: shell, APP_URL: url } : {},
+  environment: {
+    // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's
+    // own, for signing in. Unset on deployed stages without a domain, which
+    // have neither.
+    ...(shell && url ? { SHELL_URL: shell, APP_URL: url } : {}),
+    // Waits for the migrator, and changes only with the schema, so the server
+    // updates after its migrations and only when they change.
+    ...(migration ? { WORKER_DATABASE_MIGRATION: migration } : {}),
+  },
+  // In the stage's private network, to reach the cluster; out to Auth0
+  // through its NAT instance and to DynamoDB through its gateway endpoint.
+  // None under `sst dev`.
+  vpc: network,
+  // A paused cluster takes about 15 s to resume.
+  server: { timeout: "30 seconds" },
+  transform: { server: withRdsCertificates },
   dev: { url: devUrl("worker") },
 });

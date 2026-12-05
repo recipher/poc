@@ -9,6 +9,8 @@ import {
   createAuth,
   getUser,
   shellAuth,
+  userContext,
+  withUser,
 } from "./react-router.server";
 
 // How React Router plugs in the core, whose behaviour `core/auth.test.ts`
@@ -142,6 +144,49 @@ describe("the middleware", () => {
       new Request(`${shellUrl}/auth/callback?code=x`),
     );
 
+    expect(next).toHaveBeenCalled();
+  });
+});
+
+describe("withUser", () => {
+  const user = {
+    id: alice.sub,
+    name: alice.name,
+    email: alice.email,
+    roles: alice.roles,
+  };
+
+  /** Runs `withUser(use)` as root middleware after the auth middleware. */
+  async function runWithUser(path: string, signedIn: boolean) {
+    const use = vi.fn();
+    const context = new RouterContextProvider();
+    if (signedIn) context.set(userContext, user);
+    const next = vi.fn(async () => new Response("page"));
+    const request = new Request(`${workerUrl}${path}`);
+    const response = (await withUser(use)(
+      {
+        request,
+        context,
+        url: new URL(request.url),
+        pattern: "/*",
+        params: {},
+      },
+      next,
+    )) as Response;
+    return { use, context, next, response };
+  }
+
+  it("hands a page's User and context to the App, then renders the page", async () => {
+    const { use, context, response } = await runWithUser("/workers", true);
+
+    expect(use).toHaveBeenCalledWith(user, context);
+    expect(await response.text()).toBe("page");
+  });
+
+  it("skips /auth/*, which has no User, and lets it through", async () => {
+    const { use, next } = await runWithUser("/auth/callback?code=x", false);
+
+    expect(use).not.toHaveBeenCalled();
     expect(next).toHaveBeenCalled();
   });
 });

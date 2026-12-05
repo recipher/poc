@@ -1,6 +1,6 @@
 import { Badge } from "@poc/ui/components/badge";
 
-import type { WorkerStatus } from "../data/workers";
+import type { WorkerStatus } from "../../db/values.ts";
 
 const variants = {
   Active: "secondary",

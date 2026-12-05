@@ -35,6 +35,21 @@ export function getUser(context: Readonly<RouterContextProvider>): User {
 }
 
 /**
+ * Root middleware, right after the auth middleware, that hands each page's
+ * User and context to `use`, such as to set the App's data for the request.
+ * It skips `/auth/*`, which the auth middleware lets through signed out, so
+ * has no User.
+ */
+export function withUser(
+  use: (user: User, context: Readonly<RouterContextProvider>) => void,
+): MiddlewareFunction<Response> {
+  return ({ url, context }, next) => {
+    if (!url.pathname.startsWith("/auth/")) use(getUser(context), context);
+    return next();
+  };
+}
+
+/**
  * Sign-in for one package, as its own Auth0 client (ADR 0004): the
  * middleware that requires it on every page, and the `/auth/*` handler.
  * Without all its links, both say sign-in isn't configured.
