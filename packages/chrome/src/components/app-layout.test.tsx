@@ -256,10 +256,10 @@ describe("AppLayout", () => {
     expect(service).toHaveAttribute("aria-disabled", "true");
     expect(service).not.toHaveAttribute("aria-current");
 
+    expect(service).not.toHaveAttribute("tabindex");
+
     await user.hover(service);
-    expect(
-      await screen.findByRole("tooltip", { name: "Not running in Isolation" }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
   it("marks only the current app as current", () => {
@@ -317,17 +317,10 @@ describe("AppLayout", () => {
       expect(entry).not.toHaveAttribute("href");
       expect(entry).toHaveAttribute("aria-disabled", "true");
       expect(entry).not.toHaveAttribute("aria-current");
+      expect(entry).not.toHaveAttribute("tabindex");
 
       await user.hover(entry);
-      expect(
-        await screen.findByRole("tooltip", {
-          name: "Not running in Isolation",
-        }),
-      ).toBeInTheDocument();
-      await user.keyboard("{Escape}");
-      await waitFor(() => {
-        expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
-      });
+      expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     }
   });
 

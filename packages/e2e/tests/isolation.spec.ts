@@ -131,15 +131,6 @@ for (const app of isolatedApps) {
         await expect(entry).not.toHaveAttribute("aria-current");
       }
 
-      // Hovered until it shows: a hover before the page hydrates does nothing.
-      const tooltip = page.getByRole("tooltip");
-      await expect(async () => {
-        await page.mouse.move(0, 0);
-        await nav.getByRole("listitem").filter({ hasText: "Home" }).hover();
-        await expect(tooltip).toBeVisible({ timeout: 1000 });
-      }).toPass();
-      await expect(tooltip).toHaveText("Not running in Isolation");
-
       await own.click();
       await expect(page).toHaveURL(`${app.url}${app.home}`);
     });

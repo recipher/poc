@@ -21,5 +21,5 @@ The script sets `<html>`'s `dark` class and `color-scheme` before anything paint
 - **`not-permitted` uses no hooks and isn't `"use client"`**, so Access's server root layout can render it.
 - **`isolation` holds no components**, so a server component can call `isolationData`. `components/isolated-layout` is `"use client"`, so a server layout can render `ChromeInIsolation`.
 - **An Isolated App's own entry is `{ href: "/" }`, not a `NavLink`**, because a `NavLink` to `/` is current only at `/`.
-- **An inert entry has its own `TooltipProvider`**, and so does `ThemeToggle`, so the Shell needs none.
+- **`ThemeToggle` has its own `TooltipProvider`**, so the Shell needs none.
 - **`@poc/ui`'s `globals.css` scans this package's source** for Tailwind classes.
