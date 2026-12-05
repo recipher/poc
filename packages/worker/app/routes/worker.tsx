@@ -1,6 +1,5 @@
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
-import { Flag } from "@poc/ui/components/flag";
-import { countryName } from "@poc/ui/lib/countries";
+import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
 import { data, Link, useLocation } from "react-router";
 
 import { StatusBadge } from "../components/status-badge";
@@ -44,9 +43,8 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
         <dt className="text-muted-foreground">Location</dt>
         <dd>{worker.location}</dd>
         <dt className="text-muted-foreground">Country</dt>
-        <dd className="flex items-center gap-2">
-          <Flag decorative country={worker.country} className="h-4 w-auto" />
-          {countryName(worker.country)}
+        <dd>
+          <CountryWithFlag country={worker.country} />
         </dd>
         <dt className="text-muted-foreground">Email</dt>
         <dd>
