@@ -1,3 +1,4 @@
+import { memoryPublisher } from "@poc/events/server";
 import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
@@ -13,7 +14,7 @@ const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const user = { ...alice, roles: ["administrator"] };
-const data = createAccountData(db, user);
+const data = createAccountData(db, user, memoryPublisher());
 
 const juniper: AccountInput = {
   name: "Juniper Builds",

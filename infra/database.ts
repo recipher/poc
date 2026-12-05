@@ -39,6 +39,16 @@ const production = $app.stage === "production";
 const minCapacity = "0 ACU";
 
 /**
+ * How often an `<App>OutboxSweep` runs, which follows from `minCapacity`. A
+ * cluster that can pause (at `"0 ACU"`) is swept daily, since sweeping every
+ * minute would keep it awake: a stuck Event normally goes out with the next
+ * write's drain, and within a day at worst. A cluster that can't pause is
+ * swept every minute, so raising `minCapacity` is go-live's only edit.
+ */
+const outboxSweepSchedule =
+  minCapacity === "0 ACU" ? "rate(1 day)" : "rate(1 minute)";
+
+/**
  * Where Lambda keeps the RDS certificates, so `pg` can verify the cluster's
  * (Aurora Postgres 17 requires TLS, and Lambda's Node 20+ runtimes don't load
  * them by default).
@@ -117,6 +127,35 @@ export function declareAppDatabase(app: DatabaseApp, network?: Network) {
   });
 
   return { database, migration: latestMigration(invocation) };
+}
+
+/**
+ * An App's `<App>OutboxSweep`: a `CronV2` on `outboxSweepSchedule` that
+ * publishes whatever the App's writes left in its outbox, as `<app>_app`,
+ * to `bus` (`handler`, `packages/<app>/db/sweep.handler`). In the stage's
+ * private network on deployed stages; under `sst dev` it runs on the laptop
+ * against the local container.
+ */
+export function declareOutboxSweep(
+  app: DatabaseApp,
+  {
+    database,
+    bus,
+    network,
+  }: { database: sst.Linkable<object>; bus: sst.aws.Bus; network?: Network },
+) {
+  const name = `${app[0].toUpperCase()}${app.slice(1)}`;
+  return new sst.aws.CronV2(`${name}OutboxSweep`, {
+    schedule: outboxSweepSchedule,
+    function: {
+      handler: `packages/${app}/db/sweep.handler`,
+      vpc: network,
+      link: [database, bus],
+      // A paused cluster takes about 15 s to resume.
+      timeout: "30 seconds",
+      environment: network ? rdsCertificates : {},
+    },
+  });
 }
 
 /**
