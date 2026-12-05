@@ -153,7 +153,7 @@ export default defineConfig({
         SHELL_URL: urls.shell,
         APP_URL: urls[app],
         ...authLinks(app),
-        ...(app === "worker" ? databaseLink(app) : {}),
+        ...(app === "worker" || app === "account" ? databaseLink(app) : {}),
       }),
     ),
     // Access gets its own `distDir`, since a `next dev` locks the one it

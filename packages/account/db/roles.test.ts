@@ -1,0 +1,48 @@
+import { grantAppRole, SYSTEM } from "@poc/db";
+import { testDb } from "@poc/db/testing";
+import { describe, expect, it } from "vitest";
+
+import type { DB } from "./types.ts";
+
+const owner = await testDb<DB>({ owner: true });
+const app = await testDb<DB>();
+
+const newAccount = {
+  id: "01KH00000000000000000000AA",
+  name: "Juniper Builds",
+  owner: "Ada Byrne",
+  plan: "Team" as const,
+  status: "Active" as const,
+  customerSince: "2026-02-02",
+  seats: 5,
+  createdBy: SYSTEM,
+  updatedBy: SYSTEM,
+};
+
+describe("account_app", () => {
+  it("can read accounts, after the role step runs again", async () => {
+    await grantAppRole(owner, "account", "account_app");
+
+    const acme = await app
+      .selectFrom("accounts")
+      .select("owner")
+      .where("name", "=", "Acme Construction")
+      .executeTakeFirst();
+    expect(acme).toEqual({ owner: "Priya Shah" });
+  });
+
+  it("can't insert, update or delete accounts, or create tables", async () => {
+    await expect(
+      app.insertInto("accounts").values(newAccount).execute(),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      app.updateTable("accounts").set({ name: "Nobody" }).execute(),
+    ).rejects.toThrow(/permission denied/);
+    await expect(app.deleteFrom("accounts").execute()).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(
+      app.schema.createTable("others").addColumn("id", "text").execute(),
+    ).rejects.toThrow(/permission denied/);
+  });
+});

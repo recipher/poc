@@ -24,7 +24,7 @@ if ($dev) {
 }
 
 /** The Apps with a database of their own. */
-export type DatabaseApp = "worker";
+export type DatabaseApp = "worker" | "account";
 
 const production = $app.stage === "production";
 
