@@ -1,5 +1,12 @@
+import { accountSource } from "@poc/events";
+
 import { authLinks } from "./auth";
-import { declareAppDatabase, withRdsCertificates } from "./database";
+import { bus } from "./bus";
+import {
+  declareAppDatabase,
+  declareSubscriber,
+  withRdsCertificates,
+} from "./database";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
 import { network } from "./vpc";
 
@@ -12,6 +19,18 @@ const url = packageUrl("worker");
  * `worker_app`, and `WorkerMigrator`, run on every deploy.
  */
 const { database, migration } = declareAppDatabase("worker", network);
+
+/**
+ * `WorkerSubscriber`: applies Account's Events to Worker's Copy of Accounts,
+ * after Worker's migrations, with failures kept in `WorkerFailedEvents`.
+ */
+declareSubscriber("worker", {
+  database,
+  bus,
+  network,
+  migration,
+  sources: [accountSource],
+});
 
 export const worker = new sst.aws.React("Worker", {
   path: "packages/worker",

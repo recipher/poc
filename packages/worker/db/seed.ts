@@ -1,5 +1,6 @@
+import { accounts } from "@poc/account/seed";
 import { SYSTEM, type Seed } from "@poc/db";
-import type { Insertable } from "kysely";
+import type { Insertable, Kysely } from "kysely";
 
 import type { DB, Workers } from "./types.ts";
 
@@ -493,9 +494,49 @@ const seededAt = new Date("2026-01-01T00:00:00Z");
 
 /**
  * Today's Workers, ULIDs included, authored by System. Upserts, so it puts
- * a changed row back and leaves other rows alone.
+ * a changed row back and leaves other rows alone. Then Worker's Copy of
+ * Account's seeded Accounts.
  */
 export const seed: Seed<DB> = async (db) => {
+  await seedWorkers(db);
+  await seedAccountCopies(db);
+};
+
+/**
+ * Worker's Copy of the Accounts Account seeds, built from Account's own seed
+ * list so the two agree. It adds missing rows at `version 1`, and updates a
+ * row only when the seed's `version` is higher, so it never rolls back a
+ * Copy that Events have moved on.
+ */
+async function seedAccountCopies(db: Kysely<DB>) {
+  await db
+    .insertInto("accountCopies")
+    .values(
+      accounts.map(({ id, name, country }) => ({
+        id,
+        name,
+        country,
+        archived: false,
+        version: 1,
+      })),
+    )
+    .onConflict((oc) =>
+      oc
+        .column("id")
+        .doUpdateSet((eb) => ({
+          name: eb.ref("excluded.name"),
+          country: eb.ref("excluded.country"),
+          archived: eb.ref("excluded.archived"),
+          version: eb.ref("excluded.version"),
+        }))
+        .where("accountCopies.version", "<", (eb) =>
+          eb.ref("excluded.version"),
+        ),
+    )
+    .execute();
+}
+
+async function seedWorkers(db: Kysely<DB>) {
   await db
     .insertInto("workers")
     .values(
@@ -523,4 +564,4 @@ export const seed: Seed<DB> = async (db) => {
       })),
     )
     .execute();
-};
+}

@@ -12,3 +12,8 @@ export {
 } from "./publisher.ts";
 export { eventBridgePublisher } from "./eventbridge.ts";
 export { sweepHandler, type SweepOptions } from "./sweep.ts";
+export {
+  subscriberHandler,
+  type EventBridgeEnvelope,
+  type SubscriberOptions,
+} from "./subscriber.ts";

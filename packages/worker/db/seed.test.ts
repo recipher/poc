@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { accounts } from "@poc/account/seed";
 import { runSeed, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
@@ -19,6 +20,7 @@ const sanne = {
   country: "NL",
   email: "sanne.visser@example.com",
   startDate: "2021-03-15",
+  accountId: null,
   archived: false,
   createdAt: seededAt,
   createdBy: SYSTEM,
@@ -146,5 +148,82 @@ describe("Worker's seed", () => {
         .where("id", "=", sanne.id)
         .executeTakeFirst(),
     ).toEqual(sanne);
+  });
+});
+
+describe("Worker's seeded Copy of Accounts", () => {
+  const copies = () =>
+    owner.selectFrom("accountCopies").selectAll().orderBy("id").execute();
+
+  it("holds every Account Account seeds, at version 1", async () => {
+    const held = await copies();
+
+    expect(held).toHaveLength(8);
+    expect(held[0]).toEqual({
+      id: "01KH2DJ200SHCYE5YWRWCEN6CD",
+      name: "Acme Construction",
+      country: "GB",
+      archived: false,
+      version: 1,
+    });
+    expect(held).toEqual(
+      accounts
+        .map(({ id, name, country }) => ({
+          id,
+          name,
+          country,
+          archived: false,
+          version: 1,
+        }))
+        .sort((a, b) => a.id.localeCompare(b.id)),
+    );
+  });
+
+  it("never rolls back an Account that Events have moved on", async () => {
+    const moved = {
+      id: "01KH2DJ200SHCYE5YWRWCEN6CD",
+      name: "Acme Demolition",
+      country: "FR",
+      archived: true,
+      version: 4,
+    };
+    await owner
+      .updateTable("accountCopies")
+      .set(moved)
+      .where("id", "=", moved.id)
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(
+      await owner
+        .selectFrom("accountCopies")
+        .selectAll()
+        .where("id", "=", moved.id)
+        .executeTakeFirst(),
+    ).toEqual(moved);
+  });
+
+  it("puts back a seeded Account missing from the Copy", async () => {
+    await owner
+      .deleteFrom("accountCopies")
+      .where("id", "=", "01KJRFX500SHZX7MWT5JRFK92V")
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(
+      await owner
+        .selectFrom("accountCopies")
+        .selectAll()
+        .where("id", "=", "01KJRFX500SHZX7MWT5JRFK92V")
+        .executeTakeFirst(),
+    ).toEqual({
+      id: "01KJRFX500SHZX7MWT5JRFK92V",
+      name: "Harbour Property Group",
+      country: "BR",
+      archived: false,
+      version: 1,
+    });
   });
 });

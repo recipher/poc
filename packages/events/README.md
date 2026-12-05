@@ -10,12 +10,13 @@ Events: what Worker and Account announce over EventBridge when one of their reco
   - zod 4 schemas for each `detail`, `accountDetail` and `workerDetail`, with their parts (`author`, `accountRecord`, `workerRecord`) and inferred types.
   - `AccountEvent`, `WorkerEvent` and their union `Event`: `{ source, detailType, detail }`.
   - `detailSchemas`: each `detail-type`'s `source` and `detail` schema, for a receiver to validate what arrives.
-- **`@poc/events/server`**, for the publishing App's server and its sweep:
+- **`@poc/events/server`**, for the publishing App's server and its sweep, and the receiving App's subscriber:
   - `addToOutbox(trx, event)`, `drainOutbox(db, publisher)` and `drainAfterWrite(db, publisher)`.
   - `Publisher`, the port: `publish(events)`, with `PublishError` naming the Events refused.
   - `eventBridgePublisher(busName)`, the adapter for the linked Bus, and `memoryPublisher()`, the fake for tests.
   - `sweepHandler({ connection, publisher })`, an `<App>OutboxSweep`'s Lambda handler.
   - `OutboxTable`, the outbox's row type.
+  - `subscriberHandler({ receive, connection })`, an `<App>Subscriber`'s Lambda handler, with `EventBridgeEnvelope` and `SubscriberOptions`.
 
 ## What an Event carries
 
@@ -53,6 +54,19 @@ Its schedule follows the clusters' `minCapacity`, beside which the rule is writt
 ### The outbox table
 
 Each publishing App's migration creates `outbox` (`id` text primary key, `source`, `detail_type`, `detail jsonb`, `created_at`), as Account's `2026121000_create_account_outbox` does. Copy it; migrations import no package code. `@poc/db`'s role step grants `<app>_app` `DELETE` on `outbox`, the only table an App deletes from.
+
+## How an App receives Events
+
+Each receiving App has one subscriber, `<App>Subscriber`, declared with `declareSubscriber` in `infra/database.ts` and filtered on `source` only (Worker's on `poc.account`). Account receives nothing.
+
+- **`receive(db, event)`** is the App's own plain code, beside its data (Worker's is `app/data/receive.server.ts`). It applies the Event to the App's Copies, tables named `<record>_copies` keyed by the owner's `id`, holding only the columns the App reads plus `archived` and `version`. It upserts only when the incoming `version` is higher than the Copy's, inserts a record it doesn't know (so `changed` before `added` works), and never deletes. All four kinds of Event apply the same way. It ignores Events it doesn't need. Test it on `testDb()` with duplicate and out-of-order Events.
+- **The subscriber module**, `packages/<app>/db/subscriber.ts`, a sibling of the migrator, is `subscriberHandler({ receive, connection: () => Resource.<App>Database })`.
+- **`subscriberHandler`** reads the EventBridge envelope (`source`, `detail-type`, `detail`), validates `detail` against `detailSchemas[detail-type]`, checks the `source` matches, and calls `receive` with the typed Event, stripped of fields the schema doesn't know. It keeps one `Kysely` per container (`max: 1`, 25 s to connect, for a paused cluster), made when the first known Event arrives.
+  - An unknown `detail-type` is logged (`console.warn`) and acknowledged, so a publisher a deploy ahead doesn't fill the failure queue.
+  - A known one whose `detail` doesn't validate, or from the wrong `source`, throws, so it's retried and never silently dropped.
+- **Infra.** The Lambda runs in the VPC with the RDS certificates, a 30 s timeout and no reserved concurrency, linked to `<App>Database` (so it writes as `<app>_app`), and takes `<APP>_DATABASE_MIGRATION`, so it updates only after the App's migrations. An Event that arrives before the Copy tables exist throws and is retried.
+- **Failed Events** go to `<App>FailedEvents`, a standard SQS queue keeping them 14 days. It's both the EventBridge target's DLQ (24 h and 185 attempts by default) and the Lambda's on-failure destination (2 retries over up to 6 h). It's for inspection only: an Event that fails for good leaves that Copy stale until the next write to the same record.
+- **Under `sst dev`** the rule is real in the personal stage and its stub forwards each Event to the laptop, where the handler runs against Docker Postgres. With `sst dev` off, Events are dropped as successes, so local Copies drift. An Isolated App receives nothing.
 
 ## Publishers
 

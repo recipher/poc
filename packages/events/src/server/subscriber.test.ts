@@ -1,0 +1,167 @@
+import { appConnection } from "@poc/db/local/constants";
+import { testDb } from "@poc/db/testing";
+import { sql, type Kysely } from "kysely";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { FixtureDatabase } from "../../test/fixture.ts";
+import type { Event } from "../index.ts";
+import { addToOutbox, subscriberHandler } from "./index.ts";
+
+const db = await testDb<FixtureDatabase>();
+const {
+  rows: [{ database }],
+} = await sql<{
+  database: string;
+}>`select current_database() as database`.execute(db);
+const connection = () => appConnection("events", database);
+
+const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
+
+const account = {
+  id: "01KH00000000000000000000A1",
+  name: "Acme Construction",
+  owner: "Priya Shah",
+  country: "GB",
+  plan: "Team",
+  status: "Active",
+  customerSince: "2021-03-14",
+  seats: 3,
+  archived: false,
+  version: 4,
+  updatedAt: "2026-12-05T10:00:00.000Z",
+  updatedBy: by,
+};
+
+/** What EventBridge hands a subscriber's Lambda. */
+function envelope(detailType: string, detail: unknown, source = "poc.account") {
+  return {
+    version: "0",
+    id: "6a7e8feb-b491-4cf7-a9f1-bf3703467718",
+    "detail-type": detailType,
+    source,
+    account: "123456789012",
+    time: "2026-12-05T10:00:01Z",
+    region: "eu-west-2",
+    resources: [],
+    detail,
+  };
+}
+
+/** A `receive` that records what it's given, and the database it's given. */
+function recording() {
+  const received: { db: Kysely<FixtureDatabase>; event: Event }[] = [];
+  return {
+    received,
+    receive: async (db: Kysely<FixtureDatabase>, event: Event) => {
+      received.push({ db, event });
+    },
+  };
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("a subscriber's handler", () => {
+  it("hands receive the Event in the envelope, without fields it doesn't know", async () => {
+    const { received, receive } = recording();
+    const handler = subscriberHandler({ connection, receive });
+
+    await handler(
+      envelope("Account changed", {
+        id: "01KH00000000000000000000E1",
+        by,
+        account: { ...account, mood: "sunny" },
+        extra: true,
+      }),
+    );
+
+    expect(received.map(({ event }) => event)).toEqual([
+      {
+        source: "poc.account",
+        detailType: "Account changed",
+        detail: { id: "01KH00000000000000000000E1", by, account },
+      },
+    ]);
+  });
+
+  it("gives receive a database it can write to as the App", async () => {
+    const handler = subscriberHandler<FixtureDatabase>({
+      connection,
+      receive: (db, event) => addToOutbox(db, event),
+    });
+
+    await handler(
+      envelope("Account added", {
+        id: "01KH00000000000000000000E2",
+        by,
+        account,
+      }),
+    );
+
+    expect(
+      await db.selectFrom("outbox").select(["id", "detailType"]).execute(),
+    ).toEqual([
+      { id: "01KH00000000000000000000E2", detailType: "Account added" },
+    ]);
+  });
+
+  it("keeps one database for every Event the container handles", async () => {
+    const { received, receive } = recording();
+    const handler = subscriberHandler({ connection, receive });
+    const detail = { id: "01KH00000000000000000000E3", by, account };
+
+    await handler(envelope("Account added", detail));
+    await handler(envelope("Account archived", detail));
+
+    expect(received).toHaveLength(2);
+    expect(received[1].db).toBe(received[0].db);
+  });
+
+  it("logs and acknowledges a detail-type it doesn't know", async () => {
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { received, receive } = recording();
+    const handler = subscriberHandler({ connection, receive });
+
+    await expect(
+      handler(envelope("Account merged", { anything: "at all" })),
+    ).resolves.toBeUndefined();
+
+    expect(received).toEqual([]);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("Account merged"));
+  });
+
+  it("throws on a known detail-type whose detail doesn't validate, so it's retried", async () => {
+    const { received, receive } = recording();
+    const handler = subscriberHandler({ connection, receive });
+
+    await expect(
+      handler(
+        envelope("Account changed", {
+          id: "01KH00000000000000000000E4",
+          by,
+          account: { ...account, version: "four" },
+        }),
+      ),
+    ).rejects.toThrow();
+
+    expect(received).toEqual([]);
+  });
+
+  it("throws on a known detail-type from the wrong source", async () => {
+    const { received, receive } = recording();
+    const handler = subscriberHandler({ connection, receive });
+
+    await expect(
+      handler(
+        envelope(
+          "Account changed",
+          { id: "01KH00000000000000000000E5", by, account },
+          "poc.worker",
+        ),
+      ),
+    ).rejects.toThrow(/poc\.worker/);
+
+    expect(received).toEqual([]);
+  });
+});
