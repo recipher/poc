@@ -161,6 +161,23 @@ test.describe("a User who isn't an Administrator, reaching Access anyway", () =>
     await expect(page).toHaveURL(`${urls.shell}/access?q=a#top`);
   });
 
+  test("sees Not permitted, not a 404, at a path Access has no page for", async ({
+    page,
+    context,
+  }) => {
+    await shellAsAliceAppAsBob(page, context);
+
+    await page.goto(`${urls.shell}/access/nope`);
+
+    const app = appIn(page);
+    await expect(
+      app.getByRole("heading", { name: "Not permitted" }),
+    ).toBeVisible();
+    await expect(app.getByRole("heading", { name: "404" })).toHaveCount(0);
+    await expect(page).toHaveTitle("Not permitted");
+    await expect(page).toHaveURL(`${urls.shell}/access/nope`);
+  });
+
   test("still follows the Shell's theme", async ({ page, context }) => {
     await shellAsAliceAppAsBob(page, context);
     await page.goto(`${urls.shell}/access`);
@@ -204,6 +221,23 @@ test.describe("a User who isn't an Administrator, reaching Service anyway", () =
     await expect(app.getByTestId("user")).toHaveText("Bob Okafor");
     await expect(page).toHaveTitle("Not permitted");
     await expect(page).toHaveURL(`${urls.shell}/service?q=a#top`);
+  });
+
+  test("sees Not permitted, not a 404, at a path Service has no page for", async ({
+    page,
+    context,
+  }) => {
+    await shellAsAliceAppAsBob(page, context);
+
+    await page.goto(`${urls.shell}/service/nope`);
+
+    const app = appIn(page);
+    await expect(
+      app.getByRole("heading", { name: "Not permitted" }),
+    ).toBeVisible();
+    await expect(app.getByRole("heading", { name: "404" })).toHaveCount(0);
+    await expect(page).toHaveTitle("Not permitted");
+    await expect(page).toHaveURL(`${urls.shell}/service/nope`);
   });
 
   test("still follows the Shell's theme", async ({ page, context }) => {

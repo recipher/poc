@@ -10,7 +10,7 @@ import {
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
 import { getUser } from "@poc/auth/react-router.server";
-import { canSee, findApp } from "@poc/chrome/apps";
+import { canUse } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
   isolationData,
@@ -34,21 +34,21 @@ import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
 import { auth } from "./lib/auth.server";
 
-/** This app's slug in the shell, and its own entry in the navigation. */
+/** This App's slug in the Shell, and its own entry in the navigation. */
 const slug = "service";
 
-/** How this app is framed: at `/service/*` in the shell. */
+/** How this App is framed: at `/service/*` in the Shell. */
 const frame = { slug, signOutUrl: auth.signOutUrl };
 
 export const middleware: Route.MiddlewareFunction[] = [
   // In Isolation, nothing may frame any response, sign-in's own included.
   isolationMiddleware(),
   // Every page requires sign-in, before anything else runs: at the top level
-  // before the bridge is served, silently when framed.
+  // before the Bridge is served, silently when framed.
   auth.middleware,
-  // Loaded at the top level, the app shows itself inside the shell; framed,
-  // it lets only the shell and its own bridge frame it. In Isolation there's
-  // no shell or bridge.
+  // Loaded at the top level, the App shows itself inside the Shell; framed,
+  // it lets only the Shell and its own Bridge frame it. In Isolation there's
+  // no Shell or Bridge.
   frameMiddleware(frame),
 ];
 
@@ -68,7 +68,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        {/* Not shown: proves to e2e that this app's server knows the User. */}
+        {/* Not shown: proves to e2e that this App's server knows the User. */}
         {user && (
           <p hidden data-testid="user">
             {user}
@@ -89,8 +89,8 @@ export function loader({ request, context }: Route.LoaderArgs) {
     user,
     // Only an Administrator sees a page (ADR 0004): the Shell hides Service
     // from the rest, but their Session for it and the Shell's can disagree.
-    permitted: canSee(findApp(slug)!, user.roles),
-    // In Isolation, the navigation and header the shell would draw (ADR 0006).
+    permitted: canUse(slug, user.roles),
+    // In Isolation, the navigation and header the Shell would draw (ADR 0006).
     isolation: isolated() ? isolationData(request, user) : undefined,
   };
 }
@@ -114,7 +114,18 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   useShellReport();
   useShellTheme(chooseTheme);
   // Undefined if the root loader itself failed.
-  const isolation = useRouteLoaderData<typeof loader>("root")?.isolation;
+  const root = useRouteLoaderData<typeof loader>("root");
+  const isolation = root?.isolation;
+
+  // Not permitted, a User sees the panel in place of any page, a path Service
+  // has no page for included.
+  if (root?.permitted === false) {
+    return (
+      <ChromeInIsolation slug={slug} isolation={isolation}>
+        <NotPermitted app="Service" />
+      </ChromeInIsolation>
+    );
+  }
 
   let message = "Oops!";
   let details = "An unexpected error occurred.";
