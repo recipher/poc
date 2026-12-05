@@ -6,6 +6,7 @@ import {
   isolationMiddleware,
 } from "./react-router.server";
 
+const appSlugs = ["worker", "account"];
 const shell = { env: { SHELL_URL: "https://shell.example" }, dev: true };
 const isolated = {
   env: { POC_ISOLATED: "1", APP_URL: "http://worker.poc.localhost:5175" },
@@ -27,7 +28,11 @@ async function run(middleware: Middleware, url: string, dest?: string) {
 }
 
 describe("frameMiddleware", () => {
-  const middleware = frameMiddleware({ slug: "worker", runtime: shell });
+  const middleware = frameMiddleware({
+    slug: "worker",
+    appSlugs,
+    runtime: shell,
+  });
 
   it("answers with the core's response, without running the rest", async () => {
     const { next, response } = await run(
@@ -86,7 +91,7 @@ describe("isolationMiddleware", () => {
 
 describe("frameLoader", () => {
   it("gives the root loader the core's data", () => {
-    const data = frameLoader({ slug: "worker", runtime: shell });
+    const data = frameLoader({ slug: "worker", appSlugs, runtime: shell });
 
     expect(data.shellOrigin).toBe("https://shell.example");
     expect(data.bridgeFallback).toContain("worker");

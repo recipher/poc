@@ -8,7 +8,7 @@ The contract lives in a framework-neutral core under `core/`, with a thin adapte
 
 An App's root:
 
-1. Builds one `FrameOptions` (`{ slug, signOutUrl: auth.signOutUrl }`) and passes it to `frameMiddleware` and `frameLoader`.
+1. Builds one `FrameOptions` (`{ slug, signOutUrl: auth.signOutUrl, appSlugs: apps.map((app) => app.slug) }`, `apps` from `@poc/chrome/apps`) and passes it to `frameMiddleware` and `frameLoader`. `appSlugs` are the Apps a link may leave the Bridge for; passing them in, like `chooseTheme` below, keeps `@poc/frame` from depending on `@poc/chrome`.
 2. Runs its middleware in this order: `isolationMiddleware()`, then `auth.middleware` (`@poc/auth`), then `frameMiddleware`. `isolationMiddleware` must come first, because it puts `frame-ancestors 'none'` on the auth middleware's own sign-in redirects and pages, which never reach `frameMiddleware`.
 3. Puts `<BridgeFallback />` in its `<head>`.
 4. Calls `useShellReport()` and `useShellTheme(chooseTheme)` in its component and error boundary. `chooseTheme` comes from `@poc/chrome/theme`; passing it in keeps `@poc/frame` from depending on `@poc/chrome`.
@@ -29,7 +29,7 @@ Access wires the same steps through Next: see [its README](../access/README.md).
 - It renders `<a href={shellUrl} target="_top">`, the URL built with `shellHref(shellOrigin, slug, location)` from `@poc/frame/shell` on the root loader's `shellOrigin`.
 - While framed, a plain click (left button, no modifier keys, not `defaultPrevented`) sends the Shell a Navigation request, `poc:navigate` with `{ slug, path, search, hash }`, once the Shell has flagged support with `navigate: true` on `poc:report-location`. Every other click follows the `href`.
 - Without a Shell origin (Isolation) it renders `<a role="link" aria-disabled="true">` with no `href`.
-- The Shell takes the request with `useNavigateRequest` (`receive`), and builds the Shell URL itself with `shellPath`, only for an App it has (`findApp`) and a well-formed request (`isNavigateMessage`). A Bridged Shell passes it to its Bridge, which checks it again the same way (the slug against `@poc/chrome`'s `apps`, the parts against `navigatePatterns`) before leaving for the Shell URL.
+- The Shell takes the request with `useNavigateRequest` (`receive`), and builds the Shell URL itself with `shellPath`, only for an App it has (`findApp`) and a well-formed request (`isNavigateMessage`). A Bridged Shell passes it to its Bridge, which checks it again the same way (the slug against the `appSlugs` its App's `FrameOptions` gave it, the parts against `navigatePatterns`) before leaving for the Shell URL.
 - There's no Next adapter yet.
 
 ## Things the code won't tell you
