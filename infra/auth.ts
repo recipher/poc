@@ -6,6 +6,7 @@
 
 import { hostname, type Package, packageUrl, qaZone, shellUrl } from "./domain";
 import { auth0IdleTimeoutHours, auth0SessionLifetimeHours } from "./lifetimes";
+import { titleCase } from "./names";
 
 const packages: Package[] = [
   "shell",
@@ -21,7 +22,7 @@ const packages: Package[] = [
  * `AccessAuth`, `ServiceAuth`.
  */
 function linkName(name: Package) {
-  return `${name[0].toUpperCase()}${name.slice(1)}Auth`;
+  return `${titleCase(name)}Auth`;
 }
 
 /**
