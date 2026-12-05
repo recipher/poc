@@ -50,20 +50,14 @@ describe("workers", () => {
     ).rejects.toThrow(/check constraint/);
   });
 
-  it("defaults a Worker's country to GB", async () => {
-    await insert({
-      id: "01KH00000000000000000000AF",
-      email: "c@example.com",
-      country: undefined,
-    });
-
-    expect(
-      await owner
-        .selectFrom("workers")
-        .select("country")
-        .where("id", "=", "01KH00000000000000000000AF")
-        .executeTakeFirstOrThrow(),
-    ).toEqual({ country: "GB" });
+  it("rejects a Worker without a country", async () => {
+    await expect(
+      insert({
+        id: "01KH00000000000000000000AF",
+        email: "c@example.com",
+        country: undefined,
+      }),
+    ).rejects.toThrow(/null value/);
   });
 
   it.each(["UK", "EU", "fr", "XK", "CQ"])(

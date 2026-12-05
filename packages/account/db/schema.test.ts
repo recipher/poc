@@ -75,24 +75,18 @@ describe("accounts", () => {
     ).rejects.toThrow(/check constraint/);
   });
 
-  it("defaults the country to GB when it's left out", async () => {
+  it("rejects an Account without a country", async () => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { country, ...withoutCountry } = account;
-    await owner
-      .insertInto("accounts")
-      // As a server that doesn't know the column yet would insert it.
-      .values({
-        ...withoutCountry,
-        id: "01KH00000000000000000000AG",
-      } as Insertable<Accounts>)
-      .execute();
-
-    const stored = await owner
-      .selectFrom("accounts")
-      .select("country")
-      .where("id", "=", "01KH00000000000000000000AG")
-      .executeTakeFirstOrThrow();
-    expect(stored.country).toBe("GB");
+    await expect(
+      owner
+        .insertInto("accounts")
+        .values({
+          ...withoutCountry,
+          id: "01KH00000000000000000000AG",
+        } as Insertable<Accounts>)
+        .execute(),
+    ).rejects.toThrow(/not-null constraint/);
   });
 
   it("rejects a country that isn't an assigned ISO 3166-1 alpha-2 code", async () => {
