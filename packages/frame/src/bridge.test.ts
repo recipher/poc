@@ -234,6 +234,70 @@ describe("bridge", () => {
     });
   });
 
+  describe("when the App follows a link to another App", () => {
+    const request = {
+      type: "poc:navigate",
+      slug: "account",
+      path: "/accounts/7",
+      search: "?x=1",
+      hash: "#top",
+    };
+
+    /** Where the bridge's script sends its window. */
+    function watchNavigation() {
+      const assign = vi.fn();
+      vi.stubGlobal("location", { origin: "https://worker.example", assign });
+      return assign;
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    function postFromShell(
+      frame: HTMLIFrameElement,
+      data: unknown,
+      origin = shellOrigin,
+      source: Window | null = frame.contentWindow,
+    ) {
+      window.dispatchEvent(
+        new MessageEvent("message", { origin, source, data }),
+      );
+    }
+
+    it("leaves for the target's Shell URL, as the Shell passes it up", () => {
+      const frame = runBridge();
+      const assign = watchNavigation();
+      postFromShell(frame, request);
+
+      expect(assign).toHaveBeenCalledExactlyOnceWith(
+        "https://shell.example/account/accounts/7?x=1#top",
+      );
+    });
+
+    it("leaves for the bare slug for an App's root", () => {
+      const frame = runBridge();
+      const assign = watchNavigation();
+      postFromShell(frame, { ...request, path: "/", search: "", hash: "" });
+
+      expect(assign).toHaveBeenCalledExactlyOnceWith(
+        "https://shell.example/account",
+      );
+    });
+
+    it("goes nowhere off the Shell's origin, or for a request from anywhere but the shell's frame", () => {
+      const frame = runBridge();
+      const assign = watchNavigation();
+      postFromShell(frame, { ...request, slug: "/evil.example" });
+      postFromShell(frame, { ...request, slug: "", path: "//evil.example" });
+      postFromShell(frame, { ...request, slug: 42 });
+      postFromShell(frame, request, "https://evil.example");
+      postFromShell(frame, request, shellOrigin, window);
+
+      expect(assign).not.toHaveBeenCalled();
+    });
+  });
+
   it("can't be broken out of by its arguments", () => {
     expect(
       bridgeDocument({ shellOrigin, slug: "</script><script>alert(1)" }),
