@@ -130,8 +130,8 @@ describe("Workers", () => {
     renderAt("/?q=zzz");
 
     expect(
-      await screen.findByText("No workers match ‘zzz’."),
-    ).toBeInTheDocument();
+      (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
+    ).toHaveTextContent(/^No workers match zzz\.$/);
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 

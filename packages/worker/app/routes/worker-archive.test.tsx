@@ -160,8 +160,8 @@ describe("showing archived Workers", () => {
     renderAt("/?q=zzz&archived");
 
     expect(
-      await screen.findByText("No archived workers match ‘zzz’."),
-    ).toBeInTheDocument();
+      (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
+    ).toHaveTextContent(/^No archived workers match zzz\.$/);
   });
 });
 

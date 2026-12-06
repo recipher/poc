@@ -27,7 +27,14 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 /** What the list says when it lists nothing. */
 function emptyMessage(query: string, archived: boolean) {
   const accounts = archived ? "archived accounts" : "accounts";
-  return query.trim() ? `No ${accounts} match ‘${query}’.` : `No ${accounts}.`;
+  return query.trim() ? (
+    <>
+      No {accounts} match{" "}
+      <strong className="font-semibold text-foreground">{query}</strong>.
+    </>
+  ) : (
+    `No ${accounts}.`
+  );
 }
 
 export function meta() {

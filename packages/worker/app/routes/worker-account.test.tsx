@@ -237,8 +237,8 @@ describe("the list", () => {
     renderAt("/?q=acme");
 
     expect(
-      await screen.findByText("No workers match ‘acme’."),
-    ).toBeInTheDocument();
+      (await screen.findByText("acme", { selector: "strong" })).closest("p"),
+    ).toHaveTextContent(/^No workers match acme\.$/);
   });
 });
 

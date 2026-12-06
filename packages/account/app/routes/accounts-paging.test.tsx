@@ -300,8 +300,8 @@ describe("the Accounts list's pages", () => {
     renderAt("/?q=zzz&page=2");
 
     expect(
-      await screen.findByText("No accounts match ‘zzz’."),
-    ).toBeInTheDocument();
+      (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
+    ).toHaveTextContent(/^No accounts match zzz\.$/);
     expect(pager().getByText("Page 1 of 1")).toBeInTheDocument();
   });
 

@@ -132,8 +132,8 @@ describe("Accounts", () => {
     renderAt("/?q=zzz");
 
     expect(
-      await screen.findByText("No accounts match ‘zzz’."),
-    ).toBeInTheDocument();
+      (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
+    ).toHaveTextContent(/^No accounts match zzz\.$/);
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 

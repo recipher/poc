@@ -27,7 +27,14 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 /** What the list says when it lists nothing. */
 function emptyMessage(query: string, archived: boolean) {
   const workers = archived ? "archived workers" : "workers";
-  return query.trim() ? `No ${workers} match ‘${query}’.` : `No ${workers}.`;
+  return query.trim() ? (
+    <>
+      No {workers} match{" "}
+      <strong className="font-semibold text-foreground">{query}</strong>.
+    </>
+  ) : (
+    `No ${workers}.`
+  );
 }
 
 export function meta() {
