@@ -1,18 +1,25 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+
+import type { AppSlug } from "@poc/chrome/apps";
+import type { ImpersonationState } from "@poc/chrome/components/app-layout";
 
 import { ShellLayout } from "./shell-layout";
 
 function renderLayout({
   path = "/home",
   shellUrl,
+  appUrls,
   roles = ["administrator"],
+  impersonation,
 }: {
   path?: string;
   shellUrl?: string;
+  appUrls?: Record<AppSlug, string>;
   roles?: string[];
+  impersonation?: ImpersonationState;
 } = {}) {
   const layout = (
     <ShellLayout
@@ -23,7 +30,9 @@ function renderLayout({
         email: "ada@example.com",
         roles,
       }}
+      impersonation={impersonation}
       shellUrl={shellUrl}
+      appUrls={appUrls}
     >
       <p>Page content</p>
     </ShellLayout>
@@ -73,6 +82,27 @@ describe("ShellLayout", () => {
     ).toEqual(["Home", "Worker", "Account"]);
   });
 
+  it("shows the Impersonated User's navigation, and who is impersonating them", () => {
+    const nav = renderLayout({
+      roles: [],
+      impersonation: {
+        offered: false,
+        impersonator: { id: "2", name: "Alice", email: "alice@example.com" },
+      },
+    });
+
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Home", "Worker", "Account"]);
+    expect(
+      within(screen.getByRole("banner")).getByRole("button", {
+        name: "Alice signed in as Ada Lovelace",
+      }),
+    ).toBeInTheDocument();
+  });
+
   it("links each app out to its Shell URL when framed by a bridge", () => {
     const nav = renderLayout({
       path: "/worker",
@@ -97,6 +127,72 @@ describe("ShellLayout", () => {
       "aria-current",
       "page",
     );
+  });
+
+  describe("switching back from an Impersonation", () => {
+    const impersonation = {
+      offered: false,
+      impersonator: { id: "2", name: "Alice", email: "alice@example.com" },
+    };
+    const appUrls: Record<AppSlug, string> = {
+      home: "https://home.example",
+      worker: "https://worker.example",
+      account: "https://account.example",
+      access: "https://access.example",
+      service: "https://service.example",
+    };
+
+    afterEach(() => {
+      window.history.replaceState(null, "", "/");
+    });
+
+    /** Switches back, answering with the `returnTo` it submitted. */
+    async function switchBack() {
+      const user = userEvent.setup();
+      const button = screen.getByRole("button", {
+        name: "Alice signed in as Ada Lovelace",
+      });
+      const form = button.ownerDocument.querySelector<HTMLFormElement>(
+        'form[action="/auth/impersonation/end"]',
+      )!;
+      // jsdom doesn't navigate: catch the submission instead.
+      let returnTo: FormDataEntryValue | null = null;
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        returnTo = new FormData(form).get("returnTo");
+      });
+      await user.click(button);
+      await user.click(
+        await screen.findByRole("menuitem", { name: "Switch back to Alice" }),
+      );
+      return returnTo;
+    }
+
+    it("returns a Bridged Shell's top window to the Own URL its Bridge shows", async () => {
+      // The Shell follows its App's Location in its own address, marked.
+      window.history.replaceState(
+        null,
+        "",
+        "/worker/jobs/42?x=1&_shell=bridge#notes",
+      );
+      renderLayout({
+        path: "/worker/jobs/42",
+        shellUrl: "https://platform.example",
+        appUrls,
+        impersonation,
+      });
+
+      expect(await switchBack()).toBe(
+        "https://worker.example/jobs/42?x=1#notes",
+      );
+    });
+
+    it("returns an unframed Shell to the Shell URL it's at", async () => {
+      window.history.replaceState(null, "", "/worker/jobs/42?x=1#notes");
+      renderLayout({ path: "/worker/jobs/42", impersonation });
+
+      expect(await switchBack()).toBe(window.location.href);
+    });
   });
 
   it("marks the app being shown as current, including deeper paths", () => {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   isBridged,
+  ownHref,
   shellHref,
   shellPath,
   withoutShellParam,
@@ -86,5 +87,29 @@ describe("shellHref", () => {
         hash: "",
       }),
     ).toBe("https://shell.example/worker");
+  });
+});
+
+describe("ownHref", () => {
+  const worker = "https://worker.example";
+
+  it("is the Own URL for a Bridged Shell's Location, without the bridge marker", () => {
+    expect(
+      ownHref(worker, "worker", {
+        pathname: "/worker/jobs/42",
+        search: "?x=1&_shell=bridge",
+        hash: "#notes",
+      }),
+    ).toBe("https://worker.example/jobs/42?x=1#notes");
+  });
+
+  it("is the App's root for its Shell URL's root", () => {
+    expect(
+      ownHref(worker, "worker", {
+        pathname: "/worker",
+        search: "?_shell=bridge",
+        hash: "",
+      }),
+    ).toBe("https://worker.example/");
   });
 });

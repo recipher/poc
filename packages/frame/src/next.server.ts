@@ -49,7 +49,15 @@ export type ProxyStep = (
 export const userHeader = "x-poc-user";
 
 /**
- * `request`, at the URL the browser asked for, without a User header. Under
+ * The request header in which `@poc/auth`'s sign-in hands the route the
+ * page's Impersonation (ADR 0015), for the header. Like {@link userHeader},
+ * only a step may set it.
+ */
+export const impersonationHeader = "x-poc-impersonation";
+
+/**
+ * `request`, at the URL the browser asked for, without a User or
+ * Impersonation header. Under
  * `next dev`, the proxy sees the server's own hostname (`localhost`); behind
  * CloudFront, the function's. The hostname the browser used is in
  * `X-Forwarded-Host` (which CloudFront and `next dev` set) or `Host`. A step
@@ -59,6 +67,7 @@ export const userHeader = "x-poc-user";
 function asAsked(request: NextRequest): NextRequest {
   const headers = new Headers(request.headers);
   headers.delete(userHeader);
+  headers.delete(impersonationHeader);
   const host = headers.get("x-forwarded-host") ?? headers.get("host");
   const proto = headers.get("x-forwarded-proto")?.split(",")[0];
   const url = new URL(request.url);
@@ -98,7 +107,8 @@ function answer(response: Response, url: string) {
  * request headers the steps set in place of the browser's copies. Either way
  * the response gets every header the steps before it added.
  *
- * A User header ({@link userHeader}) the browser sent never reaches a step
+ * A User or Impersonation header ({@link userHeader},
+ * {@link impersonationHeader}) the browser sent never reaches a step
  * or the route, whichever steps run, in whatever order.
  */
 export function proxySteps(...steps: ProxyStep[]) {

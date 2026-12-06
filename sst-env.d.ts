@@ -86,6 +86,16 @@ declare module "sst" {
       "type": "sst.aws.Queue"
       "url": string
     }
+    "ImpersonationLookup": {
+      "clientId": string
+      "clientSecret": string
+      "domain": string
+      "type": "sst.sst.Linkable"
+    }
+    "ImpersonationRecord": {
+      "name": string
+      "type": "sst.aws.Dynamo"
+    }
     "Service": {
       "type": "sst.aws.React"
       "url": string

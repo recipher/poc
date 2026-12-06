@@ -3,11 +3,31 @@
  * as functions from a `Request` to a `Response` that take the client
  * {@link createAuthClient} builds. Apps import an adapter, never this.
  */
-import { type Client, createClient } from "./client";
+import type { Runtime } from "@poc/frame/isolation.server";
+
+import { type Client, type ClientOptions, createClient } from "./client";
+import {
+  dynamoImpersonationRecord,
+  impersonatable,
+  type ImpersonationRecord,
+  type LookupLink,
+  managementUserLookup,
+  type UserLookup,
+} from "./impersonation";
 import type { AuthRole } from "./role";
 import { dynamoSignOutRecord, type SignOutRecord } from "./sign-out-record";
 
+export type {
+  ImpersonationCandidate,
+  ImpersonationState,
+} from "@poc/frame/impersonation";
 export { handleAuth } from "./handler";
+export {
+  type ImpersonationRecord,
+  impersonatable,
+  type TenantUser,
+  type UserLookup,
+} from "./impersonation";
 export type { AuthRole } from "./role";
 export {
   type RequestInFramework,
@@ -38,7 +58,73 @@ export type AuthOptions = {
   customFetch?: typeof fetch;
   /** Stands in for the sign-out record's table in unit tests. */
   record?: SignOutRecord;
+  /**
+   * The email addresses that may be impersonated (ADR 0015), from
+   * {@link impersonatable}: none, and Impersonation is off.
+   */
+  impersonatable?: string[];
+  /** `Resource.ImpersonationRecord`, when linked. */
+  impersonationRecord?: { name: string };
+  /** `Resource.ImpersonationLookup`, when linked. */
+  impersonationLookup?: LookupLink;
+  /** Stands in for the Impersonation record's table in unit tests. */
+  impersonations?: ImpersonationRecord;
+  /** Stands in for the Management API's User lookup in unit tests. */
+  userLookup?: UserLookup;
 };
+
+/** Impersonation's links, as a package's `Resource` has them when linked. */
+type ImpersonationResources = {
+  ImpersonationRecord?: { name: string };
+  ImpersonationLookup?: LookupLink;
+};
+
+/**
+ * Impersonation's three options (ADR 0015), for a package to spread into
+ * its sign-in's: the emails that may be impersonated, from `runtime`
+ * ({@link impersonatable}), and its two links, read from the package's own
+ * `Resource` as `"X" in Resource`, so that an absent one is `undefined`.
+ */
+export function impersonationOptions(
+  runtime: Runtime,
+  resource: ImpersonationResources,
+): Pick<
+  AuthOptions,
+  "impersonatable" | "impersonationRecord" | "impersonationLookup"
+> {
+  return {
+    impersonatable: impersonatable(runtime),
+    impersonationRecord:
+      "ImpersonationRecord" in resource
+        ? resource.ImpersonationRecord
+        : undefined,
+    impersonationLookup:
+      "ImpersonationLookup" in resource
+        ? resource.ImpersonationLookup
+        : undefined,
+  };
+}
+
+/**
+ * Impersonation, when it's on: some emails are listed, and both its links
+ * (or their stand-ins) are present.
+ */
+function impersonationFrom(
+  options: AuthOptions,
+): ClientOptions["impersonation"] {
+  const emails = options.impersonatable ?? [];
+  const record =
+    options.impersonations ??
+    (options.impersonationRecord &&
+      dynamoImpersonationRecord(options.impersonationRecord));
+  const lookup =
+    options.userLookup ??
+    (options.impersonationLookup &&
+      managementUserLookup(options.impersonationLookup));
+  return emails.length > 0 && record && lookup
+    ? { impersonatable: emails, record, lookup }
+    : undefined;
+}
 
 /**
  * One package's sign-in, wired up, or `undefined` if sign-in isn't
@@ -61,7 +147,14 @@ export function createAuthClient(options: AuthOptions): AuthClient {
     options.record ??
     (signOutRecord ? dynamoSignOutRecord(signOutRecord) : undefined);
   return url && auth0 && client && record
-    ? createClient({ ...options, url, auth0, client, record })
+    ? createClient({
+        ...options,
+        url,
+        auth0,
+        client,
+        record,
+        impersonation: impersonationFrom(options),
+      })
     : undefined;
 }
 
@@ -71,7 +164,16 @@ export function createAuthClient(options: AuthOptions): AuthClient {
  */
 export type AuthLinks = Pick<
   AuthOptions,
-  "auth0" | "client" | "signOutRecord" | "customFetch" | "record"
+  | "auth0"
+  | "client"
+  | "signOutRecord"
+  | "customFetch"
+  | "record"
+  | "impersonatable"
+  | "impersonationRecord"
+  | "impersonationLookup"
+  | "impersonations"
+  | "userLookup"
 >;
 
 type Env = Record<string, string | undefined>;

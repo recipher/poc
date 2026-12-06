@@ -5,7 +5,14 @@ import { describe, expect, it } from "vitest";
 
 import { fakeAuth0, type FakeUser } from "./core/fake-auth0";
 import type { SignOutRecord } from "./core/sign-out-record";
-import { appAuth, type AuthLinks, getUser } from "./next.server";
+import {
+  appAuth,
+  type AuthLinks,
+  getImpersonation,
+  getUser,
+  impersonatable,
+  type User,
+} from "./next.server";
 
 // How Next plugs in the core, whose behaviour `core/auth.test.ts` covers:
 // the proxy's sign-in step, the User in a request header, and the `/auth/*`
@@ -26,7 +33,7 @@ const record: SignOutRecord = {
   end: async () => {},
 };
 
-async function setUp() {
+async function setUp(impersonation: Partial<AuthLinks> = {}) {
   const auth0 = await fakeAuth0("auth.example");
   const links: AuthLinks = {
     auth0: { domain: "auth.example", shellClientId: "shell-client" },
@@ -38,19 +45,23 @@ async function setUp() {
     signOutRecord: { name: "sign-out-record" },
     record,
     customFetch: auth0.customFetch,
+    ...impersonation,
   };
   const auth = appAuth("access", { ...links, isolated: false }, env);
   const proxy = proxySteps(auth.step);
 
   /** Signs `user` in through the route handler, returning their cookie. */
-  async function signIn(user: FakeUser = alice) {
+  async function signIn(user: FakeUser = alice, sid?: string) {
     const login = await auth.handler(
       new NextRequest(`${accessUrl}/auth/login?returnTo=%2F`),
     );
     const callback = await auth.handler(
-      new NextRequest(auth0.authorize(login.headers.get("Location")!, user), {
-        headers: { Cookie: cookiesFrom(login) },
-      }),
+      new NextRequest(
+        auth0.authorize(login.headers.get("Location")!, user, sid),
+        {
+          headers: { Cookie: cookiesFrom(login) },
+        },
+      ),
     );
     return cookiesFrom(callback);
   }
@@ -97,6 +108,62 @@ describe("the sign-in step", () => {
       name: alice.name,
       email: alice.email,
       roles: ["administrator"],
+    });
+  });
+});
+
+describe("the sign-in step, impersonating", () => {
+  it("hands the route the Impersonated User", async () => {
+    const bob: User = {
+      id: "auth0|bob",
+      name: "Bob",
+      email: "bob@example.com",
+      roles: [],
+    };
+    const { proxy, signIn } = await setUp({
+      impersonatable: impersonatable({
+        env: { POC_IMPERSONATE: bob.email },
+        dev: true,
+      }),
+      impersonations: {
+        read: async (sid) => (sid === "sid-1" ? bob : undefined),
+        start: async () => {},
+        end: async () => {},
+      },
+      userLookup: { byEmail: async () => [] },
+    });
+    const cookie = await signIn(alice, "sid-1");
+
+    const response = await proxy(request("/users", { Cookie: cookie }));
+
+    expect(passedThrough(response)).toBe(true);
+    expect(getUser(forwardedHeaders(response))).toEqual(bob);
+    expect(getImpersonation(forwardedHeaders(response))).toEqual({
+      offered: false,
+      impersonator: {
+        id: alice.sub,
+        name: alice.name,
+        email: alice.email,
+        roles: alice.roles,
+      },
+    });
+  });
+
+  it("hands the route no Impersonation the browser sent", async () => {
+    const { proxy, signIn } = await setUp();
+    const cookie = await signIn();
+
+    const response = await proxy(
+      request("/users", {
+        Cookie: cookie,
+        "X-Poc-Impersonation": encodeURIComponent(
+          JSON.stringify({ offered: true }),
+        ),
+      }),
+    );
+
+    expect(getImpersonation(forwardedHeaders(response))).toEqual({
+      offered: false,
     });
   });
 });

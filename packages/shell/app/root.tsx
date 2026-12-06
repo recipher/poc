@@ -10,7 +10,7 @@ import {
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
-import { getUser } from "@poc/auth/react-router.server";
+import { getImpersonation, getUser } from "@poc/auth/react-router.server";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { readSidebarOpen } from "@poc/chrome/sidebar-state";
 import { readTheme } from "@poc/chrome/theme";
@@ -59,13 +59,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 export function loader({ request, context }: Route.LoaderArgs) {
   const cookie = request.headers.get("Cookie");
+  const bridged = isBridged(request);
   return {
     sidebarOpen: readSidebarOpen(cookie),
     theme: readTheme(cookie),
     // Framed by an app's Bridge, the sidebar leaves it for the Shell URLs
     // rather than switching apps inside this frame (ADR 0002).
-    shellUrl: isBridged(request) ? process.env.SHELL_URL : undefined,
+    shellUrl: bridged ? process.env.SHELL_URL : undefined,
+    // And switching back from an Impersonation returns the top window to the
+    // Own URL the Bridge shows (ADR 0015).
+    appUrls: bridged ? appUrls() : undefined,
+    // The Impersonated User, while impersonating (ADR 0015).
     user: getUser(context),
+    impersonation: getImpersonation(context),
   };
 }
 

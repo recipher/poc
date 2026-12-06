@@ -1,4 +1,4 @@
-import { authLinks } from "./auth";
+import { authLinks, impersonationEnvironment } from "./auth";
 import { bus } from "./bus";
 import {
   declareAppDatabase,
@@ -33,6 +33,8 @@ export const account = new sst.aws.React("Account", {
   link: [...authLinks("account"), database, bus],
   domain: domain("account"),
   environment: {
+    // Impersonation (ADR 0015), honoured under `sst dev` only.
+    ...impersonationEnvironment(),
     // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's
     // own, for signing in. Unset on deployed stages without a domain, which
     // have neither.

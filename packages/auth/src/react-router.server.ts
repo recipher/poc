@@ -16,12 +16,22 @@ import {
   type AuthOptions,
   createAuthClient,
   handleAuth,
+  type ImpersonationState,
   requireSignIn,
   shellAuthOptions,
   type User,
 } from "./core/auth";
 
-export type { AuthLinks, AuthOptions, AuthRole, User } from "./core/auth";
+export {
+  type AuthLinks,
+  type AuthOptions,
+  type AuthRole,
+  type ImpersonationCandidate,
+  type ImpersonationState,
+  impersonatable,
+  impersonationOptions,
+  type User,
+} from "./core/auth";
 
 /** Where the middleware puts the User for loaders and actions. */
 export const userContext = createContext<User>();
@@ -32,6 +42,22 @@ export const userContext = createContext<User>();
  */
 export function getUser(context: Readonly<RouterContextProvider>): User {
   return context.get(userContext);
+}
+
+/** Where the middleware puts the request's Impersonation state. */
+export const impersonationContext = createContext<ImpersonationState>({
+  offered: false,
+});
+
+/**
+ * A page's Impersonation (ADR 0015), for the header: whether "Sign in as…"
+ * is offered, and the Impersonator while one is running, when
+ * {@link getUser} is the Impersonated User.
+ */
+export function getImpersonation(
+  context: Readonly<RouterContextProvider>,
+): ImpersonationState {
+  return context.get(impersonationContext);
 }
 
 /**
@@ -77,7 +103,10 @@ export function createAuth(options: AuthOptions) {
       reloadDocument: (page) => redirectDocument(page.pathname + page.search),
     });
     if (result.kind === "respond") return result.response;
-    if (result.kind === "signed-in") context.set(userContext, result.user);
+    if (result.kind === "signed-in") {
+      context.set(userContext, result.user);
+      context.set(impersonationContext, result.impersonation);
+    }
     return next();
   };
 

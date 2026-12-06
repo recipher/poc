@@ -1,4 +1,4 @@
-import { getUser } from "@poc/auth/next.server";
+import { getImpersonation, getUser } from "@poc/auth/next.server";
 import { ChromeInIsolation } from "@poc/chrome/components/isolated-layout";
 import { NotPermitted } from "@poc/chrome/components/not-permitted";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
@@ -36,7 +36,11 @@ export default async function RootLayout({
   // In Isolation (ADR 0006), what the navigation and header need.
   const isolation =
     isolated(nextRuntime()) && user
-      ? isolationData({ headers: requestHeaders }, user)
+      ? isolationData(
+          { headers: requestHeaders },
+          user,
+          getImpersonation(requestHeaders),
+        )
       : undefined;
   return (
     // The theme script sets its class and color-scheme before hydration.

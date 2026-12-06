@@ -1,4 +1,8 @@
-import { accessManagementLinks, authLinks } from "./auth";
+import {
+  accessManagementLinks,
+  authLinks,
+  impersonationEnvironment,
+} from "./auth";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
 
 const shell = shellUrl();
@@ -11,13 +15,18 @@ const url = packageUrl("access");
  */
 export const access = new sst.aws.Nextjs("Access", {
   path: "packages/access",
-  // Sign-in, and the Management API, which only Access may call.
+  // Sign-in, Impersonation, and the Management API, which only Access may
+  // call.
   link: [...authLinks("access"), ...accessManagementLinks()],
   domain: domain("access"),
   // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's own,
   // for signing in. Unset on deployed stages without a domain, which have
   // neither.
-  environment: shell && url ? { SHELL_URL: shell, APP_URL: url } : {},
+  environment: {
+    // Impersonation (ADR 0015), honoured under `sst dev` only.
+    ...impersonationEnvironment(),
+    ...(shell && url ? { SHELL_URL: shell, APP_URL: url } : {}),
+  },
   dev: { url: devUrl("access") },
   // SST's default (3.9.14) predates Next 16.5, and forwards request headers
   // the proxy deleted (fixed in 4.1.10), which sign-in's User header relies

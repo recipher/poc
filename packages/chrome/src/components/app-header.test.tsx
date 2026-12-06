@@ -3,12 +3,16 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SidebarProvider } from "@poc/ui/components/sidebar";
 
 import type { Theme } from "../theme";
 import { AppHeader } from "./app-header";
+import type {
+  ImpersonationState,
+  ImpersonationCandidate,
+} from "./impersonation";
 
 const ada = { id: "auth0|ada", name: "Ada Lovelace", email: "ada@example.com" };
 
@@ -68,6 +72,231 @@ describe("the User menu", () => {
     const signOut = within(sheet).getByRole("button", { name: "Sign out" });
     expect(signOut).toHaveAttribute("type", "submit");
     expect((signOut as HTMLButtonElement).form).toBe(form);
+  });
+});
+
+const bob = { id: "auth0|bob", name: "Bob Dylan", email: "bob@example.com" };
+
+function renderImpersonationHeader(impersonation: ImpersonationState) {
+  const router = createMemoryRouter([
+    {
+      path: "*",
+      element: (
+        <SidebarProvider>
+          <AppHeader
+            user={impersonation.impersonator ? bob : ada}
+            impersonation={impersonation}
+          />
+        </SidebarProvider>
+      ),
+    },
+  ]);
+  render(<RouterProvider router={router} />);
+  const forms = screen.getByRole("banner").querySelectorAll("form");
+  const formFor = (action: string) =>
+    [...forms].find((form) => form.getAttribute("action") === action);
+  return { formFor };
+}
+
+describe("Sign in as…", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** Answers the list route with these Users. */
+  function listing(users: ImpersonationCandidate[]) {
+    const fetch = vi.fn(async () => Response.json({ users }));
+    vi.stubGlobal("fetch", fetch);
+    return fetch;
+  }
+
+  it("isn't in the menu unless it's offered", async () => {
+    const user = userEvent.setup();
+    renderImpersonationHeader({ offered: false });
+
+    await user.click(screen.getByRole("button", { name: "Ada Lovelace" }));
+
+    const menu = await screen.findByRole("menu");
+    expect(
+      within(menu).queryByRole("menuitem", { name: "Sign in as…" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("opens a dialog listing the Users, and chooses one with a top-level form post", async () => {
+    const fetch = listing([
+      { email: bob.email, name: bob.name, choosable: true },
+      {
+        email: "nobody@example.com",
+        choosable: false,
+        reason: "not in the dev tenant",
+      },
+    ]);
+    const user = userEvent.setup();
+    const { formFor } = renderImpersonationHeader({ offered: true });
+
+    await user.click(screen.getByRole("button", { name: "Ada Lovelace" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Sign in as…" }),
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: "Sign in as…" });
+    expect(fetch).toHaveBeenCalledWith(
+      "/auth/impersonation",
+      expect.objectContaining({ headers: { Accept: "application/json" } }),
+    );
+    const choose = await within(dialog).findByRole("button", {
+      name: /Bob Dylan/,
+    });
+    expect(choose).toHaveTextContent(bob.email);
+    expect(choose).toBeEnabled();
+    expect(choose).toHaveAttribute("type", "submit");
+    expect(choose).toHaveAttribute("name", "email");
+    expect(choose).toHaveAttribute("value", bob.email);
+    const start = formFor("/auth/impersonation");
+    expect(start).toHaveAttribute("method", "post");
+    expect(start).toHaveAttribute("target", "_top");
+    expect((choose as HTMLButtonElement).form).toBe(start);
+
+    const nobody = within(dialog).getByRole("button", {
+      name: /nobody@example.com/,
+    });
+    expect(nobody).toBeDisabled();
+    expect(nobody).toHaveTextContent("not in the dev tenant");
+  });
+
+  it("shows each User who can't be chosen disabled, saying why", async () => {
+    listing([
+      {
+        email: "nobody@example.com",
+        choosable: false,
+        reason: "not in the dev tenant",
+      },
+      { email: "eve@example.com", choosable: false, reason: "blocked" },
+      { email: "grace@example.com", name: "Grace Hopper", choosable: true },
+    ]);
+    const user = userEvent.setup();
+    renderImpersonationHeader({ offered: true });
+
+    await user.click(screen.getByRole("button", { name: "Ada Lovelace" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Sign in as…" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Sign in as…" });
+
+    const entries = await within(dialog).findAllByRole("button", {
+      name: /@example\.com/,
+    });
+    expect(
+      entries.map((entry) => [
+        entry.textContent,
+        (entry as HTMLButtonElement).disabled,
+      ]),
+    ).toEqual([
+      ["nobody@example.comnot in the dev tenant", true],
+      ["eve@example.comblocked", true],
+      ["Grace Hoppergrace@example.com", false],
+    ]);
+  });
+
+  it("is in the small screens' sheet too", async () => {
+    listing([{ email: bob.email, name: bob.name, choosable: true }]);
+    const user = userEvent.setup();
+    renderImpersonationHeader({ offered: true });
+
+    await user.click(
+      screen.getByRole("button", { name: "Account: Ada Lovelace" }),
+    );
+    const sheet = await screen.findByRole("dialog");
+    await user.click(
+      within(sheet).getByRole("button", { name: "Sign in as…" }),
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: "Sign in as…" });
+    expect(
+      await within(dialog).findByRole("button", { name: /Bob Dylan/ }),
+    ).toBeEnabled();
+  });
+});
+
+describe("the header while impersonating", () => {
+  const impersonating = { offered: false, impersonator: ada };
+
+  it("reads 'Ada signed in as Bob', with Bob's email and only Switch back to Ada", async () => {
+    const user = userEvent.setup();
+    const { formFor } = renderImpersonationHeader(impersonating);
+    const trigger = screen.getByRole("button", {
+      name: "Ada Lovelace signed in as Bob Dylan",
+    });
+    // Only the names are bold.
+    expect(within(trigger).getByText("signed in as")).toHaveClass(
+      "font-normal",
+    );
+
+    await user.click(trigger);
+
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByText(bob.email)).toBeInTheDocument();
+    const items = within(menu).getAllByRole("menuitem");
+    expect(items).toHaveLength(1);
+    expect(items[0]).toHaveAccessibleName("Switch back to Ada Lovelace");
+    expect(items[0]).toHaveAttribute("type", "submit");
+    const switchBack = formFor("/auth/impersonation/end");
+    expect(switchBack).toHaveAttribute("method", "post");
+    expect(switchBack).toHaveAttribute("target", "_top");
+    expect((items[0] as HTMLButtonElement).form).toBe(switchBack);
+    expect(formFor("/auth/logout")).toBeUndefined();
+  });
+
+  it("switches back to the page it's on", async () => {
+    const user = userEvent.setup();
+    const { formFor } = renderImpersonationHeader(impersonating);
+    const switchBack = formFor("/auth/impersonation/end")!;
+    // jsdom doesn't navigate: catch the submission instead.
+    let returnTo: FormDataEntryValue | null = null;
+    switchBack.addEventListener("submit", (event) => {
+      event.preventDefault();
+      returnTo = new FormData(switchBack).get("returnTo");
+    });
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Ada Lovelace signed in as Bob Dylan",
+      }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", {
+        name: "Switch back to Ada Lovelace",
+      }),
+    );
+
+    expect(returnTo).toBe(window.location.href);
+  });
+
+  it("offers only Switch back in the small screens' sheet", async () => {
+    const user = userEvent.setup();
+    const { formFor } = renderImpersonationHeader(impersonating);
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Account: Ada Lovelace signed in as Bob Dylan",
+      }),
+    );
+
+    const sheet = await screen.findByRole("dialog");
+    expect(
+      within(sheet).getByRole("heading", {
+        name: "Ada Lovelace signed in as Bob Dylan",
+      }),
+    ).toBeInTheDocument();
+    expect(within(sheet).getByText(bob.email)).toBeInTheDocument();
+    const buttons = within(sheet)
+      .getAllByRole("button")
+      .filter((button) => button.getAttribute("type") === "submit");
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]).toHaveAccessibleName("Switch back to Ada Lovelace");
+    expect((buttons[0] as HTMLButtonElement).form).toBe(
+      formFor("/auth/impersonation/end"),
+    );
   });
 });
 

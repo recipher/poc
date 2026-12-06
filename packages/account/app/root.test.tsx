@@ -1,5 +1,8 @@
 import { render, screen } from "@testing-library/react";
-import { userContext } from "@poc/auth/react-router.server";
+import {
+  impersonationContext,
+  userContext,
+} from "@poc/auth/react-router.server";
 import {
   createRoutesStub,
   data,
@@ -17,10 +20,14 @@ const user = {
   roles: [],
 };
 
+/** The page's Impersonation, as the auth middleware leaves it: offered. */
+const impersonation = { offered: true };
+
 /** A request's context, as the auth middleware leaves it. */
 function requestContext() {
   const context = new RouterContextProvider();
   context.set(userContext, user);
+  context.set(impersonationContext, impersonation);
   return context;
 }
 
@@ -90,12 +97,13 @@ describe("the root loader", () => {
     expect(data.isolation).toBeUndefined();
   });
 
-  it("gives the navigation and header's data in Isolation", () => {
+  it("gives the navigation and header's data in Isolation, with the page's Impersonation", () => {
     vi.stubEnv("POC_ISOLATED", "1");
     expect(load("sidebar_state=false").isolation).toMatchObject({
       user,
       roles: [],
       sidebarOpen: false,
+      impersonation,
     });
   });
 });

@@ -8,6 +8,12 @@ export const sessionCookieSeconds = 60 * 60;
 export const signOutRecordTtlSeconds = 7 * 24 * 60 * 60;
 
 /**
+ * How long an Impersonation record lives after it starts, in seconds (its
+ * TTL): Auth0's absolute session lifetime, which no Session outlives.
+ */
+export const impersonationRecordTtlSeconds = 7 * 24 * 60 * 60;
+
+/**
  * How long after a top-level sign-in a refused silent sign-in counts as a
  * loop, and shows a Sign in button instead of asking the parent again.
  */

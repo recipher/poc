@@ -1,0 +1,158 @@
+/**
+ * Impersonation's `/auth/*` routes (ADR 0015), for a package that starts
+ * them: the list of Users that may be impersonated, starting one, and
+ * switching back. Starting and the list need the Session's own User (from
+ * its cookie, never an Impersonation) to be an Administrator; switching back
+ * needs only a running Impersonation.
+ */
+import { impersonationRoutes } from "@poc/frame/impersonation";
+
+import {
+  type Client,
+  type ImpersonationSetup,
+  RecordError,
+  type SignedIn,
+} from "./client";
+import { newJar, withCookies } from "./cookies";
+import { candidates, choosable, isImpersonator } from "./impersonation";
+import {
+  impersonationRefused,
+  lookupUnavailable,
+  recordUnavailable,
+  redirect,
+} from "./pages";
+
+/** What each route answers with, given the Session the request is in. */
+type Route = (
+  client: Client,
+  setup: ImpersonationSetup,
+  session: SignedIn | undefined,
+  request: Request,
+) => Promise<Response>;
+
+function cantChoose() {
+  return impersonationRefused(400, "That isn't a User you can sign in as.");
+}
+
+function notAnImpersonator() {
+  return impersonationRefused(
+    403,
+    "Only an Administrator can sign in as someone else.",
+  );
+}
+
+/** GET: the listed Users, each saying whether it can be chosen, as JSON. */
+const list: Route = async (_client, setup, session) => {
+  if (!isImpersonator(session)) {
+    return notAnImpersonator();
+  }
+  try {
+    const users = candidates(
+      await setup.lookup.byEmail(setup.impersonatable),
+      session.user,
+    );
+    return Response.json(
+      { users },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch (error) {
+    return lookupUnavailable(error);
+  }
+};
+
+/**
+ * POST `email`: starts impersonating a listed, choosable User, and sends
+ * the window to this package's `/`, since the page it was on may be one the
+ * Impersonated User can't see.
+ */
+const start: Route = async (client, setup, session, request) => {
+  if (!isImpersonator(session)) {
+    return notAnImpersonator();
+  }
+  if (session.impersonated) {
+    return impersonationRefused(
+      409,
+      "You're already signed in as someone else. Switch back first.",
+    );
+  }
+  const form = await request.formData();
+  const email = String(form.get("email") ?? "")
+    .trim()
+    .toLowerCase();
+  if (!setup.impersonatable.includes(email)) {
+    return cantChoose();
+  }
+
+  let found;
+  try {
+    [found] = await setup.lookup.byEmail([email]);
+  } catch (error) {
+    return lookupUnavailable(error);
+  }
+  const user = choosable(found, session.user);
+  if (!user) return cantChoose();
+
+  const { id, name, email: own, roles } = user;
+  try {
+    await setup.record.start(session.sid, { id, name, email: own, roles });
+  } catch (error) {
+    return recordUnavailable(error);
+  }
+  return redirect(client.safeReturnTo("/"), 303);
+};
+
+/**
+ * POST `returnTo`: ends the running Impersonation, whatever the Impersonated
+ * User's roles, and goes back to the page it was on.
+ */
+const switchBack: Route = async (client, setup, session, request) => {
+  if (!session?.impersonated) {
+    return impersonationRefused(409, "You aren't signed in as anyone else.");
+  }
+  try {
+    await setup.record.end(session.sid);
+  } catch (error) {
+    return recordUnavailable(error);
+  }
+  const returnTo = (await request.formData()).get("returnTo");
+  return redirect(
+    client.safeReturnTo(typeof returnTo === "string" ? returnTo : undefined),
+    303,
+  );
+};
+
+/** Each route, by its method and path. */
+const routes = new Map<string, Route>([
+  [`GET ${impersonationRoutes.list}`, list],
+  [`POST ${impersonationRoutes.start}`, start],
+  [`POST ${impersonationRoutes.switchBack}`, switchBack],
+]);
+
+/**
+ * Answers a request to one of Impersonation's routes, or `undefined` if it
+ * isn't one: Impersonation is off, this package only honours it, or the
+ * path or method is another's.
+ */
+export async function handleImpersonation(
+  client: Client,
+  request: Request,
+): Promise<Response | undefined> {
+  const setup = client.startsImpersonation;
+  if (!setup) return undefined;
+
+  const { pathname } = new URL(request.url);
+  const route = routes.get(`${request.method} ${pathname}`);
+  if (!route) return undefined;
+
+  const jar = newJar(request);
+  let session: SignedIn | undefined;
+  try {
+    session = await client.signedIn(jar);
+  } catch (error) {
+    if (error instanceof RecordError) return recordUnavailable(error.cause);
+    throw error;
+  }
+
+  // An ended Session's cookie, cleared on the way.
+  return withCookies(await route(client, setup, session, request), jar);
+}

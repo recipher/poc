@@ -3,7 +3,7 @@
 import type { AppSlug } from "../apps";
 import type { Isolation } from "../isolation";
 import type { Theme } from "../theme-script";
-import { AppLayout, type User } from "./app-layout";
+import { AppLayout, type ImpersonationState, type User } from "./app-layout";
 
 export { type Isolation, isolationData } from "../isolation";
 
@@ -13,11 +13,14 @@ export { type Isolation, isolationData } from "../isolation";
  * Apps' entries are inert, since they aren't running. It leaves out the Apps
  * the User has no role for, as the Shell does. Sign out posts to the
  * App's own `/auth/logout`, and the theme toggle keeps the App's own choice.
+ * Given `impersonation` (ADR 0015), its user menu offers "Sign in as…" and
+ * "Switch back" as the Shell's does, posting to the App's own routes.
  */
 export function IsolatedLayout({
   slug,
   sidebarOpen,
   user,
+  impersonation,
   roles,
   theme,
   children,
@@ -25,6 +28,7 @@ export function IsolatedLayout({
   slug: AppSlug;
   sidebarOpen: boolean;
   user: User;
+  impersonation?: ImpersonationState;
   roles: readonly string[];
   theme?: Theme;
   children: React.ReactNode;
@@ -33,6 +37,7 @@ export function IsolatedLayout({
     <AppLayout
       sidebarOpen={sidebarOpen}
       user={user}
+      impersonation={impersonation}
       roles={roles}
       theme={theme}
       current={slug}

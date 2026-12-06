@@ -20,6 +20,23 @@ An App with a database reads the local one through those links, so the container
 
 An Isolated App's writes still publish their Events, to your personal stage's Bus, but it receives none: its subscriber runs only under `sst dev`, so its Copies don't move ([Events](#events)).
 
+## Impersonation
+
+An Administrator can act as another User, from "Sign in as…" in the Shell's user menu, or an Isolated App's ([ADR 0015](adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)). List who can be impersonated, by email, comma-separated, in `POC_IMPERSONATE` in a `.env` at the repo root (gitignored; copy `.env.example`):
+
+```sh
+cp .env.example .env
+# then in .env:
+POC_IMPERSONATE=bob@example.com,carol@example.com
+```
+
+`npm run dev` reads `.env` in its infra (`sst dev` doesn't load it into the config itself), and each App's `npm run dev:isolated` loads it through `sst shell`. A value set on the command line wins over it: `POC_IMPERSONATE=bob@example.com npm run dev`.
+
+- **Dev only.** It's honoured only on a dev server, so a production build ignores it. Its `ImpersonationRecord` table and `ImpersonationLookup` Auth0 client (read-only, `read:users` and `read:roles` on the Management API) are created on every stage but `qa`, and linked to the Shell and every App; without them the Shell offers nothing.
+- **Only Users in the dev tenant** can be impersonated, with the roles they had when it started, and not a blocked User: the dialog shows those listed emails disabled, saying why ("not in the dev tenant", "blocked"). It leaves out your own email, if it's listed. Another Administrator can be. The Impersonation ends when you switch back, sign out, or the Session expires.
+- **Every App treats you as the Impersonated User**: its loaders read their data, its role checks use their roles (Access and Service say "not permitted" to a User who isn't an Administrator), and what you write records them as its Author. `sst dev` hands each App `POC_IMPERSONATE` too. An App under the Shell only honours an Impersonation: you start and end it from the Shell's header.
+- **In Isolation**, an App offers it as the Shell does: "Sign in as…" lands on the App's own `/`, and "Switch back" stays on the page. It reads `POC_IMPERSONATE` from the same `.env`, which `sst shell` passes on. It needs the links, so `sst dev` must have deployed the stage since Impersonation arrived. The record is keyed by the Session's `sid`, so any other package on the same Session follows it too.
+
 ## Databases
 
 Worker, Account and Home each have their own Postgres database ([ADR 0010](adr/0010-each-app-owns-its-database.md)). On deployed stages, each is its own Aurora cluster ([below](#deployed-stages)). Locally every App's database lives in one Docker container, `postgres:17` on port 5433, defined by `@poc/db` ([README](../packages/db/README.md)).
@@ -118,7 +135,7 @@ The deploying client is the machine-to-machine application whose id is the `Auth
 - `read:triggers`, `update:triggers`
 - `read:roles`, `read:role_members` (looking a role up reads its members too, and fails with 403 without this)
 - `create:roles`, `update:roles`, `delete:roles` (on `qa`)
-- `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` (for Access's Management API client)
+- `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` (for Access's Management API client, and Impersonation's)
 
 ## AWS IAM role names
 

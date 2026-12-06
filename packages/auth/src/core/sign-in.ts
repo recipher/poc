@@ -1,6 +1,7 @@
+import type { ImpersonationState } from "@poc/frame/impersonation";
 import { signInUrl } from "@poc/frame/message";
 
-import { type Client, RecordError } from "./client";
+import { type Client, RecordError, type SignedIn } from "./client";
 import { newJar, withCookies } from "./cookies";
 import {
   notConfigured,
@@ -32,11 +33,12 @@ export type RequestInFramework = {
 
 /**
  * What the sign-in requirement says about a request: it's signed in, as
- * this User; it's for `/auth/*`, which needs no User; or it's answered with
- * `response`, and goes no further.
+ * this User (the Impersonated User, while an Impersonation is running); it's
+ * for `/auth/*`, which needs no User; or it's answered with `response`, and
+ * goes no further.
  */
 export type SignInRequirement =
-  | { kind: "signed-in"; user: User }
+  | { kind: "signed-in"; user: User; impersonation: ImpersonationState }
   | { kind: "auth-route" }
   | { kind: "respond"; response: Response };
 
@@ -76,9 +78,11 @@ function signInFor(
 }
 
 /**
- * The sign-in every page requires: the User from the request's Session, or
- * the way to sign in. An ended Session's cookie is cleared on the way, the
- * sign-out record being unreadable answers 503, and `/auth/*` needs no User.
+ * The sign-in every page requires: the User from the request's Session (the
+ * Impersonated User, while an Impersonation is running), or the way to sign
+ * in. An ended Session's cookie is cleared on the way, the sign-out record or
+ * the Impersonation record being unreadable answers 503, and `/auth/*` needs
+ * no User.
  * Without `client` (sign-in isn't configured) it refuses every request.
  */
 export async function requireSignIn(
@@ -92,16 +96,26 @@ export async function requireSignIn(
   }
 
   const jar = newJar(request);
-  let user: User | undefined;
+  let session: SignedIn | undefined;
   try {
-    user = await client.user(jar);
+    session = await client.signedIn(jar);
   } catch (error) {
     if (error instanceof RecordError) {
       return { kind: "respond", response: recordUnavailable(error.cause) };
     }
     throw error;
   }
-  if (user) return { kind: "signed-in", user };
+  if (session) {
+    const { user, impersonated } = session;
+    return {
+      kind: "signed-in",
+      user: impersonated ?? user,
+      impersonation: {
+        offered: client.offersImpersonation(session),
+        ...(impersonated && { impersonator: user }),
+      },
+    };
+  }
 
   const how = {
     page: framework.page ?? new URL(request.url),

@@ -13,10 +13,10 @@ import {
 const noStore = { "Cache-Control": "no-store" };
 const html = { "Content-Type": "text/html; charset=utf-8", ...noStore };
 
-/** A redirect no cache keeps. */
-export function redirect(location: string) {
+/** A redirect no cache keeps: a 303 after a form's POST. */
+export function redirect(location: string, status: 302 | 303 = 302) {
   return new Response(null, {
-    status: 302,
+    status,
     headers: { Location: location, ...noStore },
   });
 }
@@ -32,13 +32,31 @@ function messagePage(title: string, body: string, status: number) {
   );
 }
 
-/** The sign-out record couldn't be read or written: fail closed. */
+/**
+ * The sign-out record or the Impersonation record couldn't be read or
+ * written: fail closed.
+ */
 export function recordUnavailable(error: unknown) {
-  console.error("The sign-out record is unavailable", error);
+  console.error("A sign-in record is unavailable", error);
   return messagePage(
     "Sign-in is unavailable",
     "We couldn't check your sign-in just now. Try again in a moment.",
     503,
+  );
+}
+
+/** An Impersonation route refusing a request, saying why. */
+export function impersonationRefused(status: number, reason: string) {
+  return messagePage("Couldn't sign in as someone else", reason, status);
+}
+
+/** The dev tenant's Users couldn't be looked up. */
+export function lookupUnavailable(error: unknown) {
+  console.error("The User lookup is unavailable", error);
+  return messagePage(
+    "Couldn't look Users up",
+    "We couldn't reach the dev tenant just now. Try again in a moment.",
+    502,
   );
 }
 

@@ -1,6 +1,6 @@
 import { account } from "./account";
 import { access } from "./access";
-import { authLinks } from "./auth";
+import { authLinks, impersonationEnvironment } from "./auth";
 import { devUrl, domain, shellUrl } from "./domain";
 import { home } from "./home";
 import { service } from "./service";
@@ -14,6 +14,9 @@ export const shell = new sst.aws.React("Shell", {
   domain: domain("platform"),
   // The Shell's own URL, for signing in. Unset on deployed stages without a
   // domain, which have no sign-in.
-  environment: url ? { SHELL_URL: url } : {},
+  environment: {
+    ...(url && { SHELL_URL: url }),
+    ...impersonationEnvironment(),
+  },
   dev: { url: devUrl("shell") },
 });

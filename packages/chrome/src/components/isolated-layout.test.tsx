@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ChromeInIsolation, IsolatedLayout } from "./isolated-layout";
 
@@ -10,6 +11,7 @@ const user = {
   email: "ada@example.com",
   roles: [],
 };
+const ada = { id: user.id, name: user.name, email: user.email };
 
 function renderAt(path: string, element: React.ReactNode) {
   const router = createMemoryRouter([{ path: "*", element }], {
@@ -115,5 +117,109 @@ describe("ChromeInIsolation", () => {
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
     expect(screen.queryByRole("banner")).not.toBeInTheDocument();
     expect(screen.getByText("Page content")).toBeInTheDocument();
+  });
+});
+
+describe("ChromeInIsolation, with Impersonation", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const bob = { id: "2", name: "Bob Dylan", email: "bob@example.com" };
+
+  /**
+   * The form in the header posting to `action`, if there is one. Hidden
+   * from the accessibility tree while a menu or dialog is open.
+   */
+  function formFor(action: string) {
+    return [
+      ...screen
+        .getByRole("banner", { hidden: true })
+        .querySelectorAll<HTMLFormElement>("form"),
+    ].find((form) => form.getAttribute("action") === action);
+  }
+
+  it("offers Sign in as…, listing the Users, and starts one with a top-level form post", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({
+          users: [
+            { email: bob.email, name: bob.name, choosable: true },
+            {
+              email: "nobody@example.com",
+              choosable: false,
+              reason: "not in the dev tenant",
+            },
+          ],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderAt(
+      "/jobs",
+      <ChromeInIsolation
+        slug="worker"
+        isolation={{
+          user: ada,
+          roles: [],
+          sidebarOpen: true,
+          impersonation: { offered: true },
+        }}
+      >
+        <p>Page content</p>
+      </ChromeInIsolation>,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Ada Lovelace" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Sign in as…" }),
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: "Sign in as…" });
+    const choose = await within(dialog).findByRole("button", {
+      name: /Bob Dylan/,
+    });
+    const start = formFor("/auth/impersonation");
+    expect(start).toHaveAttribute("method", "post");
+    expect(start).toHaveAttribute("target", "_top");
+    expect((choose as HTMLButtonElement).form).toBe(start);
+    expect(
+      within(dialog).getByRole("button", { name: /nobody@example.com/ }),
+    ).toBeDisabled();
+  });
+
+  it("reads 'Ada signed in as Bob' while impersonating, with only Switch back to Ada", async () => {
+    const user = userEvent.setup();
+    renderAt(
+      "/jobs",
+      <ChromeInIsolation
+        slug="worker"
+        isolation={{
+          user: bob,
+          roles: [],
+          sidebarOpen: true,
+          impersonation: { offered: false, impersonator: ada },
+        }}
+      >
+        <p>Page content</p>
+      </ChromeInIsolation>,
+    );
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Ada Lovelace signed in as Bob Dylan",
+      }),
+    );
+
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByText(bob.email)).toBeInTheDocument();
+    const items = within(menu).getAllByRole("menuitem");
+    expect(items).toHaveLength(1);
+    expect(items[0]).toHaveAccessibleName("Switch back to Ada Lovelace");
+    expect((items[0] as HTMLButtonElement).form).toBe(
+      formFor("/auth/impersonation/end"),
+    );
+    expect(formFor("/auth/logout")).toBeUndefined();
   });
 });
