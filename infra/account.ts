@@ -1,8 +1,11 @@
+import { workerSource } from "@poc/events";
+
 import { authLinks, impersonationEnvironment } from "./auth";
 import { bus } from "./bus";
 import {
   declareAppDatabase,
   declareOutboxSweep,
+  declareSubscriber,
   withRdsCertificates,
 } from "./database";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
@@ -19,6 +22,18 @@ const url = packageUrl("account");
  */
 const { database, migration } = declareAppDatabase("account", network, {
   bus,
+});
+
+/**
+ * `AccountSubscriber`: applies Worker's Events to Account's Copy of Workers,
+ * after Account's migrations, with failures kept in `AccountFailedEvents`.
+ */
+declareSubscriber("account", {
+  database,
+  bus,
+  network,
+  migration,
+  sources: [workerSource],
 });
 
 /**
