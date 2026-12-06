@@ -13,6 +13,7 @@ export default [
     route("workers/:id/edit", "routes/worker-edit.tsx"),
   ]),
   route("workers", "routes/workers-redirect.tsx"),
+  route("nudges/token", "routes/nudge-token.ts"),
   route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

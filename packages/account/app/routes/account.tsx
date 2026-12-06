@@ -3,6 +3,7 @@ import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
+import { useNudges } from "@poc/nudge/react-router";
 import { data, Form, Link, useLocation } from "react-router";
 
 import { ArchiveAccount } from "../components/archive-account";
@@ -41,6 +42,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export default function Account({ loaderData }: Route.ComponentProps) {
   const { account } = loaderData;
   const { search } = useLocation();
+  // Changes to this Account show without a reload; other Accounts' don't
+  // refetch it.
+  useNudges({ kinds: ["account"], id: account.id });
 
   return (
     <article className="flex flex-col gap-4">

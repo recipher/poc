@@ -17,10 +17,10 @@ Nudges: what an App tells its open pages when a Worker or Account changes, so a 
   - `authorise(token, { secret, prefix })` and `authorizerHandler(link)`, the `Realtime` authoriser on SST's helper. It grants subscribe on the token's App topic alone and nothing to publish. It throws on an expired, forged or other-App token, so IoT refuses the connection, since returning no grants would still let it connect. It keeps the connection for an hour (`disconnectAfterInSeconds: 3600`), and sets `refreshAfterInSeconds` past that: a refresh re-runs the authoriser on the same, long-expired token.
   - `forwardedNudge(envelope)` and `forwarderHandler(nudger)`, the forwarder on the Bus: each owner's Event (`poc.account`, `poc.worker`) as a Nudge on the owner's topic. A failed publish is logged and swallowed, so EventBridge doesn't retry it.
 - **`@poc/nudge/client`**, the framework-neutral browser core (ADR 0009):
-  - `createNudgeClient({ fetchGrant, connect, revalidate, onStatus? })`. Listeners (`listen({ kinds })`) say which kinds of record they show. The first listener connects, and a page has one connection however many listen. A Nudge of a kind some listener shows calls `revalidate`. A refused token doesn't connect. `onStatus` reports `connecting`, `connected`, `refused` or `closed`.
+  - `createNudgeClient({ fetchGrant, connect, revalidate, onStatus? })`. Listeners (`listen({ kinds, id? })`) say which kinds of record they show and, on a detail page, which one record. The first listener connects, and a page has one connection however many listen. A Nudge some listener shows (its kind, and its id if the listener names one) calls `revalidate`. A refused token doesn't connect. `onStatus` reports `connecting`, `connected`, `refused` or `closed`.
   - `fetchGrant(path?)`: fetches `/nudges/token`, without following redirects. Signed out, the auth middleware answers a fetch with a redirect to itself, so anything but a 2xx counts as refused.
   - `mqttConnect`: MQTT 3.1.1 over WebSockets, the token as the password, as SST's browser example connects. `mqtt` loads on first use, in the browser only. mqtt.js doesn't reconnect by itself, since a reconnect needs a fresh token.
-- **`@poc/nudge/react-router`**: `useNudges({ kinds })`, wired to `useRevalidator`. It puts the connection's status on `<html data-nudges>`, which e2e waits on.
+- **`@poc/nudge/react-router`**: `useNudges({ kinds, id? })`, wired to `useRevalidator`. It puts the connection's status on `<html data-nudges>`, which e2e waits on.
 - **`@poc/nudge/react-router.server`**: `nudgeTokenLoader(app, links?)`, an App's token route's loader. Without the links it answers 404.
 - **`handlers/`**: the Lambdas `infra/realtime.ts` points at, `authorizer.ts` and `forwarder.ts`.
 
@@ -38,7 +38,7 @@ Nudges: what an App tells its open pages when a Worker or Account changes, so a 
    The root's auth middleware runs for resource routes too, so only a live Session (no recorded sign-out, Impersonation included) reaches the loader.
 
 2. Link `Realtime` and `Nudges` to the App's server in `infra/`.
-3. Call `useNudges({ kinds: ["account"] })` in the page. A list hears any Nudge of its kinds. `revalidate()` reruns every active loader, so a list in a layout revalidates the page open beside it too.
+3. Call `useNudges({ kinds: ["account"] })` in the page. A list hears any Nudge of its kinds. A detail page names its record, `useNudges({ kinds: ["account"], id: account.id })`, and passes by Nudges for others. `revalidate()` reruns every active loader, so a list in a layout revalidates the page open beside it too.
 
 ## Who nudges
 

@@ -75,6 +75,16 @@ describe("the Nudge client", () => {
     expect(revalidate).not.toHaveBeenCalled();
   });
 
+  it("revalidates a listener with an id only for that record", async () => {
+    const { client, revalidate, hear } = setUp();
+
+    client.listen({ kinds: ["account"], id: "a1" });
+    await hear({ kind: "account", id: "a2" }, worker, account);
+
+    // Once, for a1's Nudge: neither a2's nor the other kind's.
+    expect(revalidate).toHaveBeenCalledTimes(1);
+  });
+
   it("stops revalidating for a listener that's gone", async () => {
     const { client, revalidate, hear } = setUp();
 

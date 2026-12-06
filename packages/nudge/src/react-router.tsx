@@ -20,11 +20,19 @@ let revalidate: (() => Promise<void>) | undefined;
 
 /**
  * Revalidates the page's loaders when its App nudges about a kind of record
- * it shows: `useNudges({ kinds: ["account"] })`. The page connects on its
- * first `useNudges`, once, however many it has. The connection's status is
- * on `<html data-nudges>`, which e2e waits on.
+ * it shows: `useNudges({ kinds: ["account"] })`. A detail page names its
+ * record too, `useNudges({ kinds: ["account"], id })`, and passes by Nudges
+ * for others. The page connects on its first `useNudges`, once, however
+ * many it has. The connection's status is on `<html data-nudges>`, which
+ * e2e waits on.
  */
-export function useNudges({ kinds }: { kinds: readonly NudgeKind[] }) {
+export function useNudges({
+  kinds,
+  id,
+}: {
+  kinds: readonly NudgeKind[];
+  id?: string;
+}) {
   const revalidator = useRevalidator();
 
   useEffect(() => {
@@ -41,6 +49,6 @@ export function useNudges({ kinds }: { kinds: readonly NudgeKind[] }) {
         document.documentElement.dataset.nudges = status;
       },
     });
-    return client.listen({ kinds: key.split(",") as NudgeKind[] });
-  }, [key]);
+    return client.listen({ kinds: key.split(",") as NudgeKind[], id });
+  }, [key, id]);
 }
