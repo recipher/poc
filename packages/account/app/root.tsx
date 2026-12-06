@@ -35,6 +35,7 @@ import { isolated } from "@poc/frame/isolation.server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
+import { Toasts } from "./components/toasts";
 import { accountDataContext, createAccountData } from "./data/accounts.server";
 import { auth } from "./lib/auth.server";
 import { accountDb } from "./lib/db.server";
@@ -117,9 +118,13 @@ export default function App({ loaderData }: Route.ComponentProps) {
   // Catches a Session signed out in another tab once this one is looked at.
   useRevalidateOnVisible();
   return (
-    <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
-      <Outlet />
-    </ChromeInIsolation>
+    <>
+      <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
+        <Outlet />
+      </ChromeInIsolation>
+      {/* Each page's save shows its own toast here, in this App's frame. */}
+      <Toasts />
+    </>
   );
 }
 
