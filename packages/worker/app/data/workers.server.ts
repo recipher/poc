@@ -11,7 +11,7 @@ import {
 import {
   workerDetailTypes,
   workerSource,
-  type Change,
+  type EventKind,
   type WorkerEvent,
   type WorkerRecord,
 } from "@poc/events";
@@ -183,8 +183,11 @@ export function createWorkerData(
     version: sql<number>`version + 1`,
   });
 
-  /** The Event announcing `worker`, as a write of `kind` left it. */
-  const announcement = (kind: Change, worker: WrittenWorker): WorkerEvent => ({
+  /** The Event of `kind` announcing `worker`, as the write left it. */
+  const announcement = (
+    kind: EventKind,
+    worker: WrittenWorker,
+  ): WorkerEvent => ({
     source: workerSource,
     detailType: workerDetailTypes[kind],
     detail: { id: newId(), by: author, worker: toWorkerRecord(worker) },
