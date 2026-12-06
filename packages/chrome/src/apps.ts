@@ -11,7 +11,8 @@ import {
  * Icons are Heroicons' 20px solid set, drawn for the size the sidebar shows them at.
  * An App with a `role` is only for Users with that Auth0 role (ADR 0004):
  * the others don't see it at all. An App with `placement: "footer"` is pinned
- * to the bottom of the sidebar, apart from the main list.
+ * to the bottom of the sidebar, apart from the main list. An App that's
+ * `separated` has a line between it and the entries above it.
  */
 export const apps = [
   { slug: "home", label: "Home", icon: HomeIcon },
@@ -22,6 +23,7 @@ export const apps = [
     label: "Access",
     icon: ShieldCheckIcon,
     role: "administrator",
+    separated: true,
   },
   {
     slug: "service",

@@ -358,7 +358,11 @@ function SidebarSeparator({
     <Separator
       data-slot="sidebar-separator"
       data-sidebar="separator"
-      className={cn("mx-2 w-auto bg-sidebar-border", className)}
+      className={cn(
+        // The width the margins leave, not the separator's full width.
+        "mx-2 w-auto bg-sidebar-border data-horizontal:w-auto",
+        className,
+      )}
       {...props}
     />
   );
