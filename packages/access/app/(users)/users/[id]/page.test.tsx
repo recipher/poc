@@ -279,7 +279,7 @@ describe("blocking a User", () => {
       screen.queryByRole("dialog", { name: "Block Alice Archer?" }),
     ).toBeNull();
     const dialog = within(
-      screen.getByRole("dialog", { name: "You can’t block yourself" }),
+      screen.getByRole("dialog", { name: "Can’t block Alice Archer" }),
     );
     expect(dialog.getByText(selfBlockRefusal)).toBeVisible();
     expect(buttonLabels(dialog)).toEqual(["Close"]);

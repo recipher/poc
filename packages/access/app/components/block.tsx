@@ -47,7 +47,7 @@ export function Block({ user }: { user: UserDetails }) {
       <DialogContent showCloseButton={false}>
         {yourself ? (
           <DialogHeader>
-            <DialogTitle>You can’t block yourself</DialogTitle>
+            <DialogTitle>Can’t block {displayName(user)}</DialogTitle>
             <DialogDescription>{selfBlockRefusal}</DialogDescription>
           </DialogHeader>
         ) : (
