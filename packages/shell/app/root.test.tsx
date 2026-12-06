@@ -1,5 +1,8 @@
 import { render, screen } from "@testing-library/react";
-import { userContext } from "@poc/auth/react-router.server";
+import {
+  impersonationContext,
+  userContext,
+} from "@poc/auth/react-router.server";
 import {
   createRoutesStub,
   data,
@@ -110,7 +113,22 @@ describe("the root loader", () => {
       theme: "dark",
       shellUrl: undefined,
       user,
+      impersonation: { offered: false },
     });
+  });
+
+  it("gives the page's Impersonation, as the auth middleware left it", () => {
+    const impersonation = { offered: false, impersonator: user };
+    const context = requestContext();
+    context.set(impersonationContext, impersonation);
+
+    expect(
+      loader({
+        request: new Request("https://poc.example/"),
+        context,
+        params: {},
+      } as unknown as Parameters<typeof loader>[0]).impersonation,
+    ).toEqual(impersonation);
   });
 
   it("gives the Shell URLs' base when an App's Bridge frames it", () => {

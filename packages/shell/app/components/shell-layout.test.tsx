@@ -3,16 +3,20 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
+import type { Impersonation } from "@poc/chrome/components/app-layout";
+
 import { ShellLayout } from "./shell-layout";
 
 function renderLayout({
   path = "/home",
   shellUrl,
   roles = ["administrator"],
+  impersonation,
 }: {
   path?: string;
   shellUrl?: string;
   roles?: string[];
+  impersonation?: Impersonation;
 } = {}) {
   const layout = (
     <ShellLayout
@@ -23,6 +27,7 @@ function renderLayout({
         email: "ada@example.com",
         roles,
       }}
+      impersonation={impersonation}
       shellUrl={shellUrl}
     >
       <p>Page content</p>
@@ -71,6 +76,27 @@ describe("ShellLayout", () => {
         .getAllByRole("link")
         .map((link) => link.textContent),
     ).toEqual(["Home", "Worker", "Account"]);
+  });
+
+  it("shows the Impersonated User's navigation, and who is impersonating them", () => {
+    const nav = renderLayout({
+      roles: [],
+      impersonation: {
+        offered: false,
+        impersonator: { id: "2", name: "Alice", email: "alice@example.com" },
+      },
+    });
+
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Home", "Worker", "Account"]);
+    expect(
+      within(screen.getByRole("banner")).getByRole("button", {
+        name: "Alice signed in as Ada Lovelace",
+      }),
+    ).toBeInTheDocument();
   });
 
   it("links each app out to its Shell URL when framed by a bridge", () => {

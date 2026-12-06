@@ -2,15 +2,16 @@ import { SidebarInset, SidebarProvider } from "@poc/ui/components/sidebar";
 
 import type { AppSlug } from "../apps";
 import type { Theme } from "../theme";
-import { AppHeader, type User } from "./app-header";
+import { AppHeader, type Impersonation, type User } from "./app-header";
 import { type AppLinks, AppSidebar } from "./app-sidebar";
 
 export type { AppLink, AppLinks } from "./app-sidebar";
-export type { User };
+export type { Impersonation, User };
 
 /**
  * The navigation and header around a page, from plain props: the User and
- * the names of their roles (leaving out the Apps they have no role for), the
+ * the names of their roles (leaving out the Apps they have no role for; the
+ * Impersonated User's, while `impersonation` has an Impersonator), the
  * App being shown (if any), where each App's entry goes, whether the
  * sidebar starts in full mode (`readSidebarOpen`), and the chosen theme
  * (`readTheme`), for the theme toggle's server-rendered icon.
@@ -18,6 +19,7 @@ export type { User };
 export function AppLayout({
   sidebarOpen,
   user,
+  impersonation,
   roles,
   theme,
   current,
@@ -26,6 +28,7 @@ export function AppLayout({
 }: {
   sidebarOpen: boolean;
   user: User;
+  impersonation?: Impersonation;
   roles: readonly string[];
   theme?: Theme;
   current?: AppSlug;
@@ -40,7 +43,7 @@ export function AppLayout({
     >
       <AppSidebar current={current} links={links} roles={roles} />
       <SidebarInset>
-        <AppHeader user={user} theme={theme} />
+        <AppHeader user={user} impersonation={impersonation} theme={theme} />
         {children}
       </SidebarInset>
     </SidebarProvider>
