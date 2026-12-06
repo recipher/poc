@@ -34,8 +34,7 @@ declareSubscriber("account", {
   bus,
   network,
   migration,
-  // Account's receive doesn't nudge its pages, so it links no publisher.
-  nudgeLinks: [],
+  nudgeLinks: nudgeLinks.publisher,
   sources: [workerSource],
 });
 

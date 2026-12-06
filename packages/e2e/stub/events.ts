@@ -20,12 +20,6 @@ export function isReceiver(app: unknown): app is Receiver {
 }
 
 /**
- * The receivers whose subscribers nudge their pages, so are linked to the
- * stub's Realtime, as `infra/` links them. Account's doesn't nudge.
- */
-const nudging: readonly Receiver[] = ["worker", "home"];
-
-/**
  * Who receives each `source`, as `infra/` subscribes them: Worker takes
  * Account's Events, Account takes Worker's, and Home takes both.
  */
@@ -66,8 +60,9 @@ function subscriber(app: Receiver) {
       env: {
         ...process.env,
         ...databaseLink(app),
-        // Its link to the stub's Realtime, for its Nudges.
-        ...(nudging.includes(app) ? nudgeLinks.publisher : {}),
+        // Its link to the stub's Realtime, for its Nudges: every receiver
+        // nudges its pages, as `infra/` links them.
+        ...nudgeLinks.publisher,
       },
     });
     child.on("exit", () => processes.delete(app));

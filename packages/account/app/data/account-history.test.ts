@@ -1,19 +1,24 @@
 import { SYSTEM } from "@poc/db";
 import { memoryPublisher } from "@poc/events/server";
 import { testDb } from "@poc/db/testing";
-import type { WorkerRecord } from "@poc/events";
-import { sql } from "kysely";
+import type { Event, WorkerRecord } from "@poc/events";
+import { memoryNudger } from "@poc/nudge/server";
+import { type Kysely, sql } from "kysely";
 import { describe, expect, it } from "vitest";
 
 import { seededAccounts as seeded } from "../../test/seeded.ts";
 import type { DB } from "../../db/types.ts";
 import type { AccountInput } from "./account-input.server.ts";
 import { createAccountData, type Account } from "./accounts.server.ts";
-import { receive } from "./receive.server.ts";
+import { receive as receiveNudging } from "./receive.server.ts";
 
 // Writes get their own database, so they don't disturb other tests.
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
+
+/** `receive`, without looking at its Nudges. */
+const receive = (db: Kysely<DB>, event: Event) =>
+  receiveNudging(db, event, memoryNudger());
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createAccountData(db, alice, memoryPublisher());

@@ -2,16 +2,23 @@
 import { testDb } from "@poc/db/testing";
 import type {
   AccountEvent,
+  Event,
   WorkerDetailType,
   WorkerEvent,
   WorkerRecord,
 } from "@poc/events";
-import { describe, expect, it } from "vitest";
+import { memoryNudger } from "@poc/nudge/server";
+import type { Kysely } from "kysely";
+import { describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import { receive } from "./receive.server.ts";
+import { receive as receiveNudging } from "./receive.server.ts";
 
 const db = await testDb<DB>();
+
+/** `receive`, for the tests that don't look at its Nudges. */
+const receive = (db: Kysely<DB>, event: Event) =>
+  receiveNudging(db, event, memoryNudger());
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
 
@@ -212,10 +219,72 @@ describe("receiving Worker's Events into Account's Copy", () => {
       },
     };
 
-    await receive(db, accountEvent);
+    const nudged = memoryNudger();
+
+    await receiveNudging(db, accountEvent, nudged);
 
     expect(await db.selectFrom("workerCopies").selectAll().execute()).toEqual(
       before,
     );
+    expect(nudged.nudged).toEqual([]);
+  });
+});
+
+describe("nudging Account's pages once its Copy has changed", () => {
+  it("sends exactly one worker Nudge, with the Worker's id, on Account's topic when the Copy changes", async () => {
+    const id = "01KH00000000000000000000N1";
+    const nudged = memoryNudger();
+
+    await receiveNudging(db, event("Worker added", { id }), nudged);
+
+    expect(nudged.nudged).toEqual([
+      { app: "account", nudge: { kind: "worker", id } },
+    ]);
+  });
+
+  it("sends one for each change to the Copy", async () => {
+    const id = "01KH00000000000000000000N4";
+    await receive(db, event("Worker added", { id }));
+    const nudged = memoryNudger();
+
+    await receiveNudging(
+      db,
+      event("Worker changed", { id, name: "Mia Two", version: 2 }),
+      nudged,
+    );
+
+    expect(nudged.nudged).toEqual([
+      { app: "account", nudge: { kind: "worker", id } },
+    ]);
+  });
+
+  it("sends none for a duplicate or stale Event", async () => {
+    const id = "01KH00000000000000000000N2";
+    await receive(db, event("Worker changed", { id, version: 2 }));
+    const nudged = memoryNudger();
+
+    await receiveNudging(
+      db,
+      event("Worker changed", { id, version: 2 }),
+      nudged,
+    );
+    await receiveNudging(db, event("Worker added", { id, version: 1 }), nudged);
+
+    expect(nudged.nudged).toEqual([]);
+  });
+
+  it("still updates the Copy, and doesn't throw, when the Nudge fails", async () => {
+    const id = "01KH00000000000000000000N3";
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await receiveNudging(
+      db,
+      event("Worker added", { id, name: "Mia Unnudged" }),
+      memoryNudger({ throws: new Error("IoT is down") }),
+    );
+
+    expect(await copyOf(id)).toMatchObject({ name: "Mia Unnudged" });
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
   });
 });
