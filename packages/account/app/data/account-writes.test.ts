@@ -16,6 +16,10 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const user = { ...alice, roles: ["administrator"] };
 const data = createAccountData(db, user, memoryPublisher());
 
+/** The Accounts on the page `searchAccounts` shows. */
+const listed = async (...args: Parameters<typeof data.searchAccounts>) =>
+  (await data.searchAccounts(...args)).accounts;
+
 const juniper: AccountInput = {
   name: "Juniper Builds",
   owner: "Ada Byrne",
@@ -55,7 +59,7 @@ describe("adding an Account", () => {
       ...juniper,
       archived: false,
     });
-    expect(await data.searchAccounts("juniper")).toEqual([
+    expect(await listed("juniper")).toEqual([
       { id, ...juniper, archived: false },
     ]);
     expect(await audit(id)).toMatchObject({
@@ -68,7 +72,7 @@ describe("adding an Account", () => {
     const twin = { ...juniper, name: "Acme Construction" };
 
     expect(await data.addAccount(twin)).toMatchObject({ ok: true });
-    expect(await data.searchAccounts("acme construction")).toHaveLength(2);
+    expect(await listed("acme construction")).toHaveLength(2);
   });
 });
 
@@ -130,7 +134,7 @@ describe("archiving an Account", () => {
       ...cobalt,
       archived: true,
     });
-    expect(await data.searchAccounts("cobalt")).toEqual([]);
+    expect(await listed("cobalt")).toEqual([]);
     const after = await audit(cobalt.id);
     expect(after).toMatchObject({ createdBy: SYSTEM, updatedBy: alice });
     expect(after.updatedAt.getTime()).toBeGreaterThan(
@@ -161,15 +165,13 @@ describe("archiving an Account", () => {
     const harbour = seeded.find((a) => a.name === "Harbour Property Group")!;
     await data.archiveAccount(harbour.id);
 
-    const archived = await data.searchAccounts("", { archived: true });
+    const archived = await listed("", { archived: true });
     expect(archived).toContainEqual({ ...harbour, archived: true });
     expect(archived.every((account) => account.archived)).toBe(true);
-    expect(await data.searchAccounts("HARBOUR", { archived: true })).toEqual([
+    expect(await listed("HARBOUR", { archived: true })).toEqual([
       { ...harbour, archived: true },
     ]);
-    expect(await data.searchAccounts("brightside", { archived: true })).toEqual(
-      [],
-    );
+    expect(await listed("brightside", { archived: true })).toEqual([]);
   });
 
   it("refuses to edit an Archived Account, changing nothing", async () => {
@@ -199,7 +201,7 @@ describe("restoring an Account", () => {
       ok: true,
       value: { ...evergreen, archived: false },
     });
-    expect(await data.searchAccounts("evergreen")).toEqual([
+    expect(await listed("evergreen")).toEqual([
       { ...evergreen, archived: false },
     ]);
     const after = await audit(evergreen.id);
