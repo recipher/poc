@@ -9,7 +9,10 @@ export default [
   layout("routes/workers.tsx", [
     index("routes/workers-index.tsx"),
     route("workers/new", "routes/worker-new.tsx"),
-    route("workers/:id", "routes/worker.tsx"),
+    // The Worker's page, its tabs its children.
+    route("workers/:id", "routes/worker.tsx", [
+      index("routes/worker-details.tsx"),
+    ]),
     route("workers/:id/edit", "routes/worker-edit.tsx"),
   ]),
   route("workers", "routes/workers-redirect.tsx"),
