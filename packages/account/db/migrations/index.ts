@@ -6,6 +6,7 @@ import * as dropAccountCountryDefault from "./2026120700_drop_account_country_de
 import * as addAccountArchived from "./2026120800_add_account_archived.ts";
 import * as addAccountVersion from "./2026120900_add_account_version.ts";
 import * as createAccountOutbox from "./2026121000_create_account_outbox.ts";
+import * as addAccountOwnerEmail from "./2026121100_add_account_owner_email.ts";
 
 /** Every migration, in order. A test checks this matches the folder. */
 export const migrations: Migrations = {
@@ -15,4 +16,5 @@ export const migrations: Migrations = {
   "2026120800_add_account_archived": addAccountArchived,
   "2026120900_add_account_version": addAccountVersion,
   "2026121000_create_account_outbox": createAccountOutbox,
+  "2026121100_add_account_owner_email": addAccountOwnerEmail,
 };

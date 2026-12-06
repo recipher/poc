@@ -86,11 +86,11 @@ const rows = () => within(list().getByRole("list")).getAllByRole("link");
 const names = () =>
   rows().map((row) => row.querySelector(".font-medium")!.textContent);
 
-/** Adds an Account named `name`, owned by `owner`, returning its id. */
-async function add(name: string, owner: string) {
+/** Adds an Account named `name`, owned by `ownerEmail`, returning its id. */
+async function add(name: string, ownerEmail: string) {
   const input: AccountInput = {
     name,
-    owner,
+    ownerEmail,
     plan: "Team",
     status: "Active",
     country: "GB",
@@ -346,7 +346,8 @@ describe("the Accounts list's pages", () => {
 
   it("pages same-named Accounts in id order across a page boundary", async () => {
     const ids: string[] = [];
-    for (let i = 0; i < 12; i++) ids.push(await add("Kestrel", "Kim Cooper"));
+    for (let i = 0; i < 12; i++)
+      ids.push(await add("Kestrel", "kim.cooper@x.test"));
     const sorted = [...ids].sort();
 
     renderAt("/?q=cooper");
@@ -406,7 +407,7 @@ describe("the redirects after a write", () => {
     new Request(url, { method: "POST", body: new URLSearchParams(fields) });
   const fields = (name: string) => ({
     name,
-    owner: "Ada Byrne",
+    ownerEmail: "ada@x.test",
     plan: "Team",
     status: "Active",
     country: "GB",
@@ -427,7 +428,7 @@ describe("the redirects after a write", () => {
     } as unknown as Parameters<typeof newAction>[0]);
     expect(location(added)).toMatch(/^\/accounts\/\w+\?q=a&page=2$/);
 
-    const id = await add("Edit Me", "Ed Mee");
+    const id = await add("Edit Me", "ed.mee@x.test");
     const edited = await editAction({
       request: post(
         `http://account.test/accounts/${id}/edit?page=3`,
@@ -440,7 +441,7 @@ describe("the redirects after a write", () => {
   });
 
   it("keep the page after Archiving and restoring", async () => {
-    const id = await add("Archive Me", "Ari Kive");
+    const id = await add("Archive Me", "ari.kive@x.test");
     const act = (intent: string) =>
       accountAction({
         request: post(`http://account.test/accounts/${id}?archived&page=4`, {
@@ -469,7 +470,7 @@ describe("the redirects after a write", () => {
     } as unknown as Parameters<typeof newAction>[0]);
     expect(location(added)).toMatch(/^\/accounts\/\w+\?page=2&size=25$/);
 
-    const id = await add("Size Me", "Si Zeme");
+    const id = await add("Size Me", "si.zeme@x.test");
     const edited = await editAction({
       request: post(
         `http://account.test/accounts/${id}/edit?size=25`,

@@ -5,7 +5,7 @@ import { accountInput, fieldErrors } from "./account-input.server.ts";
 
 const valid = {
   name: "  Juniper Builds ",
-  owner: "Ada Byrne",
+  ownerEmail: " ada@x.test ",
   plan: "Team",
   status: "Trial",
   country: "IE",
@@ -22,7 +22,7 @@ describe("an Account's input", () => {
   it("accepts a valid Account from a form, trimmed, with seats as a number", () => {
     expect(accountInput.parse(valid)).toEqual({
       name: "Juniper Builds",
-      owner: "Ada Byrne",
+      ownerEmail: "ada@x.test",
       plan: "Team",
       status: "Trial",
       country: "IE",
@@ -32,11 +32,27 @@ describe("an Account's input", () => {
     expect(accountInput.parse({ ...valid, seats: "0" }).seats).toBe(0);
   });
 
-  it("requires a name and an owner", () => {
-    expect(errorsFor({ ...valid, name: "  ", owner: undefined })).toEqual({
+  it("requires a name and an Owner email", () => {
+    expect(errorsFor({ ...valid, name: "  ", ownerEmail: undefined })).toEqual({
       name: "Enter a name",
-      owner: "Enter an owner",
+      ownerEmail: "Enter the owner's email",
     });
+    expect(errorsFor({ ...valid, ownerEmail: "  " })).toEqual({
+      ownerEmail: "Enter the owner's email",
+    });
+  });
+
+  it("refuses an Owner email that doesn't look like one", () => {
+    for (const ownerEmail of [
+      "Ada Byrne",
+      "ada@",
+      "@x.test",
+      "ada byrne@x.test",
+    ]) {
+      expect(errorsFor({ ...valid, ownerEmail })).toEqual({
+        ownerEmail: "Enter a valid email",
+      });
+    }
   });
 
   it("requires a plan, status and country from their lists", () => {

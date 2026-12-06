@@ -71,6 +71,21 @@ describe("an Account Event's detail", () => {
     ).toBe(false);
   });
 
+  it("accepts an Account with or without its owner and Owner email", () => {
+    const { owner, ...withoutOwner } = account;
+    for (const record of [
+      { ...account, ownerEmail: "priya@x.test" },
+      { ...withoutOwner, ownerEmail: "priya@x.test" },
+      { ...account, owner: "", ownerEmail: "priya@x.test" },
+      { ...account, ownerEmail: null },
+      withoutOwner,
+      { ...account, owner },
+    ]) {
+      const detail = { id: "01KH00000000000000000000E1", by, account: record };
+      expect(accountDetail.parse(detail)).toEqual(detail);
+    }
+  });
+
   it("refuses an id that isn't a ULID", () => {
     expect(accountDetail.safeParse({ id: "e1", by, account }).success).toBe(
       false,

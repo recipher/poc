@@ -113,7 +113,7 @@ describe("adding an Account", () => {
       await screen.findByRole("heading", { name: "New account" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Accounts" })).toBeVisible();
-    for (const label of ["Name", "Owner", "Customer since"]) {
+    for (const label of ["Name", "Owner email", "Customer since"]) {
       expect(field(label)).toHaveValue("");
       expect(field(label)).toBeRequired();
     }
@@ -135,7 +135,7 @@ describe("adding an Account", () => {
     await screen.findByRole("heading", { name: "New account" });
 
     type("Name", "Juniper Builds");
-    type("Owner", "Ada Byrne");
+    type("Owner email", "ada@x.test");
     await choose("Plan", "Team");
     await choose("Status", "Trial");
     await choose("Country", "Ireland");
@@ -146,7 +146,7 @@ describe("adding an Account", () => {
     expect(
       await screen.findByRole("heading", { name: "Juniper Builds" }),
     ).toBeInTheDocument();
-    expect(within(pane()).getByText("Owned by Ada Byrne")).toBeInTheDocument();
+    expect(within(pane()).getByText("Owned by ada@x.test")).toBeInTheDocument();
     expect(within(pane()).getByText("2 Feb 2026")).toBeInTheDocument();
     const listed = within(screen.getByRole("list")).getByRole("link", {
       name: /Juniper Builds/,
@@ -161,7 +161,7 @@ describe("adding an Account", () => {
     renderAt("/accounts/new");
     await screen.findByRole("heading", { name: "New account" });
 
-    type("Owner", "Ada Byrne");
+    type("Owner email", "ada@x.test");
     type("Seats", "-1");
     saveUnchecked();
 
@@ -183,14 +183,35 @@ describe("adding an Account", () => {
     expect(field("Seats")).toHaveAccessibleDescription(
       "Enter a whole number of 0 or more",
     );
-    expect(within(pane()).queryByText("Enter an owner")).toBeNull();
-    expect(field("Owner")).toHaveValue("Ada Byrne");
+    expect(within(pane()).queryByText("Enter the owner's email")).toBeNull();
+    expect(field("Owner email")).toHaveValue("ada@x.test");
     expect(field("Seats")).toHaveValue(-1);
+  });
+
+  it("refuses an Owner email that doesn't look like one, by the field", async () => {
+    renderAt("/accounts/new");
+    await screen.findByRole("heading", { name: "New account" });
+
+    type("Owner email", "Ada Byrne");
+    saveUnchecked();
+
+    expect(
+      await within(pane()).findByText("Enter a valid email"),
+    ).toBeInTheDocument();
+    expect(field("Owner email")).toHaveAccessibleDescription(
+      "Enter a valid email",
+    );
+    expect(field("Owner email")).toHaveValue("Ada Byrne");
   });
 });
 
 describe("editing an Account", () => {
   it("opens a filled form from the detail page's Edit, keeping the search", async () => {
+    await owner
+      .updateTable("accounts")
+      .set({ ownerEmail: "sara@x.test" })
+      .where("id", "=", cobalt.id)
+      .execute();
     renderAt(`/accounts/${cobalt.id}?q=co`);
 
     const edit = await screen.findByRole("link", { name: "Edit" });
@@ -203,7 +224,7 @@ describe("editing an Account", () => {
       }),
     ).toBeInTheDocument();
     expect(field("Name")).toHaveValue("Cobalt Facilities");
-    expect(field("Owner")).toHaveValue("Sara Nilsson");
+    expect(field("Owner email")).toHaveValue("sara@x.test");
     expect(field("Customer since")).toHaveValue("2026-11-18");
     expect(field("Seats")).toHaveValue(10);
     for (const [label, value] of [
@@ -227,6 +248,7 @@ describe("editing an Account", () => {
     });
 
     type("Name", "Acme Building");
+    type("Owner email", "priya@x.test");
     await choose("Plan", "Team");
     save();
 
@@ -234,6 +256,9 @@ describe("editing an Account", () => {
       await screen.findByRole("heading", { name: "Acme Building" }),
     ).toBeInTheDocument();
     expect(within(pane()).getByText("Team")).toBeInTheDocument();
+    expect(
+      within(pane()).getByText("Owned by priya@x.test"),
+    ).toBeInTheDocument();
     expect(
       within(pane()).getByRole("link", { name: "All accounts" }),
     ).toHaveAttribute("href", "/?q=acme");
@@ -254,13 +279,16 @@ describe("editing an Account", () => {
       name: "Edit Cobalt Facilities",
     });
 
-    type("Owner", " ");
+    type("Owner email", " ");
     type("Seats", "2.5");
     saveUnchecked();
 
     expect(
-      await within(pane()).findByText("Enter an owner"),
+      await within(pane()).findByText("Enter the owner's email"),
     ).toBeInTheDocument();
+    expect(field("Owner email")).toHaveAccessibleDescription(
+      "Enter the owner's email",
+    );
     expect(
       within(pane()).getByText("Enter a whole number of 0 or more"),
     ).toBeInTheDocument();
@@ -274,7 +302,7 @@ const post = (fields: Record<string, string>, url: string) =>
 
 const valid = {
   name: "Juniper Builds",
-  owner: "Ada Byrne",
+  ownerEmail: "ada@x.test",
   plan: "Team",
   status: "Trial",
   country: "IE",

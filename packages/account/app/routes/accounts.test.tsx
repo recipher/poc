@@ -100,7 +100,10 @@ describe("Accounts", () => {
     expect(
       await screen.findByRole("heading", { name: "Acme Construction" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Owned by Priya Shah")).toBeInTheDocument();
+    // The seed gives its Accounts no Owner email yet, and nothing shows the
+    // old owner name.
+    expect(screen.queryByText(/^Owned by/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Priya Shah/)).not.toBeInTheDocument();
     expect(screen.getByText("Customer since")).toBeInTheDocument();
     expect(screen.getByText("11 Feb 2020")).toBeInTheDocument();
 
@@ -141,6 +144,10 @@ describe("Accounts", () => {
     renderAt(`/accounts/${acme.id}`);
     await screen.findByRole("heading", { name: "Acme Construction" });
 
+    expect(screen.getByRole("searchbox")).toHaveAttribute(
+      "placeholder",
+      "Name or owner email",
+    );
     fireEvent.change(screen.getByRole("searchbox"), {
       target: { value: "estates" },
     });
@@ -175,8 +182,10 @@ describe("an account's loader", () => {
   });
 
   it("finds a known account", async () => {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { owner, ...fields } = acme;
     expect(await load(acme.id)).toEqual({
-      account: { ...acme, archived: false },
+      account: { ...fields, ownerEmail: null, archived: false },
     });
   });
 });
