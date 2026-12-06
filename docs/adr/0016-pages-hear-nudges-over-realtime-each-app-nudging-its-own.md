@@ -6,7 +6,7 @@ An open page should change when the **Worker** or **Account** it shows changes, 
 
 **Each App nudges its own pages, after its own data has changed.** Each App has one topic, `poc/<stage>/<app>`.
 
-- **Owners** (Worker, Account) are nudged by a forwarder on the Bus. It turns each Worker or Account **Event** into a Nudge on the owner's topic. An Event goes out only after its write commits ([0014](./0014-apps-share-data-by-events-into-copies.md)), so the owner's pages refetch committed data.
+- **Owning Apps** (Worker, Account) are nudged by a forwarder on the Bus. It turns each Worker or Account **Event** into a Nudge on the owning App's topic. An Event goes out only after its write commits ([0014](./0014-apps-share-data-by-events-into-copies.md)), so the owning App's pages refetch committed data.
 - **Receivers** (Worker's Copy of Accounts, Home's Copies) are nudged by their `<App>Subscriber`, only when `applyToCopy` actually changed a row. A page never refetches before its **Copy** has caught up, and a duplicate or stale Event nudges nobody.
 
 **Nudges are best effort.** A failed publish is logged and swallowed, never retried. A subscriber that threw would be retried against a Copy that's already up to date, which nudges nobody and only fills `<App>FailedEvents`. A lost Nudge leaves a page stale until the next change, reconnect or navigation.
