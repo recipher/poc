@@ -44,6 +44,18 @@ export interface Accounts {
   version: Generated<number>;
 }
 
+export interface History {
+  after: Json;
+  at: Generated<Timestamp>;
+  author: Json;
+  before: Json | null;
+  id: string;
+  kind: string;
+  recordId: string;
+  recordKind: string;
+  version: number;
+}
+
 export interface Outbox {
   createdAt: Generated<Timestamp>;
   detail: Json;
@@ -65,6 +77,7 @@ export interface WorkerCopies {
 
 export interface DB {
   accounts: Accounts;
+  history: History;
   outbox: Outbox;
   workerCopies: WorkerCopies;
 }

@@ -59,7 +59,8 @@ export function listSearchOf(search: string): ListSearch {
 /**
  * Only the list's search from a URL's search string, as `searchFor` writes
  * it: what every link in the account pages keeps, dropping anything else,
- * such as the Workers tab's `workers-page`.
+ * such as the Workers tab's `workers-page` or the Changes tab's
+ * `changes-page`.
  */
 export function keepListSearch(search: string) {
   return searchFor(listSearchOf(search));
@@ -85,6 +86,24 @@ export function workersPageOf(search: string) {
 export function workersSearchFor(list: ListSearch, page: number) {
   const params = listParams(list);
   if (page > 1) params.set(workersPageParam, String(page));
+  return searchOf(params);
+}
+
+/** The Changes tab's page's param, which only its own Pager sets. */
+const changesPageParam = "changes-page";
+
+/** The Changes tab's page in a URL's search string, from `changes-page`. */
+export function changesPageOf(search: string) {
+  return pageOf(new URLSearchParams(search).get(changesPageParam));
+}
+
+/**
+ * The Changes tab's search: the list's search, then `changes-page=N` for a
+ * page after the first. Only the Changes tab's own Pager sets it.
+ */
+export function changesSearchFor(list: ListSearch, page: number) {
+  const params = listParams(list);
+  if (page > 1) params.set(changesPageParam, String(page));
   return searchOf(params);
 }
 
