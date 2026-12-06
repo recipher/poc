@@ -161,6 +161,29 @@ describe("AppLayout", () => {
     ).toHaveAttribute("href", "/access");
   });
 
+  it("draws a line between Access and the apps above it", () => {
+    const { sidebar } = renderLayout();
+    if (!sidebar) throw new Error("sidebar not rendered");
+
+    const separator = within(mainListOf(sidebar)).getByRole("separator");
+    const access = within(mainListOf(sidebar)).getByRole("link", {
+      name: "Access",
+    });
+    expect(separator.nextElementSibling).toContainElement(access);
+    expect(separator.previousElementSibling).toContainElement(
+      within(mainListOf(sidebar)).getByRole("link", { name: "Account" }),
+    );
+  });
+
+  it("draws no line when Access is left out", () => {
+    const { sidebar } = renderLayout({ roles: [] });
+    if (!sidebar) throw new Error("sidebar not rendered");
+
+    expect(
+      within(mainListOf(sidebar)).queryByRole("separator"),
+    ).not.toBeInTheDocument();
+  });
+
   it("pins a footer app to the bottom of the sidebar, inside the Apps navigation", () => {
     const { sidebar } = renderLayout();
     if (!sidebar) throw new Error("sidebar not rendered");

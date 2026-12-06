@@ -7,8 +7,10 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarSeparator,
   useSidebar,
 } from "@poc/ui/components/sidebar";
+import { Fragment } from "react";
 import { NavLink } from "react-router";
 
 import { type App, type AppSlug, apps, canSee } from "../apps";
@@ -96,13 +98,20 @@ export function AppSidebar({
 }) {
   const visible = apps.filter((app) => canSee(app, roles));
   const renderItems = (list: readonly App[]) =>
-    list.map((app) => (
-      <AppNavItem
-        key={app.slug}
-        app={app}
-        link={links[app.slug]}
-        current={app.slug === current}
-      />
+    list.map((app, index) => (
+      <Fragment key={app.slug}>
+        {/* A line between a separated App and the entries above it. */}
+        {index > 0 && isSeparated(app) && (
+          <SidebarSeparator asChild decorative={false} className="my-1">
+            <li />
+          </SidebarSeparator>
+        )}
+        <AppNavItem
+          app={app}
+          link={links[app.slug]}
+          current={app.slug === current}
+        />
+      </Fragment>
     ));
   const footer = visible.filter(inFooter);
 
@@ -141,4 +150,9 @@ export function AppSidebar({
 /** Whether an App is pinned to the bottom of the sidebar. */
 function inFooter(app: App): boolean {
   return "placement" in app && app.placement === "footer";
+}
+
+/** Whether an App has a line between it and the entries above it. */
+function isSeparated(app: App): boolean {
+  return "separated" in app && app.separated;
 }
