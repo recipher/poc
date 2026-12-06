@@ -1,7 +1,7 @@
 import { appConnection, ownerConnection } from "@poc/db/local/constants";
 import { testDb } from "@poc/db/testing";
 import { sql } from "kysely";
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { handler } from "./migrator.ts";
 import type { DB } from "./types.ts";
@@ -37,7 +37,7 @@ afterEach(() => {
 describe("Worker's migrator", () => {
   it("migrates Worker's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026120700_drop_worker_country_default",
+      migration: "2026121100_create_worker_outbox",
     });
   });
 
@@ -49,5 +49,26 @@ describe("Worker's migrator", () => {
 
     const workers = await owner.selectFrom("workers").select("id").execute();
     expect(workers).toHaveLength(48);
+  });
+
+  it("keeps the reseed's Events in the outbox, and succeeds, when it can't publish them", async () => {
+    await owner
+      .updateTable("workers")
+      .set({ archived: true })
+      .where("id", "=", "01KE5Q8600QHD3G5NVDNREMKPT")
+      .execute();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    process.env.SEED = "true";
+    // No Bus is linked here, so publishing fails.
+    await handler();
+
+    expect(logged).toHaveBeenCalledOnce();
+    logged.mockRestore();
+    const events = await owner
+      .selectFrom("outbox")
+      .select("detailType")
+      .execute();
+    expect(events).toEqual([{ detailType: "Worker restored" }]);
   });
 });

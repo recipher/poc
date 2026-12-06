@@ -1,0 +1,88 @@
+# @poc/events
+
+Events: what Worker and Account announce over EventBridge when one of their records changes, so other Apps can keep Copies of them without reading their databases ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0014](../../docs/adr/0014-apps-share-data-by-events-into-copies.md)). The shapes, the outbox that makes a committed write's Event certain to go out, and the publishers.
+
+## Exports
+
+- **`@poc/events`**, shapes only, safe anywhere:
+  - `accountSource` (`poc.account`) and `workerSource` (`poc.worker`), each Event's `source`.
+  - `accountDetailTypes` and `workerDetailTypes`: the `detail-type`s by what happened (`added`, `changed`, `archived`, `restored`), such as `Account changed`. `Change` is that union.
+  - zod 4 schemas for each `detail`, `accountDetail` and `workerDetail`, with their parts (`author`, `accountRecord`, `workerRecord`) and inferred types.
+  - `AccountEvent`, `WorkerEvent` and their union `Event`: `{ source, detailType, detail }`.
+  - `detailSchemas`: each `detail-type`'s `source` and `detail` schema, for a receiver to validate what arrives.
+- **`@poc/events/server`**, for the publishing App's server and its sweep, and the receiving App's subscriber:
+  - `addToOutbox(trx, event)`, `drainOutbox(db, publisher, { signal })` and `drainAfterWrite(db, publisher)`.
+  - `writeAndAnnounce(db, publisher, write)`, an owner's write that announces its change, with `Announced`, what `write` gives back: `{ result, announce? }`.
+  - `Publisher`, the port: `publish(events, { signal })`, with `PublishError` naming the Events refused.
+  - `eventBridgePublisher(busName)`, the adapter for the linked Bus, and `memoryPublisher()`, the fake for tests.
+  - `sweepHandler({ connection, publisher })`, an `<App>OutboxSweep`'s Lambda handler.
+  - `reseed(trx, { table, rows, seededAt })`, an owner's seed (`accounts` or `workers`) as a write by System: it inserts missing rows silently, puts back a row that differs from the seed or is Archived with `version` bumped and a `changed` or `restored` Event in the outbox, and leaves the rest alone. Its migrator publishes those Events once the seed commits (see `@poc/db`'s README).
+  - `OutboxTable`, the outbox's row type.
+  - `applyToCopy(db, table, row)`, how a receiver applies a record to a Copy: inserts it if the Copy doesn't know it, overwrites it only when `row.version` is higher, and never deletes.
+  - `subscriberHandler({ receive, connection })`, an `<App>Subscriber`'s Lambda handler, with `EventBridgeEnvelope` and `SubscriberOptions`.
+
+## What an Event carries
+
+`detail` is `{ id, by, account }` or `{ id, by, worker }`:
+
+- `id` is a ULID minted with the write, the Event's own identity, and its outbox row's id. EventBridge's envelope id isn't used.
+- `by` is the Author, `{ id, name, email }`.
+- `account` or `worker` is the whole record after the write: every column but `created_at` and `created_by`, including `archived`, `version` and `updatedAt` (an ISO string). Worker's includes `accountId`.
+
+Every real change bumps the record's `version`, and a Copy applies an Event only when its `version` is higher than the one it holds, so duplicate and out-of-order Events change nothing. `updatedAt` isn't for ordering: overlapping transactions can commit in the opposite order to their start times.
+
+Columns with a fixed set of values (status, plan, country) are plain strings in the schemas: the owner's check constraints decide them, and a value it adds later mustn't make a receiver one deploy behind refuse the Event.
+
+**A shape changes only by adding fields**, as migrations only expand ([ADR 0012](../../docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)). Receivers treat new fields as optional, and parsing strips fields a schema doesn't know (zod's default). Never rename, retype or remove a field anyone still reads: a change that can't be made by adding is a new `detail-type`. There's no schema version.
+
+## How a write publishes its Event
+
+A write that changes something, in the owning App's data factory (`createAccountData(db, user, publisher)`, `createWorkerData(db, user, publisher)`), runs through `writeAndAnnounce(db, publisher, write)`:
+
+1. `write`, in one transaction, writes the record with `RETURNING`, bumping `version`, and returns `{ result, announce }`, `announce` the Event built from the returned row. `writeAndAnnounce` adds it to the outbox with `addToOutbox` in the same transaction. A rollback leaves no row, so a write that fails never announces.
+2. After the commit, it awaits `drainAfterWrite(db, publisher)` in the same request, since Lambda freezes once the response is sent, and resolves to `result`.
+
+Building the Event, and what counts as a change, stay in the App.
+
+A no-op write (an edit that changes nothing, Archiving something already Archived) writes nothing, announces nothing, and doesn't drain.
+
+`drainOutbox` publishes everything pending, older rows from earlier failed drains included. It takes rows `FOR UPDATE SKIP LOCKED`, oldest id first, in batches of 10 (PutEvents' limit), so concurrent drains take different rows and never wait on each other. It deletes only the rows the publisher accepted, then throws the publisher's error if there was one. Delivery is at-least-once: an Event published but not deleted goes out again, and receivers must handle duplicates.
+
+`drainAfterWrite` never throws: a failed drain, or one still going after about 2 s, is logged, and the write succeeds. Its Events wait for the next write's drain or the sweep. A drain that runs out of time is aborted through its `signal`: the in-flight PutEvents is cancelled and the batch rolls back, so its rows are unlocked before the response goes and Lambda freezes. As a backstop, each batch's transaction sets `idle_in_transaction_session_timeout` to 10 s, so Postgres frees the rows of a drain frozen mid-publish.
+
+### The sweep
+
+Each publishing App has an `<App>OutboxSweep`, a `CronV2` declared with `declareOutboxSweep` in `infra/database.ts`, in the stage's VPC and linked to the App's database and the Bus, with a 30 s timeout. Its handler, `packages/<app>/db/sweep.ts`, is `sweepHandler` wired to `Resource.<App>Database` and the App's one publisher, from `app/lib/publisher.server.ts`. It drains the outbox as `<app>_app`, and throws when the drain does, so a failed run shows.
+
+Its schedule follows the clusters' `minCapacity`, beside which the rule is written: `rate(1 day)` at `"0 ACU"`, since sweeping every minute would keep a pausable cluster awake, otherwise `rate(1 minute)`. So raising production's `minCapacity` at go-live is the only edit.
+
+### The outbox table
+
+Each publishing App's migration creates `outbox` (`id` text primary key, `source`, `detail_type`, `detail jsonb`, `created_at`), as Account's `2026121000_create_account_outbox` does. Copy it; migrations import no package code. `@poc/db`'s role step grants `<app>_app` `DELETE` on `outbox`, the only table an App deletes from.
+
+## How an App receives Events
+
+Each receiving App has one subscriber, `<App>Subscriber`, declared with `declareSubscriber` in `infra/database.ts` and filtered on `source` only (Worker's on `poc.account`). Account receives nothing.
+
+- **`receive(db, event)`** is the App's own plain code, beside its data (Worker's is `app/data/receive.server.ts`). It applies the Event to the App's Copies, tables named `<record>_copies` keyed by the owner's `id`, holding only the columns the App reads plus `archived` and `version`. It writes each with `applyToCopy`, which upserts only when the incoming `version` is higher than the Copy's, inserts a record it doesn't know (so `changed` before `added` works), and never deletes. All four kinds of Event apply the same way. It ignores Events it doesn't need. Test it on `testDb()` with duplicate and out-of-order Events.
+- **The subscriber module**, `packages/<app>/db/subscriber.ts`, a sibling of the migrator, is `subscriberHandler({ receive, connection: () => Resource.<App>Database })`.
+- **`subscriberHandler`** reads the EventBridge envelope (`source`, `detail-type`, `detail`), validates `detail` against `detailSchemas[detail-type]`, checks the `source` matches, and calls `receive` with the typed Event, stripped of fields the schema doesn't know. It keeps one `Kysely` per container (`max: 1`, 25 s to connect, for a paused cluster), made when the first known Event arrives.
+  - An unknown `detail-type` is logged (`console.warn`) and acknowledged, so a publisher a deploy ahead doesn't fill the failure queue.
+  - A known one whose `detail` doesn't validate, or from the wrong `source`, throws, so it's retried and never silently dropped.
+- **Infra.** The Lambda runs in the VPC with the RDS certificates, a 30 s timeout and no reserved concurrency, linked to `<App>Database` (so it writes as `<app>_app`), and takes `<APP>_DATABASE_MIGRATION`, so it updates only after the App's migrations. An Event that arrives before the Copy tables exist throws and is retried.
+- **Failed Events** go to `<App>FailedEvents`, a standard SQS queue keeping them 14 days. It's both the EventBridge target's DLQ (24 h and 185 attempts by default) and the Lambda's on-failure destination (2 retries over up to 6 h). It's for inspection only: an Event that fails for good leaves that Copy stale until the next write to the same record.
+- **Under `sst dev`** the rule is real in the personal stage and its stub forwards each Event to the laptop, where the handler runs against Docker Postgres. With `sst dev` off, Events are dropped as successes, so local Copies drift. An Isolated App receives nothing.
+
+## Publishers
+
+- **`eventBridgePublisher(() => Resource.Bus.name)`**, built once per App, in `app/lib/publisher.server.ts`: the root middleware passes it to the data factory, and the sweep and migrator import it. It puts each Event as one entry, `Detail` the JSON `detail`. PutEvents answers 200 even when entries fail, so it checks each entry's result and throws a `PublishError` naming the refused ones. It reads the Bus's name when it publishes, so a server without the `Bus` link still serves and its Events wait in the outbox. It makes at most 2 attempts, each with 300 ms to connect and 600 ms to answer, so both fit in a write's 2 s drain, and cancels the request when the `signal` aborts. Region, credentials and endpoint come from the environment, and `AWS_ENDPOINT_URL_EVENTBRIDGE` points it elsewhere, as its test does at a fake `PutEvents` endpoint.
+- **`memoryPublisher()`** keeps what it's given in `published` (and each call's Events in `batches`). `refuses: (event) => boolean` refuses some, as EventBridge refuses single entries; `throws: error` fails every call. `npm test` needs no AWS.
+
+## Infra
+
+One `sst.aws.Bus` per stage (`infra/bus.ts`), a Classic bus. It's real AWS even under `sst dev`, where it's the personal stage's own, and Account's and Worker's local servers publish to it with `sst dev`'s credentials. Account's and Worker's servers and sweeps link it. Each stage creates one, against a quota of 100 Classic buses per account per Region.
+
+## Things the code won't tell you
+
+- **PutEvents to a bus that doesn't exist answers 200 and drops the Events**, uncounted in `FailedEntryCount`. A wrong bus name fails silently, so read it from the link, never a literal.
+- **Tests run against Postgres.** This package's own tests use a stand-in App whose only table is an outbox (`test/fixture.ts`), migrated by `@poc/db`'s harness, so they need Docker, as `npm test` does.

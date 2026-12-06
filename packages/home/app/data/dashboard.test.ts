@@ -1,11 +1,17 @@
 import { testDb } from "@poc/db/testing";
+import type {
+  AccountEvent,
+  AccountRecord,
+  WorkerEvent,
+  WorkerRecord,
+} from "@poc/events";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createDashboardData } from "./dashboard.server.ts";
+import { receive } from "./receive.server.ts";
 
 const db = await testDb<DB>();
-const owner = await testDb<DB>({ owner: true });
 
 const author = {
   id: "auth0|alice",
@@ -15,30 +21,80 @@ const author = {
 };
 const data = createDashboardData(db, author);
 
+const by = { id: author.id, name: author.name, email: author.email };
+
+/** An Event for a Worker, whole as Worker sends it. */
+function workerEvent(worker: Partial<WorkerRecord>): WorkerEvent {
+  return {
+    source: "poc.worker",
+    detailType: "Worker changed",
+    detail: {
+      id: "01KH0000000000000000000EW1",
+      by,
+      worker: {
+        id: "01KH00000000000000000000W1",
+        name: "Mia Novak",
+        role: "Painter",
+        location: "York",
+        status: "Active",
+        email: "mia.novak@example.com",
+        country: "GB",
+        startDate: "2026-02-02",
+        accountId: null,
+        archived: false,
+        version: 1,
+        updatedAt: "2026-12-05T10:00:00.000Z",
+        updatedBy: by,
+        ...worker,
+      },
+    },
+  };
+}
+
+/** An Event for an Account, whole as Account sends it. */
+function accountEvent(account: Partial<AccountRecord>): AccountEvent {
+  return {
+    source: "poc.account",
+    detailType: "Account changed",
+    detail: {
+      id: "01KH0000000000000000000EA1",
+      by,
+      account: {
+        id: "01KH00000000000000000000A1",
+        name: "Acme Construction",
+        owner: "Priya Shah",
+        country: "GB",
+        plan: "Team",
+        status: "Active",
+        customerSince: "2021-03-14",
+        seats: 3,
+        archived: false,
+        version: 1,
+        updatedAt: "2026-12-05T10:00:00.000Z",
+        updatedBy: by,
+        ...account,
+      },
+    },
+  };
+}
+
+const figure = async (label: string) =>
+  (await data.getDashboard()).stats.find((stat) => stat.label === label);
+
 describe("Home's dashboard", () => {
-  it("lists the key figures in order", async () => {
+  it("counts the seeded Workers and Accounts first, then the seeded figures", async () => {
     const { stats } = await data.getDashboard();
 
     expect(stats).toEqual([
-      { label: "Active workers", value: "42", change: "+3 since last week" },
-      { label: "Open accounts", value: "128", change: "+5 since last week" },
-      { label: "Jobs this week", value: "317", change: "+12% on last week" },
-      { label: "Revenue", value: "£48,250", change: "+8% on last week" },
+      { label: "Active workers", value: "36", detail: "of 48 Workers" },
+      { label: "Open accounts", value: "7", detail: "of 8 Accounts" },
+      { label: "Jobs this week", value: "317", detail: "+12% on last week" },
+      { label: "Revenue", value: "£48,250", detail: "+8% on last week" },
     ]);
   });
 
-  it("lists recent activity newest first, each `at` a Date", async () => {
-    const { activity } = await data.getDashboard();
-
-    expect(activity).toHaveLength(6);
-    expect(activity[0]).toEqual({
-      id: "01M8XMGFJ069AZ61PTSJ3HJ5K9",
-      at: new Date("2026-12-03T09:42:00Z"),
-      text: "Alice Chen completed a boiler service in London",
-    });
-    expect(activity.at(-1)?.text).toBe("Fairway Lettings cancelled their plan");
-    const times = activity.map(({ at }) => at.getTime());
-    expect(times).toEqual([...times].sort((a, b) => b - a));
+  it("no longer returns activity", async () => {
+    expect(await data.getDashboard()).not.toHaveProperty("activity");
   });
 
   it("charts the week from Mon to Sun", async () => {
@@ -54,29 +110,87 @@ describe("Home's dashboard", () => {
       { day: "Sun", jobs: 5 },
     ]);
   });
+});
 
-  it("lists only the 10 newest activities", async () => {
-    // Later than any seeded activity: 2026-12-04T00:00Z onwards, a minute apart.
-    const later = Array.from({ length: 6 }, (_, i) => ({
-      id: `01M8ZQ${i}0000000000000000000`,
-      at: new Date(Date.UTC(2026, 11, 4, 0, i)),
-      text: `Later ${i}`,
-    }));
-    await owner.insertInto("activity").values(later).execute();
+describe("Active workers, after Worker's Events", () => {
+  it("counts an added Active Worker", async () => {
+    await receive(db, workerEvent({ status: "Active", version: 1 }));
 
-    const { activity } = await data.getDashboard();
+    expect(await figure("Active workers")).toMatchObject({
+      value: "37",
+      detail: "of 49 Workers",
+    });
+  });
 
-    expect(activity.map(({ text }) => text)).toEqual([
-      "Later 5",
-      "Later 4",
-      "Later 3",
-      "Later 2",
-      "Later 1",
-      "Later 0",
-      "Alice Chen completed a boiler service in London",
-      "Cobalt Facilities started a trial",
-      "Ben Okafor was assigned a rewiring job in Manchester",
-      "Harbour Property Group added 12 seats",
-    ]);
+  it("counts a Worker no longer Active out of the figure, but not out of N", async () => {
+    await receive(db, workerEvent({ status: "On leave", version: 2 }));
+
+    expect(await figure("Active workers")).toMatchObject({
+      value: "36",
+      detail: "of 49 Workers",
+    });
+  });
+
+  it("leaves an Archived Worker out of both, even an Active one", async () => {
+    await receive(
+      db,
+      workerEvent({
+        id: "01KE5Q8600QHD3G5NVDNREMKPT",
+        status: "Active",
+        archived: true,
+        version: 2,
+      }),
+    );
+
+    expect(await figure("Active workers")).toMatchObject({
+      value: "35",
+      detail: "of 48 Workers",
+    });
+  });
+});
+
+describe("Open accounts, after Account's Events", () => {
+  it("counts an added Trial Account", async () => {
+    await receive(db, accountEvent({ status: "Trial", version: 1 }));
+
+    expect(await figure("Open accounts")).toMatchObject({
+      value: "8",
+      detail: "of 9 Accounts",
+    });
+  });
+
+  it("counts a Churned Account out of the figure, but not out of N", async () => {
+    await receive(db, accountEvent({ status: "Churned", version: 2 }));
+
+    expect(await figure("Open accounts")).toMatchObject({
+      value: "7",
+      detail: "of 9 Accounts",
+    });
+  });
+
+  it("leaves an Archived Account out of both", async () => {
+    await receive(
+      db,
+      accountEvent({
+        id: "01KHHVYC00NXFW6B26SM9D5VRJ",
+        status: "Trial",
+        archived: true,
+        version: 2,
+      }),
+    );
+    await receive(
+      db,
+      accountEvent({
+        id: "01KJ91GV009EH32Y3ZDAE4GTMA",
+        status: "Churned",
+        archived: true,
+        version: 2,
+      }),
+    );
+
+    expect(await figure("Open accounts")).toMatchObject({
+      value: "6",
+      detail: "of 7 Accounts",
+    });
   });
 });

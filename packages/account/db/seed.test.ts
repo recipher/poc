@@ -1,15 +1,16 @@
 import { runSeed, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
-import { describe, expect, it } from "vitest";
+import type { Selectable } from "kysely";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { seed } from "./seed.ts";
-import type { DB } from "./types.ts";
+import type { Accounts, DB } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
 
 const seededAt = new Date("2026-01-01T00:00:00Z");
 
-const acme = {
+const acme: Selectable<Accounts> = {
   id: "01KH2DJ200SHCYE5YWRWCEN6CD",
   name: "Acme Construction",
   owner: "Priya Shah",
@@ -18,14 +19,40 @@ const acme = {
   status: "Active",
   customerSince: "2020-02-11",
   seats: 120,
+  archived: false,
+  version: 1,
   createdAt: seededAt,
   createdBy: SYSTEM,
   updatedAt: seededAt,
   updatedBy: SYSTEM,
 };
 
+const bob = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
+
 const everyone = () =>
   owner.selectFrom("accounts").selectAll().orderBy("id").execute();
+
+const one = (id: string) =>
+  owner
+    .selectFrom("accounts")
+    .selectAll()
+    .where("id", "=", id)
+    .executeTakeFirstOrThrow();
+
+/** The Events in the outbox, oldest first. */
+const outbox = () =>
+  owner
+    .selectFrom("outbox")
+    .select(["source", "detailType", "detail"])
+    .orderBy("id")
+    .execute();
+
+/** Puts Acme back exactly as seeded, and empties the outbox. */
+afterEach(async () => {
+  await owner.deleteFrom("accounts").where("id", "=", acme.id).execute();
+  await owner.insertInto("accounts").values(acme).execute();
+  await owner.deleteFrom("outbox").execute();
+});
 
 describe("Account's seed", () => {
   it("holds today's Accounts, authored by System at 2026-01-01", async () => {
@@ -54,36 +81,139 @@ describe("Account's seed", () => {
     expect(new Set(accounts.map((account) => account.country)).size).toBe(8);
   });
 
-  it("changes nothing when run again", async () => {
+  it("is empty of Events when freshly seeded", async () => {
+    expect(await outbox()).toEqual([]);
+  });
+
+  it("leaves every row as it is, and announces nothing, when nothing changed", async () => {
     const before = await everyone();
 
     await runSeed(owner, seed);
 
     expect(await everyone()).toEqual(before);
+    expect(await outbox()).toEqual([]);
   });
 
-  it("puts a changed seeded row back to the seed's values", async () => {
+  it("puts a changed seeded row back as a change by System, and announces it", async () => {
     await owner
       .updateTable("accounts")
       .set({
         name: "Acme Demolition",
-        country: "FR",
-        plan: "Free",
         seats: 0,
-        updatedAt: new Date(),
-        updatedBy: { id: "auth0|1", name: "Bob", email: "bob@example.com" },
+        version: 3,
+        createdAt: new Date("2026-02-01T00:00:00Z"),
+        createdBy: bob,
+        updatedAt: new Date("2026-02-01T00:00:00Z"),
+        updatedBy: bob,
       })
+      .where("id", "=", acme.id)
+      .execute();
+
+    const startedAt = new Date();
+    await runSeed(owner, seed);
+
+    const reseeded = await one(acme.id);
+    expect(reseeded).toEqual({
+      ...acme,
+      version: 4,
+      updatedAt: expect.any(Date),
+    });
+    expect(reseeded.updatedAt.getTime()).toBeGreaterThanOrEqual(
+      startedAt.getTime() - 1000,
+    );
+    const events = await outbox();
+    expect(events).toEqual([
+      {
+        source: "poc.account",
+        detailType: "Account changed",
+        detail: {
+          id: expect.any(String),
+          by: SYSTEM,
+          account: {
+            id: acme.id,
+            name: "Acme Construction",
+            owner: "Priya Shah",
+            country: "GB",
+            plan: "Enterprise",
+            status: "Active",
+            customerSince: "2020-02-11",
+            seats: 120,
+            archived: false,
+            version: 4,
+            updatedAt: reseeded.updatedAt.toISOString(),
+            updatedBy: SYSTEM,
+          },
+        },
+      },
+    ]);
+  });
+
+  it("un-Archives an Archived seeded row, and announces it restored", async () => {
+    await owner
+      .updateTable("accounts")
+      .set({ archived: true, version: 2, updatedBy: bob })
       .where("id", "=", acme.id)
       .execute();
 
     await runSeed(owner, seed);
 
-    expect(
-      await owner
-        .selectFrom("accounts")
-        .selectAll()
-        .where("id", "=", acme.id)
-        .executeTakeFirst(),
-    ).toEqual(acme);
+    expect(await one(acme.id)).toEqual({
+      ...acme,
+      version: 3,
+      updatedAt: expect.any(Date),
+    });
+    expect(await outbox()).toEqual([
+      expect.objectContaining({
+        detailType: "Account restored",
+        detail: expect.objectContaining({
+          by: SYSTEM,
+          account: expect.objectContaining({ archived: false, version: 3 }),
+        }),
+      }),
+    ]);
+  });
+
+  it("announces an Archived row whose fields changed too as changed", async () => {
+    await owner
+      .updateTable("accounts")
+      .set({ archived: true, seats: 1 })
+      .where("id", "=", acme.id)
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(await one(acme.id)).toMatchObject({ archived: false, seats: 120 });
+    expect((await outbox()).map((event) => event.detailType)).toEqual([
+      "Account changed",
+    ]);
+  });
+
+  it("leaves a row whose only differences are its audit columns alone", async () => {
+    const touched = {
+      version: 5,
+      createdAt: new Date("2026-02-01T00:00:00Z"),
+      createdBy: bob,
+      updatedAt: new Date("2026-03-01T00:00:00Z"),
+      updatedBy: bob,
+    };
+    await owner
+      .updateTable("accounts")
+      .set(touched)
+      .where("id", "=", acme.id)
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(await one(acme.id)).toEqual({ ...acme, ...touched });
+    expect(await outbox()).toEqual([]);
+  });
+
+  it("puts back a missing seeded row at version 1, announcing nothing", async () => {
+    await owner.deleteFrom("accounts").where("id", "=", acme.id).execute();
+
+    await runSeed(owner, seed);
+
+    expect(await one(acme.id)).toEqual(acme);
+    expect(await outbox()).toEqual([]);
   });
 });

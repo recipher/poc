@@ -125,16 +125,80 @@ export function isSignOutRequired(data: unknown): data is SignOutRequired {
 
 /**
  * What the shell sends its framed app once it's listening, so it hears the
- * app's location even if the app first reported it before then.
+ * app's location even if the app first reported it before then. `navigate`
+ * flags that the Shell carries out a {@link NavigateMessage}: a Shell from
+ * before them sends no flag, so the App's links follow their `href` instead.
  */
 export interface ReportRequest {
   type: "poc:report-location";
+  navigate?: true;
 }
 
-export const reportRequest: ReportRequest = { type: "poc:report-location" };
+export const reportRequest: ReportRequest = {
+  type: "poc:report-location",
+  navigate: true,
+};
 
 export function isReportRequest(data: unknown): data is ReportRequest {
   return isTypedMessage(data) && data.type === reportRequest.type;
+}
+
+/** The `type` of a {@link NavigateMessage}. */
+export const navigateType = "poc:navigate";
+
+/**
+ * A Navigation request: what a framed App sends the Shell when the User
+ * follows its link to a Location in the App at `slug`, so the Shell shows it
+ * without reloading. The Shell builds the Shell URL itself, from a slug it
+ * knows and a path on its own origin, so the App can't send it elsewhere.
+ */
+export interface NavigateMessage {
+  type: typeof navigateType;
+  slug: string;
+  path: string;
+  search: string;
+  hash: string;
+}
+
+/** The {@link NavigateMessage} for `to` (`/accounts/7?tab=notes#top`) in the App at `slug`. */
+export function navigateMessage(slug: string, to: string): NavigateMessage {
+  const hashAt = to.indexOf("#");
+  const hash = hashAt === -1 ? "" : to.slice(hashAt);
+  const rest = hashAt === -1 ? to : to.slice(0, hashAt);
+  const searchAt = rest.indexOf("?");
+  const search = searchAt === -1 ? "" : rest.slice(searchAt);
+  const path = searchAt === -1 ? rest : rest.slice(0, searchAt);
+  return { type: navigateType, slug, path, search, hash };
+}
+
+/**
+ * The parts of a well-formed {@link NavigateMessage}, as patterns: its path
+ * starts with a single `/` (not `//` or `/\`, which a browser reads as
+ * another host), its search with `?` and its hash with `#`, each if present.
+ * Strings, so the Bridge's self-contained script can take them too.
+ */
+export const navigatePatterns = {
+  path: "^/(?![/\\\\])",
+  search: "^(\\?|$)",
+  hash: "^(#|$)",
+} as const;
+
+/**
+ * A well-formed {@link NavigateMessage}, by {@link navigatePatterns}. Whether
+ * the slug is an App's is for the Shell, and the Bridge, to check.
+ */
+export function isNavigateMessage(data: unknown): data is NavigateMessage {
+  return (
+    isTypedMessage(data) &&
+    data.type === navigateType &&
+    typeof data.slug === "string" &&
+    typeof data.path === "string" &&
+    new RegExp(navigatePatterns.path).test(data.path) &&
+    typeof data.search === "string" &&
+    new RegExp(navigatePatterns.search).test(data.search) &&
+    typeof data.hash === "string" &&
+    new RegExp(navigatePatterns.hash).test(data.hash)
+  );
 }
 
 /** The two themes a page can show: `@poc/ui`'s light tokens or its dark ones. */

@@ -1,0 +1,339 @@
+import { memoryPublisher } from "@poc/events/server";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { testDb } from "@poc/db/testing";
+import { createRoutesStub, RouterContextProvider } from "react-router";
+import { describe, expect, it } from "vitest";
+
+import { workers } from "../../db/seed.ts";
+import type { DB } from "../../db/types.ts";
+import { createWorkerData, workerDataContext } from "../data/workers.server";
+import Worker, { loader as workerLoader } from "./worker";
+import WorkerEdit, {
+  action as editAction,
+  loader as editLoader,
+} from "./worker-edit";
+import WorkerNew, {
+  action as newAction,
+  loader as newLoader,
+} from "./worker-new";
+import Workers, { loader as workersLoader } from "./workers";
+import WorkersIndex from "./workers-index";
+
+// Writes get their own database, so they don't disturb the other tests'.
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+
+const byName = (name: string) => workers.find((w) => w.name === name)!;
+const sanne = byName("Sanne Visser");
+const luka = byName("Luka Kovačević");
+const lotte = byName("Lotte Peeters");
+
+const user = {
+  id: "auth0|alice",
+  name: "Alice",
+  email: "alice@example.com",
+  roles: [],
+};
+
+/** A request's context, as the root middleware leaves it. */
+function requestContext() {
+  const context = new RouterContextProvider();
+  context.set(workerDataContext, createWorkerData(db, user, memoryPublisher()));
+  return context;
+}
+
+function renderAt(url: string) {
+  const Stub = createRoutesStub(
+    [
+      {
+        Component: Workers,
+        loader: workersLoader,
+        children: [
+          { index: true, Component: WorkersIndex },
+          {
+            path: "/workers/new",
+            Component: WorkerNew,
+            loader: newLoader,
+            action: newAction,
+          },
+          { path: "/workers/:id", Component: Worker, loader: workerLoader },
+          {
+            path: "/workers/:id/edit",
+            Component: WorkerEdit,
+            loader: editLoader,
+            action: editAction,
+          },
+        ],
+      },
+    ] as Parameters<typeof createRoutesStub>[0],
+    requestContext(),
+  );
+  render(<Stub initialEntries={[url]} />);
+}
+
+const pane = () => screen.getByRole("region", { name: "Selected worker" });
+const field = (label: string) => within(pane()).getByLabelText(label);
+
+function type(label: string, value: string) {
+  fireEvent.change(field(label), { target: { value } });
+}
+
+/** Picks `option` from the Select labelled `label`. */
+async function choose(label: string, option: string) {
+  fireEvent.keyDown(within(pane()).getByRole("combobox", { name: label }), {
+    key: "Enter",
+  });
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+}
+
+const save = () =>
+  fireEvent.click(within(pane()).getByRole("button", { name: "Save" }));
+
+/**
+ * Saves as a browser that doesn't check the form's attributes would, so the
+ * server's validation is what answers.
+ */
+function saveUnchecked() {
+  pane().querySelector("form")!.noValidate = true;
+  save();
+}
+
+describe("adding a Worker", () => {
+  it("opens a blank form beside the list from the list's Add, keeping the search", async () => {
+    renderAt("/?q=e");
+
+    const add = await screen.findByRole("link", { name: "Add" });
+    expect(add).toHaveAttribute("href", "/workers/new?q=e");
+    fireEvent.click(add);
+
+    expect(
+      await screen.findByRole("heading", { name: "New worker" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Workers" })).toBeVisible();
+    for (const label of ["Name", "Role", "Location", "Email", "Start date"]) {
+      expect(field(label)).toHaveValue("");
+      expect(field(label)).toBeRequired();
+    }
+    for (const label of ["Status", "Country"]) {
+      expect(
+        within(pane()).getByRole("combobox", { name: label }),
+      ).toHaveTextContent(/^Choose a/);
+    }
+    expect(
+      within(pane()).getByRole("link", { name: "Cancel" }),
+    ).toHaveAttribute("href", "/?q=e");
+  });
+
+  it("saves a valid Worker, showing it and listing it, keeping the search", async () => {
+    renderAt("/workers/new?q=mia");
+    await screen.findByRole("heading", { name: "New worker" });
+
+    type("Name", "Mia Novak");
+    type("Role", "Painter");
+    type("Location", "York");
+    await choose("Status", "On leave");
+    await choose("Country", "United Kingdom");
+    type("Email", "mia.novak@example.com");
+    type("Start date", "2026-02-02");
+    save();
+
+    expect(
+      await screen.findByRole("heading", { name: "Mia Novak" }),
+    ).toBeInTheDocument();
+    expect(within(pane()).getByText("Painter")).toBeInTheDocument();
+    expect(within(pane()).getByText("2 Feb 2026")).toBeInTheDocument();
+    const listed = within(screen.getByRole("list")).getByRole("link", {
+      name: /Mia Novak/,
+    });
+    expect(listed).toHaveAttribute("aria-current", "page");
+    expect(listed.getAttribute("href")).toMatch(
+      /^\/workers\/[0-9A-Z]{26}\?q=mia$/,
+    );
+  });
+
+  it("shows each invalid field's error, keeping what was typed", async () => {
+    renderAt("/workers/new");
+    await screen.findByRole("heading", { name: "New worker" });
+
+    type("Role", "Painter");
+    type("Email", "mia@");
+    saveUnchecked();
+
+    expect(await within(pane()).findByText("Enter a name")).toBeInTheDocument();
+    expect(field("Name")).toHaveAccessibleDescription("Enter a name");
+    expect(field("Name")).toHaveAttribute("aria-invalid", "true");
+    expect(field("Location")).toHaveAccessibleDescription("Enter a location");
+    for (const [label, error] of [
+      ["Status", "Choose a status"],
+      ["Country", "Choose a country"],
+    ]) {
+      expect(
+        within(pane()).getByRole("combobox", { name: label }),
+      ).toHaveAccessibleDescription(error);
+    }
+    expect(field("Email")).toHaveAccessibleDescription("Enter a valid email");
+    expect(field("Start date")).toHaveAccessibleDescription(
+      "Enter a real date",
+    );
+    expect(within(pane()).queryByText("Enter a role")).toBeNull();
+    expect(field("Role")).toHaveValue("Painter");
+    expect(field("Email")).toHaveValue("mia@");
+  });
+});
+
+describe("editing a Worker", () => {
+  it("opens a filled form from the detail page's Edit, keeping the search", async () => {
+    renderAt(`/workers/${luka.id}?q=lu`);
+
+    const edit = await screen.findByRole("link", { name: "Edit" });
+    expect(edit).toHaveAttribute("href", `/workers/${luka.id}/edit?q=lu`);
+    fireEvent.click(edit);
+
+    expect(
+      await screen.findByRole("heading", { name: "Edit Luka Kovačević" }),
+    ).toBeInTheDocument();
+    expect(field("Name")).toHaveValue("Luka Kovačević");
+    expect(field("Role")).toHaveValue("Electrician");
+    expect(field("Location")).toHaveValue("Split");
+    expect(field("Email")).toHaveValue("luka.kovacevic@example.com");
+    expect(field("Start date")).toHaveValue("2022-07-04");
+    for (const [label, value] of [
+      ["Status", "Active"],
+      ["Country", "Croatia"],
+    ]) {
+      expect(
+        within(pane()).getByRole("combobox", { name: label }),
+      ).toHaveTextContent(value);
+    }
+    expect(
+      within(pane()).getByRole("link", { name: "Cancel" }),
+    ).toHaveAttribute("href", `/workers/${luka.id}?q=lu`);
+  });
+
+  it("saves the change, showing it, by the User, keeping the search", async () => {
+    renderAt(`/workers/${sanne.id}/edit?q=sanne`);
+    await screen.findByRole("heading", { name: "Edit Sanne Visser" });
+
+    type("Role", "Site manager");
+    await choose("Status", "Inactive");
+    save();
+
+    expect(
+      await screen.findByRole("heading", { name: "Sanne Visser" }),
+    ).toBeInTheDocument();
+    expect(within(pane()).getByText("Site manager")).toBeInTheDocument();
+    expect(within(pane()).getByText("Inactive")).toBeInTheDocument();
+    expect(
+      within(pane()).getByRole("link", { name: "All workers" }),
+    ).toHaveAttribute("href", "/?q=sanne");
+    expect(
+      await owner
+        .selectFrom("workers")
+        .select("updatedBy")
+        .where("id", "=", sanne.id)
+        .executeTakeFirst(),
+    ).toEqual({
+      updatedBy: { id: user.id, name: user.name, email: user.email },
+    });
+  });
+
+  it("shows a field error for an email another Worker has, keeping the input", async () => {
+    renderAt(`/workers/${lotte.id}/edit`);
+    await screen.findByRole("heading", { name: "Edit Lotte Peeters" });
+
+    type("Location", "Ghent");
+    type("Email", "LUKA.Kovacevic@example.com");
+    save();
+
+    expect(
+      await within(pane()).findByText("Another worker has this email"),
+    ).toBeInTheDocument();
+    expect(field("Email")).toHaveAccessibleDescription(
+      "Another worker has this email",
+    );
+    expect(field("Email")).toHaveValue("LUKA.Kovacevic@example.com");
+    expect(field("Location")).toHaveValue("Ghent");
+  });
+});
+
+const post = (fields: Record<string, string>, url: string) =>
+  new Request(url, { method: "POST", body: new URLSearchParams(fields) });
+
+const valid = {
+  name: "Mia Novak",
+  role: "Painter",
+  location: "York",
+  status: "Active",
+  country: "GB",
+  email: "mia.novak@example.org",
+  startDate: "2026-02-02",
+};
+
+describe("the new and edit actions", () => {
+  const add = (fields: Record<string, string>) =>
+    newAction({
+      request: post(fields, "http://worker.test/workers/new?q=x"),
+      params: {},
+      context: requestContext(),
+    } as unknown as Parameters<typeof newAction>[0]);
+  const edit = (id: string, fields: Record<string, string>) =>
+    editAction({
+      request: post(fields, `http://worker.test/workers/${id}/edit`),
+      params: { id },
+      context: requestContext(),
+    } as unknown as Parameters<typeof editAction>[0]);
+
+  it("refuses a status or country not in its list, or a bad date, keeping the input", async () => {
+    const fields = {
+      ...valid,
+      status: "Retired",
+      country: "XX",
+      startDate: "2026-02-30",
+    };
+
+    expect(await add(fields)).toMatchObject({
+      init: { status: 400 },
+      data: {
+        errors: {
+          status: "Choose a status",
+          country: "Choose a country",
+          startDate: "Enter a real date",
+        },
+        values: fields,
+      },
+    });
+  });
+
+  it("refuses an email another Worker has, in any case, keeping the input", async () => {
+    const fields = { ...valid, email: "SANNE.VISSER@example.com" };
+
+    expect(await add(fields)).toMatchObject({
+      init: { status: 400 },
+      data: {
+        errors: { email: "Another worker has this email" },
+        values: fields,
+      },
+    });
+  });
+
+  it("redirects to the new Worker, keeping the search", async () => {
+    const response = (await add(valid)) as Response;
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toMatch(
+      /^\/workers\/[0-9A-Z]{26}\?q=x$/,
+    );
+  });
+
+  it("responds 404 for an unknown Worker", async () => {
+    await expect(edit("01KH00000000000000000000AA", valid)).rejects.toEqual(
+      expect.objectContaining({ init: { status: 404 } }),
+    );
+    await expect(
+      editLoader({
+        params: { id: "nope" },
+        context: requestContext(),
+      } as unknown as Parameters<typeof editLoader>[0]),
+    ).rejects.toEqual(expect.objectContaining({ init: { status: 404 } }));
+  });
+});

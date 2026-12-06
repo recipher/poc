@@ -1,16 +1,18 @@
 // @vitest-environment node
+import { accounts } from "@poc/account/seed";
 import { runSeed, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
-import { describe, expect, it } from "vitest";
+import type { Selectable } from "kysely";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { seed } from "./seed.ts";
-import type { DB } from "./types.ts";
+import type { DB, Workers } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
 
 const seededAt = new Date("2026-01-01T00:00:00Z");
 
-const sanne = {
+const sanne: Selectable<Workers> = {
   id: "01KE5Q8600QHD3G5NVDNREMKPT",
   name: "Sanne Visser",
   role: "Site supervisor",
@@ -19,6 +21,10 @@ const sanne = {
   country: "NL",
   email: "sanne.visser@example.com",
   startDate: "2021-03-15",
+  // Acme Construction.
+  accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+  archived: false,
+  version: 1,
   createdAt: seededAt,
   createdBy: SYSTEM,
   updatedAt: seededAt,
@@ -44,6 +50,30 @@ const count = (keys: string[]) =>
     (counts, key) => counts.set(key, (counts.get(key) ?? 0) + 1),
     new Map<string, number>(),
   );
+
+const bob = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
+
+const one = (id: string) =>
+  owner
+    .selectFrom("workers")
+    .selectAll()
+    .where("id", "=", id)
+    .executeTakeFirstOrThrow();
+
+/** The Events in the outbox, oldest first. */
+const outbox = () =>
+  owner
+    .selectFrom("outbox")
+    .select(["source", "detailType", "detail"])
+    .orderBy("id")
+    .execute();
+
+/** Puts Sanne back exactly as seeded, and empties the outbox. */
+afterEach(async () => {
+  await owner.deleteFrom("workers").where("id", "=", sanne.id).execute();
+  await owner.insertInto("workers").values(sanne).execute();
+  await owner.deleteFrom("outbox").execute();
+});
 
 const everyone = () =>
   owner.selectFrom("workers").selectAll().orderBy("id").execute();
@@ -115,35 +145,210 @@ describe("Worker's seed", () => {
     );
   });
 
-  it("changes nothing when run again", async () => {
+  it("assigns 40 Workers to Account's seeded Accounts, 5 to each", async () => {
+    const workers = await everyone();
+    const assigned = workers.flatMap((worker) =>
+      worker.accountId ? [worker.accountId] : [],
+    );
+
+    expect(assigned).toHaveLength(40);
+    expect([...count(assigned)].sort()).toEqual(
+      accounts.map(({ id }) => [id, 5]).sort(),
+    );
+  });
+
+  it("is empty of Events when freshly seeded", async () => {
+    expect(await outbox()).toEqual([]);
+  });
+
+  it("leaves every row as it is, and announces nothing, when nothing changed", async () => {
     const before = await everyone();
 
     await runSeed(owner, seed);
 
     expect(await everyone()).toEqual(before);
+    expect(await outbox()).toEqual([]);
   });
 
-  it("puts a changed seeded row back to the seed's values", async () => {
+  it("puts a changed seeded row back as a change by System, and announces it", async () => {
     await owner
       .updateTable("workers")
       .set({
         name: "Sanne Smith",
-        status: "Inactive",
-        country: "GB",
-        updatedAt: new Date(),
-        updatedBy: { id: "auth0|1", name: "Bob", email: "bob@example.com" },
+        accountId: null,
+        version: 3,
+        createdAt: new Date("2026-02-01T00:00:00Z"),
+        createdBy: bob,
+        updatedAt: new Date("2026-02-01T00:00:00Z"),
+        updatedBy: bob,
       })
       .where("id", "=", sanne.id)
       .execute();
 
     await runSeed(owner, seed);
 
+    const reseeded = await one(sanne.id);
+    expect(reseeded).toEqual({
+      ...sanne,
+      version: 4,
+      updatedAt: expect.any(Date),
+    });
+    expect(reseeded.updatedAt.getTime()).toBeGreaterThan(seededAt.getTime());
+    expect(await outbox()).toEqual([
+      {
+        source: "poc.worker",
+        detailType: "Worker changed",
+        detail: {
+          id: expect.any(String),
+          by: SYSTEM,
+          worker: {
+            id: sanne.id,
+            name: "Sanne Visser",
+            role: "Site supervisor",
+            status: "Active",
+            location: "Utrecht",
+            country: "NL",
+            email: "sanne.visser@example.com",
+            startDate: "2021-03-15",
+            accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+            archived: false,
+            version: 4,
+            updatedAt: reseeded.updatedAt.toISOString(),
+            updatedBy: SYSTEM,
+          },
+        },
+      },
+    ]);
+  });
+
+  it("un-Archives an Archived seeded row, and announces it restored", async () => {
+    await owner
+      .updateTable("workers")
+      .set({ archived: true, version: 2, updatedBy: bob })
+      .where("id", "=", sanne.id)
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(await one(sanne.id)).toEqual({
+      ...sanne,
+      version: 3,
+      updatedAt: expect.any(Date),
+    });
+    expect(await outbox()).toEqual([
+      expect.objectContaining({
+        detailType: "Worker restored",
+        detail: expect.objectContaining({
+          by: SYSTEM,
+          worker: expect.objectContaining({ archived: false, version: 3 }),
+        }),
+      }),
+    ]);
+  });
+
+  it("leaves a row whose only differences are its audit columns alone", async () => {
+    const touched = {
+      version: 5,
+      createdAt: new Date("2026-02-01T00:00:00Z"),
+      createdBy: bob,
+      updatedAt: new Date("2026-03-01T00:00:00Z"),
+      updatedBy: bob,
+    };
+    await owner
+      .updateTable("workers")
+      .set(touched)
+      .where("id", "=", sanne.id)
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(await one(sanne.id)).toEqual({ ...sanne, ...touched });
+    expect(await outbox()).toEqual([]);
+  });
+
+  it("puts back a missing seeded row at version 1, announcing nothing", async () => {
+    await owner.deleteFrom("workers").where("id", "=", sanne.id).execute();
+
+    await runSeed(owner, seed);
+
+    expect(await one(sanne.id)).toEqual(sanne);
+    expect(await outbox()).toEqual([]);
+  });
+});
+
+describe("Worker's seeded Copy of Accounts", () => {
+  const copies = () =>
+    owner.selectFrom("accountCopies").selectAll().orderBy("id").execute();
+
+  it("holds every Account Account seeds, at version 1", async () => {
+    const held = await copies();
+
+    expect(held).toHaveLength(8);
+    expect(held[0]).toEqual({
+      id: "01KH2DJ200SHCYE5YWRWCEN6CD",
+      name: "Acme Construction",
+      country: "GB",
+      archived: false,
+      version: 1,
+    });
+    expect(held).toEqual(
+      accounts
+        .map(({ id, name, country }) => ({
+          id,
+          name,
+          country,
+          archived: false,
+          version: 1,
+        }))
+        .sort((a, b) => a.id.localeCompare(b.id)),
+    );
+  });
+
+  it("never rolls back an Account that Events have moved on", async () => {
+    const moved = {
+      id: "01KH2DJ200SHCYE5YWRWCEN6CD",
+      name: "Acme Demolition",
+      country: "FR",
+      archived: true,
+      version: 4,
+    };
+    await owner
+      .updateTable("accountCopies")
+      .set(moved)
+      .where("id", "=", moved.id)
+      .execute();
+
+    await runSeed(owner, seed);
+
     expect(
       await owner
-        .selectFrom("workers")
+        .selectFrom("accountCopies")
         .selectAll()
-        .where("id", "=", sanne.id)
+        .where("id", "=", moved.id)
         .executeTakeFirst(),
-    ).toEqual(sanne);
+    ).toEqual(moved);
+  });
+
+  it("puts back a seeded Account missing from the Copy", async () => {
+    await owner
+      .deleteFrom("accountCopies")
+      .where("id", "=", "01KJRFX500SHZX7MWT5JRFK92V")
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(
+      await owner
+        .selectFrom("accountCopies")
+        .selectAll()
+        .where("id", "=", "01KJRFX500SHZX7MWT5JRFK92V")
+        .executeTakeFirst(),
+    ).toEqual({
+      id: "01KJRFX500SHZX7MWT5JRFK92V",
+      name: "Harbour Property Group",
+      country: "BR",
+      archived: false,
+      version: 1,
+    });
   });
 });

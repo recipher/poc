@@ -69,7 +69,24 @@ function useReport(
     // Reports when what the caller says has changed, and only then.
   }, changed);
 
-  useShellMessage(shellOrigin, isReportRequest, () => report());
+  useShellMessage(shellOrigin, isReportRequest, (request) => {
+    navigates = request.navigate === true;
+    report();
+  });
+}
+
+/**
+ * Whether the Shell last said it carries out Navigation requests, on its
+ * report request. Kept for the whole page, since the Shell says so once per
+ * frame, and a link can mount long after: the root's Location report, which
+ * is always mounted, hears it. A Shell from before Navigation requests never
+ * says so.
+ */
+let navigates = false;
+
+/** Whether the Shell carries out Navigation requests: see {@link navigates}. */
+export function shellNavigates(): boolean {
+  return navigates;
 }
 
 /**

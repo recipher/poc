@@ -1,5 +1,7 @@
 import {
   locationType,
+  navigatePatterns,
+  navigateType,
   signInRequiredType,
   signInUrlPrefix,
   signOutRequiredType,
@@ -16,6 +18,12 @@ export interface BridgeOptions {
    * window to finish an abandoned sign-out (ADR 0005).
    */
   signOutUrl?: string;
+  /**
+   * Every App's slug in the Shell, this one's included: the Apps a link may
+   * leave the Bridge for. Each App passes `@poc/chrome`'s `apps`' slugs,
+   * which keeps `@poc/frame` from depending on `@poc/chrome`.
+   */
+  appSlugs: readonly string[];
 }
 
 interface BridgeArgs extends BridgeOptions {
@@ -24,6 +32,8 @@ interface BridgeArgs extends BridgeOptions {
   signInRequiredType: string;
   signInUrlPrefix: string;
   signOutRequiredType: string;
+  navigateType: string;
+  navigatePatterns: typeof navigatePatterns;
 }
 
 // Coverage can't see `bridge` run: its tests run it as the browser does,
@@ -114,6 +124,35 @@ function bridge(args: BridgeArgs) {
       }
     }
 
+    // The app followed a link to another App, passed up by the bridged
+    // shell: leave for the target's Shell URL, so the Bridge doesn't keep
+    // showing this App. Only to an App the Shell has, at a well-formed path
+    // on the Shell's origin, as the Shell checks too.
+    if (message.type === args.navigateType) {
+      const patterns = args.navigatePatterns;
+      if (
+        typeof message.slug !== "string" ||
+        !args.appSlugs.includes(message.slug) ||
+        typeof message.path !== "string" ||
+        !new RegExp(patterns.path).test(message.path) ||
+        typeof message.search !== "string" ||
+        !new RegExp(patterns.search).test(message.search) ||
+        typeof message.hash !== "string" ||
+        !new RegExp(patterns.hash).test(message.hash)
+      ) {
+        return;
+      }
+      const path = message.path === "/" ? "" : message.path;
+      const target = new URL(
+        "/" + message.slug + path + message.search + message.hash,
+        args.shellOrigin,
+      );
+      if (target.origin === args.shellOrigin) {
+        window.location.assign(target.href);
+      }
+      return;
+    }
+
     // An app's callback found its Session signed out, passed up by the
     // bridged shell, or the bridged shell's own callback did: finish the
     // sign-out at Auth0 (ADR 0005).
@@ -134,6 +173,9 @@ function bridgeCall(options: BridgeOptions) {
     signInRequiredType,
     signInUrlPrefix,
     signOutRequiredType,
+    navigateType,
+    navigatePatterns,
+    appSlugs: options.appSlugs,
   };
   // Escapes `<` so nothing in the arguments can close the script element.
   const json = JSON.stringify(args).replace(/</g, "\\u003c");

@@ -33,18 +33,68 @@ describe("worker_app", () => {
     expect(sanne).toEqual({ name: "Sanne Visser" });
   });
 
-  it("can't insert, update or delete workers, or create tables", async () => {
-    await expect(
-      app.insertInto("workers").values(newWorker).execute(),
-    ).rejects.toThrow(/permission denied/);
-    await expect(
-      app.updateTable("workers").set({ name: "Nobody" }).execute(),
-    ).rejects.toThrow(/permission denied/);
+  it("can insert and update workers, but not delete them or create tables", async () => {
+    await app.insertInto("workers").values(newWorker).execute();
+    await app
+      .updateTable("workers")
+      .set({ name: "Mia Novak-Hart" })
+      .where("id", "=", newWorker.id)
+      .execute();
+    expect(
+      await app
+        .selectFrom("workers")
+        .select("name")
+        .where("id", "=", newWorker.id)
+        .executeTakeFirst(),
+    ).toEqual({ name: "Mia Novak-Hart" });
+
     await expect(app.deleteFrom("workers").execute()).rejects.toThrow(
       /permission denied/,
     );
     await expect(
       app.schema.createTable("others").addColumn("id", "text").execute(),
     ).rejects.toThrow(/permission denied/);
+  });
+
+  it("can insert and update the Copy of Accounts, but not delete from it", async () => {
+    const id = "01KH00000000000000000000CA";
+    await app
+      .insertInto("accountCopies")
+      .values({ id, name: "Acme", country: "GB", archived: false, version: 1 })
+      .execute();
+    await app
+      .updateTable("accountCopies")
+      .set({ name: "Acme Construction", version: 2 })
+      .where("id", "=", id)
+      .execute();
+    expect(
+      await app
+        .selectFrom("accountCopies")
+        .select(["name", "version"])
+        .where("id", "=", id)
+        .executeTakeFirst(),
+    ).toEqual({ name: "Acme Construction", version: 2 });
+
+    await expect(app.deleteFrom("accountCopies").execute()).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+
+  it("can add to the outbox and delete from it, once published", async () => {
+    await grantAppRole(owner, "worker", "worker_app");
+    const id = "01KH00000000000000000000EW";
+
+    await app
+      .insertInto("outbox")
+      .values({
+        id,
+        source: "poc.worker",
+        detailType: "Worker added",
+        detail: JSON.stringify({ id }),
+      })
+      .execute();
+    await app.deleteFrom("outbox").where("id", "=", id).execute();
+
+    expect(await app.selectFrom("outbox").select("id").execute()).toEqual([]);
   });
 });

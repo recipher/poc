@@ -46,4 +46,23 @@ describe("migrate", () => {
       await migrate(owner, { ...options, migrations: fixture.migrations }),
     ).toEqual({ migration: "2026120500_create_things" });
   });
+
+  it("lets <app>_app delete from an outbox a migration creates", async () => {
+    await migrate(owner, {
+      ...options,
+      migrations: {
+        ...fixture.migrations,
+        "2026120501_create_outbox": {
+          async up(db: Kysely<unknown>) {
+            await sql`create table outbox (id text primary key)`.execute(db);
+          },
+        },
+      },
+    });
+
+    const { rows } = await sql<{ allowed: boolean }>`
+      select has_table_privilege('fixture_app', 'outbox', 'delete') as allowed
+    `.execute(owner);
+    expect(rows).toEqual([{ allowed: true }]);
+  });
 });

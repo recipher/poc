@@ -1,0 +1,271 @@
+// @vitest-environment node
+import { testDb } from "@poc/db/testing";
+import type {
+  AccountDetailType,
+  AccountEvent,
+  AccountRecord,
+  WorkerDetailType,
+  WorkerEvent,
+  WorkerRecord,
+} from "@poc/events";
+import { describe, expect, it } from "vitest";
+
+import type { DB } from "../../db/types.ts";
+import { receive } from "./receive.server.ts";
+
+const db = await testDb<DB>();
+
+const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
+
+const mia: WorkerRecord = {
+  id: "01KH00000000000000000000W1",
+  name: "Mia Novak",
+  role: "Painter",
+  location: "York",
+  status: "Active",
+  email: "mia.novak@example.com",
+  country: "GB",
+  startDate: "2026-02-02",
+  accountId: null,
+  archived: false,
+  version: 1,
+  updatedAt: "2026-12-05T10:00:00.000Z",
+  updatedBy: by,
+};
+
+const acme: AccountRecord = {
+  id: "01KH00000000000000000000A1",
+  name: "Acme Construction",
+  owner: "Priya Shah",
+  country: "GB",
+  plan: "Team",
+  status: "Trial",
+  customerSince: "2021-03-14",
+  seats: 3,
+  archived: false,
+  version: 1,
+  updatedAt: "2026-12-05T10:00:00.000Z",
+  updatedBy: by,
+};
+
+let events = 0;
+const nextId = () => {
+  events += 1;
+  return `01KH0000000000000000000E${String(events).padStart(2, "0")}`;
+};
+
+function workerEvent(
+  detailType: WorkerDetailType,
+  worker: Partial<WorkerRecord> = {},
+): WorkerEvent {
+  return {
+    source: "poc.worker",
+    detailType,
+    detail: { id: nextId(), by, worker: { ...mia, ...worker } },
+  };
+}
+
+function accountEvent(
+  detailType: AccountDetailType,
+  account: Partial<AccountRecord> = {},
+): AccountEvent {
+  return {
+    source: "poc.account",
+    detailType,
+    detail: { id: nextId(), by, account: { ...acme, ...account } },
+  };
+}
+
+const workerCopy = (id: string) =>
+  db
+    .selectFrom("workerCopies")
+    .selectAll()
+    .where("id", "=", id)
+    .executeTakeFirst();
+
+const accountCopy = (id: string) =>
+  db
+    .selectFrom("accountCopies")
+    .selectAll()
+    .where("id", "=", id)
+    .executeTakeFirst();
+
+describe("receiving Worker's Events into Home's Copy of Workers", () => {
+  it("adds a Worker it hasn't seen", async () => {
+    await receive(db, workerEvent("Worker added"));
+
+    expect(await workerCopy(mia.id)).toEqual({
+      id: mia.id,
+      status: "Active",
+      archived: false,
+      version: 1,
+    });
+  });
+
+  it("applies a higher version", async () => {
+    const id = "01KH00000000000000000000W2";
+    await receive(db, workerEvent("Worker added", { id }));
+
+    await receive(
+      db,
+      workerEvent("Worker changed", { id, status: "On leave", version: 2 }),
+    );
+
+    expect(await workerCopy(id)).toEqual({
+      id,
+      status: "On leave",
+      archived: false,
+      version: 2,
+    });
+  });
+
+  it("changes nothing for a duplicate of the version it holds", async () => {
+    const id = "01KH00000000000000000000W3";
+    await receive(db, workerEvent("Worker changed", { id, version: 3 }));
+
+    await receive(
+      db,
+      workerEvent("Worker changed", { id, status: "Inactive", version: 3 }),
+    );
+
+    expect(await workerCopy(id)).toMatchObject({
+      status: "Active",
+      version: 3,
+    });
+  });
+
+  it("changes nothing for an older version arriving late, and adds a Worker whose change arrives first", async () => {
+    const id = "01KH00000000000000000000W4";
+    await receive(
+      db,
+      workerEvent("Worker changed", { id, status: "On leave", version: 2 }),
+    );
+    expect(await workerCopy(id)).toEqual({
+      id,
+      status: "On leave",
+      archived: false,
+      version: 2,
+    });
+
+    await receive(db, workerEvent("Worker added", { id, version: 1 }));
+
+    expect(await workerCopy(id)).toMatchObject({
+      status: "On leave",
+      version: 2,
+    });
+  });
+
+  it("keeps an Archived Worker, marked Archived, and restores it", async () => {
+    const id = "01KH00000000000000000000W5";
+    await receive(db, workerEvent("Worker added", { id }));
+
+    await receive(
+      db,
+      workerEvent("Worker archived", { id, archived: true, version: 2 }),
+    );
+    expect(await workerCopy(id)).toMatchObject({ archived: true, version: 2 });
+
+    await receive(
+      db,
+      workerEvent("Worker restored", { id, archived: false, version: 3 }),
+    );
+    expect(await workerCopy(id)).toMatchObject({ archived: false, version: 3 });
+  });
+});
+
+describe("receiving Account's Events into Home's Copy of Accounts", () => {
+  it("adds an Account it hasn't seen", async () => {
+    await receive(db, accountEvent("Account added"));
+
+    expect(await accountCopy(acme.id)).toEqual({
+      id: acme.id,
+      status: "Trial",
+      archived: false,
+      version: 1,
+    });
+  });
+
+  it("applies a higher version", async () => {
+    const id = "01KH00000000000000000000A2";
+    await receive(db, accountEvent("Account added", { id }));
+
+    await receive(
+      db,
+      accountEvent("Account changed", { id, status: "Active", version: 2 }),
+    );
+
+    expect(await accountCopy(id)).toEqual({
+      id,
+      status: "Active",
+      archived: false,
+      version: 2,
+    });
+  });
+
+  it("changes nothing for a duplicate of the version it holds", async () => {
+    const id = "01KH00000000000000000000A3";
+    await receive(db, accountEvent("Account changed", { id, version: 3 }));
+
+    await receive(
+      db,
+      accountEvent("Account changed", { id, status: "Churned", version: 3 }),
+    );
+
+    expect(await accountCopy(id)).toMatchObject({
+      status: "Trial",
+      version: 3,
+    });
+  });
+
+  it("changes nothing for an older version arriving late, and adds an Account whose change arrives first", async () => {
+    const id = "01KH00000000000000000000A4";
+    await receive(
+      db,
+      accountEvent("Account changed", { id, status: "Churned", version: 2 }),
+    );
+    expect(await accountCopy(id)).toEqual({
+      id,
+      status: "Churned",
+      archived: false,
+      version: 2,
+    });
+
+    await receive(db, accountEvent("Account added", { id, version: 1 }));
+
+    expect(await accountCopy(id)).toMatchObject({
+      status: "Churned",
+      version: 2,
+    });
+  });
+
+  it("keeps an Archived Account, marked Archived, and restores it", async () => {
+    const id = "01KH00000000000000000000A5";
+    await receive(db, accountEvent("Account added", { id }));
+
+    await receive(
+      db,
+      accountEvent("Account archived", { id, archived: true, version: 2 }),
+    );
+    expect(await accountCopy(id)).toMatchObject({ archived: true, version: 2 });
+
+    await receive(
+      db,
+      accountEvent("Account restored", { id, archived: false, version: 3 }),
+    );
+    expect(await accountCopy(id)).toMatchObject({
+      archived: false,
+      version: 3,
+    });
+  });
+});
+
+describe("receiving one kind of Event", () => {
+  it("leaves the other kind's Copy alone, even for the same id", async () => {
+    const id = "01KH00000000000000000000X1";
+
+    await receive(db, workerEvent("Worker added", { id }));
+
+    expect(await workerCopy(id)).toBeDefined();
+    expect(await accountCopy(id)).toBeUndefined();
+  });
+});

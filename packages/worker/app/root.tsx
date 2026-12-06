@@ -10,6 +10,7 @@ import {
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
 import { getUser, withUser } from "@poc/auth/react-router.server";
+import { apps } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
   isolationData,
@@ -33,12 +34,17 @@ import "@poc/ui/globals.css";
 import { createWorkerData, workerDataContext } from "./data/workers.server";
 import { auth } from "./lib/auth.server";
 import { workerDb } from "./lib/db.server";
+import { workerPublisher } from "./lib/publisher.server";
 
 /** This app's slug in the shell, and its own entry in the navigation. */
 const slug = "worker";
 
 /** How this app is framed: at `/worker/*` in the shell. */
-const frame = { slug, signOutUrl: auth.signOutUrl };
+const frame = {
+  slug,
+  signOutUrl: auth.signOutUrl,
+  appSlugs: apps.map((app) => app.slug),
+};
 
 export const middleware: Route.MiddlewareFunction[] = [
   // In Isolation, nothing may frame any response, sign-in's own included.
@@ -46,9 +52,13 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Every page requires sign-in, before anything else runs: at the top level
   // before the bridge is served, silently when framed.
   auth.middleware,
-  // Worker's data for the request, read as its User.
+  // Worker's data for the request, read and written as its User, publishing
+  // its writes' Events to the Bus.
   withUser((user, context) =>
-    context.set(workerDataContext, createWorkerData(workerDb(), user)),
+    context.set(
+      workerDataContext,
+      createWorkerData(workerDb(), user, workerPublisher),
+    ),
   ),
   // Loaded at the top level, the app shows itself inside the shell; framed,
   // it lets only the shell and its own bridge frame it. In Isolation there's

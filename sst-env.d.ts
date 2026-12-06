@@ -58,6 +58,11 @@ declare module "sst" {
       "type": "sst.sst.Secret"
       "value": string
     }
+    "Bus": {
+      "arn": string
+      "name": string
+      "type": "sst.aws.Bus"
+    }
     "Home": {
       "type": "sst.aws.React"
       "url": string

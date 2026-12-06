@@ -8,4 +8,6 @@ export {
   type MigrateOptions,
   type Migrations,
 } from "./migrate.ts";
+export { newId } from "./new-id.ts";
+export type { Result } from "./result.ts";
 export { runSeed, type Seed } from "./seed.ts";

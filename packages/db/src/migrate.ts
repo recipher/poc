@@ -36,6 +36,8 @@ export async function migrate<DB>(
       ? await migrator.migrateDown()
       : await migrator.migrateToLatest();
   if (error) throw error instanceof Error ? error : new Error(String(error));
+  // A migration may just have created the outbox.
+  await grantOutboxDelete(db, appRole(app));
 
   const applied = (await migrator.getMigrations()).filter(
     (migration) => migration.executedAt,
@@ -45,7 +47,9 @@ export async function migrate<DB>(
 
 /**
  * The role step: creates `<app>_app`, or resets its password, and lets it
- * read every table, today's and those the owner creates later. Safe to run
+ * read, insert into and update every table, today's and those the owner
+ * creates later, but never delete from one, except the App's `outbox`
+ * (`@poc/events`), whose drain deletes the Events it published. Safe to run
  * any number of times.
  */
 export async function grantAppRole<DB>(
@@ -101,11 +105,25 @@ async function roleStep<DB>(
       trx,
     );
     await sql`grant usage on schema public to ${role}`.execute(trx);
-    await sql`alter default privileges in schema public grant select on tables to ${role}`.execute(
+    await sql`alter default privileges in schema public grant select, insert, update on tables to ${role}`.execute(
       trx,
     );
-    await sql`grant select on all tables in schema public to ${role}`.execute(
+    await sql`grant select, insert, update on all tables in schema public to ${role}`.execute(
       trx,
     );
+    await grantOutboxDelete(trx, name);
   });
+}
+
+/**
+ * Lets `role` delete from the App's `outbox`, if it has one: the only table
+ * an App deletes from. `migrate` runs it again after the migrations, in case
+ * one of them just created it.
+ */
+async function grantOutboxDelete<DB>(db: Kysely<DB>, role: string) {
+  const { rows } = await sql<{
+    outbox: string | null;
+  }>`select to_regclass('public.outbox')::text as outbox`.execute(db);
+  if (rows[0].outbox === null) return;
+  await sql`grant delete on outbox to ${sql.id(role)}`.execute(db);
 }

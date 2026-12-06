@@ -13,6 +13,7 @@ import {
 const env = { SHELL_URL: "https://shell.example" };
 type Env = Record<string, string | undefined>;
 const signOutUrl = "https://auth.example/oidc/logout?client_id=shell";
+const appSlugs = ["home", "worker", "account"];
 
 /**
  * What every adapter does with a step: answers with its response, or lets
@@ -41,6 +42,7 @@ async function run(
     frameStep(request, {
       slug: "worker",
       signOutUrl,
+      appSlugs,
       runtime: { env: stepEnv, dev },
     }),
   );
@@ -62,6 +64,8 @@ describe("frameStep", () => {
     expect(html).toContain('"slug":"worker"');
     // So the bridge can finish an abandoned sign-out.
     expect(html).toContain(`"signOutUrl":${JSON.stringify(signOutUrl)}`);
+    // So a link can leave the bridge only for an App the Shell has.
+    expect(html).toContain('"appSlugs":["home","worker","account"]');
   });
 
   it("lets framed loads, data requests and unknown destinations through", async () => {
@@ -246,6 +250,7 @@ describe("frameData", () => {
     const data = frameData({
       slug: "worker",
       signOutUrl,
+      appSlugs,
       runtime: {
         env: { SHELL_URL: "https://shell.example/some/path" },
         dev: true,
@@ -260,6 +265,7 @@ describe("frameData", () => {
         shellOrigin: "https://shell.example",
         slug: "worker",
         signOutUrl,
+        appSlugs,
       }),
     );
   });
@@ -267,7 +273,7 @@ describe("frameData", () => {
   it("reads the shell's URL from the environment by default", () => {
     vi.stubEnv("SHELL_URL", "https://shell.example");
 
-    expect(frameData({ slug: "worker" }).shellOrigin).toBe(
+    expect(frameData({ slug: "worker", appSlugs }).shellOrigin).toBe(
       "https://shell.example",
     );
     vi.unstubAllEnvs();
@@ -275,7 +281,7 @@ describe("frameData", () => {
 
   it("gives no fallback without a shell", () => {
     expect(
-      frameData({ slug: "worker", runtime: { env: {}, dev: true } }),
+      frameData({ slug: "worker", appSlugs, runtime: { env: {}, dev: true } }),
     ).toEqual({ shellOrigin: undefined });
   });
 
@@ -284,6 +290,7 @@ describe("frameData", () => {
       frameData({
         slug: "worker",
         signOutUrl,
+        appSlugs,
         runtime: { env: { ...env, POC_ISOLATED: "1" }, dev: true },
       }),
     ).toEqual({ shellOrigin: undefined });
@@ -292,6 +299,7 @@ describe("frameData", () => {
   it("ignores Isolation outside a dev server", () => {
     const data = frameData({
       slug: "worker",
+      appSlugs,
       runtime: { env: { ...env, POC_ISOLATED: "1" }, dev: false },
     });
 

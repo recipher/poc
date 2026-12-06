@@ -9,6 +9,7 @@
 import { appRole } from "@poc/db/local/constants";
 
 import { type DatabaseApp, localDatabase } from "./local-database";
+import { titleCase } from "./names";
 import type { Network } from "./vpc";
 
 /**
@@ -39,6 +40,16 @@ const production = $app.stage === "production";
 const minCapacity = "0 ACU";
 
 /**
+ * How often an `<App>OutboxSweep` runs, which follows from `minCapacity`. A
+ * cluster that can pause (at `"0 ACU"`) is swept daily, since sweeping every
+ * minute would keep it awake: a stuck Event normally goes out with the next
+ * write's drain, and within a day at worst. A cluster that can't pause is
+ * swept every minute, so raising `minCapacity` is go-live's only edit.
+ */
+const outboxSweepSchedule =
+  minCapacity === "0 ACU" ? "rate(1 day)" : "rate(1 minute)";
+
+/**
  * Where Lambda keeps the RDS certificates, so `pg` can verify the cluster's
  * (Aurora Postgres 17 requires TLS, and Lambda's Node 20+ runtimes don't load
  * them by default).
@@ -60,13 +71,20 @@ const migratorEnvironment = {
  * deployed stage, `<App>Cluster`, `<App>Database` as `<app>_app`, and
  * `<App>Migrator`, run on every deploy by `<App>Migration`.
  *
+ * Given `bus` (Account and Worker, which publish Events), the migrator links
+ * it, to publish what a reseed announces once the seed commits.
+ *
  * `migration` is the latest migration's name once the migrator has run
  * (`undefined` under `sst dev`). Give it to the App's server as
  * `<APP>_DATABASE_MIGRATION`, so the server waits for the migrator and
  * updates only when the schema changes.
  */
-export function declareAppDatabase(app: DatabaseApp, network?: Network) {
-  const name = `${app[0].toUpperCase()}${app.slice(1)}`;
+export function declareAppDatabase(
+  app: DatabaseApp,
+  network?: Network,
+  { bus }: { bus?: sst.aws.Bus } = {},
+) {
+  const name = titleCase(app);
 
   if (!network) {
     const database = new sst.Linkable(`${name}Database`, {
@@ -103,8 +121,9 @@ export function declareAppDatabase(app: DatabaseApp, network?: Network) {
     handler: `packages/${app}/db/migrator.handler`,
     vpc: network,
     timeout: "5 minutes",
-    // The master user (the cluster), and the password `<app>_app` gets.
-    link: [cluster, database],
+    // The master user (the cluster), and the password `<app>_app` gets;
+    // for an App that publishes Events, the Bus its reseed announces to.
+    link: [cluster, database, ...(bus ? [bus] : [])],
     environment: migratorEnvironment,
   });
 
@@ -117,6 +136,142 @@ export function declareAppDatabase(app: DatabaseApp, network?: Network) {
   });
 
   return { database, migration: latestMigration(invocation) };
+}
+
+/**
+ * An App's `<App>OutboxSweep`: a `CronV2` on `outboxSweepSchedule` that
+ * publishes whatever the App's writes left in its outbox, as `<app>_app`,
+ * to `bus` (`handler`, `packages/<app>/db/sweep.handler`). In the stage's
+ * private network on deployed stages; under `sst dev` it runs on the laptop
+ * against the local container.
+ */
+export function declareOutboxSweep(
+  app: DatabaseApp,
+  {
+    database,
+    bus,
+    network,
+  }: { database: sst.Linkable<object>; bus: sst.aws.Bus; network?: Network },
+) {
+  const name = titleCase(app);
+  return new sst.aws.CronV2(`${name}OutboxSweep`, {
+    schedule: outboxSweepSchedule,
+    function: {
+      handler: `packages/${app}/db/sweep.handler`,
+      vpc: network,
+      link: [database, bus],
+      // A paused cluster takes about 15 s to resume.
+      timeout: "30 seconds",
+      environment: network ? rdsCertificates : {},
+    },
+  });
+}
+
+/** How long `<App>FailedEvents` keeps an Event: SQS's longest, 14 days. */
+const failedEventRetention = 14 * 24 * 60 * 60;
+
+/**
+ * A receiving App's `<App>Subscriber`: a Lambda on `bus` for Events whose
+ * `source` is one of `sources`, applying them to the App's Copies as
+ * `<app>_app` (`handler`, `packages/<app>/db/subscriber.handler`). In the
+ * stage's private network on deployed stages, with a 30 s timeout and no
+ * reserved concurrency. It takes `migration` as `<APP>_DATABASE_MIGRATION`,
+ * so it updates only after the App's migrations have run.
+ *
+ * Events that fail for good go to `<App>FailedEvents`, a standard queue
+ * kept for inspection: it's both the rule target's DLQ, after EventBridge's
+ * default 24 h and 185 attempts, and the Lambda's on-failure destination,
+ * after Lambda's default 2 retries. Under `sst dev` the handler runs on the
+ * laptop against the local container.
+ */
+export function declareSubscriber(
+  app: DatabaseApp,
+  {
+    database,
+    bus,
+    network,
+    migration,
+    sources,
+  }: {
+    database: sst.Linkable<object>;
+    bus: sst.aws.Bus;
+    network?: Network;
+    migration?: $util.Input<string>;
+    sources: string[];
+  },
+) {
+  const name = titleCase(app);
+
+  const failedEvents = new sst.aws.Queue(`${name}FailedEvents`, {
+    transform: {
+      queue: (args) => {
+        args.messageRetentionSeconds = failedEventRetention;
+      },
+    },
+  });
+
+  const subscriber = bus.subscribe(
+    `${name}Subscriber`,
+    {
+      handler: `packages/${app}/db/subscriber.handler`,
+      vpc: network,
+      link: [database],
+      // A paused cluster takes about 15 s to resume.
+      timeout: "30 seconds",
+      environment: {
+        ...(network ? rdsCertificates : {}),
+        ...(migration
+          ? { [`${app.toUpperCase()}_DATABASE_MIGRATION`]: migration }
+          : {}),
+      },
+      // Lambda's default, set so SST creates the invoke config that carries
+      // the on-failure destination.
+      retries: 2,
+      permissions: [
+        { actions: ["sqs:SendMessage"], resources: [failedEvents.arn] },
+      ],
+      transform: {
+        eventInvokeConfig: (args) => {
+          args.destinationConfig = {
+            onFailure: { destination: failedEvents.arn },
+          };
+        },
+      },
+    },
+    {
+      pattern: { source: sources },
+      transform: {
+        target: (args) => {
+          args.deadLetterConfig = { arn: failedEvents.arn };
+        },
+      },
+    },
+  );
+
+  // Lets the rule put what it couldn't deliver on the queue.
+  new aws.sqs.QueuePolicy(`${name}FailedEventsPolicy`, {
+    queueUrl: failedEvents.url,
+    policy: aws.iam.getPolicyDocumentOutput({
+      statements: [
+        {
+          actions: ["sqs:SendMessage"],
+          resources: [failedEvents.arn],
+          principals: [
+            { type: "Service", identifiers: ["events.amazonaws.com"] },
+          ],
+          conditions: [
+            {
+              test: "ArnEquals",
+              variable: "aws:SourceArn",
+              values: [subscriber.apply((s) => s.nodes.rule.arn)],
+            },
+          ],
+        },
+      ],
+    }).json,
+  });
+
+  return { subscriber, failedEvents };
 }
 
 /**

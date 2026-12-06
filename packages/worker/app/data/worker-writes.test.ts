@@ -1,0 +1,284 @@
+import { memoryPublisher } from "@poc/events/server";
+import { accounts } from "@poc/account/seed";
+import { SYSTEM } from "@poc/db";
+import { testDb } from "@poc/db/testing";
+import { describe, expect, it } from "vitest";
+
+import { workers as seeded } from "../../db/seed.ts";
+import type { DB } from "../../db/types.ts";
+import type { WorkerInput } from "./worker-input.server.ts";
+import { createWorkerData } from "./workers.server.ts";
+
+// Writes get their own database, so they don't disturb the reads' tests.
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+
+const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
+const user = { ...alice, roles: ["administrator"] };
+const data = createWorkerData(db, user, memoryPublisher());
+
+const mia: WorkerInput = {
+  name: "Mia Novak",
+  role: "Painter",
+  location: "York",
+  status: "Active",
+  country: "GB",
+  email: "mia.novak@example.com",
+  startDate: "2026-02-02",
+  accountId: null,
+};
+
+const sanne = seeded.find((worker) => worker.name === "Sanne Visser")!;
+const { id: sanneId, ...sanneInput } = sanne;
+const luka = seeded.find((worker) => worker.name === "Luka Kovačević")!;
+
+/** A seeded Worker as the reads show it, with its seeded Account. */
+const shown = (worker: (typeof seeded)[number], archived: boolean) => {
+  const account = accounts.find(({ id }) => id === worker.accountId);
+  return {
+    ...worker,
+    archived,
+    account: account
+      ? {
+          id: account.id,
+          name: account.name,
+          country: account.country,
+          archived: false,
+        }
+      : null,
+  };
+};
+
+/** Who created and last changed a Worker, and when: no page shows them. */
+const audit = (id: string) =>
+  owner
+    .selectFrom("workers")
+    .select(["createdBy", "updatedBy", "updatedAt"])
+    .where("id", "=", id)
+    .executeTakeFirstOrThrow();
+
+describe("adding a Worker", () => {
+  it("adds it with a new ULID, by the User, and finds it in the list", async () => {
+    const added = await data.addWorker(mia);
+
+    expect(added).toEqual({
+      ok: true,
+      value: {
+        id: expect.stringMatching(/^[0-9A-Z]{26}$/),
+        ...mia,
+        archived: false,
+      },
+    });
+    const { id } = (added as { value: { id: string } }).value;
+    expect(await data.findWorker(id)).toEqual({
+      id,
+      ...mia,
+      archived: false,
+      account: null,
+    });
+    expect(await data.searchWorkers("mia novak")).toEqual([
+      { id, ...mia, archived: false, account: null },
+    ]);
+    expect(await audit(id)).toMatchObject({
+      createdBy: alice,
+      updatedBy: alice,
+    });
+  });
+
+  it("refuses an email another Worker has, ignoring case", async () => {
+    const twin = {
+      ...mia,
+      name: "Sanne Again",
+      email: "Sanne.Visser@EXAMPLE.com",
+    };
+
+    expect(await data.addWorker(twin)).toEqual({
+      ok: false,
+      failure: "emailTaken",
+    });
+    expect(await data.searchWorkers("sanne again")).toEqual([]);
+  });
+});
+
+describe("editing a Worker", () => {
+  it("replaces every field, recording the User as its Author", async () => {
+    const before = await audit(sanneId);
+    const changed = { ...mia, email: "sanne@example.com" };
+
+    expect(await data.editWorker(sanneId, changed)).toEqual({
+      ok: true,
+      value: { id: sanneId, ...changed, archived: false },
+    });
+    expect(await data.findWorker(sanneId)).toEqual({
+      id: sanneId,
+      ...changed,
+      archived: false,
+      account: null,
+    });
+    const after = await audit(sanneId);
+    expect(after).toMatchObject({ createdBy: SYSTEM, updatedBy: alice });
+    expect(after.updatedAt.getTime()).toBeGreaterThan(
+      before.updatedAt.getTime(),
+    );
+  });
+
+  it("lets a Worker keep its own email in another case", async () => {
+    const { id, ...input } = luka;
+    const email = luka.email.toUpperCase();
+
+    expect(await data.editWorker(id, { ...input, email })).toEqual({
+      ok: true,
+      value: { ...luka, email, archived: false },
+    });
+  });
+
+  it("refuses an email another Worker has, ignoring case", async () => {
+    const lotte = seeded.find((worker) => worker.name === "Lotte Peeters")!;
+    const { id, ...input } = lotte;
+    const before = await audit(id);
+
+    expect(
+      await data.editWorker(id, {
+        ...input,
+        name: "Lotte P",
+        email: "LUKA.kovacevic@example.com",
+      }),
+    ).toEqual({ ok: false, failure: "emailTaken" });
+    expect(await data.findWorker(id)).toEqual(shown(lotte, false));
+    expect(await audit(id)).toEqual(before);
+  });
+
+  it("writes nothing for an edit that changes nothing", async () => {
+    const marta = seeded[5]!;
+    const { id, ...unchanged } = marta;
+    const before = await audit(id);
+
+    expect(await data.editWorker(id, unchanged)).toEqual({
+      ok: true,
+      value: { ...marta, archived: false },
+    });
+    expect(await audit(id)).toEqual(before);
+    expect(before.updatedBy).toEqual(SYSTEM);
+  });
+
+  it("finds nothing to edit for an unknown id", async () => {
+    expect(
+      await data.editWorker("01KH00000000000000000000AA", sanneInput),
+    ).toEqual({ ok: false, failure: "notFound" });
+    expect(await data.editWorker("nope", sanneInput)).toEqual({
+      ok: false,
+      failure: "notFound",
+    });
+  });
+});
+
+describe("archiving a Worker", () => {
+  const named = (name: string) =>
+    seeded.find((worker) => worker.name === name)!;
+
+  it("Archives it, by the User, leaving it out of the list but open by id", async () => {
+    const tendai = named("Tendai Moyo");
+    const before = await audit(tendai.id);
+
+    expect(await data.archiveWorker(tendai.id)).toEqual({
+      ok: true,
+      value: { ...tendai, archived: true },
+    });
+    expect(await data.findWorker(tendai.id)).toEqual(shown(tendai, true));
+    expect(await data.searchWorkers("tendai")).toEqual([]);
+    const after = await audit(tendai.id);
+    expect(after).toMatchObject({ createdBy: SYSTEM, updatedBy: alice });
+    expect(after.updatedAt.getTime()).toBeGreaterThan(
+      before.updatedAt.getTime(),
+    );
+  });
+
+  it("writes nothing to Archive a Worker that's already Archived", async () => {
+    const mariana = named("Mariana Quispe");
+    await data.archiveWorker(mariana.id);
+    const before = await audit(mariana.id);
+
+    expect(await data.archiveWorker(mariana.id)).toEqual({
+      ok: true,
+      value: { ...mariana, archived: true },
+    });
+    expect(await audit(mariana.id)).toEqual(before);
+  });
+
+  it("finds nothing to Archive for an unknown id", async () => {
+    expect(await data.archiveWorker("01KH00000000000000000000AA")).toEqual({
+      ok: false,
+      failure: "notFound",
+    });
+  });
+
+  it("lists only Archived Workers when asked, still searching", async () => {
+    const aminata = named("Aminata Diop");
+    await data.archiveWorker(aminata.id);
+
+    const archived = await data.searchWorkers("", { archived: true });
+    expect(archived).toContainEqual(shown(aminata, true));
+    expect(archived.every((worker) => worker.archived)).toBe(true);
+    expect(await data.searchWorkers("DIOP", { archived: true })).toEqual([
+      shown(aminata, true),
+    ]);
+    expect(await data.searchWorkers("visser", { archived: true })).toEqual([]);
+  });
+
+  it("refuses to edit an Archived Worker, changing nothing", async () => {
+    const inigo = named("Íñigo Fernández");
+    await data.archiveWorker(inigo.id);
+    const { id, ...input } = inigo;
+    const before = await audit(id);
+
+    expect(await data.editWorker(id, { ...input, name: "Íñigo F" })).toEqual({
+      ok: false,
+      failure: "archived",
+    });
+    expect(await data.findWorker(id)).toEqual(shown(inigo, true));
+    expect(await audit(id)).toEqual(before);
+  });
+});
+
+describe("restoring a Worker", () => {
+  const named = (name: string) =>
+    seeded.find((worker) => worker.name === name)!;
+
+  it("restores an Archived Worker, by the User, back into the list", async () => {
+    const valentina = named("Valentina Rodríguez");
+    await data.archiveWorker(valentina.id);
+    const before = await audit(valentina.id);
+
+    expect(await data.restoreWorker(valentina.id)).toEqual({
+      ok: true,
+      value: { ...valentina, archived: false },
+    });
+    expect(await data.searchWorkers("valentina")).toEqual([
+      shown(valentina, false),
+    ]);
+    const after = await audit(valentina.id);
+    expect(after.updatedBy).toEqual(alice);
+    expect(after.updatedAt.getTime()).toBeGreaterThan(
+      before.updatedAt.getTime(),
+    );
+  });
+
+  it("writes nothing to restore a Worker that isn't Archived", async () => {
+    const andres = named("Andrés Paredes");
+    const before = await audit(andres.id);
+
+    expect(await data.restoreWorker(andres.id)).toEqual({
+      ok: true,
+      value: { ...andres, archived: false },
+    });
+    expect(await audit(andres.id)).toEqual(before);
+    expect(before.updatedBy).toEqual(SYSTEM);
+  });
+
+  it("finds nothing to restore for an unknown id", async () => {
+    expect(await data.restoreWorker("nope")).toEqual({
+      ok: false,
+      failure: "notFound",
+    });
+  });
+});

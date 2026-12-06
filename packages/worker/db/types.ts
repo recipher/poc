@@ -13,9 +13,39 @@ export type Generated<T> =
     ? ColumnType<S, I | undefined, U>
     : ColumnType<T, T | undefined, T>;
 
+export type Json = JsonValue;
+
+export type JsonArray = JsonValue[];
+
+export type JsonObject = {
+  [x: string]: JsonValue | undefined;
+};
+
+export type JsonPrimitive = boolean | number | string | null;
+
+export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
+
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface AccountCopies {
+  archived: boolean;
+  country: string;
+  id: string;
+  name: string;
+  version: number;
+}
+
+export interface Outbox {
+  createdAt: Generated<Timestamp>;
+  detail: Json;
+  detailType: string;
+  id: string;
+  source: string;
+}
+
 export interface Workers {
+  accountId: string | null;
+  archived: Generated<boolean>;
   country: Country;
   createdAt: Generated<Timestamp>;
   createdBy: Author;
@@ -28,8 +58,11 @@ export interface Workers {
   status: WorkerStatus;
   updatedAt: Generated<Timestamp>;
   updatedBy: Author;
+  version: Generated<number>;
 }
 
 export interface DB {
+  accountCopies: AccountCopies;
+  outbox: Outbox;
   workers: Workers;
 }

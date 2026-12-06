@@ -41,6 +41,20 @@ describe("accounts", () => {
     expect(juniper.updatedAt).toBeInstanceOf(Date);
   });
 
+  it("starts an Account not Archived, and never lets Archived be null", async () => {
+    await insert({ id: "01KH00000000000000000000AJ" });
+
+    const juniper = await owner
+      .selectFrom("accounts")
+      .select("archived")
+      .where("id", "=", "01KH00000000000000000000AJ")
+      .executeTakeFirstOrThrow();
+    expect(juniper.archived).toBe(false);
+    await expect(
+      insert({ id: "01KH00000000000000000000AK", archived: null }),
+    ).rejects.toThrow(/not-null constraint/);
+  });
+
   it("rejects an id that isn't a ULID", async () => {
     await expect(insert({ id: "a1" })).rejects.toThrow(/check constraint/);
   });

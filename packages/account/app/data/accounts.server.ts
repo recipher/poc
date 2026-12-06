@@ -1,8 +1,21 @@
-import { contains, type Author } from "@poc/db";
-import type { Kysely, Selectable } from "kysely";
+import { contains, newId, type Author, type Result } from "@poc/db";
+import {
+  accountDetailTypes,
+  accountSource,
+  type AccountEvent,
+  type AccountRecord,
+  type Change,
+} from "@poc/events";
+import {
+  writeAndAnnounce,
+  type Announced,
+  type Publisher,
+} from "@poc/events/server";
+import { sql, type Kysely, type Selectable, type Transaction } from "kysely";
 import { createContext } from "react-router";
 
 import type { Accounts, DB } from "../../db/types.ts";
+import type { AccountInput } from "./account-input.server.ts";
 
 /** An Account as the pages show one: no audit columns. */
 export type Account = Pick<
@@ -15,14 +28,43 @@ export type Account = Pick<
   | "owner"
   | "customerSince"
   | "seats"
+  | "archived"
 >;
 
-/** What Account's loaders read, for one request's User. */
+/** What Account's loaders read and its actions write, for one request's User. */
 export interface AccountData {
-  /** The Accounts whose name or owner contains `query`, ignoring case, by name. Everyone for a blank query. */
-  searchAccounts(query: string): Promise<Account[]>;
+  /**
+   * The Accounts whose name or owner contains `query`, ignoring case, by
+   * name. Everyone for a blank query. Leaves Archived Accounts out, or, with
+   * `archived`, lists only them.
+   */
+  searchAccounts(
+    query: string,
+    options?: { archived?: boolean },
+  ): Promise<Account[]>;
   /** The Account with `id`, or `undefined` if there's none. */
   findAccount(id: string | undefined): Promise<Account | undefined>;
+  /** Adds an Account with a new id, by the User. */
+  addAccount(input: AccountInput): Promise<Result<Account>>;
+  /**
+   * Replaces every field of the Account with `id`, by the User. An edit that
+   * changes nothing writes nothing, leaving its last change as it was. An
+   * Archived Account is read-only.
+   */
+  editAccount(
+    id: string,
+    input: AccountInput,
+  ): Promise<Result<Account, "notFound" | "archived">>;
+  /**
+   * Archives the Account with `id`, by the User: it leaves the list but still
+   * opens by its id. Archiving an Archived Account writes nothing.
+   */
+  archiveAccount(id: string): Promise<Result<Account, "notFound">>;
+  /**
+   * Restores the Archived Account with `id` to the list, by the User.
+   * Restoring an Account that isn't Archived writes nothing.
+   */
+  restoreAccount(id: string): Promise<Result<Account, "notFound">>;
 }
 
 const columns = [
@@ -34,22 +76,74 @@ const columns = [
   "owner",
   "customerSince",
   "seats",
+  "archived",
 ] as const;
 
 /**
- * Account's data, read as `author`. Keeps only the Author's id, name and
- * email, never their roles, for when writes record who made them.
+ * The columns a write returns, for its Event: every column but `created_*`.
  */
-export function createAccountData(db: Kysely<DB>, author: Author): AccountData {
-  // What writes will record as the Author: a User from `getUser` also
-  // carries roles, which must never be stored.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- no writes yet
-  const by: Author = { id: author.id, name: author.name, email: author.email };
+const writtenColumns = [
+  ...columns,
+  "version",
+  "updatedAt",
+  "updatedBy",
+] as const;
+
+/** The row a write returns. */
+type WrittenAccount = Pick<
+  Selectable<Accounts>,
+  (typeof writtenColumns)[number]
+>;
+
+/**
+ * Account's data, read and written as `user`. Keeps only the User's id,
+ * name and email, never their roles, for when writes record who made them.
+ *
+ * A write that changes something bumps the Account's `version` and adds its
+ * Event to the outbox in its own transaction, then, once that commits,
+ * drains the outbox to `publisher` (`writeAndAnnounce`). A failed or slow
+ * drain is logged and leaves the Event for the sweep: the write still
+ * succeeds.
+ */
+export function createAccountData(
+  db: Kysely<DB>,
+  user: Author,
+  publisher: Publisher,
+): AccountData {
+  // What writes record as the Author: a User from `getUser` also carries
+  // roles, which must never be stored.
+  const author: Author = { id: user.id, name: user.name, email: user.email };
+
+  /** What every real change sets besides its fields. */
+  const change = () => ({
+    updatedAt: sql<Date>`now()`,
+    updatedBy: author,
+    version: sql<number>`version + 1`,
+  });
+
+  /** The Event announcing `account`, as a write of `kind` left it. */
+  const announcement = (
+    kind: Change,
+    account: WrittenAccount,
+  ): AccountEvent => ({
+    source: accountSource,
+    detailType: accountDetailTypes[kind],
+    detail: { id: newId(), by: author, account: toAccountRecord(account) },
+  });
+
+  /** Runs `write` in one transaction, announcing what it changed. */
+  const announcing = <R>(
+    write: (trx: Transaction<DB>) => Promise<Announced<R>>,
+  ) => writeAndAnnounce(db, publisher, write);
 
   return {
-    async searchAccounts(query) {
+    async searchAccounts(query, { archived = false } = {}) {
       const pattern = contains(query);
-      let select = db.selectFrom("accounts").select(columns).orderBy("name");
+      let select = db
+        .selectFrom("accounts")
+        .select(columns)
+        .where("archived", "=", archived)
+        .orderBy("name");
       if (pattern) {
         select = select.where((eb) =>
           eb.or([eb("name", "ilike", pattern), eb("owner", "ilike", pattern)]),
@@ -66,7 +160,121 @@ export function createAccountData(db: Kysely<DB>, author: Author): AccountData {
         .where("id", "=", id)
         .executeTakeFirst();
     },
+
+    async addAccount(input) {
+      return announcing(async (trx) => {
+        const account = await trx
+          .insertInto("accounts")
+          .values({
+            id: newId(),
+            ...input,
+            createdBy: author,
+            updatedBy: author,
+          })
+          .returning(writtenColumns)
+          .executeTakeFirstOrThrow();
+        return {
+          result: { ok: true, value: toAccount(account) },
+          announce: announcement("added", account),
+        };
+      });
+    },
+
+    async editAccount(id, input) {
+      return announcing(
+        async (
+          trx,
+        ): Promise<Announced<Result<Account, "notFound" | "archived">>> => {
+          const current = await trx
+            .selectFrom("accounts")
+            .select(columns)
+            .where("id", "=", id)
+            .forUpdate()
+            .executeTakeFirst();
+          if (!current) return { result: { ok: false, failure: "notFound" } };
+          if (current.archived) {
+            return { result: { ok: false, failure: "archived" } };
+          }
+          if (sameFields(current, input)) {
+            return { result: { ok: true, value: current } };
+          }
+
+          const account = await trx
+            .updateTable("accounts")
+            .set({ ...input, ...change() })
+            .where("id", "=", id)
+            .returning(writtenColumns)
+            .executeTakeFirstOrThrow();
+          return {
+            result: { ok: true, value: toAccount(account) },
+            announce: announcement("changed", account),
+          };
+        },
+      );
+    },
+
+    async archiveAccount(id) {
+      return setArchived(id, true);
+    },
+
+    async restoreAccount(id) {
+      return setArchived(id, false);
+    },
   };
+
+  /** Archives or restores the Account with `id`, writing only a change. */
+  async function setArchived(
+    id: string,
+    archived: boolean,
+  ): Promise<Result<Account, "notFound">> {
+    return announcing(
+      async (trx): Promise<Announced<Result<Account, "notFound">>> => {
+        const current = await trx
+          .selectFrom("accounts")
+          .select(columns)
+          .where("id", "=", id)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!current) return { result: { ok: false, failure: "notFound" } };
+        if (current.archived === archived) {
+          return { result: { ok: true, value: current } };
+        }
+
+        const account = await trx
+          .updateTable("accounts")
+          .set({ archived, ...change() })
+          .where("id", "=", id)
+          .returning(writtenColumns)
+          .executeTakeFirstOrThrow();
+        return {
+          result: { ok: true, value: toAccount(account) },
+          announce: announcement(archived ? "archived" : "restored", account),
+        };
+      },
+    );
+  }
+}
+
+/** An Account as a page shows it, from the row a write returned. */
+function toAccount(account: WrittenAccount): Account {
+  return Object.fromEntries(
+    columns.map((column) => [column, account[column]]),
+  ) as Account;
+}
+
+/** An Account as its Events carry it. */
+function toAccountRecord({
+  updatedAt,
+  ...account
+}: WrittenAccount): AccountRecord {
+  return { ...account, updatedAt: updatedAt.toISOString() };
+}
+
+/** Whether `input` would leave every field of `account` as it is. */
+function sameFields(account: Account, input: AccountInput) {
+  return (Object.keys(input) as (keyof AccountInput)[]).every(
+    (field) => account[field] === input[field],
+  );
 }
 
 /**

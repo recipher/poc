@@ -20,26 +20,63 @@ describe("home_app", () => {
     ).toEqual({ jobs: 71 });
     expect(
       await app.selectFrom("stats").select("label").execute(),
-    ).toHaveLength(4);
+    ).toHaveLength(2);
     expect(
-      await app.selectFrom("activity").select("id").execute(),
-    ).toHaveLength(6);
+      await app.selectFrom("workerCopies").select("id").execute(),
+    ).toHaveLength(48);
+    expect(
+      await app.selectFrom("accountCopies").select("id").execute(),
+    ).toHaveLength(8);
   });
 
-  it("can't insert, update or delete, or create tables", async () => {
-    await expect(
-      app
-        .insertInto("activity")
-        .values({
-          id: "01M90000000000000000000000",
-          at: new Date(),
-          text: "Something happened",
-        })
-        .execute(),
-    ).rejects.toThrow(/permission denied/);
-    await expect(
-      app.updateTable("stats").set({ value: "0" }).execute(),
-    ).rejects.toThrow(/permission denied/);
+  it("can insert and update, but not delete or create tables", async () => {
+    await app
+      .updateTable("week")
+      .set({ jobs: 0 })
+      .where("day", "=", 3)
+      .execute();
+    expect(
+      await app
+        .selectFrom("week")
+        .select("jobs")
+        .where("day", "=", 3)
+        .executeTakeFirst(),
+    ).toEqual({ jobs: 0 });
+    await app
+      .insertInto("activity")
+      .values({
+        id: "01M90000000000000000000000",
+        at: new Date(),
+        text: "Something happened",
+      })
+      .execute();
+    expect(
+      await app.selectFrom("activity").select("id").execute(),
+    ).toHaveLength(1);
+
+    for (const table of ["workerCopies", "accountCopies"] as const) {
+      const id = "01M90000000000000000000001";
+      await app
+        .insertInto(table)
+        .values({ id, status: "Active", archived: false, version: 1 })
+        .execute();
+      await app
+        .updateTable(table)
+        .set({ archived: true, version: 2 })
+        .where("id", "=", id)
+        .execute();
+      expect(
+        await app
+          .selectFrom(table)
+          .select(["archived", "version"])
+          .where("id", "=", id)
+          .executeTakeFirst(),
+      ).toEqual({ archived: true, version: 2 });
+      await expect(app.deleteFrom(table).execute()).rejects.toThrow(
+        /permission denied/,
+      );
+    }
+
     await expect(app.deleteFrom("week").execute()).rejects.toThrow(
       /permission denied/,
     );

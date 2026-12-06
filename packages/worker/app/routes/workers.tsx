@@ -1,20 +1,31 @@
+import { PlusIcon } from "@heroicons/react/16/solid";
+import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
 import { Flag } from "@poc/ui/components/flag";
 import { SearchInput } from "@poc/ui/components/search-input";
-import { NavLink, Outlet, useLocation, useParams } from "react-router";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
 
 import { StatusBadge } from "../components/status-badge";
 import { workerDataContext } from "../data/workers.server";
-import { queryOf, useSearch } from "../lib/search";
+import { listSearchOfRequest, searchFor, useSearch } from "../lib/search";
 
 import type { Route } from "./+types/workers";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const query = queryOf(request);
+  const { query, archived } = listSearchOfRequest(request);
   return {
     query,
-    workers: await context.get(workerDataContext).searchWorkers(query),
+    archived,
+    workers: await context
+      .get(workerDataContext)
+      .searchWorkers(query, { archived }),
   };
+}
+
+/** What the list says when it lists nothing. */
+function emptyMessage(query: string, archived: boolean) {
+  const workers = archived ? "archived workers" : "workers";
+  return query.trim() ? `No ${workers} match ‘${query}’.` : `No ${workers}.`;
 }
 
 export function meta() {
@@ -22,13 +33,14 @@ export function meta() {
 }
 
 /**
- * The list of workers beside the one selected, if any. Narrow, it shows only
- * one of them: the list at `/`, the worker at `/workers/:id`.
+ * The list of workers beside the one selected or the form open, if any.
+ * Narrow, it shows only one of them: the list at `/`, the rest at
+ * `/workers/…`.
  */
 export default function Workers({ loaderData }: Route.ComponentProps) {
-  const { query, workers } = loaderData;
-  const selected = Boolean(useParams().id);
-  const { search } = useLocation();
+  const { query, archived, workers } = loaderData;
+  const { pathname, search } = useLocation();
+  const selected = pathname !== "/";
   const onSearch = useSearch();
 
   return (
@@ -40,9 +52,17 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
           selected && "hidden",
         )}
       >
-        <h1 id="workers-heading" className="text-2xl font-semibold">
-          Workers
-        </h1>
+        <header className="flex items-center justify-between gap-4">
+          <h1 id="workers-heading" className="text-2xl font-semibold">
+            Workers
+          </h1>
+          <Button size="sm" asChild>
+            <Link to={{ pathname: "/workers/new", search }}>
+              <PlusIcon aria-hidden className="size-4" />
+              Add
+            </Link>
+          </Button>
+        </header>
         <SearchInput
           label="Search workers"
           placeholder="Name or role"
@@ -70,7 +90,13 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
                     <span className="flex flex-col">
                       <span className="font-medium">{worker.name}</span>
                       <span className="text-sm text-muted-foreground">
-                        {worker.role}
+                        {[
+                          worker.role,
+                          worker.accountId &&
+                            (worker.account?.name ?? "Unknown account"),
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
                       </span>
                     </span>
                   </span>
@@ -81,9 +107,18 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
           </ul>
         ) : (
           <p className="text-sm text-muted-foreground">
-            No workers match ‘{query}’.
+            {emptyMessage(query, archived)}
           </p>
         )}
+        <Link
+          to={{
+            pathname: "/",
+            search: searchFor({ query, archived: !archived }),
+          }}
+          className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
+          {archived ? "Hide archived" : "Show archived"}
+        </Link>
       </section>
       <section
         aria-label="Selected worker"

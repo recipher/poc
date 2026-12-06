@@ -20,11 +20,14 @@
     "db:types": "node db/scripts.ts types"
   },
   "dependencies": {
+    "@poc/account": "*",
     "@poc/auth": "*",
     "@poc/chrome": "*",
     "@poc/db": "*",
+    "@poc/events": "*",
     "@poc/frame": "*",
     "@poc/ui": "*",
+    "@poc/worker": "*",
     "@react-router/node": "^8.5.3",
     "isbot": "^5.2.5",
     "kysely": "^0.29.9",

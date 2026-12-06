@@ -10,6 +10,7 @@ import {
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
 import { getUser, withUser } from "@poc/auth/react-router.server";
+import { apps } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
   isolationData,
@@ -41,7 +42,11 @@ import { homeDb } from "./lib/db.server";
 const slug = "home";
 
 /** How this app is framed: at `/home/*` in the shell. */
-const frame = { slug, signOutUrl: auth.signOutUrl };
+const frame = {
+  slug,
+  signOutUrl: auth.signOutUrl,
+  appSlugs: apps.map((app) => app.slug),
+};
 
 export const middleware: Route.MiddlewareFunction[] = [
   // In Isolation, nothing may frame any response, sign-in's own included.
