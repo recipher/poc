@@ -1,6 +1,9 @@
 import * as React from "react";
 
+import { isCountry } from "../lib/countries";
+import { formatDate, isDate } from "../lib/date";
 import { exactTime, relativeTime } from "../lib/relative-time";
+import { CountryWithFlag } from "./country-with-flag";
 import { Pager, type PagerLinkProps } from "./pager";
 
 /**
@@ -35,6 +38,31 @@ export function yesNo(value: unknown): string {
   if (typeof value === "boolean") return value ? "Yes" : "No";
   return rawValue(value);
 }
+
+/** A country's code with its flag and name; anything else raw. */
+export function countryValue(value: unknown): React.ReactNode {
+  return typeof value === "string" && isCountry(value) ? (
+    <CountryWithFlag country={value} />
+  ) : (
+    rawValue(value)
+  );
+}
+
+/** A date, such as `2021-03-15`, as `formatDate` writes it; anything else raw. */
+export function dateValue(value: unknown): string {
+  return typeof value === "string" && isDate(value)
+    ? formatDate(value)
+    : rawValue(value);
+}
+
+/**
+ * Whether `value` is one of `values`, such as an App's statuses: for a
+ * `format` that shows only the values it knows, and the rest raw.
+ */
+export const isOneOf = <T extends string>(
+  values: readonly T[],
+  value: unknown,
+): value is T => (values as readonly unknown[]).includes(value);
 
 /** Each kind of Change's label. A kind not here shows as it is. */
 const kindLabels: Record<string, string> = {

@@ -200,7 +200,7 @@ export function createAccountData(
    * write's transaction `trx`: `before` is the Account as it was, `null` for
    * one just added.
    */
-  const record = (
+  const recordChange = (
     trx: Transaction<DB>,
     kind: ChangeKind,
     before: Account | null,
@@ -294,7 +294,7 @@ export function createAccountData(
           })
           .returning(writtenColumns)
           .executeTakeFirstOrThrow();
-        await record(trx, "added", null, account);
+        await recordChange(trx, "added", null, account);
         return {
           result: { ok: true, value: toAccount(account) },
           announce: announcement("added", account),
@@ -327,7 +327,7 @@ export function createAccountData(
             .where("id", "=", id)
             .returning(writtenColumns)
             .executeTakeFirstOrThrow();
-          await record(trx, "edited", current, account);
+          await recordChange(trx, "edited", current, account);
           return {
             result: { ok: true, value: toAccount(account) },
             announce: announcement("changed", account),
@@ -374,7 +374,7 @@ export function createAccountData(
           .returning(writtenColumns)
           .executeTakeFirstOrThrow();
         const kind = archived ? "archived" : "restored";
-        await record(trx, kind, current, account);
+        await recordChange(trx, kind, current, account);
         return {
           result: { ok: true, value: toAccount(account) },
           announce: announcement(kind, account),

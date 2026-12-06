@@ -1,26 +1,20 @@
 import {
   ChangesTab,
+  countryValue,
+  dateValue,
+  isOneOf,
   rawValue,
   yesNo,
   type ChangeField,
 } from "@poc/ui/components/changes-tab";
-import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
-import { isCountry } from "@poc/ui/lib/countries";
 import { Link, useLocation } from "react-router";
 
 import { accountStatuses, plans } from "../../db/values.ts";
 import { PlanBadge, StatusBadge } from "../components/badges";
 import { accountDataContext, type Account } from "../data/accounts.server";
-import { formatDate, isDate } from "../lib/format";
 import { changesPageOf, changesSearchFor, listSearchOf } from "../lib/search";
 
 import type { Route } from "./+types/account-changes";
-
-/** Whether `value` is one of `values`. */
-const isOneOf = <T extends string>(
-  values: readonly T[],
-  value: unknown,
-): value is T => (values as readonly unknown[]).includes(value);
 
 /**
  * An Account's fields, in the order the Changes tab lists them, labelled as
@@ -43,22 +37,8 @@ const fields = {
         rawValue(value)
       ),
   },
-  country: {
-    label: "Country",
-    format: (value) =>
-      typeof value === "string" && isCountry(value) ? (
-        <CountryWithFlag country={value} />
-      ) : (
-        rawValue(value)
-      ),
-  },
-  customerSince: {
-    label: "Customer since",
-    format: (value) =>
-      typeof value === "string" && isDate(value)
-        ? formatDate(value)
-        : rawValue(value),
-  },
+  country: { label: "Country", format: countryValue },
+  customerSince: { label: "Customer since", format: dateValue },
   seats: { label: "Seats" },
   archived: { label: "Archived", format: yesNo },
 } satisfies Record<Exclude<keyof Account, "id">, ChangeField>;

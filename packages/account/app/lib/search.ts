@@ -1,4 +1,5 @@
 import { pageOf, pageSize, sizeOf } from "@poc/db/paging";
+import { searchOf } from "@poc/ui/lib/search-string";
 import { useCallback } from "react";
 import { useLocation, useNavigate } from "react-router";
 
@@ -32,17 +33,6 @@ function listParams({ query, archived, page, size }: ListSearch) {
   if (page > 1) params.set("page", String(page));
   if (size !== pageSize) params.set("size", String(size));
   return params;
-}
-
-/**
- * `params` as a URL's search string, writing a flag with no value, such as
- * `archived`, bare, or nothing for no params.
- */
-function searchOf(params: URLSearchParams) {
-  const parts = [...params].map(([name, value]) =>
-    value ? new URLSearchParams({ [name]: value }).toString() : name,
-  );
-  return parts.length > 0 ? `?${parts.join("&")}` : "";
 }
 
 /** The list's search in a URL's search string. */

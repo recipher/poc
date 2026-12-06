@@ -418,6 +418,21 @@ describe("how a Worker's Change shows its fields", () => {
       'shoeSize: — → {"uk":9}',
     ]);
   });
+
+  it("shows a status it doesn't know by its raw value, not as a badge", async () => {
+    const id = await add({
+      ...ines,
+      name: "Ilse Brandt",
+      email: "ilse.brandt@example.com",
+    });
+    await insertChange(id, 2, { status: "Active" }, { status: "Retired" });
+    renderAt(`/workers/${id}/changes`);
+
+    const [edited] = await changes();
+    expect(fields(edited)).toEqual(["Status: Active → Retired"]);
+    const status = within(edited).getByText("Status").parentElement!;
+    expect(status.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);
+  });
 });
 
 describe("the Changes tab's pages", () => {

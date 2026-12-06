@@ -1,9 +1,9 @@
 import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
+import { formatDate } from "@poc/ui/lib/date";
 import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
 import { useOutletContext } from "react-router";
 
 import { WorkerAccount } from "../components/worker-account";
-import { formatDate } from "../lib/format";
 import type { WorkerOutletContext } from "./worker";
 
 /** The Worker's Details tab, at the Worker's own address. */

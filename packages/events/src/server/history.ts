@@ -16,6 +16,9 @@ import type { ColumnType, Kysely } from "kysely";
 export type ChangeKind =
   "added" | "edited" | "archived" | "restored" | "started";
 
+/** The kind of record a History holds Changes to. */
+export type RecordKind = "worker" | "account";
+
 /** A record's fields as a Change holds them, keyed as the record's fields. */
 export type ChangeFields = Record<string, unknown>;
 
@@ -51,8 +54,8 @@ export interface ChangesPage {
  */
 export interface HistoryTable {
   id: string;
-  /** The kind of record, such as `worker` or `account`. */
-  recordKind: string;
+  /** The kind of record: `worker` or `account`. */
+  recordKind: RecordKind;
   recordId: string;
   version: number;
   kind: string;
@@ -78,8 +81,8 @@ type WithHistory = Kysely<any>;
 export type WrittenRecord = { id: string; version: number } & ChangeFields;
 
 export interface NewChange {
-  /** The kind of record, such as `worker` or `account`. */
-  record: string;
+  /** The kind of record: `worker` or `account`. */
+  record: RecordKind;
   kind: ChangeKind;
   by: Author;
   /**
@@ -156,7 +159,7 @@ export async function readHistory(
     id,
     page = 1,
     size = pageSize,
-  }: { record: string; id: string; page?: number; size?: number },
+  }: { record: RecordKind; id: string; page?: number; size?: number },
 ): Promise<ChangesPage> {
   const changes = history(db)
     .selectFrom("history")

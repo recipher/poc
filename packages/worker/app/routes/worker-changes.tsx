@@ -1,21 +1,22 @@
 import {
   ChangesTab,
+  countryValue,
+  dateValue,
+  isOneOf,
   rawValue,
   yesNo,
   type ChangeField,
 } from "@poc/ui/components/changes-tab";
-import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
 import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
-import { isCountry } from "@poc/ui/lib/countries";
 import { Link, useLocation } from "react-router";
 
+import { workerStatuses } from "../../db/values.ts";
 import { WorkerAccount } from "../components/worker-account";
 import {
   workerDataContext,
   type Worker,
   type WorkerChangesPage,
 } from "../data/workers.server";
-import { formatDate, isDate } from "../lib/format";
 import { changesPageOf, changesSearchFor, listSearchOf } from "../lib/search";
 
 import type { Route } from "./+types/worker-changes";
@@ -45,29 +46,15 @@ function fieldsOf(accounts: WorkerChangesPage["accounts"]) {
     status: {
       label: "Status",
       format: (value) =>
-        typeof value === "string" ? (
+        isOneOf(workerStatuses, value) ? (
           <WorkerStatusBadge status={value} />
         ) : (
           rawValue(value)
         ),
     },
-    country: {
-      label: "Country",
-      format: (value) =>
-        typeof value === "string" && isCountry(value) ? (
-          <CountryWithFlag country={value} />
-        ) : (
-          rawValue(value)
-        ),
-    },
+    country: { label: "Country", format: countryValue },
     email: { label: "Email" },
-    startDate: {
-      label: "Start date",
-      format: (value) =>
-        typeof value === "string" && isDate(value)
-          ? formatDate(value)
-          : rawValue(value),
-    },
+    startDate: { label: "Start date", format: dateValue },
     archived: { label: "Archived", format: yesNo },
   } satisfies Record<Exclude<keyof Worker, "id">, ChangeField>;
 }
