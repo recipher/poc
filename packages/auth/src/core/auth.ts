@@ -3,13 +3,28 @@
  * as functions from a `Request` to a `Response` that take the client
  * {@link createAuthClient} builds. Apps import an adapter, never this.
  */
-import { type Client, createClient } from "./client";
+import { type Client, type ClientOptions, createClient } from "./client";
+import {
+  dynamoImpersonationRecord,
+  type ImpersonationRecord,
+  type LookupLink,
+  managementUserLookup,
+  type UserLookup,
+} from "./impersonation";
 import type { AuthRole } from "./role";
 import { dynamoSignOutRecord, type SignOutRecord } from "./sign-out-record";
 
 export { handleAuth } from "./handler";
+export {
+  type ImpersonationCandidate,
+  type ImpersonationRecord,
+  impersonatable,
+  type TenantUser,
+  type UserLookup,
+} from "./impersonation";
 export type { AuthRole } from "./role";
 export {
+  type ImpersonationState,
   type RequestInFramework,
   requireSignIn,
   type SignInRequirement,
@@ -38,7 +53,41 @@ export type AuthOptions = {
   customFetch?: typeof fetch;
   /** Stands in for the sign-out record's table in unit tests. */
   record?: SignOutRecord;
+  /**
+   * The email addresses that may be impersonated (ADR 0015), from
+   * {@link impersonatable}: none, and Impersonation is off.
+   */
+  impersonate?: string[];
+  /** `Resource.ImpersonationRecord`, when linked. */
+  impersonationRecord?: { name: string };
+  /** `Resource.ImpersonationLookup`, when linked. */
+  impersonationLookup?: LookupLink;
+  /** Stands in for the Impersonation record's table in unit tests. */
+  impersonations?: ImpersonationRecord;
+  /** Stands in for the Management API's User lookup in unit tests. */
+  users?: UserLookup;
 };
+
+/**
+ * Impersonation, when it's on: some emails are listed, and both its links
+ * (or their stand-ins) are present.
+ */
+function impersonationFrom(
+  options: AuthOptions,
+): ClientOptions["impersonation"] {
+  const emails = options.impersonate ?? [];
+  const record =
+    options.impersonations ??
+    (options.impersonationRecord &&
+      dynamoImpersonationRecord(options.impersonationRecord));
+  const users =
+    options.users ??
+    (options.impersonationLookup &&
+      managementUserLookup(options.impersonationLookup));
+  return emails.length > 0 && record && users
+    ? { emails, record, users }
+    : undefined;
+}
 
 /**
  * One package's sign-in, wired up, or `undefined` if sign-in isn't
@@ -61,7 +110,14 @@ export function createAuthClient(options: AuthOptions): AuthClient {
     options.record ??
     (signOutRecord ? dynamoSignOutRecord(signOutRecord) : undefined);
   return url && auth0 && client && record
-    ? createClient({ ...options, url, auth0, client, record })
+    ? createClient({
+        ...options,
+        url,
+        auth0,
+        client,
+        record,
+        impersonation: impersonationFrom(options),
+      })
     : undefined;
 }
 
@@ -71,7 +127,16 @@ export function createAuthClient(options: AuthOptions): AuthClient {
  */
 export type AuthLinks = Pick<
   AuthOptions,
-  "auth0" | "client" | "signOutRecord" | "customFetch" | "record"
+  | "auth0"
+  | "client"
+  | "signOutRecord"
+  | "customFetch"
+  | "record"
+  | "impersonate"
+  | "impersonationRecord"
+  | "impersonationLookup"
+  | "impersonations"
+  | "users"
 >;
 
 type Env = Record<string, string | undefined>;

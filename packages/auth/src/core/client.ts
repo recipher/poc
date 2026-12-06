@@ -14,6 +14,7 @@ import {
 import { sessionCookieSeconds } from "./lifetimes";
 import { createLoopGuard } from "./loop-guard";
 import { type AuthRole, capabilities } from "./role";
+import type { ImpersonationRecord, UserLookup } from "./impersonation";
 import type { SignOutRecord } from "./sign-out-record";
 import { rolesClaim, rolesIn, type User } from "./user";
 
@@ -76,15 +77,33 @@ export type ClientOptions = {
   auth0: { domain: string; shellClientId: string };
   client: { clientId: string; clientSecret: string; cookieSecret: string };
   record: SignOutRecord;
+  /** Impersonation, when it's on (ADR 0015). */
+  impersonation?: Impersonation;
   customFetch?: typeof fetch;
 };
 
+/**
+ * What Impersonation needs, when it's on: the emails that may be
+ * impersonated, the record of running ones, and the dev tenant's Users.
+ */
+export type Impersonation = {
+  emails: string[];
+  record: ImpersonationRecord;
+  users: UserLookup;
+};
+
+/**
+ * A signed-in Session: its `sid`, its own User (from its cookie), and the
+ * Impersonated User, if an Impersonation is running in it.
+ */
+export type SignedIn = { sid: string; user: User; impersonated?: User };
+
 export type Client = ReturnType<typeof createClient>;
 
-/** The sign-out record couldn't be read. */
+/** The sign-out record, or the Impersonation record, couldn't be read. */
 export class RecordError extends Error {
   constructor(cause: unknown) {
-    super("The sign-out record couldn't be read", { cause });
+    super("A sign-in record couldn't be read", { cause });
   }
 }
 
@@ -177,6 +196,8 @@ export function createClient(options: ClientOptions) {
     can,
     signOutUrl,
     record,
+    /** Impersonation, when it's on. */
+    impersonation: options.impersonation,
     loopGuard: createLoopGuard(
       loopGuardCookie,
       own.protocol === "https:",
@@ -202,13 +223,13 @@ export function createClient(options: ClientOptions) {
     },
 
     /**
-     * The User from this request's Session cookie, if it has one and it
-     * hasn't been signed out. A signed-out Session's cookie is cleared
-     * through `jar`, as is one without a `sid`, which the record can't
-     * vouch for. Throws a {@link RecordError} if the sign-out record can't
-     * be read.
+     * This request's signed-in Session, if its cookie has one and it hasn't
+     * been signed out, with the Impersonated User when Impersonation is on
+     * and one is running. A signed-out Session's cookie is cleared through
+     * `jar`, as is one without a `sid`, which the record can't vouch for.
+     * Throws a {@link RecordError} if either record can't be read.
      */
-    async user(jar: CookieJar): Promise<User | undefined> {
+    async signedIn(jar: CookieJar): Promise<SignedIn | undefined> {
       const state = await session(jar);
       const claims = state?.user;
       if (!claims) return undefined;
@@ -218,16 +239,24 @@ export function createClient(options: ClientOptions) {
             throw new RecordError(error);
           })
         : true;
-      if (ended) {
+      if (!sid || ended) {
         await stateStore.delete(sessionCookie, jar);
         return undefined;
       }
-      return {
+      const user: User = {
         id: claims.sub,
         name: String(claims.name ?? claims.email ?? claims.sub),
         email: String(claims.email ?? ""),
         roles: rolesIn(claims),
       };
+      // Only once the Session is known not to have ended: an Impersonation
+      // ends with its Session.
+      const impersonated = await options.impersonation?.record
+        .read(sid)
+        .catch((error) => {
+          throw new RecordError(error);
+        });
+      return { sid, user, ...(impersonated && { impersonated }) };
     },
 
     /**

@@ -7,6 +7,7 @@ import {
   appAuth,
   type AuthOptions,
   createAuth,
+  getImpersonation,
   getUser,
   shellAuth,
   userContext,
@@ -101,6 +102,54 @@ describe("the middleware", () => {
       name: alice.name,
       email: alice.email,
       roles: ["administrator"],
+    });
+  });
+
+  it("puts the Impersonated User in context, and the Impersonator beside it", async () => {
+    const auth0 = await fakeAuth0("auth.example");
+    const bob = {
+      id: "auth0|bob",
+      name: "Bob",
+      email: "bob@example.com",
+      roles: [],
+    };
+    const auth = createAuth({
+      ...(await setUp()).options,
+      customFetch: auth0.customFetch,
+      impersonate: [bob.email],
+      impersonations: {
+        read: async (sid) => (sid === "sid-1" ? bob : undefined),
+        start: async () => {},
+        end: async () => {},
+      },
+      users: { byEmail: async () => [] },
+    });
+    const login = await auth.route.loader({
+      request: new Request(`${shellUrl}/auth/login?returnTo=%2F`),
+    });
+    const callback = await auth.route.loader({
+      request: new Request(
+        auth0.authorize(login.headers.get("Location")!, alice, "sid-1"),
+        { headers: { Cookie: cookiesFrom(login) } },
+      ),
+    });
+
+    const { context } = await runMiddleware(
+      auth,
+      new Request(`${shellUrl}/worker`, {
+        headers: { Cookie: cookiesFrom(callback) },
+      }),
+    );
+
+    expect(getUser(context)).toEqual(bob);
+    expect(getImpersonation(context)).toEqual({
+      offered: false,
+      impersonator: {
+        id: alice.sub,
+        name: alice.name,
+        email: alice.email,
+        roles: ["administrator"],
+      },
     });
   });
 

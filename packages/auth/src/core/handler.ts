@@ -1,5 +1,6 @@
 import type { Client, SignInState } from "./client";
 import { newJar, withCookies } from "./cookies";
+import { handleImpersonation } from "./impersonating";
 import {
   continuePage,
   notConfigured,
@@ -139,7 +140,8 @@ async function logout(client: Client, request: Request) {
 
 /**
  * Answers a request to `/auth/*`: `GET /auth/login`, `GET /auth/callback`,
- * and `POST /auth/logout` where the package signs out. Without `client`
+ * `POST /auth/logout` where the package signs out, and Impersonation's
+ * routes where it starts them (`handleImpersonation`). Without `client`
  * (sign-in isn't configured) it refuses everything.
  */
 export async function handleAuth(
@@ -162,5 +164,7 @@ export async function handleAuth(
   ) {
     return logout(client, request);
   }
+  const impersonating = await handleImpersonation(client, request);
+  if (impersonating) return impersonating;
   return new Response("Not found", { status: 404 });
 }

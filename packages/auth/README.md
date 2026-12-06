@@ -15,15 +15,30 @@ The framework-neutral core is under `core/` ([ADR 0009](../../docs/adr/0009-the-
 
 ## Roles decide capabilities
 
-`createAuth`'s `role` is `shell`, `app` or `isolated-app`. `core/role`'s `capabilities(role)` is the one place that says what each does: whether it signs in silently and for whom, whether it signs out, and as which client and back to where. The rest of the package asks the client's `can`, never `role.kind`.
+`createAuth`'s `role` is `shell`, `app` or `isolated-app`. `core/role`'s `capabilities(role)` is the one place that says what each does: whether it signs in silently and for whom, whether it signs out, and as which client and back to where, and whether it starts Impersonations or only honours them. The rest of the package asks the client's `can`, never `role.kind`.
+
+## Impersonation
+
+An Administrator acting as another User in local development ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)). It's on for a package only when all three are passed in:
+
+- `impersonate`: the emails that may be impersonated, from `impersonatable(currentRuntime())` (`currentRuntime` from `@poc/frame/isolation.server`): `POC_IMPERSONATE`, honoured only on a dev server;
+- `impersonationRecord`: `Resource.ImpersonationRecord`, the record of running Impersonations by `sid` (`core/impersonation`'s `ImpersonationRecord`, in DynamoDB);
+- `impersonationLookup`: `Resource.ImpersonationLookup`, the read-only Management API client that looks the listed Users up (`UserLookup`).
+
+Tests pass `impersonations` and `users` in their place, as they pass `record` for the sign-out record.
+
+- **The middleware**, after the sign-out check, reads the Impersonation for the cookie's `sid`, and hands on the Impersonated User as the User (`getUser`, `withUser`, the Next adapter's `x-poc-user`). `getImpersonation(context)` gives the header the rest: whether "Sign in as…" is `offered`, and the `impersonator` while one is running. The Shell's root loader passes both to `ShellLayout`.
+- **The routes**, only where `capabilities` says the package `starts` them (the Shell): `GET /auth/impersonation` lists the Users as JSON for the "Sign in as…" dialog; `POST /auth/impersonation` with `email` starts one, landing on the package's `/`; `POST /auth/impersonation/end` with `returnTo` switches back. Listing and starting need the Session's own User (from its cookie, never an Impersonation) to be an Administrator; switching back needs only a running Impersonation. Whether a listed User can be chosen is `core/impersonation`'s `candidates` to say.
 
 ## Things the code won't tell you
 
 - **A framed callback needs `SameSite=None` copies of its cookies.** In dev, Auth0's redirect into the frame is cross-site, and Firefox withholds `SameSite=Lax` cookies for the rest of that redirect chain. So the transaction and loop-guard cookies each have a `<cookie>_framed` copy, read when the original is missing. WebKit drops a `Secure` cookie over http, so neither copy works alone.
 - **A successful framed silent sign-in continues from a page, not a redirect** (`continuePage`). A redirect would reach the page without the new Session's `SameSite=Lax` cookie, and sign in silently again for ever.
-- **The middleware answers 503 if it can't read the sign-out record**, rather than trust a cookie it can't check.
+- **The middleware answers 503 if it can't read the sign-out record**, rather than trust a cookie it can't check. The same goes for the Impersonation record, when Impersonation is on.
+- **An Impersonation ends with its Session** without anything ending it: the record is keyed by `sid`, read only once the Session is known not to have ended, and the next sign-in has a new `sid`. Its entry expires after Auth0's absolute session lifetime.
+- **The Impersonated User's roles are as they were when it started**, as a Session's are at sign-in.
 - **A Session without a `sid` is refused.** The callback won't set one, and `/auth/logout` answers 500 rather than leave for Auth0 having recorded nothing.
 - **A callback whose new `sid` is already recorded** is an abandoned sign-out: it sets no cookie and finishes the sign-out instead.
 - **Roles reach a package at its next sign-in.** The Session cookie keeps the roles claim, so granting or removing a role doesn't change a live Session.
 - **The Next adapter hands the User on in the `x-poc-user` request header**, as percent-encoded JSON, since headers take only Latin-1.
-- **Lifetimes are repeated** in `core/lifetimes` and `infra/lifetimes.ts`; change both together. So is the roles claim's name, in `core/user`, `infra/auth.ts` and the e2e stub's `config.ts`.
+- **Lifetimes are repeated** in `core/lifetimes` and `infra/lifetimes.ts` (the Impersonation record's TTL too); change both together. So is the roles claim's name, in `core/user`, `infra/auth.ts` and the e2e stub's `config.ts`.
