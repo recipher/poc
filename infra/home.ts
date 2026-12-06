@@ -8,6 +8,7 @@ import {
   withRdsCertificates,
 } from "./database";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
+import { nudges, realtime } from "./realtime";
 import { network } from "./vpc";
 
 const shell = shellUrl();
@@ -23,19 +24,22 @@ const { database, migration } = declareAppDatabase("home", network);
 /**
  * `HomeSubscriber`: applies Worker's and Account's Events to Home's Copies of
  * Workers and Accounts, after Home's migrations, with failures kept in
- * `HomeFailedEvents`.
+ * `HomeFailedEvents`, and nudges Home's pages when a Copy changed.
  */
 declareSubscriber("home", {
   database,
   bus,
   network,
   migration,
+  realtime,
+  nudges,
   sources: [workerSource, accountSource],
 });
 
 export const home = new sst.aws.React("Home", {
   path: "packages/home",
-  link: [...authLinks("home"), database],
+  // Realtime and Nudges, for its pages to hear its Nudges.
+  link: [...authLinks("home"), database, realtime, nudges],
   domain: domain("home"),
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.

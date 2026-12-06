@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-import type { Frame, FrameLocator, Page } from "@playwright/test";
+import type { Frame, FrameLocator, Locator, Page } from "@playwright/test";
 
 import { isolatedWorkerUrl, urls } from "../playwright.config";
 import { appIn } from "./frames";
@@ -218,6 +218,149 @@ test.describe("Worker's own pages", () => {
     );
 
     expect(await unreloaded(listed.frame)).toBe(true);
+    expect(await unreloaded(opened.frame)).toBe(true);
+  });
+});
+
+// Receivers' Nudges: Worker's and Home's subscribers apply each Event to
+// their Copy, then nudge their own App's pages.
+
+const homeApp = /home\.poc\.localhost/;
+
+/**
+ * Home's card for the figure `label`, whose text holds the figure and the
+ * total it's out of.
+ */
+function figure(app: AppScope, label: string) {
+  return app.getByRole("link", { name: new RegExp(label) });
+}
+
+/**
+ * Runs `write`, then waits for `card` to change from what it showed. Other
+ * tests add and Archive records alongside, so it checks that the figure
+ * moved, not by how much.
+ */
+async function changes(card: Locator, write: () => Promise<void>) {
+  const before = (await card.textContent()) ?? "";
+  await write();
+  await expect(card).not.toHaveText(before, nudged);
+}
+
+/** Archives the record open in `app`'s `region`, through its dialog. */
+async function archive(app: AppScope, region: string) {
+  const pane = app.getByRole("region", { name: region });
+  await pane.getByRole("button", { name: "Archive" }).click();
+  await app
+    .getByRole("dialog")
+    .getByRole("button", { name: "Archive" })
+    .click();
+  await expect(pane.getByRole("button", { name: "Restore" })).toBeVisible();
+}
+
+/** Restores the Archived record open in `app`'s `region`. */
+async function restore(app: AppScope, region: string) {
+  const pane = app.getByRole("region", { name: region });
+  await pane.getByRole("button", { name: "Restore" }).click();
+  await expect(pane.getByRole("button", { name: "Archive" })).toBeVisible();
+}
+
+test.describe("Home's figures", () => {
+  test("follow Workers added, Archived and restored in another page, without a reload", async ({
+    page,
+    context,
+  }) => {
+    const name = unique("Nudgeworth Tres");
+
+    const other = await context.newPage();
+    const opened = await openHearing(other, "/home", homeApp);
+    const card = figure(opened.app, "Active workers");
+
+    const app = appIn(page);
+    await changes(card, async () => {
+      await page.goto(`${urls.shell}/worker/workers/new`);
+      await fillWorker(app, name);
+      await save(app, name, "Selected worker");
+    });
+    await changes(card, () => archive(app, "Selected worker"));
+    await changes(card, () => restore(app, "Selected worker"));
+
+    expect(await unreloaded(opened.frame)).toBe(true);
+  });
+
+  test("follow Accounts added, Archived and restored in another page, without a reload", async ({
+    page,
+    context,
+  }) => {
+    const name = unique("Nudgeworth Epsilon");
+
+    const other = await context.newPage();
+    const opened = await openHearing(other, "/home", homeApp);
+    const card = figure(opened.app, "Open accounts");
+
+    const app = appIn(page);
+    await changes(card, async () => {
+      await page.goto(`${urls.shell}/account/accounts/new`);
+      await fillAccount(app, name);
+      await save(app, name);
+    });
+    await changes(card, () => archive(app, "Selected account"));
+    await changes(card, () => restore(app, "Selected account"));
+
+    expect(await unreloaded(opened.frame)).toBe(true);
+  });
+});
+
+/**
+ * Opens the new-Worker form, reloading until its Account combobox offers
+ * `account`, which comes only once Worker's Copy has it.
+ */
+async function newWorkerOffering(page: Page, account: string) {
+  const app = appIn(page);
+  const combobox = app.getByRole("combobox", { name: "Account" });
+  const option = app.getByRole("option", { name: account, exact: true });
+  await expect(async () => {
+    await page.goto(`${urls.shell}/worker/workers/new`);
+    await combobox.click();
+    await expect(option).toBeVisible({ timeout: 1000 });
+  }).toPass(nudged);
+  return option;
+}
+
+/** The Account row of a Worker's page. */
+function accountOf(app: AppScope) {
+  return app
+    .getByRole("region", { name: "Selected worker" })
+    .getByRole("definition")
+    .first();
+}
+
+test.describe("a Worker's page", () => {
+  test("shows its Account's new name, renamed in another page, without a reload", async ({
+    page,
+    context,
+  }) => {
+    const account = unique("Nudgeworth Zeta");
+    const renamed = unique("Nudgeworth Eta");
+    const worker = unique("Nudgeworth Quattro");
+
+    const app = appIn(page);
+    await page.goto(`${urls.shell}/account/accounts/new`);
+    await fillAccount(app, account);
+    await save(app, account);
+    const accountPath = pathOf(page);
+
+    await (await newWorkerOffering(page, account)).click();
+    await fillWorker(app, worker);
+    await save(app, worker, "Selected worker");
+
+    const other = await context.newPage();
+    const opened = await openHearing(other, pathOf(page), workerApp);
+    await expect(accountOf(opened.app)).toHaveText(account);
+
+    await page.goto(`${urls.shell}${accountPath}`);
+    await rename(app, renamed);
+    await expect(accountOf(opened.app)).toHaveText(renamed, nudged);
+
     expect(await unreloaded(opened.frame)).toBe(true);
   });
 });

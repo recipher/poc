@@ -49,6 +49,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
 
   return (
     <article className="flex flex-col gap-4">
+      {worker.accountId && <HearsAccount id={worker.accountId} />}
       <Link
         to={{ pathname: "/", search }}
         aria-label="All workers"
@@ -124,4 +125,14 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
       </section>
     </article>
   );
+}
+
+/**
+ * Changes to the Worker's Account, such as its name, show without a reload
+ * once Worker's Copy has them; other Accounts' don't refetch the page. A
+ * component of its own, since a Worker with no Account has none to hear.
+ */
+function HearsAccount({ id }: { id: string }) {
+  useNudges({ kinds: ["account"], id });
+  return null;
 }

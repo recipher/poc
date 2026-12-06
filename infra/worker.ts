@@ -27,13 +27,16 @@ const { database, migration } = declareAppDatabase("worker", network, {
 
 /**
  * `WorkerSubscriber`: applies Account's Events to Worker's Copy of Accounts,
- * after Worker's migrations, with failures kept in `WorkerFailedEvents`.
+ * after Worker's migrations, with failures kept in `WorkerFailedEvents`, and
+ * nudges Worker's pages when the Copy changed.
  */
 declareSubscriber("worker", {
   database,
   bus,
   network,
   migration,
+  realtime,
+  nudges,
   sources: [accountSource],
 });
 

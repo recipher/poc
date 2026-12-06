@@ -8,12 +8,16 @@ import type {
   WorkerEvent,
   WorkerRecord,
 } from "@poc/events";
-import { describe, expect, it } from "vitest";
+import { memoryNudger } from "@poc/nudge/server";
+import { describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { receive } from "./receive.server.ts";
 
 const db = await testDb<DB>();
+
+/** Where Nudges go in the tests that don't look at them. */
+const nudger = memoryNudger();
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
 
@@ -92,7 +96,7 @@ const accountCopy = (id: string) =>
 
 describe("receiving Worker's Events into Home's Copy of Workers", () => {
   it("adds a Worker it hasn't seen", async () => {
-    await receive(db, workerEvent("Worker added"));
+    await receive(db, workerEvent("Worker added"), nudger);
 
     expect(await workerCopy(mia.id)).toEqual({
       id: mia.id,
@@ -104,11 +108,12 @@ describe("receiving Worker's Events into Home's Copy of Workers", () => {
 
   it("applies a higher version", async () => {
     const id = "01KH00000000000000000000W2";
-    await receive(db, workerEvent("Worker added", { id }));
+    await receive(db, workerEvent("Worker added", { id }), nudger);
 
     await receive(
       db,
       workerEvent("Worker changed", { id, status: "On leave", version: 2 }),
+      nudger,
     );
 
     expect(await workerCopy(id)).toEqual({
@@ -121,11 +126,16 @@ describe("receiving Worker's Events into Home's Copy of Workers", () => {
 
   it("changes nothing for a duplicate of the version it holds", async () => {
     const id = "01KH00000000000000000000W3";
-    await receive(db, workerEvent("Worker changed", { id, version: 3 }));
+    await receive(
+      db,
+      workerEvent("Worker changed", { id, version: 3 }),
+      nudger,
+    );
 
     await receive(
       db,
       workerEvent("Worker changed", { id, status: "Inactive", version: 3 }),
+      nudger,
     );
 
     expect(await workerCopy(id)).toMatchObject({
@@ -139,6 +149,7 @@ describe("receiving Worker's Events into Home's Copy of Workers", () => {
     await receive(
       db,
       workerEvent("Worker changed", { id, status: "On leave", version: 2 }),
+      nudger,
     );
     expect(await workerCopy(id)).toEqual({
       id,
@@ -147,7 +158,7 @@ describe("receiving Worker's Events into Home's Copy of Workers", () => {
       version: 2,
     });
 
-    await receive(db, workerEvent("Worker added", { id, version: 1 }));
+    await receive(db, workerEvent("Worker added", { id, version: 1 }), nudger);
 
     expect(await workerCopy(id)).toMatchObject({
       status: "On leave",
@@ -157,17 +168,19 @@ describe("receiving Worker's Events into Home's Copy of Workers", () => {
 
   it("keeps an Archived Worker, marked Archived, and restores it", async () => {
     const id = "01KH00000000000000000000W5";
-    await receive(db, workerEvent("Worker added", { id }));
+    await receive(db, workerEvent("Worker added", { id }), nudger);
 
     await receive(
       db,
       workerEvent("Worker archived", { id, archived: true, version: 2 }),
+      nudger,
     );
     expect(await workerCopy(id)).toMatchObject({ archived: true, version: 2 });
 
     await receive(
       db,
       workerEvent("Worker restored", { id, archived: false, version: 3 }),
+      nudger,
     );
     expect(await workerCopy(id)).toMatchObject({ archived: false, version: 3 });
   });
@@ -175,7 +188,7 @@ describe("receiving Worker's Events into Home's Copy of Workers", () => {
 
 describe("receiving Account's Events into Home's Copy of Accounts", () => {
   it("adds an Account it hasn't seen", async () => {
-    await receive(db, accountEvent("Account added"));
+    await receive(db, accountEvent("Account added"), nudger);
 
     expect(await accountCopy(acme.id)).toEqual({
       id: acme.id,
@@ -187,11 +200,12 @@ describe("receiving Account's Events into Home's Copy of Accounts", () => {
 
   it("applies a higher version", async () => {
     const id = "01KH00000000000000000000A2";
-    await receive(db, accountEvent("Account added", { id }));
+    await receive(db, accountEvent("Account added", { id }), nudger);
 
     await receive(
       db,
       accountEvent("Account changed", { id, status: "Active", version: 2 }),
+      nudger,
     );
 
     expect(await accountCopy(id)).toEqual({
@@ -204,11 +218,16 @@ describe("receiving Account's Events into Home's Copy of Accounts", () => {
 
   it("changes nothing for a duplicate of the version it holds", async () => {
     const id = "01KH00000000000000000000A3";
-    await receive(db, accountEvent("Account changed", { id, version: 3 }));
+    await receive(
+      db,
+      accountEvent("Account changed", { id, version: 3 }),
+      nudger,
+    );
 
     await receive(
       db,
       accountEvent("Account changed", { id, status: "Churned", version: 3 }),
+      nudger,
     );
 
     expect(await accountCopy(id)).toMatchObject({
@@ -222,6 +241,7 @@ describe("receiving Account's Events into Home's Copy of Accounts", () => {
     await receive(
       db,
       accountEvent("Account changed", { id, status: "Churned", version: 2 }),
+      nudger,
     );
     expect(await accountCopy(id)).toEqual({
       id,
@@ -230,7 +250,11 @@ describe("receiving Account's Events into Home's Copy of Accounts", () => {
       version: 2,
     });
 
-    await receive(db, accountEvent("Account added", { id, version: 1 }));
+    await receive(
+      db,
+      accountEvent("Account added", { id, version: 1 }),
+      nudger,
+    );
 
     expect(await accountCopy(id)).toMatchObject({
       status: "Churned",
@@ -240,17 +264,19 @@ describe("receiving Account's Events into Home's Copy of Accounts", () => {
 
   it("keeps an Archived Account, marked Archived, and restores it", async () => {
     const id = "01KH00000000000000000000A5";
-    await receive(db, accountEvent("Account added", { id }));
+    await receive(db, accountEvent("Account added", { id }), nudger);
 
     await receive(
       db,
       accountEvent("Account archived", { id, archived: true, version: 2 }),
+      nudger,
     );
     expect(await accountCopy(id)).toMatchObject({ archived: true, version: 2 });
 
     await receive(
       db,
       accountEvent("Account restored", { id, archived: false, version: 3 }),
+      nudger,
     );
     expect(await accountCopy(id)).toMatchObject({
       archived: false,
@@ -263,9 +289,88 @@ describe("receiving one kind of Event", () => {
   it("leaves the other kind's Copy alone, even for the same id", async () => {
     const id = "01KH00000000000000000000X1";
 
-    await receive(db, workerEvent("Worker added", { id }));
+    await receive(db, workerEvent("Worker added", { id }), nudger);
 
     expect(await workerCopy(id)).toBeDefined();
     expect(await accountCopy(id)).toBeUndefined();
+  });
+});
+
+describe("nudging Home's pages once its Copies have changed", () => {
+  it("sends one worker Nudge on Home's topic for each change to the Copy of Workers", async () => {
+    const id = "01KH00000000000000000000N1";
+    const nudged = memoryNudger();
+
+    await receive(db, workerEvent("Worker added", { id }), nudged);
+    await receive(
+      db,
+      workerEvent("Worker archived", { id, archived: true, version: 2 }),
+      nudged,
+    );
+
+    expect(nudged.nudged).toEqual([
+      { app: "home", nudge: { kind: "worker", id } },
+      { app: "home", nudge: { kind: "worker", id } },
+    ]);
+  });
+
+  it("sends one account Nudge on Home's topic for a change to the Copy of Accounts", async () => {
+    const id = "01KH00000000000000000000N2";
+    const nudged = memoryNudger();
+
+    await receive(db, accountEvent("Account added", { id }), nudged);
+
+    expect(nudged.nudged).toEqual([
+      { app: "home", nudge: { kind: "account", id } },
+    ]);
+  });
+
+  it("sends none for a duplicate or stale Event", async () => {
+    const id = "01KH00000000000000000000N3";
+    await receive(
+      db,
+      workerEvent("Worker changed", { id, version: 2 }),
+      nudger,
+    );
+    await receive(
+      db,
+      accountEvent("Account changed", { id, version: 2 }),
+      nudger,
+    );
+    const nudged = memoryNudger();
+
+    await receive(
+      db,
+      workerEvent("Worker changed", { id, version: 2 }),
+      nudged,
+    );
+    await receive(db, workerEvent("Worker added", { id, version: 1 }), nudged);
+    await receive(
+      db,
+      accountEvent("Account changed", { id, version: 2 }),
+      nudged,
+    );
+    await receive(
+      db,
+      accountEvent("Account added", { id, version: 1 }),
+      nudged,
+    );
+
+    expect(nudged.nudged).toEqual([]);
+  });
+
+  it("still updates the Copy, and doesn't throw, when the Nudge fails", async () => {
+    const id = "01KH00000000000000000000N4";
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await receive(
+      db,
+      workerEvent("Worker added", { id, status: "On leave" }),
+      memoryNudger({ throws: new Error("IoT is down") }),
+    );
+
+    expect(await workerCopy(id)).toMatchObject({ status: "On leave" });
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
   });
 });
