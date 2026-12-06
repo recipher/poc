@@ -1,0 +1,256 @@
+import { memoryPublisher } from "@poc/events/server";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { testDb } from "@poc/db/testing";
+import { workers } from "@poc/worker/seed";
+import { createRoutesStub, Outlet, RouterContextProvider } from "react-router";
+import { describe, expect, it } from "vitest";
+
+import { accounts } from "../../db/seed.ts";
+import type { DB } from "../../db/types.ts";
+import { accountDataContext, createAccountData } from "../data/accounts.server";
+import Account, {
+  action as accountAction,
+  loader as accountLoader,
+} from "./account";
+import AccountDetails from "./account-details";
+import AccountEdit, {
+  action as editAction,
+  loader as editLoader,
+} from "./account-edit";
+import AccountWorkers, { loader as workersLoader } from "./account-workers";
+import Accounts, { loader as accountsLoader } from "./accounts";
+import AccountsIndex from "./accounts-index";
+
+// The tests archive Accounts and change the Copy, so they get their own
+// database.
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+
+const user = {
+  id: "auth0|alice",
+  name: "Alice",
+  email: "alice@example.com",
+  roles: [],
+};
+const data = createAccountData(db, user, memoryPublisher());
+
+const seeded = (name: string) =>
+  accounts.find((account) => account.name === name)!;
+const worker = (name: string) => workers.find((w) => w.name === name)!;
+const acme = seeded("Acme Construction");
+
+/** A request's context, as the root middleware leaves it. */
+function requestContext() {
+  const context = new RouterContextProvider();
+  context.set(accountDataContext, data);
+  return context;
+}
+
+/** Account's routes under a root whose loader gives `shellOrigin`. */
+function renderAt(url: string, { isolated = false } = {}) {
+  const shellOrigin = isolated ? undefined : "https://shell.example";
+  const Stub = createRoutesStub(
+    [
+      {
+        id: "root",
+        loader: () => ({ shellOrigin }),
+        Component: Outlet,
+        children: [
+          {
+            Component: Accounts,
+            loader: accountsLoader,
+            children: [
+              { index: true, Component: AccountsIndex },
+              {
+                path: "/accounts/:id",
+                Component: Account,
+                loader: accountLoader,
+                action: accountAction,
+                children: [
+                  { index: true, Component: AccountDetails },
+                  {
+                    path: "workers",
+                    Component: AccountWorkers,
+                    loader: workersLoader,
+                  },
+                ],
+              },
+              {
+                path: "/accounts/:id/edit",
+                Component: AccountEdit,
+                loader: editLoader,
+                action: editAction,
+              },
+            ],
+          },
+        ],
+      },
+    ] as Parameters<typeof createRoutesStub>[0],
+    requestContext(),
+  );
+  render(<Stub initialEntries={[url]} />);
+}
+
+const pane = () => screen.getByRole("region", { name: "Selected account" });
+const tabs = () => within(pane()).getByRole("navigation", { name: "Account" });
+const tab = (name: string) => within(tabs()).getByRole("link", { name });
+
+/** The Workers tab's rows, as their text. */
+async function rows() {
+  const list = await screen.findByRole("list", { name: "Workers" });
+  return within(list)
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
+}
+
+describe("an Account's tabs", () => {
+  it("opens Details at the Account's address, marked as the current page", async () => {
+    renderAt(`/accounts/${acme.id}?q=acme`);
+
+    await screen.findByRole("heading", { name: "Acme Construction" });
+    expect(
+      within(tabs())
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Details", "Workers"]);
+    expect(tab("Details")).toHaveAttribute("aria-current", "page");
+    expect(tab("Workers")).not.toHaveAttribute("aria-current");
+    expect(tab("Details")).toHaveAttribute(
+      "href",
+      `/accounts/${acme.id}?q=acme`,
+    );
+    expect(tab("Workers")).toHaveAttribute(
+      "href",
+      `/accounts/${acme.id}/workers?q=acme`,
+    );
+    expect(within(pane()).getByText("Customer since")).toBeInTheDocument();
+    expect(
+      within(pane()).getByRole("heading", { name: "Notes" }).closest("section"),
+    ).toHaveAttribute("id", "notes");
+  });
+
+  it("opens Workers at the Account's address plus /workers, under the same header", async () => {
+    renderAt(`/accounts/${acme.id}/workers`);
+
+    await rows();
+    expect(
+      within(pane()).getByRole("heading", { name: "Acme Construction" }),
+    ).toBeInTheDocument();
+    expect(within(pane()).getByRole("link", { name: "Edit" })).toBeVisible();
+    expect(tab("Workers")).toHaveAttribute("aria-current", "page");
+    expect(tab("Details")).not.toHaveAttribute("aria-current");
+    expect(within(pane()).queryByText("Customer since")).toBeNull();
+  });
+
+  it("moves between the tabs", async () => {
+    renderAt(`/accounts/${acme.id}`);
+    await screen.findByRole("heading", { name: "Acme Construction" });
+
+    fireEvent.click(tab("Workers"));
+    await rows();
+    expect(tab("Workers")).toHaveAttribute("aria-current", "page");
+
+    fireEvent.click(tab("Details"));
+    expect(await screen.findByText("Customer since")).toBeInTheDocument();
+    expect(tab("Details")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("shows both tabs for an Archived Account", async () => {
+    const dunmore = seeded("Dunmore Estates");
+    await data.archiveAccount(dunmore.id);
+    renderAt(`/accounts/${dunmore.id}/workers`);
+
+    await rows();
+    expect(within(pane()).getByText("Archived")).toBeInTheDocument();
+    expect(tab("Details")).toBeInTheDocument();
+    expect(tab("Workers")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("leaves the tabs out while editing", async () => {
+    renderAt(`/accounts/${acme.id}/edit`);
+
+    await screen.findByRole("heading", {
+      name: "Edit Acme Construction",
+    });
+    expect(
+      within(pane()).queryByRole("navigation", { name: "Account" }),
+    ).toBeNull();
+  });
+});
+
+describe("an Account's Workers tab", () => {
+  it("lists the Account's Workers by name, each with its flag, role and status", async () => {
+    renderAt(`/accounts/${acme.id}/workers`);
+
+    expect(await rows()).toEqual([
+      "Catalina MuñozSurveyorActive",
+      "José AlvaradoCarpenterActive",
+      "Moussa NdiayePlumberActive",
+      "Nguyễn Thị LanSurveyorActive",
+      "Sanne VisserSite supervisorActive",
+    ]);
+    const sanne = within(pane())
+      .getByText("Sanne Visser")
+      .closest("a") as HTMLElement;
+    expect(
+      await within(sanne).findByRole("img", { name: "Netherlands" }),
+    ).toBeInTheDocument();
+  });
+
+  it("links each Worker to its page in Worker through the Shell", async () => {
+    renderAt(`/accounts/${acme.id}/workers`);
+    await rows();
+
+    const sanne = worker("Sanne Visser");
+    const link = within(pane())
+      .getByText("Sanne Visser")
+      .closest("a") as HTMLElement;
+    expect(link).toHaveAttribute(
+      "href",
+      `https://shell.example/worker/workers/${sanne.id}`,
+    );
+    expect(link).toHaveAttribute("target", "_top");
+  });
+
+  it("disables each Worker's link in Isolation", async () => {
+    renderAt(`/accounts/${acme.id}/workers`, { isolated: true });
+    await rows();
+
+    const link = within(pane()).getByText("Sanne Visser").closest("a")!;
+    expect(link).toHaveAttribute("aria-disabled", "true");
+    expect(link).not.toHaveAttribute("href");
+  });
+
+  it("leaves Archived Workers out", async () => {
+    const granite = seeded("Granite & Co");
+    await owner
+      .updateTable("workerCopies")
+      .set({ archived: true, version: 2 })
+      .where("id", "=", worker("Brice Ngono").id)
+      .execute();
+    renderAt(`/accounts/${granite.id}/workers`);
+
+    const names = await rows();
+    expect(names).toHaveLength(4);
+    expect(names.join()).not.toContain("Brice Ngono");
+  });
+
+  it("says when the Account has no Workers", async () => {
+    const added = await data.addAccount({
+      name: "Juniper Builds",
+      owner: "Ada Byrne",
+      plan: "Team",
+      status: "Active",
+      country: "IE",
+      customerSince: "2026-02-02",
+      seats: 5,
+    });
+    if (!added.ok) throw new Error("Couldn't add Juniper Builds");
+    renderAt(`/accounts/${added.value.id}/workers`);
+
+    expect(
+      await screen.findByText("No workers for this account."),
+    ).toBeInTheDocument();
+    expect(within(pane()).queryByRole("list", { name: "Workers" })).toBeNull();
+  });
+});

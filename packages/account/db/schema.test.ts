@@ -130,3 +130,71 @@ describe("accounts", () => {
       .execute();
   });
 });
+
+describe("worker_copies", () => {
+  const copy = {
+    id: "01KH00000000000000000000CA",
+    name: "Sanne Visser",
+    role: "Site supervisor",
+    status: "Active",
+    country: "NL",
+    accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+    archived: false,
+    version: 3,
+  };
+
+  it("holds a Worker's id, name, role, status, country, Account, archived and version", async () => {
+    await owner.insertInto("workerCopies").values(copy).execute();
+
+    expect(
+      await owner
+        .selectFrom("workerCopies")
+        .selectAll()
+        .where("id", "=", copy.id)
+        .executeTakeFirst(),
+    ).toEqual(copy);
+  });
+
+  it("holds a Worker without an Account", async () => {
+    const id = "01KH00000000000000000000CD";
+    await owner
+      .insertInto("workerCopies")
+      .values({ ...copy, id, accountId: null })
+      .execute();
+
+    expect(
+      await owner
+        .selectFrom("workerCopies")
+        .select("accountId")
+        .where("id", "=", id)
+        .executeTakeFirst(),
+    ).toEqual({ accountId: null });
+  });
+
+  it("holds each Worker once", async () => {
+    const id = "01KH00000000000000000000CB";
+    await owner
+      .insertInto("workerCopies")
+      .values({ ...copy, id })
+      .execute();
+
+    await expect(
+      owner
+        .insertInto("workerCopies")
+        .values({ ...copy, id })
+        .execute(),
+    ).rejects.toThrow(/duplicate key/);
+  });
+
+  it.each(["name", "role", "status", "country", "archived", "version"])(
+    "never lets %s be null",
+    async (column) => {
+      await expect(
+        owner
+          .insertInto("workerCopies")
+          .values({ ...copy, id: "01KH00000000000000000000CC", [column]: null })
+          .execute(),
+      ).rejects.toThrow(/not-null constraint/);
+    },
+  );
+});
