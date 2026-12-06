@@ -1,5 +1,6 @@
 import { runSeed, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import { workers } from "@poc/worker/seed";
 import type { Selectable } from "kysely";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -215,5 +216,76 @@ describe("Account's seed", () => {
 
     expect(await one(acme.id)).toEqual(acme);
     expect(await outbox()).toEqual([]);
+  });
+});
+
+describe("Account's seeded Copy of Workers", () => {
+  const copies = () =>
+    owner.selectFrom("workerCopies").selectAll().orderBy("id").execute();
+
+  const sanne = {
+    id: "01KE5Q8600QHD3G5NVDNREMKPT",
+    name: "Sanne Visser",
+    role: "Site supervisor",
+    status: "Active",
+    country: "NL",
+    accountId: acme.id,
+    archived: false,
+    version: 1,
+  };
+
+  /** Puts Sanne back exactly as seeded. */
+  afterEach(async () => {
+    await owner.deleteFrom("workerCopies").where("id", "=", sanne.id).execute();
+    await owner.insertInto("workerCopies").values(sanne).execute();
+  });
+
+  it("holds every Worker Worker seeds, at version 1", async () => {
+    const seeded = await copies();
+
+    expect(seeded).toHaveLength(workers.length);
+    expect(seeded).toContainEqual(sanne);
+    expect(seeded).toEqual(
+      workers
+        .map(({ id, name, role, status, country, accountId }) => ({
+          id,
+          name,
+          role,
+          status,
+          country,
+          accountId,
+          archived: false,
+          version: 1,
+        }))
+        .sort((a, b) => a.id.localeCompare(b.id)),
+    );
+  });
+
+  it("never rolls back a Worker that Events have moved on", async () => {
+    const moved = {
+      ...sanne,
+      name: "Sanne de Vries",
+      accountId: null,
+      archived: true,
+      version: 4,
+    };
+    await owner
+      .updateTable("workerCopies")
+      .set(moved)
+      .where("id", "=", sanne.id)
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(await copies()).toContainEqual(moved);
+  });
+
+  it("puts back a seeded Worker missing from the Copy", async () => {
+    const before = await copies();
+    await owner.deleteFrom("workerCopies").where("id", "=", sanne.id).execute();
+
+    await runSeed(owner, seed);
+
+    expect(await copies()).toEqual(before);
   });
 });

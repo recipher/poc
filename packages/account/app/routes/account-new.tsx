@@ -1,8 +1,7 @@
-import { useLocation } from "react-router";
-
 import { AccountForm } from "../components/account-form";
 import { accountDataContext } from "../data/accounts.server";
 import { readAccount, toAccount } from "../lib/account-form.server";
+import { useListSearch } from "../lib/search";
 
 import type { Route } from "./+types/account-new";
 
@@ -22,7 +21,7 @@ export function meta() {
 
 /** A blank Account to add, beside the list. */
 export default function AccountNew({ actionData }: Route.ComponentProps) {
-  const { search } = useLocation();
+  const search = useListSearch();
 
   return (
     <AccountForm
