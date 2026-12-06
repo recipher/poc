@@ -1,8 +1,6 @@
 "use client";
 
-import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import { ApiError } from "../../../lib/api";
@@ -10,6 +8,7 @@ import { formatDateTime, yesNo } from "../../../lib/format";
 import { listedUser, userQuery } from "../../../lib/queries";
 import { useListSearch, userIdOf } from "../../../lib/search";
 import { displayName, type UserDetails } from "../../../lib/users";
+import { AllUsersLink } from "../../../components/all-users-link";
 import { Block } from "../../../components/block";
 
 /**
@@ -29,14 +28,7 @@ export default function SelectedUser() {
   return (
     <article className="flex flex-col gap-4">
       <title>{data ? displayName(data) : "Users"}</title>
-      {/* Narrow, the list is hidden while a User is selected. */}
-      <Link
-        href={`/${search}`}
-        aria-label="All Users"
-        className="-ml-2 inline-flex size-9 items-center justify-center self-start rounded-md hover:bg-muted md:hidden"
-      >
-        <ArrowLeftIcon aria-hidden className="size-5" />
-      </Link>
+      <AllUsersLink search={search} />
       {error ? (
         error instanceof ApiError && error.status === 404 ? (
           <>
