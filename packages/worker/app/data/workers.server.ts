@@ -16,8 +16,12 @@ import {
   type WorkerRecord,
 } from "@poc/events";
 import {
+  addChange,
+  readHistory,
   writeAndAnnounce,
   type Announced,
+  type ChangeKind,
+  type ChangesPage,
   type Publisher,
 } from "@poc/events/server";
 import {
@@ -129,6 +133,15 @@ export interface WorkerData {
    * Restoring a Worker that isn't Archived writes nothing.
    */
   restoreWorker(id: string): Promise<Result<Worker, "notFound">>;
+  /**
+   * Page `page` (1 by default) of the History of the Worker with `id`,
+   * newest first, `size` (`pageSize` by default) to a page. A page past the
+   * end is the last. Archived Workers keep theirs.
+   */
+  listChanges(
+    id: string,
+    options?: { page?: number; size?: number },
+  ): Promise<ChangesPage>;
 }
 
 const columns = [
@@ -192,6 +205,25 @@ export function createWorkerData(
     detailType: workerDetailTypes[kind],
     detail: { id: newId(), by: author, worker: toWorkerRecord(worker) },
   });
+
+  /**
+   * Adds the Change of `kind` to `worker`'s History, by the User, in the
+   * write's transaction `trx`: `before` is the Worker as it was, `null` for
+   * one just added.
+   */
+  const record = (
+    trx: Transaction<DB>,
+    kind: ChangeKind,
+    before: Worker | null,
+    worker: WrittenWorker,
+  ) =>
+    addChange(trx, {
+      record: "worker",
+      kind,
+      by: author,
+      before,
+      after: worker,
+    });
 
   /** Runs `write` in one transaction, announcing what it changed. */
   const announcing = <R>(
@@ -270,6 +302,7 @@ export function createWorkerData(
               })
               .returning(writtenColumns)
               .executeTakeFirstOrThrow();
+            await record(trx, "added", null, worker);
             return {
               result: { ok: true, value: toWorker(worker) },
               announce: announcement("added", worker),
@@ -312,6 +345,7 @@ export function createWorkerData(
               .where("id", "=", id)
               .returning(writtenColumns)
               .executeTakeFirstOrThrow();
+            await record(trx, "edited", current, worker);
             return {
               result: { ok: true, value: toWorker(worker) },
               announce: announcement("changed", worker),
@@ -327,6 +361,10 @@ export function createWorkerData(
 
     async restoreWorker(id) {
       return setArchived(id, false);
+    },
+
+    async listChanges(id, { page, size } = {}) {
+      return readHistory(db, { record: "worker", id, page, size });
     },
   };
 
@@ -354,9 +392,11 @@ export function createWorkerData(
           .where("id", "=", id)
           .returning(writtenColumns)
           .executeTakeFirstOrThrow();
+        const kind = archived ? "archived" : "restored";
+        await record(trx, kind, current, worker);
         return {
           result: { ok: true, value: toWorker(worker) },
-          announce: announcement(archived ? "archived" : "restored", worker),
+          announce: announcement(kind, worker),
         };
       },
     );

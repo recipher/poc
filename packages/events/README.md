@@ -17,7 +17,8 @@ Events: what Worker and Account announce over EventBridge when one of their reco
   - `eventBridgePublisher(busName)`, the adapter for the linked Bus, and `memoryPublisher()`, the fake for tests.
   - `sweepHandler({ connection, publisher })`, an `<App>OutboxSweep`'s Lambda handler.
   - `reseed(trx, { table, rows, seededAt })`, an owner's seed (`accounts` or `workers`) as a write by System: it inserts missing rows silently, puts back a row that differs from the seed or is Archived with `version` bumped and a `changed` or `restored` Event in the outbox, and leaves the rest alone. Its migrator publishes those Events once the seed commits (see `@poc/db`'s README).
-  - `OutboxTable`, the outbox's row type.
+  - `addChange(trx, { record, kind, by, before, after })`, which adds a write's **Change** to its record's **History** in the write's own transaction ([ADR 0017](../../docs/adr/0017-each-app-keeps-an-insert-only-history-written-in-the-writes-transaction.md)), and `readHistory(db, { record, id, page, size })`, a page of one record's History, newest first. See [History](#history).
+  - `OutboxTable`, the outbox's row type, and `HistoryTable`, the History's.
   - `applyToCopy(db, table, row)`, how a receiver applies a record to a Copy: inserts it if the Copy doesn't know it, overwrites it only when `row.version` is higher, and never deletes. It resolves to whether it changed the Copy: `true` for an insert or a higher `version`, `false` for an equal or lower one (a duplicate or out-of-order Event).
   - `seedCopy(db, table, rows)`, a Copy's seed, built from the owner's seed list (`@poc/account/seed`, `@poc/worker/seed`): each row goes in un-Archived at `version 1` and, as with `applyToCopy`, overwrites a row only when that `version` is higher, so it adds the records the Copy lacks and never rolls back one Events have moved on. `rows` hold the Copy's columns bar `archived` and `version`. Account's, Worker's and Home's seeds use it.
   - `subscriberHandler({ receive, connection })`, an `<App>Subscriber`'s Lambda handler, with `EventBridgeEnvelope` and `SubscriberOptions`.
@@ -60,6 +61,12 @@ Its schedule follows the clusters' `minCapacity`, beside which the rule is writt
 ### The outbox table
 
 Each publishing App's migration creates `outbox` (`id` text primary key, `source`, `detail_type`, `detail jsonb`, `created_at`), as Account's `2026121000_create_account_outbox` does. Copy it; migrations import no package code. `@poc/db`'s role step grants `<app>_app` `DELETE` on `outbox`, the only table an App deletes from.
+
+## History
+
+Each publishing App keeps every **Change** to its records in one `history` table in its own database ([ADR 0017](../../docs/adr/0017-each-app-keeps-an-insert-only-history-written-in-the-writes-transaction.md)): Worker's is made by `2026121200_create_worker_history` (copy it, as migrations import no package code). A row is its own ULID, the kind of record (`record_kind`, such as `worker`) and its id, the record's `version` after the write (unique per record), the Change's `kind` (`added`, `edited`, `archived`, `restored` or `started`), its `author`, its time `at` (the transaction's `now()`) and `before` / `after` as jsonb, keyed as the record's fields. The migration that creates it gives each existing record a `started` Change by System, holding every field. `@poc/db`'s role step lets `<app>_app` insert into and select from it, never update or delete.
+
+Every write that changes a record calls `addChange(trx, { record, kind, by, before, after })` inside `writeAndAnnounce`'s `write`, beside the Event it announces, so a rollback loses both. `before` is the whole record as it was (`null` for one just added) and `after` the whole row the write returned, with its `id` and `version`: `addChange` keeps only the fields whose values differ (every field when there's no `before`) and never the bookkeeping ones (`id`, `version`, `created_*`, `updated_*`). A no-op write calls nothing. `readHistory(db, { record, id, page, size })` pages one record's History newest first (by `version`), a page past the end showing the last, as `{ changes, page, pages }`, each `Change` `{ id, kind, version, by, at, before, after }`. The shared tab that shows it is `ChangesTab` in `@poc/ui`.
 
 ## How an App receives Events
 
