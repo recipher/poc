@@ -22,13 +22,15 @@ import { useSignedInId } from "./signed-in";
  * A User's page's Block button. It asks to confirm in a dialog, as Worker's
  * Archive does, saying a block takes effect at the User's next sign-in,
  * within a Session's hour. The dialog stays open while Access blocks them,
- * so can't be dismissed meanwhile, and shows any error. An Administrator
- * can't block themselves, so on their own page the dialog says so instead.
+ * so can't be dismissed meanwhile. A toast says how it went: on success the
+ * dialog closes, and on failure it stays open, to try again. An
+ * Administrator can't block themselves, so on their own page the dialog says
+ * so instead.
  */
 export function Block({ user }: { user: UserDetails }) {
   const [open, setOpen] = useState(false);
   const yourself = useSignedInId() === user.id;
-  const blocking = useSetBlocked(user.id);
+  const blocking = useSetBlocked(user);
 
   function onOpenChange(next: boolean) {
     if (!next && blocking.isPending) return;
@@ -58,11 +60,6 @@ export function Block({ user }: { user: UserDetails }) {
               current Session continues until then.
             </DialogDescription>
           </DialogHeader>
-        )}
-        {blocking.error && (
-          <p role="alert" className="text-sm text-destructive">
-            Couldn’t block this User: {blocking.error.message}
-          </p>
         )}
         <DialogFooter>
           <DialogClose asChild>
@@ -97,27 +94,19 @@ export function Block({ user }: { user: UserDetails }) {
 
 /**
  * A blocked User's page's Unblock button. Unblocking is quick to undo, so it
- * doesn't ask, as Worker's Restore doesn't. Any error shows below it, across
- * the page's header, which wraps to fit it.
+ * doesn't ask, as Worker's Restore doesn't. A toast says how it went.
  */
 export function Unblock({ user }: { user: UserDetails }) {
-  const unblocking = useSetBlocked(user.id);
+  const unblocking = useSetBlocked(user);
   return (
-    <>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={unblocking.isPending}
-        onClick={() => unblocking.mutate({ blocked: false })}
-      >
-        <LockOpenIcon aria-hidden className="size-4" />
-        Unblock
-      </Button>
-      {unblocking.error && (
-        <p role="alert" className="basis-full text-destructive">
-          Couldn’t unblock this User: {unblocking.error.message}
-        </p>
-      )}
-    </>
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={unblocking.isPending}
+      onClick={() => unblocking.mutate({ blocked: false })}
+    >
+      <LockOpenIcon aria-hidden className="size-4" />
+      Unblock
+    </Button>
   );
 }

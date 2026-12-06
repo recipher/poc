@@ -3,6 +3,12 @@ import { useLocation } from "react-router";
 import { WorkerForm } from "../components/worker-form";
 import { workerDataContext } from "../data/workers.server";
 import {
+  failurePrefixFor,
+  invalidIn,
+  toastUnexpectedFailure,
+  useSubmissionToast,
+} from "../lib/submission-toast";
+import {
   accountOptions,
   failed,
   invalid,
@@ -25,6 +31,14 @@ export async function action({ request, context }: Route.ActionArgs) {
   return toWorker(request, added.value.id);
 }
 
+/** Keeps the form as it was, with an error toast, if the save fails. */
+export async function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  return toastUnexpectedFailure(serverAction, await failurePrefixFor(request));
+}
+
 export function meta() {
   return [{ title: "New worker" }];
 }
@@ -35,12 +49,13 @@ export default function WorkerNew({
   actionData,
 }: Route.ComponentProps) {
   const { search } = useLocation();
+  useSubmissionToast();
 
   return (
     <WorkerForm
       title="New worker"
       accounts={loaderData.accounts}
-      invalid={actionData}
+      invalid={invalidIn(actionData)}
       cancelTo={{ pathname: "/", search }}
     />
   );

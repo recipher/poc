@@ -222,6 +222,32 @@ test.describe("Worker's own pages", () => {
     expect(await unreloaded(listed.frame)).toBe(true);
     expect(await unreloaded(opened.frame)).toBe(true);
   });
+
+  test("confirm a save with a toast in Worker's frame, but not on another page it nudges", async ({
+    page,
+    context,
+  }) => {
+    const word = unique("Toastworth");
+    const added = `${word} Una`;
+
+    const listPage = await context.newPage();
+    const listed = await openHearing(
+      listPage,
+      `/worker/?q=${encodeURIComponent(word)}`,
+      workerApp,
+    );
+    const list = listed.app.getByRole("region", { name: "Workers" });
+
+    const app = appIn(page);
+    await page.goto(`${urls.shell}/worker/workers/new`);
+    await fillWorker(app, added);
+    await save(app, added, "Selected worker");
+
+    await expect(app.getByRole("status")).toHaveText(`Saved ${added}`);
+    await expect(page.getByRole("status")).toHaveCount(0);
+    await expect(list.getByRole("link", { name: added })).toBeVisible(nudged);
+    await expect(listed.app.getByRole("status")).toHaveCount(0);
+  });
 });
 
 // Receivers' Nudges: Worker's and Home's subscribers apply each Event to

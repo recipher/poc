@@ -1,0 +1,26 @@
+# @poc/account
+
+The Account App: a React Router App, framed by the Shell at `/account/*`, that owns Accounts and their database, and keeps a Copy of Workers for each Account's Workers tab. Its data goes through `app/data` (see `@poc/db`'s README), its Events through `@poc/events`, and its pages hear Nudges through `@poc/nudge`.
+
+## Toasts
+
+Every save a User makes ends with a toast in the bottom-right corner of Account's own frame, naming the Account: "Saved Acme Construction" after an add or edit, "Archived Acme Construction", "Restored Acme Construction". The toasts are `@poc/ui`'s (`components/sonner`), shown as the Worker App shows them: Account has its own copy of the same React Router glue.
+
+- **The root mounts one `Toaster`**, through `app/components/toasts.tsx`'s `Toasts`, after the page. It follows the theme `<html>` shows, which framed is the one the Shell sends (ADR 0007). It's drawn in the App's frame, never the Shell's, so it works in Isolation too.
+- **Each submitting route calls `useSubmissionToast()`** (`app/lib/submission-toast.ts`). It names what was done (the form's `intent`, `archive` or `restore`, or else a save) and the record the form's `name` field names, so every form posts a `name`, hidden on Archive and restore. It knows the route's own submission by the route's form action (`useFormAction`), and shows the success toast once it saves:
+  - a save that redirects to another page (add and edit, to the detail page; Archive and restore from the Workers tab, to the Details tab) shows it while this page is still there, loading the next;
+  - a save that redirects back to the same page (Archive and restore from the Details tab) shows it once the page has loaded again with no action data.
+  - It goes by the form action, not the page's address, because the Account's page posts to `/accounts/:id` from either tab.
+- **No toast** for invalid input: the action returns it as data, and the form shows it inline. Nor for a Nudge's revalidation or a reload, which submit nothing. Forms show invalid fields with `invalid={invalidIn(actionData)}`, as their action data may be `{ unsaved: true }` instead.
+
+The page that submitted shows the toast, rather than a flash cookie or a query parameter carrying it across the redirect: cookies in cross-origin frames are fragile, and a query parameter would reach the Shell's address bar through the Location report, so a reload or a shared link would show it again. See `@poc/ui`'s README.
+
+### When a save fails
+
+- **A network failure or a 5xx** on add, edit, Archive or restore shows an error toast, such as "Couldn't save Acme Construction: something went wrong. Try again.", and leaves the page and what the User typed as they were, to try again. Each of those routes has a `clientAction` that runs its server action through `toastUnexpectedFailure(serverAction, await failurePrefixFor(request))` (`app/lib/submission-toast.ts`), where `failurePrefixFor` reads the form for "Couldn't save Acme Construction" (or archive, or restore). It gives the page `{ unsaved: true }` as action data, with a 500, so nothing reloads from a server that may be down and the hook shows no "Saved". Redirects and other error responses, such as a 404, go on as before: a 404 still shows the error page.
+- **An edit to an Account Archived since the form opened** shows the Account's read-only detail page, with the error toast "Couldn't save Acme Construction: it was archived by someone else". The server action returns `{ archived: name }` and the edit route's `clientAction` calls `leaveUnsaved(message, to)`, which gives the page `{ unsaved: true, leave: to }` as action data, with a 409 so the edit page doesn't reload first. The hook shows no "Saved" for it and leaves for `to`. What was typed is lost: an Archived Account is read-only.
+- **Error toasts stay until dismissed** and are announced assertively (`role="alert"`, see `@poc/ui`'s README). The Archive dialog closes as it submits, so a failure's toast isn't hidden behind it.
+
+## Tests
+
+Route tests drive the real route modules with `createRoutesStub` against the test database. They stub the root with `app/test/test-root.tsx`'s `TestRoot`: the page, the root's `Toasts`, and a "Nudge" button that revalidates as a Nudge does. `app/test/toasts.ts`'s `expectNoToast()` waits a moment and checks no toast showed. `app/test/server-action.ts`'s `withServer(clientAction, server)` runs a route's `clientAction` as the stub's action, with `server` standing in for the server action (the real one, or `networkFailure` or `serverError`); `overTheNetwork(loader)` slows a loader so a page sees its navigation load, as it would in a browser. `vitest.setup.ts` dismisses toasts after each test.

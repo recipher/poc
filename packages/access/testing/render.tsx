@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 
 import { SignedIn } from "../app/components/signed-in";
+import { Toasts } from "../app/components/toasts";
 
 /** A query client of a test's own, which doesn't retry. */
 export function testQueryClient() {
@@ -11,9 +12,9 @@ export function testQueryClient() {
 }
 
 /**
- * Renders `ui` as the root layout gives a page to an Administrator, signed
- * in as `signedInId`, with `queryClient` (a fresh one unless given). Gives
- * back the client, to look at what's cached.
+ * Renders `ui` as the root layout gives a page to an Administrator, beside
+ * its Toaster, signed in as `signedInId`, with `queryClient` (a fresh one
+ * unless given). Gives back the client, to look at what's cached.
  */
 export function renderPage(
   ui: React.ReactNode,
@@ -25,6 +26,7 @@ export function renderPage(
   render(
     <SignedIn id={signedInId}>
       <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
+      <Toasts />
     </SignedIn>,
   );
   return queryClient;

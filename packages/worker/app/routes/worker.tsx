@@ -12,6 +12,11 @@ import {
   type WorkerWithAccount,
 } from "../data/workers.server";
 import { useListSearch } from "../lib/search";
+import {
+  failurePrefixFor,
+  toastUnexpectedFailure,
+  useSubmissionToast,
+} from "../lib/submission-toast";
 import { toWorker } from "../lib/worker-form.server";
 
 import type { Route } from "./+types/worker";
@@ -51,6 +56,17 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   return toWorker(request, params.id);
 }
 
+/**
+ * Keeps the page as it was, with an error toast, if an Archive or restore
+ * fails. Each form submits the Worker's `name` for the toast.
+ */
+export async function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  return toastUnexpectedFailure(serverAction, await failurePrefixFor(request));
+}
+
 export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: loaderData?.worker.name ?? "Workers" }];
 }
@@ -68,6 +84,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
   // Changes to this Worker show without a reload; other Workers' don't
   // refetch it.
   useNudges({ kinds: ["worker"], id: worker.id });
+  useSubmissionToast();
 
   return (
     <article className="flex flex-col gap-4">
@@ -90,6 +107,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
         {worker.archived ? (
           // Restoring is quick to undo, so it doesn't ask.
           <Form method="post">
+            <input type="hidden" name="name" value={worker.name} />
             <Button
               type="submit"
               name="intent"

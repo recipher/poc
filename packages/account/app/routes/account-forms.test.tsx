@@ -1,19 +1,31 @@
 import { memoryPublisher } from "@poc/events/server";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { testDb } from "@poc/db/testing";
-import { createRoutesStub, RouterContextProvider } from "react-router";
+import { createRoutesStub, data, RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
+import {
+  networkFailure,
+  overTheNetwork,
+  serverError,
+  withServer,
+} from "../test/server-action";
+import { TestRoot } from "../test/test-root";
+import { expectNoToast } from "../test/toasts";
 import Account, { loader as accountLoader } from "./account";
 import AccountDetails from "./account-details";
 import AccountEdit, {
   action as editAction,
+  clientAction as editClientAction,
   loader as editLoader,
 } from "./account-edit";
-import AccountNew, { action as newAction } from "./account-new";
+import AccountNew, {
+  action as newAction,
+  clientAction as newClientAction,
+} from "./account-new";
 import Accounts, { loader as accountsLoader } from "./accounts";
 import AccountsIndex from "./accounts-index";
 
@@ -43,30 +55,41 @@ function requestContext() {
   return context;
 }
 
-function renderAt(url: string) {
+/**
+ * Renders the App at `url`. `server`, if given, answers both forms' server
+ * actions in place of the real ones.
+ */
+function renderAt(url: string, server?: () => never) {
   const Stub = createRoutesStub(
     [
       {
-        Component: Accounts,
-        loader: accountsLoader,
+        Component: TestRoot,
+        ErrorBoundary: () => <h1>Error page</h1>,
         children: [
-          { index: true, Component: AccountsIndex },
           {
-            path: "/accounts/new",
-            Component: AccountNew,
-            action: newAction,
-          },
-          {
-            path: "/accounts/:id",
-            Component: Account,
-            loader: accountLoader,
-            children: [{ index: true, Component: AccountDetails }],
-          },
-          {
-            path: "/accounts/:id/edit",
-            Component: AccountEdit,
-            loader: editLoader,
-            action: editAction,
+            Component: Accounts,
+            loader: accountsLoader,
+            children: [
+              { index: true, Component: AccountsIndex },
+              {
+                path: "/accounts/new",
+                Component: AccountNew,
+                action: withServer(newClientAction, server ?? newAction),
+              },
+              {
+                path: "/accounts/:id",
+                Component: Account,
+                // Slow, so a form sees its redirect load here.
+                loader: overTheNetwork(accountLoader),
+                children: [{ index: true, Component: AccountDetails }],
+              },
+              {
+                path: "/accounts/:id/edit",
+                Component: AccountEdit,
+                loader: editLoader,
+                action: withServer(editClientAction, server ?? editAction),
+              },
+            ],
           },
         ],
       },
@@ -132,7 +155,7 @@ describe("adding an Account", () => {
     ).toHaveAttribute("href", "/?q=e");
   });
 
-  it("saves a valid Account, showing it and listing it, keeping the search", async () => {
+  it("saves a valid Account, showing it and listing it, keeping the search, with a toast", async () => {
     renderAt("/accounts/new?q=juniper");
     await screen.findByRole("heading", { name: "New account" });
 
@@ -150,16 +173,20 @@ describe("adding an Account", () => {
     ).toBeInTheDocument();
     expect(within(pane()).getByText("Owned by ada@x.test")).toBeInTheDocument();
     expect(within(pane()).getByText("2 Feb 2026")).toBeInTheDocument();
-    const listed = within(screen.getByRole("list")).getByRole("link", {
+    const list = screen.getByRole("region", { name: "Accounts" });
+    const listed = within(list).getByRole("link", {
       name: /Juniper Builds/,
     });
     expect(listed).toHaveAttribute("aria-current", "page");
     expect(listed.getAttribute("href")).toMatch(
       /^\/accounts\/[0-9A-Z]{26}\?q=juniper$/,
     );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Saved Juniper Builds",
+    );
   });
 
-  it("shows each missing field's error, keeping what was typed", async () => {
+  it("shows each missing field's error, keeping what was typed, without a toast", async () => {
     renderAt("/accounts/new");
     await screen.findByRole("heading", { name: "New account" });
 
@@ -188,6 +215,7 @@ describe("adding an Account", () => {
     expect(within(pane()).queryByText("Enter the owner's email")).toBeNull();
     expect(field("Owner email")).toHaveValue("ada@x.test");
     expect(field("Seats")).toHaveValue(-1);
+    await expectNoToast();
   });
 
   it("refuses an Owner email that doesn't look like one, by the field", async () => {
@@ -243,7 +271,7 @@ describe("editing an Account", () => {
     ).toHaveAttribute("href", `/accounts/${cobalt.id}?q=co`);
   });
 
-  it("saves the change, showing it, by the User, keeping the search", async () => {
+  it("saves the change, showing it with a toast, by the User, keeping the search", async () => {
     renderAt(`/accounts/${acme.id}/edit?q=acme`);
     await screen.findByRole("heading", {
       name: "Edit Acme Construction",
@@ -257,6 +285,9 @@ describe("editing an Account", () => {
     expect(
       await screen.findByRole("heading", { name: "Acme Building" }),
     ).toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Saved Acme Building",
+    );
     expect(within(pane()).getByText("Team")).toBeInTheDocument();
     expect(
       within(pane()).getByText("Owned by priya@x.test"),
@@ -275,7 +306,7 @@ describe("editing an Account", () => {
     });
   });
 
-  it("shows a field error for a bad change, keeping the input", async () => {
+  it("shows a field error for a bad change, keeping the input, without a toast", async () => {
     renderAt(`/accounts/${cobalt.id}/edit`);
     await screen.findByRole("heading", {
       name: "Edit Cobalt Facilities",
@@ -296,6 +327,74 @@ describe("editing an Account", () => {
     ).toBeInTheDocument();
     expect(field("Name")).toHaveValue("Cobalt Facilities");
     expect(field("Seats")).toHaveValue(2.5);
+    await expectNoToast();
+  });
+});
+
+describe("a save that fails unexpectedly", () => {
+  it.each([
+    ["the network drops", networkFailure],
+    ["the server errs", serverError],
+  ])(
+    "keeps the edit form and its input when %s, with an error toast",
+    async (_, server) => {
+      renderAt(`/accounts/${cobalt.id}/edit`, server);
+      await screen.findByRole("heading", { name: "Edit Cobalt Facilities" });
+
+      type("Name", "Cobalt FM");
+      type("Seats", "12");
+      save();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Couldn't save Cobalt FM: something went wrong. Try again.",
+      );
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Edit Cobalt Facilities" }),
+      ).toBeInTheDocument();
+      expect(field("Name")).toHaveValue("Cobalt FM");
+      expect(field("Seats")).toHaveValue(12);
+    },
+  );
+
+  it("keeps the new form and its input when the server's gateway errs, with an error toast", async () => {
+    renderAt("/accounts/new", () => {
+      throw data(null, { status: 502 });
+    });
+    await screen.findByRole("heading", { name: "New account" });
+
+    type("Name", "Juniper Builds");
+    type("Owner email", "ada@x.test");
+    await choose("Plan", "Team");
+    await choose("Status", "Trial");
+    await choose("Country", "Ireland");
+    type("Customer since", "2026-02-02");
+    type("Seats", "5");
+    save();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't save Juniper Builds: something went wrong. Try again.",
+    );
+    expect(screen.getByRole("heading", { name: "New account" })).toBeVisible();
+    expect(field("Name")).toHaveValue("Juniper Builds");
+    expect(field("Owner email")).toHaveValue("ada@x.test");
+    expect(
+      within(pane()).getByRole("combobox", { name: "Plan" }),
+    ).toHaveTextContent("Team");
+  });
+
+  it("still shows the error page for a 404, without a toast", async () => {
+    renderAt(`/accounts/${cobalt.id}/edit`, () => {
+      throw data(null, { status: 404 });
+    });
+    await screen.findByRole("heading", { name: "Edit Cobalt Facilities" });
+
+    save();
+
+    expect(
+      await screen.findByRole("heading", { name: "Error page" }),
+    ).toBeInTheDocument();
+    await expectNoToast();
   });
 });
 

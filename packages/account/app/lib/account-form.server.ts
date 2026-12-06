@@ -5,7 +5,7 @@ import {
   fieldErrors,
   type AccountInput,
 } from "../data/account-input.server";
-import { keepListSearch } from "./search";
+import { accountPath } from "./account-path";
 
 /**
  * The Account a form submitted, parsed, or a 400 with each invalid field's
@@ -39,7 +39,5 @@ function invalid(
  * URL: the Workers tab's page stays behind.
  */
 export function toAccount(request: Request, id: string) {
-  return redirect(
-    `/accounts/${id}${keepListSearch(new URL(request.url).search)}`,
-  );
+  return redirect(accountPath(request, id));
 }

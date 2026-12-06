@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { toastSuccess } from "@poc/ui/components/sonner";
+import { fireEvent, render, screen } from "@testing-library/react";
 import {
   impersonationContext,
   userContext,
@@ -86,6 +87,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  document.documentElement.classList.remove("dark");
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });
@@ -113,6 +115,28 @@ describe("the root route", () => {
     renderRoot({});
     expect(await screen.findByText("The page")).toBeInTheDocument();
     expect(screen.getByTestId("user")).toHaveTextContent("Alice");
+  });
+
+  it("shows a page's toast, in the theme the page shows", async () => {
+    renderRoot({
+      page: () => (
+        <button type="button" onClick={() => toastSuccess("Saved Acme")}>
+          Save
+        </button>
+      ),
+    });
+    const save = await screen.findByRole("button", { name: "Save" });
+    // As the Shell's theme leaves it (chooseTheme).
+    document.documentElement.classList.add("dark");
+
+    fireEvent.click(save);
+
+    const toast = await screen.findByRole("status");
+    expect(toast).toHaveTextContent("Saved Acme");
+    expect(toast.closest("[data-sonner-theme]")).toHaveAttribute(
+      "data-sonner-theme",
+      "dark",
+    );
   });
 
   it("says a missing page couldn't be found", async () => {

@@ -13,6 +13,7 @@ import "@poc/ui/globals.css";
 import { Providers } from "./components/providers";
 import { ShellLink } from "./components/shell-link";
 import { SignedIn } from "./components/signed-in";
+import { Toasts } from "./components/toasts";
 import { frame, slug } from "./frame";
 import { isAdministrator } from "./lib/administrator";
 
@@ -72,6 +73,8 @@ export default async function RootLayout({
             <NotPermitted app="Access" />
           )}
         </ChromeInIsolation>
+        {/* In this App's own frame, never the Shell's. */}
+        <Toasts />
       </body>
     </html>
   );

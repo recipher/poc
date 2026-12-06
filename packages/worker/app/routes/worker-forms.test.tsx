@@ -1,20 +1,30 @@
 import { memoryPublisher } from "@poc/events/server";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { testDb } from "@poc/db/testing";
-import { createRoutesStub, RouterContextProvider } from "react-router";
+import { createRoutesStub, data, RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
+import { TestRoot } from "../test/test-root";
+import { expectNoToast } from "../test/toasts";
 import Worker, { loader as workerLoader } from "./worker";
+import {
+  networkFailure,
+  overTheNetwork,
+  serverError,
+  withServer,
+} from "../test/server-action";
 import WorkerDetails from "./worker-details";
 import WorkerEdit, {
   action as editAction,
+  clientAction as editClientAction,
   loader as editLoader,
 } from "./worker-edit";
 import WorkerNew, {
   action as newAction,
+  clientAction as newClientAction,
   loader as newLoader,
 } from "./worker-new";
 import Workers, { loader as workersLoader } from "./workers";
@@ -43,31 +53,42 @@ function requestContext() {
   return context;
 }
 
-function renderAt(url: string) {
+/**
+ * Renders the App at `url`. `server`, if given, answers both forms' server
+ * actions in place of the real ones.
+ */
+function renderAt(url: string, server?: () => never) {
   const Stub = createRoutesStub(
     [
       {
-        Component: Workers,
-        loader: workersLoader,
+        Component: TestRoot,
+        ErrorBoundary: () => <h1>Error page</h1>,
         children: [
-          { index: true, Component: WorkersIndex },
           {
-            path: "/workers/new",
-            Component: WorkerNew,
-            loader: newLoader,
-            action: newAction,
-          },
-          {
-            path: "/workers/:id",
-            Component: Worker,
-            loader: workerLoader,
-            children: [{ index: true, Component: WorkerDetails }],
-          },
-          {
-            path: "/workers/:id/edit",
-            Component: WorkerEdit,
-            loader: editLoader,
-            action: editAction,
+            Component: Workers,
+            loader: workersLoader,
+            children: [
+              { index: true, Component: WorkersIndex },
+              {
+                path: "/workers/new",
+                Component: WorkerNew,
+                loader: newLoader,
+                action: withServer(newClientAction, server ?? newAction),
+              },
+              {
+                path: "/workers/:id",
+                Component: Worker,
+                // Slow, so a form sees its redirect load here.
+                loader: overTheNetwork(workerLoader),
+                children: [{ index: true, Component: WorkerDetails }],
+              },
+              {
+                path: "/workers/:id/edit",
+                Component: WorkerEdit,
+                loader: editLoader,
+                action: withServer(editClientAction, server ?? editAction),
+              },
+            ],
           },
         ],
       },
@@ -130,7 +151,7 @@ describe("adding a Worker", () => {
     ).toHaveAttribute("href", "/?q=e");
   });
 
-  it("saves a valid Worker, showing it and listing it, keeping the search", async () => {
+  it("saves a valid Worker, showing it and listing it, keeping the search, with a toast", async () => {
     renderAt("/workers/new?q=mia");
     await screen.findByRole("heading", { name: "New worker" });
 
@@ -148,16 +169,20 @@ describe("adding a Worker", () => {
     ).toBeInTheDocument();
     expect(within(pane()).getByText("Painter")).toBeInTheDocument();
     expect(within(pane()).getByText("2 Feb 2026")).toBeInTheDocument();
-    const listed = within(screen.getByRole("list")).getByRole("link", {
+    const list = screen.getByRole("region", { name: "Workers" });
+    const listed = within(list).getByRole("link", {
       name: /Mia Novak/,
     });
     expect(listed).toHaveAttribute("aria-current", "page");
     expect(listed.getAttribute("href")).toMatch(
       /^\/workers\/[0-9A-Z]{26}\?q=mia$/,
     );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Saved Mia Novak",
+    );
   });
 
-  it("shows each invalid field's error, keeping what was typed", async () => {
+  it("shows each invalid field's error, keeping what was typed, without a toast", async () => {
     renderAt("/workers/new");
     await screen.findByRole("heading", { name: "New worker" });
 
@@ -184,6 +209,7 @@ describe("adding a Worker", () => {
     expect(within(pane()).queryByText("Enter a role")).toBeNull();
     expect(field("Role")).toHaveValue("Painter");
     expect(field("Email")).toHaveValue("mia@");
+    await expectNoToast();
   });
 });
 
@@ -216,7 +242,7 @@ describe("editing a Worker", () => {
     ).toHaveAttribute("href", `/workers/${luka.id}?q=lu`);
   });
 
-  it("saves the change, showing it, by the User, keeping the search", async () => {
+  it("saves the change, showing it with a toast, by the User, keeping the search", async () => {
     renderAt(`/workers/${sanne.id}/edit?q=sanne`);
     await screen.findByRole("heading", { name: "Edit Sanne Visser" });
 
@@ -227,6 +253,9 @@ describe("editing a Worker", () => {
     expect(
       await screen.findByRole("heading", { name: "Sanne Visser" }),
     ).toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Saved Sanne Visser",
+    );
     expect(within(pane()).getByText("Site manager")).toBeInTheDocument();
     expect(within(pane()).getByText("Inactive")).toBeInTheDocument();
     expect(
@@ -243,7 +272,23 @@ describe("editing a Worker", () => {
     });
   });
 
-  it("shows a field error for an email another Worker has, keeping the input", async () => {
+  it("saves with a toast from the edit form's address with a trailing slash", async () => {
+    renderAt(`/workers/${lotte.id}/edit/`);
+    await screen.findByRole("heading", { name: "Edit Lotte Peeters" });
+
+    type("Role", "Site lead");
+    save();
+
+    expect(
+      await screen.findByRole("heading", { name: "Lotte Peeters" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Saved Lotte Peeters",
+    );
+    expect(within(pane()).getByText("Site lead")).toBeInTheDocument();
+  });
+
+  it("shows a field error for an email another Worker has, keeping the input, without a toast", async () => {
     renderAt(`/workers/${lotte.id}/edit`);
     await screen.findByRole("heading", { name: "Edit Lotte Peeters" });
 
@@ -259,6 +304,74 @@ describe("editing a Worker", () => {
     );
     expect(field("Email")).toHaveValue("LUKAKovacevic@recipher.co.uk");
     expect(field("Location")).toHaveValue("Ghent");
+    await expectNoToast();
+  });
+});
+
+describe("a save that fails unexpectedly", () => {
+  it.each([
+    ["the network drops", networkFailure],
+    ["the server errs", serverError],
+  ])(
+    "keeps the edit form and its input when %s, with an error toast",
+    async (_, server) => {
+      renderAt(`/workers/${luka.id}/edit`, server);
+      await screen.findByRole("heading", { name: "Edit Luka Kovačević" });
+
+      type("Name", "Luka K.");
+      type("Location", "Zagreb");
+      save();
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Couldn't save Luka K.: something went wrong. Try again.",
+      );
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Edit Luka Kovačević" }),
+      ).toBeInTheDocument();
+      expect(field("Name")).toHaveValue("Luka K.");
+      expect(field("Location")).toHaveValue("Zagreb");
+    },
+  );
+
+  it("keeps the new form and its input when the server's gateway errs, with an error toast", async () => {
+    renderAt("/workers/new", () => {
+      throw data(null, { status: 502 });
+    });
+    await screen.findByRole("heading", { name: "New worker" });
+
+    type("Name", "Mia Novak");
+    type("Role", "Painter");
+    type("Location", "York");
+    await choose("Status", "On leave");
+    await choose("Country", "United Kingdom");
+    type("Email", "mia.novak@example.com");
+    type("Start date", "2026-02-02");
+    save();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't save Mia Novak: something went wrong. Try again.",
+    );
+    expect(screen.getByRole("heading", { name: "New worker" })).toBeVisible();
+    expect(field("Name")).toHaveValue("Mia Novak");
+    expect(field("Email")).toHaveValue("mia.novak@example.com");
+    expect(
+      within(pane()).getByRole("combobox", { name: "Status" }),
+    ).toHaveTextContent("On leave");
+  });
+
+  it("still shows the error page for a 404, without a toast", async () => {
+    renderAt(`/workers/${luka.id}/edit`, () => {
+      throw data(null, { status: 404 });
+    });
+    await screen.findByRole("heading", { name: "Edit Luka Kovačević" });
+
+    save();
+
+    expect(
+      await screen.findByRole("heading", { name: "Error page" }),
+    ).toBeInTheDocument();
+    await expectNoToast();
   });
 });
 

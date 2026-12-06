@@ -8,12 +8,14 @@ import {
 } from "@testing-library/react";
 import { accounts } from "@poc/account/seed";
 import { testDb } from "@poc/db/testing";
-import { createRoutesStub, Outlet, RouterContextProvider } from "react-router";
+import { createRoutesStub, RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
+import { TestRoot } from "../test/test-root";
+import { expectNoToast } from "../test/toasts";
 import Worker, { loader as workerLoader } from "./worker";
 import WorkerDetails from "./worker-details";
 import WorkerEdit, {
@@ -75,7 +77,7 @@ function renderAt(url: string, { isolated = false } = {}) {
       {
         id: "root",
         loader: () => ({ shellOrigin }),
-        Component: Outlet,
+        Component: TestRoot,
         children: [
           {
             Component: Workers,
@@ -410,7 +412,7 @@ describe("the new and edit actions", () => {
     }
   });
 
-  it("shows the error on the Account field", async () => {
+  it("shows the error on the Account field, without a toast", async () => {
     const harbour = account("Harbour Property Group");
     const juliana = worker("Juliana Ospina");
     renderAt(`/workers/${juliana.id}/edit`);
@@ -426,5 +428,6 @@ describe("the new and edit actions", () => {
     expect(picker()).toHaveAccessibleDescription(
       "That account is no longer available",
     );
+    await expectNoToast();
   });
 });
