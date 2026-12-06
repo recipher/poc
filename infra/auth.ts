@@ -366,7 +366,9 @@ const declared = shellUrl() ? declare() : undefined;
 
 /**
  * What a package links for sign-in: `Auth0`, its own `<Package>Auth` and
- * `SignOutRecord`. Nothing on deployed stages without a domain.
+ * `SignOutRecord`, and Impersonation's `ImpersonationRecord` and
+ * `ImpersonationLookup` (ADR 0015), which every package gets but `qa` lacks.
+ * Nothing on deployed stages without a domain.
  */
 export function authLinks(name: Package) {
   if (!declared) return [];
@@ -374,6 +376,7 @@ export function authLinks(name: Package) {
     declared.auth0Link,
     declared.clients[name].link,
     declared.signOutRecord,
+    ...declared.impersonation,
   ];
 }
 
@@ -383,15 +386,6 @@ export function authLinks(name: Package) {
  */
 export function accessManagementLinks() {
   return declared ? [declared.accessManagement] : [];
-}
-
-/**
- * Impersonation's links (ADR 0015), for the Shell and every App:
- * `ImpersonationRecord` and `ImpersonationLookup`. Nothing on `qa`, nor on
- * deployed stages without a domain.
- */
-export function impersonationLinks() {
-  return declared?.impersonation ?? [];
 }
 
 /**

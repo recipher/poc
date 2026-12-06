@@ -1,8 +1,4 @@
-import {
-  authLinks,
-  impersonationEnvironment,
-  impersonationLinks,
-} from "./auth";
+import { authLinks, impersonationEnvironment } from "./auth";
 import { bus } from "./bus";
 import {
   declareAppDatabase,
@@ -34,7 +30,7 @@ declareOutboxSweep("account", { database, bus, network });
 export const account = new sst.aws.React("Account", {
   path: "packages/account",
   // The Bus, for its writes to publish their Events.
-  link: [...authLinks("account"), ...impersonationLinks(), database, bus],
+  link: [...authLinks("account"), database, bus],
   domain: domain("account"),
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.
