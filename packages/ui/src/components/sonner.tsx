@@ -31,7 +31,8 @@ function register(region: HTMLElement | null) {
 
 /**
  * Where toasts show: one per page, in the bottom-right corner, one at a
- * time. `theme` is the theme the page shows (`light` or `dark`), passed in
+ * time, with a green icon on a success and a red one on an error. `theme`
+ * is the theme the page shows (`light` or `dark`), passed in
  * so this package needs no framework to know it.
  */
 function Toaster({
@@ -46,10 +47,15 @@ function Toaster({
       visibleToasts={1}
       className="toaster group"
       icons={{
-        success: <CheckCircleIcon aria-hidden className="size-4" />,
+        success: (
+          <CheckCircleIcon
+            aria-hidden
+            className="size-4 text-green-600 dark:text-green-500"
+          />
+        ),
         info: <InformationCircleIcon aria-hidden className="size-4" />,
         warning: <ExclamationTriangleIcon aria-hidden className="size-4" />,
-        error: <XCircleIcon aria-hidden className="size-4" />,
+        error: <XCircleIcon aria-hidden className="size-4 text-destructive" />,
         loading: <ArrowPathIcon aria-hidden className="size-4 animate-spin" />,
         close: <XMarkIcon aria-hidden className="size-4" />,
       }}
