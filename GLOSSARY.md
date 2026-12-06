@@ -59,6 +59,16 @@ _Avoid_: admin, Access (that's the **App**), superuser, staff
 A **User**'s single sign-in, shared by the **Shell** and every **App**. Signing out anywhere ends it everywhere.
 _Avoid_: Login, auth
 
+**Impersonation**:
+A **User** (the **Impersonator**) acting as another **User** (the **Impersonated User**) within their own **Session**, without signing in as them, so that the **Shell** and every **App** treat them as that **User**. Only in local development. It ends when the **Impersonator** switches back or the **Session** ends, and can't be nested.
+_Avoid_: Sign in as, switch user, sudo, masquerade
+
+**Impersonator**:
+The **Administrator** whose **Session** an **Impersonation** runs in.
+
+**Impersonated User**:
+The **User** an **Impersonator** acts as. They are the **Author** of whatever is done during the **Impersonation**.
+
 **Author**:
 The **User** recorded as having created or last changed a record, as they were at the time.
 _Avoid_: Owner, creator, editor
