@@ -149,25 +149,47 @@ export function createNudgeClient({
   // A connection drops when the network does, and when IoT ends it at an
   // hour. A reconnect needs a fresh token, which the token route refuses
   // once the Session has ended: then the client stops.
+  //
+  // Once nothing listens, it shuts down: no connection, no reconnecting.
+  // Each start, and each attempt within it, counts up `attempt`, so what an
+  // earlier one hears late is ignored.
   let connected = false;
   let attempt = 0;
   let delay = reconnectDelay;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
+  function start() {
+    started = true;
+    connected = false;
+    delay = reconnectDelay;
+    void open();
+  }
+
+  function stop() {
+    started = false;
+    attempt++;
+    clearTimeout(timer);
+    connection?.close();
+    connection = undefined;
+    waiting = false;
+    deferred = false;
+    status("closed");
+  }
+
   async function open() {
+    const current = ++attempt;
+    const live = () => current === attempt && !closed;
     status("connecting");
     let grant: NudgeGrant | undefined;
     try {
       grant = await fetchGrant();
     } catch {
       // Offline, say: not a refusal, so try again.
-      if (!closed) retry();
+      if (live()) retry();
       return;
     }
-    if (closed) return;
+    if (!live()) return;
     if (!grant) return status("refused");
-    const current = ++attempt;
-    const live = () => current === attempt && !closed;
     connection = connect(grant, {
       onConnect() {
         if (!live()) return;
@@ -205,11 +227,15 @@ export function createNudgeClient({
   return {
     listen(listener) {
       listeners.add(listener);
-      if (!started) {
-        started = true;
-        void open();
-      }
-      return () => listeners.delete(listener);
+      if (!started && !closed) start();
+      return () => {
+        listeners.delete(listener);
+        // A navigation stops the old page's listeners and starts the new
+        // page's together: wait for those before shutting down.
+        queueMicrotask(() => {
+          if (started && listeners.size === 0) stop();
+        });
+      };
     },
     close() {
       closed = true;

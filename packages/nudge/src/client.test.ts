@@ -339,6 +339,68 @@ describe("the Nudge client", () => {
     expect(connect).toHaveBeenCalledTimes(4);
   });
 
+  it("closes the connection when the last listener goes", async () => {
+    const { client, connect, hear } = setUp();
+
+    const stopAccounts = client.listen({ kinds: ["account"] });
+    const stopWorkers = client.listen({ kinds: ["worker"] });
+    await hear();
+    stopAccounts();
+    await vi.advanceTimersByTimeAsync(0);
+    const [connection] = connect.mock.results.map((result) => result.value);
+    expect(connection.close).not.toHaveBeenCalled();
+
+    stopWorkers();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(connection.close).toHaveBeenCalled();
+  });
+
+  it("stops reconnecting once nothing listens", async () => {
+    const { client, connect, fetchGrant, hear, drop } = setUp();
+
+    const stop = client.listen({ kinds: ["account"] });
+    await hear();
+    drop();
+    stop();
+    await vi.advanceTimersByTimeAsync(10 * maxReconnectDelay);
+
+    expect(fetchGrant).toHaveBeenCalledTimes(1);
+    expect(connect).toHaveBeenCalledTimes(1);
+  });
+
+  it("connects again when something listens again", async () => {
+    const { client, connect, revalidate, hear, nudge } = setUp();
+
+    const stop = client.listen({ kinds: ["account"] });
+    await hear();
+    stop();
+    await vi.advanceTimersByTimeAsync(0);
+    client.listen({ kinds: ["account"] });
+    await hear();
+    nudge(account);
+
+    expect(connect).toHaveBeenCalledTimes(2);
+    expect(revalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps its connection when one page's listeners hand over to the next's", async () => {
+    const { client, connect, revalidate, hear, nudge } = setUp();
+
+    const stop = client.listen({ kinds: ["account"] });
+    await hear();
+    // A navigation unmounts the old page's listener and mounts the new
+    // page's in one go.
+    stop();
+    client.listen({ kinds: ["worker"] });
+    await vi.advanceTimersByTimeAsync(0);
+    nudge(worker);
+
+    const [connection] = connect.mock.results.map((result) => result.value);
+    expect(connection.close).not.toHaveBeenCalled();
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(revalidate).toHaveBeenCalledTimes(1);
+  });
+
   it("doesn't reconnect once closed", async () => {
     const { client, connect, fetchGrant, hear, drop } = setUp();
 
