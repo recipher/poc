@@ -20,3 +20,4 @@ Users need to see every **Change** to a **Worker** or **Account**: who made it, 
 - `history` only grows. Nothing prunes it.
 - A Change shows a Worker's Account by its name as Worker's **Copy** knows it now, not as it was then.
 - Any new write path must use the shared helper, or its writes go unrecorded: each write path's tests check it leaves exactly one Change.
+- During the deploy that adds `history`, the server one deploy behind, which doesn't know it, still serves, and its writes go unrecorded: migrations run before the new server ([0012](./0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)). So "exactly one Change per committed write" holds from that deploy on.
