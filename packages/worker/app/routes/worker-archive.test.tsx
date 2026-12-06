@@ -1,4 +1,5 @@
 import { memoryPublisher } from "@poc/events/server";
+import { dismissToasts } from "@poc/ui/components/sonner";
 import {
   fireEvent,
   render,
@@ -13,6 +14,8 @@ import { describe, expect, it } from "vitest";
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
+import { TestRoot } from "../test/test-root";
+import { expectNoToast } from "../test/toasts";
 import Worker, {
   action as workerAction,
   loader as workerLoader,
@@ -49,21 +52,26 @@ function renderAt(url: string) {
   const Stub = createRoutesStub(
     [
       {
-        Component: Workers,
-        loader: workersLoader,
+        Component: TestRoot,
         children: [
-          { index: true, Component: WorkersIndex },
           {
-            path: "/workers/:id",
-            Component: Worker,
-            loader: workerLoader,
-            action: workerAction,
-          },
-          {
-            path: "/workers/:id/edit",
-            Component: WorkerEdit,
-            loader: editLoader,
-            action: editAction,
+            Component: Workers,
+            loader: workersLoader,
+            children: [
+              { index: true, Component: WorkersIndex },
+              {
+                path: "/workers/:id",
+                Component: Worker,
+                loader: workerLoader,
+                action: workerAction,
+              },
+              {
+                path: "/workers/:id/edit",
+                Component: WorkerEdit,
+                loader: editLoader,
+                action: editAction,
+              },
+            ],
           },
         ],
       },
@@ -81,7 +89,7 @@ const listed = () =>
     .map((item) => item.textContent);
 
 describe("archiving a Worker", () => {
-  it("asks to confirm, then shows it Archived, read-only and gone from the list", async () => {
+  it("asks to confirm, then shows it Archived, read-only and gone from the list, with a toast", async () => {
     const tendai = seeded("Tendai Moyo");
     renderAt(`/workers/${tendai.id}?q=tendai`);
     await screen.findByRole("heading", { name: "Tendai Moyo" });
@@ -119,6 +127,9 @@ describe("archiving a Worker", () => {
     ).not.toBeInTheDocument();
     await waitFor(() => expect(listed().join()).not.toContain("Tendai Moyo"));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Archived Tendai Moyo",
+    );
   });
 });
 
@@ -166,7 +177,7 @@ describe("showing archived Workers", () => {
 });
 
 describe("restoring a Worker", () => {
-  it("restores it without asking, back into the list and editable", async () => {
+  it("restores it without asking, back into the list and editable, with a toast", async () => {
     const valentina = seeded("Valentina Rodríguez");
     await data.archiveWorker(valentina.id);
     renderAt(`/workers/${valentina.id}?q=valentina`);
@@ -183,6 +194,46 @@ describe("restoring a Worker", () => {
     expect(
       within(pane()).getByRole("link", { name: "Edit" }),
     ).toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Restored Valentina Rodríguez",
+    );
+  });
+});
+
+describe("a Worker's detail page", () => {
+  it("shows no toast when its address is opened or reloaded", async () => {
+    renderAt(`/workers/${seeded("Sanne Visser").id}`);
+
+    await screen.findByRole("heading", { name: "Sanne Visser" });
+    await expectNoToast();
+  });
+
+  it("shows no toast when a Nudge refreshes it, even after a save", async () => {
+    const kenji = seeded("Kenji Watanabe");
+    renderAt(`/workers/${kenji.id}`);
+    await screen.findByRole("heading", { name: "Kenji Watanabe" });
+    fireEvent.click(within(pane()).getByRole("button", { name: "Archive" }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Archive",
+      }),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Archived Kenji Watanabe",
+    );
+    dismissToasts();
+    await waitFor(() =>
+      expect(screen.queryByRole("status")).not.toBeInTheDocument(),
+    );
+
+    // Someone else restores it, and the page hears of it.
+    await data.restoreWorker(kenji.id);
+    fireEvent.click(screen.getByRole("button", { name: "Nudge" }));
+
+    await waitFor(() =>
+      expect(within(pane()).queryByText("Archived")).not.toBeInTheDocument(),
+    );
+    await expectNoToast();
   });
 });
 

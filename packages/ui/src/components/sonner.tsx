@@ -1,0 +1,88 @@
+import {
+  ArrowPathIcon,
+  CheckCircleIcon,
+  ExclamationTriangleIcon,
+  InformationCircleIcon,
+  XCircleIcon,
+  XMarkIcon,
+} from "@heroicons/react/16/solid";
+import { Toaster as Sonner, toast, type ToasterProps } from "sonner";
+
+/**
+ * Where toasts show: one per page, in the bottom-right corner, one at a
+ * time. `theme` is the theme the page shows (`light` or `dark`), passed in
+ * so this package needs no framework to know it.
+ */
+function Toaster({
+  theme,
+  ...props
+}: Omit<ToasterProps, "theme"> & { theme: "light" | "dark" }) {
+  return (
+    <Sonner
+      theme={theme}
+      position="bottom-right"
+      visibleToasts={1}
+      className="toaster group"
+      icons={{
+        success: <CheckCircleIcon aria-hidden className="size-4" />,
+        info: <InformationCircleIcon aria-hidden className="size-4" />,
+        warning: <ExclamationTriangleIcon aria-hidden className="size-4" />,
+        error: <XCircleIcon aria-hidden className="size-4" />,
+        loading: <ArrowPathIcon aria-hidden className="size-4 animate-spin" />,
+        close: <XMarkIcon aria-hidden className="size-3" />,
+      }}
+      style={
+        {
+          "--normal-bg": "var(--popover)",
+          "--normal-text": "var(--popover-foreground)",
+          "--normal-border": "var(--border)",
+          "--border-radius": "var(--radius)",
+        } as React.CSSProperties
+      }
+      toastOptions={{
+        classNames: {
+          toast: "cn-toast",
+        },
+      }}
+      {...props}
+    />
+  );
+}
+
+/** How long a success toast shows before it goes by itself. */
+const successDuration = 4000;
+
+/**
+ * Confirms a save, naming the record ("Saved Ada Lovelace"). It's announced
+ * politely and goes by itself after about 4 seconds, replacing any toast
+ * showing.
+ */
+function toastSuccess(message: string) {
+  dismissToasts();
+  toast.success(<span role="status">{message}</span>, {
+    duration: successDuration,
+  });
+}
+
+/**
+ * Reports a save that failed unexpectedly, naming the record ("Couldn't save
+ * Ada Lovelace: …"). It's announced assertively and stays until dismissed,
+ * replacing any toast showing.
+ */
+function toastError(message: string) {
+  dismissToasts();
+  toast.error(<span role="alert">{message}</span>, {
+    duration: Infinity,
+    closeButton: true,
+  });
+}
+
+/**
+ * Dismisses every toast. Toasts outlive the Toaster that showed them, and a
+ * new Toaster shows those still open, so tests clear them between each.
+ */
+function dismissToasts() {
+  toast.dismiss();
+}
+
+export { dismissToasts, Toaster, toastError, toastSuccess };

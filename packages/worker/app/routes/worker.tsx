@@ -11,6 +11,7 @@ import { ArchiveWorker } from "../components/archive-worker";
 import { WorkerAccount } from "../components/worker-account";
 import { workerDataContext } from "../data/workers.server";
 import { formatDate } from "../lib/format";
+import { useSubmissionToast } from "../lib/submission-toast";
 import { toWorker } from "../lib/worker-form.server";
 
 import type { Route } from "./+types/worker";
@@ -46,6 +47,10 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
   // Changes to this Worker show without a reload; other Workers' don't
   // refetch it.
   useNudges({ kinds: ["worker"], id: worker.id });
+  useSubmissionToast(
+    (submitted) =>
+      `${submitted.get("intent") === "archive" ? "Archived" : "Restored"} ${worker.name}`,
+  );
 
   return (
     <article className="flex flex-col gap-4">
