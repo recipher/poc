@@ -231,11 +231,22 @@ describe("receiving Worker's Events into Account's Copy", () => {
 });
 
 describe("nudging Account's pages once its Copy has changed", () => {
-  it("sends one worker Nudge on Account's topic for each change to the Copy", async () => {
+  it("sends exactly one worker Nudge, with the Worker's id, on Account's topic when the Copy changes", async () => {
     const id = "01KH00000000000000000000N1";
     const nudged = memoryNudger();
 
     await receiveNudging(db, event("Worker added", { id }), nudged);
+
+    expect(nudged.nudged).toEqual([
+      { app: "account", nudge: { kind: "worker", id } },
+    ]);
+  });
+
+  it("sends one for each change to the Copy", async () => {
+    const id = "01KH00000000000000000000N4";
+    await receive(db, event("Worker added", { id }));
+    const nudged = memoryNudger();
+
     await receiveNudging(
       db,
       event("Worker changed", { id, name: "Mia Two", version: 2 }),
@@ -243,7 +254,6 @@ describe("nudging Account's pages once its Copy has changed", () => {
     );
 
     expect(nudged.nudged).toEqual([
-      { app: "account", nudge: { kind: "worker", id } },
       { app: "account", nudge: { kind: "worker", id } },
     ]);
   });
