@@ -221,7 +221,7 @@ export function createWorkerData(
    * write's transaction `trx`: `before` is the Worker as it was, `null` for
    * one just added.
    */
-  const record = (
+  const recordChange = (
     trx: Transaction<DB>,
     kind: ChangeKind,
     before: Worker | null,
@@ -312,7 +312,7 @@ export function createWorkerData(
               })
               .returning(writtenColumns)
               .executeTakeFirstOrThrow();
-            await record(trx, "added", null, worker);
+            await recordChange(trx, "added", null, worker);
             return {
               result: { ok: true, value: toWorker(worker) },
               announce: announcement("added", worker),
@@ -355,7 +355,7 @@ export function createWorkerData(
               .where("id", "=", id)
               .returning(writtenColumns)
               .executeTakeFirstOrThrow();
-            await record(trx, "edited", current, worker);
+            await recordChange(trx, "edited", current, worker);
             return {
               result: { ok: true, value: toWorker(worker) },
               announce: announcement("changed", worker),
@@ -430,7 +430,7 @@ export function createWorkerData(
           .returning(writtenColumns)
           .executeTakeFirstOrThrow();
         const kind = archived ? "archived" : "restored";
-        await record(trx, kind, current, worker);
+        await recordChange(trx, kind, current, worker);
         return {
           result: { ok: true, value: toWorker(worker) },
           announce: announcement(kind, worker),

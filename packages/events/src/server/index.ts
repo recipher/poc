@@ -29,5 +29,6 @@ export {
   type ChangesPage,
   type HistoryTable,
   type NewChange,
+  type RecordKind,
   type WrittenRecord,
 } from "./history.ts";
