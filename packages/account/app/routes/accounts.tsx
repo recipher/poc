@@ -9,7 +9,12 @@ import { Link, NavLink, Outlet, useLocation } from "react-router";
 
 import { PlanBadge } from "../components/badges";
 import { accountDataContext } from "../data/accounts.server";
-import { listSearchOfRequest, searchFor, useSearch } from "../lib/search";
+import {
+  listSearchOfRequest,
+  searchFor,
+  useListSearch,
+  useSearch,
+} from "../lib/search";
 
 import type { Route } from "./+types/accounts";
 
@@ -49,7 +54,8 @@ export function meta() {
  */
 export default function Accounts({ loaderData }: Route.ComponentProps) {
   const { query, archived, size, accounts, page, pages } = loaderData;
-  const { pathname, search } = useLocation();
+  const { pathname } = useLocation();
+  const search = useListSearch();
   const selected = pathname !== "/";
   const onSearch = useSearch();
   // Added, changed, Archived and restored Accounts show without a reload.

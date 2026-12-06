@@ -52,7 +52,19 @@ export interface Outbox {
   source: string;
 }
 
+export interface WorkerCopies {
+  accountId: string | null;
+  archived: boolean;
+  country: string;
+  id: string;
+  name: string;
+  role: string;
+  status: string;
+  version: number;
+}
+
 export interface DB {
   accounts: Accounts;
   outbox: Outbox;
+  workerCopies: WorkerCopies;
 }

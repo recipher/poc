@@ -2,17 +2,30 @@ import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
-import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
+import { TabBar } from "@poc/ui/components/tab-bar";
 import { useNudges } from "@poc/nudge/react-router";
-import { data, Form, Link, useLocation } from "react-router";
+import { data, Form, Link, Outlet, useLocation } from "react-router";
 
 import { ArchiveAccount } from "../components/archive-account";
-import { PlanBadge, StatusBadge } from "../components/badges";
-import { accountDataContext } from "../data/accounts.server";
+import { accountDataContext, type Account } from "../data/accounts.server";
 import { toAccount } from "../lib/account-form.server";
-import { formatDate } from "../lib/format";
+import { useListSearch } from "../lib/search";
 
 import type { Route } from "./+types/account";
+
+/** What the Account's page hands its tabs: the Account it loaded. */
+export interface AccountOutletContext {
+  account: Account;
+}
+
+/**
+ * The Account's tabs, each a child route at the Account's address plus
+ * `path`. Another tab is another child route and another entry here.
+ */
+const tabs = [
+  { label: "Details", path: "" },
+  { label: "Workers", path: "/workers" },
+];
 
 export async function loader({ params, context }: Route.LoaderArgs) {
   const account = await context.get(accountDataContext).findAccount(params.id);
@@ -39,9 +52,16 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: loaderData?.account.name ?? "Accounts" }];
 }
 
+/**
+ * An Account's page: its header, with Edit, Archive or Restore, above its
+ * tabs, and the current tab below them.
+ */
 export default function Account({ loaderData }: Route.ComponentProps) {
   const { account } = loaderData;
-  const { search } = useLocation();
+  // A trailing slash reaches the same tab, so it's the same page.
+  const path = useLocation().pathname.replace(/\/+$/, "");
+  const search = useListSearch();
+  const base = `/accounts/${account.id}`;
   // Changes to this Account show without a reload; other Accounts' don't
   // refetch it.
   useNudges({ kinds: ["account"], id: account.id });
@@ -91,29 +111,16 @@ export default function Account({ loaderData }: Route.ComponentProps) {
           </div>
         )}
       </header>
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
-        <dt className="text-muted-foreground">Plan</dt>
-        <dd>
-          <PlanBadge plan={account.plan} />
-        </dd>
-        <dt className="text-muted-foreground">Status</dt>
-        <dd>
-          <StatusBadge status={account.status} />
-        </dd>
-        <dt className="text-muted-foreground">Country</dt>
-        <dd>
-          <CountryWithFlag country={account.country} />
-        </dd>
-        <dt className="text-muted-foreground">Seats</dt>
-        <dd>{account.seats}</dd>
-        <dt className="text-muted-foreground">Customer since</dt>
-        <dd>{formatDate(account.customerSince)}</dd>
-      </dl>
-      {/* Far enough down that opening `#notes` has to scroll to it. */}
-      <section id="notes" className="mt-[150vh]">
-        <h3 className="text-lg font-semibold">Notes</h3>
-        <p className="text-sm text-muted-foreground">No notes yet.</p>
-      </section>
+      <TabBar
+        label="Account"
+        tabs={tabs.map((tab) => ({
+          label: tab.label,
+          href: `${base}${tab.path}${search}`,
+          current: path === `${base}${tab.path}`,
+        }))}
+        renderLink={({ href, ...props }) => <Link to={href} {...props} />}
+      />
+      <Outlet context={{ account } satisfies AccountOutletContext} />
     </article>
   );
 }

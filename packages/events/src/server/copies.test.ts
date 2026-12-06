@@ -2,7 +2,7 @@ import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
 
 import type { FixtureDatabase } from "../../test/fixture.ts";
-import { applyToCopy } from "./index.ts";
+import { applyToCopy, seedCopy } from "./index.ts";
 
 const db = await testDb<FixtureDatabase>();
 
@@ -65,5 +65,35 @@ describe("applying a record to a Copy", () => {
 
     expect(changed).toBe(false);
     expect(await copy("T4")).toEqual(thing("T4", "Crane", 2));
+  });
+});
+
+describe("seeding a Copy", () => {
+  it("adds the seeded records it lacks at version 1, un-Archived", async () => {
+    await seedCopy(db, "thingCopies", [
+      { id: "S1", name: "Crane" },
+      { id: "S2", name: "Hoist" },
+    ]);
+
+    expect(await copy("S1")).toEqual(thing("S1", "Crane", 1));
+    expect(await copy("S2")).toEqual(thing("S2", "Hoist", 1));
+  });
+
+  it("leaves a record Events have moved on", async () => {
+    await applyToCopy(db, "thingCopies", {
+      ...thing("S3", "Tower crane", 4),
+      archived: true,
+    });
+
+    await seedCopy(db, "thingCopies", [{ id: "S3", name: "Crane" }]);
+
+    expect(await copy("S3")).toEqual({
+      ...thing("S3", "Tower crane", 4),
+      archived: true,
+    });
+  });
+
+  it("does nothing for no records", async () => {
+    await expect(seedCopy(db, "thingCopies", [])).resolves.toBeUndefined();
   });
 });

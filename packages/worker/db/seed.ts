@@ -1,7 +1,7 @@
 import { accounts } from "@poc/account/seed";
 import type { Seed } from "@poc/db";
-import { reseed } from "@poc/events/server";
-import type { Insertable, Kysely } from "kysely";
+import { reseed, seedCopy } from "@poc/events/server";
+import type { Insertable } from "kysely";
 
 import type { DB, Workers } from "./types.ts";
 
@@ -568,39 +568,10 @@ const seededAt = new Date("2026-01-01T00:00:00Z");
  */
 export const seed: Seed<DB> = async (db) => {
   await reseed(db, { table: "workers", rows: workers, seededAt });
-  await seedAccountCopies(db);
+  // Worker's Copy of the Accounts Account seeds.
+  await seedCopy(
+    db,
+    "accountCopies",
+    accounts.map(({ id, name, country }) => ({ id, name, country })),
+  );
 };
-
-/**
- * Worker's Copy of the Accounts Account seeds, built from Account's own seed
- * list so the two agree. It adds missing rows at `version 1`, and updates a
- * row only when the seed's `version` is higher, so it never rolls back a
- * Copy that Events have moved on.
- */
-async function seedAccountCopies(db: Kysely<DB>) {
-  await db
-    .insertInto("accountCopies")
-    .values(
-      accounts.map(({ id, name, country }) => ({
-        id,
-        name,
-        country,
-        archived: false,
-        version: 1,
-      })),
-    )
-    .onConflict((oc) =>
-      oc
-        .column("id")
-        .doUpdateSet((eb) => ({
-          name: eb.ref("excluded.name"),
-          country: eb.ref("excluded.country"),
-          archived: eb.ref("excluded.archived"),
-          version: eb.ref("excluded.version"),
-        }))
-        .where("accountCopies.version", "<", (eb) =>
-          eb.ref("excluded.version"),
-        ),
-    )
-    .execute();
-}
