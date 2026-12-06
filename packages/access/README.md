@@ -12,6 +12,16 @@ Access, where an Administrator manages Users: a Next.js App (App Router) with a 
 - Pages get data only from the route handlers under `app/api/`, each wrapped in `forAdministrators`. Browser code fetches through `app/lib/api.ts`'s `api`, which on a 401 reloads the document and never settles, so nothing shows an error.
 - The Management API is a separate machine-to-machine client, linked as `AccessManagement` (`infra/auth.ts`). Its `domain` is the tenant's canonical one, not `qa`'s custom domain, since a token is for the domain it was got through.
 
+## Owners' Users
+
+Access also makes each Worker's **Owner** a User, from Worker's Events ([ADR 0017](../../docs/adr/0017-access-makes-owners-users-from-events.md)). Saving a Worker never waits on Auth0: the User appears about a second later.
+
+- **`AccessSubscriber`** is a Lambda on the stage's Bus, filtered on Worker's source, declared in `infra/access.ts` on stages with Auth0. Its module, `subscriber.ts`, is `ownersHandler` from `app/lib/owners.server.ts`, built on `@poc/events`' database-less `eventHandler`: Access keeps no state and no database. It's linked to `AccessManagement`, runs one at a time (reserved concurrency 1), since the Management API's rate limits are low, and an Event that fails for good lands in `AccessFailedEvents`, kept 14 days.
+- **On a Worker `added` or `changed`**, it looks their email up with the Management API's lookup by email (`users-by-email`, always current, unlike search). If any User has it, it does nothing: an existing User is never renamed, unblocked, given a password or roles. Otherwise it creates one in the default database connection, with the Worker's name and no roles. `archived` and `restored` do nothing.
+- **A 409 on create** (a duplicate Event got there first) counts as success. **A 429, or any other refusal, throws**, so Lambda, then EventBridge, retries the Event. Duplicate and stale Events at worst look a User up again.
+- **Which tenant** is `ownersHandler`'s `tenant` option, from `OWNER_TENANT`, which `infra/access.ts` sets with Impersonation's rule (`sharesDevTenant` in `infra/auth.ts`). On the dev tenant, every stage but `qa`, a new Owner is created verified (`email_verified: true`, `verify_email: false`) with the `OwnerDefaultPassword` secret as their password, so a developer can sign in as them at once ([docs/development.md](../../docs/development.md#owners-on-the-dev-tenant)). **On `qa` it makes no Users yet**: they'll need Auth0's Change Password email to set a password.
+- **Its tests** send an EventBridge envelope to `ownersHandler` and check what `testing/auth0.ts`'s fake Auth0 tenant, behind `fetch`, then holds.
+
 ## Things the code won't tell you
 
 - **`ThemeScript` and `BridgeFallback` must stay in the server root layout.** React warns about a script a client component creates.
