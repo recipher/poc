@@ -138,9 +138,10 @@ Adding a Worker, or changing their email, makes that email a User on the dev ten
   npx sst secret set OwnerDefaultPassword '<password>' --fallback
   ```
 
-  Ask another developer for the one in use: every Owner already on the dev tenant has it. `qa` doesn't have this secret: its Owners will set their own passwords.
+  Ask another developer for the one in use: every Owner already on the dev tenant has it. `qa` doesn't have this secret: its new Owners get Auth0's Change Password email instead, caught by Mailtrap, to set their own.
 
-- **No new scopes.** Access's Management API client already has `read:users`, which the lookup by email needs, and `create:users`; the deploying client creates no new Auth0 resources for it.
+- **The dev tenant's Change Password email isn't managed by any stage.** On `qa`, `infra/auth.ts` manages the template (worded as a welcome and a reset, since "Forgot password" sends it too); on the dev tenant it's shared, as the `administrator` role is, so whatever the dashboard has stays.
+- **No new scopes for Access.** Its Management API client already has `read:users`, which the lookup by email needs, and `create:users`. The Change Password email is an Authentication API call, which needs no scope, only a client enabled on the connection (the Shell's).
 
 ## The deploying client's scopes
 
@@ -151,6 +152,7 @@ The deploying client is the machine-to-machine application whose id is the `Auth
 - `read:roles`, `read:role_members` (looking a role up reads its members too, and fails with 403 without this)
 - `create:roles`, `update:roles`, `delete:roles` (on `qa`)
 - `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` (for Access's Management API client, and Impersonation's)
+- `read:email_templates`, `create:email_templates`, `update:email_templates` (on `qa`, for the Change Password email)
 
 ## AWS IAM role names
 
