@@ -1,0 +1,19 @@
+# @poc/worker
+
+The Worker App: a React Router App, framed by the Shell at `/worker/*`, that owns Workers and their database, and keeps a Copy of Accounts. Its data goes through `app/data` (see `@poc/db`'s README), its Events through `@poc/events`, and its pages hear Nudges through `@poc/nudge`.
+
+## Toasts
+
+Every save a User makes ends with a toast in the bottom-right corner of Worker's own frame, naming the Worker: "Saved Ada Lovelace" after an add or edit, "Archived Ada Lovelace", "Restored Ada Lovelace". The toasts are `@poc/ui`'s (`components/sonner`).
+
+- **The root mounts one `Toaster`**, through `app/components/toasts.tsx`'s `Toasts`, after the page. It follows the theme `<html>` shows, which framed is the one the Shell sends (ADR 0007). It's drawn in the App's frame, never the Shell's, so it works in Isolation too.
+- **Each submitting page calls `useSubmissionToast(saved)`** (`app/lib/submission-toast.ts`), where `saved` gets the submitted `FormData` and gives the message. It shows the success toast once that page's own submission saves:
+  - a save that redirects to another page (add and edit, to the detail page) shows it while this page is still there, loading the next;
+  - a save that redirects back to the same page (Archive and restore) shows it once the page has loaded again with no action data.
+- **No toast** for invalid input or an expected refusal (`emailTaken`, `accountUnavailable`): the action returns them as data, and the form shows them inline. Nor for a Nudge's revalidation or a reload, which submit nothing.
+
+The page that submitted shows the toast, rather than a flash cookie or a query parameter carrying it across the redirect: cookies in cross-origin frames are fragile, and a query parameter would reach the Shell's address bar through the Location report, so a reload or a shared link would show it again. See `@poc/ui`'s README.
+
+## Tests
+
+Route tests drive the real route modules with `createRoutesStub` against the test database. They stub the root with `app/test/test-root.tsx`'s `TestRoot`: the page, the root's `Toasts`, and a "Nudge" button that revalidates as a Nudge does. `app/test/toasts.ts`'s `expectNoToast()` waits a moment and checks no toast showed. `vitest.setup.ts` dismisses toasts after each test.

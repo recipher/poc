@@ -2,6 +2,7 @@ import { useLocation } from "react-router";
 
 import { WorkerForm } from "../components/worker-form";
 import { workerDataContext } from "../data/workers.server";
+import { useSubmissionToast } from "../lib/submission-toast";
 import {
   accountOptions,
   failed,
@@ -35,6 +36,7 @@ export default function WorkerNew({
   actionData,
 }: Route.ComponentProps) {
   const { search } = useLocation();
+  useSubmissionToast((submitted) => `Saved ${submitted.get("name")}`);
 
   return (
     <WorkerForm

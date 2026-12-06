@@ -7,6 +7,8 @@ import { describe, expect, it } from "vitest";
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
+import { TestRoot } from "../test/test-root";
+import { expectNoToast } from "../test/toasts";
 import Worker, { loader as workerLoader } from "./worker";
 import WorkerEdit, {
   action as editAction,
@@ -46,22 +48,27 @@ function renderAt(url: string) {
   const Stub = createRoutesStub(
     [
       {
-        Component: Workers,
-        loader: workersLoader,
+        Component: TestRoot,
         children: [
-          { index: true, Component: WorkersIndex },
           {
-            path: "/workers/new",
-            Component: WorkerNew,
-            loader: newLoader,
-            action: newAction,
-          },
-          { path: "/workers/:id", Component: Worker, loader: workerLoader },
-          {
-            path: "/workers/:id/edit",
-            Component: WorkerEdit,
-            loader: editLoader,
-            action: editAction,
+            Component: Workers,
+            loader: workersLoader,
+            children: [
+              { index: true, Component: WorkersIndex },
+              {
+                path: "/workers/new",
+                Component: WorkerNew,
+                loader: newLoader,
+                action: newAction,
+              },
+              { path: "/workers/:id", Component: Worker, loader: workerLoader },
+              {
+                path: "/workers/:id/edit",
+                Component: WorkerEdit,
+                loader: editLoader,
+                action: editAction,
+              },
+            ],
           },
         ],
       },
@@ -124,7 +131,7 @@ describe("adding a Worker", () => {
     ).toHaveAttribute("href", "/?q=e");
   });
 
-  it("saves a valid Worker, showing it and listing it, keeping the search", async () => {
+  it("saves a valid Worker, showing it and listing it, keeping the search, with a toast", async () => {
     renderAt("/workers/new?q=mia");
     await screen.findByRole("heading", { name: "New worker" });
 
@@ -142,16 +149,20 @@ describe("adding a Worker", () => {
     ).toBeInTheDocument();
     expect(within(pane()).getByText("Painter")).toBeInTheDocument();
     expect(within(pane()).getByText("2 Feb 2026")).toBeInTheDocument();
-    const listed = within(screen.getByRole("list")).getByRole("link", {
+    const list = screen.getByRole("region", { name: "Workers" });
+    const listed = within(list).getByRole("link", {
       name: /Mia Novak/,
     });
     expect(listed).toHaveAttribute("aria-current", "page");
     expect(listed.getAttribute("href")).toMatch(
       /^\/workers\/[0-9A-Z]{26}\?q=mia$/,
     );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Saved Mia Novak",
+    );
   });
 
-  it("shows each invalid field's error, keeping what was typed", async () => {
+  it("shows each invalid field's error, keeping what was typed, without a toast", async () => {
     renderAt("/workers/new");
     await screen.findByRole("heading", { name: "New worker" });
 
@@ -178,6 +189,7 @@ describe("adding a Worker", () => {
     expect(within(pane()).queryByText("Enter a role")).toBeNull();
     expect(field("Role")).toHaveValue("Painter");
     expect(field("Email")).toHaveValue("mia@");
+    await expectNoToast();
   });
 });
 
@@ -210,7 +222,7 @@ describe("editing a Worker", () => {
     ).toHaveAttribute("href", `/workers/${luka.id}?q=lu`);
   });
 
-  it("saves the change, showing it, by the User, keeping the search", async () => {
+  it("saves the change, showing it with a toast, by the User, keeping the search", async () => {
     renderAt(`/workers/${sanne.id}/edit?q=sanne`);
     await screen.findByRole("heading", { name: "Edit Sanne Visser" });
 
@@ -221,6 +233,9 @@ describe("editing a Worker", () => {
     expect(
       await screen.findByRole("heading", { name: "Sanne Visser" }),
     ).toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Saved Sanne Visser",
+    );
     expect(within(pane()).getByText("Site manager")).toBeInTheDocument();
     expect(within(pane()).getByText("Inactive")).toBeInTheDocument();
     expect(
@@ -237,7 +252,7 @@ describe("editing a Worker", () => {
     });
   });
 
-  it("shows a field error for an email another Worker has, keeping the input", async () => {
+  it("shows a field error for an email another Worker has, keeping the input, without a toast", async () => {
     renderAt(`/workers/${lotte.id}/edit`);
     await screen.findByRole("heading", { name: "Edit Lotte Peeters" });
 
@@ -253,6 +268,7 @@ describe("editing a Worker", () => {
     );
     expect(field("Email")).toHaveValue("LUKA.Kovacevic@example.com");
     expect(field("Location")).toHaveValue("Ghent");
+    await expectNoToast();
   });
 });
 
