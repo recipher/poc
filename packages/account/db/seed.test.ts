@@ -85,6 +85,18 @@ describe("Account's seed", () => {
     }
   });
 
+  it("has a seeded Worker own an Account, so one User owns both", async () => {
+    const harbour = await one("01KJRFX500SHZX7MWT5JRFK92V");
+    const robert = workers.find((worker) => worker.name === "Robert Fugui");
+
+    expect(harbour).toMatchObject({
+      name: "Harbour Property Group",
+      ownerEmail: "robertfugui@recipher.co.uk",
+    });
+    expect(robert?.email).toBe(harbour.ownerEmail);
+    expect(robert?.accountId).toBe(harbour.id);
+  });
+
   it("puts its 8 Accounts in 8 different countries", async () => {
     const accounts = await everyone();
 
