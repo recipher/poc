@@ -60,6 +60,16 @@ export type AccountWorker = Pick<
   "id" | "name" | "role" | "status" | "country"
 >;
 
+/** A page of an Account's Workers tab. */
+export interface AccountWorkersPage {
+  /** At most `pageSize` of the Account's Workers, by name and then id. */
+  workers: AccountWorker[];
+  /** The page shown: the last, for one past the end. */
+  page: number;
+  /** How many pages the Workers fill: at least 1, even when there are none. */
+  pages: number;
+}
+
 /** What Account's loaders read and its actions write, for one request's User. */
 export interface AccountData {
   /**
@@ -76,10 +86,15 @@ export interface AccountData {
   /** The Account with `id`, or `undefined` if there's none. */
   findAccount(id: string | undefined): Promise<Account | undefined>;
   /**
-   * The Workers who work for the Account with `accountId`, by name and then
-   * id, from Account's Copy of Workers. Leaves Archived Workers out.
+   * Page `page` (1 by default) of the Workers who work for the Account with
+   * `accountId`, by name and then id, `pageSize` to a page, from Account's
+   * Copy of Workers. Leaves Archived Workers out. A page past the end is the
+   * last.
    */
-  listAccountWorkers(accountId: string): Promise<AccountWorker[]>;
+  listAccountWorkers(
+    accountId: string,
+    options?: { page?: number },
+  ): Promise<AccountWorkersPage>;
   /** Adds an Account with a new id, by the User. */
   addAccount(input: AccountInput): Promise<Result<Account>>;
   /**
@@ -214,15 +229,25 @@ export function createAccountData(
         .executeTakeFirst();
     },
 
-    async listAccountWorkers(accountId) {
-      return db
+    async listAccountWorkers(accountId, { page = 1 } = {}) {
+      const working = db
         .selectFrom("workerCopies")
-        .select(["id", "name", "role", "status", "country"])
         .where("accountId", "=", accountId)
-        .where("archived", "=", false)
+        .where("archived", "=", false);
+      // Counted first, so a page past the end can show the last instead.
+      const { count } = await working
+        .select((eb) => eb.fn.countAll<string>().as("count"))
+        .executeTakeFirstOrThrow();
+      const pages = pagesOf(Number(count), pageSize);
+      const shown = shownPage(page, pages);
+      const workers = await working
+        .select(["id", "name", "role", "status", "country"])
         .orderBy("name")
         .orderBy("id")
+        .limit(pageSize)
+        .offset(offsetOf(shown, pageSize))
         .execute();
+      return { workers, page: shown, pages };
     },
 
     async addAccount(input) {

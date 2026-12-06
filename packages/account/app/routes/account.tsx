@@ -8,6 +8,7 @@ import { data, Form, Link, Outlet, useLocation } from "react-router";
 import { ArchiveAccount } from "../components/archive-account";
 import { accountDataContext, type Account } from "../data/accounts.server";
 import { toAccount } from "../lib/account-form.server";
+import { keepListSearch } from "../lib/search";
 
 import type { Route } from "./+types/account";
 
@@ -56,7 +57,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
  */
 export default function Account({ loaderData }: Route.ComponentProps) {
   const { account } = loaderData;
-  const { pathname, search } = useLocation();
+  const { pathname, search: address } = useLocation();
+  const search = keepListSearch(address);
   const base = `/accounts/${account.id}`;
 
   return (
