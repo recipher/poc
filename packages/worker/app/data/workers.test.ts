@@ -15,6 +15,10 @@ const author = {
 };
 const data = createWorkerData(db, author, memoryPublisher());
 
+/** The Workers on the page `searchWorkers` shows. */
+const listed = async (...args: Parameters<typeof data.searchWorkers>) =>
+  (await data.searchWorkers(...args)).workers;
+
 const names = (workers: { name: string }[]) =>
   workers.map((worker) => worker.name);
 
@@ -46,18 +50,20 @@ describe("Worker's data", () => {
     expect(await data.findWorker(undefined)).toBeUndefined();
   });
 
-  it("lists every Worker by name for a blank query", async () => {
+  it("lists every Worker by name, 10 to a page, for a blank query", async () => {
     for (const query of ["", "  "]) {
-      const everyone = names(await data.searchWorkers(query));
-
-      expect(everyone).toHaveLength(48);
-      expect(everyone.slice(0, 4)).toEqual([
+      // 48 Workers in use: 5 pages, the last holding 8.
+      const first = await data.searchWorkers(query);
+      expect(first.pages).toBe(5);
+      expect(names(first.workers).slice(0, 4)).toEqual([
         "Aigerim Seitkali",
         "Aminata Diop",
         "Andrés Paredes",
         "Anna Molisa",
       ]);
-      expect(everyone.slice(-3)).toEqual([
+      const last = names(await listed(query, { page: 5 }));
+      expect(last).toHaveLength(8);
+      expect(last.slice(-3)).toEqual([
         "Thomas Dubois",
         "Valentina Rodríguez",
         "Youssef Mansour",
@@ -66,8 +72,8 @@ describe("Worker's data", () => {
   });
 
   it("searches names and roles for a substring, ignoring case", async () => {
-    expect(names(await data.searchWorkers("VISSER"))).toEqual(["Sanne Visser"]);
-    expect(names(await data.searchWorkers("plumb"))).toEqual([
+    expect(names(await listed("VISSER"))).toEqual(["Sanne Visser"]);
+    expect(names(await listed("plumb"))).toEqual([
       "Anna Molisa",
       "Brice Ngono",
       "Esther Maetala",
@@ -78,7 +84,7 @@ describe("Worker's data", () => {
       "Sofía Morales",
     ]);
     // No role holds "mo": Molisa, Moussa, Almonte, Morales and Moyo.
-    expect(names(await data.searchWorkers("mo"))).toEqual([
+    expect(names(await listed("mo"))).toEqual([
       "Anna Molisa",
       "Moussa Ndiaye",
       "Rafael Almonte",
@@ -88,12 +94,12 @@ describe("Worker's data", () => {
   });
 
   it("doesn't search cities or countries", async () => {
-    expect(await data.searchWorkers("Utrecht")).toEqual([]);
-    expect(await data.searchWorkers("NL")).toEqual([]);
+    expect(await listed("Utrecht")).toEqual([]);
+    expect(await listed("NL")).toEqual([]);
   });
 
   it("lists nothing when nothing matches", async () => {
-    expect(await data.searchWorkers("zzz")).toEqual([]);
-    expect(await data.searchWorkers("%")).toEqual([]);
+    expect(await listed("zzz")).toEqual([]);
+    expect(await listed("%")).toEqual([]);
   });
 });

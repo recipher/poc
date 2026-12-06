@@ -17,6 +17,10 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const user = { ...alice, roles: ["administrator"] };
 const data = createWorkerData(db, user, memoryPublisher());
 
+/** The Workers on the page `searchWorkers` shows. */
+const listed = async (...args: Parameters<typeof data.searchWorkers>) =>
+  (await data.searchWorkers(...args)).workers;
+
 const mia: WorkerInput = {
   name: "Mia Novak",
   role: "Painter",
@@ -76,7 +80,7 @@ describe("adding a Worker", () => {
       archived: false,
       account: null,
     });
-    expect(await data.searchWorkers("mia novak")).toEqual([
+    expect(await listed("mia novak")).toEqual([
       { id, ...mia, archived: false, account: null },
     ]);
     expect(await audit(id)).toMatchObject({
@@ -96,7 +100,7 @@ describe("adding a Worker", () => {
       ok: false,
       failure: "emailTaken",
     });
-    expect(await data.searchWorkers("sanne again")).toEqual([]);
+    expect(await listed("sanne again")).toEqual([]);
   });
 });
 
@@ -185,7 +189,7 @@ describe("archiving a Worker", () => {
       value: { ...tendai, archived: true },
     });
     expect(await data.findWorker(tendai.id)).toEqual(shown(tendai, true));
-    expect(await data.searchWorkers("tendai")).toEqual([]);
+    expect(await listed("tendai")).toEqual([]);
     const after = await audit(tendai.id);
     expect(after).toMatchObject({ createdBy: SYSTEM, updatedBy: alice });
     expect(after.updatedAt.getTime()).toBeGreaterThan(
@@ -216,13 +220,13 @@ describe("archiving a Worker", () => {
     const aminata = named("Aminata Diop");
     await data.archiveWorker(aminata.id);
 
-    const archived = await data.searchWorkers("", { archived: true });
+    const archived = await listed("", { archived: true });
     expect(archived).toContainEqual(shown(aminata, true));
     expect(archived.every((worker) => worker.archived)).toBe(true);
-    expect(await data.searchWorkers("DIOP", { archived: true })).toEqual([
+    expect(await listed("DIOP", { archived: true })).toEqual([
       shown(aminata, true),
     ]);
-    expect(await data.searchWorkers("visser", { archived: true })).toEqual([]);
+    expect(await listed("visser", { archived: true })).toEqual([]);
   });
 
   it("refuses to edit an Archived Worker, changing nothing", async () => {
@@ -253,9 +257,7 @@ describe("restoring a Worker", () => {
       ok: true,
       value: { ...valentina, archived: false },
     });
-    expect(await data.searchWorkers("valentina")).toEqual([
-      shown(valentina, false),
-    ]);
+    expect(await listed("valentina")).toEqual([shown(valentina, false)]);
     const after = await audit(valentina.id);
     expect(after.updatedBy).toEqual(alice);
     expect(after.updatedAt.getTime()).toBeGreaterThan(

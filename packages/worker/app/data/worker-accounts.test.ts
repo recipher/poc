@@ -20,6 +20,10 @@ const user = {
 };
 const data = createWorkerData(db, user, memoryPublisher());
 
+/** The Workers on the page `searchWorkers` shows. */
+const listed = async (...args: Parameters<typeof data.searchWorkers>) =>
+  (await data.searchWorkers(...args)).workers;
+
 const accountNamed = (name: string) =>
   accounts.find((account) => account.name === name)!;
 const acme = accountNamed("Acme Construction");
@@ -117,12 +121,12 @@ describe("a Worker's Account", () => {
   });
 
   it("is listed with each Worker", async () => {
-    const [sanne] = await data.searchWorkers("sanne");
+    const [sanne] = await listed("sanne");
 
     expect(sanne).toMatchObject({
       account: { id: acme.id, name: "Acme Construction" },
     });
-    expect((await data.searchWorkers("aminata"))[0]).toMatchObject({
+    expect((await listed("aminata"))[0]).toMatchObject({
       account: null,
     });
   });
@@ -162,7 +166,7 @@ describe("assigning a Worker to an Account", () => {
         }),
       ).toEqual({ ok: false, failure: "accountUnavailable" });
     }
-    expect(await data.searchWorkers("mia novak")).not.toContainEqual(
+    expect(await listed("mia novak")).not.toContainEqual(
       expect.objectContaining({ email: "mia.refused@example.com" }),
     );
   });
