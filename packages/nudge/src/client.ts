@@ -237,20 +237,35 @@ export function documentVisibility(): Visibility {
 }
 
 /**
- * Fetches a grant from the App's token route, `undefined` if refused.
- * Signed out, the auth middleware answers a fetch with a redirect to the
- * same URL, so redirects aren't followed: anything but a 2xx is a refusal.
+ * Fetches a grant from the App's token route, `undefined` if refused. Any
+ * other failure, such as a 5xx or a cold start's 502, throws, so the client
+ * tries again with backoff, as when offline.
  */
-export async function fetchGrant(
-  path = "/nudges/token",
-): Promise<NudgeGrant | undefined> {
-  const response = await fetch(path, {
+export async function fetchGrant(): Promise<NudgeGrant | undefined> {
+  const response = await fetch("/nudges/token", {
     redirect: "manual",
     credentials: "same-origin",
     headers: { Accept: "application/json" },
   });
-  if (!response.ok) return undefined;
+  if (refused(response)) return undefined;
+  if (!response.ok) {
+    throw new Error(`The Nudge token route answered ${response.status}`);
+  }
   return (await response.json()) as NudgeGrant;
+}
+
+/**
+ * What the token route answers a page that may not connect: the auth
+ * middleware's redirect when signed out (redirects aren't followed, so a
+ * 3xx in Node and an opaque redirect in the browser), 401 or 403, and 404
+ * when there's no `Realtime` to connect to.
+ */
+function refused(response: Response): boolean {
+  return (
+    response.type === "opaqueredirect" ||
+    (response.status >= 300 && response.status < 400) ||
+    [401, 403, 404].includes(response.status)
+  );
 }
 
 /**

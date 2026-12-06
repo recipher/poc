@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createNudgeClient,
+  fetchGrant,
   type ConnectionHandlers,
   type NudgeStatus,
   maxReconnectDelay,
@@ -350,4 +351,53 @@ describe("the Nudge client", () => {
     expect(fetchGrant).toHaveBeenCalledTimes(1);
     expect(connect).toHaveBeenCalledTimes(1);
   });
+});
+
+describe("fetchGrant", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function answering(response: Response) {
+    const fetch = vi.fn(async () => response);
+    vi.stubGlobal("fetch", fetch);
+    return fetch;
+  }
+
+  it("fetches the App's token route, without following redirects", async () => {
+    const fetch = answering(Response.json(grant));
+
+    await expect(fetchGrant()).resolves.toEqual(grant);
+    expect(fetch).toHaveBeenCalledWith(
+      "/nudges/token",
+      expect.objectContaining({ redirect: "manual" }),
+    );
+  });
+
+  it.each([
+    ["a redirect, as the auth middleware answers signed out", 302],
+    ["unauthorised", 401],
+    ["forbidden", 403],
+    ["not found, as with no Realtime to connect to", 404],
+  ])("takes %s for a refusal", async (_, status) => {
+    answering(new Response(null, { status }));
+
+    await expect(fetchGrant()).resolves.toBeUndefined();
+  });
+
+  it("takes the browser's opaque redirect for a refusal", async () => {
+    // What a browser gives `redirect: "manual"`; Node gives the 302 itself.
+    answering({ type: "opaqueredirect", ok: false, status: 0 } as Response);
+
+    await expect(fetchGrant()).resolves.toBeUndefined();
+  });
+
+  it.each([500, 502, 503, 429])(
+    "throws on a %i, so the client tries again",
+    async (status) => {
+      answering(new Response(null, { status }));
+
+      await expect(fetchGrant()).rejects.toThrow();
+    },
+  );
 });

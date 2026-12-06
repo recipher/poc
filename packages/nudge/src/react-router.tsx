@@ -42,7 +42,7 @@ export function useNudges({
   const key = [...kinds].sort().join(",");
   useEffect(() => {
     client ??= createNudgeClient({
-      fetchGrant: () => fetchGrant(),
+      fetchGrant,
       connect: mqttConnect,
       revalidate: () => revalidate?.(),
       onStatus: (status) => {
