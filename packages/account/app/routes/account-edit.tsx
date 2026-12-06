@@ -1,9 +1,9 @@
-import { data, useLocation } from "react-router";
+import { data } from "react-router";
 
 import { AccountForm } from "../components/account-form";
 import { accountDataContext } from "../data/accounts.server";
 import { readAccount, toAccount } from "../lib/account-form.server";
-import { keepListSearch } from "../lib/search";
+import { useListSearch } from "../lib/search";
 
 import type { Route } from "./+types/account-edit";
 
@@ -41,7 +41,7 @@ export default function AccountEdit({
   actionData,
 }: Route.ComponentProps) {
   const { account } = loaderData;
-  const search = keepListSearch(useLocation().search);
+  const search = useListSearch();
 
   return (
     <AccountForm
