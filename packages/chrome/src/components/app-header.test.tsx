@@ -160,6 +160,40 @@ describe("Sign in as…", () => {
     expect(nobody).toHaveTextContent("not in the dev tenant");
   });
 
+  it("shows each User who can't be chosen disabled, saying why", async () => {
+    listing([
+      {
+        email: "nobody@example.com",
+        choosable: false,
+        reason: "not in the dev tenant",
+      },
+      { email: "eve@example.com", choosable: false, reason: "blocked" },
+      { email: "grace@example.com", name: "Grace Hopper", choosable: true },
+    ]);
+    const user = userEvent.setup();
+    renderImpersonationHeader({ offered: true });
+
+    await user.click(screen.getByRole("button", { name: "Ada Lovelace" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Sign in as…" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Sign in as…" });
+
+    const entries = await within(dialog).findAllByRole("button", {
+      name: /@example\.com/,
+    });
+    expect(
+      entries.map((entry) => [
+        entry.textContent,
+        (entry as HTMLButtonElement).disabled,
+      ]),
+    ).toEqual([
+      ["nobody@example.comnot in the dev tenant", true],
+      ["eve@example.comblocked", true],
+      ["Grace Hoppergrace@example.com", false],
+    ]);
+  });
+
   it("is in the small screens' sheet too", async () => {
     listing([{ email: bob.email, name: bob.name, choosable: true }]);
     const user = userEvent.setup();

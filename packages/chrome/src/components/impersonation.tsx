@@ -21,7 +21,11 @@ export type Impersonation = { offered: boolean; impersonator?: User };
 /** A listed User, as `@poc/auth`'s list route answers with them. */
 export type ImpersonationCandidate =
   | { email: string; name: string; choosable: true }
-  | { email: string; choosable: false; reason: string };
+  | {
+      email: string;
+      choosable: false;
+      reason: "not in the dev tenant" | "blocked";
+    };
 
 /** `@poc/auth`'s routes: `GET` lists, `POST` starts. */
 const impersonationPath = "/auth/impersonation";
