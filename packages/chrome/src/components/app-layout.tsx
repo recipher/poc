@@ -2,11 +2,16 @@ import { SidebarInset, SidebarProvider } from "@poc/ui/components/sidebar";
 
 import type { AppSlug } from "../apps";
 import type { Theme } from "../theme";
-import { AppHeader, type ImpersonationState, type User } from "./app-header";
+import {
+  AppHeader,
+  type ImpersonationState,
+  type TopWindowUrl,
+  type User,
+} from "./app-header";
 import { type AppLinks, AppSidebar } from "./app-sidebar";
 
 export type { AppLink, AppLinks } from "./app-sidebar";
-export type { ImpersonationState, User };
+export type { ImpersonationState, TopWindowUrl, User };
 
 /**
  * The navigation and header around a page, from plain props: the User and
@@ -14,12 +19,15 @@ export type { ImpersonationState, User };
  * Impersonated User's, while `impersonation` has an Impersonator), the
  * App being shown (if any), where each App's entry goes, whether the
  * sidebar starts in full mode (`readSidebarOpen`), and the chosen theme
- * (`readTheme`), for the theme toggle's server-rendered icon.
+ * (`readTheme`), for the theme toggle's server-rendered icon. Switching
+ * back from an Impersonation returns the top window to `topWindowUrl`, this
+ * window's own by default.
  */
 export function AppLayout({
   sidebarOpen,
   user,
   impersonation,
+  topWindowUrl,
   roles,
   theme,
   current,
@@ -29,6 +37,7 @@ export function AppLayout({
   sidebarOpen: boolean;
   user: User;
   impersonation?: ImpersonationState;
+  topWindowUrl?: TopWindowUrl;
   roles: readonly string[];
   theme?: Theme;
   current?: AppSlug;
@@ -43,7 +52,12 @@ export function AppLayout({
     >
       <AppSidebar current={current} links={links} roles={roles} />
       <SidebarInset>
-        <AppHeader user={user} impersonation={impersonation} theme={theme} />
+        <AppHeader
+          user={user}
+          impersonation={impersonation}
+          topWindowUrl={topWindowUrl}
+          theme={theme}
+        />
         {children}
       </SidebarInset>
     </SidebarProvider>

@@ -55,15 +55,26 @@ export function ImpersonationForms({
 }
 
 /**
- * Switching back's button's `onClick`: notes the page it's on in the form,
- * just before it submits. Read then, since the Shell follows its App's
- * Location behind React's back.
+ * The address of the page in the top window, which switching back returns
+ * it to: this window's own, unless the header is framed (a Bridged Shell's
+ * is its Bridge's Own URL).
  */
-export function rememberPage(event: React.MouseEvent<HTMLButtonElement>) {
-  const returnTo = event.currentTarget.form?.elements.namedItem("returnTo");
-  if (returnTo instanceof HTMLInputElement) {
-    returnTo.value = window.location.href;
-  }
+export type TopWindowUrl = () => string;
+
+const thisWindowUrl: TopWindowUrl = () => window.location.href;
+
+/**
+ * Switching back's button's `onClick`: notes the page the top window is on
+ * in the form, just before it submits. Read then, since the Shell follows
+ * its App's Location behind React's back.
+ */
+export function rememberPage(topWindowUrl: TopWindowUrl = thisWindowUrl) {
+  return (event: React.MouseEvent<HTMLButtonElement>) => {
+    const returnTo = event.currentTarget.form?.elements.namedItem("returnTo");
+    if (returnTo instanceof HTMLInputElement) {
+      returnTo.value = topWindowUrl();
+    }
+  };
 }
 
 type Listing =

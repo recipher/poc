@@ -29,6 +29,7 @@ import {
   rememberPage,
   SignInAsDialog,
   switchBackForm,
+  type TopWindowUrl,
 } from "./impersonation";
 
 export type User = { id: string; name: string; email: string };
@@ -71,14 +72,17 @@ type Action = {
  * Given `impersonation` (ADR 0015): offered, it adds "Sign in as…", which
  * opens a dialog of the Users to choose from. While impersonating, `user` is
  * the Impersonated User: it reads "<Impersonator> signed in as <User>", and
- * its only action is switching back, in place of signing out.
+ * its only action is switching back, in place of signing out, to the page
+ * the top window is on (`topWindowUrl`, this window's own by default).
  */
 export function UserMenu({
   user,
   impersonation,
+  topWindowUrl,
 }: {
   user: User;
   impersonation?: ImpersonationState;
+  topWindowUrl?: TopWindowUrl;
 }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [signInAsOpen, setSignInAsOpen] = useState(false);
@@ -93,7 +97,7 @@ export function UserMenu({
           label: `Switch back to ${impersonator.name}`,
           icon: <ArrowUturnLeftIcon />,
           form: switchBackForm,
-          onClick: rememberPage,
+          onClick: rememberPage(topWindowUrl),
         },
       ]
     : [
