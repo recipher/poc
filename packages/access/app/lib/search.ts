@@ -1,14 +1,18 @@
 import { useParams, useSearchParams } from "next/navigation";
 
-import { type ListSearch, pageOf, searchFor } from "./users";
+import { type ListSearch, pageOf, searchFor, sizeOf } from "./users";
 
 /**
- * The list's search and page, read from the address, and as the query
- * (`?…`) that keeps them as the User selected changes.
+ * The list's search, page and size, read from the address, and as the
+ * query (`?…`) that keeps them as the User selected changes.
  */
 export function useListSearch(): ListSearch & { search: string } {
   const params = useSearchParams();
-  const list = { q: params.get("q") ?? "", page: pageOf(params.get("page")) };
+  const list = {
+    q: params.get("q") ?? "",
+    page: pageOf(params.get("page")),
+    size: sizeOf(params.get("size")),
+  };
   return { ...list, search: searchFor(list) };
 }
 

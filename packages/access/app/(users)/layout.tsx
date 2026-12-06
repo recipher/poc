@@ -1,11 +1,8 @@
 "use client";
 
-import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  PlusIcon,
-} from "@heroicons/react/16/solid";
+import { PlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
+import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
 import { cn } from "@poc/ui/lib/utils";
 import { useQuery } from "@tanstack/react-query";
@@ -17,7 +14,6 @@ import { usersQuery } from "../lib/queries";
 import { useListSearch, useSelectedId } from "../lib/search";
 import {
   displayName,
-  type ListSearch,
   searchFor,
   userHref,
   type UserDetails,
@@ -27,20 +23,21 @@ import {
  * The list of Users beside the one selected, if any, or the Invite page, as
  * in the other Apps. Narrow, it shows only one of them: the list at `/`,
  * the pane beside it anywhere else (`/users/<id>`, `/users/new`). The
- * search and page (`?q=&page=`, 20 to a page) live in the address, so in
- * the Shell URL too, follow the selection, and survive a reload, Back and
- * Forward.
+ * search, page and size (`?q=&page=&size=`, 10 to a page unless it says)
+ * live in the address, so in the Shell URL too, follow the selection, and
+ * survive a reload, Back and Forward. A page past the end shows the last.
  */
 export default function UsersLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const { q, page, search } = useListSearch();
+  const { search, ...listSearch } = useListSearch();
+  const { q } = listSearch;
   const selected = useSelectedId();
   const pathname = usePathname();
   const router = useRouter();
-  const { data, error } = useQuery(usersQuery({ q, page }));
+  const { data, error } = useQuery(usersQuery(listSearch));
   const paneOpen = pathname !== "/";
 
   return (
@@ -67,13 +64,14 @@ export default function UsersLayout({
           label="Search Users"
           placeholder="Name or email"
           value={q}
-          // Each search starts at its first page, keeps the User selected
-          // open, and replaces the history entry, so each keystroke isn't a
-          // step back.
+          // Each search starts at its first page, keeps the size and the
+          // User selected open, and replaces the history entry, so each
+          // keystroke isn't a step back.
           onSearch={(query) =>
-            router.replace(pathname + searchFor({ q: query.trim(), page: 1 }), {
-              scroll: false,
-            })
+            router.replace(
+              pathname + searchFor({ ...listSearch, q: query.trim(), page: 1 }),
+              { scroll: false },
+            )
           }
         />
         {error ? (
@@ -102,10 +100,13 @@ export default function UsersLayout({
                 </li>
               ))}
             </ul>
-            <Pages
-              pathname={pathname}
-              list={{ q, page: data.page }}
+            {/* Previous and Next are steps in the history that keep the
+                path, so the User selected stays open, and don't scroll. */}
+            <Pager
+              page={data.page}
               pages={data.pages}
+              href={(to) => pathname + searchFor({ ...listSearch, page: to })}
+              renderLink={(props) => <Link scroll={false} {...props} />}
             />
           </>
         )}
@@ -149,63 +150,5 @@ function UserLink({
       </span>
       {user.blocked && <BlockedBadge />}
     </Link>
-  );
-}
-
-/**
- * Previous and Next, as links, so each page is a step in the history. They
- * keep the path, so the User selected stays open.
- */
-function Pages({
-  pathname,
-  list,
-  pages,
-}: {
-  pathname: string;
-  list: ListSearch;
-  pages: number;
-}) {
-  const { page } = list;
-  const href = (to: number) =>
-    to < 1 || to > pages
-      ? undefined
-      : pathname + searchFor({ ...list, page: to });
-  return (
-    <nav aria-label="Pages" className="flex items-center justify-between gap-3">
-      <PageLink label="Previous page" href={href(page - 1)}>
-        <ChevronLeftIcon aria-hidden className="size-4" />
-      </PageLink>
-      <span className="text-sm text-muted-foreground">
-        Page {page} of {pages}
-      </span>
-      <PageLink label="Next page" href={href(page + 1)}>
-        <ChevronRightIcon aria-hidden className="size-4" />
-      </PageLink>
-    </nav>
-  );
-}
-
-function PageLink({
-  label,
-  href,
-  children,
-}: {
-  label: string;
-  href: string | undefined;
-  children: React.ReactNode;
-}) {
-  if (!href) {
-    return (
-      <Button variant="outline" size="icon-sm" disabled aria-label={label}>
-        {children}
-      </Button>
-    );
-  }
-  return (
-    <Button variant="outline" size="icon-sm" asChild>
-      <Link href={href} scroll={false} aria-label={label}>
-        {children}
-      </Link>
-    </Button>
   );
 }

@@ -27,9 +27,10 @@ const created = "2026-01-01T09:00:00.000Z";
 /**
  * Every User the fake Management API knows, by `user_id`: alice, bob and
  * carol, whose ids are their stub accounts' (their ID tokens' `sub`), so they're
- * the same Users who sign in, sixty Members, enough for three pages of a
- * search for "member", who never sign in, and someone with no name. A
- * change to a User reaches the search a moment later, as in Auth0.
+ * the same Users who sign in, sixty Members, who never sign in, enough for
+ * six pages of a search for "member" (three at `?size=20`), and someone
+ * with no name. A change to a User reaches the search a moment later, as in
+ * Auth0.
  */
 export const directory = new Map<string, ManagementUser>();
 

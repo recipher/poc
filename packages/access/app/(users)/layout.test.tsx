@@ -98,6 +98,22 @@ describe("the list of Users", () => {
     );
   });
 
+  it("searches keeping the size", async () => {
+    fakeApi([alice, bob]);
+    renderAt("/users/auth0%7Cbob?page=2&size=5");
+
+    fireEvent.change(await screen.findByRole("searchbox"), {
+      target: { value: "bob" },
+    });
+
+    await vi.waitFor(() =>
+      expect(router.replace).toHaveBeenCalledWith(
+        "/users/auth0%7Cbob?q=bob&size=5",
+        { scroll: false },
+      ),
+    );
+  });
+
   it("shows only the Users a search finds", async () => {
     fakeApi([alice, bob]);
     renderAt("/?q=bob");
@@ -131,7 +147,7 @@ describe("the list's pages", () => {
     renderAt("/?q=user");
 
     const pages = within(await screen.findByRole("navigation"));
-    expect(pages.getByText("Page 1 of 2")).toBeVisible();
+    expect(pages.getByText("Page 1 of 3")).toBeVisible();
     expect(pages.getByRole("button", { name: "Previous page" })).toBeDisabled();
     expect(pages.getByRole("link", { name: "Next page" })).toHaveAttribute(
       "href",
@@ -141,15 +157,45 @@ describe("the list's pages", () => {
 
   it("links back from the last page, but not on", async () => {
     fakeApi(many);
-    renderAt("/users/auth0%7C3?page=2");
+    renderAt("/users/auth0%7C3?page=3");
 
     const pages = within(await screen.findByRole("navigation"));
-    expect(await pages.findByText("Page 2 of 2")).toBeVisible();
+    expect(await pages.findByText("Page 3 of 3")).toBeVisible();
     expect(pages.getByRole("link", { name: "Previous page" })).toHaveAttribute(
       "href",
-      "/users/auth0%7C3",
+      "/users/auth0%7C3?page=2",
     );
     expect(pages.getByRole("button", { name: "Next page" })).toBeDisabled();
+  });
+
+  it("shows the last page for one past the end", async () => {
+    fakeApi(many);
+    renderAt("/?page=9");
+
+    const pages = within(await screen.findByRole("navigation"));
+    expect(await pages.findByText("Page 3 of 3")).toBeVisible();
+    expect(pages.getByRole("link", { name: "Previous page" })).toHaveAttribute(
+      "href",
+      "/?page=2",
+    );
+    expect(list().getByRole("link", { name: /User 24/ })).toBeVisible();
+  });
+
+  it("asks for as many to a page as the size says, keeping it in every link", async () => {
+    const api = fakeApi(many);
+    renderAt("/users/auth0%7C3?q=user&size=5");
+
+    const pages = within(await screen.findByRole("navigation"));
+    expect(pages.getByText("Page 1 of 5")).toBeVisible();
+    expect(api.requests[0].path).toBe("/api/users?q=user&size=5");
+    expect(pages.getByRole("link", { name: "Next page" })).toHaveAttribute(
+      "href",
+      "/users/auth0%7C3?q=user&page=2&size=5",
+    );
+    expect(list().getByRole("link", { name: /User 0/ })).toHaveAttribute(
+      "href",
+      "/users/auth0%7C0?q=user&size=5",
+    );
   });
 });
 
