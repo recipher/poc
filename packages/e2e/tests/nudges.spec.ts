@@ -6,9 +6,9 @@ import { isolatedWorkerUrl, urls } from "../playwright.config";
 import { appIn } from "./frames";
 import { expect, test } from "./test";
 
-// Nudges end to end, with no AWS (ADR 0016): an owner's write (Account's or
+// Nudges end to end, with no AWS (ADR 0016): an owning App's write (Account's or
 // Worker's) publishes its Event to the stub, whose forwarder step publishes
-// a Nudge on the owner's topic on the stub's broker. A page with the list or
+// a Nudge on the owning App's topic on the stub's broker. A page with the list or
 // the record open hears it and revalidates, with no reload. Each test uses
 // its own records, so it runs beside the others.
 
@@ -50,7 +50,9 @@ async function rename(app: AppScope, name: string, region?: string) {
 /** Fills in an Account's form with `name` and the rest. */
 async function fillAccount(app: AppScope, name: string) {
   await app.getByRole("textbox", { name: "Name" }).fill(name);
-  await app.getByRole("textbox", { name: "Owner" }).fill("Nina Nudge");
+  await app
+    .getByRole("textbox", { name: "Owner email" })
+    .fill("nina.nudge@example.com");
   await choose(app, "Plan", "Team");
   await choose(app, "Status", "Active");
   await choose(app, "Country", "Portugal");
@@ -419,7 +421,9 @@ test.describe("an edit form", () => {
     const opened = await openHearing(other, `${pathOf(page)}/edit`, accountApp);
     const form = opened.app;
     await form.getByRole("textbox", { name: "Name" }).fill(typed);
-    await form.getByRole("textbox", { name: "Owner" }).fill("Ollie Overwrite");
+    await form
+      .getByRole("textbox", { name: "Owner email" })
+      .fill("ollie.overwrite@example.com");
     await choose(form, "Plan", "Enterprise");
     await form.getByRole("spinbutton", { name: "Seats" }).fill("99");
 
@@ -431,9 +435,9 @@ test.describe("an edit form", () => {
     await expect(form.getByRole("textbox", { name: "Name" })).toHaveValue(
       typed,
     );
-    await expect(form.getByRole("textbox", { name: "Owner" })).toHaveValue(
-      "Ollie Overwrite",
-    );
+    await expect(
+      form.getByRole("textbox", { name: "Owner email" }),
+    ).toHaveValue("ollie.overwrite@example.com");
     await expect(form.getByRole("combobox", { name: "Plan" })).toHaveText(
       "Enterprise",
     );

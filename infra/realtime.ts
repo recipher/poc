@@ -1,6 +1,6 @@
 // Nudges (ADR 0016): the stage's one `Realtime` (AWS IoT Core over
 // WebSockets), which open pages subscribe to, each on its App's topic,
-// `poc/<stage>/<app>`, and the forwarder that nudges owners' pages off the
+// `poc/<stage>/<app>`, and the forwarder that nudges owning Apps' pages off the
 // Bus. The authoriser and forwarder are `dev: false`: they run in AWS even
 // under `sst dev`, so changing them means redeploying the personal stage.
 
@@ -57,7 +57,7 @@ export const nudgeLinks = {
 
 /**
  * `NudgeForwarder`: publishes each Worker and Account Event as a Nudge on
- * its owner's topic. A failed publish is logged and dropped, never retried.
+ * its owning App's topic. A failed publish is logged and dropped, never retried.
  * Outside the VPC: it needs no database.
  */
 bus.subscribe(

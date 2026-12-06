@@ -2,7 +2,7 @@
 // (aedes) at `/mqtt`, where IoT has its own, that accepts any connection and
 // lets browsers only subscribe, as the authoriser does. Servers publish to
 // it with IoT's data-plane `POST /topics/{topic}`, and the stub's forwarder
-// step publishes each owner's Event as a Nudge, as `NudgeForwarder` does.
+// step publishes each owning App's Event as a Nudge, as `NudgeForwarder` does.
 // Nothing replays: a page hears only what's published after it subscribes.
 
 import type { Server } from "node:https";
@@ -54,7 +54,7 @@ export async function topics(
 }
 
 /**
- * The forwarder step: publishes an owner's Event as a Nudge on the owner's
+ * The forwarder step: publishes an owning App's Event as a Nudge on the owning App's
  * topic, as `NudgeForwarder` does on a stage.
  */
 export async function forward(envelope: ForwardedEnvelope) {
