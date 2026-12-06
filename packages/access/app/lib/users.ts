@@ -84,6 +84,11 @@ export function pageOf(value: string | null) {
   return Number.isInteger(page) && page >= 1 ? page : 1;
 }
 
+/** The list's address, `/`, with its query (`?…`, or `""`). */
+export function listHref(search: string) {
+  return `/${search}`;
+}
+
 /**
  * A User's address, `/users/<id>`, the id encoded, `|` included, with the
  * list's query (`?…`, or `""`) beside them.

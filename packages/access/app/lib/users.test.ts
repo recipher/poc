@@ -5,6 +5,7 @@ import {
   pageOf,
   searchFor,
   type UserDetails,
+  listHref,
   userHref,
 } from "./users";
 
@@ -39,6 +40,16 @@ describe("pageOf", () => {
       expect(pageOf(value)).toBe(1);
     },
   );
+});
+
+describe("listHref", () => {
+  it("is the root for everyone's first page", () => {
+    expect(listHref("")).toBe("/");
+  });
+
+  it("keeps the list's search and page", () => {
+    expect(listHref("?q=okafor&page=2")).toBe("/?q=okafor&page=2");
+  });
 });
 
 describe("userHref", () => {

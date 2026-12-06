@@ -25,10 +25,11 @@ import {
 
 /**
  * The list of Users beside the one selected, if any, or the Invite page, as
- * in the other Apps. Narrow, it shows only one of them: the list at `/`, the
- * pane beside it anywhere else (`/users/<id>`, `/users/new`). The search and page (`?q=&page=`, 20 to a page) live in
- * the address, so in the Shell URL too, follow the selection, and survive a
- * reload, Back and Forward.
+ * in the other Apps. Narrow, it shows only one of them: the list at `/`,
+ * the pane beside it anywhere else (`/users/<id>`, `/users/new`). The
+ * search and page (`?q=&page=`, 20 to a page) live in the address, so in
+ * the Shell URL too, follow the selection, and survive a reload, Back and
+ * Forward.
  */
 export default function UsersLayout({
   children,
