@@ -7,6 +7,7 @@ import {
   BridgeFallback,
   frameData,
   frameStep,
+  impersonationHeader,
   isolationStep,
   nextRuntime,
   proxySteps,
@@ -254,20 +255,27 @@ describe("proxySteps", () => {
     });
   });
 
-  it("never forwards a User header the browser sent, whatever its steps do", async () => {
+  it("never forwards a User or Impersonation header the browser sent, whatever its steps do", async () => {
     const seen: (string | null)[] = [];
     const proxy = proxySteps((request) => {
-      seen.push(request.headers.get(userHeader));
+      seen.push(
+        request.headers.get(userHeader),
+        request.headers.get(impersonationHeader),
+      );
       return {};
     });
 
     const response = await proxy(
       new NextRequest("https://access.example/", {
-        headers: { "X-Poc-User": "forged", Accept: "text/html" },
+        headers: {
+          "X-Poc-User": "forged",
+          "X-Poc-Impersonation": "forged",
+          Accept: "text/html",
+        },
       }),
     );
 
-    expect(seen).toEqual([null]);
+    expect(seen).toEqual([null, null]);
     expect(passedThrough(response)).toBe(true);
     expect(forwarded(response)).toEqual({ accept: "text/html" });
   });

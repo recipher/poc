@@ -8,6 +8,7 @@ import type { SignOutRecord } from "./core/sign-out-record";
 import {
   appAuth,
   type AuthLinks,
+  getImpersonation,
   getUser,
   impersonatable,
   type User,
@@ -137,6 +138,33 @@ describe("the sign-in step, impersonating", () => {
 
     expect(passedThrough(response)).toBe(true);
     expect(getUser(forwardedHeaders(response))).toEqual(bob);
+    expect(getImpersonation(forwardedHeaders(response))).toEqual({
+      offered: false,
+      impersonator: {
+        id: alice.sub,
+        name: alice.name,
+        email: alice.email,
+        roles: alice.roles,
+      },
+    });
+  });
+
+  it("hands the route no Impersonation the browser sent", async () => {
+    const { proxy, signIn } = await setUp();
+    const cookie = await signIn();
+
+    const response = await proxy(
+      request("/users", {
+        Cookie: cookie,
+        "X-Poc-Impersonation": encodeURIComponent(
+          JSON.stringify({ offered: true }),
+        ),
+      }),
+    );
+
+    expect(getImpersonation(forwardedHeaders(response))).toEqual({
+      offered: false,
+    });
   });
 });
 
