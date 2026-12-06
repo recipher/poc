@@ -1,3 +1,4 @@
+import { toastError, toastSuccess } from "@poc/ui/components/sonner";
 import {
   type QueryClient,
   useMutation,
@@ -7,6 +8,7 @@ import {
 import { api } from "./api";
 import {
   type BlockRequest,
+  displayName,
   type ListSearch,
   searchFor,
   type UserDetails,
@@ -87,14 +89,22 @@ export function updateListedUser(queryClient: QueryClient, user: UserDetails) {
 }
 
 /**
- * Blocks or unblocks the User `id`, writing them into the cached User and
- * list on success, since Auth0's search hears of it only a moment later.
+ * Blocks or unblocks `user`, writing them into the cached User and list on
+ * success, since Auth0's search hears of it only a moment later. A toast
+ * says how it went: "Blocked Ada Lovelace", or why it couldn't.
  */
-export function useSetBlocked(id: string) {
+export function useSetBlocked(user: UserDetails) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (request: BlockRequest) =>
-      api<UserDetails>(userPath(id), { method: "PATCH", body: request }),
-    onSuccess: (updated) => updateListedUser(queryClient, updated),
+      api<UserDetails>(userPath(user.id), { method: "PATCH", body: request }),
+    onSuccess: (updated, { blocked }) => {
+      updateListedUser(queryClient, updated);
+      toastSuccess(`${blocked ? "Blocked" : "Unblocked"} ${displayName(user)}`);
+    },
+    onError: (error, { blocked }) =>
+      toastError(
+        `Couldn’t ${blocked ? "block" : "unblock"} ${displayName(user)}: ${error.message}`,
+      ),
   });
 }

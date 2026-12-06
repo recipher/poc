@@ -73,6 +73,9 @@ test.describe("blocking a User", () => {
     await confirmation.getByRole("button", { name: "Block" }).click();
 
     await expect(confirmation).toBeHidden();
+    // The toast shows in Access's own frame, not the Shell's.
+    await expect(app.getByRole("status")).toHaveText(`Blocked ${carol.name}`);
+    await expect(page.getByRole("status")).toHaveCount(0);
     await expect(field(app, "Blocked")).toHaveText("Yes");
     await expect(app.getByRole("button", { name: "Unblock" })).toBeVisible();
 

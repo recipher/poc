@@ -68,7 +68,6 @@ function Details({ user }: { user: UserDetails }) {
   return (
     <>
       <header className="flex flex-wrap items-start justify-between gap-4">
-        {/* Grows from nothing, so only Unblock's error wraps, under it. */}
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <h2 className="text-xl font-semibold">{displayName(user)}</h2>
           {user.blocked && <BlockedBadge />}

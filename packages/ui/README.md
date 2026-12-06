@@ -18,7 +18,7 @@ Use toasts only for the User's own writes. Invalid input and expected refusals (
 - not a flash cookie, because cookies in cross-origin frames are fragile (see `@poc/auth`'s README on `SameSite` in frames);
 - not a query parameter, because the App's Location report would put it in the Shell's address bar and the browser history, and a reload or a shared link would show the toast again.
 
-Each App wires its own submissions to the helpers: a React Router App with a hook in its `app/lib` (Worker's `useSubmissionToast`).
+Each App wires its own submissions to the helpers: a React Router App with a hook in its `app/lib` (Worker's `useSubmissionToast`), and Access from its React Query mutations' `onSuccess` and `onError` (`useSetBlocked`).
 
 ### Things the code won't tell you
 
