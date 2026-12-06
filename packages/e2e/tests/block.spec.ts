@@ -60,14 +60,19 @@ test.describe("blocking a User", () => {
   }) => {
     const app = await openUser(page, "carol", carol.name);
     await expect(field(app, "Blocked")).toHaveText("No");
+
+    await app.getByRole("button", { name: "Block" }).click();
+    const confirmation = app.getByRole("dialog", {
+      name: `Block ${carol.name}?`,
+    });
     await expect(
-      app.getByText(
+      confirmation.getByText(
         "A block takes effect at their next sign-in, within an hour. Their current Session continues until then.",
       ),
     ).toBeVisible();
+    await confirmation.getByRole("button", { name: "Block" }).click();
 
-    await app.getByRole("button", { name: "Block" }).click();
-
+    await expect(confirmation).toBeHidden();
     await expect(field(app, "Blocked")).toHaveText("Yes");
     await expect(app.getByRole("button", { name: "Unblock" })).toBeVisible();
 
@@ -103,11 +108,18 @@ test.describe("blocking a User", () => {
 });
 
 test.describe("blocking yourself", () => {
-  test("the control is disabled on your own page", async ({ page }) => {
+  test("Block on your own page says you can't", async ({ page }) => {
     const app = await openUser(page, "alice", alice.name);
 
-    await expect(app.getByRole("button", { name: "Block" })).toBeDisabled();
-    await expect(app.getByText("You can't block yourself.")).toBeVisible();
+    await app.getByRole("button", { name: "Block" }).click();
+    const dialog = app.getByRole("dialog", {
+      name: `Can’t block ${alice.name}`,
+    });
+    await expect(dialog.getByText("You can't block yourself.")).toBeVisible();
+    await expect(dialog.getByRole("button")).toHaveText(["Close"]);
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(field(app, "Blocked")).toHaveText("No");
   });
 
   test("Access's API answers 409", async ({ page }) => {

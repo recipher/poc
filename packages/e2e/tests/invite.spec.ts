@@ -7,9 +7,10 @@ import { stubUrl } from "../stub/config.ts";
 import { appIn, bridged } from "./frames";
 import { expect, test, user } from "./test";
 
-// An Administrator invites someone from the list of Users: Access creates
-// the User through the stub's fake Management API, with a password that's
-// never shown, and shows a password-change ticket's link to copy.
+// An Administrator invites someone from the Invite page, beside the list of
+// Users: Access creates the User through the stub's fake Management API,
+// with a password that's never shown, and shows a password-change ticket's
+// link to copy.
 
 const alice = user("alice");
 
@@ -31,16 +32,23 @@ function rows(app: FrameLocator) {
     .getByRole("listitem");
 }
 
-/** Opens the invite form from the list's header and fills it in. */
+/**
+ * Opens the Invite page from the list's header, keeping the list's search,
+ * and fills it in.
+ */
 async function invite(page: Page, someone: { name: string; email: string }) {
-  await page.goto(`${urls.shell}/access`);
+  await page.goto(`${urls.shell}/access?q=zara`);
   const app = appIn(page);
-  await app.getByRole("button", { name: "Invite a User" }).click();
-  const dialog = app.getByRole("dialog", { name: "Invite a User" });
-  await dialog.getByRole("textbox", { name: "Email" }).fill(someone.email);
-  await dialog.getByRole("textbox", { name: "Name" }).fill(someone.name);
-  await dialog.getByRole("button", { name: "Invite", exact: true }).click();
-  return { app, dialog };
+  await app.getByRole("link", { name: "Invite", exact: true }).click();
+  await expect(page).toHaveURL(`${urls.shell}/access/users/new?q=zara`);
+  const pane = app.getByRole("region", { name: "Selected User" });
+  await expect(
+    pane.getByRole("heading", { name: "Invite a User" }),
+  ).toBeVisible();
+  await pane.getByRole("textbox", { name: "Email" }).fill(someone.email);
+  await pane.getByRole("textbox", { name: "Name" }).fill(someone.name);
+  await pane.getByRole("button", { name: "Invite", exact: true }).click();
+  return { app, pane };
 }
 
 test.describe("inviting a User", () => {
@@ -48,21 +56,18 @@ test.describe("inviting a User", () => {
     page,
   }) => {
     const someone = newcomer();
-    const { app, dialog } = await invite(page, someone);
+    const { app, pane } = await invite(page, someone);
 
-    const link = dialog.getByRole("textbox", { name: "Invite link" });
+    const link = pane.getByRole("textbox", { name: "Invite link" });
     await expect(link).toHaveValue(
       new RegExp(`^${stubUrl}/lo/reset\\?ticket=\\w+`),
     );
-    await expect(dialog).toContainText(someone.email);
-    await expect(
-      dialog.getByRole("button", { name: "Copy link" }),
-    ).toBeVisible();
+    await expect(pane).toContainText(someone.email);
+    await expect(pane.getByRole("button", { name: "Copy link" })).toBeVisible();
 
-    await dialog.getByRole("button", { name: "Done" }).click();
-    await expect(dialog).toBeHidden();
+    await pane.getByRole("button", { name: "Done" }).click();
     await expect(page).toHaveURL(
-      new RegExp(`^${urls.shell}/access/users/[^/?#]+$`),
+      new RegExp(`^${urls.shell}/access/users/(?!new\\b)[^/?#]+\\?q=zara$`),
     );
     await expect(
       app
@@ -83,16 +88,16 @@ test.describe("inviting a User", () => {
   test("of an email that already exists says so, and creates nothing", async ({
     page,
   }) => {
-    const { app, dialog } = await invite(page, {
+    const { app, pane } = await invite(page, {
       name: "Another Alice",
       email: alice.email,
     });
 
-    await expect(dialog.getByRole("alert")).toHaveText(
+    await expect(pane.getByRole("alert")).toHaveText(
       "A User with that email already exists.",
     );
     await expect(
-      dialog.getByRole("textbox", { name: "Invite link" }),
+      pane.getByRole("textbox", { name: "Invite link" }),
     ).toHaveCount(0);
 
     await page.goto(
