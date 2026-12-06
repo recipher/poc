@@ -20,6 +20,18 @@ An App with a database reads the local one through those links, so the container
 
 An Isolated App's writes still publish their Events, to your personal stage's Bus, but it receives none: its subscriber runs only under `sst dev`, so its Copies don't move ([Events](#events)).
 
+## Impersonation
+
+An Administrator can act as another User, from "Sign in as…" in the Shell's user menu ([ADR 0015](adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)). List who can be impersonated, by email, comma-separated, in `POC_IMPERSONATE` when starting `sst dev`:
+
+```sh
+POC_IMPERSONATE=bob@example.com,carol@example.com npm run dev
+```
+
+- **Dev only.** It's honoured only on a dev server, so a production build ignores it. Its `ImpersonationRecord` table and `ImpersonationLookup` Auth0 client (read-only, `read:users` and `read:roles` on the Management API) are created on every stage but `qa`, and without them the Shell offers nothing.
+- **Only Users in the dev tenant** can be impersonated, with the roles they had when it started. The Impersonation ends when you switch back, sign out, or the Session expires.
+- **For now only the Shell** treats you as the Impersonated User: the Apps don't yet.
+
 ## Databases
 
 Worker, Account and Home each have their own Postgres database ([ADR 0010](adr/0010-each-app-owns-its-database.md)). On deployed stages, each is its own Aurora cluster ([below](#deployed-stages)). Locally every App's database lives in one Docker container, `postgres:17` on port 5433, defined by `@poc/db` ([README](../packages/db/README.md)).
@@ -118,7 +130,7 @@ The deploying client is the machine-to-machine application whose id is the `Auth
 - `read:triggers`, `update:triggers`
 - `read:roles`, `read:role_members` (looking a role up reads its members too, and fails with 403 without this)
 - `create:roles`, `update:roles`, `delete:roles` (on `qa`)
-- `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` (for Access's Management API client)
+- `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` (for Access's Management API client, and Impersonation's)
 
 ## AWS IAM role names
 

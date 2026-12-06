@@ -1,6 +1,7 @@
 // Sign-in with Auth0 (ADRs 0004 and 0005): each package's Auth0 client, the
 // tenant's settings, the roles and their claim, the `qa` custom domain, the
-// sign-out record, and the links that hand them to the packages. Only stages
+// sign-out record, Impersonation's record and lookup client (ADR 0015, off
+// `qa`), and the links that hand them to the packages. Only stages
 // with a Shell URL (`qa` and `sst dev`) get any of it; deployed stages without
 // a domain get nothing, and their packages refuse every page.
 
@@ -141,7 +142,71 @@ function declare() {
 
   const accessManagement = declareAccessManagement(tenantDomain, opts);
 
-  return { auth0Link, clients, signOutRecord, accessManagement };
+  const impersonation =
+    $app.stage === "qa" ? [] : declareImpersonation(tenantDomain, opts);
+
+  return { auth0Link, clients, signOutRecord, accessManagement, impersonation };
+}
+
+/**
+ * Impersonation's infrastructure (ADR 0015), off `qa` only: the record of
+ * running Impersonations, keyed by the Session's `sid` and expiring after
+ * Auth0's absolute session lifetime (`impersonationRecordTtlSeconds`), and
+ * a read-only machine-to-machine client for Auth0's Management API, to look
+ * up the Users that may be impersonated. The client is separate from
+ * Access's, whose link stays Access's alone, and has only `read:users` and
+ * `read:roles`. Its link, `ImpersonationLookup`, has the tenant's canonical
+ * domain, as `AccessManagement`'s does.
+ */
+function declareImpersonation(
+  tenantDomain: sst.Secret,
+  opts: { provider: auth0.Provider },
+) {
+  const record = new sst.aws.Dynamo("ImpersonationRecord", {
+    fields: { sid: "string" },
+    primaryIndex: { hashKey: "sid" },
+    ttl: "expiresAt",
+  });
+
+  const client = new auth0.Client(
+    "ImpersonationLookupClient",
+    {
+      name: `poc-${$app.stage}-impersonation-lookup`,
+      appType: "non_interactive",
+      grantTypes: ["client_credentials"],
+      jwtConfiguration: { alg: "RS256" },
+    },
+    opts,
+  );
+
+  // Reading the secret back needs `read:client_keys`.
+  const credentials = new auth0.ClientCredentials(
+    "ImpersonationLookupCredentials",
+    { clientId: client.clientId, authenticationMethod: "client_secret_post" },
+    opts,
+  );
+
+  new auth0.ClientGrant(
+    "ImpersonationLookupGrant",
+    {
+      clientId: client.clientId,
+      audience: tenantDomain.value.apply(
+        (domain) => `https://${domain}/api/v2/`,
+      ),
+      scopes: ["read:users", "read:roles"],
+    },
+    opts,
+  );
+
+  const lookup = new sst.Linkable("ImpersonationLookup", {
+    properties: {
+      domain: tenantDomain.value,
+      clientId: client.clientId,
+      clientSecret: credentials.clientSecret.apply((secret) => secret!),
+    },
+  });
+
+  return [record, lookup];
 }
 
 /**
@@ -318,4 +383,13 @@ export function authLinks(name: Package) {
  */
 export function accessManagementLinks() {
   return declared ? [declared.accessManagement] : [];
+}
+
+/**
+ * Impersonation's links (ADR 0015): `ImpersonationRecord` and
+ * `ImpersonationLookup`. Nothing on `qa`, nor on deployed stages without a
+ * domain.
+ */
+export function impersonationLinks() {
+  return declared?.impersonation ?? [];
 }
