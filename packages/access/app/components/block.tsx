@@ -22,15 +22,16 @@ import { useSignedInId } from "./signed-in";
  * A User's page's Block button. It asks to confirm in a dialog, as Worker's
  * Archive does, saying a block takes effect at the User's next sign-in,
  * within a Session's hour. The dialog stays open while Access blocks them,
- * and shows any error. An Administrator can't block themselves, so on their
- * own page the dialog says so instead.
+ * so can't be dismissed meanwhile, and shows any error. An Administrator
+ * can't block themselves, so on their own page the dialog says so instead.
  */
 export function Block({ user }: { user: UserDetails }) {
   const [open, setOpen] = useState(false);
   const yourself = useSignedInId() === user.id;
-  const blocking = useSetBlocked(user);
+  const blocking = useSetBlocked(user.id);
 
   function onOpenChange(next: boolean) {
+    if (!next && blocking.isPending) return;
     if (next) blocking.reset();
     setOpen(next);
   }
@@ -44,14 +45,20 @@ export function Block({ user }: { user: UserDetails }) {
         </Button>
       </DialogTrigger>
       <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>Block {displayName(user)}?</DialogTitle>
-          <DialogDescription>
-            {yourself
-              ? selfBlockRefusal
-              : "A block takes effect at their next sign-in, within an hour. Their current Session continues until then."}
-          </DialogDescription>
-        </DialogHeader>
+        {yourself ? (
+          <DialogHeader>
+            <DialogTitle>You can’t block yourself</DialogTitle>
+            <DialogDescription>{selfBlockRefusal}</DialogDescription>
+          </DialogHeader>
+        ) : (
+          <DialogHeader>
+            <DialogTitle>Block {displayName(user)}?</DialogTitle>
+            <DialogDescription>
+              A block takes effect at their next sign-in, within an hour. Their
+              current Session continues until then.
+            </DialogDescription>
+          </DialogHeader>
+        )}
         {blocking.error && (
           <p role="alert" className="text-sm text-destructive">
             Couldn’t block this User: {blocking.error.message}
@@ -59,7 +66,11 @@ export function Block({ user }: { user: UserDetails }) {
         )}
         <DialogFooter>
           <DialogClose asChild>
-            <Button type="button" variant="outline">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={blocking.isPending}
+            >
               {yourself ? "Close" : "Cancel"}
             </Button>
           </DialogClose>
@@ -86,23 +97,27 @@ export function Block({ user }: { user: UserDetails }) {
 
 /**
  * A blocked User's page's Unblock button. Unblocking is quick to undo, so it
- * doesn't ask, as Worker's Restore doesn't. `unblocking` is the page's, which
- * shows its error under the header.
+ * doesn't ask, as Worker's Restore doesn't. Any error shows below it, across
+ * the page's header, which wraps to fit it.
  */
-export function Unblock({
-  unblocking,
-}: {
-  unblocking: ReturnType<typeof useSetBlocked>;
-}) {
+export function Unblock({ user }: { user: UserDetails }) {
+  const unblocking = useSetBlocked(user.id);
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      disabled={unblocking.isPending}
-      onClick={() => unblocking.mutate({ blocked: false })}
-    >
-      <LockOpenIcon aria-hidden className="size-4" />
-      Unblock
-    </Button>
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={unblocking.isPending}
+        onClick={() => unblocking.mutate({ blocked: false })}
+      >
+        <LockOpenIcon aria-hidden className="size-4" />
+        Unblock
+      </Button>
+      {unblocking.error && (
+        <p role="alert" className="basis-full text-destructive">
+          Couldn’t unblock this User: {unblocking.error.message}
+        </p>
+      )}
+    </>
   );
 }

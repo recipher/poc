@@ -5,7 +5,6 @@ import {
   ChevronRightIcon,
   PlusIcon,
 } from "@heroicons/react/16/solid";
-import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import { SearchInput } from "@poc/ui/components/search-input";
 import { cn } from "@poc/ui/lib/utils";
@@ -13,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
+import { BlockedBadge } from "../components/blocked-badge";
 import { usersQuery } from "../lib/queries";
 import { useListSearch, useSelectedId } from "../lib/search";
 import {
@@ -144,7 +144,7 @@ function UserLink({
           </span>
         )}
       </span>
-      {user.blocked && <Badge variant="destructive">Blocked</Badge>}
+      {user.blocked && <BlockedBadge />}
     </Link>
   );
 }
