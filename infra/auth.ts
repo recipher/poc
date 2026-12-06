@@ -396,8 +396,9 @@ export function impersonationLinks() {
 
 /**
  * `POC_IMPERSONATE`, the Users an Administrator may impersonate (ADR 0015),
- * from the developer's own environment under `sst dev`, for the Shell and
- * every App. Each honours it only on a dev server.
+ * from the developer's own environment under `sst dev` (the SST CLI loads the
+ * root `.env` into it: see `.env.example`), for the Shell and every App. Each
+ * honours it only on a dev server.
  */
 export function impersonationEnvironment(): { POC_IMPERSONATE?: string } {
   const emails =
