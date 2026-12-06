@@ -30,7 +30,7 @@ cp .env.example .env
 POC_IMPERSONATE=bob@example.com,carol@example.com
 ```
 
-The SST CLI loads `.env` for `npm run dev` and for each App's `npm run dev:isolated`. A value set on the command line wins over it: `POC_IMPERSONATE=bob@example.com npm run dev`.
+`npm run dev` reads `.env` in its infra (`sst dev` doesn't load it into the config itself), and each App's `npm run dev:isolated` loads it through `sst shell`. A value set on the command line wins over it: `POC_IMPERSONATE=bob@example.com npm run dev`.
 
 - **Dev only.** It's honoured only on a dev server, so a production build ignores it. Its `ImpersonationRecord` table and `ImpersonationLookup` Auth0 client (read-only, `read:users` and `read:roles` on the Management API) are created on every stage but `qa`, and linked to the Shell and every App; without them the Shell offers nothing.
 - **Only Users in the dev tenant** can be impersonated, with the roles they had when it started, and not a blocked User: the dialog shows those listed emails disabled, saying why ("not in the dev tenant", "blocked"). It leaves out your own email, if it's listed. Another Administrator can be. The Impersonation ends when you switch back, sign out, or the Session expires.

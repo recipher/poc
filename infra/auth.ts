@@ -5,6 +5,10 @@
 // with a Shell URL (`qa` and `sst dev`) get any of it; deployed stages without
 // a domain get nothing, and their packages refuse every page.
 
+import fs from "node:fs";
+import path from "node:path";
+import util from "node:util";
+
 import { hostname, type Package, packageUrl, qaZone, shellUrl } from "./domain";
 import { auth0IdleTimeoutHours, auth0SessionLifetimeHours } from "./lifetimes";
 import { titleCase } from "./names";
@@ -390,12 +394,22 @@ export function accessManagementLinks() {
 
 /**
  * `POC_IMPERSONATE`, the Users an Administrator may impersonate (ADR 0015),
- * from the developer's own environment under `sst dev` (the SST CLI loads the
- * root `.env` into it: see `.env.example`), for the Shell and every App. Each
- * honours it only on a dev server.
+ * under `sst dev` only (`$dev`: `$cli.command` isn't "dev" there), for the
+ * Shell and every App. Each honours it only on a
+ * dev server. From the developer's own environment, else the root `.env` (see
+ * `.env.example`): `sst dev` doesn't load `.env` into the config's
+ * environment, though `sst shell` (each App's `dev:isolated`) does.
  */
 export function impersonationEnvironment(): { POC_IMPERSONATE?: string } {
-  const emails =
-    $cli.command === "dev" ? process.env.POC_IMPERSONATE : undefined;
+  const emails = $dev
+    ? (process.env.POC_IMPERSONATE ?? dotEnv().POC_IMPERSONATE)
+    : undefined;
   return emails ? { POC_IMPERSONATE: emails } : {};
+}
+
+function dotEnv(): Record<string, string | undefined> {
+  const file = path.join($cli.paths.root, ".env");
+  return fs.existsSync(file)
+    ? util.parseEnv(fs.readFileSync(file, "utf8"))
+    : {};
 }
