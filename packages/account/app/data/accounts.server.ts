@@ -13,11 +13,15 @@ import {
   accountSource,
   type AccountEvent,
   type AccountRecord,
-  type Change,
+  type EventKind,
 } from "@poc/events";
 import {
+  addChange,
+  readHistory,
   writeAndAnnounce,
   type Announced,
+  type ChangeKind,
+  type ChangesPage,
   type Publisher,
 } from "@poc/events/server";
 import { sql, type Kysely, type Selectable, type Transaction } from "kysely";
@@ -116,6 +120,15 @@ export interface AccountData {
    * Restoring an Account that isn't Archived writes nothing.
    */
   restoreAccount(id: string): Promise<Result<Account, "notFound">>;
+  /**
+   * Page `page` (1 by default) of the History of the Account with `id`,
+   * newest first, `size` (`pageSize` by default) to a page. A page past the
+   * end is the last. Archived Accounts keep theirs.
+   */
+  listChanges(
+    id: string,
+    options?: { page?: number; size?: number },
+  ): Promise<ChangesPage>;
 }
 
 const columns = [
@@ -172,15 +185,34 @@ export function createAccountData(
     version: sql<number>`version + 1`,
   });
 
-  /** The Event announcing `account`, as a write of `kind` left it. */
+  /** The Event of `kind` announcing `account`, as the write left it. */
   const announcement = (
-    kind: Change,
+    kind: EventKind,
     account: WrittenAccount,
   ): AccountEvent => ({
     source: accountSource,
     detailType: accountDetailTypes[kind],
     detail: { id: newId(), by: author, account: toAccountRecord(account) },
   });
+
+  /**
+   * Adds the Change of `kind` to `account`'s History, by the User, in the
+   * write's transaction `trx`: `before` is the Account as it was, `null` for
+   * one just added.
+   */
+  const recordChange = (
+    trx: Transaction<DB>,
+    kind: ChangeKind,
+    before: Account | null,
+    account: WrittenAccount,
+  ) =>
+    addChange(trx, {
+      record: "account",
+      kind,
+      by: author,
+      before,
+      after: account,
+    });
 
   /** Runs `write` in one transaction, announcing what it changed. */
   const announcing = <R>(
@@ -262,6 +294,7 @@ export function createAccountData(
           })
           .returning(writtenColumns)
           .executeTakeFirstOrThrow();
+        await recordChange(trx, "added", null, account);
         return {
           result: { ok: true, value: toAccount(account) },
           announce: announcement("added", account),
@@ -294,6 +327,7 @@ export function createAccountData(
             .where("id", "=", id)
             .returning(writtenColumns)
             .executeTakeFirstOrThrow();
+          await recordChange(trx, "edited", current, account);
           return {
             result: { ok: true, value: toAccount(account) },
             announce: announcement("changed", account),
@@ -308,6 +342,10 @@ export function createAccountData(
 
     async restoreAccount(id) {
       return setArchived(id, false);
+    },
+
+    async listChanges(id, { page, size } = {}) {
+      return readHistory(db, { record: "account", id, page, size });
     },
   };
 
@@ -335,9 +373,11 @@ export function createAccountData(
           .where("id", "=", id)
           .returning(writtenColumns)
           .executeTakeFirstOrThrow();
+        const kind = archived ? "archived" : "restored";
+        await recordChange(trx, kind, current, account);
         return {
           result: { ok: true, value: toAccount(account) },
-          announce: announcement(archived ? "archived" : "restored", account),
+          announce: announcement(kind, account),
         };
       },
     );

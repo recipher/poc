@@ -2,18 +2,33 @@ import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
-import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
-import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
+import { TabBar } from "@poc/ui/components/tab-bar";
 import { useNudges } from "@poc/nudge/react-router";
-import { data, Form, Link, useLocation } from "react-router";
+import { data, Form, Link, Outlet, useLocation } from "react-router";
 
 import { ArchiveWorker } from "../components/archive-worker";
-import { WorkerAccount } from "../components/worker-account";
-import { workerDataContext } from "../data/workers.server";
-import { formatDate } from "../lib/format";
+import {
+  workerDataContext,
+  type WorkerWithAccount,
+} from "../data/workers.server";
+import { useListSearch } from "../lib/search";
 import { toWorker } from "../lib/worker-form.server";
 
 import type { Route } from "./+types/worker";
+
+/** What the Worker's page hands its tabs: the Worker it loaded. */
+export interface WorkerOutletContext {
+  worker: WorkerWithAccount;
+}
+
+/**
+ * The Worker's tabs, each a child route at the Worker's address plus
+ * `path`. Another tab is another child route and another entry here.
+ */
+const tabs = [
+  { label: "Details", path: "" },
+  { label: "Changes", path: "/changes" },
+];
 
 export async function loader({ params, context }: Route.LoaderArgs) {
   const worker = await context.get(workerDataContext).findWorker(params.id);
@@ -40,9 +55,16 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: loaderData?.worker.name ?? "Workers" }];
 }
 
+/**
+ * A Worker's page: its header, with Edit, Archive or Restore, above its
+ * tabs, and the current tab below them.
+ */
 export default function Worker({ loaderData }: Route.ComponentProps) {
   const { worker } = loaderData;
-  const { search } = useLocation();
+  // A trailing slash reaches the same tab, so it's the same page.
+  const path = useLocation().pathname.replace(/\/+$/, "");
+  const search = useListSearch();
+  const base = `/workers/${worker.id}`;
   // Changes to this Worker show without a reload; other Workers' don't
   // refetch it.
   useNudges({ kinds: ["worker"], id: worker.id });
@@ -91,38 +113,16 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
           </div>
         )}
       </header>
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
-        <dt className="text-muted-foreground">Account</dt>
-        <dd>
-          <WorkerAccount
-            accountId={worker.accountId}
-            account={worker.account}
-          />
-        </dd>
-        <dt className="text-muted-foreground">Status</dt>
-        <dd>
-          <WorkerStatusBadge status={worker.status} />
-        </dd>
-        <dt className="text-muted-foreground">Location</dt>
-        <dd>{worker.location}</dd>
-        <dt className="text-muted-foreground">Country</dt>
-        <dd>
-          <CountryWithFlag country={worker.country} />
-        </dd>
-        <dt className="text-muted-foreground">Email</dt>
-        <dd>
-          <a href={`mailto:${worker.email}`} className="underline">
-            {worker.email}
-          </a>
-        </dd>
-        <dt className="text-muted-foreground">Started</dt>
-        <dd>{formatDate(worker.startDate)}</dd>
-      </dl>
-      {/* Far enough down that opening `#notes` has to scroll to it. */}
-      <section id="notes" className="mt-[150vh]">
-        <h3 className="text-lg font-semibold">Notes</h3>
-        <p className="text-sm text-muted-foreground">No notes yet.</p>
-      </section>
+      <TabBar
+        label="Worker"
+        tabs={tabs.map((tab) => ({
+          label: tab.label,
+          href: `${base}${tab.path}${search}`,
+          current: path === `${base}${tab.path}`,
+        }))}
+        renderLink={({ href, ...props }) => <Link to={href} {...props} />}
+      />
+      <Outlet context={{ worker } satisfies WorkerOutletContext} />
     </article>
   );
 }

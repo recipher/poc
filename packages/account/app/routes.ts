@@ -13,6 +13,7 @@ export default [
     route("accounts/:id", "routes/account.tsx", [
       index("routes/account-details.tsx"),
       route("workers", "routes/account-workers.tsx"),
+      route("changes", "routes/account-changes.tsx"),
     ]),
     route("accounts/:id/edit", "routes/account-edit.tsx"),
   ]),

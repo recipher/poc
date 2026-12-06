@@ -8,6 +8,7 @@ import {
   workerSource,
   type Event,
 } from "../index.ts";
+import { addChange, type WrittenRecord } from "./history.ts";
 import { addToOutbox } from "./outbox.ts";
 
 /** The record a reseed writes: Account's accounts or Worker's workers. */
@@ -43,6 +44,11 @@ export interface ReseedOptions<Row extends { id: string }> {
  * `updated_*` set to now and System, `created_*` restored, and an Event added
  * to the outbox, `restored` if it was only un-Archived, `changed` otherwise.
  * Any other row is left exactly as it is, so `version` never goes down.
+ *
+ * Each write also adds its Change by System to the owner's History
+ * (ADR 0018): `added` for an inserted row, every field; `edited`
+ * (`restored` if it was only un-Archived) for a row put back, only the
+ * fields that changed. A row left alone records nothing.
  */
 export async function reseed<Row extends { id: string }>(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -69,7 +75,7 @@ export async function reseed<Row extends { id: string }>(
 
   const missing = rows.filter(({ id }) => !held.has(id));
   if (missing.length > 0) {
-    await trx
+    const inserted: Record<string, unknown>[] = await trx
       .insertInto(table)
       .values(
         missing.map((row) => ({
@@ -79,7 +85,17 @@ export async function reseed<Row extends { id: string }>(
           updatedBy: SYSTEM,
         })),
       )
+      .returningAll()
       .execute();
+    for (const row of inserted) {
+      await addChange(trx, {
+        record: key,
+        kind: "added",
+        by: SYSTEM,
+        before: null,
+        after: row as WrittenRecord,
+      });
+    }
   }
 
   for (const row of rows) {
@@ -104,6 +120,13 @@ export async function reseed<Row extends { id: string }>(
       .returningAll()
       .executeTakeFirstOrThrow();
 
+    await addChange(trx, {
+      record: key,
+      kind: fieldsDiffer ? "edited" : "restored",
+      by: SYSTEM,
+      before: current,
+      after: written as WrittenRecord,
+    });
     await addToOutbox(trx, {
       source,
       detailType: detailTypes[fieldsDiffer ? "changed" : "restored"],

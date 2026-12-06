@@ -37,11 +37,13 @@ afterEach(() => {
 describe("Worker's migrator", () => {
   it("migrates Worker's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026121100_create_worker_outbox",
+      migration: "2026121200_create_worker_history",
     });
   });
 
   it("puts back the seed's Workers when SEED is set", async () => {
+    // Their History with them, as the seed adds each one's anew.
+    await owner.deleteFrom("history").execute();
     await owner.deleteFrom("workers").execute();
 
     process.env.SEED = "true";

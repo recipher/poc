@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { accounts } from "@poc/account/seed";
 import { runSeed, SYSTEM } from "@poc/db";
+import { readHistory } from "@poc/events/server";
 import { testDb } from "@poc/db/testing";
 import type { Selectable } from "kysely";
 import { afterEach, describe, expect, it } from "vitest";
@@ -68,10 +69,43 @@ const outbox = () =>
     .orderBy("id")
     .execute();
 
-/** Puts Sanne back exactly as seeded, and empties the outbox. */
+/** Every Change in the Worker's History, newest first. */
+const history = async (id: string) =>
+  (await readHistory(owner, { record: "worker", id, size: 100 })).changes;
+
+/** The `added` Change by System a fresh seed gives Sanne. */
+const sanneAdded = {
+  id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+  kind: "added",
+  version: 1,
+  by: SYSTEM,
+  at: expect.any(Date),
+  before: null,
+  after: {
+    name: "Sanne Visser",
+    role: "Site supervisor",
+    status: "Active",
+    location: "Utrecht",
+    country: "NL",
+    email: "sannevisser@recipher.co.uk",
+    startDate: "2021-03-15",
+    accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+    archived: false,
+  },
+};
+
+/**
+ * Puts Sanne back exactly as seeded, her History with her, and empties the
+ * outbox.
+ */
 afterEach(async () => {
+  await owner
+    .deleteFrom("history")
+    .where("recordKind", "=", "worker")
+    .where("recordId", "=", sanne.id)
+    .execute();
   await owner.deleteFrom("workers").where("id", "=", sanne.id).execute();
-  await owner.insertInto("workers").values(sanne).execute();
+  await runSeed(owner, seed);
   await owner.deleteFrom("outbox").execute();
 });
 
@@ -230,6 +264,32 @@ describe("Worker's seed", () => {
     ]);
   });
 
+  it("records putting a changed seeded row back as one `edited` Change by System, holding only the fields it put back", async () => {
+    await owner
+      .updateTable("workers")
+      .set({ name: "Sanne Smith", accountId: null, version: 3 })
+      .where("id", "=", sanne.id)
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(await history(sanne.id)).toEqual([
+      {
+        id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+        kind: "edited",
+        version: 4,
+        by: SYSTEM,
+        at: expect.any(Date),
+        before: { name: "Sanne Smith", accountId: null },
+        after: {
+          name: "Sanne Visser",
+          accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+        },
+      },
+      sanneAdded,
+    ]);
+  });
+
   it("un-Archives an Archived seeded row, and announces it restored", async () => {
     await owner
       .updateTable("workers")
@@ -277,11 +337,98 @@ describe("Worker's seed", () => {
 
   it("puts back a missing seeded row at version 1, announcing nothing", async () => {
     await owner.deleteFrom("workers").where("id", "=", sanne.id).execute();
+    await owner
+      .deleteFrom("history")
+      .where("recordKind", "=", "worker")
+      .where("recordId", "=", sanne.id)
+      .execute();
 
     await runSeed(owner, seed);
 
     expect(await one(sanne.id)).toEqual(sanne);
     expect(await outbox()).toEqual([]);
+  });
+
+  it("records putting back a missing seeded row as one `added` Change by System, holding every field", async () => {
+    await owner.deleteFrom("workers").where("id", "=", sanne.id).execute();
+    await owner
+      .deleteFrom("history")
+      .where("recordKind", "=", "worker")
+      .where("recordId", "=", sanne.id)
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(await history(sanne.id)).toEqual([sanneAdded]);
+  });
+
+  it("starts every seeded Worker's History with one `added` Change by System", async () => {
+    const workers = await everyone();
+
+    for (const { id } of workers) {
+      expect(await history(id), id).toEqual([
+        expect.objectContaining({ kind: "added", version: 1, by: SYSTEM }),
+      ]);
+    }
+    expect(await history(sanne.id)).toEqual([sanneAdded]);
+  });
+
+  it("records un-Archiving an Archived seeded row as one `restored` Change by System", async () => {
+    await owner
+      .updateTable("workers")
+      .set({ archived: true, version: 2 })
+      .where("id", "=", sanne.id)
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(await history(sanne.id)).toEqual([
+      expect.objectContaining({
+        kind: "restored",
+        version: 3,
+        by: SYSTEM,
+        before: { archived: true },
+        after: { archived: false },
+      }),
+      sanneAdded,
+    ]);
+  });
+
+  it("records no Change for a reseed that changes nothing", async () => {
+    await owner
+      .updateTable("workers")
+      .set({ version: 5, updatedBy: bob })
+      .where("id", "=", sanne.id)
+      .execute();
+    const changes = () =>
+      owner.selectFrom("history").selectAll().orderBy("id").execute();
+    const before = await changes();
+
+    await runSeed(owner, seed);
+
+    expect(await changes()).toEqual(before);
+    expect(await history(sanne.id)).toEqual([sanneAdded]);
+  });
+
+  it("records no Change for a reseed that fails", async () => {
+    await owner
+      .updateTable("workers")
+      .set({ name: "Sanne Smith", version: 3 })
+      .where("id", "=", sanne.id)
+      .execute();
+
+    await expect(
+      runSeed(owner, async (trx) => {
+        await seed(trx);
+        throw new Error("The seed failed");
+      }),
+    ).rejects.toThrow("The seed failed");
+
+    expect(await history(sanne.id)).toEqual([sanneAdded]);
+    expect(await one(sanne.id)).toMatchObject({
+      name: "Sanne Smith",
+      version: 3,
+    });
   });
 });
 

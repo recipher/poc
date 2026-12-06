@@ -95,24 +95,24 @@ export const accountSource = "poc.account";
 /** Worker's Events' `source`. */
 export const workerSource = "poc.worker";
 
-/** What happened to a record. */
-export type Change = "added" | "changed" | "archived" | "restored";
+/** A kind of Event: what happened to a record. */
+export type EventKind = "added" | "changed" | "archived" | "restored";
 
-/** Account's Events' `detail-type`s, by what happened. */
+/** Account's Events' `detail-type`s, by kind of Event. */
 export const accountDetailTypes = {
   added: "Account added",
   changed: "Account changed",
   archived: "Account archived",
   restored: "Account restored",
-} as const satisfies Record<Change, string>;
+} as const satisfies Record<EventKind, string>;
 
-/** Worker's Events' `detail-type`s, by what happened. */
+/** Worker's Events' `detail-type`s, by kind of Event. */
 export const workerDetailTypes = {
   added: "Worker added",
   changed: "Worker changed",
   archived: "Worker archived",
   restored: "Worker restored",
-} as const satisfies Record<Change, string>;
+} as const satisfies Record<EventKind, string>;
 
 export type AccountDetailType =
   (typeof accountDetailTypes)[keyof typeof accountDetailTypes];
@@ -156,7 +156,7 @@ export const detailSchemas = {
 };
 
 function forEach<Source extends string, Schema>(
-  detailTypes: Record<Change, string>,
+  detailTypes: Record<EventKind, string>,
   source: Source,
   schema: Schema,
 ) {

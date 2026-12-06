@@ -25,6 +25,7 @@ export interface AccountOutletContext {
 const tabs = [
   { label: "Details", path: "" },
   { label: "Workers", path: "/workers" },
+  { label: "Changes", path: "/changes" },
 ];
 
 export async function loader({ params, context }: Route.LoaderArgs) {
