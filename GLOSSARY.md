@@ -88,6 +88,14 @@ _Avoid_: Customer, client, tenant
 A **Worker** or **Account** taken out of everyday use without being deleted: left out of lists, still found by its address, and able to be restored. Separate from its status.
 _Avoid_: Deleted, removed, inactive
 
+**Change**:
+One write to a **Worker** or **Account** that altered it, as kept by the **App** that owns it: it was added, edited, **Archived** or restored, by an **Author**, at a moment, from what it was before to what it was after. Writes to a **Copy** are not **Changes**.
+_Avoid_: Audit entry, audit log, revision, version, Event
+
+**History**:
+Every **Change** to one **Worker** or **Account**, which can never be altered or removed. A record that existed before **History** was kept starts with a **Change** by **System** that holds its state at that moment.
+_Avoid_: Audit log, audit trail, changelog
+
 **Copy**:
 An **App**'s read-only record of another **App**'s **Worker** or **Account**, holding only what that **App** needs and kept up to date by the owning **App**'s **Events**.
 _Avoid_: Replica, cache, mirror, projection
