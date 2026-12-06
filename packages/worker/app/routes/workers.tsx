@@ -52,8 +52,9 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
   const { pathname, search } = useLocation();
   const selected = pathname !== "/";
   const onSearch = useSearch();
-  // Added, changed, Archived and restored Workers show without a reload.
-  useNudges({ kinds: ["worker"] });
+  // Added, changed, Archived and restored Workers show without a reload, and
+  // so do changes to the Accounts they work for, once Worker's Copy has them.
+  useNudges({ kinds: ["worker", "account"] });
 
   return (
     <main className="flex min-h-svh flex-col gap-6 p-6 md:flex-row">

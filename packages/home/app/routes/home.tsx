@@ -1,4 +1,5 @@
 import { ShellLink } from "@poc/frame/react-router";
+import { useNudges } from "@poc/nudge/react-router";
 import {
   Card,
   CardContent,
@@ -32,6 +33,9 @@ const lists: Partial<Record<string, string>> = {
 export default function Home({ loaderData }: Route.ComponentProps) {
   const { stats, week } = loaderData;
   const busiest = Math.max(...week.map((day) => day.jobs));
+  // Active workers and Open accounts change without a reload, once Home's
+  // Copies have the change.
+  useNudges({ kinds: ["worker", "account"] });
 
   return (
     <main className="flex min-h-svh flex-col gap-6 p-6">
