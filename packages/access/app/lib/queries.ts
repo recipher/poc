@@ -1,7 +1,12 @@
-import type { QueryClient } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import { api } from "./api";
 import {
+  type BlockRequest,
   type ListSearch,
   searchFor,
   type UserDetails,
@@ -79,4 +84,17 @@ export function updateListedUser(queryClient: QueryClient, user: UserDetails) {
         users: page.users.map((each) => (each.id === user.id ? user : each)),
       },
   );
+}
+
+/**
+ * Blocks or unblocks `user`, writing them into the cached User and list on
+ * success, since Auth0's search hears of it only a moment later.
+ */
+export function useSetBlocked(user: UserDetails) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: BlockRequest) =>
+      api<UserDetails>(userPath(user.id), { method: "PATCH", body: request }),
+    onSuccess: (updated) => updateListedUser(queryClient, updated),
+  });
 }
