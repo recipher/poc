@@ -1,65 +1,108 @@
 "use client";
 
+import { LockOpenIcon, NoSymbolIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-
-import { api } from "../lib/api";
-import { updateListedUser, userPath } from "../lib/queries";
 import {
-  type BlockRequest,
-  selfBlockRefusal,
-  type UserDetails,
-} from "../lib/users";
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@poc/ui/components/dialog";
+import { useState } from "react";
+
+import { useSetBlocked } from "../lib/queries";
+import { displayName, selfBlockRefusal, type UserDetails } from "../lib/users";
 import { useSignedInId } from "./signed-in";
 
 /**
- * Block or Unblock on a User's page. A block takes effect at the User's
- * next sign-in, within a Session's hour, and says so; an Administrator
- * can't block themselves, so on their own page Block is disabled.
+ * A User's page's Block button. It asks to confirm in a dialog, as Worker's
+ * Archive does, saying a block takes effect at the User's next sign-in,
+ * within a Session's hour. The dialog stays open while Access blocks them,
+ * and shows any error. An Administrator can't block themselves, so on their
+ * own page the dialog says so instead.
  */
 export function Block({ user }: { user: UserDetails }) {
-  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
   const yourself = useSignedInId() === user.id;
-  const mutation = useMutation({
-    mutationFn: (request: BlockRequest) =>
-      api<UserDetails>(userPath(user.id), { method: "PATCH", body: request }),
-    onSuccess: (updated) => updateListedUser(queryClient, updated),
-  });
+  const blocking = useSetBlocked(user);
+
+  function onOpenChange(next: boolean) {
+    if (next) blocking.reset();
+    setOpen(next);
+  }
 
   return (
-    <section className="flex max-w-xl flex-col gap-2">
-      <div>
-        {user.blocked ? (
-          <Button
-            variant="outline"
-            disabled={mutation.isPending}
-            onClick={() => mutation.mutate({ blocked: false })}
-          >
-            Unblock
-          </Button>
-        ) : (
-          <Button
-            variant="destructive"
-            disabled={yourself || mutation.isPending}
-            onClick={() => mutation.mutate({ blocked: true })}
-          >
-            Block
-          </Button>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm">
+          <NoSymbolIcon aria-hidden className="size-4" />
+          Block
+        </Button>
+      </DialogTrigger>
+      <DialogContent showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>Block {displayName(user)}?</DialogTitle>
+          <DialogDescription>
+            {yourself
+              ? selfBlockRefusal
+              : "A block takes effect at their next sign-in, within an hour. Their current Session continues until then."}
+          </DialogDescription>
+        </DialogHeader>
+        {blocking.error && (
+          <p role="alert" className="text-sm text-destructive">
+            Couldn’t block this User: {blocking.error.message}
+          </p>
         )}
-      </div>
-      {!user.blocked && (
-        <p className="text-sm text-muted-foreground">
-          {yourself
-            ? selfBlockRefusal
-            : "A block takes effect at their next sign-in, within an hour. Their current Session continues until then."}
-        </p>
-      )}
-      {mutation.error && (
-        <p role="alert" className="text-destructive">
-          Couldn’t {user.blocked ? "unblock" : "block"} this User:{" "}
-          {mutation.error.message}
-        </p>
-      )}
-    </section>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button type="button" variant="outline">
+              {yourself ? "Close" : "Cancel"}
+            </Button>
+          </DialogClose>
+          {!yourself && (
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={blocking.isPending}
+              onClick={() =>
+                blocking.mutate(
+                  { blocked: true },
+                  { onSuccess: () => setOpen(false) },
+                )
+              }
+            >
+              {blocking.isPending ? "Blocking…" : "Block"}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * A blocked User's page's Unblock button. Unblocking is quick to undo, so it
+ * doesn't ask, as Worker's Restore doesn't. `unblocking` is the page's, which
+ * shows its error under the header.
+ */
+export function Unblock({
+  unblocking,
+}: {
+  unblocking: ReturnType<typeof useSetBlocked>;
+}) {
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={unblocking.isPending}
+      onClick={() => unblocking.mutate({ blocked: false })}
+    >
+      <LockOpenIcon aria-hidden className="size-4" />
+      Unblock
+    </Button>
   );
 }
