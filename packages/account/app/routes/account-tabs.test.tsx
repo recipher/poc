@@ -259,7 +259,7 @@ describe("an Account's Workers tab", () => {
   it("says when the Account has no Workers", async () => {
     const added = await data.addAccount({
       name: "Juniper Builds",
-      owner: "Ada Byrne",
+      ownerEmail: "ada.byrne@example.com",
       plan: "Team",
       status: "Active",
       country: "IE",

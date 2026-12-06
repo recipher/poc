@@ -26,7 +26,7 @@ const records = {
 } as const;
 
 export interface ReseedOptions<Row extends { id: string }> {
-  /** The owner's table: `accounts` or `workers`. */
+  /** The owning App's table: `accounts` or `workers`. */
   table: keyof typeof records;
   /** The seed's rows: its seeded fields, `id` included, and nothing else. */
   rows: readonly Row[];
@@ -35,7 +35,7 @@ export interface ReseedOptions<Row extends { id: string }> {
 }
 
 /**
- * An owner's reseed, a write by System in the seed's transaction `trx`.
+ * An owning App's reseed, a write by System in the seed's transaction `trx`.
  *
  * A seeded row that's missing is inserted at `version 1`, created and
  * updated at `seededAt` by System, and announces nothing. A seeded row
@@ -46,7 +46,7 @@ export interface ReseedOptions<Row extends { id: string }> {
  * Any other row is left exactly as it is, so `version` never goes down.
  *
  * Each write also adds its Change by System to the owner's History
- * (ADR 0017): `added` for an inserted row, every field; `edited`
+ * (ADR 0018): `added` for an inserted row, every field; `edited`
  * (`restored` if it was only un-Archived) for a row put back, only the
  * fields that changed. A row left alone records nothing.
  */

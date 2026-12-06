@@ -51,7 +51,7 @@ export async function migrate<DB>(
  * creates later, but never delete from one, with two exceptions
  * (`@poc/events`): it may delete from the App's `outbox`, whose drain
  * deletes the Events it published, and may never update its `history`,
- * which is insert-only (ADR 0017). Safe to run any number of times.
+ * which is insert-only (ADR 0018). Safe to run any number of times.
  */
 export async function grantAppRole<DB>(
   db: Kysely<DB>,

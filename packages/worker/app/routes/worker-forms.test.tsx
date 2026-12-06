@@ -201,7 +201,7 @@ describe("editing a Worker", () => {
     expect(field("Name")).toHaveValue("Luka Kovačević");
     expect(field("Role")).toHaveValue("Electrician");
     expect(field("Location")).toHaveValue("Split");
-    expect(field("Email")).toHaveValue("luka.kovacevic@example.com");
+    expect(field("Email")).toHaveValue("lukakovacevic@recipher.co.uk");
     expect(field("Start date")).toHaveValue("2022-07-04");
     for (const [label, value] of [
       ["Status", "Active"],
@@ -248,7 +248,7 @@ describe("editing a Worker", () => {
     await screen.findByRole("heading", { name: "Edit Lotte Peeters" });
 
     type("Location", "Ghent");
-    type("Email", "LUKA.Kovacevic@example.com");
+    type("Email", "LUKAKovacevic@recipher.co.uk");
     save();
 
     expect(
@@ -257,7 +257,7 @@ describe("editing a Worker", () => {
     expect(field("Email")).toHaveAccessibleDescription(
       "Another worker has this email",
     );
-    expect(field("Email")).toHaveValue("LUKA.Kovacevic@example.com");
+    expect(field("Email")).toHaveValue("LUKAKovacevic@recipher.co.uk");
     expect(field("Location")).toHaveValue("Ghent");
   });
 });
@@ -311,7 +311,7 @@ describe("the new and edit actions", () => {
   });
 
   it("refuses an email another Worker has, in any case, keeping the input", async () => {
-    const fields = { ...valid, email: "SANNE.VISSER@example.com" };
+    const fields = { ...valid, email: "SANNEVISSER@recipher.co.uk" };
 
     expect(await add(fields)).toMatchObject({
       init: { status: 400 },

@@ -9,7 +9,7 @@ import {
 import type { ColumnType, Kysely } from "kysely";
 
 /**
- * What a Change did to its record (ADR 0017): `edited`, never an Event's
+ * What a Change did to its record (ADR 0018): `edited`, never an Event's
  * `changed`. `started` is the start of a History, for a record that existed
  * before History was kept.
  */

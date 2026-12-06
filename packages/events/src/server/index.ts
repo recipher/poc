@@ -13,8 +13,10 @@ export {
 export { eventBridgePublisher } from "./eventbridge.ts";
 export { sweepHandler, type SweepOptions } from "./sweep.ts";
 export {
+  eventHandler,
   subscriberHandler,
   type EventBridgeEnvelope,
+  type EventHandlerOptions,
   type SubscriberOptions,
 } from "./subscriber.ts";
 export { reseed, type ReseedOptions } from "./reseed.ts";

@@ -37,7 +37,9 @@ async function save(app: FrameLocator, region: string, name: string) {
 /** Fills in an Account's form with `name` and the rest. */
 async function fillAccount(app: FrameLocator, name: string) {
   await app.getByRole("textbox", { name: "Name" }).fill(name);
-  await app.getByRole("textbox", { name: "Owner" }).fill("Eve Ventura");
+  await app
+    .getByRole("textbox", { name: "Owner email" })
+    .fill("eve.ventura@example.com");
   await choose(app, "Plan", "Team");
   await choose(app, "Status", "Active");
   await choose(app, "Country", "Portugal");

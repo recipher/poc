@@ -5,7 +5,7 @@ import type { WorkerRecord } from "@poc/events";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 
-import { accounts as seeded } from "../../db/seeded-accounts.ts";
+import { seededAccounts as seeded } from "../../test/seeded.ts";
 import type { DB } from "../../db/types.ts";
 import type { AccountInput } from "./account-input.server.ts";
 import { createAccountData, type Account } from "./accounts.server.ts";
@@ -20,7 +20,7 @@ const data = createAccountData(db, alice, memoryPublisher());
 
 const juniper: AccountInput = {
   name: "Juniper Builds",
-  owner: "Ada Byrne",
+  ownerEmail: "ada@x.test",
   plan: "Team",
   status: "Trial",
   country: "IE",

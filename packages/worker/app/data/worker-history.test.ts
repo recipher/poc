@@ -252,7 +252,7 @@ describe("writes that leave no Change", () => {
     expect(
       await data.editWorker(id, {
         ...valentina,
-        email: "SANNE.VISSER@example.com",
+        email: "SANNEVISSER@recipher.co.uk",
       } as WorkerInput),
     ).toEqual({ ok: false, failure: "emailTaken" });
     expect(
@@ -277,7 +277,7 @@ describe("writes that leave no Change", () => {
     const before = await changes();
 
     expect(
-      await data.addWorker({ ...ezra, email: "Sanne.Visser@example.com" }),
+      await data.addWorker({ ...ezra, email: "SanneVisser@recipher.co.uk" }),
     ).toEqual({ ok: false, failure: "emailTaken" });
     expect(
       await data.addWorker({ ...ezra, accountId: unknownAccount }),

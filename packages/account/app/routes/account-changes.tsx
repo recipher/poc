@@ -22,7 +22,7 @@ import type { Route } from "./+types/account-changes";
  */
 const fields = {
   name: { label: "Name" },
-  owner: { label: "Owner" },
+  ownerEmail: { label: "Owner email" },
   plan: {
     label: "Plan",
     format: (value) =>

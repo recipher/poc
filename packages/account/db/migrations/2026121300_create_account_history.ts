@@ -11,7 +11,7 @@ const isAuthor = (column: string) =>
 // Migrations are frozen in time: they use `Kysely<any>` and no App code.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function up(db: Kysely<any>): Promise<void> {
-  // Every Change to a record Account owns, its History (ADR 0017), written in
+  // Every Change to a record Account owns, its History (ADR 0018), written in
   // the write's own transaction. Expand only (ADR 0012): the old server never
   // reads it, and its writes in that window go unrecorded. The role step
   // lets `account_app` insert and select, never update or delete.
@@ -87,7 +87,7 @@ export async function up(db: Kysely<any>): Promise<void> {
         'country', country,
         'plan', plan,
         'status', status,
-        'owner', owner,
+        'ownerEmail', owner_email,
         'customerSince', to_char(customer_since, 'YYYY-MM-DD'),
         'seats', seats,
         'archived', archived

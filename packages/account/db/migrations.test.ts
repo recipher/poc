@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { createAccountData } from "../app/data/accounts.server.ts";
 import { migrations } from "./migrations/index.ts";
-import { accounts as seeded } from "./seeded-accounts.ts";
+import { seededAccounts as seeded } from "../test/seeded.ts";
 import type { DB } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });

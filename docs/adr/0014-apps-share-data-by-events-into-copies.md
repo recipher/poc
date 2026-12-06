@@ -1,6 +1,6 @@
 # Apps share data by Events into Copies
 
-An **App** never reads another App's database ([0010](./0010-each-app-owns-its-database.md)), yet Worker shows a **Worker**'s **Account**, Account lists its Workers, and Home counts both. So the App that owns a record announces an **Event** over EventBridge each time a write changes it, and each App that needs the record keeps a **Copy**: its own read-only table of what it reads, kept up to date by those Events. Worker and Account publish; Worker keeps a Copy of Accounts, Account keeps a Copy of Workers, and Home keeps Copies of Workers and Accounts.
+An **App** never reads another App's database ([0010](./0010-each-app-owns-its-database.md)), yet Worker shows a **Worker**'s **Account**, Account lists its Workers, and Home counts both. So the App that owns a record announces an **Event** over EventBridge each time a write changes it, and each App that needs the record keeps a **Copy**: its own read-only table of what it reads, kept up to date by those Events. Worker and Account publish; Worker keeps a Copy of Accounts, Account keeps a Copy of Workers, and Home keeps Copies of Workers and Accounts. Access receives both, but keeps no Copy: it makes each record's **Owner** a **User** ([0017](./0017-access-makes-owners-users-from-events.md)).
 
 **The guarantee.** A write that fails never announces, and a write that commits always reaches every Copy eventually, usually within a second or two. Delivery is at-least-once and unordered: SST's Bus is a Classic EventBridge bus, which may deliver an Event twice or out of turn, and the outbox below can publish one twice. So every receiver must be idempotent and tolerate reordering.
 
@@ -28,7 +28,7 @@ An **App** never reads another App's database ([0010](./0010-each-app-owns-its-d
 
 ## Consequences
 
-- A Copy lags its owner by about a second, and longer when a drain fails. A User who adds an Account waits that long to see it in Worker's picker.
+- A Copy lags its owning App by about a second, and longer when a drain fails. A User who adds an Account waits that long to see it in Worker's picker.
 - An Event that fails for good is visible only in its failure queue, and its Copy stays stale until the record changes again. There are no alarms yet, and no way to resync a Copy.
 - Under `npm run dev`, Events go through the personal stage's real Bus to subscribers running on the laptop. With `sst dev` off they're dropped, so local Copies drift until a reseed's Events bring their seeded rows back ([development](../development.md#events)).
 - Every stage creates a Bus, against a quota of 100 Classic buses per account per Region.

@@ -99,7 +99,11 @@ export function AccountForm({
     <Form method="post" className="flex max-w-md flex-col gap-4">
       <h2 className="text-xl font-semibold">{title}</h2>
       {row("name", "Name", text("name", { autoComplete: "off" }))}
-      {row("owner", "Owner", text("owner", { autoComplete: "off" }))}
+      {row(
+        "ownerEmail",
+        "Owner email",
+        text("ownerEmail", { type: "email", autoComplete: "off" }),
+      )}
       {row("plan", "Plan", choice("plan", plans, "Choose a plan"))}
       {row(
         "status",

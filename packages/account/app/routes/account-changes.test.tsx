@@ -44,7 +44,7 @@ const data = createAccountData(db, user, memoryPublisher());
 
 const juniper: AccountInput = {
   name: "Juniper Builds",
-  owner: "Ada Byrne",
+  ownerEmail: "ada@x.test",
   plan: "Team",
   status: "Trial",
   country: "IE",
@@ -209,7 +209,7 @@ describe("an Account's Changes tab", () => {
     expect(fields(edited)).toEqual(["Plan: Team → Enterprise"]);
     expect(fields(added)).toEqual([
       "Name: Juniper Builds",
-      "Owner: Ada Byrne",
+      "Owner email: ada@x.test",
       "Plan: Team",
       "Status: Trial",
       "Country: Ireland",
@@ -246,7 +246,7 @@ describe("an Account's Changes tab", () => {
         kind: "started",
         author: JSON.stringify(SYSTEM),
         before: null,
-        after: JSON.stringify({ name: acme.name, owner: acme.owner }),
+        after: JSON.stringify({ name: acme.name, ownerEmail: acme.ownerEmail }),
       })
       .execute();
     renderAt(`/accounts/${acme.id}/changes`);
@@ -255,7 +255,7 @@ describe("an Account's Changes tab", () => {
     expect(heading(started)).toBe("History starts hereSystem");
     expect(fields(started)).toEqual([
       "Name: Acme Construction",
-      "Owner: Priya Shah",
+      "Owner email: priyashah@recipher.co.uk",
     ]);
   });
 

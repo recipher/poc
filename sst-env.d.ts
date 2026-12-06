@@ -16,6 +16,10 @@ declare module "sst" {
       "cookieSecret": string
       "type": "sst.sst.Linkable"
     }
+    "AccessFailedEvents": {
+      "type": "sst.aws.Queue"
+      "url": string
+    }
     "AccessManagement": {
       "clientId": string
       "clientSecret": string
@@ -107,6 +111,10 @@ declare module "sst" {
     "NudgesSecret": {
       "secret": string
       "type": "sst.sst.Linkable"
+    }
+    "OwnerDefaultPassword": {
+      "type": "sst.sst.Secret"
+      "value": string
     }
     "Realtime": {
       "authorizer": string

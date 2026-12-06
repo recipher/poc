@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FixtureDatabase } from "../../test/fixture.ts";
 import type { Event } from "../index.ts";
-import { addToOutbox, subscriberHandler } from "./index.ts";
+import { addToOutbox, eventHandler, subscriberHandler } from "./index.ts";
 
 const db = await testDb<FixtureDatabase>();
 const {
@@ -163,5 +163,105 @@ describe("a subscriber's handler", () => {
     ).rejects.toThrow(/poc\.worker/);
 
     expect(received).toEqual([]);
+  });
+});
+
+describe("a database-less subscriber's handler", () => {
+  /** A `receive` that records the Events it's given. */
+  function receiving() {
+    const received: Event[] = [];
+    return {
+      received,
+      receive: async (event: Event) => {
+        received.push(event);
+      },
+    };
+  }
+
+  it("hands receive the Event in the envelope, without fields it doesn't know", async () => {
+    const { received, receive } = receiving();
+    const handler = eventHandler({ receive });
+
+    await handler(
+      envelope("Account changed", {
+        id: "01KH00000000000000000000E6",
+        by,
+        account: { ...account, mood: "sunny" },
+        extra: true,
+      }),
+    );
+
+    expect(received).toEqual([
+      {
+        source: "poc.account",
+        detailType: "Account changed",
+        detail: { id: "01KH00000000000000000000E6", by, account },
+      },
+    ]);
+  });
+
+  it("logs and acknowledges a detail-type it doesn't know", async () => {
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { received, receive } = receiving();
+    const handler = eventHandler({ receive });
+
+    await expect(
+      handler(envelope("Account merged", { anything: "at all" })),
+    ).resolves.toBeUndefined();
+
+    expect(received).toEqual([]);
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("Account merged"));
+  });
+
+  it("throws on a known detail-type whose detail doesn't validate, so it's retried", async () => {
+    const { received, receive } = receiving();
+    const handler = eventHandler({ receive });
+
+    await expect(
+      handler(
+        envelope("Account changed", {
+          id: "01KH00000000000000000000E7",
+          by,
+          account: { ...account, version: "four" },
+        }),
+      ),
+    ).rejects.toThrow();
+
+    expect(received).toEqual([]);
+  });
+
+  it("throws on a known detail-type from the wrong source", async () => {
+    const { received, receive } = receiving();
+    const handler = eventHandler({ receive });
+
+    await expect(
+      handler(
+        envelope(
+          "Account changed",
+          { id: "01KH00000000000000000000E8", by, account },
+          "poc.worker",
+        ),
+      ),
+    ).rejects.toThrow(/poc\.worker/);
+
+    expect(received).toEqual([]);
+  });
+
+  it("throws what receive throws, so the Event is retried", async () => {
+    const handler = eventHandler({
+      receive: async () => {
+        throw new Error("Auth0 is down");
+      },
+    });
+
+    await expect(
+      handler(
+        envelope("Account added", {
+          id: "01KH00000000000000000000E9",
+          by,
+          account,
+        }),
+      ),
+    ).rejects.toThrow("Auth0 is down");
   });
 });

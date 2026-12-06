@@ -71,7 +71,7 @@ The **User** an **Impersonator** acts as. They are the **Author** of whatever is
 
 **Author**:
 The **User** recorded as having created or last changed a record, as they were at the time.
-_Avoid_: Owner, creator, editor
+_Avoid_: Owner (the **User** a record belongs to, not who changed it), creator, editor
 
 **System**:
 The **Author** of records that no **User** made.
@@ -83,6 +83,10 @@ _Avoid_: Employee, staff, technician
 **Account**:
 A business the **Workers** work for, kept by the Account **App**. Not a **User**'s sign-in.
 _Avoid_: Customer, client, tenant
+
+**Owner**:
+The **User** a **Worker** or **Account** belongs to, known by their email. A **Worker**'s Owner is that **Worker** themself. Every **Worker** and **Account** has exactly one Owner, which can be changed but never removed, and a **User** can own many.
+_Avoid_: Contact, assignee, holder
 
 **Archived**:
 A **Worker** or **Account** taken out of everyday use without being deleted: left out of lists, still found by its address, and able to be restored. Separate from its status.
