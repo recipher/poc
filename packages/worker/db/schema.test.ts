@@ -115,7 +115,7 @@ describe("workers", () => {
     await expect(
       insert({
         id: "01KH00000000000000000000AC",
-        email: "SANNE.VISSER@example.com",
+        email: "SANNEVISSER@recipher.co.uk",
       }),
     ).rejects.toThrow(/duplicate key/);
   });

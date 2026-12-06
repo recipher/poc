@@ -141,9 +141,10 @@ Every personal stage signs in with the same Auth0 dev tenant.
 
 ### Owners on the dev tenant
 
-Adding a Worker, or changing their email, makes that email a User on the dev tenant, through Access's `AccessSubscriber` ([ADR 0017](adr/0017-access-makes-owners-users-from-events.md), [Access's README](../packages/access/README.md#owners-users)). It runs under `sst dev`, like the other subscribers, so only while `sst dev` does.
+Adding a Worker or an Account, or changing its Owner's email, makes that email a User on the dev tenant, through Access's `AccessSubscriber` ([ADR 0017](adr/0017-access-makes-owners-users-from-events.md), [Access's README](../packages/access/README.md#owners-users)). It runs under `sst dev`, like the other subscribers, so only while `sst dev` does.
 
 - **A new Owner is created verified, with a shared default password**, so you can sign in as any Worker's or Account Owner's email at once. An email that's already a User is left as it was, password and all.
+- **Seeded Owners are at `recipher.co.uk`**: each seeded Worker's email, and each seeded Account's Owner email, is the person's name, lower case, letters only (`sannevisser@recipher.co.uk`, Acme's `priyashah@recipher.co.uk`). A reseed announces a seeded row only when it puts it back, so the deploy that first seeded these emails made their Users, and a later reseed makes none for rows that didn't change. A seeded Owner your stage never announced, such as one whose Event came while `sst dev` was off, gets a User when their row next changes.
 - **The password is the `OwnerDefaultPassword` secret**, set once for every personal stage, and never in the repo. It must meet the database connection's password policy, or creating each Owner fails and their Events land in `AccessFailedEvents`:
 
   ```sh

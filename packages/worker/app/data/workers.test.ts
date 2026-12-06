@@ -49,7 +49,7 @@ describe("Worker's data", () => {
       status: "Active",
       location: "Utrecht",
       country: "NL",
-      email: "sanne.visser@example.com",
+      email: "sannevisser@recipher.co.uk",
       startDate: "2021-03-15",
       accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
       archived: false,

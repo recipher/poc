@@ -47,7 +47,7 @@ describe("Account's data", () => {
       country: "GB",
       plan: "Enterprise",
       status: "Active",
-      ownerEmail: null,
+      ownerEmail: "priyashah@recipher.co.uk",
       customerSince: "2020-02-11",
       seats: 120,
       archived: false,
@@ -71,12 +71,9 @@ describe("Account's data", () => {
 
   it("searches names for a substring, ignoring case, but not the old owner names", async () => {
     expect(names(await listed("ACME"))).toEqual(["Acme Construction"]);
-    expect(names(await listed("tanaka"))).toEqual([]);
-    // "Maintenance" and "Granite", but not Daniel Moreau, Harbour's.
-    expect(names(await listed("AN"))).toEqual([
-      "Evergreen Maintenance",
-      "Granite & Co",
-    ]);
+    expect(names(await listed("MAINT"))).toEqual(["Evergreen Maintenance"]);
+    // Mei Tanaka owns Evergreen, as meitanaka@recipher.co.uk.
+    expect(names(await listed("Mei Tanaka"))).toEqual([]);
   });
 
   it("lists nothing when nothing matches", async () => {
