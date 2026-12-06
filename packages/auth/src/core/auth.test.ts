@@ -1928,6 +1928,40 @@ describe("Impersonation", () => {
     expect((await switchBack(cookie)).status).toBe(404);
   });
 
+  it("is offered by an Isolated App, which starts it on its own / and switches back to the page", async () => {
+    const { cookieFor, page, start, switchBack, list } =
+      await setUpImpersonation(isolatedWorker);
+    const cookie = await cookieFor();
+
+    expect((await page(cookie)).impersonation).toEqual({ offered: true });
+    expect((await list(cookie)).status).toBe(200);
+
+    const started = await start(cookie);
+
+    expect(started.status).toBe(303);
+    expect(started.headers.get("Location")).toBe(`${workerUrl}/`);
+    const impersonating = await page(cookie);
+    expect(impersonating.user).toEqual(bobAsUser);
+    expect(impersonating.impersonation).toEqual({
+      offered: false,
+      impersonator: aliceAsUser,
+    });
+
+    const back = await switchBack(cookie, `${workerUrl}/jobs?q=1`);
+
+    expect(back.status).toBe(303);
+    expect(back.headers.get("Location")).toBe(`${workerUrl}/jobs?q=1`);
+    expect((await page(cookie)).user).toEqual(aliceAsUser);
+  });
+
+  it("isn't offered by an Isolated App to a User who isn't an Administrator", async () => {
+    const { cookieFor, page, start } = await setUpImpersonation(isolatedWorker);
+    const cookie = await cookieFor(alice);
+
+    expect((await page(cookie)).impersonation).toEqual({ offered: false });
+    expect((await start(cookie)).status).toBe(403);
+  });
+
   it("fails closed in an App under the Shell that can't read the record", async () => {
     const failing: ImpersonationRecord = {
       read: () => Promise.reject(new Error("table unreachable")),

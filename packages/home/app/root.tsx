@@ -9,7 +9,11 @@ import {
 } from "react-router";
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
-import { getUser, withUser } from "@poc/auth/react-router.server";
+import {
+  getImpersonation,
+  getUser,
+  withUser,
+} from "@poc/auth/react-router.server";
 import { apps } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
@@ -98,7 +102,9 @@ export function loader({ request, context }: Route.LoaderArgs) {
     ...frameLoader(frame),
     user,
     // In Isolation, the navigation and header the shell would draw (ADR 0006).
-    isolation: isolated() ? isolationData(request, user) : undefined,
+    isolation: isolated()
+      ? isolationData(request, user, getImpersonation(context))
+      : undefined,
   };
 }
 

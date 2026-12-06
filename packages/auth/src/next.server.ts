@@ -3,7 +3,11 @@
  * sign-in requirement as a step of an App's proxy, which hands the route the
  * User in a request header, and its `/auth/*` handler as a route handler.
  */
-import { type ProxyStep, userHeader } from "@poc/frame/next.server";
+import {
+  impersonationHeader,
+  type ProxyStep,
+  userHeader,
+} from "@poc/frame/next.server";
 
 import {
   appAuthOptions,
@@ -11,6 +15,7 @@ import {
   type AuthOptions,
   createAuthClient,
   handleAuth,
+  type ImpersonationState,
   requireSignIn,
   type User,
 } from "./core/auth";
@@ -19,16 +24,21 @@ export {
   type AuthLinks,
   type AuthOptions,
   type AuthRole,
+  type ImpersonationState,
   impersonatable,
   type User,
 } from "./core/auth";
 
 /**
- * The User, as a header value: JSON, percent-encoded, since a header takes
+ * A value as a header value: JSON, percent-encoded, since a header takes
  * only Latin-1 and a name may not be.
  */
-function encodeUser(user: User | undefined) {
-  return user ? encodeURIComponent(JSON.stringify(user)) : "";
+function encode(value: unknown) {
+  return value ? encodeURIComponent(JSON.stringify(value)) : "";
+}
+
+function decode<T>(value: string | null): T | undefined {
+  return value ? (JSON.parse(decodeURIComponent(value)) as T) : undefined;
 }
 
 /**
@@ -38,8 +48,22 @@ function encodeUser(user: User | undefined) {
  * on `/auth/*`, which needs no User.
  */
 export function getUser(headers: Headers): User | undefined {
-  const value = headers.get(userHeader);
-  return value ? (JSON.parse(decodeURIComponent(value)) as User) : undefined;
+  return decode<User>(headers.get(userHeader));
+}
+
+/**
+ * A page's Impersonation (ADR 0015), for the header, from the request
+ * headers the proxy handed on: whether "Sign in as…" is offered, and the
+ * Impersonator while one is running, when {@link getUser} is the
+ * Impersonated User. Not offered, and no Impersonator, where the sign-in
+ * step handed on none.
+ */
+export function getImpersonation(headers: Headers): ImpersonationState {
+  return (
+    decode<ImpersonationState>(headers.get(impersonationHeader)) ?? {
+      offered: false,
+    }
+  );
 }
 
 /**
@@ -71,9 +95,12 @@ export function createAuth(options: AuthOptions) {
           : Response.redirect(page, 303),
     });
     if (result.kind === "respond") return { response: result.response };
-    const user = result.kind === "signed-in" ? result.user : undefined;
+    const signedIn = result.kind === "signed-in" ? result : undefined;
     return {
-      requestHeaders: new Headers({ [userHeader]: encodeUser(user) }),
+      requestHeaders: new Headers({
+        [userHeader]: encode(signedIn?.user),
+        [impersonationHeader]: encode(signedIn?.impersonation),
+      }),
     };
   };
 
