@@ -24,7 +24,7 @@ export type ImpersonationCandidate =
   | {
       email: string;
       choosable: false;
-      reason: "not in the dev tenant" | "blocked" | "that's you";
+      reason: "not in the dev tenant" | "blocked";
     };
 
 /** `@poc/auth`'s routes: `GET` lists, `POST` starts. */

@@ -116,8 +116,9 @@ async function start(
   } catch (error) {
     return lookupUnavailable(error);
   }
-  const [candidate] = candidates([found], session.user);
-  if (!found.user || !candidate.choosable) return cantChoose();
+  // None for the Impersonator's own, which isn't offered.
+  const candidate = candidates([found], session.user).at(0);
+  if (!found.user || !candidate?.choosable) return cantChoose();
 
   const { id, name, email: own, roles } = found.user;
   try {

@@ -1748,7 +1748,7 @@ describe("Impersonation", () => {
       return set;
     }
 
-    it("lists each with why it can't be chosen", async () => {
+    it("lists each with why it can't be chosen, leaving out the Impersonator's own", async () => {
       const { cookieFor, list } = await setUpListing();
 
       const response = await list(await cookieFor());
@@ -1762,7 +1762,6 @@ describe("Impersonation", () => {
             reason: "not in the dev tenant",
           },
           { email: eve.email, choosable: false, reason: "blocked" },
-          { email: alice.email, choosable: false, reason: "that's you" },
           { email: carol.email, name: carol.name, choosable: true },
         ],
       });

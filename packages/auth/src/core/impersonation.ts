@@ -45,29 +45,27 @@ export type ImpersonationCandidate =
   | {
       email: string;
       choosable: false;
-      /** Why not: no User has the email, they're blocked, or it's your own. */
-      reason: "not in the dev tenant" | "blocked" | "that's you";
+      /** Why not: no User has the email, or they're blocked. */
+      reason: "not in the dev tenant" | "blocked";
     };
 
 /**
- * Whether each listed User can be impersonated by `impersonator` and, if
- * not, why: no User has that email, it's the Impersonator's own, or they're
- * blocked (so couldn't sign in). The one place that decides it, for the list
- * and for starting one.
+ * The listed Users `impersonator` may be offered, each saying whether it can
+ * be chosen and, if not, why: no User has that email, or they're blocked (so
+ * couldn't sign in). The Impersonator's own is left out. The one place that
+ * decides it, for the list and for starting one.
  */
 export function candidates(
   found: { email: string; user: TenantUser | undefined }[],
   impersonator: User,
 ): ImpersonationCandidate[] {
-  return found.map(({ email, user }): ImpersonationCandidate => {
+  return found.flatMap(({ email, user }): ImpersonationCandidate[] => {
     if (!user) {
-      return { email, choosable: false, reason: "not in the dev tenant" };
+      return [{ email, choosable: false, reason: "not in the dev tenant" }];
     }
-    if (user.id === impersonator.id) {
-      return { email, choosable: false, reason: "that's you" };
-    }
-    if (user.blocked) return { email, choosable: false, reason: "blocked" };
-    return { email, name: user.name, choosable: true };
+    if (user.id === impersonator.id) return [];
+    if (user.blocked) return [{ email, choosable: false, reason: "blocked" }];
+    return [{ email, name: user.name, choosable: true }];
   });
 }
 

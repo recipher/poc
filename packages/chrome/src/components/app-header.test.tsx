@@ -168,7 +168,6 @@ describe("Sign in as…", () => {
         reason: "not in the dev tenant",
       },
       { email: "eve@example.com", choosable: false, reason: "blocked" },
-      { email: ada.email, choosable: false, reason: "that's you" },
       { email: "grace@example.com", name: "Grace Hopper", choosable: true },
     ]);
     const user = userEvent.setup();
@@ -191,7 +190,6 @@ describe("Sign in as…", () => {
     ).toEqual([
       ["nobody@example.comnot in the dev tenant", true],
       ["eve@example.comblocked", true],
-      [`${ada.email}that's you`, true],
       ["Grace Hoppergrace@example.com", false],
     ]);
   });
