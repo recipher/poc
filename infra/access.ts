@@ -2,7 +2,7 @@ import { accountSource, workerSource } from "@poc/events";
 
 import {
   accessManagementLinks,
-  auth0Links,
+  accessSignInClientId,
   authLinks,
   impersonationEnvironment,
   sharesDevTenant,
@@ -25,8 +25,8 @@ const management = accessManagementLinks();
  * `OWNER_TENANT` tells it which tenant it's on. On the dev tenant, new
  * Owners get the `OwnerDefaultPassword` secret, set with `--fallback` for
  * every personal stage, which must meet the database connection's password
- * policy. On `qa` they get Auth0's Change Password email, requested as the
- * Shell's client, from the `Auth0` link.
+ * policy. On `qa` they get Auth0's Change Password email, requested as
+ * Access's sign-in client, whose id alone it gets, as `OWNER_EMAIL_CLIENT_ID`.
  */
 if (management.length > 0) {
   const devTenant = sharesDevTenant();
@@ -36,9 +36,11 @@ if (management.length > 0) {
     handler: "packages/access/subscriber.handler",
     link: [
       ...management,
-      ...(devTenant ? [new sst.Secret("OwnerDefaultPassword")] : auth0Links()),
+      ...(devTenant ? [new sst.Secret("OwnerDefaultPassword")] : []),
     ],
-    environment: { OWNER_TENANT: devTenant ? "dev" : "qa" },
+    environment: devTenant
+      ? { OWNER_TENANT: "dev" }
+      : { OWNER_TENANT: "qa", OWNER_EMAIL_CLIENT_ID: accessSignInClientId()! },
     timeout: "30 seconds",
     concurrency: { reserved: 1 },
   });

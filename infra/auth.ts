@@ -229,7 +229,7 @@ function declareImpersonation(
  * 0008), separate from its sign-in client, which stays an ordinary web client
  * with no grant. Granted only what Access does with Users: read (and look up
  * by email), invite (create and a password-change ticket), block, and create
- * Owners' Users (ADR 0017). Its link, `AccessManagement`, goes to Access and
+ * Owners' Users, marking a `qa` Owner until their email is sent (ADR 0017). Its link, `AccessManagement`, goes to Access and
  * `AccessSubscriber` alone, with the tenant's canonical domain, since a Management API
  * token is for the domain it was got through. It isn't enabled on the
  * database connection: it has no Users of its own.
@@ -452,19 +452,20 @@ export function authLinks(name: Package) {
 
 /**
  * Access's link to Auth0's Management API, `AccessManagement`, which no other
- * package gets (but its `AccessSubscriber`). Nothing on deployed stages without a domain.
+ * package gets, except Access's own `AccessSubscriber`. Nothing on deployed
+ * stages without a domain.
  */
 export function accessManagementLinks() {
   return declared ? [declared.accessManagement] : [];
 }
 
 /**
- * The `Auth0` link alone, for `AccessSubscriber` on `qa`, which requests
- * Change Password emails as the Shell's client. Nothing on deployed stages
- * without a domain.
+ * The id of Access's sign-in client, which is enabled on the database
+ * connection, for `AccessSubscriber` on `qa` to request Change Password
+ * emails as. Undefined on deployed stages without a domain.
  */
-export function auth0Links() {
-  return declared ? [declared.auth0Link] : [];
+export function accessSignInClientId() {
+  return declared?.clients.access.client.clientId;
 }
 
 /**

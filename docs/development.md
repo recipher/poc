@@ -141,7 +141,7 @@ Adding a Worker, or changing their email, makes that email a User on the dev ten
   Ask another developer for the one in use: every Owner already on the dev tenant has it. `qa` doesn't have this secret: its new Owners get Auth0's Change Password email instead, caught by Mailtrap, to set their own.
 
 - **The dev tenant's Change Password email isn't managed by any stage.** On `qa`, `infra/auth.ts` manages the template (worded as a welcome and a reset, since "Forgot password" sends it too); on the dev tenant it's shared, as the `administrator` role is, so whatever the dashboard has stays.
-- **No new scopes for Access.** Its Management API client already has `read:users`, which the lookup by email needs, and `create:users`. The Change Password email is an Authentication API call, which needs no scope, only a client enabled on the connection (the Shell's).
+- **No new scopes for Access.** Its Management API client already has `read:users`, which the lookup by email needs, `create:users`, which also sets a new User's `app_metadata`, and `update:users`, which clears the mark on a `qa` Owner once their email is sent. The Change Password email is an Authentication API call, which needs no scope, only a client enabled on the connection (Access's sign-in client).
 
 ## The deploying client's scopes
 

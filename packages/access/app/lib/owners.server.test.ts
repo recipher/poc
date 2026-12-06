@@ -12,21 +12,36 @@ const link = {
 
 const by = { id: "auth0|bob", name: "Bob", email: "bob@example.com" };
 
+/** What EventBridge hands `AccessSubscriber`, around an Event's detail. */
+function envelope<Detail>(
+  detailType: string,
+  source: string,
+  id: string,
+  detail: Detail,
+) {
+  return {
+    version: "0",
+    id,
+    "detail-type": detailType,
+    source,
+    account: "123456789012",
+    time: "2026-12-05T10:00:01Z",
+    region: "eu-west-2",
+    resources: [],
+    detail,
+  };
+}
+
 /** What EventBridge hands `AccessSubscriber`, around a Worker Event. */
 function workerEvent(
   change: "added" | "changed" | "archived" | "restored",
   worker: { name?: string; email?: string; version?: number } = {},
 ) {
-  return {
-    version: "0",
-    id: "6a7e8feb-b491-4cf7-a9f1-bf3703467718",
-    "detail-type": `Worker ${change}`,
-    source: "poc.worker",
-    account: "123456789012",
-    time: "2026-12-05T10:00:01Z",
-    region: "eu-west-2",
-    resources: [],
-    detail: {
+  return envelope(
+    `Worker ${change}`,
+    "poc.worker",
+    "6a7e8feb-b491-4cf7-a9f1-bf3703467718",
+    {
       id: "01KH0000000000000000000EW1",
       by,
       worker: {
@@ -45,7 +60,7 @@ function workerEvent(
         updatedBy: by,
       },
     },
-  };
+  );
 }
 
 /** What EventBridge hands `AccessSubscriber`, around an Account Event. */
@@ -53,16 +68,11 @@ function accountEvent(
   change: "added" | "changed" | "archived" | "restored",
   account: { ownerEmail?: string | null; version?: number } = {},
 ) {
-  return {
-    version: "0",
-    id: "0f0c8a64-2b0e-4c55-9d6c-7e8e3f1d2a90",
-    "detail-type": `Account ${change}`,
-    source: "poc.account",
-    account: "123456789012",
-    time: "2026-12-05T10:00:01Z",
-    region: "eu-west-2",
-    resources: [],
-    detail: {
+  return envelope(
+    `Account ${change}`,
+    "poc.account",
+    "0f0c8a64-2b0e-4c55-9d6c-7e8e3f1d2a90",
+    {
       id: "01KH0000000000000000000EA1",
       by,
       account: {
@@ -82,7 +92,7 @@ function accountEvent(
         version: account.version ?? 1,
       },
     },
-  };
+  );
 }
 
 /** An Account Event from Account one deploy behind, with no `ownerEmail`. */
@@ -329,7 +339,7 @@ describe("AccessSubscriber, for Accounts on the dev tenant", () => {
 const onQa = () =>
   ownersHandler({
     management: () => link,
-    tenant: () => ({ kind: "qa", clientId: "shell" }),
+    tenant: () => ({ kind: "qa", clientId: "access" }),
   });
 
 describe("AccessSubscriber, on qa", () => {
@@ -347,11 +357,12 @@ describe("AccessSubscriber, on qa", () => {
         password: expect.stringMatching(/^.{32,}$/),
         email_verified: false,
         verify_email: false,
+        app_metadata: {},
       },
     ]);
     expect(tenant.passwordEmails).toEqual([
       {
-        client_id: "shell",
+        client_id: "access",
         email: "mianovak@recipher.co.uk",
         connection: "Username-Password-Authentication",
       },
@@ -412,5 +423,22 @@ describe("AccessSubscriber, on qa", () => {
       status: 429,
     });
     expect(tenant.passwordEmails).toEqual([]);
+  });
+
+  it("emails a new Owner once when the Event is retried after their email failed", async () => {
+    const tenant = fakeAuth0Tenant({ domain: link.domain });
+    tenant.refuseNext(429, "POST", "/dbconnections/change_password");
+    const handler = onQa();
+
+    await expect(handler(workerEvent("added"))).rejects.toMatchObject({
+      status: 429,
+    });
+    await handler(workerEvent("added"));
+    await handler(workerEvent("added"));
+
+    expect(tenant.users).toHaveLength(1);
+    expect(tenant.passwordEmails).toEqual([
+      expect.objectContaining({ email: "mianovak@recipher.co.uk" }),
+    ]);
   });
 });

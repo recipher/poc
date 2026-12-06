@@ -9,6 +9,7 @@ export interface TenantUser {
   password: string;
   connection: string;
   blocked?: boolean;
+  app_metadata?: Record<string, unknown>;
 }
 
 /** A Change Password email requested of the fake tenant: its request's body. */
@@ -21,8 +22,9 @@ export interface PasswordEmail {
 /**
  * A fake Auth0 tenant at `https://<domain>`, behind `fetch`: hands out
  * client-credentials tokens and keeps `users`, answering the Management
- * API's lookup by email (`GET /api/v2/users-by-email`) and create (`POST
- * /api/v2/users`, a 409 for an email it holds) from them. The
+ * API's lookup by email (`GET /api/v2/users-by-email`), create (`POST
+ * /api/v2/users`, a 409 for an email it holds) and update of `app_metadata`
+ * (`PATCH /api/v2/users/<id>`, merged, a null removing a key) from them. The
  * Authentication API's Change Password email (`POST
  * /dbconnections/change_password`) is recorded in `passwordEmails`, not
  * sent.
@@ -48,7 +50,11 @@ export function fakeAuth0Tenant({
     requests: [] as string[],
     passwordEmails: [] as PasswordEmail[],
     creating: undefined as (() => void) | undefined,
-    refuseNext(status: number, method?: "GET" | "POST", path?: string) {
+    refuseNext(
+      status: number,
+      method?: "GET" | "POST" | "PATCH",
+      path?: string,
+    ) {
       refusals.push({ status, method, path });
     },
   };
@@ -136,6 +142,26 @@ export function fakeAuth0Tenant({
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { password, ...created } = user;
         return Response.json(created, { status: 201 });
+      }
+
+      const patched = /^\/api\/v2\/users\/([^/]+)$/.exec(url.pathname);
+      if (request.method === "PATCH" && patched) {
+        const user = state.users.find(
+          ({ user_id }) => user_id === decodeURIComponent(patched[1]),
+        );
+        if (!user) {
+          return Response.json({ message: "Not found" }, { status: 404 });
+        }
+        const { app_metadata = {} } = (await request.json()) as {
+          app_metadata?: Record<string, unknown>;
+        };
+        const merged = { ...user.app_metadata, ...app_metadata };
+        user.app_metadata = Object.fromEntries(
+          Object.entries(merged).filter(([, value]) => value !== null),
+        );
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { password, ...updated } = user;
+        return Response.json(updated);
       }
 
       return Response.json({ message: "Not found" }, { status: 404 });

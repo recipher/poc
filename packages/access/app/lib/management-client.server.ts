@@ -26,6 +26,17 @@ export interface ManagementUser {
   /** Absent until the User first signs in. */
   last_login?: string;
   logins_count?: number;
+  /** What Access marks the User with, such as a new Owner's pending email. */
+  app_metadata?: Record<string, unknown>;
+}
+
+/** A User to create: see `createUser`. */
+export interface NewUser {
+  email: string;
+  name?: string;
+  password?: string;
+  emailVerified?: boolean;
+  appMetadata?: Record<string, unknown>;
 }
 
 /** A page of a search: `GET /api/v2/users` with `include_totals`. */
@@ -78,7 +89,7 @@ export function searchQuery(text: string): string | undefined {
 }
 
 /** The tenant's default database connection, where invited Users go. */
-const databaseConnection = "Username-Password-Authentication";
+export const databaseConnection = "Username-Password-Authentication";
 
 /**
  * A password nobody will know, until the invited User sets their own: 32
@@ -190,19 +201,16 @@ export function managementClient(link: ManagementLink) {
      * A new User in the default database connection, with no roles and no
      * email sent; a 409 if one with that email exists. Without a
      * `password`, they get a random one nobody is shown; without a `name`,
-     * Auth0 uses their email. Unverified unless `emailVerified`.
+     * Auth0 uses their email. Unverified unless `emailVerified`, and
+     * marked with `appMetadata` if given.
      */
     createUser({
       email,
       name,
       password = randomPassword(),
       emailVerified = false,
-    }: {
-      email: string;
-      name?: string;
-      password?: string;
-      emailVerified?: boolean;
-    }) {
+      appMetadata,
+    }: NewUser) {
       return call<ManagementUser>("POST", "users", {
         connection: databaseConnection,
         email,
@@ -210,6 +218,17 @@ export function managementClient(link: ManagementLink) {
         password,
         email_verified: emailVerified,
         verify_email: false,
+        ...(appMetadata === undefined ? {} : { app_metadata: appMetadata }),
+      });
+    },
+
+    /**
+     * Merges `appMetadata` into a User's, by id, a null removing a key,
+     * answering with the User; a 404 if there's none.
+     */
+    updateAppMetadata(id: string, appMetadata: Record<string, unknown>) {
+      return call<ManagementUser>("PATCH", `users/${encodeURIComponent(id)}`, {
+        app_metadata: appMetadata,
       });
     },
 
@@ -227,26 +246,6 @@ export function managementClient(link: ManagementLink) {
     },
 
     /**
-     * Asks Auth0 to send the User with `email`, in the default database
-     * connection, its Change Password email, through the Authentication API
-     * (`/dbconnections/change_password`), as "Forgot password" does.
-     * `clientId` is a client enabled on that connection, such as the
-     * Shell's. Auth0 answers the same whether or not the email has a User.
-     */
-    async sendPasswordEmail(email: string, clientId: string) {
-      const response = await fetch(`${base}/dbconnections/change_password`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          client_id: clientId,
-          email,
-          connection: databaseConnection,
-        }),
-      });
-      if (!response.ok) throw await refusal(response);
-    },
-
-    /**
      * Blocks or unblocks a User, by id, answering with the User; a 404 if
      * there's none. A block takes effect at their next sign-in.
      */
@@ -261,7 +260,7 @@ export function managementClient(link: ManagementLink) {
 export type ManagementClient = ReturnType<typeof managementClient>;
 
 /** A refusal's {@link ManagementError}, from Auth0's error body if any. */
-async function refusal(response: Response) {
+export async function refusal(response: Response) {
   const body = (await response.json().catch(() => ({}))) as {
     message?: string;
     error_description?: string;
