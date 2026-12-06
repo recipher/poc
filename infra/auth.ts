@@ -10,14 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import util from "node:util";
 
-import {
-  hostname,
-  type Package,
-  packageUrl,
-  qaZone,
-  qaZoneName,
-  shellUrl,
-} from "./domain";
+import { hostname, type Package, packageUrl, qaZone, shellUrl } from "./domain";
 import { auth0IdleTimeoutHours, auth0SessionLifetimeHours } from "./lifetimes";
 import { titleCase } from "./names";
 
@@ -79,8 +72,6 @@ function declare() {
   );
 
   declareRoles(opts);
-
-  if ($app.stage === "qa") declareChangePasswordEmail(opts);
 
   const clients = Object.fromEntries(
     packages.map((name) => {
@@ -341,51 +332,6 @@ function declareRoles(opts: { provider: auth0.Provider }) {
     opts,
   );
 }
-
-/**
- * `qa`'s Change Password email (Auth0's `reset_email` template), which
- * `AccessSubscriber` requests for each new Owner (ADR 0017), and "Forgot
- * password" sends too, so it reads as both a welcome and a reset. Its link
- * lasts five days, as an invitation's does, and lands on the Shell once the
- * password is set. The template is tenant-wide, so, as with the
- * `administrator` role, only `qa` manages it: the dev tenant's is shared
- * and owned by no stage. Auth0 sends it through the tenant's email
- * provider, Mailtrap, set up outside the code.
- */
-function declareChangePasswordEmail(opts: { provider: auth0.Provider }) {
-  new auth0.EmailTemplate(
-    "ChangePasswordEmail",
-    {
-      template: "reset_email",
-      enabled: true,
-      syntax: "liquid",
-      from: `poc <no-reply@${qaZoneName}>`,
-      subject: "Set your poc password",
-      body: changePasswordBody,
-      resultUrl: shellUrl(),
-      urlLifetimeInSeconds: 5 * 24 * 60 * 60,
-      includeEmailInRedirect: false,
-    },
-    opts,
-  );
-}
-
-/** The Change Password email's body, in Liquid: `url` is the link. */
-const changePasswordBody = `<html>
-  <body style="font-family: sans-serif; line-height: 1.5">
-    <p>Hello{% if user.name and user.name != user.email %} {{ user.name }}{% endif %},</p>
-    <p>
-      Use the link below to set a password for <strong>{{ user.email }}</strong>
-      and sign in to poc. If you've just been given access, this is where you
-      choose your first password. If you asked to reset it, this replaces your
-      old one.
-    </p>
-    <p><a href="{{ url }}">Set your password</a></p>
-    <p>The link works for five days. If you weren't expecting this email, you
-      can ignore it: nothing changes until the link is used.</p>
-  </body>
-</html>
-`;
 
 /**
  * The `qa` custom domain, `auth.poc.qa.testglobal.net`, with Auth0-managed
