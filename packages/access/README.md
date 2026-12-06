@@ -14,7 +14,7 @@ Access, where an Administrator manages Users: a Next.js App (App Router) with a 
 
 ## Toasts
 
-Every write an Administrator makes ends with a toast in the bottom-right corner of Access's own frame, naming the User: "Blocked Ada Lovelace", "Unblocked Ada Lovelace", "Invited Ada Lovelace", or "Couldn’t block Ada Lovelace: …" on a failure. The toasts are `@poc/ui`'s (`components/sonner`).
+Every write an Administrator makes ends with a toast in the bottom-right corner of Access's own frame, naming the User: "Blocked Ada Lovelace", "Unblocked Ada Lovelace", "Invited Ada Lovelace", or "Couldn't block Ada Lovelace: …" on a failure. The toasts are `@poc/ui`'s (`components/sonner`).
 
 - **The root layout mounts one `Toaster`**, through `app/components/toasts.tsx`'s `Toasts`, a client component, after the page. It follows the theme `<html>` shows, which framed is the one the Shell sends (ADR 0007). It's drawn in the App's frame, never the Shell's, so it works in Isolation too.
 - **Each mutation shows its own toasts**, from its `onSuccess` and `onError` (`app/lib/queries.ts`'s `useSetBlocked`, and the Invite page's mutation), so no page has to remember to. A failure shows only as the toast, not inline, except Invite's 409 for an email a User has already, which stays on the form, where the Administrator corrects it.

@@ -7,7 +7,12 @@ import { describe, expect, it } from "vitest";
 import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
-import { networkFailure, serverError, withServer } from "../test/server-action";
+import {
+  networkFailure,
+  overTheNetwork,
+  serverError,
+  withServer,
+} from "../test/server-action";
 import { TestRoot } from "../test/test-root";
 import { expectNoToast } from "../test/toasts";
 import Account, { loader as accountLoader } from "./account";
@@ -74,7 +79,8 @@ function renderAt(url: string, server?: () => never) {
               {
                 path: "/accounts/:id",
                 Component: Account,
-                loader: accountLoader,
+                // Slow, so a form sees its redirect load here.
+                loader: overTheNetwork(accountLoader),
                 children: [{ index: true, Component: AccountDetails }],
               },
               {

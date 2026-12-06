@@ -3,6 +3,8 @@ import { useLocation } from "react-router";
 import { WorkerForm } from "../components/worker-form";
 import { workerDataContext } from "../data/workers.server";
 import {
+  failurePrefixFor,
+  invalidIn,
   toastUnexpectedFailure,
   useSubmissionToast,
 } from "../lib/submission-toast";
@@ -34,8 +36,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const name = (await request.clone().formData()).get("name");
-  return toastUnexpectedFailure(serverAction, `Couldn't save ${name}`);
+  return toastUnexpectedFailure(serverAction, await failurePrefixFor(request));
 }
 
 export function meta() {
@@ -48,13 +49,13 @@ export default function WorkerNew({
   actionData,
 }: Route.ComponentProps) {
   const { search } = useLocation();
-  useSubmissionToast((submitted) => `Saved ${submitted.get("name")}`);
+  useSubmissionToast();
 
   return (
     <WorkerForm
       title="New worker"
       accounts={loaderData.accounts}
-      invalid={actionData && "errors" in actionData ? actionData : undefined}
+      invalid={invalidIn(actionData)}
       cancelTo={{ pathname: "/", search }}
     />
   );

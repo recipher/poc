@@ -3,6 +3,8 @@ import { data, useLocation } from "react-router";
 import { WorkerForm } from "../components/worker-form";
 import { workerDataContext } from "../data/workers.server";
 import {
+  failurePrefixFor,
+  invalidIn,
   leaveUnsaved,
   toastUnexpectedFailure,
   useSubmissionToast,
@@ -44,7 +46,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     // Archived since the form opened: it's read-only now, so the
     // `clientAction` shows it as it is, saying why the edit wasn't saved.
     const worker = await workers.findWorker(params.id);
-    return { archived: worker?.name ?? submitted.values.name };
+    return { archived: worker?.name ?? submitted.input.name };
   }
   return toWorker(request, params.id);
 }
@@ -59,10 +61,9 @@ export async function clientAction({
   params,
   serverAction,
 }: Route.ClientActionArgs) {
-  const name = (await request.clone().formData()).get("name");
   const saved = await toastUnexpectedFailure(
     serverAction,
-    `Couldn't save ${name}`,
+    await failurePrefixFor(request),
   );
   if (saved && "archived" in saved) {
     return leaveUnsaved(
@@ -88,14 +89,14 @@ export default function WorkerEdit({
 }: Route.ComponentProps) {
   const { worker, accounts } = loaderData;
   const { search } = useLocation();
-  useSubmissionToast((submitted) => `Saved ${submitted.get("name")}`);
+  useSubmissionToast();
 
   return (
     <WorkerForm
       title={`Edit ${worker.name}`}
       worker={worker}
       accounts={accounts}
-      invalid={actionData && "errors" in actionData ? actionData : undefined}
+      invalid={invalidIn(actionData)}
       cancelTo={{ pathname: `/workers/${worker.id}`, search }}
     />
   );

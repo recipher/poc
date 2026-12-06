@@ -243,7 +243,7 @@ describe("blocking a User", () => {
     const dialog = await confirmBlock();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t block Alice Archer: Not today",
+      "Couldn't block Alice Archer: Not today",
     );
     expect(dialog.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("dialog")).toBeVisible();
@@ -269,7 +269,7 @@ describe("blocking a User", () => {
     release();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t block Alice Archer: Auth0 is down",
+      "Couldn't block Alice Archer: Auth0 is down",
     );
     expect(screen.getByRole("dialog")).toBeVisible();
     expect(dialog.getByRole("button", { name: "Cancel" })).toBeEnabled();
@@ -326,7 +326,7 @@ describe("unblocking a User", () => {
     fireEvent.click(unblock);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t unblock bob@example.com: Auth0 is down",
+      "Couldn't unblock bob@example.com: Auth0 is down",
     );
     expect(within(screen.getByRole("banner")).queryByRole("alert")).toBeNull();
     expect(screen.getByRole("button", { name: "Unblock" })).toBeEnabled();

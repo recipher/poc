@@ -12,6 +12,7 @@ import { WorkerAccount } from "../components/worker-account";
 import { workerDataContext } from "../data/workers.server";
 import { formatDate } from "../lib/format";
 import {
+  failurePrefixFor,
   toastUnexpectedFailure,
   useSubmissionToast,
 } from "../lib/submission-toast";
@@ -48,12 +49,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const form = await request.clone().formData();
-  const verb = form.get("intent") === "archive" ? "archive" : "restore";
-  return toastUnexpectedFailure(
-    serverAction,
-    `Couldn't ${verb} ${form.get("name")}`,
-  );
+  return toastUnexpectedFailure(serverAction, await failurePrefixFor(request));
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -66,10 +62,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
   // Changes to this Worker show without a reload; other Workers' don't
   // refetch it.
   useNudges({ kinds: ["worker"], id: worker.id });
-  useSubmissionToast(
-    (submitted) =>
-      `${submitted.get("intent") === "archive" ? "Archived" : "Restored"} ${worker.name}`,
-  );
+  useSubmissionToast();
 
   return (
     <article className="flex flex-col gap-4">

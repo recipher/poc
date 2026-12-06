@@ -217,12 +217,23 @@ describe("the Invite page", () => {
     invite("dan@example.com", "Dan Day");
 
     expect(await toast("alert")).toHaveTextContent(
-      "Couldn’t invite Dan Day: Auth0 is unavailable",
+      "Couldn't invite Dan Day: Auth0 is unavailable",
     );
     const form = screen.getByRole("button", { name: "Invite" }).closest("form");
     expect(within(form!).queryByRole("alert")).toBeNull();
     expect(screen.getByLabelText("Email")).toHaveValue("dan@example.com");
     expect(screen.getByLabelText("Name")).toHaveValue("Dan Day");
     expect(screen.getByRole("button", { name: "Invite" })).toBeEnabled();
+  });
+
+  it("names the User by their email in a failed invite's toast when the name is blank", async () => {
+    fakeApi([]).refuse(502, "Auth0 is unavailable");
+    renderAt("/users/new");
+
+    invite("dan@example.com", "   ");
+
+    expect(await toast("alert")).toHaveTextContent(
+      "Couldn't invite dan@example.com: Auth0 is unavailable",
+    );
   });
 });

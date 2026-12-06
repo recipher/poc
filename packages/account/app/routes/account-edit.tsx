@@ -6,6 +6,8 @@ import { readAccount, toAccount } from "../lib/account-form.server";
 import { accountPath } from "../lib/account-path";
 import { useListSearch } from "../lib/search";
 import {
+  failurePrefixFor,
+  invalidIn,
   leaveUnsaved,
   toastUnexpectedFailure,
   useSubmissionToast,
@@ -47,10 +49,9 @@ export async function clientAction({
   params,
   serverAction,
 }: Route.ClientActionArgs) {
-  const name = (await request.clone().formData()).get("name");
   const saved = await toastUnexpectedFailure(
     serverAction,
-    `Couldn't save ${name}`,
+    await failurePrefixFor(request),
   );
   if (saved && "archived" in saved) {
     return leaveUnsaved(
@@ -78,13 +79,13 @@ export default function AccountEdit({
 }: Route.ComponentProps) {
   const { account } = loaderData;
   const search = useListSearch();
-  useSubmissionToast((submitted) => `Saved ${submitted.get("name")}`);
+  useSubmissionToast();
 
   return (
     <AccountForm
       title={`Edit ${account.name}`}
       account={account}
-      invalid={actionData && "errors" in actionData ? actionData : undefined}
+      invalid={invalidIn(actionData)}
       cancelTo={{ pathname: `/accounts/${account.id}`, search }}
     />
   );
