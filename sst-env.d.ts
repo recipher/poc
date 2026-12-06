@@ -41,6 +41,10 @@ declare module "sst" {
       "type": "sst.sst.Linkable"
       "user": string
     }
+    "AccountFailedEvents": {
+      "type": "sst.aws.Queue"
+      "url": string
+    }
     "Auth0": {
       "domain": string
       "shellClientId": string
