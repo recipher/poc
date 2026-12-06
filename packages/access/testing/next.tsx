@@ -20,14 +20,15 @@ export const router = { push: vi.fn(), replace: vi.fn() };
 
 /**
  * Puts the page at `url`, such as `/users/auth0%7Calice?q=al`. Like Next's,
- * `useParams` gives the User's id as the address has it, encoded.
+ * `useParams` gives the User's id as the address has it, encoded, and none
+ * at `/users/new`, the Invite page's fixed segment.
  */
 export function navigateTo(url: string) {
   const { pathname, search } = new URL(url, "https://access.test");
   const id = /^\/users\/([^/]+)$/.exec(pathname)?.[1];
   address.pathname = pathname;
   address.search = search;
-  address.params = id === undefined ? {} : { id };
+  address.params = id === undefined || id === "new" ? {} : { id };
   router.push.mockReset();
   router.replace.mockReset();
 }

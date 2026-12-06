@@ -1,38 +1,34 @@
 "use client";
 
-import { PlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@poc/ui/components/dialog";
 import { Input } from "@poc/ui/components/input";
 import { Label } from "@poc/ui/components/label";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-import { api } from "../lib/api";
-import { usersKey, usersPath } from "../lib/queries";
-import type { Invitation, InviteRequest, UserDetails } from "../lib/users";
+import { AllUsersLink } from "../../../components/all-users-link";
+import { api } from "../../../lib/api";
+import { usersKey, usersPath } from "../../../lib/queries";
+import { useListSearch } from "../../../lib/search";
+import {
+  type Invitation,
+  type InviteRequest,
+  userHref,
+} from "../../../lib/users";
 
 /**
- * Inviting someone, from the list's header: a dialog asking for an email
- * and a name. Access creates the User with a password nobody is shown, and
- * gives back a link for them to set their own, which the Administrator
- * copies and sends themselves, since the tenant may send no email. Done
- * hands the new User to `onInvited`, to select them.
+ * Inviting someone, beside the list: `/users/new`, a form for an email and
+ * a name. Access creates the User with a password nobody is shown, and
+ * gives back a link for them to set their own, which the page then shows
+ * for the Administrator to copy and send themselves, since the tenant may
+ * send no email. Leaving before copying it loses it. Done opens the new
+ * User in place of this page, so Back doesn't return to a used form.
  */
-export function Invite({
-  onInvited,
-}: {
-  onInvited: (user: UserDetails) => void;
-}) {
-  const [open, setOpen] = useState(false);
+export default function InviteUser() {
+  const { search } = useListSearch();
+  const router = useRouter();
   const queryClient = useQueryClient();
   const invite = useMutation({
     mutationFn: (request: InviteRequest) =>
@@ -43,67 +39,49 @@ export function Invite({
   const invited = invite.data;
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        // Each opening starts a fresh invite.
-        if (!next) invite.reset();
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Invite a User"
-          title="Invite a User"
-        >
-          <PlusIcon aria-hidden className="size-4" />
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Invite a User</DialogTitle>
-          <DialogDescription>
-            {invited
-              ? "Send them this link to set their password. It works for five days."
-              : "Access creates their account, and gives you a link to send them, where they set their password."}
-          </DialogDescription>
-        </DialogHeader>
-        {invited ? (
-          <Invited
-            invitation={invited}
-            onDone={() => {
-              setOpen(false);
-              invite.reset();
-              onInvited(invited.user);
-            }}
-          />
-        ) : (
-          <InviteForm
-            pending={invite.isPending}
-            error={invite.error?.message}
-            onInvite={(request) => invite.mutate(request)}
-          />
-        )}
-      </DialogContent>
-    </Dialog>
+    <article className="flex max-w-md flex-col gap-4">
+      <title>Invite a User</title>
+      <AllUsersLink search={search} />
+      <div className="flex flex-col gap-1">
+        <h2 className="text-xl font-semibold">Invite a User</h2>
+        <p className="text-sm text-muted-foreground">
+          {invited
+            ? "Send them this link to set their password. It works for five days."
+            : "Access creates their account, and gives you a link to send them, where they set their password."}
+        </p>
+      </div>
+      {invited ? (
+        <Invited
+          invitation={invited}
+          onDone={() => router.replace(userHref(invited.user.id, search))}
+        />
+      ) : (
+        <InviteForm
+          pending={invite.isPending}
+          error={invite.error?.message}
+          cancelHref={`/${search}`}
+          onInvite={(request) => invite.mutate(request)}
+        />
+      )}
+    </article>
   );
 }
 
 function InviteForm({
   pending,
   error,
+  cancelHref,
   onInvite,
 }: {
   pending: boolean;
   error: string | undefined;
+  cancelHref: string;
   onInvite: (request: InviteRequest) => void;
 }) {
   const id = useId();
   return (
     <form
-      className="grid gap-4"
+      className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -113,7 +91,7 @@ function InviteForm({
         });
       }}
     >
-      <div className="grid gap-2">
+      <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-email`}>Email</Label>
         <Input
           id={`${id}-email`}
@@ -123,7 +101,7 @@ function InviteForm({
           required
         />
       </div>
-      <div className="grid gap-2">
+      <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-name`}>Name</Label>
         <Input id={`${id}-name`} name="name" autoComplete="off" required />
       </div>
@@ -132,11 +110,14 @@ function InviteForm({
           {error}
         </p>
       )}
-      <DialogFooter>
+      <div className="flex gap-2">
         <Button type="submit" disabled={pending}>
           {pending ? "Inviting…" : "Invite"}
         </Button>
-      </DialogFooter>
+        <Button variant="outline" asChild>
+          <Link href={cancelHref}>Cancel</Link>
+        </Button>
+      </div>
     </form>
   );
 }
@@ -151,11 +132,11 @@ function Invited({
   const id = useId();
   const [copied, setCopied] = useState<"copied" | "failed">();
   return (
-    <div className="grid gap-4">
+    <div className="flex flex-col gap-4">
       <p>
         Invited {invitation.user.name} ({invitation.user.email}).
       </p>
-      <div className="grid gap-2">
+      <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-link`}>Invite link</Label>
         <div className="flex gap-2">
           <Input
@@ -187,9 +168,9 @@ function Invited({
               : ""}
         </p>
       </div>
-      <DialogFooter>
+      <div className="flex gap-2">
         <Button onClick={onDone}>Done</Button>
-      </DialogFooter>
+      </div>
     </div>
   );
 }

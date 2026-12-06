@@ -23,7 +23,8 @@ const pageSize = 20;
 /**
  * Access's API (`/api/users*`), over `users`, as the browser's `fetch`.
  * The list searches names and emails; `refuse` makes every request answer
- * with a refusal instead, and `requests` records each one.
+ * with a refusal instead, `hold` keeps answers back until it's released,
+ * to see what shows meanwhile, and `requests` records each one.
  */
 export function fakeApi(users: UserDetails[]) {
   const state = {
@@ -33,6 +34,18 @@ export function fakeApi(users: UserDetails[]) {
     refuse(status: number, error: string) {
       state.refusal = { status, error };
     },
+    held: undefined as Promise<void> | undefined,
+    /** Holds every answer back until the function it gives is called. */
+    hold() {
+      let release = () => {};
+      state.held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return () => {
+        state.held = undefined;
+        release();
+      };
+    },
   };
 
   async function answer(path: string, init?: RequestInit) {
@@ -40,6 +53,7 @@ export function fakeApi(users: UserDetails[]) {
     const body =
       typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
     state.requests.push({ method, path, body });
+    await state.held;
     if (state.refusal) {
       return Response.json(
         { error: state.refusal.error },
