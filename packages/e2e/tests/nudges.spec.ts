@@ -216,3 +216,102 @@ test.describe("Worker's own pages", () => {
     expect(await unreloaded(opened.frame)).toBe(true);
   });
 });
+
+// An edit page renders inside its list's layout, whose `useNudges` hears
+// every Nudge of its kind, so a change to the record revalidates the form.
+// What the User has typed stays as typed, and the last write still wins.
+test.describe("an edit form", () => {
+  test("keeps an Account's unsaved input when another page changes that Account, and still saves", async ({
+    page,
+    context,
+  }) => {
+    const word = unique("Nudgeworth");
+    const added = `${word} Epsilon`;
+    const renamed = `${word} Zeta`;
+    const typed = `${word} Eta`;
+
+    const app = appIn(page);
+    await page.goto(`${urls.shell}/account/accounts/new`);
+    await fillAccount(app, added);
+    await save(app, added);
+
+    const other = await context.newPage();
+    const opened = await openHearing(other, `${pathOf(page)}/edit`, accountApp);
+    const form = opened.app;
+    await form.getByRole("textbox", { name: "Name" }).fill(typed);
+    await form.getByRole("textbox", { name: "Owner" }).fill("Ollie Overwrite");
+    await choose(form, "Plan", "Enterprise");
+    await form.getByRole("spinbutton", { name: "Seats" }).fill("99");
+
+    await rename(app, renamed);
+    await expect(
+      form.getByRole("heading", { name: `Edit ${renamed}` }),
+    ).toBeVisible(nudged);
+
+    await expect(form.getByRole("textbox", { name: "Name" })).toHaveValue(
+      typed,
+    );
+    await expect(form.getByRole("textbox", { name: "Owner" })).toHaveValue(
+      "Ollie Overwrite",
+    );
+    await expect(form.getByRole("combobox", { name: "Plan" })).toHaveText(
+      "Enterprise",
+    );
+    await expect(form.getByRole("spinbutton", { name: "Seats" })).toHaveValue(
+      "99",
+    );
+    expect(await unreloaded(opened.frame)).toBe(true);
+
+    await save(form, typed);
+    const pane = form.getByRole("region", { name: "Selected account" });
+    await expect(pane.getByText("Ollie Overwrite")).toBeVisible();
+    await expect(pane.getByText("Enterprise")).toBeVisible();
+  });
+
+  test("keeps a Worker's unsaved input when another page changes that Worker, and still saves", async ({
+    page,
+    context,
+  }) => {
+    const word = unique("Nudgeworth");
+    const added = `${word} Tres`;
+    const renamed = `${word} Quattro`;
+    const typed = `${word} Cinco`;
+
+    const app = appIn(page);
+    await page.goto(`${urls.shell}/worker/workers/new`);
+    await fillWorker(app, added);
+    await save(app, added, "Selected worker");
+
+    const other = await context.newPage();
+    const opened = await openHearing(other, `${pathOf(page)}/edit`, workerApp);
+    const form = opened.app;
+    await form.getByRole("textbox", { name: "Name" }).fill(typed);
+    await form.getByRole("textbox", { name: "Role" }).fill("Night foreman");
+    await choose(form, "Status", "On leave");
+    await form.getByRole("textbox", { name: "Location" }).fill("Braga");
+
+    await rename(app, renamed, "Selected worker");
+    await expect(
+      form.getByRole("heading", { name: `Edit ${renamed}` }),
+    ).toBeVisible(nudged);
+
+    await expect(form.getByRole("textbox", { name: "Name" })).toHaveValue(
+      typed,
+    );
+    await expect(form.getByRole("textbox", { name: "Role" })).toHaveValue(
+      "Night foreman",
+    );
+    await expect(form.getByRole("combobox", { name: "Status" })).toHaveText(
+      "On leave",
+    );
+    await expect(form.getByRole("textbox", { name: "Location" })).toHaveValue(
+      "Braga",
+    );
+    expect(await unreloaded(opened.frame)).toBe(true);
+
+    await save(form, typed, "Selected worker");
+    const pane = form.getByRole("region", { name: "Selected worker" });
+    await expect(pane.getByText("Night foreman")).toBeVisible();
+    await expect(pane.getByText("Braga")).toBeVisible();
+  });
+});
