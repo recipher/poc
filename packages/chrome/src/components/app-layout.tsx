@@ -2,11 +2,11 @@ import { SidebarInset, SidebarProvider } from "@poc/ui/components/sidebar";
 
 import type { AppSlug } from "../apps";
 import type { Theme } from "../theme";
-import { AppHeader, type Impersonation, type User } from "./app-header";
+import { AppHeader, type ImpersonationState, type User } from "./app-header";
 import { type AppLinks, AppSidebar } from "./app-sidebar";
 
 export type { AppLink, AppLinks } from "./app-sidebar";
-export type { Impersonation, User };
+export type { ImpersonationState, User };
 
 /**
  * The navigation and header around a page, from plain props: the User and
@@ -28,7 +28,7 @@ export function AppLayout({
 }: {
   sidebarOpen: boolean;
   user: User;
-  impersonation?: Impersonation;
+  impersonation?: ImpersonationState;
   roles: readonly string[];
   theme?: Theme;
   current?: AppSlug;

@@ -1,4 +1,4 @@
-import { impersonatable, shellAuth } from "@poc/auth/react-router.server";
+import { impersonationOptions, shellAuth } from "@poc/auth/react-router.server";
 import { currentRuntime } from "@poc/frame/isolation.server";
 import { Resource } from "sst";
 
@@ -16,13 +16,5 @@ export const auth = shellAuth({
   client: "ShellAuth" in Resource ? Resource.ShellAuth : undefined,
   signOutRecord:
     "SignOutRecord" in Resource ? Resource.SignOutRecord : undefined,
-  impersonate: impersonatable(currentRuntime()),
-  impersonationRecord:
-    "ImpersonationRecord" in Resource
-      ? Resource.ImpersonationRecord
-      : undefined,
-  impersonationLookup:
-    "ImpersonationLookup" in Resource
-      ? Resource.ImpersonationLookup
-      : undefined,
+  ...impersonationOptions(currentRuntime(), Resource),
 });

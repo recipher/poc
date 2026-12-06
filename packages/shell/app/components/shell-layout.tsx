@@ -1,7 +1,7 @@
 import { apps, findApp } from "@poc/chrome/apps";
 import {
   type AppLinks,
-  type Impersonation,
+  type ImpersonationState,
   AppLayout,
   type User,
 } from "@poc/chrome/components/app-layout";
@@ -26,7 +26,7 @@ export function ShellLayout({
 }: {
   sidebarOpen: boolean;
   user: User & { roles: readonly string[] };
-  impersonation?: Impersonation;
+  impersonation?: ImpersonationState;
   theme?: Theme;
   shellUrl?: string;
   children: React.ReactNode;

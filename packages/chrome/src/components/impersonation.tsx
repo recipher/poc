@@ -1,3 +1,8 @@
+import {
+  type ImpersonationCandidate,
+  impersonationRoutes,
+  type ImpersonationState,
+} from "@poc/frame/impersonation";
 import { Button } from "@poc/ui/components/button";
 import {
   Dialog,
@@ -9,27 +14,7 @@ import {
 import { Spinner } from "@poc/ui/components/spinner";
 import { useEffect, useState } from "react";
 
-import type { User } from "./user-menu";
-
-/**
- * A page's Impersonation (ADR 0015), as `@poc/auth`'s middleware hands it
- * on: whether "Sign in as…" is offered, and the Impersonator while one is
- * running, when the page's User is the Impersonated User.
- */
-export type Impersonation = { offered: boolean; impersonator?: User };
-
-/** A listed User, as `@poc/auth`'s list route answers with them. */
-export type ImpersonationCandidate =
-  | { email: string; name: string; choosable: true }
-  | {
-      email: string;
-      choosable: false;
-      reason: "not in the dev tenant" | "blocked";
-    };
-
-/** `@poc/auth`'s routes: `GET` lists, `POST` starts. */
-const impersonationPath = "/auth/impersonation";
-const switchBackPath = "/auth/impersonation/end";
+export type { ImpersonationCandidate, ImpersonationState };
 
 export const startForm = "impersonate";
 export const switchBackForm = "switch-back";
@@ -43,7 +28,7 @@ export const switchBackForm = "switch-back";
 export function ImpersonationForms({
   impersonation,
 }: {
-  impersonation: Impersonation | undefined;
+  impersonation: ImpersonationState | undefined;
 }) {
   return (
     <>
@@ -51,7 +36,7 @@ export function ImpersonationForms({
         <form
           id={startForm}
           method="post"
-          action={impersonationPath}
+          action={impersonationRoutes.start}
           target="_top"
         />
       )}
@@ -59,7 +44,7 @@ export function ImpersonationForms({
         <form
           id={switchBackForm}
           method="post"
-          action={switchBackPath}
+          action={impersonationRoutes.switchBack}
           target="_top"
         >
           <input type="hidden" name="returnTo" />
@@ -121,7 +106,7 @@ function Candidates() {
 
   useEffect(() => {
     let current = true;
-    fetch(impersonationPath, { headers: { Accept: "application/json" } })
+    fetch(impersonationRoutes.list, { headers: { Accept: "application/json" } })
       .then(async (response) => {
         if (!response.ok) throw new Error(`${response.status}`);
         const { users } = (await response.json()) as {

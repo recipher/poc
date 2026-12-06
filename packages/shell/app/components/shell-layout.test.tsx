@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import type { Impersonation } from "@poc/chrome/components/app-layout";
+import type { ImpersonationState } from "@poc/chrome/components/app-layout";
 
 import { ShellLayout } from "./shell-layout";
 
@@ -16,7 +16,7 @@ function renderLayout({
   path?: string;
   shellUrl?: string;
   roles?: string[];
-  impersonation?: Impersonation;
+  impersonation?: ImpersonationState;
 } = {}) {
   const layout = (
     <ShellLayout

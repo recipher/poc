@@ -1,11 +1,11 @@
 import type { Theme } from "../theme";
-import { type Impersonation, ImpersonationForms } from "./impersonation";
+import { type ImpersonationState, ImpersonationForms } from "./impersonation";
 import { Logo } from "./logo";
 import { MenuButton } from "./menu-button";
 import { ThemeToggle } from "./theme-toggle";
 import { SignOutForm, type User, UserMenu } from "./user-menu";
 
-export type { Impersonation, User };
+export type { ImpersonationState, User };
 
 /**
  * The header bar. `theme` is the chosen theme the server read (`readTheme`),
@@ -19,7 +19,7 @@ export function AppHeader({
   theme,
 }: {
   user: User;
-  impersonation?: Impersonation;
+  impersonation?: ImpersonationState;
   theme?: Theme;
 }) {
   return (

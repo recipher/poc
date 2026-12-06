@@ -26,6 +26,7 @@ export {
   type AuthRole,
   type ImpersonationState,
   impersonatable,
+  impersonationOptions,
   type User,
 } from "./core/auth";
 

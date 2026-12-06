@@ -3,7 +3,7 @@
 import type { AppSlug } from "../apps";
 import type { Isolation } from "../isolation";
 import type { Theme } from "../theme-script";
-import { AppLayout, type Impersonation, type User } from "./app-layout";
+import { AppLayout, type ImpersonationState, type User } from "./app-layout";
 
 export { type Isolation, isolationData } from "../isolation";
 
@@ -28,7 +28,7 @@ export function IsolatedLayout({
   slug: AppSlug;
   sidebarOpen: boolean;
   user: User;
-  impersonation?: Impersonation;
+  impersonation?: ImpersonationState;
   roles: readonly string[];
   theme?: Theme;
   children: React.ReactNode;

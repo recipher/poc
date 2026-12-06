@@ -9,7 +9,10 @@ import { SidebarProvider } from "@poc/ui/components/sidebar";
 
 import type { Theme } from "../theme";
 import { AppHeader } from "./app-header";
-import type { Impersonation, ImpersonationCandidate } from "./impersonation";
+import type {
+  ImpersonationState,
+  ImpersonationCandidate,
+} from "./impersonation";
 
 const ada = { id: "auth0|ada", name: "Ada Lovelace", email: "ada@example.com" };
 
@@ -74,7 +77,7 @@ describe("the User menu", () => {
 
 const bob = { id: "auth0|bob", name: "Bob Dylan", email: "bob@example.com" };
 
-function renderImpersonationHeader(impersonation: Impersonation) {
+function renderImpersonationHeader(impersonation: ImpersonationState) {
   const router = createMemoryRouter([
     {
       path: "*",

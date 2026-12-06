@@ -25,7 +25,7 @@ import {
 import { useState } from "react";
 
 import {
-  type Impersonation,
+  type ImpersonationState,
   rememberPage,
   SignInAsDialog,
   switchBackForm,
@@ -44,7 +44,7 @@ const signOutForm = "sign-out";
 export function SignOutForm({
   impersonation,
 }: {
-  impersonation?: Impersonation;
+  impersonation?: ImpersonationState;
 }) {
   if (impersonation?.impersonator) return null;
   return (
@@ -78,7 +78,7 @@ export function UserMenu({
   impersonation,
 }: {
   user: User;
-  impersonation?: Impersonation;
+  impersonation?: ImpersonationState;
 }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [signInAsOpen, setSignInAsOpen] = useState(false);

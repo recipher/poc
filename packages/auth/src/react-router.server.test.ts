@@ -116,13 +116,13 @@ describe("the middleware", () => {
     const auth = createAuth({
       ...(await setUp()).options,
       customFetch: auth0.customFetch,
-      impersonate: [bob.email],
+      impersonatable: [bob.email],
       impersonations: {
         read: async (sid) => (sid === "sid-1" ? bob : undefined),
         start: async () => {},
         end: async () => {},
       },
-      users: { byEmail: async () => [] },
+      userLookup: { byEmail: async () => [] },
     });
     const login = await auth.route.loader({
       request: new Request(`${shellUrl}/auth/login?returnTo=%2F`),
