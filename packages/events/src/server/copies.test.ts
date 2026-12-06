@@ -22,29 +22,48 @@ const thing = (id: string, name: string, version: number) => ({
 
 describe("applying a record to a Copy", () => {
   it("adds a record the Copy hasn't seen", async () => {
-    await applyToCopy(db, "thingCopies", thing("T1", "Crane", 3));
+    expect(await applyToCopy(db, "thingCopies", thing("T1", "Crane", 3))).toBe(
+      true,
+    );
 
     expect(await copy("T1")).toEqual(thing("T1", "Crane", 3));
   });
 
   it("overwrites a record with a higher version", async () => {
     await applyToCopy(db, "thingCopies", thing("T2", "Crane", 1));
-    await applyToCopy(db, "thingCopies", {
+    const changed = await applyToCopy(db, "thingCopies", {
       ...thing("T2", "Tower crane", 2),
       archived: true,
     });
 
+    expect(changed).toBe(true);
     expect(await copy("T2")).toEqual({
       ...thing("T2", "Tower crane", 2),
       archived: true,
     });
   });
 
-  it("ignores a duplicate or an older version", async () => {
+  it("ignores a duplicate version, and says it changed nothing", async () => {
     await applyToCopy(db, "thingCopies", thing("T3", "Crane", 2));
-    await applyToCopy(db, "thingCopies", thing("T3", "Duplicate", 2));
-    await applyToCopy(db, "thingCopies", thing("T3", "Older", 1));
+    const changed = await applyToCopy(
+      db,
+      "thingCopies",
+      thing("T3", "Duplicate", 2),
+    );
 
+    expect(changed).toBe(false);
     expect(await copy("T3")).toEqual(thing("T3", "Crane", 2));
+  });
+
+  it("ignores an older version, and says it changed nothing", async () => {
+    await applyToCopy(db, "thingCopies", thing("T4", "Crane", 2));
+    const changed = await applyToCopy(
+      db,
+      "thingCopies",
+      thing("T4", "Older", 1),
+    );
+
+    expect(changed).toBe(false);
+    expect(await copy("T4")).toEqual(thing("T4", "Crane", 2));
   });
 });

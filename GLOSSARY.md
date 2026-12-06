@@ -95,3 +95,7 @@ _Avoid_: Replica, cache, mirror, projection
 **Event**:
 What an **App** announces when one of its **Workers** or **Accounts** is added, changed, **Archived** or restored, so that other **Apps** can keep their **Copies** up to date.
 _Avoid_: Message, notification
+
+**Nudge**:
+An **App** telling its open pages that a **Worker** or **Account** they may show has changed, so that they fetch it again. It carries no data. Unlike an **Event**, it goes from an **App** to its own pages, not between **Apps**, and one can be lost.
+_Avoid_: Notification, push, live update, message
