@@ -29,6 +29,7 @@ export {
   type ImpersonationCandidate,
   type ImpersonationState,
   impersonatable,
+  impersonationOptions,
   type User,
 } from "./core/auth";
 

@@ -139,6 +139,17 @@ describe("the root loader", () => {
     );
     expect(load("https://poc.example/worker").shellUrl).toBeUndefined();
   });
+
+  it("gives each App's URL when an App's Bridge frames it, for its Own URLs", () => {
+    expect(load("https://poc.example/worker?_shell=bridge").appUrls).toEqual({
+      home: "https://poc-home.example",
+      worker: "https://poc-worker.example",
+      account: "https://poc-account.example/",
+      access: "https://poc-access.example",
+      service: "https://poc-service.example",
+    });
+    expect(load("https://poc.example/worker").appUrls).toBeUndefined();
+  });
 });
 
 describe("the root route", () => {

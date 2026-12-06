@@ -14,7 +14,11 @@ import {
 import { sessionCookieSeconds } from "./lifetimes";
 import { createLoopGuard } from "./loop-guard";
 import { type AuthRole, capabilities } from "./role";
-import type { ImpersonationRecord, UserLookup } from "./impersonation";
+import {
+  type ImpersonationRecord,
+  isImpersonator,
+  type UserLookup,
+} from "./impersonation";
 import type { SignOutRecord } from "./sign-out-record";
 import { rolesClaim, rolesIn, type User } from "./user";
 
@@ -78,18 +82,19 @@ export type ClientOptions = {
   client: { clientId: string; clientSecret: string; cookieSecret: string };
   record: SignOutRecord;
   /** Impersonation, when it's on (ADR 0015). */
-  impersonation?: Impersonation;
+  impersonation?: ImpersonationSetup;
   customFetch?: typeof fetch;
 };
 
 /**
  * What Impersonation needs, when it's on: the emails that may be
- * impersonated, the record of running ones, and the dev tenant's Users.
+ * impersonated, the record of running ones, and the lookup of the dev
+ * tenant's Users.
  */
-export type Impersonation = {
-  emails: string[];
+export type ImpersonationSetup = {
+  impersonatable: string[];
   record: ImpersonationRecord;
-  users: UserLookup;
+  lookup: UserLookup;
 };
 
 /**
@@ -191,13 +196,32 @@ export function createClient(options: ClientOptions) {
     return name.startsWith(sessionCookie);
   }
 
+  const startsImpersonation =
+    can.impersonation === "starts" ? options.impersonation : undefined;
+
   return {
     /** What this package's sign-in does, given its role. */
     can,
     signOutUrl,
     record,
-    /** Impersonation, when it's on. */
-    impersonation: options.impersonation,
+    /**
+     * Impersonation, if it's on and this package starts them (`can`): what
+     * its routes work with.
+     */
+    startsImpersonation,
+
+    /**
+     * Whether a signed-in Session is offered "Sign in as…": this package
+     * starts Impersonations, none is running, and the Session's own User is
+     * an Administrator.
+     */
+    offersImpersonation(session: SignedIn) {
+      return (
+        startsImpersonation !== undefined &&
+        !session.impersonated &&
+        isImpersonator(session)
+      );
+    },
     loopGuard: createLoopGuard(
       loopGuardCookie,
       own.protocol === "https:",

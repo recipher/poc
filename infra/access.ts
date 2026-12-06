@@ -2,7 +2,6 @@ import {
   accessManagementLinks,
   authLinks,
   impersonationEnvironment,
-  impersonationLinks,
 } from "./auth";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
 
@@ -18,11 +17,7 @@ export const access = new sst.aws.Nextjs("Access", {
   path: "packages/access",
   // Sign-in, Impersonation, and the Management API, which only Access may
   // call.
-  link: [
-    ...authLinks("access"),
-    ...impersonationLinks(),
-    ...accessManagementLinks(),
-  ],
+  link: [...authLinks("access"), ...accessManagementLinks()],
   domain: domain("access"),
   // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's own,
   // for signing in. Unset on deployed stages without a domain, which have

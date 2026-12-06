@@ -121,7 +121,7 @@ describe("the sign-in step, impersonating", () => {
       roles: [],
     };
     const { proxy, signIn } = await setUp({
-      impersonate: impersonatable({
+      impersonatable: impersonatable({
         env: { POC_IMPERSONATE: bob.email },
         dev: true,
       }),
@@ -130,7 +130,7 @@ describe("the sign-in step, impersonating", () => {
         start: async () => {},
         end: async () => {},
       },
-      users: { byEmail: async () => [] },
+      userLookup: { byEmail: async () => [] },
     });
     const cookie = await signIn(alice, "sid-1");
 

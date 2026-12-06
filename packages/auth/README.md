@@ -7,7 +7,7 @@ The framework-neutral core is under `core/` ([ADR 0009](../../docs/adr/0009-the-
 ## Wiring a package
 
 - `app/lib/auth.server.ts` calls `appAuth(name, { isolated: isolated(), ...links })`, or `shellAuth({ appUrls, ...links })` in the Shell. It reads each link as `"X" in Resource`: without every link, every page says sign-in isn't configured. `@poc/auth` doesn't read the Isolation switch itself; the package passes it.
-- Every package, the Shell and each App, passes Impersonation's three options too (`impersonate`, `impersonationRecord`, `impersonationLookup`: see [Impersonation](#impersonation)). Access takes `impersonatable` from `next.server` and passes it `nextRuntime()` from `@poc/frame/next.server`.
+- Every package, the Shell and each App, spreads Impersonation's three options in too, as `...impersonationOptions(currentRuntime(), Resource)` (see [Impersonation](#impersonation)). Access takes `impersonationOptions` from `next.server` and passes it `nextRuntime()` from `@poc/frame/next.server`.
 - The middleware goes after `@poc/frame`'s `isolationMiddleware` and before `frameMiddleware` (see [its README](../frame/README.md)).
 - An App that reads data per User follows it with `withUser((user, context) => …)`, which hands the middleware's User on for every request but `/auth/*`, which has none.
 - The `auth/*` splat route is `export const loader = auth.route.loader;`, and the same for `action`. React Router can't strip a destructured export.
@@ -20,17 +20,18 @@ The framework-neutral core is under `core/` ([ADR 0009](../../docs/adr/0009-the-
 
 ## Impersonation
 
-An Administrator acting as another User in local development ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)). It's on for a package only when all three are passed in:
+An Administrator acting as another User in local development ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)). It's on for a package only when all three are passed in. `impersonationOptions(runtime, Resource)` reads them, each link as `"X" in Resource` (`currentRuntime` from `@poc/frame/isolation.server`):
 
-- `impersonate`: the emails that may be impersonated, from `impersonatable(currentRuntime())` (`currentRuntime` from `@poc/frame/isolation.server`): `POC_IMPERSONATE`, honoured only on a dev server;
+- `impersonatable`: the emails that may be impersonated, from `impersonatable(runtime)`: `POC_IMPERSONATE`, honoured only on a dev server;
 - `impersonationRecord`: `Resource.ImpersonationRecord`, the record of running Impersonations by `sid` (`core/impersonation`'s `ImpersonationRecord`, in DynamoDB);
 - `impersonationLookup`: `Resource.ImpersonationLookup`, the read-only Management API client that looks the listed Users up (`UserLookup`).
 
-Tests pass `impersonations` and `users` in their place, as they pass `record` for the sign-out record.
+Tests pass `impersonations` and `userLookup` in their place, as they pass `record` for the sign-out record.
 
 - **The middleware**, after the sign-out check, reads the Impersonation for the cookie's `sid`, and hands on the Impersonated User as the User (`getUser`, `withUser`, the Next adapter's `x-poc-user`). `getImpersonation` gives the header the rest: whether "Sign in as…" is `offered`, and the `impersonator` while one is running. In React Router it reads the context (`getImpersonation(context)`); in Next, the `x-poc-impersonation` request header the proxy step sets (`getImpersonation(await headers())`), which, like `x-poc-user`, `proxySteps` drops if the browser sent it. The Shell's root loader passes both to `ShellLayout`; an App's root passes the Impersonation to `@poc/chrome`'s `isolationData` in Isolation.
-- **An App under the Shell only honours** an Impersonation the Shell started: it hands on the Impersonated User, so its loaders, role checks and `data-testid="user"` see them and its writes record them as the Author, but it answers none of the routes below.
-- **The routes**, only where `capabilities` says the package `starts` them (the Shell, and an Isolated App, which has no Shell to start them for it): `GET /auth/impersonation` lists the Users as JSON for the "Sign in as…" dialog; `POST /auth/impersonation` with `email` starts one, landing on the package's `/`; `POST /auth/impersonation/end` with `returnTo` switches back. Listing and starting need the Session's own User (from its cookie, never an Impersonation) to be an Administrator; switching back needs only a running Impersonation. Whether a listed User can be chosen is `core/impersonation`'s `candidates` to say.
+- **An App under the Shell (in Shell mode) only honours** an Impersonation the Shell started: it hands on the Impersonated User, so its loaders, role checks and `data-testid="user"` see them and its writes record them as the Author, but it answers none of the routes below.
+- **The routes**, only where `capabilities` says the package `starts` them (the Shell, and an Isolated App, which has no Shell to start them for it): `GET /auth/impersonation` lists the Users as JSON for the "Sign in as…" dialog; `POST /auth/impersonation` with `email` starts one, landing on the package's `/`; `POST /auth/impersonation/end` with `returnTo` switches back. Listing and starting need the Session's own User (from its cookie, never an Impersonation) to be an Administrator; switching back needs only a running Impersonation. They're in `core/impersonation-routes`, which works through the client's `startsImpersonation` (Impersonation's setup, where the package starts them) and `offersImpersonation(session)`. Whether a listed User can be chosen is `core/impersonation`'s `candidates` to say.
+- **What the header shares with `@poc/chrome`** (the routes' paths, `ImpersonationCandidate` and `ImpersonationState`) lives in `@poc/frame/impersonation`, as `userHeader` does in `@poc/frame/next.server`, so neither package depends on the other.
 
 ## Things the code won't tell you
 

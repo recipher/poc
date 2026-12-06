@@ -1,8 +1,8 @@
+import type { ImpersonationState } from "@poc/frame/impersonation";
 import { signInUrl } from "@poc/frame/message";
 
 import { type Client, RecordError, type SignedIn } from "./client";
 import { newJar, withCookies } from "./cookies";
-import { offersImpersonation } from "./impersonating";
 import {
   notConfigured,
   recordUnavailable,
@@ -30,12 +30,6 @@ export type RequestInFramework = {
    */
   reloadDocument: (page: URL) => Response;
 };
-
-/**
- * A signed-in request's Impersonation (ADR 0015), for the header: whether
- * "Sign in as…" is offered, and the Impersonator, while one is running.
- */
-export type ImpersonationState = { offered: boolean; impersonator?: User };
 
 /**
  * What the sign-in requirement says about a request: it's signed in, as
@@ -117,7 +111,7 @@ export async function requireSignIn(
       kind: "signed-in",
       user: impersonated ?? user,
       impersonation: {
-        offered: offersImpersonation(client, session),
+        offered: client.offersImpersonation(session),
         ...(impersonated && { impersonator: user }),
       },
     };

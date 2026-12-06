@@ -11,6 +11,9 @@ import {
   PutItemCommand,
 } from "@aws-sdk/client-dynamodb";
 
+import type { ImpersonationCandidate } from "@poc/frame/impersonation";
+
+import type { SignedIn } from "./client";
 import { impersonationRecordTtlSeconds } from "./lifetimes";
 import type { User } from "./user";
 
@@ -39,16 +42,6 @@ export type UserLookup = {
   ): Promise<{ email: string; user: TenantUser | undefined }[]>;
 };
 
-/** A listed User, as the "Sign in as…" dialog shows them. */
-export type ImpersonationCandidate =
-  | { email: string; name: string; choosable: true }
-  | {
-      email: string;
-      choosable: false;
-      /** Why not: no User has the email, or they're blocked. */
-      reason: "not in the dev tenant" | "blocked";
-    };
-
 /**
  * The listed Users `impersonator` may be offered, each saying whether it can
  * be chosen and, if not, why: no User has that email, or they're blocked (so
@@ -69,8 +62,28 @@ export function candidates(
   });
 }
 
+/**
+ * The User `impersonator` may start impersonating, as the lookup `found`
+ * them, if {@link candidates} says they can be chosen.
+ */
+export function choosable(
+  found: { email: string; user: TenantUser | undefined },
+  impersonator: User,
+): TenantUser | undefined {
+  return candidates([found], impersonator).at(0)?.choosable
+    ? found.user
+    : undefined;
+}
+
 /** The role whose Users may start an Impersonation. */
 export const impersonatorRole = "administrator";
+
+/** Whether a Session's own User (from its cookie) may start an Impersonation. */
+export function isImpersonator(
+  session: SignedIn | undefined,
+): session is SignedIn {
+  return session?.user.roles.includes(impersonatorRole) === true;
+}
 
 /**
  * The email addresses that may be impersonated: `POC_IMPERSONATE`, comma

@@ -1,13 +1,14 @@
-import { appAuth, impersonatable } from "@poc/auth/react-router.server";
+import { appAuth, impersonationOptions } from "@poc/auth/react-router.server";
 import { currentRuntime, isolated } from "@poc/frame/isolation.server";
 import { Resource } from "sst";
 
 /**
  * This App's sign-in, as its own Auth0 client (ADR 0004). Deployed stages
  * without a domain have no links and no `APP_URL`, so every page says sign-in
- * isn't configured. It honours an Impersonation the Shell started (ADR
- * 0015) only on a dev server with `POC_IMPERSONATE` set and both its links,
- * which `qa` lacks.
+ * isn't configured. Impersonation (ADR 0015) is on only on a dev server with
+ * `POC_IMPERSONATE` set and both its links, which `qa` lacks: in Shell mode
+ * the App honours the one the Shell started, and in Isolation it starts and
+ * ends them itself.
  */
 export const auth = appAuth("account", {
   // In Isolation, it signs in and out as an Isolated App (ADR 0006).
@@ -16,13 +17,5 @@ export const auth = appAuth("account", {
   client: "AccountAuth" in Resource ? Resource.AccountAuth : undefined,
   signOutRecord:
     "SignOutRecord" in Resource ? Resource.SignOutRecord : undefined,
-  impersonate: impersonatable(currentRuntime()),
-  impersonationRecord:
-    "ImpersonationRecord" in Resource
-      ? Resource.ImpersonationRecord
-      : undefined,
-  impersonationLookup:
-    "ImpersonationLookup" in Resource
-      ? Resource.ImpersonationLookup
-      : undefined,
+  ...impersonationOptions(currentRuntime(), Resource),
 });

@@ -57,3 +57,19 @@ export function shellHref(
 ): string {
   return shellOrigin + shellPath(slug, location);
 }
+
+/**
+ * The Own URL, on the App at `appUrl`, for a Shell URL's Location in the App
+ * at `slug`: `/worker/jobs/42?x=1` is `<workerUrl>/jobs/42?x=1`. Undoes
+ * {@link shellPath}, and drops a Bridged Shell's marker, so it's what a
+ * Bridged Shell's Bridge shows in the top window's address bar.
+ */
+export function ownHref(
+  appUrl: string,
+  slug: string,
+  shellLocation: Pick<Location, "pathname" | "search" | "hash">,
+): string {
+  const path = shellLocation.pathname.slice(`/${slug}`.length) || "/";
+  const search = withoutShellParam(shellLocation.search);
+  return new URL(path + search + shellLocation.hash, appUrl).href;
+}

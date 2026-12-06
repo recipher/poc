@@ -5,7 +5,7 @@
  */
 import { readSidebarOpen } from "./sidebar-state";
 import { readTheme, type Theme } from "./theme-script";
-import type { Impersonation } from "./components/impersonation";
+import type { ImpersonationState } from "./components/impersonation";
 import type { User } from "./components/user-menu";
 
 /** What an Isolated App's root hands `ChromeInIsolation`. */
@@ -14,7 +14,7 @@ export type Isolation = {
   roles: readonly string[];
   sidebarOpen: boolean;
   theme?: Theme;
-  impersonation?: Impersonation;
+  impersonation?: ImpersonationState;
 };
 
 /**
@@ -27,7 +27,7 @@ export type Isolation = {
 export function isolationData(
   request: { headers: Pick<Headers, "get"> },
   user: User & { roles: readonly string[] },
-  impersonation?: Impersonation,
+  impersonation?: ImpersonationState,
 ): Isolation {
   const cookie = request.headers.get("Cookie");
   return {

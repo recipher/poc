@@ -1,6 +1,6 @@
 import type { Client, SignInState } from "./client";
 import { newJar, withCookies } from "./cookies";
-import { handleImpersonation } from "./impersonating";
+import { handleImpersonation } from "./impersonation-routes";
 import {
   continuePage,
   notConfigured,

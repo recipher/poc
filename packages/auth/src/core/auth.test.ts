@@ -7,6 +7,7 @@ import {
   createAuthClient,
   handleAuth,
   impersonatable,
+  impersonationOptions,
   requireSignIn,
   shellAuthOptions,
 } from "./auth";
@@ -1527,7 +1528,7 @@ describe("Impersonation", () => {
     const impersonations = inMemoryImpersonations();
     const users = inMemoryUsers([bobInTenant]);
     const set = await setUp({
-      impersonate: listed,
+      impersonatable: listed,
       impersonationRecord: { name: "impersonation-record" },
       impersonationLookup: {
         domain: "tenant.example",
@@ -1535,7 +1536,7 @@ describe("Impersonation", () => {
         clientSecret: "lookup-secret",
       },
       impersonations,
-      users,
+      userLookup: users,
       ...options,
     });
     const url = set.settings.url!;
@@ -1674,7 +1675,7 @@ describe("Impersonation", () => {
 
   it("refuses a second Impersonation while one is running", async () => {
     const { cookieFor, page, start, users } = await setUpImpersonation({
-      impersonate: [bob.email, "carol@example.com"],
+      impersonatable: [bob.email, "carol@example.com"],
     });
     users.users.push({
       ...bobInTenant,
@@ -1736,7 +1737,7 @@ describe("Impersonation", () => {
 
     async function setUpListing() {
       const set = await setUpImpersonation({
-        impersonate: [
+        impersonatable: [
           bob.email,
           "nobody@example.com",
           eve.email,
@@ -1877,15 +1878,15 @@ describe("Impersonation", () => {
 
   describe("is off", () => {
     const off: [string, Partial<AuthOptions>][] = [
-      ["without the listed emails", { impersonate: undefined }],
-      ["with none listed", { impersonate: [] }],
+      ["without the listed emails", { impersonatable: undefined }],
+      ["with none listed", { impersonatable: [] }],
       [
         "without the record's link",
         { impersonationRecord: undefined, impersonations: undefined },
       ],
       [
         "without the lookup's link",
-        { impersonationLookup: undefined, users: undefined },
+        { impersonationLookup: undefined, userLookup: undefined },
       ],
     ];
 
@@ -1990,5 +1991,37 @@ describe("the listed emails, from the environment", () => {
     ]);
     expect(impersonatable({ env, dev: false })).toBeUndefined();
     expect(impersonatable({ env: {}, dev: true })).toBeUndefined();
+  });
+});
+
+describe("Impersonation's options, from the runtime and the links", () => {
+  const lookup = {
+    domain: "tenant.example",
+    clientId: "lookup",
+    clientSecret: "lookup-secret",
+  };
+
+  it("are the listed emails and both links, when linked", () => {
+    expect(
+      impersonationOptions(
+        { env: { POC_IMPERSONATE: "bob@example.com" }, dev: true },
+        {
+          ImpersonationRecord: { name: "impersonation-record" },
+          ImpersonationLookup: lookup,
+        },
+      ),
+    ).toEqual({
+      impersonatable: ["bob@example.com"],
+      impersonationRecord: { name: "impersonation-record" },
+      impersonationLookup: lookup,
+    });
+  });
+
+  it("leave out what isn't linked or listed", () => {
+    expect(impersonationOptions({ env: {}, dev: false }, {})).toEqual({
+      impersonatable: undefined,
+      impersonationRecord: undefined,
+      impersonationLookup: undefined,
+    });
   });
 });
