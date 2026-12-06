@@ -103,7 +103,7 @@ Treat production's data with care: connect as `<app>_app` (from `<App>Database`)
 
 ## Events
 
-Worker and Account announce each change to their records as an Event, Worker and Home keep Copies from them, and Access makes Worker Owners' Users from them ([ADR 0014](adr/0014-apps-share-data-by-events-into-copies.md), [`@poc/events`](../packages/events/README.md)).
+Worker and Account announce each change to their records as an Event, Worker and Home keep Copies from them, and Access makes Worker and Account Owners' Users from them ([ADR 0014](adr/0014-apps-share-data-by-events-into-copies.md), [`@poc/events`](../packages/events/README.md)).
 
 - **Under `npm run dev`** Events go through your personal stage's real Bus. Account's and Worker's local servers publish to it, and its rules forward each Event back to `sst dev`, where Worker's and Home's subscribers run on your laptop against Docker Postgres, and Access's against the dev tenant. A Copy follows its owning App within a second or two.
 - **With `sst dev` off**, the Bus still takes Events (a reseed's, or an Isolated App's) but drops them as delivered, so local Copies drift from their owning Apps. Reseeding brings the seeded rows back: `db:seed`, which `npm run dev` runs on start, puts each owning App's changed rows back to the seed and announces them, and those Events go out with the next write's drain, or the sweep, while `sst dev` runs. A record added while `sst dev` was off stays missing from the Copies until it changes again.
@@ -131,7 +131,7 @@ Every personal stage signs in with the same Auth0 dev tenant.
 
 Adding a Worker, or changing their email, makes that email a User on the dev tenant, through Access's `AccessSubscriber` ([ADR 0017](adr/0017-access-makes-owners-users-from-events.md), [Access's README](../packages/access/README.md#owners-users)). It runs under `sst dev`, like the other subscribers, so only while `sst dev` does.
 
-- **A new Owner is created verified, with a shared default password**, so you can sign in as any Worker's email at once. An email that's already a User is left as it was, password and all.
+- **A new Owner is created verified, with a shared default password**, so you can sign in as any Worker's or Account Owner's email at once. An email that's already a User is left as it was, password and all.
 - **The password is the `OwnerDefaultPassword` secret**, set once for every personal stage, and never in the repo. It must meet the database connection's password policy, or creating each Owner fails and their Events land in `AccessFailedEvents`:
 
   ```sh
