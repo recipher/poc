@@ -8,6 +8,7 @@ import { accounts } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
 import Account, { loader as accountLoader } from "./account";
+import AccountDetails from "./account-details";
 import AccountEdit, {
   action as editAction,
   loader as editLoader,
@@ -59,6 +60,7 @@ function renderAt(url: string) {
             path: "/accounts/:id",
             Component: Account,
             loader: accountLoader,
+            children: [{ index: true, Component: AccountDetails }],
           },
           {
             path: "/accounts/:id/edit",

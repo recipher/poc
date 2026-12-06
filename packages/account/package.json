@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./seed": "./db/seed.ts"
+    "./seed": "./db/seeded-accounts.ts"
   },
   "scripts": {
     "dev": "react-router dev",
@@ -30,6 +30,7 @@
     "@poc/events": "*",
     "@poc/frame": "*",
     "@poc/ui": "*",
+    "@poc/worker": "*",
     "@react-router/node": "^8.5.3",
     "isbot": "^5.2.5",
     "kysely": "^0.29.9",
