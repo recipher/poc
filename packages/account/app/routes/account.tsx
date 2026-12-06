@@ -10,6 +10,10 @@ import { ArchiveAccount } from "../components/archive-account";
 import { accountDataContext, type Account } from "../data/accounts.server";
 import { toAccount } from "../lib/account-form.server";
 import { useListSearch } from "../lib/search";
+import {
+  toastUnexpectedFailure,
+  useSubmissionToast,
+} from "../lib/submission-toast";
 
 import type { Route } from "./+types/account";
 
@@ -48,6 +52,22 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   return toAccount(request, params.id);
 }
 
+/**
+ * Keeps the page as it was, with an error toast, if an Archive or restore
+ * fails. Each form submits the Account's `name` for the toast.
+ */
+export async function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  const form = await request.clone().formData();
+  const verb = form.get("intent") === "archive" ? "archive" : "restore";
+  return toastUnexpectedFailure(
+    serverAction,
+    `Couldn't ${verb} ${form.get("name")}`,
+  );
+}
+
 export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: loaderData?.account.name ?? "Accounts" }];
 }
@@ -65,6 +85,10 @@ export default function Account({ loaderData }: Route.ComponentProps) {
   // Changes to this Account show without a reload; other Accounts' don't
   // refetch it.
   useNudges({ kinds: ["account"], id: account.id });
+  useSubmissionToast(
+    (submitted) =>
+      `${submitted.get("intent") === "archive" ? "Archived" : "Restored"} ${account.name}`,
+  );
 
   return (
     <article className="flex flex-col gap-4">
@@ -88,6 +112,7 @@ export default function Account({ loaderData }: Route.ComponentProps) {
         {account.archived ? (
           // Restoring is quick to undo, so it doesn't ask.
           <Form method="post">
+            <input type="hidden" name="name" value={account.name} />
             <Button
               type="submit"
               name="intent"
