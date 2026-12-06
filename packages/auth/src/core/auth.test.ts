@@ -1927,6 +1927,23 @@ describe("Impersonation", () => {
     expect((await start(cookie)).status).toBe(404);
     expect((await switchBack(cookie)).status).toBe(404);
   });
+
+  it("fails closed in an App under the Shell that can't read the record", async () => {
+    const failing: ImpersonationRecord = {
+      read: () => Promise.reject(new Error("table unreachable")),
+      start: () => Promise.reject(new Error("table unreachable")),
+      end: () => Promise.reject(new Error("table unreachable")),
+    };
+    const { cookieFor, page } = await setUpImpersonation({
+      ...worker,
+      impersonations: failing,
+    });
+
+    const { passed, response } = await page(await cookieFor());
+
+    expect(passed).toBe(false);
+    expect(response.status).toBe(503);
+  });
 });
 
 describe("the listed emails, from the environment", () => {
