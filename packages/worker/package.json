@@ -30,6 +30,7 @@
     "@poc/db": "*",
     "@poc/events": "*",
     "@poc/frame": "*",
+    "@poc/nudge": "*",
     "@poc/ui": "*",
     "@react-router/node": "^8.5.3",
     "isbot": "^5.2.5",

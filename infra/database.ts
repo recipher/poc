@@ -178,6 +178,10 @@ const failedEventRetention = 14 * 24 * 60 * 60;
  * reserved concurrency. It takes `migration` as `<APP>_DATABASE_MIGRATION`,
  * so it updates only after the App's migrations have run.
  *
+ * Linked to `nudgeLinks` (a publisher's, from `infra/realtime.ts`) too, to
+ * nudge the App's pages once a Copy has changed (ADR 0016): IoT's endpoint is public, so on deployed
+ * stages the publish goes out through the network's NAT instance.
+ *
  * Events that fail for good go to `<App>FailedEvents`, a standard queue
  * kept for inspection: it's both the rule target's DLQ, after EventBridge's
  * default 24 h and 185 attempts, and the Lambda's on-failure destination,
@@ -192,9 +196,11 @@ export function declareSubscriber(
     network,
     migration,
     sources,
+    nudgeLinks,
   }: {
     database: sst.Linkable<object>;
     bus: sst.aws.Bus;
+    nudgeLinks: unknown[];
     network?: Network;
     migration?: $util.Input<string>;
     sources: string[];
@@ -215,7 +221,7 @@ export function declareSubscriber(
     {
       handler: `packages/${app}/db/subscriber.handler`,
       vpc: network,
-      link: [database],
+      link: [database, ...nudgeLinks],
       // A paused cluster takes about 15 s to resume.
       timeout: "30 seconds",
       environment: {

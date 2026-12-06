@@ -26,6 +26,7 @@
     "@poc/db": "*",
     "@poc/events": "*",
     "@poc/frame": "*",
+    "@poc/nudge": "*",
     "@poc/ui": "*",
     "@poc/worker": "*",
     "@react-router/node": "^8.5.3",

@@ -7,7 +7,7 @@ npx playwright install chromium firefox webkit   # first time
 npm run e2e
 ```
 
-It starts its own servers (`playwright.config.ts`, with ports and URLs in `stub/config.ts`), three of them in Isolation, and reuses only its own if they're already up, so it runs alongside `npm run dev`. It needs no AWS and no Auth0: a stub stands in for Auth0, DynamoDB's sign-out record and Auth0's Management API, at `https://localhost:5280` with a self-signed certificate the servers trust through `NODE_EXTRA_CA_CERTS`.
+It starts its own servers (`playwright.config.ts`, with ports and URLs in `stub/config.ts`), three of them in Isolation, and reuses only its own if they're already up, so it runs alongside `npm run dev`. It needs no AWS and no Auth0: a stub stands in for Auth0, DynamoDB's sign-out record, Auth0's Management API, EventBridge and Realtime, at `https://localhost:5280` with a self-signed certificate the servers trust through `NODE_EXTRA_CA_CERTS`.
 
 ## Databases
 
@@ -24,6 +24,17 @@ The stub fakes EventBridge too (`stub/events.ts`), so an Event goes end to end w
   - Each receiving App's real subscriber handler (`packages/<app>/db/subscriber.ts`) runs in a process of its own (`stub/subscriber.ts`), forked on its first Event and kept, as a Lambda container is. It gets an EventBridge-shaped event and the App's `<App>Database` link to its e2e database.
   - Nothing retries. A handler's error is logged in the stub's output and the Event dropped.
 - A test waits for an Event by reloading inside `toPass`, as `events.spec.ts` does: delivery takes a moment after the write's page has loaded.
+
+## Nudges
+
+The stub fakes `Realtime` too (`stub/nudges.ts`), so a Nudge reaches an open page with no AWS.
+
+- **The broker.** A local MQTT-over-WebSocket broker (aedes) runs at `wss://localhost:5280/mqtt`, on the stub's own server and certificate, where IoT has its own. It accepts any connection without checking the token, and refuses browsers' publishes, as IoT's authoriser does. aedes speaks MQTT 3.1.1 only, which is what the client uses.
+- **The links.** Worker, Account, Home and the Isolated Worker get faked `SST_RESOURCE_Realtime`, `SST_RESOURCE_Nudges` and `SST_RESOURCE_NudgesSecret` links (`nudgeLinks.server` in `stub/config.ts`), pointing at the stub, with the topic prefix `poc/e2e`. Their token routes mint real tokens, and the browser connects as it would to IoT. The forked subscribers get only the publisher's links, `Realtime` and `Nudges` (`nudgeLinks.publisher`), as in `infra/realtime.ts`, with `NODE_EXTRA_CA_CERTS` and dummy AWS credentials, so their IoT client can publish.
+- **Publishing.** The stub answers IoT's data-plane publish, `POST /topics/{topic}` (the topic percent-encoded), by publishing to the broker.
+- **The forwarder step.** After routing an Event to its subscribers, the stub publishes it as a Nudge on its owner's topic, as `NudgeForwarder` does, with `@poc/nudge`'s own mapping.
+- **Writing a test.** Nothing replays a Nudge sent before a page subscribed. So open the listening page first and wait for `data-nudges="connected"` on its App's `<html>`, then write in another page of the same context, and expect the change without a reload, as `nudges.spec.ts` does.
+- A stub left running from before the broker existed would be reused (`reuseExistingServer`): stop it first.
 
 ## Writing a test
 

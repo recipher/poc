@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { testDb } from "@poc/db/testing";
 import type {
+  Event,
   AccountDetailType,
   AccountEvent,
   AccountRecord,
@@ -8,12 +9,18 @@ import type {
   WorkerEvent,
   WorkerRecord,
 } from "@poc/events";
-import { describe, expect, it } from "vitest";
+import { memoryNudger } from "@poc/nudge/server";
+import type { Kysely } from "kysely";
+import { describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import { receive } from "./receive.server.ts";
+import { receive as receiveNudging } from "./receive.server.ts";
 
 const db = await testDb<DB>();
+
+/** `receive`, for the tests that don't look at its Nudges. */
+const receive = (db: Kysely<DB>, event: Event) =>
+  receiveNudging(db, event, memoryNudger());
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
 
@@ -267,5 +274,80 @@ describe("receiving one kind of Event", () => {
 
     expect(await workerCopy(id)).toBeDefined();
     expect(await accountCopy(id)).toBeUndefined();
+  });
+});
+
+describe("nudging Home's pages once its Copies have changed", () => {
+  it("sends one worker Nudge on Home's topic for each change to the Copy of Workers", async () => {
+    const id = "01KH00000000000000000000N1";
+    const nudged = memoryNudger();
+
+    await receiveNudging(db, workerEvent("Worker added", { id }), nudged);
+    await receiveNudging(
+      db,
+      workerEvent("Worker archived", { id, archived: true, version: 2 }),
+      nudged,
+    );
+
+    expect(nudged.nudged).toEqual([
+      { app: "home", nudge: { kind: "worker", id } },
+      { app: "home", nudge: { kind: "worker", id } },
+    ]);
+  });
+
+  it("sends one account Nudge on Home's topic for a change to the Copy of Accounts", async () => {
+    const id = "01KH00000000000000000000N2";
+    const nudged = memoryNudger();
+
+    await receiveNudging(db, accountEvent("Account added", { id }), nudged);
+
+    expect(nudged.nudged).toEqual([
+      { app: "home", nudge: { kind: "account", id } },
+    ]);
+  });
+
+  it("sends none for a duplicate or stale Event", async () => {
+    const id = "01KH00000000000000000000N3";
+    await receive(db, workerEvent("Worker changed", { id, version: 2 }));
+    await receive(db, accountEvent("Account changed", { id, version: 2 }));
+    const nudged = memoryNudger();
+
+    await receiveNudging(
+      db,
+      workerEvent("Worker changed", { id, version: 2 }),
+      nudged,
+    );
+    await receiveNudging(
+      db,
+      workerEvent("Worker added", { id, version: 1 }),
+      nudged,
+    );
+    await receiveNudging(
+      db,
+      accountEvent("Account changed", { id, version: 2 }),
+      nudged,
+    );
+    await receiveNudging(
+      db,
+      accountEvent("Account added", { id, version: 1 }),
+      nudged,
+    );
+
+    expect(nudged.nudged).toEqual([]);
+  });
+
+  it("still updates the Copy, and doesn't throw, when the Nudge fails", async () => {
+    const id = "01KH00000000000000000000N4";
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await receiveNudging(
+      db,
+      workerEvent("Worker added", { id, status: "On leave" }),
+      memoryNudger({ throws: new Error("IoT is down") }),
+    );
+
+    expect(await workerCopy(id)).toMatchObject({ status: "On leave" });
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
   });
 });

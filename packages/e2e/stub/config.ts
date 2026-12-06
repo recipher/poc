@@ -126,3 +126,40 @@ export const certificateDir = fileURLToPath(
 );
 export const certificateFile = `${certificateDir}cert.pem`;
 export const keyFile = `${certificateDir}key.pem`;
+
+/** The topic prefix the suite's Apps' Nudges go under, as `poc/<stage>`. */
+export const nudgesTopicPrefix = "poc/e2e";
+
+/**
+ * The `Realtime` and `Nudges` links, at the stub's broker, as in
+ * `infra/realtime.ts`: what publishers post to (the forked subscribers),
+ * and, with `NudgesSecret`, what the Apps' servers mint tokens with and hand
+ * browsers. The broker doesn't check tokens. With `AWS_REGION` and dummy
+ * credentials, as IoT's client needs, trusting the stub's certificate.
+ */
+const publisher = {
+  SST_RESOURCE_Realtime: JSON.stringify({
+    endpoint: stubHost,
+    authorizer: "poc-e2e-RealtimeAuthorizer",
+    type: "sst.aws.Realtime",
+  }),
+  SST_RESOURCE_Nudges: JSON.stringify({
+    topicPrefix: nudgesTopicPrefix,
+    type: "sst.sst.Linkable",
+  }),
+  AWS_REGION: "eu-west-2",
+  AWS_ACCESS_KEY_ID: "e2e",
+  AWS_SECRET_ACCESS_KEY: "e2e",
+  NODE_EXTRA_CA_CERTS: certificateFile,
+};
+
+export const nudgeLinks = {
+  publisher,
+  server: {
+    ...publisher,
+    SST_RESOURCE_NudgesSecret: JSON.stringify({
+      secret: "e2e-nudges-secret",
+      type: "sst.sst.Linkable",
+    }),
+  },
+};

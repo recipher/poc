@@ -4,6 +4,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
+import { useNudges } from "@poc/nudge/react-router";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
 import { PlanBadge } from "../components/badges";
@@ -57,6 +58,8 @@ export default function Accounts({ loaderData }: Route.ComponentProps) {
   const search = useListSearch();
   const selected = pathname !== "/";
   const onSearch = useSearch();
+  // Added, changed, Archived and restored Accounts show without a reload.
+  useNudges({ kinds: ["account"] });
 
   return (
     <main className="flex min-h-svh flex-col gap-6 p-6 md:flex-row">

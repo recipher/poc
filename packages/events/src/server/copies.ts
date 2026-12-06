@@ -5,14 +5,16 @@ import { sql, type Insertable, type Kysely } from "kysely";
  * hasn't seen (so `changed` before `added` works), and overwrites one only
  * when `row.version` is higher than the Copy's, so duplicate and
  * out-of-order Events change nothing. It never deletes. `row` holds the
- * columns the Copy keeps, `id` and `version` among them.
+ * columns the Copy keeps, `id` and `version` among them. It resolves to
+ * whether it changed the Copy: true when it inserted or overwrote the row,
+ * false when the Copy already had this `version` or a higher one.
  */
 export async function applyToCopy<DB, Table extends keyof DB & string>(
   db: Kysely<DB>,
   table: Table,
   row: Insertable<DB[Table]> & { id: string; version: number },
-): Promise<void> {
-  await upsertNewer(db, table, [row]);
+): Promise<boolean> {
+  return (await upsertNewer(db, table, [row])) === 1;
 }
 
 /**
@@ -39,21 +41,22 @@ export async function seedCopy<DB, Table extends keyof DB & string>(
 
 /**
  * Upserts `rows`, which share their columns, into `table`, overwriting a row
- * only when the incoming `version` is higher.
+ * only when the incoming `version` is higher. It resolves to how many rows
+ * it inserted or overwrote.
  */
 async function upsertNewer<DB>(
   db: Kysely<DB>,
   table: string,
   rows: readonly { id: string; version: number }[],
-): Promise<void> {
+): Promise<number> {
   const [first] = rows;
-  if (!first) return;
+  if (!first) return 0;
   // Kysely can't follow a table picked by a type parameter, so the query is
   // built untyped; the callers' types check the columns.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const copies = db as Kysely<any>;
   const columns = Object.keys(first).filter((column) => column !== "id");
-  await copies
+  const result = await copies
     .insertInto(table)
     .values([...rows])
     .onConflict((oc) =>
@@ -66,5 +69,6 @@ async function upsertNewer<DB>(
         )
         .where(sql<boolean>`${sql.ref(`${table}.version`)} < excluded.version`),
     )
-    .execute();
+    .executeTakeFirst();
+  return Number(result.numInsertedOrUpdatedRows ?? 0n);
 }

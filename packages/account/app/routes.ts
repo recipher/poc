@@ -17,6 +17,7 @@ export default [
     route("accounts/:id/edit", "routes/account-edit.tsx"),
   ]),
   route("accounts", "routes/accounts-redirect.tsx"),
+  route("nudges/token", "routes/nudge-token.ts"),
   route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;
