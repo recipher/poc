@@ -1,0 +1,201 @@
+import * as React from "react";
+
+import { isCountry } from "../lib/countries";
+import { formatDate, isDate } from "../lib/date";
+import { exactTime, relativeTime } from "../lib/relative-time";
+import { CountryWithFlag } from "./country-with-flag";
+import { Pager, type PagerLinkProps } from "./pager";
+
+/**
+ * One Change in a record's History, as an App's `listChanges` gives it
+ * (`@poc/events/server`'s `Change`). `kind` is a string, not the union, so
+ * a kind from a newer deploy still shows.
+ */
+export interface ChangeEntry {
+  id: string;
+  kind: string;
+  by: { name: string };
+  at: Date;
+  /** The changed fields before: `null` for `added` and `started`. */
+  before: Record<string, unknown> | null;
+  /** The changed fields after: every field for `added` and `started`. */
+  after: Record<string, unknown>;
+}
+
+/**
+ * How the tab shows one of a record's fields: its `label` (the field's key
+ * if none) and `format`, which renders one of its values (the raw value if
+ * none). A Change may come from another deploy, so `format` should fall
+ * back to `rawValue` for a value it can't make sense of.
+ */
+export interface ChangeField {
+  label?: string;
+  format?: (value: unknown) => React.ReactNode;
+}
+
+/** A flag, such as `archived`, as "Yes" or "No"; anything else raw. */
+export function yesNo(value: unknown): string {
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  return rawValue(value);
+}
+
+/** A country's code with its flag and name; anything else raw. */
+export function countryValue(value: unknown): React.ReactNode {
+  return typeof value === "string" && isCountry(value) ? (
+    <CountryWithFlag country={value} />
+  ) : (
+    rawValue(value)
+  );
+}
+
+/** A date, such as `2021-03-15`, as `formatDate` writes it; anything else raw. */
+export function dateValue(value: unknown): string {
+  return typeof value === "string" && isDate(value)
+    ? formatDate(value)
+    : rawValue(value);
+}
+
+/**
+ * Whether `value` is one of `values`, such as an App's statuses: for a
+ * `format` that shows only the values it knows, and the rest raw.
+ */
+export const isOneOf = <T extends string>(
+  values: readonly T[],
+  value: unknown,
+): value is T => (values as readonly unknown[]).includes(value);
+
+/** Each kind of Change's label. A kind not here shows as it is. */
+const kindLabels: Record<string, string> = {
+  added: "Added",
+  edited: "Edited",
+  archived: "Archived",
+  restored: "Restored",
+  started: "History starts here",
+};
+
+/** Kinds whose fields say nothing the kind doesn't: no field lines. */
+const withoutFields = new Set(["archived", "restored"]);
+
+/**
+ * A record's Changes tab: a page of its History, newest first, then the
+ * shared Pager, labelled "Changes pages". Each Change shows its kind's label,
+ * its Author's name, when it was relative to now (the exact time on hover),
+ * and, but for Archive and Restore, one line per field it holds, *Label:
+ * before → after*, or *Label: value* for `added` and `started`.
+ *
+ * `fields` says how the App shows its fields, in the order to list them. A
+ * field it doesn't name, from a newer deploy say, follows them, by its key
+ * and raw value. `href` and `renderLink` are the Pager's: the App's own
+ * page param (`changes-page`) and router link.
+ */
+export function ChangesTab({
+  changes,
+  page,
+  pages,
+  href,
+  renderLink,
+  fields = {},
+}: {
+  changes: ChangeEntry[];
+  page: number;
+  pages: number;
+  href: (page: number) => string;
+  renderLink: (props: PagerLinkProps) => React.ReactElement;
+  fields?: Record<string, ChangeField>;
+}) {
+  if (changes.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">No changes recorded yet</p>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <ul aria-label="Changes" className="flex flex-col divide-y">
+        {changes.map((change) => (
+          <li key={change.id} className="flex flex-col gap-2 py-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <header className="flex items-baseline gap-2">
+                <span className="font-medium">
+                  {kindLabels[change.kind] ?? change.kind}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  {change.by.name}
+                </span>
+              </header>
+              <time
+                dateTime={change.at.toISOString()}
+                title={exactTime(change.at)}
+                className="text-sm text-muted-foreground"
+                // Relative to now, which moves between server and browser.
+                suppressHydrationWarning
+              >
+                {relativeTime(change.at)}
+              </time>
+            </div>
+            {!withoutFields.has(change.kind) && (
+              <FieldLines change={change} fields={fields} />
+            )}
+          </li>
+        ))}
+      </ul>
+      <Pager
+        label="Changes pages"
+        page={page}
+        pages={pages}
+        href={href}
+        renderLink={renderLink}
+      />
+    </div>
+  );
+}
+
+/** A Change's fields, one line each: those `fields` names first. */
+function FieldLines({
+  change: { before, after },
+  fields,
+}: {
+  change: ChangeEntry;
+  fields: Record<string, ChangeField>;
+}) {
+  const held = Object.keys(after);
+  const keys = [
+    ...Object.keys(fields).filter((key) => held.includes(key)),
+    ...held.filter((key) => !(key in fields)),
+  ];
+  if (keys.length === 0) return null;
+
+  const value = (key: string, raw: unknown) =>
+    fields[key]?.format ? fields[key].format(raw) : rawValue(raw);
+
+  return (
+    <ul aria-label="Fields" className="flex flex-col gap-1 text-sm">
+      {keys.map((key) => (
+        <li key={key} className="flex flex-wrap items-baseline gap-1">
+          <span className="text-muted-foreground">
+            {fields[key]?.label ?? key}
+          </span>
+          :{" "}
+          {before && (
+            <>
+              <span>{value(key, before[key])}</span>
+              {" → "}
+            </>
+          )}
+          <span>{value(key, after[key])}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * A value as it's stored: text as it is, nothing as "—", else its JSON.
+ * What a field shows without a `format`, and what a `format` falls back to
+ * for a value it can't make sense of.
+ */
+export function rawValue(value: unknown): string {
+  if (value === null || value === undefined) return "—";
+  if (typeof value === "string") return value;
+  return JSON.stringify(value);
+}

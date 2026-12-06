@@ -112,7 +112,7 @@ describe("an Account's tabs", () => {
       within(tabs())
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Details", "Workers"]);
+    ).toEqual(["Details", "Workers", "Changes"]);
     expect(tab("Details")).toHaveAttribute("aria-current", "page");
     expect(tab("Workers")).not.toHaveAttribute("aria-current");
     expect(tab("Details")).toHaveAttribute(
@@ -122,6 +122,10 @@ describe("an Account's tabs", () => {
     expect(tab("Workers")).toHaveAttribute(
       "href",
       `/accounts/${acme.id}/workers?q=acme`,
+    );
+    expect(tab("Changes")).toHaveAttribute(
+      "href",
+      `/accounts/${acme.id}/changes?q=acme`,
     );
     expect(within(pane()).getByText("Customer since")).toBeInTheDocument();
     expect(
@@ -171,7 +175,7 @@ describe("an Account's tabs", () => {
     expect(tab("Details")).toHaveAttribute("aria-current", "page");
   });
 
-  it("shows both tabs for an Archived Account", async () => {
+  it("shows every tab for an Archived Account", async () => {
     const dunmore = seeded("Dunmore Estates");
     await data.archiveAccount(dunmore.id);
     renderAt(`/accounts/${dunmore.id}/workers`);
@@ -180,6 +184,7 @@ describe("an Account's tabs", () => {
     expect(within(pane()).getByText("Archived")).toBeInTheDocument();
     expect(tab("Details")).toBeInTheDocument();
     expect(tab("Workers")).toHaveAttribute("aria-current", "page");
+    expect(tab("Changes")).toBeInTheDocument();
   });
 
   it("leaves the tabs out while editing", async () => {
@@ -254,7 +259,7 @@ describe("an Account's Workers tab", () => {
   it("says when the Account has no Workers", async () => {
     const added = await data.addAccount({
       name: "Juniper Builds",
-      owner: "Ada Byrne",
+      ownerEmail: "ada.byrne@example.com",
       plan: "Team",
       status: "Active",
       country: "IE",

@@ -16,6 +16,7 @@ import {
   serverError,
   withServer,
 } from "../test/server-action";
+import WorkerDetails from "./worker-details";
 import WorkerEdit, {
   action as editAction,
   clientAction as editClientAction,
@@ -79,6 +80,7 @@ function renderAt(url: string, server?: () => never) {
                 Component: Worker,
                 // Slow, so a form sees its redirect load here.
                 loader: overTheNetwork(workerLoader),
+                children: [{ index: true, Component: WorkerDetails }],
               },
               {
                 path: "/workers/:id/edit",
@@ -225,7 +227,7 @@ describe("editing a Worker", () => {
     expect(field("Name")).toHaveValue("Luka Kovačević");
     expect(field("Role")).toHaveValue("Electrician");
     expect(field("Location")).toHaveValue("Split");
-    expect(field("Email")).toHaveValue("luka.kovacevic@example.com");
+    expect(field("Email")).toHaveValue("lukakovacevic@recipher.co.uk");
     expect(field("Start date")).toHaveValue("2022-07-04");
     for (const [label, value] of [
       ["Status", "Active"],
@@ -291,7 +293,7 @@ describe("editing a Worker", () => {
     await screen.findByRole("heading", { name: "Edit Lotte Peeters" });
 
     type("Location", "Ghent");
-    type("Email", "LUKA.Kovacevic@example.com");
+    type("Email", "LUKAKovacevic@recipher.co.uk");
     save();
 
     expect(
@@ -300,7 +302,7 @@ describe("editing a Worker", () => {
     expect(field("Email")).toHaveAccessibleDescription(
       "Another worker has this email",
     );
-    expect(field("Email")).toHaveValue("LUKA.Kovacevic@example.com");
+    expect(field("Email")).toHaveValue("LUKAKovacevic@recipher.co.uk");
     expect(field("Location")).toHaveValue("Ghent");
     await expectNoToast();
   });
@@ -422,7 +424,7 @@ describe("the new and edit actions", () => {
   });
 
   it("refuses an email another Worker has, in any case, keeping the input", async () => {
-    const fields = { ...valid, email: "SANNE.VISSER@example.com" };
+    const fields = { ...valid, email: "SANNEVISSER@recipher.co.uk" };
 
     expect(await add(fields)).toMatchObject({
       init: { status: 400 },

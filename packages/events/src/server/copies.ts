@@ -18,8 +18,8 @@ export async function applyToCopy<DB, Table extends keyof DB & string>(
 }
 
 /**
- * Seeds the Copy `table` with the records an owner seeds, built from the
- * owner's own seed list so the two agree. Each goes in un-Archived at
+ * Seeds the Copy `table` with the records an owning App seeds, built from the
+ * owning App's own seed list so the two agree. Each goes in un-Archived at
  * `version 1` and, as with `applyToCopy`, overwrites a row only when that
  * `version` is higher, so it adds the records the Copy lacks and never rolls
  * back one Events have moved on. `rows` hold the columns the Copy keeps,

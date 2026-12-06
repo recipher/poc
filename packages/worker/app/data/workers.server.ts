@@ -11,13 +11,17 @@ import {
 import {
   workerDetailTypes,
   workerSource,
-  type Change,
+  type EventKind,
   type WorkerEvent,
   type WorkerRecord,
 } from "@poc/events";
 import {
+  addChange,
+  readHistory,
   writeAndAnnounce,
   type Announced,
+  type ChangeKind,
+  type ChangesPage,
   type Publisher,
 } from "@poc/events/server";
 import {
@@ -61,6 +65,15 @@ export type WorkerAccount = Pick<
  * none or the Copy doesn't know its `accountId`.
  */
 export type WorkerWithAccount = Worker & { account: WorkerAccount | null };
+
+/**
+ * A page of a Worker's History, with the Accounts its Changes mention, by
+ * id, as Worker's Copy knows them now. An Account the Copy doesn't know
+ * isn't there.
+ */
+export interface WorkerChangesPage extends ChangesPage {
+  accounts: Record<string, WorkerAccount>;
+}
 
 /** An Account a Worker may be assigned to. */
 export type AssignableAccount = Pick<Selectable<AccountCopies>, "id" | "name">;
@@ -129,6 +142,16 @@ export interface WorkerData {
    * Restoring a Worker that isn't Archived writes nothing.
    */
   restoreWorker(id: string): Promise<Result<Worker, "notFound">>;
+  /**
+   * Page `page` (1 by default) of the History of the Worker with `id`,
+   * newest first, `size` (`pageSize` by default) to a page. A page past the
+   * end is the last. Archived Workers keep theirs. With it, each Account its
+   * Changes mention that the Copy knows, by its current name.
+   */
+  listChanges(
+    id: string,
+    options?: { page?: number; size?: number },
+  ): Promise<WorkerChangesPage>;
 }
 
 const columns = [
@@ -183,12 +206,34 @@ export function createWorkerData(
     version: sql<number>`version + 1`,
   });
 
-  /** The Event announcing `worker`, as a write of `kind` left it. */
-  const announcement = (kind: Change, worker: WrittenWorker): WorkerEvent => ({
+  /** The Event of `kind` announcing `worker`, as the write left it. */
+  const announcement = (
+    kind: EventKind,
+    worker: WrittenWorker,
+  ): WorkerEvent => ({
     source: workerSource,
     detailType: workerDetailTypes[kind],
     detail: { id: newId(), by: author, worker: toWorkerRecord(worker) },
   });
+
+  /**
+   * Adds the Change of `kind` to `worker`'s History, by the User, in the
+   * write's transaction `trx`: `before` is the Worker as it was, `null` for
+   * one just added.
+   */
+  const recordChange = (
+    trx: Transaction<DB>,
+    kind: ChangeKind,
+    before: Worker | null,
+    worker: WrittenWorker,
+  ) =>
+    addChange(trx, {
+      record: "worker",
+      kind,
+      by: author,
+      before,
+      after: worker,
+    });
 
   /** Runs `write` in one transaction, announcing what it changed. */
   const announcing = <R>(
@@ -267,6 +312,7 @@ export function createWorkerData(
               })
               .returning(writtenColumns)
               .executeTakeFirstOrThrow();
+            await recordChange(trx, "added", null, worker);
             return {
               result: { ok: true, value: toWorker(worker) },
               announce: announcement("added", worker),
@@ -309,6 +355,7 @@ export function createWorkerData(
               .where("id", "=", id)
               .returning(writtenColumns)
               .executeTakeFirstOrThrow();
+            await recordChange(trx, "edited", current, worker);
             return {
               result: { ok: true, value: toWorker(worker) },
               announce: announcement("changed", worker),
@@ -324,6 +371,37 @@ export function createWorkerData(
 
     async restoreWorker(id) {
       return setArchived(id, false);
+    },
+
+    async listChanges(id, { page, size } = {}) {
+      const shown = await readHistory(db, {
+        record: "worker",
+        id,
+        page,
+        size,
+      });
+      const ids = [
+        ...new Set(
+          shown.changes
+            .flatMap(({ before, after }) => [
+              before?.accountId,
+              after.accountId,
+            ])
+            .filter((accountId) => typeof accountId === "string"),
+        ),
+      ];
+      const known =
+        ids.length === 0
+          ? []
+          : await db
+              .selectFrom("accountCopies")
+              .select(["id", "name", "country", "archived"])
+              .where("id", "in", ids)
+              .execute();
+      return {
+        ...shown,
+        accounts: Object.fromEntries(known.map((a) => [a.id, a])),
+      };
     },
   };
 
@@ -351,9 +429,11 @@ export function createWorkerData(
           .where("id", "=", id)
           .returning(writtenColumns)
           .executeTakeFirstOrThrow();
+        const kind = archived ? "archived" : "restored";
+        await recordChange(trx, kind, current, worker);
         return {
           result: { ok: true, value: toWorker(worker) },
-          announce: announcement(archived ? "archived" : "restored", worker),
+          announce: announcement(kind, worker),
         };
       },
     );

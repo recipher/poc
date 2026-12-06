@@ -1,12 +1,50 @@
+import { accountSource, workerSource } from "@poc/events";
+
 import {
   accessManagementLinks,
+  accessSignInClientId,
   authLinks,
   impersonationEnvironment,
+  sharesDevTenant,
 } from "./auth";
+import { bus } from "./bus";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
+import { declareBusSubscriber } from "./subscriber";
 
 const shell = shellUrl();
 const url = packageUrl("access");
+
+const management = accessManagementLinks();
+
+/**
+ * `AccessSubscriber` (ADR 0017): makes each Worker's and Account's Owner a
+ * User, from their Events, with failures kept in `AccessFailedEvents`. Only on
+ * stages with Auth0. One at a time, since the Management API's rate limits
+ * are low and a reseed announces dozens of changes at once.
+ *
+ * `OWNER_TENANT` tells it which tenant it's on. On the dev tenant, new
+ * Owners get the `OwnerDefaultPassword` secret, set with `--fallback` for
+ * every personal stage, which must meet the database connection's password
+ * policy. On `qa` they get Auth0's Change Password email, requested as
+ * Access's sign-in client, whose id alone it gets, as `OWNER_EMAIL_CLIENT_ID`.
+ */
+if (management.length > 0) {
+  const devTenant = sharesDevTenant();
+  declareBusSubscriber("Access", {
+    bus,
+    sources: [workerSource, accountSource],
+    handler: "packages/access/subscriber.handler",
+    link: [
+      ...management,
+      ...(devTenant ? [new sst.Secret("OwnerDefaultPassword")] : []),
+    ],
+    environment: devTenant
+      ? { OWNER_TENANT: "dev" }
+      : { OWNER_TENANT: "qa", OWNER_EMAIL_CLIENT_ID: accessSignInClientId()! },
+    timeout: "30 seconds",
+    concurrency: { reserved: 1 },
+  });
+}
 
 /**
  * Access, the Next.js App (ADR 0008), built with OpenNext. SST names the
@@ -17,7 +55,7 @@ export const access = new sst.aws.Nextjs("Access", {
   path: "packages/access",
   // Sign-in, Impersonation, and the Management API, which only Access may
   // call.
-  link: [...authLinks("access"), ...accessManagementLinks()],
+  link: [...authLinks("access"), ...management],
   domain: domain("access"),
   // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's own,
   // for signing in. Unset on deployed stages without a domain, which have

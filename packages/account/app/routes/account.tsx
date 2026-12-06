@@ -30,6 +30,7 @@ export interface AccountOutletContext {
 const tabs = [
   { label: "Details", path: "" },
   { label: "Workers", path: "/workers" },
+  { label: "Changes", path: "/changes" },
 ];
 
 export async function loader({ params, context }: Route.LoaderArgs) {
@@ -98,9 +99,12 @@ export default function Account({ loaderData }: Route.ComponentProps) {
             <h2 className="text-xl font-semibold">{account.name}</h2>
             {account.archived && <ArchivedBadge />}
           </div>
-          <p className="text-sm text-muted-foreground">
-            Owned by {account.owner}
-          </p>
+          {/* An Account saved before Owner emails has none until it's edited. */}
+          {account.ownerEmail && (
+            <p className="text-sm text-muted-foreground">
+              Owned by {account.ownerEmail}
+            </p>
+          )}
         </div>
         {account.archived ? (
           // Restoring is quick to undo, so it doesn't ask.

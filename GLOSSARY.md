@@ -71,7 +71,7 @@ The **User** an **Impersonator** acts as. They are the **Author** of whatever is
 
 **Author**:
 The **User** recorded as having created or last changed a record, as they were at the time.
-_Avoid_: Owner, creator, editor
+_Avoid_: Owner (the **User** a record belongs to, not who changed it), creator, editor
 
 **System**:
 The **Author** of records that no **User** made.
@@ -84,9 +84,21 @@ _Avoid_: Employee, staff, technician
 A business the **Workers** work for, kept by the Account **App**. Not a **User**'s sign-in.
 _Avoid_: Customer, client, tenant
 
+**Owner**:
+The **User** a **Worker** or **Account** belongs to, known by their email. A **Worker**'s Owner is that **Worker** themself. Every **Worker** and **Account** has exactly one Owner, which can be changed but never removed, and a **User** can own many.
+_Avoid_: Contact, assignee, holder
+
 **Archived**:
 A **Worker** or **Account** taken out of everyday use without being deleted: left out of lists, still found by its address, and able to be restored. Separate from its status.
 _Avoid_: Deleted, removed, inactive
+
+**Change**:
+One write to a **Worker** or **Account** that altered it, as kept by the **App** that owns it: it was added, edited, **Archived** or restored, by an **Author**, at a moment, from what it was before to what it was after. Writes to a **Copy** are not **Changes**.
+_Avoid_: Audit entry, audit log, revision, version, Event
+
+**History**:
+Every **Change** to one **Worker** or **Account**, which can never be altered or removed. A record that existed before **History** was kept starts with a **Change** by **System** that holds its state at that moment.
+_Avoid_: Audit log, audit trail, changelog
 
 **Copy**:
 An **App**'s read-only record of another **App**'s **Worker** or **Account**, holding only what that **App** needs and kept up to date by the owning **App**'s **Events**.

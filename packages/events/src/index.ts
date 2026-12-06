@@ -20,9 +20,9 @@ export const author = z.object({
 
 /**
  * Columns with a fixed set of values (status, plan, country) are plain
- * strings here: the owner's check constraints decide them, and a value the
- * owner adds later mustn't make a receiver one deploy behind refuse the
- * Event.
+ * strings here: the owning App's check constraints decide them, and a
+ * value the owning App adds later mustn't make a receiver one deploy behind
+ * refuse the Event.
  */
 const audited = {
   archived: z.boolean(),
@@ -36,7 +36,17 @@ const audited = {
 export const accountRecord = z.object({
   id: ulid,
   name: z.string(),
-  owner: z.string(),
+  /**
+   * The Owner's name, from before Accounts had an Owner email. Account sends
+   * it blank, so receivers one deploy behind, which require it, still parse.
+   */
+  owner: z.string().optional(),
+  /**
+   * The Owner: the User the Account belongs to, by email. Missing from an
+   * Account one deploy behind, and null for an Account written before it had
+   * one.
+   */
+  ownerEmail: z.string().nullish(),
   country: z.string(),
   plan: z.string(),
   status: z.string(),
@@ -85,24 +95,24 @@ export const accountSource = "poc.account";
 /** Worker's Events' `source`. */
 export const workerSource = "poc.worker";
 
-/** What happened to a record. */
-export type Change = "added" | "changed" | "archived" | "restored";
+/** A kind of Event: what happened to a record. */
+export type EventKind = "added" | "changed" | "archived" | "restored";
 
-/** Account's Events' `detail-type`s, by what happened. */
+/** Account's Events' `detail-type`s, by kind of Event. */
 export const accountDetailTypes = {
   added: "Account added",
   changed: "Account changed",
   archived: "Account archived",
   restored: "Account restored",
-} as const satisfies Record<Change, string>;
+} as const satisfies Record<EventKind, string>;
 
-/** Worker's Events' `detail-type`s, by what happened. */
+/** Worker's Events' `detail-type`s, by kind of Event. */
 export const workerDetailTypes = {
   added: "Worker added",
   changed: "Worker changed",
   archived: "Worker archived",
   restored: "Worker restored",
-} as const satisfies Record<Change, string>;
+} as const satisfies Record<EventKind, string>;
 
 export type AccountDetailType =
   (typeof accountDetailTypes)[keyof typeof accountDetailTypes];
@@ -146,7 +156,7 @@ export const detailSchemas = {
 };
 
 function forEach<Source extends string, Schema>(
-  detailTypes: Record<Change, string>,
+  detailTypes: Record<EventKind, string>,
   source: Source,
   schema: Schema,
 ) {

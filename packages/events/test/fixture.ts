@@ -13,7 +13,7 @@ export interface FixtureDatabase {
   thingCopies: ThingCopiesTable;
 }
 
-/** A Copy of some owner's records, keeping each one's name. */
+/** A Copy of some owning App's records, keeping each one's name. */
 export interface ThingCopiesTable {
   id: string;
   name: string;

@@ -53,7 +53,7 @@ function requestContext() {
 // Archived Worker the pages leave out.
 const added = await data.addAccount({
   name: "Paged Builds",
-  owner: "Pat Pager",
+  ownerEmail: "pat.pager@example.com",
   plan: "Team",
   status: "Active",
   country: "GB",
@@ -314,6 +314,10 @@ describe("the account pages' other links", () => {
     expect(tabs().getByRole("link", { name: "Workers" })).toHaveAttribute(
       "href",
       `/accounts/${paged.id}/workers?page=2&size=5`,
+    );
+    expect(tabs().getByRole("link", { name: "Changes" })).toHaveAttribute(
+      "href",
+      `/accounts/${paged.id}/changes?page=2&size=5`,
     );
     expect(pane().getByRole("link", { name: "Edit" })).toHaveAttribute(
       "href",

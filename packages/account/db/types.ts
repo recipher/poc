@@ -35,13 +35,26 @@ export interface Accounts {
   customerSince: string;
   id: string;
   name: string;
-  owner: string;
+  owner: string | null;
+  ownerEmail: string | null;
   plan: Plan;
   seats: number;
   status: AccountStatus;
   updatedAt: Generated<Timestamp>;
   updatedBy: Author;
   version: Generated<number>;
+}
+
+export interface History {
+  after: Json;
+  at: Generated<Timestamp>;
+  author: Json;
+  before: Json | null;
+  id: string;
+  kind: string;
+  recordId: string;
+  recordKind: string;
+  version: number;
 }
 
 export interface Outbox {
@@ -65,6 +78,7 @@ export interface WorkerCopies {
 
 export interface DB {
   accounts: Accounts;
+  history: History;
   outbox: Outbox;
   workerCopies: WorkerCopies;
 }

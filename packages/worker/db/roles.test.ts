@@ -28,7 +28,7 @@ describe("worker_app", () => {
     const sanne = await app
       .selectFrom("workers")
       .select("name")
-      .where("email", "=", "sanne.visser@example.com")
+      .where("email", "=", "sannevisser@recipher.co.uk")
       .executeTakeFirst();
     expect(sanne).toEqual({ name: "Sanne Visser" });
   });
@@ -96,5 +96,38 @@ describe("worker_app", () => {
     await app.deleteFrom("outbox").where("id", "=", id).execute();
 
     expect(await app.selectFrom("outbox").select("id").execute()).toEqual([]);
+  });
+
+  it("can add to the History and read it, but never update or delete it, after the role step runs again", async () => {
+    await grantAppRole(owner, "worker", "worker_app");
+    const id = "01KH00000000000000000000HW";
+
+    await app
+      .insertInto("history")
+      .values({
+        id,
+        recordKind: "worker",
+        recordId: newWorker.id,
+        version: 9,
+        kind: "edited",
+        author: JSON.stringify(SYSTEM),
+        before: JSON.stringify({ name: "Mia Novak" }),
+        after: JSON.stringify({ name: "Mia Novak-Hart" }),
+      })
+      .execute();
+    expect(
+      await app
+        .selectFrom("history")
+        .select(["kind", "after"])
+        .where("id", "=", id)
+        .executeTakeFirst(),
+    ).toEqual({ kind: "edited", after: { name: "Mia Novak-Hart" } });
+
+    await expect(
+      app.updateTable("history").set({ kind: "added" }).execute(),
+    ).rejects.toThrow(/permission denied/);
+    await expect(app.deleteFrom("history").execute()).rejects.toThrow(
+      /permission denied/,
+    );
   });
 });

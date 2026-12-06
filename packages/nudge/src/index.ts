@@ -23,8 +23,8 @@ export const nudge = z.object({
 export type Nudge = z.infer<typeof nudge>;
 
 /**
- * The kind of record each owner's Events are about, by their `source`. The
- * owner is the App of the same name: Worker's Events are about Workers.
+ * The kind of record each owning App's Events are about, by their `source`. The
+ * owning App is the App of the same name: Worker's Events are about Workers.
  */
 export const kindBySource = {
   [accountSource]: "account",

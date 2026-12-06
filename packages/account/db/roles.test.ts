@@ -72,4 +72,37 @@ describe("account_app", () => {
 
     expect(await app.selectFrom("outbox").select("id").execute()).toEqual([]);
   });
+
+  it("can add to the History and read it, but never update or delete it, after the role step runs again", async () => {
+    await grantAppRole(owner, "account", "account_app");
+    const id = "01KH00000000000000000000HA";
+
+    await app
+      .insertInto("history")
+      .values({
+        id,
+        recordKind: "account",
+        recordId: newAccount.id,
+        version: 9,
+        kind: "edited",
+        author: JSON.stringify(SYSTEM),
+        before: JSON.stringify({ seats: 5 }),
+        after: JSON.stringify({ seats: 6 }),
+      })
+      .execute();
+    expect(
+      await app
+        .selectFrom("history")
+        .select(["kind", "after"])
+        .where("id", "=", id)
+        .executeTakeFirst(),
+    ).toEqual({ kind: "edited", after: { seats: 6 } });
+
+    await expect(
+      app.updateTable("history").set({ kind: "added" }).execute(),
+    ).rejects.toThrow(/permission denied/);
+    await expect(app.deleteFrom("history").execute()).rejects.toThrow(
+      /permission denied/,
+    );
+  });
 });

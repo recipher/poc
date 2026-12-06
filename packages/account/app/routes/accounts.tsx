@@ -83,7 +83,7 @@ export default function Accounts({ loaderData }: Route.ComponentProps) {
         </header>
         <SearchInput
           label="Search accounts"
-          placeholder="Name or owner"
+          placeholder="Name or owner email"
           value={query}
           onSearch={onSearch}
         />

@@ -7,7 +7,7 @@ Nudges: what an App tells its open pages when a Worker or Account changes, so a 
 - **`@poc/nudge`**, shapes only, safe anywhere:
   - `nudge`, the zod schema, and `Nudge`: `{ kind: "worker" | "account", id }`. `nudgeKinds` and `NudgeKind`.
   - `nudgingApps` (`worker`, `account`, `home`), `NudgingApp` and `isNudgingApp`.
-  - `kindBySource`: the kind of record each owner's Events are about, by their `source` (`@poc/events`' `accountSource` and `workerSource`). The owner is the App of the same name. The forwarder and Home's `receive` share it.
+  - `kindBySource`: the kind of record each owning App's Events are about, by their `source` (`@poc/events`' `accountSource` and `workerSource`). The owning App is the App of the same name. The forwarder and Home's `receive` share it.
   - `topicFor(prefix, app)`: an App's topic under the stage's prefix (`poc/<stage>`).
   - `NudgeGrant`: what the token route gives a page, `{ token, url, topic }`.
 - **`@poc/nudge/server`**:
@@ -16,7 +16,7 @@ Nudges: what an App tells its open pages when a Worker or Account changes, so a 
   - `nudgePublisherLinks()`: the `Realtime` and `Nudges` links a publisher reads, or `undefined` without both. `nudgeLinks()`: those and `NudgesSecret`, which an App's server reads to issue tokens, or `undefined` without all three. Reading a missing link from `Resource` throws, so each checks first.
   - `mintToken({ app, secret })` and `verifyToken(token, { secret })`: an HMAC-signed `{ app, exp }`, valid for `tokenLifetime` (15 minutes).
   - `authorise(token, { secret, prefix })` and `authorizerHandler(links)` (reading the `Nudges` and `NudgesSecret` links), the `Realtime` authoriser on SST's helper. It grants subscribe on the token's App topic alone and nothing to publish. It throws on an expired, forged or other-App token, so IoT refuses the connection, since returning no grants would still let it connect. It keeps the connection for an hour (`disconnectAfterInSeconds: 3600`), and sets `refreshAfterInSeconds` past that: a refresh re-runs the authoriser on the same, long-expired token.
-  - `forwardedNudge(envelope)` and `forwarderHandler(nudger)`, the forwarder on the Bus: each owner's Event (`poc.account`, `poc.worker`) as a Nudge on the owner's topic. A failed publish is logged and swallowed, so EventBridge doesn't retry it.
+  - `forwardedNudge(envelope)` and `forwarderHandler(nudger)`, the forwarder on the Bus: each owning App's Event (`poc.account`, `poc.worker`) as a Nudge on its topic. A failed publish is logged and swallowed, so EventBridge doesn't retry it.
 - **`@poc/nudge/client`**, the framework-neutral browser core (ADR 0009):
   - `createNudgeClient({ fetchGrant, connect, revalidate, onStatus?, visibility? })`. Listeners (`listen({ kinds, id?, renderedAt? })`) say which kinds of record they show and, on a detail page, which one record. The first listener connects, and a page has one connection however many listen. Once the last listener goes, the client closes the connection and stops reconnecting, and the next listener connects again. A navigation that swaps one page's listeners for the next's in one go keeps the connection. A Nudge some listener shows (its kind, and its id if the listener names one) asks for a revalidation. `onStatus` reports `connecting`, `connected`, `refused` or `closed`. Over the page's life:
     - **Bursts coalesce**: at most one `revalidate` runs and one waits, so a reseed's dozens of Nudges cost a page two.
@@ -47,7 +47,7 @@ Nudges: what an App tells its open pages when a Worker or Account changes, so a 
 
 ## Who nudges
 
-- **Owners' pages** (Worker's Workers, Account's Accounts): `NudgeForwarder`, a Lambda on the Bus filtered on `poc.worker` and `poc.account`, publishes each Event as a Nudge on the owner's topic. An Event goes out only after its write commits, so the page refetches committed data. Writes don't publish Nudges themselves, so their latency is unchanged.
+- **Owning Apps' pages** (Worker's Workers, Account's Accounts): `NudgeForwarder`, a Lambda on the Bus filtered on `poc.worker` and `poc.account`, publishes each Event as a Nudge on the owning App's topic. An Event goes out only after its write commits, so the page refetches committed data. Writes don't publish Nudges themselves, so their latency is unchanged.
 - **Receivers' pages** (Worker's Copy of Accounts, Home's Copies of Workers and Accounts): the App's `<App>Subscriber` nudges its own topic once `applyToCopy` has changed a row, so a page never refetches before its Copy has the change, and a duplicate or stale Event nudges nobody (see `@poc/events`' README). Home's dashboard hears `worker` and `account`; the Workers list hears `account` too, and a Worker's page its own Account's.
 - The authoriser and the forwarder are `dev: false`: they run in AWS even on a personal stage under `sst dev`, so changing them means redeploying it.
 

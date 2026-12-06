@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 describe("forwardedNudge", () => {
-  it("nudges the owner's pages about the record an Event announces", () => {
+  it("nudges the owning App's pages about the record an Event announces", () => {
     expect(forwardedNudge(accountChanged)).toEqual({
       app: "account",
       nudge: { kind: "account", id: accountId },
@@ -43,7 +43,7 @@ describe("forwardedNudge", () => {
 });
 
 describe("the forwarder's handler", () => {
-  it("publishes each owner's Event as a Nudge on the owner's topic", async () => {
+  it("publishes each owning App's Event as a Nudge on its topic", async () => {
     const nudger = memoryNudger();
 
     await forwarderHandler(nudger)(accountChanged);

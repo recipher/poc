@@ -1,8 +1,8 @@
 import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
+import { formatDate } from "@poc/ui/lib/date";
 import { useOutletContext } from "react-router";
 
 import { PlanBadge, StatusBadge } from "../components/badges";
-import { formatDate } from "../lib/format";
 import type { AccountOutletContext } from "./account";
 
 /** The Account's Details tab, at the Account's own address. */

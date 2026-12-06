@@ -41,7 +41,7 @@ describe("WorkerSubscriber", () => {
         account: {
           id: "01KH00000000000000000000B1",
           name: "Brightside Homes",
-          owner: "Tom Hughes",
+          ownerEmail: "tom@x.test",
           country: "US",
           plan: "Team",
           status: "Active",

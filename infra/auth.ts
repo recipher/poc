@@ -1,5 +1,6 @@
 // Sign-in with Auth0 (ADRs 0004 and 0005): each package's Auth0 client, the
-// tenant's settings, the roles and their claim, the `qa` custom domain, the
+// tenant's settings, the roles and their claim, the `qa` custom domain and
+// Change Password email, the
 // sign-out record, Impersonation's record and lookup client (ADR 0015, off
 // `qa`), and the links that hand them to the packages. Only stages
 // with a Shell URL (`qa` and `sst dev`) get any of it; deployed stages without
@@ -146,8 +147,9 @@ function declare() {
 
   const accessManagement = declareAccessManagement(tenantDomain, opts);
 
-  const impersonation =
-    $app.stage === "qa" ? [] : declareImpersonation(tenantDomain, opts);
+  const impersonation = sharesDevTenant()
+    ? declareImpersonation(tenantDomain, opts)
+    : [];
 
   return { auth0Link, clients, signOutRecord, accessManagement, impersonation };
 }
@@ -216,9 +218,10 @@ function declareImpersonation(
 /**
  * Access's own machine-to-machine client for Auth0's Management API (ADR
  * 0008), separate from its sign-in client, which stays an ordinary web client
- * with no grant. Granted only what Access does with Users: read, invite (create
- * and a password-change ticket) and block. Its link, `AccessManagement`, goes
- * to Access alone, with the tenant's canonical domain, since a Management API
+ * with no grant. Granted only what Access does with Users: read (and look up
+ * by email), invite (create and a password-change ticket), block, and create
+ * Owners' Users, marking a `qa` Owner until their email is sent (ADR 0017). Its link, `AccessManagement`, goes to Access and
+ * `AccessSubscriber` alone, with the tenant's canonical domain, since a Management API
  * token is for the domain it was got through. It isn't enabled on the
  * database connection: it has no Users of its own.
  *
@@ -366,6 +369,15 @@ function customDomain(host: string, opts: { provider: auth0.Provider }) {
   return $resolve([verification.id, domain.domain]).apply(([, name]) => name);
 }
 
+/**
+ * Whether a stage with Auth0 signs in with the shared dev tenant: every one
+ * but `qa`, which has its own. Impersonation (ADR 0015) and the dev tenant's
+ * Owners (ADR 0017) follow it.
+ */
+export function sharesDevTenant() {
+  return $app.stage !== "qa";
+}
+
 const declared = shellUrl() ? declare() : undefined;
 
 /**
@@ -386,10 +398,20 @@ export function authLinks(name: Package) {
 
 /**
  * Access's link to Auth0's Management API, `AccessManagement`, which no other
- * package gets. Nothing on deployed stages without a domain.
+ * package gets, except Access's own `AccessSubscriber`. Nothing on deployed
+ * stages without a domain.
  */
 export function accessManagementLinks() {
   return declared ? [declared.accessManagement] : [];
+}
+
+/**
+ * The id of Access's sign-in client, which is enabled on the database
+ * connection, for `AccessSubscriber` on `qa` to request Change Password
+ * emails as. Undefined on deployed stages without a domain.
+ */
+export function accessSignInClientId() {
+  return declared?.clients.access.client.clientId;
 }
 
 /**
