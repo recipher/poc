@@ -8,15 +8,16 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-import { AllUsersLink } from "../../../components/all-users-link";
 import { api } from "../../../lib/api";
 import { usersKey, usersPath } from "../../../lib/queries";
 import { useListSearch } from "../../../lib/search";
 import {
   type Invitation,
   type InviteRequest,
+  listHref,
   userHref,
 } from "../../../lib/users";
+import { AllUsersLink } from "../../../components/all-users-link";
 
 /**
  * Inviting someone, beside the list: `/users/new`, a form for an email and
@@ -59,7 +60,7 @@ export default function InviteUser() {
         <InviteForm
           pending={invite.isPending}
           error={invite.error?.message}
-          cancelHref={`/${search}`}
+          cancelHref={listHref(search)}
           onInvite={(request) => invite.mutate(request)}
         />
       )}
@@ -168,9 +169,9 @@ function Invited({
               : ""}
         </p>
       </div>
-      <div className="flex gap-2">
-        <Button onClick={onDone}>Done</Button>
-      </div>
+      <Button className="self-start" onClick={onDone}>
+        Done
+      </Button>
     </div>
   );
 }
