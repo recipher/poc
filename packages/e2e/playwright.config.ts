@@ -16,7 +16,7 @@ import {
   type Package,
   ports,
   readyUrls,
-  realtimeLinks,
+  nudgeLinks,
   stubHost,
   stubUrl,
   urls,
@@ -173,7 +173,7 @@ export default defineConfig({
         ...authLinks(app),
         // The database, and the stub's Realtime for their pages' Nudges.
         ...(app === "worker" || app === "account" || app === "home"
-          ? { ...databaseLink(app), ...realtimeLinks }
+          ? { ...databaseLink(app), ...nudgeLinks.server }
           : {}),
         ...(writers.includes(app) ? busLinks : {}),
       }),
@@ -198,7 +198,7 @@ export default defineConfig({
         ...authLinks("worker"),
         ...databaseLink("worker"),
         ...busLinks,
-        ...realtimeLinks,
+        ...nudgeLinks.server,
       },
       { port: isolatedWorkerPort, url: isolatedWorkerReadyUrl },
     ),

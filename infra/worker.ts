@@ -9,7 +9,7 @@ import {
   withRdsCertificates,
 } from "./database";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
-import { nudges, realtime } from "./realtime";
+import { nudgeLinks } from "./realtime";
 import { network } from "./vpc";
 
 const shell = shellUrl();
@@ -35,8 +35,7 @@ declareSubscriber("worker", {
   bus,
   network,
   migration,
-  realtime,
-  nudges,
+  nudgeLinks: nudgeLinks.publisher,
   sources: [accountSource],
 });
 
@@ -48,9 +47,9 @@ declareOutboxSweep("worker", { database, bus, network });
 
 export const worker = new sst.aws.React("Worker", {
   path: "packages/worker",
-  // The Bus, for its writes to publish their Events; Realtime and Nudges,
+  // The Bus, for its writes to publish their Events; the Nudge links,
   // for its pages to hear its Nudges.
-  link: [...authLinks("worker"), database, bus, realtime, nudges],
+  link: [...authLinks("worker"), database, bus, ...nudgeLinks.server],
   domain: domain("worker"),
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.

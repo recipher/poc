@@ -8,7 +8,7 @@ import {
   withRdsCertificates,
 } from "./database";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
-import { nudges, realtime } from "./realtime";
+import { nudgeLinks } from "./realtime";
 import { network } from "./vpc";
 
 const shell = shellUrl();
@@ -31,15 +31,14 @@ declareSubscriber("home", {
   bus,
   network,
   migration,
-  realtime,
-  nudges,
+  nudgeLinks: nudgeLinks.publisher,
   sources: [workerSource, accountSource],
 });
 
 export const home = new sst.aws.React("Home", {
   path: "packages/home",
-  // Realtime and Nudges, for its pages to hear its Nudges.
-  link: [...authLinks("home"), database, realtime, nudges],
+  // The Nudge links, for its pages to hear its Nudges.
+  link: [...authLinks("home"), database, ...nudgeLinks.server],
   domain: domain("home"),
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.

@@ -3,6 +3,7 @@
 // its data again. Shapes only, safe to import anywhere; publishing is in
 // `@poc/nudge/server`, listening in `@poc/nudge/client`.
 
+import { accountSource, type Event, workerSource } from "@poc/events";
 import { z } from "zod";
 
 /** The kinds of record a Nudge can be about. */
@@ -20,6 +21,15 @@ export const nudge = z.object({
 });
 
 export type Nudge = z.infer<typeof nudge>;
+
+/**
+ * The kind of record each owner's Events are about, by their `source`. The
+ * owner is the App of the same name: Worker's Events are about Workers.
+ */
+export const kindBySource = {
+  [accountSource]: "account",
+  [workerSource]: "worker",
+} as const satisfies Record<Event["source"], NudgeKind & NudgingApp>;
 
 /** The Apps that nudge their pages, each on its own topic. */
 export const nudgingApps = ["worker", "account", "home"] as const;

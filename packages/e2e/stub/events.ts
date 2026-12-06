@@ -7,7 +7,7 @@
 import { type ChildProcess, fork } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
-import { realtimeLinks } from "./config.ts";
+import { nudgeLinks } from "./config.ts";
 import { databaseLink } from "./databases.ts";
 import { forward } from "./nudges.ts";
 
@@ -58,7 +58,7 @@ function subscriber(app: Receiver) {
   if (!child) {
     child = fork(new URL("./subscriber.ts", import.meta.url), [app], {
       // Its link to the stub's Realtime, for its Nudges.
-      env: { ...process.env, ...databaseLink(app), ...realtimeLinks },
+      env: { ...process.env, ...databaseLink(app), ...nudgeLinks.publisher },
     });
     child.on("exit", () => processes.delete(app));
     processes.set(app, child);

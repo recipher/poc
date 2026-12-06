@@ -1,3 +1,7 @@
+import { accountRecord, workerRecord } from "@poc/events";
+import { z } from "zod";
+
+import { kindBySource, type NudgeKind } from "../index.ts";
 import { bestEffort, type Nudged, type Nudger } from "./nudger.ts";
 
 /** What EventBridge hands the forwarder: the parts it reads. */
@@ -7,11 +11,19 @@ export interface ForwardedEnvelope {
   detail: unknown;
 }
 
-/** Each owner's Events' `source`, the App that owns it, and its record. */
-const owners = {
-  "poc.account": { app: "account", kind: "account" },
-  "poc.worker": { app: "worker", kind: "worker" },
-} as const;
+/**
+ * The id of the record an Event of each kind announces, from its `detail`
+ * as `@poc/events` shapes it. Only the id is checked: the rest is the
+ * receivers' to validate.
+ */
+const recordIds = {
+  account: z
+    .object({ account: accountRecord.pick({ id: true }) })
+    .transform(({ account }) => account.id),
+  worker: z
+    .object({ worker: workerRecord.pick({ id: true }) })
+    .transform(({ worker }) => worker.id),
+} satisfies Record<NudgeKind, z.ZodType<string, unknown>>;
 
 /**
  * The Nudge for the owner's pages about the record an Event announces, or
@@ -21,12 +33,11 @@ export function forwardedNudge({
   source,
   detail,
 }: ForwardedEnvelope): Nudged | undefined {
-  if (!Object.hasOwn(owners, source)) return undefined;
-  const { app, kind } = owners[source as keyof typeof owners];
-  const id = (detail as Record<string, { id?: unknown } | undefined>)?.[kind]
-    ?.id;
-  if (typeof id !== "string") return undefined;
-  return { app, nudge: { kind, id } };
+  if (!Object.hasOwn(kindBySource, source)) return undefined;
+  const kind = kindBySource[source as keyof typeof kindBySource];
+  const id = recordIds[kind].safeParse(detail);
+  if (!id.success) return undefined;
+  return { app: kind, nudge: { kind, id: id.data } };
 }
 
 /**

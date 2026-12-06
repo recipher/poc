@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createNudgeClient,
+  fetchGrant,
   type ConnectionHandlers,
   type NudgeStatus,
   maxReconnectDelay,
@@ -43,7 +44,6 @@ function setUp({
   refused = false,
   grants = [] as (NudgeGrant | undefined)[],
   hidden = false,
-  renderedAgo = 0,
 } = {}) {
   const connections: { handlers: ConnectionHandlers; close: () => void }[] = [];
   const connect = vi.fn((_: NudgeGrant, handlers: ConnectionHandlers) => {
@@ -66,7 +66,6 @@ function setUp({
     revalidate,
     onStatus: (status) => statuses.push(status),
     visibility,
-    renderedAt: Date.now() - renderedAgo,
   });
   const latest = () => connections.at(-1)!.handlers;
   let opened = 0;
@@ -225,28 +224,67 @@ describe("the Nudge client", () => {
   });
 
   it("doesn't revalidate on first connecting within 2 s of rendering", async () => {
-    const { client, revalidate, hear } = setUp({ renderedAgo: 1_900 });
+    const { client, revalidate, hear } = setUp();
 
-    client.listen({ kinds: ["account"] });
+    client.listen({ kinds: ["account"], renderedAt: Date.now() - 1_900 });
     await hear();
 
     expect(revalidate).not.toHaveBeenCalled();
   });
 
   it("revalidates on first connecting more than 2 s after rendering", async () => {
-    const { client, revalidate, hear } = setUp({ renderedAgo: 2_100 });
+    const { client, revalidate, hear } = setUp();
 
-    client.listen({ kinds: ["account"] });
+    client.listen({ kinds: ["account"], renderedAt: Date.now() - 2_100 });
     await hear();
 
     expect(revalidate).toHaveBeenCalledTimes(1);
   });
 
   it("times the first connect from when it connects, not when it listens", async () => {
-    const { client, revalidate, hear } = setUp({ renderedAgo: 1_000 });
+    const { client, revalidate, hear } = setUp();
 
-    client.listen({ kinds: ["account"] });
+    client.listen({ kinds: ["account"], renderedAt: Date.now() - 1_000 });
     await vi.advanceTimersByTimeAsync(1_500);
+    await hear();
+
+    expect(revalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it("times the first connect from the earliest render among its listeners", async () => {
+    const { client, revalidate, hear } = setUp();
+
+    client.listen({ kinds: ["account"], renderedAt: Date.now() - 2_100 });
+    client.listen({ kinds: ["worker"] });
+    await hear();
+
+    expect(revalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes a listener's page to have rendered when it starts listening", async () => {
+    const { client, revalidate, hear } = setUp();
+
+    // A client-side navigation, long after the document loaded, to a page
+    // that listens.
+    await vi.advanceTimersByTimeAsync(30_000);
+    client.listen({ kinds: ["account"] });
+    await hear();
+
+    expect(revalidate).not.toHaveBeenCalled();
+  });
+
+  it("times a first connect after nothing listened from the new page", async () => {
+    const { client, revalidate, hear, settle } = setUp();
+
+    const stop = client.listen({
+      kinds: ["account"],
+      renderedAt: Date.now() - 2_100,
+    });
+    await hear();
+    await settle();
+    stop();
+    await vi.advanceTimersByTimeAsync(30_000);
+    client.listen({ kinds: ["account"] });
     await hear();
 
     expect(revalidate).toHaveBeenCalledTimes(1);
@@ -338,6 +376,68 @@ describe("the Nudge client", () => {
     expect(connect).toHaveBeenCalledTimes(4);
   });
 
+  it("closes the connection when the last listener goes", async () => {
+    const { client, connect, hear } = setUp();
+
+    const stopAccounts = client.listen({ kinds: ["account"] });
+    const stopWorkers = client.listen({ kinds: ["worker"] });
+    await hear();
+    stopAccounts();
+    await vi.advanceTimersByTimeAsync(0);
+    const [connection] = connect.mock.results.map((result) => result.value);
+    expect(connection.close).not.toHaveBeenCalled();
+
+    stopWorkers();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(connection.close).toHaveBeenCalled();
+  });
+
+  it("stops reconnecting once nothing listens", async () => {
+    const { client, connect, fetchGrant, hear, drop } = setUp();
+
+    const stop = client.listen({ kinds: ["account"] });
+    await hear();
+    drop();
+    stop();
+    await vi.advanceTimersByTimeAsync(10 * maxReconnectDelay);
+
+    expect(fetchGrant).toHaveBeenCalledTimes(1);
+    expect(connect).toHaveBeenCalledTimes(1);
+  });
+
+  it("connects again when something listens again", async () => {
+    const { client, connect, revalidate, hear, nudge } = setUp();
+
+    const stop = client.listen({ kinds: ["account"] });
+    await hear();
+    stop();
+    await vi.advanceTimersByTimeAsync(0);
+    client.listen({ kinds: ["account"] });
+    await hear();
+    nudge(account);
+
+    expect(connect).toHaveBeenCalledTimes(2);
+    expect(revalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps its connection when one page's listeners hand over to the next's", async () => {
+    const { client, connect, revalidate, hear, nudge } = setUp();
+
+    const stop = client.listen({ kinds: ["account"] });
+    await hear();
+    // A navigation unmounts the old page's listener and mounts the new
+    // page's in one go.
+    stop();
+    client.listen({ kinds: ["worker"] });
+    await vi.advanceTimersByTimeAsync(0);
+    nudge(worker);
+
+    const [connection] = connect.mock.results.map((result) => result.value);
+    expect(connection.close).not.toHaveBeenCalled();
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(revalidate).toHaveBeenCalledTimes(1);
+  });
+
   it("doesn't reconnect once closed", async () => {
     const { client, connect, fetchGrant, hear, drop } = setUp();
 
@@ -350,4 +450,53 @@ describe("the Nudge client", () => {
     expect(fetchGrant).toHaveBeenCalledTimes(1);
     expect(connect).toHaveBeenCalledTimes(1);
   });
+});
+
+describe("fetchGrant", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function answering(response: Response) {
+    const fetch = vi.fn(async () => response);
+    vi.stubGlobal("fetch", fetch);
+    return fetch;
+  }
+
+  it("fetches the App's token route, without following redirects", async () => {
+    const fetch = answering(Response.json(grant));
+
+    await expect(fetchGrant()).resolves.toEqual(grant);
+    expect(fetch).toHaveBeenCalledWith(
+      "/nudges/token",
+      expect.objectContaining({ redirect: "manual" }),
+    );
+  });
+
+  it.each([
+    ["a redirect, as the auth middleware answers signed out", 302],
+    ["unauthorised", 401],
+    ["forbidden", 403],
+    ["not found, as with no Realtime to connect to", 404],
+  ])("takes %s for a refusal", async (_, status) => {
+    answering(new Response(null, { status }));
+
+    await expect(fetchGrant()).resolves.toBeUndefined();
+  });
+
+  it("takes the browser's opaque redirect for a refusal", async () => {
+    // What a browser gives `redirect: "manual"`; Node gives the 302 itself.
+    answering({ type: "opaqueredirect", ok: false, status: 0 } as Response);
+
+    await expect(fetchGrant()).resolves.toBeUndefined();
+  });
+
+  it.each([500, 502, 503, 429])(
+    "throws on a %i, so the client tries again",
+    async (status) => {
+      answering(new Response(null, { status }));
+
+      await expect(fetchGrant()).rejects.toThrow();
+    },
+  );
 });

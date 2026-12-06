@@ -1,21 +1,24 @@
 import { testDb } from "@poc/db/testing";
 import type {
+  Event,
   AccountEvent,
   AccountRecord,
   WorkerEvent,
   WorkerRecord,
 } from "@poc/events";
 import { memoryNudger } from "@poc/nudge/server";
+import type { Kysely } from "kysely";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createDashboardData } from "./dashboard.server.ts";
-import { receive } from "./receive.server.ts";
+import { receive as receiveNudging } from "./receive.server.ts";
 
 const db = await testDb<DB>();
 
-/** Where Nudges go: these tests look only at the figures. */
-const nudger = memoryNudger();
+/** `receive`, for these tests, which look only at the figures. */
+const receive = (db: Kysely<DB>, event: Event) =>
+  receiveNudging(db, event, memoryNudger());
 
 const author = {
   id: "auth0|alice",
@@ -118,7 +121,7 @@ describe("Home's dashboard", () => {
 
 describe("Active workers, after Worker's Events", () => {
   it("counts an added Active Worker", async () => {
-    await receive(db, workerEvent({ status: "Active", version: 1 }), nudger);
+    await receive(db, workerEvent({ status: "Active", version: 1 }));
 
     expect(await figure("Active workers")).toMatchObject({
       value: "37",
@@ -127,7 +130,7 @@ describe("Active workers, after Worker's Events", () => {
   });
 
   it("counts a Worker no longer Active out of the figure, but not out of N", async () => {
-    await receive(db, workerEvent({ status: "On leave", version: 2 }), nudger);
+    await receive(db, workerEvent({ status: "On leave", version: 2 }));
 
     expect(await figure("Active workers")).toMatchObject({
       value: "36",
@@ -144,7 +147,6 @@ describe("Active workers, after Worker's Events", () => {
         archived: true,
         version: 2,
       }),
-      nudger,
     );
 
     expect(await figure("Active workers")).toMatchObject({
@@ -156,7 +158,7 @@ describe("Active workers, after Worker's Events", () => {
 
 describe("Open accounts, after Account's Events", () => {
   it("counts an added Trial Account", async () => {
-    await receive(db, accountEvent({ status: "Trial", version: 1 }), nudger);
+    await receive(db, accountEvent({ status: "Trial", version: 1 }));
 
     expect(await figure("Open accounts")).toMatchObject({
       value: "8",
@@ -165,7 +167,7 @@ describe("Open accounts, after Account's Events", () => {
   });
 
   it("counts a Churned Account out of the figure, but not out of N", async () => {
-    await receive(db, accountEvent({ status: "Churned", version: 2 }), nudger);
+    await receive(db, accountEvent({ status: "Churned", version: 2 }));
 
     expect(await figure("Open accounts")).toMatchObject({
       value: "7",
@@ -182,7 +184,6 @@ describe("Open accounts, after Account's Events", () => {
         archived: true,
         version: 2,
       }),
-      nudger,
     );
     await receive(
       db,
@@ -192,7 +193,6 @@ describe("Open accounts, after Account's Events", () => {
         archived: true,
         version: 2,
       }),
-      nudger,
     );
 
     expect(await figure("Open accounts")).toMatchObject({

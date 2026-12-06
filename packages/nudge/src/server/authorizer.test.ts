@@ -90,7 +90,10 @@ describe("the authoriser's Lambda handler", () => {
     };
   }
 
-  const handler = authorizerHandler(() => ({ secret, topicPrefix: prefix }));
+  const handler = authorizerHandler(() => ({
+    nudges: { topicPrefix: prefix },
+    nudgesSecret: { secret },
+  }));
 
   it("allows subscribing to and receiving the App's topic, and nothing to publish", async () => {
     const token = mintToken({ app: "account", secret });

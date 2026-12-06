@@ -38,6 +38,12 @@ export interface Listener {
   kinds: readonly NudgeKind[];
   /** The one record a detail page shows: Nudges for others pass it by. */
   id?: string;
+  /**
+   * When the listener's page rendered its data, in ms: by default, when it
+   * starts listening, as after a client-side navigation. A page hydrating
+   * server-rendered data gives the navigation's start.
+   */
+  renderedAt?: number;
 }
 
 /** Whether `nudge` is about something `listener` shows. */
@@ -57,8 +63,6 @@ export interface NudgeClientOptions {
   onStatus?: (status: NudgeStatus) => void;
   /** Whether the tab is hidden, and when that changes: the document's. */
   visibility?: Visibility;
-  /** When the page's data was loaded, in ms: the navigation's start. */
-  renderedAt?: number;
 }
 
 /** The tab's visibility, as `document` gives it. */
@@ -95,9 +99,8 @@ export function createNudgeClient({
   revalidate,
   onStatus,
   visibility = documentVisibility(),
-  renderedAt = globalThis.performance?.timeOrigin ?? Date.now(),
 }: NudgeClientOptions): NudgeClient {
-  const listeners = new Set<Listener>();
+  const listeners = new Set<Listener & { renderedAt: number }>();
   let started = false;
   let closed = false;
   let connection: NudgeConnection | undefined;
@@ -149,25 +152,47 @@ export function createNudgeClient({
   // A connection drops when the network does, and when IoT ends it at an
   // hour. A reconnect needs a fresh token, which the token route refuses
   // once the Session has ended: then the client stops.
+  //
+  // Once nothing listens, it shuts down: no connection, no reconnecting.
+  // Each start, and each attempt within it, counts up `attempt`, so what an
+  // earlier one hears late is ignored.
   let connected = false;
   let attempt = 0;
   let delay = reconnectDelay;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
+  function start() {
+    started = true;
+    connected = false;
+    delay = reconnectDelay;
+    void open();
+  }
+
+  function stop() {
+    started = false;
+    attempt++;
+    clearTimeout(timer);
+    connection?.close();
+    connection = undefined;
+    waiting = false;
+    deferred = false;
+    status("closed");
+  }
+
   async function open() {
+    const current = ++attempt;
+    const live = () => current === attempt && !closed;
     status("connecting");
     let grant: NudgeGrant | undefined;
     try {
       grant = await fetchGrant();
     } catch {
       // Offline, say: not a refusal, so try again.
-      if (!closed) retry();
+      if (live()) retry();
       return;
     }
-    if (closed) return;
+    if (!live()) return;
     if (!grant) return status("refused");
-    const current = ++attempt;
-    const live = () => current === attempt && !closed;
     connection = connect(grant, {
       onConnect() {
         if (!live()) return;
@@ -177,7 +202,11 @@ export function createNudgeClient({
         connected = true;
         // A Nudge sent while disconnected was missed, and nothing replays
         // it. Nor one sent between rendering and first connecting, though
-        // within ~2 s that's unlikely enough to skip.
+        // within ~2 s that's unlikely enough to skip. The earliest-rendered
+        // listener's data is the oldest the page shows.
+        const renderedAt = Math.min(
+          ...[...listeners].map((listener) => listener.renderedAt),
+        );
         if (reconnected || Date.now() - renderedAt > firstConnectGrace) {
           requestRevalidation();
         }
@@ -204,12 +233,20 @@ export function createNudgeClient({
 
   return {
     listen(listener) {
-      listeners.add(listener);
-      if (!started) {
-        started = true;
-        void open();
-      }
-      return () => listeners.delete(listener);
+      const listening = {
+        ...listener,
+        renderedAt: listener.renderedAt ?? Date.now(),
+      };
+      listeners.add(listening);
+      if (!started && !closed) start();
+      return () => {
+        listeners.delete(listening);
+        // A navigation stops the old page's listeners and starts the new
+        // page's together: wait for those before shutting down.
+        queueMicrotask(() => {
+          if (started && listeners.size === 0) stop();
+        });
+      };
     },
     close() {
       closed = true;
@@ -237,20 +274,35 @@ export function documentVisibility(): Visibility {
 }
 
 /**
- * Fetches a grant from the App's token route, `undefined` if refused.
- * Signed out, the auth middleware answers a fetch with a redirect to the
- * same URL, so redirects aren't followed: anything but a 2xx is a refusal.
+ * Fetches a grant from the App's token route, `undefined` if refused. Any
+ * other failure, such as a 5xx or a cold start's 502, throws, so the client
+ * tries again with backoff, as when offline.
  */
-export async function fetchGrant(
-  path = "/nudges/token",
-): Promise<NudgeGrant | undefined> {
-  const response = await fetch(path, {
+export async function fetchGrant(): Promise<NudgeGrant | undefined> {
+  const response = await fetch("/nudges/token", {
     redirect: "manual",
     credentials: "same-origin",
     headers: { Accept: "application/json" },
   });
-  if (!response.ok) return undefined;
+  if (refused(response)) return undefined;
+  if (!response.ok) {
+    throw new Error(`The Nudge token route answered ${response.status}`);
+  }
   return (await response.json()) as NudgeGrant;
+}
+
+/**
+ * What the token route answers a page that may not connect: the auth
+ * middleware's redirect when signed out (redirects aren't followed, so a
+ * 3xx in Node and an opaque redirect in the browser), 401 or 403, and 404
+ * when there's no `Realtime` to connect to.
+ */
+function refused(response: Response): boolean {
+  return (
+    response.type === "opaqueredirect" ||
+    (response.status >= 300 && response.status < 400) ||
+    [401, 403, 404].includes(response.status)
+  );
 }
 
 /**

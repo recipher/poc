@@ -8,21 +8,26 @@ import { accountSource, workerSource } from "@poc/events";
 
 import { bus } from "./bus";
 
-const secret = new random.RandomPassword("NudgesSecret", {
-  length: 64,
-  special: false,
+/**
+ * `Nudges`: the stage's topic prefix, which each App's topic sits under.
+ * IoT has one endpoint per account and Region, shared by every stage, so
+ * the prefix keeps stages apart.
+ */
+const nudges = new sst.Linkable("Nudges", {
+  properties: { topicPrefix: `${$app.name}/${$app.stage}` },
 });
 
 /**
- * `Nudges`: the secret App servers sign tokens with and the authoriser
- * checks them with, generated per stage and never committed, and the
- * stage's topic prefix. IoT has one endpoint per account and Region, shared
- * by every stage, so the prefix keeps stages apart.
+ * `NudgesSecret`: what App servers sign tokens with and the authoriser
+ * checks them with, generated per stage and never committed. Linked to
+ * those alone: publishers need only the prefix.
  */
-export const nudges = new sst.Linkable("Nudges", {
+const nudgesSecret = new sst.Linkable("NudgesSecret", {
   properties: {
-    secret: secret.result,
-    topicPrefix: `${$app.name}/${$app.stage}`,
+    secret: new random.RandomPassword("NudgesSecret", {
+      length: 64,
+      special: false,
+    }).result,
   },
 });
 
@@ -30,13 +35,25 @@ export const nudges = new sst.Linkable("Nudges", {
  * `Realtime`: linked to an App's server, for the endpoint and authoriser it
  * hands the browser; linked to a publisher, it grants `iot:Publish`.
  */
-export const realtime = new sst.aws.Realtime("Realtime", {
+const realtime = new sst.aws.Realtime("Realtime", {
   authorizer: {
     handler: "packages/nudge/handlers/authorizer.handler",
-    link: [nudges],
+    link: [nudges, nudgesSecret],
     dev: false,
   },
 });
+
+/** What links to Nudges, by what it does with them. */
+export const nudgeLinks = {
+  /**
+   * An App's server, which hands its pages tokens: the endpoint, the
+   * authoriser's name and the App's topic for the browser, and the secret
+   * to sign with.
+   */
+  server: [realtime, nudges, nudgesSecret],
+  /** Whatever publishes Nudges: `iot:Publish`, the endpoint and the prefix. */
+  publisher: [realtime, nudges],
+};
 
 /**
  * `NudgeForwarder`: publishes each Worker and Account Event as a Nudge on
@@ -47,7 +64,7 @@ bus.subscribe(
   "NudgeForwarder",
   {
     handler: "packages/nudge/handlers/forwarder.handler",
-    link: [realtime, nudges],
+    link: nudgeLinks.publisher,
     dev: false,
     timeout: "10 seconds",
     retries: 0,

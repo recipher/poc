@@ -16,7 +16,8 @@ const alice = { sub: "auth0|alice", name: "Alice", email: "alice@example.com" };
 
 const links: NudgeLinks = {
   realtime: { endpoint: "iot.example", authorizer: "poc-test-Authorizer" },
-  nudges: { secret: "a-stage-secret", topicPrefix: "poc/test" },
+  nudges: { topicPrefix: "poc/test" },
+  nudgesSecret: { secret: "a-stage-secret" },
 };
 
 async function setUp({ ended = false } = {}) {
