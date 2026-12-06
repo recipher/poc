@@ -1,6 +1,6 @@
 # Apps share data by Events into Copies
 
-An **App** never reads another App's database ([0010](./0010-each-app-owns-its-database.md)), yet Worker shows a **Worker**'s **Account** and Home counts both. So the App that owns a record announces an **Event** over EventBridge each time a write changes it, and each App that needs the record keeps a **Copy**: its own read-only table of what it reads, kept up to date by those Events. Worker and Account publish; Worker keeps a Copy of Accounts, and Home keeps Copies of Workers and Accounts. Account receives nothing.
+An **App** never reads another App's database ([0010](./0010-each-app-owns-its-database.md)), yet Worker shows a **Worker**'s **Account**, Account lists its Workers, and Home counts both. So the App that owns a record announces an **Event** over EventBridge each time a write changes it, and each App that needs the record keeps a **Copy**: its own read-only table of what it reads, kept up to date by those Events. Worker and Account publish; Worker keeps a Copy of Accounts, Account keeps a Copy of Workers, and Home keeps Copies of Workers and Accounts.
 
 **The guarantee.** A write that fails never announces, and a write that commits always reaches every Copy eventually, usually within a second or two. Delivery is at-least-once and unordered: SST's Bus is a Classic EventBridge bus, which may deliver an Event twice or out of turn, and the outbox below can publish one twice. So every receiver must be idempotent and tolerate reordering.
 
