@@ -1,3 +1,4 @@
+import { accounts } from "@poc/account/seed";
 import { SYSTEM } from "@poc/db";
 import { memoryPublisher } from "@poc/events/server";
 import { testDb } from "@poc/db/testing";
@@ -144,7 +145,78 @@ describe("paging a Worker's History", () => {
       changes: [],
       page: 1,
       pages: 1,
+      accounts: {},
     });
+  });
+});
+
+describe("the Accounts a Worker's History mentions", () => {
+  const account = (name: string) => accounts.find((a) => a.name === name)!;
+
+  it("gives each one's current name from the Copy, leaving out those it doesn't know", async () => {
+    const acme = account("Acme Construction");
+    const brightside = account("Brightside Homes");
+    // An Account the Copy knew when the Worker joined it, and no longer does.
+    const goneId = "01KH00000000000000000000GN";
+    await owner
+      .insertInto("accountCopies")
+      .values({
+        id: goneId,
+        name: "Gone Ltd",
+        country: "FR",
+        archived: false,
+        version: 1,
+      })
+      .execute();
+    const added = await data.addWorker({
+      ...mia,
+      name: "Ada Oyelaran",
+      email: "ada.oyelaran@example.com",
+      accountId: acme.id,
+    });
+    const { id, ...ada } = (added as { value: Worker }).value;
+    await data.editWorker(id, { ...ada, accountId: goneId } as WorkerInput);
+    await data.editWorker(id, {
+      ...ada,
+      accountId: brightside.id,
+    } as WorkerInput);
+    await owner.deleteFrom("accountCopies").where("id", "=", goneId).execute();
+    // Renamed since: the tab shows the name the Copy has now.
+    await owner
+      .updateTable("accountCopies")
+      .set({ name: "Acme Group", archived: true, version: 2 })
+      .where("id", "=", acme.id)
+      .execute();
+
+    try {
+      expect((await data.listChanges(id)).accounts).toEqual({
+        [acme.id]: {
+          id: acme.id,
+          name: "Acme Group",
+          country: acme.country,
+          archived: true,
+        },
+        [brightside.id]: {
+          id: brightside.id,
+          name: brightside.name,
+          country: brightside.country,
+          archived: false,
+        },
+      });
+    } finally {
+      await owner
+        .updateTable("accountCopies")
+        .set({ name: acme.name, archived: false, version: 1 })
+        .where("id", "=", acme.id)
+        .execute();
+    }
+  });
+
+  it("gives none for a History that mentions no Account", async () => {
+    const { id } = seededWorker("Aminata Diop");
+
+    expect((await data.findWorker(id))?.accountId).toBeNull();
+    expect((await data.listChanges(id)).accounts).toEqual({});
   });
 });
 

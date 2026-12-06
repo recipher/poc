@@ -12,3 +12,11 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
 export function formatDate(iso: string) {
   return dateFormat.format(new Date(`${iso}T00:00:00Z`));
 }
+
+/** Whether `value` is a real date written as `formatDate` takes it. */
+export function isDate(value: string) {
+  return (
+    /^\d{4}-\d\d-\d\d$/.test(value) &&
+    !Number.isNaN(Date.parse(`${value}T00:00:00Z`))
+  );
+}
