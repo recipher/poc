@@ -85,7 +85,10 @@ export default function UsersLayout({
             Loading Users…
           </p>
         ) : data.users.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No Users match ‘{q}’.</p>
+          <p className="text-sm text-muted-foreground">
+            No Users match{" "}
+            <strong className="font-semibold text-foreground">{q}</strong>.
+          </p>
         ) : (
           <>
             <ul className="flex flex-col gap-1">

@@ -110,7 +110,9 @@ describe("the list of Users", () => {
     fakeApi([alice]);
     renderAt("/?q=zed");
 
-    expect(await screen.findByText("No Users match ‘zed’.")).toBeVisible();
+    expect(
+      (await screen.findByText("zed", { selector: "strong" })).closest("p"),
+    ).toHaveTextContent(/^No Users match zed\.$/);
   });
 
   it("says why it couldn't load the Users", async () => {
