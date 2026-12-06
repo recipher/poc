@@ -7,6 +7,7 @@ The framework-neutral core is under `core/` ([ADR 0009](../../docs/adr/0009-the-
 ## Wiring a package
 
 - `app/lib/auth.server.ts` calls `appAuth(name, { isolated: isolated(), ...links })`, or `shellAuth({ appUrls, ...links })` in the Shell. It reads each link as `"X" in Resource`: without every link, every page says sign-in isn't configured. `@poc/auth` doesn't read the Isolation switch itself; the package passes it.
+- Every package, the Shell and each App, passes Impersonation's three options too (`impersonate`, `impersonationRecord`, `impersonationLookup`: see [Impersonation](#impersonation)). Access takes `impersonatable` from `next.server` and passes it `nextRuntime()` from `@poc/frame/next.server`.
 - The middleware goes after `@poc/frame`'s `isolationMiddleware` and before `frameMiddleware` (see [its README](../frame/README.md)).
 - An App that reads data per User follows it with `withUser((user, context) => …)`, which hands the middleware's User on for every request but `/auth/*`, which has none.
 - The `auth/*` splat route is `export const loader = auth.route.loader;`, and the same for `action`. React Router can't strip a destructured export.
@@ -28,6 +29,7 @@ An Administrator acting as another User in local development ([ADR 0015](../../d
 Tests pass `impersonations` and `users` in their place, as they pass `record` for the sign-out record.
 
 - **The middleware**, after the sign-out check, reads the Impersonation for the cookie's `sid`, and hands on the Impersonated User as the User (`getUser`, `withUser`, the Next adapter's `x-poc-user`). `getImpersonation(context)` gives the header the rest: whether "Sign in as…" is `offered`, and the `impersonator` while one is running. The Shell's root loader passes both to `ShellLayout`.
+- **An App under the Shell only honours** an Impersonation the Shell started: it hands on the Impersonated User, so its loaders, role checks and `data-testid="user"` see them and its writes record them as the Author, but it answers none of the routes below.
 - **The routes**, only where `capabilities` says the package `starts` them (the Shell): `GET /auth/impersonation` lists the Users as JSON for the "Sign in as…" dialog; `POST /auth/impersonation` with `email` starts one, landing on the package's `/`; `POST /auth/impersonation/end` with `returnTo` switches back. Listing and starting need the Session's own User (from its cookie, never an Impersonation) to be an Administrator; switching back needs only a running Impersonation. Whether a listed User can be chosen is `core/impersonation`'s `candidates` to say.
 
 ## Things the code won't tell you

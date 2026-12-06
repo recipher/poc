@@ -15,7 +15,13 @@ import {
   type User,
 } from "./core/auth";
 
-export type { AuthLinks, AuthOptions, AuthRole, User } from "./core/auth";
+export {
+  type AuthLinks,
+  type AuthOptions,
+  type AuthRole,
+  impersonatable,
+  type User,
+} from "./core/auth";
 
 /**
  * The User, as a header value: JSON, percent-encoded, since a header takes
@@ -46,7 +52,8 @@ export function createAuth(options: AuthOptions) {
 
   /**
    * In the proxy, after isolation and before framing (`proxySteps`, from
-   * `@poc/frame/next.server`). Hands the route the User, or sends a
+   * `@poc/frame/next.server`). Hands the route the User (the Impersonated
+   * User, while an Impersonation is running: ADR 0015), or sends a
    * signed-out request to sign in. `/auth/*` passes through, with no User.
    *
    * A signed-out data request (`Sec-Fetch-Dest: empty`: a route handler's
