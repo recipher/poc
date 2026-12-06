@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 
 import type { Frame, FrameLocator, Page } from "@playwright/test";
 
-import { urls } from "../playwright.config";
+import { isolatedWorkerUrl, urls } from "../playwright.config";
 import { appIn } from "./frames";
 import { expect, test } from "./test";
 
@@ -11,6 +11,9 @@ import { expect, test } from "./test";
 // a Nudge on the owner's topic on the stub's broker. A page with the list or
 // the record open hears it and revalidates, with no reload. Each test uses
 // its own records, so it runs beside the others.
+
+/** Where an App is: a frame under the Shell, or the page itself in Isolation. */
+type AppScope = FrameLocator | Page;
 
 /** How long a write may take to show on the other page. */
 const nudged = { timeout: 10_000 };
@@ -24,17 +27,13 @@ function unique(name: string) {
 }
 
 /** Picks `option` from the Radix Select labelled `label`. */
-async function choose(app: FrameLocator, label: string, option: string) {
+async function choose(app: AppScope, label: string, option: string) {
   await app.getByRole("combobox", { name: label }).click();
   await app.getByRole("option", { name: option, exact: true }).click();
 }
 
 /** Saves the form, then waits for the record's page it goes to. */
-async function save(
-  app: FrameLocator,
-  name: string,
-  region = "Selected account",
-) {
+async function save(app: AppScope, name: string, region = "Selected account") {
   await app.getByRole("button", { name: "Save" }).click();
   await expect(
     app.getByRole("region", { name: region }).getByRole("heading", { name }),
@@ -42,14 +41,14 @@ async function save(
 }
 
 /** Renames the record open in `app` through its Edit form. */
-async function rename(app: FrameLocator, name: string, region?: string) {
+async function rename(app: AppScope, name: string, region?: string) {
   await app.getByRole("link", { name: "Edit" }).click();
   await app.getByRole("textbox", { name: "Name" }).fill(name);
   await save(app, name, region);
 }
 
 /** Fills in an Account's form with `name` and the rest. */
-async function fillAccount(app: FrameLocator, name: string) {
+async function fillAccount(app: AppScope, name: string) {
   await app.getByRole("textbox", { name: "Name" }).fill(name);
   await app.getByRole("textbox", { name: "Owner" }).fill("Nina Nudge");
   await choose(app, "Plan", "Team");
@@ -60,7 +59,7 @@ async function fillAccount(app: FrameLocator, name: string) {
 }
 
 /** Fills in a Worker's form with `name` and the rest, and no Account. */
-async function fillWorker(app: FrameLocator, name: string) {
+async function fillWorker(app: AppScope, name: string) {
   await app.getByRole("textbox", { name: "Name" }).fill(name);
   await app.getByRole("textbox", { name: "Role" }).fill("Site supervisor");
   await app.getByRole("textbox", { name: "Location" }).fill("Porto");
@@ -75,11 +74,17 @@ async function fillWorker(app: FrameLocator, name: string) {
 /**
  * Opens `path` under the Shell in a page of its own, and waits until it
  * hears Nudges: nothing replays one sent before. Marks the window of the
- * App at `origin`, so `unreloaded` can tell it updated in place.
+ * App at `origin`, so `unreloaded` can tell it updated in place. With
+ * `isolated`, opens `path` on the Isolated Worker instead, with no Shell.
  */
-async function openHearing(page: Page, path: string, origin: RegExp) {
-  await page.goto(`${urls.shell}${path}`);
-  const app = appIn(page);
+async function openHearing(
+  page: Page,
+  path: string,
+  origin: RegExp,
+  { isolated = false } = {},
+) {
+  await page.goto(`${isolated ? isolatedWorkerUrl : urls.shell}${path}`);
+  const app: AppScope = isolated ? page : appIn(page);
   await expect(app.locator(":root")).toHaveAttribute(
     "data-nudges",
     "connected",
@@ -214,5 +219,37 @@ test.describe("Worker's own pages", () => {
 
     expect(await unreloaded(listed.frame)).toBe(true);
     expect(await unreloaded(opened.frame)).toBe(true);
+  });
+});
+
+test.describe("an Isolated Worker", () => {
+  test("shows a change to a Worker made in it in another page, on its Workers list, without a reload", async ({
+    page,
+    context,
+  }) => {
+    const word = unique("Nudgeworth");
+    const added = `${word} Solo`;
+    const renamed = `${word} Mono`;
+
+    const other = await context.newPage();
+    const listed = await openHearing(
+      other,
+      `/?q=${encodeURIComponent(word)}`,
+      workerApp,
+      { isolated: true },
+    );
+    const list = listed.app.getByRole("region", { name: "Workers" });
+    await expect(list.getByText(`No workers match ${word}.`)).toBeVisible();
+
+    await page.goto(`${isolatedWorkerUrl}/workers/new`);
+    await fillWorker(page, added);
+    await save(page, added, "Selected worker");
+    await expect(list.getByRole("link", { name: added })).toBeVisible(nudged);
+
+    await rename(page, renamed, "Selected worker");
+    await expect(list.getByRole("link", { name: renamed })).toBeVisible(nudged);
+    await expect(list.getByRole("link", { name: added })).toHaveCount(0);
+
+    expect(await unreloaded(listed.frame)).toBe(true);
   });
 });
