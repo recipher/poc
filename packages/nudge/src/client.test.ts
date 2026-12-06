@@ -1,9 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   createNudgeClient,
   type ConnectionHandlers,
   type NudgeStatus,
+  maxReconnectDelay,
+  reconnectDelay,
+  type Visibility,
 } from "./client.ts";
 import type { Nudge, NudgeGrant } from "./index.ts";
 
@@ -13,34 +16,99 @@ const grant: NudgeGrant = {
   topic: "poc/test/account",
 };
 
-/** A client on a fake connection, which the test drives. */
-function setUp({ refused = false } = {}) {
-  let handlers: ConnectionHandlers | undefined;
-  const connect = vi.fn((_: NudgeGrant, given: ConnectionHandlers) => {
-    handlers = given;
-    return { close: vi.fn() };
+/** A tab whose visibility the test sets. */
+function fakeVisibility(hidden: boolean) {
+  const listeners = new Set<() => void>();
+  return {
+    get hidden() {
+      return hidden;
+    },
+    onChange(listener: () => void) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    set(next: boolean) {
+      hidden = next;
+      for (const listener of listeners) listener();
+    },
+  } satisfies Visibility & { set(next: boolean): void };
+}
+
+/**
+ * A client on a fake connection, which the test drives. `grants` answers
+ * each token fetch in turn (`undefined` is a refusal), then `grant`.
+ * `revalidate` resolves only when the test calls `settle()`.
+ */
+function setUp({
+  refused = false,
+  grants = [] as (NudgeGrant | undefined)[],
+  hidden = false,
+  renderedAgo = 0,
+} = {}) {
+  const connections: { handlers: ConnectionHandlers; close: () => void }[] = [];
+  const connect = vi.fn((_: NudgeGrant, handlers: ConnectionHandlers) => {
+    const connection = { handlers, close: vi.fn() };
+    connections.push(connection);
+    return connection;
   });
-  const revalidate = vi.fn(async () => {});
+  const running: (() => void)[] = [];
+  const revalidate = vi.fn(
+    () => new Promise<void>((resolve) => running.push(resolve)),
+  );
+  const fetchGrant = vi.fn(async () =>
+    grants.length ? grants.shift() : refused ? undefined : grant,
+  );
   const statuses: NudgeStatus[] = [];
+  const visibility = fakeVisibility(hidden);
   const client = createNudgeClient({
-    fetchGrant: async () => (refused ? undefined : grant),
+    fetchGrant,
     connect,
     revalidate,
     onStatus: (status) => statuses.push(status),
+    visibility,
+    renderedAt: Date.now() - renderedAgo,
   });
+  const latest = () => connections.at(-1)!.handlers;
+  let opened = 0;
   return {
     client,
     connect,
+    fetchGrant,
     revalidate,
     statuses,
-    /** The connection opens, then `nudges` arrive on it. */
+    visibility,
+    /** A new connection opens, then `nudges` arrive on it. */
     async hear(...nudges: Nudge[]) {
-      await vi.waitFor(() => expect(handlers).toBeDefined());
-      handlers!.onConnect();
-      for (const nudge of nudges) handlers!.onNudge(nudge);
+      await vi.waitFor(() =>
+        expect(connections.length).toBeGreaterThan(opened),
+      );
+      opened = connections.length;
+      latest().onConnect();
+      for (const nudge of nudges) latest().onNudge(nudge);
+    },
+    /** `nudges` arrive on the open connection. */
+    nudge(...nudges: Nudge[]) {
+      for (const nudge of nudges) latest().onNudge(nudge);
+    },
+    /** The latest connection drops, as IoT drops it at an hour. */
+    drop() {
+      latest().onClose();
+    },
+    /** The running revalidation finishes. */
+    async settle() {
+      running.shift()?.();
+      await vi.advanceTimersByTimeAsync(0);
     },
   };
 }
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const account = { kind: "account", id: "a1" } as const;
 const worker = { kind: "worker", id: "w1" } as const;
@@ -103,5 +171,173 @@ describe("the Nudge client", () => {
 
     await vi.waitFor(() => expect(statuses).toContain("refused"));
     expect(connect).not.toHaveBeenCalled();
+  });
+
+  it("coalesces a burst: one revalidation runs and one waits", async () => {
+    const { client, revalidate, hear, nudge, settle } = setUp();
+
+    client.listen({ kinds: ["account"] });
+    await hear(account);
+    nudge(account, account, account, account);
+    expect(revalidate).toHaveBeenCalledTimes(1);
+
+    await settle();
+    expect(revalidate).toHaveBeenCalledTimes(2);
+    await settle();
+    expect(revalidate).toHaveBeenCalledTimes(2);
+  });
+
+  it("waits while the tab is hidden, then revalidates once on showing it", async () => {
+    const { client, revalidate, visibility, hear, nudge } = setUp({
+      hidden: true,
+    });
+
+    client.listen({ kinds: ["account"] });
+    await hear(account);
+    nudge(account, account);
+    expect(revalidate).not.toHaveBeenCalled();
+
+    visibility.set(false);
+    expect(revalidate).toHaveBeenCalledTimes(1);
+    visibility.set(true);
+    visibility.set(false);
+    expect(revalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't revalidate on showing the tab if nothing came while hidden", async () => {
+    const { client, revalidate, visibility, hear } = setUp({ hidden: true });
+
+    client.listen({ kinds: ["account"] });
+    await hear();
+    visibility.set(false);
+
+    expect(revalidate).not.toHaveBeenCalled();
+  });
+
+  it("doesn't revalidate on first connecting within 2 s of rendering", async () => {
+    const { client, revalidate, hear } = setUp({ renderedAgo: 1_900 });
+
+    client.listen({ kinds: ["account"] });
+    await hear();
+
+    expect(revalidate).not.toHaveBeenCalled();
+  });
+
+  it("revalidates on first connecting more than 2 s after rendering", async () => {
+    const { client, revalidate, hear } = setUp({ renderedAgo: 2_100 });
+
+    client.listen({ kinds: ["account"] });
+    await hear();
+
+    expect(revalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it("times the first connect from when it connects, not when it listens", async () => {
+    const { client, revalidate, hear } = setUp({ renderedAgo: 1_000 });
+
+    client.listen({ kinds: ["account"] });
+    await vi.advanceTimersByTimeAsync(1_500);
+    await hear();
+
+    expect(revalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it("reconnects with a fresh token when the connection drops", async () => {
+    const fresh = { ...grant, token: "a-fresh-token" };
+    const { client, connect, fetchGrant, hear, drop, statuses } = setUp({
+      grants: [grant, fresh],
+    });
+
+    client.listen({ kinds: ["account"] });
+    await hear();
+    drop();
+    await vi.advanceTimersByTimeAsync(reconnectDelay);
+    await hear();
+
+    expect(fetchGrant).toHaveBeenCalledTimes(2);
+    expect(connect).toHaveBeenLastCalledWith(fresh, expect.anything());
+    expect(statuses).toEqual([
+      "connecting",
+      "connected",
+      "closed",
+      "connecting",
+      "connected",
+    ]);
+  });
+
+  it("revalidates once on every reconnect", async () => {
+    const { client, revalidate, hear, drop, settle } = setUp();
+
+    client.listen({ kinds: ["account"] });
+    await hear();
+    for (let reconnect = 1; reconnect <= 3; reconnect++) {
+      drop();
+      await vi.advanceTimersByTimeAsync(reconnectDelay);
+      await hear();
+      expect(revalidate).toHaveBeenCalledTimes(reconnect);
+      await settle();
+    }
+  });
+
+  it("stops reconnecting once the token is refused, as after signing out", async () => {
+    const { client, connect, fetchGrant, hear, drop, statuses } = setUp({
+      grants: [grant, undefined],
+    });
+
+    client.listen({ kinds: ["account"] });
+    await hear();
+    drop();
+    await vi.advanceTimersByTimeAsync(10 * maxReconnectDelay);
+
+    expect(fetchGrant).toHaveBeenCalledTimes(2);
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(statuses.at(-1)).toBe("refused");
+  });
+
+  it("keeps trying when the token can't be fetched, as when offline", async () => {
+    const { client, connect, fetchGrant, hear, drop } = setUp();
+
+    client.listen({ kinds: ["account"] });
+    await hear();
+    fetchGrant.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    drop();
+    await vi.advanceTimersByTimeAsync(reconnectDelay);
+    await vi.advanceTimersByTimeAsync(maxReconnectDelay);
+    await hear();
+
+    expect(connect).toHaveBeenCalledTimes(2);
+  });
+
+  it("backs off while connections keep failing, and resets once one opens", async () => {
+    const { client, connect, hear, drop } = setUp();
+
+    client.listen({ kinds: ["account"] });
+    await hear();
+    drop();
+    await vi.advanceTimersByTimeAsync(reconnectDelay);
+    expect(connect).toHaveBeenCalledTimes(2);
+    drop();
+    await vi.advanceTimersByTimeAsync(reconnectDelay);
+    expect(connect).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(reconnectDelay);
+    expect(connect).toHaveBeenCalledTimes(3);
+
+    await hear();
+    drop();
+    await vi.advanceTimersByTimeAsync(reconnectDelay);
+    expect(connect).toHaveBeenCalledTimes(4);
+  });
+
+  it("doesn't reconnect once closed", async () => {
+    const { client, connect, fetchGrant, hear, drop } = setUp();
+
+    client.listen({ kinds: ["account"] });
+    await hear();
+    drop();
+    client.close();
+    await vi.advanceTimersByTimeAsync(maxReconnectDelay);
+
+    expect(fetchGrant).toHaveBeenCalledTimes(1);
+    expect(connect).toHaveBeenCalledTimes(1);
   });
 });
