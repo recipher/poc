@@ -1,4 +1,4 @@
-import { workerSource } from "@poc/events";
+import { accountSource, workerSource } from "@poc/events";
 
 import {
   accessManagementLinks,
@@ -17,8 +17,8 @@ const url = packageUrl("access");
 const management = accessManagementLinks();
 
 /**
- * `AccessSubscriber` (ADR 0017): makes each Worker's Owner a User, from
- * Worker's Events, with failures kept in `AccessFailedEvents`. Only on
+ * `AccessSubscriber` (ADR 0017): makes each Worker's and Account's Owner a
+ * User, from their Events, with failures kept in `AccessFailedEvents`. Only on
  * stages with Auth0. One at a time, since the Management API's rate limits
  * are low and a reseed announces dozens of changes at once.
  *
@@ -32,7 +32,7 @@ if (management.length > 0) {
   const devTenant = sharesDevTenant();
   declareBusSubscriber("Access", {
     bus,
-    sources: [workerSource],
+    sources: [workerSource, accountSource],
     handler: "packages/access/subscriber.handler",
     link: [
       ...management,

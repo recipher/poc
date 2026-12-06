@@ -1,9 +1,9 @@
 /**
  * How Access makes each record's Owner a User (ADR 0017): `AccessSubscriber`
- * receives Worker's Events and, on each `added` and `changed`, finds the
- * Owner's User by email, creating one if there's none. It never changes an
- * existing User, and keeps no state, so duplicate and out-of-order Events
- * are harmless.
+ * receives Worker's and Account's Events and, on each `added` and
+ * `changed`, finds the Owner's User by email, creating one if there's none.
+ * It never changes an existing User, and keeps no state, so duplicate and
+ * out-of-order Events are harmless.
  */
 
 import { eventHandler, type EventBridgeEnvelope } from "@poc/events/server";
@@ -42,8 +42,8 @@ interface Owner {
 
 /**
  * `AccessSubscriber`'s Lambda handler: validates the EventBridge envelope
- * and upserts the Owner of each Worker `added` or `changed`. What it throws
- * (Auth0 rate-limiting, or failing) is retried, then lands in
+ * and upserts the Owner of each Worker or Account `added` or `changed`.
+ * What it throws (Auth0 rate-limiting, or failing) is retried, then lands in
  * `AccessFailedEvents`.
  */
 export function ownersHandler({
@@ -64,9 +64,10 @@ export function ownersHandler({
 }
 
 /**
- * The Owner whose User an Event may need: a Worker's own, on `added` and
- * `changed`. Undefined for `archived` and `restored`, which can't change an
- * Owner, and for Events Access doesn't need.
+ * The Owner whose User an Event may need: a Worker's own, or an Account's,
+ * on `added` and `changed`. Undefined for `archived` and `restored`, which
+ * can't change an Owner, for an Account Event with no Owner email, and for
+ * Events Access doesn't need.
  */
 function ownerOf(event: Event): Owner | undefined {
   if (
@@ -75,6 +76,15 @@ function ownerOf(event: Event): Owner | undefined {
   ) {
     const { email, name } = event.detail.worker;
     return { email, name };
+  }
+  if (
+    event.detailType === "Account added" ||
+    event.detailType === "Account changed"
+  ) {
+    // No name: Auth0 uses the email. Missing from an Account one deploy
+    // behind, and null for one written before it had an Owner email.
+    const { ownerEmail } = event.detail.account;
+    return ownerEmail ? { email: ownerEmail } : undefined;
   }
   return undefined;
 }

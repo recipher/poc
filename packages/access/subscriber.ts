@@ -1,4 +1,4 @@
-// `AccessSubscriber`'s Lambda handler: makes each Worker's Owner a User in
+// `AccessSubscriber`'s Lambda handler: makes each Worker's and Account's Owner a User in
 // the stage's Auth0 tenant (ADR 0017). Access has no database, so it
 // receives through `@poc/events`' database-less handler.
 import { Resource } from "sst";

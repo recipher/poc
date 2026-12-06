@@ -48,6 +48,51 @@ function workerEvent(
   };
 }
 
+/** What EventBridge hands `AccessSubscriber`, around an Account Event. */
+function accountEvent(
+  change: "added" | "changed" | "archived" | "restored",
+  account: { ownerEmail?: string | null; version?: number } = {},
+) {
+  return {
+    version: "0",
+    id: "0f0c8a64-2b0e-4c55-9d6c-7e8e3f1d2a90",
+    "detail-type": `Account ${change}`,
+    source: "poc.account",
+    account: "123456789012",
+    time: "2026-12-05T10:00:01Z",
+    region: "eu-west-2",
+    resources: [],
+    detail: {
+      id: "01KH0000000000000000000EA1",
+      by,
+      account: {
+        id: "01KH00000000000000000000A1",
+        name: "Northwind",
+        owner: "",
+        ownerEmail: "mianovak@recipher.co.uk",
+        country: "GB",
+        plan: "Pro",
+        status: "Active",
+        customerSince: "2025-01-01",
+        seats: 12,
+        archived: change === "archived",
+        updatedAt: "2026-12-05T10:00:00.000Z",
+        updatedBy: by,
+        ...account,
+        version: account.version ?? 1,
+      },
+    },
+  };
+}
+
+/** An Account Event from Account one deploy behind, with no `ownerEmail`. */
+function accountEventWithoutOwnerEmail(change: "added" | "changed") {
+  const event = accountEvent(change);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { ownerEmail, ...account } = event.detail.account;
+  return { ...event, detail: { ...event.detail, account } };
+}
+
 /** `AccessSubscriber`'s handler, on the dev tenant. */
 const onDevTenant = () =>
   ownersHandler({
@@ -186,6 +231,100 @@ describe("AccessSubscriber, on the dev tenant", () => {
   });
 });
 
+describe("AccessSubscriber, for Accounts on the dev tenant", () => {
+  it("makes a new Account's Owner a verified User with no name and the default password", async () => {
+    const tenant = fakeAuth0Tenant({ domain: link.domain });
+
+    await onDevTenant()(accountEvent("added"));
+
+    expect(tenant.users).toEqual([
+      {
+        user_id: expect.any(String),
+        connection: "Username-Password-Authentication",
+        email: "mianovak@recipher.co.uk",
+        password: "Default-Passw0rd!",
+        email_verified: true,
+        verify_email: false,
+      },
+    ]);
+  });
+
+  it("leaves an existing User, such as a Worker's, exactly as they were", async () => {
+    const tenant = fakeAuth0Tenant({ domain: link.domain, users: [existing] });
+
+    await onDevTenant()(accountEvent("added"));
+
+    expect(tenant.users).toEqual([existing]);
+  });
+
+  it("makes an Account's new Owner a User when it changes, leaving the old one's", async () => {
+    const tenant = fakeAuth0Tenant({ domain: link.domain, users: [existing] });
+
+    await onDevTenant()(
+      accountEvent("changed", { ownerEmail: "zoe@recipher.co.uk", version: 2 }),
+    );
+
+    expect(tenant.users.map(({ email, name }) => ({ email, name }))).toEqual([
+      { email: "mianovak@recipher.co.uk", name: "Mia (Administrator)" },
+      { email: "zoe@recipher.co.uk", name: undefined },
+    ]);
+  });
+
+  it("makes one User of a Worker who owns several Accounts", async () => {
+    const tenant = fakeAuth0Tenant({ domain: link.domain });
+    const handler = onDevTenant();
+
+    await handler(workerEvent("added"));
+    await handler(accountEvent("added"));
+    await handler({
+      ...accountEvent("added"),
+      detail: {
+        ...accountEvent("added").detail,
+        id: "01KH0000000000000000000EA2",
+        account: {
+          ...accountEvent("added").detail.account,
+          id: "01KH00000000000000000000A2",
+          name: "Contoso",
+        },
+      },
+    });
+
+    expect(tenant.users.map(({ email, name }) => ({ email, name }))).toEqual([
+      { email: "mianovak@recipher.co.uk", name: "Mia Novak" },
+    ]);
+  });
+
+  it.each(["added", "changed"] as const)(
+    "does nothing for an Account %s with no Owner email, from Account one deploy behind",
+    async (change) => {
+      const tenant = fakeAuth0Tenant({ domain: link.domain });
+
+      await onDevTenant()(accountEventWithoutOwnerEmail(change));
+
+      expect(tenant.requests).toEqual([]);
+    },
+  );
+
+  it("does nothing for an Account whose Owner email is null", async () => {
+    const tenant = fakeAuth0Tenant({ domain: link.domain });
+
+    await onDevTenant()(accountEvent("changed", { ownerEmail: null }));
+
+    expect(tenant.requests).toEqual([]);
+  });
+
+  it.each(["archived", "restored"] as const)(
+    "does nothing when an Account is %s",
+    async (change) => {
+      const tenant = fakeAuth0Tenant({ domain: link.domain });
+
+      await onDevTenant()(accountEvent(change, { version: 2 }));
+
+      expect(tenant.requests).toEqual([]);
+    },
+  );
+});
+
 /** `AccessSubscriber`'s handler, on `qa`. */
 const onQa = () =>
   ownersHandler({
@@ -216,6 +355,22 @@ describe("AccessSubscriber, on qa", () => {
         email: "mianovak@recipher.co.uk",
         connection: "Username-Password-Authentication",
       },
+    ]);
+  });
+
+  it("emails a new Account's Owner too", async () => {
+    const tenant = fakeAuth0Tenant({ domain: link.domain });
+
+    await onQa()(accountEvent("added"));
+
+    expect(tenant.users).toEqual([
+      expect.objectContaining({
+        email: "mianovak@recipher.co.uk",
+        email_verified: false,
+      }),
+    ]);
+    expect(tenant.passwordEmails).toEqual([
+      expect.objectContaining({ email: "mianovak@recipher.co.uk" }),
     ]);
   });
 
