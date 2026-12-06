@@ -6,7 +6,7 @@ Events: what Worker and Account announce over EventBridge when one of their reco
 
 - **`@poc/events`**, shapes only, safe anywhere:
   - `accountSource` (`poc.account`) and `workerSource` (`poc.worker`), each Event's `source`.
-  - `accountDetailTypes` and `workerDetailTypes`: the `detail-type`s by what happened (`added`, `changed`, `archived`, `restored`), such as `Account changed`. `Change` is that union.
+  - `accountDetailTypes` and `workerDetailTypes`: the `detail-type`s by what happened (`added`, `changed`, `archived`, `restored`), such as `Account changed`. `EventKind`, the kind of Event, is that union.
   - zod 4 schemas for each `detail`, `accountDetail` and `workerDetail`, with their parts (`author`, `accountRecord`, `workerRecord`) and inferred types.
   - `AccountEvent`, `WorkerEvent` and their union `Event`: `{ source, detailType, detail }`.
   - `detailSchemas`: each `detail-type`'s `source` and `detail` schema, for a receiver to validate what arrives.

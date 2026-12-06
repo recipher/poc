@@ -13,7 +13,7 @@ import {
   accountSource,
   type AccountEvent,
   type AccountRecord,
-  type Change,
+  type EventKind,
 } from "@poc/events";
 import {
   writeAndAnnounce,
@@ -172,9 +172,9 @@ export function createAccountData(
     version: sql<number>`version + 1`,
   });
 
-  /** The Event announcing `account`, as a write of `kind` left it. */
+  /** The Event of `kind` announcing `account`, as the write left it. */
   const announcement = (
-    kind: Change,
+    kind: EventKind,
     account: WrittenAccount,
   ): AccountEvent => ({
     source: accountSource,
