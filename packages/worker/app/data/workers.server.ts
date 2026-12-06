@@ -4,6 +4,7 @@ import {
   offsetOf,
   pageSize,
   pagesOf,
+  shownPage,
   type Author,
   type Result,
 } from "@poc/db";
@@ -66,7 +67,7 @@ export type AssignableAccount = Pick<Selectable<AccountCopies>, "id" | "name">;
 
 /** A page of Worker's list. */
 export interface WorkersPage {
-  /** At most 10 Workers, by name and then id. */
+  /** At most a page's size of Workers, by name and then id. */
   workers: WorkerWithAccount[];
   /** The page shown: the last, for one past the end. */
   page: number;
@@ -78,10 +79,10 @@ export interface WorkersPage {
 export interface WorkerData {
   /**
    * Page `page` (1 by default) of the Workers whose name or role contains
-   * `query`, ignoring case, by name and then id, `size` (10 by default) to a
-   * page. Everyone for a
-   * blank query. Leaves Archived Workers out, or, with `archived`, lists only
-   * them. A page past the end is the last.
+   * `query`, ignoring case, by name and then id, `size` (`pageSize` by
+   * default) to a page. Everyone for a blank query. Leaves Archived Workers
+   * out, or, with `archived`, lists only them. A page past the end is the
+   * last.
    */
   searchWorkers(
     query: string,
@@ -220,7 +221,7 @@ export function createWorkerData(
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
       const pages = pagesOf(Number(count), size);
-      const shown = Math.min(Math.max(page, 1), pages);
+      const shown = shownPage(page, pages);
       const workers = await matching
         .select(columns)
         .select(account)

@@ -128,9 +128,12 @@ describe("the Accounts list's page size", () => {
     "/?size=0",
     "/?size=-5",
     "/?size=2.5",
+    "/?size=0x14",
+    "/?size=2e1",
+    "/?size=%2020",
     "/?size=10",
   ])(
-    "shows 10 to a page, leaving size out, for a missing, malformed, zero, negative or default size: %s",
+    "shows 10 to a page, leaving size out, for a missing, malformed, non-decimal, zero, negative or default size: %s",
     async (url) => {
       renderAt(url);
 
@@ -262,8 +265,17 @@ describe("the Accounts list's pages", () => {
     expect(names()).toEqual(second);
   });
 
-  it.each(["/?page=", "/?page=abc", "/?page=0", "/?page=-2", "/?page=1.5"])(
-    "shows page 1 for a missing, malformed, zero or negative page: %s",
+  it.each([
+    "/?page=",
+    "/?page=abc",
+    "/?page=0",
+    "/?page=-2",
+    "/?page=1.5",
+    "/?page=0x2",
+    "/?page=2e0",
+    "/?page=%202",
+  ])(
+    "shows page 1 for a missing, malformed, non-decimal, zero or negative page: %s",
     async (url) => {
       renderAt(url);
 

@@ -16,7 +16,8 @@ export interface ListSearch {
 /**
  * The list's search: `?q=…` for a query, `archived` for the Archived
  * Accounts, `page=N` for a page after the first and `size=N` for other than
- * 10 to a page, or nothing for the first page of every Account in use.
+ * `pageSize` to a page, or nothing for the first page of every Account in
+ * use.
  */
 export function searchFor({ query, archived, page, size }: ListSearch) {
   const q = query.trim();
