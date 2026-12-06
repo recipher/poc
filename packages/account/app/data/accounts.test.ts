@@ -2,7 +2,7 @@ import { memoryPublisher } from "@poc/events/server";
 import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
 
-import { accounts as seeded } from "../../db/seed.ts";
+import { accounts as seeded } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import type { AccountInput } from "./account-input.server.ts";
 import { createAccountData } from "./accounts.server.ts";

@@ -1,8 +1,9 @@
-import { data, useLocation } from "react-router";
+import { data } from "react-router";
 
 import { AccountForm } from "../components/account-form";
 import { accountDataContext } from "../data/accounts.server";
 import { readAccount, toAccount } from "../lib/account-form.server";
+import { useListSearch } from "../lib/search";
 
 import type { Route } from "./+types/account-edit";
 
@@ -34,13 +35,17 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-/** The Account's every field, filled in, to change. */
+/**
+ * The Account's every field, filled in, to change. A Nudge revalidates this
+ * page (the Accounts list hears every `account` Nudge), so the fields stay
+ * uncontrolled and the form unkeyed: what the User has typed survives it.
+ */
 export default function AccountEdit({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
   const { account } = loaderData;
-  const { search } = useLocation();
+  const search = useListSearch();
 
   return (
     <AccountForm

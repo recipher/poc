@@ -45,6 +45,10 @@ declare module "sst" {
       "type": "sst.sst.Linkable"
       "user": string
     }
+    "AccountFailedEvents": {
+      "type": "sst.aws.Queue"
+      "url": string
+    }
     "Auth0": {
       "domain": string
       "shellClientId": string
@@ -100,9 +104,22 @@ declare module "sst" {
       "name": string
       "type": "sst.aws.Dynamo"
     }
+    "Nudges": {
+      "topicPrefix": string
+      "type": "sst.sst.Linkable"
+    }
+    "NudgesSecret": {
+      "secret": string
+      "type": "sst.sst.Linkable"
+    }
     "OwnerDefaultPassword": {
       "type": "sst.sst.Secret"
       "value": string
+    }
+    "Realtime": {
+      "authorizer": string
+      "endpoint": string
+      "type": "sst.aws.Realtime"
     }
     "Service": {
       "type": "sst.aws.React"

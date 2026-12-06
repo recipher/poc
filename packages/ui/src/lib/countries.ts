@@ -256,6 +256,13 @@ export const countries = [
 
 export type Country = (typeof countries)[number];
 
+/**
+ * Whether `code` is one of the `countries`, for a country held as plain
+ * text, such as in a Copy of another App's records.
+ */
+export const isCountry = (code: string): code is Country =>
+  (countries as readonly string[]).includes(code);
+
 const names = new Intl.DisplayNames(["en-GB"], { type: "region" });
 
 /** The country's name in British English, e.g. "France" for `FR`. */

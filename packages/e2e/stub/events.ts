@@ -7,10 +7,12 @@
 import { type ChildProcess, fork } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
+import { nudgeLinks } from "./config.ts";
 import { databaseLink } from "./databases.ts";
+import { forward } from "./nudges.ts";
 
 /** The Apps that receive Events, each with its subscriber. */
-const receivers = ["worker", "home"] as const;
+const receivers = ["worker", "account", "home"] as const;
 type Receiver = (typeof receivers)[number];
 
 export function isReceiver(app: unknown): app is Receiver {
@@ -18,12 +20,18 @@ export function isReceiver(app: unknown): app is Receiver {
 }
 
 /**
+ * The receivers whose subscribers nudge their pages, so are linked to the
+ * stub's Realtime, as `infra/` links them. Account's doesn't nudge.
+ */
+const nudging: readonly Receiver[] = ["worker", "home"];
+
+/**
  * Who receives each `source`, as `infra/` subscribes them: Worker takes
- * Account's Events, and Home takes Account's and Worker's.
+ * Account's Events, Account takes Worker's, and Home takes both.
  */
 const subscriptions: Record<string, Receiver[]> = {
   "poc.account": ["worker", "home"],
-  "poc.worker": ["home"],
+  "poc.worker": ["account", "home"],
 };
 
 /** What the stub sends a subscriber's process: one EventBridge event. */
@@ -55,7 +63,12 @@ function subscriber(app: Receiver) {
   let child = processes.get(app);
   if (!child) {
     child = fork(new URL("./subscriber.ts", import.meta.url), [app], {
-      env: { ...process.env, ...databaseLink(app) },
+      env: {
+        ...process.env,
+        ...databaseLink(app),
+        // Its link to the stub's Realtime, for its Nudges.
+        ...(nudging.includes(app) ? nudgeLinks.publisher : {}),
+      },
     });
     child.on("exit", () => processes.delete(app));
     processes.set(app, child);
@@ -79,6 +92,10 @@ function deliver(entry: Entry, id: string) {
   for (const app of subscriptions[envelope.source] ?? []) {
     subscriber(app).send({ envelope } satisfies Delivery);
   }
+  // As `NudgeForwarder`, beside the subscribers.
+  forward(envelope).catch((error) =>
+    console.error(`Couldn't forward Event ${id} as a Nudge, dropped:`, error),
+  );
 }
 
 /**

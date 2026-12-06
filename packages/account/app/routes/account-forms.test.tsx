@@ -4,10 +4,11 @@ import { testDb } from "@poc/db/testing";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import { accounts } from "../../db/seed.ts";
+import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
 import Account, { loader as accountLoader } from "./account";
+import AccountDetails from "./account-details";
 import AccountEdit, {
   action as editAction,
   loader as editLoader,
@@ -59,6 +60,7 @@ function renderAt(url: string) {
             path: "/accounts/:id",
             Component: Account,
             loader: accountLoader,
+            children: [{ index: true, Component: AccountDetails }],
           },
           {
             path: "/accounts/:id/edit",

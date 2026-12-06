@@ -1,8 +1,9 @@
 // The e2e suite's stand-in for Auth0: `oidc-provider`, set up to behave like
 // Auth0 for the packages' `auth0-server-js`, on https with the suite's
 // self-signed certificate. It fakes DynamoDB's sign-out record, Auth0's
-// Management API and EventBridge (`events.ts`) too. Nothing test-only reaches the packages: tests
-// drive it only through the browser and `/__test/*`.
+// Management API, EventBridge (`events.ts`) and Realtime (`nudges.ts`) too.
+// Nothing test-only reaches the packages: tests drive it only through the
+// browser and `/__test/*`.
 
 import { readFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
@@ -29,6 +30,7 @@ import {
   users,
 } from "./config.ts";
 import { putEvents } from "./events.ts";
+import { attachBroker, topics } from "./nudges.ts";
 import { isBlocked, management } from "./management.ts";
 
 type UserId = keyof typeof users;
@@ -280,6 +282,18 @@ provider.use(async (ctx, next) => {
     return;
   }
 
+  // The Apps' Nudges, IoT's data-plane publish at the `Realtime` link's
+  // endpoint, out to the broker's subscribers.
+  const published = await topics(ctx.method, ctx.path, async () =>
+    Buffer.from(await readBody(ctx.req)),
+  );
+  if (published) {
+    ctx.status = published.status;
+    ctx.type = "application/json";
+    ctx.body = JSON.stringify(published.body);
+    return;
+  }
+
   if (ctx.method === "POST" && ctx.path === "/" && target) {
     const { status, body } = await dynamo(target, await readBody(ctx.req));
     ctx.status = status;
@@ -378,9 +392,12 @@ ${buttons}
 
 provider.on("server_error", (_ctx, error) => console.error(error));
 
-https
-  .createServer(
-    { key: readFileSync(keyFile), cert: readFileSync(certificateFile) },
-    provider.callback(),
-  )
-  .listen(stubPort, () => console.log(`Stub sign-in provider on ${stubUrl}`));
+const server = https.createServer(
+  { key: readFileSync(keyFile), cert: readFileSync(certificateFile) },
+  provider.callback(),
+);
+// Browsers connect to the broker here, as to IoT.
+attachBroker(server);
+server.listen(stubPort, () =>
+  console.log(`Stub sign-in provider on ${stubUrl}`),
+);

@@ -37,7 +37,7 @@ afterEach(() => {
 describe("Account's migrator", () => {
   it("migrates Account's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026121100_add_account_owner_email",
+      migration: "2026121200_add_account_owner_email",
     });
   });
 

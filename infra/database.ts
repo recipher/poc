@@ -174,8 +174,14 @@ export function declareOutboxSweep(
  * `packages/<app>/db/subscriber.handler`). In the stage's private network on
  * deployed stages, with a 30 s timeout and no reserved concurrency. It takes
  * `migration` as `<APP>_DATABASE_MIGRATION`, so it updates only after the
- * App's migrations have run. Under `sst dev` the handler runs on the laptop
- * against the local container.
+ * App's migrations have run.
+ *
+ * Linked to `nudgeLinks` (a publisher's, from `infra/realtime.ts`) too, to
+ * nudge the App's pages once a Copy has changed (ADR 0016): IoT's endpoint
+ * is public, so on deployed stages the publish goes out through the
+ * network's NAT instance.
+ *
+ * Under `sst dev` the handler runs on the laptop against the local container.
  */
 export function declareSubscriber(
   app: DatabaseApp,
@@ -185,9 +191,11 @@ export function declareSubscriber(
     network,
     migration,
     sources,
+    nudgeLinks,
   }: {
     database: sst.Linkable<object>;
     bus: sst.aws.Bus;
+    nudgeLinks: unknown[];
     network?: Network;
     migration?: $util.Input<string>;
     sources: string[];
@@ -198,7 +206,7 @@ export function declareSubscriber(
     sources,
     handler: `packages/${app}/db/subscriber.handler`,
     vpc: network,
-    link: [database],
+    link: [database, ...nudgeLinks],
     // A paused cluster takes about 15 s to resume.
     timeout: "30 seconds",
     environment: {

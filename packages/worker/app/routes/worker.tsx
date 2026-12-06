@@ -3,10 +3,11 @@ import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
+import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
+import { useNudges } from "@poc/nudge/react-router";
 import { data, Form, Link, useLocation } from "react-router";
 
 import { ArchiveWorker } from "../components/archive-worker";
-import { StatusBadge } from "../components/status-badge";
 import { WorkerAccount } from "../components/worker-account";
 import { workerDataContext } from "../data/workers.server";
 import { formatDate } from "../lib/format";
@@ -42,9 +43,13 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export default function Worker({ loaderData }: Route.ComponentProps) {
   const { worker } = loaderData;
   const { search } = useLocation();
+  // Changes to this Worker show without a reload; other Workers' don't
+  // refetch it.
+  useNudges({ kinds: ["worker"], id: worker.id });
 
   return (
     <article className="flex flex-col gap-4">
+      {worker.accountId && <HearsAccount id={worker.accountId} />}
       <Link
         to={{ pathname: "/", search }}
         aria-label="All workers"
@@ -96,7 +101,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
         </dd>
         <dt className="text-muted-foreground">Status</dt>
         <dd>
-          <StatusBadge status={worker.status} />
+          <WorkerStatusBadge status={worker.status} />
         </dd>
         <dt className="text-muted-foreground">Location</dt>
         <dd>{worker.location}</dd>
@@ -120,4 +125,14 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
       </section>
     </article>
   );
+}
+
+/**
+ * Changes to the Worker's Account, such as its name, show without a reload
+ * once Worker's Copy has them; other Accounts' don't refetch the page. A
+ * component of its own, since a Worker with no Account has none to hear.
+ */
+function HearsAccount({ id }: { id: string }) {
+  useNudges({ kinds: ["account"], id });
+  return null;
 }

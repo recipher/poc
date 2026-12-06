@@ -1,11 +1,15 @@
+import { workerSource } from "@poc/events";
+
 import { authLinks, impersonationEnvironment } from "./auth";
 import { bus } from "./bus";
 import {
   declareAppDatabase,
   declareOutboxSweep,
+  declareSubscriber,
   withRdsCertificates,
 } from "./database";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
+import { nudgeLinks } from "./realtime";
 import { network } from "./vpc";
 
 const shell = shellUrl();
@@ -22,6 +26,20 @@ const { database, migration } = declareAppDatabase("account", network, {
 });
 
 /**
+ * `AccountSubscriber`: applies Worker's Events to Account's Copy of Workers,
+ * after Account's migrations, with failures kept in `AccountFailedEvents`.
+ */
+declareSubscriber("account", {
+  database,
+  bus,
+  network,
+  migration,
+  // Account's receive doesn't nudge its pages, so it links no publisher.
+  nudgeLinks: [],
+  sources: [workerSource],
+});
+
+/**
  * `AccountOutboxSweep`: publishes the Events Account's writes left in its
  * outbox, daily while its cluster can pause.
  */
@@ -29,8 +47,9 @@ declareOutboxSweep("account", { database, bus, network });
 
 export const account = new sst.aws.React("Account", {
   path: "packages/account",
-  // The Bus, for its writes to publish their Events.
-  link: [...authLinks("account"), database, bus],
+  // The Bus, for its writes to publish their Events; the Nudge links,
+  // for its pages to hear its Nudges.
+  link: [...authLinks("account"), database, bus, ...nudgeLinks.server],
   domain: domain("account"),
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.

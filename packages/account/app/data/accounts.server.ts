@@ -23,7 +23,7 @@ import {
 import { sql, type Kysely, type Selectable, type Transaction } from "kysely";
 import { createContext } from "react-router";
 
-import type { Accounts, DB } from "../../db/types.ts";
+import type { Accounts, DB, WorkerCopies } from "../../db/types.ts";
 import type { AccountInput } from "./account-input.server.ts";
 
 /** An Account as the pages show one: no audit columns. */
@@ -50,6 +50,26 @@ export interface AccountsPage {
   pages: number;
 }
 
+/**
+ * A Worker as an Account's Workers tab shows one, from Account's Copy of
+ * Workers. Worker decides its values, so `status` and `country` are plain
+ * text.
+ */
+export type AccountWorker = Pick<
+  Selectable<WorkerCopies>,
+  "id" | "name" | "role" | "status" | "country"
+>;
+
+/** A page of an Account's Workers tab. */
+export interface AccountWorkersPage {
+  /** At most `pageSize` of the Account's Workers, by name and then id. */
+  workers: AccountWorker[];
+  /** The page shown: the last, for one past the end. */
+  page: number;
+  /** How many pages the Workers fill: at least 1, even when there are none. */
+  pages: number;
+}
+
 /** What Account's loaders read and its actions write, for one request's User. */
 export interface AccountData {
   /**
@@ -65,6 +85,16 @@ export interface AccountData {
   ): Promise<AccountsPage>;
   /** The Account with `id`, or `undefined` if there's none. */
   findAccount(id: string | undefined): Promise<Account | undefined>;
+  /**
+   * Page `page` (1 by default) of the Workers who work for the Account with
+   * `accountId`, by name and then id, `pageSize` to a page, from Account's
+   * Copy of Workers. Leaves Archived Workers out. A page past the end is the
+   * last.
+   */
+  listAccountWorkers(
+    accountId: string,
+    options?: { page?: number },
+  ): Promise<AccountWorkersPage>;
   /** Adds an Account with a new id, by the User. */
   addAccount(input: AccountInput): Promise<Result<Account>>;
   /**
@@ -197,6 +227,27 @@ export function createAccountData(
         .select(columns)
         .where("id", "=", id)
         .executeTakeFirst();
+    },
+
+    async listAccountWorkers(accountId, { page = 1 } = {}) {
+      const working = db
+        .selectFrom("workerCopies")
+        .where("accountId", "=", accountId)
+        .where("archived", "=", false);
+      // Counted first, so a page past the end can show the last instead.
+      const { count } = await working
+        .select((eb) => eb.fn.countAll<string>().as("count"))
+        .executeTakeFirstOrThrow();
+      const pages = pagesOf(Number(count), pageSize);
+      const shown = shownPage(page, pages);
+      const workers = await working
+        .select(["id", "name", "role", "status", "country"])
+        .orderBy("name")
+        .orderBy("id")
+        .limit(pageSize)
+        .offset(offsetOf(shown, pageSize))
+        .execute();
+      return { workers, page: shown, pages };
     },
 
     async addAccount(input) {

@@ -1,17 +1,24 @@
 import { testDb } from "@poc/db/testing";
 import type {
+  Event,
   AccountEvent,
   AccountRecord,
   WorkerEvent,
   WorkerRecord,
 } from "@poc/events";
+import { memoryNudger } from "@poc/nudge/server";
+import type { Kysely } from "kysely";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createDashboardData } from "./dashboard.server.ts";
-import { receive } from "./receive.server.ts";
+import { receive as receiveNudging } from "./receive.server.ts";
 
 const db = await testDb<DB>();
+
+/** `receive`, for these tests, which look only at the figures. */
+const receive = (db: Kysely<DB>, event: Event) =>
+  receiveNudging(db, event, memoryNudger());
 
 const author = {
   id: "auth0|alice",

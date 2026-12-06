@@ -18,7 +18,7 @@ Chrome and Firefox resolve `*.localhost` themselves. Safari needs `npm run dev:h
 
 An App with a database reads the local one through those links, so the container must be up ([Databases](#databases)). Isolation doesn't start it: run `npm run db:up` if `sst dev` hasn't since Docker last restarted.
 
-An Isolated App's writes still publish their Events, to your personal stage's Bus, but it receives none: its subscriber runs only under `sst dev`, so its Copies don't move ([Events](#events)).
+An Isolated App's writes still publish their Events, to your personal stage's Bus, but it receives none: its subscriber runs only under `sst dev`, so its Copies don't move ([Events](#events)). Its pages still hear Nudges for its own records, but not for its Copies ([Nudges](#nudges)).
 
 ## Impersonation
 
@@ -103,13 +103,25 @@ Treat production's data with care: connect as `<app>_app` (from `<App>Database`)
 
 ## Events
 
-Worker and Account announce each change to their records as an Event, Worker and Home keep Copies from them, and Access makes Worker and Account Owners' Users from them ([ADR 0014](adr/0014-apps-share-data-by-events-into-copies.md), [`@poc/events`](../packages/events/README.md)).
+Worker and Account announce each change to their records as an Event, Worker, Account and Home keep Copies from them, and Access makes Worker and Account Owners' Users from them ([ADR 0014](adr/0014-apps-share-data-by-events-into-copies.md), [`@poc/events`](../packages/events/README.md)).
 
-- **Under `npm run dev`** Events go through your personal stage's real Bus. Account's and Worker's local servers publish to it, and its rules forward each Event back to `sst dev`, where Worker's and Home's subscribers run on your laptop against Docker Postgres, and Access's against the dev tenant. A Copy follows its owning App within a second or two.
+- **Under `npm run dev`** Events go through your personal stage's real Bus. Account's and Worker's local servers publish to it, and its rules forward each Event back to `sst dev`, where Worker's, Account's and Home's subscribers run on your laptop against Docker Postgres, and Access's against the dev tenant. A Copy follows its owning App within a second or two.
 - **With `sst dev` off**, the Bus still takes Events (a reseed's, or an Isolated App's) but drops them as delivered, so local Copies drift from their owning Apps. Reseeding brings the seeded rows back: `db:seed`, which `npm run dev` runs on start, puts each owning App's changed rows back to the seed and announces them, and those Events go out with the next write's drain, or the sweep, while `sst dev` runs. A record added while `sst dev` was off stays missing from the Copies until it changes again.
 - **An Isolated App** publishes but receives nothing ([Isolation](#isolation)).
 - **`npm test`** needs no AWS: the factories publish to an in-memory fake.
 - **`npm run e2e`** needs no AWS either: its stub fakes EventBridge and calls the receiving Apps' real subscriber handlers ([e2e README](../packages/e2e/README.md#events)).
+
+## Nudges
+
+When a Worker or Account changes, each App sends its open pages a Nudge, and a page showing that kind of record fetches its data again, with no reload ([ADR 0016](adr/0016-pages-hear-nudges-over-realtime-each-app-nudging-its-own.md), [`@poc/nudge`](../packages/nudge/README.md)). Pages hear them over your stage's `Realtime` (AWS IoT Core), each on its App's topic, `poc/<stage>/<app>`.
+
+- **Under `npm run dev`** every App's page connects to your personal stage's real `Realtime`, through the authoriser deployed there. `NudgeForwarder`, also in AWS, nudges the owners' pages (Worker's Workers, Account's Accounts) off the Bus. Worker's and Home's subscribers, which run on your laptop, nudge the pages that show their Copies once a Copy changes, publishing with your AWS credentials.
+- **The authoriser and the forwarder are `dev: false`**: they run as deployed Lambdas even under `sst dev`, so a change to either (`packages/nudge/src/server/authorizer.ts` or `forwarder.ts`, their `handlers/`, or `infra/realtime.ts`) reaches your stage only when `sst dev` next deploys it: restart `npm run dev`. A running `sst dev` doesn't reload them as it does the rest. Don't use `npm run deploy` on a personal stage: it has no private subnets, which only deployed stages get (`infra/vpc.ts`).
+- **The links**: each App's server links `Realtime` (the endpoint and authoriser name it hands the browser), `Nudges` (the stage's topic prefix) and `NudgesSecret` (the generated per-stage secret its tokens are signed with). The authoriser links `Nudges` and `NudgesSecret`. Publishers, the forwarder and Worker's and Home's subscribers, link only `Realtime` and `Nudges`: they never see the secret. `infra/realtime.ts` exports them as `nudgeLinks.server` and `nudgeLinks.publisher`.
+- **An Isolated App** ([Isolation](#isolation)) connects through the links `sst shell` gives it, and hears Nudges for its own records: its writes publish their Events to the Bus, and the deployed forwarder nudges its topic, with or without `sst dev`. It hears none about its Copies, since it receives no Events. In the Isolated Worker, a Worker's Account name stays as it was until its Copy moves under `sst dev`, and a reload doesn't change that.
+- **An App without the `Realtime`, `Nudges` and `NudgesSecret` links** renders normally and doesn't connect: its token route answers 404, and the page stops there.
+- **`npm test`** needs no AWS: receivers are tested with an in-memory Nudger, and the browser core with a fake connection.
+- **`npm run e2e`** needs no AWS either: its stub runs a local MQTT broker standing in for IoT, and a forwarder step that nudges each Event's owner after delivering it ([e2e README](../packages/e2e/README.md#nudges)). The Isolated Worker gets the same faked links as the framed Apps, so `nudges.spec.ts` checks it hears its own writes too.
 
 ## Test coverage
 

@@ -1,4 +1,4 @@
-import { accounts } from "../db/seed.ts";
+import { accounts } from "../db/seeded-accounts.ts";
 
 /**
  * The seed's Accounts as Account holds them, for tests: the old owner name

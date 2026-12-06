@@ -45,7 +45,11 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: loaderData ? `Edit ${loaderData.worker.name}` : "Workers" }];
 }
 
-/** The Worker's every field, filled in, to change. */
+/**
+ * The Worker's every field, filled in, to change. A Nudge revalidates this
+ * page (the Workers list hears every `worker` Nudge), so the fields stay
+ * uncontrolled and the form unkeyed: what the User has typed survives it.
+ */
 export default function WorkerEdit({
   loaderData,
   actionData,

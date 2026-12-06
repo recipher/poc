@@ -1,0 +1,56 @@
+import { accountRecord, workerRecord } from "@poc/events";
+import { z } from "zod";
+
+import { kindBySource, type NudgeKind } from "../index.ts";
+import { bestEffort, type Nudged, type Nudger } from "./nudger.ts";
+
+/** What EventBridge hands the forwarder: the parts it reads. */
+export interface ForwardedEnvelope {
+  source: string;
+  "detail-type": string;
+  detail: unknown;
+}
+
+/**
+ * The id of the record an Event of each kind announces, from its `detail`
+ * as `@poc/events` shapes it. Only the id is checked: the rest is the
+ * receivers' to validate.
+ */
+const recordIds = {
+  account: z
+    .object({ account: accountRecord.pick({ id: true }) })
+    .transform(({ account }) => account.id),
+  worker: z
+    .object({ worker: workerRecord.pick({ id: true }) })
+    .transform(({ worker }) => worker.id),
+} satisfies Record<NudgeKind, z.ZodType<string, unknown>>;
+
+/**
+ * The Nudge for the owner's pages about the record an Event announces, or
+ * `undefined` for an Event from no owner, or one with no record id.
+ */
+export function forwardedNudge({
+  source,
+  detail,
+}: ForwardedEnvelope): Nudged | undefined {
+  if (!Object.hasOwn(kindBySource, source)) return undefined;
+  const kind = kindBySource[source as keyof typeof kindBySource];
+  const id = recordIds[kind].safeParse(detail);
+  if (!id.success) return undefined;
+  return { app: kind, nudge: { kind, id: id.data } };
+}
+
+/**
+ * The forwarder's Lambda handler, on the Bus filtered on the owners'
+ * sources: publishes each Event as a Nudge on the owner's topic. An Event
+ * goes out only after its write commits, so the owner's pages refetch
+ * committed data. A failed publish is logged and swallowed, so EventBridge
+ * doesn't retry it.
+ */
+export function forwarderHandler(nudger: Nudger) {
+  const nudges = bestEffort(nudger);
+  return async (envelope: ForwardedEnvelope): Promise<void> => {
+    const forwarded = forwardedNudge(envelope);
+    if (forwarded) await nudges.nudge(forwarded.app, forwarded.nudge);
+  };
+}
