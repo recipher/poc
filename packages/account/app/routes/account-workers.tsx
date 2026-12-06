@@ -1,10 +1,10 @@
 import { ShellLink } from "@poc/frame/react-router";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
-import { countries, type Country } from "@poc/ui/lib/countries";
+import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
+import { isCountry } from "@poc/ui/lib/countries";
 import { Link, useLocation } from "react-router";
 
-import { WorkerStatusBadge } from "../components/badges";
 import { accountDataContext } from "../data/accounts.server";
 import { listSearchOf, workersPageOf, workersSearchFor } from "../lib/search";
 
@@ -16,10 +16,6 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     .get(accountDataContext)
     .listAccountWorkers(params.id, { page });
 }
-
-/** Worker decides a Worker's country, so the Copy holds it as plain text. */
-const isCountry = (code: string): code is Country =>
-  (countries as readonly string[]).includes(code);
 
 /**
  * The Account's Workers tab: a page of the Workers who work for it, as

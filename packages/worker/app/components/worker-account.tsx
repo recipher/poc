@@ -1,12 +1,9 @@
 import { ShellLink } from "@poc/frame/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Flag } from "@poc/ui/components/flag";
-import { countries, type Country } from "@poc/ui/lib/countries";
+import { isCountry } from "@poc/ui/lib/countries";
 
 import type { WorkerWithAccount } from "../data/workers.server";
-
-const isCountry = (code: string): code is Country =>
-  (countries as readonly string[]).includes(code);
 
 /**
  * The Account a Worker works for: its flag and its name, linked to its page

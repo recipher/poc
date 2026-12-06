@@ -5,7 +5,7 @@ import { workers } from "@poc/worker/seed";
 import { createRoutesStub, Outlet, RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import { accounts } from "../../db/seed.ts";
+import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
 import Account, {
@@ -140,6 +140,22 @@ describe("an Account's tabs", () => {
     expect(tab("Workers")).toHaveAttribute("aria-current", "page");
     expect(tab("Details")).not.toHaveAttribute("aria-current");
     expect(within(pane()).queryByText("Customer since")).toBeNull();
+  });
+
+  it("marks Details current at the Account's address with a trailing slash", async () => {
+    renderAt(`/accounts/${acme.id}/`);
+
+    await screen.findByText("Customer since");
+    expect(tab("Details")).toHaveAttribute("aria-current", "page");
+    expect(tab("Workers")).not.toHaveAttribute("aria-current");
+  });
+
+  it("marks Workers current at /workers with a trailing slash", async () => {
+    renderAt(`/accounts/${acme.id}/workers/`);
+
+    await rows();
+    expect(tab("Workers")).toHaveAttribute("aria-current", "page");
+    expect(tab("Details")).not.toHaveAttribute("aria-current");
   });
 
   it("moves between the tabs", async () => {

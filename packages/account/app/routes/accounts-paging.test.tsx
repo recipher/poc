@@ -10,7 +10,7 @@ import {
 import { createRoutesStub, RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import { accounts } from "../../db/seed.ts";
+import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import type { AccountInput } from "../data/account-input.server";
 import { accountDataContext, createAccountData } from "../data/accounts.server";

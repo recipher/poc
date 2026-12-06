@@ -19,6 +19,7 @@ Events: what Worker and Account announce over EventBridge when one of their reco
   - `reseed(trx, { table, rows, seededAt })`, an owner's seed (`accounts` or `workers`) as a write by System: it inserts missing rows silently, puts back a row that differs from the seed or is Archived with `version` bumped and a `changed` or `restored` Event in the outbox, and leaves the rest alone. Its migrator publishes those Events once the seed commits (see `@poc/db`'s README).
   - `OutboxTable`, the outbox's row type.
   - `applyToCopy(db, table, row)`, how a receiver applies a record to a Copy: inserts it if the Copy doesn't know it, overwrites it only when `row.version` is higher, and never deletes.
+  - `seedCopy(db, table, rows)`, a Copy's seed, built from the owner's seed list (`@poc/account/seed`, `@poc/worker/seed`): each row goes in un-Archived at `version 1` and, as with `applyToCopy`, overwrites a row only when that `version` is higher, so it adds the records the Copy lacks and never rolls back one Events have moved on. `rows` hold the Copy's columns bar `archived` and `version`. Account's, Worker's and Home's seeds use it.
   - `subscriberHandler({ receive, connection })`, an `<App>Subscriber`'s Lambda handler, with `EventBridgeEnvelope` and `SubscriberOptions`.
 
 ## What an Event carries

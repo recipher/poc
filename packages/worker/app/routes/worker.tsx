@@ -3,10 +3,10 @@ import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
+import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
 import { data, Form, Link, useLocation } from "react-router";
 
 import { ArchiveWorker } from "../components/archive-worker";
-import { StatusBadge } from "../components/status-badge";
 import { WorkerAccount } from "../components/worker-account";
 import { workerDataContext } from "../data/workers.server";
 import { formatDate } from "../lib/format";
@@ -96,7 +96,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
         </dd>
         <dt className="text-muted-foreground">Status</dt>
         <dd>
-          <StatusBadge status={worker.status} />
+          <WorkerStatusBadge status={worker.status} />
         </dd>
         <dt className="text-muted-foreground">Location</dt>
         <dd>{worker.location}</dd>
