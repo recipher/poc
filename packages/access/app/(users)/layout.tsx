@@ -32,12 +32,12 @@ export default function UsersLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const { search, ...list } = useListSearch();
-  const { q } = list;
+  const { search, ...listSearch } = useListSearch();
+  const { q } = listSearch;
   const selected = useSelectedId();
   const pathname = usePathname();
   const router = useRouter();
-  const { data, error } = useQuery(usersQuery(list));
+  const { data, error } = useQuery(usersQuery(listSearch));
   const paneOpen = pathname !== "/";
 
   return (
@@ -69,7 +69,7 @@ export default function UsersLayout({
           // keystroke isn't a step back.
           onSearch={(query) =>
             router.replace(
-              pathname + searchFor({ ...list, q: query.trim(), page: 1 }),
+              pathname + searchFor({ ...listSearch, q: query.trim(), page: 1 }),
               { scroll: false },
             )
           }
@@ -105,7 +105,7 @@ export default function UsersLayout({
             <Pager
               page={data.page}
               pages={data.pages}
-              href={(to) => pathname + searchFor({ ...list, page: to })}
+              href={(to) => pathname + searchFor({ ...listSearch, page: to })}
               renderLink={(props) => <Link scroll={false} {...props} />}
             />
           </>

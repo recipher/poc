@@ -2,6 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { usersQuery } from "../../../lib/queries";
+import { pageSize } from "../../../lib/users";
 import { fakeApi } from "../../../../testing/api";
 import { navigateTo, router } from "../../../../testing/next";
 import { renderPage, testQueryClient } from "../../../../testing/render";
@@ -128,7 +129,7 @@ describe("the Invite page", () => {
   it("refreshes the list, which now has them", async () => {
     fakeApi([]);
     const queryClient = renderAt("/users/new");
-    const listKey = usersQuery({ q: "", page: 1, size: 10 }).queryKey;
+    const listKey = usersQuery({ q: "", page: 1, size: pageSize }).queryKey;
     queryClient.setQueryData(listKey, { users: [], page: 1, pages: 1 });
 
     invite("dan@example.com", "Dan Day");

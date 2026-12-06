@@ -22,7 +22,7 @@ export function displayName(user: UserDetails) {
   return user.name || user.email || user.id;
 }
 
-/** A page of a search: `GET /api/users?q=&page=`. */
+/** A page of a search: `GET /api/users?q=&page=&size=`. */
 export interface UserPage {
   users: UserDetails[];
   /** One-based, as in the address. */

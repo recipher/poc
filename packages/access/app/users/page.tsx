@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
 
-/** The list lives at `/`: send `/users` there, keeping any search and page. */
+/**
+ * The list lives at `/`: send `/users` there, keeping any search, page and
+ * size.
+ */
 export default async function UsersRedirect({
   searchParams,
 }: PageProps<"/users">): Promise<never> {

@@ -26,9 +26,10 @@ export function aUser(overrides: Partial<UserDetails> = {}): UserDetails {
  * Access's API (`/api/users*`), over `users`, as the browser's `fetch`.
  * The list searches names and emails, pages them `?size=` to a page (10
  * unless it says), and gives the last page for one past the end, as the
- * API does; `refuse` makes every request answer
- * with a refusal instead, `hold` keeps answers back until it's released,
- * to see what shows meanwhile, and `requests` records each one.
+ * API does, though without Auth0's limit of 1000. `refuse` makes every
+ * request answer with a refusal instead, `hold` keeps answers back until
+ * it's released, to see what shows meanwhile, and `requests` records each
+ * one.
  */
 export function fakeApi(users: UserDetails[]) {
   const all = [...users];

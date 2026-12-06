@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { usersQuery } from "../../../lib/queries";
-import { selfBlockRefusal } from "../../../lib/users";
+import { pageSize, selfBlockRefusal } from "../../../lib/users";
 import { aUser, fakeApi } from "../../../../testing/api";
 import { navigateTo } from "../../../../testing/next";
 import { renderPage, testQueryClient } from "../../../../testing/render";
@@ -110,7 +110,7 @@ describe("a User's page", () => {
     navigateTo("/users/auth0%7Calice");
     const queryClient = testQueryClient();
     queryClient.setQueryData(
-      usersQuery({ q: "", page: 1, size: 10 }).queryKey,
+      usersQuery({ q: "", page: 1, size: pageSize }).queryKey,
       {
         users: [alice],
         page: 1,
@@ -226,7 +226,7 @@ describe("blocking a User", () => {
     fakeApi([alice]);
     navigateTo("/users/auth0%7Calice");
     const queryClient = renderPage(<SelectedUser />);
-    const listKey = usersQuery({ q: "", page: 1, size: 10 }).queryKey;
+    const listKey = usersQuery({ q: "", page: 1, size: pageSize }).queryKey;
     queryClient.setQueryData(listKey, { users: [alice], page: 1, pages: 1 });
 
     await confirmBlock();
