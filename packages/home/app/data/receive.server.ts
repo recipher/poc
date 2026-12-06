@@ -7,7 +7,7 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 
-/** The Copy each owner's Events apply to. */
+/** The Copy each owning App's Events apply to. */
 const copies = {
   [workerSource]: "workerCopies",
   [accountSource]: "accountCopies",
