@@ -5,7 +5,7 @@ import { workers } from "@poc/worker/seed";
 import { createRoutesStub, Outlet, RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import { accounts } from "../../db/seed.ts";
+import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
 import Account, {
