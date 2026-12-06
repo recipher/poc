@@ -1,6 +1,7 @@
 import { realtime } from "sst/aws/realtime";
 
 import { topicFor } from "../index.ts";
+import type { NudgeLinks } from "./links.ts";
 import { verifyToken } from "./token.ts";
 
 /** IoT drops each connection after an hour; the page then fetches a new token. */
@@ -35,19 +36,18 @@ export function authorise(
   };
 }
 
-/** The `Nudges` link's parts the authoriser reads. */
-export interface NudgesSecret {
-  secret: string;
-  topicPrefix: string;
-}
-
 /**
- * The `Realtime` authoriser's Lambda handler, on SST's helper. `link` is
- * read on each connection: `() => Resource.Nudges`.
+ * The `Realtime` authoriser's Lambda handler, on SST's helper. `links` is
+ * read on each connection: the `Nudges` and `NudgesSecret` links.
  */
-export function authorizerHandler(link: () => NudgesSecret) {
+export function authorizerHandler(
+  links: () => Pick<NudgeLinks, "nudges" | "nudgesSecret">,
+) {
   return realtime.authorizer(async (token) => {
-    const { secret, topicPrefix } = link();
-    return authorise(token, { secret, prefix: topicPrefix });
+    const { nudges, nudgesSecret } = links();
+    return authorise(token, {
+      secret: nudgesSecret.secret,
+      prefix: nudges.topicPrefix,
+    });
   });
 }

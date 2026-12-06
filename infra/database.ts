@@ -178,8 +178,8 @@ const failedEventRetention = 14 * 24 * 60 * 60;
  * reserved concurrency. It takes `migration` as `<APP>_DATABASE_MIGRATION`,
  * so it updates only after the App's migrations have run.
  *
- * Linked to `realtime` and `nudges` too, to nudge the App's pages once a
- * Copy has changed (ADR 0016): IoT's endpoint is public, so on deployed
+ * Linked to `nudgeLinks` (a publisher's, from `infra/realtime.ts`) too, to
+ * nudge the App's pages once a Copy has changed (ADR 0016): IoT's endpoint is public, so on deployed
  * stages the publish goes out through the network's NAT instance.
  *
  * Events that fail for good go to `<App>FailedEvents`, a standard queue
@@ -196,13 +196,11 @@ export function declareSubscriber(
     network,
     migration,
     sources,
-    realtime,
-    nudges,
+    nudgeLinks,
   }: {
     database: sst.Linkable<object>;
     bus: sst.aws.Bus;
-    realtime: sst.aws.Realtime;
-    nudges: sst.Linkable<object>;
+    nudgeLinks: unknown[];
     network?: Network;
     migration?: $util.Input<string>;
     sources: string[];
@@ -223,7 +221,7 @@ export function declareSubscriber(
     {
       handler: `packages/${app}/db/subscriber.handler`,
       vpc: network,
-      link: [database, realtime, nudges],
+      link: [database, ...nudgeLinks],
       // A paused cluster takes about 15 s to resume.
       timeout: "30 seconds",
       environment: {

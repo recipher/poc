@@ -8,31 +8,52 @@ export interface RealtimeLink {
   authorizer: string;
 }
 
-/** What the stage's `Nudges` link gives: the token secret and topic prefix. */
+/** What the stage's `Nudges` link gives: the topic prefix. */
 export interface NudgesLink {
-  /** Signs and verifies tokens. Generated per stage, never committed. */
-  secret: string;
   /** `poc/<stage>`, which each App's topic sits under. */
   topicPrefix: string;
 }
 
-/** Both links, as a server that issues tokens or publishes reads them. */
-export interface NudgeLinks {
+/**
+ * What the stage's `NudgesSecret` link gives, to App servers and the
+ * authoriser only: what tokens are signed and verified with. Generated per
+ * stage, never committed.
+ */
+export interface NudgesSecretLink {
+  secret: string;
+}
+
+/** The links a publisher reads: where to publish, and under what prefix. */
+export interface NudgePublisherLinks {
   realtime: RealtimeLink;
   nudges: NudgesLink;
 }
 
-/**
- * The `Realtime` and `Nudges` links, or `undefined` without both, as in
- * unit tests and Isolation via a stage that lacks them. Reading a missing
- * link from `Resource` throws, so each is checked first.
- */
-export function nudgeLinks(): NudgeLinks | undefined {
+/** The links an App's server reads to issue tokens: a publisher's, and the secret. */
+export interface NudgeLinks extends NudgePublisherLinks {
+  nudgesSecret: NudgesSecretLink;
+}
+
+// Each link is read only if it's there, as in unit tests and Isolation via
+// a stage that lacks them: reading a missing link from `Resource` throws.
+// Typed here, not by the generated `sst-env.d.ts`, which a package
+// importing this one may not include.
+
+/** The `Realtime` and `Nudges` links, or `undefined` without both. */
+export function nudgePublisherLinks(): NudgePublisherLinks | undefined {
   if (!("Realtime" in Resource) || !("Nudges" in Resource)) return undefined;
-  // Typed here, not by the generated `sst-env.d.ts`, which a package
-  // importing this one may not include.
   return {
     realtime: Resource.Realtime as RealtimeLink,
     nudges: Resource.Nudges as NudgesLink,
+  };
+}
+
+/** The `Realtime`, `Nudges` and `NudgesSecret` links, or `undefined` without all three. */
+export function nudgeLinks(): NudgeLinks | undefined {
+  const publisher = nudgePublisherLinks();
+  if (!publisher || !("NudgesSecret" in Resource)) return undefined;
+  return {
+    ...publisher,
+    nudgesSecret: Resource.NudgesSecret as NudgesSecretLink,
   };
 }

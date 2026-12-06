@@ -8,16 +8,15 @@ export {
 export { realtimeNudger } from "./realtime.ts";
 export {
   nudgeLinks,
+  nudgePublisherLinks,
   type NudgeLinks,
+  type NudgePublisherLinks,
   type NudgesLink,
+  type NudgesSecretLink,
   type RealtimeLink,
 } from "./links.ts";
 export { mintToken, tokenLifetime, verifyToken } from "./token.ts";
-export {
-  authorise,
-  authorizerHandler,
-  type NudgesSecret,
-} from "./authorizer.ts";
+export { authorise, authorizerHandler } from "./authorizer.ts";
 export {
   forwardedNudge,
   forwarderHandler,

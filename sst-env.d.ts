@@ -97,8 +97,11 @@ declare module "sst" {
       "type": "sst.aws.Dynamo"
     }
     "Nudges": {
-      "secret": string
       "topicPrefix": string
+      "type": "sst.sst.Linkable"
+    }
+    "NudgesSecret": {
+      "secret": string
       "type": "sst.sst.Linkable"
     }
     "Realtime": {
