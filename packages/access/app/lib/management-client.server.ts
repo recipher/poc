@@ -5,6 +5,7 @@
  * handlers use it, so only on the server.
  */
 
+import { databaseConnection } from "@poc/auth/core/connection";
 import { randomBytes } from "node:crypto";
 
 /** The `AccessManagement` link: the tenant's canonical domain, and the client. */
@@ -85,8 +86,8 @@ export function searchQuery(text: string): string | undefined {
   return `name:${pattern} OR email:${pattern}`;
 }
 
-/** The tenant's default database connection, where invited Users go. */
-export const databaseConnection = "Username-Password-Authentication";
+/** The database connection invited Users go into: `@poc/auth`'s. */
+export { databaseConnection };
 
 /**
  * A password nobody will know, until the invited User sets their own: 32

@@ -3,6 +3,7 @@
 // Auth0's shapes. In memory for the run, shared by every test, like the
 // sign-out record. Access reaches it at the link's `domain`, the stub's.
 
+import { databaseConnection } from "@poc/auth/core/connection";
 import { randomBytes } from "node:crypto";
 
 import { managementClient, stubUrl, users } from "./config.ts";
@@ -254,9 +255,6 @@ function getUser(id: string): ManagementResponse {
   }
   return { status: 200, body: user };
 }
-
-/** The one connection the stub's Users live in, the tenant's default. */
-const databaseConnection = "Username-Password-Authentication";
 
 /**
  * `POST /api/v2/users`: a new User in the database connection, never

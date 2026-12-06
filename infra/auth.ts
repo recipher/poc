@@ -6,6 +6,7 @@
 // with a Shell URL (`qa` and `sst dev`) get any of it; deployed stages without
 // a domain get nothing, and their packages refuse every page.
 
+import { databaseConnection } from "@poc/auth/core/connection";
 import fs from "node:fs";
 import path from "node:path";
 import util from "node:util";
@@ -62,12 +63,13 @@ function declare() {
     opts,
   );
 
-  // Auth0's default database connection. `infra/` doesn't own it, so each
+  // The database connection, `@poc/auth`'s `databaseConnection`. `infra/`
+  // doesn't own it, so each
   // client is enabled on it one by one: the authoritative
   // `auth0.ConnectionClients` would disable every other client on it, such as
   // other developers' stages sharing the dev tenant.
   const connection = auth0.getConnectionOutput(
-    { name: "Username-Password-Authentication", skipEnabledClients: true },
+    { name: databaseConnection, skipEnabledClients: true },
     opts,
   );
 

@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { databaseConnection } from "@poc/auth/core/connection";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fakeAuth0Tenant } from "../../testing/auth0";
@@ -117,7 +118,7 @@ const existing = {
   name: "Mia (Administrator)",
   email_verified: false,
   password: "her-own-password",
-  connection: "Username-Password-Authentication",
+  connection: databaseConnection,
   blocked: true,
 };
 
@@ -134,7 +135,7 @@ describe("AccessSubscriber, on the dev tenant", () => {
     expect(tenant.users).toEqual([
       {
         user_id: expect.any(String),
-        connection: "Username-Password-Authentication",
+        connection: databaseConnection,
         email: "mianovak@recipher.co.uk",
         name: "Mia Novak",
         password: "Default-Passw0rd!",
@@ -250,7 +251,7 @@ describe("AccessSubscriber, for Accounts on the dev tenant", () => {
     expect(tenant.users).toEqual([
       {
         user_id: expect.any(String),
-        connection: "Username-Password-Authentication",
+        connection: databaseConnection,
         email: "mianovak@recipher.co.uk",
         password: "Default-Passw0rd!",
         email_verified: true,
@@ -351,7 +352,7 @@ describe("AccessSubscriber, on qa", () => {
     expect(tenant.users).toEqual([
       {
         user_id: expect.any(String),
-        connection: "Username-Password-Authentication",
+        connection: databaseConnection,
         email: "mianovak@recipher.co.uk",
         name: "Mia Novak",
         password: expect.stringMatching(/^.{32,}$/),
@@ -364,7 +365,7 @@ describe("AccessSubscriber, on qa", () => {
       {
         client_id: "access",
         email: "mianovak@recipher.co.uk",
-        connection: "Username-Password-Authentication",
+        connection: databaseConnection,
       },
     ]);
   });

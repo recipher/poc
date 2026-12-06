@@ -10,6 +10,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
+    "@poc/auth": "*",
     "@poc/db": "*",
     "@poc/nudge": "*",
     "@types/node": "^24",
