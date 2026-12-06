@@ -91,7 +91,7 @@ describe("a Worker's tabs", () => {
       within(tabs())
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Details"]);
+    ).toEqual(["Details", "Changes"]);
     expect(tab("Details")).toHaveAttribute("aria-current", "page");
     expect(tab("Details")).toHaveAttribute(
       "href",

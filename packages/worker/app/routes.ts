@@ -12,6 +12,7 @@ export default [
     // The Worker's page, its tabs its children.
     route("workers/:id", "routes/worker.tsx", [
       index("routes/worker-details.tsx"),
+      route("changes", "routes/worker-changes.tsx"),
     ]),
     route("workers/:id/edit", "routes/worker-edit.tsx"),
   ]),

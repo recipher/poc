@@ -25,7 +25,10 @@ export interface WorkerOutletContext {
  * The Worker's tabs, each a child route at the Worker's address plus
  * `path`. Another tab is another child route and another entry here.
  */
-const tabs = [{ label: "Details", path: "" }];
+const tabs = [
+  { label: "Details", path: "" },
+  { label: "Changes", path: "/changes" },
+];
 
 export async function loader({ params, context }: Route.LoaderArgs) {
   const worker = await context.get(workerDataContext).findWorker(params.id);

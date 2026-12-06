@@ -1,0 +1,191 @@
+import {
+  newId,
+  offsetOf,
+  pageSize,
+  pagesOf,
+  shownPage,
+  type Author,
+} from "@poc/db";
+import type { ColumnType, Kysely } from "kysely";
+
+/**
+ * What a Change did to its record (ADR 0017): `edited`, never an Event's
+ * `changed`. `started` is the start of a History, for a record that existed
+ * before History was kept.
+ */
+export type ChangeKind =
+  "added" | "edited" | "archived" | "restored" | "started";
+
+/** A record's fields as a Change holds them, keyed as the record's fields. */
+export type ChangeFields = Record<string, unknown>;
+
+/** One Change in a record's History, as `readHistory` gives it. */
+export interface Change {
+  /** The Change's own id, a ULID. */
+  id: string;
+  kind: ChangeKind;
+  /** The record's `version` after the write. */
+  version: number;
+  by: Author;
+  /** The write's transaction's time. */
+  at: Date;
+  /** The changed fields before the write: `null` for `added` and `started`. */
+  before: ChangeFields | null;
+  /** The changed fields after the write: every field for `added` and `started`. */
+  after: ChangeFields;
+}
+
+/** A page of a record's History. */
+export interface ChangesPage {
+  /** At most a page's size of Changes, newest first. */
+  changes: Change[];
+  /** The page shown: the last, for one past the end. */
+  page: number;
+  /** How many pages the History fills: at least 1, even when it's empty. */
+  pages: number;
+}
+
+/**
+ * An App's `history` table, as its migration creates it (Worker's
+ * `2026121200_create_worker_history`): one row per Change, insert-only.
+ */
+export interface HistoryTable {
+  id: string;
+  /** The kind of record, such as `worker` or `account`. */
+  recordKind: string;
+  recordId: string;
+  version: number;
+  kind: string;
+  author: ColumnType<Author, string, never>;
+  at: ColumnType<Date, Date | string | undefined, never>;
+  before: ColumnType<ChangeFields | null, string | null, never>;
+  after: ColumnType<ChangeFields, string, never>;
+}
+
+interface HistoryDatabase {
+  history: HistoryTable;
+}
+
+/**
+ * An App's database, or a transaction on it, with a `history` table whatever
+ * else it holds. Kysely can't infer a generic database type through a
+ * `Transaction`, so it takes any and the table is typed inside.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type WithHistory = Kysely<any>;
+
+/** A record as a write leaves it: its id and `version`, and its fields. */
+export type WrittenRecord = { id: string; version: number } & ChangeFields;
+
+export interface NewChange {
+  /** The kind of record, such as `worker` or `account`. */
+  record: string;
+  kind: ChangeKind;
+  by: Author;
+  /**
+   * The record before the write, every field of it, or `null` for one the
+   * write added. Bookkeeping fields are ignored.
+   */
+  before: ChangeFields | null;
+  /**
+   * The record as the write left it, every field of it: its `id` and
+   * `version` say which record and version the Change is to.
+   */
+  after: WrittenRecord;
+}
+
+/**
+ * Fields that are the Change's own, never among what it changed: the
+ * record's id, `version` and audit columns.
+ */
+const isBookkeeping = (field: string) =>
+  field === "id" ||
+  field === "version" ||
+  field.startsWith("created") ||
+  field.startsWith("updated");
+
+/**
+ * Adds the Change a write made to its record's History, in the write's own
+ * transaction `trx`, so it commits with the write or not at all. Call it
+ * only for a write that changed something, beside the Event it announces.
+ *
+ * It works out what changed from the whole record before and after: only
+ * the fields whose values differ go in `before` and `after`, and with no
+ * `before` (an `added` or `started` Change) every field goes in `after`.
+ * Bookkeeping fields (`id`, `version`, `created_*`, `updated_*`) never do.
+ * The Change's time is the transaction's, as the record's `updated_at`.
+ */
+export async function addChange(
+  trx: WithHistory,
+  { record, kind, by, before, after }: NewChange,
+): Promise<void> {
+  const fields = Object.keys(after).filter((field) => !isBookkeeping(field));
+  const changed = before
+    ? fields.filter(
+        (field) =>
+          JSON.stringify(before[field]) !== JSON.stringify(after[field]),
+      )
+    : fields;
+  const pick = (from: ChangeFields) =>
+    Object.fromEntries(changed.map((field) => [field, from[field] ?? null]));
+
+  await history(trx)
+    .insertInto("history")
+    .values({
+      id: newId(),
+      recordKind: record,
+      recordId: after.id,
+      version: after.version,
+      kind,
+      author: JSON.stringify({ id: by.id, name: by.name, email: by.email }),
+      before: before ? JSON.stringify(pick(before)) : null,
+      after: JSON.stringify(pick(after)),
+    })
+    .execute();
+}
+
+/**
+ * Page `page` (1 by default) of the History of the `record` with `id`,
+ * newest first, `size` (`pageSize` by default) to a page. A page past the
+ * end is the last, as the lists' are.
+ */
+export async function readHistory(
+  db: WithHistory,
+  {
+    record,
+    id,
+    page = 1,
+    size = pageSize,
+  }: { record: string; id: string; page?: number; size?: number },
+): Promise<ChangesPage> {
+  const changes = history(db)
+    .selectFrom("history")
+    .where("recordKind", "=", record)
+    .where("recordId", "=", id);
+  // Counted first, so a page past the end can show the last instead.
+  const { count } = await changes
+    .select((eb) => eb.fn.countAll<string>().as("count"))
+    .executeTakeFirstOrThrow();
+  const pages = pagesOf(Number(count), size);
+  const shown = shownPage(page, pages);
+  const rows = await changes
+    .select(["id", "kind", "version", "author", "at", "before", "after"])
+    .orderBy("version", "desc")
+    .limit(size)
+    .offset(offsetOf(shown, size))
+    .execute();
+  return {
+    changes: rows.map(({ author, kind, ...change }) => ({
+      ...change,
+      kind: kind as ChangeKind,
+      by: author,
+    })),
+    page: shown,
+    pages,
+  };
+}
+
+/** The History, typed whatever else the App's database holds. */
+function history(db: WithHistory): Kysely<HistoryDatabase> {
+  return db;
+}
