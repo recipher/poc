@@ -87,14 +87,14 @@ export function updateListedUser(queryClient: QueryClient, user: UserDetails) {
 }
 
 /**
- * Blocks or unblocks `user`, writing them into the cached User and list on
- * success, since Auth0's search hears of it only a moment later.
+ * Blocks or unblocks the User `id`, writing them into the cached User and
+ * list on success, since Auth0's search hears of it only a moment later.
  */
-export function useSetBlocked(user: UserDetails) {
+export function useSetBlocked(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (request: BlockRequest) =>
-      api<UserDetails>(userPath(user.id), { method: "PATCH", body: request }),
+      api<UserDetails>(userPath(id), { method: "PATCH", body: request }),
     onSuccess: (updated) => updateListedUser(queryClient, updated),
   });
 }

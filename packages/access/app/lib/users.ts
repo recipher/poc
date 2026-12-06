@@ -51,7 +51,7 @@ export interface BlockRequest {
 
 /**
  * Why an Administrator can't block themselves: the API's 409, and what
- * their own page says beside its disabled control.
+ * Block's dialog says on their own page.
  */
 export const selfBlockRefusal = "You can't block yourself.";
 

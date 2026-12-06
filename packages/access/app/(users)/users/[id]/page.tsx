@@ -1,16 +1,16 @@
 "use client";
 
-import { Badge } from "@poc/ui/components/badge";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "next/navigation";
 
 import { ApiError } from "../../../lib/api";
 import { formatDateTime, yesNo } from "../../../lib/format";
-import { listedUser, userQuery, useSetBlocked } from "../../../lib/queries";
+import { listedUser, userQuery } from "../../../lib/queries";
 import { useListSearch, userIdOf } from "../../../lib/search";
 import { displayName, type UserDetails } from "../../../lib/users";
 import { AllUsersLink } from "../../../components/all-users-link";
 import { Block, Unblock } from "../../../components/block";
+import { BlockedBadge } from "../../../components/blocked-badge";
 
 /**
  * One User, beside the list: `/users/<user_id>`, its own address, so it can
@@ -55,7 +55,6 @@ export default function SelectedUser() {
 }
 
 function Details({ user }: { user: UserDetails }) {
-  const unblocking = useSetBlocked(user);
   const fields: [string, React.ReactNode][] = [
     ["Name", user.name || <NotSet />],
     ["Email", user.email],
@@ -68,22 +67,14 @@ function Details({ user }: { user: UserDetails }) {
   ];
   return (
     <>
-      <header className="flex items-start justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2">
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        {/* Grows from nothing, so only Unblock's error wraps, under it. */}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
           <h2 className="text-xl font-semibold">{displayName(user)}</h2>
-          {user.blocked && <Badge variant="destructive">Blocked</Badge>}
+          {user.blocked && <BlockedBadge />}
         </div>
-        {user.blocked ? (
-          <Unblock unblocking={unblocking} />
-        ) : (
-          <Block user={user} />
-        )}
+        {user.blocked ? <Unblock user={user} /> : <Block user={user} />}
       </header>
-      {unblocking.error && (
-        <p role="alert" className="text-destructive">
-          Couldn’t unblock this User: {unblocking.error.message}
-        </p>
-      )}
       <dl className="grid max-w-xl grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
         {fields.map(([term, value]) => (
           <div key={term} className="contents">

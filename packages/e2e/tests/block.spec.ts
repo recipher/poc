@@ -112,7 +112,9 @@ test.describe("blocking yourself", () => {
     const app = await openUser(page, "alice", alice.name);
 
     await app.getByRole("button", { name: "Block" }).click();
-    const dialog = app.getByRole("dialog");
+    const dialog = app.getByRole("dialog", {
+      name: "You can’t block yourself",
+    });
     await expect(dialog.getByText("You can't block yourself.")).toBeVisible();
     await expect(dialog.getByRole("button")).toHaveText(["Close"]);
     await dialog.getByRole("button", { name: "Close" }).click();
