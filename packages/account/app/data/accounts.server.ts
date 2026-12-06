@@ -23,7 +23,7 @@ import {
 import { sql, type Kysely, type Selectable, type Transaction } from "kysely";
 import { createContext } from "react-router";
 
-import type { Accounts, DB } from "../../db/types.ts";
+import type { Accounts, DB, WorkerCopies } from "../../db/types.ts";
 import type { AccountInput } from "./account-input.server.ts";
 
 /** An Account as the pages show one: no audit columns. */
@@ -50,6 +50,16 @@ export interface AccountsPage {
   pages: number;
 }
 
+/**
+ * A Worker as an Account's Workers tab shows one, from Account's Copy of
+ * Workers. Worker decides its values, so `status` and `country` are plain
+ * text.
+ */
+export type AccountWorker = Pick<
+  Selectable<WorkerCopies>,
+  "id" | "name" | "role" | "status" | "country"
+>;
+
 /** What Account's loaders read and its actions write, for one request's User. */
 export interface AccountData {
   /**
@@ -65,6 +75,11 @@ export interface AccountData {
   ): Promise<AccountsPage>;
   /** The Account with `id`, or `undefined` if there's none. */
   findAccount(id: string | undefined): Promise<Account | undefined>;
+  /**
+   * The Workers who work for the Account with `accountId`, by name and then
+   * id, from Account's Copy of Workers. Leaves Archived Workers out.
+   */
+  listAccountWorkers(accountId: string): Promise<AccountWorker[]>;
   /** Adds an Account with a new id, by the User. */
   addAccount(input: AccountInput): Promise<Result<Account>>;
   /**
@@ -197,6 +212,17 @@ export function createAccountData(
         .select(columns)
         .where("id", "=", id)
         .executeTakeFirst();
+    },
+
+    async listAccountWorkers(accountId) {
+      return db
+        .selectFrom("workerCopies")
+        .select(["id", "name", "role", "status", "country"])
+        .where("accountId", "=", accountId)
+        .where("archived", "=", false)
+        .orderBy("name")
+        .orderBy("id")
+        .execute();
     },
 
     async addAccount(input) {

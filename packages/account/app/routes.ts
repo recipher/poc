@@ -9,7 +9,11 @@ export default [
   layout("routes/accounts.tsx", [
     index("routes/accounts-index.tsx"),
     route("accounts/new", "routes/account-new.tsx"),
-    route("accounts/:id", "routes/account.tsx"),
+    // The Account's page, its tabs its children.
+    route("accounts/:id", "routes/account.tsx", [
+      index("routes/account-details.tsx"),
+      route("workers", "routes/account-workers.tsx"),
+    ]),
     route("accounts/:id/edit", "routes/account-edit.tsx"),
   ]),
   route("accounts", "routes/accounts-redirect.tsx"),
