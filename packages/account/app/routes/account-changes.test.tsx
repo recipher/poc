@@ -1,0 +1,351 @@
+import { SYSTEM } from "@poc/db";
+import { memoryPublisher } from "@poc/events/server";
+import { testDb } from "@poc/db/testing";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import {
+  createRoutesStub,
+  Outlet,
+  RouterContextProvider,
+  useLocation,
+} from "react-router";
+import { describe, expect, it } from "vitest";
+
+import { accounts } from "../../db/seeded-accounts.ts";
+import type { DB } from "../../db/types.ts";
+import type { AccountInput } from "../data/account-input.server";
+import { accountDataContext, createAccountData } from "../data/accounts.server";
+import Account, {
+  action as accountAction,
+  loader as accountLoader,
+} from "./account";
+import AccountChanges, { loader as changesLoader } from "./account-changes";
+import AccountDetails from "./account-details";
+import AccountWorkers, { loader as workersLoader } from "./account-workers";
+import Accounts, { loader as accountsLoader } from "./accounts";
+import AccountsIndex from "./accounts-index";
+
+// The tests write Accounts, so they get their own database.
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+
+const user = {
+  id: "auth0|alice",
+  name: "Alice",
+  email: "alice@example.com",
+  roles: [],
+};
+const data = createAccountData(db, user, memoryPublisher());
+
+const juniper: AccountInput = {
+  name: "Juniper Builds",
+  owner: "Ada Byrne",
+  plan: "Team",
+  status: "Trial",
+  country: "IE",
+  customerSince: "2026-02-02",
+  seats: 5,
+};
+
+/** Adds `input`, by Alice, and resolves to its id. */
+async function add(input: AccountInput) {
+  const added = await data.addAccount(input);
+  if (!added.ok) throw new Error(`Couldn't add ${input.name}`);
+  return added.value.id;
+}
+
+// Juniper is added, edited, Archived and Restored.
+const juniperId = await add(juniper);
+await data.editAccount(juniperId, { ...juniper, plan: "Enterprise" });
+await data.archiveAccount(juniperId);
+await data.restoreAccount(juniperId);
+
+// Kestrel has 13 Changes, so two pages: added, then 12 edits.
+const kestrel = { ...juniper, name: "Kestrel Works" };
+const kestrelId = await add(kestrel);
+for (let seats = 6; seats <= 17; seats++) {
+  await data.editAccount(kestrelId, { ...kestrel, seats });
+}
+
+const seeded = (name: string) =>
+  accounts.find((account) => account.name === name)!;
+
+/** The root: the page, and the address it's at, for `location()`. */
+function Root() {
+  const { pathname, search } = useLocation();
+  return (
+    <>
+      <Outlet />
+      <p data-testid="location">{pathname + search}</p>
+    </>
+  );
+}
+
+/** A request's context, as the root middleware leaves it. */
+function requestContext() {
+  const context = new RouterContextProvider();
+  context.set(accountDataContext, data);
+  return context;
+}
+
+/** Account's routes under a root whose loader gives `shellOrigin`. */
+function renderAt(url: string) {
+  const Stub = createRoutesStub(
+    [
+      {
+        id: "root",
+        loader: () => ({ shellOrigin: "https://shell.example" }),
+        Component: Root,
+        children: [
+          {
+            Component: Accounts,
+            loader: accountsLoader,
+            children: [
+              { index: true, Component: AccountsIndex },
+              {
+                path: "/accounts/:id",
+                Component: Account,
+                loader: accountLoader,
+                action: accountAction,
+                children: [
+                  { index: true, Component: AccountDetails },
+                  {
+                    path: "workers",
+                    Component: AccountWorkers,
+                    loader: workersLoader,
+                  },
+                  {
+                    path: "changes",
+                    Component: AccountChanges,
+                    loader: changesLoader,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ] as Parameters<typeof createRoutesStub>[0],
+    requestContext(),
+  );
+  render(<Stub initialEntries={[url]} />);
+}
+
+const pane = () =>
+  within(screen.getByRole("region", { name: "Selected account" }));
+const tab = (name: string) =>
+  within(pane().getByRole("navigation", { name: "Account" })).getByRole(
+    "link",
+    { name },
+  );
+const pager = () =>
+  within(pane().getByRole("navigation", { name: "Changes pages" }));
+
+/** Each Change shown, top to bottom. */
+async function changes() {
+  const list = await screen.findByRole("list", { name: "Changes" });
+  return within(list)
+    .getAllByRole("listitem")
+    .filter((item) => item.parentElement === list);
+}
+
+/** A Change's heading line: its kind's label and its Author. */
+const heading = (change: HTMLElement) =>
+  change.querySelector("header")!.textContent;
+
+/** A Change's field lines, as text. */
+const fields = (change: HTMLElement) =>
+  within(change)
+    .queryAllByRole("listitem")
+    .map((line) => line.textContent);
+
+describe("an Account's Changes tab", () => {
+  it("is the tab after Workers, marked current at /changes, keeping the list's search", async () => {
+    renderAt(`/accounts/${juniperId}/changes?q=juniper`);
+
+    await changes();
+    expect(
+      within(pane().getByRole("navigation", { name: "Account" }))
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Details", "Workers", "Changes"]);
+    expect(tab("Changes")).toHaveAttribute("aria-current", "page");
+    expect(tab("Changes")).toHaveAttribute(
+      "href",
+      `/accounts/${juniperId}/changes?q=juniper`,
+    );
+    expect(tab("Details")).toHaveAttribute(
+      "href",
+      `/accounts/${juniperId}?q=juniper`,
+    );
+    expect(tab("Details")).not.toHaveAttribute("aria-current");
+    expect(tab("Workers")).not.toHaveAttribute("aria-current");
+  });
+
+  it("marks Changes current with a trailing slash", async () => {
+    renderAt(`/accounts/${juniperId}/changes/`);
+
+    await changes();
+    expect(tab("Changes")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("shows each Change newest first: its kind, its Author, when, and before → after for each field it changed", async () => {
+    renderAt(`/accounts/${juniperId}/changes`);
+
+    const [restored, archived, edited, added] = await changes();
+    expect((await changes()).map(heading)).toEqual([
+      "RestoredAlice",
+      "ArchivedAlice",
+      "EditedAlice",
+      "AddedAlice",
+    ]);
+    expect(fields(restored)).toEqual([]);
+    expect(fields(archived)).toEqual([]);
+    expect(fields(edited)).toEqual(["plan: Team → Enterprise"]);
+    expect(fields(added)).toEqual([
+      "name: Juniper Builds",
+      "owner: Ada Byrne",
+      "plan: Team",
+      "status: Trial",
+      "country: IE",
+      "seats: 5",
+      "customerSince: 2026-02-02",
+      "archived: false",
+    ]);
+  });
+
+  it("shows when each Change was, relative to now, with the exact time on hover", async () => {
+    renderAt(`/accounts/${juniperId}/changes`);
+
+    const [restored] = await changes();
+    const time = restored.querySelector("time")!;
+    expect(time).toHaveAttribute(
+      "dateTime",
+      expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
+    );
+    expect(time).toHaveAttribute("title", expect.stringMatching(/\d{4}/));
+    expect(time.textContent).toMatch(/now|second|minute/);
+  });
+
+  it("starts a History from before it was kept with “History starts here”, by System", async () => {
+    const acme = seeded("Acme Construction");
+    // In place of the `added` Change the seed starts its History with.
+    await owner.deleteFrom("history").where("recordId", "=", acme.id).execute();
+    await owner
+      .insertInto("history")
+      .values({
+        id: "01KH00000000000000000000ST",
+        recordKind: "account",
+        recordId: acme.id,
+        version: 1,
+        kind: "started",
+        author: JSON.stringify(SYSTEM),
+        before: null,
+        after: JSON.stringify({ name: acme.name, owner: acme.owner }),
+      })
+      .execute();
+    renderAt(`/accounts/${acme.id}/changes`);
+
+    const [started] = await changes();
+    expect(heading(started)).toBe("History starts hereSystem");
+    expect(fields(started)).toEqual([
+      "name: Acme Construction",
+      "owner: Priya Shah",
+    ]);
+  });
+
+  it("shows the History of an Archived Account", async () => {
+    const dunmore = seeded("Dunmore Estates");
+    await data.archiveAccount(dunmore.id);
+    renderAt(`/accounts/${dunmore.id}/changes`);
+
+    const [archived] = await changes();
+    expect(heading(archived)).toBe("ArchivedAlice");
+    expect(pane().getByRole("button", { name: "Restore" })).toBeInTheDocument();
+    expect(tab("Changes")).toHaveAttribute("aria-current", "page");
+  });
+
+  it("shows a seeded Account's History starting with its `added` Change, by System", async () => {
+    renderAt(`/accounts/${seeded("Evergreen Maintenance").id}/changes`);
+
+    expect((await changes()).map(heading)).toEqual(["AddedSystem"]);
+  });
+
+  it("says when an Account has no Changes recorded yet", async () => {
+    const fairway = seeded("Fairway Lettings");
+    // Every Account's History starts with a Change, so only a test can empty
+    // one.
+    await owner
+      .deleteFrom("history")
+      .where("recordId", "=", fairway.id)
+      .execute();
+    renderAt(`/accounts/${fairway.id}/changes`);
+
+    expect(
+      await screen.findByText("No changes recorded yet"),
+    ).toBeInTheDocument();
+    expect(pane().queryByRole("list", { name: "Changes" })).toBeNull();
+  });
+});
+
+describe("the Changes tab's pages", () => {
+  it("shows 10 Changes, then Page 1 of 2 with Next to changes-page=2", async () => {
+    renderAt(`/accounts/${kestrelId}/changes`);
+
+    expect(await changes()).toHaveLength(10);
+    expect(heading((await changes())[0])).toBe("EditedAlice");
+    expect(pager().getByText("Page 1 of 2")).toBeInTheDocument();
+    expect(pager().getByRole("link", { name: "Next page" })).toHaveAttribute(
+      "href",
+      `/accounts/${kestrelId}/changes?changes-page=2`,
+    );
+  });
+
+  it("steps to the next page, keeping the list's search, which the other links keep without changes-page", async () => {
+    renderAt(`/accounts/${kestrelId}/changes?q=kestrel&page=1&size=5`);
+    await changes();
+
+    fireEvent.click(pager().getByRole("link", { name: "Next page" }));
+
+    await waitFor(() =>
+      expect(pager().getByText("Page 2 of 2")).toBeInTheDocument(),
+    );
+    expect(screen.getByTestId("location").textContent).toBe(
+      `/accounts/${kestrelId}/changes?q=kestrel&size=5&changes-page=2`,
+    );
+    const shown = await changes();
+    expect(shown.map(heading)).toEqual([
+      "EditedAlice",
+      "EditedAlice",
+      "AddedAlice",
+    ]);
+    expect(tab("Changes")).toHaveAttribute(
+      "href",
+      `/accounts/${kestrelId}/changes?q=kestrel&size=5`,
+    );
+    expect(tab("Workers")).toHaveAttribute(
+      "href",
+      `/accounts/${kestrelId}/workers?q=kestrel&size=5`,
+    );
+    expect(pane().getByRole("link", { name: "Edit" })).toHaveAttribute(
+      "href",
+      `/accounts/${kestrelId}/edit?q=kestrel&size=5`,
+    );
+    expect(pane().getByRole("link", { name: "All accounts" })).toHaveAttribute(
+      "href",
+      "/?q=kestrel&size=5",
+    );
+  });
+
+  it("shows the last page for one past the end", async () => {
+    renderAt(`/accounts/${kestrelId}/changes?changes-page=9`);
+
+    expect(await changes()).toHaveLength(3);
+    expect(pager().getByText("Page 2 of 2")).toBeInTheDocument();
+  });
+});

@@ -37,11 +37,13 @@ afterEach(() => {
 describe("Account's migrator", () => {
   it("migrates Account's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026121100_create_worker_copies",
+      migration: "2026121200_create_account_history",
     });
   });
 
   it("puts back the seed's Accounts when SEED is set", async () => {
+    // Their History with them, as the seed adds each one's anew.
+    await owner.deleteFrom("history").execute();
     await owner.deleteFrom("accounts").execute();
 
     process.env.SEED = "true";

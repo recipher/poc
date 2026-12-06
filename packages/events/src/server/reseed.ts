@@ -32,12 +32,6 @@ export interface ReseedOptions<Row extends { id: string }> {
   rows: readonly Row[];
   /** When the seed says a row it inserts was created and last updated. */
   seededAt: Date;
-  /**
-   * Whether the owner keeps a History (ADR 0017), so the reseed records its
-   * Changes, by System, in it. Off by default, until every owner has a
-   * `history` table.
-   */
-  keepsHistory?: boolean;
 }
 
 /**
@@ -51,15 +45,15 @@ export interface ReseedOptions<Row extends { id: string }> {
  * to the outbox, `restored` if it was only un-Archived, `changed` otherwise.
  * Any other row is left exactly as it is, so `version` never goes down.
  *
- * With `keepsHistory`, each write also adds its Change by System to the
- * owner's History: `added` for an inserted row, every field; `edited`
+ * Each write also adds its Change by System to the owner's History
+ * (ADR 0017): `added` for an inserted row, every field; `edited`
  * (`restored` if it was only un-Archived) for a row put back, only the
  * fields that changed. A row left alone records nothing.
  */
 export async function reseed<Row extends { id: string }>(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   trx: Kysely<any>,
-  { table, rows, seededAt, keepsHistory = false }: ReseedOptions<Row>,
+  { table, rows, seededAt }: ReseedOptions<Row>,
 ): Promise<void> {
   const { source, detailTypes, key } = records[table];
   const created = { createdAt: seededAt, createdBy: SYSTEM };
@@ -93,16 +87,14 @@ export async function reseed<Row extends { id: string }>(
       )
       .returningAll()
       .execute();
-    if (keepsHistory) {
-      for (const row of inserted) {
-        await addChange(trx, {
-          record: key,
-          kind: "added",
-          by: SYSTEM,
-          before: null,
-          after: row as WrittenRecord,
-        });
-      }
+    for (const row of inserted) {
+      await addChange(trx, {
+        record: key,
+        kind: "added",
+        by: SYSTEM,
+        before: null,
+        after: row as WrittenRecord,
+      });
     }
   }
 
@@ -128,15 +120,13 @@ export async function reseed<Row extends { id: string }>(
       .returningAll()
       .executeTakeFirstOrThrow();
 
-    if (keepsHistory) {
-      await addChange(trx, {
-        record: key,
-        kind: fieldsDiffer ? "edited" : "restored",
-        by: SYSTEM,
-        before: current,
-        after: written as WrittenRecord,
-      });
-    }
+    await addChange(trx, {
+      record: key,
+      kind: fieldsDiffer ? "edited" : "restored",
+      by: SYSTEM,
+      before: current,
+      after: written as WrittenRecord,
+    });
     await addToOutbox(trx, {
       source,
       detailType: detailTypes[fieldsDiffer ? "changed" : "restored"],
