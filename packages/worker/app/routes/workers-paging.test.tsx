@@ -107,6 +107,103 @@ async function add(name: string, role: string) {
   return added.value.id;
 }
 
+// Before the cases that add Workers, so the 48 seeded in use fill the pages.
+describe("the Workers list's page size", () => {
+  it("shows the size asked for, keeping it on Previous and Next", async () => {
+    renderAt("/?page=2&size=20");
+
+    expect(await screen.findByText("Page 2 of 3")).toBeInTheDocument();
+    expect(rows()).toHaveLength(20);
+    expect(
+      pager().getByRole("link", { name: "Previous page" }),
+    ).toHaveAttribute("href", "/?size=20");
+    expect(pager().getByRole("link", { name: "Next page" })).toHaveAttribute(
+      "href",
+      "/?page=3&size=20",
+    );
+  });
+
+  it.each([
+    "/?size=",
+    "/?size=abc",
+    "/?size=0",
+    "/?size=-5",
+    "/?size=2.5",
+    "/?size=10",
+  ])(
+    "shows 10 to a page, leaving size out, for a missing, malformed, zero, negative or default size: %s",
+    async (url) => {
+      renderAt(url);
+
+      expect(await screen.findByText("Page 1 of 5")).toBeInTheDocument();
+      expect(rows()).toHaveLength(10);
+      expect(pager().getByRole("link", { name: "Next page" })).toHaveAttribute(
+        "href",
+        "/?page=2",
+      );
+    },
+  );
+
+  it("caps the size at 100", async () => {
+    renderAt("/?size=500");
+
+    expect(await screen.findByText("Page 1 of 1")).toBeInTheDocument();
+    expect(rows()).toHaveLength(48);
+    expect(list().getByRole("link", { name: "Show archived" })).toHaveAttribute(
+      "href",
+      "/?archived&size=100",
+    );
+  });
+
+  it("keeps the size on the rows, Add and the Archived toggle", async () => {
+    renderAt("/?q=a&page=2&size=5");
+    await screen.findByText(/^Page 2 of/);
+
+    expect(rows()).toHaveLength(5);
+    for (const row of rows()) {
+      expect(row.getAttribute("href")).toMatch(
+        /^\/workers\/\w+\?q=a&page=2&size=5$/,
+      );
+    }
+    expect(list().getByRole("link", { name: "Add" })).toHaveAttribute(
+      "href",
+      "/workers/new?q=a&page=2&size=5",
+    );
+    expect(list().getByRole("link", { name: "Show archived" })).toHaveAttribute(
+      "href",
+      "/?q=a&archived&size=5",
+    );
+
+    fireEvent.click(rows()[0]!);
+
+    await screen.findByRole("region", { name: "Selected worker" });
+    await waitFor(() =>
+      expect(rows()[0]).toHaveAttribute("aria-current", "page"),
+    );
+    expect(rows()).toHaveLength(5);
+    expect(pager().getByText(/^Page 2 of/)).toBeInTheDocument();
+  });
+
+  it("keeps the size through a search, starting at page 1", async () => {
+    renderAt("/?page=3&size=5");
+    await screen.findByText("Page 3 of 10");
+
+    fireEvent.change(list().getByRole("searchbox"), {
+      target: { value: "a" },
+    });
+    fireEvent.submit(list().getByRole("search"));
+
+    await waitFor(() =>
+      expect(pager().getByRole("link", { name: "Next page" })).toHaveAttribute(
+        "href",
+        "/?q=a&page=2&size=5",
+      ),
+    );
+    expect(pager().getByText(/^Page 1 of/)).toBeInTheDocument();
+    expect(rows()).toHaveLength(5);
+  });
+});
+
 describe("the Workers list's pages", () => {
   it("shows 10 Workers, then Page 1 of 5 with Next to page 2", async () => {
     renderAt("/");
@@ -346,6 +443,44 @@ describe("the redirects after a write", () => {
     );
     expect(location(await act("restore"))).toBe(
       `/workers/${id}?archived&page=4`,
+    );
+  });
+
+  it("keep the size after an add, an edit, Archiving and restoring", async () => {
+    const added = await newAction({
+      request: post(
+        "http://worker.test/workers/new?page=2&size=25",
+        fields("mia.sized@example.com"),
+      ),
+      params: {},
+      context: requestContext(),
+    } as unknown as Parameters<typeof newAction>[0]);
+    expect(location(added)).toMatch(/^\/workers\/\w+\?page=2&size=25$/);
+
+    const id = await add("Size Me", "Roofer");
+    const edited = await editAction({
+      request: post(
+        `http://worker.test/workers/${id}/edit?size=25`,
+        fields("size.me@example.com"),
+      ),
+      params: { id },
+      context: requestContext(),
+    } as unknown as Parameters<typeof editAction>[0]);
+    expect(location(edited)).toBe(`/workers/${id}?size=25`);
+
+    const act = (intent: string) =>
+      workerAction({
+        request: post(`http://worker.test/workers/${id}?q=size&size=25`, {
+          intent,
+        }),
+        params: { id },
+        context: requestContext(),
+      } as unknown as Parameters<typeof workerAction>[0]);
+    expect(location(await act("archive"))).toBe(
+      `/workers/${id}?q=size&size=25`,
+    );
+    expect(location(await act("restore"))).toBe(
+      `/workers/${id}?q=size&size=25`,
     );
   });
 });

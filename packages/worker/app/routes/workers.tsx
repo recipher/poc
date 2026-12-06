@@ -13,13 +13,14 @@ import { listSearchOfRequest, searchFor, useSearch } from "../lib/search";
 import type { Route } from "./+types/workers";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const { query, archived, page } = listSearchOfRequest(request);
+  const { query, archived, page, size } = listSearchOfRequest(request);
   return {
     query,
     archived,
+    size,
     ...(await context
       .get(workerDataContext)
-      .searchWorkers(query, { archived, page })),
+      .searchWorkers(query, { archived, page, size })),
   };
 }
 
@@ -39,7 +40,7 @@ export function meta() {
  * `/workers/…`.
  */
 export default function Workers({ loaderData }: Route.ComponentProps) {
-  const { query, archived, workers, page, pages } = loaderData;
+  const { query, archived, size, workers, page, pages } = loaderData;
   const { pathname, search } = useLocation();
   const selected = pathname !== "/";
   const onSearch = useSearch();
@@ -115,7 +116,9 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
         <Pager
           page={page}
           pages={pages}
-          href={(to) => pathname + searchFor({ query, archived, page: to })}
+          href={(to) =>
+            pathname + searchFor({ query, archived, page: to, size })
+          }
           renderLink={({ href, ...props }) => (
             <Link to={href} preventScrollReset {...props} />
           )}
@@ -123,7 +126,7 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
         <Link
           to={{
             pathname: "/",
-            search: searchFor({ query, archived: !archived, page: 1 }),
+            search: searchFor({ query, archived: !archived, page: 1, size }),
           }}
           className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >
