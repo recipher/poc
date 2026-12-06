@@ -1,0 +1,102 @@
+/**
+ * How Access makes each record's Owner a User (ADR 0017): `AccessSubscriber`
+ * receives Worker's Events and, on each `added` and `changed`, finds the
+ * Owner's User by email, creating one if there's none. It never changes an
+ * existing User, and keeps no state, so duplicate and out-of-order Events
+ * are harmless.
+ */
+
+import { eventHandler, type EventBridgeEnvelope } from "@poc/events/server";
+import type { Event } from "@poc/events";
+
+import {
+  managementClient,
+  ManagementError,
+  type ManagementClient,
+  type ManagementLink,
+} from "./management-client.server";
+
+/**
+ * Which Auth0 tenant the stage signs in with, decided in `infra/` with
+ * Impersonation's rule: `qa` has its own, and every other stage with Auth0
+ * shares the dev tenant, whose new Owners get `defaultPassword` (the
+ * `OwnerDefaultPassword` secret), already verified.
+ */
+export type OwnerTenant =
+  { kind: "dev"; defaultPassword: string } | { kind: "qa" };
+
+export interface OwnersHandlerOptions {
+  /** The `AccessManagement` link, read when the first Event arrives. */
+  management: () => ManagementLink;
+  /** The stage's tenant, read when the first Event arrives. */
+  tenant: () => OwnerTenant;
+}
+
+/** An Owner to upsert: their email, and the name to create them with. */
+interface Owner {
+  email: string;
+  name?: string;
+}
+
+/**
+ * `AccessSubscriber`'s Lambda handler: validates the EventBridge envelope
+ * and upserts the Owner of each Worker `added` or `changed`. What it throws
+ * (Auth0 rate-limiting, or failing) is retried, then lands in
+ * `AccessFailedEvents`.
+ */
+export function ownersHandler({
+  management,
+  tenant,
+}: OwnersHandlerOptions): (envelope: EventBridgeEnvelope) => Promise<void> {
+  // One client per container, so its token is kept between Events.
+  let client: ManagementClient | undefined;
+
+  return eventHandler({
+    receive: async (event) => {
+      const owner = ownerOf(event);
+      if (!owner) return;
+      const stage = tenant();
+      // `qa` makes no Owners' Users until it can email them their link to
+      // set a password (#157): the simpler of the two choices until then.
+      if (stage.kind === "qa") return;
+      client ??= managementClient(management());
+      await upsertOwner(client, owner, stage.defaultPassword);
+    },
+  });
+}
+
+/**
+ * The Owner whose User an Event may need: a Worker's own, on `added` and
+ * `changed`. Undefined for `archived` and `restored`, which can't change an
+ * Owner, and for Events Access doesn't need.
+ */
+function ownerOf(event: Event): Owner | undefined {
+  if (
+    event.detailType === "Worker added" ||
+    event.detailType === "Worker changed"
+  ) {
+    const { email, name } = event.detail.worker;
+    return { email, name };
+  }
+  return undefined;
+}
+
+/**
+ * Makes sure `owner` is a User: does nothing if any User has their email,
+ * otherwise creates one, verified, with `password`. A 409 on create, from a
+ * concurrent duplicate Event, means they exist. Any other refusal throws.
+ */
+async function upsertOwner(
+  client: ManagementClient,
+  owner: Owner,
+  password: string,
+) {
+  const found = await client.findUsersByEmail(owner.email);
+  if (found.length > 0) return;
+  try {
+    await client.createUser({ ...owner, password, emailVerified: true });
+  } catch (error) {
+    if (error instanceof ManagementError && error.status === 409) return;
+    throw error;
+  }
+}

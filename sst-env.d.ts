@@ -16,6 +16,10 @@ declare module "sst" {
       "cookieSecret": string
       "type": "sst.sst.Linkable"
     }
+    "AccessFailedEvents": {
+      "type": "sst.aws.Queue"
+      "url": string
+    }
     "AccessManagement": {
       "clientId": string
       "clientSecret": string
@@ -95,6 +99,10 @@ declare module "sst" {
     "ImpersonationRecord": {
       "name": string
       "type": "sst.aws.Dynamo"
+    }
+    "OwnerDefaultPassword": {
+      "type": "sst.sst.Secret"
+      "value": string
     }
     "Service": {
       "type": "sst.aws.React"

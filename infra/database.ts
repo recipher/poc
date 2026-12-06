@@ -8,6 +8,7 @@
 
 import { appRole } from "@poc/db/local/constants";
 
+import { declareBusSubscriber } from "./subscriber";
 import { type DatabaseApp, localDatabase } from "./local-database";
 import { titleCase } from "./names";
 import type { Network } from "./vpc";
@@ -167,22 +168,14 @@ export function declareOutboxSweep(
   });
 }
 
-/** How long `<App>FailedEvents` keeps an Event: SQS's longest, 14 days. */
-const failedEventRetention = 14 * 24 * 60 * 60;
-
 /**
- * A receiving App's `<App>Subscriber`: a Lambda on `bus` for Events whose
- * `source` is one of `sources`, applying them to the App's Copies as
- * `<app>_app` (`handler`, `packages/<app>/db/subscriber.handler`). In the
- * stage's private network on deployed stages, with a 30 s timeout and no
- * reserved concurrency. It takes `migration` as `<APP>_DATABASE_MIGRATION`,
- * so it updates only after the App's migrations have run.
- *
- * Events that fail for good go to `<App>FailedEvents`, a standard queue
- * kept for inspection: it's both the rule target's DLQ, after EventBridge's
- * default 24 h and 185 attempts, and the Lambda's on-failure destination,
- * after Lambda's default 2 retries. Under `sst dev` the handler runs on the
- * laptop against the local container.
+ * A receiving App's `<App>Subscriber` (`declareBusSubscriber`), applying
+ * Events from `sources` to the App's Copies as `<app>_app` (`handler`,
+ * `packages/<app>/db/subscriber.handler`). In the stage's private network on
+ * deployed stages, with a 30 s timeout and no reserved concurrency. It takes
+ * `migration` as `<APP>_DATABASE_MIGRATION`, so it updates only after the
+ * App's migrations have run. Under `sst dev` the handler runs on the laptop
+ * against the local container.
  */
 export function declareSubscriber(
   app: DatabaseApp,
@@ -200,78 +193,21 @@ export function declareSubscriber(
     sources: string[];
   },
 ) {
-  const name = titleCase(app);
-
-  const failedEvents = new sst.aws.Queue(`${name}FailedEvents`, {
-    transform: {
-      queue: (args) => {
-        args.messageRetentionSeconds = failedEventRetention;
-      },
+  return declareBusSubscriber(titleCase(app), {
+    bus,
+    sources,
+    handler: `packages/${app}/db/subscriber.handler`,
+    vpc: network,
+    link: [database],
+    // A paused cluster takes about 15 s to resume.
+    timeout: "30 seconds",
+    environment: {
+      ...(network ? rdsCertificates : {}),
+      ...(migration
+        ? { [`${app.toUpperCase()}_DATABASE_MIGRATION`]: migration }
+        : {}),
     },
   });
-
-  const subscriber = bus.subscribe(
-    `${name}Subscriber`,
-    {
-      handler: `packages/${app}/db/subscriber.handler`,
-      vpc: network,
-      link: [database],
-      // A paused cluster takes about 15 s to resume.
-      timeout: "30 seconds",
-      environment: {
-        ...(network ? rdsCertificates : {}),
-        ...(migration
-          ? { [`${app.toUpperCase()}_DATABASE_MIGRATION`]: migration }
-          : {}),
-      },
-      // Lambda's default, set so SST creates the invoke config that carries
-      // the on-failure destination.
-      retries: 2,
-      permissions: [
-        { actions: ["sqs:SendMessage"], resources: [failedEvents.arn] },
-      ],
-      transform: {
-        eventInvokeConfig: (args) => {
-          args.destinationConfig = {
-            onFailure: { destination: failedEvents.arn },
-          };
-        },
-      },
-    },
-    {
-      pattern: { source: sources },
-      transform: {
-        target: (args) => {
-          args.deadLetterConfig = { arn: failedEvents.arn };
-        },
-      },
-    },
-  );
-
-  // Lets the rule put what it couldn't deliver on the queue.
-  new aws.sqs.QueuePolicy(`${name}FailedEventsPolicy`, {
-    queueUrl: failedEvents.url,
-    policy: aws.iam.getPolicyDocumentOutput({
-      statements: [
-        {
-          actions: ["sqs:SendMessage"],
-          resources: [failedEvents.arn],
-          principals: [
-            { type: "Service", identifiers: ["events.amazonaws.com"] },
-          ],
-          conditions: [
-            {
-              test: "ArnEquals",
-              variable: "aws:SourceArn",
-              values: [subscriber.apply((s) => s.nodes.rule.arn)],
-            },
-          ],
-        },
-      ],
-    }).json,
-  });
-
-  return { subscriber, failedEvents };
 }
 
 /**

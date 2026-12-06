@@ -177,17 +177,38 @@ export function managementClient(link: ManagementLink) {
     },
 
     /**
-     * A new User in the default database connection, with a random
-     * password nobody is shown, and no email sent; a 409 if one with that
-     * email exists.
+     * The Users with `email`, in any connection, from the Management API's
+     * lookup by email, which is always current, unlike search. Empty if
+     * there's none.
      */
-    createUser({ email, name }: { email: string; name: string }) {
+    findUsersByEmail(email: string) {
+      const params = new URLSearchParams({ email });
+      return call<ManagementUser[]>("GET", `users-by-email?${params}`);
+    },
+
+    /**
+     * A new User in the default database connection, with no roles and no
+     * email sent; a 409 if one with that email exists. Without a
+     * `password`, they get a random one nobody is shown; without a `name`,
+     * Auth0 uses their email. Unverified unless `emailVerified`.
+     */
+    createUser({
+      email,
+      name,
+      password = randomPassword(),
+      emailVerified = false,
+    }: {
+      email: string;
+      name?: string;
+      password?: string;
+      emailVerified?: boolean;
+    }) {
       return call<ManagementUser>("POST", "users", {
         connection: databaseConnection,
         email,
-        name,
-        password: randomPassword(),
-        email_verified: false,
+        ...(name === undefined ? {} : { name }),
+        password,
+        email_verified: emailVerified,
         verify_email: false,
       });
     },
