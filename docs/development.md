@@ -103,9 +103,9 @@ Treat production's data with care: connect as `<app>_app` (from `<App>Database`)
 
 ## Events
 
-Worker and Account announce each change to their records as an Event, and Worker and Home keep Copies from them ([ADR 0014](adr/0014-apps-share-data-by-events-into-copies.md), [`@poc/events`](../packages/events/README.md)).
+Worker and Account announce each change to their records as an Event, and Worker, Account and Home keep Copies from them ([ADR 0014](adr/0014-apps-share-data-by-events-into-copies.md), [`@poc/events`](../packages/events/README.md)).
 
-- **Under `npm run dev`** Events go through your personal stage's real Bus. Account's and Worker's local servers publish to it, and its rules forward each Event back to `sst dev`, where Worker's and Home's subscribers run on your laptop against Docker Postgres. A Copy follows its owner within a second or two.
+- **Under `npm run dev`** Events go through your personal stage's real Bus. Account's and Worker's local servers publish to it, and its rules forward each Event back to `sst dev`, where Worker's, Account's and Home's subscribers run on your laptop against Docker Postgres. A Copy follows its owner within a second or two.
 - **With `sst dev` off**, the Bus still takes Events (a reseed's, or an Isolated App's) but drops them as delivered, so local Copies drift from their owners. Reseeding brings the seeded rows back: `db:seed`, which `npm run dev` runs on start, puts each owner's changed rows back to the seed and announces them, and those Events go out with the next write's drain, or the sweep, while `sst dev` runs. A record added while `sst dev` was off stays missing from the Copies until it changes again.
 - **An Isolated App** publishes but receives nothing ([Isolation](#isolation)).
 - **`npm test`** needs no AWS: the factories publish to an in-memory fake.
