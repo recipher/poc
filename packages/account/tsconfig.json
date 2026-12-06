@@ -12,6 +12,7 @@
     }
   },
   "include": [
+    "test",
     "app",
     "db",
     "**/.server/**/*",

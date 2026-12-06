@@ -3,16 +3,34 @@
 // receives through `@poc/events`' database-less handler.
 import { Resource } from "sst";
 
-import { ownersHandler } from "./app/lib/owners.server";
+import { ownersHandler, type OwnerTenant } from "./app/lib/owners.server";
 
 export const handler = ownersHandler({
   management: () => Resource.AccessManagement,
-  // `OWNER_TENANT`, set in `infra/access.ts`: `dev` on every stage that
-  // shares the dev tenant, which also links `OwnerDefaultPassword`, and `qa`
-  // on `qa`, which also links `Auth0`, for the Shell's client to request
-  // Change Password emails as.
-  tenant: () =>
-    process.env.OWNER_TENANT === "dev"
-      ? { kind: "dev", defaultPassword: Resource.OwnerDefaultPassword.value }
-      : { kind: "qa", clientId: Resource.Auth0.shellClientId },
+  tenant: ownerTenant,
 });
+
+/**
+ * The stage's tenant, from the environment `infra/access.ts` sets:
+ * `OWNER_TENANT` is `dev` on every stage that shares the dev tenant, which
+ * also links `OwnerDefaultPassword`, and `qa` on `qa`, which also sets
+ * `OWNER_EMAIL_CLIENT_ID`, Access's sign-in client, to request Change
+ * Password emails as. Anything else is a mistake in `infra/`, so it throws.
+ */
+function ownerTenant(): OwnerTenant {
+  const kind = process.env.OWNER_TENANT;
+  switch (kind) {
+    case "dev":
+      return {
+        kind,
+        defaultPassword: Resource.OwnerDefaultPassword.value,
+      };
+    case "qa": {
+      const clientId = process.env.OWNER_EMAIL_CLIENT_ID;
+      if (!clientId) throw new Error("OWNER_EMAIL_CLIENT_ID isn't set");
+      return { kind, clientId };
+    }
+    default:
+      throw new Error(`OWNER_TENANT is "${kind}", not "dev" or "qa"`);
+  }
+}

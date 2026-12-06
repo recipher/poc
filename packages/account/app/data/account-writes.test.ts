@@ -3,8 +3,8 @@ import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
 
-import { accounts as seedAccounts } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
+import { seededAccounts as seeded } from "../../test/seeded.ts";
 import type { AccountInput } from "./account-input.server.ts";
 import { createAccountData } from "./accounts.server.ts";
 
@@ -19,16 +19,6 @@ const data = createAccountData(db, user, memoryPublisher());
 /** The Accounts on the page `searchAccounts` shows. */
 const listed = async (...args: Parameters<typeof data.searchAccounts>) =>
   (await data.searchAccounts(...args)).accounts;
-
-/**
- * The seed's Accounts as the pages show them: the old owner name unread, and
- * no Owner email until the seed gives them one.
- */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const seeded = seedAccounts.map(({ owner, ...account }) => ({
-  ownerEmail: null as string | null,
-  ...account,
-}));
 
 const juniper: AccountInput = {
   name: "Juniper Builds",

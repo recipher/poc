@@ -2,8 +2,8 @@ import { memoryPublisher } from "@poc/events/server";
 import { testDb } from "@poc/db/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { accounts as seeded } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
+import { seededAccounts as seeded } from "../../test/seeded.ts";
 import type { AccountInput } from "./account-input.server.ts";
 import { createAccountData } from "./accounts.server.ts";
 
@@ -31,17 +31,10 @@ const juniper: AccountInput = {
   seats: 5,
 };
 
-/**
- * The seeded Account named `name`: its id, and its fields as Account holds
- * them, the old owner name unread and no Owner email until the seed gives it
- * one.
- */
+/** The seeded Account named `name`: its id, and its fields as Account holds them. */
 const byName = (name: string) => {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { id, owner, ...fields } = seeded.find(
-    (account) => account.name === name,
-  )!;
-  return { id, fields: { ownerEmail: null as string | null, ...fields } };
+  const { id, ...fields } = seeded.find((account) => account.name === name)!;
+  return { id, fields };
 };
 
 /**
