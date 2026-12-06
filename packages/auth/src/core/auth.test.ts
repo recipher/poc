@@ -1711,6 +1711,90 @@ describe("Impersonation", () => {
     });
   });
 
+  describe("with Users who can't be chosen listed", () => {
+    const eve: TenantUser = {
+      id: "auth0|eve",
+      name: "Eve",
+      email: "eve@example.com",
+      roles: ["reader"],
+      blocked: true,
+    };
+    const carol: TenantUser = {
+      id: "auth0|carol",
+      name: "Carol",
+      email: "carol@example.com",
+      roles: ["administrator"],
+      blocked: false,
+    };
+    const aliceInTenant: TenantUser = {
+      id: alice.sub,
+      name: alice.name,
+      email: alice.email,
+      roles: ["administrator"],
+      blocked: false,
+    };
+
+    async function setUpListing() {
+      const set = await setUpImpersonation({
+        impersonate: [
+          bob.email,
+          "nobody@example.com",
+          eve.email,
+          alice.email,
+          carol.email,
+        ],
+      });
+      set.users.users.push(eve, aliceInTenant, carol);
+      return set;
+    }
+
+    it("lists each with why it can't be chosen", async () => {
+      const { cookieFor, list } = await setUpListing();
+
+      const response = await list(await cookieFor());
+
+      expect(await response.json()).toEqual({
+        users: [
+          { email: bob.email, name: bob.name, choosable: true },
+          {
+            email: "nobody@example.com",
+            choosable: false,
+            reason: "not in the dev tenant",
+          },
+          { email: eve.email, choosable: false, reason: "blocked" },
+          { email: alice.email, choosable: false, reason: "that's you" },
+          { email: carol.email, name: carol.name, choosable: true },
+        ],
+      });
+    });
+
+    it("refuses to start for a blocked User, or the Impersonator's own", async () => {
+      const { cookieFor, page, start } = await setUpListing();
+      const cookie = await cookieFor();
+
+      for (const email of [eve.email, alice.email]) {
+        const started = await start(cookie, email);
+        expect(started.status, email).toBe(400);
+      }
+      expect((await page(cookie)).user?.id).toBe(alice.sub);
+    });
+
+    it("starts for another Administrator", async () => {
+      const { cookieFor, page, start } = await setUpListing();
+      const cookie = await cookieFor();
+
+      const started = await start(cookie, carol.email);
+
+      expect(started.status).toBe(303);
+      expect((await page(cookie)).user).toEqual({
+        id: carol.id,
+        name: carol.name,
+        email: carol.email,
+        roles: ["administrator"],
+      });
+    });
+  });
+
   it("lists no one for a User who isn't an Administrator, or no one signed in", async () => {
     const { cookieFor, list } = await setUpImpersonation();
 

@@ -72,6 +72,7 @@ async function list(
   try {
     const users = candidates(
       await impersonation.users.byEmail(impersonation.emails),
+      session.user,
     );
     return Response.json(
       { users },
@@ -115,7 +116,7 @@ async function start(
   } catch (error) {
     return lookupUnavailable(error);
   }
-  const [candidate] = candidates([found]);
+  const [candidate] = candidates([found], session.user);
   if (!found.user || !candidate.choosable) return cantChoose();
 
   const { id, name, email: own, roles } = found.user;

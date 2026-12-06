@@ -29,7 +29,7 @@ POC_IMPERSONATE=bob@example.com,carol@example.com npm run dev
 ```
 
 - **Dev only.** It's honoured only on a dev server, so a production build ignores it. Its `ImpersonationRecord` table and `ImpersonationLookup` Auth0 client (read-only, `read:users` and `read:roles` on the Management API) are created on every stage but `qa`, and without them the Shell offers nothing.
-- **Only Users in the dev tenant** can be impersonated, with the roles they had when it started. The Impersonation ends when you switch back, sign out, or the Session expires.
+- **Only Users in the dev tenant** can be impersonated, with the roles they had when it started, and not a blocked User or yourself: the dialog shows those listed emails disabled, saying why ("not in the dev tenant", "blocked", "that's you"). Another Administrator can be. The Impersonation ends when you switch back, sign out, or the Session expires.
 - **For now only the Shell** treats you as the Impersonated User: the Apps don't yet.
 
 ## Databases
