@@ -55,6 +55,17 @@ export interface NudgeClientOptions {
   /** Fetches the page's data again. */
   revalidate: () => Promise<void> | void;
   onStatus?: (status: NudgeStatus) => void;
+  /** Whether the tab is hidden, and when that changes: the document's. */
+  visibility?: Visibility;
+  /** When the page's data was loaded, in ms: the navigation's start. */
+  renderedAt?: number;
+}
+
+/** The tab's visibility, as `document` gives it. */
+export interface Visibility {
+  readonly hidden: boolean;
+  /** Calls `listener` when `hidden` changes. Returns a function to stop. */
+  onChange(listener: () => void): () => void;
 }
 
 export interface NudgeClient {
@@ -67,11 +78,24 @@ export interface NudgeClient {
   close(): void;
 }
 
+/** How long after rendering the first connect may be without revalidating. */
+export const firstConnectGrace = 2_000;
+
+/**
+ * How long a dropped connection waits before reconnecting. It doubles on
+ * each drop until a connection opens, up to `maxReconnectDelay`, so a
+ * broken authoriser or network doesn't hot-loop.
+ */
+export const reconnectDelay = 1_000;
+export const maxReconnectDelay = 60_000;
+
 export function createNudgeClient({
   fetchGrant,
   connect,
   revalidate,
   onStatus,
+  visibility = documentVisibility(),
+  renderedAt = globalThis.performance?.timeOrigin ?? Date.now(),
 }: NudgeClientOptions): NudgeClient {
   const listeners = new Set<Listener>();
   let started = false;
@@ -82,19 +106,100 @@ export function createNudgeClient({
     onStatus?.(next);
   }
 
-  async function start() {
+  // At most one revalidation runs and one waits: a burst of Nudges while one
+  // runs needs only one more after it, which sees all of them.
+  // A hidden tab defers it, and revalidates once on being shown.
+  let running = false;
+  let waiting = false;
+  let deferred = false;
+
+  function requestRevalidation() {
+    if (visibility.hidden) {
+      deferred = true;
+      return;
+    }
+    if (running) {
+      waiting = true;
+      return;
+    }
+    void runRevalidation();
+  }
+
+  async function runRevalidation() {
+    running = true;
+    try {
+      await revalidate();
+    } catch {
+      // The framework shows its own errors; the next Nudge tries again.
+    } finally {
+      running = false;
+    }
+    if (waiting) {
+      waiting = false;
+      requestRevalidation();
+    }
+  }
+
+  const stopWatching = visibility.onChange(() => {
+    if (visibility.hidden || !deferred) return;
+    deferred = false;
+    requestRevalidation();
+  });
+
+  // A connection drops when the network does, and when IoT ends it at an
+  // hour. A reconnect needs a fresh token, which the token route refuses
+  // once the Session has ended: then the client stops.
+  let connected = false;
+  let attempt = 0;
+  let delay = reconnectDelay;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  async function open() {
     status("connecting");
-    const grant = await fetchGrant().catch(() => undefined);
+    let grant: NudgeGrant | undefined;
+    try {
+      grant = await fetchGrant();
+    } catch {
+      // Offline, say: not a refusal, so try again.
+      if (!closed) retry();
+      return;
+    }
     if (closed) return;
     if (!grant) return status("refused");
+    const current = ++attempt;
+    const live = () => current === attempt && !closed;
     connection = connect(grant, {
-      onConnect: () => status("connected"),
-      onNudge(nudge) {
-        const shown = [...listeners].some((listener) => shows(listener, nudge));
-        if (shown) void revalidate();
+      onConnect() {
+        if (!live()) return;
+        status("connected");
+        delay = reconnectDelay;
+        const reconnected = connected;
+        connected = true;
+        // A Nudge sent while disconnected was missed, and nothing replays
+        // it. Nor one sent between rendering and first connecting, though
+        // within ~2 s that's unlikely enough to skip.
+        if (reconnected || Date.now() - renderedAt > firstConnectGrace) {
+          requestRevalidation();
+        }
       },
-      onClose: () => status("closed"),
+      onNudge(nudge) {
+        if (!live()) return;
+        const shown = [...listeners].some((listener) => shows(listener, nudge));
+        if (shown) requestRevalidation();
+      },
+      onClose() {
+        if (!live()) return;
+        attempt++;
+        connection = undefined;
+        retry();
+      },
     });
+  }
+
+  function retry() {
+    status("closed");
+    timer = setTimeout(() => void open(), delay);
+    delay = Math.min(delay * 2, maxReconnectDelay);
   }
 
   return {
@@ -102,13 +207,31 @@ export function createNudgeClient({
       listeners.add(listener);
       if (!started) {
         started = true;
-        void start();
+        void open();
       }
       return () => listeners.delete(listener);
     },
     close() {
       closed = true;
+      stopWatching();
+      clearTimeout(timer);
       connection?.close();
+    },
+  };
+}
+
+/** The document's visibility; always visible where there's no document. */
+export function documentVisibility(): Visibility {
+  if (typeof document === "undefined") {
+    return { hidden: false, onChange: () => () => {} };
+  }
+  return {
+    get hidden() {
+      return document.hidden;
+    },
+    onChange(listener) {
+      document.addEventListener("visibilitychange", listener);
+      return () => document.removeEventListener("visibilitychange", listener);
     },
   };
 }
@@ -134,36 +257,42 @@ export async function fetchGrant(
  * Connects to IoT (or e2e's broker) over MQTT on WebSockets, as SST's
  * browser example does: the token as the password, for the authoriser, and
  * an empty username. MQTT 3.1.1, which both accept. mqtt.js doesn't
- * reconnect by itself, since a reconnect needs a fresh token. It's loaded
- * on first use, in the browser only: its default export is Node's.
+ * reconnect by itself, since a reconnect needs a fresh token: it reports
+ * the close, and the client core reconnects. It's loaded on first use, in
+ * the browser only: its default export is Node's.
  */
 export const mqttConnect: Connect = (grant, handlers) => {
   let closed = false;
   let client: { end(force?: boolean): void } | undefined;
 
-  void import("mqtt").then(({ connect }) => {
-    if (closed) return;
-    const mqtt = connect(grant.url, {
-      protocolVersion: 4,
-      reconnectPeriod: 0,
-      username: "",
-      password: grant.token,
-      clientId: `client_${crypto.randomUUID().replaceAll("-", "")}`,
-    });
-    client = mqtt;
-    mqtt.on("connect", () => {
-      mqtt.subscribe(grant.topic, { qos: 0 }, (error) => {
-        if (!error) handlers.onConnect();
+  void import("mqtt").then(
+    ({ connect }) => {
+      if (closed) return;
+      const mqtt = connect(grant.url, {
+        protocolVersion: 4,
+        reconnectPeriod: 0,
+        username: "",
+        password: grant.token,
+        clientId: `client_${crypto.randomUUID().replaceAll("-", "")}`,
       });
-    });
-    mqtt.on("message", (_topic, payload) => {
-      const parsed = nudgeSchema.safeParse(
-        safeJson(new TextDecoder().decode(payload)),
-      );
-      if (parsed.success) handlers.onNudge(parsed.data);
-    });
-    mqtt.on("close", () => handlers.onClose());
-  });
+      client = mqtt;
+      mqtt.on("connect", () => {
+        mqtt.subscribe(grant.topic, { qos: 0 }, (error) => {
+          // Unsubscribed, it would hear nothing: end it, and reconnect.
+          if (error) mqtt.end(true);
+          else handlers.onConnect();
+        });
+      });
+      mqtt.on("message", (_topic, payload) => {
+        const parsed = nudgeSchema.safeParse(
+          safeJson(new TextDecoder().decode(payload)),
+        );
+        if (parsed.success) handlers.onNudge(parsed.data);
+      });
+      mqtt.on("close", () => handlers.onClose());
+    },
+    () => handlers.onClose(),
+  );
 
   return {
     close() {
