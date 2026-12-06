@@ -448,7 +448,7 @@ test.describe("an edit form", () => {
 
     await save(form, typed);
     const pane = form.getByRole("region", { name: "Selected account" });
-    await expect(pane.getByText("Ollie Overwrite")).toBeVisible();
+    await expect(pane.getByText("ollie.overwrite@example.com")).toBeVisible();
     await expect(pane.getByText("Enterprise")).toBeVisible();
   });
 
