@@ -10,7 +10,7 @@ export async function up(db: Kysely<any>): Promise<void> {
   // Home's read-only Copies of Worker's Workers and Account's Accounts, kept
   // up to date by their Events: only what Home counts, plus `archived` and
   // the `version` an Event applies over. No foreign keys and no check
-  // constraints, since the owning Apps decide their values, and rows are never
+  // constraints, since the owners decide their values, and rows are never
   // deleted.
   for (const table of ["worker_copies", "account_copies"]) {
     await db.schema
