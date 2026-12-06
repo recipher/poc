@@ -16,6 +16,10 @@ const author = {
 };
 const data = createAccountData(db, author, memoryPublisher());
 
+/** The Accounts on the page `searchAccounts` shows. */
+const listed = async (...args: Parameters<typeof data.searchAccounts>) =>
+  (await data.searchAccounts(...args)).accounts;
+
 const names = (accounts: { name: string }[]) =>
   accounts.map((account) => account.name);
 
@@ -42,22 +46,18 @@ describe("Account's data", () => {
     expect(await data.findAccount(undefined)).toBeUndefined();
   });
 
-  it("lists every Account by name for a blank query", async () => {
+  it("lists every Account by name, all on the first page, for a blank query", async () => {
     const everyone = names(seeded).sort();
 
-    expect(names(await data.searchAccounts(""))).toEqual(everyone);
-    expect(names(await data.searchAccounts("  "))).toEqual(everyone);
+    expect(names(await listed(""))).toEqual(everyone);
+    expect(names(await listed("  "))).toEqual(everyone);
   });
 
   it("searches names and owners for a substring, ignoring case", async () => {
-    expect(names(await data.searchAccounts("ACME"))).toEqual([
-      "Acme Construction",
-    ]);
-    expect(names(await data.searchAccounts("tanaka"))).toEqual([
-      "Evergreen Maintenance",
-    ]);
+    expect(names(await listed("ACME"))).toEqual(["Acme Construction"]);
+    expect(names(await listed("tanaka"))).toEqual(["Evergreen Maintenance"]);
     // "Maintenance" and "Granite", and Daniel Moreau, owner of Harbour.
-    expect(names(await data.searchAccounts("AN"))).toEqual([
+    expect(names(await listed("AN"))).toEqual([
       "Evergreen Maintenance",
       "Granite & Co",
       "Harbour Property Group",
@@ -65,7 +65,7 @@ describe("Account's data", () => {
   });
 
   it("lists nothing when nothing matches", async () => {
-    expect(await data.searchAccounts("zzz")).toEqual([]);
-    expect(await data.searchAccounts("%")).toEqual([]);
+    expect(await listed("zzz")).toEqual([]);
+    expect(await listed("%")).toEqual([]);
   });
 });
