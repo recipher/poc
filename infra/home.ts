@@ -1,6 +1,10 @@
 import { accountSource, workerSource } from "@poc/events";
 
-import { authLinks } from "./auth";
+import {
+  authLinks,
+  impersonationEnvironment,
+  impersonationLinks,
+} from "./auth";
 import { bus } from "./bus";
 import {
   declareAppDatabase,
@@ -35,9 +39,11 @@ declareSubscriber("home", {
 
 export const home = new sst.aws.React("Home", {
   path: "packages/home",
-  link: [...authLinks("home"), database],
+  link: [...authLinks("home"), ...impersonationLinks(), database],
   domain: domain("home"),
   environment: {
+    // Impersonation (ADR 0015), honoured under `sst dev` only.
+    ...impersonationEnvironment(),
     // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's
     // own, for signing in. Unset on deployed stages without a domain, which
     // have neither.

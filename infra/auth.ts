@@ -386,10 +386,21 @@ export function accessManagementLinks() {
 }
 
 /**
- * Impersonation's links (ADR 0015): `ImpersonationRecord` and
- * `ImpersonationLookup`. Nothing on `qa`, nor on deployed stages without a
- * domain.
+ * Impersonation's links (ADR 0015), for the Shell and every App:
+ * `ImpersonationRecord` and `ImpersonationLookup`. Nothing on `qa`, nor on
+ * deployed stages without a domain.
  */
 export function impersonationLinks() {
   return declared?.impersonation ?? [];
+}
+
+/**
+ * `POC_IMPERSONATE`, the Users an Administrator may impersonate (ADR 0015),
+ * from the developer's own environment under `sst dev`, for the Shell and
+ * every App. Each honours it only on a dev server.
+ */
+export function impersonationEnvironment(): { POC_IMPERSONATE?: string } {
+  const emails =
+    $cli.command === "dev" ? process.env.POC_IMPERSONATE : undefined;
+  return emails ? { POC_IMPERSONATE: emails } : {};
 }

@@ -1,6 +1,10 @@
 import { accountSource } from "@poc/events";
 
-import { authLinks } from "./auth";
+import {
+  authLinks,
+  impersonationEnvironment,
+  impersonationLinks,
+} from "./auth";
 import { bus } from "./bus";
 import {
   declareAppDatabase,
@@ -45,9 +49,11 @@ declareOutboxSweep("worker", { database, bus, network });
 export const worker = new sst.aws.React("Worker", {
   path: "packages/worker",
   // The Bus, for its writes to publish their Events.
-  link: [...authLinks("worker"), database, bus],
+  link: [...authLinks("worker"), ...impersonationLinks(), database, bus],
   domain: domain("worker"),
   environment: {
+    // Impersonation (ADR 0015), honoured under `sst dev` only.
+    ...impersonationEnvironment(),
     // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's
     // own, for signing in. Unset on deployed stages without a domain, which
     // have neither.
