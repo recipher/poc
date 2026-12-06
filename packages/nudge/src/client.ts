@@ -36,6 +36,16 @@ export type Connect = (
 /** What a listener shows, so which Nudges revalidate it. */
 export interface Listener {
   kinds: readonly NudgeKind[];
+  /** The one record a detail page shows: Nudges for others pass it by. */
+  id?: string;
+}
+
+/** Whether `nudge` is about something `listener` shows. */
+function shows(listener: Listener, nudge: Nudge): boolean {
+  return (
+    listener.kinds.includes(nudge.kind) &&
+    (listener.id === undefined || listener.id === nudge.id)
+  );
 }
 
 export interface NudgeClientOptions {
@@ -80,9 +90,7 @@ export function createNudgeClient({
     connection = connect(grant, {
       onConnect: () => status("connected"),
       onNudge(nudge) {
-        const shown = [...listeners].some((listener) =>
-          listener.kinds.includes(nudge.kind),
-        );
+        const shown = [...listeners].some((listener) => shows(listener, nudge));
         if (shown) void revalidate();
       },
       onClose: () => status("closed"),
