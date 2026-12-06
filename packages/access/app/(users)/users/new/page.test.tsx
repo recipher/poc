@@ -128,7 +128,7 @@ describe("the Invite page", () => {
   it("refreshes the list, which now has them", async () => {
     fakeApi([]);
     const queryClient = renderAt("/users/new");
-    const listKey = usersQuery({ q: "", page: 1 }).queryKey;
+    const listKey = usersQuery({ q: "", page: 1, size: 10 }).queryKey;
     queryClient.setQueryData(listKey, { users: [], page: 1, pages: 1 });
 
     invite("dan@example.com", "Dan Day");

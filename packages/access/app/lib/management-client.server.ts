@@ -63,12 +63,9 @@ export class ManagementError extends Error {
   }
 }
 
-/** Users to a page of a search, as Access shows them. */
-export const usersPerPage = 20;
-
 /**
  * How far into a search the Management API lets a client page: the first
- * 1000 Users, and a 400 past them.
+ * 1000 Users, and a 400 for a page that runs past them.
  */
 export const searchLimit = 1000;
 
@@ -166,13 +163,20 @@ export function managementClient(link: ManagementLink) {
   return {
     /**
      * A page (zero-based) of Users whose name or email matches `search`,
-     * or of everyone without one, latest sign-in first, {@link usersPerPage}
-     * to a page.
+     * or of everyone without one, latest sign-in first, `perPage` to a page.
      */
-    searchUsers({ search, page }: { search: string; page: number }) {
+    searchUsers({
+      search,
+      page,
+      perPage,
+    }: {
+      search: string;
+      page: number;
+      perPage: number;
+    }) {
       const params = new URLSearchParams({
         page: String(page),
-        per_page: String(usersPerPage),
+        per_page: String(perPage),
         include_totals: "true",
         search_engine: "v3",
         sort: "last_login:-1",

@@ -109,11 +109,14 @@ describe("a User's page", () => {
     const api = fakeApi([{ ...alice, name: "Alice Afresh" }]);
     navigateTo("/users/auth0%7Calice");
     const queryClient = testQueryClient();
-    queryClient.setQueryData(usersQuery({ q: "", page: 1 }).queryKey, {
-      users: [alice],
-      page: 1,
-      pages: 1,
-    });
+    queryClient.setQueryData(
+      usersQuery({ q: "", page: 1, size: 10 }).queryKey,
+      {
+        users: [alice],
+        page: 1,
+        pages: 1,
+      },
+    );
     renderPage(<SelectedUser />, { queryClient });
 
     expect(screen.getByRole("heading", { name: "Alice Archer" })).toBeVisible();
@@ -223,7 +226,7 @@ describe("blocking a User", () => {
     fakeApi([alice]);
     navigateTo("/users/auth0%7Calice");
     const queryClient = renderPage(<SelectedUser />);
-    const listKey = usersQuery({ q: "", page: 1 }).queryKey;
+    const listKey = usersQuery({ q: "", page: 1, size: 10 }).queryKey;
     queryClient.setQueryData(listKey, { users: [alice], page: 1, pages: 1 });
 
     await confirmBlock();

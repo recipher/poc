@@ -1,35 +1,48 @@
 import {
   ManagementError,
   searchLimit,
-  usersPerPage,
 } from "../../lib/management-client.server";
 import {
   type Invitation,
   type InviteRequest,
   pageOf,
+  sizeOf,
   type UserPage,
 } from "../../lib/users";
 import { forAdministrators, refuse } from "../administrators.server";
 import { toUserDetails } from "./details";
 
-/** The furthest page of a search the Management API will give. */
-const lastPage = Math.ceil(searchLimit / usersPerPage);
+/**
+ * The furthest page of `size` the Management API will give: it refuses a
+ * page that runs past a search's first {@link searchLimit} Users.
+ */
+function furthestPage(size: number) {
+  return Math.floor(searchLimit / size);
+}
 
 /**
- * `GET /api/users?q=<search>&page=<n>`: a page (one-based) of Users whose
- * name or email matches the search, 20 to a page.
+ * `GET /api/users?q=<search>&page=<n>&size=<n>`: a page (one-based) of Users
+ * whose name or email matches the search, `size` to a page (10 unless it
+ * says). A page past the end gives the last page, at the cost of asking the
+ * Management API again, since only its answer says how many pages there are.
  */
 export const GET = forAdministrators(async (request, { management }) => {
   const query = new URL(request.url).searchParams;
-  const page = Math.min(pageOf(query.get("page")), lastPage);
-  const found = await management.searchUsers({
-    search: query.get("q") ?? "",
-    page: page - 1,
-  });
+  const search = query.get("q") ?? "";
+  const size = sizeOf(query.get("size"));
+  const pageAt = (page: number) =>
+    management.searchUsers({ search, page: page - 1, perPage: size });
+
+  let page = Math.min(pageOf(query.get("page")), furthestPage(size));
+  let found = await pageAt(page);
   const pages = Math.max(
     1,
-    Math.ceil(Math.min(found.total, searchLimit) / usersPerPage),
+    Math.min(Math.ceil(found.total / size), furthestPage(size)),
   );
+  if (page > pages) {
+    page = pages;
+    found = await pageAt(page);
+  }
   return Response.json({
     users: found.users.map(toUserDetails),
     page,

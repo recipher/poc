@@ -38,12 +38,12 @@ export function userPath(id: string) {
   return `${usersPath}/${encodeURIComponent(id)}`;
 }
 
-/** A page (one-based) of the list, for a search. */
-export function usersQuery({ q, page }: ListSearch) {
+/** A page (one-based) of the list, `size` to a page, for a search. */
+export function usersQuery({ q, page, size }: ListSearch) {
   return {
-    queryKey: [...usersKey, { q, page }],
+    queryKey: [...usersKey, { q, page, size }],
     // The list's own search, on its API.
-    queryFn: () => api<UserPage>(`${usersPath}${searchFor({ q, page })}`),
+    queryFn: () => api<UserPage>(`${usersPath}${searchFor({ q, page, size })}`),
   };
 }
 

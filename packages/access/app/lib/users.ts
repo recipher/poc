@@ -60,20 +60,26 @@ export interface ApiErrorBody {
   error: string;
 }
 
-/** Where the list is: a search (`""` for everyone) and a one-based page. */
+/**
+ * Where the list is: a search (`""` for everyone), a one-based page, and
+ * how many Users to a page.
+ */
 export interface ListSearch {
   q: string;
   page: number;
+  size: number;
 }
 
 /**
- * The list's search and page as an address's query: `?q=…&page=…`, leaving
- * out an empty search and the first page, so everyone's first page is `""`.
+ * The list's search, page and size as an address's query:
+ * `?q=…&page=…&size=…`, leaving out an empty search, the first page and
+ * `pageSize`, so everyone's first page is `""`.
  */
-export function searchFor({ q, page }: ListSearch) {
+export function searchFor({ q, page, size }: ListSearch) {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (page > 1) params.set("page", String(page));
+  if (size !== pageSize) params.set("size", String(size));
   const search = params.toString();
   return search ? `?${search}` : "";
 }
@@ -82,6 +88,23 @@ export function searchFor({ q, page }: ListSearch) {
 export function pageOf(value: string | null) {
   const page = Number(value);
   return Number.isInteger(page) && page >= 1 ? page : 1;
+}
+
+/** How many Users a page of the list holds, unless `?size=` says otherwise. */
+export const pageSize = 10;
+
+/** The most Users a page may hold: the most the Management API gives. */
+export const maxPageSize = 100;
+
+/**
+ * How many Users a page holds, from the address: `pageSize` for anything
+ * but a whole number of 1 or more, and at most `maxPageSize`.
+ */
+export function sizeOf(value: string | null) {
+  const size = Number(value);
+  return Number.isInteger(size) && size >= 1
+    ? Math.min(size, maxPageSize)
+    : pageSize;
 }
 
 /** The list's address, `/`, with its query (`?…`, or `""`). */

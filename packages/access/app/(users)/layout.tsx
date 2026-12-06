@@ -23,20 +23,21 @@ import {
  * The list of Users beside the one selected, if any, or the Invite page, as
  * in the other Apps. Narrow, it shows only one of them: the list at `/`,
  * the pane beside it anywhere else (`/users/<id>`, `/users/new`). The
- * search and page (`?q=&page=`, 20 to a page) live in the address, so in
- * the Shell URL too, follow the selection, and survive a reload, Back and
- * Forward.
+ * search, page and size (`?q=&page=&size=`, 10 to a page unless it says)
+ * live in the address, so in the Shell URL too, follow the selection, and
+ * survive a reload, Back and Forward. A page past the end shows the last.
  */
 export default function UsersLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const { q, page, search } = useListSearch();
+  const { search, ...list } = useListSearch();
+  const { q } = list;
   const selected = useSelectedId();
   const pathname = usePathname();
   const router = useRouter();
-  const { data, error } = useQuery(usersQuery({ q, page }));
+  const { data, error } = useQuery(usersQuery(list));
   const paneOpen = pathname !== "/";
 
   return (
@@ -63,13 +64,14 @@ export default function UsersLayout({
           label="Search Users"
           placeholder="Name or email"
           value={q}
-          // Each search starts at its first page, keeps the User selected
-          // open, and replaces the history entry, so each keystroke isn't a
-          // step back.
+          // Each search starts at its first page, keeps the size and the
+          // User selected open, and replaces the history entry, so each
+          // keystroke isn't a step back.
           onSearch={(query) =>
-            router.replace(pathname + searchFor({ q: query.trim(), page: 1 }), {
-              scroll: false,
-            })
+            router.replace(
+              pathname + searchFor({ ...list, q: query.trim(), page: 1 }),
+              { scroll: false },
+            )
           }
         />
         {error ? (
@@ -103,7 +105,7 @@ export default function UsersLayout({
             <Pager
               page={data.page}
               pages={data.pages}
-              href={(to) => pathname + searchFor({ q, page: to })}
+              href={(to) => pathname + searchFor({ ...list, page: to })}
               renderLink={(props) => <Link scroll={false} {...props} />}
             />
           </>

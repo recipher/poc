@@ -4,6 +4,7 @@ import {
   displayName,
   pageOf,
   searchFor,
+  sizeOf,
   type UserDetails,
   listHref,
   userHref,
@@ -11,21 +12,33 @@ import {
 
 describe("searchFor", () => {
   it("is empty for everyone's first page", () => {
-    expect(searchFor({ q: "", page: 1 })).toBe("");
+    expect(searchFor({ q: "", page: 1, size: 10 })).toBe("");
   });
 
   it("carries a search, and a page past the first", () => {
-    expect(searchFor({ q: "ada lovelace", page: 3 })).toBe(
+    expect(searchFor({ q: "ada lovelace", page: 3, size: 10 })).toBe(
       "?q=ada+lovelace&page=3",
     );
   });
 
   it("leaves out the first page of a search", () => {
-    expect(searchFor({ q: "okafor", page: 1 })).toBe("?q=okafor");
+    expect(searchFor({ q: "okafor", page: 1, size: 10 })).toBe("?q=okafor");
   });
 
   it("leaves out the search when there's none", () => {
-    expect(searchFor({ q: "", page: 2 })).toBe("?page=2");
+    expect(searchFor({ q: "", page: 2, size: 10 })).toBe("?page=2");
+  });
+});
+
+describe("searchFor's size", () => {
+  it("carries a size other than 10, last", () => {
+    expect(searchFor({ q: "ada", page: 2, size: 25 })).toBe(
+      "?q=ada&page=2&size=25",
+    );
+  });
+
+  it("carries a size on everyone's first page", () => {
+    expect(searchFor({ q: "", page: 1, size: 50 })).toBe("?size=50");
   });
 });
 
@@ -40,6 +53,20 @@ describe("pageOf", () => {
       expect(pageOf(value)).toBe(1);
     },
   );
+});
+
+describe("sizeOf", () => {
+  it("reads how many Users a page holds", () => {
+    expect(sizeOf("25")).toBe(25);
+  });
+
+  it("is at most 100, Auth0's most to a page", () => {
+    expect(sizeOf("500")).toBe(100);
+  });
+
+  it.each([null, "", "0", "-5", "2.5", "ten"])("is 10 for %j", (value) => {
+    expect(sizeOf(value)).toBe(10);
+  });
 });
 
 describe("listHref", () => {

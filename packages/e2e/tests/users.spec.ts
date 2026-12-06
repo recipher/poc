@@ -46,12 +46,12 @@ test.describe("the list of Users", () => {
     await expect(selected(app)).toHaveText("Select a User");
   });
 
-  test("shows 20 Users to a page", async ({ page }) => {
+  test("shows 10 Users to a page", async ({ page }) => {
     await page.goto(`${urls.shell}/access`);
     const app = appIn(page);
 
     await expect(row(app, alice.name)).toBeVisible();
-    await expect(rows(app)).toHaveCount(20);
+    await expect(rows(app)).toHaveCount(10);
   });
 
   test("searches, with the search in the Shell URL, surviving a reload", async ({
@@ -82,17 +82,19 @@ test.describe("the list of Users", () => {
     await expect(appIn(page).getByText("No Users match")).toBeVisible();
   });
 
-  test("pages through a search, with the page in the Shell URL, surviving a reload", async ({
+  test("pages through a search, as many to a page as the size says, with both in the Shell URL, surviving a reload", async ({
     page,
   }) => {
-    await page.goto(`${urls.shell}/access?q=member`);
+    await page.goto(`${urls.shell}/access?q=member&size=20`);
     const app = appIn(page);
     await expect(app.getByText("Page 1 of 3")).toBeVisible();
     await expect(row(app, "Member 01")).toBeVisible();
 
     await app.getByRole("link", { name: "Next page" }).click();
 
-    await expect(page).toHaveURL(`${urls.shell}/access?q=member&page=2`);
+    await expect(page).toHaveURL(
+      `${urls.shell}/access?q=member&page=2&size=20`,
+    );
     await expect(app.getByText("Page 2 of 3")).toBeVisible();
     await expect(row(app, "Member 21")).toBeVisible();
     await expect(row(app, "Member 01")).toHaveCount(0);
@@ -100,7 +102,9 @@ test.describe("the list of Users", () => {
 
     await app.getByRole("link", { name: "Next page" }).click();
 
-    await expect(page).toHaveURL(`${urls.shell}/access?q=member&page=3`);
+    await expect(page).toHaveURL(
+      `${urls.shell}/access?q=member&page=3&size=20`,
+    );
     await expect(app.getByText("Page 3 of 3")).toBeVisible();
     await expect(row(app, "Member 60")).toBeVisible();
     await expect(app.getByRole("button", { name: "Next page" })).toBeDisabled();
@@ -112,15 +116,26 @@ test.describe("the list of Users", () => {
 
     await appIn(page).getByRole("link", { name: "Previous page" }).click();
 
-    await expect(page).toHaveURL(`${urls.shell}/access?q=member&page=2`);
+    await expect(page).toHaveURL(
+      `${urls.shell}/access?q=member&page=2&size=20`,
+    );
     await expect(row(appIn(page), "Member 21")).toBeVisible();
+  });
+
+  test("shows the last page for one past the end", async ({ page }) => {
+    await page.goto(`${urls.shell}/access?q=member&page=99`);
+    const app = appIn(page);
+
+    await expect(app.getByText("Page 6 of 6")).toBeVisible();
+    await expect(row(app, "Member 60")).toBeVisible();
+    await expect(rows(app)).toHaveCount(10);
   });
 
   test("keeps its search and page at Access's Own URL", async ({ page }) => {
     await page.goto(`${urls.access}/?q=member&page=2`);
     const { app } = bridged(page);
 
-    await expect(row(app, "Member 21")).toBeVisible();
+    await expect(row(app, "Member 11")).toBeVisible();
     await expect(page).toHaveURL(`${urls.access}/?q=member&page=2`);
   });
 
@@ -129,7 +144,7 @@ test.describe("the list of Users", () => {
   }) => {
     await page.goto(`${urls.shell}/access/users?q=member&page=2`);
 
-    await expect(row(appIn(page), "Member 21")).toBeVisible();
+    await expect(row(appIn(page), "Member 11")).toBeVisible();
     await expect(page).toHaveURL(`${urls.shell}/access?q=member&page=2`);
   });
 });
@@ -170,7 +185,7 @@ test.describe("a User, beside the list", () => {
     await expect(page).toHaveURL(
       `${urls.shell}/access/users/bob?q=member&page=2`,
     );
-    await expect(row(app, "Member 21")).toBeVisible();
+    await expect(row(app, "Member 11")).toBeVisible();
     await expect(
       selected(app).getByRole("heading", { name: bob.name }),
     ).toBeVisible();
