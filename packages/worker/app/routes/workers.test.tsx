@@ -59,11 +59,11 @@ function renderAt(url: string) {
 }
 
 describe("Workers", () => {
-  it("lists every worker with nothing selected", async () => {
+  it("lists the first page of workers with nothing selected", async () => {
     renderAt("/");
 
     const list = await screen.findByRole("list");
-    expect(within(list).getAllByRole("link")).toHaveLength(workers.length);
+    expect(within(list).getAllByRole("link")).toHaveLength(10);
     expect(
       screen.getByRole("heading", { name: "Workers" }),
     ).toBeInTheDocument();
@@ -74,8 +74,10 @@ describe("Workers", () => {
     renderAt("/");
 
     const list = within(await screen.findByRole("list"));
-    for (const worker of workers) {
-      const row = list.getByText(worker.name).closest("a")!;
+    const rows = list.getAllByRole("link");
+    expect(rows).toHaveLength(10);
+    for (const row of rows) {
+      const worker = workers.find(({ id }) => row.matches(`[href$="${id}"]`))!;
       expect(
         await within(row).findByRole("img", {
           name: countryName(worker.country),

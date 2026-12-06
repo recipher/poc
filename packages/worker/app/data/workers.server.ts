@@ -1,4 +1,12 @@
-import { contains, newId, type Author, type Result } from "@poc/db";
+import {
+  contains,
+  newId,
+  offsetOf,
+  pageSize,
+  pagesOf,
+  type Author,
+  type Result,
+} from "@poc/db";
 import {
   workerDetailTypes,
   workerSource,
@@ -11,7 +19,13 @@ import {
   type Announced,
   type Publisher,
 } from "@poc/events/server";
-import { sql, type Kysely, type Selectable, type Transaction } from "kysely";
+import {
+  sql,
+  type ExpressionBuilder,
+  type Kysely,
+  type Selectable,
+  type Transaction,
+} from "kysely";
 import { jsonObjectFrom } from "kysely/helpers/postgres";
 import { createContext } from "react-router";
 
@@ -50,17 +64,28 @@ export type WorkerWithAccount = Worker & { account: WorkerAccount | null };
 /** An Account a Worker may be assigned to. */
 export type AssignableAccount = Pick<Selectable<AccountCopies>, "id" | "name">;
 
+/** A page of Worker's list. */
+export interface WorkersPage {
+  /** At most 10 Workers, by name and then id. */
+  workers: WorkerWithAccount[];
+  /** The page shown: the last, for one past the end. */
+  page: number;
+  /** How many pages the list fills: at least 1, even when it's empty. */
+  pages: number;
+}
+
 /** What Worker's loaders read and its actions write, for one request's User. */
 export interface WorkerData {
   /**
-   * The Workers whose name or role contains `query`, ignoring case, by name.
-   * Everyone for a blank query. Leaves Archived Workers out, or, with
-   * `archived`, lists only them.
+   * Page `page` (1 by default) of the Workers whose name or role contains
+   * `query`, ignoring case, by name and then id, 10 to a page. Everyone for a
+   * blank query. Leaves Archived Workers out, or, with `archived`, lists only
+   * them. A page past the end is the last.
    */
   searchWorkers(
     query: string,
-    options?: { archived?: boolean },
-  ): Promise<WorkerWithAccount[]>;
+    options?: { archived?: boolean; page?: number },
+  ): Promise<WorkersPage>;
   /** The Worker with `id`, or `undefined` if there's none. */
   findWorker(id: string | undefined): Promise<WorkerWithAccount | undefined>;
   /**
@@ -170,30 +195,37 @@ export function createWorkerData(
 
   /** Workers with their Account from the Copy, if it knows it. */
   const withAccount = () =>
-    db
-      .selectFrom("workers")
-      .select(columns)
-      .select((eb) =>
-        jsonObjectFrom(
-          eb
-            .selectFrom("accountCopies")
-            .select(["id", "name", "country", "archived"])
-            .whereRef("accountCopies.id", "=", "workers.accountId"),
-        ).as("account"),
-      );
+    db.selectFrom("workers").select(columns).select(account);
 
   return {
-    async searchWorkers(query, { archived = false } = {}) {
+    async searchWorkers(query, { archived = false, page = 1 } = {}) {
       const pattern = contains(query);
-      let select = withAccount()
+      const matching = db
+        .selectFrom("workers")
         .where("archived", "=", archived)
-        .orderBy("name");
-      if (pattern) {
-        select = select.where((eb) =>
-          eb.or([eb("name", "ilike", pattern), eb("role", "ilike", pattern)]),
+        .$if(pattern !== undefined, (qb) =>
+          qb.where((eb) =>
+            eb.or([
+              eb("name", "ilike", pattern!),
+              eb("role", "ilike", pattern!),
+            ]),
+          ),
         );
-      }
-      return select.execute();
+      // Counted first, so a page past the end can show the last instead.
+      const { count } = await matching
+        .select((eb) => eb.fn.countAll<string>().as("count"))
+        .executeTakeFirstOrThrow();
+      const pages = pagesOf(Number(count), pageSize);
+      const shown = Math.min(Math.max(page, 1), pages);
+      const workers = await matching
+        .select(columns)
+        .select(account)
+        .orderBy("name")
+        .orderBy("id")
+        .limit(pageSize)
+        .offset(offsetOf(shown, pageSize))
+        .execute();
+      return { workers, page: shown, pages };
     },
 
     async findWorker(id) {
@@ -321,6 +353,16 @@ export function createWorkerData(
       },
     );
   }
+}
+
+/** A Worker's Account from the Copy, or `null` if it doesn't know it. */
+function account(eb: ExpressionBuilder<DB, "workers">) {
+  return jsonObjectFrom(
+    eb
+      .selectFrom("accountCopies")
+      .select(["id", "name", "country", "archived"])
+      .whereRef("accountCopies.id", "=", "workers.accountId"),
+  ).as("account");
 }
 
 /** A Worker as a page shows it, from the row a write returned. */

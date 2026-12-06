@@ -2,6 +2,7 @@ import { PlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
 import { Flag } from "@poc/ui/components/flag";
+import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
@@ -12,13 +13,13 @@ import { listSearchOfRequest, searchFor, useSearch } from "../lib/search";
 import type { Route } from "./+types/workers";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const { query, archived } = listSearchOfRequest(request);
+  const { query, archived, page } = listSearchOfRequest(request);
   return {
     query,
     archived,
-    workers: await context
+    ...(await context
       .get(workerDataContext)
-      .searchWorkers(query, { archived }),
+      .searchWorkers(query, { archived, page })),
   };
 }
 
@@ -38,7 +39,7 @@ export function meta() {
  * `/workers/…`.
  */
 export default function Workers({ loaderData }: Route.ComponentProps) {
-  const { query, archived, workers } = loaderData;
+  const { query, archived, workers, page, pages } = loaderData;
   const { pathname, search } = useLocation();
   const selected = pathname !== "/";
   const onSearch = useSearch();
@@ -110,10 +111,19 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
             {emptyMessage(query, archived)}
           </p>
         )}
+        {/* Previous and Next keep the path, so the selection stays open. */}
+        <Pager
+          page={page}
+          pages={pages}
+          href={(to) => pathname + searchFor({ query, archived, page: to })}
+          renderLink={({ href, ...props }) => (
+            <Link to={href} preventScrollReset {...props} />
+          )}
+        />
         <Link
           to={{
             pathname: "/",
-            search: searchFor({ query, archived: !archived }),
+            search: searchFor({ query, archived: !archived, page: 1 }),
           }}
           className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
         >

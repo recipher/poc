@@ -204,20 +204,28 @@ describe("a Worker's detail page", () => {
 });
 
 describe("the list", () => {
-  it("reads Role · Account name, or just the role without one", async () => {
-    renderAt("/");
+  it("reads Role · Account name", async () => {
+    renderAt("/?q=sanne");
 
     const list = within(await screen.findByRole("list"));
-    const line = (name: string) =>
-      list.getByText(name).nextElementSibling!.textContent;
-    expect(line("Sanne Visser")).toBe("Site supervisor · Acme Construction");
-    expect(line("Aminata Diop")).toBe("Surveyor");
+    expect(list.getByText("Sanne Visser").nextElementSibling!.textContent).toBe(
+      "Site supervisor · Acme Construction",
+    );
+  });
+
+  it("reads just the role without an Account", async () => {
+    renderAt("/?q=aminata");
+
+    const list = within(await screen.findByRole("list"));
+    expect(list.getByText("Aminata Diop").nextElementSibling!.textContent).toBe(
+      "Surveyor",
+    );
   });
 
   it("reads Role · Unknown account when the Copy doesn't know the Account", async () => {
     const kenji = worker("Kenji Watanabe");
     await assign(kenji.id, unknownId);
-    renderAt("/");
+    renderAt("/?q=kenji");
 
     const list = within(await screen.findByRole("list"));
     expect(
