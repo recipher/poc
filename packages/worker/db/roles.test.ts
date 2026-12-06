@@ -28,7 +28,7 @@ describe("worker_app", () => {
     const sanne = await app
       .selectFrom("workers")
       .select("name")
-      .where("email", "=", "sanne.visser@example.com")
+      .where("email", "=", "sannevisser@recipher.co.uk")
       .executeTakeFirst();
     expect(sanne).toEqual({ name: "Sanne Visser" });
   });

@@ -1,0 +1,172 @@
+import { vi } from "vitest";
+
+/** A User the fake tenant holds, with the password they were given. */
+export interface TenantUser {
+  user_id: string;
+  email: string;
+  name?: string;
+  email_verified: boolean;
+  password: string;
+  connection: string;
+  blocked?: boolean;
+  app_metadata?: Record<string, unknown>;
+}
+
+/** A Change Password email requested of the fake tenant: its request's body. */
+export interface PasswordEmail {
+  client_id: string;
+  email: string;
+  connection: string;
+}
+
+/**
+ * A fake Auth0 tenant at `https://<domain>`, behind `fetch`: hands out
+ * client-credentials tokens and keeps `users`, answering the Management
+ * API's lookup by email (`GET /api/v2/users-by-email`), create (`POST
+ * /api/v2/users`, a 409 for an email it holds) and update of `app_metadata`
+ * (`PATCH /api/v2/users/<id>`, merged, a null removing a key) from them. The
+ * Authentication API's Change Password email (`POST
+ * /dbconnections/change_password`) is recorded in `passwordEmails`, not
+ * sent.
+ *
+ * `refuseNext(status, method?, path?)` answers the next call (with
+ * `method` and to `path`, if given) with that status instead, as Auth0 does
+ * when rate-limiting (429) or failing. `requests` records each call but
+ * the token's as `METHOD path`.
+ * `creating` runs just before a create is applied, to add a User
+ * concurrently. Call `vi.unstubAllGlobals()` after each test.
+ */
+export function fakeAuth0Tenant({
+  domain,
+  users = [],
+}: {
+  domain: string;
+  users?: TenantUser[];
+}) {
+  const base = `https://${domain}`;
+  const refusals: { status: number; method?: string; path?: string }[] = [];
+  const state = {
+    users: [...users],
+    requests: [] as string[],
+    passwordEmails: [] as PasswordEmail[],
+    creating: undefined as (() => void) | undefined,
+    refuseNext(
+      status: number,
+      method?: "GET" | "POST" | "PATCH",
+      path?: string,
+    ) {
+      refusals.push({ status, method, path });
+    },
+  };
+
+  /** The refusal planned for this call, if any, as Auth0 would answer it. */
+  function refused(request: Request, path: string) {
+    const index = refusals.findIndex(
+      (refusal) =>
+        (!refusal.method || refusal.method === request.method) &&
+        (!refusal.path || refusal.path === path),
+    );
+    if (index < 0) return undefined;
+    const [{ status }] = refusals.splice(index, 1);
+    return Response.json(
+      { statusCode: status, message: `Refused with ${status}` },
+      { status },
+    );
+  }
+
+  function holding(email: string) {
+    return state.users.filter(
+      (user) => user.email.toLowerCase() === email.toLowerCase(),
+    );
+  }
+
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof globalThis.fetch>(async (input, init) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      if (url.origin !== base) throw new Error(`Unexpected ${request.url}`);
+
+      if (url.pathname === "/oauth/token") {
+        return Response.json({ access_token: "token", expires_in: 86_400 });
+      }
+      if (
+        request.method === "POST" &&
+        url.pathname === "/dbconnections/change_password"
+      ) {
+        state.requests.push(`${request.method} ${url.pathname}`);
+        const refusal = refused(request, url.pathname);
+        if (refusal) return refusal;
+        state.passwordEmails.push((await request.json()) as PasswordEmail);
+        // Auth0 answers in plain text, whether or not the email has a User.
+        return new Response(
+          "We've just sent you an email to reset your password.",
+        );
+      }
+      if (request.headers.get("Authorization") !== "Bearer token") {
+        return Response.json({ message: "Invalid token" }, { status: 401 });
+      }
+
+      state.requests.push(`${request.method} ${url.pathname}`);
+      const refusal = refused(request, url.pathname);
+      if (refusal) return refusal;
+
+      if (
+        request.method === "GET" &&
+        url.pathname === "/api/v2/users-by-email"
+      ) {
+        return Response.json(
+          holding(url.searchParams.get("email") ?? "").map(
+            // The Management API never returns a password.
+            // eslint-disable-next-line @typescript-eslint/no-unused-vars
+            ({ password, ...user }) => user,
+          ),
+        );
+      }
+
+      if (request.method === "POST" && url.pathname === "/api/v2/users") {
+        const body = (await request.json()) as Omit<TenantUser, "user_id">;
+        state.creating?.();
+        state.creating = undefined;
+        if (holding(body.email).length > 0) {
+          return Response.json(
+            { statusCode: 409, message: "The user already exists." },
+            { status: 409 },
+          );
+        }
+        const user = {
+          ...body,
+          user_id: `auth0|${state.users.length + 1}`,
+        };
+        state.users.push(user);
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { password, ...created } = user;
+        return Response.json(created, { status: 201 });
+      }
+
+      const patched = /^\/api\/v2\/users\/([^/]+)$/.exec(url.pathname);
+      if (request.method === "PATCH" && patched) {
+        const user = state.users.find(
+          ({ user_id }) => user_id === decodeURIComponent(patched[1]),
+        );
+        if (!user) {
+          return Response.json({ message: "Not found" }, { status: 404 });
+        }
+        const { app_metadata = {} } = (await request.json()) as {
+          app_metadata?: Record<string, unknown>;
+        };
+        const merged = { ...user.app_metadata, ...app_metadata };
+        user.app_metadata = Object.fromEntries(
+          Object.entries(merged).filter(([, value]) => value !== null),
+        );
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        const { password, ...updated } = user;
+        return Response.json(updated);
+      }
+
+      return Response.json({ message: "Not found" }, { status: 404 });
+    }),
+  );
+
+  return state;
+}

@@ -93,7 +93,7 @@ describe("adding a Worker", () => {
     const twin = {
       ...mia,
       name: "Sanne Again",
-      email: "Sanne.Visser@EXAMPLE.com",
+      email: "SanneVisser@RECIPHER.co.uk",
     };
 
     expect(await data.addWorker(twin)).toEqual({
@@ -145,7 +145,7 @@ describe("editing a Worker", () => {
       await data.editWorker(id, {
         ...input,
         name: "Lotte P",
-        email: "LUKA.kovacevic@example.com",
+        email: "LUKAkovacevic@recipher.co.uk",
       }),
     ).toEqual({ ok: false, failure: "emailTaken" });
     expect(await data.findWorker(id)).toEqual(shown(lotte, false));

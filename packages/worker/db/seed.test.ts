@@ -19,7 +19,7 @@ const sanne: Selectable<Workers> = {
   status: "Active",
   location: "Utrecht",
   country: "NL",
-  email: "sanne.visser@example.com",
+  email: "sannevisser@recipher.co.uk",
   startDate: "2021-03-15",
   // Acme Construction.
   accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
@@ -134,15 +134,24 @@ describe("Worker's seed", () => {
     }
   });
 
-  it("gives every Worker a unique, ASCII first.last email", async () => {
-    const emails = (await everyone()).map((worker) => worker.email);
+  it("gives every Worker a unique email at recipher.co.uk, made from their name", async () => {
+    const workers = await everyone();
+    const emails = workers.map((worker) => worker.email);
 
     for (const email of emails) {
-      expect(email).toMatch(/^[a-z]+\.[a-z]+@example\.com$/);
+      expect(email).toMatch(/^[a-z]+@recipher\.co\.uk$/);
     }
-    expect(new Set(emails.map((email) => email.toLowerCase())).size).toBe(
-      emails.length,
+    expect(new Set(emails).size).toBe(emails.length);
+
+    // Their name, lower case, letters only, accents dropped.
+    const emailOf = (name: string) =>
+      workers.find((worker) => worker.name === name)?.email;
+    expect(emailOf("Sanne Visser")).toBe("sannevisser@recipher.co.uk");
+    expect(emailOf("Luka Kovačević")).toBe("lukakovacevic@recipher.co.uk");
+    expect(emailOf("Guðrún Sigurðardóttir")).toBe(
+      "gudrunsigurdardottir@recipher.co.uk",
     );
+    expect(emailOf("Nguyễn Thị Lan")).toBe("nguyenthilan@recipher.co.uk");
   });
 
   it("assigns 40 Workers to Account's seeded Accounts, 5 to each", async () => {
@@ -208,7 +217,7 @@ describe("Worker's seed", () => {
             status: "Active",
             location: "Utrecht",
             country: "NL",
-            email: "sanne.visser@example.com",
+            email: "sannevisser@recipher.co.uk",
             startDate: "2021-03-15",
             accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
             archived: false,

@@ -3,8 +3,8 @@ import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
 
-import { accounts as seeded } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
+import { seededAccounts as seeded } from "../../test/seeded.ts";
 import type { AccountInput } from "./account-input.server.ts";
 import { createAccountData } from "./accounts.server.ts";
 
@@ -22,7 +22,7 @@ const listed = async (...args: Parameters<typeof data.searchAccounts>) =>
 
 const juniper: AccountInput = {
   name: "Juniper Builds",
-  owner: "Ada Byrne",
+  ownerEmail: "ada@x.test",
   plan: "Team",
   status: "Trial",
   country: "IE",
@@ -31,13 +31,22 @@ const juniper: AccountInput = {
 };
 
 const acme = seeded.find((account) => account.name === "Acme Construction")!;
-const { id: acmeId, ...acmeInput } = acme;
+const { id: acmeId } = acme;
+const acmeInput: AccountInput = { ...acme, ownerEmail: "priya@x.test" };
 
 /** Who created and last changed an Account, and when: no page shows them. */
 const audit = (id: string) =>
   owner
     .selectFrom("accounts")
     .select(["createdBy", "updatedBy", "updatedAt"])
+    .where("id", "=", id)
+    .executeTakeFirstOrThrow();
+
+/** The Owner email and old owner name Postgres holds for the Account `id`. */
+const owners = (id: string) =>
+  owner
+    .selectFrom("accounts")
+    .select(["owner", "ownerEmail"])
     .where("id", "=", id)
     .executeTakeFirstOrThrow();
 
@@ -66,6 +75,7 @@ describe("adding an Account", () => {
       createdBy: alice,
       updatedBy: alice,
     });
+    expect(await owners(id)).toEqual({ owner: null, ownerEmail: "ada@x.test" });
   });
 
   it("lets two Accounts share a name", async () => {
@@ -94,19 +104,25 @@ describe("editing an Account", () => {
     expect(after.updatedAt.getTime()).toBeGreaterThan(
       before.updatedAt.getTime(),
     );
+    // The Owner email changes, and the old owner name is left as it was.
+    expect(await owners(acmeId)).toEqual({
+      owner: "Priya Shah",
+      ownerEmail: "ada@x.test",
+    });
   });
 
   it("writes nothing for an edit that changes nothing", async () => {
     const brightside = seeded.find((a) => a.name === "Brightside Homes")!;
-    const { id, ...unchanged } = brightside;
+    const { id, ...fields } = brightside;
+    const unchanged = { ...fields, ownerEmail: "tom@x.test" };
+    await data.editAccount(id, unchanged);
     const before = await audit(id);
 
     expect(await data.editAccount(id, unchanged)).toEqual({
       ok: true,
-      value: { ...brightside, archived: false },
+      value: { id, ...unchanged, archived: false },
     });
     expect(await audit(id)).toEqual(before);
-    expect(before.updatedBy).toEqual(SYSTEM);
   });
 
   it("finds nothing to edit for an unknown id", async () => {

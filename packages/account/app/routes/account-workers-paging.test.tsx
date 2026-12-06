@@ -53,7 +53,7 @@ function requestContext() {
 // Archived Worker the pages leave out.
 const added = await data.addAccount({
   name: "Paged Builds",
-  owner: "Pat Pager",
+  ownerEmail: "pat.pager@example.com",
   plan: "Team",
   status: "Active",
   country: "GB",

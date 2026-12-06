@@ -1,5 +1,6 @@
 // Sign-in with Auth0 (ADRs 0004 and 0005): each package's Auth0 client, the
-// tenant's settings, the roles and their claim, the `qa` custom domain, the
+// tenant's settings, the roles and their claim, the `qa` custom domain and
+// Change Password email, the
 // sign-out record, Impersonation's record and lookup client (ADR 0015, off
 // `qa`), and the links that hand them to the packages. Only stages
 // with a Shell URL (`qa` and `sst dev`) get any of it; deployed stages without
@@ -9,7 +10,14 @@ import fs from "node:fs";
 import path from "node:path";
 import util from "node:util";
 
-import { hostname, type Package, packageUrl, qaZone, shellUrl } from "./domain";
+import {
+  hostname,
+  type Package,
+  packageUrl,
+  qaZone,
+  qaZoneName,
+  shellUrl,
+} from "./domain";
 import { auth0IdleTimeoutHours, auth0SessionLifetimeHours } from "./lifetimes";
 import { titleCase } from "./names";
 
@@ -71,6 +79,8 @@ function declare() {
   );
 
   declareRoles(opts);
+
+  if ($app.stage === "qa") declareChangePasswordEmail(opts);
 
   const clients = Object.fromEntries(
     packages.map((name) => {
@@ -146,8 +156,9 @@ function declare() {
 
   const accessManagement = declareAccessManagement(tenantDomain, opts);
 
-  const impersonation =
-    $app.stage === "qa" ? [] : declareImpersonation(tenantDomain, opts);
+  const impersonation = sharesDevTenant()
+    ? declareImpersonation(tenantDomain, opts)
+    : [];
 
   return { auth0Link, clients, signOutRecord, accessManagement, impersonation };
 }
@@ -216,9 +227,10 @@ function declareImpersonation(
 /**
  * Access's own machine-to-machine client for Auth0's Management API (ADR
  * 0008), separate from its sign-in client, which stays an ordinary web client
- * with no grant. Granted only what Access does with Users: read, invite (create
- * and a password-change ticket) and block. Its link, `AccessManagement`, goes
- * to Access alone, with the tenant's canonical domain, since a Management API
+ * with no grant. Granted only what Access does with Users: read (and look up
+ * by email), invite (create and a password-change ticket), block, and create
+ * Owners' Users, marking a `qa` Owner until their email is sent (ADR 0017). Its link, `AccessManagement`, goes to Access and
+ * `AccessSubscriber` alone, with the tenant's canonical domain, since a Management API
  * token is for the domain it was got through. It isn't enabled on the
  * database connection: it has no Users of its own.
  *
@@ -331,6 +343,51 @@ function declareRoles(opts: { provider: auth0.Provider }) {
 }
 
 /**
+ * `qa`'s Change Password email (Auth0's `reset_email` template), which
+ * `AccessSubscriber` requests for each new Owner (ADR 0017), and "Forgot
+ * password" sends too, so it reads as both a welcome and a reset. Its link
+ * lasts five days, as an invitation's does, and lands on the Shell once the
+ * password is set. The template is tenant-wide, so, as with the
+ * `administrator` role, only `qa` manages it: the dev tenant's is shared
+ * and owned by no stage. Auth0 sends it through the tenant's email
+ * provider, Mailtrap, set up outside the code.
+ */
+function declareChangePasswordEmail(opts: { provider: auth0.Provider }) {
+  new auth0.EmailTemplate(
+    "ChangePasswordEmail",
+    {
+      template: "reset_email",
+      enabled: true,
+      syntax: "liquid",
+      from: `poc <no-reply@${qaZoneName}>`,
+      subject: "Set your poc password",
+      body: changePasswordBody,
+      resultUrl: shellUrl(),
+      urlLifetimeInSeconds: 5 * 24 * 60 * 60,
+      includeEmailInRedirect: false,
+    },
+    opts,
+  );
+}
+
+/** The Change Password email's body, in Liquid: `url` is the link. */
+const changePasswordBody = `<html>
+  <body style="font-family: sans-serif; line-height: 1.5">
+    <p>Hello{% if user.name and user.name != user.email %} {{ user.name }}{% endif %},</p>
+    <p>
+      Use the link below to set a password for <strong>{{ user.email }}</strong>
+      and sign in to poc. If you've just been given access, this is where you
+      choose your first password. If you asked to reset it, this replaces your
+      old one.
+    </p>
+    <p><a href="{{ url }}">Set your password</a></p>
+    <p>The link works for five days. If you weren't expecting this email, you
+      can ignore it: nothing changes until the link is used.</p>
+  </body>
+</html>
+`;
+
+/**
  * The `qa` custom domain, `auth.poc.qa.testglobal.net`, with Auth0-managed
  * certificates, verified through a record in the `qa` zone. It makes Auth0's
  * cookie same-site with every package, so silent sign-in works in a frame.
@@ -366,6 +423,15 @@ function customDomain(host: string, opts: { provider: auth0.Provider }) {
   return $resolve([verification.id, domain.domain]).apply(([, name]) => name);
 }
 
+/**
+ * Whether a stage with Auth0 signs in with the shared dev tenant: every one
+ * but `qa`, which has its own. Impersonation (ADR 0015) and the dev tenant's
+ * Owners (ADR 0017) follow it.
+ */
+export function sharesDevTenant() {
+  return $app.stage !== "qa";
+}
+
 const declared = shellUrl() ? declare() : undefined;
 
 /**
@@ -386,10 +452,20 @@ export function authLinks(name: Package) {
 
 /**
  * Access's link to Auth0's Management API, `AccessManagement`, which no other
- * package gets. Nothing on deployed stages without a domain.
+ * package gets, except Access's own `AccessSubscriber`. Nothing on deployed
+ * stages without a domain.
  */
 export function accessManagementLinks() {
   return declared ? [declared.accessManagement] : [];
+}
+
+/**
+ * The id of Access's sign-in client, which is enabled on the database
+ * connection, for `AccessSubscriber` on `qa` to request Change Password
+ * emails as. Undefined on deployed stages without a domain.
+ */
+export function accessSignInClientId() {
+  return declared?.clients.access.client.clientId;
 }
 
 /**

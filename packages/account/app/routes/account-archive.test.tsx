@@ -212,6 +212,7 @@ describe("an Archived Account's edit URL", () => {
     const form = new URLSearchParams({
       ...fields,
       name: "Granite Renamed",
+      ownerEmail: "lucy@x.test",
       seats: String(fields.seats),
     });
 

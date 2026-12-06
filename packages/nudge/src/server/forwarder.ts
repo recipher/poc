@@ -26,8 +26,8 @@ const recordIds = {
 } satisfies Record<NudgeKind, z.ZodType<string, unknown>>;
 
 /**
- * The Nudge for the owner's pages about the record an Event announces, or
- * `undefined` for an Event from no owner, or one with no record id.
+ * The Nudge for the owning App's pages about the record an Event announces, or
+ * `undefined` for an Event from no owning App, or one with no record id.
  */
 export function forwardedNudge({
   source,
@@ -41,9 +41,9 @@ export function forwardedNudge({
 }
 
 /**
- * The forwarder's Lambda handler, on the Bus filtered on the owners'
- * sources: publishes each Event as a Nudge on the owner's topic. An Event
- * goes out only after its write commits, so the owner's pages refetch
+ * The forwarder's Lambda handler, on the Bus filtered on the owning Apps'
+ * sources: publishes each Event as a Nudge on the owning App's topic. An Event
+ * goes out only after its write commits, so the owning App's pages refetch
  * committed data. A failed publish is logged and swallowed, so EventBridge
  * doesn't retry it.
  */

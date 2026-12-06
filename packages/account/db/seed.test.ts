@@ -15,6 +15,7 @@ const acme: Selectable<Accounts> = {
   id: "01KH2DJ200SHCYE5YWRWCEN6CD",
   name: "Acme Construction",
   owner: "Priya Shah",
+  ownerEmail: "priyashah@recipher.co.uk",
   country: "GB",
   plan: "Enterprise",
   status: "Active",
@@ -73,6 +74,27 @@ describe("Account's seed", () => {
         updatedBy: SYSTEM,
       });
     }
+  });
+
+  it("gives every Account an Owner email at recipher.co.uk, made from its owner name", async () => {
+    for (const account of await everyone()) {
+      const letters = (account.owner ?? "")
+        .toLowerCase()
+        .replace(/[^a-z]/g, "");
+      expect(account.ownerEmail).toBe(`${letters}@recipher.co.uk`);
+    }
+  });
+
+  it("has a seeded Worker own an Account, so one User owns both", async () => {
+    const harbour = await one("01KJRFX500SHZX7MWT5JRFK92V");
+    const robert = workers.find((worker) => worker.name === "Robert Fugui");
+
+    expect(harbour).toMatchObject({
+      name: "Harbour Property Group",
+      ownerEmail: "robertfugui@recipher.co.uk",
+    });
+    expect(robert?.email).toBe(harbour.ownerEmail);
+    expect(robert?.accountId).toBe(harbour.id);
   });
 
   it("puts its 8 Accounts in 8 different countries", async () => {
@@ -134,6 +156,7 @@ describe("Account's seed", () => {
             id: acme.id,
             name: "Acme Construction",
             owner: "Priya Shah",
+            ownerEmail: "priyashah@recipher.co.uk",
             country: "GB",
             plan: "Enterprise",
             status: "Active",
