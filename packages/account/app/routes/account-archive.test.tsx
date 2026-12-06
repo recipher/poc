@@ -163,8 +163,8 @@ describe("showing archived Accounts", () => {
     renderAt("/?q=zzz&archived");
 
     expect(
-      await screen.findByText("No archived accounts match ‘zzz’."),
-    ).toBeInTheDocument();
+      (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
+    ).toHaveTextContent(/^No archived accounts match zzz\.$/);
   });
 });
 

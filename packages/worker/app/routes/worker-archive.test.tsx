@@ -83,7 +83,7 @@ const listed = () =>
 describe("archiving a Worker", () => {
   it("asks to confirm, then shows it Archived, read-only and gone from the list", async () => {
     const tendai = seeded("Tendai Moyo");
-    renderAt(`/workers/${tendai.id}`);
+    renderAt(`/workers/${tendai.id}?q=tendai`);
     await screen.findByRole("heading", { name: "Tendai Moyo" });
     expect(listed().join()).toContain("Tendai Moyo");
 
@@ -133,7 +133,8 @@ describe("showing archived Workers", () => {
     expect(show).toHaveAttribute("href", "/?archived");
     fireEvent.click(show);
 
-    await waitFor(() => expect(listed().join()).not.toContain("Sanne Visser"));
+    await within(list()).findByRole("link", { name: "Hide archived" });
+    expect(listed().join()).not.toContain("Sanne Visser");
     expect(listed().join()).toContain("Mariana Quispe");
     expect(listed().join()).toContain("Aminata Diop");
     expect(
@@ -159,8 +160,8 @@ describe("showing archived Workers", () => {
     renderAt("/?q=zzz&archived");
 
     expect(
-      await screen.findByText("No archived workers match ‘zzz’."),
-    ).toBeInTheDocument();
+      (await screen.findByText("zzz", { selector: "strong" })).closest("p"),
+    ).toHaveTextContent(/^No archived workers match zzz\.$/);
   });
 });
 
@@ -168,7 +169,7 @@ describe("restoring a Worker", () => {
   it("restores it without asking, back into the list and editable", async () => {
     const valentina = seeded("Valentina Rodríguez");
     await data.archiveWorker(valentina.id);
-    renderAt(`/workers/${valentina.id}`);
+    renderAt(`/workers/${valentina.id}?q=valentina`);
     await screen.findByRole("heading", { name: "Valentina Rodríguez" });
     expect(listed().join()).not.toContain("Valentina Rodríguez");
 

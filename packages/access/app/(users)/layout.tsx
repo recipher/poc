@@ -1,7 +1,10 @@
 "use client";
 
-import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/16/solid";
-import { Badge } from "@poc/ui/components/badge";
+import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  PlusIcon,
+} from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { SearchInput } from "@poc/ui/components/search-input";
 import { cn } from "@poc/ui/lib/utils";
@@ -9,7 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
-import { Invite } from "../components/invite";
+import { BlockedBadge } from "../components/blocked-badge";
 import { usersQuery } from "../lib/queries";
 import { useListSearch, useSelectedId } from "../lib/search";
 import {
@@ -21,11 +24,12 @@ import {
 } from "../lib/users";
 
 /**
- * The list of Users beside the one selected, if any, as in the other Apps.
- * Narrow, it shows only one of them: the list at `/`, the User at
- * `/users/<id>`. The search and page (`?q=&page=`, 20 to a page) live in
- * the address, so in the Shell URL too, follow the selection, and survive a
- * reload, Back and Forward.
+ * The list of Users beside the one selected, if any, or the Invite page, as
+ * in the other Apps. Narrow, it shows only one of them: the list at `/`,
+ * the pane beside it anywhere else (`/users/<id>`, `/users/new`). The
+ * search and page (`?q=&page=`, 20 to a page) live in the address, so in
+ * the Shell URL too, follow the selection, and survive a reload, Back and
+ * Forward.
  */
 export default function UsersLayout({
   children,
@@ -37,6 +41,7 @@ export default function UsersLayout({
   const pathname = usePathname();
   const router = useRouter();
   const { data, error } = useQuery(usersQuery({ q, page }));
+  const paneOpen = pathname !== "/";
 
   return (
     <main className="flex min-h-svh flex-col gap-6 p-6 md:flex-row">
@@ -44,16 +49,19 @@ export default function UsersLayout({
         aria-labelledby="users-heading"
         className={cn(
           "flex flex-col gap-4 md:flex md:w-80 md:shrink-0 md:border-r md:pr-6",
-          selected !== undefined && "hidden",
+          paneOpen && "hidden",
         )}
       >
         <header className="flex items-center justify-between gap-4">
           <h1 id="users-heading" className="text-2xl font-semibold">
             Users
           </h1>
-          <Invite
-            onInvited={(user) => router.push(userHref(user.id, search))}
-          />
+          <Button size="sm" asChild>
+            <Link href={`/users/new${search}`}>
+              <PlusIcon aria-hidden className="size-4" />
+              Invite
+            </Link>
+          </Button>
         </header>
         <SearchInput
           label="Search Users"
@@ -77,7 +85,10 @@ export default function UsersLayout({
             Loading Users…
           </p>
         ) : data.users.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No Users match ‘{q}’.</p>
+          <p className="text-sm text-muted-foreground">
+            No Users match{" "}
+            <strong className="font-semibold text-foreground">{q}</strong>.
+          </p>
         ) : (
           <>
             <ul className="flex flex-col gap-1">
@@ -101,10 +112,7 @@ export default function UsersLayout({
       </section>
       <section
         aria-label="Selected User"
-        className={cn(
-          "min-w-0 flex-1 md:block",
-          selected === undefined && "hidden",
-        )}
+        className={cn("min-w-0 flex-1 md:block", !paneOpen && "hidden")}
       >
         {children}
       </section>
@@ -139,7 +147,7 @@ function UserLink({
           </span>
         )}
       </span>
-      {user.blocked && <Badge variant="destructive">Blocked</Badge>}
+      {user.blocked && <BlockedBadge />}
     </Link>
   );
 }

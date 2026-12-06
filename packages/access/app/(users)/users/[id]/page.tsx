@@ -1,8 +1,6 @@
 "use client";
 
-import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import { ApiError } from "../../../lib/api";
@@ -10,7 +8,9 @@ import { formatDateTime, yesNo } from "../../../lib/format";
 import { listedUser, userQuery } from "../../../lib/queries";
 import { useListSearch, userIdOf } from "../../../lib/search";
 import { displayName, type UserDetails } from "../../../lib/users";
-import { Block } from "../../../components/block";
+import { AllUsersLink } from "../../../components/all-users-link";
+import { Block, Unblock } from "../../../components/block";
+import { BlockedBadge } from "../../../components/blocked-badge";
 
 /**
  * One User, beside the list: `/users/<user_id>`, its own address, so it can
@@ -29,14 +29,7 @@ export default function SelectedUser() {
   return (
     <article className="flex flex-col gap-4">
       <title>{data ? displayName(data) : "Users"}</title>
-      {/* Narrow, the list is hidden while a User is selected. */}
-      <Link
-        href={`/${search}`}
-        aria-label="All Users"
-        className="-ml-2 inline-flex size-9 items-center justify-center self-start rounded-md hover:bg-muted md:hidden"
-      >
-        <ArrowLeftIcon aria-hidden className="size-5" />
-      </Link>
+      <AllUsersLink search={search} />
       {error ? (
         error instanceof ApiError && error.status === 404 ? (
           <>
@@ -74,7 +67,14 @@ function Details({ user }: { user: UserDetails }) {
   ];
   return (
     <>
-      <h2 className="text-xl font-semibold">{displayName(user)}</h2>
+      <header className="flex flex-wrap items-start justify-between gap-4">
+        {/* Grows from nothing, so only Unblock's error wraps, under it. */}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+          <h2 className="text-xl font-semibold">{displayName(user)}</h2>
+          {user.blocked && <BlockedBadge />}
+        </div>
+        {user.blocked ? <Unblock user={user} /> : <Block user={user} />}
+      </header>
       <dl className="grid max-w-xl grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
         {fields.map(([term, value]) => (
           <div key={term} className="contents">
@@ -83,7 +83,6 @@ function Details({ user }: { user: UserDetails }) {
           </div>
         ))}
       </dl>
-      <Block user={user} />
     </>
   );
 }

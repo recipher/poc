@@ -8,6 +8,7 @@
     "./local": "./src/local/index.ts",
     "./local/constants": "./src/local/constants.ts",
     "./migrator": "./src/migrator.ts",
+    "./paging": "./src/paging.ts",
     "./testing": "./src/testing/index.ts"
   },
   "scripts": {

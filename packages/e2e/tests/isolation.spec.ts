@@ -298,9 +298,9 @@ test.describe("the Worker in Isolation", () => {
     await expect(page.getByRole("heading", { name: "Workers" })).toBeVisible();
     // A data request, once the page has hydrated and navigates client-side.
     await page.waitForLoadState("networkidle");
-    await page.getByRole("link", { name: "Sanne Visser" }).click();
+    await page.getByRole("link", { name: seededWorker.name }).click();
     await expect(
-      page.getByRole("heading", { name: "Sanne Visser" }),
+      page.getByRole("heading", { name: seededWorker.name }),
     ).toBeVisible();
 
     const data = responses.filter((response) =>

@@ -6,7 +6,8 @@ const SignedInContext = createContext<string | undefined>(undefined);
 
 /**
  * Gives the pages below the root layout the signed-in Administrator's user
- * id ({@link useSignedInId}): a User's page disables Block on their own.
+ * id ({@link useSignedInId}): Block, on their own User's page, says they
+ * can't block themselves.
  * Access's API refuses a self-block whatever the page shows.
  */
 export function SignedIn({

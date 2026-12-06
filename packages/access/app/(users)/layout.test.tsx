@@ -47,7 +47,7 @@ describe("the list of Users", () => {
     renderAt("/");
 
     expect(screen.getByRole("status")).toHaveTextContent("Loading Users…");
-    const links = await list().findAllByRole("link");
+    const links = within(await list().findByRole("list")).getAllByRole("link");
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/users/auth0%7Calice",
       "/users/auth0%7Cbob",
@@ -110,7 +110,9 @@ describe("the list of Users", () => {
     fakeApi([alice]);
     renderAt("/?q=zed");
 
-    expect(await screen.findByText("No Users match ‘zed’.")).toBeVisible();
+    expect(
+      (await screen.findByText("zed", { selector: "strong" })).closest("p"),
+    ).toHaveTextContent(/^No Users match zed\.$/);
   });
 
   it("says why it couldn't load the Users", async () => {
@@ -152,20 +154,44 @@ describe("the list's pages", () => {
 });
 
 describe("inviting from the list", () => {
-  it("opens the new User, keeping the search", async () => {
+  it("links to the Invite page, keeping the search", async () => {
     fakeApi([alice]);
-    renderAt("/?q=a");
+    renderAt("/?q=a&page=2");
 
-    fireEvent.click(screen.getByRole("button", { name: "Invite a User" }));
-    fireEvent.change(screen.getByLabelText("Email"), {
-      target: { value: "dan@example.com" },
-    });
-    fireEvent.change(screen.getByLabelText("Name"), {
-      target: { value: "Dan Day" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Invite" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Done" }));
-
-    expect(router.push).toHaveBeenCalledWith("/users/auth0%7Cnew?q=a");
+    expect(screen.getByRole("link", { name: "Invite" })).toHaveAttribute(
+      "href",
+      "/users/new?q=a&page=2",
+    );
   });
+});
+
+// Narrow, the list and the pane beside it take turns: jsdom has no
+// stylesheet, so these look at the class that hides one.
+describe("on a narrow screen", () => {
+  it("shows the list, not the pane, at /", () => {
+    fakeApi([alice]);
+    renderAt("/");
+
+    expect(screen.getByRole("region", { name: "Users" })).not.toHaveClass(
+      "hidden",
+    );
+    expect(screen.getByRole("region", { name: "Selected User" })).toHaveClass(
+      "hidden",
+    );
+  });
+
+  it.each(["/users/auth0%7Calice", "/users/new"])(
+    "hides the list at %s",
+    (url) => {
+      fakeApi([alice]);
+      renderAt(url);
+
+      expect(screen.getByRole("region", { name: "Users" })).toHaveClass(
+        "hidden",
+      );
+      expect(
+        screen.getByRole("region", { name: "Selected User" }),
+      ).not.toHaveClass("hidden");
+    },
+  );
 });

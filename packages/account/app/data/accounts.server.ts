@@ -1,4 +1,13 @@
-import { contains, newId, type Author, type Result } from "@poc/db";
+import {
+  contains,
+  newId,
+  offsetOf,
+  pageSize,
+  pagesOf,
+  shownPage,
+  type Author,
+  type Result,
+} from "@poc/db";
 import {
   accountDetailTypes,
   accountSource,
@@ -31,17 +40,29 @@ export type Account = Pick<
   | "archived"
 >;
 
+/** A page of Account's list. */
+export interface AccountsPage {
+  /** At most a page's size of Accounts, by name and then id. */
+  accounts: Account[];
+  /** The page shown: the last, for one past the end. */
+  page: number;
+  /** How many pages the list fills: at least 1, even when it's empty. */
+  pages: number;
+}
+
 /** What Account's loaders read and its actions write, for one request's User. */
 export interface AccountData {
   /**
-   * The Accounts whose name or owner contains `query`, ignoring case, by
-   * name. Everyone for a blank query. Leaves Archived Accounts out, or, with
-   * `archived`, lists only them.
+   * Page `page` (1 by default) of the Accounts whose name or owner contains
+   * `query`, ignoring case, by name and then id, `size` (`pageSize` by
+   * default) to a page. Everyone for a blank query. Leaves Archived Accounts
+   * out, or, with `archived`, lists only them. A page past the end is the
+   * last.
    */
   searchAccounts(
     query: string,
-    options?: { archived?: boolean },
-  ): Promise<Account[]>;
+    options?: { archived?: boolean; page?: number; size?: number },
+  ): Promise<AccountsPage>;
   /** The Account with `id`, or `undefined` if there's none. */
   findAccount(id: string | undefined): Promise<Account | undefined>;
   /** Adds an Account with a new id, by the User. */
@@ -137,19 +158,36 @@ export function createAccountData(
   ) => writeAndAnnounce(db, publisher, write);
 
   return {
-    async searchAccounts(query, { archived = false } = {}) {
+    async searchAccounts(
+      query,
+      { archived = false, page = 1, size = pageSize } = {},
+    ) {
       const pattern = contains(query);
-      let select = db
+      const matching = db
         .selectFrom("accounts")
-        .select(columns)
         .where("archived", "=", archived)
-        .orderBy("name");
-      if (pattern) {
-        select = select.where((eb) =>
-          eb.or([eb("name", "ilike", pattern), eb("owner", "ilike", pattern)]),
+        .$if(pattern !== undefined, (qb) =>
+          qb.where((eb) =>
+            eb.or([
+              eb("name", "ilike", pattern!),
+              eb("owner", "ilike", pattern!),
+            ]),
+          ),
         );
-      }
-      return select.execute();
+      // Counted first, so a page past the end can show the last instead.
+      const { count } = await matching
+        .select((eb) => eb.fn.countAll<string>().as("count"))
+        .executeTakeFirstOrThrow();
+      const pages = pagesOf(Number(count), size);
+      const shown = shownPage(page, pages);
+      const accounts = await matching
+        .select(columns)
+        .orderBy("name")
+        .orderBy("id")
+        .limit(size)
+        .offset(offsetOf(shown, size))
+        .execute();
+      return { accounts, page: shown, pages };
     },
 
     async findAccount(id) {

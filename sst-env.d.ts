@@ -82,6 +82,10 @@ declare module "sst" {
       "type": "sst.sst.Linkable"
       "user": string
     }
+    "HomeFailedEvents": {
+      "type": "sst.aws.Queue"
+      "url": string
+    }
     "ImpersonationLookup": {
       "clientId": string
       "clientSecret": string
@@ -134,6 +138,10 @@ declare module "sst" {
       "ssl": boolean
       "type": "sst.sst.Linkable"
       "user": string
+    }
+    "WorkerFailedEvents": {
+      "type": "sst.aws.Queue"
+      "url": string
     }
   }
 }

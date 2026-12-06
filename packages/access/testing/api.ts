@@ -23,15 +23,28 @@ const pageSize = 20;
 /**
  * Access's API (`/api/users*`), over `users`, as the browser's `fetch`.
  * The list searches names and emails; `refuse` makes every request answer
- * with a refusal instead, and `requests` records each one.
+ * with a refusal instead, `hold` keeps answers back until it's released,
+ * to see what shows meanwhile, and `requests` records each one.
  */
 export function fakeApi(users: UserDetails[]) {
+  const all = [...users];
+  let refusal: { status: number; error: string } | undefined;
+  let held: Promise<void> | undefined;
   const state = {
-    users: [...users],
     requests: [] as { method: string; path: string; body?: unknown }[],
-    refusal: undefined as { status: number; error: string } | undefined,
     refuse(status: number, error: string) {
-      state.refusal = { status, error };
+      refusal = { status, error };
+    },
+    /** Holds every answer back until the function it gives is called. */
+    hold() {
+      let release = () => {};
+      held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      return () => {
+        held = undefined;
+        release();
+      };
     },
   };
 
@@ -40,10 +53,11 @@ export function fakeApi(users: UserDetails[]) {
     const body =
       typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
     state.requests.push({ method, path, body });
-    if (state.refusal) {
+    await held;
+    if (refusal) {
       return Response.json(
-        { error: state.refusal.error },
-        { status: state.refusal.status },
+        { error: refusal.error },
+        { status: refusal.status },
       );
     }
 
@@ -51,7 +65,7 @@ export function fakeApi(users: UserDetails[]) {
     if (url.pathname === "/api/users" && method === "GET") {
       const q = (url.searchParams.get("q") ?? "").toLowerCase();
       const page = Number(url.searchParams.get("page") ?? 1);
-      const found = state.users.filter((user) =>
+      const found = all.filter((user) =>
         `${user.name} ${user.email}`.toLowerCase().includes(q),
       );
       return Response.json({
@@ -68,7 +82,7 @@ export function fakeApi(users: UserDetails[]) {
         lastSignIn: null,
         signInCount: 0,
       });
-      state.users.push(user);
+      all.push(user);
       return Response.json({
         user,
         link: "https://tenant.test/reset?ticket=1",
@@ -76,13 +90,12 @@ export function fakeApi(users: UserDetails[]) {
     }
 
     const id = decodeURIComponent(url.pathname.replace("/api/users/", ""));
-    const index = state.users.findIndex((user) => user.id === id);
+    const index = all.findIndex((user) => user.id === id);
     if (index === -1) {
       return Response.json({ error: "No such User" }, { status: 404 });
     }
-    if (method === "PATCH")
-      state.users[index] = { ...state.users[index], ...body };
-    return Response.json(state.users[index]);
+    if (method === "PATCH") all[index] = { ...all[index], ...body };
+    return Response.json(all[index]);
   }
 
   vi.stubGlobal(

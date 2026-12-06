@@ -51,7 +51,7 @@ export interface BlockRequest {
 
 /**
  * Why an Administrator can't block themselves: the API's 409, and what
- * their own page says beside its disabled control.
+ * Block's dialog says on their own page.
  */
 export const selfBlockRefusal = "You can't block yourself.";
 
@@ -82,6 +82,11 @@ export function searchFor({ q, page }: ListSearch) {
 export function pageOf(value: string | null) {
   const page = Number(value);
   return Number.isInteger(page) && page >= 1 ? page : 1;
+}
+
+/** The list's address, `/`, with its query (`?…`, or `""`). */
+export function listHref(search: string) {
+  return `/${search}`;
 }
 
 /**
