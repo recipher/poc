@@ -22,11 +22,18 @@ export interface ChangeEntry {
 /**
  * How the tab shows one of a record's fields: its `label` (the field's key
  * if none) and `format`, which renders one of its values (the raw value if
- * none).
+ * none). A Change may come from another deploy, so `format` should fall
+ * back to `rawValue` for a value it can't make sense of.
  */
 export interface ChangeField {
   label?: string;
   format?: (value: unknown) => React.ReactNode;
+}
+
+/** A flag, such as `archived`, as "Yes" or "No"; anything else raw. */
+export function yesNo(value: unknown): string {
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  return rawValue(value);
 }
 
 /** Each kind of Change's label. A kind not here shows as it is. */
@@ -154,8 +161,12 @@ function FieldLines({
   );
 }
 
-/** A value as it's stored: text as it is, nothing as "—", else its JSON. */
-function rawValue(value: unknown): string {
+/**
+ * A value as it's stored: text as it is, nothing as "—", else its JSON.
+ * What a field shows without a `format`, and what a `format` falls back to
+ * for a value it can't make sense of.
+ */
+export function rawValue(value: unknown): string {
   if (value === null || value === undefined) return "—";
   if (typeof value === "string") return value;
   return JSON.stringify(value);

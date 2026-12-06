@@ -1,3 +1,4 @@
+import { accounts } from "@poc/account/seed";
 import { SYSTEM } from "@poc/db";
 import { memoryPublisher } from "@poc/events/server";
 import { testDb } from "@poc/db/testing";
@@ -199,17 +200,17 @@ describe("a Worker's Changes tab", () => {
     ]);
     expect(fields(restored)).toEqual([]);
     expect(fields(archived)).toEqual([]);
-    expect(fields(edited)).toEqual(["role: Painter → Decorator"]);
+    expect(fields(edited)).toEqual(["Role: Painter → Decorator"]);
     expect(fields(added)).toEqual([
-      "name: Ines Brandt",
-      "role: Painter",
-      "status: Active",
-      "location: Leipzig",
-      "country: DE",
-      "email: ines.brandt@example.com",
-      "startDate: 2026-02-02",
-      "accountId: —",
-      "archived: false",
+      "Name: Ines Brandt",
+      "Role: Painter",
+      "Account: None",
+      "Location: Leipzig",
+      "Status: Active",
+      "Country: Germany",
+      "Email: ines.brandt@example.com",
+      "Start date: 2 Feb 2026",
+      "Archived: No",
     ]);
   });
 
@@ -251,8 +252,8 @@ describe("a Worker's Changes tab", () => {
     const [started] = await changes();
     expect(heading(started)).toBe("History starts hereSystem");
     expect(fields(started)).toEqual([
-      "name: Sanne Visser",
-      "role: Site supervisor",
+      "Name: Sanne Visser",
+      "Role: Site supervisor",
     ]);
   });
 
@@ -287,6 +288,135 @@ describe("a Worker's Changes tab", () => {
       await screen.findByText("No changes recorded yet"),
     ).toBeInTheDocument();
     expect(pane().queryByRole("list", { name: "Changes" })).toBeNull();
+  });
+});
+
+describe("how a Worker's Change shows its fields", () => {
+  const account = (name: string) => accounts.find((a) => a.name === name)!;
+  const acme = account("Acme Construction");
+  const brightside = account("Brightside Homes");
+  const unknownId = "01KH00000000000000000000ZZ";
+
+  /** Adds a Change to the History of the Worker with `id`, as a deploy might. */
+  const insertChange = (
+    id: string,
+    version: number,
+    before: Record<string, unknown>,
+    after: Record<string, unknown>,
+  ) =>
+    owner
+      .insertInto("history")
+      .values({
+        // Unique to the Worker: its own id's, but for the end.
+        id: `${id.slice(0, 24)}ED`,
+        recordKind: "worker",
+        recordId: id,
+        version,
+        kind: "edited",
+        author: JSON.stringify(SYSTEM),
+        before: JSON.stringify(before),
+        after: JSON.stringify(after),
+      })
+      .execute();
+
+  it("shows status, country and start date as the Details tab does", async () => {
+    const kofi = {
+      ...ines,
+      name: "Kofi Mensah",
+      email: "kofi.mensah@example.com",
+    };
+    const id = await add(kofi);
+    await data.editWorker(id, {
+      ...kofi,
+      status: "On leave",
+      country: "GH",
+      startDate: "2026-03-09",
+    });
+    renderAt(`/workers/${id}/changes`);
+
+    const [edited] = await changes();
+    expect(fields(edited)).toEqual([
+      "Status: Active → On leave",
+      "Country: Germany → Ghana",
+      "Start date: 2 Feb 2026 → 9 Mar 2026",
+    ]);
+    const status = within(edited).getByText("Status").parentElement!;
+    expect(status.querySelectorAll('[data-slot="badge"]')).toHaveLength(2);
+    const country = within(edited).getByText("Country").parentElement!;
+    expect(
+      country.querySelectorAll('[data-slot="country-with-flag"]'),
+    ).toHaveLength(2);
+  });
+
+  it("shows a change of Account by each Account's current name, linked to it in Account through the Shell", async () => {
+    const zainab = {
+      ...ines,
+      name: "Zainab Bello",
+      email: "zainab.bello@example.com",
+    };
+    const id = await add(zainab);
+    await data.editWorker(id, { ...zainab, accountId: acme.id });
+    await data.editWorker(id, { ...zainab, accountId: brightside.id });
+    renderAt(`/workers/${id}/changes`);
+
+    const [toBrightside, toAcme] = await changes();
+    expect(fields(toBrightside)).toEqual([
+      "Account: Acme Construction → Brightside Homes",
+    ]);
+    expect(fields(toAcme)).toEqual(["Account: None → Acme Construction"]);
+    expect(
+      within(toBrightside).getByRole("link", { name: "Acme Construction" }),
+    ).toHaveAttribute(
+      "href",
+      `https://shell.example/account/accounts/${acme.id}`,
+    );
+    expect(
+      within(toBrightside).getByRole("link", { name: "Brightside Homes" }),
+    ).toHaveAttribute(
+      "href",
+      `https://shell.example/account/accounts/${brightside.id}`,
+    );
+  });
+
+  it("shows an Account Worker's Copy doesn't know as “Unknown account”, still linked", async () => {
+    const id = await add({
+      ...ines,
+      name: "Oskar Lind",
+      email: "oskar.lind@example.com",
+    });
+    await insertChange(id, 2, { accountId: null }, { accountId: unknownId });
+    renderAt(`/workers/${id}/changes`);
+
+    const [edited] = await changes();
+    expect(fields(edited)).toEqual(["Account: None → Unknown account"]);
+    expect(
+      within(edited).getByRole("link", { name: "Unknown account" }),
+    ).toHaveAttribute(
+      "href",
+      `https://shell.example/account/accounts/${unknownId}`,
+    );
+  });
+
+  it("shows a field it doesn't recognise, or a value it can't format, by its key and raw value", async () => {
+    const id = await add({
+      ...ines,
+      name: "Wren Adair",
+      email: "wren.adair@example.com",
+    });
+    await insertChange(
+      id,
+      2,
+      { country: "DE", startDate: "2026-02-02", shoeSize: null },
+      { country: "ZZ", startDate: "soon", shoeSize: { uk: 9 } },
+    );
+    renderAt(`/workers/${id}/changes`);
+
+    const [edited] = await changes();
+    expect(fields(edited)).toEqual([
+      "Country: Germany → ZZ",
+      "Start date: 2 Feb 2026 → soon",
+      'shoeSize: — → {"uk":9}',
+    ]);
   });
 });
 

@@ -66,6 +66,15 @@ export type WorkerAccount = Pick<
  */
 export type WorkerWithAccount = Worker & { account: WorkerAccount | null };
 
+/**
+ * A page of a Worker's History, with the Accounts its Changes mention, by
+ * id, as Worker's Copy knows them now. An Account the Copy doesn't know
+ * isn't there.
+ */
+export interface WorkerChangesPage extends ChangesPage {
+  accounts: Record<string, WorkerAccount>;
+}
+
 /** An Account a Worker may be assigned to. */
 export type AssignableAccount = Pick<Selectable<AccountCopies>, "id" | "name">;
 
@@ -136,12 +145,13 @@ export interface WorkerData {
   /**
    * Page `page` (1 by default) of the History of the Worker with `id`,
    * newest first, `size` (`pageSize` by default) to a page. A page past the
-   * end is the last. Archived Workers keep theirs.
+   * end is the last. Archived Workers keep theirs. With it, each Account its
+   * Changes mention that the Copy knows, by its current name.
    */
   listChanges(
     id: string,
     options?: { page?: number; size?: number },
-  ): Promise<ChangesPage>;
+  ): Promise<WorkerChangesPage>;
 }
 
 const columns = [
@@ -364,7 +374,34 @@ export function createWorkerData(
     },
 
     async listChanges(id, { page, size } = {}) {
-      return readHistory(db, { record: "worker", id, page, size });
+      const shown = await readHistory(db, {
+        record: "worker",
+        id,
+        page,
+        size,
+      });
+      const ids = [
+        ...new Set(
+          shown.changes
+            .flatMap(({ before, after }) => [
+              before?.accountId,
+              after.accountId,
+            ])
+            .filter((accountId) => typeof accountId === "string"),
+        ),
+      ];
+      const known =
+        ids.length === 0
+          ? []
+          : await db
+              .selectFrom("accountCopies")
+              .select(["id", "name", "country", "archived"])
+              .where("id", "in", ids)
+              .execute();
+      return {
+        ...shown,
+        accounts: Object.fromEntries(known.map((a) => [a.id, a])),
+      };
     },
   };
 

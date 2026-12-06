@@ -206,16 +206,16 @@ describe("an Account's Changes tab", () => {
     ]);
     expect(fields(restored)).toEqual([]);
     expect(fields(archived)).toEqual([]);
-    expect(fields(edited)).toEqual(["plan: Team → Enterprise"]);
+    expect(fields(edited)).toEqual(["Plan: Team → Enterprise"]);
     expect(fields(added)).toEqual([
-      "name: Juniper Builds",
-      "owner: Ada Byrne",
-      "plan: Team",
-      "status: Trial",
-      "country: IE",
-      "seats: 5",
-      "customerSince: 2026-02-02",
-      "archived: false",
+      "Name: Juniper Builds",
+      "Owner: Ada Byrne",
+      "Plan: Team",
+      "Status: Trial",
+      "Country: Ireland",
+      "Customer since: 2 Feb 2026",
+      "Seats: 5",
+      "Archived: No",
     ]);
   });
 
@@ -254,8 +254,8 @@ describe("an Account's Changes tab", () => {
     const [started] = await changes();
     expect(heading(started)).toBe("History starts hereSystem");
     expect(fields(started)).toEqual([
-      "name: Acme Construction",
-      "owner: Priya Shah",
+      "Name: Acme Construction",
+      "Owner: Priya Shah",
     ]);
   });
 
@@ -290,6 +290,71 @@ describe("an Account's Changes tab", () => {
       await screen.findByText("No changes recorded yet"),
     ).toBeInTheDocument();
     expect(pane().queryByRole("list", { name: "Changes" })).toBeNull();
+  });
+});
+
+describe("how an Account's Change shows its fields", () => {
+  it("shows plan, status, country, customer since and seats as the Details tab does", async () => {
+    const larch = { ...juniper, name: "Larch & Sons" };
+    const id = await add(larch);
+    await data.editAccount(id, {
+      ...larch,
+      plan: "Enterprise",
+      status: "Active",
+      country: "NZ",
+      customerSince: "2026-03-09",
+      seats: 12,
+    });
+    renderAt(`/accounts/${id}/changes`);
+
+    const [edited] = await changes();
+    expect(fields(edited)).toEqual([
+      "Plan: Team → Enterprise",
+      "Status: Trial → Active",
+      "Country: Ireland → New Zealand",
+      "Customer since: 2 Feb 2026 → 9 Mar 2026",
+      "Seats: 5 → 12",
+    ]);
+    const line = (label: string) =>
+      within(edited).getByText(label).parentElement!;
+    expect(line("Plan").querySelectorAll('[data-slot="badge"]')).toHaveLength(
+      2,
+    );
+    expect(line("Status").querySelectorAll('[data-slot="badge"]')).toHaveLength(
+      2,
+    );
+    expect(
+      line("Country").querySelectorAll('[data-slot="country-with-flag"]'),
+    ).toHaveLength(2);
+  });
+
+  it("shows a field it doesn't recognise, or a value it can't format, by its key and raw value", async () => {
+    const id = await add({ ...juniper, name: "Moss Lane" });
+    await owner
+      .insertInto("history")
+      .values({
+        id: `${id.slice(0, 24)}ED`,
+        recordKind: "account",
+        recordId: id,
+        version: 2,
+        kind: "edited",
+        author: JSON.stringify(SYSTEM),
+        before: JSON.stringify({ plan: "Team", seats: 5, region: null }),
+        after: JSON.stringify({
+          plan: "Platinum",
+          seats: "many",
+          region: "EMEA",
+        }),
+      })
+      .execute();
+    renderAt(`/accounts/${id}/changes`);
+
+    const [edited] = await changes();
+    expect(fields(edited)).toEqual([
+      "Plan: Team → Platinum",
+      "Seats: 5 → many",
+      "region: — → EMEA",
+    ]);
   });
 });
 
