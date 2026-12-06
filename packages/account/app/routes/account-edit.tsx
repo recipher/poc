@@ -34,7 +34,11 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-/** The Account's every field, filled in, to change. */
+/**
+ * The Account's every field, filled in, to change. A Nudge revalidates this
+ * page (the Accounts list hears every `account` Nudge), so the fields stay
+ * uncontrolled and the form unkeyed: what the User has typed survives it.
+ */
 export default function AccountEdit({
   loaderData,
   actionData,
