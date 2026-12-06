@@ -20,9 +20,9 @@ export const author = z.object({
 
 /**
  * Columns with a fixed set of values (status, plan, country) are plain
- * strings here: the owner's check constraints decide them, and a value the
- * owner adds later mustn't make a receiver one deploy behind refuse the
- * Event.
+ * strings here: the owning App's check constraints decide them, and a
+ * value the owning App adds later mustn't make a receiver one deploy behind
+ * refuse the Event.
  */
 const audited = {
   archived: z.boolean(),

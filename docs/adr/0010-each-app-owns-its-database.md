@@ -1,6 +1,6 @@
 # Each App owns its database
 
-Worker, Account and Home each get a Postgres database of their own, which only that **App** reads or writes. There's no shared database and no reading across Apps: Home doesn't query Worker's or Account's tables. An App that shows another App's records keeps a **Copy** of them, kept up to date by the owner's **Events** ([0014](./0014-apps-share-data-by-events-into-copies.md)).
+Worker, Account and Home each get a Postgres database of their own, which only that **App** reads or writes. There's no shared database and no reading across Apps: Home doesn't query Worker's or Account's tables. An App that shows another App's records keeps a **Copy** of them, kept up to date by the owning App's **Events** ([0014](./0014-apps-share-data-by-events-into-copies.md)).
 
 Each App owns its schema, its migrations, its seed and its roles, in a `db/` folder of its own, and connects as its own `<app>_app` role, which reads and writes but never deletes a record. The pieces they share (the connection, the migrate and seed runners, the local container and the test harness) live in `@poc/db`, which knows nothing about any App's tables. Locally the databases share one Docker container; on deployed stages each App gets its own cluster.
 

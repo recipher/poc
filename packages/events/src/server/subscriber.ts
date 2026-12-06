@@ -10,6 +10,32 @@ export interface EventBridgeEnvelope {
   detail: unknown;
 }
 
+export interface EventHandlerOptions {
+  /**
+   * Acts on an Event. It must handle duplicates and Events out of order,
+   * and ignore Events it doesn't need. What it throws is retried.
+   */
+  receive: (event: Event) => Promise<void>;
+}
+
+/**
+ * A subscriber's Lambda handler for an App with no database. Validates the
+ * envelope's `detail` against the schema for its `detail-type` and
+ * `source`, then calls `receive` with the typed Event.
+ *
+ * A `detail-type` it doesn't know (from a publisher a deploy ahead) is
+ * logged and acknowledged. A known one that doesn't validate throws, so
+ * it's retried and, failing for good, lands in `<App>FailedEvents`.
+ */
+export function eventHandler({
+  receive,
+}: EventHandlerOptions): (envelope: EventBridgeEnvelope) => Promise<void> {
+  return async (envelope) => {
+    const event = parse(envelope);
+    if (event) await receive(event);
+  };
+}
+
 export interface SubscriberOptions<DB> {
   /**
    * The App's `<App>Database` link, read when the first Event arrives, not
@@ -24,13 +50,9 @@ export interface SubscriberOptions<DB> {
 }
 
 /**
- * An `<App>Subscriber`'s Lambda handler. Validates the envelope's `detail`
- * against the schema for its `detail-type` and `source`, then calls
- * `receive` with the typed Event, through one `Kysely` the container keeps.
- *
- * A `detail-type` it doesn't know (from a publisher a deploy ahead) is
- * logged and acknowledged. A known one that doesn't validate throws, so
- * it's retried and, failing for good, lands in `<App>FailedEvents`.
+ * An `<App>Subscriber`'s Lambda handler for an App with a database:
+ * `eventHandler`, with `receive` also given one `Kysely` the container
+ * keeps, made when the first known Event arrives.
  */
 export function subscriberHandler<DB>({
   connection,
@@ -38,17 +60,18 @@ export function subscriberHandler<DB>({
 }: SubscriberOptions<DB>): (envelope: EventBridgeEnvelope) => Promise<void> {
   let db: Kysely<DB> | undefined;
 
-  return async (envelope) => {
-    const event = parse(envelope);
-    if (!event) return;
-    // One connection per container, since each handles one Event at a time.
-    // A paused cluster takes about 15 s to resume, inside the 30 s timeout.
-    db ??= createDb<DB>(connection(), {
-      max: 1,
-      connectionTimeoutMillis: 25_000,
-    });
-    await receive(db, event);
-  };
+  return eventHandler({
+    receive: (event) => {
+      // One connection per container, since each handles one Event at a
+      // time. A paused cluster takes about 15 s to resume, inside the 30 s
+      // timeout.
+      db ??= createDb<DB>(connection(), {
+        max: 1,
+        connectionTimeoutMillis: 25_000,
+      });
+      return receive(db, event);
+    },
+  });
 }
 
 /** The Event in `envelope`, or `undefined` for an unknown `detail-type`. */
