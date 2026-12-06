@@ -57,7 +57,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
  */
 export default function Account({ loaderData }: Route.ComponentProps) {
   const { account } = loaderData;
-  const { pathname } = useLocation();
+  // A trailing slash reaches the same tab, so it's the same page.
+  const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
   const base = `/accounts/${account.id}`;
 
@@ -108,10 +109,10 @@ export default function Account({ loaderData }: Route.ComponentProps) {
       </header>
       <TabBar
         label="Account"
-        tabs={tabs.map(({ label, path }) => ({
-          label,
-          href: `${base}${path}${search}`,
-          current: pathname === `${base}${path}`,
+        tabs={tabs.map((tab) => ({
+          label: tab.label,
+          href: `${base}${tab.path}${search}`,
+          current: path === `${base}${tab.path}`,
         }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />

@@ -142,6 +142,22 @@ describe("an Account's tabs", () => {
     expect(within(pane()).queryByText("Customer since")).toBeNull();
   });
 
+  it("marks Details current at the Account's address with a trailing slash", async () => {
+    renderAt(`/accounts/${acme.id}/`);
+
+    await screen.findByText("Customer since");
+    expect(tab("Details")).toHaveAttribute("aria-current", "page");
+    expect(tab("Workers")).not.toHaveAttribute("aria-current");
+  });
+
+  it("marks Workers current at /workers with a trailing slash", async () => {
+    renderAt(`/accounts/${acme.id}/workers/`);
+
+    await rows();
+    expect(tab("Workers")).toHaveAttribute("aria-current", "page");
+    expect(tab("Details")).not.toHaveAttribute("aria-current");
+  });
+
   it("moves between the tabs", async () => {
     renderAt(`/accounts/${acme.id}`);
     await screen.findByRole("heading", { name: "Acme Construction" });
