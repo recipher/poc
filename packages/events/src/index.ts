@@ -36,7 +36,17 @@ const audited = {
 export const accountRecord = z.object({
   id: ulid,
   name: z.string(),
-  owner: z.string(),
+  /**
+   * The Owner's name, from before Accounts had an Owner email. Account sends
+   * it blank, so receivers one deploy behind, which require it, still parse.
+   */
+  owner: z.string().optional(),
+  /**
+   * The Owner: the User the Account belongs to, by email. Missing from an
+   * Account one deploy behind, and null for an Account written before it had
+   * one.
+   */
+  ownerEmail: z.string().nullish(),
   country: z.string(),
   plan: z.string(),
   status: z.string(),

@@ -24,11 +24,11 @@ const listed = async (...args: Parameters<typeof data.searchAccounts>) =>
 const names = (accounts: { name: string }[]) =>
   accounts.map((account) => account.name);
 
-/** Adds an Account owned by `owner`, named `name`, returning its id. */
-async function add(owner: string, name: string) {
+/** Adds an Account owned by `ownerEmail`, named `name`, returning its id. */
+async function add(ownerEmail: string, name: string) {
   const input: AccountInput = {
     name,
-    owner,
+    ownerEmail,
     plan: "Team",
     status: "Active",
     country: "GB",
@@ -47,7 +47,7 @@ describe("Account's data", () => {
       country: "GB",
       plan: "Enterprise",
       status: "Active",
-      owner: "Priya Shah",
+      ownerEmail: null,
       customerSince: "2020-02-11",
       seats: 120,
       archived: false,
@@ -69,14 +69,13 @@ describe("Account's data", () => {
     expect(names(await listed("  "))).toEqual(everyone);
   });
 
-  it("searches names and owners for a substring, ignoring case", async () => {
+  it("searches names for a substring, ignoring case, but not the old owner names", async () => {
     expect(names(await listed("ACME"))).toEqual(["Acme Construction"]);
-    expect(names(await listed("tanaka"))).toEqual(["Evergreen Maintenance"]);
-    // "Maintenance" and "Granite", and Daniel Moreau, owner of Harbour.
+    expect(names(await listed("tanaka"))).toEqual([]);
+    // "Maintenance" and "Granite", but not Daniel Moreau, Harbour's.
     expect(names(await listed("AN"))).toEqual([
       "Evergreen Maintenance",
       "Granite & Co",
-      "Harbour Property Group",
     ]);
   });
 
@@ -120,14 +119,15 @@ describe("paging Account's list", () => {
   });
 
   it("has one page for exactly 10 matches, and two for 11", async () => {
-    for (let i = 0; i < 10; i++) await add("Sam Steeple", `Steeple ${i}`);
+    for (let i = 0; i < 10; i++)
+      await add("sam.steeple@x.test", `Steeple ${i}`);
 
     const ten = await data.searchAccounts("steeple", { page: 2 });
     expect(ten.page).toBe(1);
     expect(ten.pages).toBe(1);
     expect(ten.accounts).toHaveLength(10);
 
-    await add("Sam Steeple", "Steeple 10");
+    await add("sam.steeple@x.test", "Steeple 10");
 
     const eleven = await data.searchAccounts("steeple", { page: 2 });
     expect(eleven.page).toBe(2);
@@ -138,7 +138,7 @@ describe("paging Account's list", () => {
   it("pages Accounts of the same name in id order", async () => {
     const ids: string[] = [];
     for (let i = 0; i < 11; i++) {
-      ids.push(await add("Chris Chimney", "Kestrel Lettings"));
+      ids.push(await add("chris.chimney@x.test", "Kestrel Lettings"));
     }
 
     const first = await data.searchAccounts("chimney", { page: 1 });
@@ -151,7 +151,7 @@ describe("paging Account's list", () => {
   it("pages Archived Accounts apart from the rest", async () => {
     const ids: string[] = [];
     for (let i = 0; i < 12; i++) {
-      ids.push(await add("Tess Thatcher", `Thatch ${i}`));
+      ids.push(await add("tess.thatcher@x.test", `Thatch ${i}`));
     }
     for (const id of ids.slice(0, 11)) await data.archiveAccount(id);
 
@@ -166,5 +166,18 @@ describe("paging Account's list", () => {
     const inUse = await data.searchAccounts("thatch", { page: 2 });
     expect(inUse).toMatchObject({ page: 1, pages: 1 });
     expect(names(inUse.accounts)).toEqual(["Thatch 11"]);
+  });
+});
+
+// Adds Accounts, so it runs after the cases that count the seeded ones.
+describe("searching by Owner email", () => {
+  it("finds every Account an Owner email owns, by a substring, ignoring case", async () => {
+    await add("Quinn.Rowe@x.test", "Quarry Lane");
+    await add("quinn.rowe@x.test", "Rowan Yard");
+
+    expect(names(await listed("QUINN.ROWE@"))).toEqual([
+      "Quarry Lane",
+      "Rowan Yard",
+    ]);
   });
 });
