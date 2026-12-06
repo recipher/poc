@@ -224,3 +224,120 @@ describe("the Workers tab's pages", () => {
     },
   );
 });
+
+describe("the account pages' other links", () => {
+  // The list's search is page 2 of 9 Accounts at 5 to a page.
+  const at = `/accounts/${paged.id}/workers?page=2&size=5&workers-page=2`;
+  const list = () => within(screen.getByRole("region", { name: "Accounts" }));
+  const tabs = () =>
+    within(pane().getByRole("navigation", { name: "Account" }));
+
+  it("keep the list's search on the rows and Add, dropping workers-page", async () => {
+    renderAt(at);
+    await names();
+
+    const rows = within(list().getByRole("list")).getAllByRole("link");
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row.getAttribute("href")).toMatch(
+        /^\/accounts\/\w+\?page=2&size=5$/,
+      );
+    }
+    expect(list().getByRole("link", { name: "Add" })).toHaveAttribute(
+      "href",
+      "/accounts/new?page=2&size=5",
+    );
+  });
+
+  it("keep the list's search on the list's Pager and the Archived toggle, dropping workers-page", async () => {
+    renderAt(at);
+    await names();
+
+    const pager = within(list().getByRole("navigation", { name: "Pages" }));
+    expect(pager.getByRole("link", { name: "Previous page" })).toHaveAttribute(
+      "href",
+      `/accounts/${paged.id}/workers?size=5`,
+    );
+    expect(list().getByRole("link", { name: "Show archived" })).toHaveAttribute(
+      "href",
+      "/?archived&size=5",
+    );
+  });
+
+  it("keep the list's search through a search, dropping workers-page", async () => {
+    renderAt(at);
+    await names();
+
+    fireEvent.change(list().getByRole("searchbox"), {
+      target: { value: "paged" },
+    });
+    fireEvent.submit(list().getByRole("search"));
+
+    await waitFor(() =>
+      expect(workersPager().getByText("Page 1 of 3")).toBeInTheDocument(),
+    );
+    expect(
+      workersPager().getByRole("link", { name: "Next page" }),
+    ).toHaveAttribute(
+      "href",
+      `/accounts/${paged.id}/workers?q=paged&size=5&workers-page=2`,
+    );
+  });
+
+  it("keep the list's search on the tabs, Edit and the back arrow, dropping workers-page", async () => {
+    renderAt(at);
+    await names();
+
+    expect(tabs().getByRole("link", { name: "Details" })).toHaveAttribute(
+      "href",
+      `/accounts/${paged.id}?page=2&size=5`,
+    );
+    expect(tabs().getByRole("link", { name: "Workers" })).toHaveAttribute(
+      "href",
+      `/accounts/${paged.id}/workers?page=2&size=5`,
+    );
+    expect(pane().getByRole("link", { name: "Edit" })).toHaveAttribute(
+      "href",
+      `/accounts/${paged.id}/edit?page=2&size=5`,
+    );
+    expect(pane().getByRole("link", { name: "All accounts" })).toHaveAttribute(
+      "href",
+      "/?page=2&size=5",
+    );
+  });
+
+  it("start the Workers tab again at page 1 after Details", async () => {
+    renderAt(at);
+    await names();
+    expect(workersPager().getByText("Page 2 of 3")).toBeInTheDocument();
+
+    fireEvent.click(tabs().getByRole("link", { name: "Details" }));
+    await screen.findByText("Customer since");
+    fireEvent.click(tabs().getByRole("link", { name: "Workers" }));
+
+    await waitFor(() =>
+      expect(workersPager().getByText("Page 1 of 3")).toBeInTheDocument(),
+    );
+  });
+
+  it("keep the list's search after Archiving and restoring, dropping workers-page", async () => {
+    const act = (intent: string) =>
+      accountAction({
+        request: new Request(
+          `http://account.test/accounts/${paged.id}?q=paged&archived&page=2&workers-page=3`,
+          { method: "POST", body: new URLSearchParams({ intent }) },
+        ),
+        params: { id: paged.id },
+        context: requestContext(),
+      } as unknown as Parameters<typeof accountAction>[0]);
+    const location = (response: unknown) =>
+      (response as Response).headers.get("Location");
+
+    expect(location(await act("archive"))).toBe(
+      `/accounts/${paged.id}?q=paged&archived&page=2`,
+    );
+    expect(location(await act("restore"))).toBe(
+      `/accounts/${paged.id}?q=paged&archived&page=2`,
+    );
+  });
+});
