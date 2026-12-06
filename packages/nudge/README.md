@@ -48,7 +48,7 @@ Nudges: what an App tells its open pages when a Worker or Account changes, so a 
 ## Who nudges
 
 - **Owning Apps' pages** (Worker's Workers, Account's Accounts): `NudgeForwarder`, a Lambda on the Bus filtered on `poc.worker` and `poc.account`, publishes each Event as a Nudge on the owning App's topic. An Event goes out only after its write commits, so the page refetches committed data. Writes don't publish Nudges themselves, so their latency is unchanged.
-- **Receivers' pages** (Worker's Copy of Accounts, Home's Copies of Workers and Accounts): the App's `<App>Subscriber` nudges its own topic once `applyToCopy` has changed a row, so a page never refetches before its Copy has the change, and a duplicate or stale Event nudges nobody (see `@poc/events`' README). Home's dashboard hears `worker` and `account`; the Workers list hears `account` too, and a Worker's page its own Account's.
+- **Receivers' pages** (Worker's Copy of Accounts, Account's Copy of Workers, Home's Copies of Workers and Accounts): the App's `<App>Subscriber` nudges its own topic once `applyToCopy` has changed a row, so a page never refetches before its Copy has the change, and a duplicate or stale Event nudges nobody (see `@poc/events`' README). Home's dashboard hears `worker` and `account`; the Workers list hears `account` too, and a Worker's page its own Account's; an Account's Workers tab hears any `worker`, since any Worker's change can move them into or out of its list.
 - The authoriser and the forwarder are `dev: false`: they run in AWS even on a personal stage under `sst dev`, so changing them means redeploying it.
 
 ## Infra
@@ -58,7 +58,7 @@ Nudges: what an App tells its open pages when a Worker or Account changes, so a 
 - `Nudges`, an `sst.Linkable` holding the topic prefix, `poc/<stage>`. IoT has one endpoint per account and Region, shared by every stage, so the prefix keeps stages apart.
 - `NudgesSecret`, an `sst.Linkable` holding the generated per-stage secret tokens are signed with (a `random.RandomPassword`, never committed).
 - `Realtime`, with its authoriser linked to `Nudges` and `NudgesSecret`. Linking `Realtime` gives a server the endpoint and authoriser name, and `iot:Publish`.
-- `nudgeLinks`, what links to them: `server` (`Realtime`, `Nudges` and `NudgesSecret`) for each App's server, and `publisher` (`Realtime` and `Nudges`, never the secret) for the forwarder and Worker's and Home's subscribers.
+- `nudgeLinks`, what links to them: `server` (`Realtime`, `Nudges` and `NudgesSecret`) for each App's server, and `publisher` (`Realtime` and `Nudges`, never the secret) for the forwarder and Worker's, Account's and Home's subscribers.
 - `NudgeForwarder`, with no VPC and no retries.
 
 ## Tests

@@ -250,8 +250,8 @@ test.describe("Worker's own pages", () => {
   });
 });
 
-// Receivers' Nudges: Worker's and Home's subscribers apply each Event to
-// their Copy, then nudge their own App's pages.
+// Receivers' Nudges: Worker's, Account's and Home's subscribers apply each
+// Event to their Copy, then nudge their own App's pages.
 
 const homeApp = /home\.poc\.localhost/;
 
@@ -388,6 +388,64 @@ test.describe("a Worker's page", () => {
     await page.goto(`${urls.shell}${accountPath}`);
     await rename(app, renamed);
     await expect(accountOf(opened.app)).toHaveText(renamed, nudged);
+
+    expect(await unreloaded(opened.frame)).toBe(true);
+  });
+});
+
+/** The Workers list on an Account's Workers tab. */
+function workersTab(app: AppScope) {
+  return app.getByRole("list", { name: "Workers" });
+}
+
+test.describe("an Account's Workers tab", () => {
+  test("follows its Workers added, changed, Archived and restored in another page, without a reload", async ({
+    page,
+    context,
+  }) => {
+    const account = unique("Nudgeworth Theta");
+    const worker = unique("Nudgeworth Cinque");
+    const renamed = unique("Nudgeworth Sei");
+
+    const app = appIn(page);
+    await page.goto(`${urls.shell}/account/accounts/new`);
+    await fillAccount(app, account);
+    await save(app, account);
+
+    const other = await context.newPage();
+    const opened = await openHearing(
+      other,
+      `${pathOf(page)}/workers`,
+      accountApp,
+    );
+    await expect(
+      opened.app.getByText("No workers for this account."),
+    ).toBeVisible();
+    const tab = workersTab(opened.app);
+
+    await (await newWorkerOffering(page, account)).click();
+    await fillWorker(app, worker);
+    await save(app, worker, "Selected worker");
+    await expect(tab.getByRole("link", { name: worker })).toBeVisible(nudged);
+
+    await rename(app, renamed, "Selected worker");
+    await expect(tab.getByRole("link", { name: renamed })).toBeVisible(nudged);
+
+    await app.getByRole("link", { name: "Edit" }).click();
+    await choose(app, "Status", "On leave");
+    await save(app, renamed, "Selected worker");
+    await expect(tab.getByRole("link", { name: renamed })).toContainText(
+      "On leave",
+      nudged,
+    );
+
+    await archive(app, "Selected worker");
+    await expect(
+      opened.app.getByText("No workers for this account."),
+    ).toBeVisible(nudged);
+
+    await restore(app, "Selected worker");
+    await expect(tab.getByRole("link", { name: renamed })).toBeVisible(nudged);
 
     expect(await unreloaded(opened.frame)).toBe(true);
   });

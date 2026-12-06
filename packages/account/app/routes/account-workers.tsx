@@ -1,4 +1,5 @@
 import { ShellLink } from "@poc/frame/react-router";
+import { useNudges } from "@poc/nudge/react-router";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
 import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
@@ -21,10 +22,14 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * The Account's Workers tab: a page of the Workers who work for it, as
  * Worker's list shows them, each linked to its page in Worker through the
  * Shell. Its page is `workers-page`, which only its own Pager sets.
+ *
+ * It refetches on any `worker` Nudge, not just its own Workers': a change to
+ * any Worker can move them into or out of this Account's list.
  */
 export default function AccountWorkers({ loaderData }: Route.ComponentProps) {
   const { workers, page, pages } = loaderData;
   const { pathname, search } = useLocation();
+  useNudges({ kinds: ["worker"] });
 
   if (workers.length === 0) {
     return (

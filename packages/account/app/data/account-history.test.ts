@@ -2,6 +2,7 @@ import { SYSTEM } from "@poc/db";
 import { memoryPublisher } from "@poc/events/server";
 import { testDb } from "@poc/db/testing";
 import type { WorkerRecord } from "@poc/events";
+import { memoryNudger } from "@poc/nudge/server";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 
@@ -212,20 +213,28 @@ describe("writes that leave no Change", () => {
       updatedBy: alice,
     };
 
-    await receive(db, {
-      source: "poc.worker",
-      detailType: "Worker added",
-      detail: { id: "01KH0000000000000000000EW1", by: alice, worker },
-    });
-    await receive(db, {
-      source: "poc.worker",
-      detailType: "Worker changed",
-      detail: {
-        id: "01KH0000000000000000000EW2",
-        by: alice,
-        worker: { ...worker, accountId: null, version: 2 },
+    await receive(
+      db,
+      {
+        source: "poc.worker",
+        detailType: "Worker added",
+        detail: { id: "01KH0000000000000000000EW1", by: alice, worker },
       },
-    });
+      memoryNudger(),
+    );
+    await receive(
+      db,
+      {
+        source: "poc.worker",
+        detailType: "Worker changed",
+        detail: {
+          id: "01KH0000000000000000000EW2",
+          by: alice,
+          worker: { ...worker, accountId: null, version: 2 },
+        },
+      },
+      memoryNudger(),
+    );
 
     const { workers } = await data.listAccountWorkers(id);
     expect(workers.map(({ id }) => id)).not.toContain(worker.id);
