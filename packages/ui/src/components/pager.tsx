@@ -14,7 +14,8 @@ export interface PagerLinkProps {
 }
 
 /**
- * Previous, "Page N of M" and Next, in a `nav` labelled "Pages", for a list
+ * Previous, "Page N of M" and Next, in a `nav` labelled `label` ("Pages" by
+ * default, so a page with two lists can tell their Pagers apart), for a list
  * shown a page at a time. Previous and Next are outline icon buttons
  * rendering `renderLink` through `asChild`, so each App passes its own
  * router's link (one that keeps the scroll, say), and `href` builds a page's
@@ -26,11 +27,13 @@ export function Pager({
   pages,
   href,
   renderLink,
+  label = "Pages",
 }: {
   page: number;
   pages: number;
   href: (page: number) => string;
   renderLink: (props: PagerLinkProps) => React.ReactElement;
+  label?: string;
 }) {
   const end = (to: number, label: string, icon: React.ReactNode) =>
     to < 1 || to > pages ? (
@@ -44,7 +47,7 @@ export function Pager({
     );
 
   return (
-    <nav aria-label="Pages" className="flex items-center justify-between gap-3">
+    <nav aria-label={label} className="flex items-center justify-between gap-3">
       {end(
         page - 1,
         "Previous page",

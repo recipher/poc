@@ -41,6 +41,30 @@ export function listSearchOf(search: string): ListSearch {
   };
 }
 
+/**
+ * Only the list's search from a URL's search string, as `searchFor` writes
+ * it: what every link in the account pages keeps, dropping anything else,
+ * such as the Workers tab's `workers-page`.
+ */
+export function keepListSearch(search: string) {
+  return searchFor(listSearchOf(search));
+}
+
+/** The Workers tab's page in a URL's search string, from `workers-page`. */
+export function workersPageOf(search: string) {
+  return pageOf(new URLSearchParams(search).get("workers-page"));
+}
+
+/**
+ * The Workers tab's search: the list's search, then `workers-page=N` for a
+ * page after the first. Only the Workers tab's own Pager sets it.
+ */
+export function workersSearchFor(list: ListSearch, page: number) {
+  const search = searchFor(list);
+  if (page <= 1) return search;
+  return `${search ? `${search}&` : "?"}workers-page=${page}`;
+}
+
 /** The list's search in a request's URL. */
 export function listSearchOfRequest(request: Request) {
   return listSearchOf(new URL(request.url).search);

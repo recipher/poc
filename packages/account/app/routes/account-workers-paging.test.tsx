@@ -1,0 +1,226 @@
+import { memoryPublisher } from "@poc/events/server";
+import { testDb } from "@poc/db/testing";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { createRoutesStub, Outlet, RouterContextProvider } from "react-router";
+import { describe, expect, it } from "vitest";
+
+import type { DB } from "../../db/types.ts";
+import { accountDataContext, createAccountData } from "../data/accounts.server";
+import Account, {
+  action as accountAction,
+  loader as accountLoader,
+} from "./account";
+import AccountDetails from "./account-details";
+import AccountEdit, {
+  action as editAction,
+  loader as editLoader,
+} from "./account-edit";
+import AccountWorkers, { loader as workersLoader } from "./account-workers";
+import Accounts, { loader as accountsLoader } from "./accounts";
+import AccountsIndex from "./accounts-index";
+
+// The tests add an Account and its Workers, so they get their own database.
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+
+const user = {
+  id: "auth0|alice",
+  name: "Alice",
+  email: "alice@example.com",
+  roles: [],
+};
+const data = createAccountData(db, user, memoryPublisher());
+
+/** A request's context, as the root middleware leaves it. */
+function requestContext() {
+  const context = new RouterContextProvider();
+  context.set(accountDataContext, data);
+  return context;
+}
+
+// An Account with 23 Workers in use, so 3 pages, the last holding 3, and an
+// Archived Worker the pages leave out.
+const added = await data.addAccount({
+  name: "Paged Builds",
+  owner: "Pat Pager",
+  plan: "Team",
+  status: "Active",
+  country: "GB",
+  customerSince: "2026-02-02",
+  seats: 30,
+});
+if (!added.ok) throw new Error("Couldn't add Paged Builds");
+const paged = added.value;
+const workerName = (i: number) => `Worker ${String(i).padStart(2, "0")}`;
+await owner
+  .insertInto("workerCopies")
+  .values([
+    ...Array.from({ length: 23 }, (_, i) => ({
+      id: `paged-worker-${i}`,
+      name: workerName(i),
+      role: "Carpenter",
+      status: "Active",
+      country: "GB",
+      accountId: paged.id,
+      archived: false,
+      version: 1,
+    })),
+    {
+      id: "paged-worker-archived",
+      name: "Worker 00 Archived",
+      role: "Carpenter",
+      status: "Active",
+      country: "GB",
+      accountId: paged.id,
+      archived: true,
+      version: 1,
+    },
+  ])
+  .execute();
+
+/** Account's routes under a root whose loader gives `shellOrigin`. */
+function renderAt(url: string) {
+  const Stub = createRoutesStub(
+    [
+      {
+        id: "root",
+        loader: () => ({ shellOrigin: "https://shell.example" }),
+        Component: Outlet,
+        children: [
+          {
+            Component: Accounts,
+            loader: accountsLoader,
+            children: [
+              { index: true, Component: AccountsIndex },
+              {
+                path: "/accounts/:id",
+                Component: Account,
+                loader: accountLoader,
+                action: accountAction,
+                children: [
+                  { index: true, Component: AccountDetails },
+                  {
+                    path: "workers",
+                    Component: AccountWorkers,
+                    loader: workersLoader,
+                  },
+                ],
+              },
+              {
+                path: "/accounts/:id/edit",
+                Component: AccountEdit,
+                loader: editLoader,
+                action: editAction,
+              },
+            ],
+          },
+        ],
+      },
+    ] as Parameters<typeof createRoutesStub>[0],
+    requestContext(),
+  );
+  render(<Stub initialEntries={[url]} />);
+}
+
+const pane = () =>
+  within(screen.getByRole("region", { name: "Selected account" }));
+const workersPager = () =>
+  within(pane().getByRole("navigation", { name: "Workers pages" }));
+/** The Workers tab's rows' names. */
+async function names() {
+  const list = await screen.findByRole("list", { name: "Workers" });
+  return within(list)
+    .getAllByRole("listitem")
+    .map((item) => item.querySelector(".font-medium")!.textContent);
+}
+
+describe("the Workers tab's pages", () => {
+  it("shows the first 10 Workers in use, then Page 1 of 3 with Next to workers-page=2", async () => {
+    renderAt(`/accounts/${paged.id}/workers`);
+
+    expect(await names()).toEqual(
+      Array.from({ length: 10 }, (_, i) => workerName(i)),
+    );
+    expect(workersPager().getByText("Page 1 of 3")).toBeInTheDocument();
+    expect(
+      workersPager().getByRole("button", { name: "Previous page" }),
+    ).toBeDisabled();
+    expect(
+      workersPager().getByRole("link", { name: "Next page" }),
+    ).toHaveAttribute("href", `/accounts/${paged.id}/workers?workers-page=2`);
+  });
+
+  it("steps to the next page and back, keeping the list's search", async () => {
+    renderAt(`/accounts/${paged.id}/workers?q=paged&size=5&workers-page=2`);
+
+    expect(await names()).toEqual(
+      Array.from({ length: 10 }, (_, i) => workerName(i + 10)),
+    );
+    expect(workersPager().getByText("Page 2 of 3")).toBeInTheDocument();
+    const base = `/accounts/${paged.id}/workers?q=paged&size=5`;
+    expect(
+      workersPager().getByRole("link", { name: "Previous page" }),
+    ).toHaveAttribute("href", base);
+    expect(
+      workersPager().getByRole("link", { name: "Next page" }),
+    ).toHaveAttribute("href", `${base}&workers-page=3`);
+
+    fireEvent.click(workersPager().getByRole("link", { name: "Next page" }));
+
+    await waitFor(() =>
+      expect(workersPager().getByText("Page 3 of 3")).toBeInTheDocument(),
+    );
+    expect(await names()).toEqual([
+      workerName(20),
+      workerName(21),
+      workerName(22),
+    ]);
+  });
+
+  it("sits below the list", async () => {
+    renderAt(`/accounts/${paged.id}/workers`);
+    await names();
+
+    const list = pane().getByRole("list", { name: "Workers" });
+    const nav = pane().getByRole("navigation", { name: "Workers pages" });
+    expect(
+      list.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("shows the last page for one past the end", async () => {
+    renderAt(`/accounts/${paged.id}/workers?workers-page=9`);
+
+    expect(await names()).toEqual([
+      workerName(20),
+      workerName(21),
+      workerName(22),
+    ]);
+    expect(workersPager().getByText("Page 3 of 3")).toBeInTheDocument();
+    expect(
+      workersPager().getByRole("button", { name: "Next page" }),
+    ).toBeDisabled();
+    expect(
+      workersPager().getByRole("link", { name: "Previous page" }),
+    ).toHaveAttribute("href", `/accounts/${paged.id}/workers?workers-page=2`);
+  });
+
+  it.each(["abc", "0", "-1", "1.5", "1"])(
+    "shows page 1, leaving workers-page out, for a malformed or first page: %s",
+    async (page) => {
+      renderAt(`/accounts/${paged.id}/workers?workers-page=${page}`);
+
+      expect((await names())[0]).toBe(workerName(0));
+      expect(workersPager().getByText("Page 1 of 3")).toBeInTheDocument();
+      expect(
+        workersPager().getByRole("link", { name: "Next page" }),
+      ).toHaveAttribute("href", `/accounts/${paged.id}/workers?workers-page=2`);
+    },
+  );
+});
