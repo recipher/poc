@@ -7,7 +7,12 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { createRoutesStub, Outlet, RouterContextProvider } from "react-router";
+import {
+  createRoutesStub,
+  Outlet,
+  RouterContextProvider,
+  useLocation,
+} from "react-router";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -84,6 +89,20 @@ await owner
   ])
   .execute();
 
+/** The root: the page, and the address it's at, for `location()`. */
+function Root() {
+  const { pathname, search } = useLocation();
+  return (
+    <>
+      <Outlet />
+      <p data-testid="location">{pathname + search}</p>
+    </>
+  );
+}
+
+/** Where the page is, path and search. */
+const location = () => screen.getByTestId("location").textContent;
+
 /** Account's routes under a root whose loader gives `shellOrigin`. */
 function renderAt(url: string) {
   const Stub = createRoutesStub(
@@ -91,7 +110,7 @@ function renderAt(url: string) {
       {
         id: "root",
         loader: () => ({ shellOrigin: "https://shell.example" }),
-        Component: Outlet,
+        Component: Root,
         children: [
           {
             Component: Accounts,
@@ -321,23 +340,31 @@ describe("the account pages' other links", () => {
   });
 
   it("keep the list's search after Archiving and restoring, dropping workers-page", async () => {
-    const act = (intent: string) =>
-      accountAction({
-        request: new Request(
-          `http://account.test/accounts/${paged.id}?q=paged&archived&page=2&workers-page=3`,
-          { method: "POST", body: new URLSearchParams({ intent }) },
-        ),
-        params: { id: paged.id },
-        context: requestContext(),
-      } as unknown as Parameters<typeof accountAction>[0]);
-    const location = (response: unknown) =>
-      (response as Response).headers.get("Location");
+    const listSearch = "?page=2&size=5";
+    renderAt(`/accounts/${paged.id}/workers${listSearch}&workers-page=3`);
+    await names();
 
-    expect(location(await act("archive"))).toBe(
-      `/accounts/${paged.id}?q=paged&archived&page=2`,
+    fireEvent.click(pane().getByRole("button", { name: "Archive" }));
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Archive",
+      }),
     );
-    expect(location(await act("restore"))).toBe(
-      `/accounts/${paged.id}?q=paged&archived&page=2`,
+    await waitFor(() =>
+      expect(pane().getByRole("button", { name: "Restore" })).toBeVisible(),
     );
+    expect(location()).toBe(`/accounts/${paged.id}${listSearch}`);
+
+    fireEvent.click(tabs().getByRole("link", { name: "Workers" }));
+    await names();
+    fireEvent.click(workersPager().getByRole("link", { name: "Next page" }));
+    await waitFor(() =>
+      expect(workersPager().getByText("Page 2 of 3")).toBeInTheDocument(),
+    );
+    fireEvent.click(pane().getByRole("button", { name: "Restore" }));
+    await waitFor(() =>
+      expect(pane().getByRole("button", { name: "Archive" })).toBeVisible(),
+    );
+    expect(location()).toBe(`/accounts/${paged.id}${listSearch}`);
   });
 });
