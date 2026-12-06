@@ -55,6 +55,48 @@ describe("accounts", () => {
     ).rejects.toThrow(/not-null constraint/);
   });
 
+  it("lets an Account have no Owner email, or no owner name", async () => {
+    await insert({ id: "01KH00000000000000000000AQ", ownerEmail: null });
+    await insert({
+      id: "01KH00000000000000000000AR",
+      owner: null,
+      ownerEmail: "ada@x.test",
+    });
+
+    const rows = await owner
+      .selectFrom("accounts")
+      .select(["id", "owner", "ownerEmail"])
+      .where("id", "in", [
+        "01KH00000000000000000000AQ",
+        "01KH00000000000000000000AR",
+      ])
+      .orderBy("id")
+      .execute();
+    expect(rows).toEqual([
+      {
+        id: "01KH00000000000000000000AQ",
+        owner: "Ada Byrne",
+        ownerEmail: null,
+      },
+      {
+        id: "01KH00000000000000000000AR",
+        owner: null,
+        ownerEmail: "ada@x.test",
+      },
+    ]);
+  });
+
+  it("lets one Owner email own many Accounts", async () => {
+    await insert({
+      id: "01KH00000000000000000000AS",
+      ownerEmail: "ada@x.test",
+    });
+    await insert({
+      id: "01KH00000000000000000000AT",
+      ownerEmail: "ada@x.test",
+    });
+  });
+
   it("rejects an id that isn't a ULID", async () => {
     await expect(insert({ id: "a1" })).rejects.toThrow(/check constraint/);
   });

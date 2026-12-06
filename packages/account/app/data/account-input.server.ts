@@ -1,4 +1,5 @@
 import { countries } from "@poc/ui/lib/countries";
+import { emailPattern } from "@poc/ui/lib/email";
 import { z } from "zod";
 
 import { accountStatuses, plans } from "../../db/values.ts";
@@ -15,7 +16,11 @@ const wholeNumber = "Enter a whole number of 0 or more";
  */
 export const accountInput = z.object({
   name: required("Enter a name"),
-  owner: required("Enter an owner"),
+  /** The Owner: the User the Account belongs to, by email. */
+  ownerEmail: required("Enter the owner's email").regex(
+    emailPattern,
+    "Enter a valid email",
+  ),
   plan: z.enum(plans, { error: "Choose a plan" }),
   status: z.enum(accountStatuses, { error: "Choose a status" }),
   country: z.enum(countries, { error: "Choose a country" }),

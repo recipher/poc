@@ -34,7 +34,7 @@ export type Account = Pick<
   | "country"
   | "plan"
   | "status"
-  | "owner"
+  | "ownerEmail"
   | "customerSince"
   | "seats"
   | "archived"
@@ -53,7 +53,7 @@ export interface AccountsPage {
 /** What Account's loaders read and its actions write, for one request's User. */
 export interface AccountData {
   /**
-   * Page `page` (1 by default) of the Accounts whose name or owner contains
+   * Page `page` (1 by default) of the Accounts whose name or Owner email contains
    * `query`, ignoring case, by name and then id, `size` (`pageSize` by
    * default) to a page. Everyone for a blank query. Leaves Archived Accounts
    * out, or, with `archived`, lists only them. A page past the end is the
@@ -94,7 +94,7 @@ const columns = [
   "country",
   "plan",
   "status",
-  "owner",
+  "ownerEmail",
   "customerSince",
   "seats",
   "archived",
@@ -170,7 +170,7 @@ export function createAccountData(
           qb.where((eb) =>
             eb.or([
               eb("name", "ilike", pattern!),
-              eb("owner", "ilike", pattern!),
+              eb("ownerEmail", "ilike", pattern!),
             ]),
           ),
         );
@@ -300,12 +300,15 @@ function toAccount(account: WrittenAccount): Account {
   ) as Account;
 }
 
-/** An Account as its Events carry it. */
+/**
+ * An Account as its Events carry it, with the old owner name blank, as Home
+ * and Worker one deploy behind require one. Stops once they don't (#150).
+ */
 function toAccountRecord({
   updatedAt,
   ...account
 }: WrittenAccount): AccountRecord {
-  return { ...account, updatedAt: updatedAt.toISOString() };
+  return { ...account, owner: "", updatedAt: updatedAt.toISOString() };
 }
 
 /** Whether `input` would leave every field of `account` as it is. */

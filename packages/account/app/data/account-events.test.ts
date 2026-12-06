@@ -23,7 +23,7 @@ const outbox = () => db.selectFrom("outbox").select("id").execute();
 
 const juniper: AccountInput = {
   name: "Juniper Builds",
-  owner: "Ada Byrne",
+  ownerEmail: "ada@x.test",
   plan: "Team",
   status: "Trial",
   country: "IE",
@@ -31,17 +31,29 @@ const juniper: AccountInput = {
   seats: 5,
 };
 
+/**
+ * The seeded Account named `name`: its id, and its fields as Account holds
+ * them, the old owner name unread and no Owner email until the seed gives it
+ * one.
+ */
 const byName = (name: string) => {
-  const { id, ...input } = seeded.find((account) => account.name === name)!;
-  return { id, input };
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { id, owner, ...fields } = seeded.find(
+    (account) => account.name === name,
+  )!;
+  return { id, fields: { ownerEmail: null as string | null, ...fields } };
 };
 
-/** An Event's detail, as the User's write announced it. */
+/**
+ * An Event's detail, as the User's write announced it: the old owner name
+ * blank, so receivers one deploy behind still parse it.
+ */
 const announced = (account: object) => ({
   id: expect.stringMatching(/^[0-9A-Z]{26}$/),
   by: alice,
   account: {
     ...account,
+    owner: "",
     updatedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
     updatedBy: alice,
   },
@@ -86,7 +98,7 @@ describe("Account's writes announce Events", () => {
 
   it("announces Archiving, then restoring, each with the next version", async () => {
     const { data, publisher } = writer();
-    const { id, input } = byName("Cobalt Facilities");
+    const { id, fields } = byName("Cobalt Facilities");
 
     await data.archiveAccount(id);
     await data.restoreAccount(id);
@@ -95,12 +107,12 @@ describe("Account's writes announce Events", () => {
       {
         source: "poc.account",
         detailType: "Account archived",
-        detail: announced({ id, ...input, archived: true, version: 2 }),
+        detail: announced({ id, ...fields, archived: true, version: 2 }),
       },
       {
         source: "poc.account",
         detailType: "Account restored",
-        detail: announced({ id, ...input, archived: false, version: 3 }),
+        detail: announced({ id, ...fields, archived: false, version: 3 }),
       },
     ]);
     expect(await outbox()).toEqual([]);
@@ -108,7 +120,10 @@ describe("Account's writes announce Events", () => {
 
   it("announces nothing, and keeps the version, when nothing changes", async () => {
     const { data, publisher } = writer();
-    const { id, input } = byName("Brightside Homes");
+    const { id, fields } = byName("Brightside Homes");
+    const input = { ...fields, ownerEmail: "tom@x.test" };
+    await data.editAccount(id, input);
+    publisher.published.length = 0;
 
     await data.editAccount(id, input);
     await data.restoreAccount(id);
@@ -126,7 +141,7 @@ describe("Account's writes announce Events", () => {
         .select("version")
         .where("id", "=", id)
         .executeTakeFirstOrThrow(),
-    ).toEqual({ version: 2 });
+    ).toEqual({ version: 3 });
   });
 
   it("still saves when publishing fails, keeping the Event in the outbox", async () => {
