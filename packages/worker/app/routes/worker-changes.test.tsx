@@ -228,6 +228,11 @@ describe("a Worker's Changes tab", () => {
 
   it("starts a History from before it was kept with “History starts here”, by System", async () => {
     const sanne = seeded("Sanne Visser");
+    // In place of the `added` Change the seed starts her History with.
+    await owner
+      .deleteFrom("history")
+      .where("recordId", "=", sanne.id)
+      .execute();
     await owner
       .insertInto("history")
       .values({
@@ -262,8 +267,21 @@ describe("a Worker's Changes tab", () => {
     expect(tab("Changes")).toHaveAttribute("aria-current", "page");
   });
 
+  it("shows a seeded Worker's History starting with its `added` Change, by System", async () => {
+    renderAt(`/workers/${seeded("Mariana Quispe").id}/changes`);
+
+    expect((await changes()).map(heading)).toEqual(["AddedSystem"]);
+  });
+
   it("says when a Worker has no Changes recorded yet", async () => {
-    renderAt(`/workers/${seeded("Lotte Peeters").id}/changes`);
+    const lotte = seeded("Lotte Peeters");
+    // Every Worker's History starts with a Change, so only a test can empty
+    // one.
+    await owner
+      .deleteFrom("history")
+      .where("recordId", "=", lotte.id)
+      .execute();
+    renderAt(`/workers/${lotte.id}/changes`);
 
     expect(
       await screen.findByText("No changes recorded yet"),

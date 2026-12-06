@@ -42,6 +42,8 @@ describe("Worker's migrator", () => {
   });
 
   it("puts back the seed's Workers when SEED is set", async () => {
+    // Their History with them, as the seed adds each one's anew.
+    await owner.deleteFrom("history").execute();
     await owner.deleteFrom("workers").execute();
 
     process.env.SEED = "true";

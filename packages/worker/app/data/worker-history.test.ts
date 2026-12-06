@@ -1,3 +1,4 @@
+import { SYSTEM } from "@poc/db";
 import { memoryPublisher } from "@poc/events/server";
 import { testDb } from "@poc/db/testing";
 import { sql } from "kysely";
@@ -28,6 +29,14 @@ const mia: WorkerInput = {
 
 const seededWorker = (name: string) =>
   seeded.find((worker) => worker.name === name)!;
+
+/** The `added` Change by System the seed starts a seeded Worker's History with. */
+const seededAdded = expect.objectContaining({
+  kind: "added",
+  version: 1,
+  by: SYSTEM,
+  before: null,
+});
 
 /** Every Change in the Worker's History, newest first. */
 const history = async (id: string) =>
@@ -70,6 +79,7 @@ describe("a Worker's History", () => {
         before: { role: "Site supervisor", location: "Utrecht" },
         after: { role: "Site manager", location: "Amsterdam" },
       },
+      seededAdded,
     ]);
   });
 
@@ -94,6 +104,7 @@ describe("a Worker's History", () => {
         before: { archived: false },
         after: { archived: true },
       }),
+      seededAdded,
     ]);
   });
 });
@@ -127,10 +138,9 @@ describe("paging a Worker's History", () => {
     expect(await versions(9)).toEqual({ page: 2, pages: 2, versions: [1] });
   });
 
-  it("has one empty page for a Worker with no Changes", async () => {
-    const { id } = seededWorker("Sione Taufa");
-
-    expect(await data.listChanges(id)).toEqual({
+  it("has one empty page for a record with no Changes", async () => {
+    // Every Worker has at least its `added` Change, so no Worker's id.
+    expect(await data.listChanges("01KH000000000000000000ZZZZ")).toEqual({
       changes: [],
       page: 1,
       pages: 1,
@@ -146,7 +156,7 @@ describe("writes that leave no Change", () => {
 
     await data.editWorker(id, lotte as WorkerInput);
 
-    expect(await history(id)).toEqual([]);
+    expect(await history(id)).toEqual([seededAdded]);
   });
 
   it("leaves none to Archive an Archived Worker, or Restore one in use", async () => {
@@ -159,8 +169,9 @@ describe("writes that leave no Change", () => {
 
     expect((await history(archived)).map(({ kind }) => kind)).toEqual([
       "archived",
+      "added",
     ]);
-    expect(await history(live)).toEqual([]);
+    expect(await history(live)).toEqual([seededAdded]);
   });
 
   it("leaves none for an edit refused as `emailTaken` or `accountUnavailable`", async () => {
@@ -179,7 +190,7 @@ describe("writes that leave no Change", () => {
       } as WorkerInput),
     ).toEqual({ ok: false, failure: "accountUnavailable" });
 
-    expect(await history(id)).toEqual([]);
+    expect(await history(id)).toEqual([seededAdded]);
   });
 
   it("leaves none for an add refused as `emailTaken` or `accountUnavailable`", async () => {
@@ -218,7 +229,7 @@ describe("writes that leave no Change", () => {
       await sql`alter table outbox drop constraint refuse_all`.execute(owner);
     }
 
-    expect(await history(id)).toEqual([]);
+    expect(await history(id)).toEqual([seededAdded]);
     expect(await data.findWorker(id)).toMatchObject({ role: andres.role });
   });
 });

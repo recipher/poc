@@ -567,7 +567,12 @@ const seededAt = new Date("2026-01-01T00:00:00Z");
  * Account's seeded Accounts.
  */
 export const seed: Seed<DB> = async (db) => {
-  await reseed(db, { table: "workers", rows: workers, seededAt });
+  await reseed(db, {
+    table: "workers",
+    rows: workers,
+    seededAt,
+    keepsHistory: true,
+  });
   // Worker's Copy of the Accounts Account seeds.
   await seedCopy(
     db,
