@@ -8,9 +8,11 @@ import { ownersHandler } from "./app/lib/owners.server";
 export const handler = ownersHandler({
   management: () => Resource.AccessManagement,
   // `OWNER_TENANT`, set in `infra/access.ts`: `dev` on every stage that
-  // shares the dev tenant, which also links `OwnerDefaultPassword`.
+  // shares the dev tenant, which also links `OwnerDefaultPassword`, and `qa`
+  // on `qa`, which also links `Auth0`, for the Shell's client to request
+  // Change Password emails as.
   tenant: () =>
     process.env.OWNER_TENANT === "dev"
       ? { kind: "dev", defaultPassword: Resource.OwnerDefaultPassword.value }
-      : { kind: "qa" },
+      : { kind: "qa", clientId: Resource.Auth0.shellClientId },
 });

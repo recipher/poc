@@ -11,16 +11,26 @@ export interface TenantUser {
   blocked?: boolean;
 }
 
+/** A Change Password email requested of the fake tenant: its request's body. */
+export interface PasswordEmail {
+  client_id: string;
+  email: string;
+  connection: string;
+}
+
 /**
  * A fake Auth0 tenant at `https://<domain>`, behind `fetch`: hands out
  * client-credentials tokens and keeps `users`, answering the Management
  * API's lookup by email (`GET /api/v2/users-by-email`) and create (`POST
- * /api/v2/users`, a 409 for an email it holds) from them.
+ * /api/v2/users`, a 409 for an email it holds) from them. The
+ * Authentication API's Change Password email (`POST
+ * /dbconnections/change_password`) is recorded in `passwordEmails`, not
+ * sent.
  *
- * `refuseNext(status, method?)` answers the next Management API call (with
- * `method`, if given) with that status instead, as Auth0 does when
- * rate-limiting (429) or failing. `requests` records each Management API
- * call as `METHOD path`.
+ * `refuseNext(status, method?, path?)` answers the next call (with
+ * `method` and to `path`, if given) with that status instead, as Auth0 does
+ * when rate-limiting (429) or failing. `requests` records each call but
+ * the token's as `METHOD path`.
  * `creating` runs just before a create is applied, to add a User
  * concurrently. Call `vi.unstubAllGlobals()` after each test.
  */
@@ -32,15 +42,31 @@ export function fakeAuth0Tenant({
   users?: TenantUser[];
 }) {
   const base = `https://${domain}`;
-  const refusals: { status: number; method?: string }[] = [];
+  const refusals: { status: number; method?: string; path?: string }[] = [];
   const state = {
     users: [...users],
     requests: [] as string[],
+    passwordEmails: [] as PasswordEmail[],
     creating: undefined as (() => void) | undefined,
-    refuseNext(status: number, method?: "GET" | "POST") {
-      refusals.push({ status, method });
+    refuseNext(status: number, method?: "GET" | "POST", path?: string) {
+      refusals.push({ status, method, path });
     },
   };
+
+  /** The refusal planned for this call, if any, as Auth0 would answer it. */
+  function refused(request: Request, path: string) {
+    const index = refusals.findIndex(
+      (refusal) =>
+        (!refusal.method || refusal.method === request.method) &&
+        (!refusal.path || refusal.path === path),
+    );
+    if (index < 0) return undefined;
+    const [{ status }] = refusals.splice(index, 1);
+    return Response.json(
+      { statusCode: status, message: `Refused with ${status}` },
+      { status },
+    );
+  }
 
   function holding(email: string) {
     return state.users.filter(
@@ -58,21 +84,26 @@ export function fakeAuth0Tenant({
       if (url.pathname === "/oauth/token") {
         return Response.json({ access_token: "token", expires_in: 86_400 });
       }
+      if (
+        request.method === "POST" &&
+        url.pathname === "/dbconnections/change_password"
+      ) {
+        state.requests.push(`${request.method} ${url.pathname}`);
+        const refusal = refused(request, url.pathname);
+        if (refusal) return refusal;
+        state.passwordEmails.push((await request.json()) as PasswordEmail);
+        // Auth0 answers in plain text, whether or not the email has a User.
+        return new Response(
+          "We've just sent you an email to reset your password.",
+        );
+      }
       if (request.headers.get("Authorization") !== "Bearer token") {
         return Response.json({ message: "Invalid token" }, { status: 401 });
       }
 
       state.requests.push(`${request.method} ${url.pathname}`);
-      const index = refusals.findIndex(
-        ({ method }) => !method || method === request.method,
-      );
-      if (index >= 0) {
-        const [{ status: refusal }] = refusals.splice(index, 1);
-        return Response.json(
-          { statusCode: refusal, message: `Refused with ${refusal}` },
-          { status: refusal },
-        );
-      }
+      const refusal = refused(request, url.pathname);
+      if (refusal) return refusal;
 
       if (
         request.method === "GET" &&

@@ -227,6 +227,26 @@ export function managementClient(link: ManagementLink) {
     },
 
     /**
+     * Asks Auth0 to send the User with `email`, in the default database
+     * connection, its Change Password email, through the Authentication API
+     * (`/dbconnections/change_password`), as "Forgot password" does.
+     * `clientId` is a client enabled on that connection, such as the
+     * Shell's. Auth0 answers the same whether or not the email has a User.
+     */
+    async sendPasswordEmail(email: string, clientId: string) {
+      const response = await fetch(`${base}/dbconnections/change_password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          client_id: clientId,
+          email,
+          connection: databaseConnection,
+        }),
+      });
+      if (!response.ok) throw await refusal(response);
+    },
+
+    /**
      * Blocks or unblocks a User, by id, answering with the User; a 404 if
      * there's none. A block takes effect at their next sign-in.
      */

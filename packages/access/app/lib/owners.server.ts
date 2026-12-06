@@ -20,10 +20,12 @@ import {
  * Which Auth0 tenant the stage signs in with, decided in `infra/` with
  * Impersonation's rule: `qa` has its own, and every other stage with Auth0
  * shares the dev tenant, whose new Owners get `defaultPassword` (the
- * `OwnerDefaultPassword` secret), already verified.
+ * `OwnerDefaultPassword` secret), already verified. On `qa`, a new Owner
+ * gets a random password and Auth0's Change Password email instead,
+ * requested as `clientId`, a client enabled on the database connection.
  */
 export type OwnerTenant =
-  { kind: "dev"; defaultPassword: string } | { kind: "qa" };
+  { kind: "dev"; defaultPassword: string } | { kind: "qa"; clientId: string };
 
 export interface OwnersHandlerOptions {
   /** The `AccessManagement` link, read when the first Event arrives. */
@@ -55,12 +57,8 @@ export function ownersHandler({
     receive: async (event) => {
       const owner = ownerOf(event);
       if (!owner) return;
-      const stage = tenant();
-      // `qa` makes no Owners' Users until it can email them their link to
-      // set a password (#157): the simpler of the two choices until then.
-      if (stage.kind === "qa") return;
       client ??= managementClient(management());
-      await upsertOwner(client, owner, stage.defaultPassword);
+      await upsertOwner(client, owner, tenant());
     },
   });
 }
@@ -93,20 +91,30 @@ function ownerOf(event: Event): Owner | undefined {
 
 /**
  * Makes sure `owner` is a User: does nothing if any User has their email,
- * otherwise creates one, verified, with `password`. A 409 on create, from a
- * concurrent duplicate Event, means they exist. Any other refusal throws.
+ * otherwise creates one. On the dev tenant they're verified, with its
+ * default password; on `qa` they're unverified, with a random password,
+ * and then sent Auth0's Change Password email to set their own. A 409 on
+ * create, from a concurrent duplicate Event, means they exist, and the
+ * Event that created them sends any email. Any other refusal throws.
  */
 async function upsertOwner(
   client: ManagementClient,
   owner: Owner,
-  password: string,
+  tenant: OwnerTenant,
 ) {
   const found = await client.findUsersByEmail(owner.email);
   if (found.length > 0) return;
   try {
-    await client.createUser({ ...owner, password, emailVerified: true });
+    await client.createUser(
+      tenant.kind === "dev"
+        ? { ...owner, password: tenant.defaultPassword, emailVerified: true }
+        : owner,
+    );
   } catch (error) {
     if (error instanceof ManagementError && error.status === 409) return;
     throw error;
+  }
+  if (tenant.kind === "qa") {
+    await client.sendPasswordEmail(owner.email, tenant.clientId);
   }
 }

@@ -1,6 +1,6 @@
 // The `qa` stage's public zone, delegated to this account from
 // `qa.testglobal.net`, which lives in an account we can't deploy to.
-const qaZoneName = "poc.qa.testglobal.net";
+export const qaZoneName = "poc.qa.testglobal.net";
 
 let qaZoneId: $util.Output<string> | undefined;
 
