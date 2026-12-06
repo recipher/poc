@@ -1,6 +1,13 @@
 export { SYSTEM, type Author } from "./author.ts";
 export { contains } from "./contains.ts";
-export { offsetOf, pageOf, pagesOf, pageSize } from "./paging.ts";
+export {
+  maxPageSize,
+  offsetOf,
+  pageOf,
+  pagesOf,
+  pageSize,
+  sizeOf,
+} from "./paging.ts";
 export { createDb, type Connection } from "./create-db.ts";
 export { appRole } from "./app-role.ts";
 export {

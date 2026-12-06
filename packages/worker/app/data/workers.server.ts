@@ -78,13 +78,14 @@ export interface WorkersPage {
 export interface WorkerData {
   /**
    * Page `page` (1 by default) of the Workers whose name or role contains
-   * `query`, ignoring case, by name and then id, 10 to a page. Everyone for a
+   * `query`, ignoring case, by name and then id, `size` (10 by default) to a
+   * page. Everyone for a
    * blank query. Leaves Archived Workers out, or, with `archived`, lists only
    * them. A page past the end is the last.
    */
   searchWorkers(
     query: string,
-    options?: { archived?: boolean; page?: number },
+    options?: { archived?: boolean; page?: number; size?: number },
   ): Promise<WorkersPage>;
   /** The Worker with `id`, or `undefined` if there's none. */
   findWorker(id: string | undefined): Promise<WorkerWithAccount | undefined>;
@@ -198,7 +199,10 @@ export function createWorkerData(
     db.selectFrom("workers").select(columns).select(account);
 
   return {
-    async searchWorkers(query, { archived = false, page = 1 } = {}) {
+    async searchWorkers(
+      query,
+      { archived = false, page = 1, size = pageSize } = {},
+    ) {
       const pattern = contains(query);
       const matching = db
         .selectFrom("workers")
@@ -215,15 +219,15 @@ export function createWorkerData(
       const { count } = await matching
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
-      const pages = pagesOf(Number(count), pageSize);
+      const pages = pagesOf(Number(count), size);
       const shown = Math.min(Math.max(page, 1), pages);
       const workers = await matching
         .select(columns)
         .select(account)
         .orderBy("name")
         .orderBy("id")
-        .limit(pageSize)
-        .offset(offsetOf(shown, pageSize))
+        .limit(size)
+        .offset(offsetOf(shown, size))
         .execute();
       return { workers, page: shown, pages };
     },
