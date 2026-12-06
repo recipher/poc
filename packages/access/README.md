@@ -14,10 +14,10 @@ Access, where an Administrator manages Users: a Next.js App (App Router) with a 
 
 ## Toasts
 
-Every write an Administrator makes ends with a toast in the bottom-right corner of Access's own frame, naming the User: "Blocked Ada Lovelace", "Unblocked Ada Lovelace", or "Couldn’t block Ada Lovelace: …" on a failure. The toasts are `@poc/ui`'s (`components/sonner`).
+Every write an Administrator makes ends with a toast in the bottom-right corner of Access's own frame, naming the User: "Blocked Ada Lovelace", "Unblocked Ada Lovelace", "Invited Ada Lovelace", or "Couldn’t block Ada Lovelace: …" on a failure. The toasts are `@poc/ui`'s (`components/sonner`).
 
 - **The root layout mounts one `Toaster`**, through `app/components/toasts.tsx`'s `Toasts`, a client component, after the page. It follows the theme `<html>` shows, which framed is the one the Shell sends (ADR 0007). It's drawn in the App's frame, never the Shell's, so it works in Isolation too.
-- **Each mutation shows its own toasts**, from its `onSuccess` and `onError` (`app/lib/queries.ts`'s `useSetBlocked`), so no page has to remember to. A failure shows only as the toast, not inline.
+- **Each mutation shows its own toasts**, from its `onSuccess` and `onError` (`app/lib/queries.ts`'s `useSetBlocked`, and the Invite page's mutation), so no page has to remember to. A failure shows only as the toast, not inline, except Invite's 409 for an email a User has already, which stays on the form, where the Administrator corrects it.
 - **Tests** get the `Toaster` from `testing/render.tsx`'s `renderPage`, and find a toast by its role: `status` for success, `alert` for an error. `vitest.setup.ts` dismisses toasts after each test.
 
 ## Things the code won't tell you
@@ -28,7 +28,7 @@ Every write an Administrator makes ends with a toast in the bottom-right corner 
 - **Who is an Administrator is decided in one place**, `app/lib/administrator.ts`, which the root layout and `forAdministrators` both ask. The layout renders `@poc/chrome`'s "Not permitted" panel for a User who isn't one, for when Access's Session and the Shell's disagree.
 - **The list comes from Auth0's user search, which is eventually consistent**: a change reaches it a moment later. So Block writes the User into the cached list rather than refetching it, and a search made straight after a change may still show the old state. A User's own page fetches them by id, which is always current. Auth0 also gives someone created without a name their email as one, which Access shows as no name.
 - **Blocking takes effect at the User's next sign-in**, within an hour; their current Session continues. A User's page has Block and Unblock in its header, as a Worker's has Archive and Restore. Block asks to confirm in a dialog, as Archive does, which says when it takes effect, stays open reading "Blocking…" while Access blocks them, with Cancel disabled, closes once they're blocked, and stays open on a failure, to try again. Unblock is quick to undo, so it acts at once, as Restore does. A toast says how either went (see Toasts). An Administrator can't block themselves: on their own page Block's dialog says so in place of the confirmation, with only Close, and Access's API refuses it anyway.
-- **An invitation's link stays selectable**, since a frame may not be allowed the clipboard. Inviting an existing email creates nothing.
+- **An invitation's link stays selectable**, since a frame may not be allowed the clipboard. A toast confirms the invitation beside the page with the link. Inviting an existing email creates nothing.
 - **`openNextVersion` is pinned** (`infra/access.ts` says why).
 - **`next.config.ts` reads `distDir` from `NEXT_DIST_DIR`**, since a `next dev` locks its own and the e2e suite runs others beside `sst dev`'s.
 - **`typecheck` runs `next typegen` first.**
