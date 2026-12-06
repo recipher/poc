@@ -10,15 +10,18 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@poc/ui/components/dialog";
+import { useState } from "react";
 import { Form } from "react-router";
 
 /**
  * The detail page's Archive button. It asks to confirm in a dialog, then
- * posts `intent=archive` to the page's own action.
+ * posts `intent=archive` and the Worker's `name` to the page's own action,
+ * closing the dialog, so a failure's toast shows on the page.
  */
 export function ArchiveWorker({ name }: { name: string }) {
+  const [open, setOpen] = useState(false);
   return (
-    <Dialog>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
           <ArchiveBoxIcon aria-hidden className="size-4" />
@@ -33,7 +36,8 @@ export function ArchiveWorker({ name }: { name: string }) {
             restore it from Show archived.
           </DialogDescription>
         </DialogHeader>
-        <Form method="post">
+        <Form method="post" onSubmit={() => setOpen(false)}>
+          <input type="hidden" name="name" value={name} />
           <DialogFooter>
             <DialogClose asChild>
               <Button type="button" variant="outline">

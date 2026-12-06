@@ -8,6 +8,7 @@ import {
   type WorkerInput,
 } from "../data/worker-input.server";
 import type { WorkerData, WorkerWithAccount } from "../data/workers.server";
+import { workerPath } from "./worker-path";
 
 /** What the form shows when another Worker has the email. */
 export const emailTaken: WorkerErrors = {
@@ -76,5 +77,5 @@ export function invalid(errors: WorkerErrors, values: Record<string, string>) {
 
 /** The Worker's detail page, keeping the list's search from the form's URL. */
 export function toWorker(request: Request, id: string) {
-  return redirect(`/workers/${id}${new URL(request.url).search}`);
+  return redirect(workerPath(request, id));
 }

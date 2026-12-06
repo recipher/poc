@@ -14,6 +14,12 @@ Every save a User makes ends with a toast in the bottom-right corner of Worker's
 
 The page that submitted shows the toast, rather than a flash cookie or a query parameter carrying it across the redirect: cookies in cross-origin frames are fragile, and a query parameter would reach the Shell's address bar through the Location report, so a reload or a shared link would show it again. See `@poc/ui`'s README.
 
+### When a save fails
+
+- **A network failure or a 5xx** on add, edit, Archive or restore shows an error toast, such as "Couldn't save Ada Lovelace: something went wrong. Try again.", and leaves the page and what the User typed as they were, to try again. Each of those routes has a `clientAction` that runs its server action through `toastUnexpectedFailure(serverAction, "Couldn't save Ada Lovelace")` (`app/lib/submission-toast.ts`). It gives the page `{ unsaved: true }` as action data, with a 500, so nothing reloads from a server that may be down and the hook shows no "Saved". Redirects and other error responses, such as a 404, go on as before: a 404 still shows the error page.
+- **An edit to a Worker Archived since the form opened** shows the Worker's read-only detail page, with the error toast "Couldn't save Ada Lovelace: it was archived by someone else". The server action returns `{ archived: name }` and the edit route's `clientAction` calls `leaveUnsaved(message, to)`, which tells the hook not to confirm the redirect. What was typed is lost: an Archived Worker is read-only.
+- **Error toasts stay until dismissed** and are announced assertively (`role="alert"`). The Archive dialog closes as it submits, so a failure's toast isn't hidden behind it.
+
 ## Tests
 
-Route tests drive the real route modules with `createRoutesStub` against the test database. They stub the root with `app/test/test-root.tsx`'s `TestRoot`: the page, the root's `Toasts`, and a "Nudge" button that revalidates as a Nudge does. `app/test/toasts.ts`'s `expectNoToast()` waits a moment and checks no toast showed. `vitest.setup.ts` dismisses toasts after each test.
+Route tests drive the real route modules with `createRoutesStub` against the test database. They stub the root with `app/test/test-root.tsx`'s `TestRoot`: the page, the root's `Toasts`, and a "Nudge" button that revalidates as a Nudge does. `app/test/toasts.ts`'s `expectNoToast()` waits a moment and checks no toast showed. `app/test/server-action.ts`'s `withServer(clientAction, server)` runs a route's `clientAction` as the stub's action, with `server` standing in for the server action (the real one, or `networkFailure` or `serverError`); `overTheNetwork(loader)` slows a loader so a page sees its navigation load, as it would in a browser. `vitest.setup.ts` dismisses toasts after each test.

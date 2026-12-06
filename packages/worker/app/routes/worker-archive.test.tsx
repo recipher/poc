@@ -16,12 +16,20 @@ import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
 import { TestRoot } from "../test/test-root";
 import { expectNoToast } from "../test/toasts";
+import {
+  networkFailure,
+  overTheNetwork,
+  serverError,
+  withServer,
+} from "../test/server-action";
 import Worker, {
   action as workerAction,
+  clientAction as workerClientAction,
   loader as workerLoader,
 } from "./worker";
 import WorkerEdit, {
   action as editAction,
+  clientAction as editClientAction,
   loader as editLoader,
 } from "./worker-edit";
 import Workers, { loader as workersLoader } from "./workers";
@@ -48,7 +56,11 @@ function requestContext() {
   return context;
 }
 
-function renderAt(url: string) {
+/**
+ * Renders the App at `url`. `server`, if given, answers the detail page's
+ * server action in place of the real one.
+ */
+function renderAt(url: string, server?: () => never) {
   const Stub = createRoutesStub(
     [
       {
@@ -62,14 +74,15 @@ function renderAt(url: string) {
               {
                 path: "/workers/:id",
                 Component: Worker,
-                loader: workerLoader,
-                action: workerAction,
+                // Slow, so an edit's form sees its redirect load here.
+                loader: overTheNetwork(workerLoader),
+                action: withServer(workerClientAction, server ?? workerAction),
               },
               {
                 path: "/workers/:id/edit",
                 Component: WorkerEdit,
                 loader: editLoader,
-                action: editAction,
+                action: withServer(editClientAction, editAction),
               },
             ],
           },
@@ -130,6 +143,54 @@ describe("archiving a Worker", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Archived Tendai Moyo",
     );
+  });
+});
+
+describe("an Archive or restore that fails unexpectedly", () => {
+  it.each([
+    ["the network drops", networkFailure],
+    ["the server errs", serverError],
+  ])(
+    "keeps an Archive's page as it was when %s, with an error toast",
+    async (_, server) => {
+      renderAt(`/workers/${seeded("Sanne Visser").id}`, server);
+      await screen.findByRole("heading", { name: "Sanne Visser" });
+
+      fireEvent.click(within(pane()).getByRole("button", { name: "Archive" }));
+      fireEvent.click(
+        within(await screen.findByRole("dialog")).getByRole("button", {
+          name: "Archive",
+        }),
+      );
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Couldn't archive Sanne Visser: something went wrong. Try again.",
+      );
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(within(pane()).queryByText("Archived")).not.toBeInTheDocument();
+      expect(
+        within(pane()).getByRole("button", { name: "Archive" }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it("keeps a restore's page as it was when the server errs, with an error toast", async () => {
+    const sefo = seeded("Sefo Tuilagi");
+    await data.archiveWorker(sefo.id);
+    renderAt(`/workers/${sefo.id}`, serverError);
+    await screen.findByRole("heading", { name: "Sefo Tuilagi" });
+
+    fireEvent.click(within(pane()).getByRole("button", { name: "Restore" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't restore Sefo Tuilagi: something went wrong. Try again.",
+    );
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(within(pane()).getByText("Archived")).toBeInTheDocument();
+    expect(
+      within(pane()).getByRole("button", { name: "Restore" }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -252,32 +313,36 @@ describe("an Archived Worker's edit URL", () => {
       screen.queryByRole("heading", { name: "Edit Íñigo Fernández" }),
     ).not.toBeInTheDocument();
   });
+});
 
-  it("redirects a save to its detail page without editing", async () => {
-    await data.archiveWorker(inigo.id);
+describe("an edit to a Worker Archived since its form opened", () => {
+  it("shows its detail page instead, without editing, with an error toast", async () => {
+    const andres = seeded("Andrés Paredes");
+    renderAt(`/workers/${andres.id}/edit?q=a`);
+    await screen.findByRole("heading", { name: "Edit Andrés Paredes" });
 
-    const { id, accountId, ...fields } = inigo;
-    const form = new URLSearchParams({
-      ...fields,
-      accountId: accountId ?? "",
-      name: "Íñigo Renamed",
+    // Someone else Archives it while the User types.
+    await data.archiveWorker(andres.id);
+    fireEvent.change(within(pane()).getByLabelText("Name"), {
+      target: { value: "Andrés Renamed" },
     });
+    fireEvent.click(within(pane()).getByRole("button", { name: "Save" }));
 
-    const response = await editAction({
-      request: new Request(`http://localhost/workers/${id}/edit?q=i`, {
-        method: "POST",
-        body: form,
-      }),
-      params: { id },
-      context: requestContext(),
-    } as unknown as Parameters<typeof editAction>[0]);
-
-    expect(response).toBeInstanceOf(Response);
-    expect((response as Response).headers.get("Location")).toBe(
-      `/workers/${id}?q=i`,
+    expect(
+      await screen.findByRole("heading", { name: "Andrés Paredes" }),
+    ).toBeInTheDocument();
+    expect(within(pane()).getByText("Archived")).toBeInTheDocument();
+    expect(
+      within(pane()).getByRole("link", { name: "All workers" }),
+    ).toHaveAttribute("href", "/?q=a");
+    // Long enough for a wrong "Saved" toast to have replaced it.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Couldn't save Andrés Paredes: it was archived by someone else",
     );
-    expect(await data.findWorker(id)).toMatchObject({
-      name: "Íñigo Fernández",
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(await data.findWorker(andres.id)).toMatchObject({
+      name: "Andrés Paredes",
     });
   });
 });

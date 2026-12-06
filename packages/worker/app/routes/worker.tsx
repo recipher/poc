@@ -11,7 +11,10 @@ import { ArchiveWorker } from "../components/archive-worker";
 import { WorkerAccount } from "../components/worker-account";
 import { workerDataContext } from "../data/workers.server";
 import { formatDate } from "../lib/format";
-import { useSubmissionToast } from "../lib/submission-toast";
+import {
+  toastUnexpectedFailure,
+  useSubmissionToast,
+} from "../lib/submission-toast";
 import { toWorker } from "../lib/worker-form.server";
 
 import type { Route } from "./+types/worker";
@@ -35,6 +38,22 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   if (!written) throw data(null, { status: 400 });
   if (!written.ok) throw data(null, { status: 404 });
   return toWorker(request, params.id);
+}
+
+/**
+ * Keeps the page as it was, with an error toast, if an Archive or restore
+ * fails. Each form submits the Worker's `name` for the toast.
+ */
+export async function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  const form = await request.clone().formData();
+  const verb = form.get("intent") === "archive" ? "archive" : "restore";
+  return toastUnexpectedFailure(
+    serverAction,
+    `Couldn't ${verb} ${form.get("name")}`,
+  );
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -73,6 +92,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
         {worker.archived ? (
           // Restoring is quick to undo, so it doesn't ask.
           <Form method="post">
+            <input type="hidden" name="name" value={worker.name} />
             <Button
               type="submit"
               name="intent"
