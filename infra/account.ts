@@ -6,6 +6,7 @@ import {
   withRdsCertificates,
 } from "./database";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
+import { nudges, realtime } from "./realtime";
 import { network } from "./vpc";
 
 const shell = shellUrl();
@@ -29,8 +30,9 @@ declareOutboxSweep("account", { database, bus, network });
 
 export const account = new sst.aws.React("Account", {
   path: "packages/account",
-  // The Bus, for its writes to publish their Events.
-  link: [...authLinks("account"), database, bus],
+  // The Bus, for its writes to publish their Events; Realtime and Nudges,
+  // for its pages to hear its Nudges.
+  link: [...authLinks("account"), database, bus, realtime, nudges],
   domain: domain("account"),
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.

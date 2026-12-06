@@ -7,7 +7,9 @@
 import { type ChildProcess, fork } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
+import { realtimeLinks } from "./config.ts";
 import { databaseLink } from "./databases.ts";
+import { forward } from "./nudges.ts";
 
 /** The Apps that receive Events, each with its subscriber. */
 const receivers = ["worker", "home"] as const;
@@ -55,7 +57,8 @@ function subscriber(app: Receiver) {
   let child = processes.get(app);
   if (!child) {
     child = fork(new URL("./subscriber.ts", import.meta.url), [app], {
-      env: { ...process.env, ...databaseLink(app) },
+      // Its link to the stub's Realtime, for its Nudges.
+      env: { ...process.env, ...databaseLink(app), ...realtimeLinks },
     });
     child.on("exit", () => processes.delete(app));
     processes.set(app, child);
@@ -79,6 +82,10 @@ function deliver(entry: Entry, id: string) {
   for (const app of subscriptions[envelope.source] ?? []) {
     subscriber(app).send({ envelope } satisfies Delivery);
   }
+  // As `NudgeForwarder`, beside the subscribers.
+  forward(envelope).catch((error) =>
+    console.error(`Couldn't forward Event ${id} as a Nudge, dropped:`, error),
+  );
 }
 
 /**

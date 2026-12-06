@@ -11,10 +11,14 @@
   "devDependencies": {
     "@playwright/test": "^1.65.2",
     "@poc/db": "*",
+    "@poc/nudge": "*",
     "@types/node": "^24",
     "@types/oidc-provider": "^9.15.0",
+    "@types/ws": "^8.18.1",
+    "aedes": "^1.2.0",
     "oidc-provider": "^9.16.0",
     "selfsigned": "^5.5.0",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "ws": "^8.18.3"
   }
 }
