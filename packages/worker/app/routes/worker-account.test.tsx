@@ -15,6 +15,7 @@ import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
 import Worker, { loader as workerLoader } from "./worker";
+import WorkerDetails from "./worker-details";
 import WorkerEdit, {
   action as editAction,
   loader as editLoader,
@@ -91,6 +92,7 @@ function renderAt(url: string, { isolated = false } = {}) {
                 path: "/workers/:id",
                 Component: Worker,
                 loader: workerLoader,
+                children: [{ index: true, Component: WorkerDetails }],
               },
               {
                 path: "/workers/:id/edit",
