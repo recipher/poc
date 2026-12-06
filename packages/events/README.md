@@ -12,14 +12,15 @@ Events: what Worker and Account announce over EventBridge when one of their reco
   - `detailSchemas`: each `detail-type`'s `source` and `detail` schema, for a receiver to validate what arrives.
 - **`@poc/events/server`**, for the publishing App's server and its sweep, and the receiving App's subscriber:
   - `addToOutbox(trx, event)`, `drainOutbox(db, publisher, { signal })` and `drainAfterWrite(db, publisher)`.
-  - `writeAndAnnounce(db, publisher, write)`, an owner's write that announces its change, with `Announced`, what `write` gives back: `{ result, announce? }`.
+  - `writeAndAnnounce(db, publisher, write)`, an owning App's write that announces its change, with `Announced`, what `write` gives back: `{ result, announce? }`.
   - `Publisher`, the port: `publish(events, { signal })`, with `PublishError` naming the Events refused.
   - `eventBridgePublisher(busName)`, the adapter for the linked Bus, and `memoryPublisher()`, the fake for tests.
   - `sweepHandler({ connection, publisher })`, an `<App>OutboxSweep`'s Lambda handler.
-  - `reseed(trx, { table, rows, seededAt })`, an owner's seed (`accounts` or `workers`) as a write by System: it inserts missing rows silently, puts back a row that differs from the seed or is Archived with `version` bumped and a `changed` or `restored` Event in the outbox, and leaves the rest alone. Its migrator publishes those Events once the seed commits (see `@poc/db`'s README).
+  - `reseed(trx, { table, rows, seededAt })`, an owning App's seed (`accounts` or `workers`) as a write by System: it inserts missing rows silently, puts back a row that differs from the seed or is Archived with `version` bumped and a `changed` or `restored` Event in the outbox, and leaves the rest alone. Its migrator publishes those Events once the seed commits (see `@poc/db`'s README).
   - `OutboxTable`, the outbox's row type.
   - `applyToCopy(db, table, row)`, how a receiver applies a record to a Copy: inserts it if the Copy doesn't know it, overwrites it only when `row.version` is higher, and never deletes. It resolves to whether it changed the Copy: `true` for an insert or a higher `version`, `false` for an equal or lower one (a duplicate or out-of-order Event).
-  - `subscriberHandler({ receive, connection })`, an `<App>Subscriber`'s Lambda handler, with `EventBridgeEnvelope` and `SubscriberOptions`.
+  - `eventHandler({ receive })`, a subscriber's Lambda handler for an App with no database, with `EventBridgeEnvelope` and `EventHandlerOptions`.
+  - `subscriberHandler({ receive, connection })`, an `<App>Subscriber`'s Lambda handler for an App with a database, with `SubscriberOptions`.
 
 ## What an Event carries
 
@@ -31,7 +32,7 @@ Events: what Worker and Account announce over EventBridge when one of their reco
 
 Every real change bumps the record's `version`, and a Copy applies an Event only when its `version` is higher than the one it holds, so duplicate and out-of-order Events change nothing. `updatedAt` isn't for ordering: overlapping transactions can commit in the opposite order to their start times.
 
-Columns with a fixed set of values (status, plan, country) are plain strings in the schemas: the owner's check constraints decide them, and a value it adds later mustn't make a receiver one deploy behind refuse the Event.
+Columns with a fixed set of values (status, plan, country) are plain strings in the schemas: the owning App's check constraints decide them, and a value it adds later mustn't make a receiver one deploy behind refuse the Event.
 
 **A shape changes only by adding fields**, as migrations only expand ([ADR 0012](../../docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)). Receivers treat new fields as optional, and parsing strips fields a schema doesn't know (zod's default). Never rename, retype or remove a field anyone still reads: a change that can't be made by adding is a new `detail-type`. There's no schema version.
 
@@ -64,9 +65,10 @@ Each publishing App's migration creates `outbox` (`id` text primary key, `source
 
 Each receiving App has one subscriber, `<App>Subscriber`, declared with `declareSubscriber` in `infra/database.ts` and filtered on `source` only (Worker's on `poc.account`). Account receives nothing.
 
-- **`receive(db, event)`** is the App's own plain code, beside its data (Worker's is `app/data/receive.server.ts`). It applies the Event to the App's Copies, tables named `<record>_copies` keyed by the owner's `id`, holding only the columns the App reads plus `archived` and `version`. It writes each with `applyToCopy`, which upserts only when the incoming `version` is higher than the Copy's, inserts a record it doesn't know (so `changed` before `added` works), and never deletes. It returns whether the Copy changed, so `receive` can act only on a real change. All four kinds of Event apply the same way. It ignores Events it doesn't need. Test it on `testDb()` with duplicate and out-of-order Events.
+- **`receive(db, event)`** is the App's own plain code, beside its data (Worker's is `app/data/receive.server.ts`). It applies the Event to the App's Copies, tables named `<record>_copies` keyed by the record's `id` in the owning App, holding only the columns the App reads plus `archived` and `version`. It writes each with `applyToCopy`, which upserts only when the incoming `version` is higher than the Copy's, inserts a record it doesn't know (so `changed` before `added` works), and never deletes. It returns whether the Copy changed, so `receive` can act only on a real change. All four kinds of Event apply the same way. It ignores Events it doesn't need. Test it on `testDb()` with duplicate and out-of-order Events.
 - **The subscriber module**, `packages/<app>/db/subscriber.ts`, a sibling of the migrator, is `subscriberHandler({ receive, connection: () => Resource.<App>Database })`.
-- **`subscriberHandler`** reads the EventBridge envelope (`source`, `detail-type`, `detail`), validates `detail` against `detailSchemas[detail-type]`, checks the `source` matches, and calls `receive` with the typed Event, stripped of fields the schema doesn't know. It keeps one `Kysely` per container (`max: 1`, 25 s to connect, for a paused cluster), made when the first known Event arrives.
+- **`eventHandler`** reads the EventBridge envelope (`source`, `detail-type`, `detail`), validates `detail` against `detailSchemas[detail-type]`, checks the `source` matches, and calls `receive(event)` with the typed Event, stripped of fields the schema doesn't know. It opens no database, so an App with none (Access) receives through it directly.
+- **`subscriberHandler`** is `eventHandler` with a database: it calls `receive(db, event)`, keeping one `Kysely` per container (`max: 1`, 25 s to connect, for a paused cluster), made when the first known Event arrives.
   - An unknown `detail-type` is logged (`console.warn`) and acknowledged, so a publisher a deploy ahead doesn't fill the failure queue.
   - A known one whose `detail` doesn't validate, or from the wrong `source`, throws, so it's retried and never silently dropped.
 - **Infra.** The Lambda runs in the VPC with the RDS certificates, a 30 s timeout and no reserved concurrency, linked to `<App>Database` (so it writes as `<app>_app`), and takes `<APP>_DATABASE_MIGRATION`, so it updates only after the App's migrations. An Event that arrives before the Copy tables exist throws and is retried.

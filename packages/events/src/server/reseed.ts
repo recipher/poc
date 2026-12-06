@@ -25,7 +25,7 @@ const records = {
 } as const;
 
 export interface ReseedOptions<Row extends { id: string }> {
-  /** The owner's table: `accounts` or `workers`. */
+  /** The owning App's table: `accounts` or `workers`. */
   table: keyof typeof records;
   /** The seed's rows: its seeded fields, `id` included, and nothing else. */
   rows: readonly Row[];
@@ -34,7 +34,7 @@ export interface ReseedOptions<Row extends { id: string }> {
 }
 
 /**
- * An owner's reseed, a write by System in the seed's transaction `trx`.
+ * An owning App's reseed, a write by System in the seed's transaction `trx`.
  *
  * A seeded row that's missing is inserted at `version 1`, created and
  * updated at `seededAt` by System, and announces nothing. A seeded row
