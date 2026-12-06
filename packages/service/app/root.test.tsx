@@ -1,5 +1,8 @@
 import { render, screen } from "@testing-library/react";
-import { userContext } from "@poc/auth/react-router.server";
+import {
+  impersonationContext,
+  userContext,
+} from "@poc/auth/react-router.server";
 import {
   createRoutesStub,
   data,
@@ -22,10 +25,14 @@ const worker = { ...administrator, id: "auth0|bob", name: "Bob", roles: [] };
 
 type User = typeof administrator;
 
+/** The page's Impersonation, as the auth middleware leaves it: offered. */
+const impersonation = { offered: true };
+
 /** A request's context, as the auth middleware leaves it for `user`. */
 function requestContext(user: User) {
   const context = new RouterContextProvider();
   context.set(userContext, user);
+  context.set(impersonationContext, impersonation);
   return context;
 }
 
@@ -98,12 +105,13 @@ describe("the root loader", () => {
     expect(load(worker).permitted).toBe(false);
   });
 
-  it("gives the navigation and header's data in Isolation", () => {
+  it("gives the navigation and header's data in Isolation, with the page's Impersonation", () => {
     vi.stubEnv("POC_ISOLATED", "1");
     expect(load(administrator, "sidebar_state=false").isolation).toMatchObject({
       user: administrator,
       roles: ["administrator"],
       sidebarOpen: false,
+      impersonation,
     });
   });
 });

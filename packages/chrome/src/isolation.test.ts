@@ -31,6 +31,18 @@ describe("isolationData", () => {
     ).toEqual(["administrator"]);
   });
 
+  it("hands on the page's Impersonation, for the header", () => {
+    const request = new Request("https://worker.example/");
+    const impersonation = {
+      offered: false,
+      impersonator: { ...user, id: "2", name: "Alice" },
+    };
+
+    expect(isolationData(request, user, impersonation).impersonation).toBe(
+      impersonation,
+    );
+  });
+
   it("has no theme when none is chosen", () => {
     const request = new Request("https://worker.example/");
 

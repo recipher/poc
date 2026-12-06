@@ -9,7 +9,7 @@ import {
 } from "react-router";
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
-import { getUser } from "@poc/auth/react-router.server";
+import { getImpersonation, getUser } from "@poc/auth/react-router.server";
 import { apps, canUse } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
@@ -95,7 +95,9 @@ export function loader({ request, context }: Route.LoaderArgs) {
     // from the rest, but their Session for it and the Shell's can disagree.
     permitted: canUse(slug, user.roles),
     // In Isolation, the navigation and header the Shell would draw (ADR 0006).
-    isolation: isolated() ? isolationData(request, user) : undefined,
+    isolation: isolated()
+      ? isolationData(request, user, getImpersonation(context))
+      : undefined,
   };
 }
 
