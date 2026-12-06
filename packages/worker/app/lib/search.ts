@@ -41,6 +41,20 @@ export function listSearchOf(search: string): ListSearch {
   };
 }
 
+/**
+ * Only the list's search from a URL's search string, as `searchFor` writes
+ * it: what every link in the worker pages keeps, dropping anything else,
+ * such as a tab's own page.
+ */
+export function keepListSearch(search: string) {
+  return searchFor(listSearchOf(search));
+}
+
+/** `keepListSearch` of the current page's search, for its links. */
+export function useListSearch() {
+  return keepListSearch(useLocation().search);
+}
+
 /** The list's search in a request's URL. */
 export function listSearchOfRequest(request: Request) {
   return listSearchOf(new URL(request.url).search);
