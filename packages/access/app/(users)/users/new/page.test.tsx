@@ -1,4 +1,4 @@
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { usersQuery } from "../../../lib/queries";
@@ -25,6 +25,12 @@ function invite(email: string, name: string) {
   });
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: name } });
   fireEvent.click(screen.getByRole("button", { name: "Invite" }));
+}
+
+/** The toast showing, with `role`, in the Toaster's corner. */
+async function toast(role: "status" | "alert") {
+  const toaster = await screen.findByRole("region", { name: /Notifications/ });
+  return within(toaster).findByRole(role);
 }
 
 afterEach(() => {
@@ -109,6 +115,16 @@ describe("the Invite page", () => {
     ]);
   });
 
+  it("says it invited them, in a toast", async () => {
+    fakeApi([]);
+    renderAt("/users/new");
+
+    invite("dan@example.com", "Dan Day");
+
+    expect(await screen.findByLabelText("Invite link")).toHaveValue(link);
+    expect(await toast("status")).toHaveTextContent("Invited Dan Day");
+  });
+
   it("refreshes the list, which now has them", async () => {
     fakeApi([]);
     const queryClient = renderAt("/users/new");
@@ -176,15 +192,35 @@ describe("the Invite page", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("says why an invite failed, keeping what was typed", async () => {
-    fakeApi([]).refuse(400, "That email isn't valid");
+  it("says on the form, not in a toast, that a User has that email already", async () => {
+    fakeApi([]).refuse(409, "A User with that email already exists.");
     renderAt("/users/new");
 
     invite("dan@example.com", "Dan Day");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "That email isn't valid",
+    const form = screen.getByRole("button", { name: "Invite" }).closest("form");
+    expect(await within(form!).findByRole("alert")).toHaveTextContent(
+      "A User with that email already exists.",
     );
+    expect(screen.getByLabelText("Email")).toHaveValue("dan@example.com");
+    expect(
+      within(screen.getByRole("region", { name: /Notifications/ })).queryByRole(
+        "alert",
+      ),
+    ).toBeNull();
+  });
+
+  it("says why an invite failed in a toast, keeping what was typed", async () => {
+    fakeApi([]).refuse(502, "Auth0 is unavailable");
+    renderAt("/users/new");
+
+    invite("dan@example.com", "Dan Day");
+
+    expect(await toast("alert")).toHaveTextContent(
+      "Couldn’t invite Dan Day: Auth0 is unavailable",
+    );
+    const form = screen.getByRole("button", { name: "Invite" }).closest("form");
+    expect(within(form!).queryByRole("alert")).toBeNull();
     expect(screen.getByLabelText("Email")).toHaveValue("dan@example.com");
     expect(screen.getByLabelText("Name")).toHaveValue("Dan Day");
     expect(screen.getByRole("button", { name: "Invite" })).toBeEnabled();

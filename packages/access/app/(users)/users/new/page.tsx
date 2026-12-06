@@ -3,15 +3,17 @@
 import { Button } from "@poc/ui/components/button";
 import { Input } from "@poc/ui/components/input";
 import { Label } from "@poc/ui/components/label";
+import { toastError, toastSuccess } from "@poc/ui/components/sonner";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 
-import { api } from "../../../lib/api";
+import { api, ApiError } from "../../../lib/api";
 import { usersKey, usersPath } from "../../../lib/queries";
 import { useListSearch } from "../../../lib/search";
 import {
+  displayName,
   type Invitation,
   type InviteRequest,
   listHref,
@@ -34,8 +36,17 @@ export default function InviteUser() {
   const invite = useMutation({
     mutationFn: (request: InviteRequest) =>
       api<Invitation>(usersPath, { method: "POST", body: request }),
-    // The new User belongs in the list.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: usersKey }),
+    onSuccess: ({ user }) => {
+      toastSuccess(`Invited ${displayName(user)}`);
+      // The new User belongs in the list.
+      return queryClient.invalidateQueries({ queryKey: usersKey });
+    },
+    // An email a User has already stays on the form, to correct it.
+    onError: (error, { name, email }) => {
+      if (!emailTaken(error)) {
+        toastError(`Couldn’t invite ${name || email}: ${error.message}`);
+      }
+    },
   });
   const invited = invite.data;
 
@@ -59,13 +70,18 @@ export default function InviteUser() {
       ) : (
         <InviteForm
           pending={invite.isPending}
-          error={invite.error?.message}
+          error={emailTaken(invite.error) ? invite.error.message : undefined}
           cancelHref={listHref(search)}
           onInvite={(request) => invite.mutate(request)}
         />
       )}
     </article>
   );
+}
+
+/** Whether `error` is the API's 409: a User has that email already. */
+function emailTaken(error: Error | null): error is ApiError {
+  return error instanceof ApiError && error.status === 409;
 }
 
 function InviteForm({
