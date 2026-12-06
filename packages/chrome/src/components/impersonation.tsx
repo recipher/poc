@@ -117,7 +117,13 @@ function Candidates() {
 
   useEffect(() => {
     let current = true;
-    fetch(impersonationRoutes.list, { headers: { Accept: "application/json" } })
+    // Aborted on cleanup, so StrictMode's second run in dev doesn't double
+    // the lookups behind it.
+    const controller = new AbortController();
+    fetch(impersonationRoutes.list, {
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    })
       .then(async (response) => {
         if (!response.ok) throw new Error(`${response.status}`);
         const { users } = (await response.json()) as {
@@ -130,6 +136,7 @@ function Candidates() {
       });
     return () => {
       current = false;
+      controller.abort();
     };
   }, []);
 

@@ -161,14 +161,46 @@ export type LookupLink = {
   clientSecret: string;
 };
 
+/** Retries after Auth0 answers 429, before giving up. */
+const rateLimitRetries = 3;
+
+/** The longest wait before a retry, whatever Auth0's reset says. */
+const longestRetryWaitMs = 2000;
+
+/**
+ * How long to wait before retrying a 429: until Auth0's
+ * `x-ratelimit-reset` (epoch seconds), if it says, else backing off.
+ */
+function retryWaitMs(response: Response, attempt: number) {
+  const reset = Number(response.headers.get("x-ratelimit-reset"));
+  const untilReset = reset > 0 ? reset * 1000 - Date.now() : Number.NaN;
+  const wait = untilReset > 0 ? untilReset : 250 * 2 ** attempt;
+  return Math.min(wait, longestRetryWaitMs);
+}
+
 /**
  * The User lookup through Auth0's Management API, as the read-only
  * `ImpersonationLookup` client (`read:users`, `read:roles`), over plain
- * `fetch`. It gets a token for each lookup: it runs only when the "Sign in
- * as…" dialog opens or an Impersonation starts.
+ * `fetch`. A dev tenant's limits are tight (the token endpoint allows few
+ * tokens, and the API refuses bursts with 429), so it keeps its token until
+ * shortly before it expires, looks Users up one at a time, and retries a 429
+ * after Auth0's reset.
  */
 export function managementUserLookup(link: LookupLink): UserLookup {
   const base = `https://${link.domain}`;
+  let token: { value: string; expiresAt: number } | undefined;
+
+  async function send(url: string, init?: RequestInit): Promise<Response> {
+    for (let attempt = 0; ; attempt++) {
+      const response = await fetch(url, init);
+      if (response.status !== 429 || attempt === rateLimitRetries) {
+        return response;
+      }
+      await new Promise((resolve) =>
+        setTimeout(resolve, retryWaitMs(response, attempt)),
+      );
+    }
+  }
 
   async function json<T>(response: Response): Promise<T> {
     if (!response.ok) {
@@ -179,51 +211,66 @@ export function managementUserLookup(link: LookupLink): UserLookup {
     return (await response.json()) as T;
   }
 
+  async function accessToken() {
+    if (token && token.expiresAt > Date.now()) return token.value;
+    const { access_token, expires_in } = await json<{
+      access_token: string;
+      expires_in: number;
+    }>(
+      await send(`${base}/oauth/token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          grant_type: "client_credentials",
+          client_id: link.clientId,
+          client_secret: link.clientSecret,
+          audience: `${base}/api/v2/`,
+        }),
+      }),
+    );
+    // A minute's margin, so a token never expires mid-lookup.
+    token = {
+      value: access_token,
+      expiresAt: Date.now() + (expires_in - 60) * 1000,
+    };
+    return access_token;
+  }
+
+  async function get<T>(path: string): Promise<T> {
+    const value = await accessToken();
+    return json<T>(
+      await send(`${base}/api/v2/${path}`, {
+        headers: { Authorization: `Bearer ${value}` },
+      }),
+    );
+  }
+
+  async function lookUp(email: string) {
+    const [found] = await get<
+      { user_id: string; name?: string; email?: string; blocked?: boolean }[]
+    >(`users-by-email?${new URLSearchParams({ email })}`);
+    if (!found) return { email, user: undefined };
+    const roles = await get<{ name: string }[]>(
+      `users/${encodeURIComponent(found.user_id)}/roles`,
+    );
+    return {
+      email,
+      user: {
+        id: found.user_id,
+        name: found.name ?? email,
+        email: found.email ?? email,
+        roles: roles.map((role) => role.name),
+        blocked: found.blocked === true,
+      },
+    };
+  }
+
   return {
     async byEmail(emails) {
-      const { access_token } = await json<{ access_token: string }>(
-        await fetch(`${base}/oauth/token`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            grant_type: "client_credentials",
-            client_id: link.clientId,
-            client_secret: link.clientSecret,
-            audience: `${base}/api/v2/`,
-          }),
-        }),
-      );
-      const get = <T>(path: string) =>
-        fetch(`${base}/api/v2/${path}`, {
-          headers: { Authorization: `Bearer ${access_token}` },
-        }).then((response) => json<T>(response));
-
-      return Promise.all(
-        emails.map(async (email) => {
-          const [found] = await get<
-            {
-              user_id: string;
-              name?: string;
-              email?: string;
-              blocked?: boolean;
-            }[]
-          >(`users-by-email?${new URLSearchParams({ email })}`);
-          if (!found) return { email, user: undefined };
-          const roles = await get<{ name: string }[]>(
-            `users/${encodeURIComponent(found.user_id)}/roles`,
-          );
-          return {
-            email,
-            user: {
-              id: found.user_id,
-              name: found.name ?? email,
-              email: found.email ?? email,
-              roles: roles.map((role) => role.name),
-              blocked: found.blocked === true,
-            },
-          };
-        }),
-      );
+      // One at a time: in parallel, a few Users are enough to trip the limit.
+      const found = [];
+      for (const email of emails) found.push(await lookUp(email));
+      return found;
     },
   };
 }

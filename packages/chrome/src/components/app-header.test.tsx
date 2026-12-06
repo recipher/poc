@@ -140,9 +140,10 @@ describe("Sign in as…", () => {
     );
 
     const dialog = await screen.findByRole("dialog", { name: "Sign in as…" });
-    expect(fetch).toHaveBeenCalledWith("/auth/impersonation", {
-      headers: { Accept: "application/json" },
-    });
+    expect(fetch).toHaveBeenCalledWith(
+      "/auth/impersonation",
+      expect.objectContaining({ headers: { Accept: "application/json" } }),
+    );
     const choose = await within(dialog).findByRole("button", {
       name: /Bob Dylan/,
     });
