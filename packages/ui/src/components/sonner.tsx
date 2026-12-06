@@ -9,6 +9,27 @@ import {
 import { Toaster as Sonner, toast, type ToasterProps } from "sonner";
 
 /**
+ * The live region each mounted Toaster shows its toasts in. Sonner renders
+ * it polite whatever it holds, so the helpers below set how the next toast
+ * is announced before it's drawn: politely for a success, assertively for
+ * an error. Sonner draws a toast on the next tick, after the change, and
+ * React leaves the attribute be, as Sonner always renders the same value.
+ */
+const regions = new Set<HTMLElement>();
+
+function announce(politeness: "polite" | "assertive") {
+  for (const region of regions) region.setAttribute("aria-live", politeness);
+}
+
+function register(region: HTMLElement | null) {
+  if (!region) return;
+  regions.add(region);
+  return () => {
+    regions.delete(region);
+  };
+}
+
+/**
  * Where toasts show: one per page, in the bottom-right corner, one at a
  * time. `theme` is the theme the page shows (`light` or `dark`), passed in
  * so this package needs no framework to know it.
@@ -19,6 +40,7 @@ function Toaster({
 }: Omit<ToasterProps, "theme"> & { theme: "light" | "dark" }) {
   return (
     <Sonner
+      ref={register}
       theme={theme}
       position="bottom-right"
       visibleToasts={1}
@@ -29,7 +51,7 @@ function Toaster({
         warning: <ExclamationTriangleIcon aria-hidden className="size-4" />,
         error: <XCircleIcon aria-hidden className="size-4" />,
         loading: <ArrowPathIcon aria-hidden className="size-4 animate-spin" />,
-        close: <XMarkIcon aria-hidden className="size-3" />,
+        close: <XMarkIcon aria-hidden className="size-4" />,
       }}
       style={
         {
@@ -59,6 +81,7 @@ const successDuration = 4000;
  */
 function toastSuccess(message: string) {
   dismissToasts();
+  announce("polite");
   toast.success(<span role="status">{message}</span>, {
     duration: successDuration,
   });
@@ -71,6 +94,7 @@ function toastSuccess(message: string) {
  */
 function toastError(message: string) {
   dismissToasts();
+  announce("assertive");
   toast.error(<span role="alert">{message}</span>, {
     duration: Infinity,
     closeButton: true,

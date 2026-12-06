@@ -44,7 +44,7 @@ export default function InviteUser() {
     // An email a User has already stays on the form, to correct it.
     onError: (error, { name, email }) => {
       if (!emailTaken(error)) {
-        toastError(`Couldn’t invite ${name || email}: ${error.message}`);
+        toastError(`Couldn't invite ${name.trim() || email}: ${error.message}`);
       }
     },
   });

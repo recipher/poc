@@ -46,6 +46,7 @@ describe("toastSuccess", () => {
     show(() => toastSuccess("Saved Ada Lovelace"));
 
     expect(screen.getByRole("status")).toHaveTextContent("Saved Ada Lovelace");
+    expect(liveRegion(screen.getByRole("status"))).toBe("polite");
     elapse(3000);
     expect(screen.getByRole("status")).toBeInTheDocument();
     elapse(2000);
@@ -60,6 +61,7 @@ describe("toastError", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Couldn't save Ada Lovelace: it was archived",
     );
+    expect(liveRegion(screen.getByRole("alert"))).toBe("assertive");
     elapse(60_000);
     expect(screen.getByRole("alert")).toBeInTheDocument();
 
@@ -69,6 +71,14 @@ describe("toastError", () => {
   });
 });
 
+/**
+ * How the live region around a toast announces it: a screen reader takes
+ * the nearest one's politeness.
+ */
+function liveRegion(toast: HTMLElement) {
+  return toast.closest("[aria-live]")?.getAttribute("aria-live");
+}
+
 describe("one toast at a time", () => {
   it("replaces the last toast with the newest", () => {
     show(() => toastError("Couldn't save Ada Lovelace"));
@@ -77,5 +87,6 @@ describe("one toast at a time", () => {
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Saved Grace Hopper");
+    expect(liveRegion(screen.getByRole("status"))).toBe("polite");
   });
 });

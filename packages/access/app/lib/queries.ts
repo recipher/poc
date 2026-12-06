@@ -104,7 +104,7 @@ export function useSetBlocked(user: UserDetails) {
     },
     onError: (error, { blocked }) =>
       toastError(
-        `Couldn’t ${blocked ? "block" : "unblock"} ${displayName(user)}: ${error.message}`,
+        `Couldn't ${blocked ? "block" : "unblock"} ${displayName(user)}: ${error.message}`,
       ),
   });
 }

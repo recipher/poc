@@ -10,7 +10,12 @@ import { createWorkerData, workerDataContext } from "../data/workers.server";
 import { TestRoot } from "../test/test-root";
 import { expectNoToast } from "../test/toasts";
 import Worker, { loader as workerLoader } from "./worker";
-import { networkFailure, serverError, withServer } from "../test/server-action";
+import {
+  networkFailure,
+  overTheNetwork,
+  serverError,
+  withServer,
+} from "../test/server-action";
 import WorkerEdit, {
   action as editAction,
   clientAction as editClientAction,
@@ -69,7 +74,12 @@ function renderAt(url: string, server?: () => never) {
                 loader: newLoader,
                 action: withServer(newClientAction, server ?? newAction),
               },
-              { path: "/workers/:id", Component: Worker, loader: workerLoader },
+              {
+                path: "/workers/:id",
+                Component: Worker,
+                // Slow, so a form sees its redirect load here.
+                loader: overTheNetwork(workerLoader),
+              },
               {
                 path: "/workers/:id/edit",
                 Component: WorkerEdit,
@@ -258,6 +268,22 @@ describe("editing a Worker", () => {
     ).toEqual({
       updatedBy: { id: user.id, name: user.name, email: user.email },
     });
+  });
+
+  it("saves with a toast from the edit form's address with a trailing slash", async () => {
+    renderAt(`/workers/${lotte.id}/edit/`);
+    await screen.findByRole("heading", { name: "Edit Lotte Peeters" });
+
+    type("Role", "Site lead");
+    save();
+
+    expect(
+      await screen.findByRole("heading", { name: "Lotte Peeters" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Saved Lotte Peeters",
+    );
+    expect(within(pane()).getByText("Site lead")).toBeInTheDocument();
   });
 
   it("shows a field error for an email another Worker has, keeping the input, without a toast", async () => {
