@@ -38,6 +38,12 @@ export interface Listener {
   kinds: readonly NudgeKind[];
   /** The one record a detail page shows: Nudges for others pass it by. */
   id?: string;
+  /**
+   * When the listener's page rendered its data, in ms: by default, when it
+   * starts listening, as after a client-side navigation. A page hydrating
+   * server-rendered data gives the navigation's start.
+   */
+  renderedAt?: number;
 }
 
 /** Whether `nudge` is about something `listener` shows. */
@@ -57,8 +63,6 @@ export interface NudgeClientOptions {
   onStatus?: (status: NudgeStatus) => void;
   /** Whether the tab is hidden, and when that changes: the document's. */
   visibility?: Visibility;
-  /** When the page's data was loaded, in ms: the navigation's start. */
-  renderedAt?: number;
 }
 
 /** The tab's visibility, as `document` gives it. */
@@ -95,9 +99,8 @@ export function createNudgeClient({
   revalidate,
   onStatus,
   visibility = documentVisibility(),
-  renderedAt = globalThis.performance?.timeOrigin ?? Date.now(),
 }: NudgeClientOptions): NudgeClient {
-  const listeners = new Set<Listener>();
+  const listeners = new Set<Listener & { renderedAt: number }>();
   let started = false;
   let closed = false;
   let connection: NudgeConnection | undefined;
@@ -199,7 +202,11 @@ export function createNudgeClient({
         connected = true;
         // A Nudge sent while disconnected was missed, and nothing replays
         // it. Nor one sent between rendering and first connecting, though
-        // within ~2 s that's unlikely enough to skip.
+        // within ~2 s that's unlikely enough to skip. The earliest-rendered
+        // listener's data is the oldest the page shows.
+        const renderedAt = Math.min(
+          ...[...listeners].map((listener) => listener.renderedAt),
+        );
         if (reconnected || Date.now() - renderedAt > firstConnectGrace) {
           requestRevalidation();
         }
@@ -226,10 +233,14 @@ export function createNudgeClient({
 
   return {
     listen(listener) {
-      listeners.add(listener);
+      const listening = {
+        ...listener,
+        renderedAt: listener.renderedAt ?? Date.now(),
+      };
+      listeners.add(listening);
       if (!started && !closed) start();
       return () => {
-        listeners.delete(listener);
+        listeners.delete(listening);
         // A navigation stops the old page's listeners and starts the new
         // page's together: wait for those before shutting down.
         queueMicrotask(() => {

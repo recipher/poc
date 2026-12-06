@@ -44,7 +44,6 @@ function setUp({
   refused = false,
   grants = [] as (NudgeGrant | undefined)[],
   hidden = false,
-  renderedAgo = 0,
 } = {}) {
   const connections: { handlers: ConnectionHandlers; close: () => void }[] = [];
   const connect = vi.fn((_: NudgeGrant, handlers: ConnectionHandlers) => {
@@ -67,7 +66,6 @@ function setUp({
     revalidate,
     onStatus: (status) => statuses.push(status),
     visibility,
-    renderedAt: Date.now() - renderedAgo,
   });
   const latest = () => connections.at(-1)!.handlers;
   let opened = 0;
@@ -226,28 +224,67 @@ describe("the Nudge client", () => {
   });
 
   it("doesn't revalidate on first connecting within 2 s of rendering", async () => {
-    const { client, revalidate, hear } = setUp({ renderedAgo: 1_900 });
+    const { client, revalidate, hear } = setUp();
 
-    client.listen({ kinds: ["account"] });
+    client.listen({ kinds: ["account"], renderedAt: Date.now() - 1_900 });
     await hear();
 
     expect(revalidate).not.toHaveBeenCalled();
   });
 
   it("revalidates on first connecting more than 2 s after rendering", async () => {
-    const { client, revalidate, hear } = setUp({ renderedAgo: 2_100 });
+    const { client, revalidate, hear } = setUp();
 
-    client.listen({ kinds: ["account"] });
+    client.listen({ kinds: ["account"], renderedAt: Date.now() - 2_100 });
     await hear();
 
     expect(revalidate).toHaveBeenCalledTimes(1);
   });
 
   it("times the first connect from when it connects, not when it listens", async () => {
-    const { client, revalidate, hear } = setUp({ renderedAgo: 1_000 });
+    const { client, revalidate, hear } = setUp();
 
-    client.listen({ kinds: ["account"] });
+    client.listen({ kinds: ["account"], renderedAt: Date.now() - 1_000 });
     await vi.advanceTimersByTimeAsync(1_500);
+    await hear();
+
+    expect(revalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it("times the first connect from the earliest render among its listeners", async () => {
+    const { client, revalidate, hear } = setUp();
+
+    client.listen({ kinds: ["account"], renderedAt: Date.now() - 2_100 });
+    client.listen({ kinds: ["worker"] });
+    await hear();
+
+    expect(revalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it("takes a listener's page to have rendered when it starts listening", async () => {
+    const { client, revalidate, hear } = setUp();
+
+    // A client-side navigation, long after the document loaded, to a page
+    // that listens.
+    await vi.advanceTimersByTimeAsync(30_000);
+    client.listen({ kinds: ["account"] });
+    await hear();
+
+    expect(revalidate).not.toHaveBeenCalled();
+  });
+
+  it("times a first connect after nothing listened from the new page", async () => {
+    const { client, revalidate, hear, settle } = setUp();
+
+    const stop = client.listen({
+      kinds: ["account"],
+      renderedAt: Date.now() - 2_100,
+    });
+    await hear();
+    await settle();
+    stop();
+    await vi.advanceTimersByTimeAsync(30_000);
+    client.listen({ kinds: ["account"] });
     await hear();
 
     expect(revalidate).toHaveBeenCalledTimes(1);
