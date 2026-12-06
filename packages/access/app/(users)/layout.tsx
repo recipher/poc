@@ -98,8 +98,8 @@ export default function UsersLayout({
                 </li>
               ))}
             </ul>
-            {/* Each page is a step in the history, keeping the path, so the
-                User selected stays open, and the scroll. */}
+            {/* Previous and Next are steps in the history that keep the
+                path, so the User selected stays open, and don't scroll. */}
             <Pager
               page={data.page}
               pages={data.pages}
