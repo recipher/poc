@@ -4,6 +4,7 @@ import {
   offsetOf,
   pageSize,
   pagesOf,
+  shownPage,
   type Author,
   type Result,
 } from "@poc/db";
@@ -41,7 +42,7 @@ export type Account = Pick<
 
 /** A page of Account's list. */
 export interface AccountsPage {
-  /** At most 10 Accounts, by name and then id. */
+  /** At most a page's size of Accounts, by name and then id. */
   accounts: Account[];
   /** The page shown: the last, for one past the end. */
   page: number;
@@ -53,9 +54,10 @@ export interface AccountsPage {
 export interface AccountData {
   /**
    * Page `page` (1 by default) of the Accounts whose name or owner contains
-   * `query`, ignoring case, by name and then id, `size` (10 by default) to a
-   * page. Everyone for a blank query. Leaves Archived Accounts out, or, with
-   * `archived`, lists only them. A page past the end is the last.
+   * `query`, ignoring case, by name and then id, `size` (`pageSize` by
+   * default) to a page. Everyone for a blank query. Leaves Archived Accounts
+   * out, or, with `archived`, lists only them. A page past the end is the
+   * last.
    */
   searchAccounts(
     query: string,
@@ -177,7 +179,7 @@ export function createAccountData(
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
       const pages = pagesOf(Number(count), size);
-      const shown = Math.min(Math.max(page, 1), pages);
+      const shown = shownPage(page, pages);
       const accounts = await matching
         .select(columns)
         .orderBy("name")

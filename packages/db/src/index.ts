@@ -6,6 +6,7 @@ export {
   pageOf,
   pagesOf,
   pageSize,
+  shownPage,
   sizeOf,
 } from "./paging.ts";
 export { createDb, type Connection } from "./create-db.ts";
