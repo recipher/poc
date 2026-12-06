@@ -1,5 +1,3 @@
-import { emailPattern } from "@poc/ui/lib/email";
-
 import {
   ManagementError,
   searchLimit,
@@ -38,6 +36,9 @@ export const GET = forAdministrators(async (request, { management }) => {
     pages,
   } satisfies UserPage);
 });
+
+/** Enough of an email address to be worth sending to Auth0. */
+const emailPattern = /^[^\s@]+@[^\s@]+$/;
 
 /** `POST /api/users`'s body, trimmed, or undefined if it isn't one. */
 async function inviteRequest(

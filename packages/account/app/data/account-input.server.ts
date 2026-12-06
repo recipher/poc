@@ -1,11 +1,16 @@
 import { countries } from "@poc/ui/lib/countries";
-import { emailPattern } from "@poc/ui/lib/email";
 import { z } from "zod";
 
 import { accountStatuses, plans } from "../../db/values.ts";
 
 const required = (message: string) =>
   z.string({ error: message }).trim().min(1, message);
+
+/**
+ * Enough of an email address to be worth sending to Auth0: the same check
+ * Access makes on an invite's email.
+ */
+const emailPattern = /^[^\s@]+@[^\s@]+$/;
 
 const wholeNumber = "Enter a whole number of 0 or more";
 
