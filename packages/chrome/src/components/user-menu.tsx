@@ -90,6 +90,16 @@ export function UserMenu({
   const who = impersonator
     ? `${impersonator.name} signed in as ${user.name}`
     : user.name;
+  // One span, so the flex trigger keeps it as one run of text: only the
+  // names take the trigger's and title's weight.
+  const whoLabel = impersonator ? (
+    <span>
+      {impersonator.name} <span className="font-normal">signed in as</span>{" "}
+      {user.name}
+    </span>
+  ) : (
+    user.name
+  );
 
   const actions: Action[] = impersonator
     ? [
@@ -129,7 +139,7 @@ export function UserMenu({
             size="sm"
             className="cursor-pointer max-md:hidden"
           >
-            {who}
+            {whoLabel}
             <ChevronDownIcon />
           </Button>
         </DropdownMenuTrigger>
@@ -166,7 +176,7 @@ export function UserMenu({
         </SheetTrigger>
         <SheetContent side="right" className="w-72">
           <SheetHeader>
-            <SheetTitle>{who}</SheetTitle>
+            <SheetTitle>{whoLabel}</SheetTitle>
             <SheetDescription>{user.email}</SheetDescription>
           </SheetHeader>
           <div className="flex flex-col gap-2 px-4">

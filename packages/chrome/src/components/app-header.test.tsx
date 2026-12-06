@@ -224,12 +224,15 @@ describe("the header while impersonating", () => {
   it("reads 'Ada signed in as Bob', with Bob's email and only Switch back to Ada", async () => {
     const user = userEvent.setup();
     const { formFor } = renderImpersonationHeader(impersonating);
-
-    await user.click(
-      screen.getByRole("button", {
-        name: "Ada Lovelace signed in as Bob Dylan",
-      }),
+    const trigger = screen.getByRole("button", {
+      name: "Ada Lovelace signed in as Bob Dylan",
+    });
+    // Only the names are bold.
+    expect(within(trigger).getByText("signed in as")).toHaveClass(
+      "font-normal",
     );
+
+    await user.click(trigger);
 
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByText(bob.email)).toBeInTheDocument();
