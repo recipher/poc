@@ -6,6 +6,12 @@ The navigation and header around a page, shared so an Isolated App can draw the 
 
 `components/not-permitted`'s `NotPermitted` is what an App only Administrators can use shows a User who isn't one, in place of any page, when their Session for the App and the Shell's disagree. It takes the App's label.
 
+## The user menu and Impersonation
+
+`AppLayout` and `AppHeader` take `impersonation` (ADR 0015), as `@poc/auth`'s `getImpersonation` hands it on; the Shell's `ShellLayout` passes it through from its root loader. With `offered`, the menu and the small-screen sheet add "Sign in as…", which opens `components/impersonation`'s `SignInAsDialog`: it fetches `GET /auth/impersonation` each time it opens, and choosing a User submits the start form. With an `impersonator`, `user` is the Impersonated User: the trigger reads "Alice signed in as Bob", the menu shows Bob's email, and its only action is "Switch back to Alice". There's no sign-out form then.
+
+The start and switch-back forms sit in the header beside the sign-out form, with `target="_top"`, and the portaled menu, sheet and dialog reach them through `form`, as sign-out does. Switching back notes `window.location.href` in its form as it's clicked, since the Shell follows its App's Location behind React's back.
+
 ## The theme script
 
 Every package's root `Layout` (the Shell and each App):

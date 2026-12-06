@@ -23,6 +23,12 @@ export type Capabilities = {
    * own `/` without one.
    */
   signOutAt: { client: "shell" | "own"; to?: string };
+  /**
+   * Where Impersonation is on (ADR 0015), whether it starts and ends one,
+   * answering the list, start and switch-back routes and offering "Sign in
+   * as…", or only honours the one its Session has.
+   */
+  impersonation: "starts" | "honours";
 };
 
 /**
@@ -37,6 +43,7 @@ export type Capabilities = {
  * - An Isolated App (ADR 0006) has no Shell. It always signs in at the top
  *   level, and signs out itself, as the Shell does, but at Auth0 as its own
  *   client, back to its own `/`.
+ * - Only the Shell starts and ends an Impersonation; an App honours one.
  */
 export function capabilities(role: AuthRole): Capabilities {
   switch (role.kind) {
@@ -45,14 +52,20 @@ export function capabilities(role: AuthRole): Capabilities {
         silentSignIn: { client: "shell" },
         signsOut: true,
         signOutAt: { client: "shell" },
+        impersonation: "starts",
       };
     case "app":
       return {
         silentSignIn: { client: "app" },
         signsOut: false,
         signOutAt: { client: "shell", to: role.shellUrl },
+        impersonation: "honours",
       };
     case "isolated-app":
-      return { signsOut: true, signOutAt: { client: "own" } };
+      return {
+        signsOut: true,
+        signOutAt: { client: "own" },
+        impersonation: "honours",
+      };
   }
 }

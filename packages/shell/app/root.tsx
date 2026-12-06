@@ -10,7 +10,7 @@ import {
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
-import { getUser } from "@poc/auth/react-router.server";
+import { getImpersonation, getUser } from "@poc/auth/react-router.server";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { readSidebarOpen } from "@poc/chrome/sidebar-state";
 import { readTheme } from "@poc/chrome/theme";
@@ -65,7 +65,9 @@ export function loader({ request, context }: Route.LoaderArgs) {
     // Framed by an app's Bridge, the sidebar leaves it for the Shell URLs
     // rather than switching apps inside this frame (ADR 0002).
     shellUrl: isBridged(request) ? process.env.SHELL_URL : undefined,
+    // The Impersonated User, while impersonating (ADR 0015).
     user: getUser(context),
+    impersonation: getImpersonation(context),
   };
 }
 

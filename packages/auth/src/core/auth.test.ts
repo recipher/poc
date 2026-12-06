@@ -6,12 +6,19 @@ import {
   type AuthOptions,
   createAuthClient,
   handleAuth,
+  impersonatable,
   requireSignIn,
   shellAuthOptions,
 } from "./auth";
 import { type CookieJar, cookieHandler } from "./cookies";
 import { type FakeUser, fakeAuth0 } from "./fake-auth0";
+import type {
+  ImpersonationRecord,
+  TenantUser,
+  UserLookup,
+} from "./impersonation";
 import type { SignOutRecord } from "./sign-out-record";
+import type { User } from "./user";
 
 const shellUrl = "https://shell.example";
 
@@ -73,6 +80,8 @@ async function requireSignInFor(options: AuthOptions, request: Request) {
   return {
     passed: result.kind !== "respond",
     user: result.kind === "signed-in" ? result.user : undefined,
+    impersonation:
+      result.kind === "signed-in" ? result.impersonation : undefined,
     response:
       result.kind === "respond" ? result.response : new Response("page"),
   };
@@ -1462,5 +1471,390 @@ describe("without the links", () => {
       expect(response.status).toBe(500);
       expect(await response.text()).toMatch(/sign-in isn't configured/i);
     }
+  });
+});
+
+const bob = { sub: "auth0|bob", name: "Bob", email: "bob@example.com" };
+const administrator = { ...alice, roles: ["administrator"] };
+
+/** An Impersonation record in memory, standing in for the DynamoDB table. */
+function inMemoryImpersonations(): ImpersonationRecord & {
+  running: Map<string, User>;
+} {
+  const running = new Map<string, User>();
+  return {
+    running,
+    async read(sid) {
+      return running.get(sid);
+    },
+    async start(sid, user) {
+      running.set(sid, user);
+    },
+    async end(sid) {
+      running.delete(sid);
+    },
+  };
+}
+
+/** The dev tenant's Users, standing in for the Management API. */
+function inMemoryUsers(
+  initial: TenantUser[],
+): UserLookup & { users: TenantUser[] } {
+  const lookup: UserLookup & { users: TenantUser[] } = {
+    users: initial,
+    async byEmail(emails) {
+      return emails.map((email) => ({
+        email,
+        user: lookup.users.find((user) => user.email === email),
+      }));
+    },
+  };
+  return lookup;
+}
+
+const bobInTenant: TenantUser = {
+  id: bob.sub,
+  name: bob.name,
+  email: bob.email,
+  roles: ["reader"],
+  blocked: false,
+};
+
+describe("Impersonation", () => {
+  const listed = [bob.email, "nobody@example.com"];
+
+  async function setUpImpersonation(options: Partial<AuthOptions> = {}) {
+    const impersonations = inMemoryImpersonations();
+    const users = inMemoryUsers([bobInTenant]);
+    const set = await setUp({
+      impersonate: listed,
+      impersonationRecord: { name: "impersonation-record" },
+      impersonationLookup: {
+        domain: "tenant.example",
+        clientId: "lookup",
+        clientSecret: "lookup-secret",
+      },
+      impersonations,
+      users,
+      ...options,
+    });
+    const url = set.settings.url!;
+
+    /** Signs in as `user`, answering with the Session's cookie. */
+    async function cookieFor(user: FakeUser = administrator, sid = "sid-1") {
+      return cookieHeader(setCookies(await set.signIn("/", user, sid)));
+    }
+
+    /** What the middleware hands on for a page, with this cookie. */
+    function page(cookie: string) {
+      return requireSignInFor(
+        set.settings,
+        new Request(`${url}/worker`, {
+          headers: { "Sec-Fetch-Dest": "document", Cookie: cookie },
+        }),
+      );
+    }
+
+    function post(path: string, cookie: string, form: Record<string, string>) {
+      return set.auth.handler(
+        new Request(`${url}${path}`, {
+          method: "POST",
+          headers: { Cookie: cookie },
+          body: new URLSearchParams(form),
+        }),
+      );
+    }
+
+    return {
+      ...set,
+      users,
+      cookieFor,
+      page,
+      start: (cookie: string, email = bob.email) =>
+        post("/auth/impersonation", cookie, { email }),
+      switchBack: (cookie: string, returnTo = `${url}/worker/jobs`) =>
+        post("/auth/impersonation/end", cookie, { returnTo }),
+      list: (cookie: string) =>
+        set.auth.handler(
+          new Request(`${url}/auth/impersonation`, {
+            headers: { Cookie: cookie },
+          }),
+        ),
+    };
+  }
+
+  const bobAsUser: User = {
+    id: bob.sub,
+    name: bob.name,
+    email: bob.email,
+    roles: ["reader"],
+  };
+  const aliceAsUser: User = {
+    id: alice.sub,
+    name: alice.name,
+    email: alice.email,
+    roles: ["administrator"],
+  };
+
+  it("is offered to an Administrator, who is still themselves", async () => {
+    const { cookieFor, page } = await setUpImpersonation();
+
+    const { user, impersonation } = await page(await cookieFor());
+
+    expect(user).toEqual(aliceAsUser);
+    expect(impersonation).toEqual({ offered: true });
+  });
+
+  it("isn't offered to a User who isn't an Administrator", async () => {
+    const { cookieFor, page } = await setUpImpersonation();
+
+    const { impersonation } = await page(await cookieFor(alice));
+
+    expect(impersonation).toEqual({ offered: false });
+  });
+
+  it("hands on the Impersonated User, and the Impersonator, once started, from the Shell's /", async () => {
+    const { cookieFor, page, start } = await setUpImpersonation();
+    const cookie = await cookieFor();
+
+    const started = await start(cookie);
+
+    expect(started.status).toBe(303);
+    expect(started.headers.get("Location")).toBe(`${shellUrl}/`);
+    const { passed, user, impersonation } = await page(cookie);
+    expect(passed).toBe(true);
+    expect(user).toEqual(bobAsUser);
+    expect(impersonation).toEqual({
+      offered: false,
+      impersonator: aliceAsUser,
+    });
+  });
+
+  it("keeps the Impersonated User's roles as they were when it started", async () => {
+    const { cookieFor, page, start, users } = await setUpImpersonation();
+    const cookie = await cookieFor();
+    await start(cookie);
+
+    users.users = [{ ...bobInTenant, roles: ["administrator"] }];
+
+    expect((await page(cookie)).user?.roles).toEqual(["reader"]);
+  });
+
+  it("refuses to start for a User who isn't an Administrator", async () => {
+    const { cookieFor, page, start } = await setUpImpersonation();
+    const cookie = await cookieFor(alice);
+
+    const started = await start(cookie);
+
+    expect(started.status).toBe(403);
+    expect((await page(cookie)).user?.id).toBe(alice.sub);
+  });
+
+  it("refuses to start for no one signed in", async () => {
+    const { start } = await setUpImpersonation();
+
+    expect((await start("")).status).toBe(403);
+  });
+
+  it("refuses to start for an email that isn't listed, or isn't in the dev tenant", async () => {
+    const { cookieFor, page, start, users } = await setUpImpersonation();
+    users.users.push({
+      ...bobInTenant,
+      id: "auth0|eve",
+      email: "eve@example.com",
+    });
+    const cookie = await cookieFor();
+
+    for (const email of ["eve@example.com", "nobody@example.com", ""]) {
+      const started = await start(cookie, email);
+      expect(started.status, email).toBe(400);
+    }
+    expect((await page(cookie)).user?.id).toBe(alice.sub);
+  });
+
+  it("refuses a second Impersonation while one is running", async () => {
+    const { cookieFor, page, start, users } = await setUpImpersonation({
+      impersonate: [bob.email, "carol@example.com"],
+    });
+    users.users.push({
+      ...bobInTenant,
+      id: "auth0|carol",
+      name: "Carol",
+      email: "carol@example.com",
+      roles: ["administrator"],
+    });
+    const cookie = await cookieFor();
+    await start(cookie);
+
+    const again = await start(cookie, "carol@example.com");
+
+    expect(again.status).toBe(409);
+    expect((await page(cookie)).user?.id).toBe(bob.sub);
+  });
+
+  it("lists the listed Users for an Administrator, saying which can be chosen", async () => {
+    const { cookieFor, list } = await setUpImpersonation();
+
+    const response = await list(await cookieFor());
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(await response.json()).toEqual({
+      users: [
+        { email: bob.email, name: bob.name, choosable: true },
+        {
+          email: "nobody@example.com",
+          choosable: false,
+          reason: "not in the dev tenant",
+        },
+      ],
+    });
+  });
+
+  it("lists no one for a User who isn't an Administrator, or no one signed in", async () => {
+    const { cookieFor, list } = await setUpImpersonation();
+
+    expect((await list(await cookieFor(alice))).status).toBe(403);
+    expect((await list("")).status).toBe(403);
+  });
+
+  it("judges an Administrator by the Session's own User, not the Impersonated one", async () => {
+    const impersonations = inMemoryImpersonations();
+    impersonations.running.set("sid-1", {
+      ...bobAsUser,
+      roles: ["administrator"],
+    });
+    const { cookieFor, list, start } = await setUpImpersonation({
+      impersonations,
+    });
+    const cookie = await cookieFor(alice);
+
+    expect((await start(cookie)).status).toBe(403);
+    expect((await list(cookie)).status).toBe(403);
+  });
+
+  it("switches back, whatever the Impersonated User's roles, to the page it was on", async () => {
+    const { cookieFor, page, start, switchBack } = await setUpImpersonation();
+    const cookie = await cookieFor();
+    await start(cookie);
+
+    const back = await switchBack(cookie, `${shellUrl}/worker/jobs?q=1`);
+
+    expect(back.status).toBe(303);
+    expect(back.headers.get("Location")).toBe(`${shellUrl}/worker/jobs?q=1`);
+    const { user, impersonation } = await page(cookie);
+    expect(user).toEqual(aliceAsUser);
+    expect(impersonation).toEqual({ offered: true });
+  });
+
+  it("switches back only to an allowed origin", async () => {
+    const { cookieFor, start, switchBack } = await setUpImpersonation();
+    const cookie = await cookieFor();
+    await start(cookie);
+
+    const back = await switchBack(cookie, "https://evil.example/");
+
+    expect(back.headers.get("Location")).toBe(`${shellUrl}/`);
+  });
+
+  it("has nothing to switch back from without an Impersonation", async () => {
+    const { cookieFor, switchBack } = await setUpImpersonation();
+
+    expect((await switchBack(await cookieFor())).status).toBe(409);
+    expect((await switchBack("")).status).toBe(409);
+  });
+
+  it("ends with the Session: the next sign-in is the Impersonator", async () => {
+    const record = inMemoryRecord();
+    const { cookieFor, page, start } = await setUpImpersonation({ record });
+    const cookie = await cookieFor(administrator, "sid-20");
+    await start(cookie);
+    await record.end("sid-20");
+
+    expect((await page(cookie)).passed).toBe(false);
+    const next = await cookieFor(administrator, "sid-21");
+    expect((await page(next)).user).toEqual(aliceAsUser);
+  });
+
+  it("fails closed when the Impersonation record can't be read", async () => {
+    const failing: ImpersonationRecord = {
+      read: () => Promise.reject(new Error("table unreachable")),
+      start: () => Promise.reject(new Error("table unreachable")),
+      end: () => Promise.reject(new Error("table unreachable")),
+    };
+    const { cookieFor, page } = await setUpImpersonation({
+      impersonations: failing,
+    });
+
+    const { passed, response } = await page(await cookieFor());
+
+    expect(passed).toBe(false);
+    expect(response.status).toBe(503);
+  });
+
+  describe("is off", () => {
+    const off: [string, Partial<AuthOptions>][] = [
+      ["without the listed emails", { impersonate: undefined }],
+      ["with none listed", { impersonate: [] }],
+      [
+        "without the record's link",
+        { impersonationRecord: undefined, impersonations: undefined },
+      ],
+      [
+        "without the lookup's link",
+        { impersonationLookup: undefined, users: undefined },
+      ],
+    ];
+
+    it.each(off)(
+      "%s: it offers nothing, has no routes, and honours no record",
+      async (_, options) => {
+        const impersonations = inMemoryImpersonations();
+        impersonations.running.set("sid-1", bobAsUser);
+        const { cookieFor, page, start, list, switchBack } =
+          await setUpImpersonation({ impersonations, ...options });
+        const cookie = await cookieFor();
+
+        const { user, impersonation } = await page(cookie);
+
+        expect(user).toEqual(aliceAsUser);
+        expect(impersonation).toEqual({ offered: false });
+        expect((await list(cookie)).status).toBe(404);
+        expect((await start(cookie)).status).toBe(404);
+        expect((await switchBack(cookie)).status).toBe(404);
+      },
+    );
+  });
+
+  it("is honoured, but not offered, by an App under the Shell", async () => {
+    const impersonations = inMemoryImpersonations();
+    impersonations.running.set("sid-1", bobAsUser);
+    const { cookieFor, page, start, list, switchBack } =
+      await setUpImpersonation({ ...worker, impersonations });
+    const cookie = await cookieFor();
+
+    const { user, impersonation } = await page(cookie);
+
+    expect(user).toEqual(bobAsUser);
+    expect(impersonation).toEqual({
+      offered: false,
+      impersonator: aliceAsUser,
+    });
+    expect((await list(cookie)).status).toBe(404);
+    expect((await start(cookie)).status).toBe(404);
+    expect((await switchBack(cookie)).status).toBe(404);
+  });
+});
+
+describe("the listed emails, from the environment", () => {
+  it("are the comma-separated POC_IMPERSONATE, on a dev server only", () => {
+    const env = { POC_IMPERSONATE: " bob@example.com,Carol@Example.com ,, " };
+
+    expect(impersonatable({ env, dev: true })).toEqual([
+      "bob@example.com",
+      "carol@example.com",
+    ]);
+    expect(impersonatable({ env, dev: false })).toBeUndefined();
+    expect(impersonatable({ env: {}, dev: true })).toBeUndefined();
   });
 });

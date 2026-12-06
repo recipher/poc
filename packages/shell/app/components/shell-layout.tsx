@@ -1,6 +1,7 @@
 import { apps, findApp } from "@poc/chrome/apps";
 import {
   type AppLinks,
+  type Impersonation,
   AppLayout,
   type User,
 } from "@poc/chrome/components/app-layout";
@@ -12,17 +13,20 @@ import { useMatch } from "react-router";
  * the route is in (any path under `/<slug>`). Each App's entry switches to it
  * in place or, given `shellUrl` (in a Bridged Shell), leaves the Bridge for
  * its Shell URL in the whole window (ADR 0002). It leaves out the Apps the
- * User has no role for (ADR 0004).
+ * User has no role for (ADR 0004): while impersonating, the Impersonated
+ * User (ADR 0015), whose Impersonator `impersonation` names.
  */
 export function ShellLayout({
   sidebarOpen,
   user,
+  impersonation,
   theme,
   shellUrl,
   children,
 }: {
   sidebarOpen: boolean;
   user: User & { roles: readonly string[] };
+  impersonation?: Impersonation;
   theme?: Theme;
   shellUrl?: string;
   children: React.ReactNode;
@@ -41,6 +45,7 @@ export function ShellLayout({
     <AppLayout
       sidebarOpen={sidebarOpen}
       user={user}
+      impersonation={impersonation}
       roles={user.roles}
       theme={theme}
       current={current}
