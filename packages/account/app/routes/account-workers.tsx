@@ -1,10 +1,10 @@
 import { ShellLink } from "@poc/frame/react-router";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
+import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
 import { isCountry } from "@poc/ui/lib/countries";
 import { Link, useLocation } from "react-router";
 
-import { WorkerStatusBadge } from "../components/badges";
 import { accountDataContext } from "../data/accounts.server";
 import { listSearchOf, workersPageOf, workersSearchFor } from "../lib/search";
 

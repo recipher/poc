@@ -4,9 +4,9 @@ import { cn } from "@poc/ui/lib/utils";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
+import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
-import { StatusBadge } from "../components/status-badge";
 import { workerDataContext } from "../data/workers.server";
 import { listSearchOfRequest, searchFor, useSearch } from "../lib/search";
 
@@ -109,7 +109,7 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
                       </span>
                     </span>
                   </span>
-                  <StatusBadge status={worker.status} />
+                  <WorkerStatusBadge status={worker.status} />
                 </NavLink>
               </li>
             ))}
