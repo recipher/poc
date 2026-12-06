@@ -42,20 +42,31 @@ export type UserLookup = {
 /** A listed User, as the "Sign in as…" dialog shows them. */
 export type ImpersonationCandidate =
   | { email: string; name: string; choosable: true }
-  | { email: string; choosable: false; reason: string };
+  | {
+      email: string;
+      choosable: false;
+      /** Why not: no User has the email, or they're blocked. */
+      reason: "not in the dev tenant" | "blocked";
+    };
 
 /**
- * Whether each listed User can be impersonated and, if not, why. The one
- * place that decides it, for the list and for starting one.
+ * The listed Users `impersonator` may be offered, each saying whether it can
+ * be chosen and, if not, why: no User has that email, or they're blocked (so
+ * couldn't sign in). The Impersonator's own is left out. The one place that
+ * decides it, for the list and for starting one.
  */
 export function candidates(
   found: { email: string; user: TenantUser | undefined }[],
+  impersonator: User,
 ): ImpersonationCandidate[] {
-  return found.map(({ email, user }) =>
-    user
-      ? { email, name: user.name, choosable: true }
-      : { email, choosable: false, reason: "not in the dev tenant" },
-  );
+  return found.flatMap(({ email, user }): ImpersonationCandidate[] => {
+    if (!user) {
+      return [{ email, choosable: false, reason: "not in the dev tenant" }];
+    }
+    if (user.id === impersonator.id) return [];
+    if (user.blocked) return [{ email, choosable: false, reason: "blocked" }];
+    return [{ email, name: user.name, choosable: true }];
+  });
 }
 
 /** The role whose Users may start an Impersonation. */
