@@ -7,6 +7,7 @@ Nudges: what an App tells its open pages when a Worker or Account changes, so a 
 - **`@poc/nudge`**, shapes only, safe anywhere:
   - `nudge`, the zod schema, and `Nudge`: `{ kind: "worker" | "account", id }`. `nudgeKinds` and `NudgeKind`.
   - `nudgingApps` (`worker`, `account`, `home`), `NudgingApp` and `isNudgingApp`.
+  - `kindBySource`: the kind of record each owner's Events are about, by their `source` (`@poc/events`' `accountSource` and `workerSource`). The owner is the App of the same name. The forwarder and Home's `receive` share it.
   - `topicFor(prefix, app)`: an App's topic under the stage's prefix (`poc/<stage>`).
   - `NudgeGrant`: what the token route gives a page, `{ token, url, topic }`.
 - **`@poc/nudge/server`**:

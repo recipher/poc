@@ -4,17 +4,17 @@
 // (`db/subscriber.ts`) calls it, as `home_app`.
 import { accountSource, type Event, workerSource } from "@poc/events";
 import { applyToCopy } from "@poc/events/server";
-import type { NudgeKind } from "@poc/nudge";
+import { kindBySource } from "@poc/nudge";
 import { bestEffort, type Nudger } from "@poc/nudge/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 
-/** The Copy each owner's Events apply to, and the kind of Nudge it sends. */
+/** The Copy each owner's Events apply to. */
 const copies = {
-  [workerSource]: { table: "workerCopies", kind: "worker" },
-  [accountSource]: { table: "accountCopies", kind: "account" },
-} as const satisfies Record<string, { table: keyof DB; kind: NudgeKind }>;
+  [workerSource]: "workerCopies",
+  [accountSource]: "accountCopies",
+} as const satisfies Record<Event["source"], keyof DB>;
 
 /**
  * Applies a Worker Event to `worker_copies` and an Account Event to
@@ -34,7 +34,8 @@ export async function receive(
 ): Promise<void> {
   const { id, status, archived, version } =
     event.source === workerSource ? event.detail.worker : event.detail.account;
-  const { table, kind } = copies[event.source];
+  const table = copies[event.source];
+  const kind = kindBySource[event.source];
   const changed = await applyToCopy(db, table, {
     id,
     status,
