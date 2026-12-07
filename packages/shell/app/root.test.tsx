@@ -5,7 +5,6 @@ import {
   userContext,
 } from "@poc/auth/react-router.server";
 import { aNotification, fakeNotifications } from "@poc/notifications/testing";
-import { dismissToasts } from "@poc/ui/components/sonner";
 import {
   createRoutesStub,
   data,
@@ -590,10 +589,6 @@ describe("the Notification bell", () => {
 });
 
 describe("toasts for new Notifications", () => {
-  afterEach(() => {
-    dismissToasts();
-  });
-
   /** Waits for the bell to be live, so arrivals are heard. */
   async function ready() {
     await screen.findByRole("button", { name: /^Notifications, / });

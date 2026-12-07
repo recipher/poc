@@ -30,8 +30,9 @@ function register(region: HTMLElement | null) {
 }
 
 /**
- * Where toasts show: one per page, in the bottom-right corner, one at a
- * time, with a green icon on a success and a red one on an error. `theme`
+ * Where toasts show: one per page, in the bottom-right corner, with a green
+ * icon on a success and a red one on an error. A success or an error
+ * replaces whatever's showing; notices stack, up to three in sight. `theme`
  * is the theme the page shows (`light` or `dark`), passed in
  * so this package needs no framework to know it.
  */
@@ -44,7 +45,7 @@ function Toaster({
       ref={register}
       theme={theme}
       position="bottom-right"
-      visibleToasts={1}
+      visibleToasts={3}
       className="toaster group"
       icons={{
         success: (
@@ -113,11 +114,10 @@ const noticeDuration = 8000;
 /**
  * Tells of something that happened elsewhere, such as a new Notification,
  * in `content` (which may hold a link). It's announced politely, can be
- * closed, and goes by itself after about 8 seconds, replacing any toast
- * showing.
+ * closed, and goes by itself after about 8 seconds. It stacks with the
+ * toasts already showing, each going in its own time.
  */
 function toastNotice(content: React.ReactNode) {
-  dismissToasts();
   announce("polite");
   toast(<div role="status">{content}</div>, {
     duration: noticeDuration,
