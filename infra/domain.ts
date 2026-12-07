@@ -15,16 +15,25 @@ export function qaZone() {
   }).zoneId);
 }
 
-/** The packages: the Shell and the Apps. */
+/** The packages: the Shell and the Platform Apps. */
 export type Package =
   "shell" | "home" | "worker" | "account" | "access" | "service" | "inbox";
 
 /**
- * Each package's hostname label, and its fixed dev port, which matches the
- * port in that package's `vite.config.ts` (Access's and the Inbox's `dev`
- * scripts).
+ * The admitted External Apps (ADR 0023). Each deploys from its own SST app,
+ * in `external/<slug>/`, and computes its URLs by the same convention.
  */
-const packages: Record<Package, { label: string; port: number }> = {
+export type ExternalApp = "holidays";
+
+/** What has a hostname: the Shell, the Platform Apps and the External Apps. */
+export type Host = Package | ExternalApp;
+
+/**
+ * Each host's hostname label, and its fixed dev port, which matches the port
+ * in that package's `vite.config.ts` (Access's and the Inbox's `dev`
+ * scripts), or in the External App's own.
+ */
+const hosts: Record<Host, { label: string; port: number }> = {
   shell: { label: "platform", port: 5173 },
   home: { label: "home", port: 5174 },
   worker: { label: "worker", port: 5175 },
@@ -32,6 +41,7 @@ const packages: Record<Package, { label: string; port: number }> = {
   access: { label: "access", port: 5177 },
   service: { label: "service", port: 5178 },
   inbox: { label: "inbox", port: 5179 },
+  holidays: { label: "holidays", port: 5180 },
 };
 
 /**
@@ -55,19 +65,19 @@ export function domain(name: string) {
  * carried every package's Auth0 Session and passed the dev servers' 16 KB
  * limit on headers.
  */
-export function devUrl(name: Package) {
-  const { label, port } = packages[name];
+export function devUrl(name: Host) {
+  const { label, port } = hosts[name];
   return `http://${label}.poc.localhost:${port}`;
 }
 
 /**
- * A package's URL, worked out up front: its `devUrl` in dev, its domain on
- * `qa`. Undefined on deployed stages without a domain, whose CloudFront URLs
- * aren't known until they deploy.
+ * A package's or External App's URL, worked out up front: its `devUrl` in
+ * dev, its domain on `qa`. Undefined on deployed stages without a domain,
+ * whose CloudFront URLs aren't known until they deploy.
  */
-export function packageUrl(name: Package) {
+export function hostUrl(name: Host) {
   if ($dev) return devUrl(name);
-  const host = hostname(packages[name].label);
+  const host = hostname(hosts[name].label);
   return host && `https://${host}`;
 }
 
@@ -78,5 +88,5 @@ export function packageUrl(name: Package) {
  * them there.
  */
 export function shellUrl() {
-  return packageUrl("shell");
+  return hostUrl("shell");
 }

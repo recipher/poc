@@ -20,6 +20,8 @@ export default defineConfig([
     "**/sst-env.d.ts",
     ".agents",
     ".claude",
+    // External Apps run their own checks.
+    "external",
   ]),
   {
     files: ["**/*.{js,ts,tsx}"],

@@ -71,6 +71,10 @@ declare module "sst" {
       "name": string
       "type": "sst.aws.Bus"
     }
+    "Holidays": {
+      "type": "sst.sst.Linkable"
+      "url": string
+    }
     "Home": {
       "type": "sst.aws.React"
       "url": string
@@ -106,6 +110,10 @@ declare module "sst" {
     }
     "ImpersonationRecordWriter": {
       "type": "sst.sst.Linkable"
+    }
+    "ImpersonationTable": {
+      "name": string
+      "type": "sst.aws.Dynamo"
     }
     "Inbox": {
       "type": "sst.aws.Nextjs"
@@ -171,6 +179,10 @@ declare module "sst" {
     }
     "SignOutRecordWriter": {
       "type": "sst.sst.Linkable"
+    }
+    "SignOutTable": {
+      "name": string
+      "type": "sst.aws.Dynamo"
     }
     "Worker": {
       "type": "sst.aws.React"

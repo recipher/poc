@@ -1,3 +1,4 @@
+import { CalendarIcon } from "@heroicons/react/20/solid";
 import { describe, expect, it } from "vitest";
 
 import { apps, appSlugs, canSee, canUse, findApp, notifyingApps } from "./apps";
@@ -8,10 +9,15 @@ describe("apps", () => {
       "Home",
       "Worker",
       "Account",
+      "Holidays",
       "Access",
       "Service",
       "Inbox",
     ]);
+  });
+
+  it("shows Holidays with the calendar icon", () => {
+    expect(findApp("holidays")?.icon).toBe(CalendarIcon);
   });
 });
 
@@ -21,6 +27,7 @@ describe("appSlugs", () => {
       "home",
       "worker",
       "account",
+      "holidays",
       "access",
       "service",
       "inbox",
@@ -82,5 +89,9 @@ describe("canUse", () => {
 
   it("lets everyone use an App with no role", () => {
     expect(canUse("worker", [])).toBe(true);
+  });
+
+  it("lets everyone use Holidays", () => {
+    expect(canUse("holidays", [])).toBe(true);
   });
 });

@@ -22,6 +22,7 @@ const { resource, novu } = vi.hoisted(() => ({
     Home: { url: "https://poc-home.example" },
     Worker: { url: "https://poc-worker.example" },
     Account: { url: "https://poc-account.example/" },
+    Holidays: { url: "https://poc-holidays.example" },
     Access: { url: "https://poc-access.example" },
     Service: { url: "https://poc-service.example" },
     Inbox: { url: "https://poc-inbox.example" },
@@ -156,8 +157,26 @@ describe("the root middleware", () => {
     )) as Response;
 
     expect(response.headers.get("Content-Security-Policy")).toBe(
-      "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-account.example https://poc-access.example https://poc-service.example https://poc-inbox.example",
+      "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-account.example https://poc-holidays.example https://poc-access.example https://poc-service.example https://poc-inbox.example",
     );
+  });
+
+  it("leaves out an External App with no URL, on a stage without a domain", async () => {
+    const holidays = resource.Holidays;
+    resource.Holidays = {};
+    try {
+      const [frameAncestors] = middleware;
+      const response = (await frameAncestors(
+        {} as Parameters<typeof frameAncestors>[0],
+        async () => new Response("page"),
+      )) as Response;
+
+      expect(response.headers.get("Content-Security-Policy")).toBe(
+        "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-account.example https://poc-access.example https://poc-service.example https://poc-inbox.example",
+      );
+    } finally {
+      resource.Holidays = holidays;
+    }
   });
 });
 
@@ -251,6 +270,7 @@ describe("the root loader", () => {
       home: "https://poc-home.example",
       worker: "https://poc-worker.example",
       account: "https://poc-account.example/",
+      holidays: "https://poc-holidays.example",
       access: "https://poc-access.example",
       service: "https://poc-service.example",
       inbox: "https://poc-inbox.example",

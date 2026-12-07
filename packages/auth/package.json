@@ -3,6 +3,12 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "!src/**/*.test.tsx",
+    "!src/core/fake-auth0.ts"
+  ],
   "exports": {
     "./*": "./src/*.ts"
   },

@@ -7,14 +7,11 @@
 // a domain get nothing, and their packages refuse every page.
 
 import { databaseConnection } from "@poc/auth/core/connection";
-import fs from "node:fs";
-import path from "node:path";
-import util from "node:util";
+import { readActions, type RecordName, writeActions } from "@poc/auth/infra";
 
-import { hostname, type Package, packageUrl, qaZone, shellUrl } from "./domain";
+import { hostname, type Package, hostUrl, qaZone, shellUrl } from "./domain";
 import { auth0IdleTimeoutHours, auth0SessionLifetimeHours } from "./lifetimes";
 import { titleCase } from "./names";
-import { readActions, type RecordName, writeActions } from "./record-actions";
 
 const packages: Package[] = [
   "shell",
@@ -80,7 +77,7 @@ function declare() {
   const clients = Object.fromEntries(
     packages.map((name) => {
       // Every package with Auth0 has a URL, since the Shell does.
-      const url = packageUrl(name)!;
+      const url = hostUrl(name)!;
       const resource = linkName(name);
 
       const client = new auth0.Client(
@@ -159,7 +156,7 @@ function declare() {
  * its links, in place of the table's own, which would grant every package
  * `dynamodb:*` (#225). `reader`, under the record's name, has the table's
  * `name` and grants what every package may do; `writer` grants the rest of
- * what the Shell may do, and has no properties. `record-actions` says which
+ * what the Shell may do, and has no properties. `@poc/auth/infra` says which
  * actions are which. The table is named apart from its record because SST's
  * linkable names must be unique.
  */
@@ -436,6 +433,25 @@ export function authLinks(name: Package) {
 }
 
 /**
+ * The links' properties that every External App rebuilds its own from (ADR
+ * 0025), which `infra/platform.ts` publishes: `Auth0`'s, `SignOutRecord`'s,
+ * and off `qa` `ImpersonationRecord`'s and `ImpersonationLookup`'s.
+ * Undefined on deployed stages without a domain.
+ */
+export function sharedLinkProperties() {
+  if (!declared) return undefined;
+  const { auth0Link, signOutRecord, impersonation } = declared;
+  return {
+    Auth0: auth0Link.properties,
+    SignOutRecord: signOutRecord.reader.properties,
+    ...(impersonation && {
+      ImpersonationRecord: impersonation.record.reader.properties,
+      ImpersonationLookup: impersonation.lookup.properties,
+    }),
+  };
+}
+
+/**
  * Access's link to Auth0's Management API, `AccessManagement`, which no other
  * package gets, except Access's own `AccessSubscriber`. Nothing on deployed
  * stages without a domain.
@@ -451,26 +467,4 @@ export function accessManagementLinks() {
  */
 export function accessSignInClientId() {
   return declared?.clients.access.client.clientId;
-}
-
-/**
- * `POC_IMPERSONATE`, the Users an Administrator may impersonate (ADR 0015),
- * under `sst dev` only (`$dev`: `$cli.command` isn't "dev" there), for the
- * Shell and every App. Each honours it only on a
- * dev server. From the developer's own environment, else the root `.env` (see
- * `.env.example`): `sst dev` doesn't load `.env` into the config's
- * environment, though `sst shell` (each App's `dev:isolated`) does.
- */
-export function impersonationEnvironment(): { POC_IMPERSONATE?: string } {
-  const emails = $dev
-    ? (process.env.POC_IMPERSONATE ?? dotEnv().POC_IMPERSONATE)
-    : undefined;
-  return emails ? { POC_IMPERSONATE: emails } : {};
-}
-
-function dotEnv(): Record<string, string | undefined> {
-  const file = path.join($cli.paths.root, ".env");
-  return fs.existsSync(file)
-    ? util.parseEnv(fs.readFileSync(file, "utf8"))
-    : {};
 }

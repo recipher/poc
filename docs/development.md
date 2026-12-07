@@ -7,6 +7,7 @@ Each package is served at the root of its own origin, and the Shell frames each 
 - **`qa`**: `<name>.poc.qa.testglobal.net` (the Shell is `platform`), in the zone `infra/domain.ts` looks up.
 - **Other deployed stages**: their CloudFront URLs. They have no Shell URL, so they set no `frame-ancestors` and get no Auth0: the Shell can't show the Apps there ([ADR 0003](adr/0003-framing-is-allow-listed-and-fails-closed.md)), and their packages refuse every page.
 - **Dev**: a hostname per package under `poc.localhost`, on a fixed port (`devUrl` in `infra/domain.ts`).
+- **External Apps** follow the same convention (Holidays is `holidays`, on port 5180), computed on both sides: by the platform, for the Shell, and by the External App's own SST app, for itself ([External Apps](#external-apps)).
 
 Each package gets its own hostname so each keeps its cookies to itself. On one shared `localhost`, every request carried every package's Auth0 Session and went over the dev servers' 16 KB header limit (a 431).
 
@@ -210,6 +211,58 @@ The deploying client is the machine-to-machine application whose id is the `Auth
 - `create:roles`, `update:roles`, `delete:roles` (on `qa`)
 - `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` (for Access's Management API client, and Impersonation's)
 
+An External App deploys its own Auth0 client with its own deploying client, `poc-<slug>-deploy`, scoped to the clients, client keys and connections scopes above only (see `external/holidays/README.md`).
+
 ## AWS IAM role names
 
 The AWS accounts deny creating any IAM role whose name contains `admin` or `Admin`. SST names a component's roles after the component, so no SST name may contain it.
+
+## External Apps
+
+An External App is an App the Shell frames that deploys from its own SST app, in `external/<slug>/`, outside the npm workspaces ([ADR 0025](adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)). Holidays is the first.
+
+### Admission
+
+One reviewed platform change admits an External App ([ADR 0023](adr/0023-external-apps-are-admitted-into-the-platforms-static-list-of-apps.md)). It has to merge and deploy before the External App first vendors `@poc/*`, so its slug type-checks there:
+
+1. **The list**: add its entry to `apps` in `packages/chrome/src/apps.ts` (slug, label, a Heroicon, and any `role` or `placement`), and cover it in `apps.test.ts`. Nothing marks it as External, and `AppSlug` stays strict.
+2. **The hostname**: add its slug to `ExternalApp` in `infra/domain.ts`, and its label and dev port (the next free one) to the hostname table there.
+3. **The link**: declare an `sst.Linkable` named after it, with `url: hostUrl("<slug>")`, in `infra/<slug>.ts` (see `infra/holidays.ts`), and link it to the Shell in `infra/shell.ts`. Add its case to `appUrl` in `packages/shell/app/lib/apps.server.ts`, and its link to `sst-env.d.ts`.
+4. **Safari**: add `<slug>.poc.localhost` to `names` in `scripts/dev-hosts.sh`.
+
+On a deployed stage without a domain it has no URL, so the Shell leaves it out of `frame-ancestors` and answers its Shell URLs with a 404 ([ADR 0003](adr/0003-framing-is-allow-listed-and-fails-closed.md)). Until the External App itself is deployed, its frame fails to load.
+
+### The platform's stage first
+
+An External App rebuilds the platform's links from values the platform publishes to SSM, once per stage, under `/poc/<stage>/platform/…` (`infra/platform.ts`): the `Auth0` link's domain and Shell client id, the `SignOutRecord` table's name, off `qa` the `ImpersonationRecord` table's name and the `ImpersonationLookup` client (its secret a `SecureString`), and the Contract floor. `@poc/auth/infra`'s `platformParameters(stage)` names them, for both sides.
+
+So the platform's stage comes first: run the platform's `npm run dev` on your personal stage (once is enough, since the parameters stay until the stage is removed), or deploy it, before the External App's `npm run dev` or deploy on the same stage. Both default to the same personal stage name. Until then, the External App's deploy fails, telling you to run the platform's `sst dev` on that stage first. A deployed stage without a domain publishes nothing.
+
+### Shell mode
+
+An External App runs framed by the Shell under `sst dev` in **Shell mode**: the platform's `npm run dev`, then the External App's own `npm run dev`, which runs its own `sst dev`, in **its own terminal**, not a pane of the platform's `sst dev` multiplexer. Each `sst dev` runs its own multiplexer and its own dev servers. Both default to the same personal stage, and the Shell frames the External App at `platform.poc.localhost:5173/<slug>` from its fixed `devUrl`. Sign-in, sign-out, the theme, navigation and Impersonation work as for a Platform App. Its `npm run dev:isolated` runs it in [Isolation](#isolation) with no platform process. See `external/holidays/README.md`.
+
+### Raising the Contract floor
+
+The Contract level (`contract`, from `@poc/frame/contract`) and the Contract floor (`contractFloor`, in `infra/platform.ts`) guard the Shell–App contract ([ADR 0024](adr/0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)). A breaking change to it goes in three steps:
+
+1. **Expand**: the Shell serves both shapes, and the change raises `contract` in `@poc/frame`. Deploy the platform.
+2. **Re-vendor**: each External App runs `npm run vendor` and deploys on each stage. Its deploy publishes its vendored level at `/poc/<stage>/apps/<slug>/contract`.
+3. **Contract**: drop the old shape and raise `contractFloor` to the new level.
+
+The platform's deploy reads every `/poc/<stage>/apps/*/contract` before it publishes the floor, and fails when the new floor is above any of them, naming each External App that's behind. Re-vendor and deploy those first. An External App not deployed on the stage has no level there, so it adds no constraint. Keeping the floor where it is always passes.
+
+### Packing
+
+An External App vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui` as `npm pack` tarballs, all four from one platform commit. Pack them with:
+
+```sh
+npm run pack:poc -- <out-dir>
+```
+
+- It refuses a dirty working tree, so the snapshot names exactly the commit `HEAD` points at.
+- Each tarball is `poc-<name>-0.1.0-<sha>.tgz`, with the full 40-character commit sha, and each package pins its `@poc/*` dependencies to that same exact version, so the four install together and only together.
+- They hold raw `.ts` and `.tsx` source, with no build step: each package's `files` list in its `package.json` picks the source and leaves out tests and test helpers. A file a vendored package needs at runtime has to be in that list.
+- Each package is staged in a temporary directory and packed there, so the working tree is unchanged and the workspace versions stay `0.0.0`.
+
+An External App runs it through its own `npm run vendor`, which also rewrites its `file:vendor/…` specifiers and reinstalls.

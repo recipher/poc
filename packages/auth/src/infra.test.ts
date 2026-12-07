@@ -1,0 +1,447 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import {
+  appContractParameter,
+  checkContract,
+  checkContractFloor,
+  impersonationEnvironment,
+  platformLinkGrants,
+  platformLinkProperties,
+  platformParameterPath,
+  platformParameters,
+  platformParameterValues,
+  publishedContractLevels,
+  recordActions,
+  writeActions,
+} from "./infra";
+
+// Only the Shell changes the records keyed by `sid`: it records sign-outs
+// (ADR 0005) and starts and ends Impersonations (ADR 0015). Every App only
+// checks them (#225), External Apps included.
+describe("recordActions", () => {
+  it("lets the Shell record sign-outs, and start and end Impersonations", () => {
+    expect(recordActions("shell")).toEqual({
+      SignOutRecord: ["dynamodb:GetItem", "dynamodb:PutItem"],
+      ImpersonationRecord: [
+        "dynamodb:GetItem",
+        "dynamodb:PutItem",
+        "dynamodb:DeleteItem",
+      ],
+    });
+  });
+
+  it.each([
+    "home",
+    "worker",
+    "account",
+    "access",
+    "service",
+    "inbox",
+    "holidays",
+  ])("lets %s only read both records", (app) => {
+    expect(recordActions(app)).toEqual({
+      SignOutRecord: ["dynamodb:GetItem"],
+      ImpersonationRecord: ["dynamodb:GetItem"],
+    });
+  });
+});
+
+// What a writer link grants, and so whether a package gets one.
+describe("writeActions", () => {
+  it("gives the Shell writes on both records", () => {
+    expect(writeActions("shell", "SignOutRecord")).toEqual([
+      "dynamodb:PutItem",
+    ]);
+    expect(writeActions("shell", "ImpersonationRecord")).toEqual([
+      "dynamodb:PutItem",
+      "dynamodb:DeleteItem",
+    ]);
+  });
+
+  it.each([
+    "home",
+    "worker",
+    "account",
+    "access",
+    "service",
+    "inbox",
+    "holidays",
+  ])("gives %s no writes", (app) => {
+    expect(writeActions(app, "SignOutRecord")).toEqual([]);
+    expect(writeActions(app, "ImpersonationRecord")).toEqual([]);
+  });
+});
+
+// `POC_IMPERSONATE` (ADR 0015) for each package's environment, under
+// `sst dev` only, from the developer's environment, else the project's `.env`.
+describe("impersonationEnvironment", () => {
+  function projectWithDotEnv(contents: string) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "poc-infra-"));
+    fs.writeFileSync(path.join(root, ".env"), contents);
+    return root;
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("gives nothing outside dev", () => {
+    vi.stubEnv("POC_IMPERSONATE", "bob@example.com");
+    const root = projectWithDotEnv("POC_IMPERSONATE=carol@example.com\n");
+
+    expect(impersonationEnvironment({ dev: false, root })).toEqual({});
+  });
+
+  it("reads .env from the given root", () => {
+    vi.stubEnv("POC_IMPERSONATE", undefined);
+    const root = projectWithDotEnv("POC_IMPERSONATE=carol@example.com\n");
+
+    expect(impersonationEnvironment({ dev: true, root })).toEqual({
+      POC_IMPERSONATE: "carol@example.com",
+    });
+  });
+
+  it("prefers the environment over .env", () => {
+    vi.stubEnv("POC_IMPERSONATE", "bob@example.com");
+    const root = projectWithDotEnv("POC_IMPERSONATE=carol@example.com\n");
+
+    expect(impersonationEnvironment({ dev: true, root })).toEqual({
+      POC_IMPERSONATE: "bob@example.com",
+    });
+  });
+
+  it("gives nothing in dev when neither sets it", () => {
+    vi.stubEnv("POC_IMPERSONATE", undefined);
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "poc-infra-"));
+
+    expect(impersonationEnvironment({ dev: true, root })).toEqual({});
+  });
+});
+
+// The SSM parameters the platform publishes and each External App reads
+// (ADR 0025), and the Contract floor and levels (ADR 0024). Part of the
+// Shell–App contract: renaming one goes by expand and contract.
+describe("platformParameters", () => {
+  it("names the platform's values under /poc/<stage>/platform", () => {
+    expect(platformParameters("alice")).toEqual({
+      Auth0: {
+        domain: "/poc/alice/platform/auth0/domain",
+        shellClientId: "/poc/alice/platform/auth0/shell-client-id",
+      },
+      SignOutRecord: { name: "/poc/alice/platform/sign-out-record/name" },
+      ImpersonationRecord: {
+        name: "/poc/alice/platform/impersonation-record/name",
+      },
+      ImpersonationLookup: {
+        domain: "/poc/alice/platform/impersonation-lookup/domain",
+        clientId: "/poc/alice/platform/impersonation-lookup/client-id",
+        clientSecret: "/poc/alice/platform/impersonation-lookup/client-secret",
+      },
+      contract: "/poc/alice/platform/contract",
+    });
+  });
+});
+
+describe("platformParameterPath", () => {
+  it("is where the platform publishes on a stage", () => {
+    expect(platformParameterPath("alice")).toBe("/poc/alice/platform");
+  });
+});
+
+// What the platform's deploy writes, from its shared links' properties.
+describe("platformParameterValues", () => {
+  it("pairs each link property with its parameter, the client secret a SecureString", () => {
+    expect(
+      platformParameterValues("alice", {
+        Auth0: { domain: "auth.example.com", shellClientId: "shell-client" },
+        SignOutRecord: { name: "sign-out-table" },
+        ImpersonationRecord: { name: "impersonation-table" },
+        ImpersonationLookup: {
+          domain: "tenant.auth0.com",
+          clientId: "lookup-client",
+          clientSecret: "lookup-secret",
+        },
+      }),
+    ).toEqual([
+      {
+        id: "Auth0Domain",
+        name: "/poc/alice/platform/auth0/domain",
+        type: "String",
+        value: "auth.example.com",
+      },
+      {
+        id: "Auth0ShellClientId",
+        name: "/poc/alice/platform/auth0/shell-client-id",
+        type: "String",
+        value: "shell-client",
+      },
+      {
+        id: "SignOutRecordName",
+        name: "/poc/alice/platform/sign-out-record/name",
+        type: "String",
+        value: "sign-out-table",
+      },
+      {
+        id: "ImpersonationRecordName",
+        name: "/poc/alice/platform/impersonation-record/name",
+        type: "String",
+        value: "impersonation-table",
+      },
+      {
+        id: "ImpersonationLookupDomain",
+        name: "/poc/alice/platform/impersonation-lookup/domain",
+        type: "String",
+        value: "tenant.auth0.com",
+      },
+      {
+        id: "ImpersonationLookupClientId",
+        name: "/poc/alice/platform/impersonation-lookup/client-id",
+        type: "String",
+        value: "lookup-client",
+      },
+      {
+        id: "ImpersonationLookupClientSecret",
+        name: "/poc/alice/platform/impersonation-lookup/client-secret",
+        type: "SecureString",
+        value: "lookup-secret",
+      },
+    ]);
+  });
+
+  it("skips the links a stage lacks", () => {
+    expect(
+      platformParameterValues("qa", {
+        Auth0: { domain: "auth.example.com", shellClientId: "shell-client" },
+        SignOutRecord: { name: "sign-out-table" },
+      }).map(({ id }) => id),
+    ).toEqual(["Auth0Domain", "Auth0ShellClientId", "SignOutRecordName"]);
+  });
+
+  it("fails when a link lacks a property", () => {
+    expect(() =>
+      platformParameterValues("qa", {
+        Auth0: { domain: "auth.example.com" },
+        SignOutRecord: { name: "sign-out-table" },
+      }),
+    ).toThrow("the `Auth0` link has no `shellClientId` to publish");
+  });
+});
+
+describe("appContractParameter", () => {
+  it("names an External App's Contract level under /poc/<stage>/apps/<slug>", () => {
+    expect(appContractParameter("qa", "holidays")).toBe(
+      "/poc/qa/apps/holidays/contract",
+    );
+  });
+});
+
+// What the platform's deploy reads back from under `/poc/<stage>/apps`.
+describe("publishedContractLevels", () => {
+  it("reads each External App's level by its slug", () => {
+    expect(
+      publishedContractLevels("alice", [
+        { name: "/poc/alice/apps/holidays/contract", value: "2" },
+        { name: "/poc/alice/apps/rota/contract", value: "1" },
+      ]),
+    ).toEqual({ holidays: 2, rota: 1 });
+  });
+
+  it("ignores other parameters", () => {
+    expect(
+      publishedContractLevels("alice", [
+        { name: "/poc/alice/apps/holidays/contract", value: "2" },
+        { name: "/poc/alice/apps/holidays/other", value: "9" },
+        { name: "/poc/bob/apps/rota/contract", value: "1" },
+      ]),
+    ).toEqual({ holidays: 2 });
+  });
+});
+
+// The platform's deploy refuses to raise the floor past an External App's
+// published level on its stage (ADR 0024).
+describe("checkContractFloor", () => {
+  it("allows any floor when no External App has published a level", () => {
+    expect(() =>
+      checkContractFloor({ floor: 5, current: 1, levels: {} }),
+    ).not.toThrow();
+  });
+
+  it("allows a floor at or below every published level", () => {
+    expect(() =>
+      checkContractFloor({
+        floor: 2,
+        current: 1,
+        levels: { holidays: 2, rota: 3 },
+      }),
+    ).not.toThrow();
+  });
+
+  it("refuses a floor above any published level, naming the External App", () => {
+    const raise = () =>
+      checkContractFloor({
+        floor: 3,
+        current: 2,
+        levels: { holidays: 2, rota: 3 },
+      });
+
+    expect(raise).toThrow(
+      "can't raise the Contract floor to 3: holidays is at 2. Re-vendor and deploy it first",
+    );
+  });
+
+  it("allows keeping the current floor", () => {
+    expect(() =>
+      checkContractFloor({ floor: 2, current: 2, levels: { holidays: 1 } }),
+    ).not.toThrow();
+  });
+});
+
+// An External App's deploy (ADR 0024): its vendored Contract level against
+// the platform's Contract floor.
+describe("checkContract", () => {
+  it("passes a level equal to the floor", () => {
+    expect(() => checkContract({ level: 2, floor: 2 })).not.toThrow();
+  });
+
+  it("passes a level above the floor", () => {
+    expect(() => checkContract({ level: 3, floor: 2 })).not.toThrow();
+  });
+
+  it("fails a level below the floor, telling you to re-vendor", () => {
+    expect(() => checkContract({ level: 1, floor: 2 })).toThrow(
+      "the vendored Contract level 1 is below the platform's Contract floor 2: re-vendor `@poc/*`",
+    );
+  });
+});
+
+// What the platform publishes under `/poc/<stage>/platform/…`, as read back
+// by an External App's deploy (ADR 0025).
+function published(stage: string, impersonation: boolean) {
+  const platform = `/poc/${stage}/platform`;
+  return [
+    { name: `${platform}/auth0/domain`, value: "auth.example.com" },
+    { name: `${platform}/auth0/shell-client-id`, value: "shell-client" },
+    { name: `${platform}/sign-out-record/name`, value: "sign-out-table" },
+    { name: `${platform}/contract`, value: "1" },
+    ...(impersonation
+      ? [
+          {
+            name: `${platform}/impersonation-record/name`,
+            value: "impersonation-table",
+          },
+          {
+            name: `${platform}/impersonation-lookup/domain`,
+            value: "tenant.auth0.com",
+          },
+          {
+            name: `${platform}/impersonation-lookup/client-id`,
+            value: "lookup-client",
+          },
+          {
+            name: `${platform}/impersonation-lookup/client-secret`,
+            value: "lookup-secret",
+          },
+        ]
+      : []),
+  ];
+}
+
+describe("platformLinkProperties", () => {
+  it("rebuilds all four links on a personal stage", () => {
+    expect(
+      platformLinkProperties({
+        stage: "johnny",
+        level: 1,
+        parameters: published("johnny", true),
+      }),
+    ).toEqual({
+      Auth0: { domain: "auth.example.com", shellClientId: "shell-client" },
+      SignOutRecord: { name: "sign-out-table" },
+      ImpersonationRecord: { name: "impersonation-table" },
+      ImpersonationLookup: {
+        domain: "tenant.auth0.com",
+        clientId: "lookup-client",
+        clientSecret: "lookup-secret",
+      },
+    });
+  });
+
+  it("rebuilds no Impersonation links on qa", () => {
+    expect(
+      platformLinkProperties({
+        stage: "qa",
+        level: 1,
+        parameters: published("qa", false),
+      }),
+    ).toEqual({
+      Auth0: { domain: "auth.example.com", shellClientId: "shell-client" },
+      SignOutRecord: { name: "sign-out-table" },
+    });
+  });
+
+  it("fails when the platform hasn't run on the stage", () => {
+    expect(() =>
+      platformLinkProperties({ stage: "johnny", level: 1, parameters: [] }),
+    ).toThrow(
+      "no platform stage `johnny`: run the platform's `sst dev` on `johnny` first",
+    );
+  });
+
+  it("fails when a personal stage lacks Impersonation's values", () => {
+    expect(() =>
+      platformLinkProperties({
+        stage: "johnny",
+        level: 1,
+        parameters: published("johnny", false),
+      }),
+    ).toThrow(
+      "no platform stage `johnny`: run the platform's `sst dev` on `johnny` first",
+    );
+  });
+
+  it("fails when the platform hasn't published its Contract floor", () => {
+    expect(() =>
+      platformLinkProperties({
+        stage: "qa",
+        level: 1,
+        parameters: published("qa", false).filter(
+          ({ name }) => name !== "/poc/qa/platform/contract",
+        ),
+      }),
+    ).toThrow(
+      "no platform stage `qa`: run the platform's `sst dev` on `qa` first",
+    );
+  });
+
+  it("fails when the vendored Contract level is below the floor", () => {
+    expect(() =>
+      platformLinkProperties({
+        stage: "qa",
+        level: 0,
+        parameters: published("qa", false),
+      }),
+    ).toThrow("re-vendor `@poc/*`");
+  });
+});
+
+// Only `dynamodb:GetItem` on the records: only the Shell changes them.
+describe("platformLinkGrants", () => {
+  it("grants reads on both records on a personal stage", () => {
+    expect(platformLinkGrants("johnny")).toEqual({
+      Auth0: [],
+      SignOutRecord: ["dynamodb:GetItem"],
+      ImpersonationRecord: ["dynamodb:GetItem"],
+      ImpersonationLookup: [],
+    });
+  });
+
+  it("grants reads on the sign-out record only on qa", () => {
+    expect(platformLinkGrants("qa")).toEqual({
+      Auth0: [],
+      SignOutRecord: ["dynamodb:GetItem"],
+    });
+  });
+});

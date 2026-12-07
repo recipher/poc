@@ -1,0 +1,14 @@
+{
+  // Holidays' SST app, checked apart from the App, as the platform's root
+  // tsconfig.json checks its own: sst.config.ts pulls in SST's platform
+  // source, which isn't written for the App's stricter module options. It
+  // also checks the vendored `platformLinks()`, which uses SST's globals.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "verbatimModuleSyntax": false,
+    "isolatedModules": false,
+    "erasableSyntaxOnly": false
+  },
+  "include": ["sst.config.ts", "sst-env.d.ts", "infra"]
+}

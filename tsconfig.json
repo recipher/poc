@@ -13,7 +13,10 @@
     "sst.config.ts",
     "sst-env.d.ts",
     "infra",
+    // `platformLinks()`, for External Apps' configs: it uses SST's globals.
+    "packages/auth/src/platform-links.ts",
     "vitest.config.ts",
-    "vitest.coverage.ts"
+    "vitest.coverage.ts",
+    "scripts"
   ]
 }

@@ -1,6 +1,7 @@
+import { impersonationEnvironment } from "@poc/auth/infra";
 import { workerSource } from "@poc/events";
 
-import { authLinks, impersonationEnvironment } from "./auth";
+import { authLinks } from "./auth";
 import { bus } from "./bus";
 import {
   declareAppDatabase,
@@ -8,12 +9,12 @@ import {
   declareSubscriber,
   withRdsCertificates,
 } from "./database";
-import { devUrl, domain, packageUrl, shellUrl } from "./domain";
+import { devUrl, domain, hostUrl, shellUrl } from "./domain";
 import { nudgeLinks } from "./realtime";
 import { network } from "./vpc";
 
 const shell = shellUrl();
-const url = packageUrl("account");
+const url = hostUrl("account");
 
 /**
  * Account's database: under `sst dev` only `AccountDatabase`, to the local
@@ -52,7 +53,7 @@ export const account = new sst.aws.React("Account", {
   domain: domain("account"),
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.
-    ...impersonationEnvironment(),
+    ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
     // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's
     // own, for signing in. Unset on deployed stages without a domain, which
     // have neither.

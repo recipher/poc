@@ -12,16 +12,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import AppFrame, { loader, meta } from "./app-frame";
 
-vi.mock("sst", () => ({
-  Resource: {
+const { resource } = vi.hoisted(() => ({
+  resource: {
     Home: { url: "https://poc-home.example" },
     Worker: { url: "https://poc-worker.example" },
     Account: { url: "https://poc-account.example" },
+    Holidays: { url: "https://poc-holidays.example" },
     Access: { url: "https://poc-access.example" },
     Service: { url: "https://poc-service.example" },
     Inbox: { url: "https://poc-inbox.example" },
-  },
+  } as Record<string, { url?: string }>,
 }));
+
+vi.mock("sst", () => ({ Resource: resource }));
 
 /** Auth0's sign-out for the Shell's client, from the Shell's sign-in. */
 const { signOutUrl } = vi.hoisted(() => ({
@@ -67,6 +70,22 @@ describe("app frame loader", () => {
       src: "https://poc-home.example/",
       signOutUrl,
     });
+  });
+
+  it("frames an External App at the URL the platform computes for it", () => {
+    expect(load("/holidays").src).toBe("https://poc-holidays.example/");
+  });
+
+  it("can't show an External App with no URL, on a stage without a domain", () => {
+    const holidays = resource.Holidays;
+    resource.Holidays = {};
+    try {
+      expect(() => load("/holidays")).toThrow(
+        expect.objectContaining({ init: { status: 404 } }),
+      );
+    } finally {
+      resource.Holidays = holidays;
+    }
   });
 
   it("passes the deeper path and query through to the app", () => {

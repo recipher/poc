@@ -1,8 +1,13 @@
 import { type AppSlug, apps } from "@poc/chrome/apps";
 import { Resource } from "sst";
 
-/** Where each app is served: its own domain when deployed, its `poc.localhost` hostname in dev. */
-export function appUrl(slug: AppSlug): string {
+/**
+ * Where each app is served: its own domain when deployed, its `poc.localhost`
+ * hostname in dev. An External App's is computed from the stage's domain
+ * (ADR 0023), so there's none on a deployed stage without one: the Shell
+ * can't show it there (ADR 0003).
+ */
+export function appUrl(slug: AppSlug): string | undefined {
   switch (slug) {
     case "home":
       return Resource.Home.url;
@@ -10,6 +15,8 @@ export function appUrl(slug: AppSlug): string {
       return Resource.Worker.url;
     case "account":
       return Resource.Account.url;
+    case "holidays":
+      return Resource.Holidays.url || undefined;
     case "access":
       return Resource.Access.url;
     case "service":
@@ -19,9 +26,15 @@ export function appUrl(slug: AppSlug): string {
   }
 }
 
-/** Every app's own URL: the origins that may frame the shell, and sign-in's `returnTo`s. */
-export function appUrls(): Record<AppSlug, string> {
+/**
+ * Every app's own URL, leaving out any without one: the origins that may
+ * frame the shell, and sign-in's `returnTo`s.
+ */
+export function appUrls(): Partial<Record<AppSlug, string>> {
   return Object.fromEntries(
-    apps.map((app) => [app.slug, appUrl(app.slug)]),
-  ) as Record<AppSlug, string>;
+    apps.flatMap((app) => {
+      const url = appUrl(app.slug);
+      return url ? [[app.slug, url]] : [];
+    }),
+  );
 }

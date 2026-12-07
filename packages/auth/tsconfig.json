@@ -5,5 +5,7 @@
     // proxy step plugs into, and which reads Vite's `import.meta.env`.
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "vitest.config.ts"]
+  "include": ["src", "vitest.config.ts"],
+  // Uses SST's globals, so the root typecheck covers it, beside sst.config.ts.
+  "exclude": ["src/platform-links.ts"]
 }

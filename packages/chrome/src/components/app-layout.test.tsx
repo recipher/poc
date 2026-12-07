@@ -10,6 +10,7 @@ const routerLinks: AppLinks = {
   home: { to: "/home" },
   worker: { to: "/worker" },
   account: { to: "/account" },
+  holidays: { to: "/holidays" },
   access: { to: "/access" },
   service: { to: "/service" },
   inbox: { to: "/inbox" },
@@ -123,6 +124,7 @@ describe("AppLayout", () => {
       ["Home", "/home"],
       ["Worker", "/worker"],
       ["Account", "/account"],
+      ["Holidays", "/holidays"],
       ["Access", "/access"],
       ["Service", "/service"],
     ]);
@@ -151,7 +153,7 @@ describe("AppLayout", () => {
       within(appsNav())
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Home", "Worker", "Account"]);
+    ).toEqual(["Home", "Worker", "Account", "Holidays"]);
   });
 
   it("keeps an app whose role the User has", () => {
@@ -162,27 +164,39 @@ describe("AppLayout", () => {
     ).toHaveAttribute("href", "/access");
   });
 
-  it("draws a line between Access and the apps above it", () => {
+  it("draws a line between Holidays and the apps above it", () => {
     const { sidebar } = renderLayout();
     if (!sidebar) throw new Error("sidebar not rendered");
 
     const separator = within(mainListOf(sidebar)).getByRole("separator");
-    const access = within(mainListOf(sidebar)).getByRole("link", {
-      name: "Access",
-    });
-    expect(separator.nextElementSibling).toContainElement(access);
+    expect(separator.nextElementSibling).toContainElement(
+      within(mainListOf(sidebar)).getByRole("link", { name: "Holidays" }),
+    );
     expect(separator.previousElementSibling).toContainElement(
       within(mainListOf(sidebar)).getByRole("link", { name: "Account" }),
     );
   });
 
-  it("draws no line when Access is left out", () => {
+  it("lists Access below the line, after Holidays", () => {
+    const { sidebar } = renderLayout({ roles: ["administrator"] });
+    if (!sidebar) throw new Error("sidebar not rendered");
+
+    const separators = within(mainListOf(sidebar)).getAllByRole("separator");
+    expect(separators).toHaveLength(1);
+    expect(
+      separators[0].nextElementSibling?.nextElementSibling,
+    ).toContainElement(
+      within(mainListOf(sidebar)).getByRole("link", { name: "Access" }),
+    );
+  });
+
+  it("still draws the line when Access is left out", () => {
     const { sidebar } = renderLayout({ roles: [] });
     if (!sidebar) throw new Error("sidebar not rendered");
 
     expect(
-      within(mainListOf(sidebar)).queryByRole("separator"),
-    ).not.toBeInTheDocument();
+      within(mainListOf(sidebar)).getByRole("separator"),
+    ).toBeInTheDocument();
   });
 
   it("pins a footer app to the bottom of the sidebar, inside the Apps navigation", () => {

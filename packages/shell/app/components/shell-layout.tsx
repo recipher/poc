@@ -46,15 +46,16 @@ export function ShellLayout({
   impersonation?: ImpersonationState;
   theme?: Theme;
   shellUrl?: string;
-  appUrls?: Record<AppSlug, string>;
+  appUrls?: Partial<Record<AppSlug, string>>;
   notifications?: NotificationsSettings;
   children: React.ReactNode;
 }) {
   const current = findApp(useMatch("/:app/*")?.params.app)?.slug;
+  const currentUrl = current && appUrls?.[current];
   // A Bridged Shell's Bridge is the current App's, at its Own URL.
   const bridge =
-    shellUrl && current && appUrls
-      ? { shellUrl, origin: new URL(appUrls[current]).origin }
+    shellUrl && currentUrl
+      ? { shellUrl, origin: new URL(currentUrl).origin }
       : undefined;
   // The Inbox's own list shows arrivals, so no toast as well.
   const bell = useBell(notifications, {
@@ -71,8 +72,8 @@ export function ShellLayout({
     ]),
   );
   const topWindowUrl: TopWindowUrl | undefined =
-    current && appUrls
-      ? () => ownHref(appUrls[current], current, window.location)
+    current && currentUrl
+      ? () => ownHref(currentUrl, current, window.location)
       : undefined;
 
   return (
