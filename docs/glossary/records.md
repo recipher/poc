@@ -1,0 +1,50 @@
+# Records
+
+The business records the **Apps** keep, **Workers** and **Accounts**, and how their changes are kept and shared between **Apps**.
+
+Uses **App** from [Platform](platform.md), and **User** from [Identity](identity.md).
+
+## Language
+
+**Worker**:
+A person who does the work, kept by the Worker **App**. Each has at most one **Account**.
+_Avoid_: Employee, staff, technician
+
+**Account**:
+A business the **Workers** work for, kept by the Account **App**. Not a **User**'s sign-in.
+_Avoid_: Customer, client, tenant
+
+**Owner**:
+The **User** a **Worker** or **Account** belongs to, known by their email. A **Worker**'s Owner is that **Worker** themself. Every **Worker** and **Account** has exactly one Owner, which can be changed but never removed, and a **User** can own many.
+_Avoid_: Contact, assignee, holder
+
+**Author**:
+The **User** recorded as having created or last changed a record, as they were at the time.
+_Avoid_: Owner (the **User** a record belongs to, not who changed it), creator, editor
+
+**System**:
+The **Author** of records that no **User** made.
+
+**Archived**:
+A **Worker** or **Account** taken out of everyday use without being deleted: left out of lists, still found by its address, and able to be restored. Separate from its status.
+_Avoid_: Deleted, removed, inactive
+
+**Change**:
+One write to a **Worker** or **Account** that altered it, as kept by the **App** that owns it: it was added, edited, **Archived** or restored, by an **Author**, at a moment, from what it was before to what it was after. Writes to a **Copy** are not **Changes**.
+_Avoid_: Audit entry, audit log, revision, version, Event
+
+**History**:
+Every **Change** to one **Worker** or **Account**, which can never be altered or removed. A record that existed before **History** was kept starts with a **Change** by **System** that holds its state at that moment.
+_Avoid_: Audit log, audit trail, changelog
+
+**Copy**:
+An **App**'s read-only record of another **App**'s **Worker** or **Account**, holding only what that **App** needs and kept up to date by the owning **App**'s **Events**.
+_Avoid_: Replica, cache, mirror, projection
+
+**Event**:
+What an **App** announces when one of its **Workers** or **Accounts** is added, changed, **Archived** or restored, so that other **Apps** can keep their **Copies** up to date.
+_Avoid_: Message, notification
+
+**Nudge**:
+An **App** telling its open pages that a **Worker** or **Account** they may show has changed, so that they fetch it again. It carries no data. Unlike an **Event**, it goes from an **App** to its own pages, not between **Apps**, and one can be lost.
+_Avoid_: Notification, push, live update, message

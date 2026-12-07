@@ -1,0 +1,50 @@
+# Platform
+
+How the product, made of separately built and deployed web apps, is shown to the user inside a common **Shell**: framing, addresses and navigation between **Apps**.
+
+Uses **User** from [Identity](identity.md).
+
+## Language
+
+**Shell**:
+The frame around every **App**: it owns the navigation and the address the user sees, and shows one **App** at a time inside it.
+_Avoid_: Core, platform, host, container
+
+**App**:
+A separately deployed part of the product (Home, Worker, Account, Access, Service) that the **Shell** shows. The **Shell** is not an **App**.
+_Avoid_: Sub-app, framed app, micro-frontend
+
+**Location**:
+Where the user is inside an **App**: its path, query and fragment. The **App** owns it; the **Shell** only follows it.
+
+**Isolation**:
+An **App** running on its own, without the **Shell**, a **Bridge** or the other **Apps**, so that it can be worked on locally. It shows navigation and a header that look like the **Shell**'s, but only its own entry in the navigation leads anywhere.
+_Avoid_: No-shell mode, standalone
+
+**Isolated App**:
+An **App** running in **Isolation**. Nothing frames it, and it signs its **User** out itself.
+
+**Shell mode**:
+How an **App** runs when it isn't in **Isolation**: shown by the **Shell**, with a **Bridge** on its **Own URL**, and signed out only through the **Shell**. Every deployed **App** runs in **Shell mode**.
+_Avoid_: Framed mode, normal mode
+
+**Shell URL**:
+The address of a **Location** under the **Shell**, such as `/worker/jobs/42`. Equal to the **Own URL**: either one opens the same page.
+
+**Own URL**:
+The address of a **Location** under the **App**'s own domain, such as `/jobs/42` on the Worker's domain. Equal to the **Shell URL**: either one opens the same page.
+_Avoid_: Direct URL, standalone URL
+
+**Bridge**:
+What an **App** shows when its **Own URL** is opened: the **Shell** with that **App** inside it, keeping the **Own URL** in the address bar.
+
+**Bridged Shell**:
+A **Shell** running inside a **Bridge** rather than on its own. Going to an **App** from its navigation leaves the **Bridge** for that **App**'s **Shell URL**.
+
+**Location report**:
+An **App** telling the **Shell** its current **Location** and title, so the **Shell** (and any **Bridge** around it) can show them.
+_Avoid_: Sync, navigation event
+
+**Navigation request**:
+An **App** asking the **Shell** to show a **Location** in another **App**, when the **User** follows a link there.
+_Avoid_: Redirect, navigate event
