@@ -22,7 +22,7 @@ export default $config({
     const { impersonationEnvironment } = await import("@poc/auth/infra");
     const { platformLinks } = await import("@poc/auth/platform-links");
     const { holidaysAuth } = await import("./infra/auth");
-    const { devUrl, hostUrl } = await import("./infra/domain");
+    const { devUrl, domain, hostUrl } = await import("./infra/domain");
 
     const url = hostUrl("holidays");
     const shell = hostUrl("shell");
@@ -34,6 +34,9 @@ export default $config({
 
     const holidays = new sst.aws.React("Holidays", {
       path: ".",
+      // On `qa`, `holidays.poc.qa.testglobal.net`, with its own certificate
+      // and DNS record. Under `sst dev`, none: it runs at its `devUrl`.
+      domain: domain(),
       link: [
         holidaysAuth(url),
         // `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and

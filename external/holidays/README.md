@@ -76,14 +76,35 @@ npm run dev:isolated
 
 It runs Holidays alone, without the Shell and with no platform process running ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)): `sst shell --target Holidays` hands it its links, then `react-router dev` runs with `POC_ISOLATED=1`. It draws the navigation and header itself, and signs itself in and out. It needs `npm run dev` to have deployed the stage once, and it uses the same port, so it can't run alongside `npm run dev`.
 
+## `qa`
+
+On `qa`, Holidays runs at `https://holidays.poc.qa.testglobal.net`, framed by the Shell at `https://platform.poc.qa.testglobal.net/holidays`. Its site declares that hostname on the `qa` zone (`poc.qa.testglobal.net`, in the platform's account), looked up by name as the platform looks it up, with its own certificate and DNS record, which SST creates and removes with Holidays' stage. On `qa` its Auth0 client has no logout URL, since only the Shell signs out there ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)), and has `initiateLoginUri`, which Auth0 accepts only over https. It links no Impersonation records and gets no `POC_IMPERSONATE`: Impersonation is dev-only ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)).
+
+1. **The secrets**: create `poc-holidays-deploy` on the `qa` tenant, with the same scopes as [above](#the-secrets), and set its three secrets for `qa` alone:
+
+   ```sh
+   npx sst secret set Auth0Domain <qa tenant>.auth0.com --stage qa
+   npx sst secret set Auth0ClientId <client id> --stage qa
+   npx sst secret set Auth0ClientSecret <client secret> --stage qa
+   ```
+
+2. **The platform first**: deploy the platform to `qa` (`npm run deploy -- --stage qa` in its checkout), from a commit with Holidays' Admission. That publishes the values Holidays rebuilds its links from, under `/poc/qa/platform/…`, and gives the Shell Holidays' URL, for its navigation and `frame-ancestors`.
+3. **Then Holidays**, from `external/holidays/`:
+
+   ```sh
+   npm run deploy -- --stage qa
+   ```
+
+   Its deploy fails when the platform's `qa` stage hasn't published its values, or when the vendored Contract level is below the platform's `qa` floor. Otherwise it publishes its level at `/poc/qa/apps/holidays/contract`, which the platform's next `qa` deploy checks a raised floor against.
+
 ## How stages fail
 
-Each side removes only its own resources, and both fail closed:
+Each side removes only its own resources, and both fail closed, on a personal stage and on `qa` alike:
 
-- **No platform stage**: until the platform's `sst dev` has run on the stage (or it's deployed), Holidays' `npm run dev` or deploy fails with "no platform stage `<stage>`: run the platform's `sst dev` on `<stage>` first". The same happens once the platform's stage is removed.
+- **No platform stage**: until the platform's `sst dev` has run on the stage (or it's deployed, as on `qa`), Holidays' `npm run dev` or deploy fails with "no platform stage `<stage>`: run the platform's `sst dev` on `<stage>` first". The same happens once the platform's stage is removed. On `qa`, Holidays' site stays deployed until then, but nothing frames it, and its Bridge sends a visitor to a Shell that isn't there.
 - **A stale snapshot**: when the vendored Contract level is below the platform's Contract floor, it fails with "re-vendor `@poc/*`" ([Re-vendoring](#re-vendoring)).
 - **No domain**: Holidays runs only under `sst dev` and on `qa`. A deployed stage without a domain has no URLs, so it fails at once.
-- **Holidays' stage removed**: the Shell shows a frame that doesn't load, and Holidays' published Contract level goes with it.
+- **Holidays' stage removed**: the Shell still lists Holidays and frames its URL, but the frame doesn't load. On `qa`, Holidays' DNS record and certificate go with its stage, so `holidays.poc.qa.testglobal.net` no longer resolves. Holidays' published Contract level goes too, so it no longer holds the platform's floor down.
 
 ## Checks
 
