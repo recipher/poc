@@ -21,7 +21,7 @@ A Next.js App set up as Access is ([ADR 0008](../../docs/adr/0008-access-is-a-ne
 The only thing that makes Notifications ([ADR 0019](../../docs/adr/0019-inbox-makes-notifications-from-events-that-carry-their-before-state.md)): a Lambda on the Bus for Worker's and Account's Events, declared in `infra/inbox.ts` with `declareBusSubscriber("Inbox", …)` only on stages with the `Novu` link. Lambda's 2 retries, then `InboxFailedEvents` (14 days), a 30 s timeout, and reserved concurrency 1, so every stage sharing a Novu environment stays far below its 60 triggers a second.
 
 - **`subscriber/handler.ts`** is the Lambda's handler: `notificationsHandler({ novu: () => Resource.Novu })`, from **`subscriber/notify.ts`**, on `@poc/events`' database-less `eventHandler`.
-- **Who is told** (`subscriber/wording.ts`): the Owner after the write (an Account's `ownerEmail`, a Worker's own `email`), plus the Owner before it when `before` holds a different one, minus whoever's email is the Author's, and nobody when the Author is System (`by.id === "system"`). Emails are keys trimmed and lowercased (ADR 0021), so case never tells or spares anyone. An Owner email changed only in case is an edit, told to the one Owner.
+- **Who is told** (`subscriber/wording.ts`): the Owner after the write (an Account's `ownerEmail`, a Worker's own `email`), plus the Owner before it when `before` holds a different one (or none: an Account left with no Owner tells only its old Owner), minus whoever's email is the Author's, and nobody when the Author is System (`by.id === "system"`). Emails are keys trimmed and lowercased (ADR 0021), so case never tells or spares anyone. An Owner email changed only in case is an edit, told to the one Owner.
 - **What they're told**, in our code, not Novu's: the subject is the record's name after the write, and the body one sentence led by the Author's name (`by.name`):
 
   | Event                | Account                                                                         | Worker                                                              |
@@ -32,6 +32,7 @@ The only thing that makes Notifications ([ADR 0019](../../docs/adr/0019-inbox-ma
   | archived / restored  | Jane Smith archived Acme Ltd.                                                   | Jane Smith archived your Worker record.                             |
   | new Owner            | Jane Smith made you the Owner of Acme Ltd.                                      | (new email) Jane Smith added you as a Worker.                       |
   | old Owner            | Jane Smith made bob@example.com the Owner of Acme Ltd, so you no longer own it. | (old email) Jane Smith moved your Worker record to new@example.com. |
+  | Owner removed        | Jane Smith removed you as the Owner of Acme Ltd.                                | (a Worker always has an email)                                      |
 
   An Owner change wins over the other fields changed. Fields are named by `@poc/events`' `accountFields` and `workerFields`, in form order, up to three, then "and N more" ("Plan, Seats, Country and 2 more"); never values, and never bookkeeping fields. A `changed` Event whose `before` names no labelled field is worded as one without `before`.
 

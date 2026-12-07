@@ -73,6 +73,8 @@ interface About {
     madeOwner: string;
     /** To the old Owner, on an Owner change, naming the new one. */
     noLongerOwner(newOwner: string): string;
+    /** To the old Owner, when the record is left with none. */
+    ownerRemoved?: string;
   };
 }
 
@@ -133,6 +135,7 @@ function account({ detail: { by, account } }: AccountEvent): About {
       madeOwner: `${by.name} made you the Owner of ${name}.`,
       noLongerOwner: (newOwner) =>
         `${by.name} made ${newOwner} the Owner of ${name}, so you no longer own it.`,
+      ownerRemoved: `${by.name} removed you as the Owner of ${name}.`,
     },
   };
 }
@@ -184,6 +187,9 @@ function told(
           { to: moved.to, body: says.madeOwner },
           { to: moved.from, body: says.noLongerOwner(moved.to) },
         ];
+      }
+      if (moved && says.ownerRemoved) {
+        return [{ to: moved.from, body: says.ownerRemoved }];
       }
       return [
         {

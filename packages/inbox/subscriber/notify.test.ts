@@ -304,6 +304,26 @@ describe("InboxSubscriber's wording, for an Account", () => {
     ]);
   });
 
+  it("tells the old Owner when someone else leaves the Account with no Owner, opening its Details", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(
+      accountEvent("changed", {
+        before: { ownerEmail: "Bob@Example.com", seats: 3 },
+        account: { ownerEmail: null },
+      }),
+    );
+
+    expect(told(fake)).toEqual([
+      {
+        to: "bob@example.com",
+        subject: "Acme Ltd",
+        body: "Jane Smith removed you as the Owner of Acme Ltd.",
+        path: accountDetails,
+      },
+    ]);
+  });
+
   it("treats an Owner email changed only in case as an edit, telling the one Owner", async () => {
     const fake = fakeNovu(novu);
 
