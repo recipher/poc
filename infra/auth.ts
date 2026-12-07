@@ -14,6 +14,7 @@ import util from "node:util";
 import { hostname, type Package, packageUrl, qaZone, shellUrl } from "./domain";
 import { auth0IdleTimeoutHours, auth0SessionLifetimeHours } from "./lifetimes";
 import { titleCase } from "./names";
+import { readActions, recordActions, type RecordName } from "./record-actions";
 
 const packages: Package[] = [
   "shell",
@@ -142,19 +143,50 @@ function declare() {
     properties: { domain, shellClientId: clients.shell.client.clientId },
   });
 
-  const signOutRecord = new sst.aws.Dynamo("SignOutRecord", {
-    fields: { sid: "string" },
-    primaryIndex: { hashKey: "sid" },
-    ttl: "expiresAt",
-  });
+  const signOutRecord = recordLinks(
+    "SignOutRecord",
+    new sst.aws.Dynamo("SignOutTable", {
+      fields: { sid: "string" },
+      primaryIndex: { hashKey: "sid" },
+      ttl: "expiresAt",
+    }),
+  );
 
   const accessManagement = declareAccessManagement(tenantDomain, opts);
 
   const impersonation = sharesDevTenant()
     ? declareImpersonation(tenantDomain, opts)
-    : [];
+    : undefined;
 
   return { auth0Link, clients, signOutRecord, accessManagement, impersonation };
+}
+
+/**
+ * A record's links, in place of its table's own, which would grant every
+ * package `dynamodb:*` (#225). `reader`, under the record's name, has the
+ * table's `name` and grants what every package may do; `writer` grants the
+ * rest of what the Shell may do, and has no properties. `recordActions` says
+ * which actions are which. The table is named apart from its record because
+ * SST's linkable names must be unique.
+ */
+function recordLinks(name: RecordName, table: sst.aws.Dynamo) {
+  const grant = (actions: string[]) => [
+    sst.aws.permission({ actions, resources: [table.arn] }),
+  ];
+  const writes = recordActions("shell")[name].filter(
+    (action) => !readActions.includes(action),
+  );
+  return {
+    name,
+    reader: new sst.Linkable(name, {
+      properties: { name: table.name },
+      include: grant(readActions),
+    }),
+    writer: new sst.Linkable(`${name}Writer`, {
+      properties: {},
+      include: grant(writes),
+    }),
+  };
 }
 
 /**
@@ -171,11 +203,14 @@ function declareImpersonation(
   tenantDomain: sst.Secret,
   opts: { provider: auth0.Provider },
 ) {
-  const record = new sst.aws.Dynamo("ImpersonationRecord", {
-    fields: { sid: "string" },
-    primaryIndex: { hashKey: "sid" },
-    ttl: "expiresAt",
-  });
+  const record = recordLinks(
+    "ImpersonationRecord",
+    new sst.aws.Dynamo("ImpersonationTable", {
+      fields: { sid: "string" },
+      primaryIndex: { hashKey: "sid" },
+      ttl: "expiresAt",
+    }),
+  );
 
   const client = new auth0.Client(
     "ImpersonationLookupClient",
@@ -215,7 +250,7 @@ function declareImpersonation(
     },
   });
 
-  return [record, lookup];
+  return { record, lookup };
 }
 
 /**
@@ -389,15 +424,25 @@ const declared = shellUrl() ? declare() : undefined;
  * What a package links for sign-in: `Auth0`, its own `<Package>Auth` and
  * `SignOutRecord`, and Impersonation's `ImpersonationRecord` and
  * `ImpersonationLookup` (ADR 0015), which every package gets but `qa` lacks.
+ * The records grant only what `recordActions` allows: the Shell gets their
+ * writers too, `SignOutRecordWriter` and `ImpersonationRecordWriter`.
  * Nothing on deployed stages without a domain.
  */
 export function authLinks(name: Package) {
   if (!declared) return [];
+  const { signOutRecord, impersonation } = declared;
+  const records = impersonation
+    ? [signOutRecord, impersonation.record]
+    : [signOutRecord];
+  const writes = (record: RecordName) =>
+    recordActions(name)[record].some((action) => !readActions.includes(action));
   return [
     declared.auth0Link,
     declared.clients[name].link,
-    declared.signOutRecord,
-    ...declared.impersonation,
+    ...records.flatMap((record) =>
+      writes(record.name) ? [record.reader, record.writer] : [record.reader],
+    ),
+    ...(impersonation ? [impersonation.lookup] : []),
   ];
 }
 
