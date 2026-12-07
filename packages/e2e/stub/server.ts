@@ -18,6 +18,7 @@ import {
   certificateFile,
   clients,
   isolatedAccessUrl,
+  isolatedInboxUrl,
   isolatedServiceUrl,
   isolatedWorkerUrl,
   keyFile,
@@ -73,6 +74,7 @@ const isolatedUrls: Partial<Record<Package, string>> = {
   worker: isolatedWorkerUrl,
   access: isolatedAccessUrl,
   service: isolatedServiceUrl,
+  inbox: isolatedInboxUrl,
 };
 
 /**

@@ -12,6 +12,7 @@ const routerLinks: AppLinks = {
   account: { to: "/account" },
   access: { to: "/access" },
   service: { to: "/service" },
+  inbox: { to: "/inbox" },
 };
 
 function renderLayout({
@@ -315,6 +316,23 @@ describe("AppLayout", () => {
     expect(within(nav).getByRole("link", { name: "Home" })).toHaveClass(
       "active",
     );
+  });
+
+  it("leaves the Inbox, reached from the header, out of the sidebar", () => {
+    renderLayout({ roles: [] });
+
+    expect(
+      within(appsNav()).queryByRole("link", { name: "Inbox" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("marks nothing in the sidebar as current while the Inbox is", () => {
+    renderLayout({ path: "/inbox", current: "inbox" });
+
+    for (const link of within(appsNav()).getAllByRole("link")) {
+      expect(link).not.toHaveAttribute("aria-current");
+      expect(link).not.toHaveAttribute("data-active", "true");
+    }
   });
 
   it("marks no app as current when none is", () => {

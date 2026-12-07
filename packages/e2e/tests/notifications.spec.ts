@@ -1,10 +1,11 @@
 import { randomBytes } from "node:crypto";
 
-import type { FrameLocator } from "@playwright/test";
+import type { Browser, FrameLocator } from "@playwright/test";
 
-import { urls } from "../playwright.config";
+import { isolatedInboxUrl, urls } from "../playwright.config";
+import type { UserName } from "../stub/config.ts";
 import { e2eNovu } from "../stub/novu.ts";
-import { appIn } from "./frames";
+import { appIn, apps } from "./frames";
 import { expect, signInAtStub, test, user } from "./test";
 
 // Notifications end to end, against the real local Novu's e2e organisation:
@@ -168,5 +169,109 @@ test.describe("the bell", () => {
       "Notifications, 0 unread",
       delivery,
     );
+  });
+});
+
+/**
+ * As `author`, in a context of their own, adds an Account named `name`
+ * owned by `owner`, returning its id.
+ */
+async function addAccountFor(
+  browser: Browser,
+  author: UserName,
+  name: string,
+  owner: string,
+) {
+  const context = await browser.newContext();
+  await signInAtStub(context, author);
+  const page = await context.newPage();
+  const app = appIn(page);
+  await page.goto(`${urls.shell}/account/accounts/new`);
+  await app.getByRole("textbox", { name: "Name" }).fill(name);
+  await app.getByRole("textbox", { name: "Owner email" }).fill(owner);
+  await choose(app, "Plan", "Team");
+  await choose(app, "Status", "Active");
+  await choose(app, "Country", "Portugal");
+  await app.getByLabel("Customer since").fill("2026-01-15");
+  await app.getByRole("spinbutton", { name: "Seats" }).fill("12");
+  await app.getByRole("button", { name: "Save" }).click();
+  await expect(
+    app
+      .getByRole("region", { name: "Selected account" })
+      .getByRole("heading", { name }),
+  ).toBeVisible();
+  const id = new URL(page.url()).pathname.split("/").at(-1)!;
+  await context.close();
+  return id;
+}
+
+test.describe("the Inbox", () => {
+  // Bob, whom only these tests make an Owner, of Accounts (whose Owner email
+  // needn't be unique), so his Notifications are theirs.
+  test.use({ user: "bob" });
+
+  test("lists a Notification, and opens its record from it", async ({
+    page,
+    browser,
+  }) => {
+    const name = unique("Inbox Ltd");
+    const accountId = await addAccountFor(
+      browser,
+      "alice",
+      name,
+      user("bob").email,
+    );
+
+    // From the bell's "View all in Inbox", reloading until Novu has it: the
+    // Inbox doesn't follow arrivals live yet.
+    await page.goto(`${urls.shell}/home`);
+    await page.getByRole("button", { name: /^Notifications, / }).click();
+    await page.getByRole("link", { name: "View all in Inbox" }).click();
+    await expect(page).toHaveURL(`${urls.shell}/inbox`);
+    await expect(page).toHaveTitle("Inbox");
+    const inbox = appIn(page);
+    await expect(inbox.getByRole("heading", { name: "Inbox" })).toBeVisible();
+    for (const link of await apps(page).getByRole("link").all()) {
+      await expect(link).not.toHaveAttribute("aria-current");
+    }
+
+    const row = inbox
+      .getByRole("list", { name: "Notifications" })
+      .getByRole("link", { name: new RegExp(name) });
+    await expect(async () => {
+      await page.reload();
+      await expect(row).toBeVisible({ timeout: 2000 });
+    }).toPass(delivery);
+    await expect(row).toContainText(
+      `Alice Martin added ${name}, and you own it.`,
+    );
+
+    await row.click();
+
+    // It opens the Account's Details in the Shell.
+    await expect(page).toHaveURL(`${urls.shell}/account/accounts/${accountId}`);
+    await expect(
+      appIn(page)
+        .getByRole("region", { name: "Selected account" })
+        .getByRole("heading", { name }),
+    ).toBeVisible();
+  });
+
+  test("works in Isolation against the local Novu, its rows disabled links", async ({
+    page,
+    browser,
+  }) => {
+    const name = unique("Isolated Ltd");
+    await addAccountFor(browser, "alice", name, user("bob").email);
+
+    const row = page
+      .getByRole("list", { name: "Notifications" })
+      .getByRole("link", { name: new RegExp(name) });
+    await expect(async () => {
+      await page.goto(`${isolatedInboxUrl}/`);
+      await expect(row).toBeVisible({ timeout: 2000 });
+    }).toPass(delivery);
+    await expect(row).toHaveAttribute("aria-disabled", "true");
+    await expect(row).not.toHaveAttribute("href");
   });
 });

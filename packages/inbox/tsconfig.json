@@ -2,16 +2,21 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "types": ["node"],
-    // The `novu:*` scripts run this source on Node directly, which needs the
+    "allowJs": true,
+    "incremental": true,
+    "plugins": [{ "name": "next" }],
+    // The `novu:*` scripts run their source on Node directly, which needs the
     // extensions and only erasable syntax.
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true
   },
   "include": [
-    "novu",
-    "subscriber",
-    "testing",
+    "next-env.d.ts",
     "sst-env.d.ts",
-    "vitest.config.ts"
-  ]
+    "**/*.ts",
+    "**/*.tsx",
+    ".next/types/**/*.ts",
+    ".next/dev/types/**/*.ts"
+  ],
+  "exclude": ["node_modules", ".open-next"]
 }

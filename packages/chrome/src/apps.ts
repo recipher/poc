@@ -2,6 +2,7 @@ import {
   Cog6ToothIcon,
   HomeIcon,
   IdentificationIcon,
+  InboxIcon,
   ShieldCheckIcon,
   UsersIcon,
 } from "@heroicons/react/20/solid";
@@ -11,8 +12,10 @@ import {
  * Icons are Heroicons' 20px solid set, drawn for the size the sidebar shows them at.
  * An App with a `role` is only for Users with that Auth0 role (ADR 0004):
  * the others don't see it at all. An App with `placement: "footer"` is pinned
- * to the bottom of the sidebar, apart from the main list. An App that's
- * `separated` has a line between it and the entries above it.
+ * to the bottom of the sidebar, apart from the main list; one with
+ * `placement: "header"` has no sidebar entry at all, being reached from the
+ * header (the Inbox, from the Notification bell). An App that's `separated`
+ * has a line between it and the entries above it.
  */
 export const apps = [
   { slug: "home", label: "Home", icon: HomeIcon },
@@ -32,10 +35,17 @@ export const apps = [
     role: "administrator",
     placement: "footer",
   },
+  { slug: "inbox", label: "Inbox", icon: InboxIcon, placement: "header" },
 ] as const;
 
 export type App = (typeof apps)[number];
 export type AppSlug = App["slug"];
+
+/**
+ * Every App's slug: those the Shell frames, and so those a Navigation
+ * request may name, in the sidebar or not.
+ */
+export const appSlugs: readonly AppSlug[] = apps.map((app) => app.slug);
 
 export function findApp(slug: string | undefined): App | undefined {
   return apps.find((app) => app.slug === slug);

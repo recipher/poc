@@ -24,6 +24,7 @@ const { resource, novu } = vi.hoisted(() => ({
     Account: { url: "https://poc-account.example/" },
     Access: { url: "https://poc-access.example" },
     Service: { url: "https://poc-service.example" },
+    Inbox: { url: "https://poc-inbox.example" },
   } as Record<string, unknown>,
   novu: {
     fake: undefined as
@@ -125,7 +126,9 @@ function renderRoot({
     ] as Parameters<typeof createRoutesStub>[0],
     requestContext(),
   );
-  render(<Stub />, { container: document });
+  render(<Stub initialEntries={[new URL(url).pathname]} />, {
+    container: document,
+  });
 }
 
 // ScrollRestoration scrolls, which jsdom doesn't implement.
@@ -153,7 +156,7 @@ describe("the root middleware", () => {
     )) as Response;
 
     expect(response.headers.get("Content-Security-Policy")).toBe(
-      "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-account.example https://poc-access.example https://poc-service.example",
+      "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-account.example https://poc-access.example https://poc-service.example https://poc-inbox.example",
     );
   });
 });
@@ -250,6 +253,7 @@ describe("the root loader", () => {
       account: "https://poc-account.example/",
       access: "https://poc-access.example",
       service: "https://poc-service.example",
+      inbox: "https://poc-inbox.example",
     });
     expect(load("https://poc.example/worker").appUrls).toBeUndefined();
   });
@@ -261,6 +265,19 @@ describe("the root route", () => {
 
     expect(await screen.findByText("The page")).toBeVisible();
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
+  });
+
+  it("selects nothing in the sidebar while the Inbox is shown", async () => {
+    renderRoot({ url: "https://poc.example/inbox" });
+
+    expect(await screen.findByText("At /inbox")).toBeVisible();
+    const nav = screen.getByRole("navigation", { name: "Apps" });
+    expect(
+      within(nav).queryByRole("link", { name: "Inbox" }),
+    ).not.toBeInTheDocument();
+    for (const link of within(nav).getAllByRole("link")) {
+      expect(link).not.toHaveAttribute("aria-current");
+    }
   });
 
   it("says a missing page couldn't be found", async () => {

@@ -1,4 +1,4 @@
-import { apps } from "@poc/chrome/apps";
+import { appSlugs } from "@poc/chrome/apps";
 import type { FrameOptions } from "@poc/frame/next.server";
 
 import { auth } from "./lib/auth.server";
@@ -13,5 +13,5 @@ export const slug = "access";
 export const frame: FrameOptions = {
   slug,
   signOutUrl: auth.signOutUrl,
-  appSlugs: apps.map((app) => app.slug),
+  appSlugs,
 };
