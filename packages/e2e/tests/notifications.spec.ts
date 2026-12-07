@@ -118,7 +118,9 @@ test.describe("the bell", () => {
     page,
     browser,
   }) => {
-    const name = unique("Ada Bell");
+    // Sorting after the first seeded Worker, so paging.spec's first page
+    // stays the seed's.
+    const name = unique("Bella Bell");
     const bell = page.getByRole("button", { name: /^Notifications, / });
 
     // Alice has the Shell open, with the bell connected and nothing unread.
