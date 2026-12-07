@@ -25,5 +25,5 @@ export const proxy = proxySteps(isolationStep(), auth.step, frameStep(frame));
 export const config = {
   // Not Next's own assets: they're never framed or bridged, as Vite serves
   // the other Apps' before their middleware, and need no sign-in.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg).*)"],
 };

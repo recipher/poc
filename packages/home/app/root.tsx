@@ -68,6 +68,12 @@ export const middleware: Route.MiddlewareFunction[] = [
   frameMiddleware(frame),
 ];
 
+// The SVG follows the colour scheme; browsers without SVG favicons fall back to the ICO.
+export const links: Route.LinksFunction = () => [
+  { rel: "icon", href: "/favicon.ico", sizes: "32x32" },
+  { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+];
+
 export function Layout({ children }: { children: React.ReactNode }) {
   const user = useRouteLoaderData<typeof loader>("root")?.user.name;
   return (
