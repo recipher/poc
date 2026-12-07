@@ -162,8 +162,13 @@ Adding a Worker or an Account, or changing its Owner's email, makes that email a
 
 ## The deploying client's scopes
 
-The deploying client is the machine-to-machine application whose id is the `Auth0ClientId` secret. On each tenant it needs these Management API scopes, on top of what the clients and tenant settings already need:
+The deploying client is the machine-to-machine application whose id is the `Auth0ClientId` secret. On each tenant it needs these Management API scopes:
 
+- `read:clients`, `create:clients`, `update:clients`, `delete:clients`
+- `read:client_keys`, `update:client_keys` (reading each client's secret back, and setting how it authenticates)
+- `read:connections`, `update:connections` (looking `Global` up, and enabling each client on it)
+- `read:tenant_settings`, `update:tenant_settings`
+- `read:custom_domains`, `create:custom_domains`, `update:custom_domains`, `delete:custom_domains` (on `qa`)
 - `read:actions`, `create:actions`, `update:actions`, `delete:actions`
 - `read:triggers`, `update:triggers`
 - `read:roles`, `read:role_members` (looking a role up reads its members too, and fails with 403 without this)
