@@ -14,7 +14,7 @@ import util from "node:util";
 import { hostname, type Package, packageUrl, qaZone, shellUrl } from "./domain";
 import { auth0IdleTimeoutHours, auth0SessionLifetimeHours } from "./lifetimes";
 import { titleCase } from "./names";
-import { readActions, recordActions, type RecordName } from "./record-actions";
+import { readActions, type RecordName, writeActions } from "./record-actions";
 
 const packages: Package[] = [
   "shell",
@@ -143,14 +143,7 @@ function declare() {
     properties: { domain, shellClientId: clients.shell.client.clientId },
   });
 
-  const signOutRecord = recordLinks(
-    "SignOutRecord",
-    new sst.aws.Dynamo("SignOutTable", {
-      fields: { sid: "string" },
-      primaryIndex: { hashKey: "sid" },
-      ttl: "expiresAt",
-    }),
-  );
+  const signOutRecord = recordLinks("SignOutRecord", "SignOutTable");
 
   const accessManagement = declareAccessManagement(tenantDomain, opts);
 
@@ -162,20 +155,23 @@ function declare() {
 }
 
 /**
- * A record's links, in place of its table's own, which would grant every
- * package `dynamodb:*` (#225). `reader`, under the record's name, has the
- * table's `name` and grants what every package may do; `writer` grants the
- * rest of what the Shell may do, and has no properties. `recordActions` says
- * which actions are which. The table is named apart from its record because
- * SST's linkable names must be unique.
+ * A record's table, keyed by `sid` with entries expiring at `expiresAt`, and
+ * its links, in place of the table's own, which would grant every package
+ * `dynamodb:*` (#225). `reader`, under the record's name, has the table's
+ * `name` and grants what every package may do; `writer` grants the rest of
+ * what the Shell may do, and has no properties. `record-actions` says which
+ * actions are which. The table is named apart from its record because SST's
+ * linkable names must be unique.
  */
-function recordLinks(name: RecordName, table: sst.aws.Dynamo) {
+function recordLinks(name: RecordName, tableName: string) {
+  const table = new sst.aws.Dynamo(tableName, {
+    fields: { sid: "string" },
+    primaryIndex: { hashKey: "sid" },
+    ttl: "expiresAt",
+  });
   const grant = (actions: string[]) => [
     sst.aws.permission({ actions, resources: [table.arn] }),
   ];
-  const writes = recordActions("shell")[name].filter(
-    (action) => !readActions.includes(action),
-  );
   return {
     name,
     reader: new sst.Linkable(name, {
@@ -184,7 +180,7 @@ function recordLinks(name: RecordName, table: sst.aws.Dynamo) {
     }),
     writer: new sst.Linkable(`${name}Writer`, {
       properties: {},
-      include: grant(writes),
+      include: grant(writeActions("shell", name)),
     }),
   };
 }
@@ -203,14 +199,7 @@ function declareImpersonation(
   tenantDomain: sst.Secret,
   opts: { provider: auth0.Provider },
 ) {
-  const record = recordLinks(
-    "ImpersonationRecord",
-    new sst.aws.Dynamo("ImpersonationTable", {
-      fields: { sid: "string" },
-      primaryIndex: { hashKey: "sid" },
-      ttl: "expiresAt",
-    }),
-  );
+  const record = recordLinks("ImpersonationRecord", "ImpersonationTable");
 
   const client = new auth0.Client(
     "ImpersonationLookupClient",
@@ -434,13 +423,13 @@ export function authLinks(name: Package) {
   const records = impersonation
     ? [signOutRecord, impersonation.record]
     : [signOutRecord];
-  const writes = (record: RecordName) =>
-    recordActions(name)[record].some((action) => !readActions.includes(action));
   return [
     declared.auth0Link,
     declared.clients[name].link,
     ...records.flatMap((record) =>
-      writes(record.name) ? [record.reader, record.writer] : [record.reader],
+      writeActions(name, record.name).length > 0
+        ? [record.reader, record.writer]
+        : [record.reader],
     ),
     ...(impersonation ? [impersonation.lookup] : []),
   ];
