@@ -4,34 +4,30 @@ How the engineering skills should consume this repo's domain documentation when 
 
 ## Before exploring, read these
 
-- **`GLOSSARY.md`** at the repo root.
+- **`GLOSSARY-MAP.md`** at the repo root, then the context glossaries it points to that touch your topic.
 - **`docs/adr/`**: read ADRs that touch the area you're about to work in.
 
 If any of these files don't exist, **proceed silently**. Don't flag their absence; don't suggest creating them upfront. The `/domain-modeling` skill (reached via `/grill-with-docs` and `/improve-codebase-architecture`) creates them lazily when terms or decisions actually get resolved.
 
 ## File structure
 
-This repo is single-context: one glossary and one set of ADRs cover every package.
+This repo has several contexts, each with its own glossary under `docs/glossary/`, listed in the root `GLOSSARY-MAP.md`. Each term is defined in exactly one context. The ADRs are system-wide, in one `docs/adr/`.
 
 ```
 /
-├── GLOSSARY.md
-├── docs/adr/
-│   ├── 0001-compose-apps-with-cross-origin-iframes.md
-│   ├── 0002-the-app-owns-its-location.md
-│   ├── 0003-framing-is-allow-listed-and-fails-closed.md
-│   ├── 0004-each-package-signs-in-as-its-own-auth0-client.md
-│   ├── 0005-sign-out-is-recorded-server-side-by-sid.md
-│   ├── 0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md
-│   ├── 0007-the-shell-tells-each-app-frame-its-theme.md
-│   ├── 0008-access-is-a-nextjs-app-with-a-server-and-pages-rendered-in-the-browser.md
-│   └── 0009-the-shell-app-contract-has-a-framework-neutral-core.md
+├── GLOSSARY-MAP.md
+├── docs/
+│   ├── glossary/
+│   │   ├── platform.md   ← Shell, Apps, addresses, navigation
+│   │   ├── identity.md   ← Users, Sessions, Administrators, Impersonation
+│   │   └── records.md    ← Workers, Accounts, History, Events, Copies, Nudges
+│   └── adr/              ← every decision, system-wide
 └── packages/
 ```
 
 ## Use the glossary's vocabulary
 
-When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in `GLOSSARY.md`. Don't drift to synonyms the glossary explicitly avoids.
+When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in its context's glossary. Don't drift to synonyms the glossary explicitly avoids.
 
 If the concept you need isn't in the glossary yet, that's a signal: either you're inventing language the project doesn't use (reconsider) or there's a real gap (note it for `/domain-modeling`).
 
