@@ -30,8 +30,10 @@ function live(overrides: Partial<LiveBell> = {}): LiveBell {
     unread: 0,
     connected: true,
     notifications: [],
+    loadedAt: now.getTime(),
     inbox: { href: "/inbox" },
     onOpen: vi.fn(),
+    onClose: vi.fn(),
     onMarkAllRead: vi.fn(),
     onChoose: vi.fn(),
     onViewAll: vi.fn(),
@@ -111,6 +113,30 @@ describe("the sheet", () => {
     ).toBeInTheDocument();
     expect(within(sheet).getByText("2 unread")).toBeInTheDocument();
     expect(bell.onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("says when it closes, so the rows needn't stay live", async () => {
+    const bell = live();
+    const { user } = await openSheet(bell);
+    expect(bell.onClose).not.toHaveBeenCalled();
+
+    await user.keyboard("{Escape}");
+
+    expect(bell.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows each row's time as of when the rows loaded", async () => {
+    const { sheet } = await openSheet(
+      live({
+        notifications: [aNotification()],
+        // Loaded 10 minutes after the Notification (at 11:55).
+        loadedAt: new Date("2026-12-07T12:05:00.000Z").getTime(),
+      }),
+    );
+
+    expect(
+      within(sheet).getByRole("link", { name: /Acme Ltd/ }),
+    ).toHaveTextContent("Account · 10 minutes ago");
   });
 
   it("says you're all caught up with nothing unread, and can't mark all read", async () => {

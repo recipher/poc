@@ -395,6 +395,37 @@ describe("the Notification bell", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps the open sheet live as Notifications arrive and are read elsewhere", async () => {
+    novu.fake = fakeNotifications([
+      aNotification({ id: "n1", body: "Bob Okafor archived Acme Ltd." }),
+    ]);
+    renderRoot();
+    const { sheet } = await openSheet();
+    await within(sheet).findByRole("link", { name: /archived Acme Ltd/ });
+
+    novu.fake.receive(
+      aNotification({
+        id: "n2",
+        body: "Bob Okafor restored Acme Ltd.",
+        createdAt: "2026-12-07T11:00:00.000Z",
+      }),
+    );
+
+    expect(
+      await within(sheet).findByRole("link", { name: /restored Acme Ltd/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(sheet).getByRole("link", { name: /archived Acme Ltd/ }),
+    ).toBeInTheDocument();
+
+    // Read in the Inbox: the sheet follows.
+    await novu.fake.client.markRead(["n1", "n2"]);
+
+    expect(
+      await within(sheet).findByText("You're all caught up"),
+    ).toBeVisible();
+  });
+
   it("leaves out Notifications that are done, and doesn't count them", async () => {
     novu.fake = fakeNotifications([
       aNotification({ id: "n1", body: "Bob Okafor archived Acme Ltd." }),

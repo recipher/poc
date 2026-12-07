@@ -20,7 +20,14 @@ import {
   useUnreadCount,
 } from "@poc/notifications";
 import { toastNotice } from "@poc/ui/components/sonner";
-import { createElement, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { type NavigateFunction, useNavigate } from "react-router";
 
 import { NotificationToast } from "../components/notification-toast";
@@ -38,7 +45,7 @@ export interface Bridge {
 /**
  * The header's live bell for the User whose Notifications `settings` open,
  * or none (an inert bell) without settings. The badge stays live; the sheet
- * loads the latest each time it opens.
+ * loads the latest each time it opens, and keeps them live while it's open.
  *
  * Choosing a row marks it read without waiting and goes to its record's
  * Shell URL as a sidebar click does: in place or, given a `bridge` (in a
@@ -73,8 +80,43 @@ export function useBell(
   const [latest, setLatest] = useState<{
     client: NotificationsClient;
     rows: Row[];
+    loadedAt: number;
   }>();
+  const [sheetOpen, setSheetOpen] = useState(false);
   const loads = useRef(0);
+
+  // Loads the latest for the sheet: afresh (showing them loading) as it
+  // opens, or over those showing as they change while it's open.
+  const load = useCallback(
+    (afresh: boolean) => {
+      if (!client) return;
+      const load = ++loads.current;
+      if (afresh) setLatest(undefined);
+      client.latest().then(
+        (notifications) => {
+          if (load === loads.current) {
+            setLatest({
+              client,
+              rows: notifications.map((notification) =>
+                toRow(notification, way),
+              ),
+              loadedAt: Date.now(),
+            });
+          }
+        },
+        // Left as it was: the next change or opening tries again.
+        () => {},
+      );
+    },
+    [client, way],
+  );
+
+  // While the sheet's open, any change to the count (an arrival, or a read
+  // anywhere) reloads it, so it stays live as the badge does.
+  useEffect(() => {
+    if (!client || !sheetOpen) return;
+    return client.onUnreadCount(() => load(false));
+  }, [client, sheetOpen, load]);
 
   useEffect(() => {
     if (!client || !toasts) return;
@@ -92,32 +134,27 @@ export function useBell(
 
   if (!client) return undefined;
 
-  const load = () => {
-    const load = ++loads.current;
-    setLatest(undefined);
-    client.latest().then(
-      (notifications) => {
-        if (load === loads.current) {
-          setLatest({
-            client,
-            rows: notifications.map((notification) => toRow(notification, way)),
-          });
-        }
-      },
-      // Left loading: the next opening tries again.
-      () => {},
-    );
-  };
-  const rows = latest?.client === client ? latest.rows : undefined;
+  const current = latest?.client === client ? latest : undefined;
+  const rows = current?.rows;
 
   return {
     unread,
     connected,
     notifications: rows?.map(({ notification }) => notification),
+    loadedAt: current?.loadedAt ?? 0,
     inbox: way.link(inbox),
-    onOpen: load,
+    onOpen() {
+      setSheetOpen(true);
+      load(true);
+    },
+    onClose() {
+      setSheetOpen(false);
+    },
     onMarkAllRead() {
-      client.markAllRead().then(load, () => {});
+      client.markAllRead().then(
+        () => load(false),
+        () => {},
+      );
     },
     onChoose(notification, event) {
       const row = rows?.find((row) => row.notification.id === notification.id);

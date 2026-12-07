@@ -45,8 +45,10 @@ export type BellNotification = {
 
 /**
  * A bell with Notifications behind it. `notifications` are the latest that
- * aren't done, newest first, or `undefined` while they load; `onOpen` asks
- * for them, each time the sheet opens. `onChoose` and `onViewAll` hear every
+ * aren't done, newest first, or `undefined` while they load; `loadedAt` is
+ * when they loaded (ms since the epoch), and their times show as of then.
+ * `onOpen` asks for them each time the sheet opens, and `onClose` says it
+ * has closed, so they needn't be kept live. `onChoose` and `onViewAll` hear every
  * click that opens a row or the Inbox: on a plain click (left button, no
  * modifier keys) the sheet closes, and the handler may `preventDefault` to
  * navigate itself.
@@ -55,8 +57,10 @@ export type LiveBell = {
   unread: number;
   connected: boolean;
   notifications: readonly BellNotification[] | undefined;
+  loadedAt: number;
   inbox: BellLink;
   onOpen(): void;
+  onClose(): void;
   onMarkAllRead(): void;
   onChoose(
     notification: BellNotification,
@@ -73,8 +77,6 @@ export type LiveBell = {
  */
 export function NotificationBell({ bell }: { bell?: LiveBell }) {
   const [open, setOpen] = useState(false);
-  // When it last opened: the rows' times are as of then.
-  const [openedAt, setOpenedAt] = useState(0);
 
   if (!bell) {
     return (
@@ -89,17 +91,14 @@ export function NotificationBell({ bell }: { bell?: LiveBell }) {
     );
   }
 
-  const { unread, connected, onOpen } = bell;
+  const { unread, connected, onOpen, onClose } = bell;
+  const openSheet = (next: boolean) => {
+    setOpen(next);
+    if (next) onOpen();
+    else onClose();
+  };
   return (
-    <Sheet
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) return;
-        setOpenedAt(Date.now());
-        onOpen();
-      }}
-    >
+    <Sheet open={open} onOpenChange={openSheet}>
       <SheetTrigger asChild>
         <Button
           variant="ghost"
@@ -120,23 +119,22 @@ export function NotificationBell({ bell }: { bell?: LiveBell }) {
         </Button>
       </SheetTrigger>
       <SheetContent side="right" className="flex w-96 flex-col max-sm:w-full">
-        <BellSheet bell={bell} now={openedAt} close={() => setOpen(false)} />
+        <BellSheet bell={bell} close={() => openSheet(false)} />
       </SheetContent>
     </Sheet>
   );
 }
 
-function BellSheet({
-  bell,
-  now,
-  close,
-}: {
-  bell: LiveBell;
-  now: number;
-  close: () => void;
-}) {
-  const { unread, notifications, inbox, onMarkAllRead, onChoose, onViewAll } =
-    bell;
+function BellSheet({ bell, close }: { bell: LiveBell; close: () => void }) {
+  const {
+    unread,
+    notifications,
+    loadedAt: now,
+    inbox,
+    onMarkAllRead,
+    onChoose,
+    onViewAll,
+  } = bell;
   const shown = notifications?.slice(0, sheetLimit);
   const newOnes = shown?.filter(({ read }) => !read) ?? [];
   const earlier = shown?.filter(({ read }) => read) ?? [];
