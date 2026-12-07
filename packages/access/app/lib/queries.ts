@@ -2,6 +2,7 @@ import { toastError, toastSuccess } from "@poc/ui/components/sonner";
 import {
   type QueryClient,
   useMutation,
+  useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 
@@ -68,6 +69,31 @@ export function listedUser(queryClient: QueryClient, id: string) {
     if (user) return user;
   }
   return undefined;
+}
+
+/**
+ * One User, by id, starting from what the list already has while it fetches
+ * them afresh: what their page's layout shows.
+ */
+export function useUser(id: string) {
+  return useQuery(useUserOptions(id));
+}
+
+/**
+ * The User their page's layout fetched, for the tab inside it, which it
+ * shows only once it has them. The tab doesn't fetch them again on
+ * mounting, so they're fetched once a visit, not once by each.
+ */
+export function useShownUser(id: string) {
+  return useQuery({ ...useUserOptions(id), refetchOnMount: false });
+}
+
+function useUserOptions(id: string) {
+  const queryClient = useQueryClient();
+  return {
+    ...userQuery(id),
+    placeholderData: () => listedUser(queryClient, id),
+  };
 }
 
 /**
