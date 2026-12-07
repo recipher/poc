@@ -42,7 +42,8 @@ export interface ReseedOptions<Row extends { id: string }> {
  * changes only when one of its seeded fields differs from the seed or it's
  * Archived: it's put back to the seed, un-Archived, its `version` bumped,
  * `updated_*` set to now and System, `created_*` restored, and an Event added
- * to the outbox, `restored` if it was only un-Archived, `changed` otherwise.
+ * to the outbox, `restored` if it was only un-Archived, `changed` otherwise,
+ * carrying the `before` of the Change it records.
  * Any other row is left exactly as it is, so `version` never goes down.
  *
  * Each write also adds its Change by System to the owner's History
@@ -120,7 +121,7 @@ export async function reseed<Row extends { id: string }>(
       .returningAll()
       .executeTakeFirstOrThrow();
 
-    await addChange(trx, {
+    const before = await addChange(trx, {
       record: key,
       kind: fieldsDiffer ? "edited" : "restored",
       by: SYSTEM,
@@ -134,6 +135,7 @@ export async function reseed<Row extends { id: string }>(
         id: newId(),
         by: SYSTEM,
         [key]: record(written),
+        ...(before && { before }),
       },
     } as Event);
   }

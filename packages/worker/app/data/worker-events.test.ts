@@ -41,8 +41,11 @@ const byName = (name: string) => {
   return { id, input };
 };
 
-/** An Event's detail, as the User's write announced it. */
-const announced = (worker: object) => ({
+/**
+ * An Event's detail, as the User's write announced it, with the changed
+ * fields' `before`, if any.
+ */
+const announced = (worker: object, before?: object) => ({
   id: expect.stringMatching(/^[0-9A-Z]{26}$/),
   by: alice,
   worker: {
@@ -50,6 +53,7 @@ const announced = (worker: object) => ({
     updatedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
     updatedBy: alice,
   },
+  ...(before && { before }),
 });
 
 afterEach(() => {
@@ -70,12 +74,13 @@ describe("Worker's writes announce Events", () => {
         detail: announced({ id, ...mia, archived: false, version: 1 }),
       },
     ]);
+    expect(publisher.published[0]!.detail).not.toHaveProperty("before");
     expect(await outbox()).toEqual([]);
   });
 
-  it("announces an edit, with the whole Worker and its next version", async () => {
+  it("announces an edit, with the whole Worker, its next version and what the changed fields were", async () => {
     const { data, publisher } = writer();
-    const { id } = byName("Sanne Visser");
+    const { id, input: was } = byName("Sanne Visser");
     const input = { ...mia, email: "sanne.novak@example.com", accountId: null };
 
     await data.editWorker(id, input);
@@ -84,13 +89,26 @@ describe("Worker's writes announce Events", () => {
       {
         source: "poc.worker",
         detailType: "Worker changed",
-        detail: announced({ id, ...input, archived: false, version: 2 }),
+        detail: announced(
+          { id, ...input, archived: false, version: 2 },
+          {
+            name: "Sanne Visser",
+            role: "Site supervisor",
+            location: "Utrecht",
+            country: "NL",
+            email: "sannevisser@recipher.co.uk",
+            startDate: "2021-03-15",
+            accountId: was.accountId,
+          },
+        ),
       },
     ]);
+    const { changes } = await data.listChanges(id);
+    expect(publisher.published[0]!.detail.before).toEqual(changes[0]!.before);
     expect(await outbox()).toEqual([]);
   });
 
-  it("announces Archiving, then restoring, each with the next version", async () => {
+  it("announces Archiving, then restoring, each with the next version and what it was", async () => {
     const { data, publisher } = writer();
     const { id, input } = byName("Luka Kovačević");
 
@@ -101,12 +119,18 @@ describe("Worker's writes announce Events", () => {
       {
         source: "poc.worker",
         detailType: "Worker archived",
-        detail: announced({ id, ...input, archived: true, version: 2 }),
+        detail: announced(
+          { id, ...input, archived: true, version: 2 },
+          { archived: false },
+        ),
       },
       {
         source: "poc.worker",
         detailType: "Worker restored",
-        detail: announced({ id, ...input, archived: false, version: 3 }),
+        detail: announced(
+          { id, ...input, archived: false, version: 3 },
+          { archived: true },
+        ),
       },
     ]);
     expect(await outbox()).toEqual([]);

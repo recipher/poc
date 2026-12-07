@@ -16,12 +16,12 @@ import {
   type WorkerRecord,
 } from "@poc/events";
 import {
-  addChange,
   readHistory,
   writeAndAnnounce,
   type Announced,
   type ChangeKind,
   type ChangesPage,
+  type NewChange,
   type Publisher,
 } from "@poc/events/server";
 import {
@@ -184,8 +184,9 @@ type WrittenWorker = Pick<Selectable<Workers>, (typeof writtenColumns)[number]>;
  * Worker's data, read and written as `user`. Keeps only the User's id,
  * name and email, never their roles, for when writes record who made them.
  *
- * A write that changes something bumps the Worker's `version` and adds its
- * Event to the outbox in its own transaction, then, once that commits,
+ * A write that changes something bumps the Worker's `version`, and adds its
+ * Change to the History and its Event, carrying the Change's `before`, to
+ * the outbox in its own transaction, then, once that commits,
  * drains the outbox to `publisher` (`writeAndAnnounce`). A failed or slow
  * drain is logged and leaves the Event for the sweep: the write still
  * succeeds.
@@ -217,23 +218,21 @@ export function createWorkerData(
   });
 
   /**
-   * Adds the Change of `kind` to `worker`'s History, by the User, in the
-   * write's transaction `trx`: `before` is the Worker as it was, `null` for
-   * one just added.
+   * The Change of `kind` to `worker`, by the User, for `writeAndAnnounce` to
+   * add to its History: `before` is the Worker as it was, `null` for one
+   * just added.
    */
-  const recordChange = (
-    trx: Transaction<DB>,
+  const changeOf = (
     kind: ChangeKind,
     before: Worker | null,
     worker: WrittenWorker,
-  ) =>
-    addChange(trx, {
-      record: "worker",
-      kind,
-      by: author,
-      before,
-      after: worker,
-    });
+  ): NewChange => ({
+    record: "worker",
+    kind,
+    by: author,
+    before,
+    after: worker,
+  });
 
   /** Runs `write` in one transaction, announcing what it changed. */
   const announcing = <R>(
@@ -312,10 +311,10 @@ export function createWorkerData(
               })
               .returning(writtenColumns)
               .executeTakeFirstOrThrow();
-            await recordChange(trx, "added", null, worker);
             return {
               result: { ok: true, value: toWorker(worker) },
               announce: announcement("added", worker),
+              change: changeOf("added", null, worker),
             };
           },
         ),
@@ -355,10 +354,10 @@ export function createWorkerData(
               .where("id", "=", id)
               .returning(writtenColumns)
               .executeTakeFirstOrThrow();
-            await recordChange(trx, "edited", current, worker);
             return {
               result: { ok: true, value: toWorker(worker) },
               announce: announcement("changed", worker),
+              change: changeOf("edited", current, worker),
             };
           },
         ),
@@ -430,10 +429,10 @@ export function createWorkerData(
           .returning(writtenColumns)
           .executeTakeFirstOrThrow();
         const kind = archived ? "archived" : "restored";
-        await recordChange(trx, kind, current, worker);
         return {
           result: { ok: true, value: toWorker(worker) },
           announce: announcement(kind, worker),
+          change: changeOf(kind, current, worker),
         };
       },
     );

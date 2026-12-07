@@ -259,6 +259,7 @@ describe("Worker's seed", () => {
             updatedAt: reseeded.updatedAt.toISOString(),
             updatedBy: SYSTEM,
           },
+          before: { name: "Sanne Smith", accountId: null },
         },
       },
     ]);
@@ -310,6 +311,7 @@ describe("Worker's seed", () => {
         detail: expect.objectContaining({
           by: SYSTEM,
           worker: expect.objectContaining({ archived: false, version: 3 }),
+          before: { archived: true },
         }),
       }),
     ]);
