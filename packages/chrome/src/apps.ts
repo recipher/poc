@@ -1,10 +1,10 @@
 import {
+  CalendarIcon,
   Cog6ToothIcon,
   HomeIcon,
   IdentificationIcon,
   InboxIcon,
   ShieldCheckIcon,
-  SunIcon,
   UsersIcon,
 } from "@heroicons/react/20/solid";
 
@@ -30,13 +30,17 @@ export const apps = [
     icon: IdentificationIcon,
     notifies: true,
   },
-  { slug: "holidays", label: "Holidays", icon: SunIcon },
+  {
+    slug: "holidays",
+    label: "Holidays",
+    icon: CalendarIcon,
+    separated: true,
+  },
   {
     slug: "access",
     label: "Access",
     icon: ShieldCheckIcon,
     role: "administrator",
-    separated: true,
   },
   {
     slug: "service",
