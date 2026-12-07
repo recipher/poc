@@ -13,7 +13,7 @@ A plain click (the left button, no modifier keys, not already handled) while fra
 - **No Shell.** In **Isolation** an App has no Shell origin, so the link renders as `<a role="link" aria-disabled="true">` without `href`, as the sidebar's links do ([0006](./0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)).
 - **No permission check.** A link to an App the User can't see lands on the Shell's not-found page, as typing its Shell URL would.
 
-`ShellLink({ app, to, children, className })` in `@poc/frame/react-router` does all this. Its framework-neutral part sits under `core/` ([0009](./0009-the-shell-app-contract-has-a-framework-neutral-core.md)). There's no Next adapter yet.
+`ShellLink({ app, to, children, className, onOpen })` in `@poc/frame/react-router` does all this, and so does `@poc/frame/next`'s, which takes the Shell origin as a `shellOrigin` prop as that adapter's hooks do. Its framework-neutral part sits under `core/` ([0009](./0009-the-shell-app-contract-has-a-framework-neutral-core.md)). `onOpen` runs on every click that opens the link, such as the Inbox marking a Notification read: a plain click sends the Navigation request once it settles, or after a second at most; any other click doesn't wait.
 
 ## Considered Options
 

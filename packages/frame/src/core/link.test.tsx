@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useShellReport } from "./app";
@@ -8,11 +14,18 @@ const shell = "https://shell.example";
 const home = { pathname: "/", search: "", hash: "" };
 
 /** An App's root: it reports to the Shell, and links to another App. */
-function Root({ origin }: { origin: string | undefined }) {
+function Root({
+  origin,
+  onOpen,
+}: {
+  origin: string | undefined;
+  onOpen?: () => unknown;
+}) {
   useShellReport(origin, home);
   return (
     <ShellLink
       shellOrigin={origin}
+      onOpen={onOpen}
       app="account"
       to="/accounts/7?tab=notes#top"
       className="card"
@@ -48,9 +61,9 @@ function askFrom(source: Window, flags: { navigate?: true } = {}) {
 }
 
 /** Renders the root framed by a Shell that hasn't yet flagged support. */
-function renderFramed() {
+function renderFramed(onOpen?: () => unknown) {
   const parent = framed();
-  render(<Root origin={shell} />);
+  render(<Root origin={shell} onOpen={onOpen} />);
   // Forgets any earlier test's flag, as a Shell from before the flag would.
   askFrom(parent);
   parent.postMessage.mockClear();
@@ -185,5 +198,110 @@ describe("ShellLink", () => {
     expect(link()).toHaveAttribute("aria-disabled", "true");
     expect(link()).toHaveTextContent("Open accounts");
     expect(link()).toHaveClass("card");
+  });
+
+  describe("with something to do first", () => {
+    it("does it on a plain click, and sends the Navigation request once it's done", async () => {
+      let done!: () => void;
+      const onOpen = vi.fn(
+        () => new Promise<void>((resolve) => (done = resolve)),
+      );
+      const parent = renderFramed(onOpen);
+      askFrom(parent, { navigate: true });
+      parent.postMessage.mockClear();
+      fireEvent.click(link());
+
+      expect(followed).toEqual([false]);
+      expect(onOpen).toHaveBeenCalledOnce();
+      expect(parent.postMessage).not.toHaveBeenCalled();
+
+      await act(async () => done());
+
+      expect(parent.postMessage).toHaveBeenCalledWith(navigationRequest, shell);
+    });
+
+    it("sends the Navigation request after a second if it hasn't finished", async () => {
+      vi.useFakeTimers();
+      try {
+        const parent = renderFramed(() => new Promise(() => {}));
+        askFrom(parent, { navigate: true });
+        parent.postMessage.mockClear();
+        fireEvent.click(link());
+
+        await act(() => vi.advanceTimersByTimeAsync(999));
+        expect(parent.postMessage).not.toHaveBeenCalled();
+
+        await act(() => vi.advanceTimersByTimeAsync(1));
+        expect(parent.postMessage).toHaveBeenCalledWith(
+          navigationRequest,
+          shell,
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("sends the Navigation request even if it fails", async () => {
+      const parent = renderFramed(() => Promise.reject(new Error("offline")));
+      askFrom(parent, { navigate: true });
+      parent.postMessage.mockClear();
+      fireEvent.click(link());
+
+      await waitFor(() =>
+        expect(parent.postMessage).toHaveBeenCalledWith(
+          navigationRequest,
+          shell,
+        ),
+      );
+    });
+
+    it("does it on a modified click too, and follows the href without waiting", () => {
+      const onOpen = vi.fn(() => new Promise(() => {}));
+      const parent = renderFramed(onOpen);
+      askFrom(parent, { navigate: true });
+      parent.postMessage.mockClear();
+      fireEvent.click(link(), { metaKey: true });
+
+      expect(onOpen).toHaveBeenCalledOnce();
+      expect(followed).toEqual([true]);
+      expect(parent.postMessage).not.toHaveBeenCalled();
+    });
+
+    it("does it on a plain click that follows the href, before the Shell flags support", () => {
+      const onOpen = vi.fn();
+      renderFramed(onOpen);
+      fireEvent.click(link());
+
+      expect(onOpen).toHaveBeenCalledOnce();
+      expect(followed).toEqual([true]);
+    });
+
+    it("does it on a middle click, which opens a new tab", () => {
+      const onOpen = vi.fn();
+      renderFramed(onOpen);
+      fireEvent(
+        link(),
+        new MouseEvent("auxclick", { bubbles: true, button: 1 }),
+      );
+
+      expect(onOpen).toHaveBeenCalledOnce();
+    });
+
+    it("leaves it undone on a click something else has already handled", () => {
+      const onOpen = vi.fn();
+      renderFramed(onOpen);
+      link().addEventListener("click", (event) => event.preventDefault());
+      fireEvent.click(link());
+
+      expect(onOpen).not.toHaveBeenCalled();
+    });
+
+    it("can't be done on a disabled link", () => {
+      const onOpen = vi.fn();
+      render(<Root origin={undefined} onOpen={onOpen} />);
+      fireEvent.click(link());
+
+      expect(onOpen).not.toHaveBeenCalled();
+    });
   });
 });
