@@ -131,6 +131,10 @@ When a Worker or Account changes, each App sends its open pages a Nudge, and a p
 - **Every source file counts**, tested or not: each package's `vitest.config.ts` passes its source globs to `coverage()` in the root's `vitest.coverage.ts`, which holds the settings they share. Generated output and test scaffolding are left out.
 - The e2e suite isn't covered.
 
+## `qa`'s tenant is its own
+
+`qa` signs in with an Auth0 tenant no one else deploys to, and keeps it that way. Its deploy owns tenant-wide settings (the session lifetimes, the post-login Action on the `post-login` trigger) and the tenant's custom domain, `auth.poc.qa.testglobal.net` ([ADR 0004](adr/0004-each-package-signs-in-as-its-own-auth0-client.md)). On a tenant shared with another team, these clashed: their pipeline assumed the tenant's only custom domain was theirs.
+
 ## The dev tenant is shared
 
 Every personal stage signs in with the same Auth0 dev tenant.
