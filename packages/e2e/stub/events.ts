@@ -9,10 +9,11 @@ import { randomUUID } from "node:crypto";
 
 import { nudgeLinks } from "./config.ts";
 import { databaseLink } from "./databases.ts";
+import { novuLink } from "./novu.ts";
 import { forward } from "./nudges.ts";
 
 /** The Apps that receive Events, each with its subscriber. */
-const receivers = ["worker", "account", "home"] as const;
+const receivers = ["worker", "account", "home", "inbox"] as const;
 type Receiver = (typeof receivers)[number];
 
 export function isReceiver(app: unknown): app is Receiver {
@@ -21,12 +22,25 @@ export function isReceiver(app: unknown): app is Receiver {
 
 /**
  * Who receives each `source`, as `infra/` subscribes them: Worker takes
- * Account's Events, Account takes Worker's, and Home takes both.
+ * Account's Events, Account takes Worker's, and Home and the Inbox take
+ * both.
  */
 const subscriptions: Record<string, Receiver[]> = {
-  "poc.account": ["worker", "home"],
-  "poc.worker": ["account", "home"],
+  "poc.account": ["worker", "home", "inbox"],
+  "poc.worker": ["account", "home", "inbox"],
 };
+
+/**
+ * A receiver's links, as `infra/` links its subscriber: an App with a
+ * database gets its `<App>Database`, to its e2e database, and the stub's
+ * Realtime, to nudge its pages; the Inbox gets the `Novu` link to the local
+ * Novu's e2e organisation, read when its first Event comes, after global
+ * setup has written the keys.
+ */
+function links(app: Receiver): Record<string, string> {
+  if (app === "inbox") return novuLink();
+  return { ...databaseLink(app), ...nudgeLinks.publisher };
+}
 
 /** What the stub sends a subscriber's process: one EventBridge event. */
 export interface Delivery {
@@ -57,13 +71,7 @@ function subscriber(app: Receiver) {
   let child = processes.get(app);
   if (!child) {
     child = fork(new URL("./subscriber.ts", import.meta.url), [app], {
-      env: {
-        ...process.env,
-        ...databaseLink(app),
-        // Its link to the stub's Realtime, for its Nudges: every receiver
-        // nudges its pages, as `infra/` links them.
-        ...nudgeLinks.publisher,
-      },
+      env: { ...process.env, ...links(app) },
     });
     child.on("exit", () => processes.delete(app));
     processes.set(app, child);
