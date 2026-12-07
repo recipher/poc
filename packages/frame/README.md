@@ -30,7 +30,8 @@ Access wires the same steps through Next: see [its README](../access/README.md).
 - While framed, a plain click (left button, no modifier keys, not `defaultPrevented`) sends the Shell a Navigation request, `poc:navigate` with `{ slug, path, search, hash }`, once the Shell has flagged support with `navigate: true` on `poc:report-location`. Every other click follows the `href`.
 - Without a Shell origin (Isolation) it renders `<a role="link" aria-disabled="true">` with no `href`.
 - The Shell takes the request with `useNavigateRequest` (`receive`), and builds the Shell URL itself with `shellPath`, only for an App it has (`findApp`) and a well-formed request (`isNavigateMessage`). A Bridged Shell passes it to its Bridge, which checks it again the same way (the slug against the `appSlugs` its App's `FrameOptions` gave it, the parts against `navigatePatterns`) before leaving for the Shell URL.
-- There's no Next adapter yet.
+- `onOpen`, optional, runs on every click that opens the link (a middle click's `auxclick` included), such as marking a Notification read. A plain click that becomes a Navigation request waits for it to settle, or a second at most (`OPEN_WAIT_MS`), and sends the request even if it fails. Any other click follows the `href` without waiting.
+- `ShellLink` from `@poc/frame/next` does the same, but takes the Shell's origin as a `shellOrigin` prop, as that adapter's hooks do: a server component passes in `frameData(frame).shellOrigin`. It too needs `useShellReport` mounted.
 
 ## Things the code won't tell you
 

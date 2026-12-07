@@ -10,6 +10,7 @@ Events: what Worker and Account announce over EventBridge when one of their reco
   - zod 4 schemas for each `detail`, `accountDetail` and `workerDetail`, with their parts (`author`, `accountRecord`, `workerRecord`, `before`) and inferred types.
   - `AccountEvent`, `WorkerEvent` and their union `Event`: `{ source, detailType, detail }`.
   - `detailSchemas`: each `detail-type`'s `source` and `detail` schema, for a receiver to validate what arrives.
+  - `workerFields` and `accountFields`: each record kind's changeable fields, keyed by field and labelled as its form labels them, in form order (such as `{ name: "Name", role: "Role", accountId: "Account", … }`). See [Field labels](#field-labels).
 - **`@poc/events/server`**, for the publishing App's server and its sweep, and the receiving App's subscriber:
   - `addToOutbox(trx, event)`, `drainOutbox(db, publisher, { signal })` and `drainAfterWrite(db, publisher)`.
   - `writeAndAnnounce(db, publisher, write)`, an owning App's write that records and announces its change, with `Announced`, what `write` gives back: `{ result, announce?, change? }`.
@@ -38,6 +39,12 @@ Every real change bumps the record's `version`, and a Copy applies an Event only
 Columns with a fixed set of values (status, plan, country) are plain strings in the schemas: the owning App's check constraints decide them, and a value it adds later mustn't make a receiver one deploy behind refuse the Event.
 
 **A shape changes only by adding fields**, as migrations only expand ([ADR 0012](../../docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)). Receivers treat new fields as optional, and parsing strips fields a schema doesn't know (zod's default). Never rename, retype or remove a field anyone still reads: a change that can't be made by adding is a new `detail-type`. There's no schema version.
+
+## Field labels
+
+`workerFields` and `accountFields` name each record kind's changeable fields, as its form labels them and in the form's order, so everything that names a changed field reads the same as the form: the Worker and Account Changes tabs, and the Notifications that say what changed. They hold labels only: formatting a value stays in each App (the Changes tabs spread them with `@poc/ui`'s `labelled`, then give some fields a `format`).
+
+The bookkeeping fields (`id`, `archived`, `version`, `updatedAt`, `updatedBy`) are never among them, and nor is Account's legacy `owner`: they say nothing about what someone changed. A Changes tab that shows `archived` labels it itself. A field a form gains is added to its list in the form's place, in the same change as the form.
 
 ## How a write publishes its Event
 

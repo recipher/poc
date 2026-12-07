@@ -1,8 +1,8 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useShellReport, useShellTheme } from "./next";
+import { ShellLink, useShellReport, useShellTheme } from "./next";
 
 /** Where Next's router is: its path and query, but never the fragment. */
 const router = vi.hoisted(() => ({ pathname: "/", search: "" }));
@@ -177,6 +177,70 @@ describe("useShellTheme", () => {
     });
 
     expect(onTheme).toHaveBeenCalledWith("dark");
+  });
+});
+
+describe("ShellLink", () => {
+  it("links to the Shell URL on the Shell origin it's given", () => {
+    render(
+      <ShellLink shellOrigin={shell} app="worker" to="/workers/7">
+        Ada
+      </ShellLink>,
+    );
+
+    const link = screen.getByRole("link", { name: "Ada" });
+    expect(link).toHaveAttribute(
+      "href",
+      "https://shell.example/worker/workers/7",
+    );
+    expect(link).toHaveAttribute("target", "_top");
+  });
+
+  it("sends a plain click to the Shell as a Navigation request once the Shell flags support", () => {
+    const parent = framed();
+    render(
+      <>
+        <Report />
+        <ShellLink shellOrigin={shell} app="worker" to="/workers/7">
+          Ada
+        </ShellLink>
+      </>,
+    );
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          data: { type: "poc:report-location", navigate: true },
+          origin: shell,
+          source: parent,
+        }),
+      );
+    });
+    parent.postMessage.mockClear();
+
+    fireEvent.click(screen.getByRole("link", { name: "Ada" }));
+
+    expect(parent.postMessage).toHaveBeenCalledWith(
+      {
+        type: "poc:navigate",
+        slug: "worker",
+        path: "/workers/7",
+        search: "",
+        hash: "",
+      },
+      shell,
+    );
+  });
+
+  it("is disabled without a Shell origin", () => {
+    render(
+      <ShellLink shellOrigin={undefined} app="worker" to="/">
+        Ada
+      </ShellLink>,
+    );
+
+    const link = screen.getByRole("link", { name: "Ada" });
+    expect(link).not.toHaveAttribute("href");
+    expect(link).toHaveAttribute("aria-disabled", "true");
   });
 });
 

@@ -108,6 +108,45 @@ export type WorkerRecord = z.infer<typeof workerRecord>;
 export type AccountDetail = z.infer<typeof accountDetail>;
 export type WorkerDetail = z.infer<typeof workerDetail>;
 
+/**
+ * Fields every record has that say nothing about what changed, never
+ * labelled as changed.
+ */
+type Bookkeeping = "id" | keyof typeof audited;
+
+/**
+ * A Worker's changeable fields, labelled as its form labels them, in form
+ * order. Each App formats the values itself.
+ */
+export const workerFields = {
+  name: "Name",
+  role: "Role",
+  accountId: "Account",
+  location: "Location",
+  status: "Status",
+  country: "Country",
+  email: "Email",
+  startDate: "Start date",
+} as const satisfies Record<Exclude<keyof WorkerRecord, Bookkeeping>, string>;
+
+/**
+ * An Account's changeable fields, labelled as its form labels them, in form
+ * order. Each App formats the values itself. `owner`, the Owner's name from
+ * before Accounts had an Owner email, is no longer one.
+ */
+export const accountFields = {
+  name: "Name",
+  ownerEmail: "Owner email",
+  plan: "Plan",
+  status: "Status",
+  country: "Country",
+  customerSince: "Customer since",
+  seats: "Seats",
+} as const satisfies Record<
+  Exclude<keyof AccountRecord, Bookkeeping | "owner">,
+  string
+>;
+
 /** Account's Events' `source`. */
 export const accountSource = "poc.account";
 /** Worker's Events' `source`. */
