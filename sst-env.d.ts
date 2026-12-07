@@ -111,6 +111,10 @@ declare module "sst" {
     "ImpersonationRecordWriter": {
       "type": "sst.sst.Linkable"
     }
+    "ImpersonationTable": {
+      "name": string
+      "type": "sst.aws.Dynamo"
+    }
     "Inbox": {
       "type": "sst.aws.Nextjs"
       "url": string
@@ -175,6 +179,10 @@ declare module "sst" {
     }
     "SignOutRecordWriter": {
       "type": "sst.sst.Linkable"
+    }
+    "SignOutTable": {
+      "name": string
+      "type": "sst.aws.Dynamo"
     }
     "Worker": {
       "type": "sst.aws.React"
