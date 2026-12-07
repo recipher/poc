@@ -6,6 +6,7 @@ import {
   accountFields,
   accountSource,
   detailSchemas,
+  eventKind,
   workerDetail,
   workerDetailTypes,
   workerFields,
@@ -206,5 +207,25 @@ describe("the field labels", () => {
         expect(fields).not.toHaveProperty(bookkeeping);
       }
     }
+  });
+});
+
+describe("eventKind", () => {
+  it("is what happened, from the detail-type", () => {
+    const detail = accountDetail.parse({
+      id: "01KH0000000000000000000EA1",
+      by,
+      account,
+    });
+    expect(
+      eventKind({
+        source: accountSource,
+        detailType: "Account archived",
+        detail,
+      }),
+    ).toBe("archived");
+    expect(
+      eventKind({ source: accountSource, detailType: "Account added", detail }),
+    ).toBe("added");
   });
 });

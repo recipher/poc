@@ -53,6 +53,9 @@ export type AppSlug = App["slug"];
  */
 export const appSlugs: readonly AppSlug[] = apps.map((app) => app.slug);
 
+/** The slug of an App Notifications come from. */
+export type NotifyingAppSlug = Extract<App, { notifies: true }>["slug"];
+
 /** The Apps Notifications come from, in sidebar order: the Inbox's folders. */
 export const notifyingApps: readonly App[] = apps.filter(
   (app) => "notifies" in app && app.notifies,

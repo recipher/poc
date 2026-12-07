@@ -10,7 +10,7 @@ import { eventHandler, type EventBridgeEnvelope } from "@poc/events/server";
 
 import { call, type NovuEnvironment } from "../novu/api.ts";
 import { recordChanged } from "../novu/setup.ts";
-import { notificationsFor, type Notification } from "./wording.ts";
+import { notificationsAbout, type Notification } from "./wording.ts";
 
 export interface NotificationsHandlerOptions {
   /** The `Novu` link, read when the first Event arrives. */
@@ -37,7 +37,7 @@ export function notificationsHandler({
 ) => Promise<void> {
   return eventHandler({
     receive: async (event) => {
-      for (const notification of notificationsFor(event)) {
+      for (const notification of notificationsAbout(event)) {
         await trigger(novu(), event, notification);
       }
     },
