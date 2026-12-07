@@ -1,6 +1,13 @@
+import { searchOf } from "@poc/ui/lib/search-string";
 import { useParams, useSearchParams } from "next/navigation";
 
-import { type ListSearch, pageOf, searchFor, sizeOf } from "./users";
+import {
+  listParams,
+  type ListSearch,
+  pageOf,
+  searchFor,
+  sizeOf,
+} from "./users";
 
 /**
  * The list's search, page and size, read from the address, and as the
@@ -32,10 +39,9 @@ export function useSignInsPage() {
  * `sign-ins-page` after it, but only past the first page.
  */
 export function signInsSearchFor(list: ListSearch, page: number) {
-  const params = new URLSearchParams(searchFor(list));
+  const params = listParams(list);
   if (page > 1) params.set(signInsPageParam, String(page));
-  const search = params.toString();
-  return search ? `?${search}` : "";
+  return searchOf(params);
 }
 
 /**
@@ -45,6 +51,11 @@ export function signInsSearchFor(list: ListSearch, page: number) {
  */
 export function userIdOf(segment: string) {
   return decodeURIComponent(segment);
+}
+
+/** The id of the User whose page this is, at `/users/<id>` and below. */
+export function useUserId() {
+  return userIdOf(useParams<{ id: string }>().id);
 }
 
 /** The id of the User selected, or undefined at `/`, beside the list. */

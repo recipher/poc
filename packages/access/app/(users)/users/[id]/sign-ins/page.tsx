@@ -12,15 +12,15 @@ import {
 } from "@poc/ui/components/table";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useParams, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 
 import { formatDateTime } from "../../../../lib/format";
 import { signInsQuery } from "../../../../lib/queries";
 import {
   signInsSearchFor,
   useListSearch,
-  userIdOf,
   useSignInsPage,
+  useUserId,
 } from "../../../../lib/search";
 import type { SignIn } from "../../../../lib/sign-ins";
 
@@ -33,7 +33,7 @@ import type { SignIn } from "../../../../lib/sign-ins";
  * list's `page` beside it stays put.
  */
 export default function UserSignInsPage() {
-  const id = userIdOf(useParams<{ id: string }>().id);
+  const id = useUserId();
   const listSearch = useListSearch();
   const pathname = usePathname();
   const { data, error } = useQuery(signInsQuery(id, useSignInsPage()));
@@ -41,7 +41,7 @@ export default function UserSignInsPage() {
   if (error) {
     return (
       <p role="alert" className="text-destructive">
-        Couldn't load sign-ins: {error.message}
+        Couldn’t load sign-ins: {error.message}
       </p>
     );
   }
@@ -54,9 +54,12 @@ export default function UserSignInsPage() {
   }
   if (data.signIns.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
-        No sign-ins in the time Auth0 keeps them
-      </p>
+      <div className="flex flex-col gap-4">
+        <p className="text-sm text-muted-foreground">
+          No sign-ins in the time Auth0 keeps them
+        </p>
+        <Retention />
+      </div>
     );
   }
   return (
@@ -72,9 +75,8 @@ export default function UserSignInsPage() {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {data.signIns.map((signIn, index) => (
-            // Auth0's log id isn't given; the list's order is fixed.
-            <TableRow key={index}>
+          {data.signIns.map((signIn) => (
+            <TableRow key={signIn.id}>
               <TableCell>{formatDateTime(signIn.at)}</TableCell>
               <TableCell>
                 <Outcome signIn={signIn} />
@@ -98,10 +100,17 @@ export default function UserSignInsPage() {
         href={(to) => pathname + signInsSearchFor(listSearch, to)}
         renderLink={(props) => <Link scroll={false} {...props} />}
       />
-      <p className="text-sm text-muted-foreground">
-        Auth0 keeps sign-ins for 30 days
-      </p>
+      <Retention />
     </div>
+  );
+}
+
+/** How long Auth0 keeps them, said with or without any to show. */
+function Retention() {
+  return (
+    <p className="text-sm text-muted-foreground">
+      Auth0 keeps sign-ins for 30 days
+    </p>
   );
 }
 

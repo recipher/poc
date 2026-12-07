@@ -61,8 +61,6 @@ export interface ManagementLog {
   type: string;
   /** Auth0's description, such as "Wrong email or password.". */
   description?: string;
-  user_id?: string;
-  client_id?: string;
   client_name?: string;
   ip?: string;
   /** Auth0's parse of the user agent, such as "Chrome 131.0.0 / Mac OS 10.15.7". */
@@ -80,24 +78,29 @@ export interface ManagementLogPage {
 }
 
 /** The log event type of a Sign-in that succeeded. */
-export const succeededSignInType = "s";
+const succeededSignInType = "s";
 
 /**
- * The log event types that count as a Sign-in: success, the failed-login
- * types, and the attempts refused because the User or their IP address is
- * blocked (an attempt by a User an Administrator blocked is a failed login,
- * whose description says they're blocked). Not silent auth (`ssa`, `fsa`), sign-outs (`slo`, `flo`),
- * token exchanges (`seacft`, `feacft`, …) or password changes (`scp`,
- * `fcp`, …).
+ * The log event types that count as a Sign-in, from Auth0's log event type
+ * codes: success, every failed login, and every login refused, for a leaked
+ * password, for the Organization, or because the User or their IP address
+ * is blocked (an attempt by a User an Administrator blocked is a failed
+ * login, `f`, whose description says they're blocked). Not silent auth
+ * (`ssa`, `fsa`), MFA (`gd_…`), sign-ups (`fs`, `signup_pwd_leak`),
+ * sign-outs (`slo`, `flo`), token exchanges (`seacft`, `feacft`, …) or
+ * password changes (`scp`, `fcp`, …).
  */
 export const signInTypes = [
   succeededSignInType,
   "f", // Failed login
   "fp", // Incorrect password
   "fu", // Invalid email or username
-  "fc", // Failed by connector
+  "fc", // Failed by connector: gone from Auth0's list, kept for older entries
   "fco", // Failed by CORS
   "fcoa", // Failed cross-origin authentication
+  "fens", // Failed native social login
+  "organization_access_denied", // The Organization isn't allowed the App
+  "pwd_leak", // Refused for a leaked password
   "limit_wc", // IP address blocked after too many failed logins
   "limit_mu", // IP address blocked after too many attempts on many Users
   "limit_sul", // User blocked after too many failed logins
@@ -109,21 +112,14 @@ export function signInSucceeded(type: string) {
 }
 
 /**
- * The Lucene query (`search_engine=v3`) for a User's Sign-ins: their user
- * id, quoted, and the {@link signInTypes}.
+ * The Lucene query (`search_engine=v3`) for a User's Sign-ins in the log
+ * search: their user id, quoted, and the {@link signInTypes}.
  */
-export function signInsQuery(userId: string) {
+export function signInsLogQuery(userId: string) {
   const id = userId.replace(/["\\]/g, "\\$&");
   const types = signInTypes.map((type) => `"${type}"`).join(" OR ");
   return `user_id:"${id}" AND type:(${types})`;
 }
-
-/**
- * How far into a log search the Management API lets a client page: the
- * first 1000 results. At ten a page that's far beyond the 30 days of one
- * User's Sign-ins that Auth0 keeps.
- */
-export const signInSearchLimit = 1000;
 
 /**
  * A call the Management API refused: its status, and Auth0's message and
@@ -142,7 +138,9 @@ export class ManagementError extends Error {
 
 /**
  * How far into a search the Management API lets a client page: the first
- * 1000 Users, and a 400 for a page that runs past them.
+ * 1000 results, Users or log entries, and a 400 for a page that runs past
+ * them. At ten Sign-ins a page, that's far beyond the 30 days of one User's
+ * Sign-ins that Auth0 keeps.
  */
 export const searchLimit = 1000;
 
@@ -268,7 +266,7 @@ export function managementClient(link: ManagementLink) {
      * `perPage` to a page, with the total, from the log search. It's
      * eventually consistent: a Sign-in shows a few seconds after it
      * happens. An unknown User has none, rather than a 404. It pages only
-     * through the first {@link signInSearchLimit}.
+     * through the first {@link searchLimit}.
      */
     searchSignIns({
       userId,
@@ -280,7 +278,7 @@ export function managementClient(link: ManagementLink) {
       perPage: number;
     }) {
       const params = new URLSearchParams({
-        q: signInsQuery(userId),
+        q: signInsLogQuery(userId),
         page: String(page),
         per_page: String(perPage),
         include_totals: "true",

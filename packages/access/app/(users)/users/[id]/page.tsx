@@ -1,10 +1,8 @@
 "use client";
 
-import { useParams } from "next/navigation";
-
 import { formatDateTime, yesNo } from "../../../lib/format";
 import { useShownUser } from "../../../lib/queries";
-import { userIdOf } from "../../../lib/search";
+import { useUserId } from "../../../lib/search";
 
 /**
  * A User's Details, at `/users/<user_id>`: everything Access knows of them,
@@ -12,7 +10,7 @@ import { userIdOf } from "../../../lib/search";
  * the layout's own query, and the layout shows it only once it has them.
  */
 export default function UserDetailsPage() {
-  const id = userIdOf(useParams<{ id: string }>().id);
+  const id = useUserId();
   const { data: user } = useShownUser(id);
   if (!user) return null;
 

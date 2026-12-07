@@ -27,9 +27,13 @@ export function aUser(overrides: Partial<UserDetails> = {}): UserDetails {
   };
 }
 
+/** How many `aSignIn` has made, so each has its own id. */
+let signInsMade = 0;
+
 /** A Sign-in as the API gives it, with `overrides`. */
 export function aSignIn(overrides: Partial<SignIn> = {}): SignIn {
   return {
+    id: `log-${++signInsMade}`,
     at: "2026-12-01T14:05:00.000Z",
     succeeded: true,
     reason: null,
@@ -39,6 +43,16 @@ export function aSignIn(overrides: Partial<SignIn> = {}): SignIn {
     browser: "Chrome 131.0.0 / Mac OS 10.15.7",
     ...overrides,
   };
+}
+
+/**
+ * The page (one-based) `asked` of `items`, `size` to a page, and how many
+ * pages there are: the last page for one past the end, as Access's API does.
+ */
+function pageIn<T>(items: T[], asked: string | null, size: number) {
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const page = Math.min(pageOf(asked), pages);
+  return { items: items.slice((page - 1) * size, page * size), page, pages };
 }
 
 /**
@@ -104,13 +118,12 @@ export function fakeApi(
       const found = all.filter((user) =>
         `${user.name} ${user.email}`.toLowerCase().includes(q),
       );
-      const pages = Math.max(1, Math.ceil(found.length / size));
-      const page = Math.min(pageOf(url.searchParams.get("page")), pages);
-      return Response.json({
-        users: found.slice((page - 1) * size, page * size),
-        page,
-        pages,
-      });
+      const { items, page, pages } = pageIn(
+        found,
+        url.searchParams.get("page"),
+        size,
+      );
+      return Response.json({ users: items, page, pages });
     }
     if (url.pathname === "/api/users" && method === "POST") {
       const user = aUser({
@@ -136,14 +149,13 @@ export function fakeApi(
       return Response.json({ error: "No such User" }, { status: 404 });
     }
     if (tab) {
-      const found = signIns[id] ?? [];
-      const pages = Math.max(1, Math.ceil(found.length / signInPageSize));
-      const page = Math.min(pageOf(url.searchParams.get("page")), pages);
+      const { items, page, pages } = pageIn(
+        signIns[id] ?? [],
+        url.searchParams.get("page"),
+        signInPageSize,
+      );
       return Response.json({
-        signIns: found.slice(
-          (page - 1) * signInPageSize,
-          page * signInPageSize,
-        ),
+        signIns: items,
         page,
         pages,
       } satisfies SignInPage);

@@ -6,6 +6,8 @@
 
 /** One attempt by a User to start a Session, whether it worked or not. */
 export interface SignIn {
+  /** Auth0's id for its log entry. */
+  id: string;
   /** When it happened: an ISO date. */
   at: string;
   succeeded: boolean;

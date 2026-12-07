@@ -142,7 +142,7 @@ describe("a User's Sign-ins", () => {
     expect(screen.getByText("Auth0 keeps sign-ins for 30 days")).toBeVisible();
   });
 
-  it("says when there are none", async () => {
+  it("says when there are none, and that Auth0 keeps sign-ins for 30 days", async () => {
     fakeApi([alice]);
     renderAt("/users/auth0%7Calice/sign-ins");
 
@@ -150,6 +150,7 @@ describe("a User's Sign-ins", () => {
       await screen.findByText("No sign-ins in the time Auth0 keeps them"),
     ).toBeVisible();
     expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.getByText("Auth0 keeps sign-ins for 30 days")).toBeVisible();
   });
 
   it("says it's loading them", async () => {
@@ -171,7 +172,7 @@ describe("a User's Sign-ins", () => {
     renderAt("/users/auth0%7Calice/sign-ins");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't load sign-ins: Insufficient scope",
+      "Couldn’t load sign-ins: Insufficient scope",
     );
     expect(screen.getByRole("heading", { name: "Alice Archer" })).toBeVisible();
   });

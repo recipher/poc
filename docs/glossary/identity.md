@@ -15,7 +15,7 @@ A **User** allowed to use the **Apps** only for Administrators: Access, where th
 _Avoid_: admin, Access (that's the **App**), superuser, staff
 
 **Session**:
-A **User**'s single sign-in, shared by the **Shell** and every **App**. Signing out anywhere ends it everywhere.
+A **User**'s time signed in, begun by a successful **Sign-in**: one, shared by the **Shell** and every **App**. Signing out anywhere ends it everywhere.
 _Avoid_: Login, auth
 
 **Sign-in**:

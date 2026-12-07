@@ -3,6 +3,8 @@
  * shows them, in the browser's terms rather than the Management API's.
  */
 
+import { searchOf } from "@poc/ui/lib/search-string";
+
 /** A User, everything Access shows of one. Dates are ISO strings. */
 export interface UserDetails {
   /** Auth0's user id, such as `auth0|…`. */
@@ -75,13 +77,17 @@ export interface ListSearch {
  * `?q=…&page=…&size=…`, leaving out an empty search, the first page and
  * `pageSize`, so everyone's first page is `""`.
  */
-export function searchFor({ q, page, size }: ListSearch) {
+export function searchFor(list: ListSearch) {
+  return searchOf(listParams(list));
+}
+
+/** The list's search as params, in the order `searchFor` writes them. */
+export function listParams({ q, page, size }: ListSearch) {
   const params = new URLSearchParams();
   if (q) params.set("q", q);
   if (page > 1) params.set("page", String(page));
   if (size !== pageSize) params.set("size", String(size));
-  const search = params.toString();
-  return search ? `?${search}` : "";
+  return params;
 }
 
 /** A one-based page number from the address; 1 for anything else. */

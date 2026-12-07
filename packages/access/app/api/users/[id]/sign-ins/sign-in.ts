@@ -12,6 +12,7 @@ import type { SignIn } from "../../../../lib/sign-ins";
 export function toSignIn(log: ManagementLog): SignIn {
   const succeeded = signInSucceeded(log.type);
   return {
+    id: log.log_id,
     at: log.date,
     succeeded,
     reason: succeeded ? null : (log.description ?? null),

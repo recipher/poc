@@ -50,7 +50,6 @@ function entry(type: string, fields: Partial<ManagementLog> = {}) {
     log_id: `${type}-1`,
     date: "2026-12-01T09:00:00.000Z",
     type,
-    user_id: "auth0|ada",
     client_name: "poc-dev-shell",
     ...fields,
   } satisfies ManagementLog;
@@ -168,9 +167,10 @@ describe("GET /api/users/<id>/sign-ins", () => {
     });
   });
 
-  it("gives when each happened and that it succeeded, with no reason", async () => {
+  it("gives each's id, when it happened and that it succeeded, with no reason", async () => {
     holding([
       entry("s", {
+        log_id: "90020261202103000000000000000000000000000000000001",
         date: "2026-12-02T10:30:00.000Z",
         description: "Successful login",
       }),
@@ -181,6 +181,7 @@ describe("GET /api/users/<id>/sign-ins", () => {
     expect(await response.json()).toEqual({
       signIns: [
         {
+          id: "90020261202103000000000000000000000000000000000001",
           at: "2026-12-02T10:30:00.000Z",
           succeeded: true,
           reason: null,

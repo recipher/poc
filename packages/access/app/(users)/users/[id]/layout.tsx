@@ -2,11 +2,11 @@
 
 import { TabBar } from "@poc/ui/components/tab-bar";
 import Link from "next/link";
-import { useParams, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 
 import { ApiError } from "../../../lib/api";
 import { useUser } from "../../../lib/queries";
-import { useListSearch, userIdOf } from "../../../lib/search";
+import { useListSearch, useUserId } from "../../../lib/search";
 import { displayName, signInsHref, userHref } from "../../../lib/users";
 import { AllUsersLink } from "../../../components/all-users-link";
 import { Block, Unblock } from "../../../components/block";
@@ -26,7 +26,7 @@ export default function SelectedUserLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const id = userIdOf(useParams<{ id: string }>().id);
+  const id = useUserId();
   const { search } = useListSearch();
   const { data: user, error } = useUser(id);
   // Next gives the path as the address has it, the id encoded, so the tab

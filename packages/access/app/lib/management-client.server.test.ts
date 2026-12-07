@@ -234,6 +234,47 @@ describe("searching a User's Sign-ins", () => {
     ]);
   });
 
+  it("counts every failed or refused login, but not MFA or sign-up", async () => {
+    const types = [
+      "fu",
+      "fc",
+      "fco",
+      "fcoa",
+      "fens",
+      "organization_access_denied",
+      "pwd_leak",
+      "limit_wc",
+      "limit_mu",
+      "gd_auth_failed",
+      "signup_pwd_leak",
+      "fs",
+    ];
+    fakeAuth0Tenant({
+      domain: link.domain,
+      logs: types.map((type, n) =>
+        entry("auth0|alice", type, `2026-12-01T09:${10 + n}:00.000Z`),
+      ),
+    });
+
+    const found = await managementClient(link).searchSignIns({
+      userId: "auth0|alice",
+      page: 0,
+      perPage: 20,
+    });
+
+    expect(found.logs.map(({ type }) => type).sort()).toEqual([
+      "fc",
+      "fco",
+      "fcoa",
+      "fens",
+      "fu",
+      "limit_mu",
+      "limit_wc",
+      "organization_access_denied",
+      "pwd_leak",
+    ]);
+  });
+
   it("gives the page asked for, the size asked for", async () => {
     fakeAuth0Tenant({ domain: link.domain, logs });
 
