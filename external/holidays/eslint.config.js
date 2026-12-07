@@ -1,0 +1,60 @@
+import js from "@eslint/js";
+import prettier from "eslint-config-prettier";
+import reactHooks from "eslint-plugin-react-hooks";
+import { reactRefresh } from "eslint-plugin-react-refresh";
+import { defineConfig, globalIgnores } from "eslint/config";
+import globals from "globals";
+import tseslint from "typescript-eslint";
+
+// The platform's rules, as they apply to an App.
+export default defineConfig([
+  globalIgnores([
+    "node_modules",
+    "build",
+    "vendor",
+    ".react-router",
+    ".sst",
+    "coverage",
+    "sst-env.d.ts",
+  ]),
+  {
+    files: ["**/*.{js,ts,tsx}"],
+    extends: [js.configs.recommended, tseslint.configs.recommended],
+    languageOptions: {
+      globals: { ...globals.browser, ...globals.node },
+    },
+  },
+  {
+    files: ["**/*.tsx"],
+    extends: [reactHooks.configs.flat.recommended],
+  },
+  {
+    files: ["app/**/*.tsx"],
+    extends: [reactRefresh.configs.vite()],
+    rules: {
+      // React Router route modules export these alongside the component.
+      "react-refresh/only-export-components": [
+        "error",
+        {
+          allowExportNames: [
+            "meta",
+            "links",
+            "headers",
+            "loader",
+            "clientLoader",
+            "action",
+            "clientAction",
+            "ErrorBoundary",
+            "HydrateFallback",
+            "Layout",
+            "handle",
+            "shouldRevalidate",
+            "middleware",
+            "clientMiddleware",
+          ],
+        },
+      ],
+    },
+  },
+  prettier,
+]);
