@@ -1,0 +1,81 @@
+// `platformLinks()`, for an External App's `sst.config.ts` (ADR 0025): the
+// thin wrapper around `./infra` that reads and writes SSM through SST's
+// globals (`aws`, `sst`), as the config sees them. So it isn't in this
+// package's own typecheck, but the root one, beside `sst.config.ts`, and
+// it's untested: what it decides is `./infra`'s, and tested there.
+
+import { contract } from "@poc/frame/contract";
+
+import {
+  appContractParameter,
+  type PlatformLinkName,
+  platformLinkGrants,
+  platformLinkProperties,
+  platformParameters,
+} from "./infra";
+
+/**
+ * The platform's links on `stage`, rebuilt for the External App `slug` from
+ * what the platform publishes under `/poc/<stage>/platform/…`: `Auth0`,
+ * `SignOutRecord`, and off `qa` `ImpersonationRecord` and
+ * `ImpersonationLookup`, named and shaped as the platform's, so `@poc/auth`
+ * reads them unchanged. The records grant only `dynamodb:GetItem`. Link them
+ * all to the App's site.
+ *
+ * The deploy fails when the platform's stage hasn't published its values, or
+ * when the vendored Contract level is below its Contract floor (ADR 0024).
+ * Otherwise it publishes that level at `/poc/<stage>/apps/<slug>/contract`,
+ * as a resource of the External App's stage, so removing the stage removes it.
+ */
+export function platformLinks({
+  stage,
+  slug,
+}: {
+  stage: string;
+  slug: string;
+}): sst.Linkable<Record<string, unknown>>[] {
+  const names = platformParameters(stage);
+  const published = aws.ssm.getParametersByPathOutput({
+    path: `/poc/${stage}/platform`,
+    recursive: true,
+    withDecryption: true,
+  });
+  const properties = published.apply(({ names, values }) =>
+    platformLinkProperties({
+      stage,
+      level: contract,
+      parameters: names.map((name, i) => ({ name, value: values[i] })),
+    }),
+  );
+
+  new aws.ssm.Parameter("ContractLevel", {
+    name: appContractParameter(stage, slug),
+    type: "String",
+    // Written only once the checks above pass.
+    value: properties.apply(() => String(contract)),
+  });
+
+  return Object.entries(platformLinkGrants(stage)).map(([key, actions]) => {
+    const name = key as PlatformLinkName;
+    const link = properties.apply((all) => all[name]!);
+    // The keys are known before the values resolve: they're the parameters'.
+    const shape = Object.fromEntries(
+      Object.keys(names[name]).map((property) => [
+        property,
+        link.apply((values) => values[property]),
+      ]),
+    );
+    const grant =
+      actions.length > 0
+        ? [
+            sst.aws.permission({
+              actions,
+              resources: [
+                aws.dynamodb.getTableOutput({ name: shape.name }).arn,
+              ],
+            }),
+          ]
+        : [];
+    return new sst.Linkable(name, { properties: shape, include: grant });
+  });
+}

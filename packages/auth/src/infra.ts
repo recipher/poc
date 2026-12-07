@@ -165,3 +165,97 @@ export function checkContractFloor({
     );
   }
 }
+
+/**
+ * The Contract check (ADR 0024), at an External App's deploy: throws unless
+ * its vendored Contract level (`contract`, from `@poc/frame/contract`) is at
+ * or above the platform's Contract floor on the stage.
+ */
+export function checkContract({
+  level,
+  floor,
+}: {
+  level: number;
+  floor: number;
+}) {
+  if (level < floor) {
+    throw new Error(
+      `the vendored Contract level ${level} is below the platform's Contract floor ${floor}: re-vendor \`@poc/*\``,
+    );
+  }
+}
+
+/** The platform's links an External App rebuilds (ADR 0025). */
+export type PlatformLinkName = "Auth0" | RecordName | "ImpersonationLookup";
+
+/**
+ * The properties of the platform's links, rebuilt for an External App's deploy
+ * on `stage` from the parameters read under `/poc/<stage>/platform/…`, in the
+ * shapes the platform's own links have, so `@poc/auth` reads them unchanged.
+ */
+export function platformLinkProperties({
+  stage,
+  level,
+  parameters,
+}: {
+  stage: string;
+  level: number;
+  parameters: { name: string; value: string }[];
+}): Partial<Record<PlatformLinkName, Record<string, string>>> {
+  const names = platformParameters(stage);
+  const values = new Map(parameters.map(({ name, value }) => [name, value]));
+  const read = (name: string) => {
+    const value = values.get(name);
+    if (value === undefined) {
+      throw new Error(
+        `no platform stage \`${stage}\`: run the platform's \`sst dev\` on \`${stage}\` first`,
+      );
+    }
+    return value;
+  };
+  checkContract({ level, floor: Number(read(names.contract)) });
+  const shared = {
+    Auth0: {
+      domain: read(names.Auth0.domain),
+      shellClientId: read(names.Auth0.shellClientId),
+    },
+    SignOutRecord: { name: read(names.SignOutRecord.name) },
+  };
+  if (!impersonates(stage)) return shared;
+  return {
+    ...shared,
+    ImpersonationRecord: { name: read(names.ImpersonationRecord.name) },
+    ImpersonationLookup: {
+      domain: read(names.ImpersonationLookup.domain),
+      clientId: read(names.ImpersonationLookup.clientId),
+      clientSecret: read(names.ImpersonationLookup.clientSecret),
+    },
+  };
+}
+
+/**
+ * The platform's links an External App rebuilds on `stage`, by name, each
+ * with the DynamoDB actions it grants on its record's table: only reads
+ * (`readActions`), since only the Shell changes the records. `Auth0` and
+ * `ImpersonationLookup` grant nothing. `ImpersonationRecord` and
+ * `ImpersonationLookup` are off `qa` only, as the platform's are.
+ */
+export function platformLinkGrants(
+  stage: string,
+): Partial<Record<PlatformLinkName, string[]>> {
+  const shared = { Auth0: [], SignOutRecord: readActions };
+  if (!impersonates(stage)) return shared;
+  return {
+    ...shared,
+    ImpersonationRecord: readActions,
+    ImpersonationLookup: [],
+  };
+}
+
+/**
+ * Whether the platform has Impersonation on `stage` (ADR 0015): on every
+ * stage sharing the dev tenant, so every one but `qa`.
+ */
+function impersonates(stage: string) {
+  return stage !== "qa";
+}

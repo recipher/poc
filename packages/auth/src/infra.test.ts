@@ -5,8 +5,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   appContractParameter,
+  checkContract,
   checkContractFloor,
   impersonationEnvironment,
+  platformLinkGrants,
+  platformLinkProperties,
   platformParameters,
   publishedContractLevels,
   recordActions,
@@ -206,5 +209,152 @@ describe("checkContractFloor", () => {
     expect(() =>
       checkContractFloor({ floor: 2, current: 2, levels: { holidays: 1 } }),
     ).not.toThrow();
+  });
+});
+
+// An External App's deploy (ADR 0024): its vendored Contract level against
+// the platform's Contract floor.
+describe("checkContract", () => {
+  it("passes a level equal to the floor", () => {
+    expect(() => checkContract({ level: 2, floor: 2 })).not.toThrow();
+  });
+
+  it("passes a level above the floor", () => {
+    expect(() => checkContract({ level: 3, floor: 2 })).not.toThrow();
+  });
+
+  it("fails a level below the floor, telling you to re-vendor", () => {
+    expect(() => checkContract({ level: 1, floor: 2 })).toThrow(
+      "the vendored Contract level 1 is below the platform's Contract floor 2: re-vendor `@poc/*`",
+    );
+  });
+});
+
+// What the platform publishes under `/poc/<stage>/platform/…`, as read back
+// by an External App's deploy (ADR 0025).
+function published(stage: string, impersonation: boolean) {
+  const platform = `/poc/${stage}/platform`;
+  return [
+    { name: `${platform}/auth0/domain`, value: "auth.example.com" },
+    { name: `${platform}/auth0/shell-client-id`, value: "shell-client" },
+    { name: `${platform}/sign-out-record/name`, value: "sign-out-table" },
+    { name: `${platform}/contract`, value: "1" },
+    ...(impersonation
+      ? [
+          {
+            name: `${platform}/impersonation-record/name`,
+            value: "impersonation-table",
+          },
+          {
+            name: `${platform}/impersonation-lookup/domain`,
+            value: "tenant.auth0.com",
+          },
+          {
+            name: `${platform}/impersonation-lookup/client-id`,
+            value: "lookup-client",
+          },
+          {
+            name: `${platform}/impersonation-lookup/client-secret`,
+            value: "lookup-secret",
+          },
+        ]
+      : []),
+  ];
+}
+
+describe("platformLinkProperties", () => {
+  it("rebuilds all four links on a personal stage", () => {
+    expect(
+      platformLinkProperties({
+        stage: "johnny",
+        level: 1,
+        parameters: published("johnny", true),
+      }),
+    ).toEqual({
+      Auth0: { domain: "auth.example.com", shellClientId: "shell-client" },
+      SignOutRecord: { name: "sign-out-table" },
+      ImpersonationRecord: { name: "impersonation-table" },
+      ImpersonationLookup: {
+        domain: "tenant.auth0.com",
+        clientId: "lookup-client",
+        clientSecret: "lookup-secret",
+      },
+    });
+  });
+
+  it("rebuilds no Impersonation links on qa", () => {
+    expect(
+      platformLinkProperties({
+        stage: "qa",
+        level: 1,
+        parameters: published("qa", false),
+      }),
+    ).toEqual({
+      Auth0: { domain: "auth.example.com", shellClientId: "shell-client" },
+      SignOutRecord: { name: "sign-out-table" },
+    });
+  });
+
+  it("fails when the platform hasn't run on the stage", () => {
+    expect(() =>
+      platformLinkProperties({ stage: "johnny", level: 1, parameters: [] }),
+    ).toThrow(
+      "no platform stage `johnny`: run the platform's `sst dev` on `johnny` first",
+    );
+  });
+
+  it("fails when a personal stage lacks Impersonation's values", () => {
+    expect(() =>
+      platformLinkProperties({
+        stage: "johnny",
+        level: 1,
+        parameters: published("johnny", false),
+      }),
+    ).toThrow(
+      "no platform stage `johnny`: run the platform's `sst dev` on `johnny` first",
+    );
+  });
+
+  it("fails when the platform hasn't published its Contract floor", () => {
+    expect(() =>
+      platformLinkProperties({
+        stage: "qa",
+        level: 1,
+        parameters: published("qa", false).filter(
+          ({ name }) => name !== "/poc/qa/platform/contract",
+        ),
+      }),
+    ).toThrow(
+      "no platform stage `qa`: run the platform's `sst dev` on `qa` first",
+    );
+  });
+
+  it("fails when the vendored Contract level is below the floor", () => {
+    expect(() =>
+      platformLinkProperties({
+        stage: "qa",
+        level: 0,
+        parameters: published("qa", false),
+      }),
+    ).toThrow("re-vendor `@poc/*`");
+  });
+});
+
+// Only `dynamodb:GetItem` on the records: only the Shell changes them.
+describe("platformLinkGrants", () => {
+  it("grants reads on both records on a personal stage", () => {
+    expect(platformLinkGrants("johnny")).toEqual({
+      Auth0: [],
+      SignOutRecord: ["dynamodb:GetItem"],
+      ImpersonationRecord: ["dynamodb:GetItem"],
+      ImpersonationLookup: [],
+    });
+  });
+
+  it("grants reads on the sign-out record only on qa", () => {
+    expect(platformLinkGrants("qa")).toEqual({
+      Auth0: [],
+      SignOutRecord: ["dynamodb:GetItem"],
+    });
   });
 });
