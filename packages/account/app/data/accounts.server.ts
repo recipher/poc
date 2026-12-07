@@ -390,15 +390,12 @@ function toAccount(account: WrittenAccount): Account {
   ) as Account;
 }
 
-/**
- * An Account as its Events carry it, with the old owner name blank, as Home
- * and Worker one deploy behind require one. Stops once they don't (#150).
- */
+/** An Account as its Events carry it. */
 function toAccountRecord({
   updatedAt,
   ...account
 }: WrittenAccount): AccountRecord {
-  return { ...account, owner: "", updatedAt: updatedAt.toISOString() };
+  return { ...account, updatedAt: updatedAt.toISOString() };
 }
 
 /** Whether `input` would leave every field of `account` as it is. */

@@ -38,16 +38,14 @@ const byName = (name: string) => {
 };
 
 /**
- * An Event's detail, as the User's write announced it: the old owner name
- * blank, so receivers one deploy behind still parse it, and the changed
- * fields' `before`, if any.
+ * An Event's detail, as the User's write announced it: the Account, and the
+ * changed fields' `before`, if any.
  */
 const announced = (account: object, before?: object) => ({
   id: expect.stringMatching(/^[0-9A-Z]{26}$/),
   by: alice,
   account: {
     ...account,
-    owner: "",
     updatedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
     updatedBy: alice,
   },
@@ -73,6 +71,8 @@ describe("Account's writes announce Events", () => {
       },
     ]);
     expect(publisher.published[0]!.detail).not.toHaveProperty("before");
+    // The Owner by email, and no longer the old owner name.
+    expect(publisher.published[0]!.detail).not.toHaveProperty("account.owner");
     expect(await outbox()).toEqual([]);
   });
 

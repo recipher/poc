@@ -69,7 +69,7 @@ function accountEvent(account: Partial<AccountRecord>): AccountEvent {
       account: {
         id: "01KH00000000000000000000A1",
         name: "Acme Construction",
-        owner: "Priya Shah",
+        ownerEmail: "priyashah@recipher.co.uk",
         country: "GB",
         plan: "Team",
         status: "Active",

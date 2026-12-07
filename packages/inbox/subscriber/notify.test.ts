@@ -53,7 +53,6 @@ function accountEvent(
     account: {
       id: accountId,
       name: "Acme Ltd",
-      owner: "",
       ownerEmail: "owner@example.com",
       country: "GB",
       plan: "Pro",

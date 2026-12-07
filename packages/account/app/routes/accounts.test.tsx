@@ -185,10 +185,8 @@ describe("an account's loader", () => {
   });
 
   it("finds a known account", async () => {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { owner, ...fields } = acme;
     expect(await load(acme.id)).toEqual({
-      account: { ...fields, archived: false },
+      account: { ...acme, archived: false },
     });
   });
 });

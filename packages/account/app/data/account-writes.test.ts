@@ -42,11 +42,11 @@ const audit = (id: string) =>
     .where("id", "=", id)
     .executeTakeFirstOrThrow();
 
-/** The Owner email and old owner name Postgres holds for the Account `id`. */
+/** The Owner email Postgres holds for the Account `id`. */
 const owners = (id: string) =>
   owner
     .selectFrom("accounts")
-    .select(["owner", "ownerEmail"])
+    .select("ownerEmail")
     .where("id", "=", id)
     .executeTakeFirstOrThrow();
 
@@ -75,7 +75,7 @@ describe("adding an Account", () => {
       createdBy: alice,
       updatedBy: alice,
     });
-    expect(await owners(id)).toEqual({ owner: null, ownerEmail: "ada@x.test" });
+    expect(await owners(id)).toEqual({ ownerEmail: "ada@x.test" });
   });
 
   it("lets two Accounts share a name", async () => {
@@ -104,11 +104,7 @@ describe("editing an Account", () => {
     expect(after.updatedAt.getTime()).toBeGreaterThan(
       before.updatedAt.getTime(),
     );
-    // The Owner email changes, and the old owner name is left as it was.
-    expect(await owners(acmeId)).toEqual({
-      owner: "Priya Shah",
-      ownerEmail: "ada@x.test",
-    });
+    expect(await owners(acmeId)).toEqual({ ownerEmail: "ada@x.test" });
   });
 
   it("writes nothing for an edit that changes nothing", async () => {
