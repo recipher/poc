@@ -1,25 +1,31 @@
 import type { Kysely, Transaction } from "kysely";
 
 import type { Event } from "../index.ts";
+import { addChange, type NewChange } from "./history.ts";
 import { addToOutbox, drainAfterWrite } from "./outbox.ts";
 import type { Publisher } from "./publisher.ts";
 
 /**
  * What a write did: `result` for its caller and, for a real change, the
- * Event that announces it. A write that changes nothing leaves `announce`
- * out.
+ * Event that announces it and the Change it makes to its record's History.
+ * A write that changes nothing leaves `announce` and `change` out.
  */
 export interface Announced<R> {
   result: R;
   announce?: Event;
+  /** The Change, as `addChange` takes it. */
+  change?: NewChange;
 }
 
 /**
- * Runs `write` in one transaction on `db`, adding the Event it announces to
- * the outbox in that transaction, then, once it commits, drains the outbox
- * to `publisher` (`drainAfterWrite`, which never throws). A write that
- * announces nothing doesn't drain, and one that fails or rolls back
- * announces nothing. Resolves to the write's `result`.
+ * Runs `write` in one transaction on `db`, adding its Change to the History
+ * (`addChange`) and the Event it announces to the outbox in that
+ * transaction, then, once it commits, drains the outbox to `publisher`
+ * (`drainAfterWrite`, which never throws). The Event carries the Change's
+ * `before`, the changed fields' old values, unless it has none, as for an
+ * `added` Change (ADR 0019). A write that announces nothing doesn't drain,
+ * and one that fails or rolls back records and announces nothing. Resolves
+ * to the write's `result`.
  */
 export async function writeAndAnnounce<DB, R>(
   db: Kysely<DB>,
@@ -28,9 +34,20 @@ export async function writeAndAnnounce<DB, R>(
 ): Promise<R> {
   const { result, announce } = await db.transaction().execute(async (trx) => {
     const outcome = await write(trx);
-    if (outcome.announce) await addToOutbox(trx, outcome.announce);
+    const before = outcome.change ? await addChange(trx, outcome.change) : null;
+    if (outcome.announce) {
+      await addToOutbox(
+        trx,
+        before ? withBefore(outcome.announce, before) : outcome.announce,
+      );
+    }
     return outcome;
   });
   if (announce) await drainAfterWrite(db, publisher);
   return result;
+}
+
+/** `event`, carrying the changed fields' `before`. */
+function withBefore(event: Event, before: Record<string, unknown>): Event {
+  return { ...event, detail: { ...event.detail, before } } as Event;
 }

@@ -16,12 +16,12 @@ import {
   type EventKind,
 } from "@poc/events";
 import {
-  addChange,
   readHistory,
   writeAndAnnounce,
   type Announced,
   type ChangeKind,
   type ChangesPage,
+  type NewChange,
   type Publisher,
 } from "@poc/events/server";
 import { sql, type Kysely, type Selectable, type Transaction } from "kysely";
@@ -163,8 +163,9 @@ type WrittenAccount = Pick<
  * Account's data, read and written as `user`. Keeps only the User's id,
  * name and email, never their roles, for when writes record who made them.
  *
- * A write that changes something bumps the Account's `version` and adds its
- * Event to the outbox in its own transaction, then, once that commits,
+ * A write that changes something bumps the Account's `version`, and adds its
+ * Change to the History and its Event, carrying the Change's `before`, to
+ * the outbox in its own transaction, then, once that commits,
  * drains the outbox to `publisher` (`writeAndAnnounce`). A failed or slow
  * drain is logged and leaves the Event for the sweep: the write still
  * succeeds.
@@ -196,23 +197,21 @@ export function createAccountData(
   });
 
   /**
-   * Adds the Change of `kind` to `account`'s History, by the User, in the
-   * write's transaction `trx`: `before` is the Account as it was, `null` for
-   * one just added.
+   * The Change of `kind` to `account`, by the User, for `writeAndAnnounce` to
+   * add to its History: `before` is the Account as it was, `null` for one
+   * just added.
    */
-  const recordChange = (
-    trx: Transaction<DB>,
+  const changeOf = (
     kind: ChangeKind,
     before: Account | null,
     account: WrittenAccount,
-  ) =>
-    addChange(trx, {
-      record: "account",
-      kind,
-      by: author,
-      before,
-      after: account,
-    });
+  ): NewChange => ({
+    record: "account",
+    kind,
+    by: author,
+    before,
+    after: account,
+  });
 
   /** Runs `write` in one transaction, announcing what it changed. */
   const announcing = <R>(
@@ -294,10 +293,10 @@ export function createAccountData(
           })
           .returning(writtenColumns)
           .executeTakeFirstOrThrow();
-        await recordChange(trx, "added", null, account);
         return {
           result: { ok: true, value: toAccount(account) },
           announce: announcement("added", account),
+          change: changeOf("added", null, account),
         };
       });
     },
@@ -327,10 +326,10 @@ export function createAccountData(
             .where("id", "=", id)
             .returning(writtenColumns)
             .executeTakeFirstOrThrow();
-          await recordChange(trx, "edited", current, account);
           return {
             result: { ok: true, value: toAccount(account) },
             announce: announcement("changed", account),
+            change: changeOf("edited", current, account),
           };
         },
       );
@@ -374,10 +373,10 @@ export function createAccountData(
           .returning(writtenColumns)
           .executeTakeFirstOrThrow();
         const kind = archived ? "archived" : "restored";
-        await recordChange(trx, kind, current, account);
         return {
           result: { ok: true, value: toAccount(account) },
           announce: announcement(kind, account),
+          change: changeOf(kind, current, account),
         };
       },
     );

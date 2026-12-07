@@ -88,6 +88,18 @@ describe("an Account Event's detail", () => {
     }
   });
 
+  it("accepts a detail with or without the changed fields' before", () => {
+    const changed = {
+      id: "01KH00000000000000000000E1",
+      by,
+      account,
+      before: { name: "Acme Ltd", seats: 100, ownerEmail: null },
+    };
+    expect(accountDetail.parse(changed)).toEqual(changed);
+    const added = { id: "01KH00000000000000000000E1", by, account };
+    expect(accountDetail.parse(added)).toEqual(added);
+  });
+
   it("refuses an id that isn't a ULID", () => {
     expect(accountDetail.safeParse({ id: "e1", by, account }).success).toBe(
       false,
@@ -104,6 +116,18 @@ describe("a Worker Event's detail", () => {
       worker: { ...worker, accountId: account.id },
     };
     expect(workerDetail.parse(assigned)).toEqual(assigned);
+  });
+
+  it("accepts a detail with or without the changed fields' before", () => {
+    const changed = {
+      id: "01KH00000000000000000000E2",
+      by,
+      worker,
+      before: { role: "Plumber", accountId: account.id },
+    };
+    expect(workerDetail.parse(changed)).toEqual(changed);
+    const added = { id: "01KH00000000000000000000E2", by, worker };
+    expect(workerDetail.parse(added)).toEqual(added);
   });
 
   it("strips fields it doesn't know", () => {
