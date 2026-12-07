@@ -6,6 +6,7 @@ import {
   ManagementError,
   searchQuery,
 } from "./management-client.server";
+import { fakeAuth0Tenant } from "../../testing/auth0";
 
 const link = {
   domain: "tenant.example",
@@ -194,6 +195,184 @@ describe("a Management API client", () => {
       status: 502,
       message: "Bad Gateway",
     });
+  });
+});
+
+describe("searching a User's Sign-ins", () => {
+  /** A log entry of `type` for `user_id`, at `date`. */
+  function entry(user_id: string, type: string, date: string) {
+    return { log_id: `${user_id}-${type}-${date}`, user_id, type, date };
+  }
+
+  const logs = [
+    entry("auth0|alice", "s", "2026-12-01T09:00:00.000Z"),
+    entry("auth0|alice", "fp", "2026-12-03T09:00:00.000Z"),
+    entry("auth0|alice", "ssa", "2026-12-04T09:00:00.000Z"),
+    entry("auth0|alice", "slo", "2026-12-04T10:00:00.000Z"),
+    entry("auth0|alice", "seacft", "2026-12-04T11:00:00.000Z"),
+    entry("auth0|alice", "scp", "2026-12-04T12:00:00.000Z"),
+    entry("auth0|bob", "s", "2026-12-05T09:00:00.000Z"),
+    entry("auth0|alice", "f", "2026-12-02T09:00:00.000Z"),
+    entry("auth0|alice", "limit_sul", "2026-12-02T10:00:00.000Z"),
+  ];
+
+  it("gives only that User's Sign-ins, newest first, with the total", async () => {
+    fakeAuth0Tenant({ domain: link.domain, logs });
+
+    const found = await managementClient(link).searchSignIns({
+      userId: "auth0|alice",
+      email: "alice@example.com",
+      page: 0,
+      perPage: 10,
+    });
+
+    expect(found.total).toBe(4);
+    expect(found.logs.map(({ type, date }) => [type, date])).toEqual([
+      ["fp", "2026-12-03T09:00:00.000Z"],
+      ["limit_sul", "2026-12-02T10:00:00.000Z"],
+      ["f", "2026-12-02T09:00:00.000Z"],
+      ["s", "2026-12-01T09:00:00.000Z"],
+    ]);
+  });
+
+  it("counts every failed or refused login, but not MFA or sign-up", async () => {
+    const types = [
+      "fu",
+      "fc",
+      "fco",
+      "fcoa",
+      "fens",
+      "organization_access_denied",
+      "pwd_leak",
+      "limit_wc",
+      "limit_mu",
+      "gd_auth_failed",
+      "signup_pwd_leak",
+      "fs",
+    ];
+    fakeAuth0Tenant({
+      domain: link.domain,
+      logs: types.map((type, n) =>
+        entry("auth0|alice", type, `2026-12-01T09:${10 + n}:00.000Z`),
+      ),
+    });
+
+    const found = await managementClient(link).searchSignIns({
+      userId: "auth0|alice",
+      email: "alice@example.com",
+      page: 0,
+      perPage: 20,
+    });
+
+    expect(found.logs.map(({ type }) => type).sort()).toEqual([
+      "fc",
+      "fco",
+      "fcoa",
+      "fens",
+      "fu",
+      "limit_mu",
+      "limit_wc",
+      "organization_access_denied",
+      "pwd_leak",
+    ]);
+  });
+
+  it("gives the page asked for, the size asked for", async () => {
+    fakeAuth0Tenant({ domain: link.domain, logs });
+
+    const found = await managementClient(link).searchSignIns({
+      userId: "auth0|alice",
+      email: "alice@example.com",
+      page: 1,
+      perPage: 3,
+    });
+
+    expect(found).toMatchObject({ start: 3, limit: 3, length: 1, total: 4 });
+    expect(found.logs.map(({ type }) => type)).toEqual(["s"]);
+  });
+
+  /**
+   * An attempt by a Blocked User, as Auth0 logs it: no user id or user
+   * name, only the username they typed, which log search can't query.
+   */
+  function blockedAttempt(username: string, date: string) {
+    return {
+      log_id: `blocked-${username}-${date}`,
+      type: "f",
+      date,
+      description: "user is blocked",
+      details: {
+        body: { username, password: "*****" },
+        error: { message: "user is blocked", oauthError: "unauthorized" },
+      },
+    };
+  }
+
+  it("gives the User's attempts while Blocked, by the username typed, in any case", async () => {
+    fakeAuth0Tenant({
+      domain: link.domain,
+      logs: [
+        ...logs,
+        blockedAttempt("Alice@Example.com", "2026-12-06T09:00:00.000Z"),
+        blockedAttempt("bob@example.com", "2026-12-06T10:00:00.000Z"),
+      ],
+    });
+
+    const found = await managementClient(link).searchSignIns({
+      userId: "auth0|alice",
+      email: "alice@example.com",
+      page: 0,
+      perPage: 10,
+    });
+
+    expect(found.total).toBe(5);
+    expect(found.logs.map(({ log_id }) => log_id)).toEqual([
+      "blocked-Alice@Example.com-2026-12-06T09:00:00.000Z",
+      "auth0|alice-fp-2026-12-03T09:00:00.000Z",
+      "auth0|alice-limit_sul-2026-12-02T10:00:00.000Z",
+      "auth0|alice-f-2026-12-02T09:00:00.000Z",
+      "auth0|alice-s-2026-12-01T09:00:00.000Z",
+    ]);
+  });
+
+  it("pages and counts only the User's, past another User's many attempts while Blocked", async () => {
+    fakeAuth0Tenant({
+      domain: link.domain,
+      logs: [
+        ...logs,
+        ...Array.from({ length: 150 }, (_, n) =>
+          blockedAttempt(
+            "bob@example.com",
+            new Date(Date.UTC(2026, 11, 6, 0, n)).toISOString(),
+          ),
+        ),
+      ],
+    });
+
+    const found = await managementClient(link).searchSignIns({
+      userId: "auth0|alice",
+      email: "alice@example.com",
+      page: 1,
+      perPage: 3,
+    });
+
+    expect(found).toMatchObject({ start: 3, limit: 3, length: 1, total: 4 });
+    expect(found.logs.map(({ type }) => type)).toEqual(["s"]);
+  });
+
+  it("throws a refusal as other calls do", async () => {
+    const tenant = fakeAuth0Tenant({ domain: link.domain, logs });
+    tenant.refuseNext(429, "GET", "/api/v2/logs");
+
+    const refused = managementClient(link).searchSignIns({
+      userId: "auth0|alice",
+      email: "alice@example.com",
+      page: 0,
+      perPage: 10,
+    });
+
+    await expect(refused).rejects.toBeInstanceOf(ManagementError);
+    await expect(refused).rejects.toMatchObject({ status: 429 });
   });
 });
 

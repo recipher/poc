@@ -166,7 +166,8 @@ function token(body: Record<string, unknown>): ManagementResponse {
     body: {
       access_token: accessToken,
       expires_in: 86400,
-      scope: "read:users create:users update:users create:user_tickets",
+      scope:
+        "read:users create:users update:users create:user_tickets read:logs",
       token_type: "Bearer",
     },
   };
@@ -337,6 +338,26 @@ function updateUser(
   return { status: 200, body: updated };
 }
 
+/**
+ * `GET /api/v2/logs`: the log search, with totals. The stub keeps no logs,
+ * since Auth0's log search lags a few seconds behind a Sign-in, so the
+ * suite asserts none: every search finds nothing.
+ */
+function searchLogs(query: URLSearchParams): ManagementResponse {
+  const page = Number(query.get("page") ?? 0);
+  const perPage = Number(query.get("per_page") ?? 50);
+  return {
+    status: 200,
+    body: {
+      start: page * perPage,
+      limit: perPage,
+      length: 0,
+      total: 0,
+      logs: [],
+    },
+  };
+}
+
 /** Whether the User `id` is blocked, so the stub refuses to sign them in. */
 export function isBlocked(id: string) {
   return directory.get(id)?.blocked === true;
@@ -367,6 +388,7 @@ export async function management(
   }
 
   if (method === "GET" && path === "/api/v2/users") return listUsers(query);
+  if (method === "GET" && path === "/api/v2/logs") return searchLogs(query);
 
   const user = /^\/api\/v2\/users\/([^/]+)$/.exec(path);
   if (method === "GET" && user) return getUser(decodeURIComponent(user[1]));

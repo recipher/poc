@@ -1,6 +1,11 @@
 import { vi } from "vitest";
 
 import {
+  type SignIn,
+  type SignInPage,
+  signInPageSize,
+} from "../app/lib/sign-ins";
+import {
   type Invitation,
   pageOf,
   sizeOf,
@@ -22,30 +27,64 @@ export function aUser(overrides: Partial<UserDetails> = {}): UserDetails {
   };
 }
 
+/** How many `aSignIn` has made, so each has its own id. */
+let signInsMade = 0;
+
+/** A Sign-in as the API gives it, with `overrides`. */
+export function aSignIn(overrides: Partial<SignIn> = {}): SignIn {
+  return {
+    id: `log-${++signInsMade}`,
+    at: "2026-12-01T14:05:00.000Z",
+    succeeded: true,
+    reason: null,
+    app: "Shell",
+    ip: "203.0.113.7",
+    place: "Leeds, United Kingdom",
+    browser: "Chrome 131.0.0 / Mac OS 10.15.7",
+    ...overrides,
+  };
+}
+
+/**
+ * The page (one-based) `asked` of `items`, `size` to a page, and how many
+ * pages there are: the last page for one past the end, as Access's API does.
+ */
+function pageIn<T>(items: T[], asked: string | null, size: number) {
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const page = Math.min(pageOf(asked), pages);
+  return { items: items.slice((page - 1) * size, page * size), page, pages };
+}
+
 /**
  * Access's API (`/api/users*`), over `users`, as the browser's `fetch`.
  * The list searches names and emails, pages them `?size=` to a page (10
  * unless it says), and gives the last page for one past the end, as the
- * API does, though without Auth0's limit of 1000. `refuse` makes every
- * request answer with a refusal instead, `hold` keeps answers back until
- * it's released, to see what shows meanwhile, and `requests` records each
- * one.
+ * API does, though without Auth0's limit of 1000. A User's Sign-ins are
+ * `signIns[id]`, none unless given, paged ten to a page as the list is.
+ * `refuse` makes every request (or only
+ * those to `pathname`) answer with a refusal instead, `hold` keeps answers
+ * (or only those to `pathname`) back until it's released, to see what
+ * shows meanwhile, and `requests` records each one.
  */
-export function fakeApi(users: UserDetails[]) {
+export function fakeApi(
+  users: UserDetails[],
+  { signIns = {} }: { signIns?: Record<string, SignIn[]> } = {},
+) {
   const all = [...users];
-  let refusal: { status: number; error: string } | undefined;
-  let held: Promise<void> | undefined;
+  let refusal: { status: number; error: string; pathname?: string } | undefined;
+  let held: { until: Promise<void>; pathname?: string } | undefined;
   const state = {
     requests: [] as { method: string; path: string; body?: unknown }[],
-    refuse(status: number, error: string) {
-      refusal = { status, error };
+    refuse(status: number, error: string, pathname?: string) {
+      refusal = { status, error, pathname };
     },
-    /** Holds every answer back until the function it gives is called. */
-    hold() {
+    /** Holds answers back until the function it gives is called. */
+    hold(pathname?: string) {
       let release = () => {};
-      held = new Promise<void>((resolve) => {
+      const until = new Promise<void>((resolve) => {
         release = resolve;
       });
+      held = { until, pathname };
       return () => {
         held = undefined;
         release();
@@ -53,33 +92,38 @@ export function fakeApi(users: UserDetails[]) {
     },
   };
 
+  /** Whether something planned for `pathname`, or for every path, applies. */
+  const appliesTo = (
+    planned: { pathname?: string } | undefined,
+    pathname: string,
+  ) => planned && (!planned.pathname || planned.pathname === pathname);
+
   async function answer(path: string, init?: RequestInit) {
     const method = init?.method ?? "GET";
     const body =
       typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
     state.requests.push({ method, path, body });
-    await held;
-    if (refusal) {
+    const url = new URL(path, "https://access.test");
+    if (appliesTo(held, url.pathname)) await held?.until;
+    if (refusal && appliesTo(refusal, url.pathname)) {
       return Response.json(
         { error: refusal.error },
         { status: refusal.status },
       );
     }
 
-    const url = new URL(path, "https://access.test");
     if (url.pathname === "/api/users" && method === "GET") {
       const q = (url.searchParams.get("q") ?? "").toLowerCase();
       const size = sizeOf(url.searchParams.get("size"));
       const found = all.filter((user) =>
         `${user.name} ${user.email}`.toLowerCase().includes(q),
       );
-      const pages = Math.max(1, Math.ceil(found.length / size));
-      const page = Math.min(pageOf(url.searchParams.get("page")), pages);
-      return Response.json({
-        users: found.slice((page - 1) * size, page * size),
-        page,
-        pages,
-      });
+      const { items, page, pages } = pageIn(
+        found,
+        url.searchParams.get("page"),
+        size,
+      );
+      return Response.json({ users: items, page, pages });
     }
     if (url.pathname === "/api/users" && method === "POST") {
       const user = aUser({
@@ -96,10 +140,25 @@ export function fakeApi(users: UserDetails[]) {
       } satisfies Invitation);
     }
 
-    const id = decodeURIComponent(url.pathname.replace("/api/users/", ""));
+    const [, segment, tab] = /^\/api\/users\/([^/]+)(\/sign-ins)?$/.exec(
+      url.pathname,
+    ) ?? [undefined, ""];
+    const id = decodeURIComponent(segment);
     const index = all.findIndex((user) => user.id === id);
     if (index === -1) {
       return Response.json({ error: "No such User" }, { status: 404 });
+    }
+    if (tab) {
+      const { items, page, pages } = pageIn(
+        signIns[id] ?? [],
+        url.searchParams.get("page"),
+        signInPageSize,
+      );
+      return Response.json({
+        signIns: items,
+        page,
+        pages,
+      } satisfies SignInPage);
     }
     if (method === "PATCH") all[index] = { ...all[index], ...body };
     return Response.json(all[index]);

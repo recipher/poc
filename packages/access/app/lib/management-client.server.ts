@@ -50,6 +50,106 @@ export interface ManagementUserPage {
 }
 
 /**
+ * A log entry as the Management API returns one: the fields Access reads.
+ * Auth0 leaves out what it doesn't know, such as where an IP address is.
+ */
+export interface ManagementLog {
+  log_id: string;
+  /** ISO date. */
+  date: string;
+  /** The event type's code, such as `s` or `fp`: see {@link signInTypes}. */
+  type: string;
+  /** The User's id: none on an attempt by a Blocked User. */
+  user_id?: string;
+  /** Auth0's description, such as "Wrong email or password.". */
+  description?: string;
+  /** The request: on an attempt by a Blocked User, the username typed. */
+  details?: { body?: { username?: string } };
+  client_name?: string;
+  ip?: string;
+  /** Auth0's parse of the user agent, such as "Chrome 131.0.0 / Mac OS 10.15.7". */
+  user_agent?: string;
+  location_info?: { city_name?: string; country_name?: string };
+}
+
+/** A page of a log search: `GET /api/v2/logs` with `include_totals`. */
+export interface ManagementLogPage {
+  start: number;
+  limit: number;
+  length: number;
+  total: number;
+  logs: ManagementLog[];
+}
+
+/** The log event type of a Sign-in that succeeded. */
+const succeededSignInType = "s";
+
+/**
+ * The log event types that count as a Sign-in, from Auth0's log event type
+ * codes: success, every failed login, and every login refused, for a leaked
+ * password, for the Organization, or because the User or their IP address
+ * is blocked (an attempt by a User an Administrator blocked is a failed
+ * login, `f`, whose description says they're blocked). Not silent auth
+ * (`ssa`, `fsa`), MFA (`gd_…`), sign-ups (`fs`, `signup_pwd_leak`),
+ * sign-outs (`slo`, `flo`), token exchanges (`seacft`, `feacft`, …) or
+ * password changes (`scp`, `fcp`, …).
+ */
+export const signInTypes = [
+  succeededSignInType,
+  "f", // Failed login
+  "fp", // Incorrect password
+  "fu", // Invalid email or username
+  "fc", // Failed by connector: gone from Auth0's list, kept for older entries
+  "fco", // Failed by CORS
+  "fcoa", // Failed cross-origin authentication
+  "fens", // Failed native social login
+  "organization_access_denied", // The Organization isn't allowed the App
+  "pwd_leak", // Refused for a leaked password
+  "limit_wc", // IP address blocked after too many failed logins
+  "limit_mu", // IP address blocked after too many attempts on many Users
+  "limit_sul", // User blocked after too many failed logins
+] as const;
+
+/** Whether a Sign-in of log event `type` succeeded. */
+export function signInSucceeded(type: string) {
+  return type === succeededSignInType;
+}
+
+/** Auth0's description of an attempt by a Blocked User. */
+const blockedDescription = "user is blocked";
+
+/**
+ * The Lucene query for a User's Sign-ins in the log search: their user id,
+ * quoted, or any attempt by a Blocked User, and the {@link signInTypes}.
+ * Auth0 logs an attempt by a Blocked User with no user id or user name,
+ * only the username typed, in `details`, which log search doesn't index:
+ * so it asks for every such attempt, and {@link isUsersSignIn} picks out
+ * the User's.
+ */
+export function signInsLogQuery(userId: string) {
+  const id = userId.replace(/["\\]/g, "\\$&");
+  const types = signInTypes.map((type) => `"${type}"`).join(" OR ");
+  return `(user_id:"${id}" OR description:"${blockedDescription}") AND type:(${types})`;
+}
+
+/**
+ * Whether a log entry {@link signInsLogQuery} found is the User's: theirs
+ * by id, or, with no id, an attempt by a Blocked User whose username typed
+ * is their email, in any case, as Auth0 matches it at sign-in.
+ */
+function isUsersSignIn(log: ManagementLog, userId: string, email?: string) {
+  if (log.user_id !== undefined) return log.user_id === userId;
+  return (
+    email !== undefined &&
+    log.description === blockedDescription &&
+    log.details?.body?.username?.toLowerCase() === email.toLowerCase()
+  );
+}
+
+/** The most log entries the log search gives a page. */
+const logsPerPage = 100;
+
+/**
  * A call the Management API refused: its status, and Auth0's message and
  * `errorCode` from the body, when it had them.
  */
@@ -66,7 +166,9 @@ export class ManagementError extends Error {
 
 /**
  * How far into a search the Management API lets a client page: the first
- * 1000 Users, and a 400 for a page that runs past them.
+ * 1000 results, Users or log entries, and a 400 for a page that runs past
+ * them. At ten Sign-ins a page, that's far beyond the 30 days of one User's
+ * Sign-ins that Auth0 keeps.
  */
 export const searchLimit = 1000;
 
@@ -185,6 +287,58 @@ export function managementClient(link: ManagementLink) {
       const q = searchQuery(search);
       if (q) params.set("q", q);
       return call<ManagementUserPage>("GET", `users?${params}`);
+    },
+
+    /**
+     * A page (zero-based) of a User's Sign-ins, by their id and email,
+     * newest first, `perPage` to a page, with the total, from the log
+     * search. The search finds every User's attempts while Blocked too
+     * (see {@link signInsLogQuery}), so it reads all it finds, a hundred
+     * at a time, keeps the User's, and pages those. It's eventually
+     * consistent: a Sign-in shows a few seconds after it happens. An
+     * unknown User has none, rather than a 404. It reads only the first
+     * {@link searchLimit} found.
+     */
+    async searchSignIns({
+      userId,
+      email,
+      page,
+      perPage,
+    }: {
+      userId: string;
+      /** None for a User without one: then only their id finds them. */
+      email?: string;
+      page: number;
+      perPage: number;
+    }): Promise<ManagementLogPage> {
+      const found: ManagementLog[] = [];
+      for (let read = 0; read < searchLimit / logsPerPage; read += 1) {
+        const params = new URLSearchParams({
+          q: signInsLogQuery(userId),
+          page: String(read),
+          per_page: String(logsPerPage),
+          include_totals: "true",
+          sort: "date:-1",
+        });
+        const { logs, total } = await call<ManagementLogPage>(
+          "GET",
+          `logs?${params}`,
+        );
+        found.push(...logs);
+        if (logs.length < logsPerPage || (read + 1) * logsPerPage >= total) {
+          break;
+        }
+      }
+      const theirs = found.filter((log) => isUsersSignIn(log, userId, email));
+      const start = page * perPage;
+      const shown = theirs.slice(start, start + perPage);
+      return {
+        start,
+        limit: perPage,
+        length: shown.length,
+        total: theirs.length,
+        logs: shown,
+      };
     },
 
     /** One User, by id; a 404 if there's none. */

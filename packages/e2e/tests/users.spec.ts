@@ -277,6 +277,30 @@ test.describe("a User, beside the list", () => {
     await expect(row(app, alice.name)).toBeVisible();
     await expect(page).toHaveTitle("Users");
   });
+
+  // The stub keeps no logs: Auth0's log search lags a few seconds behind a
+  // Sign-in, so real entries would make this flaky.
+  test("opens their Sign-ins tab at its own address, keeping the search", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/access/users/bob?q=okafor`);
+    const app = appIn(page);
+    const tabs = selected(app).getByRole("navigation", { name: "User" });
+
+    await tabs.getByRole("link", { name: "Sign-ins" }).click();
+
+    await expect(page).toHaveURL(
+      `${urls.shell}/access/users/bob/sign-ins?q=okafor`,
+    );
+    await expect(tabs.getByRole("link", { name: "Sign-ins" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    await expect(
+      selected(app).getByText("No sign-ins in the time Auth0 keeps them"),
+    ).toBeVisible();
+    await expect(page).toHaveTitle(bob.name);
+  });
 });
 
 test.describe("narrow", () => {

@@ -12,6 +12,41 @@ export interface TenantUser {
   app_metadata?: Record<string, unknown>;
 }
 
+/**
+ * A log entry the fake tenant holds: at least its id, type and date, its
+ * User unless Auth0 logged none (as for an attempt by a Blocked User), and
+ * whatever else Auth0 records with it.
+ */
+export interface TenantLog {
+  log_id: string;
+  user_id?: string;
+  type: string;
+  date: string;
+  description?: string;
+  [field: string]: unknown;
+}
+
+/** A field's quoted value in a log search's `q`, unescaped. */
+function quoted(q: string, field: string) {
+  const value = new RegExp(`${field}:"((?:[^"\\\\]|\\\\.)*)"`).exec(q)?.[1];
+  return value?.replace(/\\(.)/g, "$1");
+}
+
+/**
+ * The user id, description and event types a log search's `q` asks for,
+ * read as Access writes it (`(user_id:"…" OR description:"…") AND
+ * type:("s" OR …)`) rather than as Lucene: an entry matches with the user
+ * id or the description, and one of the types.
+ */
+function logQuery(q: string) {
+  const types = /type:\(([^)]*)\)/.exec(q)?.[1];
+  return {
+    userId: quoted(q, "user_id"),
+    description: quoted(q, "description"),
+    types: types?.match(/"[^"]*"/g)?.map((type) => type.slice(1, -1)),
+  };
+}
+
 /** A Change Password email requested of the fake tenant: its request's body. */
 export interface PasswordEmail {
   client_id: string;
@@ -27,7 +62,11 @@ export interface PasswordEmail {
  * (`PATCH /api/v2/users/<id>`, merged, a null removing a key) from them. The
  * Authentication API's Change Password email (`POST
  * /dbconnections/change_password`) is recorded in `passwordEmails`, not
- * sent.
+ * sent. It keeps `logs` too, and answers the Management API's log search
+ * (`GET /api/v2/logs`) from them: reading only the user id, description
+ * and type list from `q`, never `details` (which Auth0 doesn't index),
+ * newest first for `sort=date:-1`, paged by `page` and `per_page` (100 at
+ * most, as Auth0 allows), with totals.
  *
  * `refuseNext(status, method?, path?)` answers the next call (with
  * `method` and to `path`, if given) with that status instead, as Auth0 does
@@ -39,9 +78,11 @@ export interface PasswordEmail {
 export function fakeAuth0Tenant({
   domain,
   users = [],
+  logs = [],
 }: {
   domain: string;
   users?: TenantUser[];
+  logs?: TenantLog[];
 }) {
   const base = `https://${domain}`;
   const refusals: { status: number; method?: string; path?: string }[] = [];
@@ -122,6 +163,39 @@ export function fakeAuth0Tenant({
             ({ password, ...user }) => user,
           ),
         );
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/v2/logs") {
+        const perPage = Number(url.searchParams.get("per_page") ?? 50);
+        if (perPage > 100) {
+          return Response.json(
+            { statusCode: 400, message: "per_page must be at most 100" },
+            { status: 400 },
+          );
+        }
+        const { userId, description, types } = logQuery(
+          url.searchParams.get("q") ?? "",
+        );
+        const found = logs.filter(
+          (log) =>
+            (userId === undefined ||
+              log.user_id === userId ||
+              (description !== undefined && log.description === description)) &&
+            (types === undefined || types.includes(log.type)),
+        );
+        if (url.searchParams.get("sort") === "date:-1") {
+          found.sort((a, b) => b.date.localeCompare(a.date));
+        }
+        const page = Number(url.searchParams.get("page") ?? 0);
+        const start = page * perPage;
+        const shown = found.slice(start, start + perPage);
+        return Response.json({
+          start,
+          limit: perPage,
+          length: shown.length,
+          total: found.length,
+          logs: shown,
+        });
       }
 
       if (request.method === "POST" && url.pathname === "/api/v2/users") {

@@ -2,10 +2,12 @@ import { toastError, toastSuccess } from "@poc/ui/components/sonner";
 import {
   type QueryClient,
   useMutation,
+  useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 
 import { api } from "./api";
+import type { SignInPage } from "./sign-ins";
 import {
   type BlockRequest,
   displayName,
@@ -55,6 +57,23 @@ export function userQuery(id: string) {
   };
 }
 
+/** Access's API for a page (one-based) of a User's Sign-ins, by id. */
+export function signInsPath(id: string, page: number) {
+  const path = `${userPath(id)}/sign-ins`;
+  return page > 1 ? `${path}?page=${page}` : path;
+}
+
+/**
+ * A page (one-based) of a User's Sign-ins, by id. Keyed apart from
+ * `["user", id]`, so changing the User doesn't touch them.
+ */
+export function signInsQuery(id: string, page: number) {
+  return {
+    queryKey: ["sign-ins", id, page] as const,
+    queryFn: () => api<SignInPage>(signInsPath(id, page)),
+  };
+}
+
 /**
  * A User as some page of the list already has them, if any does: what their
  * detail shows while it fetches them afresh, so picking one from the list
@@ -68,6 +87,31 @@ export function listedUser(queryClient: QueryClient, id: string) {
     if (user) return user;
   }
   return undefined;
+}
+
+/**
+ * One User, by id, starting from what the list already has while it fetches
+ * them afresh: what their page's layout shows.
+ */
+export function useUser(id: string) {
+  return useQuery(useUserOptions(id));
+}
+
+/**
+ * The User their page's layout fetched, for the tab inside it, which it
+ * shows only once it has them. The tab doesn't fetch them again on
+ * mounting, so they're fetched once a visit, not once by each.
+ */
+export function useShownUser(id: string) {
+  return useQuery({ ...useUserOptions(id), refetchOnMount: false });
+}
+
+function useUserOptions(id: string) {
+  const queryClient = useQueryClient();
+  return {
+    ...userQuery(id),
+    placeholderData: () => listedUser(queryClient, id),
+  };
 }
 
 /**

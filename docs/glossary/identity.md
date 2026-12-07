@@ -15,8 +15,12 @@ A **User** allowed to use the **Apps** only for Administrators: Access, where th
 _Avoid_: admin, Access (that's the **App**), superuser, staff
 
 **Session**:
-A **User**'s single sign-in, shared by the **Shell** and every **App**. Signing out anywhere ends it everywhere.
+A **User**'s time signed in, begun by a successful **Sign-in**: one, shared by the **Shell** and every **App**. Signing out anywhere ends it everywhere.
 _Avoid_: Login, auth
+
+**Sign-in**:
+One attempt by a **User** to start a **Session**, kept by Auth0, whether it succeeded or failed.
+_Avoid_: login, History (that's a record's **Changes**, in [Records](records.md))
 
 **Impersonation**:
 A **User** (the **Impersonator**) acting as another **User** (the **Impersonated User**) within their own **Session**, without signing in as them, so that the **Shell** and every **App** treat them as that **User**. Only in local development. It ends when the **Impersonator** switches back or the **Session** ends, and can't be nested.
