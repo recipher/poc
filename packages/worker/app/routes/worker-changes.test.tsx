@@ -153,11 +153,12 @@ async function changes() {
 const heading = (change: HTMLElement) =>
   change.querySelector("header")!.textContent;
 
-/** A Change's field lines, as text. */
+/** A Change's fields, as label and value text. */
 const fields = (change: HTMLElement) =>
-  within(change)
-    .queryAllByRole("listitem")
-    .map((line) => line.textContent);
+  [...change.querySelectorAll("dt")].map((label) => [
+    label.textContent,
+    label.nextElementSibling!.textContent,
+  ]);
 
 describe("a Worker's Changes tab", () => {
   it("is the tab after Details, marked current at /changes, keeping the list's search", async () => {
@@ -200,17 +201,17 @@ describe("a Worker's Changes tab", () => {
     ]);
     expect(fields(restored)).toEqual([]);
     expect(fields(archived)).toEqual([]);
-    expect(fields(edited)).toEqual(["Role: Painter → Decorator"]);
+    expect(fields(edited)).toEqual([["Role", "Painter → Decorator"]]);
     expect(fields(added)).toEqual([
-      "Name: Ines Brandt",
-      "Role: Painter",
-      "Account: None",
-      "Location: Leipzig",
-      "Status: Active",
-      "Country: Germany",
-      "Email: ines.brandt@example.com",
-      "Start date: 2 Feb 2026",
-      "Archived: No",
+      ["Name", "Ines Brandt"],
+      ["Role", "Painter"],
+      ["Account", "None"],
+      ["Location", "Leipzig"],
+      ["Status", "Active"],
+      ["Country", "Germany"],
+      ["Email", "ines.brandt@example.com"],
+      ["Start date", "2 Feb 2026"],
+      ["Archived", "No"],
     ]);
   });
 
@@ -252,8 +253,8 @@ describe("a Worker's Changes tab", () => {
     const [started] = await changes();
     expect(heading(started)).toBe("History starts hereSystem");
     expect(fields(started)).toEqual([
-      "Name: Sanne Visser",
-      "Role: Site supervisor",
+      ["Name", "Sanne Visser"],
+      ["Role", "Site supervisor"],
     ]);
   });
 
@@ -336,13 +337,13 @@ describe("how a Worker's Change shows its fields", () => {
 
     const [edited] = await changes();
     expect(fields(edited)).toEqual([
-      "Status: Active → On leave",
-      "Country: Germany → Ghana",
-      "Start date: 2 Feb 2026 → 9 Mar 2026",
+      ["Status", "Active → On leave"],
+      ["Country", "Germany → Ghana"],
+      ["Start date", "2 Feb 2026 → 9 Mar 2026"],
     ]);
-    const status = within(edited).getByText("Status").parentElement!;
+    const status = within(edited).getByText("Status").nextElementSibling!;
     expect(status.querySelectorAll('[data-slot="badge"]')).toHaveLength(2);
-    const country = within(edited).getByText("Country").parentElement!;
+    const country = within(edited).getByText("Country").nextElementSibling!;
     expect(
       country.querySelectorAll('[data-slot="country-with-flag"]'),
     ).toHaveLength(2);
@@ -361,9 +362,9 @@ describe("how a Worker's Change shows its fields", () => {
 
     const [toBrightside, toAcme] = await changes();
     expect(fields(toBrightside)).toEqual([
-      "Account: Acme Construction → Brightside Homes",
+      ["Account", "Acme Construction → Brightside Homes"],
     ]);
-    expect(fields(toAcme)).toEqual(["Account: None → Acme Construction"]);
+    expect(fields(toAcme)).toEqual([["Account", "None → Acme Construction"]]);
     expect(
       within(toBrightside).getByRole("link", { name: "Acme Construction" }),
     ).toHaveAttribute(
@@ -388,7 +389,7 @@ describe("how a Worker's Change shows its fields", () => {
     renderAt(`/workers/${id}/changes`);
 
     const [edited] = await changes();
-    expect(fields(edited)).toEqual(["Account: None → Unknown account"]);
+    expect(fields(edited)).toEqual([["Account", "None → Unknown account"]]);
     expect(
       within(edited).getByRole("link", { name: "Unknown account" }),
     ).toHaveAttribute(
@@ -413,9 +414,9 @@ describe("how a Worker's Change shows its fields", () => {
 
     const [edited] = await changes();
     expect(fields(edited)).toEqual([
-      "Country: Germany → ZZ",
-      "Start date: 2 Feb 2026 → soon",
-      'shoeSize: — → {"uk":9}',
+      ["Country", "Germany → ZZ"],
+      ["Start date", "2 Feb 2026 → soon"],
+      ["shoeSize", '— → {"uk":9}'],
     ]);
   });
 
@@ -429,8 +430,8 @@ describe("how a Worker's Change shows its fields", () => {
     renderAt(`/workers/${id}/changes`);
 
     const [edited] = await changes();
-    expect(fields(edited)).toEqual(["Status: Active → Retired"]);
-    const status = within(edited).getByText("Status").parentElement!;
+    expect(fields(edited)).toEqual([["Status", "Active → Retired"]]);
+    const status = within(edited).getByText("Status").nextElementSibling!;
     expect(status.querySelectorAll('[data-slot="badge"]')).toHaveLength(1);
   });
 });

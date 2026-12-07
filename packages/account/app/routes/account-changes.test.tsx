@@ -158,11 +158,12 @@ async function changes() {
 const heading = (change: HTMLElement) =>
   change.querySelector("header")!.textContent;
 
-/** A Change's field lines, as text. */
+/** A Change's fields, as label and value text. */
 const fields = (change: HTMLElement) =>
-  within(change)
-    .queryAllByRole("listitem")
-    .map((line) => line.textContent);
+  [...change.querySelectorAll("dt")].map((label) => [
+    label.textContent,
+    label.nextElementSibling!.textContent,
+  ]);
 
 describe("an Account's Changes tab", () => {
   it("is the tab after Workers, marked current at /changes, keeping the list's search", async () => {
@@ -206,16 +207,16 @@ describe("an Account's Changes tab", () => {
     ]);
     expect(fields(restored)).toEqual([]);
     expect(fields(archived)).toEqual([]);
-    expect(fields(edited)).toEqual(["Plan: Team → Enterprise"]);
+    expect(fields(edited)).toEqual([["Plan", "Team → Enterprise"]]);
     expect(fields(added)).toEqual([
-      "Name: Juniper Builds",
-      "Owner email: ada@x.test",
-      "Plan: Team",
-      "Status: Trial",
-      "Country: Ireland",
-      "Customer since: 2 Feb 2026",
-      "Seats: 5",
-      "Archived: No",
+      ["Name", "Juniper Builds"],
+      ["Owner email", "ada@x.test"],
+      ["Plan", "Team"],
+      ["Status", "Trial"],
+      ["Country", "Ireland"],
+      ["Customer since", "2 Feb 2026"],
+      ["Seats", "5"],
+      ["Archived", "No"],
     ]);
   });
 
@@ -254,8 +255,8 @@ describe("an Account's Changes tab", () => {
     const [started] = await changes();
     expect(heading(started)).toBe("History starts hereSystem");
     expect(fields(started)).toEqual([
-      "Name: Acme Construction",
-      "Owner email: priyashah@recipher.co.uk",
+      ["Name", "Acme Construction"],
+      ["Owner email", "priyashah@recipher.co.uk"],
     ]);
   });
 
@@ -309,14 +310,14 @@ describe("how an Account's Change shows its fields", () => {
 
     const [edited] = await changes();
     expect(fields(edited)).toEqual([
-      "Plan: Team → Enterprise",
-      "Status: Trial → Active",
-      "Country: Ireland → New Zealand",
-      "Customer since: 2 Feb 2026 → 9 Mar 2026",
-      "Seats: 5 → 12",
+      ["Plan", "Team → Enterprise"],
+      ["Status", "Trial → Active"],
+      ["Country", "Ireland → New Zealand"],
+      ["Customer since", "2 Feb 2026 → 9 Mar 2026"],
+      ["Seats", "5 → 12"],
     ]);
     const line = (label: string) =>
-      within(edited).getByText(label).parentElement!;
+      within(edited).getByText(label).nextElementSibling!;
     expect(line("Plan").querySelectorAll('[data-slot="badge"]')).toHaveLength(
       2,
     );
@@ -351,9 +352,9 @@ describe("how an Account's Change shows its fields", () => {
 
     const [edited] = await changes();
     expect(fields(edited)).toEqual([
-      "Plan: Team → Platinum",
-      "Seats: 5 → many",
-      "region: — → EMEA",
+      ["Plan", "Team → Platinum"],
+      ["Seats", "5 → many"],
+      ["region", "— → EMEA"],
     ]);
   });
 });
