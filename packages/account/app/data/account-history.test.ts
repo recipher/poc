@@ -6,7 +6,7 @@ import { memoryNudger } from "@poc/nudge/server";
 import { type Kysely, sql } from "kysely";
 import { describe, expect, it } from "vitest";
 
-import { seededAccounts as seeded } from "../../test/seeded.ts";
+import { accounts as seeded } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import type { AccountInput } from "./account-input.server.ts";
 import { createAccountData, type Account } from "./accounts.server.ts";

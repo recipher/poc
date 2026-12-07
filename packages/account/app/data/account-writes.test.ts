@@ -4,7 +4,7 @@ import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import { seededAccounts as seeded } from "../../test/seeded.ts";
+import { accounts as seeded } from "../../db/seeded-accounts.ts";
 import type { AccountInput } from "./account-input.server.ts";
 import { createAccountData } from "./accounts.server.ts";
 
