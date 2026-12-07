@@ -25,11 +25,12 @@
     "novu:down": "npm run novu:down -w @poc/inbox --",
     "novu:dev": "npm run novu:dev -w @poc/inbox",
     "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces",
-    "lint": "eslint sst.config.ts infra eslint.config.js vitest.config.ts vitest.coverage.ts && npm run lint --workspaces",
+    "lint": "eslint sst.config.ts infra eslint.config.js vitest.config.ts vitest.coverage.ts scripts && npm run lint --workspaces",
     "test": "vitest run && npm run test --workspaces --if-present",
     "test:coverage": "vitest run --coverage && npm run test:coverage --workspaces --if-present",
     "e2e": "npm run e2e -w @poc/e2e",
     "build": "npm run build --workspaces --if-present",
+    "pack:poc": "node scripts/pack-poc.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "prepare": "husky"
