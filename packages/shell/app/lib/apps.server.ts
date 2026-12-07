@@ -14,6 +14,8 @@ export function appUrl(slug: AppSlug): string {
       return Resource.Access.url;
     case "service":
       return Resource.Service.url;
+    case "inbox":
+      return Resource.Inbox.url;
   }
 }
 

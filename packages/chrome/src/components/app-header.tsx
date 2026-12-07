@@ -6,10 +6,11 @@ import {
 } from "./impersonation";
 import { Logo } from "./logo";
 import { MenuButton } from "./menu-button";
+import { type LiveBell, NotificationBell } from "./notification-bell";
 import { ThemeToggle } from "./theme-toggle";
 import { SignOutForm, type User, UserMenu } from "./user-menu";
 
-export type { ImpersonationState, TopWindowUrl, User };
+export type { ImpersonationState, LiveBell, TopWindowUrl, User };
 
 /**
  * The header bar. `theme` is the chosen theme the server read (`readTheme`),
@@ -17,17 +18,21 @@ export type { ImpersonationState, TopWindowUrl, User };
  * Impersonation (ADR 0015), when the package has one to offer or honour:
  * while one is running, `user` is the Impersonated User, and switching back
  * returns the top window to `topWindowUrl` (this window's own by default).
+ * `bell` is the User's live Notification bell; without one (as in
+ * Isolation) the bell is drawn but inert.
  */
 export function AppHeader({
   user,
   impersonation,
   topWindowUrl,
   theme,
+  bell,
 }: {
   user: User;
   impersonation?: ImpersonationState;
   topWindowUrl?: TopWindowUrl;
   theme?: Theme;
+  bell?: LiveBell;
 }) {
   return (
     <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4">
@@ -38,6 +43,7 @@ export function AppHeader({
       <SignOutForm impersonation={impersonation} />
       <ImpersonationForms impersonation={impersonation} />
       <ThemeToggle theme={theme} />
+      <NotificationBell bell={bell} />
       <UserMenu
         user={user}
         impersonation={impersonation}

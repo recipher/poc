@@ -1,0 +1,618 @@
+// @vitest-environment node
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { fakeNovu } from "../testing/novu.ts";
+import { notificationsHandler } from "./notify.ts";
+
+const novu = { apiUrl: "http://novu.test", secretKey: "sk_test" };
+
+const jane = {
+  id: "auth0|jane",
+  name: "Jane Smith",
+  email: "jane@example.com",
+};
+const system = { id: "system", name: "System", email: "" };
+
+type Kind = "added" | "changed" | "archived" | "restored";
+type Author = typeof jane;
+
+/** What EventBridge hands `InboxSubscriber`, around an Event's detail. */
+function envelope<Detail>(detailType: string, source: string, detail: Detail) {
+  return {
+    version: "0",
+    id: "6a7e8feb-b491-4cf7-a9f1-bf3703467718",
+    "detail-type": detailType,
+    source,
+    account: "123456789012",
+    time: "2026-12-05T10:00:01Z",
+    region: "eu-west-2",
+    resources: [],
+    detail,
+  };
+}
+
+const accountEventId = "01KH0000000000000000000EA1";
+const accountId = "01KH00000000000000000000A1";
+
+/** An Account Event, by `by` unless said otherwise. */
+function accountEvent(
+  kind: Kind,
+  {
+    by = jane,
+    before,
+    account = {},
+  }: {
+    by?: Author;
+    before?: Record<string, unknown>;
+    account?: Record<string, unknown>;
+  } = {},
+) {
+  return envelope(`Account ${kind}`, "poc.account", {
+    id: accountEventId,
+    by,
+    account: {
+      id: accountId,
+      name: "Acme Ltd",
+      owner: "",
+      ownerEmail: "owner@example.com",
+      country: "GB",
+      plan: "Pro",
+      status: "Active",
+      customerSince: "2025-01-01",
+      seats: 12,
+      archived: kind === "archived",
+      version: 2,
+      updatedAt: "2026-12-05T10:00:00.000Z",
+      updatedBy: by,
+      ...account,
+    },
+    ...(before ? { before } : {}),
+  });
+}
+
+const workerEventId = "01KH0000000000000000000EW1";
+const workerId = "01KH00000000000000000000W1";
+
+/** A Worker Event, by `by` unless said otherwise. */
+function workerEvent(
+  kind: Kind,
+  {
+    by = jane,
+    before,
+    worker = {},
+  }: {
+    by?: Author;
+    before?: Record<string, unknown>;
+    worker?: Record<string, unknown>;
+  } = {},
+) {
+  return envelope(`Worker ${kind}`, "poc.worker", {
+    id: workerEventId,
+    by,
+    worker: {
+      id: workerId,
+      name: "Mia Novak",
+      role: "Painter",
+      location: "York",
+      status: "Active",
+      email: "mia@example.com",
+      country: "GB",
+      startDate: "2026-02-02",
+      accountId: null,
+      archived: kind === "archived",
+      version: 2,
+      updatedAt: "2026-12-05T10:00:00.000Z",
+      updatedBy: by,
+      ...worker,
+    },
+    ...(before ? { before } : {}),
+  });
+}
+
+const handler = () => notificationsHandler({ novu: () => novu });
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("InboxSubscriber, on an Account's Events", () => {
+  it("tells the Owner which fields someone else changed, opening the Changes tab", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(
+      accountEvent("changed", { before: { plan: "Team", seats: 3 } }),
+    );
+
+    expect(fake.triggers).toEqual([
+      {
+        name: "record-changed",
+        to: { subscriberId: "owner@example.com" },
+        transactionId: `${accountEventId}:owner@example.com`,
+        payload: {
+          subject: "Acme Ltd",
+          body: "Jane Smith changed Plan and Seats.",
+          data: {
+            app: "account",
+            path: `/accounts/${accountId}/changes`,
+            kind: "changed",
+            recordId: accountId,
+            fields: ["Plan", "Seats"],
+            author: jane,
+          },
+        },
+      },
+    ]);
+  });
+});
+
+/** Each trigger's recipient, subject, body and path, in order. */
+function told(fake: ReturnType<typeof fakeNovu>) {
+  return fake.triggers.map(({ to, payload }) => {
+    const { subject, body, data } = payload as {
+      subject: string;
+      body: string;
+      data: { path: string };
+    };
+    return {
+      to: (to as { subscriberId: string }).subscriberId,
+      subject,
+      body,
+      path: data.path,
+    };
+  });
+}
+
+const accountDetails = `/accounts/${accountId}`;
+const accountChanges = `/accounts/${accountId}/changes`;
+
+describe("InboxSubscriber's wording, for an Account", () => {
+  it.each([
+    {
+      kind: "added" as const,
+      body: "Jane Smith added Acme Ltd, and you own it.",
+      path: accountDetails,
+    },
+    {
+      kind: "archived" as const,
+      before: { archived: false },
+      body: "Jane Smith archived Acme Ltd.",
+      path: accountDetails,
+    },
+    {
+      kind: "restored" as const,
+      before: { archived: true },
+      body: "Jane Smith restored Acme Ltd.",
+      path: accountDetails,
+    },
+    {
+      kind: "changed" as const,
+      before: { seats: 3 },
+      body: "Jane Smith changed Seats.",
+      path: accountChanges,
+    },
+    {
+      kind: "changed" as const,
+      before: { seats: 3, country: "PT", plan: "Team" },
+      body: "Jane Smith changed Plan, Country and Seats.",
+      path: accountChanges,
+    },
+    {
+      kind: "changed" as const,
+      before: {
+        seats: 3,
+        country: "PT",
+        plan: "Team",
+        name: "Acme",
+        status: "Trial",
+      },
+      body: "Jane Smith changed Name, Plan, Status and 2 more.",
+      path: accountChanges,
+    },
+    {
+      kind: "changed" as const,
+      before: {
+        seats: 3,
+        archived: true,
+        version: 1,
+        updatedAt: "2026-12-01T10:00:00.000Z",
+        updatedBy: jane,
+        owner: "Old Owner",
+      },
+      body: "Jane Smith changed Seats.",
+      path: accountChanges,
+    },
+    {
+      kind: "changed" as const,
+      before: undefined,
+      body: "Jane Smith changed Acme Ltd.",
+      path: accountChanges,
+    },
+    {
+      kind: "changed" as const,
+      before: { archived: true },
+      body: "Jane Smith changed Acme Ltd.",
+      path: accountChanges,
+    },
+  ])(
+    "$kind, with before $before: $body",
+    async ({ kind, before, body, path }) => {
+      const fake = fakeNovu(novu);
+
+      await handler()(accountEvent(kind, { before }));
+
+      expect(told(fake)).toEqual([
+        { to: "owner@example.com", subject: "Acme Ltd", body, path },
+      ]);
+    },
+  );
+
+  it("names only the labels of the fields changed, in form order, in data", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(
+      accountEvent("changed", {
+        before: { seats: 3, version: 1, name: "Acme", archived: true },
+      }),
+    );
+
+    expect(fake.triggers[0].payload).toMatchObject({
+      data: { fields: ["Name", "Seats"] },
+    });
+  });
+
+  it("tells the new Owner and the old one when someone else changes the Owner, over the other changes", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(
+      accountEvent("changed", {
+        before: { ownerEmail: "Bob@Example.com ", seats: 3 },
+      }),
+    );
+
+    expect(told(fake)).toEqual([
+      {
+        to: "owner@example.com",
+        subject: "Acme Ltd",
+        body: "Jane Smith made you the Owner of Acme Ltd.",
+        path: accountDetails,
+      },
+      {
+        to: "bob@example.com",
+        subject: "Acme Ltd",
+        body: "Jane Smith made owner@example.com the Owner of Acme Ltd, so you no longer own it.",
+        path: accountDetails,
+      },
+    ]);
+    expect(fake.triggers.map(({ transactionId }) => transactionId)).toEqual([
+      `${accountEventId}:owner@example.com`,
+      `${accountEventId}:bob@example.com`,
+    ]);
+  });
+
+  it("tells the new Owner of an Account that had none", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(accountEvent("changed", { before: { ownerEmail: null } }));
+
+    expect(told(fake)).toEqual([
+      {
+        to: "owner@example.com",
+        subject: "Acme Ltd",
+        body: "Jane Smith made you the Owner of Acme Ltd.",
+        path: accountDetails,
+      },
+    ]);
+  });
+
+  it("tells the old Owner when someone else leaves the Account with no Owner, opening its Details", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(
+      accountEvent("changed", {
+        before: { ownerEmail: "Bob@Example.com", seats: 3 },
+        account: { ownerEmail: null },
+      }),
+    );
+
+    expect(told(fake)).toEqual([
+      {
+        to: "bob@example.com",
+        subject: "Acme Ltd",
+        body: "Jane Smith removed you as the Owner of Acme Ltd.",
+        path: accountDetails,
+      },
+    ]);
+  });
+
+  it("treats an Owner email changed only in case as an edit, telling the one Owner", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(
+      accountEvent("changed", { before: { ownerEmail: "OWNER@example.com" } }),
+    );
+
+    expect(told(fake)).toEqual([
+      {
+        to: "owner@example.com",
+        subject: "Acme Ltd",
+        body: "Jane Smith changed Owner email.",
+        path: accountChanges,
+      },
+    ]);
+  });
+
+  it("names the record as it is after the write", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(
+      accountEvent("changed", {
+        before: { name: "Acme" },
+        account: { name: "Acme & Sons" },
+      }),
+    );
+
+    expect(told(fake)).toEqual([
+      expect.objectContaining({
+        subject: "Acme & Sons",
+        body: "Jane Smith changed Name.",
+      }),
+    ]);
+  });
+
+  it("tells nobody about an Account with no Owner email", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(accountEvent("added", { account: { ownerEmail: null } }));
+    await handler()(accountEvent("archived", { account: { ownerEmail: " " } }));
+
+    expect(fake.triggers).toEqual([]);
+  });
+});
+
+const workerDetails = `/workers/${workerId}`;
+const workerChanges = `/workers/${workerId}/changes`;
+
+describe("InboxSubscriber's wording, for a Worker", () => {
+  it.each([
+    {
+      kind: "added" as const,
+      body: "Jane Smith added you as a Worker.",
+      path: workerDetails,
+    },
+    {
+      kind: "archived" as const,
+      before: { archived: false },
+      body: "Jane Smith archived your Worker record.",
+      path: workerDetails,
+    },
+    {
+      kind: "restored" as const,
+      before: { archived: true },
+      body: "Jane Smith restored your Worker record.",
+      path: workerDetails,
+    },
+    {
+      kind: "changed" as const,
+      before: { location: "Leeds", role: "Joiner" },
+      body: "Jane Smith changed your Role and Location.",
+      path: workerChanges,
+    },
+    {
+      kind: "changed" as const,
+      before: {
+        startDate: "2026-01-01",
+        location: "Leeds",
+        role: "Joiner",
+        accountId: null,
+        version: 1,
+      },
+      body: "Jane Smith changed your Role, Account, Location and 1 more.",
+      path: workerChanges,
+    },
+    {
+      kind: "changed" as const,
+      before: undefined,
+      body: "Jane Smith changed your Worker record.",
+      path: workerChanges,
+    },
+  ])(
+    "$kind, with before $before: $body",
+    async ({ kind, before, body, path }) => {
+      const fake = fakeNovu(novu);
+
+      await handler()(workerEvent(kind, { before }));
+
+      expect(told(fake)).toEqual([
+        { to: "mia@example.com", subject: "Mia Novak", body, path },
+      ]);
+    },
+  );
+
+  it("tells the new email as if added, and the old that the record moved, when someone else changes the email", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(
+      workerEvent("changed", {
+        before: { email: "mia.novak@example.com", role: "Joiner" },
+        worker: { email: "Mia@Example.com" },
+      }),
+    );
+
+    expect(told(fake)).toEqual([
+      {
+        to: "mia@example.com",
+        subject: "Mia Novak",
+        body: "Jane Smith added you as a Worker.",
+        path: workerDetails,
+      },
+      {
+        to: "mia.novak@example.com",
+        subject: "Mia Novak",
+        body: "Jane Smith moved your Worker record to mia@example.com.",
+        path: workerDetails,
+      },
+    ]);
+  });
+
+  it("sends the Worker's data: app, path, kind, record, fields and Author", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(workerEvent("changed", { before: { status: "Leave" } }));
+
+    expect(fake.triggers).toEqual([
+      {
+        name: "record-changed",
+        to: { subscriberId: "mia@example.com" },
+        transactionId: `${workerEventId}:mia@example.com`,
+        payload: {
+          subject: "Mia Novak",
+          body: "Jane Smith changed your Status.",
+          data: {
+            app: "worker",
+            path: workerChanges,
+            kind: "changed",
+            recordId: workerId,
+            fields: ["Status"],
+            author: jane,
+          },
+        },
+      },
+    ]);
+  });
+});
+
+describe("Who InboxSubscriber tells", () => {
+  it("never tells the Author, matched by email whatever its case", async () => {
+    const fake = fakeNovu(novu);
+    const mia = {
+      id: "auth0|mia",
+      name: "Mia Novak",
+      email: " MIA@example.com",
+    };
+
+    await handler()(workerEvent("changed", { by: mia, before: { role: "X" } }));
+    await handler()(
+      accountEvent("changed", {
+        by: { ...jane, email: "Jane@Example.com" },
+        account: { ownerEmail: "jane@example.com " },
+        before: { seats: 1 },
+      }),
+    );
+
+    expect(fake.triggers).toEqual([]);
+  });
+
+  it("tells the other Owner when the Author is one of the two", async () => {
+    const fake = fakeNovu(novu);
+    const bob = {
+      id: "auth0|bob",
+      name: "Bob Okafor",
+      email: "BOB@example.com",
+    };
+
+    await handler()(
+      accountEvent("changed", {
+        by: bob,
+        before: { ownerEmail: "bob@example.com" },
+      }),
+    );
+
+    expect(told(fake)).toEqual([
+      expect.objectContaining({
+        to: "owner@example.com",
+        body: "Bob Okafor made you the Owner of Acme Ltd.",
+      }),
+    ]);
+  });
+
+  it("tells the Owner when the Author's email matches nobody", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(
+      accountEvent("added", { account: { ownerEmail: " Owner@Example.COM" } }),
+    );
+
+    expect(told(fake).map(({ to }) => to)).toEqual(["owner@example.com"]);
+  });
+
+  it("tells nobody about a System Change", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(workerEvent("restored", { by: system }));
+    await handler()(
+      accountEvent("changed", {
+        by: system,
+        before: { ownerEmail: "bob@example.com" },
+      }),
+    );
+
+    expect(fake.triggers).toEqual([]);
+  });
+
+  it("tells nobody about an Event it doesn't know, and acknowledges it", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(envelope("Account merged", "poc.account", {}));
+
+    expect(fake.triggers).toEqual([]);
+  });
+});
+
+describe("InboxSubscriber, when Novu fails", () => {
+  const ownerChange = () =>
+    accountEvent("changed", { before: { ownerEmail: "bob@example.com" } });
+
+  it.each([429, 400, 401, 404, 500])("throws on a %i", async (status) => {
+    const fake = fakeNovu(novu);
+    fake.refuseNext(status, "POST", "/v1/events/trigger");
+
+    await expect(handler()(accountEvent("archived"))).rejects.toThrow(
+      String(status),
+    );
+  });
+
+  it("throws on a network failure", async () => {
+    const fake = fakeNovu(novu);
+    fake.breakNext("POST", "/v1/events/trigger");
+
+    await expect(handler()(accountEvent("archived"))).rejects.toThrow(
+      "fetch failed",
+    );
+  });
+
+  it("throws when Novu accepts a trigger but doesn't process it", async () => {
+    const fake = fakeNovu(novu);
+    fake.triggerStatus = "trigger_not_active";
+
+    await expect(handler()(accountEvent("archived"))).rejects.toThrow(
+      "trigger_not_active",
+    );
+  });
+
+  it("tries each trigger once, leaving retries to Lambda", async () => {
+    const fake = fakeNovu(novu);
+    fake.refuseNext(429, "POST", "/v1/events/trigger");
+
+    await expect(handler()(accountEvent("archived"))).rejects.toThrow();
+
+    expect(fake.requests).toEqual(["POST /v1/events/trigger"]);
+  });
+
+  it("throws on the second recipient's failure after telling the first, and a retry tells the first again under the same transactionId", async () => {
+    const fake = fakeNovu(novu);
+    const subscriber = handler();
+    fake.refuseNext(429, "POST", "/v1/events/trigger", { after: 1 });
+
+    await expect(subscriber(ownerChange())).rejects.toThrow("429");
+    expect(fake.triggers.map(({ transactionId }) => transactionId)).toEqual([
+      `${accountEventId}:owner@example.com`,
+    ]);
+
+    await subscriber(ownerChange());
+    expect(fake.triggers.map(({ transactionId }) => transactionId)).toEqual([
+      `${accountEventId}:owner@example.com`,
+      `${accountEventId}:owner@example.com`,
+      `${accountEventId}:bob@example.com`,
+    ]);
+  });
+});

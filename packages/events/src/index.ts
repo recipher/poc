@@ -70,25 +70,82 @@ export const workerRecord = z.object({
   ...audited,
 });
 
-/** An Account Event's `detail`: its own id, its Author, and the Account. */
+/**
+ * The fields a write changed, with their values before it, keyed as the
+ * record's fields, exactly as its Change's `before` holds them (ADR 0019).
+ * An `added` Event has none, nor has one from a publisher a deploy behind
+ * or an outbox row written before Events carried it, so receivers treat it
+ * as optional. Copies ignore it.
+ */
+export const before = z.record(z.string(), z.unknown());
+
+/**
+ * An Account Event's `detail`: its own id, its Author, the Account, and,
+ * for a change to one, the changed fields' `before`.
+ */
 export const accountDetail = z.object({
   id: ulid,
   by: author,
   account: accountRecord,
+  before: before.optional(),
 });
 
-/** A Worker Event's `detail`: its own id, its Author, and the Worker. */
+/**
+ * A Worker Event's `detail`: its own id, its Author, the Worker, and, for a
+ * change to one, the changed fields' `before`.
+ */
 export const workerDetail = z.object({
   id: ulid,
   by: author,
   worker: workerRecord,
+  before: before.optional(),
 });
 
 export type Author = z.infer<typeof author>;
+export type Before = z.infer<typeof before>;
 export type AccountRecord = z.infer<typeof accountRecord>;
 export type WorkerRecord = z.infer<typeof workerRecord>;
 export type AccountDetail = z.infer<typeof accountDetail>;
 export type WorkerDetail = z.infer<typeof workerDetail>;
+
+/**
+ * Fields every record has that say nothing about what changed, never
+ * labelled as changed.
+ */
+type Bookkeeping = "id" | keyof typeof audited;
+
+/**
+ * A Worker's changeable fields, labelled as its form labels them, in form
+ * order. Each App formats the values itself.
+ */
+export const workerFields = {
+  name: "Name",
+  role: "Role",
+  accountId: "Account",
+  location: "Location",
+  status: "Status",
+  country: "Country",
+  email: "Email",
+  startDate: "Start date",
+} as const satisfies Record<Exclude<keyof WorkerRecord, Bookkeeping>, string>;
+
+/**
+ * An Account's changeable fields, labelled as its form labels them, in form
+ * order. Each App formats the values itself. `owner`, the Owner's name from
+ * before Accounts had an Owner email, is no longer one.
+ */
+export const accountFields = {
+  name: "Name",
+  ownerEmail: "Owner email",
+  plan: "Plan",
+  status: "Status",
+  country: "Country",
+  customerSince: "Customer since",
+  seats: "Seats",
+} as const satisfies Record<
+  Exclude<keyof AccountRecord, Bookkeeping | "owner">,
+  string
+>;
 
 /** Account's Events' `source`. */
 export const accountSource = "poc.account";
@@ -135,6 +192,14 @@ export type WorkerEvent = {
 
 /** Every Event, told apart by `source`, then `detailType`. */
 export type Event = AccountEvent | WorkerEvent;
+
+/** What happened in `event`, from its `detailType`: `Account archived` → `archived`. */
+export function eventKind(event: Event): EventKind {
+  const detailTypes: Record<EventKind, string> =
+    event.source === accountSource ? accountDetailTypes : workerDetailTypes;
+  const kinds = Object.keys(detailTypes) as EventKind[];
+  return kinds.find((kind) => detailTypes[kind] === event.detailType)!;
+}
 
 /**
  * Each known `detail-type`'s `source` and the schema its `detail` must

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { apps, canSee, canUse, findApp } from "./apps";
+import { apps, appSlugs, canSee, canUse, findApp, notifyingApps } from "./apps";
 
 describe("apps", () => {
   it("lists the Apps in sidebar order", () => {
@@ -10,7 +10,27 @@ describe("apps", () => {
       "Account",
       "Access",
       "Service",
+      "Inbox",
     ]);
+  });
+});
+
+describe("appSlugs", () => {
+  it("is every App's slug, the Inbox's included", () => {
+    expect(appSlugs).toEqual([
+      "home",
+      "worker",
+      "account",
+      "access",
+      "service",
+      "inbox",
+    ]);
+  });
+});
+
+describe("notifyingApps", () => {
+  it("is the Apps Notifications come from, in sidebar order", () => {
+    expect(notifyingApps.map((app) => app.slug)).toEqual(["worker", "account"]);
   });
 });
 
@@ -44,6 +64,11 @@ describe("canSee", () => {
 
   it("lets everyone see an App with no role", () => {
     expect(canSee(findApp("worker")!, [])).toBe(true);
+  });
+
+  it("lets every User see the Inbox", () => {
+    expect(canSee(findApp("inbox")!, [])).toBe(true);
+    expect(canUse("inbox", [])).toBe(true);
   });
 });
 

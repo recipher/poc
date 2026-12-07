@@ -85,7 +85,8 @@ function AppNavItem({
 /**
  * The Apps' navigation: `current` is the App being shown, if any, and `links`
  * says where each App's entry goes. It leaves out each App whose role isn't
- * among the User's `roles`, and pins the footer Apps to the bottom.
+ * among the User's `roles`, and the header Apps (reached from the header), and
+ * pins the footer Apps to the bottom.
  */
 export function AppSidebar({
   current,
@@ -96,7 +97,7 @@ export function AppSidebar({
   links: AppLinks;
   roles: readonly string[];
 }) {
-  const visible = apps.filter((app) => canSee(app, roles));
+  const visible = apps.filter((app) => canSee(app, roles) && !inHeader(app));
   const renderItems = (list: readonly App[]) =>
     list.map((app, index) => (
       <Fragment key={app.slug}>
@@ -150,6 +151,11 @@ export function AppSidebar({
 /** Whether an App is pinned to the bottom of the sidebar. */
 function inFooter(app: App): boolean {
   return "placement" in app && app.placement === "footer";
+}
+
+/** Whether an App is reached from the header, not the sidebar. */
+function inHeader(app: App): boolean {
+  return "placement" in app && app.placement === "header";
 }
 
 /** Whether an App has a line between it and the entries above it. */

@@ -3,10 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   accountDetail,
   accountDetailTypes,
+  accountFields,
   accountSource,
   detailSchemas,
+  eventKind,
   workerDetail,
   workerDetailTypes,
+  workerFields,
   workerSource,
 } from "./index.ts";
 
@@ -86,6 +89,18 @@ describe("an Account Event's detail", () => {
     }
   });
 
+  it("accepts a detail with or without the changed fields' before", () => {
+    const changed = {
+      id: "01KH00000000000000000000E1",
+      by,
+      account,
+      before: { name: "Acme Ltd", seats: 100, ownerEmail: null },
+    };
+    expect(accountDetail.parse(changed)).toEqual(changed);
+    const added = { id: "01KH00000000000000000000E1", by, account };
+    expect(accountDetail.parse(added)).toEqual(added);
+  });
+
   it("refuses an id that isn't a ULID", () => {
     expect(accountDetail.safeParse({ id: "e1", by, account }).success).toBe(
       false,
@@ -102,6 +117,18 @@ describe("a Worker Event's detail", () => {
       worker: { ...worker, accountId: account.id },
     };
     expect(workerDetail.parse(assigned)).toEqual(assigned);
+  });
+
+  it("accepts a detail with or without the changed fields' before", () => {
+    const changed = {
+      id: "01KH00000000000000000000E2",
+      by,
+      worker,
+      before: { role: "Plumber", accountId: account.id },
+    };
+    expect(workerDetail.parse(changed)).toEqual(changed);
+    const added = { id: "01KH00000000000000000000E2", by, worker };
+    expect(workerDetail.parse(added)).toEqual(added);
   });
 
   it("strips fields it doesn't know", () => {
@@ -140,5 +167,65 @@ describe("the detail-types", () => {
       schema: workerDetail,
     });
     expect(Object.keys(detailSchemas)).toHaveLength(8);
+  });
+});
+
+describe("the field labels", () => {
+  it("label a Worker's changeable fields as its form does, in form order", () => {
+    expect(Object.entries(workerFields)).toEqual([
+      ["name", "Name"],
+      ["role", "Role"],
+      ["accountId", "Account"],
+      ["location", "Location"],
+      ["status", "Status"],
+      ["country", "Country"],
+      ["email", "Email"],
+      ["startDate", "Start date"],
+    ]);
+  });
+
+  it("label an Account's changeable fields as its form does, in form order", () => {
+    expect(Object.entries(accountFields)).toEqual([
+      ["name", "Name"],
+      ["ownerEmail", "Owner email"],
+      ["plan", "Plan"],
+      ["status", "Status"],
+      ["country", "Country"],
+      ["customerSince", "Customer since"],
+      ["seats", "Seats"],
+    ]);
+  });
+
+  it("never label the bookkeeping fields", () => {
+    for (const fields of [workerFields, accountFields]) {
+      for (const bookkeeping of [
+        "archived",
+        "version",
+        "updatedAt",
+        "updatedBy",
+      ]) {
+        expect(fields).not.toHaveProperty(bookkeeping);
+      }
+    }
+  });
+});
+
+describe("eventKind", () => {
+  it("is what happened, from the detail-type", () => {
+    const detail = accountDetail.parse({
+      id: "01KH0000000000000000000EA1",
+      by,
+      account,
+    });
+    expect(
+      eventKind({
+        source: accountSource,
+        detailType: "Account archived",
+        detail,
+      }),
+    ).toBe("archived");
+    expect(
+      eventKind({ source: accountSource, detailType: "Account added", detail }),
+    ).toBe("added");
   });
 });

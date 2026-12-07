@@ -368,3 +368,45 @@ describe("the theme toggle", () => {
     expect(markup).toContain(icon(SunIcon));
   });
 });
+
+describe("the Notification bell", () => {
+  it("is drawn but inert without one, as in Isolation", () => {
+    renderHeader();
+
+    expect(
+      screen.getByRole("button", { name: "Notifications" }),
+    ).toBeDisabled();
+  });
+
+  it("shows the bell it's given", () => {
+    const router = createMemoryRouter([
+      {
+        path: "*",
+        element: (
+          <SidebarProvider>
+            <AppHeader
+              user={ada}
+              bell={{
+                unread: 3,
+                connected: true,
+                notifications: [],
+                loadedAt: 0,
+                inbox: { href: "/inbox" },
+                onOpen: () => {},
+                onClose: () => {},
+                onMarkAllRead: () => {},
+                onChoose: () => {},
+                onViewAll: () => {},
+              }}
+            />
+          </SidebarProvider>
+        ),
+      },
+    ]);
+    render(<RouterProvider router={router} />);
+
+    expect(
+      screen.getByRole("button", { name: "Notifications, 3 unread" }),
+    ).toBeEnabled();
+  });
+});

@@ -10,7 +10,7 @@ import {
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
 import { getImpersonation, getUser } from "@poc/auth/react-router.server";
-import { apps, canUse } from "@poc/chrome/apps";
+import { appSlugs, canUse } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
   isolationData,
@@ -41,7 +41,7 @@ const slug = "service";
 const frame = {
   slug,
   signOutUrl: auth.signOutUrl,
-  appSlugs: apps.map((app) => app.slug),
+  appSlugs,
 };
 
 export const middleware: Route.MiddlewareFunction[] = [

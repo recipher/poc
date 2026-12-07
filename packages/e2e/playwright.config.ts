@@ -6,6 +6,9 @@ import {
   isolatedAccessPort,
   isolatedAccessReadyUrl,
   isolatedAccessUrl,
+  isolatedInboxPort,
+  isolatedInboxReadyUrl,
+  isolatedInboxUrl,
   isolatedServicePort,
   isolatedServiceReadyUrl,
   isolatedServiceUrl,
@@ -22,8 +25,15 @@ import {
   urls,
 } from "./stub/config.ts";
 import { databaseLink } from "./stub/databases.ts";
+import { novuLink } from "./stub/novu.ts";
 
-export { isolatedAccessUrl, isolatedServiceUrl, isolatedWorkerUrl, urls };
+export {
+  isolatedAccessUrl,
+  isolatedInboxUrl,
+  isolatedServiceUrl,
+  isolatedWorkerUrl,
+  urls,
+};
 
 /** Stands in for an `sst.Linkable`'s link: `Resource.<Name>` reads this. */
 function link(properties: object) {
@@ -88,7 +98,10 @@ const busLinks = {
 /** The Apps whose writes publish Events. */
 const writers: readonly Package[] = ["worker", "account"];
 
-/** The React Router Apps. Access is a Next.js App, with its own command. */
+/**
+ * The React Router Apps. Access and the Inbox are Next.js Apps, with their
+ * own command.
+ */
 const apps = ["home", "worker", "account", "service"] as const;
 
 /** Starts a package's dev server on its port for the suite. */
@@ -102,7 +115,7 @@ function server(
 ) {
   return {
     command:
-      name === "access"
+      name === "access" || name === "inbox"
         ? `npx next dev --port ${port}`
         : `npx react-router dev --port ${port} --strictPort`,
     cwd: `../${name}`,
@@ -115,9 +128,9 @@ function server(
 }
 
 /**
- * Starts the six dev servers on the suite's own ports, wired as `sst dev`
- * would wire them, three more for the Worker, Access and Service in
- * Isolation, and the stub sign-in provider standing in for Auth0, with no
+ * Starts the seven dev servers on the suite's own ports, wired as `sst dev`
+ * would wire them, four more for the Worker, Access, Service and the Inbox
+ * in Isolation, and the stub sign-in provider standing in for Auth0, with no
  * AWS involved. `npm run e2e` makes the stub's certificate first.
  */
 export default defineConfig({
@@ -164,7 +177,10 @@ export default defineConfig({
       SST_RESOURCE_Account: resource(urls.account),
       SST_RESOURCE_Access: resource(urls.access),
       SST_RESOURCE_Service: resource(urls.service),
+      SST_RESOURCE_Inbox: resource(urls.inbox),
       ...authLinks("shell"),
+      // For the bell: the local Novu's e2e organisation.
+      ...novuLink(),
     }),
     ...apps.map((app) =>
       server(app, {
@@ -186,6 +202,15 @@ export default defineConfig({
       NEXT_DIST_DIR: ".next-e2e",
       ...authLinks("access"),
       ...managementLinks,
+    }),
+    // The Inbox likewise, with the local Novu's e2e organisation, as the
+    // Shell's bell has.
+    server("inbox", {
+      SHELL_URL: urls.shell,
+      APP_URL: urls.inbox,
+      NEXT_DIST_DIR: ".next-e2e",
+      ...authLinks("inbox"),
+      ...novuLink(),
     }),
     // As `dev:isolated` runs it. `SHELL_URL` is set, as `sst shell` may set
     // it too, to show that Isolation wins.
@@ -226,6 +251,20 @@ export default defineConfig({
         ...authLinks("service"),
       },
       { port: isolatedServicePort, url: isolatedServiceReadyUrl },
+    ),
+    // As the Inbox's `dev:isolated` runs it, likewise, its pages still on
+    // the local Novu.
+    server(
+      "inbox",
+      {
+        POC_ISOLATED: "1",
+        SHELL_URL: urls.shell,
+        APP_URL: isolatedInboxUrl,
+        NEXT_DIST_DIR: ".next-e2e-isolated",
+        ...authLinks("inbox"),
+        ...novuLink(),
+      },
+      { port: isolatedInboxPort, url: isolatedInboxReadyUrl },
     ),
   ],
 });

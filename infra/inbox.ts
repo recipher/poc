@@ -1,0 +1,55 @@
+import { accountSource, workerSource } from "@poc/events";
+
+import { authLinks, impersonationEnvironment } from "./auth";
+import { bus } from "./bus";
+import { devUrl, domain, packageUrl, shellUrl } from "./domain";
+import { novuLinks } from "./novu";
+import { declareBusSubscriber } from "./subscriber";
+
+const novu = novuLinks();
+
+/**
+ * `InboxSubscriber` (ADRs 0019 to 0021): tells each Worker's and Account's
+ * Owners about Changes to it, as Notifications in Novu, from Worker's and
+ * Account's Events, with failures kept in `InboxFailedEvents` after
+ * Lambda's 2 retries. Only on stages with the `Novu` link. One at a time,
+ * so every stage sharing a Novu environment stays far below its 60
+ * triggers a second, even when a reseed announces dozens of Changes.
+ */
+if (novu.length > 0) {
+  declareBusSubscriber("Inbox", {
+    bus,
+    sources: [workerSource, accountSource],
+    handler: "packages/inbox/subscriber/handler.handler",
+    link: novu,
+    timeout: "30 seconds",
+    concurrency: { reserved: 1 },
+  });
+}
+
+const shell = shellUrl();
+const url = packageUrl("inbox");
+
+/**
+ * The Inbox, a Next.js App set up as Access is (ADR 0008), on every stage
+ * with a Shell, Novu or not: without the `Novu` link its pages are inert.
+ * Its server reads Novu's link only to hash the effective User's email and
+ * hand the browser Novu's public settings; it has no database and no
+ * `/api/*`.
+ */
+export const inbox = new sst.aws.Nextjs("Inbox", {
+  path: "packages/inbox",
+  link: [...authLinks("inbox"), ...novu],
+  domain: domain("inbox"),
+  // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's own,
+  // for signing in. Unset on deployed stages without a domain, which have
+  // neither.
+  environment: {
+    // Impersonation (ADR 0015), honoured under `sst dev` only.
+    ...impersonationEnvironment(),
+    ...(shell && url ? { SHELL_URL: shell, APP_URL: url } : {}),
+  },
+  dev: { url: devUrl("inbox") },
+  // Pinned as Access's is: see infra/access.ts.
+  openNextVersion: "4.2.2",
+});

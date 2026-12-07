@@ -1,0 +1,51 @@
+{
+  "name": "@poc/inbox",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./novu/keys": "./novu/keys.ts",
+    "./novu/setup": "./novu/setup.ts"
+  },
+  "scripts": {
+    "dev": "next dev --port 5179",
+    "dev:isolated": "sst shell --target Inbox -- env POC_ISOLATED=1 APP_URL=http://inbox.poc.localhost:5179 next dev --port 5179",
+    "build": "next build",
+    "novu:up": "node novu/scripts.ts up",
+    "novu:down": "node novu/scripts.ts down",
+    "novu:dev": "node novu/scripts.ts dev",
+    "typecheck": "next typegen && tsc",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@heroicons/react": "^2.2.0",
+    "@poc/auth": "*",
+    "@poc/chrome": "*",
+    "@poc/events": "*",
+    "@poc/frame": "*",
+    "@poc/notifications": "*",
+    "@poc/ui": "*",
+    "@tanstack/react-query": "^5.108.4",
+    "next": "^16.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sst": "4.17.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.14",
+    "@types/node": "^24",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "jsdom": "^31.0.1",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

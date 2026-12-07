@@ -19,6 +19,7 @@ vi.mock("sst", () => ({
     Account: { url: "https://poc-account.example" },
     Access: { url: "https://poc-access.example" },
     Service: { url: "https://poc-service.example" },
+    Inbox: { url: "https://poc-inbox.example" },
   },
 }));
 
@@ -89,6 +90,13 @@ describe("app frame loader", () => {
 
   it("frames Service at its own URL for an Administrator", () => {
     expect(load("/service").src).toBe("https://poc-service.example/");
+  });
+
+  it("frames the Inbox for any User, titled Inbox", () => {
+    const inbox = load("/inbox?page=2", "iframe", []);
+
+    expect(inbox.src).toBe("https://poc-inbox.example/?page=2");
+    expect(inbox.label).toBe("Inbox");
   });
 
   it("ignores the marker on a top-level load", () => {

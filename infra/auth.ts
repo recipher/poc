@@ -22,11 +22,12 @@ const packages: Package[] = [
   "account",
   "access",
   "service",
+  "inbox",
 ];
 
 /**
  * The link names: `ShellAuth`, `HomeAuth`, `WorkerAuth`, `AccountAuth`,
- * `AccessAuth`, `ServiceAuth`.
+ * `AccessAuth`, `ServiceAuth`, `InboxAuth`.
  */
 function linkName(name: Package) {
   return `${titleCase(name)}Auth`;

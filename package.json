@@ -10,6 +10,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "predev": "npm run novu:dev",
     "dev": "sst dev",
     "dev:hosts": "sh scripts/dev-hosts.sh",
     "deploy": "sst deploy",
@@ -20,6 +21,9 @@
     "db:seed": "npm run db:seed --workspaces --if-present --",
     "db:reset": "npm run db:reset --workspaces --if-present --",
     "db:types": "npm run db:types --workspaces --if-present --",
+    "novu:up": "npm run novu:up -w @poc/inbox",
+    "novu:down": "npm run novu:down -w @poc/inbox --",
+    "novu:dev": "npm run novu:dev -w @poc/inbox",
     "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces",
     "lint": "eslint sst.config.ts infra eslint.config.js vitest.config.ts vitest.coverage.ts && npm run lint --workspaces",
     "test": "vitest run && npm run test --workspaces --if-present",

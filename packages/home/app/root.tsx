@@ -14,7 +14,7 @@ import {
   getUser,
   withUser,
 } from "@poc/auth/react-router.server";
-import { apps } from "@poc/chrome/apps";
+import { appSlugs } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
   isolationData,
@@ -49,7 +49,7 @@ const slug = "home";
 const frame = {
   slug,
   signOutUrl: auth.signOutUrl,
-  appSlugs: apps.map((app) => app.slug),
+  appSlugs,
 };
 
 export const middleware: Route.MiddlewareFunction[] = [

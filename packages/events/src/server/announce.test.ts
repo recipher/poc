@@ -8,6 +8,7 @@ import {
   addToOutbox,
   drainOutbox,
   memoryPublisher,
+  readHistory,
   writeAndAnnounce,
 } from "./index.ts";
 
@@ -15,10 +16,12 @@ const db = await testDb<FixtureDatabase>();
 
 const by = { id: "auth0|alice", name: "Alice Admin", email: "alice@x.test" };
 
-function accountEvent(): AccountEvent {
+function accountEvent(
+  detailType: AccountEvent["detailType"] = "Account added",
+): AccountEvent {
   return {
     source: "poc.account",
-    detailType: "Account added",
+    detailType,
     detail: {
       id: newId(),
       by,
@@ -98,5 +101,82 @@ describe("a write that announces", () => {
     expect(await thing("W2")).toBeUndefined();
     await drainOutbox(db, publisher);
     expect(publisher.published).toEqual([]);
+  });
+});
+
+describe("a write that records its Change", () => {
+  const acme = {
+    id: "01KH00000000000000000000A1",
+    version: 1,
+    name: "Acme Construction",
+    seats: 3,
+    ownerEmail: null,
+    updatedAt: "2026-12-05T10:00:00.000Z",
+  };
+
+  it("announces the changed fields' before, as its Change holds them", async () => {
+    const event = accountEvent("Account changed");
+    const publisher = memoryPublisher();
+
+    await writeAndAnnounce(db, publisher, async () => ({
+      result: "edited",
+      announce: event,
+      change: {
+        record: "account",
+        kind: "edited",
+        by,
+        before: acme,
+        after: {
+          ...acme,
+          version: 2,
+          seats: 12,
+          ownerEmail: "priya@x.test",
+          updatedAt: "2026-12-06T10:00:00.000Z",
+        },
+      },
+    }));
+
+    expect(publisher.published).toEqual([
+      {
+        ...event,
+        detail: { ...event.detail, before: { seats: 3, ownerEmail: null } },
+      },
+    ]);
+    const { changes } = await readHistory(db, {
+      record: "account",
+      id: acme.id,
+    });
+    expect(changes[0]).toMatchObject({
+      kind: "edited",
+      version: 2,
+      before: { seats: 3, ownerEmail: null },
+      after: { seats: 12, ownerEmail: "priya@x.test" },
+    });
+  });
+
+  it("announces no before for a record it added", async () => {
+    const event = accountEvent();
+    const publisher = memoryPublisher();
+    const added = { ...acme, id: "01KH00000000000000000000A2" };
+
+    await writeAndAnnounce(db, publisher, async () => ({
+      result: "added",
+      announce: event,
+      change: {
+        record: "account",
+        kind: "added",
+        by,
+        before: null,
+        after: added,
+      },
+    }));
+
+    expect(publisher.published).toEqual([event]);
+    expect(publisher.published[0]!.detail).not.toHaveProperty("before");
+    const { changes } = await readHistory(db, {
+      record: "account",
+      id: added.id,
+    });
+    expect(changes[0]).toMatchObject({ kind: "added", before: null });
   });
 });

@@ -1,0 +1,378 @@
+import { randomBytes } from "node:crypto";
+
+import type { Browser, FrameLocator } from "@playwright/test";
+
+import { isolatedInboxUrl, urls } from "../playwright.config";
+import type { UserName } from "../stub/config.ts";
+import { e2eNovu } from "../stub/novu.ts";
+import { appIn, apps } from "./frames";
+import { expect, signInAtStub, test, user } from "./test";
+
+// Notifications end to end, against the real local Novu's e2e organisation:
+// a write's Event goes through the stub's EventBridge to the Inbox's real
+// subscriber handler, which triggers `record-changed` in Novu. Global setup
+// deletes the stub's Users' subscribers, so each run starts with none.
+
+/** How long a Notification may take to reach Novu. */
+const delivery = { timeout: 15_000 };
+
+/** A name no seeded or other test's record has. */
+function unique(name: string) {
+  return `${name} ${randomBytes(4).toString("hex")}`;
+}
+
+/** A Notification as Novu's API lists a subscriber's in-app messages. */
+interface Message {
+  subject?: string;
+  content: string;
+  transactionId: string;
+  payload?: { data?: Record<string, unknown> };
+  data?: Record<string, unknown>;
+}
+
+/** The in-app messages Novu holds for `email`'s subscriber, newest first. */
+async function notificationsFor(email: string): Promise<Message[]> {
+  const { apiUrl, secretKey } = e2eNovu();
+  const url = new URL("/v1/messages", apiUrl);
+  url.searchParams.set("channel", "in_app");
+  url.searchParams.set("subscriberId", email);
+  url.searchParams.set("limit", "100");
+  const response = await fetch(url, {
+    headers: { Authorization: `ApiKey ${secretKey}` },
+  });
+  if (!response.ok) {
+    throw new Error(
+      `Novu answered ${response.status}: ${await response.text()}`,
+    );
+  }
+  return ((await response.json()) as { data: Message[] }).data;
+}
+
+/** Picks `option` from the Radix Select labelled `label`. */
+async function choose(app: FrameLocator, label: string, option: string) {
+  await app.getByRole("combobox", { name: label }).click();
+  await app.getByRole("option", { name: option, exact: true }).click();
+}
+
+/** Saves the form, then waits for the Worker's page it goes to. */
+async function save(app: FrameLocator, name: string) {
+  await app.getByRole("button", { name: "Save" }).click();
+  await expect(
+    app
+      .getByRole("region", { name: "Selected worker" })
+      .getByRole("heading", { name }),
+  ).toBeVisible();
+}
+
+test.describe("a Change to another User's Worker", () => {
+  test.use({ user: "bob" });
+
+  test("makes a Notification for its Owner in Novu", async ({ page }) => {
+    const app = appIn(page);
+    const name = unique("Nadia Notify");
+    const owner = user("carol").email;
+
+    // Bob adds a Worker with an email of its own, then makes Carol its
+    // Owner by giving it hers.
+    await page.goto(`${urls.shell}/worker/workers/new`);
+    await app.getByRole("textbox", { name: "Name" }).fill(name);
+    await app.getByRole("textbox", { name: "Role" }).fill("Site supervisor");
+    await app.getByRole("textbox", { name: "Location" }).fill("Porto");
+    await choose(app, "Status", "Active");
+    await choose(app, "Country", "Portugal");
+    await app
+      .getByRole("textbox", { name: "Email" })
+      .fill(`${name.replaceAll(" ", ".").toLowerCase()}@example.com`);
+    await app.getByLabel("Start date").fill("2026-02-01");
+    await save(app, name);
+    const workerId = new URL(page.url()).pathname.split("/").at(-1);
+
+    await app.getByRole("link", { name: "Edit" }).click();
+    await app.getByRole("textbox", { name: "Email" }).fill(owner.toUpperCase());
+    await save(app, name);
+
+    await expect(async () => {
+      const notifications = (await notificationsFor(owner)).filter(
+        (message) => message.subject === name,
+      );
+      expect(notifications).toEqual([
+        expect.objectContaining({
+          subject: name,
+          content: "Bob Okafor added you as a Worker.",
+          data: {
+            app: "worker",
+            path: `/workers/${workerId}`,
+            kind: "changed",
+            recordId: workerId,
+          },
+        }),
+      ]);
+    }).toPass(delivery);
+  });
+});
+
+test.describe("the bell", () => {
+  // Alice, by default: only this test makes her an Owner, since a Worker's
+  // email is unique.
+  test("rises live for a Change by someone else, and opens the record from its sheet", async ({
+    page,
+    browser,
+  }) => {
+    // Sorting after the first seeded Worker, so paging.spec's first page
+    // stays the seed's.
+    const name = unique("Bella Bell");
+    const bell = page.getByRole("button", { name: /^Notifications, / });
+
+    // Alice has the Shell open, with the bell connected and nothing unread.
+    await page.goto(`${urls.shell}/home`);
+    await expect(bell).toHaveAttribute("data-connected", "true", delivery);
+    await expect(bell).toHaveAccessibleName("Notifications, 0 unread");
+
+    // Bob adds a Worker with Alice's email, so she owns it.
+    const bobs = await browser.newContext();
+    await signInAtStub(bobs, "bob");
+    const bobsPage = await bobs.newPage();
+    const app = appIn(bobsPage);
+    await bobsPage.goto(`${urls.shell}/worker/workers/new`);
+    await app.getByRole("textbox", { name: "Name" }).fill(name);
+    await app.getByRole("textbox", { name: "Role" }).fill("Analyst");
+    await app.getByRole("textbox", { name: "Location" }).fill("Porto");
+    await choose(app, "Status", "Active");
+    await choose(app, "Country", "Portugal");
+    await app.getByRole("textbox", { name: "Email" }).fill(user("alice").email);
+    await app.getByLabel("Start date").fill("2026-03-01");
+    await save(app, name);
+    const workerId = new URL(bobsPage.url()).pathname.split("/").at(-1);
+    await bobs.close();
+
+    // Alice's count rises without a reload, and a toast tells her.
+    await expect(bell).toHaveAccessibleName(
+      "Notifications, 1 unread",
+      delivery,
+    );
+    await expect(
+      page.getByRole("status").getByRole("link", { name: new RegExp(name) }),
+    ).toContainText("Bob Okafor added you as a Worker.");
+
+    await bell.click();
+    const sheet = page.getByRole("dialog", { name: "Notifications" });
+    const row = sheet
+      .getByRole("region", { name: "New" })
+      .getByRole("link", { name: new RegExp(name) });
+    await expect(row).toContainText("Bob Okafor added you as a Worker.");
+    await row.click();
+
+    // It opens the Worker's Details in the Shell, and is read.
+    await expect(sheet).toBeHidden();
+    await expect(page).toHaveURL(`${urls.shell}/worker/workers/${workerId}`);
+    await expect(
+      appIn(page)
+        .getByRole("region", { name: "Selected worker" })
+        .getByRole("heading", { name }),
+    ).toBeVisible();
+    await expect(bell).toHaveAccessibleName(
+      "Notifications, 0 unread",
+      delivery,
+    );
+
+    // With the Inbox open, the next one shows no toast: the bell counts it,
+    // and still no toast has shown a moment later. In this test, as only it
+    // tells Alice, so the count is hers.
+    await page.goto(`${urls.shell}/inbox`);
+    await expect(
+      appIn(page).getByRole("heading", { name: "Inbox" }),
+    ).toBeVisible();
+    await expect(bell).toHaveAttribute("data-connected", "true", delivery);
+    await addAccountFor(
+      browser,
+      "bob",
+      unique("Quiet Ltd"),
+      user("alice").email,
+    );
+    await expect(bell).toHaveAccessibleName(
+      "Notifications, 1 unread",
+      delivery,
+    );
+    await page.waitForTimeout(1000);
+    await expect(page.getByRole("status")).toHaveCount(0);
+  });
+});
+
+/**
+ * As `author`, in a context of their own, adds an Account named `name`
+ * owned by `owner`, returning its id.
+ */
+async function addAccountFor(
+  browser: Browser,
+  author: UserName,
+  name: string,
+  owner: string,
+) {
+  const context = await browser.newContext();
+  await signInAtStub(context, author);
+  const page = await context.newPage();
+  const app = appIn(page);
+  await page.goto(`${urls.shell}/account/accounts/new`);
+  await app.getByRole("textbox", { name: "Name" }).fill(name);
+  await app.getByRole("textbox", { name: "Owner email" }).fill(owner);
+  await choose(app, "Plan", "Team");
+  await choose(app, "Status", "Active");
+  await choose(app, "Country", "Portugal");
+  await app.getByLabel("Customer since").fill("2026-01-15");
+  await app.getByRole("spinbutton", { name: "Seats" }).fill("12");
+  await app.getByRole("button", { name: "Save" }).click();
+  await expect(
+    app
+      .getByRole("region", { name: "Selected account" })
+      .getByRole("heading", { name }),
+  ).toBeVisible();
+  const id = new URL(page.url()).pathname.split("/").at(-1)!;
+  await context.close();
+  return id;
+}
+
+test.describe("the Inbox", () => {
+  // Bob, whom only these tests make an Owner, of Accounts (whose Owner email
+  // needn't be unique), so his Notifications are theirs.
+  test.use({ user: "bob" });
+
+  test("shows a new Notification live, filters it by App, and opens its record", async ({
+    page,
+    browser,
+  }) => {
+    const name = unique("Inbox Ltd");
+
+    // From the bell's "View all in Inbox", with the Inbox's live connection
+    // open before the Change is made.
+    await page.goto(`${urls.shell}/home`);
+    await page.getByRole("button", { name: /^Notifications, / }).click();
+    await page.getByRole("link", { name: "View all in Inbox" }).click();
+    await expect(page).toHaveURL(`${urls.shell}/inbox`);
+    await expect(page).toHaveTitle("Inbox");
+    const inbox = appIn(page);
+    await expect(inbox.getByRole("heading", { name: "Inbox" })).toBeVisible();
+    for (const link of await apps(page).getByRole("link").all()) {
+      await expect(link).not.toHaveAttribute("aria-current");
+    }
+    await expect(
+      inbox.getByRole("region", { name: "Notifications" }),
+    ).toHaveAttribute("data-connected", "true", delivery);
+
+    const accountId = await addAccountFor(
+      browser,
+      "alice",
+      name,
+      user("bob").email,
+    );
+
+    // It arrives without a reload.
+    const row = inbox
+      .getByRole("list", { name: "Notifications" })
+      .getByRole("link", { name: new RegExp(name) });
+    await expect(row).toBeVisible(delivery);
+    await expect(row).toContainText(
+      `Alice Martin added ${name}, and you own it.`,
+    );
+
+    // Account's folder has it, unread too, and a reload keeps the folder;
+    // Worker's doesn't.
+    const rail = inbox.getByRole("navigation", { name: "Inbox folders" });
+    await rail.getByRole("link", { name: /^Worker/ }).click();
+    await expect(page).toHaveURL(`${urls.shell}/inbox?app=worker`);
+    await expect(row).toBeHidden();
+    await rail.getByRole("link", { name: /^Account/ }).click();
+    await inbox.getByRole("button", { name: "Unread" }).click();
+    await expect(page).toHaveURL(`${urls.shell}/inbox?app=account&unread=true`);
+    await page.reload();
+    await expect(row).toBeVisible();
+    await expect(inbox.getByRole("button", { name: "Unread" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await row.click();
+
+    // It opens the Account's Details in the Shell.
+    await expect(page).toHaveURL(`${urls.shell}/account/accounts/${accountId}`);
+    await expect(
+      appIn(page)
+        .getByRole("region", { name: "Selected account" })
+        .getByRole("heading", { name }),
+    ).toBeVisible();
+  });
+
+  test("marks a Notification unread and read, done, and moves it back to the Inbox", async ({
+    page,
+    browser,
+  }) => {
+    const name = unique("Bulk Ltd");
+    await page.goto(`${urls.shell}/inbox?unread=true`);
+    const inbox = appIn(page);
+    await expect(
+      inbox.getByRole("region", { name: "Notifications" }),
+    ).toHaveAttribute("data-connected", "true", delivery);
+    await addAccountFor(browser, "alice", name, user("bob").email);
+
+    const row = inbox
+      .getByRole("list", { name: "Notifications" })
+      .getByRole("link", { name: new RegExp(name) });
+    const unread = inbox.getByRole("button", { name: "Unread", exact: true });
+    const rail = inbox.getByRole("navigation", { name: "Inbox folders" });
+    const actions = inbox.getByRole("toolbar", {
+      name: "Notification actions",
+    });
+    /** Selects the row, then chooses `action` for it. */
+    async function act(action: string) {
+      await inbox.getByRole("checkbox", { name: `Select ${name}` }).check();
+      await expect(actions.getByText("1 selected")).toBeVisible();
+      await actions.getByRole("button", { name: action }).click();
+    }
+
+    // Unread, it's in Unread; read, it leaves.
+    await expect(row).toBeVisible(delivery);
+    await act("Mark read");
+    await expect(row).toBeHidden();
+
+    // Unread again, it's back in Unread.
+    await unread.click();
+    await expect(page).toHaveURL(`${urls.shell}/inbox`);
+    await act("Mark unread");
+    await unread.click();
+    await expect(page).toHaveURL(`${urls.shell}/inbox?unread=true`);
+    await expect(row).toBeVisible();
+
+    // Done, it leaves the Inbox for Done, read.
+    await act("Mark done");
+    await expect(row).toBeHidden();
+    await rail.getByRole("link", { name: "Done" }).click();
+    await expect(page).toHaveURL(`${urls.shell}/inbox?done=true`);
+    await expect(row).toBeVisible();
+
+    // Moved back, it's in the Inbox again, still read.
+    await act("Move to Inbox");
+    await expect(row).toBeHidden();
+    await rail.getByRole("link", { name: /^All Apps/ }).click();
+    await expect(row).toBeVisible();
+    await unread.click();
+    await expect(page).toHaveURL(`${urls.shell}/inbox?unread=true`);
+    await expect(row).toBeHidden();
+  });
+
+  test("works in Isolation against the local Novu, its rows disabled links", async ({
+    page,
+    browser,
+  }) => {
+    const name = unique("Isolated Ltd");
+    await addAccountFor(browser, "alice", name, user("bob").email);
+
+    const row = page
+      .getByRole("list", { name: "Notifications" })
+      .getByRole("link", { name: new RegExp(name) });
+    await expect(async () => {
+      await page.goto(`${isolatedInboxUrl}/`);
+      await expect(row).toBeVisible({ timeout: 2000 });
+    }).toPass(delivery);
+    await expect(row).toHaveAttribute("aria-disabled", "true");
+    await expect(row).not.toHaveAttribute("href");
+  });
+});

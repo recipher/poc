@@ -11,5 +11,9 @@ A message to one **User** about something they may want to know, from one **App*
 _Avoid_: Alert, message, Event (that goes from **App** to **App**), Nudge (that goes from an **App** to its own pages)
 
 **Inbox**:
-The **App** where a **User** reads, marks and archives all their **Notifications**, from every **App**.
+The **App** where a **User** reads all their **Notifications**, from every **App**, and marks them read, unread or **Done**.
 _Avoid_: Notification centre, feed
+
+**Done**:
+A **Notification** its **User** has put away, out of the **Inbox**'s list and the header, without losing it. It is read, and can be moved back to the **Inbox**.
+_Avoid_: Archived (a **Worker** or **Account** taken out of use), dismissed, cleared

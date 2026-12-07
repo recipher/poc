@@ -2,6 +2,7 @@ import {
   Cog6ToothIcon,
   HomeIcon,
   IdentificationIcon,
+  InboxIcon,
   ShieldCheckIcon,
   UsersIcon,
 } from "@heroicons/react/20/solid";
@@ -11,13 +12,21 @@ import {
  * Icons are Heroicons' 20px solid set, drawn for the size the sidebar shows them at.
  * An App with a `role` is only for Users with that Auth0 role (ADR 0004):
  * the others don't see it at all. An App with `placement: "footer"` is pinned
- * to the bottom of the sidebar, apart from the main list. An App that's
- * `separated` has a line between it and the entries above it.
+ * to the bottom of the sidebar, apart from the main list; one with
+ * `placement: "header"` has no sidebar entry at all, being reached from the
+ * header (the Inbox, from the Notification bell). An App that's `separated`
+ * has a line between it and the entries above it. An App that `notifies`
+ * has Notifications made about its records, so it's a folder in the Inbox.
  */
 export const apps = [
   { slug: "home", label: "Home", icon: HomeIcon },
-  { slug: "worker", label: "Worker", icon: UsersIcon },
-  { slug: "account", label: "Account", icon: IdentificationIcon },
+  { slug: "worker", label: "Worker", icon: UsersIcon, notifies: true },
+  {
+    slug: "account",
+    label: "Account",
+    icon: IdentificationIcon,
+    notifies: true,
+  },
   {
     slug: "access",
     label: "Access",
@@ -32,10 +41,25 @@ export const apps = [
     role: "administrator",
     placement: "footer",
   },
+  { slug: "inbox", label: "Inbox", icon: InboxIcon, placement: "header" },
 ] as const;
 
 export type App = (typeof apps)[number];
 export type AppSlug = App["slug"];
+
+/**
+ * Every App's slug: those the Shell frames, and so those a Navigation
+ * request may name, in the sidebar or not.
+ */
+export const appSlugs: readonly AppSlug[] = apps.map((app) => app.slug);
+
+/** The slug of an App Notifications come from. */
+export type NotifyingAppSlug = Extract<App, { notifies: true }>["slug"];
+
+/** The Apps Notifications come from, in sidebar order: the Inbox's folders. */
+export const notifyingApps: readonly App[] = apps.filter(
+  (app) => "notifies" in app && app.notifies,
+);
 
 export function findApp(slug: string | undefined): App | undefined {
   return apps.find((app) => app.slug === slug);

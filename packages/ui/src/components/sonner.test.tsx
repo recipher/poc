@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Toaster, toastError, toastSuccess } from "./sonner";
+import { Toaster, toastError, toastNotice, toastSuccess } from "./sonner";
 
 beforeEach(() => {
   // Sonner dismisses on an animation frame, which Vitest doesn't fake by
@@ -71,12 +71,55 @@ describe("toastError", () => {
   });
 });
 
+describe("toastNotice", () => {
+  it("is announced politely, shows a bell, and goes by itself after about 8 seconds", () => {
+    show(() => toastNotice(<a href="/accounts/1">Acme Ltd changed</a>));
+
+    expect(screen.getByRole("status")).toContainElement(
+      screen.getByRole("link", { name: "Acme Ltd changed" }),
+    );
+    expect(liveRegion(screen.getByRole("status"))).toBe("polite");
+    expect(
+      toastOf(screen.getByRole("status"))?.querySelector("[data-icon] svg"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Close toast" }),
+    ).not.toBeInTheDocument();
+    elapse(7000);
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    elapse(2000);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("stacks with the notices already showing, each going in its own time", () => {
+    show(() => toastNotice(<p>Acme Ltd changed</p>));
+    elapse(4000);
+    show(() => toastNotice(<p>Ada Lovelace changed</p>));
+    elapse(1000);
+
+    expect(
+      screen.getAllByRole("status").map((each) => each.textContent),
+    ).toEqual(
+      expect.arrayContaining(["Acme Ltd changed", "Ada Lovelace changed"]),
+    );
+    elapse(4000);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Ada Lovelace changed",
+    );
+  });
+});
+
 /**
  * How the live region around a toast announces it: a screen reader takes
  * the nearest one's politeness.
  */
 function liveRegion(toast: HTMLElement) {
   return toast.closest("[aria-live]")?.getAttribute("aria-live");
+}
+
+/** The whole toast a toast's content sits in, icon and all. */
+function toastOf(content: HTMLElement) {
+  return content.closest("[data-sonner-toast]");
 }
 
 describe("one toast at a time", () => {
