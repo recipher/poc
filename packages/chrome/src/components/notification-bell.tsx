@@ -1,5 +1,6 @@
 import { CheckIcon } from "@heroicons/react/16/solid";
 import { BellIcon, BellSlashIcon } from "@heroicons/react/20/solid";
+import { isPlainClick } from "@poc/frame/click";
 import { Button } from "@poc/ui/components/button";
 import { EmptyState } from "@poc/ui/components/empty-state";
 import {
@@ -17,15 +18,18 @@ import { useId, useState } from "react";
 import { findApp } from "../apps";
 import { timeAgo } from "../time-ago";
 
-/** How many Notifications the sheet shows at most. */
-const latest = 10;
+/**
+ * How many Notifications the sheet shows at most, whatever it's given (as
+ * many as `@poc/notifications`' `latest()` gives, its `latestCount`).
+ */
+const sheetLimit = 10;
 
 /** Where a link in the sheet goes: a Shell URL, and the window it opens in. */
 export type BellLink = { href: string; target?: string };
 
 /**
- * A Notification as the bell shows it. `href` (and `target`) is its record's
- * Shell URL; without one, the row can't be opened.
+ * A Notification as the bell shows it. `link` is to its record's Shell URL;
+ * without one, the row can't be opened.
  */
 export type BellNotification = {
   id: string;
@@ -36,8 +40,7 @@ export type BellNotification = {
   read: boolean;
   /** ISO 8601. */
   createdAt: string;
-  href?: string;
-  target?: string;
+  link?: BellLink;
 };
 
 /**
@@ -134,7 +137,7 @@ function BellSheet({
 }) {
   const { unread, notifications, inbox, onMarkAllRead, onChoose, onViewAll } =
     bell;
-  const shown = notifications?.slice(0, latest);
+  const shown = notifications?.slice(0, sheetLimit);
   const newOnes = shown?.filter(({ read }) => !read) ?? [];
   const earlier = shown?.filter(({ read }) => read) ?? [];
 
@@ -243,13 +246,14 @@ function NotificationRow({
   now: number;
   onOpen: (event: React.MouseEvent<HTMLAnchorElement>) => void;
 }) {
-  const { subject, body, read, href, target, createdAt } = notification;
+  const { subject, body, read, link, createdAt } = notification;
+  const href = link?.href;
   const app = findApp(notification.app);
   const Icon = app?.icon ?? BellIcon;
   return (
     <a
       href={href}
-      target={href ? target : undefined}
+      target={link?.target}
       aria-disabled={href ? undefined : true}
       role={href ? undefined : "link"}
       onClick={href ? onOpen : undefined}
@@ -274,21 +278,5 @@ function NotificationRow({
         </span>
       </span>
     </a>
-  );
-}
-
-/**
- * Whether `event` is a plain click (left button, no modifier keys), which
- * closes the sheet and which a handler may take over to navigate itself.
- * Any other click that opens a link leaves for its `href` as the browser does.
- */
-export function isPlainClick(event: React.MouseEvent) {
-  return (
-    event.type === "click" &&
-    event.button === 0 &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.shiftKey &&
-    !event.altKey
   );
 }

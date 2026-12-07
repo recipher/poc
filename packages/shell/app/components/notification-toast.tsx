@@ -1,7 +1,5 @@
-import {
-  type BellNotification,
-  isPlainClick,
-} from "@poc/chrome/components/notification-bell";
+import type { BellNotification } from "@poc/chrome/components/notification-bell";
+import { isPlainClick } from "@poc/frame/click";
 import { dismissToasts } from "@poc/ui/components/sonner";
 
 /**
@@ -22,11 +20,12 @@ export function NotificationToast({
       <span className="block text-muted-foreground">{notification.body}</span>
     </>
   );
-  if (!notification.href) return <p>{sentence}</p>;
+  const { link } = notification;
+  if (!link) return <p>{sentence}</p>;
   return (
     <a
-      href={notification.href}
-      target={notification.target}
+      href={link.href}
+      target={link.target}
       className="block cursor-pointer"
       onClick={(event) => {
         onOpen(event);
