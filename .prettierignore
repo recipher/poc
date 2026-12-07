@@ -12,3 +12,6 @@ sst-env.d.ts
 .open-next
 next-env.d.ts
 coverage
+
+# External Apps run their own checks
+external

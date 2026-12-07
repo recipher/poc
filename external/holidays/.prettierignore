@@ -1,0 +1,8 @@
+node_modules
+build
+vendor
+.sst
+.react-router
+package-lock.json
+sst-env.d.ts
+coverage
