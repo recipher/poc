@@ -221,6 +221,7 @@ describe("searching a User's Sign-ins", () => {
 
     const found = await managementClient(link).searchSignIns({
       userId: "auth0|alice",
+      email: "alice@example.com",
       page: 0,
       perPage: 10,
     });
@@ -258,6 +259,7 @@ describe("searching a User's Sign-ins", () => {
 
     const found = await managementClient(link).searchSignIns({
       userId: "auth0|alice",
+      email: "alice@example.com",
       page: 0,
       perPage: 20,
     });
@@ -280,6 +282,76 @@ describe("searching a User's Sign-ins", () => {
 
     const found = await managementClient(link).searchSignIns({
       userId: "auth0|alice",
+      email: "alice@example.com",
+      page: 1,
+      perPage: 3,
+    });
+
+    expect(found).toMatchObject({ start: 3, limit: 3, length: 1, total: 4 });
+    expect(found.logs.map(({ type }) => type)).toEqual(["s"]);
+  });
+
+  /**
+   * An attempt by a Blocked User, as Auth0 logs it: no user id or user
+   * name, only the username they typed, which log search can't query.
+   */
+  function blockedAttempt(username: string, date: string) {
+    return {
+      log_id: `blocked-${username}-${date}`,
+      type: "f",
+      date,
+      description: "user is blocked",
+      details: {
+        body: { username, password: "*****" },
+        error: { message: "user is blocked", oauthError: "unauthorized" },
+      },
+    };
+  }
+
+  it("gives the User's attempts while Blocked, by the username typed, in any case", async () => {
+    fakeAuth0Tenant({
+      domain: link.domain,
+      logs: [
+        ...logs,
+        blockedAttempt("Alice@Example.com", "2026-12-06T09:00:00.000Z"),
+        blockedAttempt("bob@example.com", "2026-12-06T10:00:00.000Z"),
+      ],
+    });
+
+    const found = await managementClient(link).searchSignIns({
+      userId: "auth0|alice",
+      email: "alice@example.com",
+      page: 0,
+      perPage: 10,
+    });
+
+    expect(found.total).toBe(5);
+    expect(found.logs.map(({ log_id }) => log_id)).toEqual([
+      "blocked-Alice@Example.com-2026-12-06T09:00:00.000Z",
+      "auth0|alice-fp-2026-12-03T09:00:00.000Z",
+      "auth0|alice-limit_sul-2026-12-02T10:00:00.000Z",
+      "auth0|alice-f-2026-12-02T09:00:00.000Z",
+      "auth0|alice-s-2026-12-01T09:00:00.000Z",
+    ]);
+  });
+
+  it("pages and counts only the User's, past another User's many attempts while Blocked", async () => {
+    fakeAuth0Tenant({
+      domain: link.domain,
+      logs: [
+        ...logs,
+        ...Array.from({ length: 150 }, (_, n) =>
+          blockedAttempt(
+            "bob@example.com",
+            new Date(Date.UTC(2026, 11, 6, 0, n)).toISOString(),
+          ),
+        ),
+      ],
+    });
+
+    const found = await managementClient(link).searchSignIns({
+      userId: "auth0|alice",
+      email: "alice@example.com",
       page: 1,
       perPage: 3,
     });
@@ -294,6 +366,7 @@ describe("searching a User's Sign-ins", () => {
 
     const refused = managementClient(link).searchSignIns({
       userId: "auth0|alice",
+      email: "alice@example.com",
       page: 0,
       perPage: 10,
     });

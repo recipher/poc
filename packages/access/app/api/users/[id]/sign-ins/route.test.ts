@@ -86,9 +86,10 @@ function holdingMany(total: number) {
 }
 
 beforeEach(() => {
-  management.getUser
-    .mockReset()
-    .mockImplementation(async (id: string) => ({ user_id: id }));
+  management.getUser.mockReset().mockImplementation(async (id: string) => ({
+    user_id: id,
+    email: "ada@example.com",
+  }));
   management.searchSignIns.mockReset();
   holding([]);
 });
@@ -107,6 +108,7 @@ describe("GET /api/users/<id>/sign-ins", () => {
     expect(response.status).toBe(200);
     expect(management.searchSignIns).toHaveBeenCalledWith({
       userId: "auth0|ada",
+      email: "ada@example.com",
       page: 0,
       perPage: 10,
     });
@@ -119,6 +121,7 @@ describe("GET /api/users/<id>/sign-ins", () => {
 
     expect(management.searchSignIns).toHaveBeenCalledWith({
       userId: "auth0|ada",
+      email: "ada@example.com",
       page: 1,
       perPage: 10,
     });
@@ -140,6 +143,7 @@ describe("GET /api/users/<id>/sign-ins", () => {
 
     expect(management.searchSignIns).toHaveBeenLastCalledWith({
       userId: "auth0|ada",
+      email: "ada@example.com",
       page: 2,
       perPage: 10,
     });
@@ -162,6 +166,7 @@ describe("GET /api/users/<id>/sign-ins", () => {
     expect(await response.json()).toMatchObject({ page: 100, pages: 100 });
     expect(management.searchSignIns).toHaveBeenLastCalledWith({
       userId: "auth0|ada",
+      email: "ada@example.com",
       page: 99,
       perPage: 10,
     });
@@ -213,6 +218,35 @@ describe("GET /api/users/<id>/sign-ins", () => {
         [false, null],
       ],
     );
+  });
+
+  it("gives an attempt while Blocked, logged with only the username typed, as a failure with its App, place and browser", async () => {
+    holding([
+      entry("f", {
+        description: "user is blocked",
+        client_name: "poc-dev-shell",
+        ip: "203.0.113.7",
+        user_agent: "Edge 157.0.0 / Mac OS X 10.15.7",
+        location_info: { city_name: "Leeds", country_name: "United Kingdom" },
+        details: { body: { username: "Ada@Example.com" } },
+      }),
+    ]);
+
+    const response = await signInsOf("auth0|ada");
+
+    const { signIns } = (await response.json()) as SignInPage;
+    expect(signIns).toEqual([
+      {
+        id: "f-1",
+        at: "2026-12-01T09:00:00.000Z",
+        succeeded: false,
+        reason: "user is blocked",
+        app: "Shell",
+        ip: "203.0.113.7",
+        place: "Leeds, United Kingdom",
+        browser: "Edge 157.0.0 / Mac OS X 10.15.7",
+      },
+    ]);
   });
 
   it("gives which App each was into, by the App's name", async () => {
