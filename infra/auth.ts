@@ -47,14 +47,7 @@ function declare() {
   // tenant's canonical `*.auth0.com` one: a Management API token got through
   // the custom domain only works through it.
   const tenantDomain = new sst.Secret("Auth0Domain");
-  // `qa` moved off a tenant shared with another team, whose pipeline assumes
-  // the tenant's only custom domain is its own, onto one of its own. Its new
-  // provider name made that deploy replace every Auth0 resource: create it
-  // on the new tenant, then delete it from the old one through the old
-  // provider, whose credentials Pulumi keeps in state.
-  const providerName =
-    $app.stage === "qa" ? "Auth0QaProvider" : "Auth0Provider";
-  const provider = new auth0.Provider(providerName, {
+  const provider = new auth0.Provider("Auth0Provider", {
     domain: tenantDomain.value,
     clientId: new sst.Secret("Auth0ClientId").value,
     clientSecret: new sst.Secret("Auth0ClientSecret").value,
