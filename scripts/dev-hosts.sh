@@ -13,15 +13,17 @@ set -eu
 
 hosts_file=/etc/hosts
 marker="# poc dev hostnames"
-# Keep in step with the labels in infra/domain.ts.
-names="platform.poc.localhost home.poc.localhost worker.poc.localhost account.poc.localhost access.poc.localhost service.poc.localhost inbox.poc.localhost"
+# Keep in step with the labels in infra/domain.ts: the Shell's, the
+# Platform Apps' and the admitted External Apps'.
+names="platform.poc.localhost home.poc.localhost worker.poc.localhost account.poc.localhost access.poc.localhost service.poc.localhost inbox.poc.localhost holidays.poc.localhost"
 
-# /etc/hosts without our entries: the marker, and any line that maps
-# exactly our hostnames, whichever address it maps them to.
+# /etc/hosts without our entries: each marker line and the two lines after
+# it, which this script wrote, whatever hostnames they map. So changing the
+# list never strands old entries.
 without_entries() {
-  awk -v marker="$marker" -v names="$names" '
-    { mapped = $0; sub(/^[^ \t]+[ \t]+/, "", mapped) }
-    $0 == marker || mapped == names { next }
+  awk -v marker="$marker" '
+    $0 == marker { skip = 3 }
+    skip > 0 { skip--; next }
     { print }
   ' "$hosts_file"
 }

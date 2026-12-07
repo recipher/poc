@@ -52,7 +52,7 @@ const isolatedApps = [
   },
 ] as const;
 
-const appNames = ["Home", "Worker", "Account", "Access", "Service"];
+const appNames = ["Home", "Worker", "Account", "Holidays", "Access", "Service"];
 
 /**
  * Every response from an Isolated App's server itself: its pages, its
