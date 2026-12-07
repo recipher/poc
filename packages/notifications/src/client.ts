@@ -49,6 +49,11 @@ export interface NotificationsClient {
   markAllRead(app?: string): Promise<void>;
   /** Calls `listener` with the unread count whenever it changes. Returns a function that stops it. */
   onUnreadCount(listener: (count: number) => void): () => void;
+  /**
+   * Calls `listener` with each Notification as it arrives, over the live
+   * connection. Returns a function that stops it.
+   */
+  onReceived(listener: (notification: Notification) => void): () => void;
   /** Whether the live connection is open, so changes arrive as they happen. */
   connected(): boolean;
   /** Calls `listener` whenever `connected()` changes. Returns a function that stops it. */

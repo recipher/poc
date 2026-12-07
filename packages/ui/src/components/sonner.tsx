@@ -107,6 +107,24 @@ function toastError(message: string) {
   });
 }
 
+/** How long a notice shows before it goes by itself. */
+const noticeDuration = 8000;
+
+/**
+ * Tells of something that happened elsewhere, such as a new Notification,
+ * in `content` (which may hold a link). It's announced politely, can be
+ * closed, and goes by itself after about 8 seconds, replacing any toast
+ * showing.
+ */
+function toastNotice(content: React.ReactNode) {
+  dismissToasts();
+  announce("polite");
+  toast(<div role="status">{content}</div>, {
+    duration: noticeDuration,
+    closeButton: true,
+  });
+}
+
 /**
  * Dismisses every toast. Toasts outlive the Toaster that showed them, and a
  * new Toaster shows those still open, so tests clear them between each.
@@ -115,4 +133,4 @@ function dismissToasts() {
   toast.dismiss();
 }
 
-export { dismissToasts, Toaster, toastError, toastSuccess };
+export { dismissToasts, Toaster, toastError, toastNotice, toastSuccess };

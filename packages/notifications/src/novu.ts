@@ -82,6 +82,11 @@ export function openNotifications(
         listener(result.total),
       );
     },
+    onReceived(listener) {
+      return novu.on("notifications.notification_received", ({ result }) =>
+        listener(fromNovu(result)),
+      );
+    },
     connected: () => connected,
     onConnected(listener) {
       connectedListeners.add(listener);

@@ -6,6 +6,11 @@ afterEach(() => {
   cleanup();
 });
 
+// jsdom has no pointer capture, which a toast takes when pressed (to swipe).
+Element.prototype.setPointerCapture ??= () => {};
+Element.prototype.hasPointerCapture ??= () => false;
+Element.prototype.releasePointerCapture ??= () => {};
+
 // jsdom has no matchMedia; the shared sidebar uses it to detect mobile.
 Object.defineProperty(window, "matchMedia", {
   writable: true,
