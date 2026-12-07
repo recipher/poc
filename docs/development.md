@@ -41,7 +41,7 @@ POC_IMPERSONATE=bob@example.com,carol@example.com
 
 Worker, Account and Home each have their own Postgres database ([ADR 0010](adr/0010-each-app-owns-its-database.md)). On deployed stages, each is its own Aurora cluster ([below](#deployed-stages)). Locally every App's database lives in one Docker container, `postgres:17` on port 5433, defined by `@poc/db` ([README](../packages/db/README.md)).
 
-- **Docker is a prerequisite** for `npm run dev`, `npm test` and `npm run e2e`. Packages without data (the Shell, UI, chrome, frame, Access, Service) test without it.
+- **Docker is a prerequisite** for `npm run dev`, `npm test` and `npm run e2e` (and, for `npm run dev`, runs the local Novu too: [Notifications](#notifications)). Packages without data (the Shell, UI, chrome, frame, Access, Service) test without it.
 - **`npm run dev` brings it up**: a `Databases` pane in `sst dev` runs `db:dev`, which runs `db:up`, `db:migrate` and `db:seed`. If it fails, its pane says why; `npm run db:dev` runs the same steps by hand. The container keeps running after `sst dev` exits, for tests, Isolation and e2e, until `npm run db:down`. `npm run db:down -- -v` deletes its data too.
 - **When the container is down**, an App's page says to run `npm run db:up`. That's the fix.
 
@@ -122,6 +122,40 @@ When a Worker or Account changes, each App sends its open pages a Nudge, and a p
 - **An App without the `Realtime`, `Nudges` and `NudgesSecret` links** renders normally and doesn't connect: its token route answers 404, and the page stops there.
 - **`npm test`** needs no AWS: receivers are tested with an in-memory Nudger, and the browser core with a fake connection.
 - **`npm run e2e`** needs no AWS either: its stub runs a local MQTT broker standing in for IoT, and a forwarder step that nudges each Event's owning App after delivering it ([e2e README](../packages/e2e/README.md#nudges)). The Isolated Worker gets the same faked links as the framed Apps, so `nudges.spec.ts` checks it hears its own writes too.
+
+## Notifications
+
+Novu makes, stores and delivers Notifications ([ADR 0020](adr/0020-notifications-go-through-novu-cloud-in-the-eu.md)). Deployed stages with Novu use Novu Cloud in the EU; `npm run dev` and e2e use a Novu running in Docker on your machine ([ADR 0022](adr/0022-local-dev-and-e2e-run-novu-in-docker.md)). The Shell's server, the Inbox's and `InboxSubscriber` reach it through the `Novu` link: an environment's secret key, its application identifier, and its API and socket URLs (`infra/novu.ts`).
+
+### The local Novu
+
+Novu's community Docker Compose, without its dashboard, in `packages/inbox/compose.yaml`: its api on port 3000, ws on 3002, and a worker, MongoDB and Redis inside Docker. The images are about 1.2 GB. One instance per machine holds two organisations: `dev`, for `npm run dev`, and `e2e`, for the e2e suite.
+
+- **`npm run dev` sets it up first**: its `predev` runs `novu:dev`, which starts the containers (about 40 s from cold), registers the `dev` and `e2e` organisations on a fresh Novu (or signs in to them), sets each one's Development environment up (HMAC on, and the `record-changed` workflow created or updated), and writes their keys and URLs to `.novu-keys.json` at the repo root (gitignored). Running it again changes nothing. The containers keep running after `sst dev` exits, as Postgres does, until `npm run novu:down`.
+- **`sst dev` builds the `Novu` link from that file**: the `dev` organisation, at `http://localhost:3000` and `http://localhost:3002`. Without the file it stops, saying to run `npm run novu:dev`, which is the fix. So does a plain `npx sst dev` on a fresh machine, which skips `predev`.
+- **A fresh volume has new keys.** After `npm run novu:down -- -v` (which deletes Novu's data), `novu:dev` registers the organisations again and rewrites the file; restart `sst dev` to pick the new keys up.
+- **`npm test` needs no Novu**: tests fake Novu's API in-process (`packages/inbox/testing/novu.ts`). `npm run e2e` uses the `e2e` organisation of the real local Novu.
+
+| Script      | Does                                                                    |
+| ----------- | ----------------------------------------------------------------------- |
+| `novu:dev`  | `novu:up`, sets both organisations up, and writes `.novu-keys.json`     |
+| `novu:up`   | starts the containers and waits until they're healthy                   |
+| `novu:down` | stops the containers (`-- -v` deletes their data, and with it the keys) |
+
+### A stage's Novu
+
+`qa` uses Novu Cloud's Dev environment (EU), and production its Prod environment once production has a Shell. Each gets the `Novu` link from two SST secrets, set by whoever sets the stage up, from the environment's API Keys page in Novu's dashboard (`https://eu.dashboard.novu.co`):
+
+```sh
+npx sst secret set NovuSecretKey '<secret key>' --stage qa
+npx sst secret set NovuApplicationIdentifier '<application identifier>' --stage qa
+```
+
+Every other deployed stage gets no `Novu` link, and so no Notifications. `sst dev` never reads these secrets: it uses the local Novu.
+
+**Every deploy of a stage with Novu sets its environment up**, on the deploying machine, before anything that links `Novu`: HMAC on for its in-app integration, and `record-changed` created or updated (`setUpNovu`, `packages/inbox/novu/setup.ts`). Novu's API can switch HMAC on but can't report it to an API key, so setting it on every deploy is the only guarantee. If Novu refuses, the deploy fails there. `sst diff` doesn't run it.
+
+**Prod, unchecked.** Novu's docs say a Production environment is view-only for workflows: they're made in Development and published to Production. Novu's open-source API has no such guard on `/v2/workflows`, but Novu Cloud may. Whether Cloud lets the setup step create `record-changed` directly with Prod's key is untested until production gets a Shell. If it refuses, the production deploy fails at the setup step, and the fix is to publish from Dev instead: with Dev's secret key, `PUT /v2/workflows/record-changed/sync` with `{ "targetEnvironmentId": "<Prod's _id>" }` (Prod's `_id` is in `GET /v1/environments`). HMAC can be set directly with Prod's key either way, since integrations belong to each environment.
 
 ## Test coverage
 
