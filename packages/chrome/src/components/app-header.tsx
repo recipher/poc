@@ -6,6 +6,7 @@ import {
 } from "./impersonation";
 import { Logo } from "./logo";
 import { MenuButton } from "./menu-button";
+import { NotificationBellPrototype } from "./notification-bell.prototype";
 import { ThemeToggle } from "./theme-toggle";
 import { SignOutForm, type User, UserMenu } from "./user-menu";
 
@@ -38,6 +39,8 @@ export function AppHeader({
       <SignOutForm impersonation={impersonation} />
       <ImpersonationForms impersonation={impersonation} />
       <ThemeToggle theme={theme} />
+      {/* PROTOTYPE (#193): throwaway, never merge. */}
+      <NotificationBellPrototype />
       <UserMenu
         user={user}
         impersonation={impersonation}
