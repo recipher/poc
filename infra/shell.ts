@@ -4,6 +4,7 @@ import { account } from "./account";
 import { access } from "./access";
 import { authLinks } from "./auth";
 import { devUrl, domain, shellUrl } from "./domain";
+import { holidays } from "./holidays";
 import { home } from "./home";
 import { inbox } from "./inbox";
 import { novuLinks } from "./novu";
@@ -19,6 +20,7 @@ export const shell = new sst.aws.React("Shell", {
     home,
     worker,
     account,
+    holidays,
     access,
     service,
     inbox,

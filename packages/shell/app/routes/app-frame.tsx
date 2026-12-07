@@ -36,6 +36,9 @@ export function loader({ params, request, context }: Route.LoaderArgs) {
   }
 
   const url = appUrl(app.slug);
+  // An External App has no URL on a deployed stage without a domain, so the
+  // Shell can't show it there (ADR 0003).
+  if (!url) throw data(null, { status: 404 });
   return {
     slug: app.slug,
     label: app.label,

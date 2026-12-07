@@ -4,6 +4,7 @@ import {
   IdentificationIcon,
   InboxIcon,
   ShieldCheckIcon,
+  SunIcon,
   UsersIcon,
 } from "@heroicons/react/20/solid";
 
@@ -17,6 +18,8 @@ import {
  * header (the Inbox, from the Notification bell). An App that's `separated`
  * has a line between it and the entries above it. An App that `notifies`
  * has Notifications made about its records, so it's a folder in the Inbox.
+ * An External App (Holidays) is listed like any other: only the infra
+ * differs, and adding it is its Admission (ADR 0023).
  */
 export const apps = [
   { slug: "home", label: "Home", icon: HomeIcon },
@@ -27,6 +30,7 @@ export const apps = [
     icon: IdentificationIcon,
     notifies: true,
   },
+  { slug: "holidays", label: "Holidays", icon: SunIcon },
   {
     slug: "access",
     label: "Access",

@@ -67,6 +67,7 @@ describe("ShellLayout", () => {
       ["Home", "/home", null],
       ["Worker", "/worker", null],
       ["Account", "/account", null],
+      ["Holidays", "/holidays", null],
       ["Access", "/access", null],
       ["Service", "/service", null],
     ]);
@@ -79,7 +80,7 @@ describe("ShellLayout", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Home", "Worker", "Account"]);
+    ).toEqual(["Home", "Worker", "Account", "Holidays"]);
   });
 
   it("shows the Impersonated User's navigation, and who is impersonating them", () => {
@@ -95,7 +96,7 @@ describe("ShellLayout", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Home", "Worker", "Account"]);
+    ).toEqual(["Home", "Worker", "Account", "Holidays"]);
     expect(
       within(screen.getByRole("banner")).getByRole("button", {
         name: "Alice signed in as Ada Lovelace",
@@ -120,6 +121,7 @@ describe("ShellLayout", () => {
       ["Home", "https://platform.example/home", "_top"],
       ["Worker", "https://platform.example/worker", "_top"],
       ["Account", "https://platform.example/account", "_top"],
+      ["Holidays", "https://platform.example/holidays", "_top"],
       ["Access", "https://platform.example/access", "_top"],
       ["Service", "https://platform.example/service", "_top"],
     ]);
@@ -138,6 +140,7 @@ describe("ShellLayout", () => {
       home: "https://home.example",
       worker: "https://worker.example",
       account: "https://account.example",
+      holidays: "https://holidays.example",
       access: "https://access.example",
       service: "https://service.example",
       inbox: "https://inbox.example",

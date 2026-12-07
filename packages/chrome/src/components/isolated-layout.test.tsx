@@ -38,7 +38,7 @@ describe("IsolatedLayout", () => {
     const own = within(nav).getByRole("link", { name: "Worker" });
     expect(own).toHaveAttribute("href", "/");
     expect(own).toHaveAttribute("aria-current", "page");
-    for (const name of ["Home", "Account", "Access", "Service"]) {
+    for (const name of ["Home", "Account", "Holidays", "Access", "Service"]) {
       expect(within(nav).getByRole("link", { name })).toHaveAttribute(
         "aria-disabled",
         "true",
@@ -60,7 +60,7 @@ describe("IsolatedLayout", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Home", "Worker", "Account"]);
+    ).toEqual(["Home", "Worker", "Account", "Holidays"]);
   });
 
   it("has the theme toggle in its header, showing the chosen theme", () => {

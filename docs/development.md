@@ -7,6 +7,7 @@ Each package is served at the root of its own origin, and the Shell frames each 
 - **`qa`**: `<name>.poc.qa.testglobal.net` (the Shell is `platform`), in the zone `infra/domain.ts` looks up.
 - **Other deployed stages**: their CloudFront URLs. They have no Shell URL, so they set no `frame-ancestors` and get no Auth0: the Shell can't show the Apps there ([ADR 0003](adr/0003-framing-is-allow-listed-and-fails-closed.md)), and their packages refuse every page.
 - **Dev**: a hostname per package under `poc.localhost`, on a fixed port (`devUrl` in `infra/domain.ts`).
+- **External Apps** follow the same convention (Holidays is `holidays`, on port 5180), computed on both sides: by the platform, for the Shell, and by the External App's own SST app, for itself ([External Apps](#external-apps)).
 
 Each package gets its own hostname so each keeps its cookies to itself. On one shared `localhost`, every request carried every package's Auth0 Session and went over the dev servers' 16 KB header limit (a 431).
 
@@ -215,6 +216,19 @@ The deploying client is the machine-to-machine application whose id is the `Auth
 The AWS accounts deny creating any IAM role whose name contains `admin` or `Admin`. SST names a component's roles after the component, so no SST name may contain it.
 
 ## External Apps
+
+An External App is an App the Shell frames that deploys from its own SST app, in `external/<slug>/`, outside the npm workspaces ([ADR 0025](adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)). Holidays is the first.
+
+### Admission
+
+One reviewed platform change admits an External App ([ADR 0023](adr/0023-external-apps-are-admitted-into-the-platforms-static-list-of-apps.md)). It has to merge and deploy before the External App first vendors `@poc/*`, so its slug type-checks there:
+
+1. **The list**: add its entry to `apps` in `packages/chrome/src/apps.ts` (slug, label, a Heroicon, and any `role` or `placement`), and cover it in `apps.test.ts`. Nothing marks it as External, and `AppSlug` stays strict.
+2. **The hostname**: add its slug to `ExternalApp` in `infra/domain.ts`, and its label and dev port (the next free one) to the hostname table there.
+3. **The link**: declare an `sst.Linkable` named after it, with `url: packageUrl("<slug>")`, in `infra/<slug>.ts` (see `infra/holidays.ts`), and link it to the Shell in `infra/shell.ts`. Add its case to `appUrl` in `packages/shell/app/lib/apps.server.ts`, and its link to `sst-env.d.ts`.
+4. **Safari**: add `<slug>.poc.localhost` to `names` in `scripts/dev-hosts.sh`.
+
+On a deployed stage without a domain it has no URL, so the Shell leaves it out of `frame-ancestors` and answers its Shell URLs with a 404 ([ADR 0003](adr/0003-framing-is-allow-listed-and-fails-closed.md)). Until the External App itself is deployed, its frame fails to load.
 
 ### Packing
 

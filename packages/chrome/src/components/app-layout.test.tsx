@@ -10,6 +10,7 @@ const routerLinks: AppLinks = {
   home: { to: "/home" },
   worker: { to: "/worker" },
   account: { to: "/account" },
+  holidays: { to: "/holidays" },
   access: { to: "/access" },
   service: { to: "/service" },
   inbox: { to: "/inbox" },
@@ -123,6 +124,7 @@ describe("AppLayout", () => {
       ["Home", "/home"],
       ["Worker", "/worker"],
       ["Account", "/account"],
+      ["Holidays", "/holidays"],
       ["Access", "/access"],
       ["Service", "/service"],
     ]);
@@ -151,7 +153,7 @@ describe("AppLayout", () => {
       within(appsNav())
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Home", "Worker", "Account"]);
+    ).toEqual(["Home", "Worker", "Account", "Holidays"]);
   });
 
   it("keeps an app whose role the User has", () => {
@@ -172,7 +174,7 @@ describe("AppLayout", () => {
     });
     expect(separator.nextElementSibling).toContainElement(access);
     expect(separator.previousElementSibling).toContainElement(
-      within(mainListOf(sidebar)).getByRole("link", { name: "Account" }),
+      within(mainListOf(sidebar)).getByRole("link", { name: "Holidays" }),
     );
   });
 

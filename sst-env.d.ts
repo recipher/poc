@@ -71,6 +71,10 @@ declare module "sst" {
       "name": string
       "type": "sst.aws.Bus"
     }
+    "Holidays": {
+      "type": "sst.sst.Linkable"
+      "url": string
+    }
     "Home": {
       "type": "sst.aws.React"
       "url": string
