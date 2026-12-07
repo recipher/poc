@@ -88,16 +88,18 @@ export default function InboxPage() {
     if (lastPage) router.replace(lastPage, { scroll: false });
   }, [lastPage, router]);
 
-  // Live: the counts follow every change to what's unread, and the list
-  // each arrival that fits it.
+  // Live: the counts and the list follow every change to what's unread
+  // (marks made elsewhere, the bell's and toasts' included, which would
+  // leave the rows stale), and the list each arrival that fits it.
   useEffect(() => {
     if (!client) return;
-    const refresh = (what: "counts" | "list") =>
+    // Both without `what`.
+    const refresh = (...what: ["list"] | []) =>
       queryClient.invalidateQueries({
-        queryKey: ["notifications", settings?.subscriberId, what],
+        queryKey: ["notifications", settings?.subscriberId, ...what],
       });
     const stops = [
-      client.onUnreadCount(() => void refresh("counts")),
+      client.onUnreadCount(() => void refresh()),
       client.onReceived((notification) => {
         const fits =
           !done &&

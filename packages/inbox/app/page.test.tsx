@@ -359,11 +359,10 @@ describe("live", () => {
     ).toBeVisible();
   });
 
-  it("leaves the list alone for one that doesn't fit, but updates the counts", async () => {
+  it("doesn't show one that doesn't fit, but updates the counts", async () => {
     navigateTo("/?app=worker");
     renderPage(<InboxPage />);
     await screen.findByRole("link", { name: "All Apps, 1 unread" });
-    const listed = novu.fake!.calls.list.length;
 
     act(() => novu.fake!.receive(arrival));
 
@@ -373,7 +372,6 @@ describe("live", () => {
     expect(
       screen.getByRole("link", { name: "Account, 2 unread" }),
     ).toBeVisible();
-    expect(novu.fake!.calls.list).toHaveLength(listed);
     expect(list().queryByRole("link", { name: /Newly Ltd/ })).toBeNull();
   });
 
@@ -397,6 +395,18 @@ describe("live", () => {
     await act(() => novu.fake!.client.markAllRead(undefined));
 
     expect(await screen.findByRole("link", { name: "All Apps" })).toBeVisible();
+  });
+
+  it("refreshes the rows when Notifications are read elsewhere", async () => {
+    navigateTo("/?unread=true");
+    renderPage(<InboxPage />);
+    await screen.findByRole("list", { name: "Notifications" });
+    expect(list().getByRole("link", { name: /Acme Ltd/ })).toBeVisible();
+
+    // The bell, or a toast, marks it read.
+    await act(() => novu.fake!.client.markRead("acme"));
+
+    expect(await screen.findByText("You're all caught up")).toBeInTheDocument();
   });
 });
 
@@ -787,18 +797,20 @@ describe("Done", () => {
     ).toHaveAccessibleName("All Apps");
   });
 
-  it("leaves the list alone when a new Notification arrives", async () => {
+  it("doesn't show a new Notification when it arrives", async () => {
     novu.fake = fakeNotifications([doneAcme]);
     navigateTo("/?done=true");
     renderPage(<InboxPage />);
     await screen.findByRole("list", { name: "Notifications" });
-    const listed = novu.fake!.calls.list.length;
 
-    act(() => novu.fake!.receive(aNotification({ id: "new" })));
+    act(() =>
+      novu.fake!.receive(aNotification({ id: "new", subject: "Newly Ltd" })),
+    );
 
     expect(
       await screen.findByRole("link", { name: "All Apps, 1 unread" }),
     ).toBeVisible();
-    expect(novu.fake!.calls.list).toHaveLength(listed);
+    expect(list().queryByRole("link", { name: /Newly Ltd/ })).toBeNull();
+    expect(list().getAllByRole("listitem")).toHaveLength(1);
   });
 });
