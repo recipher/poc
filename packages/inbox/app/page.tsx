@@ -1,16 +1,26 @@
 "use client";
 
-import { BellSlashIcon } from "@heroicons/react/16/solid";
-import { InboxIcon } from "@heroicons/react/20/solid";
-import { findApp } from "@poc/chrome/apps";
+import { BellSlashIcon, CheckIcon } from "@heroicons/react/16/solid";
+import { EnvelopeIcon, InboxIcon } from "@heroicons/react/20/solid";
+import { findApp, notifyingApps } from "@poc/chrome/apps";
 import { timeAgo } from "@poc/chrome/time-ago";
 import { ShellLink } from "@poc/frame/next";
 import {
   type Notification,
   pageSize,
+  useConnected,
   useNotifications,
 } from "@poc/notifications";
+import { Badge } from "@poc/ui/components/badge";
+import { Button } from "@poc/ui/components/button";
 import { Pager } from "@poc/ui/components/pager";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@poc/ui/components/select";
 import { cn } from "@poc/ui/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
@@ -18,16 +28,15 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useInboxSetup } from "./components/inbox-setup";
+import { type Folder, folderFrom, folderHref } from "./lib/folder";
 
-/** The page in the address (`?page=`), from 1: the first unless it says. */
-function pageFrom(search: URLSearchParams) {
-  const page = Number(search.get("page"));
-  return Number.isInteger(page) && page >= 1 ? page : 1;
-}
+/** The small-screen select's value for All Apps, which no App's slug is. */
+const allApps = "all";
 
 /**
- * The Inbox: every Notification the User has that isn't done, from every
- * App, newest first, `pageSize` to a page, the page in the address. A row
+ * The Inbox: the Notifications the User has that aren't done, newest first,
+ * `pageSize` to a page, beside a rail of folders: All Apps and each App
+ * Notifications come from. The folder and page are in the address. A row
  * opens its record in its App in the Shell, marking it read first; in
  * Isolation, with no Shell to go to, rows are disabled links. A page past
  * the end shows the last.
@@ -35,33 +44,66 @@ function pageFrom(search: URLSearchParams) {
 export default function InboxPage() {
   const { settings, shellOrigin } = useInboxSetup();
   const client = useNotifications(settings);
+  const connected = useConnected(client);
   const search = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
-  const page = pageFrom(search);
+  const folder = folderFrom(search);
+  const { app, unread, page } = folder;
   const queryClient = useQueryClient();
-  const queryKey = ["notifications", settings?.subscriberId, page];
   const { data, error } = useQuery({
-    queryKey,
-    queryFn: () => client!.list({ page }),
+    queryKey: ["notifications", settings?.subscriberId, "list", folder],
+    queryFn: () => client!.list({ page, app, unread }),
+    enabled: !!client,
+  });
+  const { data: counts } = useQuery({
+    queryKey: ["notifications", settings?.subscriberId, "counts"],
+    queryFn: () => client!.unreadCounts(notifyingApps.map(({ slug }) => slug)),
     enabled: !!client,
   });
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize));
   // When the page was drawn: the rows' times are as of then.
   const [now] = useState(() => Date.now());
 
-  const hrefFor = (to: number) => {
-    const params = new URLSearchParams(search);
-    if (to === 1) params.delete("page");
-    else params.set("page", String(to));
-    const query = params.toString();
-    return query ? `${pathname}?${query}` : pathname;
-  };
+  const hrefFor = (to: Partial<Folder>) =>
+    folderHref(pathname, { ...folder, ...to });
 
-  const lastPage = data && page > pages ? hrefFor(pages) : undefined;
+  const lastPage = data && page > pages ? hrefFor({ page: pages }) : undefined;
   useEffect(() => {
     if (lastPage) router.replace(lastPage, { scroll: false });
   }, [lastPage, router]);
+
+  // Live: the counts follow every change to what's unread, and the list
+  // each arrival that fits it.
+  useEffect(() => {
+    if (!client) return;
+    const refresh = (what: "counts" | "list") =>
+      queryClient.invalidateQueries({
+        queryKey: ["notifications", settings?.subscriberId, what],
+      });
+    const stops = [
+      client.onUnreadCount(() => void refresh("counts")),
+      client.onReceived((notification) => {
+        const fits =
+          !notification.done &&
+          (!app || notification.app === app) &&
+          (!unread || !notification.read);
+        if (fits) void refresh("list");
+      }),
+    ];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [client, queryClient, settings?.subscriberId, app, unread]);
+
+  const chosen = app ? findApp(app) : undefined;
+  const unreadHere = app ? counts?.apps[app] : counts?.total;
+
+  async function markAllRead() {
+    if (!client) return;
+    await client.markAllRead(app);
+    await queryClient.invalidateQueries({ queryKey: ["notifications"] });
+  }
 
   /** Marks it read, which a plain click waits for (up to a second) before going. */
   async function open(notification: Notification) {
@@ -71,60 +113,190 @@ export default function InboxPage() {
   }
 
   return (
-    <main className="flex min-h-svh flex-col gap-4 p-6">
+    <main className="flex min-h-svh flex-col gap-6 p-6 md:flex-row">
       <title>Inbox</title>
-      <header className="flex flex-col gap-1">
+      <nav
+        aria-label="Inbox folders"
+        className="flex flex-col gap-4 md:w-56 md:shrink-0 md:border-r md:pr-6"
+      >
         <h1 className="text-2xl font-semibold">Inbox</h1>
+        {/* On a small screen, a select of the Apps with Unread beside it. */}
+        <div className="flex items-center gap-2 md:flex-col md:items-stretch">
+          <Select
+            value={app ?? allApps}
+            onValueChange={(value) =>
+              router.push(
+                hrefFor({
+                  app: value === allApps ? undefined : value,
+                  page: 1,
+                }),
+                { scroll: false },
+              )
+            }
+          >
+            <SelectTrigger aria-label="Folder" className="flex-1 md:hidden">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={allApps}>All Apps</SelectItem>
+              {notifyingApps.map((each) => (
+                <SelectItem key={each.slug} value={each.slug}>
+                  {each.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            variant="ghost"
+            aria-pressed={unread}
+            onClick={() =>
+              router.push(hrefFor({ unread: !unread, page: 1 }), {
+                scroll: false,
+              })
+            }
+            className={cn(
+              "cursor-pointer justify-start gap-2 px-3",
+              unread && "bg-muted font-medium",
+            )}
+          >
+            <EnvelopeIcon
+              aria-hidden
+              className="size-5 text-muted-foreground"
+            />
+            Unread
+          </Button>
+        </div>
+        <ul className="hidden flex-col gap-1 md:flex">
+          <RailEntry
+            href={hrefFor({ app: undefined, page: 1 })}
+            current={!app}
+            icon={InboxIcon}
+            label="All Apps"
+            unread={counts?.total}
+          />
+          {notifyingApps.map((each) => (
+            <RailEntry
+              key={each.slug}
+              href={hrefFor({ app: each.slug, page: 1 })}
+              current={app === each.slug}
+              icon={each.icon}
+              label={each.label}
+              unread={counts?.apps[each.slug]}
+            />
+          ))}
+        </ul>
+      </nav>
+      <section
+        aria-label="Notifications"
+        // While new Notifications arrive live, for e2e to wait on.
+        data-connected={connected || undefined}
+        className="flex min-w-0 flex-1 flex-col gap-4"
+      >
         <p className="text-sm text-muted-foreground">
           The Inbox keeps the last 30 days.
         </p>
-      </header>
-      {!settings ? (
-        <Empty>Notifications aren’t set up here.</Empty>
-      ) : error ? (
-        <p role="alert" className="text-destructive">
-          Couldn’t load Notifications: {error.message}
-        </p>
-      ) : !data ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          Loading Notifications…
-        </p>
-      ) : data.total === 0 ? (
-        <Empty>
-          Nothing yet: Changes to the Workers and Accounts you own appear here
-        </Empty>
-      ) : (
-        <>
-          <ul aria-label="Notifications" className="flex flex-col">
-            {data.notifications.map((notification) => (
-              <Row
-                key={notification.id}
-                notification={notification}
-                shellOrigin={shellOrigin}
-                now={now}
-                onOpen={() => open(notification)}
-              />
-            ))}
-          </ul>
-          <Pager
-            page={Math.min(page, pages)}
-            pages={pages}
-            href={hrefFor}
-            renderLink={(props) => <Link scroll={false} {...props} />}
-          />
-        </>
-      )}
+        {settings && (
+          <div className="flex min-h-9 flex-wrap items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="ml-auto cursor-pointer"
+              disabled={!unreadHere}
+              onClick={markAllRead}
+            >
+              <CheckIcon aria-hidden />
+              {chosen ? `Mark all read in ${chosen.label}` : "Mark all read"}
+            </Button>
+          </div>
+        )}
+        {!settings ? (
+          <Empty>Notifications aren’t set up here.</Empty>
+        ) : error ? (
+          <p role="alert" className="text-destructive">
+            Couldn’t load Notifications: {error.message}
+          </p>
+        ) : !data ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            Loading Notifications…
+          </p>
+        ) : data.total === 0 ? (
+          <Empty>
+            {unread
+              ? "You're all caught up"
+              : chosen
+                ? `Nothing from ${chosen.label} yet`
+                : "Nothing yet: Changes to the Workers and Accounts you own appear here"}
+          </Empty>
+        ) : (
+          <>
+            <ul aria-label="Notifications" className="flex flex-col">
+              {data.notifications.map((notification) => (
+                <Row
+                  key={notification.id}
+                  notification={notification}
+                  showApp={!app}
+                  shellOrigin={shellOrigin}
+                  now={now}
+                  onOpen={() => open(notification)}
+                />
+              ))}
+            </ul>
+            <Pager
+              page={Math.min(page, pages)}
+              pages={pages}
+              href={(to) => hrefFor({ page: to })}
+              renderLink={(props) => <Link scroll={false} {...props} />}
+            />
+          </>
+        )}
+      </section>
     </main>
+  );
+}
+
+function RailEntry({
+  href,
+  current,
+  icon: Icon,
+  label,
+  unread = 0,
+}: {
+  href: string;
+  current: boolean;
+  icon: React.ComponentType<React.ComponentProps<"svg">>;
+  label: string;
+  /** How many are unread there: no badge for none. */
+  unread?: number;
+}) {
+  return (
+    <li>
+      <Link
+        href={href}
+        scroll={false}
+        aria-current={current ? "page" : undefined}
+        aria-label={unread ? `${label}, ${unread} unread` : label}
+        className={cn(
+          "flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-muted",
+          current && "bg-muted font-medium",
+        )}
+      >
+        <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+        <span className="flex-1">{label}</span>
+        {unread > 0 && <Badge variant="secondary">{unread}</Badge>}
+      </Link>
+    </li>
   );
 }
 
 function Row({
   notification,
+  showApp,
   shellOrigin,
   now,
   onOpen,
 }: {
   notification: Notification;
+  showApp: boolean;
   shellOrigin: string | undefined;
   now: number;
   onOpen: () => Promise<void>;
@@ -155,9 +327,11 @@ function Row({
         <span className="truncate">{subject}</span>
         <span className="truncate text-sm">{body}</span>
       </ShellLink>
-      <span className="hidden text-xs text-muted-foreground sm:inline">
-        {app?.label ?? notification.app}
-      </span>
+      {showApp && (
+        <span className="hidden text-xs text-muted-foreground sm:inline">
+          {app?.label ?? notification.app}
+        </span>
+      )}
       <time
         dateTime={createdAt}
         className="w-24 shrink-0 text-right text-xs text-muted-foreground"

@@ -9,7 +9,9 @@ export {
   pageSize,
   type Notification,
   type NotificationsClient,
+  type NotificationsFilter,
   type NotificationsPage,
+  type UnreadCounts,
 } from "./client";
 export type { NotificationsSettings } from "./settings";
 

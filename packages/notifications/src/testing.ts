@@ -3,6 +3,7 @@ import {
   pageSize,
   type Notification,
   type NotificationsClient,
+  type NotificationsFilter,
 } from "./client";
 
 /**
@@ -21,6 +22,7 @@ export function fakeNotifications(initial: Notification[] = []) {
   const notifications = initial.map((notification) => ({ ...notification }));
   const unreadListeners = new Set<(count: number) => void>();
   const connectedListeners = new Set<(connected: boolean) => void>();
+  const receivedListeners = new Set<(notification: Notification) => void>();
   let connected = false;
 
   const unread = () =>
@@ -38,16 +40,20 @@ export function fakeNotifications(initial: Notification[] = []) {
     notifications,
     closed: false,
     /**
-     * Every call to `list`, by page, to `markRead`, by id, and to
-     * `markAllRead`, by App (or `undefined`).
+     * Every call to `list`, by its page and filter, to `unreadCounts`, by
+     * the Apps asked about, to `markRead`, by id, and to `markAllRead`, by
+     * App (or `undefined`).
      */
     calls: {
-      list: [] as number[],
+      list: [] as ({ page: number } & NotificationsFilter)[],
+      unreadCounts: [] as string[][],
       markRead: [] as string[],
       markAllRead: [] as (string | undefined)[],
     },
+    /** Adds `notification` as Novu would on its arrival, telling `onReceived`'s listeners, then announces the new count. */
     receive(notification: Notification) {
       notifications.unshift({ ...notification });
+      for (const listener of receivedListeners) listener({ ...notification });
       announce();
     },
     connect() {
@@ -67,10 +73,15 @@ export function fakeNotifications(initial: Notification[] = []) {
           .slice(0, latestCount)
           .map((notification) => ({ ...notification }));
       },
-      async list({ page }) {
-        fake.calls.list.push(page);
+      async list({ page, app, unread }) {
+        fake.calls.list.push({ page, app, unread });
         const listed = notifications
-          .filter(({ done }) => !done)
+          .filter(
+            (notification) =>
+              !notification.done &&
+              (!app || notification.app === app) &&
+              (!unread || !notification.read),
+          )
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
         return {
           notifications: listed
@@ -93,9 +104,27 @@ export function fakeNotifications(initial: Notification[] = []) {
         }
         announce();
       },
+      async unreadCounts(apps) {
+        fake.calls.unreadCounts.push([...apps]);
+        const unreadFrom = (app: string) =>
+          notifications.filter(
+            (notification) =>
+              notification.app === app &&
+              !notification.read &&
+              !notification.done,
+          ).length;
+        return {
+          total: unread(),
+          apps: Object.fromEntries(apps.map((app) => [app, unreadFrom(app)])),
+        };
+      },
       onUnreadCount(listener) {
         unreadListeners.add(listener);
         return () => unreadListeners.delete(listener);
+      },
+      onReceived(listener) {
+        receivedListeners.add(listener);
+        return () => receivedListeners.delete(listener);
       },
       connected: () => connected,
       onConnected(listener) {
@@ -106,6 +135,7 @@ export function fakeNotifications(initial: Notification[] = []) {
         fake.closed = true;
         unreadListeners.clear();
         connectedListeners.clear();
+        receivedListeners.clear();
       },
     } satisfies NotificationsClient,
   };

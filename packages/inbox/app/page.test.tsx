@@ -1,5 +1,5 @@
 import { aNotification, fakeNotifications } from "@poc/notifications/testing";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -80,6 +80,323 @@ describe("the Inbox", () => {
     renderPage(<InboxPage />);
 
     expect(screen.getByText("The Inbox keeps the last 30 days.")).toBeVisible();
+  });
+});
+
+describe("choosing an App", () => {
+  function rail() {
+    return within(screen.getByRole("navigation", { name: "Inbox folders" }));
+  }
+
+  it("offers All Apps and each App Notifications come from, in the address", async () => {
+    navigateTo("/?page=2");
+    renderPage(<InboxPage />);
+
+    expect(rail().getByRole("link", { name: /^All Apps/ })).toHaveAttribute(
+      "href",
+      "/",
+    );
+    expect(rail().getByRole("link", { name: /^Worker/ })).toHaveAttribute(
+      "href",
+      "/?app=worker",
+    );
+    expect(rail().getByRole("link", { name: /^Account/ })).toHaveAttribute(
+      "href",
+      "/?app=account",
+    );
+    expect(rail().getAllByRole("link")).toHaveLength(3);
+    expect(rail().getByRole("link", { name: /^All Apps/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("shows only that App's Notifications, without naming the App", async () => {
+    navigateTo("/?app=account");
+    renderPage(<InboxPage />);
+
+    await screen.findByRole("list", { name: "Notifications" });
+    const rows = list().getAllByRole("listitem");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent("Acme Ltd");
+    expect(rows[0]).not.toHaveTextContent("Account");
+    expect(rail().getByRole("link", { name: /^Account/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("shows All Apps for an App Notifications don't come from", async () => {
+    navigateTo("/?app=inbox");
+    renderPage(<InboxPage />);
+
+    await screen.findByRole("list", { name: "Notifications" });
+    expect(list().getAllByRole("listitem")).toHaveLength(2);
+    expect(novu.fake!.calls.list).toEqual([
+      { page: 1, app: undefined, unread: false },
+    ]);
+  });
+
+  it("keeps the App when paging", async () => {
+    novu.fake = fakeNotifications(
+      Array.from({ length: 12 }, (_, n) =>
+        aNotification({ id: `w${n}`, app: "worker", path: `/workers/${n}` }),
+      ),
+    );
+    navigateTo("/?app=worker");
+    renderPage(<InboxPage />);
+
+    const pager = await screen.findByRole("navigation", { name: "Pages" });
+    expect(
+      within(pager).getByRole("link", { name: "Next page" }),
+    ).toHaveAttribute("href", "/?app=worker&page=2");
+  });
+});
+
+describe("on a small screen", () => {
+  it("chooses the App from a select, keeping Unread", async () => {
+    const user = userEvent.setup();
+    navigateTo("/?unread=true&page=2");
+    renderPage(<InboxPage />);
+
+    const select = screen.getByRole("combobox", { name: "Folder" });
+    expect(select).toHaveTextContent("All Apps");
+    await user.click(select);
+    expect(
+      screen.getAllByRole("option").map((option) => option.textContent),
+    ).toEqual(["All Apps", "Worker", "Account"]);
+    await user.click(screen.getByRole("option", { name: "Worker" }));
+
+    expect(router.push).toHaveBeenCalledWith("/?app=worker&unread=true", {
+      scroll: false,
+    });
+  });
+
+  it("shows the chosen App", () => {
+    navigateTo("/?app=account");
+    renderPage(<InboxPage />);
+
+    expect(screen.getByRole("combobox", { name: "Folder" })).toHaveTextContent(
+      "Account",
+    );
+  });
+});
+
+describe("Unread", () => {
+  const worker = (id: string, read: boolean) =>
+    aNotification({ id, subject: id, app: "worker", path: "/workers/1", read });
+
+  it("narrows the chosen App to its unread Notifications", async () => {
+    novu.fake = fakeNotifications([
+      worker("Unread Worker", false),
+      worker("Read Worker", true),
+      acme,
+    ]);
+    navigateTo("/?app=worker&unread=true");
+    renderPage(<InboxPage />);
+
+    await screen.findByRole("list", { name: "Notifications" });
+    expect(
+      list()
+        .getAllByRole("listitem")
+        .map((row) => row.querySelector("a span")?.textContent),
+    ).toEqual(["Unread Worker"]);
+    expect(screen.getByRole("button", { name: "Unread" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("toggles on, keeping the App and going to the first page", async () => {
+    const user = userEvent.setup();
+    navigateTo("/?app=worker&page=2");
+    renderPage(<InboxPage />);
+
+    const toggle = screen.getByRole("button", { name: "Unread" });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await user.click(toggle);
+
+    expect(router.push).toHaveBeenCalledWith("/?app=worker&unread=true", {
+      scroll: false,
+    });
+  });
+
+  it("toggles off", async () => {
+    const user = userEvent.setup();
+    navigateTo("/?unread=true");
+    renderPage(<InboxPage />);
+
+    await user.click(screen.getByRole("button", { name: "Unread" }));
+
+    expect(router.push).toHaveBeenCalledWith("/", { scroll: false });
+  });
+
+  it("stays on when choosing another App", () => {
+    navigateTo("/?unread=true");
+    renderPage(<InboxPage />);
+
+    expect(
+      within(
+        screen.getByRole("navigation", { name: "Inbox folders" }),
+      ).getByRole("link", { name: /^Worker/ }),
+    ).toHaveAttribute("href", "/?app=worker&unread=true");
+  });
+});
+
+describe("the rail's counts", () => {
+  it("shows how many are unread in all and from each App, from one call", async () => {
+    novu.fake = fakeNotifications([
+      acme,
+      { ...acme, id: "acme2" },
+      { ...acme, id: "acme3", read: true },
+      { ...nadia, read: false },
+      { ...nadia, id: "nadia2", done: true, read: false },
+    ]);
+    renderPage(<InboxPage />);
+
+    const rail = within(
+      screen.getByRole("navigation", { name: "Inbox folders" }),
+    );
+    expect(
+      await rail.findByRole("link", { name: "All Apps, 3 unread" }),
+    ).toBeVisible();
+    expect(rail.getByRole("link", { name: "Worker, 1 unread" })).toBeVisible();
+    expect(rail.getByRole("link", { name: "Account, 2 unread" })).toBeVisible();
+    expect(novu.fake!.calls.unreadCounts).toEqual([["worker", "account"]]);
+  });
+
+  it("names no count for an App with nothing unread", async () => {
+    novu.fake = fakeNotifications([acme]);
+    renderPage(<InboxPage />);
+
+    const rail = within(
+      screen.getByRole("navigation", { name: "Inbox folders" }),
+    );
+    await rail.findByRole("link", { name: "Account, 1 unread" });
+    expect(rail.getByRole("link", { name: "Worker" })).toBeVisible();
+  });
+});
+
+describe("Mark all read", () => {
+  it("marks every Notification read in All Apps", async () => {
+    const user = userEvent.setup();
+    novu.fake = fakeNotifications([acme, { ...nadia, read: false }]);
+    renderPage(<InboxPage />);
+
+    const button = await screen.findByRole("button", { name: "Mark all read" });
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+
+    expect(novu.fake!.calls.markAllRead).toEqual([undefined]);
+    await waitFor(() =>
+      expect(
+        screen.getByRole("link", { name: "All Apps" }),
+      ).toBeInTheDocument(),
+    );
+    expect(button).toBeDisabled();
+  });
+
+  it("marks only the chosen App's read", async () => {
+    const user = userEvent.setup();
+    novu.fake = fakeNotifications([acme, { ...nadia, read: false }]);
+    navigateTo("/?app=worker");
+    renderPage(<InboxPage />);
+
+    const button = await screen.findByRole("button", {
+      name: "Mark all read in Worker",
+    });
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+
+    expect(novu.fake!.calls.markAllRead).toEqual(["worker"]);
+    expect(
+      await screen.findByRole("link", { name: "All Apps, 1 unread" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Account, 1 unread" }),
+    ).toBeVisible();
+    expect(novu.fake!.notifications.find(({ id }) => id === "acme")?.read).toBe(
+      false,
+    );
+  });
+
+  it("is disabled with nothing unread in the App", async () => {
+    navigateTo("/?app=worker");
+    renderPage(<InboxPage />);
+
+    await screen.findByRole("link", { name: "Account, 1 unread" });
+    expect(
+      screen.getByRole("button", { name: "Mark all read in Worker" }),
+    ).toBeDisabled();
+  });
+});
+
+describe("live", () => {
+  const arrival = aNotification({
+    id: "new",
+    subject: "Newly Ltd",
+    body: "Carol Diaz made you the Owner of Newly Ltd.",
+    app: "account",
+    path: "/accounts/9",
+    createdAt: "2026-12-07T11:00:00.000Z",
+  });
+
+  it("shows a new Notification that fits, and updates the counts", async () => {
+    renderPage(<InboxPage />);
+    await screen.findByRole("link", { name: "All Apps, 1 unread" });
+
+    act(() => novu.fake!.receive(arrival));
+
+    expect(
+      await list().findByRole("link", { name: /Newly Ltd/ }),
+    ).toBeVisible();
+    expect(list().getAllByRole("listitem")[0]).toHaveTextContent("Newly Ltd");
+    expect(
+      await screen.findByRole("link", { name: "All Apps, 2 unread" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Account, 2 unread" }),
+    ).toBeVisible();
+  });
+
+  it("leaves the list alone for one that doesn't fit, but updates the counts", async () => {
+    navigateTo("/?app=worker");
+    renderPage(<InboxPage />);
+    await screen.findByRole("link", { name: "All Apps, 1 unread" });
+    const listed = novu.fake!.calls.list.length;
+
+    act(() => novu.fake!.receive(arrival));
+
+    expect(
+      await screen.findByRole("link", { name: "All Apps, 2 unread" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Account, 2 unread" }),
+    ).toBeVisible();
+    expect(novu.fake!.calls.list).toHaveLength(listed);
+    expect(list().queryByRole("link", { name: /Newly Ltd/ })).toBeNull();
+  });
+
+  it("marks the list as connected while arrivals come live", async () => {
+    renderPage(<InboxPage />);
+    const notifications = screen.getByRole("region", {
+      name: "Notifications",
+    });
+    expect(notifications).not.toHaveAttribute("data-connected");
+
+    act(() => novu.fake!.connect());
+
+    expect(notifications).toHaveAttribute("data-connected", "true");
+  });
+
+  it("updates the counts when Notifications are read elsewhere", async () => {
+    renderPage(<InboxPage />);
+    await screen.findByRole("link", { name: "All Apps, 1 unread" });
+
+    // Another tab marks them all read.
+    await act(() => novu.fake!.client.markAllRead(undefined));
+
+    expect(await screen.findByRole("link", { name: "All Apps" })).toBeVisible();
   });
 });
 
@@ -213,6 +530,22 @@ describe("with nothing to show", () => {
         "Nothing yet: Changes to the Workers and Accounts you own appear here",
       ),
     ).toBeVisible();
+  });
+
+  it("says nothing has come from an App yet", async () => {
+    novu.fake = fakeNotifications([acme]);
+    navigateTo("/?app=worker");
+    renderPage(<InboxPage />);
+
+    expect(await screen.findByText("Nothing from Worker yet")).toBeVisible();
+  });
+
+  it("says you're all caught up in Unread with nothing unread", async () => {
+    novu.fake = fakeNotifications([{ ...acme, read: true }]);
+    navigateTo("/?app=account&unread=true");
+    renderPage(<InboxPage />);
+
+    expect(await screen.findByText("You're all caught up")).toBeVisible();
   });
 
   it("opens nothing on a stage without Novu", () => {
