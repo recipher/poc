@@ -27,6 +27,7 @@
   "include": [
     "app",
     "scripts",
+    "sst-env.d.ts",
     "**/.server/**/*",
     "**/.client/**/*",
     ".react-router/types/**/*",

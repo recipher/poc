@@ -5,19 +5,58 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useRouteLoaderData,
 } from "react-router";
 
-import { ChromeInIsolation } from "@poc/chrome/components/isolated-layout";
+import { useRevalidateOnVisible } from "@poc/auth/react-router";
+import { getImpersonation, getUser } from "@poc/auth/react-router.server";
+import { appSlugs } from "@poc/chrome/apps";
+import {
+  ChromeInIsolation,
+  isolationData,
+} from "@poc/chrome/components/isolated-layout";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
+import { chooseTheme } from "@poc/chrome/theme";
+import {
+  BridgeFallback,
+  useShellReport,
+  useShellTheme,
+} from "@poc/frame/react-router";
+import {
+  frameLoader,
+  frameMiddleware,
+  isolationMiddleware,
+} from "@poc/frame/react-router.server";
+import { isolated } from "@poc/frame/isolation.server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
+import { auth } from "./lib/auth.server";
 
 /**
  * Holidays' slug in the Shell, and its own entry in the navigation. It's an
  * External App, admitted into `@poc/chrome`'s `apps` (ADR 0023).
  */
 const slug = "holidays";
+
+/** How Holidays is framed: at `/holidays/*` in the Shell. */
+const frame = {
+  slug,
+  signOutUrl: auth.signOutUrl,
+  appSlugs,
+};
+
+export const middleware: Route.MiddlewareFunction[] = [
+  // In Isolation, nothing may frame any response, sign-in's own included.
+  isolationMiddleware(),
+  // Every page requires sign-in, before anything else runs: at the top level
+  // before the bridge is served, silently when framed.
+  auth.middleware,
+  // Loaded at the top level, Holidays shows itself inside the Shell; framed,
+  // it lets only the Shell and its own bridge frame it. In Isolation there's
+  // no Shell or bridge.
+  frameMiddleware(frame),
+];
 
 // The SVG follows the colour scheme; browsers without SVG favicons fall back to the ICO.
 export const links: Route.LinksFunction = () => [
@@ -33,6 +72,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <ThemeScript />
+        <BridgeFallback />
         <Meta />
         <Links />
       </head>
@@ -45,17 +85,37 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Framing, sign-in and the Isolation chrome's data come with Holidays' SST
-// app: until then there's no Isolation data, so the page shows on its own.
-export default function App() {
+export function loader({ request, context }: Route.LoaderArgs) {
+  const user = getUser(context);
+  return {
+    ...frameLoader(frame),
+    user,
+    // In Isolation, the navigation and header the Shell would draw (ADR 0006).
+    isolation: isolated()
+      ? isolationData(request, user, getImpersonation(context))
+      : undefined,
+  };
+}
+
+export default function App({ loaderData }: Route.ComponentProps) {
+  useShellReport();
+  // Framed, show the Shell's theme (ADR 0007).
+  useShellTheme(chooseTheme);
+  // Catches a Session signed out in another tab once this one is looked at.
+  useRevalidateOnVisible();
   return (
-    <ChromeInIsolation slug={slug} isolation={undefined}>
+    <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
       <Outlet />
     </ChromeInIsolation>
   );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  useShellReport();
+  useShellTheme(chooseTheme);
+  // Undefined if the root loader itself failed.
+  const isolation = useRouteLoaderData<typeof loader>("root")?.isolation;
+
   let message = "Oops!";
   let details = "An unexpected error occurred.";
   let stack: string | undefined;
@@ -72,14 +132,16 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   }
 
   return (
-    <main className="container mx-auto p-4 pt-16">
-      <h1>{message}</h1>
-      <p>{details}</p>
-      {stack && (
-        <pre className="w-full overflow-x-auto p-4">
-          <code>{stack}</code>
-        </pre>
-      )}
-    </main>
+    <ChromeInIsolation slug={slug} isolation={isolation}>
+      <main className="container mx-auto p-4 pt-16">
+        <h1>{message}</h1>
+        <p>{details}</p>
+        {stack && (
+          <pre className="w-full overflow-x-auto p-4">
+            <code>{stack}</code>
+          </pre>
+        )}
+      </main>
+    </ChromeInIsolation>
   );
 }

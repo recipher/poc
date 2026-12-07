@@ -25,6 +25,11 @@ export default defineConfig([
     },
   },
   {
+    // SST loads its global types through this reference.
+    files: ["sst.config.ts"],
+    rules: { "@typescript-eslint/triple-slash-reference": "off" },
+  },
+  {
     files: ["**/*.tsx"],
     extends: [reactHooks.configs.flat.recommended],
   },

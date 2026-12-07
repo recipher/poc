@@ -211,6 +211,8 @@ The deploying client is the machine-to-machine application whose id is the `Auth
 - `create:roles`, `update:roles`, `delete:roles` (on `qa`)
 - `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` (for Access's Management API client, and Impersonation's)
 
+An External App deploys its own Auth0 client with its own deploying client, `poc-<slug>-deploy`, scoped to the clients, client keys and connections scopes above only (see `external/holidays/README.md`).
+
 ## AWS IAM role names
 
 The AWS accounts deny creating any IAM role whose name contains `admin` or `Admin`. SST names a component's roles after the component, so no SST name may contain it.
@@ -235,6 +237,10 @@ On a deployed stage without a domain it has no URL, so the Shell leaves it out o
 An External App rebuilds the platform's links from values the platform publishes to SSM, once per stage, under `/poc/<stage>/platform/…` (`infra/platform.ts`): the `Auth0` link's domain and Shell client id, the `SignOutRecord` table's name, off `qa` the `ImpersonationRecord` table's name and the `ImpersonationLookup` client (its secret a `SecureString`), and the Contract floor. `@poc/auth/infra`'s `platformParameters(stage)` names them, for both sides.
 
 So the platform's stage comes first: run the platform's `npm run dev` on your personal stage (once is enough, since the parameters stay until the stage is removed), or deploy it, before the External App's `npm run dev` or deploy on the same stage. Both default to the same personal stage name. Until then, the External App's deploy fails, telling you to run the platform's `sst dev` on that stage first. A deployed stage without a domain publishes nothing.
+
+### Shell mode
+
+An External App runs framed by the Shell under `sst dev` in **Shell mode**: the platform's `npm run dev`, then the External App's own `npm run dev`, which runs its own `sst dev`, in **its own terminal**, not a pane of the platform's `sst dev` multiplexer. Each `sst dev` runs its own multiplexer and its own dev servers. Both default to the same personal stage, and the Shell frames the External App at `platform.poc.localhost:5173/<slug>` from its fixed `devUrl`. Sign-in, sign-out, the theme, navigation and Impersonation work as for a Platform App. Its `npm run dev:isolated` runs it in [Isolation](#isolation) with no platform process. See `external/holidays/README.md`.
 
 ### Raising the Contract floor
 
