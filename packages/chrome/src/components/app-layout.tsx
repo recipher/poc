@@ -5,13 +5,14 @@ import type { Theme } from "../theme";
 import {
   AppHeader,
   type ImpersonationState,
+  type LiveBell,
   type TopWindowUrl,
   type User,
 } from "./app-header";
 import { type AppLinks, AppSidebar } from "./app-sidebar";
 
 export type { AppLink, AppLinks } from "./app-sidebar";
-export type { ImpersonationState, TopWindowUrl, User };
+export type { ImpersonationState, LiveBell, TopWindowUrl, User };
 
 /**
  * The navigation and header around a page, from plain props: the User and
@@ -21,7 +22,8 @@ export type { ImpersonationState, TopWindowUrl, User };
  * sidebar starts in full mode (`readSidebarOpen`), and the chosen theme
  * (`readTheme`), for the theme toggle's server-rendered icon. Switching
  * back from an Impersonation returns the top window to `topWindowUrl`, this
- * window's own by default.
+ * window's own by default. `bell` is the User's live Notification bell,
+ * inert without one.
  */
 export function AppLayout({
   sidebarOpen,
@@ -32,6 +34,7 @@ export function AppLayout({
   theme,
   current,
   links,
+  bell,
   children,
 }: {
   sidebarOpen: boolean;
@@ -42,6 +45,7 @@ export function AppLayout({
   theme?: Theme;
   current?: AppSlug;
   links: AppLinks;
+  bell?: LiveBell;
   children: React.ReactNode;
 }) {
   return (
@@ -57,6 +61,7 @@ export function AppLayout({
           impersonation={impersonation}
           topWindowUrl={topWindowUrl}
           theme={theme}
+          bell={bell}
         />
         {children}
       </SidebarInset>

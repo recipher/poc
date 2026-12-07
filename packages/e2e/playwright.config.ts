@@ -22,6 +22,7 @@ import {
   urls,
 } from "./stub/config.ts";
 import { databaseLink } from "./stub/databases.ts";
+import { novuLink } from "./stub/novu.ts";
 
 export { isolatedAccessUrl, isolatedServiceUrl, isolatedWorkerUrl, urls };
 
@@ -165,6 +166,8 @@ export default defineConfig({
       SST_RESOURCE_Access: resource(urls.access),
       SST_RESOURCE_Service: resource(urls.service),
       ...authLinks("shell"),
+      // For the bell: the local Novu's e2e organisation.
+      ...novuLink(),
     }),
     ...apps.map((app) =>
       server(app, {

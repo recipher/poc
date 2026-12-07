@@ -8,7 +8,10 @@ import {
 } from "@poc/chrome/components/app-layout";
 import type { Theme } from "@poc/chrome/theme";
 import { ownHref } from "@poc/frame/shell";
+import type { NotificationsSettings } from "@poc/notifications";
 import { useMatch } from "react-router";
+
+import { useBell } from "../lib/bell";
 
 /**
  * The Shell's navigation and header around a page. The App shown is the one
@@ -21,6 +24,9 @@ import { useMatch } from "react-router";
  * Switching back returns the top window to the page it's on: in a Bridged
  * Shell, given `appUrls`, the Own URL its Bridge shows, since this window's
  * own address is the marked Shell URL inside the Bridge's frame.
+ *
+ * The header's bell is live given `notifications` (the root loader's), and
+ * inert without.
  */
 export function ShellLayout({
   sidebarOpen,
@@ -29,6 +35,7 @@ export function ShellLayout({
   theme,
   shellUrl,
   appUrls,
+  notifications,
   children,
 }: {
   sidebarOpen: boolean;
@@ -37,8 +44,10 @@ export function ShellLayout({
   theme?: Theme;
   shellUrl?: string;
   appUrls?: Record<AppSlug, string>;
+  notifications?: NotificationsSettings;
   children: React.ReactNode;
 }) {
+  const bell = useBell(notifications, shellUrl);
   const current = findApp(useMatch("/:app/*")?.params.app)?.slug;
   const links: AppLinks = Object.fromEntries(
     apps.map(({ slug }) => [
@@ -63,6 +72,7 @@ export function ShellLayout({
       theme={theme}
       current={current}
       links={links}
+      bell={bell}
     >
       {children}
     </AppLayout>

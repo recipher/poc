@@ -5,7 +5,7 @@ import type { FrameLocator } from "@playwright/test";
 import { urls } from "../playwright.config";
 import { e2eNovu } from "../stub/novu.ts";
 import { appIn } from "./frames";
-import { expect, test, user } from "./test";
+import { expect, signInAtStub, test, user } from "./test";
 
 // Notifications end to end, against the real local Novu's e2e organisation:
 // a write's Event goes through the stub's EventBridge to the Inbox's real
@@ -107,5 +107,66 @@ test.describe("a Change to another User's Worker", () => {
         }),
       ]);
     }).toPass(delivery);
+  });
+});
+
+test.describe("the bell", () => {
+  // Alice, by default: only this test makes her an Owner, since a Worker's
+  // email is unique.
+  test("rises live for a Change by someone else, and opens the record from its sheet", async ({
+    page,
+    browser,
+  }) => {
+    const name = unique("Ada Bell");
+    const bell = page.getByRole("button", { name: /^Notifications, / });
+
+    // Alice has the Shell open, with the bell connected and nothing unread.
+    await page.goto(`${urls.shell}/home`);
+    await expect(bell).toHaveAttribute("data-connected", "true", delivery);
+    await expect(bell).toHaveAccessibleName("Notifications, 0 unread");
+
+    // Bob adds a Worker with Alice's email, so she owns it.
+    const bobs = await browser.newContext();
+    await signInAtStub(bobs, "bob");
+    const bobsPage = await bobs.newPage();
+    const app = appIn(bobsPage);
+    await bobsPage.goto(`${urls.shell}/worker/workers/new`);
+    await app.getByRole("textbox", { name: "Name" }).fill(name);
+    await app.getByRole("textbox", { name: "Role" }).fill("Analyst");
+    await app.getByRole("textbox", { name: "Location" }).fill("Porto");
+    await choose(app, "Status", "Active");
+    await choose(app, "Country", "Portugal");
+    await app.getByRole("textbox", { name: "Email" }).fill(user("alice").email);
+    await app.getByLabel("Start date").fill("2026-03-01");
+    await save(app, name);
+    const workerId = new URL(bobsPage.url()).pathname.split("/").at(-1);
+    await bobs.close();
+
+    // Alice's count rises without a reload.
+    await expect(bell).toHaveAccessibleName(
+      "Notifications, 1 unread",
+      delivery,
+    );
+
+    await bell.click();
+    const sheet = page.getByRole("dialog", { name: "Notifications" });
+    const row = sheet
+      .getByRole("region", { name: "New" })
+      .getByRole("link", { name: new RegExp(name) });
+    await expect(row).toContainText("Bob Okafor added you as a Worker.");
+    await row.click();
+
+    // It opens the Worker's Details in the Shell, and is read.
+    await expect(sheet).toBeHidden();
+    await expect(page).toHaveURL(`${urls.shell}/worker/workers/${workerId}`);
+    await expect(
+      appIn(page)
+        .getByRole("region", { name: "Selected worker" })
+        .getByRole("heading", { name }),
+    ).toBeVisible();
+    await expect(bell).toHaveAccessibleName(
+      "Notifications, 0 unread",
+      delivery,
+    );
   });
 });

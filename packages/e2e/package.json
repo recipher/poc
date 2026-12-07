@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "e2e": "node stub/certificate.ts && playwright test",
+    "e2e": "node stub/certificate.ts && node ../inbox/novu/scripts.ts dev && playwright test",
     "typecheck": "tsc",
     "lint": "eslint ."
   },
