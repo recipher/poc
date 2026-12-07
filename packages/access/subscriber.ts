@@ -23,7 +23,7 @@ function ownerTenant(): OwnerTenant {
     case "dev":
       return {
         kind,
-        defaultPassword: Resource.OwnerDefaultPassword.value,
+        defaultPassword: ownerDefaultPassword(),
       };
     case "qa": {
       const clientId = process.env.OWNER_EMAIL_CLIENT_ID;
@@ -33,4 +33,18 @@ function ownerTenant(): OwnerTenant {
     default:
       throw new Error(`OWNER_TENANT is "${kind}", not "dev" or "qa"`);
   }
+}
+
+/**
+ * The `OwnerDefaultPassword` secret, linked only on stages that share the
+ * dev tenant, so `qa`'s generated `Resource` type lacks it.
+ */
+function ownerDefaultPassword() {
+  const links = Resource as object as {
+    OwnerDefaultPassword?: { value: string };
+  };
+  if (!links.OwnerDefaultPassword) {
+    throw new Error("OwnerDefaultPassword isn't linked");
+  }
+  return links.OwnerDefaultPassword.value;
 }
