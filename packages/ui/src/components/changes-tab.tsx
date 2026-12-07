@@ -80,8 +80,10 @@ const withoutFields = new Set(["archived", "restored"]);
  * A record's Changes tab: a page of its History, newest first, then the
  * shared Pager, labelled "Changes pages". Each Change shows its kind's label,
  * its Author's name, when it was relative to now (the exact time on hover),
- * and, but for Archive and Restore, one line per field it holds, *Label:
- * before → after*, or *Label: value* for `added` and `started`.
+ * and, but for Archive and Restore, a row per field it holds: its label,
+ * then *before → after*, or just its value for `added` and `started`. The
+ * labels share one column down the page, as on a Details tab, so every
+ * Change's values line up.
  *
  * `fields` says how the App shows its fields, in the order to list them. A
  * field it doesn't name, from a newer deploy say, follows them, by its key
@@ -111,10 +113,17 @@ export function ChangesTab({
 
   return (
     <div className="flex flex-col gap-4">
-      <ul aria-label="Changes" className="flex flex-col divide-y">
+      {/* One label column for every Change: each one's rows are subgrids. */}
+      <ul
+        aria-label="Changes"
+        className="grid grid-cols-[max-content_1fr] gap-x-6 divide-y"
+      >
         {changes.map((change) => (
-          <li key={change.id} className="flex flex-col gap-2 py-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <li
+            key={change.id}
+            className="col-span-full grid grid-cols-subgrid gap-y-2 py-3"
+          >
+            <div className="col-span-full flex flex-wrap items-baseline justify-between gap-2">
               <header className="flex items-baseline gap-2">
                 <span className="font-medium">
                   {kindLabels[change.kind] ?? change.kind}
@@ -150,7 +159,10 @@ export function ChangesTab({
   );
 }
 
-/** A Change's fields, one line each: those `fields` names first. */
+/**
+ * A Change's fields, a label and value each, on the Changes list's grid:
+ * those `fields` names first.
+ */
 function FieldLines({
   change: { before, after },
   fields,
@@ -169,23 +181,25 @@ function FieldLines({
     fields[key]?.format ? fields[key].format(raw) : rawValue(raw);
 
   return (
-    <ul aria-label="Fields" className="flex flex-col gap-1 text-sm">
+    <dl
+      aria-label="Fields"
+      className="col-span-full grid grid-cols-subgrid gap-y-2 text-sm"
+    >
       {keys.map((key) => (
-        <li key={key} className="flex flex-wrap items-baseline gap-1">
-          <span className="text-muted-foreground">
-            {fields[key]?.label ?? key}
-          </span>
-          :{" "}
-          {before && (
-            <>
-              <span>{value(key, before[key])}</span>
-              {" → "}
-            </>
-          )}
-          <span>{value(key, after[key])}</span>
-        </li>
+        <React.Fragment key={key}>
+          <dt className="text-muted-foreground">{fields[key]?.label ?? key}</dt>
+          <dd>
+            {before && (
+              <>
+                {value(key, before[key])}
+                {" → "}
+              </>
+            )}
+            {value(key, after[key])}
+          </dd>
+        </React.Fragment>
       ))}
-    </ul>
+    </dl>
   );
 }
 
