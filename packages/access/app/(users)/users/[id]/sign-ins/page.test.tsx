@@ -50,23 +50,73 @@ afterEach(() => {
 });
 
 describe("a User's Sign-ins", () => {
-  it("lists when each happened and whether it succeeded, newest first as given", async () => {
+  it("lists when, whether it succeeded, the App, where from and the browser, newest first as given", async () => {
     const signIns: SignIn[] = [
-      aSignIn({ at: "2026-12-03T09:15:00.000Z" }),
+      aSignIn({
+        at: "2026-12-03T09:15:00.000Z",
+        app: "Worker",
+        ip: "203.0.113.7",
+        place: "Leeds, United Kingdom",
+        browser: "Chrome 131.0.0 / Mac OS 10.15.7",
+      }),
       aSignIn({
         at: "2026-12-02T18:40:00.000Z",
         succeeded: false,
         reason: "Wrong email or password.",
+        app: "All Applications",
+        ip: "198.51.100.4",
+        place: "France",
+        browser: "Firefox 133.0.0 / Windows 10.0.0",
       }),
     ];
     fakeApi([alice], { signIns: { "auth0|alice": signIns } });
     renderAt("/users/auth0%7Calice/sign-ins");
 
     expect(await rows()).toEqual([
-      ["When", "Outcome"],
-      ["3 Dec 2026, 09:15", "Succeeded"],
-      ["2 Dec 2026, 18:40", "FailedWrong email or password."],
+      ["When", "Outcome", "App", "Where from", "Browser"],
+      [
+        "3 Dec 2026, 09:15",
+        "Succeeded",
+        "Worker",
+        "203.0.113.7Leeds, United Kingdom",
+        "Chrome 131.0.0 / Mac OS 10.15.7",
+      ],
+      [
+        "2 Dec 2026, 18:40",
+        "FailedWrong email or password.",
+        "All Applications",
+        "198.51.100.4France",
+        "Firefox 133.0.0 / Windows 10.0.0",
+      ],
     ]);
+  });
+
+  it("shows where from as whichever of the IP address and place Auth0 knows", async () => {
+    fakeApi([alice], {
+      signIns: {
+        "auth0|alice": [
+          aSignIn({ ip: "203.0.113.7", place: null }),
+          aSignIn({ ip: null, place: "Leeds, United Kingdom" }),
+        ],
+      },
+    });
+    renderAt("/users/auth0%7Calice/sign-ins");
+
+    expect((await rows()).slice(1).map((row) => row[3])).toEqual([
+      "203.0.113.7",
+      "Leeds, United Kingdom",
+    ]);
+  });
+
+  it("leaves where from and the browser empty when Auth0 knows neither", async () => {
+    fakeApi([alice], {
+      signIns: {
+        "auth0|alice": [aSignIn({ ip: null, place: null, browser: null })],
+      },
+    });
+    renderAt("/users/auth0%7Calice/sign-ins");
+
+    expect((await rows())[1]?.slice(2)).toEqual(["Shell", "", ""]);
   });
 
   it("marks a failure with a red Failed badge beside Auth0's reason", async () => {

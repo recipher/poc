@@ -66,6 +66,9 @@ export default function UserSignInsPage() {
           <TableRow>
             <TableHead>When</TableHead>
             <TableHead>Outcome</TableHead>
+            <TableHead>App</TableHead>
+            <TableHead>Where from</TableHead>
+            <TableHead>Browser</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -75,6 +78,13 @@ export default function UserSignInsPage() {
               <TableCell>{formatDateTime(signIn.at)}</TableCell>
               <TableCell>
                 <Outcome signIn={signIn} />
+              </TableCell>
+              <TableCell>{signIn.app}</TableCell>
+              <TableCell>
+                <WhereFrom signIn={signIn} />
+              </TableCell>
+              <TableCell className="whitespace-normal">
+                {signIn.browser}
               </TableCell>
             </TableRow>
           ))}
@@ -103,6 +113,18 @@ function Outcome({ signIn }: { signIn: SignIn }) {
       <Badge variant="destructive">Failed</Badge>
       {signIn.reason && (
         <span className="whitespace-normal">{signIn.reason}</span>
+      )}
+    </span>
+  );
+}
+
+/** The IP address, with the place under it, or whichever Auth0 knows. */
+function WhereFrom({ signIn }: { signIn: SignIn }) {
+  return (
+    <span className="flex flex-col">
+      {signIn.ip && <span>{signIn.ip}</span>}
+      {signIn.place && (
+        <span className="text-muted-foreground">{signIn.place}</span>
       )}
     </span>
   );
