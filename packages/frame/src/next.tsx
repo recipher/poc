@@ -9,6 +9,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useSyncExternalStore } from "react";
 
 import * as core from "./core/app";
+import { ShellLink as CoreShellLink, type ShellLinkProps } from "./core/link";
 import type { ThemeMessage } from "./message";
 
 function onHashChange(changed: () => void) {
@@ -74,6 +75,21 @@ export function useShellReport(shellOrigin: string | undefined) {
 
   core.useBrowserLocationReport(shellOrigin, [pathname, search, hash, title]);
 }
+
+/**
+ * A link to `to`, a Location in the App at `app`, at its Shell URL on
+ * `shellOrigin`, which a server component passes in from `frameData`
+ * (`@poc/frame/next.server`), as for {@link useShellReport}. While framed, a
+ * plain click asks the Shell to show it without reloading (`poc:navigate`);
+ * every other click follows the link. Disabled without a Shell origin, so in
+ * Isolation. Needs {@link useShellReport} mounted, which hears whether the
+ * Shell carries out Navigation requests.
+ */
+export function ShellLink(props: ShellLinkProps) {
+  return <CoreShellLink {...props} />;
+}
+
+export type { ShellLinkProps } from "./core/link";
 
 /**
  * Beside {@link useShellReport}: calls `onTheme` with each theme the Shell at

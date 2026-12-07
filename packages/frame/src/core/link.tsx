@@ -13,6 +13,24 @@ export interface ShellLinkProps {
   to: string;
   children: ReactNode;
   className?: string;
+  /**
+   * Something to do on every click that opens the link, such as marking a
+   * Notification read. A plain click sends the Navigation request once it
+   * settles, or after {@link OPEN_WAIT_MS} at most; any other click doesn't
+   * wait for it.
+   */
+  onOpen?: () => unknown;
+}
+
+/** How long a plain click waits for `onOpen` before navigating anyway. */
+export const OPEN_WAIT_MS = 1000;
+
+/** Settles once `work` does, or after `ms`, whichever is first; never rejects. */
+function settled(work: unknown, ms: number) {
+  return Promise.race([
+    Promise.resolve(work).catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, ms)),
+  ]);
 }
 
 /** A click the browser would follow in place: no new tab or window, no download. */
@@ -40,6 +58,7 @@ export function ShellLink({
   to,
   children,
   className,
+  onOpen,
 }: ShellLinkProps) {
   if (!shellOrigin) {
     return (
@@ -53,10 +72,24 @@ export function ShellLink({
   const request = navigateMessage(app, to);
 
   function onClick(event: MouseEvent<HTMLAnchorElement>) {
-    if (event.defaultPrevented || !isPlainClick(event)) return;
-    if (window.parent === window || !shellNavigates()) return;
+    if (event.defaultPrevented) return;
+    const inPlace =
+      isPlainClick(event) && window.parent !== window && shellNavigates();
+    if (!inPlace) {
+      onOpen?.();
+      return;
+    }
+
     event.preventDefault();
-    window.parent.postMessage(request, origin);
+    const parent = window.parent;
+    const navigate = () => parent.postMessage(request, origin);
+    if (!onOpen) return navigate();
+    void settled(onOpen(), OPEN_WAIT_MS).then(navigate);
+  }
+
+  // A middle click opens a new tab with `auxclick`, not `click`.
+  function onAuxClick(event: MouseEvent<HTMLAnchorElement>) {
+    if (!event.defaultPrevented && event.button === 1) onOpen?.();
   }
 
   return (
@@ -64,6 +97,7 @@ export function ShellLink({
       href={shellHref(origin, app, request)}
       target="_top"
       onClick={onClick}
+      onAuxClick={onAuxClick}
       className={className}
     >
       {children}
