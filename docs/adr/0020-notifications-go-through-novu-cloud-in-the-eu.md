@@ -4,7 +4,7 @@
 
 **One Novu workflow per kind of Notification**, starting with `record-changed` for every **Change** to a **Worker** or **Account**. The source App, the record's Location and the changed fields ride in the trigger's `data`, and the Inbox filters on `data.app`. A new App adds nothing in Novu; a new kind of Notification adds a workflow.
 
-**Novu stays behind two seams.** On the server, only `InboxSubscriber` calls it and holds its secret ([0019](./0019-inbox-makes-notifications-from-events-that-carry-their-before-state.md)). In the browser, one shared client wraps `@novu/*`, and no App imports Novu directly. Changing vendor touches those two places.
+**Novu stays behind two seams.** On the server, only `InboxSubscriber` calls it ([0019](./0019-inbox-makes-notifications-from-events-that-carry-their-before-state.md)); the only other use of its secret is hashing a User's subscriber id for the browser, with `@poc/notifications`' `subscriberHash`, which only the Shell (for the bell in its header) and the Inbox run. In the browser, `@poc/notifications` wraps `@novu/*`, and only the Shell and the Inbox import it: no App imports Novu directly. Changing vendor touches those two places.
 
 **`transactionId` is the Event's `id` plus the recipient**, so a trigger the Bus delivers twice is ignored. Novu's `Idempotency-Key` header is not enabled for every organisation, so we don't rely on it.
 
