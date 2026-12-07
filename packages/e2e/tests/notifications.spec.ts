@@ -234,20 +234,14 @@ test.describe("the Inbox", () => {
   // needn't be unique), so his Notifications are theirs.
   test.use({ user: "bob" });
 
-  test("lists a Notification, and opens its record from it", async ({
+  test("shows a new Notification live, filters it by App, and opens its record", async ({
     page,
     browser,
   }) => {
     const name = unique("Inbox Ltd");
-    const accountId = await addAccountFor(
-      browser,
-      "alice",
-      name,
-      user("bob").email,
-    );
 
-    // From the bell's "View all in Inbox", reloading until Novu has it: the
-    // Inbox doesn't follow arrivals live yet.
+    // From the bell's "View all in Inbox", with the Inbox's live connection
+    // open before the Change is made.
     await page.goto(`${urls.shell}/home`);
     await page.getByRole("button", { name: /^Notifications, / }).click();
     await page.getByRole("link", { name: "View all in Inbox" }).click();
@@ -258,16 +252,40 @@ test.describe("the Inbox", () => {
     for (const link of await apps(page).getByRole("link").all()) {
       await expect(link).not.toHaveAttribute("aria-current");
     }
+    await expect(
+      inbox.getByRole("region", { name: "Notifications" }),
+    ).toHaveAttribute("data-connected", "true", delivery);
 
+    const accountId = await addAccountFor(
+      browser,
+      "alice",
+      name,
+      user("bob").email,
+    );
+
+    // It arrives without a reload.
     const row = inbox
       .getByRole("list", { name: "Notifications" })
       .getByRole("link", { name: new RegExp(name) });
-    await expect(async () => {
-      await page.reload();
-      await expect(row).toBeVisible({ timeout: 2000 });
-    }).toPass(delivery);
+    await expect(row).toBeVisible(delivery);
     await expect(row).toContainText(
       `Alice Martin added ${name}, and you own it.`,
+    );
+
+    // Account's folder has it, unread too, and a reload keeps the folder;
+    // Worker's doesn't.
+    const rail = inbox.getByRole("navigation", { name: "Inbox folders" });
+    await rail.getByRole("link", { name: /^Worker/ }).click();
+    await expect(page).toHaveURL(`${urls.shell}/inbox?app=worker`);
+    await expect(row).toBeHidden();
+    await rail.getByRole("link", { name: /^Account/ }).click();
+    await inbox.getByRole("button", { name: "Unread" }).click();
+    await expect(page).toHaveURL(`${urls.shell}/inbox?app=account&unread=true`);
+    await page.reload();
+    await expect(row).toBeVisible();
+    await expect(inbox.getByRole("button", { name: "Unread" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
     );
 
     await row.click();

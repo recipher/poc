@@ -55,20 +55,43 @@ export function openNotifications(
       });
       return ok(list).notifications.map(fromNovu);
     },
-    async list({ page }) {
+    async list({ page, app, unread }) {
+      const filter = {
+        archived: false,
+        ...(unread && { read: false }),
+        ...(app && { data: { app } }),
+      };
       // Novu's list has no total, so a count with the same filter gives it.
       const [list, count] = await Promise.all([
         novu.notifications.list({
-          archived: false,
+          ...filter,
           limit: pageSize,
           offset: (page - 1) * pageSize,
           useCache: false,
         }),
-        novu.notifications.count({ archived: false }),
+        novu.notifications.count(filter),
       ]);
       return {
         notifications: ok(list).notifications.map(fromNovu),
         total: ok(count).count,
+      };
+    },
+    async unreadCounts(apps) {
+      const unread = { read: false, archived: false };
+      // One call, many filters: Novu takes up to 30.
+      const { counts } = ok(
+        await novu.notifications.count({
+          filters: [
+            unread,
+            ...apps.map((app) => ({ ...unread, data: { app } })),
+          ],
+        }),
+      );
+      return {
+        total: counts[0]!.count,
+        apps: Object.fromEntries(
+          apps.map((app, index) => [app, counts[index + 1]!.count]),
+        ),
       };
     },
     async markRead(id) {

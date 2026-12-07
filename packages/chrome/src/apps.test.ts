@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { apps, appSlugs, canSee, canUse, findApp } from "./apps";
+import { apps, appSlugs, canSee, canUse, findApp, notifyingApps } from "./apps";
 
 describe("apps", () => {
   it("lists the Apps in sidebar order", () => {
@@ -25,6 +25,12 @@ describe("appSlugs", () => {
       "service",
       "inbox",
     ]);
+  });
+});
+
+describe("notifyingApps", () => {
+  it("is the Apps Notifications come from, in sidebar order", () => {
+    expect(notifyingApps.map((app) => app.slug)).toEqual(["worker", "account"]);
   });
 });
 

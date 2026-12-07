@@ -30,6 +30,19 @@ export type NotificationsPage = {
 };
 
 /**
+ * Which of the Notifications that aren't done a list holds: those from one
+ * App (by slug), or from every App, and only the unread ones, or all.
+ */
+export type NotificationsFilter = { app?: string; unread?: boolean };
+
+/** How many Notifications are unread: in all, and from each App asked about. */
+export type UnreadCounts = {
+  total: number;
+  /** By App slug: one for each App asked about. */
+  apps: Record<string, number>;
+};
+
+/**
  * One User's Notifications, open in the browser. Every call rejects on
  * failure. `close` drops it, live connection and all.
  */
@@ -39,11 +52,15 @@ export interface NotificationsClient {
   /** The latest (`latestCount`) Notifications that aren't done, newest first. */
   latest(): Promise<Notification[]>;
   /**
-   * Page `page` (from 1) of the Notifications that aren't done, newest
-   * first, `pageSize` to a page, fresh each call. A page past the end is
-   * empty, its `total` still right.
+   * Page `page` (from 1) of the Notifications that aren't done and fit the
+   * filter, newest first, `pageSize` to a page, fresh each call. A page past
+   * the end is empty, its `total` still right.
    */
-  list(args: { page: number }): Promise<NotificationsPage>;
+  list(
+    args: { page: number } & NotificationsFilter,
+  ): Promise<NotificationsPage>;
+  /** How many are unread, in all and from each of `apps` (slugs), in one call. */
+  unreadCounts(apps: readonly string[]): Promise<UnreadCounts>;
   markRead(id: string): Promise<void>;
   /** Marks every Notification read, or every one from `app`. */
   markAllRead(app?: string): Promise<void>;
