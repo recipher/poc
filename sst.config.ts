@@ -19,6 +19,9 @@ export default $config({
   async run() {
     // Brings the local databases up under `sst dev`, before the Apps.
     await import("./infra/database");
+    // The `Novu` link: set up on every deploy of a stage with Novu; under
+    // `sst dev`, read from the keys file `npm run novu:dev` writes.
+    await import("./infra/novu");
     const { home } = await import("./infra/home");
     const { worker } = await import("./infra/worker");
     const { account } = await import("./infra/account");

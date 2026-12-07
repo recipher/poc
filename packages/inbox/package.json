@@ -1,0 +1,24 @@
+{
+  "name": "@poc/inbox",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./novu/keys": "./novu/keys.ts",
+    "./novu/setup": "./novu/setup.ts"
+  },
+  "scripts": {
+    "novu:up": "node novu/scripts.ts up",
+    "novu:down": "node novu/scripts.ts down",
+    "novu:dev": "node novu/scripts.ts dev",
+    "typecheck": "tsc",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
