@@ -84,14 +84,17 @@ type ImpersonationResources = {
  * its sign-in's: the emails that may be impersonated, from `runtime`
  * ({@link impersonatable}), and its two links, read from the package's own
  * `Resource` as `"X" in Resource`, so that an absent one is `undefined`.
+ * It takes any `Resource`: on `qa`, which links neither, the generated type
+ * has nothing in common with `ImpersonationResources`.
  */
 export function impersonationOptions(
   runtime: Runtime,
-  resource: ImpersonationResources,
+  links: object,
 ): Pick<
   AuthOptions,
   "impersonatable" | "impersonationRecord" | "impersonationLookup"
 > {
+  const resource = links as ImpersonationResources;
   return {
     impersonatable: impersonatable(runtime),
     impersonationRecord:
