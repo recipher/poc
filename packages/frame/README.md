@@ -34,6 +34,17 @@ Access wires the same steps through Next: see [its README](../access/README.md).
 - `onOpen`, optional, runs on every click that opens the link (a middle click's `auxclick` included), such as marking a Notification read. A plain click that becomes a Navigation request waits for it to settle, or a second at most (`OPEN_WAIT_MS`), and sends the request even if it fails. Any other click follows the `href` without waiting.
 - `ShellLink` from `@poc/frame/next` does the same, but takes the Shell's origin as a `shellOrigin` prop, as that adapter's hooks do: a server component passes in `frameData(frame).shellOrigin`. It too needs `useShellReport` mounted.
 
+## The contract
+
+An External App runs a vendored copy of these packages against the live Shell, so the following must keep working across a skew of any length ([ADR 0024](../../docs/adr/0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)). Change it additively, with a capability flag where an App relies on the new behaviour (as `navigate` on `poc:report-location` does). Change it by expand and contract where anything breaks: the expand step raises the Contract level and the contract step raises the Contract floor.
+
+- **Messages** (`message.ts`), in both directions and between a Bridge and its Bridged Shell: `poc:location`, `poc:sign-in-required`, `poc:sign-out-required`, `poc:report-location` with `navigate`, `poc:navigate` with `navigatePatterns`, and `poc:theme`.
+- **URLs each side builds into the other**: the App's `/auth/login?returnTo=` (`signInUrl`) and `/auth/*`, the Bridge served on a top-level load, and the Shell URL (`shellHref`, `shellPath`).
+- **Auth** (`@poc/auth`): the roles claim's name, `sid` on every Session, the items of the sign-out and Impersonation records, and the lifetimes.
+- **Deploy-time**: the `/poc/<stage>/platform/…` parameter names and what `platformLinks()` returns.
+
+Anything else may drift: `@poc/ui`, `@poc/chrome`'s Isolation chrome, and the `apps` list ([ADR 0023](../../docs/adr/0023-external-apps-are-admitted-into-the-platforms-static-list-of-apps.md)).
+
 ## Things the code won't tell you
 
 - **`frameLoader` builds the fallback script on the server** and hands it over in the loader data. The script embeds `bridge.toString()`, which Vite's server and client builds serialise differently, so building it in the component would fail hydration.
