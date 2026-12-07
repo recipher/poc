@@ -117,11 +117,14 @@ const isBookkeeping = (field: string) =>
  * `before` (an `added` or `started` Change) every field goes in `after`.
  * Bookkeeping fields (`id`, `version`, `created_*`, `updated_*`) never do.
  * The Change's time is the transaction's, as the record's `updated_at`.
+ *
+ * Resolves to the Change's `before`, as it holds it (`null` with no
+ * `before`), for the write's Event to carry (ADR 0019).
  */
 export async function addChange(
   trx: WithHistory,
   { record, kind, by, before, after }: NewChange,
-): Promise<void> {
+): Promise<ChangeFields | null> {
   const fields = Object.keys(after).filter((field) => !isBookkeeping(field));
   const changed = before
     ? fields.filter(
@@ -132,6 +135,11 @@ export async function addChange(
   const pick = (from: ChangeFields) =>
     Object.fromEntries(changed.map((field) => [field, from[field] ?? null]));
 
+  // As the jsonb column holds it, so the Event's matches it exactly.
+  const changedBefore: ChangeFields | null = before
+    ? JSON.parse(JSON.stringify(pick(before)))
+    : null;
+
   await history(trx)
     .insertInto("history")
     .values({
@@ -141,10 +149,11 @@ export async function addChange(
       version: after.version,
       kind,
       author: JSON.stringify({ id: by.id, name: by.name, email: by.email }),
-      before: before ? JSON.stringify(pick(before)) : null,
+      before: changedBefore ? JSON.stringify(changedBefore) : null,
       after: JSON.stringify(pick(after)),
     })
     .execute();
+  return changedBefore;
 }
 
 /**

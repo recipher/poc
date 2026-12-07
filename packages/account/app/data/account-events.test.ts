@@ -39,9 +39,10 @@ const byName = (name: string) => {
 
 /**
  * An Event's detail, as the User's write announced it: the old owner name
- * blank, so receivers one deploy behind still parse it.
+ * blank, so receivers one deploy behind still parse it, and the changed
+ * fields' `before`, if any.
  */
-const announced = (account: object) => ({
+const announced = (account: object, before?: object) => ({
   id: expect.stringMatching(/^[0-9A-Z]{26}$/),
   by: alice,
   account: {
@@ -50,6 +51,7 @@ const announced = (account: object) => ({
     updatedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
     updatedBy: alice,
   },
+  ...(before && { before }),
 });
 
 afterEach(() => {
@@ -70,10 +72,11 @@ describe("Account's writes announce Events", () => {
         detail: announced({ id, ...juniper, archived: false, version: 1 }),
       },
     ]);
+    expect(publisher.published[0]!.detail).not.toHaveProperty("before");
     expect(await outbox()).toEqual([]);
   });
 
-  it("announces an edit, with the whole Account and its next version", async () => {
+  it("announces an edit, with the whole Account, its next version and what the changed fields were", async () => {
     const { data, publisher } = writer();
     const { id } = byName("Acme Construction");
 
@@ -83,13 +86,26 @@ describe("Account's writes announce Events", () => {
       {
         source: "poc.account",
         detailType: "Account changed",
-        detail: announced({ id, ...juniper, archived: false, version: 2 }),
+        detail: announced(
+          { id, ...juniper, archived: false, version: 2 },
+          {
+            name: "Acme Construction",
+            ownerEmail: "priyashah@recipher.co.uk",
+            plan: "Enterprise",
+            status: "Active",
+            country: "GB",
+            customerSince: "2020-02-11",
+            seats: 120,
+          },
+        ),
       },
     ]);
+    const { changes } = await data.listChanges(id);
+    expect(publisher.published[0]!.detail.before).toEqual(changes[0]!.before);
     expect(await outbox()).toEqual([]);
   });
 
-  it("announces Archiving, then restoring, each with the next version", async () => {
+  it("announces Archiving, then restoring, each with the next version and what it was", async () => {
     const { data, publisher } = writer();
     const { id, fields } = byName("Cobalt Facilities");
 
@@ -100,12 +116,18 @@ describe("Account's writes announce Events", () => {
       {
         source: "poc.account",
         detailType: "Account archived",
-        detail: announced({ id, ...fields, archived: true, version: 2 }),
+        detail: announced(
+          { id, ...fields, archived: true, version: 2 },
+          { archived: false },
+        ),
       },
       {
         source: "poc.account",
         detailType: "Account restored",
-        detail: announced({ id, ...fields, archived: false, version: 3 }),
+        detail: announced(
+          { id, ...fields, archived: false, version: 3 },
+          { archived: true },
+        ),
       },
     ]);
     expect(await outbox()).toEqual([]);

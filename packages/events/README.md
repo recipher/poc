@@ -7,18 +7,18 @@ Events: what Worker and Account announce over EventBridge when one of their reco
 - **`@poc/events`**, shapes only, safe anywhere:
   - `accountSource` (`poc.account`) and `workerSource` (`poc.worker`), each Event's `source`.
   - `accountDetailTypes` and `workerDetailTypes`: the `detail-type`s by what happened (`added`, `changed`, `archived`, `restored`), such as `Account changed`. `EventKind`, the kind of Event, is that union.
-  - zod 4 schemas for each `detail`, `accountDetail` and `workerDetail`, with their parts (`author`, `accountRecord`, `workerRecord`) and inferred types.
+  - zod 4 schemas for each `detail`, `accountDetail` and `workerDetail`, with their parts (`author`, `accountRecord`, `workerRecord`, `before`) and inferred types.
   - `AccountEvent`, `WorkerEvent` and their union `Event`: `{ source, detailType, detail }`.
   - `detailSchemas`: each `detail-type`'s `source` and `detail` schema, for a receiver to validate what arrives.
   - `workerFields` and `accountFields`: each record kind's changeable fields, keyed by field and labelled as its form labels them, in form order (such as `{ name: "Name", role: "Role", accountId: "Account", … }`). See [Field labels](#field-labels).
 - **`@poc/events/server`**, for the publishing App's server and its sweep, and the receiving App's subscriber:
   - `addToOutbox(trx, event)`, `drainOutbox(db, publisher, { signal })` and `drainAfterWrite(db, publisher)`.
-  - `writeAndAnnounce(db, publisher, write)`, an owning App's write that announces its change, with `Announced`, what `write` gives back: `{ result, announce? }`.
+  - `writeAndAnnounce(db, publisher, write)`, an owning App's write that records and announces its change, with `Announced`, what `write` gives back: `{ result, announce?, change? }`.
   - `Publisher`, the port: `publish(events, { signal })`, with `PublishError` naming the Events refused.
   - `eventBridgePublisher(busName)`, the adapter for the linked Bus, and `memoryPublisher()`, the fake for tests.
   - `sweepHandler({ connection, publisher })`, an `<App>OutboxSweep`'s Lambda handler.
   - `reseed(trx, { table, rows, seededAt })`, an owning App's seed (`accounts` or `workers`) as a write by System: it inserts missing rows silently, puts back a row that differs from the seed or is Archived with `version` bumped and a `changed` or `restored` Event in the outbox, and leaves the rest alone. It records each Change by System in the owning App's History too: `added` for a row it inserts, `edited` (or `restored`, as the Event) for one it puts back, nothing for the rest. Its migrator publishes those Events once the seed commits (see `@poc/db`'s README).
-  - `addChange(trx, { record, kind, by, before, after })`, which adds a write's **Change** to its record's **History** in the write's own transaction ([ADR 0018](../../docs/adr/0018-each-app-keeps-an-insert-only-history-written-in-the-writes-transaction.md)), and `readHistory(db, { record, id, page, size })`, a page of one record's History, newest first. `record` is a `RecordKind`: `worker` or `account`. See [History](#history).
+  - `addChange(trx, { record, kind, by, before, after })`, which adds a write's **Change** to its record's **History** in the write's own transaction and resolves to the Change's `before` ([ADR 0018](../../docs/adr/0018-each-app-keeps-an-insert-only-history-written-in-the-writes-transaction.md)), and `readHistory(db, { record, id, page, size })`, a page of one record's History, newest first. `record` is a `RecordKind`: `worker` or `account`. See [History](#history).
   - `OutboxTable`, the outbox's row type, and `HistoryTable`, the History's.
   - `applyToCopy(db, table, row)`, how a receiver applies a record to a Copy: inserts it if the Copy doesn't know it, overwrites it only when `row.version` is higher, and never deletes. It resolves to whether it changed the Copy: `true` for an insert or a higher `version`, `false` for an equal or lower one (a duplicate or out-of-order Event).
   - `seedCopy(db, table, rows)`, a Copy's seed, built from the owning App's seed list (`@poc/account/seed`, `@poc/worker/seed`): each row goes in un-Archived at `version 1` and, as with `applyToCopy`, overwrites a row only when that `version` is higher, so it adds the records the Copy lacks and never rolls back one Events have moved on. `rows` hold the Copy's columns bar `archived` and `version`. Account's, Worker's and Home's seeds use it.
@@ -27,11 +27,12 @@ Events: what Worker and Account announce over EventBridge when one of their reco
 
 ## What an Event carries
 
-`detail` is `{ id, by, account }` or `{ id, by, worker }`:
+`detail` is `{ id, by, account, before? }` or `{ id, by, worker, before? }`:
 
 - `id` is a ULID minted with the write, the Event's own identity, and its outbox row's id. EventBridge's envelope id isn't used.
 - `by` is the Author, `{ id, name, email }`.
 - `account` or `worker` is the whole record after the write: every column but `created_at` and `created_by`, including `archived`, `version` and `updatedAt` (an ISO string). Worker's includes `accountId`.
+- `before` is the fields the write changed, with their values before it, keyed as the record's fields, exactly as its Change's `before` holds them in the History ([ADR 0019](../../docs/adr/0019-inbox-makes-notifications-from-events-that-carry-their-before-state.md)): `{ archived: false }` for an `archived` Event, say, or `{ seats: 3, ownerEmail: null }` for a `changed` one. `writeAndAnnounce` fills it from the write's Change, and `reseed` from its own, so a publishing App builds nothing for it. An `added` Event has none. Nor has an Event from a publisher a deploy behind, or an outbox row written before Events carried it, so receivers treat it as optional. Copies ignore it: it's for the Inbox, to say what changed and who owned the record before.
 
 Every real change bumps the record's `version`, and a Copy applies an Event only when its `version` is higher than the one it holds, so duplicate and out-of-order Events change nothing. `updatedAt` isn't for ordering: overlapping transactions can commit in the opposite order to their start times.
 
@@ -49,7 +50,7 @@ The bookkeeping fields (`id`, `archived`, `version`, `updatedAt`, `updatedBy`) a
 
 A write that changes something, in the owning App's data factory (`createAccountData(db, user, publisher)`, `createWorkerData(db, user, publisher)`), runs through `writeAndAnnounce(db, publisher, write)`:
 
-1. `write`, in one transaction, writes the record with `RETURNING`, bumping `version`, and returns `{ result, announce }`, `announce` the Event built from the returned row. `writeAndAnnounce` adds it to the outbox with `addToOutbox` in the same transaction. A rollback leaves no row, so a write that fails never announces.
+1. `write`, in one transaction, writes the record with `RETURNING`, bumping `version`, and returns `{ result, announce, change }`, `announce` the Event built from the returned row and `change` its Change, as `addChange` takes it. `writeAndAnnounce` adds the Change to the History with `addChange`, then the Event, carrying the Change's `before`, to the outbox with `addToOutbox`, in the same transaction. A rollback leaves no row, so a write that fails never records or announces.
 2. After the commit, it awaits `drainAfterWrite(db, publisher)` in the same request, since Lambda freezes once the response is sent, and resolves to `result`.
 
 Building the Event, and what counts as a change, stay in the App.
@@ -74,7 +75,7 @@ Each publishing App's migration creates `outbox` (`id` text primary key, `source
 
 Each publishing App keeps every **Change** to its records in one `history` table in its own database ([ADR 0018](../../docs/adr/0018-each-app-keeps-an-insert-only-history-written-in-the-writes-transaction.md)): Worker's is made by `2026121200_create_worker_history` (copy it, as migrations import no package code). A row is its own ULID, the kind of record (`record_kind`, such as `worker`) and its id, the record's `version` after the write (unique per record), the Change's `kind` (`added`, `edited`, `archived`, `restored` or `started`), its `author`, its time `at` (the transaction's `now()`) and `before` / `after` as jsonb, keyed as the record's fields. The migration that creates it gives each existing record a `started` Change by System, holding every field. `@poc/db`'s role step lets `<app>_app` insert into and select from it, never update or delete.
 
-Every write that changes a record calls `addChange(trx, { record, kind, by, before, after })` inside `writeAndAnnounce`'s `write`, beside the Event it announces, so a rollback loses both. `before` is the whole record as it was (`null` for one just added) and `after` the whole row the write returned, with its `id` and `version`: `addChange` keeps only the fields whose values differ (every field when there's no `before`) and never the bookkeeping ones (`id`, `version`, `created_*`, `updated_*`). A no-op write calls nothing. `readHistory(db, { record, id, page, size })` pages one record's History newest first (by `version`), a page past the end showing the last, as `{ changes, page, pages }`, each `Change` `{ id, kind, version, by, at, before, after }`. The shared tab that shows it is `ChangesTab` in `@poc/ui`.
+Every write that changes a record hands `writeAndAnnounce` its Change, `{ record, kind, by, before, after }`, beside the Event it announces, and `writeAndAnnounce` calls `addChange` with it in the write's transaction, so a rollback loses both. (`reseed` calls `addChange` itself.) `before` is the whole record as it was (`null` for one just added) and `after` the whole row the write returned, with its `id` and `version`: `addChange` keeps only the fields whose values differ (every field when there's no `before`) and never the bookkeeping ones (`id`, `version`, `created_*`, `updated_*`). A no-op write calls nothing. `readHistory(db, { record, id, page, size })` pages one record's History newest first (by `version`), a page past the end showing the last, as `{ changes, page, pages }`, each `Change` `{ id, kind, version, by, at, before, after }`. The shared tab that shows it is `ChangesTab` in `@poc/ui`.
 
 ## How an App receives Events
 

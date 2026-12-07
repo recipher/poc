@@ -70,21 +70,39 @@ export const workerRecord = z.object({
   ...audited,
 });
 
-/** An Account Event's `detail`: its own id, its Author, and the Account. */
+/**
+ * The fields a write changed, with their values before it, keyed as the
+ * record's fields, exactly as its Change's `before` holds them (ADR 0019).
+ * An `added` Event has none, nor has one from a publisher a deploy behind
+ * or an outbox row written before Events carried it, so receivers treat it
+ * as optional. Copies ignore it.
+ */
+export const before = z.record(z.string(), z.unknown());
+
+/**
+ * An Account Event's `detail`: its own id, its Author, the Account, and,
+ * for a change to one, the changed fields' `before`.
+ */
 export const accountDetail = z.object({
   id: ulid,
   by: author,
   account: accountRecord,
+  before: before.optional(),
 });
 
-/** A Worker Event's `detail`: its own id, its Author, and the Worker. */
+/**
+ * A Worker Event's `detail`: its own id, its Author, the Worker, and, for a
+ * change to one, the changed fields' `before`.
+ */
 export const workerDetail = z.object({
   id: ulid,
   by: author,
   worker: workerRecord,
+  before: before.optional(),
 });
 
 export type Author = z.infer<typeof author>;
+export type Before = z.infer<typeof before>;
 export type AccountRecord = z.infer<typeof accountRecord>;
 export type WorkerRecord = z.infer<typeof workerRecord>;
 export type AccountDetail = z.infer<typeof accountDetail>;

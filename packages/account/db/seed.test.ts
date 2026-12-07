@@ -201,6 +201,7 @@ describe("Account's seed", () => {
             updatedAt: reseeded.updatedAt.toISOString(),
             updatedBy: SYSTEM,
           },
+          before: { name: "Acme Demolition", seats: 0 },
         },
       },
     ]);
