@@ -1,6 +1,7 @@
-import { BellSlashIcon, CheckIcon } from "@heroicons/react/16/solid";
-import { BellIcon } from "@heroicons/react/20/solid";
+import { CheckIcon } from "@heroicons/react/16/solid";
+import { BellIcon, BellSlashIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
+import { EmptyState } from "@poc/ui/components/empty-state";
 import {
   Sheet,
   SheetContent,
@@ -183,10 +184,9 @@ function BellSheet({
             Loading…
           </p>
         ) : shown.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 px-4 py-16 text-center text-muted-foreground">
-            <BellSlashIcon className="size-8" />
-            <p>Nothing yet. Changes to what you own appear here.</p>
-          </div>
+          <EmptyState icon={BellSlashIcon} className="px-4">
+            Nothing yet. Changes to what you own appear here.
+          </EmptyState>
         ) : (
           <>
             {newOnes.length > 0 && (
@@ -262,10 +262,7 @@ function NotificationRow({
     >
       <Icon
         aria-hidden
-        className={cn(
-          "mt-0.5 size-4 shrink-0",
-          read && "text-muted-foreground",
-        )}
+        className={cn("size-5 shrink-0", read && "text-muted-foreground")}
       />
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className={cn("truncate", !read && "font-medium")}>
