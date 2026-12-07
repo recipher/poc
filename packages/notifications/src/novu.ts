@@ -1,6 +1,7 @@
 import { type Notification as NovuNotification, Novu } from "@novu/js";
 
 import {
+  type Ids,
   latestCount,
   pageSize,
   type Notification,
@@ -55,10 +56,11 @@ export function openNotifications(
       });
       return ok(list).notifications.map(fromNovu);
     },
-    async list({ page, app, unread }) {
+    async list({ page, done = false, app, unread }) {
       const filter = {
-        archived: false,
-        ...(unread && { read: false }),
+        archived: done,
+        // Novu refuses unread with archived: and done ones are read anyway.
+        ...(unread && !done && { read: false }),
         ...(app && { data: { app } }),
       };
       // Novu's list has no total, so a count with the same filter gives it.
@@ -94,8 +96,29 @@ export function openNotifications(
         ),
       };
     },
-    async markRead(id) {
-      ok(await novu.notifications.read({ notificationId: id }));
+    async markRead(ids) {
+      await each(ids, (notificationId) =>
+        novu.notifications.read({ notificationId }),
+      );
+    },
+    async markUnread(ids) {
+      // Novu's unread also brings one back from archive: the Inbox offers
+      // it only for those not done.
+      await each(ids, (notificationId) =>
+        novu.notifications.unread({ notificationId }),
+      );
+    },
+    async markDone(ids) {
+      // Novu's archive marks it read too.
+      await each(ids, (notificationId) =>
+        novu.notifications.archive({ notificationId }),
+      );
+    },
+    async moveToInbox(ids) {
+      // Novu's unarchive leaves it read.
+      await each(ids, (notificationId) =>
+        novu.notifications.unarchive({ notificationId }),
+      );
     },
     async markAllRead(app) {
       ok(await novu.notifications.readAll(app ? { data: { app } } : {}));
@@ -121,6 +144,20 @@ export function openNotifications(
       void novu.socket.disconnect();
     },
   };
+}
+
+/**
+ * Calls `mark` for each of `ids`, all at once, rejecting if any fails: Novu
+ * marks only one Notification a call (a page is at most `pageSize`).
+ */
+async function each(
+  ids: Ids,
+  mark: (id: string) => Promise<{ error?: Error }>,
+) {
+  const results = await Promise.all(
+    (typeof ids === "string" ? [ids] : ids).map(mark),
+  );
+  for (const result of results) ok(result);
 }
 
 function ok<T>({ data, error }: { data?: T; error?: Error }): T {

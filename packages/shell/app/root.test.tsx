@@ -384,6 +384,27 @@ describe("the Notification bell", () => {
     ).toBeInTheDocument();
   });
 
+  it("leaves out Notifications that are done, and doesn't count them", async () => {
+    novu.fake = fakeNotifications([
+      aNotification({ id: "n1", body: "Bob Okafor archived Acme Ltd." }),
+      aNotification({ id: "n2", body: "Bob Okafor restored Acme Ltd." }),
+    ]);
+    renderRoot();
+    await bell("Notifications, 2 unread");
+
+    // Put away in the Inbox.
+    await novu.fake.client.markDone(["n2"]);
+
+    await bell("Notifications, 1 unread");
+    const { sheet } = await openSheet();
+    expect(
+      await within(sheet).findByRole("link", { name: /archived Acme Ltd/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(sheet).queryByRole("link", { name: /restored Acme Ltd/ }),
+    ).toBeNull();
+  });
+
   it("links each row to its record's Shell URL", async () => {
     novu.fake = fakeNotifications([
       aNotification({ app: "account", path: "/accounts/1/changes" }),

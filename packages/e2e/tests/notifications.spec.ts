@@ -299,6 +299,63 @@ test.describe("the Inbox", () => {
     ).toBeVisible();
   });
 
+  test("marks a Notification unread and read, done, and moves it back to the Inbox", async ({
+    page,
+    browser,
+  }) => {
+    const name = unique("Bulk Ltd");
+    await page.goto(`${urls.shell}/inbox?unread=true`);
+    const inbox = appIn(page);
+    await expect(
+      inbox.getByRole("region", { name: "Notifications" }),
+    ).toHaveAttribute("data-connected", "true", delivery);
+    await addAccountFor(browser, "alice", name, user("bob").email);
+
+    const row = inbox
+      .getByRole("list", { name: "Notifications" })
+      .getByRole("link", { name: new RegExp(name) });
+    const unread = inbox.getByRole("button", { name: "Unread", exact: true });
+    const rail = inbox.getByRole("navigation", { name: "Inbox folders" });
+    const actions = inbox.getByRole("toolbar", {
+      name: "Notification actions",
+    });
+    /** Selects the row, then chooses `action` for it. */
+    async function act(action: string) {
+      await inbox.getByRole("checkbox", { name: `Select ${name}` }).check();
+      await expect(actions.getByText("1 selected")).toBeVisible();
+      await actions.getByRole("button", { name: action }).click();
+    }
+
+    // Unread, it's in Unread; read, it leaves.
+    await expect(row).toBeVisible(delivery);
+    await act("Mark read");
+    await expect(row).toBeHidden();
+
+    // Unread again, it's back in Unread.
+    await unread.click();
+    await expect(page).toHaveURL(`${urls.shell}/inbox`);
+    await act("Mark unread");
+    await unread.click();
+    await expect(page).toHaveURL(`${urls.shell}/inbox?unread=true`);
+    await expect(row).toBeVisible();
+
+    // Done, it leaves the Inbox for Done, read.
+    await act("Mark done");
+    await expect(row).toBeHidden();
+    await rail.getByRole("link", { name: "Done" }).click();
+    await expect(page).toHaveURL(`${urls.shell}/inbox?done=true`);
+    await expect(row).toBeVisible();
+
+    // Moved back, it's in the Inbox again, still read.
+    await act("Move to Inbox");
+    await expect(row).toBeHidden();
+    await rail.getByRole("link", { name: /^All Apps/ }).click();
+    await expect(row).toBeVisible();
+    await unread.click();
+    await expect(page).toHaveURL(`${urls.shell}/inbox?unread=true`);
+    await expect(row).toBeHidden();
+  });
+
   test("works in Isolation against the local Novu, its rows disabled links", async ({
     page,
     browser,

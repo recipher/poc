@@ -5,6 +5,7 @@ import { openNotifications } from "./novu";
 import type { NotificationsSettings } from "./settings";
 
 export {
+  type Ids,
   latestCount,
   pageSize,
   type Notification,

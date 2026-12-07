@@ -30,10 +30,19 @@ export type NotificationsPage = {
 };
 
 /**
- * Which of the Notifications that aren't done a list holds: those from one
- * App (by slug), or from every App, and only the unread ones, or all.
+ * Which Notifications a list holds: those done, or those that aren't (the
+ * Inbox's); from one App (by slug), or from every App; and only the unread
+ * ones, or all. A done Notification is read, so `unread` with `done` is
+ * ignored.
  */
-export type NotificationsFilter = { app?: string; unread?: boolean };
+export type NotificationsFilter = {
+  done?: boolean;
+  app?: string;
+  unread?: boolean;
+};
+
+/** One Notification's id, or many. */
+export type Ids = string | readonly string[];
 
 /** How many Notifications are unread: in all, and from each App asked about. */
 export type UnreadCounts = {
@@ -52,16 +61,23 @@ export interface NotificationsClient {
   /** The latest (`latestCount`) Notifications that aren't done, newest first. */
   latest(): Promise<Notification[]>;
   /**
-   * Page `page` (from 1) of the Notifications that aren't done and fit the
-   * filter, newest first, `pageSize` to a page, fresh each call. A page past
-   * the end is empty, its `total` still right.
+   * Page `page` (from 1) of the Notifications that fit the filter (those
+   * not done, unless it says `done`), newest first, `pageSize` to a page,
+   * fresh each call. A page past the end is empty, its `total` still right.
    */
   list(
     args: { page: number } & NotificationsFilter,
   ): Promise<NotificationsPage>;
   /** How many are unread, in all and from each of `apps` (slugs), in one call. */
   unreadCounts(apps: readonly string[]): Promise<UnreadCounts>;
-  markRead(id: string): Promise<void>;
+  /** Marks one Notification read, or many (by id). */
+  markRead(ids: Ids): Promise<void>;
+  /** Marks one Notification unread, or many. Only for those not done. */
+  markUnread(ids: Ids): Promise<void>;
+  /** Puts one Notification away, or many, out of the Inbox into Done, marking them read. */
+  markDone(ids: Ids): Promise<void>;
+  /** Brings one Notification back from Done, or many, leaving them read. */
+  moveToInbox(ids: Ids): Promise<void>;
   /** Marks every Notification read, or every one from `app`. */
   markAllRead(app?: string): Promise<void>;
   /** Calls `listener` with the unread count whenever it changes. Returns a function that stops it. */
