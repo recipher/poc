@@ -16,6 +16,10 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
   },
+  "dependencies": {
+    "@poc/events": "*",
+    "sst": "4.17.2"
+  },
   "devDependencies": {
     "@types/node": "^24",
     "typescript": "~6.0.3",

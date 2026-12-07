@@ -7,7 +7,7 @@ npx playwright install chromium firefox webkit   # first time
 npm run e2e
 ```
 
-It starts its own servers (`playwright.config.ts`, with ports and URLs in `stub/config.ts`), three of them in Isolation, and reuses only its own if they're already up, so it runs alongside `npm run dev`. It needs no AWS and no Auth0: a stub stands in for Auth0, DynamoDB's sign-out record, Auth0's Management API, EventBridge and Realtime, at `https://localhost:5280` with a self-signed certificate the servers trust through `NODE_EXTRA_CA_CERTS`.
+It starts its own servers (`playwright.config.ts`, with ports and URLs in `stub/config.ts`), three of them in Isolation, and reuses only its own if they're already up, so it runs alongside `npm run dev`. It needs no AWS and no Auth0: a stub stands in for Auth0, DynamoDB's sign-out record, Auth0's Management API, EventBridge and Realtime, at `https://localhost:5280` with a self-signed certificate the servers trust through `NODE_EXTRA_CA_CERTS`. Novu is the real local one, in Docker (see [Notifications](#notifications)).
 
 ## Databases
 
@@ -20,8 +20,8 @@ Each App server gets an `SST_RESOURCE_<App>Database` link to its e2e database as
 The stub fakes EventBridge too (`stub/events.ts`), so an Event goes end to end with no AWS.
 
 - **Publishing.** Every App server that writes (Worker, Account and the Isolated Worker) gets a faked `SST_RESOURCE_Bus` link and `AWS_ENDPOINT_URL_EVENTBRIDGE` at the stub. The Apps publish through their real EventBridge publisher after each write, as on a stage. No sweep runs, so an Event whose drain fails stays in the outbox.
-- **Delivering.** The stub answers `PutEvents` with 200, accepting every entry, then routes each Event by `source`, as `infra/` subscribes the Apps: `poc.account` to Worker and Home, `poc.worker` to Account and Home.
-  - Each receiving App's real subscriber handler (`packages/<app>/db/subscriber.ts`) runs in a process of its own (`stub/subscriber.ts`), forked on its first Event and kept, as a Lambda container is. It gets an EventBridge-shaped event and the App's `<App>Database` link to its e2e database.
+- **Delivering.** The stub answers `PutEvents` with 200, accepting every entry, then routes each Event by `source`, as `infra/` subscribes the Apps: `poc.account` to Worker, Home and the Inbox, `poc.worker` to Account, Home and the Inbox.
+  - Each receiving App's real subscriber handler (`packages/<app>/db/subscriber.ts`, the Inbox's `packages/inbox/subscriber/handler.ts`) runs in a process of its own (`stub/subscriber.ts`), forked on its first Event and kept, as a Lambda container is. It gets an EventBridge-shaped event and the App's links (`links` in `stub/events.ts`): an App with a database its `<App>Database` link to its e2e database, the Inbox the `Novu` link to the local Novu's e2e organisation (see [Notifications](#notifications)).
   - Nothing retries. A handler's error is logged in the stub's output and the Event dropped.
 - A test waits for an Event by reloading inside `toPass`, as `events.spec.ts` does: delivery takes a moment after the write's page has loaded.
 
@@ -35,6 +35,15 @@ The stub fakes `Realtime` too (`stub/nudges.ts`), so a Nudge reaches an open pag
 - **The forwarder step.** After routing an Event to its subscribers, the stub publishes it as a Nudge on its owning App's topic, as `NudgeForwarder` does, with `@poc/nudge`'s own mapping.
 - **Writing a test.** Nothing replays a Nudge sent before a page subscribed. So open the listening page first and wait for `data-nudges="connected"` on its App's `<html>`, then write in another page of the same context, and expect the change without a reload, as `nudges.spec.ts` does.
 - A stub left running from before the broker existed would be reused (`reuseExistingServer`): stop it first.
+
+## Notifications
+
+Notifications go through a real Novu: the local one in Docker that `npm run dev` uses, in an organisation of its own, `e2e` ([ADR 0022](../../docs/adr/0022-local-dev-and-e2e-run-novu-in-docker.md)). So the suite needs Docker for Novu as well as Postgres, and ports 3000 and 3002.
+
+- **Global setup** sets the local Novu up as `npm run novu:dev` does (starting it, registering or signing in to its organisations, and writing `.novu-keys.json`; a minute or so from cold, quick once it's up), then deletes the stub's Users' subscribers (`alice`, `bob`, `carol`) from the `e2e` organisation, and with them their Notifications, so each run starts with none. Other recipients' Notifications (a Worker's made-up email, say) pile up between runs, but no test reads them.
+- **`InboxSubscriber`** runs as the other receivers do, its real handler forked by the stub, with an `SST_RESOURCE_Novu` link to the `e2e` organisation (`stub/novu.ts`, built by infra's own `localNovu`), read when its first Event comes.
+- **Checking a Notification.** `notifications.spec.ts` reads a subscriber's in-app messages through Novu's API with the organisation's secret key (`GET /v1/messages?channel=in_app&subscriberId=…`), filtering by subject, since tests run in parallel and may tell the same User. Each message has the `subject`, the body as `content`, and the step's `data` (`app`, `path`, `kind`, `recordId`). Poll inside `toPass`: the trigger goes once the stub has delivered the Event, and Novu's worker then makes the message.
+- **Owners are unique for Workers.** A Worker's email is its Owner, and Worker allows one Worker per email, so only one test a run can make `alice`, `bob` or `carol` a Worker's Owner. `notifications.spec.ts` makes `carol` one; Accounts' Owner emails aren't unique.
 
 ## Writing a test
 

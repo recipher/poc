@@ -12,6 +12,13 @@ export interface FakeIntegration {
 /** A workflow the fake environment holds: the body it was last given. */
 export type FakeWorkflow = Record<string, unknown> & { workflowId: string };
 
+/** A trigger the fake environment was sent: its body, as sent. */
+export type FakeTrigger = Record<string, unknown> & {
+  name: string;
+  to: unknown;
+  transactionId?: string;
+};
+
 /**
  * A fake Novu environment at `apiUrl`, behind `fetch`, answering only to
  * `Authorization: ApiKey <secretKey>` (401 otherwise), with every response
@@ -26,10 +33,18 @@ export type FakeWorkflow = Record<string, unknown> & { workflowId: string };
  * - `GET`, `PUT /v2/workflows/:workflowId` (404 when absent; `PUT` needs
  *   `preferences`, 400 without, as Novu's DTO does) and `POST
  *   /v2/workflows` (409 for a `workflowId` it holds).
+ * - `POST /v1/events/trigger`: kept in `triggers`, every one, duplicates
+ *   too (Novu answers a repeated `transactionId` with 201 as well, and
+ *   drops it later, in its worker), answered 201 with `status`
+ *   `triggerStatus` (`"processed"` unless set). Its subscriber, by
+ *   `to.subscriberId`, joins `subscribers`.
+ * - `DELETE /v2/subscribers/:subscriberId`: removes it from `subscribers`,
+ *   404 when absent.
  *
- * `refuseNext(status, method?, path?)` answers the next matching call with
- * that status instead. `requests` records each call as `METHOD path`. Call
- * `vi.unstubAllGlobals()` after each test.
+ * `refuseNext(status, method?, path?, { after? })` answers the next
+ * matching call (or the one after `after` more) with that status instead, and `breakNext(method?, path?)` fails it as the
+ * network would, `fetch` rejecting. `requests` records each call as
+ * `METHOD path`. Call `vi.unstubAllGlobals()` after each test.
  */
 export function fakeNovu({
   apiUrl,
@@ -39,7 +54,14 @@ export function fakeNovu({
   secretKey: string;
 }) {
   const origin = new URL(apiUrl).origin;
-  const refusals: { status: number; method?: string; path?: string }[] = [];
+  // Each refusal's status, 0 for a network failure, and how many matching
+  // calls to let through first.
+  const refusals: {
+    status: number;
+    method?: string;
+    path?: string;
+    after: number;
+  }[] = [];
   const state = {
     integrations: [
       {
@@ -58,6 +80,10 @@ export function fakeNovu({
       },
     ] as FakeIntegration[],
     workflows: [] as FakeWorkflow[],
+    triggers: [] as FakeTrigger[],
+    subscribers: new Set<string>(),
+    /** The `status` a trigger is answered with. */
+    triggerStatus: "processed",
     requests: [] as string[],
     /** The in-app integration, credentials and all. */
     inAppIntegration() {
@@ -66,8 +92,16 @@ export function fakeNovu({
           integration.providerId === "novu" && integration.channel === "in_app",
       )!;
     },
-    refuseNext(status: number, method?: string, path?: string) {
-      refusals.push({ status, method, path });
+    refuseNext(
+      status: number,
+      method?: string,
+      path?: string,
+      { after = 0 }: { after?: number } = {},
+    ) {
+      refusals.push({ status, method, path, after });
+    },
+    breakNext(method?: string, path?: string) {
+      refusals.push({ status: 0, method, path, after: 0 });
     },
   };
 
@@ -82,7 +116,12 @@ export function fakeNovu({
         (!refusal.path || refusal.path === path),
     );
     if (index < 0) return undefined;
+    if (refusals[index].after > 0) {
+      refusals[index].after -= 1;
+      return undefined;
+    }
     const [{ status }] = refusals.splice(index, 1);
+    if (status === 0) throw new TypeError("fetch failed");
     return error(status, `Refused with ${status}`);
   }
 
@@ -155,6 +194,34 @@ export function fakeNovu({
           state.workflows[index] = { ...body, workflowId: workflow[1] };
           return Response.json({ data: state.workflows[index] });
         }
+      }
+
+      if (method === "POST" && path === "/v1/events/trigger") {
+        const body = (await request.json()) as FakeTrigger;
+        state.triggers.push(body);
+        const { subscriberId } = (body.to ?? {}) as { subscriberId?: string };
+        if (subscriberId) state.subscribers.add(subscriberId);
+        return Response.json(
+          {
+            data: {
+              acknowledged: true,
+              status: state.triggerStatus,
+              transactionId: body.transactionId,
+            },
+          },
+          { status: 201 },
+        );
+      }
+
+      const subscriber = /^\/v2\/subscribers\/([^/]+)$/.exec(path);
+      if (method === "DELETE" && subscriber) {
+        const id = decodeURIComponent(subscriber[1]);
+        if (!state.subscribers.delete(id)) {
+          return error(404, `Subscriber ${id} not found`);
+        }
+        return Response.json({
+          data: { acknowledged: true, status: "deleted" },
+        });
       }
 
       return error(404, `Cannot ${method} ${path}`);

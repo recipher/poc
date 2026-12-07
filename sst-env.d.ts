@@ -104,6 +104,17 @@ declare module "sst" {
       "name": string
       "type": "sst.aws.Dynamo"
     }
+    "InboxFailedEvents": {
+      "type": "sst.aws.Queue"
+      "url": string
+    }
+    "Novu": {
+      "apiUrl": string
+      "applicationIdentifier": string
+      "secretKey": string
+      "socketUrl": string
+      "type": "sst.sst.Linkable"
+    }
     "Nudges": {
       "topicPrefix": string
       "type": "sst.sst.Linkable"

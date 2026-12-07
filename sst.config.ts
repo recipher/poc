@@ -22,6 +22,8 @@ export default $config({
     // The `Novu` link: set up on every deploy of a stage with Novu; under
     // `sst dev`, read from the keys file `npm run novu:dev` writes.
     await import("./infra/novu");
+    // `InboxSubscriber`, on stages with the `Novu` link.
+    await import("./infra/inbox");
     const { home } = await import("./infra/home");
     const { worker } = await import("./infra/worker");
     const { account } = await import("./infra/account");

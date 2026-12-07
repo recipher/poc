@@ -7,5 +7,11 @@
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["novu", "testing", "vitest.config.ts"]
+  "include": [
+    "novu",
+    "subscriber",
+    "testing",
+    "sst-env.d.ts",
+    "vitest.config.ts"
+  ]
 }

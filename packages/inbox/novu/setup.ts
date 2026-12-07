@@ -4,55 +4,17 @@
 // runs it too: Novu's API can switch HMAC on but, with an API key, can't
 // report it, so setting it every time is the only guarantee.
 //
-// Plain `fetch`, free of SST and of `@novu/api`, so `node` runs it directly
-// for `novu:dev` and infra runs it on the deploying machine.
+// Plain `fetch` (`api.ts`), free of SST and of `@novu/api`, so `node` runs
+// it directly for `novu:dev` and infra runs it on the deploying machine.
 
-/** A Novu environment, by its API's URL and its secret key. */
-export interface NovuEnvironment {
-  apiUrl: string;
-  secretKey: string;
-}
+import { call, NovuApiError, type NovuEnvironment } from "./api.ts";
+
+export { NovuApiError, type NovuEnvironment };
 
 interface Integration {
   _id: string;
   providerId: string;
   channel: string;
-}
-
-/** A failed call to Novu's API, with its status. */
-export class NovuApiError extends Error {
-  readonly status: number;
-  constructor(method: string, path: string, status: number, body: string) {
-    super(`Novu answered ${method} ${path} with ${status}: ${body}`);
-    this.name = "NovuApiError";
-    this.status = status;
-  }
-}
-
-/** Calls Novu's API as the environment, unwrapping its `{ data }`. */
-async function call<T>(
-  { apiUrl, secretKey }: NovuEnvironment,
-  method: string,
-  path: string,
-  body?: unknown,
-): Promise<T> {
-  const response = await fetch(new URL(path, apiUrl), {
-    method,
-    headers: {
-      Authorization: `ApiKey ${secretKey}`,
-      ...(body === undefined ? {} : { "Content-Type": "application/json" }),
-    },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  if (!response.ok) {
-    throw new NovuApiError(
-      method,
-      path,
-      response.status,
-      await response.text(),
-    );
-  }
-  return ((await response.json()) as { data: T }).data;
 }
 
 /**
