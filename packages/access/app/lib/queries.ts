@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 
 import { api } from "./api";
+import type { SignInPage } from "./sign-ins";
 import {
   type BlockRequest,
   displayName,
@@ -53,6 +54,22 @@ export function userQuery(id: string) {
   return {
     queryKey: userKey(id),
     queryFn: () => api<UserDetails>(userPath(id)),
+  };
+}
+
+/** Access's API for a User's Sign-ins, by id. */
+export function signInsPath(id: string) {
+  return `${userPath(id)}/sign-ins`;
+}
+
+/**
+ * A User's Sign-ins, by id. Keyed apart from `["user", id]`, so changing
+ * the User doesn't touch them.
+ */
+export function signInsQuery(id: string) {
+  return {
+    queryKey: ["sign-ins", id] as const,
+    queryFn: () => api<SignInPage>(signInsPath(id)),
   };
 }
 

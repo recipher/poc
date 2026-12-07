@@ -12,6 +12,31 @@ export interface TenantUser {
   app_metadata?: Record<string, unknown>;
 }
 
+/**
+ * A log entry the fake tenant holds: at least its id, User, type and date,
+ * and whatever else Auth0 records with it.
+ */
+export interface TenantLog {
+  log_id: string;
+  user_id: string;
+  type: string;
+  date: string;
+  [field: string]: unknown;
+}
+
+/**
+ * The user id and event types a log search's `q` asks for, read as Access
+ * writes it (`user_id:"…" AND type:("s" OR …)`) rather than as Lucene.
+ */
+function logQuery(q: string) {
+  const userId = /user_id:"((?:[^"\\]|\\.)*)"/.exec(q)?.[1];
+  const types = /type:\(([^)]*)\)/.exec(q)?.[1];
+  return {
+    userId: userId?.replace(/\\(.)/g, "$1"),
+    types: types?.match(/"[^"]*"/g)?.map((type) => type.slice(1, -1)),
+  };
+}
+
 /** A Change Password email requested of the fake tenant: its request's body. */
 export interface PasswordEmail {
   client_id: string;
@@ -27,7 +52,10 @@ export interface PasswordEmail {
  * (`PATCH /api/v2/users/<id>`, merged, a null removing a key) from them. The
  * Authentication API's Change Password email (`POST
  * /dbconnections/change_password`) is recorded in `passwordEmails`, not
- * sent.
+ * sent. It keeps `logs` too, and answers the Management API's log search
+ * (`GET /api/v2/logs`) from them: reading only the user id and the type
+ * list from `q`, newest first for `sort=date:-1`, paged by `page` and
+ * `per_page`, with totals.
  *
  * `refuseNext(status, method?, path?)` answers the next call (with
  * `method` and to `path`, if given) with that status instead, as Auth0 does
@@ -39,9 +67,11 @@ export interface PasswordEmail {
 export function fakeAuth0Tenant({
   domain,
   users = [],
+  logs = [],
 }: {
   domain: string;
   users?: TenantUser[];
+  logs?: TenantLog[];
 }) {
   const base = `https://${domain}`;
   const refusals: { status: number; method?: string; path?: string }[] = [];
@@ -122,6 +152,29 @@ export function fakeAuth0Tenant({
             ({ password, ...user }) => user,
           ),
         );
+      }
+
+      if (request.method === "GET" && url.pathname === "/api/v2/logs") {
+        const { userId, types } = logQuery(url.searchParams.get("q") ?? "");
+        const found = logs.filter(
+          (log) =>
+            (userId === undefined || log.user_id === userId) &&
+            (types === undefined || types.includes(log.type)),
+        );
+        if (url.searchParams.get("sort") === "date:-1") {
+          found.sort((a, b) => b.date.localeCompare(a.date));
+        }
+        const page = Number(url.searchParams.get("page") ?? 0);
+        const perPage = Number(url.searchParams.get("per_page") ?? 50);
+        const start = page * perPage;
+        const shown = found.slice(start, start + perPage);
+        return Response.json({
+          start,
+          limit: perPage,
+          length: shown.length,
+          total: found.length,
+          logs: shown,
+        });
       }
 
       if (request.method === "POST" && url.pathname === "/api/v2/users") {

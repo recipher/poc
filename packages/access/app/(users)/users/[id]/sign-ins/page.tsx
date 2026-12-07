@@ -1,0 +1,90 @@
+"use client";
+
+import { Badge } from "@poc/ui/components/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@poc/ui/components/table";
+import { useQuery } from "@tanstack/react-query";
+import { useParams } from "next/navigation";
+
+import { formatDateTime } from "../../../../lib/format";
+import { signInsQuery } from "../../../../lib/queries";
+import { userIdOf } from "../../../../lib/search";
+import type { SignIn } from "../../../../lib/sign-ins";
+
+/**
+ * A User's Sign-ins tab, at `/users/<user_id>/sign-ins`, under the header
+ * their page's layout gives them: their Sign-ins, newest first, from
+ * Auth0's logs through Access's API. Fetched afresh each time it opens, as
+ * every query is once it's been shown (nothing is fresh for long).
+ */
+export default function UserSignInsPage() {
+  const id = userIdOf(useParams<{ id: string }>().id);
+  const { data, error } = useQuery(signInsQuery(id));
+
+  if (error) {
+    return (
+      <p role="alert" className="text-destructive">
+        Couldn't load sign-ins: {error.message}
+      </p>
+    );
+  }
+  if (!data) {
+    return (
+      <p role="status" className="text-sm text-muted-foreground">
+        Loading sign-ins…
+      </p>
+    );
+  }
+  if (data.signIns.length === 0) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        No sign-ins in the time Auth0 keeps them
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>When</TableHead>
+            <TableHead>Outcome</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {data.signIns.map((signIn, index) => (
+            // Auth0's log id isn't given; the list's order is fixed.
+            <TableRow key={index}>
+              <TableCell>{formatDateTime(signIn.at)}</TableCell>
+              <TableCell>
+                <Outcome signIn={signIn} />
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      <p className="text-sm text-muted-foreground">
+        Auth0 keeps sign-ins for 30 days
+      </p>
+    </div>
+  );
+}
+
+/** Succeeded, or a red Failed badge beside Auth0's reason. */
+function Outcome({ signIn }: { signIn: SignIn }) {
+  if (signIn.succeeded) return "Succeeded";
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <Badge variant="destructive">Failed</Badge>
+      {signIn.reason && (
+        <span className="whitespace-normal">{signIn.reason}</span>
+      )}
+    </span>
+  );
+}

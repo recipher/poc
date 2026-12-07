@@ -119,3 +119,11 @@ export function listHref(search: string) {
 export function userHref(id: string, search: string) {
   return `/users/${encodeURIComponent(id)}${search}`;
 }
+
+/**
+ * A User's Sign-ins tab, `/users/<id>/sign-ins`, the id encoded, with the
+ * list's query (`?…`, or `""`) beside them.
+ */
+export function signInsHref(id: string, search: string) {
+  return `/users/${encodeURIComponent(id)}/sign-ins${search}`;
+}

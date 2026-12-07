@@ -125,6 +125,53 @@ describe("a User's page, around their Details", () => {
     );
   });
 
+  it("has a Details tab and a Sign-ins tab, keeping the list's search, Details marked current", async () => {
+    fakeApi([alice]);
+    renderAt("/users/auth0%7Calice?q=al&page=2");
+
+    await screen.findByRole("heading", { name: "Alice Archer" });
+    const tabs = within(screen.getByRole("navigation", { name: "User" }));
+    expect(tabs.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Details",
+      "Sign-ins",
+    ]);
+    expect(tabs.getByRole("link", { name: "Details" })).toHaveAttribute(
+      "href",
+      "/users/auth0%7Calice?q=al&page=2",
+    );
+    expect(tabs.getByRole("link", { name: "Details" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(tabs.getByRole("link", { name: "Sign-ins" })).toHaveAttribute(
+      "href",
+      "/users/auth0%7Calice/sign-ins?q=al&page=2",
+    );
+    expect(tabs.getByRole("link", { name: "Sign-ins" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
+  it("marks Sign-ins current on the Sign-ins tab", async () => {
+    fakeApi([alice]);
+    navigateTo("/users/auth0%7Calice/sign-ins");
+    renderPage(
+      <SelectedUserLayout>
+        <p>Sign-ins</p>
+      </SelectedUserLayout>,
+    );
+
+    await screen.findByRole("heading", { name: "Alice Archer" });
+    const tabs = within(screen.getByRole("navigation", { name: "User" }));
+    expect(tabs.getByRole("link", { name: "Sign-ins" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(tabs.getByRole("link", { name: "Details" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
   it("says there's no such User", async () => {
     fakeApi([alice]);
     renderAt("/users/auth0%7Cnobody");

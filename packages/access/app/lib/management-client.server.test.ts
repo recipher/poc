@@ -6,6 +6,7 @@ import {
   ManagementError,
   searchQuery,
 } from "./management-client.server";
+import { fakeAuth0Tenant } from "../../testing/auth0";
 
 const link = {
   domain: "tenant.example",
@@ -194,6 +195,70 @@ describe("a Management API client", () => {
       status: 502,
       message: "Bad Gateway",
     });
+  });
+});
+
+describe("searching a User's Sign-ins", () => {
+  /** A log entry of `type` for `user_id`, at `date`. */
+  function entry(user_id: string, type: string, date: string) {
+    return { log_id: `${user_id}-${type}-${date}`, user_id, type, date };
+  }
+
+  const logs = [
+    entry("auth0|alice", "s", "2026-12-01T09:00:00.000Z"),
+    entry("auth0|alice", "fp", "2026-12-03T09:00:00.000Z"),
+    entry("auth0|alice", "ssa", "2026-12-04T09:00:00.000Z"),
+    entry("auth0|alice", "slo", "2026-12-04T10:00:00.000Z"),
+    entry("auth0|alice", "seacft", "2026-12-04T11:00:00.000Z"),
+    entry("auth0|alice", "scp", "2026-12-04T12:00:00.000Z"),
+    entry("auth0|bob", "s", "2026-12-05T09:00:00.000Z"),
+    entry("auth0|alice", "f", "2026-12-02T09:00:00.000Z"),
+    entry("auth0|alice", "limit_sul", "2026-12-02T10:00:00.000Z"),
+  ];
+
+  it("gives only that User's Sign-ins, newest first, with the total", async () => {
+    fakeAuth0Tenant({ domain: link.domain, logs });
+
+    const found = await managementClient(link).searchSignIns({
+      userId: "auth0|alice",
+      page: 0,
+      perPage: 10,
+    });
+
+    expect(found.total).toBe(4);
+    expect(found.logs.map(({ type, date }) => [type, date])).toEqual([
+      ["fp", "2026-12-03T09:00:00.000Z"],
+      ["limit_sul", "2026-12-02T10:00:00.000Z"],
+      ["f", "2026-12-02T09:00:00.000Z"],
+      ["s", "2026-12-01T09:00:00.000Z"],
+    ]);
+  });
+
+  it("gives the page asked for, the size asked for", async () => {
+    fakeAuth0Tenant({ domain: link.domain, logs });
+
+    const found = await managementClient(link).searchSignIns({
+      userId: "auth0|alice",
+      page: 1,
+      perPage: 3,
+    });
+
+    expect(found).toMatchObject({ start: 3, limit: 3, length: 1, total: 4 });
+    expect(found.logs.map(({ type }) => type)).toEqual(["s"]);
+  });
+
+  it("throws a refusal as other calls do", async () => {
+    const tenant = fakeAuth0Tenant({ domain: link.domain, logs });
+    tenant.refuseNext(429, "GET", "/api/v2/logs");
+
+    const refused = managementClient(link).searchSignIns({
+      userId: "auth0|alice",
+      page: 0,
+      perPage: 10,
+    });
+
+    await expect(refused).rejects.toBeInstanceOf(ManagementError);
+    await expect(refused).rejects.toMatchObject({ status: 429 });
   });
 });
 
