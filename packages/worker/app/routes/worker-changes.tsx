@@ -1,8 +1,10 @@
+import { workerFields } from "@poc/events";
 import {
   ChangesTab,
   countryValue,
   dateValue,
   isOneOf,
+  labelled,
   rawValue,
   yesNo,
   type ChangeField,
@@ -22,16 +24,16 @@ import { changesPageOf, changesSearchFor, listSearchOf } from "../lib/search";
 import type { Route } from "./+types/worker-changes";
 
 /**
- * A Worker's fields, in the order the Changes tab lists them, labelled as
- * the form labels them and shown as the Details tab shows them. Its Account
- * shows by its current name from `accounts`, as `listChanges` gives them.
+ * A Worker's fields, labelled and in order as `@poc/events` gives them,
+ * shown as the Details tab shows them, then whether it's Archived. Its
+ * Account shows by its current name from `accounts`, as `listChanges` gives
+ * them.
  */
 function fieldsOf(accounts: WorkerChangesPage["accounts"]) {
   return {
-    name: { label: "Name" },
-    role: { label: "Role" },
+    ...labelled(workerFields),
     accountId: {
-      label: "Account",
+      label: workerFields.accountId,
       format: (value) =>
         value === null || typeof value === "string" ? (
           <WorkerAccount
@@ -42,9 +44,8 @@ function fieldsOf(accounts: WorkerChangesPage["accounts"]) {
           rawValue(value)
         ),
     },
-    location: { label: "Location" },
     status: {
-      label: "Status",
+      label: workerFields.status,
       format: (value) =>
         isOneOf(workerStatuses, value) ? (
           <WorkerStatusBadge status={value} />
@@ -52,9 +53,8 @@ function fieldsOf(accounts: WorkerChangesPage["accounts"]) {
           rawValue(value)
         ),
     },
-    country: { label: "Country", format: countryValue },
-    email: { label: "Email" },
-    startDate: { label: "Start date", format: dateValue },
+    country: { label: workerFields.country, format: countryValue },
+    startDate: { label: workerFields.startDate, format: dateValue },
     archived: { label: "Archived", format: yesNo },
   } satisfies Record<Exclude<keyof Worker, "id">, ChangeField>;
 }
