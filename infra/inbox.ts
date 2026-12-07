@@ -1,6 +1,7 @@
+import { impersonationEnvironment } from "@poc/auth/infra";
 import { accountSource, workerSource } from "@poc/events";
 
-import { authLinks, impersonationEnvironment } from "./auth";
+import { authLinks } from "./auth";
 import { bus } from "./bus";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
 import { novuLinks } from "./novu";
@@ -46,7 +47,7 @@ export const inbox = new sst.aws.Nextjs("Inbox", {
   // neither.
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.
-    ...impersonationEnvironment(),
+    ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
     ...(shell && url ? { SHELL_URL: shell, APP_URL: url } : {}),
   },
   dev: { url: devUrl("inbox") },

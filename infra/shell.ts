@@ -1,6 +1,8 @@
+import { impersonationEnvironment } from "@poc/auth/infra";
+
 import { account } from "./account";
 import { access } from "./access";
-import { authLinks, impersonationEnvironment } from "./auth";
+import { authLinks } from "./auth";
 import { devUrl, domain, shellUrl } from "./domain";
 import { holidays } from "./holidays";
 import { home } from "./home";
@@ -30,7 +32,7 @@ export const shell = new sst.aws.React("Shell", {
   // domain, which have no sign-in.
   environment: {
     ...(url && { SHELL_URL: url }),
-    ...impersonationEnvironment(),
+    ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
   },
   dev: { url: devUrl("shell") },
 });

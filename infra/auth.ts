@@ -7,14 +7,11 @@
 // a domain get nothing, and their packages refuse every page.
 
 import { databaseConnection } from "@poc/auth/core/connection";
-import fs from "node:fs";
-import path from "node:path";
-import util from "node:util";
+import { readActions, type RecordName, writeActions } from "@poc/auth/infra";
 
 import { hostname, type Package, packageUrl, qaZone, shellUrl } from "./domain";
 import { auth0IdleTimeoutHours, auth0SessionLifetimeHours } from "./lifetimes";
 import { titleCase } from "./names";
-import { readActions, type RecordName, writeActions } from "./record-actions";
 
 const packages: Package[] = [
   "shell",
@@ -159,7 +156,7 @@ function declare() {
  * its links, in place of the table's own, which would grant every package
  * `dynamodb:*` (#225). `reader`, under the record's name, has the table's
  * `name` and grants what every package may do; `writer` grants the rest of
- * what the Shell may do, and has no properties. `record-actions` says which
+ * what the Shell may do, and has no properties. `@poc/auth/infra` says which
  * actions are which. The table is named apart from its record because SST's
  * linkable names must be unique.
  */
@@ -451,26 +448,4 @@ export function accessManagementLinks() {
  */
 export function accessSignInClientId() {
   return declared?.clients.access.client.clientId;
-}
-
-/**
- * `POC_IMPERSONATE`, the Users an Administrator may impersonate (ADR 0015),
- * under `sst dev` only (`$dev`: `$cli.command` isn't "dev" there), for the
- * Shell and every App. Each honours it only on a
- * dev server. From the developer's own environment, else the root `.env` (see
- * `.env.example`): `sst dev` doesn't load `.env` into the config's
- * environment, though `sst shell` (each App's `dev:isolated`) does.
- */
-export function impersonationEnvironment(): { POC_IMPERSONATE?: string } {
-  const emails = $dev
-    ? (process.env.POC_IMPERSONATE ?? dotEnv().POC_IMPERSONATE)
-    : undefined;
-  return emails ? { POC_IMPERSONATE: emails } : {};
-}
-
-function dotEnv(): Record<string, string | undefined> {
-  const file = path.join($cli.paths.root, ".env");
-  return fs.existsSync(file)
-    ? util.parseEnv(fs.readFileSync(file, "utf8"))
-    : {};
 }
