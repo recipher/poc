@@ -1,0 +1,15 @@
+{
+  "name": "spike-novu-in-iframe",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "esbuild client.js --bundle --format=esm --outfile=public/client.js",
+    "start": "node --env-file=.env server.js",
+    "spike": "npm run build && node --env-file=.env run.js"
+  },
+  "dependencies": {
+    "@novu/js": "^3.21.1",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.65.2"
+  }
+}
