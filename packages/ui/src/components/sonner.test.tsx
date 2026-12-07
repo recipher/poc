@@ -72,7 +72,7 @@ describe("toastError", () => {
 });
 
 describe("toastNotice", () => {
-  it("is announced politely, can be closed, and goes by itself after about 8 seconds", () => {
+  it("is announced politely, shows a bell, and goes by itself after about 8 seconds", () => {
     show(() => toastNotice(<a href="/accounts/1">Acme Ltd changed</a>));
 
     expect(screen.getByRole("status")).toContainElement(
@@ -80,8 +80,11 @@ describe("toastNotice", () => {
     );
     expect(liveRegion(screen.getByRole("status"))).toBe("polite");
     expect(
-      screen.getByRole("button", { name: "Close toast" }),
+      toastOf(screen.getByRole("status"))?.querySelector("[data-icon] svg"),
     ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Close toast" }),
+    ).not.toBeInTheDocument();
     elapse(7000);
     expect(screen.getByRole("status")).toBeInTheDocument();
     elapse(2000);
@@ -112,6 +115,11 @@ describe("toastNotice", () => {
  */
 function liveRegion(toast: HTMLElement) {
   return toast.closest("[aria-live]")?.getAttribute("aria-live");
+}
+
+/** The whole toast a toast's content sits in, icon and all. */
+function toastOf(content: HTMLElement) {
+  return content.closest("[data-sonner-toast]");
 }
 
 describe("one toast at a time", () => {
