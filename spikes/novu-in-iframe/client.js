@@ -25,7 +25,9 @@ const novu =
     : new Novu({
         ...common,
         subscriber: config.subscriberId,
-        subscriberHash: config.subscriberHash,
+        // `badhash` proves Novu refuses a wrong hash once HMAC is on.
+        subscriberHash:
+          mode === "badhash" ? "0".repeat(64) : config.subscriberHash,
       });
 
 for (const name of [
