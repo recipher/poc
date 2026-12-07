@@ -59,8 +59,12 @@ export interface ManagementLog {
   date: string;
   /** The event type's code, such as `s` or `fp`: see {@link signInTypes}. */
   type: string;
+  /** The User's id: none on an attempt by a Blocked User. */
+  user_id?: string;
   /** Auth0's description, such as "Wrong email or password.". */
   description?: string;
+  /** The request: on an attempt by a Blocked User, the username typed. */
+  details?: { body?: { username?: string } };
   client_name?: string;
   ip?: string;
   /** Auth0's parse of the user agent, such as "Chrome 131.0.0 / Mac OS 10.15.7". */
@@ -111,15 +115,39 @@ export function signInSucceeded(type: string) {
   return type === succeededSignInType;
 }
 
+/** Auth0's description of an attempt by a Blocked User. */
+const blockedDescription = "user is blocked";
+
 /**
- * The Lucene query (`search_engine=v3`) for a User's Sign-ins in the log
- * search: their user id, quoted, and the {@link signInTypes}.
+ * The Lucene query for a User's Sign-ins in the log search: their user id,
+ * quoted, or any attempt by a Blocked User, and the {@link signInTypes}.
+ * Auth0 logs an attempt by a Blocked User with no user id or user name,
+ * only the username typed, in `details`, which log search doesn't index:
+ * so it asks for every such attempt, and {@link isUsersSignIn} picks out
+ * the User's.
  */
 export function signInsLogQuery(userId: string) {
   const id = userId.replace(/["\\]/g, "\\$&");
   const types = signInTypes.map((type) => `"${type}"`).join(" OR ");
-  return `user_id:"${id}" AND type:(${types})`;
+  return `(user_id:"${id}" OR description:"${blockedDescription}") AND type:(${types})`;
 }
+
+/**
+ * Whether a log entry {@link signInsLogQuery} found is the User's: theirs
+ * by id, or, with no id, an attempt by a Blocked User whose username typed
+ * is their email, in any case, as Auth0 matches it at sign-in.
+ */
+function isUsersSignIn(log: ManagementLog, userId: string, email?: string) {
+  if (log.user_id !== undefined) return log.user_id === userId;
+  return (
+    email !== undefined &&
+    log.description === blockedDescription &&
+    log.details?.body?.username?.toLowerCase() === email.toLowerCase()
+  );
+}
+
+/** The most log entries the log search gives a page. */
+const logsPerPage = 100;
 
 /**
  * A call the Management API refused: its status, and Auth0's message and
@@ -262,29 +290,55 @@ export function managementClient(link: ManagementLink) {
     },
 
     /**
-     * A page (zero-based) of a User's Sign-ins, by their id, newest first,
-     * `perPage` to a page, with the total, from the log search. It's
-     * eventually consistent: a Sign-in shows a few seconds after it
-     * happens. An unknown User has none, rather than a 404. It pages only
-     * through the first {@link searchLimit}.
+     * A page (zero-based) of a User's Sign-ins, by their id and email,
+     * newest first, `perPage` to a page, with the total, from the log
+     * search. The search finds every User's attempts while Blocked too
+     * (see {@link signInsLogQuery}), so it reads all it finds, a hundred
+     * at a time, keeps the User's, and pages those. It's eventually
+     * consistent: a Sign-in shows a few seconds after it happens. An
+     * unknown User has none, rather than a 404. It reads only the first
+     * {@link searchLimit} found.
      */
-    searchSignIns({
+    async searchSignIns({
       userId,
+      email,
       page,
       perPage,
     }: {
       userId: string;
+      /** None for a User without one: then only their id finds them. */
+      email?: string;
       page: number;
       perPage: number;
-    }) {
-      const params = new URLSearchParams({
-        q: signInsLogQuery(userId),
-        page: String(page),
-        per_page: String(perPage),
-        include_totals: "true",
-        sort: "date:-1",
-      });
-      return call<ManagementLogPage>("GET", `logs?${params}`);
+    }): Promise<ManagementLogPage> {
+      const found: ManagementLog[] = [];
+      for (let read = 0; read < searchLimit / logsPerPage; read += 1) {
+        const params = new URLSearchParams({
+          q: signInsLogQuery(userId),
+          page: String(read),
+          per_page: String(logsPerPage),
+          include_totals: "true",
+          sort: "date:-1",
+        });
+        const { logs, total } = await call<ManagementLogPage>(
+          "GET",
+          `logs?${params}`,
+        );
+        found.push(...logs);
+        if (logs.length < logsPerPage || (read + 1) * logsPerPage >= total) {
+          break;
+        }
+      }
+      const theirs = found.filter((log) => isUsersSignIn(log, userId, email));
+      const start = page * perPage;
+      const shown = theirs.slice(start, start + perPage);
+      return {
+        start,
+        limit: perPage,
+        length: shown.length,
+        total: theirs.length,
+        logs: shown,
+      };
     },
 
     /** One User, by id; a 404 if there's none. */
