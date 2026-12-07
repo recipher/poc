@@ -11,6 +11,14 @@ export interface SignIn {
   succeeded: boolean;
   /** Auth0's description of why it failed; null if it succeeded. */
   reason: string | null;
+  /** The App's name, such as "Worker", or Auth0's name for another client. */
+  app: string;
+  /** The IP address it came from, if Auth0 knows it. */
+  ip: string | null;
+  /** "City, Country" it came from, or whichever of the two Auth0 knows. */
+  place: string | null;
+  /** Auth0's parse of the user agent, such as "Chrome 131.0.0 / Mac OS 10.15.7". */
+  browser: string | null;
 }
 
 /** A User's Sign-ins, newest first: `GET /api/users/<id>/sign-ins`. */

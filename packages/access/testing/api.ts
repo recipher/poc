@@ -29,6 +29,10 @@ export function aSignIn(overrides: Partial<SignIn> = {}): SignIn {
     at: "2026-12-01T14:05:00.000Z",
     succeeded: true,
     reason: null,
+    app: "Shell",
+    ip: "203.0.113.7",
+    place: "Leeds, United Kingdom",
+    browser: "Chrome 131.0.0 / Mac OS 10.15.7",
     ...overrides,
   };
 }

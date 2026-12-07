@@ -7,6 +7,7 @@ import {
   ManagementError,
   type ManagementLog,
 } from "../../../../lib/management-client.server";
+import type { SignInPage } from "../../../../lib/sign-ins";
 import { GET } from "./route";
 
 const management = vi.hoisted(() => ({
@@ -47,6 +48,7 @@ function entry(type: string, fields: Partial<ManagementLog> = {}) {
     date: "2026-12-01T09:00:00.000Z",
     type,
     user_id: "auth0|ada",
+    client_name: "poc-dev-shell",
     ...fields,
   } satisfies ManagementLog;
 }
@@ -101,7 +103,15 @@ describe("GET /api/users/<id>/sign-ins", () => {
 
     expect(await response.json()).toEqual({
       signIns: [
-        { at: "2026-12-02T10:30:00.000Z", succeeded: true, reason: null },
+        {
+          at: "2026-12-02T10:30:00.000Z",
+          succeeded: true,
+          reason: null,
+          app: "Shell",
+          ip: null,
+          place: null,
+          browser: null,
+        },
       ],
     });
   });
@@ -115,21 +125,103 @@ describe("GET /api/users/<id>/sign-ins", () => {
 
     const response = await signInsOf("auth0|ada");
 
-    expect(await response.json()).toEqual({
-      signIns: [
-        {
-          at: "2026-12-01T09:00:00.000Z",
-          succeeded: false,
-          reason: "Wrong email or password.",
-        },
-        {
-          at: "2026-12-01T09:00:00.000Z",
-          succeeded: false,
-          reason: "user is blocked",
-        },
-        { at: "2026-12-01T09:00:00.000Z", succeeded: false, reason: null },
+    const { signIns } = (await response.json()) as SignInPage;
+    expect(signIns.map(({ succeeded, reason }) => [succeeded, reason])).toEqual(
+      [
+        [false, "Wrong email or password."],
+        [false, "user is blocked"],
+        [false, null],
       ],
-    });
+    );
+  });
+
+  it("gives which App each was into, by the App's name", async () => {
+    holding(
+      ["shell", "worker", "account", "access", "service", "home"].map((name) =>
+        entry("s", { client_name: `poc-dev-${name}` }),
+      ),
+    );
+
+    const response = await signInsOf("auth0|ada");
+
+    const { signIns } = (await response.json()) as SignInPage;
+    expect(signIns.map(({ app }) => app)).toEqual([
+      "Shell",
+      "Worker",
+      "Account",
+      "Access",
+      "Service",
+      "Home",
+    ]);
+  });
+
+  it("names an App's client from any stage", async () => {
+    holding([entry("s", { client_name: "poc-johnny-hall-worker" })]);
+
+    const response = await signInsOf("auth0|ada");
+
+    const { signIns } = (await response.json()) as SignInPage;
+    expect(signIns[0]?.app).toBe("Worker");
+  });
+
+  it("gives Auth0's name for a client that isn't one of the Apps", async () => {
+    holding([
+      entry("s", { client_name: "All Applications" }),
+      entry("s", { client_name: "poc-worker" }),
+    ]);
+
+    const response = await signInsOf("auth0|ada");
+
+    const { signIns } = (await response.json()) as SignInPage;
+    expect(signIns.map(({ app }) => app)).toEqual([
+      "All Applications",
+      "poc-worker",
+    ]);
+  });
+
+  it("gives where each came from: the IP address, city and country", async () => {
+    holding([
+      entry("s", {
+        ip: "203.0.113.7",
+        location_info: { city_name: "Leeds", country_name: "United Kingdom" },
+      }),
+      entry("s", {
+        ip: "203.0.113.8",
+        location_info: { country_name: "France" },
+      }),
+      entry("s", { ip: "203.0.113.9", location_info: { city_name: "Lyon" } }),
+      entry("s", { ip: "203.0.113.10", location_info: {} }),
+      entry("s", { ip: "203.0.113.11" }),
+    ]);
+
+    const response = await signInsOf("auth0|ada");
+
+    const { signIns } = (await response.json()) as SignInPage;
+    expect(signIns.map(({ ip, place }) => [ip, place])).toEqual([
+      ["203.0.113.7", "Leeds, United Kingdom"],
+      ["203.0.113.8", "France"],
+      ["203.0.113.9", "Lyon"],
+      ["203.0.113.10", null],
+      ["203.0.113.11", null],
+    ]);
+  });
+
+  it("gives the browser as Auth0 parsed it", async () => {
+    holding([entry("s", { user_agent: "Chrome 131.0.0 / Mac OS 10.15.7" })]);
+
+    const response = await signInsOf("auth0|ada");
+
+    const { signIns } = (await response.json()) as SignInPage;
+    expect(signIns[0]?.browser).toBe("Chrome 131.0.0 / Mac OS 10.15.7");
+  });
+
+  it("gives no IP address or browser when Auth0 has none", async () => {
+    holding([entry("f", { description: "Wrong email or password." })]);
+
+    const response = await signInsOf("auth0|ada");
+
+    const { signIns } = (await response.json()) as SignInPage;
+    expect(signIns[0]).toMatchObject({ ip: null, place: null, browser: null });
   });
 
   it("answers 404 for an unknown User", async () => {
