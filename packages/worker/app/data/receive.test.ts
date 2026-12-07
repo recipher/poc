@@ -25,7 +25,7 @@ const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
 const acme: AccountRecord = {
   id: "01KH00000000000000000000A1",
   name: "Acme Construction",
-  owner: "Priya Shah",
+  ownerEmail: "priyashah@recipher.co.uk",
   country: "GB",
   plan: "Team",
   status: "Active",

@@ -99,12 +99,9 @@ export default function Account({ loaderData }: Route.ComponentProps) {
             <h2 className="text-xl font-semibold">{account.name}</h2>
             {account.archived && <ArchivedBadge />}
           </div>
-          {/* An Account saved before Owner emails has none until it's edited. */}
-          {account.ownerEmail && (
-            <p className="text-sm text-muted-foreground">
-              Owned by {account.ownerEmail}
-            </p>
-          )}
+          <p className="text-sm text-muted-foreground">
+            Owned by {account.ownerEmail}
+          </p>
         </div>
         {account.archived ? (
           // Restoring is quick to undo, so it doesn't ask.

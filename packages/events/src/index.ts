@@ -37,14 +37,15 @@ export const accountRecord = z.object({
   id: ulid,
   name: z.string(),
   /**
-   * The Owner's name, from before Accounts had an Owner email. Account sends
-   * it blank, so receivers one deploy behind, which require it, still parse.
+   * The Owner's name, from before Accounts had an Owner email. Account no
+   * longer sends it, and no receiver reads it, but an Event announced before
+   * may still carry it.
    */
   owner: z.string().optional(),
   /**
-   * The Owner: the User the Account belongs to, by email. Missing from an
-   * Account one deploy behind, and null for an Account written before it had
-   * one.
+   * The Owner: the User the Account belongs to, by email. Account always
+   * sends it now, but an Event announced before Accounts had Owner emails
+   * may lack it, or carry null.
    */
   ownerEmail: z.string().nullish(),
   country: z.string(),

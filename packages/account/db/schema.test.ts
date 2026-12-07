@@ -11,7 +11,7 @@ const owner = await testDb<DB>({ owner: true });
 const account = {
   id: "01KH00000000000000000000AA",
   name: "Juniper Builds",
-  owner: "Ada Byrne",
+  ownerEmail: "adabyrne@recipher.co.uk",
   country: "IE" as const,
   plan: "Team" as const,
   status: "Active" as const,
@@ -55,35 +55,10 @@ describe("accounts", () => {
     ).rejects.toThrow(/not-null constraint/);
   });
 
-  it("lets an Account have no Owner email, or no owner name", async () => {
-    await insert({ id: "01KH00000000000000000000AQ", ownerEmail: null });
-    await insert({
-      id: "01KH00000000000000000000AR",
-      owner: null,
-      ownerEmail: "ada@x.test",
-    });
-
-    const rows = await owner
-      .selectFrom("accounts")
-      .select(["id", "owner", "ownerEmail"])
-      .where("id", "in", [
-        "01KH00000000000000000000AQ",
-        "01KH00000000000000000000AR",
-      ])
-      .orderBy("id")
-      .execute();
-    expect(rows).toEqual([
-      {
-        id: "01KH00000000000000000000AQ",
-        owner: "Ada Byrne",
-        ownerEmail: null,
-      },
-      {
-        id: "01KH00000000000000000000AR",
-        owner: null,
-        ownerEmail: "ada@x.test",
-      },
-    ]);
+  it("never lets an Account have no Owner email", async () => {
+    await expect(
+      insert({ id: "01KH00000000000000000000AQ", ownerEmail: null }),
+    ).rejects.toThrow(/not-null constraint/);
   });
 
   it("lets one Owner email own many Accounts", async () => {

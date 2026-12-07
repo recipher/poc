@@ -205,7 +205,7 @@ describe("receiving Worker's Events into Account's Copy", () => {
         account: {
           id: "01KH00000000000000000000W8",
           name: "Acme Construction",
-          owner: "Priya Shah",
+          ownerEmail: "priyashah@recipher.co.uk",
           country: "GB",
           plan: "Team",
           status: "Active",

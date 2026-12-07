@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { createAccountData } from "../app/data/accounts.server.ts";
 import { migrations } from "./migrations/index.ts";
-import { seededAccounts as seeded } from "../test/seeded.ts";
+import { accounts as seeded } from "./seeded-accounts.ts";
 import type { DB } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
@@ -23,18 +23,52 @@ it("lists every migration in the folder in the index, and nothing else", async (
   expect(Object.keys(migrations).sort()).toEqual(names.sort());
 });
 
+const options = {
+  app: "account",
+  appPassword: appConnection("account").password,
+  migrations,
+};
+
+describe("dropping the old owner name", () => {
+  it("gives an Account without an Owner email one made from its owner name, then drops the name", async () => {
+    const brightside = seeded.find(
+      (account) => account.name === "Brightside Homes",
+    )!;
+    // Back to the expand half: an Account a deploy behind wrote, with only
+    // the old owner name.
+    await migrate(owner, { ...options, direction: "down" });
+    await owner
+      .updateTable("accounts")
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a column the types no longer have
+      .set({ owner: "Mei-Ling O'Brien", ownerEmail: null } as any)
+      .where("id", "=", brightside.id)
+      .execute();
+
+    await migrate(owner, options);
+
+    const data = createAccountData(app, SYSTEM, memoryPublisher());
+    expect(await data.findAccount(brightside.id)).toMatchObject({
+      ownerEmail: "meilingobrien@recipher.co.uk",
+    });
+    const columns = await owner.introspection.getTables();
+    const accounts = columns.find((table) => table.name === "accounts")!;
+    expect(accounts.columns.map((column) => column.name)).not.toContain(
+      "owner",
+    );
+    expect(
+      accounts.columns.find((column) => column.name === "owner_email"),
+    ).toMatchObject({ isNullable: false });
+  });
+});
+
 describe("creating the History", () => {
   it("starts each existing Account's History with one Change by System, at its version, holding its fields", async () => {
-    const options = {
-      app: "account",
-      appPassword: appConnection("account").password,
-      migrations,
-    };
     const acme = seeded.find(
       (account) => account.name === "Acme Construction",
     )!;
-    // Back to before the History, with an Account moved on since it was
-    // seeded.
+    // Back to before the History, past dropping the old owner name, with an
+    // Account moved on since it was seeded.
+    await migrate(owner, { ...options, direction: "down" });
     await migrate(owner, { ...options, direction: "down" });
     await owner
       .updateTable("accounts")

@@ -15,7 +15,6 @@ const seededAt = new Date("2026-01-01T00:00:00Z");
 const acme: Selectable<Accounts> = {
   id: "01KH2DJ200SHCYE5YWRWCEN6CD",
   name: "Acme Construction",
-  owner: "Priya Shah",
   ownerEmail: "priyashah@recipher.co.uk",
   country: "GB",
   plan: "Enterprise",
@@ -67,7 +66,6 @@ const acmeAdded = {
     country: "GB",
     plan: "Enterprise",
     status: "Active",
-    owner: "Priya Shah",
     ownerEmail: "priyashah@recipher.co.uk",
     customerSince: "2020-02-11",
     seats: 120,
@@ -110,12 +108,9 @@ describe("Account's seed", () => {
     }
   });
 
-  it("gives every Account an Owner email at recipher.co.uk, made from its owner name", async () => {
+  it("gives every Account an Owner email at recipher.co.uk", async () => {
     for (const account of await everyone()) {
-      const letters = (account.owner ?? "")
-        .toLowerCase()
-        .replace(/[^a-z]/g, "");
-      expect(account.ownerEmail).toBe(`${letters}@recipher.co.uk`);
+      expect(account.ownerEmail).toMatch(/^[a-z]+@recipher\.co\.uk$/);
     }
   });
 
@@ -189,7 +184,6 @@ describe("Account's seed", () => {
           account: {
             id: acme.id,
             name: "Acme Construction",
-            owner: "Priya Shah",
             ownerEmail: "priyashah@recipher.co.uk",
             country: "GB",
             plan: "Enterprise",

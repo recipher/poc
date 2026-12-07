@@ -10,7 +10,7 @@ const app = await testDb<DB>();
 const newAccount = {
   id: "01KH00000000000000000000AA",
   name: "Juniper Builds",
-  owner: "Ada Byrne",
+  ownerEmail: "adabyrne@recipher.co.uk",
   country: "IE" as const,
   plan: "Team" as const,
   status: "Active" as const,
@@ -26,10 +26,10 @@ describe("account_app", () => {
 
     const acme = await app
       .selectFrom("accounts")
-      .select("owner")
+      .select("ownerEmail")
       .where("name", "=", "Acme Construction")
       .executeTakeFirst();
-    expect(acme).toEqual({ owner: "Priya Shah" });
+    expect(acme).toEqual({ ownerEmail: "priyashah@recipher.co.uk" });
   });
 
   it("can insert and update accounts, but not delete them or create tables", async () => {

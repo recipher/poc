@@ -35,8 +35,7 @@ export interface Accounts {
   customerSince: string;
   id: string;
   name: string;
-  owner: string | null;
-  ownerEmail: string | null;
+  ownerEmail: string;
   plan: Plan;
   seats: number;
   status: AccountStatus;

@@ -69,14 +69,9 @@ describe("Account's data", () => {
     expect(names(await listed("  "))).toEqual(everyone);
   });
 
-  it("searches names for a substring, ignoring case, but not the old owner names", async () => {
+  it("searches names for a substring, ignoring case", async () => {
     expect(names(await listed("ACME"))).toEqual(["Acme Construction"]);
     expect(names(await listed("MAINT"))).toEqual(["Evergreen Maintenance"]);
-    // Each old owner name, as typed, matches neither a name nor an Owner
-    // email, which drops the space.
-    for (const { owner } of seeded) {
-      expect(await listed(owner)).toEqual([]);
-    }
   });
 
   it("lists nothing when nothing matches", async () => {

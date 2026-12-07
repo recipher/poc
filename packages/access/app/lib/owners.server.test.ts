@@ -79,7 +79,6 @@ function accountEvent(
       account: {
         id: "01KH00000000000000000000A1",
         name: "Northwind",
-        owner: "",
         ownerEmail: "mianovak@recipher.co.uk",
         country: "GB",
         plan: "Pro",
