@@ -3,6 +3,7 @@ import { access } from "./access";
 import { authLinks, impersonationEnvironment } from "./auth";
 import { devUrl, domain, shellUrl } from "./domain";
 import { home } from "./home";
+import { novuLinks } from "./novu";
 import { service } from "./service";
 import { worker } from "./worker";
 
@@ -10,7 +11,16 @@ const url = shellUrl();
 
 export const shell = new sst.aws.React("Shell", {
   path: "packages/shell",
-  link: [home, worker, account, access, service, ...authLinks("shell")],
+  // Novu's, for the bell: its server hashes the User's subscriber id.
+  link: [
+    home,
+    worker,
+    account,
+    access,
+    service,
+    ...authLinks("shell"),
+    ...novuLinks(),
+  ],
   domain: domain("platform"),
   // The Shell's own URL, for signing in. Unset on deployed stages without a
   // domain, which have no sign-in.

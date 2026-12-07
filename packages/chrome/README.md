@@ -6,6 +6,15 @@ The navigation and header around a page, shared so an Isolated App can draw the 
 
 `components/not-permitted`'s `NotPermitted` is what an App only Administrators can use shows a User who isn't one, in place of any page, when their Session for the App and the Shell's disagree. It takes the App's label.
 
+## The Notification bell
+
+`components/notification-bell`'s `NotificationBell` is the header's bell ([ADR 0020](../../docs/adr/0020-notifications-go-through-novu-cloud-in-the-eu.md)), drawn from props only: chrome never imports Novu or `@poc/notifications`. `AppHeader` and `AppLayout` take it as `bell` (a `LiveBell`), and draw it between the theme toggle and the user menu.
+
+- **Without `bell`** it's inert: a disabled ghost bell, with no badge or sheet. That's what an Isolated App's header shows (`IsolatedLayout` passes none), so Worker, Account and Access never hold Novu's secret.
+- **With `bell`**: a red `bg-destructive` badge of `unread` (none at zero, "99+" past 99), and `data-connected="true"` while `connected`, which e2e waits for. It opens a right-hand sheet (`w-96`, full width on small screens) titled "Notifications": "N unread" or "You're all caught up", "Mark all read" (disabled at zero, calling `onMarkAllRead`), the first 10 of `notifications` split into New (unread) and Earlier (read, muted), each the App's icon (from `apps`), the subject, the sentence and "App · time", then a primary "View all in Inbox" linking to `inbox`. "Nothing yet. Changes to what you own appear here." when there are none. While `notifications` is `undefined` it says it's loading.
+- **Opening the sheet** calls `onOpen`, so the owner can load the latest each time. Pass in only Notifications that aren't done.
+- **Each row is an `<a>`** to its `href` (a Shell URL) in its `target`, so modified and middle clicks open a new tab as links do. A row with no `href` is an `aria-disabled` link that does nothing. `onChoose(notification, event)` hears every click that opens a row (`auxclick` too), and `onViewAll(event)` the Inbox link's. A plain click (`isPlainClick`: left button, no modifier keys) closes the sheet, and the handler may `preventDefault` to navigate itself, as the Shell does.
+
 ## The user menu and Impersonation
 
 `AppLayout` and `AppHeader` take `impersonation` (ADR 0015), as `@poc/auth`'s `getImpersonation` hands it on; the Shell's `ShellLayout` passes it through from its root loader, and an Isolated App's root passes it to `isolationData`, whence `ChromeInIsolation` and `IsolatedLayout` pass it on, so its header offers the same menu, dialog and "Switch back", posting to the App's own routes. With `offered`, the menu and the small-screen sheet add "Sign in as…", which opens `components/impersonation`'s `SignInAsDialog`: it fetches `GET /auth/impersonation` each time it opens, and choosing a User submits the start form. With an `impersonator`, `user` is the Impersonated User: the trigger reads "Alice signed in as Bob", the menu shows Bob's email, and its only action is "Switch back to Alice". There's no sign-out form then.

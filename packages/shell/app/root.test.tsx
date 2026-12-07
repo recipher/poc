@@ -1,27 +1,63 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import {
   impersonationContext,
   userContext,
 } from "@poc/auth/react-router.server";
+import { aNotification, fakeNotifications } from "@poc/notifications/testing";
 import {
   createRoutesStub,
   data,
   RouterContextProvider,
   useLoaderData,
+  useLocation,
 } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App, { ErrorBoundary, Layout, loader, middleware } from "./root";
 
-vi.mock("sst", () => ({
-  Resource: {
+const { resource, novu } = vi.hoisted(() => ({
+  // Read as the modules load, so filled in before.
+  resource: {
     Home: { url: "https://poc-home.example" },
     Worker: { url: "https://poc-worker.example" },
     Account: { url: "https://poc-account.example/" },
     Access: { url: "https://poc-access.example" },
     Service: { url: "https://poc-service.example" },
+  } as Record<string, unknown>,
+  novu: {
+    fake: undefined as
+      | ReturnType<
+          typeof import("@poc/notifications/testing").fakeNotifications
+        >
+      | undefined,
+    opened: [] as unknown[],
   },
 }));
+
+vi.mock("sst", () => ({ Resource: resource }));
+
+// The User's Notifications, in memory rather than on Novu.
+vi.mock("@poc/notifications/novu", () => ({
+  openNotifications: (settings: unknown) => {
+    novu.opened.push(settings);
+    if (!novu.fake) throw new Error("no fake Notifications");
+    return novu.fake.client;
+  },
+}));
+
+const novuLink = {
+  secretKey: "novu-secret",
+  applicationIdentifier: "novu-app",
+  apiUrl: "http://localhost:3000",
+  socketUrl: "http://localhost:3002",
+};
+
+// HMAC-SHA256 of each email with "novu-secret", hex.
+const adaHash =
+  "30d9ddf8e15f493b94ae9322f76b2d99651d78e0065848778d00d7126dcd2cff";
+const bobHash =
+  "b602c4c21d3160aa8d78ac94db986678697bbb80623f08b97bab8472829fd5c1";
 
 const user = {
   id: "auth0|ada",
@@ -31,27 +67,40 @@ const user = {
 };
 
 /** A request's context, as the auth middleware leaves it. */
-function requestContext() {
+function requestContext(signedIn: typeof user = user) {
   const context = new RouterContextProvider();
-  context.set(userContext, user);
+  context.set(userContext, signedIn);
   return context;
 }
 
-function load(url: string, headers: Record<string, string> = {}) {
+function load(
+  url: string,
+  headers: Record<string, string> = {},
+  signedIn: typeof user = user,
+) {
   return loader({
     request: new Request(url, { headers }),
-    context: requestContext(),
+    context: requestContext(signedIn),
     params: {},
   } as unknown as Parameters<typeof loader>[0]);
 }
 
+/** Where an App's frame would be: the Shell URL it's at. */
+function AppAt() {
+  const location = useLocation();
+  return <p>At {location.pathname + location.search}</p>;
+}
+
 /** The root route, around one page that renders or throws `thrown`. */
-function renderRoot({ thrown }: { thrown?: unknown } = {}) {
+function renderRoot({
+  thrown,
+  url = "https://poc.example/",
+}: { thrown?: unknown; url?: string } = {}) {
   const Stub = createRoutesStub(
     [
       {
         id: "root",
-        loader: () => load("https://poc.example/"),
+        loader: () => load(url),
         Component: function Root() {
           const loaderData = useLoaderData<typeof loader>();
           return (
@@ -70,6 +119,7 @@ function renderRoot({ thrown }: { thrown?: unknown } = {}) {
               return null;
             },
           },
+          { path: ":app/*", Component: AppAt },
         ],
       },
     ] as Parameters<typeof createRoutesStub>[0],
@@ -81,6 +131,12 @@ function renderRoot({ thrown }: { thrown?: unknown } = {}) {
 // ScrollRestoration scrolls, which jsdom doesn't implement.
 beforeEach(() => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+});
+
+beforeEach(() => {
+  resource.Novu = novuLink;
+  novu.fake = fakeNotifications();
+  novu.opened = [];
 });
 
 afterEach(() => {
@@ -103,7 +159,7 @@ describe("the root middleware", () => {
 });
 
 describe("the root loader", () => {
-  it("gives the User, and the sidebar and theme their cookies keep", () => {
+  it("gives the User, their Notifications' settings, and the sidebar and theme their cookies keep", () => {
     expect(
       load("https://poc.example/", {
         Cookie: "sidebar_state=false; theme=dark",
@@ -114,7 +170,20 @@ describe("the root loader", () => {
       shellUrl: undefined,
       user,
       impersonation: { offered: false },
+      notifications: {
+        subscriberId: "ada@example.com",
+        subscriberHash: adaHash,
+        applicationIdentifier: "novu-app",
+        apiUrl: "http://localhost:3000",
+        socketUrl: "http://localhost:3002",
+      },
     });
+  });
+
+  it("never gives the browser Novu's secret key", () => {
+    expect(JSON.stringify(load("https://poc.example/"))).not.toContain(
+      "novu-secret",
+    );
   });
 
   it("gives the page's Impersonation, as the auth middleware left it", () => {
@@ -129,6 +198,40 @@ describe("the root loader", () => {
         params: {},
       } as unknown as Parameters<typeof loader>[0]).impersonation,
     ).toEqual(impersonation);
+  });
+
+  it("opens the Impersonated User's Notifications, by their email, while impersonating", () => {
+    const bob = {
+      id: "auth0|bob",
+      name: "Bob Okafor",
+      email: "Bob@Example.com",
+      roles: [],
+    };
+    const context = requestContext(bob);
+    context.set(impersonationContext, { offered: false, impersonator: user });
+
+    expect(
+      loader({
+        request: new Request("https://poc.example/"),
+        context,
+        params: {},
+      } as unknown as Parameters<typeof loader>[0]).notifications,
+    ).toMatchObject({
+      subscriberId: "bob@example.com",
+      subscriberHash: bobHash,
+    });
+  });
+
+  it("gives no Notifications to a User without an email", () => {
+    expect(
+      load("https://poc.example/", {}, { ...user, email: "" }).notifications,
+    ).toBeUndefined();
+  });
+
+  it("gives no Notifications on a stage without Novu", () => {
+    delete resource.Novu;
+
+    expect(load("https://poc.example/").notifications).toBeUndefined();
   });
 
   it("gives the Shell URLs' base when an App's Bridge frames it", () => {
@@ -184,5 +287,194 @@ describe("the root route", () => {
     expect(await screen.findByRole("heading", { name: "Oops!" })).toBeVisible();
     expect(screen.getByText("Something broke")).toBeVisible();
     expect(screen.getByText(/at /, { selector: "code" })).toBeInTheDocument();
+  });
+});
+
+describe("the Notification bell", () => {
+  async function bell(name: RegExp | string = /^Notifications/) {
+    return screen.findByRole("button", { name });
+  }
+
+  async function openSheet() {
+    const user = userEvent.setup();
+    await user.click(await bell(/^Notifications, /));
+    return { user, sheet: await screen.findByRole("dialog") };
+  }
+
+  it("opens the User's Notifications with the settings the loader gave", async () => {
+    renderRoot();
+
+    await bell("Notifications, 0 unread");
+    expect(novu.opened).toEqual([
+      expect.objectContaining({
+        subscriberId: "ada@example.com",
+        subscriberHash: adaHash,
+      }),
+    ]);
+  });
+
+  it("is inert without Novu", async () => {
+    delete resource.Novu;
+    renderRoot();
+
+    expect(await bell("Notifications")).toBeDisabled();
+    expect(novu.opened).toEqual([]);
+  });
+
+  it("keeps its count live, and says when it's connected", async () => {
+    novu.fake = fakeNotifications([aNotification({ id: "n1" })]);
+    renderRoot();
+
+    expect(await bell("Notifications, 1 unread")).not.toHaveAttribute(
+      "data-connected",
+    );
+
+    novu.fake.connect();
+    novu.fake.receive(aNotification({ id: "n2" }));
+
+    expect(await bell("Notifications, 2 unread")).toHaveAttribute(
+      "data-connected",
+      "true",
+    );
+  });
+
+  it("loads the latest each time the sheet opens", async () => {
+    novu.fake = fakeNotifications([
+      aNotification({ body: "Bob Okafor archived Acme Ltd." }),
+    ]);
+    renderRoot();
+    const { user, sheet } = await openSheet();
+
+    expect(
+      await within(sheet).findByRole("link", { name: /archived Acme Ltd/ }),
+    ).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    novu.fake.receive(
+      aNotification({
+        id: "n2",
+        body: "Bob Okafor restored Acme Ltd.",
+        createdAt: "2026-12-07T11:00:00.000Z",
+      }),
+    );
+    await user.click(await bell(/^Notifications, /));
+
+    expect(
+      await within(await screen.findByRole("dialog")).findByRole("link", {
+        name: /restored Acme Ltd/,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("links each row to its record's Shell URL", async () => {
+    novu.fake = fakeNotifications([
+      aNotification({ app: "account", path: "/accounts/1/changes" }),
+    ]);
+    renderRoot();
+    const { sheet } = await openSheet();
+
+    expect(
+      await within(sheet).findByRole("link", { name: /Plan and Seats/ }),
+    ).toHaveAttribute("href", "/account/accounts/1/changes");
+  });
+
+  it("marks a chosen row read, closes, and navigates to it as the sidebar does", async () => {
+    novu.fake = fakeNotifications([
+      aNotification({ id: "n1", app: "account", path: "/accounts/1" }),
+    ]);
+    renderRoot();
+    const { user, sheet } = await openSheet();
+
+    await user.click(
+      await within(sheet).findByRole("link", { name: /Plan and Seats/ }),
+    );
+
+    expect(await screen.findByText("At /account/accounts/1")).toBeVisible();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(novu.fake.calls.markRead).toEqual(["n1"]);
+    expect(await bell("Notifications, 0 unread")).toBeInTheDocument();
+  });
+
+  it("navigates without waiting for mark-read", async () => {
+    novu.fake = fakeNotifications([aNotification({ path: "/accounts/1" })]);
+    novu.fake.client.markRead = () => new Promise(() => {});
+    renderRoot();
+    const { user, sheet } = await openSheet();
+
+    await user.click(
+      await within(sheet).findByRole("link", { name: /Plan and Seats/ }),
+    );
+
+    expect(await screen.findByText("At /account/accounts/1")).toBeVisible();
+  });
+
+  it.each([
+    ["an App the Shell doesn't have", { app: "elsewhere", path: "/x" }],
+    ["a path to another site", { app: "account", path: "//evil.example/x" }],
+    ["a path not starting with /", { app: "account", path: "accounts/1" }],
+  ])("won't open a row for %s", async (_, target) => {
+    novu.fake = fakeNotifications([aNotification(target)]);
+    renderRoot();
+    const { user, sheet } = await openSheet();
+
+    const row = await within(sheet).findByRole("link", {
+      name: /Plan and Seats/,
+    });
+    expect(row).not.toHaveAttribute("href");
+    await user.click(row);
+
+    expect(screen.getByText("The page")).toBeVisible();
+  });
+
+  it("leaves a Bridged Shell for the row's Shell URL in the whole window", async () => {
+    vi.stubEnv("SHELL_URL", "https://poc.example");
+    novu.fake = fakeNotifications([aNotification({ path: "/accounts/1" })]);
+    renderRoot({ url: "https://poc.example/?_shell=bridge" });
+    const { sheet } = await openSheet();
+
+    const row = await within(sheet).findByRole("link", {
+      name: /Plan and Seats/,
+    });
+    expect(row).toHaveAttribute(
+      "href",
+      "https://poc.example/account/accounts/1",
+    );
+    expect(row).toHaveAttribute("target", "_top");
+  });
+
+  it("marks all read", async () => {
+    novu.fake = fakeNotifications([
+      aNotification({ id: "n1" }),
+      aNotification({ id: "n2" }),
+    ]);
+    renderRoot();
+    const { user, sheet } = await openSheet();
+
+    await user.click(
+      within(sheet).getByRole("button", { name: "Mark all read" }),
+    );
+
+    expect(
+      await within(sheet).findByText("You're all caught up"),
+    ).toBeVisible();
+    expect(novu.fake.calls.markAllRead).toEqual([undefined]);
+    await waitFor(() =>
+      expect(
+        within(sheet).getByRole("region", { name: "Earlier" }),
+      ).toBeVisible(),
+    );
+    await user.keyboard("{Escape}");
+    expect(await bell("Notifications, 0 unread")).toBeInTheDocument();
+  });
+
+  it("goes to the Inbox from View all in Inbox", async () => {
+    renderRoot();
+    const { user, sheet } = await openSheet();
+
+    await user.click(
+      within(sheet).getByRole("link", { name: "View all in Inbox" }),
+    );
+
+    expect(await screen.findByText("At /inbox")).toBeVisible();
   });
 });

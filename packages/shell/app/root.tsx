@@ -20,6 +20,7 @@ import { isBridged } from "@poc/frame/shell";
 import { ShellLayout } from "./components/shell-layout";
 import { appUrls } from "./lib/apps.server";
 import { auth } from "./lib/auth.server";
+import { notificationsFor } from "./lib/notifications.server";
 
 export const middleware: Route.MiddlewareFunction[] = [
   // Only the shell itself and the apps' bridges may frame the shell. Outside
@@ -60,6 +61,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 export function loader({ request, context }: Route.LoaderArgs) {
   const cookie = request.headers.get("Cookie");
   const bridged = isBridged(request);
+  const user = getUser(context);
   return {
     sidebarOpen: readSidebarOpen(cookie),
     theme: readTheme(cookie),
@@ -70,8 +72,10 @@ export function loader({ request, context }: Route.LoaderArgs) {
     // Own URL the Bridge shows (ADR 0015).
     appUrls: bridged ? appUrls() : undefined,
     // The Impersonated User, while impersonating (ADR 0015).
-    user: getUser(context),
+    user,
     impersonation: getImpersonation(context),
+    // The bell's: the effective User's Notifications, or none.
+    notifications: notificationsFor(user.email),
   };
 }
 
