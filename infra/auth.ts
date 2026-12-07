@@ -433,6 +433,25 @@ export function authLinks(name: Package) {
 }
 
 /**
+ * The links' properties that every External App rebuilds its own from (ADR
+ * 0025), which `infra/platform.ts` publishes: `Auth0`'s, `SignOutRecord`'s,
+ * and off `qa` `ImpersonationRecord`'s and `ImpersonationLookup`'s.
+ * Undefined on deployed stages without a domain.
+ */
+export function sharedLinkProperties() {
+  if (!declared) return undefined;
+  const { auth0Link, signOutRecord, impersonation } = declared;
+  return {
+    Auth0: auth0Link.properties,
+    SignOutRecord: signOutRecord.reader.properties,
+    impersonation: impersonation && {
+      ImpersonationRecord: impersonation.record.reader.properties,
+      ImpersonationLookup: impersonation.lookup.properties,
+    },
+  };
+}
+
+/**
  * Access's link to Auth0's Management API, `AccessManagement`, which no other
  * package gets, except Access's own `AccessSubscriber`. Nothing on deployed
  * stages without a domain.

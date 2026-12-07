@@ -36,7 +36,7 @@ Access wires the same steps through Next: see [its README](../access/README.md).
 
 ## The contract
 
-An External App runs a vendored copy of these packages against the live Shell, so the following must keep working across a skew of any length ([ADR 0024](../../docs/adr/0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)). Change it additively, with a capability flag where an App relies on the new behaviour (as `navigate` on `poc:report-location` does). Change it by expand and contract where anything breaks: the expand step raises the Contract level and the contract step raises the Contract floor.
+An External App runs a vendored copy of these packages against the live Shell, so the following must keep working across a skew of any length ([ADR 0024](../../docs/adr/0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)). Change it additively, with a capability flag where an App relies on the new behaviour (as `navigate` on `poc:report-location` does). Change it by expand and contract where anything breaks: the expand step raises the Contract level (`contract`, from `@poc/frame/contract`) and the contract step raises the Contract floor (`contractFloor`, in the platform's `infra/platform.ts`).
 
 - **Messages** (`message.ts`), in both directions and between a Bridge and its Bridged Shell: `poc:location`, `poc:sign-in-required`, `poc:sign-out-required`, `poc:report-location` with `navigate`, `poc:navigate` with `navigatePatterns`, and `poc:theme`.
 - **URLs each side builds into the other**: the App's `/auth/login?returnTo=` (`signInUrl`) and `/auth/*`, the Bridge served on a top-level load, and the Shell URL (`shellHref`, `shellPath`).
