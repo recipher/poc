@@ -72,3 +72,96 @@ function dotEnv(root: string): Record<string, string | undefined> {
     ? util.parseEnv(fs.readFileSync(file, "utf8"))
     : {};
 }
+
+/**
+ * The SSM parameters the platform publishes once per stage, under
+ * `/poc/<stage>/platform/…`, for every External App to rebuild its links from
+ * (ADR 0025). Shaped as the links they rebuild: `Auth0`, `SignOutRecord`, and
+ * off `qa` only `ImpersonationRecord` and `ImpersonationLookup`, whose
+ * `clientSecret` is a `SecureString`. `contract` is the Contract floor (ADR
+ * 0024). The names are part of the Shell–App contract: rename one by expand
+ * and contract.
+ */
+export function platformParameters(stage: string) {
+  const platform = `/poc/${stage}/platform`;
+  return {
+    Auth0: {
+      domain: `${platform}/auth0/domain`,
+      shellClientId: `${platform}/auth0/shell-client-id`,
+    },
+    SignOutRecord: { name: `${platform}/sign-out-record/name` },
+    ImpersonationRecord: { name: `${platform}/impersonation-record/name` },
+    ImpersonationLookup: {
+      domain: `${platform}/impersonation-lookup/domain`,
+      clientId: `${platform}/impersonation-lookup/client-id`,
+      clientSecret: `${platform}/impersonation-lookup/client-secret`,
+    },
+    contract: `${platform}/contract`,
+  };
+}
+
+/** Where External Apps publish their Contract levels on a stage. */
+export function appsParameterPath(stage: string) {
+  return `/poc/${stage}/apps`;
+}
+
+/**
+ * The External App's published Contract level on a stage (ADR 0024), owned by
+ * its stage, so removing that stage removes it.
+ */
+export function appContractParameter(stage: string, slug: string) {
+  return `${appsParameterPath(stage)}/${slug}/contract`;
+}
+
+/**
+ * Each External App's published Contract level on `stage`, by slug, from the
+ * parameters read under `appsParameterPath(stage)`. Others are ignored.
+ */
+export function publishedContractLevels(
+  stage: string,
+  parameters: { name: string; value: string }[],
+): Record<string, number> {
+  return Object.fromEntries(
+    parameters.flatMap(({ name, value }) => {
+      const slug = slugOf(stage, name);
+      return slug ? [[slug, Number(value)]] : [];
+    }),
+  );
+}
+
+function slugOf(stage: string, name: string) {
+  const prefix = `${appsParameterPath(stage)}/`;
+  if (!name.startsWith(prefix)) return undefined;
+  const slug = name.slice(prefix.length, -"/contract".length);
+  return appContractParameter(stage, slug) === name && !slug.includes("/")
+    ? slug
+    : undefined;
+}
+
+/**
+ * The floor guard (ADR 0024): throws unless the platform may publish `floor`
+ * as the Contract floor, given the floor it published last (`current`, if
+ * any) and each External App's published Contract level on the stage, by
+ * slug. Keeping or lowering the floor is always allowed. Raising it is allowed
+ * only up to the lowest published level: an External App with no published
+ * level isn't deployed on the stage, so adds no constraint.
+ */
+export function checkContractFloor({
+  floor,
+  current,
+  levels,
+}: {
+  floor: number;
+  current?: number;
+  levels: Record<string, number>;
+}) {
+  if (current !== undefined && floor <= current) return;
+  const behind = Object.entries(levels)
+    .filter(([, level]) => level < floor)
+    .map(([slug, level]) => `${slug} is at ${level}`);
+  if (behind.length > 0) {
+    throw new Error(
+      `can't raise the Contract floor to ${floor}: ${behind.join(", ")}. Re-vendor and deploy ${behind.length > 1 ? "them" : "it"} first`,
+    );
+  }
+}
