@@ -14,6 +14,22 @@ _Avoid_: Core, platform, host, container
 A separately deployed part of the product (Home, Worker, Account, Access, Service, Inbox) that the **Shell** shows. The **Shell** is not an **App**.
 _Avoid_: Sub-app, framed app, micro-frontend
 
+**External App**:
+An **App** built and deployed apart from the **Shell** and the other **Apps**, the way a team outside the platform would build one: Holidays is the first. Still an **App** in every other respect: the **Shell** shows it, and it can run in **Isolation**.
+_Avoid_: Team app, remote app, third-party app
+
+**Platform App**:
+An **App** built and deployed together with the **Shell**: Home, Worker, Account, Access, Service and Inbox. Used only to contrast with an **External App**.
+_Avoid_: Internal app, core app
+
+**Admission**:
+The one change to the platform that makes an **External App** one of the **Apps** the **Shell** shows. After it, the **External App** deploys on its own.
+_Avoid_: Registration, onboarding
+
+**Unmigrated Application**:
+An application the navigation lists but the **Shell** doesn't show: choosing it leaves the **Shell**. Not an **App**. Once it moves into the **Shell**, its **Admission** makes it an **External App**.
+_Avoid_: Unframed app, linked app, legacy app
+
 **Location**:
 Where the user is inside an **App**: its path, query and fragment. The **App** owns it; the **Shell** only follows it.
 
