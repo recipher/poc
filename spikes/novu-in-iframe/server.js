@@ -43,9 +43,15 @@ const json = (res, status, body) =>
 
 createServer(async (req, res) => {
   const url = new URL(req.url, "http://x");
-  const page = url.searchParams.get("mode") ?? "hash";
+  const mode = url.searchParams.get("mode") ?? "hash";
+  // From localhost, frame 127.0.0.1 (cross-site, stricter than the Shell);
+  // from shell.poc.localhost, frame app.poc.localhost (same-site, cross-origin,
+  // as the Shell frames its Apps under poc.localhost and testglobal.net).
+  const app = req.headers.host.endsWith(".poc.localhost:4801")
+    ? "http://app.poc.localhost:4802"
+    : "http://127.0.0.1:4802";
   res.end(`<!doctype html><title>Shell</title><h1>Shell</h1>
-<iframe id="app" src="http://127.0.0.1:4802/?mode=${page}" width="900" height="500"></iframe>`);
+<iframe id="app" src="${app}/?mode=${mode}" width="900" height="500"></iframe>`);
 }).listen(4801);
 
 createServer(async (req, res) => {

@@ -49,7 +49,14 @@ const results = [];
 let n = 0;
 
 for (const [name, launch] of Object.entries(browsers)) {
-  for (const mode of ["hash", "token"]) {
+  for (const [site, shell] of [
+    ["cross-site", "http://localhost:4801"],
+    ["same-site", "http://shell.poc.localhost:4801"],
+  ]) {
+    const mode = process.env.MODE ?? "hash";
+    // WebKit can't resolve *.poc.localhost without hosts entries, and passes
+    // the stricter cross-site case anyway.
+    if (name === "webkit" && site === "same-site") continue;
     const { page, close } = await launch();
     const sockets = [];
     const failures = [];
@@ -63,10 +70,10 @@ for (const [name, launch] of Object.entries(browsers)) {
         r.status() >= 400 &&
         failures.push(`${r.status()} ${r.url().split("?")[0]}`),
     );
-    const row = { browser: name, mode };
+    const row = { browser: name, site, mode };
     try {
-      await page.goto(`http://localhost:4801/?mode=${mode}`);
-      const frame = page.frame({ url: /127\.0\.0\.1:4802/ });
+      await page.goto(`${shell}/?mode=${mode}`);
+      const frame = page.frame({ url: /:4802\// });
       await frame.waitForFunction(() => window.spike?.ready, null, {
         timeout: 20000,
       });
@@ -78,7 +85,7 @@ for (const [name, launch] of Object.entries(browsers)) {
         cookieInFrame: before.cookieWrite,
       });
       await page.waitForTimeout(2000); // let the socket connect
-      const t = await trigger(`${name}-${mode}-${++n}`);
+      const t = await trigger(`${name}-${site}-${++n}`);
       row.trigger = t.status;
       await frame
         .waitForFunction(
@@ -99,6 +106,7 @@ for (const [name, launch] of Object.entries(browsers)) {
         .filter((e) => e.name === "notifications.unread_count_changed")
         .map((e) => e.result?.total ?? e.result)
         .join(",");
+      row.events = [...new Set(after.map((e) => e.name))].join(" ");
       row.sockets = [...new Set(sockets)].join(" ");
     } catch (e) {
       row.errors = String(e.message).split("\n")[0];
