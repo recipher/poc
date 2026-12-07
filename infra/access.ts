@@ -1,10 +1,10 @@
+import { impersonationEnvironment } from "@poc/auth/infra";
 import { accountSource, workerSource } from "@poc/events";
 
 import {
   accessManagementLinks,
   accessSignInClientId,
   authLinks,
-  impersonationEnvironment,
   sharesDevTenant,
 } from "./auth";
 import { bus } from "./bus";
@@ -62,7 +62,7 @@ export const access = new sst.aws.Nextjs("Access", {
   // neither.
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.
-    ...impersonationEnvironment(),
+    ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
     ...(shell && url ? { SHELL_URL: shell, APP_URL: url } : {}),
   },
   dev: { url: devUrl("access") },

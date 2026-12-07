@@ -1,4 +1,6 @@
-import { authLinks, impersonationEnvironment } from "./auth";
+import { impersonationEnvironment } from "@poc/auth/infra";
+
+import { authLinks } from "./auth";
 import { devUrl, domain, packageUrl, shellUrl } from "./domain";
 
 const shell = shellUrl();
@@ -13,7 +15,7 @@ export const service = new sst.aws.React("Service", {
   // neither.
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.
-    ...impersonationEnvironment(),
+    ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
     ...(shell && url ? { SHELL_URL: shell, APP_URL: url } : {}),
   },
   dev: { url: devUrl("service") },
