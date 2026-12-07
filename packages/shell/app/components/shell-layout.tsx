@@ -6,9 +6,10 @@ import {
   type TopWindowUrl,
   type User,
 } from "@poc/chrome/components/app-layout";
-import type { Theme } from "@poc/chrome/theme";
+import { type Theme, useTheme } from "@poc/chrome/theme";
 import { ownHref } from "@poc/frame/shell";
 import type { NotificationsSettings } from "@poc/notifications";
+import { Toaster } from "@poc/ui/components/sonner";
 import { useMatch } from "react-router";
 
 import { useBell } from "../lib/bell";
@@ -26,7 +27,8 @@ import { useBell } from "../lib/bell";
  * own address is the marked Shell URL inside the Bridge's frame.
  *
  * The header's bell is live given `notifications` (the root loader's), and
- * inert without.
+ * inert without. A new Notification shows in a toast, in this window, except
+ * while the Inbox is shown.
  */
 export function ShellLayout({
   sidebarOpen,
@@ -47,8 +49,13 @@ export function ShellLayout({
   notifications?: NotificationsSettings;
   children: React.ReactNode;
 }) {
-  const bell = useBell(notifications, shellUrl);
   const current = findApp(useMatch("/:app/*")?.params.app)?.slug;
+  // The Inbox's own list shows arrivals, so no toast as well.
+  const bell = useBell(notifications, {
+    shellUrl,
+    toasts: current !== "inbox",
+  });
+  const { shown } = useTheme(theme);
   const links: AppLinks = Object.fromEntries(
     apps.map(({ slug }) => [
       slug,
@@ -75,6 +82,7 @@ export function ShellLayout({
       bell={bell}
     >
       {children}
+      <Toaster theme={shown} />
     </AppLayout>
   );
 }

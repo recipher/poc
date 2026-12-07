@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { Toaster, toastError, toastSuccess } from "./sonner";
+import { Toaster, toastError, toastNotice, toastSuccess } from "./sonner";
 
 beforeEach(() => {
   // Sonner dismisses on an animation frame, which Vitest doesn't fake by
@@ -68,6 +68,24 @@ describe("toastError", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close toast" }));
     elapse(1000);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("toastNotice", () => {
+  it("is announced politely, can be closed, and goes by itself after about 8 seconds", () => {
+    show(() => toastNotice(<a href="/accounts/1">Acme Ltd changed</a>));
+
+    expect(screen.getByRole("status")).toContainElement(
+      screen.getByRole("link", { name: "Acme Ltd changed" }),
+    );
+    expect(liveRegion(screen.getByRole("status"))).toBe("polite");
+    expect(
+      screen.getByRole("button", { name: "Close toast" }),
+    ).toBeInTheDocument();
+    elapse(7000);
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    elapse(2000);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });
 

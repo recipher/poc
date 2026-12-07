@@ -23,13 +23,14 @@ A `NotificationsClient` (each call rejects on failure):
 - `unreadCount()`; `latest()`, the latest 10 (`latestCount`) not done, newest first, fresh each call (no cache);
 - `list({ page })`, the Inbox's page `page` (from 1) of those not done, newest first, `pageSize` (10) to a page, as `{ notifications, total }`: Novu's list has no total, so it counts with the same filter beside it;
 - `markRead(id)`; `markAllRead(app?)`, every Notification or every one from `app`;
+- `onReceived(listener)`, each Notification as it arrives over the live connection (Novu's `notification_received`): the Shell's toasts;
 - `onUnreadCount(listener)`, `connected()`, `onConnected(listener)`, `close()`.
 
 A `Notification` is `{ id, subject, body, app, path, read, done, createdAt }`. `app` and `path` are the record's App slug and its Location in that App, from the `record-changed` step's `data` (see `@poc/inbox`'s README): check them as a `poc:navigate` request is before navigating. Rows the Shell can't check get no link.
 
 ## Testing
 
-`@poc/notifications/testing`'s `fakeNotifications(notifications?)` is an in-memory client (`fake.client`) with controls: `receive(notification)` adds one as Novu would (and announces the new count), `connect()` / `disconnect()`, `calls.list` (pages asked for) / `calls.markRead` / `calls.markAllRead`, and `closed`. `aNotification(overrides)` makes one. A test replaces the Novu-backed `openNotifications` with it, so the real hooks run over the fake:
+`@poc/notifications/testing`'s `fakeNotifications(notifications?)` is an in-memory client (`fake.client`) with controls: `receive(notification)` adds one as Novu would (announcing it to `onReceived`, and the new count), `connect()` / `disconnect()`, `calls.list` (pages asked for) / `calls.markRead` / `calls.markAllRead`, and `closed`. `aNotification(overrides)` makes one. A test replaces the Novu-backed `openNotifications` with it, so the real hooks run over the fake:
 
 ```ts
 vi.mock("@poc/notifications/novu", () => ({

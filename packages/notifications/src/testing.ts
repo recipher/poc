@@ -14,13 +14,15 @@ import {
  * vi.mock("@poc/notifications/novu", () => ({ openNotifications: () => fake.client }));
  * ```
  *
- * `receive` adds a Notification as Novu would, and `connect` opens the live
+ * `receive` adds a Notification as Novu would (announcing it to `onReceived`
+ * and the new count to `onUnreadCount`), and `connect` opens the live
  * connection. `opened` is whether a hook asked for it and hasn't closed it.
  */
 export function fakeNotifications(initial: Notification[] = []) {
   const notifications = initial.map((notification) => ({ ...notification }));
   const unreadListeners = new Set<(count: number) => void>();
   const connectedListeners = new Set<(connected: boolean) => void>();
+  const receivedListeners = new Set<(notification: Notification) => void>();
   let connected = false;
 
   const unread = () =>
@@ -48,6 +50,7 @@ export function fakeNotifications(initial: Notification[] = []) {
     },
     receive(notification: Notification) {
       notifications.unshift({ ...notification });
+      for (const listener of receivedListeners) listener({ ...notification });
       announce();
     },
     connect() {
@@ -97,6 +100,10 @@ export function fakeNotifications(initial: Notification[] = []) {
         unreadListeners.add(listener);
         return () => unreadListeners.delete(listener);
       },
+      onReceived(listener) {
+        receivedListeners.add(listener);
+        return () => receivedListeners.delete(listener);
+      },
       connected: () => connected,
       onConnected(listener) {
         connectedListeners.add(listener);
@@ -106,6 +113,7 @@ export function fakeNotifications(initial: Notification[] = []) {
         fake.closed = true;
         unreadListeners.clear();
         connectedListeners.clear();
+        receivedListeners.clear();
       },
     } satisfies NotificationsClient,
   };

@@ -5,6 +5,7 @@ import {
   userContext,
 } from "@poc/auth/react-router.server";
 import { aNotification, fakeNotifications } from "@poc/notifications/testing";
+import { dismissToasts } from "@poc/ui/components/sonner";
 import {
   createRoutesStub,
   data,
@@ -493,5 +494,90 @@ describe("the Notification bell", () => {
     );
 
     expect(await screen.findByText("At /inbox")).toBeVisible();
+  });
+});
+
+describe("toasts for new Notifications", () => {
+  afterEach(() => {
+    dismissToasts();
+  });
+
+  /** Waits for the bell to be live, so arrivals are heard. */
+  async function ready() {
+    await screen.findByRole("button", { name: /^Notifications, / });
+  }
+
+  it("shows a new Notification's sentence, which opens its record and marks it read", async () => {
+    renderRoot({ url: "https://poc.example/worker" });
+    await ready();
+
+    novu.fake!.receive(
+      aNotification({ id: "n7", app: "account", path: "/accounts/1" }),
+    );
+
+    const toast = await screen.findByRole("link", {
+      name: /Acme Ltd.*Bob Okafor changed Plan and Seats\./,
+    });
+    await userEvent.setup().click(toast);
+
+    expect(await screen.findByText("At /account/accounts/1")).toBeVisible();
+    expect(novu.fake!.calls.markRead).toEqual(["n7"]);
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("link", { name: /Plan and Seats/ }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  /**
+   * Waits until the bell has counted an arrival, and long enough after for
+   * a toast to have shown (the Toaster draws one a tick after it's asked),
+   * then checks none has.
+   */
+  async function expectNoToast(unread: number) {
+    await screen.findByRole("button", {
+      name: `Notifications, ${unread} unread`,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  }
+
+  it("shows none while the Inbox is the current App", async () => {
+    renderRoot({ url: "https://poc.example/inbox" });
+    await ready();
+
+    novu.fake!.receive(aNotification());
+
+    await expectNoToast(1);
+  });
+
+  it("shows none for an arrival heard while the tab is hidden, then or later", async () => {
+    const visibility = vi
+      .spyOn(document, "visibilityState", "get")
+      .mockReturnValue("hidden");
+    renderRoot({ url: "https://poc.example/worker" });
+    await ready();
+
+    novu.fake!.receive(aNotification());
+    await expectNoToast(1);
+
+    visibility.mockReturnValue("visible");
+    document.dispatchEvent(new Event("visibilitychange"));
+
+    await expectNoToast(1);
+  });
+
+  it("shows the sentence without a link for a Notification its row can't open", async () => {
+    renderRoot({ url: "https://poc.example/worker" });
+    await ready();
+
+    novu.fake!.receive(aNotification({ app: "elsewhere", path: "/x" }));
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Acme LtdBob Okafor changed Plan and Seats.",
+    );
+    expect(
+      within(screen.getByRole("status")).queryByRole("link"),
+    ).not.toBeInTheDocument();
   });
 });
