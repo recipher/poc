@@ -1,4 +1,5 @@
 import {
+  type Ids,
   latestCount,
   pageSize,
   type Notification,
@@ -37,18 +38,39 @@ export function fakeNotifications(initial: Notification[] = []) {
     for (const listener of connectedListeners) listener(value);
   };
 
+  /** Records `ids` as `call`'s, finds each (rejecting on an unknown one), changes it, then announces the count. */
+  const mark = (
+    call: "markRead" | "markUnread" | "markDone" | "moveToInbox",
+    ids: Ids,
+    change: (notification: Notification) => void,
+  ) => {
+    const many = typeof ids === "string" ? [ids] : [...ids];
+    fake.calls[call].push(...many);
+    const found = many.map((id) => {
+      const notification = notifications.find((each) => each.id === id);
+      if (!notification) throw new Error(`No Notification ${id}`);
+      return notification;
+    });
+    for (const notification of found) change(notification);
+    announce();
+  };
+
   const fake = {
     notifications,
     closed: false,
     /**
      * Every call to `list`, by its page and filter, to `unreadCounts`, by
-     * the Apps asked about, to `markRead`, by id, and to `markAllRead`, by
+     * the Apps asked about, to `markRead`, `markUnread`, `markDone` and
+     * `moveToInbox`, by each id they were given, and to `markAllRead`, by
      * App (or `undefined`).
      */
     calls: {
       list: [] as ({ page: number } & NotificationsFilter)[],
       unreadCounts: [] as string[][],
       markRead: [] as string[],
+      markUnread: [] as string[],
+      markDone: [] as string[],
+      moveToInbox: [] as string[],
       markAllRead: [] as (string | undefined)[],
     },
     /** Adds `notification` as Novu would on its arrival, telling `onReceived`'s listeners, then announces the new count. */
@@ -74,14 +96,14 @@ export function fakeNotifications(initial: Notification[] = []) {
           .slice(0, latestCount)
           .map((notification) => ({ ...notification }));
       },
-      async list({ page, app, unread }) {
-        fake.calls.list.push({ page, app, unread });
+      async list({ page, done, app, unread }) {
+        fake.calls.list.push({ page, done, app, unread });
         const listed = notifications
           .filter(
             (notification) =>
-              !notification.done &&
+              notification.done === !!done &&
               (!app || notification.app === app) &&
-              (!unread || !notification.read),
+              (done || !unread || !notification.read),
           )
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
         return {
@@ -91,12 +113,29 @@ export function fakeNotifications(initial: Notification[] = []) {
           total: listed.length,
         };
       },
-      async markRead(id) {
-        fake.calls.markRead.push(id);
-        const notification = notifications.find((each) => each.id === id);
-        if (!notification) throw new Error(`No Notification ${id}`);
-        notification.read = true;
-        announce();
+      async markRead(ids) {
+        mark("markRead", ids, (notification) => {
+          notification.read = true;
+        });
+      },
+      async markUnread(ids) {
+        // As Novu's does, it brings a done one back too.
+        mark("markUnread", ids, (notification) => {
+          notification.read = false;
+          notification.done = false;
+        });
+      },
+      async markDone(ids) {
+        mark("markDone", ids, (notification) => {
+          notification.read = true;
+          notification.done = true;
+        });
+      },
+      async moveToInbox(ids) {
+        mark("moveToInbox", ids, (notification) => {
+          notification.read = true;
+          notification.done = false;
+        });
       },
       async markAllRead(app) {
         fake.calls.markAllRead.push(app);

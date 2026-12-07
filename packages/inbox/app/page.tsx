@@ -1,7 +1,18 @@
 "use client";
 
-import { BellSlashIcon, CheckIcon } from "@heroicons/react/16/solid";
-import { EnvelopeIcon, InboxIcon } from "@heroicons/react/20/solid";
+import {
+  ArchiveBoxArrowDownIcon,
+  ArrowUturnLeftIcon,
+  BellSlashIcon,
+  CheckIcon,
+  EnvelopeIcon as MarkUnreadIcon,
+  EnvelopeOpenIcon,
+} from "@heroicons/react/16/solid";
+import {
+  ArchiveBoxIcon,
+  EnvelopeIcon,
+  InboxIcon,
+} from "@heroicons/react/20/solid";
 import { findApp, notifyingApps } from "@poc/chrome/apps";
 import { timeAgo } from "@poc/chrome/time-ago";
 import { ShellLink } from "@poc/frame/next";
@@ -30,16 +41,18 @@ import { useEffect, useState } from "react";
 import { useInboxSetup } from "./components/inbox-setup";
 import { type Folder, folderFrom, folderHref } from "./lib/folder";
 
-/** The small-screen select's value for All Apps, which no App's slug is. */
+/** The small-screen select's values for All Apps and Done, which no App's slug is. */
 const allApps = "all";
+const doneFolder = "done";
 
 /**
  * The Inbox: the Notifications the User has that aren't done, newest first,
- * `pageSize` to a page, beside a rail of folders: All Apps and each App
- * Notifications come from. The folder and page are in the address. A row
- * opens its record in its App in the Shell, marking it read first; in
- * Isolation, with no Shell to go to, rows are disabled links. A page past
- * the end shows the last.
+ * `pageSize` to a page, beside a rail of folders: All Apps, each App
+ * Notifications come from, and Done. The folder and page are in the
+ * address. Rows can be selected, on this page, for Mark read, Mark unread
+ * and Mark done (in Done, Move to Inbox). A row opens its record in its App
+ * in the Shell, marking it read first; in Isolation, with no Shell to go
+ * to, rows are disabled links. A page past the end shows the last.
  */
 export default function InboxPage() {
   const { settings, shellOrigin } = useInboxSetup();
@@ -49,11 +62,11 @@ export default function InboxPage() {
   const pathname = usePathname();
   const router = useRouter();
   const folder = folderFrom(search);
-  const { app, unread, page } = folder;
+  const { done, app, unread, page } = folder;
   const queryClient = useQueryClient();
   const { data, error } = useQuery({
     queryKey: ["notifications", settings?.subscriberId, "list", folder],
-    queryFn: () => client!.list({ page, app, unread }),
+    queryFn: () => client!.list(done ? { page, done } : { page, app, unread }),
     enabled: !!client,
   });
   const { data: counts } = useQuery({
@@ -85,6 +98,7 @@ export default function InboxPage() {
       client.onUnreadCount(() => void refresh("counts")),
       client.onReceived((notification) => {
         const fits =
+          !done &&
           !notification.done &&
           (!app || notification.app === app) &&
           (!unread || !notification.read);
@@ -94,10 +108,35 @@ export default function InboxPage() {
     return () => {
       for (const stop of stops) stop();
     };
-  }, [client, queryClient, settings?.subscriberId, app, unread]);
+  }, [client, queryClient, settings?.subscriberId, done, app, unread]);
 
   const chosen = app ? findApp(app) : undefined;
   const unreadHere = app ? counts?.apps[app] : counts?.total;
+
+  // The rows chosen, on this page of this folder only: choosing another
+  // folder or page leaves none chosen.
+  const listed = data?.notifications ?? [];
+  const where = JSON.stringify(folder);
+  const [selection, setSelection] = useState({
+    where,
+    ids: new Set<string>(),
+  });
+  const selected = listed
+    .filter(({ id }) => selection.where === where && selection.ids.has(id))
+    .map(({ id }) => id);
+  const select = (ids: string[]) => setSelection({ where, ids: new Set(ids) });
+  const toggle = (id: string) =>
+    select(
+      selected.includes(id)
+        ? selected.filter((each) => each !== id)
+        : [...selected, id],
+    );
+
+  async function bulk(action: (ids: string[]) => Promise<void>) {
+    await action(selected);
+    select([]);
+    await queryClient.invalidateQueries({ queryKey: ["notifications"] });
+  }
 
   async function markAllRead() {
     if (!client) return;
@@ -123,13 +162,18 @@ export default function InboxPage() {
         {/* On a small screen, a select of the Apps with Unread beside it. */}
         <div className="flex items-center gap-2 md:flex-col md:items-stretch">
           <Select
-            value={app ?? allApps}
+            value={done ? doneFolder : (app ?? allApps)}
             onValueChange={(value) =>
               router.push(
-                hrefFor({
-                  app: value === allApps ? undefined : value,
-                  page: 1,
-                }),
+                hrefFor(
+                  value === doneFolder
+                    ? { done: true, page: 1 }
+                    : {
+                        done: false,
+                        app: value === allApps ? undefined : value,
+                        page: 1,
+                      },
+                ),
                 { scroll: false },
               )
             }
@@ -144,13 +188,14 @@ export default function InboxPage() {
                   {each.label}
                 </SelectItem>
               ))}
+              <SelectItem value={doneFolder}>Done</SelectItem>
             </SelectContent>
           </Select>
           <Button
             variant="ghost"
             aria-pressed={unread}
             onClick={() =>
-              router.push(hrefFor({ unread: !unread, page: 1 }), {
+              router.push(hrefFor({ done: false, unread: !unread, page: 1 }), {
                 scroll: false,
               })
             }
@@ -168,8 +213,8 @@ export default function InboxPage() {
         </div>
         <ul className="hidden flex-col gap-1 md:flex">
           <RailEntry
-            href={hrefFor({ app: undefined, page: 1 })}
-            current={!app}
+            href={hrefFor({ done: false, app: undefined, page: 1 })}
+            current={!done && !app}
             icon={InboxIcon}
             label="All Apps"
             unread={counts?.total}
@@ -177,13 +222,20 @@ export default function InboxPage() {
           {notifyingApps.map((each) => (
             <RailEntry
               key={each.slug}
-              href={hrefFor({ app: each.slug, page: 1 })}
-              current={app === each.slug}
+              href={hrefFor({ done: false, app: each.slug, page: 1 })}
+              current={!done && app === each.slug}
               icon={each.icon}
               label={each.label}
               unread={counts?.apps[each.slug]}
             />
           ))}
+          <RailEntry
+            href={hrefFor({ done: true, page: 1 })}
+            current={done}
+            icon={ArchiveBoxIcon}
+            label="Done"
+            className="mt-3 border-t pt-3"
+          />
         </ul>
       </nav>
       <section
@@ -196,17 +248,76 @@ export default function InboxPage() {
           The Inbox keeps the last 30 days.
         </p>
         {settings && (
-          <div className="flex min-h-9 flex-wrap items-center gap-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="ml-auto cursor-pointer"
-              disabled={!unreadHere}
-              onClick={markAllRead}
-            >
-              <CheckIcon aria-hidden />
-              {chosen ? `Mark all read in ${chosen.label}` : "Mark all read"}
-            </Button>
+          <div
+            role="toolbar"
+            aria-label="Notification actions"
+            className="flex min-h-9 flex-wrap items-center gap-2 px-2"
+          >
+            <SelectAll
+              selected={selected.length}
+              of={listed.length}
+              onChange={(all) => select(all ? listed.map(({ id }) => id) : [])}
+            />
+            {selected.length > 0 && done ? (
+              <>
+                <span className="text-sm">{selected.length} selected</span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="cursor-pointer"
+                  onClick={() => bulk((ids) => client!.moveToInbox(ids))}
+                >
+                  <ArrowUturnLeftIcon aria-hidden />
+                  Move to Inbox
+                </Button>
+              </>
+            ) : selected.length > 0 ? (
+              <>
+                <span className="text-sm">{selected.length} selected</span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="cursor-pointer"
+                  onClick={() => bulk((ids) => client!.markRead(ids))}
+                >
+                  <EnvelopeOpenIcon aria-hidden />
+                  Mark read
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="cursor-pointer"
+                  onClick={() => bulk((ids) => client!.markUnread(ids))}
+                >
+                  <MarkUnreadIcon aria-hidden />
+                  Mark unread
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="cursor-pointer"
+                  onClick={() => bulk((ids) => client!.markDone(ids))}
+                >
+                  <ArchiveBoxArrowDownIcon aria-hidden />
+                  Mark done
+                </Button>
+              </>
+            ) : (
+              !done && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="ml-auto cursor-pointer"
+                  disabled={!unreadHere}
+                  onClick={markAllRead}
+                >
+                  <CheckIcon aria-hidden />
+                  {chosen
+                    ? `Mark all read in ${chosen.label}`
+                    : "Mark all read"}
+                </Button>
+              )
+            )}
           </div>
         )}
         {!settings ? (
@@ -221,11 +332,13 @@ export default function InboxPage() {
           </p>
         ) : data.total === 0 ? (
           <Empty>
-            {unread
-              ? "You're all caught up"
-              : chosen
-                ? `Nothing from ${chosen.label} yet`
-                : "Nothing yet: Changes to the Workers and Accounts you own appear here"}
+            {done
+              ? "Nothing done yet"
+              : unread
+                ? "You're all caught up"
+                : chosen
+                  ? `Nothing from ${chosen.label} yet`
+                  : "Nothing yet: Changes to the Workers and Accounts you own appear here"}
           </Empty>
         ) : (
           <>
@@ -235,6 +348,8 @@ export default function InboxPage() {
                   key={notification.id}
                   notification={notification}
                   showApp={!app}
+                  selected={selected.includes(notification.id)}
+                  onSelect={() => toggle(notification.id)}
                   shellOrigin={shellOrigin}
                   now={now}
                   onOpen={() => open(notification)}
@@ -260,6 +375,7 @@ function RailEntry({
   icon: Icon,
   label,
   unread = 0,
+  className,
 }: {
   href: string;
   current: boolean;
@@ -267,9 +383,10 @@ function RailEntry({
   label: string;
   /** How many are unread there: no badge for none. */
   unread?: number;
+  className?: string;
 }) {
   return (
-    <li>
+    <li className={className}>
       <Link
         href={href}
         scroll={false}
@@ -291,12 +408,16 @@ function RailEntry({
 function Row({
   notification,
   showApp,
+  selected,
+  onSelect,
   shellOrigin,
   now,
   onOpen,
 }: {
   notification: Notification;
   showApp: boolean;
+  selected: boolean;
+  onSelect: () => void;
   shellOrigin: string | undefined;
   now: number;
   onOpen: () => Promise<void>;
@@ -305,7 +426,19 @@ function Row({
   const app = findApp(notification.app);
   const Icon = app?.icon ?? InboxIcon;
   return (
-    <li className="flex items-center gap-3 border-b px-2 py-2.5 hover:bg-muted/50">
+    <li
+      className={cn(
+        "flex items-center gap-3 border-b px-2 py-2.5 hover:bg-muted/50",
+        selected && "bg-muted",
+      )}
+    >
+      <input
+        type="checkbox"
+        aria-label={`Select ${subject}`}
+        checked={selected}
+        onChange={onSelect}
+        className="size-4 shrink-0 cursor-pointer accent-primary"
+      />
       <Icon
         aria-hidden
         className={cn(
@@ -339,6 +472,37 @@ function Row({
         {timeAgo(createdAt, now)}
       </time>
     </li>
+  );
+}
+
+/**
+ * The page's select-all: checked with every row selected, partly with
+ * some. Choosing it selects every row on the page, or, with all of them
+ * selected, none.
+ */
+function SelectAll({
+  selected,
+  of,
+  onChange,
+}: {
+  selected: number;
+  of: number;
+  onChange: (all: boolean) => void;
+}) {
+  const all = of > 0 && selected === of;
+  const some = selected > 0 && !all;
+  return (
+    <input
+      type="checkbox"
+      aria-label="Select all on this page"
+      checked={all}
+      ref={(input) => {
+        if (input) input.indeterminate = some;
+      }}
+      disabled={of === 0}
+      onChange={() => onChange(!all)}
+      className="size-4 shrink-0 cursor-pointer accent-primary disabled:cursor-default"
+    />
   );
 }
 

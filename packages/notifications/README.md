@@ -21,16 +21,17 @@ Plain React hooks, no router or framework ([ADR 0009](../../docs/adr/0009-the-sh
 A `NotificationsClient` (each call rejects on failure):
 
 - `unreadCount()`; `latest()`, the latest 10 (`latestCount`) not done, newest first, fresh each call (no cache);
-- `list({ page, app?, unread? })`, the Inbox's page `page` (from 1) of those not done, from `app` alone (a slug) or every App, unread only or all, newest first, `pageSize` (10) to a page, as `{ notifications, total }`: Novu's list has no total, so it counts with the same filter beside it;
+- `list({ page, done?, app?, unread? })`, the Inbox's page `page` (from 1) of those not done, or with `done` of those done, from `app` alone (a slug) or every App, unread only or all (ignored with `done`: Novu refuses it, and done ones are read), newest first, `pageSize` (10) to a page, as `{ notifications, total }`: Novu's list has no total, so it counts with the same filter beside it;
 - `unreadCounts(apps)`, how many are unread in all and from each of `apps`, as `{ total, apps: { [slug]: count } }`, in one call (Novu's `count` with many filters, at most 30);
-- `markRead(id)`; `markAllRead(app?)`, every Notification or every one from `app`;
+- `markRead(ids)`, `markUnread(ids)`, `markDone(ids)` (out of the Inbox, and read) and `moveToInbox(ids)` (back, still read), each on one id or many (`Ids`). Novu marks one a call, so many are as many calls at once; it rejects if any fails. Novu's unread also brings a done one back, so the Inbox offers it only for those not done;
+- `markAllRead(app?)`, every Notification or every one from `app`;
 - `onUnreadCount(listener)`; `onReceived(listener)`, each new Notification as it arrives over the live connection (Novu's `notification_received`): the Shell's toasts and the Inbox's live list; `connected()`, `onConnected(listener)`, `close()`.
 
 A `Notification` is `{ id, subject, body, app, path, read, done, createdAt }`. `app` and `path` are the record's App slug and its Location in that App, from the `record-changed` step's `data` (see `@poc/inbox`'s README): check them as a `poc:navigate` request is before navigating. Rows the Shell can't check get no link.
 
 ## Testing
 
-`@poc/notifications/testing`'s `fakeNotifications(notifications?)` is an in-memory client (`fake.client`) with controls: `receive(notification)` adds one as Novu would (telling `onReceived`'s listeners, then announcing the new count), `connect()` / `disconnect()`, `calls.list` (each page and filter asked for) / `calls.unreadCounts` / `calls.markRead` / `calls.markAllRead`, and `closed`. `aNotification(overrides)` makes one. A test replaces the Novu-backed `openNotifications` with it, so the real hooks run over the fake:
+`@poc/notifications/testing`'s `fakeNotifications(notifications?)` is an in-memory client (`fake.client`) with controls: `receive(notification)` adds one as Novu would (telling `onReceived`'s listeners, then announcing the new count), `connect()` / `disconnect()`, `calls.list` (each page and filter asked for) / `calls.unreadCounts` / `calls.markRead` / `calls.markUnread` / `calls.markDone` / `calls.moveToInbox` (each the ids, flattened) / `calls.markAllRead`, and `closed`. `aNotification(overrides)` makes one. A test replaces the Novu-backed `openNotifications` with it, so the real hooks run over the fake:
 
 ```ts
 vi.mock("@poc/notifications/novu", () => ({
