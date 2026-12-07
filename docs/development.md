@@ -213,3 +213,20 @@ The deploying client is the machine-to-machine application whose id is the `Auth
 ## AWS IAM role names
 
 The AWS accounts deny creating any IAM role whose name contains `admin` or `Admin`. SST names a component's roles after the component, so no SST name may contain it.
+
+## External Apps
+
+### Packing
+
+An External App vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui` as `npm pack` tarballs, all four from one platform commit. Pack them with:
+
+```sh
+npm run pack:poc -- <out-dir>
+```
+
+- It refuses a dirty working tree, so the snapshot names exactly the commit `HEAD` points at.
+- Each tarball is `poc-<name>-0.1.0-<sha>.tgz`, with the full 40-character commit sha, and each package pins its `@poc/*` dependencies to that same exact version, so the four install together and only together.
+- They hold raw `.ts` and `.tsx` source, with no build step: each package's `files` list in its `package.json` picks the source and leaves out tests and test helpers. A file a vendored package needs at runtime has to be in that list.
+- Each package is staged in a temporary directory and packed there, so the working tree is unchanged and the workspace versions stay `0.0.0`.
+
+An External App runs it through its own `npm run vendor`, which also rewrites its `file:vendor/…` specifiers and reinstalls.
