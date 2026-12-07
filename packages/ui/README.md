@@ -6,11 +6,11 @@ The shared shadcn components, hooks, styles and flags every package draws with. 
 
 `components/sonner` is shadcn's `sonner`, with Heroicons for its icons and no `next-themes`:
 
-- **`Toaster`**: mount one in each App's root, in the App's own frame. It sits in the bottom-right corner and shows one toast at a time. It takes `theme` (`"light"` or `"dark"`), the theme the page shows, since this package can't know it (an App passes `@poc/chrome/theme`'s `useTheme().shown`).
+- **`Toaster`**: mount one in each App's root, in the App's own frame. It sits in the bottom-right corner and shows up to three toasts at once. It takes `theme` (`"light"` or `"dark"`), the theme the page shows, since this package can't know it (an App passes `@poc/chrome/theme`'s `useTheme().shown`).
 - **`toastSuccess(message)`**: confirms a save, naming the record ("Saved Ada Lovelace"). It's announced politely (`role="status"`) and goes by itself after about 4 seconds.
 - **`toastError(message)`**: reports an unexpected failure ("Couldn't save Ada Lovelace: …"). It's announced assertively (`role="alert"`) and stays until the User dismisses it, with a close button.
-- **`toastNotice(content)`**: tells of something that happened elsewhere, a new Notification in the Shell. `content` may hold a link. It is announced politely (`role="status"`), has a close button, and goes by itself after about 8 seconds.
-- **`dismissToasts()`**: clears every toast. Every helper calls it first, so the newest toast replaces the last.
+- **`toastNotice(content)`**: tells of something that happened elsewhere, a new Notification in the Shell. `content` may hold a link. It is announced politely (`role="status"`), has a close button, and goes by itself after about 8 seconds. Notices stack: each new one joins those showing (a Shell tab hearing several Notifications shows each), and each goes in its own time.
+- **`dismissToasts()`**: clears every toast. `toastSuccess` and `toastError` call it first, so a save's toast replaces whatever is showing.
 
 Use toasts only for the User's own writes, and in the Shell for a new Notification (see `@poc/notifications`). Invalid input and expected refusals (an email another Worker has) stay inline beside the field, where the User fixes them. A Nudge never shows a toast.
 

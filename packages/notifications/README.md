@@ -8,7 +8,9 @@ The one Novu client outside `InboxSubscriber` ([ADR 0020](../../docs/adr/0020-no
 - **`subscriberHash(email, secretKey)`**: the HMAC-SHA256 (hex) of that id with the Novu environment's secret key, which opens the User's session in the browser. It never expires: see ADR 0020's consequences.
 - **`notificationsSettings(email, novu)`**: what to hand the browser, `NotificationsSettings` (`subscriberId`, `subscriberHash`, `applicationIdentifier`, `apiUrl`, `socketUrl`; never the secret key), from the `Novu` link's properties. `undefined` without an email or without the link, which means no Notifications and an inert bell.
 
-A server makes these for the **effective User**: the Impersonated User's email during an Impersonation (ADR 0015), which is what `@poc/auth`'s `getUser` gives. The Shell's root loader does it in `app/lib/notifications.server.ts`, reading the link as `"Novu" in Resource ? Resource.Novu : undefined`, since a stage without Novu has no link.
+- **`notificationsSettingsFor(email)`**: `notificationsSettings` with this server's own `Novu` link, read from `Resource` only if it's there, since a stage without Novu has no link (and reading a missing one throws).
+
+A server makes these for the **effective User**: the Impersonated User's email during an Impersonation (ADR 0015), which is what `@poc/auth`'s `getUser` gives. The Shell's root loader and the Inbox's layout each call `notificationsSettingsFor(user.email)`.
 
 ## Browser: `@poc/notifications`
 

@@ -193,6 +193,14 @@ export type WorkerEvent = {
 /** Every Event, told apart by `source`, then `detailType`. */
 export type Event = AccountEvent | WorkerEvent;
 
+/** What happened in `event`, from its `detailType`: `Account archived` → `archived`. */
+export function eventKind(event: Event): EventKind {
+  const detailTypes: Record<EventKind, string> =
+    event.source === accountSource ? accountDetailTypes : workerDetailTypes;
+  const kinds = Object.keys(detailTypes) as EventKind[];
+  return kinds.find((kind) => detailTypes[kind] === event.detailType)!;
+}
+
 /**
  * Each known `detail-type`'s `source` and the schema its `detail` must
  * pass, for a receiver to validate what arrives.

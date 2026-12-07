@@ -87,6 +87,23 @@ describe("toastNotice", () => {
     elapse(2000);
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
+
+  it("stacks with the notices already showing, each going in its own time", () => {
+    show(() => toastNotice(<p>Acme Ltd changed</p>));
+    elapse(4000);
+    show(() => toastNotice(<p>Ada Lovelace changed</p>));
+    elapse(1000);
+
+    expect(
+      screen.getAllByRole("status").map((each) => each.textContent),
+    ).toEqual(
+      expect.arrayContaining(["Acme Ltd changed", "Ada Lovelace changed"]),
+    );
+    elapse(4000);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Ada Lovelace changed",
+    );
+  });
 });
 
 /**

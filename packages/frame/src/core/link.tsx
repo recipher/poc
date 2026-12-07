@@ -1,5 +1,6 @@
 import type { MouseEvent, ReactNode } from "react";
 
+import { isPlainClick } from "../click";
 import { navigateMessage } from "../message";
 import { shellHref } from "../shell";
 import { shellNavigates } from "./app";
@@ -31,17 +32,6 @@ function settled(work: unknown, ms: number) {
     Promise.resolve(work).catch(() => {}),
     new Promise((resolve) => setTimeout(resolve, ms)),
   ]);
-}
-
-/** A click the browser would follow in place: no new tab or window, no download. */
-function isPlainClick(event: MouseEvent) {
-  return (
-    event.button === 0 &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.shiftKey &&
-    !event.altKey
-  );
 }
 
 /**

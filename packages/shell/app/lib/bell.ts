@@ -1,11 +1,15 @@
 import { findApp } from "@poc/chrome/apps";
-import {
-  type BellLink,
-  type BellNotification,
-  isPlainClick,
-  type LiveBell,
+import type {
+  BellLink,
+  BellNotification,
+  LiveBell,
 } from "@poc/chrome/components/notification-bell";
-import { isNavigateMessage, navigateMessage } from "@poc/frame/message";
+import { isPlainClick } from "@poc/frame/click";
+import {
+  isNavigateMessage,
+  type NavigateMessage,
+  navigateMessage,
+} from "@poc/frame/message";
 import { shellPath } from "@poc/frame/shell";
 import {
   type Notification,
@@ -16,10 +20,20 @@ import {
   useUnreadCount,
 } from "@poc/notifications";
 import { toastNotice } from "@poc/ui/components/sonner";
-import { createElement, useEffect, useRef, useState } from "react";
+import { createElement, useEffect, useMemo, useRef, useState } from "react";
 import { type NavigateFunction, useNavigate } from "react-router";
 
 import { NotificationToast } from "../components/notification-toast";
+
+/**
+ * A Bridged Shell's way out (ADR 0002): the Shell URLs' base, and the
+ * origin of the Bridge framing this Shell (the current App's), which
+ * leaves for a Shell URL when asked with a Navigation request.
+ */
+export interface Bridge {
+  shellUrl: string;
+  origin: string;
+}
 
 /**
  * The header's live bell for the User whose Notifications `settings` open,
@@ -27,10 +41,12 @@ import { NotificationToast } from "../components/notification-toast";
  * loads the latest each time it opens.
  *
  * Choosing a row marks it read without waiting and goes to its record's
- * Shell URL as a sidebar click does: in place or, given `shellUrl` (in a
- * Bridged Shell), in the whole window. The row's `{ app, path }` is checked
- * as a `poc:navigate` request is, so a row for an App the Shell doesn't have,
- * or a path that isn't this site's, can't be opened.
+ * Shell URL as a sidebar click does: in place or, given a `bridge` (in a
+ * Bridged Shell), by asking the Bridge, as an App's `ShellLink` does. Its
+ * link is to the Shell URL (in the whole window, when Bridged), which any
+ * other click (a new tab, say) follows. The row's `{ app, path }` is checked
+ * as a `poc:navigate` request is, so a row for an App the Shell doesn't
+ * have, or a path that isn't this site's, can't be opened.
  *
  * Given `toasts`, each Notification that arrives while the tab is visible
  * shows in a toast (in the page's Toaster) that opens as its row does. One
@@ -39,15 +55,24 @@ import { NotificationToast } from "../components/notification-toast";
  */
 export function useBell(
   settings: NotificationsSettings | undefined,
-  { shellUrl, toasts }: { shellUrl?: string; toasts: boolean },
+  { bridge, toasts }: { bridge?: Bridge; toasts: boolean },
 ): LiveBell | undefined {
   const client = useNotifications(settings);
   const unread = useUnreadCount(client);
   const connected = useConnected(client);
   const navigate = useNavigate();
+  const { shellUrl, origin } = bridge ?? {};
+  const way = useMemo(
+    () =>
+      shellNavigation(
+        shellUrl && origin ? { shellUrl, origin } : undefined,
+        navigate,
+      ),
+    [shellUrl, origin, navigate],
+  );
   const [latest, setLatest] = useState<{
     client: NotificationsClient;
-    notifications: BellNotification[];
+    rows: Row[];
   }>();
   const loads = useRef(0);
 
@@ -55,15 +80,15 @@ export function useBell(
     if (!client || !toasts) return;
     return client.onReceived((notification) => {
       if (document.visibilityState === "hidden") return;
-      const row = toBell(notification, shellUrl);
+      const row = toRow(notification, way);
       toastNotice(
         createElement(NotificationToast, {
-          notification: row,
-          onOpen: (event) => choose(client, row, event, shellUrl, navigate),
+          notification: row.notification,
+          onOpen: (event) => open(client, row, event, way),
         }),
       );
     });
-  }, [client, toasts, shellUrl, navigate]);
+  }, [client, toasts, way]);
 
   if (!client) return undefined;
 
@@ -75,9 +100,7 @@ export function useBell(
         if (load === loads.current) {
           setLatest({
             client,
-            notifications: notifications.map((notification) =>
-              toBell(notification, shellUrl),
-            ),
+            rows: notifications.map((notification) => toRow(notification, way)),
           });
         }
       },
@@ -85,72 +108,95 @@ export function useBell(
       () => {},
     );
   };
+  const rows = latest?.client === client ? latest.rows : undefined;
 
   return {
     unread,
     connected,
-    notifications: latest?.client === client ? latest.notifications : undefined,
-    inbox: link("/inbox", shellUrl),
+    notifications: rows?.map(({ notification }) => notification),
+    inbox: way.link(inbox),
     onOpen: load,
     onMarkAllRead() {
       client.markAllRead().then(load, () => {});
     },
     onChoose(notification, event) {
-      choose(client, notification, event, shellUrl, navigate);
+      const row = rows?.find((row) => row.notification.id === notification.id);
+      if (row) open(client, row, event, way);
     },
     onViewAll(event) {
-      follow("/inbox", event, shellUrl, navigate);
+      way.follow(inbox, event);
     },
   };
 }
 
-function link(to: string, shellUrl: string | undefined): BellLink {
-  return shellUrl
-    ? { href: new URL(to, shellUrl).href, target: "_top" }
-    : { href: to };
+/** The Inbox's first page. */
+const inbox = navigateMessage("inbox", "/");
+
+/**
+ * A row (or toast): the Notification as the bell shows it, and where it
+ * goes, if the Shell can take it there.
+ */
+interface Row {
+  notification: BellNotification;
+  to?: NavigateMessage;
 }
 
-function toBell(
-  notification: Notification,
-  shellUrl: string | undefined,
-): BellNotification {
+/** How the bell's links go to a Location in an App. */
+interface ShellNavigation {
+  /** The link: to the Shell URL, in the whole window when Bridged. */
+  link(to: NavigateMessage): BellLink;
+  /**
+   * Takes a plain click over, as a sidebar click is: in place, or by asking
+   * the Bridge. Any other click is left to follow the link.
+   */
+  follow(to: NavigateMessage, event: React.MouseEvent<HTMLAnchorElement>): void;
+}
+
+function shellNavigation(
+  bridge: Bridge | undefined,
+  navigate: NavigateFunction,
+): ShellNavigation {
+  return {
+    link(to) {
+      const path = shellPath(to.slug, to);
+      return bridge
+        ? { href: new URL(path, bridge.shellUrl).href, target: "_top" }
+        : { href: path };
+    },
+    follow(to, event) {
+      if (!isPlainClick(event)) return;
+      event.preventDefault();
+      if (bridge) window.parent.postMessage(to, bridge.origin);
+      else void navigate(shellPath(to.slug, to));
+    },
+  };
+}
+
+function toRow(notification: Notification, way: ShellNavigation): Row {
   const message = navigateMessage(notification.app, notification.path);
   const to =
-    findApp(message.slug) && isNavigateMessage(message)
-      ? shellPath(message.slug, message)
-      : undefined;
+    findApp(message.slug) && isNavigateMessage(message) ? message : undefined;
   return {
-    id: notification.id,
-    subject: notification.subject,
-    body: notification.body,
-    app: notification.app,
-    read: notification.read,
-    createdAt: notification.createdAt,
-    ...(to && link(to, shellUrl)),
+    notification: {
+      id: notification.id,
+      subject: notification.subject,
+      body: notification.body,
+      app: notification.app,
+      read: notification.read,
+      createdAt: notification.createdAt,
+      ...(to && { link: way.link(to) }),
+    },
+    to,
   };
 }
 
 /** Opening a row (or a toast): mark it read without waiting, and follow it. */
-function choose(
+function open(
   client: NotificationsClient,
-  notification: BellNotification,
+  { notification, to }: Row,
   event: React.MouseEvent<HTMLAnchorElement>,
-  shellUrl: string | undefined,
-  navigate: NavigateFunction,
+  way: ShellNavigation,
 ) {
   client.markRead(notification.id).catch(() => {});
-  follow(notification.href, event, shellUrl, navigate);
-}
-
-// In place, as a sidebar click does, unless Bridged: then the link leaves
-// for the Shell URL in the whole window by itself.
-function follow(
-  href: string | undefined,
-  event: React.MouseEvent<HTMLAnchorElement>,
-  shellUrl: string | undefined,
-  navigate: NavigateFunction,
-) {
-  if (!href || shellUrl || !isPlainClick(event)) return;
-  event.preventDefault();
-  void navigate(href);
+  if (to) way.follow(to, event);
 }

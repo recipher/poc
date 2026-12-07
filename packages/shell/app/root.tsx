@@ -20,7 +20,7 @@ import { isBridged } from "@poc/frame/shell";
 import { ShellLayout } from "./components/shell-layout";
 import { appUrls } from "./lib/apps.server";
 import { auth } from "./lib/auth.server";
-import { notificationsFor } from "./lib/notifications.server";
+import { notificationsSettingsFor } from "@poc/notifications/server";
 
 export const middleware: Route.MiddlewareFunction[] = [
   // Only the shell itself and the apps' bridges may frame the shell. Outside
@@ -75,7 +75,7 @@ export function loader({ request, context }: Route.LoaderArgs) {
     user,
     impersonation: getImpersonation(context),
     // The bell's: the effective User's Notifications, or none.
-    notifications: notificationsFor(user.email),
+    notifications: notificationsSettingsFor(user.email),
   };
 }
 

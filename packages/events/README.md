@@ -9,6 +9,7 @@ Events: what Worker and Account announce over EventBridge when one of their reco
   - `accountDetailTypes` and `workerDetailTypes`: the `detail-type`s by what happened (`added`, `changed`, `archived`, `restored`), such as `Account changed`. `EventKind`, the kind of Event, is that union.
   - zod 4 schemas for each `detail`, `accountDetail` and `workerDetail`, with their parts (`author`, `accountRecord`, `workerRecord`, `before`) and inferred types.
   - `AccountEvent`, `WorkerEvent` and their union `Event`: `{ source, detailType, detail }`.
+  - `eventKind(event)`: the `EventKind` of an `Event`, from its `detailType` (`Account archived` → `archived`).
   - `detailSchemas`: each `detail-type`'s `source` and `detail` schema, for a receiver to validate what arrives.
   - `workerFields` and `accountFields`: each record kind's changeable fields, keyed by field and labelled as its form labels them, in form order (such as `{ name: "Name", role: "Role", accountId: "Account", … }`). See [Field labels](#field-labels).
 - **`@poc/events/server`**, for the publishing App's server and its sweep, and the receiving App's subscriber:

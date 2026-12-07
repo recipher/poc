@@ -4,18 +4,23 @@
  * (ADR 0019). Worded here, in our code, so Novu's step only shows it.
  */
 
+import type { NotifyingAppSlug } from "@poc/chrome/apps";
 import {
+  type AccountEvent,
   accountFields,
   type Author,
   type Event,
+  eventKind,
   type EventKind,
+  type WorkerEvent,
   workerFields,
 } from "@poc/events";
+import { subscriberId } from "@poc/notifications/server";
 
 /** What `record-changed` carries in its payload's `data`. */
 export interface NotificationData {
-  /** The App whose Event it is: its slug, never `inbox`. */
-  app: "worker" | "account";
+  /** The App whose Event it is: its slug, one Notifications come from. */
+  app: NotifyingAppSlug;
   /** The record's path in that App, starting with one `/`. */
   path: string;
   kind: EventKind;
@@ -44,19 +49,48 @@ interface Told {
   changes?: boolean;
 }
 
-/** An email as a key: trimmed and lowercased, or undefined if blank. */
+/**
+ * The record an Event is about, and the sentences it's told in: those
+ * that differ between Accounts and Workers.
+ */
+interface About {
+  app: NotifyingAppSlug;
+  path: string;
+  id: string;
+  /** The record's name after the write: the subject. */
+  name: string;
+  /** The field holding the Owner's email, and its value after the write. */
+  owner: { field: string; email: unknown };
+  /** The record's field labels, in form order. */
+  labels: { [field: string]: string };
+  says: {
+    added: string;
+    archived: string;
+    restored: string;
+    /** An edit, naming the fields changed, or none if `before` names none. */
+    changed(fields: string | undefined): string;
+    /** To the new Owner, on an Owner change. */
+    madeOwner: string;
+    /** To the old Owner, on an Owner change, naming the new one. */
+    noLongerOwner(newOwner: string): string;
+    /** To the old Owner, when the record is left with none. */
+    ownerRemoved?: string;
+  };
+}
+
+/** An email as a key (ADR 0021), or undefined if it isn't one or is blank. */
 function emailKey(email: unknown) {
   return typeof email === "string"
-    ? email.trim().toLowerCase() || undefined
+    ? subscriberId(email) || undefined
     : undefined;
 }
 
 /** The labels of `before`'s fields, in form order. */
-function labels(
-  fields: Record<string, string>,
-  before: Record<string, unknown>,
+function labelsOf(
+  labels: { [field: string]: string },
+  before: { [field: string]: unknown },
 ) {
-  return Object.entries(fields)
+  return Object.entries(labels)
     .filter(([field]) => Object.hasOwn(before, field))
     .map(([, label]) => label);
 }
@@ -75,113 +109,97 @@ function list(labels: string[]) {
  * the write, as keys: the Owners before and after. Undefined otherwise.
  */
 function ownerChange(
-  before: Record<string, unknown> | undefined,
-  field: string,
-  after: unknown,
+  before: { [field: string]: unknown } | undefined,
+  { field, email }: About["owner"],
 ) {
   if (!before || !Object.hasOwn(before, field)) return undefined;
-  const [from, to] = [emailKey(before[field]), emailKey(after)];
+  const [from, to] = [emailKey(before[field]), emailKey(email)];
   return from === to ? undefined : { from, to };
 }
 
-/** What a Change to an Account tells whom. */
-function aboutAccount(event: Extract<Event, { source: "poc.account" }>) {
-  const { by, account, before } = event.detail;
-  const kind = kindOf(event);
+/** An Account, its Owner by `ownerEmail`. */
+function account({ detail: { by, account } }: AccountEvent): About {
   const name = account.name;
-  const owner = emailKey(account.ownerEmail);
-  const fields = labels(accountFields, before ?? {});
-  const told: Told[] = (() => {
-    switch (kind) {
-      case "added":
-        return [
-          { to: owner, body: `${by.name} added ${name}, and you own it.` },
-        ];
-      case "archived":
-      case "restored":
-        return [{ to: owner, body: `${by.name} ${kind} ${name}.` }];
-      case "changed": {
-        const moved = ownerChange(before, "ownerEmail", account.ownerEmail);
-        if (moved?.to) {
-          return [
-            { to: moved.to, body: `${by.name} made you the Owner of ${name}.` },
-            {
-              to: moved.from,
-              body: `${by.name} made ${moved.to} the Owner of ${name}, so you no longer own it.`,
-            },
-          ];
-        }
-        return [
-          {
-            to: owner,
-            body: `${by.name} changed ${fields.length > 0 ? list(fields) : name}.`,
-            changes: true,
-          },
-        ];
-      }
-    }
-  })();
   return {
-    told,
-    subject: name,
-    fields,
-    app: "account" as const,
+    app: "account",
     path: `/accounts/${account.id}`,
-    recordId: account.id,
+    id: account.id,
+    name,
+    owner: { field: "ownerEmail", email: account.ownerEmail },
+    labels: accountFields,
+    says: {
+      added: `${by.name} added ${name}, and you own it.`,
+      archived: `${by.name} archived ${name}.`,
+      restored: `${by.name} restored ${name}.`,
+      changed: (fields) => `${by.name} changed ${fields ?? name}.`,
+      madeOwner: `${by.name} made you the Owner of ${name}.`,
+      noLongerOwner: (newOwner) =>
+        `${by.name} made ${newOwner} the Owner of ${name}, so you no longer own it.`,
+      ownerRemoved: `${by.name} removed you as the Owner of ${name}.`,
+    },
   };
 }
 
 /**
- * What a Change to a Worker tells whom, in the second person: a Worker is
- * their own Owner, by their `email`.
+ * A Worker, in the second person: a Worker is their own Owner, by their
+ * `email`, which they always have.
  */
-function aboutWorker(event: Extract<Event, { source: "poc.worker" }>) {
-  const { by, worker, before } = event.detail;
-  const kind = kindOf(event);
-  const owner = emailKey(worker.email);
-  const fields = labels(workerFields, before ?? {});
+function worker({ detail: { by, worker } }: WorkerEvent): About {
   const added = `${by.name} added you as a Worker.`;
-  const told: Told[] = (() => {
-    switch (kind) {
-      case "added":
-        return [{ to: owner, body: added }];
-      case "archived":
-      case "restored":
-        return [{ to: owner, body: `${by.name} ${kind} your Worker record.` }];
-      case "changed": {
-        const moved = ownerChange(before, "email", worker.email);
-        if (moved?.to) {
-          return [
-            { to: moved.to, body: added },
-            {
-              to: moved.from,
-              body: `${by.name} moved your Worker record to ${moved.to}.`,
-            },
-          ];
-        }
-        return [
-          {
-            to: owner,
-            body: `${by.name} changed your ${fields.length > 0 ? list(fields) : "Worker record"}.`,
-            changes: true,
-          },
-        ];
-      }
-    }
-  })();
   return {
-    told,
-    subject: worker.name,
-    fields,
-    app: "worker" as const,
+    app: "worker",
     path: `/workers/${worker.id}`,
-    recordId: worker.id,
+    id: worker.id,
+    name: worker.name,
+    owner: { field: "email", email: worker.email },
+    labels: workerFields,
+    says: {
+      added,
+      archived: `${by.name} archived your Worker record.`,
+      restored: `${by.name} restored your Worker record.`,
+      changed: (fields) =>
+        `${by.name} changed your ${fields ?? "Worker record"}.`,
+      madeOwner: added,
+      noLongerOwner: (newOwner) =>
+        `${by.name} moved your Worker record to ${newOwner}.`,
+    },
   };
 }
 
-/** The kind of an Event, from its `detail-type`: `Account archived` → `archived`. */
-function kindOf(event: Event): EventKind {
-  return event.detailType.split(" ")[1] as EventKind;
+/** What a kind of Event about `record` tells whom. */
+function told(
+  kind: EventKind,
+  record: About,
+  before: { [field: string]: unknown } | undefined,
+  fields: string[],
+): Told[] {
+  const { says } = record;
+  const owner = emailKey(record.owner.email);
+  switch (kind) {
+    case "added":
+    case "archived":
+    case "restored":
+      return [{ to: owner, body: says[kind] }];
+    case "changed": {
+      const moved = ownerChange(before, record.owner);
+      if (moved?.to) {
+        return [
+          { to: moved.to, body: says.madeOwner },
+          { to: moved.from, body: says.noLongerOwner(moved.to) },
+        ];
+      }
+      if (moved && says.ownerRemoved) {
+        return [{ to: moved.from, body: says.ownerRemoved }];
+      }
+      return [
+        {
+          to: owner,
+          body: says.changed(fields.length > 0 ? list(fields) : undefined),
+          changes: true,
+        },
+      ];
+    }
+  }
 }
 
 /**
@@ -189,26 +207,28 @@ function kindOf(event: Event): EventKind {
  * write, and on an Owner change the Owner before it too, never the Author
  * (by email, as keys), and nobody when the Author is System.
  */
-export function notificationsFor(event: Event): Notification[] {
-  const { by } = event.detail;
+export function notificationsAbout(event: Event): Notification[] {
+  const { by, before } = event.detail;
   if (by.id === "system") return [];
   const author = emailKey(by.email);
-  const about =
-    event.source === "poc.account" ? aboutAccount(event) : aboutWorker(event);
-  return about.told
+  const kind = eventKind(event);
+  const record =
+    event.source === "poc.account" ? account(event) : worker(event);
+  const fields = labelsOf(record.labels, before ?? {});
+  return told(kind, record, before, fields)
     .filter((told): told is Told & { to: string } =>
       Boolean(told.to && told.to !== author),
     )
     .map(({ to, body, changes }) => ({
       to,
-      subject: about.subject,
+      subject: record.name,
       body,
       data: {
-        app: about.app,
-        path: changes ? `${about.path}/changes` : about.path,
-        kind: kindOf(event),
-        recordId: about.recordId,
-        fields: about.fields,
+        app: record.app,
+        path: changes ? `${record.path}/changes` : record.path,
+        kind,
+        recordId: record.id,
+        fields,
         author: by,
       },
     }));

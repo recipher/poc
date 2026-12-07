@@ -28,7 +28,8 @@ import { useBell } from "../lib/bell";
  *
  * The header's bell is live given `notifications` (the root loader's), and
  * inert without. A new Notification shows in a toast, in this window, except
- * while the Inbox is shown.
+ * while the Inbox is shown. In a Bridged Shell, opening a Notification asks
+ * the Bridge to leave for it, as an App's link to another App does.
  */
 export function ShellLayout({
   sidebarOpen,
@@ -50,9 +51,14 @@ export function ShellLayout({
   children: React.ReactNode;
 }) {
   const current = findApp(useMatch("/:app/*")?.params.app)?.slug;
+  // A Bridged Shell's Bridge is the current App's, at its Own URL.
+  const bridge =
+    shellUrl && current && appUrls
+      ? { shellUrl, origin: new URL(appUrls[current]).origin }
+      : undefined;
   // The Inbox's own list shows arrivals, so no toast as well.
   const bell = useBell(notifications, {
-    shellUrl,
+    bridge,
     toasts: current !== "inbox",
   });
   const { shown } = useTheme(theme);

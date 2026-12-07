@@ -5,7 +5,6 @@ import {
   userContext,
 } from "@poc/auth/react-router.server";
 import { aNotification, fakeNotifications } from "@poc/notifications/testing";
-import { dismissToasts } from "@poc/ui/components/sonner";
 import {
   createRoutesStub,
   data,
@@ -308,6 +307,18 @@ describe("the root route", () => {
   });
 });
 
+/**
+ * What the Shell posts its Bridge, the top window: in jsdom the Shell is
+ * the top window itself, so its own `postMessage`.
+ */
+function bridgeMessages() {
+  const posted: unknown[][] = [];
+  vi.spyOn(window, "postMessage").mockImplementation((...args) => {
+    posted.push(args);
+  });
+  return posted;
+}
+
 describe("the Notification bell", () => {
   async function bell(name: RegExp | string = /^Notifications/) {
     return screen.findByRole("button", { name });
@@ -465,10 +476,10 @@ describe("the Notification bell", () => {
     expect(screen.getByText("The page")).toBeVisible();
   });
 
-  it("leaves a Bridged Shell for the row's Shell URL in the whole window", async () => {
+  it("links a Bridged Shell's rows to their Shell URLs in the whole window, for a new tab", async () => {
     vi.stubEnv("SHELL_URL", "https://poc.example");
     novu.fake = fakeNotifications([aNotification({ path: "/accounts/1" })]);
-    renderRoot({ url: "https://poc.example/?_shell=bridge" });
+    renderRoot({ url: "https://poc.example/worker?_shell=bridge" });
     const { sheet } = await openSheet();
 
     const row = await within(sheet).findByRole("link", {
@@ -479,6 +490,65 @@ describe("the Notification bell", () => {
       "https://poc.example/account/accounts/1",
     );
     expect(row).toHaveAttribute("target", "_top");
+  });
+
+  it("asks a Bridged Shell's Bridge to leave for a chosen row, as an App's link does", async () => {
+    vi.stubEnv("SHELL_URL", "https://poc.example");
+    const posted = bridgeMessages();
+    novu.fake = fakeNotifications([
+      aNotification({
+        id: "n1",
+        app: "account",
+        path: "/accounts/1?tab=notes",
+      }),
+    ]);
+    renderRoot({ url: "https://poc.example/worker?_shell=bridge" });
+    const { user, sheet } = await openSheet();
+
+    await user.click(
+      await within(sheet).findByRole("link", { name: /Plan and Seats/ }),
+    );
+
+    expect(posted).toEqual([
+      [
+        {
+          type: "poc:navigate",
+          slug: "account",
+          path: "/accounts/1",
+          search: "?tab=notes",
+          hash: "",
+        },
+        "https://poc-worker.example",
+      ],
+    ]);
+    expect(novu.fake.calls.markRead).toEqual(["n1"]);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("asks a Bridged Shell's Bridge to leave for the Inbox", async () => {
+    vi.stubEnv("SHELL_URL", "https://poc.example");
+    const posted = bridgeMessages();
+    renderRoot({ url: "https://poc.example/worker?_shell=bridge" });
+    const { user, sheet } = await openSheet();
+
+    const viewAll = within(sheet).getByRole("link", {
+      name: "View all in Inbox",
+    });
+    expect(viewAll).toHaveAttribute("href", "https://poc.example/inbox");
+    await user.click(viewAll);
+
+    expect(posted).toEqual([
+      [
+        {
+          type: "poc:navigate",
+          slug: "inbox",
+          path: "/",
+          search: "",
+          hash: "",
+        },
+        "https://poc-worker.example",
+      ],
+    ]);
   });
 
   it("marks all read", async () => {
@@ -519,10 +589,6 @@ describe("the Notification bell", () => {
 });
 
 describe("toasts for new Notifications", () => {
-  afterEach(() => {
-    dismissToasts();
-  });
-
   /** Waits for the bell to be live, so arrivals are heard. */
   async function ready() {
     await screen.findByRole("button", { name: /^Notifications, / });
@@ -562,6 +628,31 @@ describe("toasts for new Notifications", () => {
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   }
+
+  it("asks a Bridged Shell's Bridge to leave for a toast's record", async () => {
+    vi.stubEnv("SHELL_URL", "https://poc.example");
+    const posted = bridgeMessages();
+    renderRoot({ url: "https://poc.example/worker?_shell=bridge" });
+    await ready();
+
+    novu.fake!.receive(aNotification({ app: "account", path: "/accounts/1" }));
+    await userEvent
+      .setup()
+      .click(await screen.findByRole("link", { name: /Plan and Seats/ }));
+
+    expect(posted).toEqual([
+      [
+        {
+          type: "poc:navigate",
+          slug: "account",
+          path: "/accounts/1",
+          search: "",
+          hash: "",
+        },
+        "https://poc-worker.example",
+      ],
+    ]);
+  });
 
   it("shows none while the Inbox is the current App", async () => {
     renderRoot({ url: "https://poc.example/inbox" });

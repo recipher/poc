@@ -3,13 +3,13 @@
 import {
   ArchiveBoxArrowDownIcon,
   ArrowUturnLeftIcon,
-  BellSlashIcon,
   CheckIcon,
   EnvelopeIcon as MarkUnreadIcon,
   EnvelopeOpenIcon,
 } from "@heroicons/react/16/solid";
 import {
   ArchiveBoxIcon,
+  BellSlashIcon,
   EnvelopeIcon,
   InboxIcon,
 } from "@heroicons/react/20/solid";
@@ -24,6 +24,8 @@ import {
 } from "@poc/notifications";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
+import { Checkbox } from "@poc/ui/components/checkbox";
+import { EmptyState } from "@poc/ui/components/empty-state";
 import { Pager } from "@poc/ui/components/pager";
 import {
   Select,
@@ -86,16 +88,18 @@ export default function InboxPage() {
     if (lastPage) router.replace(lastPage, { scroll: false });
   }, [lastPage, router]);
 
-  // Live: the counts follow every change to what's unread, and the list
-  // each arrival that fits it.
+  // Live: the counts and the list follow every change to what's unread
+  // (marks made elsewhere, the bell's and toasts' included, which would
+  // leave the rows stale), and the list each arrival that fits it.
   useEffect(() => {
     if (!client) return;
-    const refresh = (what: "counts" | "list") =>
+    // Both without `what`.
+    const refresh = (...what: ["list"] | []) =>
       queryClient.invalidateQueries({
-        queryKey: ["notifications", settings?.subscriberId, what],
+        queryKey: ["notifications", settings?.subscriberId, ...what],
       });
     const stops = [
-      client.onUnreadCount(() => void refresh("counts")),
+      client.onUnreadCount(() => void refresh()),
       client.onReceived((notification) => {
         const fits =
           !done &&
@@ -432,12 +436,11 @@ function Row({
         selected && "bg-muted",
       )}
     >
-      <input
-        type="checkbox"
+      <Checkbox
         aria-label={`Select ${subject}`}
         checked={selected}
-        onChange={onSelect}
-        className="size-4 shrink-0 cursor-pointer accent-primary"
+        onCheckedChange={onSelect}
+        className="cursor-pointer"
       />
       <Icon
         aria-hidden
@@ -492,25 +495,16 @@ function SelectAll({
   const all = of > 0 && selected === of;
   const some = selected > 0 && !all;
   return (
-    <input
-      type="checkbox"
+    <Checkbox
       aria-label="Select all on this page"
-      checked={all}
-      ref={(input) => {
-        if (input) input.indeterminate = some;
-      }}
+      checked={some ? "indeterminate" : all}
       disabled={of === 0}
-      onChange={() => onChange(!all)}
-      className="size-4 shrink-0 cursor-pointer accent-primary disabled:cursor-default"
+      onCheckedChange={() => onChange(!all)}
+      className="cursor-pointer disabled:cursor-default"
     />
   );
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-2 py-16 text-center text-muted-foreground">
-      <BellSlashIcon aria-hidden className="size-8" />
-      <p>{children}</p>
-    </div>
-  );
+  return <EmptyState icon={BellSlashIcon}>{children}</EmptyState>;
 }

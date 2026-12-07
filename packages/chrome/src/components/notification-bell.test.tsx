@@ -20,7 +20,7 @@ function aNotification(
     app: "account",
     read: false,
     createdAt: "2026-12-07T11:55:00.000Z",
-    href: "/account/accounts/1/changes",
+    link: { href: "/account/accounts/1/changes" },
     ...overrides,
   };
 }
@@ -191,8 +191,10 @@ describe("the sheet", () => {
         unread: 1,
         notifications: [
           aNotification({
-            href: "https://poc.example/account/accounts/1/changes",
-            target: "_top",
+            link: {
+              href: "https://poc.example/account/accounts/1/changes",
+              target: "_top",
+            },
           }),
         ],
       }),
@@ -207,7 +209,7 @@ describe("the sheet", () => {
   it("can't open a row without a Shell URL", async () => {
     const bell = live({
       unread: 1,
-      notifications: [aNotification({ href: undefined })],
+      notifications: [aNotification({ link: undefined })],
     });
     const { user, sheet } = await openSheet(bell);
 
