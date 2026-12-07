@@ -8,3 +8,7 @@ Stages without a domain only learn their CloudFront URLs at deploy time, too lat
 
 - **Allow any framer when `SHELL_URL` is unset**: would make domainless stages work, at the cost of leaving them open to clickjacking.
 - **Look up the Shell's URL at runtime** (from SSM or similar): would remove the cycle, but adds infrastructure and a request to every App's cold start for something the stage's domain already tells us.
+
+## Consequences
+
+- An **External App** deploys from its own SST app, so nothing passes it `SHELL_URL`: it computes the Shell's URL from the stage's domain by the same convention ([0025](./0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)).

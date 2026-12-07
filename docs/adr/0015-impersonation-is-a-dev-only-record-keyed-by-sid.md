@@ -23,3 +23,4 @@ So **Impersonation** is a record keyed by the Session's `sid`, as sign-out is ([
 - The Impersonated User is the **Author** of whatever is done during the Impersonation.
 - The Impersonated User's roles are fixed when it starts, as a real Session's are at sign-in. Only Users in the dev tenant can be impersonated; the dialog shows a listed email that isn't there, is blocked, or is the Impersonator's own, disabled with the reason.
 - The offline e2e suite doesn't cover it: its stub doesn't answer the Management API.
+- An **External App** reads the record, and reuses the lookup client, through names and credentials the platform publishes to SSM off `qa`, with the same read-only grant ([0025](./0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)).
