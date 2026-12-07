@@ -30,6 +30,14 @@ _Avoid_: Registration, onboarding
 An application the navigation lists but the **Shell** doesn't show: choosing it leaves the **Shell**. Not an **App**. Once it moves into the **Shell**, its **Admission** makes it an **External App**.
 _Avoid_: Unframed app, linked app, legacy app
 
+**Contract level**:
+How much of the contract between the **Shell** and its **Apps** a given copy of the shared packages understands. It goes up when a breaking change starts.
+_Avoid_: Contract version, protocol version
+
+**Contract floor**:
+The lowest **Contract level** the platform still serves on a stage. An **External App** below it must re-vendor before it can deploy there.
+_Avoid_: Minimum version
+
 **Location**:
 Where the user is inside an **App**: its path, query and fragment. The **App** owns it; the **Shell** only follows it.
 
