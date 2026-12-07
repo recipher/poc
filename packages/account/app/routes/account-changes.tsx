@@ -1,8 +1,10 @@
+import { accountFields } from "@poc/events";
 import {
   ChangesTab,
   countryValue,
   dateValue,
   isOneOf,
+  labelled,
   rawValue,
   yesNo,
   type ChangeField,
@@ -17,19 +19,18 @@ import { changesPageOf, changesSearchFor, listSearchOf } from "../lib/search";
 import type { Route } from "./+types/account-changes";
 
 /**
- * An Account's fields, in the order the Changes tab lists them, labelled as
- * the form labels them and shown as the Details tab shows them.
+ * An Account's fields, labelled and in order as `@poc/events` gives them,
+ * shown as the Details tab shows them, then whether it's Archived.
  */
 const fields = {
-  name: { label: "Name" },
-  ownerEmail: { label: "Owner email" },
+  ...labelled(accountFields),
   plan: {
-    label: "Plan",
+    label: accountFields.plan,
     format: (value) =>
       isOneOf(plans, value) ? <PlanBadge plan={value} /> : rawValue(value),
   },
   status: {
-    label: "Status",
+    label: accountFields.status,
     format: (value) =>
       isOneOf(accountStatuses, value) ? (
         <StatusBadge status={value} />
@@ -37,9 +38,8 @@ const fields = {
         rawValue(value)
       ),
   },
-  country: { label: "Country", format: countryValue },
-  customerSince: { label: "Customer since", format: dateValue },
-  seats: { label: "Seats" },
+  country: { label: accountFields.country, format: countryValue },
+  customerSince: { label: accountFields.customerSince, format: dateValue },
   archived: { label: "Archived", format: yesNo },
 } satisfies Record<Exclude<keyof Account, "id">, ChangeField>;
 

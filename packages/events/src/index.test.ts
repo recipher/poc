@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   accountDetail,
   accountDetailTypes,
+  accountFields,
   accountSource,
   detailSchemas,
   workerDetail,
   workerDetailTypes,
+  workerFields,
   workerSource,
 } from "./index.ts";
 
@@ -140,5 +142,45 @@ describe("the detail-types", () => {
       schema: workerDetail,
     });
     expect(Object.keys(detailSchemas)).toHaveLength(8);
+  });
+});
+
+describe("the field labels", () => {
+  it("label a Worker's changeable fields as its form does, in form order", () => {
+    expect(Object.entries(workerFields)).toEqual([
+      ["name", "Name"],
+      ["role", "Role"],
+      ["accountId", "Account"],
+      ["location", "Location"],
+      ["status", "Status"],
+      ["country", "Country"],
+      ["email", "Email"],
+      ["startDate", "Start date"],
+    ]);
+  });
+
+  it("label an Account's changeable fields as its form does, in form order", () => {
+    expect(Object.entries(accountFields)).toEqual([
+      ["name", "Name"],
+      ["ownerEmail", "Owner email"],
+      ["plan", "Plan"],
+      ["status", "Status"],
+      ["country", "Country"],
+      ["customerSince", "Customer since"],
+      ["seats", "Seats"],
+    ]);
+  });
+
+  it("never label the bookkeeping fields", () => {
+    for (const fields of [workerFields, accountFields]) {
+      for (const bookkeeping of [
+        "archived",
+        "version",
+        "updatedAt",
+        "updatedBy",
+      ]) {
+        expect(fields).not.toHaveProperty(bookkeeping);
+      }
+    }
   });
 });

@@ -33,6 +33,18 @@ export interface ChangeField {
   format?: (value: unknown) => React.ReactNode;
 }
 
+/**
+ * Fields labelled `labels`, in their order and shown raw, for an App to
+ * spread first and then give some a `format`, which keeps their place.
+ */
+export function labelled<K extends string>(
+  labels: Record<K, string>,
+): Record<K, ChangeField> {
+  return Object.fromEntries(
+    Object.entries<string>(labels).map(([key, label]) => [key, { label }]),
+  ) as Record<K, ChangeField>;
+}
+
 /** A flag, such as `archived`, as "Yes" or "No"; anything else raw. */
 export function yesNo(value: unknown): string {
   if (typeof value === "boolean") return value ? "Yes" : "No";
