@@ -17,6 +17,28 @@ export function useListSearch(): ListSearch & { search: string } {
 }
 
 /**
+ * The address's name for the Sign-ins tab's page, apart from the list's
+ * `page`, so paging Sign-ins doesn't move the list beside them.
+ */
+const signInsPageParam = "sign-ins-page";
+
+/** The Sign-ins tab's page (one-based), read from the address. */
+export function useSignInsPage() {
+  return pageOf(useSearchParams().get(signInsPageParam));
+}
+
+/**
+ * The query (`?…`) for the Sign-ins tab's `page`: the list's search, then
+ * `sign-ins-page` after it, but only past the first page.
+ */
+export function signInsSearchFor(list: ListSearch, page: number) {
+  const params = new URLSearchParams(searchFor(list));
+  if (page > 1) params.set(signInsPageParam, String(page));
+  const search = params.toString();
+  return search ? `?${search}` : "";
+}
+
+/**
  * A User's id from the `/users/<id>` segment. Next's `useParams` gives it as
  * the address has it, encoded (`auth0%7C…`), though route handlers get it
  * decoded.

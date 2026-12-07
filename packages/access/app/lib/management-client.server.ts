@@ -119,6 +119,13 @@ export function signInsQuery(userId: string) {
 }
 
 /**
+ * How far into a log search the Management API lets a client page: the
+ * first 1000 results. At ten a page that's far beyond the 30 days of one
+ * User's Sign-ins that Auth0 keeps.
+ */
+export const signInSearchLimit = 1000;
+
+/**
  * A call the Management API refused: its status, and Auth0's message and
  * `errorCode` from the body, when it had them.
  */
@@ -260,7 +267,8 @@ export function managementClient(link: ManagementLink) {
      * A page (zero-based) of a User's Sign-ins, by their id, newest first,
      * `perPage` to a page, with the total, from the log search. It's
      * eventually consistent: a Sign-in shows a few seconds after it
-     * happens. An unknown User has none, rather than a 404.
+     * happens. An unknown User has none, rather than a 404. It pages only
+     * through the first {@link signInSearchLimit}.
      */
     searchSignIns({
       userId,

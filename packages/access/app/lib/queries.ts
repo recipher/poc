@@ -57,19 +57,20 @@ export function userQuery(id: string) {
   };
 }
 
-/** Access's API for a User's Sign-ins, by id. */
-export function signInsPath(id: string) {
-  return `${userPath(id)}/sign-ins`;
+/** Access's API for a page (one-based) of a User's Sign-ins, by id. */
+export function signInsPath(id: string, page: number) {
+  const path = `${userPath(id)}/sign-ins`;
+  return page > 1 ? `${path}?page=${page}` : path;
 }
 
 /**
- * A User's Sign-ins, by id. Keyed apart from `["user", id]`, so changing
- * the User doesn't touch them.
+ * A page (one-based) of a User's Sign-ins, by id. Keyed apart from
+ * `["user", id]`, so changing the User doesn't touch them.
  */
-export function signInsQuery(id: string) {
+export function signInsQuery(id: string, page: number) {
   return {
-    queryKey: ["sign-ins", id] as const,
-    queryFn: () => api<SignInPage>(signInsPath(id)),
+    queryKey: ["sign-ins", id, page] as const,
+    queryFn: () => api<SignInPage>(signInsPath(id, page)),
   };
 }
 

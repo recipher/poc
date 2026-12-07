@@ -13,9 +13,14 @@ export interface SignIn {
   reason: string | null;
 }
 
-/** A User's Sign-ins, newest first: `GET /api/users/<id>/sign-ins`. */
+/**
+ * A page (one-based) of a User's Sign-ins, newest first, and how many pages
+ * there are: `GET /api/users/<id>/sign-ins?page=<n>`.
+ */
 export interface SignInPage {
   signIns: SignIn[];
+  page: number;
+  pages: number;
 }
 
 /** How many Sign-ins a page of the tab holds. */

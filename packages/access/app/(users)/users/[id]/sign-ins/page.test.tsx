@@ -172,6 +172,89 @@ describe("a User's Sign-ins", () => {
   });
 });
 
+describe("paging a User's Sign-ins", () => {
+  /** 25 Sign-ins, newest first, a minute apart: 1 Dec, 00:25 to 00:01. */
+  const many = Array.from({ length: 25 }, (_, index) =>
+    aSignIn({
+      at: new Date(Date.UTC(2026, 11, 1, 0, 25 - index)).toISOString(),
+    }),
+  );
+
+  /** The Sign-ins' Pager, once it shows. */
+  async function pager() {
+    return within(
+      await screen.findByRole("navigation", { name: "Sign-ins pages" }),
+    );
+  }
+
+  it("shows the first ten, with a Pager to the next", async () => {
+    fakeApi([alice], { signIns: { "auth0|alice": many } });
+    renderAt("/users/auth0%7Calice/sign-ins");
+
+    const pages = await pager();
+    expect(pages.getByText("Page 1 of 3")).toBeVisible();
+    expect(pages.getByRole("button", { name: "Previous page" })).toBeDisabled();
+    expect(pages.getByRole("link", { name: "Next page" })).toHaveAttribute(
+      "href",
+      "/users/auth0%7Calice/sign-ins?sign-ins-page=2",
+    );
+    const shown = await rows();
+    expect(shown).toHaveLength(11);
+    expect(shown[1][0]).toBe("1 Dec 2026, 00:25");
+  });
+
+  it("shows the page sign-ins-page names", async () => {
+    const api = fakeApi([alice], { signIns: { "auth0|alice": many } });
+    renderAt("/users/auth0%7Calice/sign-ins?sign-ins-page=2");
+
+    const pages = await pager();
+    expect(pages.getByText("Page 2 of 3")).toBeVisible();
+    expect(pages.getByRole("link", { name: "Previous page" })).toHaveAttribute(
+      "href",
+      "/users/auth0%7Calice/sign-ins",
+    );
+    expect((await rows())[1][0]).toBe("1 Dec 2026, 00:15");
+    expect(api.requests.map(({ path }) => path)).toContain(
+      `${signInsPath}?page=2`,
+    );
+  });
+
+  it("shows the last page for one past the end", async () => {
+    fakeApi([alice], { signIns: { "auth0|alice": many } });
+    renderAt("/users/auth0%7Calice/sign-ins?sign-ins-page=9");
+
+    const pages = await pager();
+    expect(pages.getByText("Page 3 of 3")).toBeVisible();
+    expect(pages.getByRole("button", { name: "Next page" })).toBeDisabled();
+    expect(await rows()).toHaveLength(6);
+  });
+
+  it("keeps the list's search, and leaves the list's own page alone", async () => {
+    const api = fakeApi([alice], { signIns: { "auth0|alice": many } });
+    renderAt(
+      "/users/auth0%7Calice/sign-ins?q=al&page=2&size=5&sign-ins-page=2",
+    );
+
+    const pages = await pager();
+    expect(pages.getByRole("link", { name: "Next page" })).toHaveAttribute(
+      "href",
+      "/users/auth0%7Calice/sign-ins?q=al&page=2&size=5&sign-ins-page=3",
+    );
+    expect(pages.getByRole("link", { name: "Previous page" })).toHaveAttribute(
+      "href",
+      "/users/auth0%7Calice/sign-ins?q=al&page=2&size=5",
+    );
+    expect(api.requests.map(({ path }) => path)).toContain(
+      `${signInsPath}?page=2`,
+    );
+    const tabs = within(screen.getByRole("navigation", { name: "User" }));
+    expect(tabs.getByRole("link", { name: "Details" })).toHaveAttribute(
+      "href",
+      "/users/auth0%7Calice?q=al&page=2&size=5",
+    );
+  });
+});
+
 describe("blocking from the Sign-ins tab", () => {
   it("blocks the User from the header, once confirmed", async () => {
     fakeApi([alice]);

@@ -1,6 +1,10 @@
 import { vi } from "vitest";
 
-import type { SignIn, SignInPage } from "../app/lib/sign-ins";
+import {
+  type SignIn,
+  type SignInPage,
+  signInPageSize,
+} from "../app/lib/sign-ins";
 import {
   type Invitation,
   pageOf,
@@ -38,7 +42,8 @@ export function aSignIn(overrides: Partial<SignIn> = {}): SignIn {
  * The list searches names and emails, pages them `?size=` to a page (10
  * unless it says), and gives the last page for one past the end, as the
  * API does, though without Auth0's limit of 1000. A User's Sign-ins are
- * `signIns[id]`, none unless given. `refuse` makes every request (or only
+ * `signIns[id]`, none unless given, paged ten to a page as the list is.
+ * `refuse` makes every request (or only
  * those to `pathname`) answer with a refusal instead, `hold` keeps answers
  * (or only those to `pathname`) back until it's released, to see what
  * shows meanwhile, and `requests` records each one.
@@ -127,8 +132,16 @@ export function fakeApi(
       return Response.json({ error: "No such User" }, { status: 404 });
     }
     if (tab) {
+      const found = signIns[id] ?? [];
+      const pages = Math.max(1, Math.ceil(found.length / signInPageSize));
+      const page = Math.min(pageOf(url.searchParams.get("page")), pages);
       return Response.json({
-        signIns: signIns[id] ?? [],
+        signIns: found.slice(
+          (page - 1) * signInPageSize,
+          page * signInPageSize,
+        ),
+        page,
+        pages,
       } satisfies SignInPage);
     }
     if (method === "PATCH") all[index] = { ...all[index], ...body };

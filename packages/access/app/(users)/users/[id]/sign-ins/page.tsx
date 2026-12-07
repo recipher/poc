@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@poc/ui/components/badge";
+import { Pager } from "@poc/ui/components/pager";
 import {
   Table,
   TableBody,
@@ -10,22 +11,32 @@ import {
   TableRow,
 } from "@poc/ui/components/table";
 import { useQuery } from "@tanstack/react-query";
-import { useParams } from "next/navigation";
+import Link from "next/link";
+import { useParams, usePathname } from "next/navigation";
 
 import { formatDateTime } from "../../../../lib/format";
 import { signInsQuery } from "../../../../lib/queries";
-import { userIdOf } from "../../../../lib/search";
+import {
+  signInsSearchFor,
+  useListSearch,
+  userIdOf,
+  useSignInsPage,
+} from "../../../../lib/search";
 import type { SignIn } from "../../../../lib/sign-ins";
 
 /**
  * A User's Sign-ins tab, at `/users/<user_id>/sign-ins`, under the header
- * their page's layout gives them: their Sign-ins, newest first, from
- * Auth0's logs through Access's API. Fetched afresh each time it opens, as
- * every query is once it's been shown (nothing is fresh for long).
+ * their page's layout gives them: their Sign-ins, newest first, ten to a
+ * page, from Auth0's logs through Access's API. Fetched afresh each time it
+ * opens, as every query is once it's been shown (nothing is fresh for
+ * long). Its page is `sign-ins-page`, which only its own Pager sets, so the
+ * list's `page` beside it stays put.
  */
 export default function UserSignInsPage() {
   const id = userIdOf(useParams<{ id: string }>().id);
-  const { data, error } = useQuery(signInsQuery(id));
+  const listSearch = useListSearch();
+  const pathname = usePathname();
+  const { data, error } = useQuery(signInsQuery(id, useSignInsPage()));
 
   if (error) {
     return (
@@ -69,6 +80,14 @@ export default function UserSignInsPage() {
           ))}
         </TableBody>
       </Table>
+      <Pager
+        page={data.page}
+        pages={data.pages}
+        label="Sign-ins pages"
+        // Previous and Next keep the list's search, so it doesn't reset.
+        href={(to) => pathname + signInsSearchFor(listSearch, to)}
+        renderLink={(props) => <Link scroll={false} {...props} />}
+      />
       <p className="text-sm text-muted-foreground">
         Auth0 keeps sign-ins for 30 days
       </p>

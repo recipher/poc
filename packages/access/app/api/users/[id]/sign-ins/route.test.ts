@@ -29,11 +29,14 @@ const alice = {
 };
 const bob = { id: "bob", name: "Bob", email: "bob@example.com", roles: [] };
 
-/** `GET /api/users/<id>/sign-ins`, as `as`, alice unless given. */
-function signInsOf(id: string, as = alice) {
+/**
+ * `GET /api/users/<id>/sign-ins`, with `search` (`?page=…`, say), as `as`,
+ * alice unless given.
+ */
+function signInsOf(id: string, as = alice, search = "") {
   return GET(
     new Request(
-      `https://access.example/api/users/${encodeURIComponent(id)}/sign-ins`,
+      `https://access.example/api/users/${encodeURIComponent(id)}/sign-ins${search}`,
       { headers: { [userHeader]: encodeURIComponent(JSON.stringify(as)) } },
     ),
     { params: Promise.resolve({ id }) },
@@ -60,6 +63,25 @@ function holding(logs: ManagementLog[]) {
     total: logs.length,
     logs,
   });
+}
+
+/**
+ * The Management API holding `total` Sign-ins for Ada, each page of the
+ * size asked for full, or as full as the total leaves it.
+ */
+function holdingMany(total: number) {
+  management.searchSignIns.mockImplementation(
+    async ({ page, perPage }: { page: number; perPage: number }) => {
+      const length = Math.max(0, Math.min(perPage, total - page * perPage));
+      return {
+        start: page * perPage,
+        limit: perPage,
+        length,
+        total,
+        logs: Array.from({ length }, () => entry("s")),
+      };
+    },
+  );
 }
 
 beforeEach(() => {
@@ -89,6 +111,61 @@ describe("GET /api/users/<id>/sign-ins", () => {
     });
   });
 
+  it("gives the page asked for, and how many pages there are", async () => {
+    holdingMany(25);
+
+    const response = await signInsOf("auth0|ada", alice, "?page=2");
+
+    expect(management.searchSignIns).toHaveBeenCalledWith({
+      userId: "auth0|ada",
+      page: 1,
+      perPage: 10,
+    });
+    expect(await response.json()).toMatchObject({ page: 2, pages: 3 });
+  });
+
+  it("reads a page that isn't a whole number of 1 or more as the first", async () => {
+    holdingMany(25);
+
+    const response = await signInsOf("auth0|ada", alice, "?page=nope");
+
+    expect(await response.json()).toMatchObject({ page: 1, pages: 3 });
+  });
+
+  it("gives the last page for one past the end, asking again", async () => {
+    holdingMany(25);
+
+    const response = await signInsOf("auth0|ada", alice, "?page=7");
+
+    expect(management.searchSignIns).toHaveBeenLastCalledWith({
+      userId: "auth0|ada",
+      page: 2,
+      perPage: 10,
+    });
+    const answer = await response.json();
+    expect(answer).toMatchObject({ page: 3, pages: 3 });
+    expect(answer.signIns).toHaveLength(5);
+  });
+
+  it("gives one page when there are none", async () => {
+    const response = await signInsOf("auth0|ada");
+
+    expect(await response.json()).toEqual({ signIns: [], page: 1, pages: 1 });
+  });
+
+  it("gives no more pages than log search reaches, its first 1000", async () => {
+    holdingMany(4321);
+
+    const response = await signInsOf("auth0|ada", alice, "?page=500");
+
+    expect(await response.json()).toMatchObject({ page: 100, pages: 100 });
+    expect(management.searchSignIns).toHaveBeenLastCalledWith({
+      userId: "auth0|ada",
+      page: 99,
+      perPage: 10,
+    });
+  });
+
   it("gives when each happened and that it succeeded, with no reason", async () => {
     holding([
       entry("s", {
@@ -103,6 +180,8 @@ describe("GET /api/users/<id>/sign-ins", () => {
       signIns: [
         { at: "2026-12-02T10:30:00.000Z", succeeded: true, reason: null },
       ],
+      page: 1,
+      pages: 1,
     });
   });
 
@@ -129,6 +208,8 @@ describe("GET /api/users/<id>/sign-ins", () => {
         },
         { at: "2026-12-01T09:00:00.000Z", succeeded: false, reason: null },
       ],
+      page: 1,
+      pages: 1,
     });
   });
 
