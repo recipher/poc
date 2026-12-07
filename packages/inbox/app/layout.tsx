@@ -13,7 +13,7 @@ import { InboxSetup } from "./components/inbox-setup";
 import { Providers } from "./components/providers";
 import { ShellContract } from "./components/shell-contract";
 import { frame, slug } from "./frame";
-import { notificationsFor } from "./lib/notifications.server";
+import { notificationsSettingsFor } from "@poc/notifications/server";
 
 /**
  * The Inbox's root layout, rendered on the server for every page (ADR
@@ -65,7 +65,7 @@ export default async function RootLayout({
               this far. */}
           {user && (
             <InboxSetup
-              settings={notificationsFor(user.email)}
+              settings={notificationsSettingsFor(user.email)}
               shellOrigin={shellOrigin}
             >
               <Providers>{children}</Providers>

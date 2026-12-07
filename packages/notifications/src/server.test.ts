@@ -1,6 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { subscriberHash, subscriberId } from "./server";
+import {
+  notificationsSettingsFor,
+  subscriberHash,
+  subscriberId,
+} from "./server";
+
+const resource = vi.hoisted((): Record<string, unknown> => ({}));
+vi.mock("sst", () => ({ Resource: resource }));
 
 // HMAC-SHA256 of "ada@example.com" with the key "test-secret-key", hex.
 const adaHash =
@@ -25,5 +32,28 @@ describe("subscriberHash", () => {
 describe("subscriberId", () => {
   it("is the email, trimmed and lowercased", () => {
     expect(subscriberId("  Ada@Example.COM ")).toBe("ada@example.com");
+  });
+});
+
+describe("notificationsSettingsFor", () => {
+  it("opens the User's Notifications with the Novu link's settings", () => {
+    resource.Novu = {
+      secretKey: "test-secret-key",
+      applicationIdentifier: "app-id",
+      apiUrl: "http://localhost:3000",
+      socketUrl: "ws://localhost:3002",
+    };
+    expect(notificationsSettingsFor("Ada@Example.com")).toEqual({
+      subscriberId: "ada@example.com",
+      subscriberHash: adaHash,
+      applicationIdentifier: "app-id",
+      apiUrl: "http://localhost:3000",
+      socketUrl: "ws://localhost:3002",
+    });
+  });
+
+  it("is undefined on a stage without the Novu link", () => {
+    delete resource.Novu;
+    expect(notificationsSettingsFor("ada@example.com")).toBeUndefined();
   });
 });

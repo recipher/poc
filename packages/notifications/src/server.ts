@@ -1,5 +1,7 @@
 import { createHmac } from "node:crypto";
 
+import { Resource } from "sst";
+
 import type { NotificationsSettings, NovuLink } from "./settings";
 
 export type { NotificationsSettings, NovuLink };
@@ -39,4 +41,19 @@ export function notificationsSettings(
     apiUrl: novu.apiUrl,
     socketUrl: novu.socketUrl,
   };
+}
+
+/**
+ * What to hand the browser for the effective User with `email`, from this
+ * server's `Novu` link: `notificationsSettings` with the link read only if
+ * it's there, as a stage without Novu (and a unit test) has none, and
+ * reading a missing link from `Resource` throws.
+ */
+export function notificationsSettingsFor(
+  email: string | undefined,
+): NotificationsSettings | undefined {
+  return notificationsSettings(
+    email,
+    "Novu" in Resource ? (Resource.Novu as NovuLink) : undefined,
+  );
 }
