@@ -230,6 +230,22 @@ One reviewed platform change admits an External App ([ADR 0023](adr/0023-externa
 
 On a deployed stage without a domain it has no URL, so the Shell leaves it out of `frame-ancestors` and answers its Shell URLs with a 404 ([ADR 0003](adr/0003-framing-is-allow-listed-and-fails-closed.md)). Until the External App itself is deployed, its frame fails to load.
 
+### The platform's stage first
+
+An External App rebuilds the platform's links from values the platform publishes to SSM, once per stage, under `/poc/<stage>/platform/…` (`infra/platform.ts`): the `Auth0` link's domain and Shell client id, the `SignOutRecord` table's name, off `qa` the `ImpersonationRecord` table's name and the `ImpersonationLookup` client (its secret a `SecureString`), and the Contract floor. `@poc/auth/infra`'s `platformParameters(stage)` names them, for both sides.
+
+So the platform's stage comes first: run the platform's `npm run dev` on your personal stage (once is enough, since the parameters stay until the stage is removed), or deploy it, before the External App's `npm run dev` or deploy on the same stage. Both default to the same personal stage name. Until then, the External App's deploy fails, telling you to run the platform's `sst dev` on that stage first. A deployed stage without a domain publishes nothing.
+
+### Raising the Contract floor
+
+The Contract level (`contract`, from `@poc/frame/contract`) and the Contract floor (`contractFloor`, in `infra/platform.ts`) guard the Shell–App contract ([ADR 0024](adr/0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)). A breaking change to it goes in three steps:
+
+1. **Expand**: the Shell serves both shapes, and the change raises `contract` in `@poc/frame`. Deploy the platform.
+2. **Re-vendor**: each External App runs `npm run vendor` and deploys on each stage. Its deploy publishes its vendored level at `/poc/<stage>/apps/<slug>/contract`.
+3. **Contract**: drop the old shape and raise `contractFloor` to the new level.
+
+The platform's deploy reads every `/poc/<stage>/apps/*/contract` before it publishes the floor, and fails when the new floor is above any of them, naming each External App that's behind. Re-vendor and deploy those first. An External App not deployed on the stage has no level there, so it adds no constraint. Keeping the floor where it is always passes.
+
 ### Packing
 
 An External App vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui` as `npm pack` tarballs, all four from one platform commit. Pack them with:
