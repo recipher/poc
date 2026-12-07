@@ -14,5 +14,5 @@ export const proxy = proxySteps(isolationStep(), auth.step, frameStep(frame));
 export const config = {
   // Not Next's own assets: they're never framed or bridged, and need no
   // sign-in.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|icon.svg).*)"],
 };
