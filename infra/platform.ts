@@ -1,12 +1,15 @@
 // What the platform publishes for External Apps (ADRs 0024 and 0025), on the
 // stages with sign-in (`qa` and `sst dev`): its shared links' values under
 // `/poc/<stage>/platform/…`, which `platformLinks()` rebuilds the links from,
-// and the Contract floor. The names come from `@poc/auth/infra`.
+// and the Contract floor. The names, and the links' shape, come from
+// `@poc/auth/infra`.
 
 import {
   appsParameterPath,
   checkContractFloor,
+  platformParameterPath,
   platformParameters,
+  platformParameterValues,
   publishedContractLevels,
 } from "@poc/auth/infra";
 
@@ -25,55 +28,18 @@ function publish() {
   if (!shared) return;
   const names = platformParameters($app.stage);
 
-  const parameter = (
-    resource: string,
-    name: string,
-    value: $util.Input<string>,
-    type = "String",
-  ) => new aws.ssm.Parameter(resource, { name, type, value });
-
-  parameter("PlatformAuth0Domain", names.Auth0.domain, shared.Auth0.domain);
-  parameter(
-    "PlatformAuth0ShellClientId",
-    names.Auth0.shellClientId,
-    shared.Auth0.shellClientId,
-  );
-  parameter(
-    "PlatformSignOutRecordName",
-    names.SignOutRecord.name,
-    shared.SignOutRecord.name,
-  );
-
-  if (shared.impersonation) {
-    const { ImpersonationRecord, ImpersonationLookup } = shared.impersonation;
-    parameter(
-      "PlatformImpersonationRecordName",
-      names.ImpersonationRecord.name,
-      ImpersonationRecord.name,
-    );
-    parameter(
-      "PlatformImpersonationLookupDomain",
-      names.ImpersonationLookup.domain,
-      ImpersonationLookup.domain,
-    );
-    parameter(
-      "PlatformImpersonationLookupClientId",
-      names.ImpersonationLookup.clientId,
-      ImpersonationLookup.clientId,
-    );
-    parameter(
-      "PlatformImpersonationLookupClientSecret",
-      names.ImpersonationLookup.clientSecret,
-      ImpersonationLookup.clientSecret,
-      "SecureString",
-    );
+  for (const { id, ...parameter } of platformParameterValues(
+    $app.stage,
+    shared,
+  )) {
+    new aws.ssm.Parameter(`Platform${id}`, parameter);
   }
 
   // The floor guard: the floor published last, and every External App's
   // level on this stage, read before the new floor is written. A missing
   // parameter adds no constraint, so neither read fails on an empty path.
   const current = aws.ssm.getParametersByPathOutput({
-    path: `/poc/${$app.stage}/platform`,
+    path: platformParameterPath($app.stage),
     recursive: false,
     withDecryption: false,
   });
@@ -94,7 +60,11 @@ function publish() {
     });
     return String(contractFloor);
   });
-  parameter("PlatformContractFloor", names.contract, floor);
+  new aws.ssm.Parameter("PlatformContractFloor", {
+    name: names.contract,
+    type: "String",
+    value: floor,
+  });
 }
 
 publish();

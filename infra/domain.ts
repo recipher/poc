@@ -75,7 +75,7 @@ export function devUrl(name: Host) {
  * dev, its domain on `qa`. Undefined on deployed stages without a domain,
  * whose CloudFront URLs aren't known until they deploy.
  */
-export function packageUrl(name: Host) {
+export function hostUrl(name: Host) {
   if ($dev) return devUrl(name);
   const host = hostname(hosts[name].label);
   return host && `https://${host}`;
@@ -88,5 +88,5 @@ export function packageUrl(name: Host) {
  * them there.
  */
 export function shellUrl() {
-  return packageUrl("shell");
+  return hostUrl("shell");
 }

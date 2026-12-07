@@ -11,6 +11,7 @@ import {
   type PlatformLinkName,
   platformLinkGrants,
   platformLinkProperties,
+  platformParameterPath,
   platformParameters,
 } from "./infra";
 
@@ -36,17 +37,24 @@ export function platformLinks({
 }): sst.Linkable<Record<string, unknown>>[] {
   const names = platformParameters(stage);
   const published = aws.ssm.getParametersByPathOutput({
-    path: `/poc/${stage}/platform`,
+    path: platformParameterPath(stage),
     recursive: true,
     withDecryption: true,
   });
-  const properties = published.apply(({ names, values }) =>
-    platformLinkProperties({
-      stage,
-      level: contract,
-      parameters: names.map((name, i) => ({ name, value: values[i] })),
-    }),
-  );
+  const properties = published.apply(({ names, values }) => {
+    try {
+      return platformLinkProperties({
+        stage,
+        level: contract,
+        parameters: names.map((name, i) => ({ name, value: values[i] })),
+      });
+    } catch (error) {
+      // Thrown inside `apply`, the error reaches the CLI wrapped in Pulumi's
+      // text and a stack trace: logged first, its message shows on its own.
+      $util.log.error((error as Error).message);
+      throw error;
+    }
+  });
 
   new aws.ssm.Parameter("ContractLevel", {
     name: appContractParameter(stage, slug),

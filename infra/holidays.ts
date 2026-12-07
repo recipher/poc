@@ -1,4 +1,4 @@
-import { packageUrl } from "./domain";
+import { hostUrl } from "./domain";
 
 /**
  * Holidays, the first External App, admitted into the platform (ADR 0023).
@@ -9,5 +9,5 @@ import { packageUrl } from "./domain";
  * the Shell can't show it (ADR 0003).
  */
 export const holidays = new sst.Linkable("Holidays", {
-  properties: { url: packageUrl("holidays") },
+  properties: { url: hostUrl("holidays") },
 });

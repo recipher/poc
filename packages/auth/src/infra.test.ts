@@ -10,7 +10,9 @@ import {
   impersonationEnvironment,
   platformLinkGrants,
   platformLinkProperties,
+  platformParameterPath,
   platformParameters,
+  platformParameterValues,
   publishedContractLevels,
   recordActions,
   writeActions,
@@ -140,6 +142,91 @@ describe("platformParameters", () => {
       },
       contract: "/poc/alice/platform/contract",
     });
+  });
+});
+
+describe("platformParameterPath", () => {
+  it("is where the platform publishes on a stage", () => {
+    expect(platformParameterPath("alice")).toBe("/poc/alice/platform");
+  });
+});
+
+// What the platform's deploy writes, from its shared links' properties.
+describe("platformParameterValues", () => {
+  it("pairs each link property with its parameter, the client secret a SecureString", () => {
+    expect(
+      platformParameterValues("alice", {
+        Auth0: { domain: "auth.example.com", shellClientId: "shell-client" },
+        SignOutRecord: { name: "sign-out-table" },
+        ImpersonationRecord: { name: "impersonation-table" },
+        ImpersonationLookup: {
+          domain: "tenant.auth0.com",
+          clientId: "lookup-client",
+          clientSecret: "lookup-secret",
+        },
+      }),
+    ).toEqual([
+      {
+        id: "Auth0Domain",
+        name: "/poc/alice/platform/auth0/domain",
+        type: "String",
+        value: "auth.example.com",
+      },
+      {
+        id: "Auth0ShellClientId",
+        name: "/poc/alice/platform/auth0/shell-client-id",
+        type: "String",
+        value: "shell-client",
+      },
+      {
+        id: "SignOutRecordName",
+        name: "/poc/alice/platform/sign-out-record/name",
+        type: "String",
+        value: "sign-out-table",
+      },
+      {
+        id: "ImpersonationRecordName",
+        name: "/poc/alice/platform/impersonation-record/name",
+        type: "String",
+        value: "impersonation-table",
+      },
+      {
+        id: "ImpersonationLookupDomain",
+        name: "/poc/alice/platform/impersonation-lookup/domain",
+        type: "String",
+        value: "tenant.auth0.com",
+      },
+      {
+        id: "ImpersonationLookupClientId",
+        name: "/poc/alice/platform/impersonation-lookup/client-id",
+        type: "String",
+        value: "lookup-client",
+      },
+      {
+        id: "ImpersonationLookupClientSecret",
+        name: "/poc/alice/platform/impersonation-lookup/client-secret",
+        type: "SecureString",
+        value: "lookup-secret",
+      },
+    ]);
+  });
+
+  it("skips the links a stage lacks", () => {
+    expect(
+      platformParameterValues("qa", {
+        Auth0: { domain: "auth.example.com", shellClientId: "shell-client" },
+        SignOutRecord: { name: "sign-out-table" },
+      }).map(({ id }) => id),
+    ).toEqual(["Auth0Domain", "Auth0ShellClientId", "SignOutRecordName"]);
+  });
+
+  it("fails when a link lacks a property", () => {
+    expect(() =>
+      platformParameterValues("qa", {
+        Auth0: { domain: "auth.example.com" },
+        SignOutRecord: { name: "sign-out-table" },
+      }),
+    ).toThrow("the `Auth0` link has no `shellClientId` to publish");
   });
 });
 

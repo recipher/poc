@@ -1,10 +1,10 @@
 import { impersonationEnvironment } from "@poc/auth/infra";
 
 import { authLinks } from "./auth";
-import { devUrl, domain, packageUrl, shellUrl } from "./domain";
+import { devUrl, domain, hostUrl, shellUrl } from "./domain";
 
 const shell = shellUrl();
-const url = packageUrl("service");
+const url = hostUrl("service");
 
 export const service = new sst.aws.React("Service", {
   path: "packages/service",

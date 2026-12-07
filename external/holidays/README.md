@@ -99,7 +99,7 @@ On `qa`, Holidays runs at `https://holidays.poc.qa.testglobal.net`, framed by th
 
 ## How stages fail
 
-Each side removes only its own resources, and both fail closed, on a personal stage and on `qa` alike:
+Each side removes only its own resources, and both fail closed, on a personal stage and on `qa` alike. Each message below shows as an error line of its own in the output of `npm run dev` or the deploy, besides Pulumi's wrapped error and its stack trace:
 
 - **No platform stage**: until the platform's `sst dev` has run on the stage (or it's deployed, as on `qa`), Holidays' `npm run dev` or deploy fails with "no platform stage `<stage>`: run the platform's `sst dev` on `<stage>` first". The same happens once the platform's stage is removed. On `qa`, Holidays' site stays deployed until then, but nothing frames it, and its Bridge sends a visitor to a Shell that isn't there.
 - **A stale snapshot**: when the vendored Contract level is below the platform's Contract floor, it fails with "re-vendor `@poc/*`" ([Re-vendoring](#re-vendoring)).

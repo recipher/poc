@@ -3,7 +3,7 @@ import { accountSource, workerSource } from "@poc/events";
 
 import { authLinks } from "./auth";
 import { bus } from "./bus";
-import { devUrl, domain, packageUrl, shellUrl } from "./domain";
+import { devUrl, domain, hostUrl, shellUrl } from "./domain";
 import { novuLinks } from "./novu";
 import { declareBusSubscriber } from "./subscriber";
 
@@ -29,7 +29,7 @@ if (novu.length > 0) {
 }
 
 const shell = shellUrl();
-const url = packageUrl("inbox");
+const url = hostUrl("inbox");
 
 /**
  * The Inbox, a Next.js App set up as Access is (ADR 0008), on every stage

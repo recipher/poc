@@ -74,30 +74,90 @@ function dotEnv(root: string): Record<string, string | undefined> {
 }
 
 /**
- * The SSM parameters the platform publishes once per stage, under
- * `/poc/<stage>/platform/…`, for every External App to rebuild its links from
- * (ADR 0025). Shaped as the links they rebuild: `Auth0`, `SignOutRecord`, and
- * off `qa` only `ImpersonationRecord` and `ImpersonationLookup`, whose
- * `clientSecret` is a `SecureString`. `contract` is the Contract floor (ADR
- * 0024). The names are part of the Shell–App contract: rename one by expand
- * and contract.
+ * The properties of each of the platform's links an External App rebuilds
+ * (ADR 0025), in the shapes the platform's own links have, so `@poc/auth`
+ * reads them unchanged. The one place their shape is written: the parameter
+ * names, what the platform publishes and what an External App reads back
+ * all follow it. A property whose name ends in `Secret` is published as a
+ * `SecureString`.
  */
-export function platformParameters(stage: string) {
-  const platform = `/poc/${stage}/platform`;
-  return {
-    Auth0: {
-      domain: `${platform}/auth0/domain`,
-      shellClientId: `${platform}/auth0/shell-client-id`,
-    },
-    SignOutRecord: { name: `${platform}/sign-out-record/name` },
-    ImpersonationRecord: { name: `${platform}/impersonation-record/name` },
-    ImpersonationLookup: {
-      domain: `${platform}/impersonation-lookup/domain`,
-      clientId: `${platform}/impersonation-lookup/client-id`,
-      clientSecret: `${platform}/impersonation-lookup/client-secret`,
-    },
-    contract: `${platform}/contract`,
-  };
+const platformLinkShapes = {
+  Auth0: ["domain", "shellClientId"],
+  SignOutRecord: ["name"],
+  ImpersonationRecord: ["name"],
+  ImpersonationLookup: ["domain", "clientId", "clientSecret"],
+} as const satisfies Record<PlatformLinkName, readonly string[]>;
+
+type PlatformLinkShapes = typeof platformLinkShapes;
+
+/** Where the platform publishes for External Apps on a stage (ADR 0025). */
+export function platformParameterPath(stage: string) {
+  return `/poc/${stage}/platform`;
+}
+
+/**
+ * The SSM parameters the platform publishes once per stage, under
+ * `platformParameterPath(stage)`, for every External App to rebuild its links
+ * from (ADR 0025). Shaped as the links they rebuild: `Auth0`,
+ * `SignOutRecord`, and off `qa` only `ImpersonationRecord` and
+ * `ImpersonationLookup`, each property's name kebab-cased under its link's.
+ * `contract` is the Contract floor (ADR 0024). The names are part of the
+ * Shell–App contract: rename one by expand and contract.
+ */
+export function platformParameters(stage: string): {
+  [L in PlatformLinkName]: Record<PlatformLinkShapes[L][number], string>;
+} & { contract: string } {
+  const platform = platformParameterPath(stage);
+  const links = Object.fromEntries(
+    Object.entries(platformLinkShapes).map(([link, properties]) => [
+      link,
+      Object.fromEntries(
+        properties.map((property) => [
+          property,
+          `${platform}/${kebabCase(link)}/${kebabCase(property)}`,
+        ]),
+      ),
+    ]),
+  );
+  return { ...links, contract: `${platform}/contract` } as ReturnType<
+    typeof platformParameters
+  >;
+}
+
+function kebabCase(name: string) {
+  return name.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+}
+
+/**
+ * The parameters the platform's deploy writes on `stage`, from its shared
+ * links' properties (`links`, by link name, lacking those the stage doesn't
+ * have): each with an `id` for its resource (`<Link><Property>`), its name,
+ * its type and its value. Throws when a link lacks a property, so a link
+ * that drifts from the shape fails the platform's deploy, not an External
+ * App's.
+ */
+export function platformParameterValues<T>(
+  stage: string,
+  links: Partial<Record<PlatformLinkName, Record<string, T>>>,
+): { id: string; name: string; type: "String" | "SecureString"; value: T }[] {
+  const names = platformParameters(stage);
+  return platformLinkNames.flatMap((link) => {
+    const values = links[link];
+    if (!values) return [];
+    return Object.entries<string>(names[link]).map(([property, name]) => {
+      if (!(property in values)) {
+        throw new Error(
+          `the \`${link}\` link has no \`${property}\` to publish`,
+        );
+      }
+      return {
+        id: `${link}${property[0].toUpperCase()}${property.slice(1)}`,
+        name,
+        type: property.endsWith("Secret") ? "SecureString" : "String",
+        value: values[property],
+      };
+    });
+  });
 }
 
 /** Where External Apps publish their Contract levels on a stage. */
@@ -188,9 +248,16 @@ export function checkContract({
 /** The platform's links an External App rebuilds (ADR 0025). */
 export type PlatformLinkName = "Auth0" | RecordName | "ImpersonationLookup";
 
+const platformLinkNames: PlatformLinkName[] = [
+  "Auth0",
+  "SignOutRecord",
+  "ImpersonationRecord",
+  "ImpersonationLookup",
+];
+
 /**
  * The properties of the platform's links, rebuilt for an External App's deploy
- * on `stage` from the parameters read under `/poc/<stage>/platform/…`, in the
+ * on `stage` from the parameters read under `platformParameterPath(stage)`, in the
  * shapes the platform's own links have, so `@poc/auth` reads them unchanged.
  */
 export function platformLinkProperties({
@@ -214,23 +281,16 @@ export function platformLinkProperties({
     return value;
   };
   checkContract({ level, floor: Number(read(names.contract)) });
-  const shared = {
-    Auth0: {
-      domain: read(names.Auth0.domain),
-      shellClientId: read(names.Auth0.shellClientId),
-    },
-    SignOutRecord: { name: read(names.SignOutRecord.name) },
-  };
-  if (!impersonates(stage)) return shared;
-  return {
-    ...shared,
-    ImpersonationRecord: { name: read(names.ImpersonationRecord.name) },
-    ImpersonationLookup: {
-      domain: read(names.ImpersonationLookup.domain),
-      clientId: read(names.ImpersonationLookup.clientId),
-      clientSecret: read(names.ImpersonationLookup.clientSecret),
-    },
-  };
+  return Object.fromEntries(
+    Object.keys(platformLinkGrants(stage)).map((link) => [
+      link,
+      Object.fromEntries(
+        Object.entries<string>(names[link as PlatformLinkName]).map(
+          ([property, name]) => [property, read(name)],
+        ),
+      ),
+    ]),
+  );
 }
 
 /**

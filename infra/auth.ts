@@ -9,7 +9,7 @@
 import { databaseConnection } from "@poc/auth/core/connection";
 import { readActions, type RecordName, writeActions } from "@poc/auth/infra";
 
-import { hostname, type Package, packageUrl, qaZone, shellUrl } from "./domain";
+import { hostname, type Package, hostUrl, qaZone, shellUrl } from "./domain";
 import { auth0IdleTimeoutHours, auth0SessionLifetimeHours } from "./lifetimes";
 import { titleCase } from "./names";
 
@@ -77,7 +77,7 @@ function declare() {
   const clients = Object.fromEntries(
     packages.map((name) => {
       // Every package with Auth0 has a URL, since the Shell does.
-      const url = packageUrl(name)!;
+      const url = hostUrl(name)!;
       const resource = linkName(name);
 
       const client = new auth0.Client(
@@ -444,10 +444,10 @@ export function sharedLinkProperties() {
   return {
     Auth0: auth0Link.properties,
     SignOutRecord: signOutRecord.reader.properties,
-    impersonation: impersonation && {
+    ...(impersonation && {
       ImpersonationRecord: impersonation.record.reader.properties,
       ImpersonationLookup: impersonation.lookup.properties,
-    },
+    }),
   };
 }
 

@@ -8,11 +8,11 @@ import {
   sharesDevTenant,
 } from "./auth";
 import { bus } from "./bus";
-import { devUrl, domain, packageUrl, shellUrl } from "./domain";
+import { devUrl, domain, hostUrl, shellUrl } from "./domain";
 import { declareBusSubscriber } from "./subscriber";
 
 const shell = shellUrl();
-const url = packageUrl("access");
+const url = hostUrl("access");
 
 const management = accessManagementLinks();
 

@@ -9,12 +9,12 @@ import {
   declareSubscriber,
   withRdsCertificates,
 } from "./database";
-import { devUrl, domain, packageUrl, shellUrl } from "./domain";
+import { devUrl, domain, hostUrl, shellUrl } from "./domain";
 import { nudgeLinks } from "./realtime";
 import { network } from "./vpc";
 
 const shell = shellUrl();
-const url = packageUrl("worker");
+const url = hostUrl("worker");
 
 /**
  * Worker's database: under `sst dev` only `WorkerDatabase`, to the local
