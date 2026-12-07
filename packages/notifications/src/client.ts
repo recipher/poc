@@ -19,6 +19,16 @@ export type Notification = {
 /** How many Notifications the bell's sheet shows. */
 export const latestCount = 10;
 
+/** How many Notifications the Inbox shows to a page. */
+export const pageSize = 10;
+
+/** One page of a list of Notifications, and how many the whole list holds. */
+export type NotificationsPage = {
+  notifications: Notification[];
+  /** How many there are on every page together. */
+  total: number;
+};
+
 /**
  * One User's Notifications, open in the browser. Every call rejects on
  * failure. `close` drops it, live connection and all.
@@ -28,6 +38,12 @@ export interface NotificationsClient {
   unreadCount(): Promise<number>;
   /** The latest (`latestCount`) Notifications that aren't done, newest first. */
   latest(): Promise<Notification[]>;
+  /**
+   * Page `page` (from 1) of the Notifications that aren't done, newest
+   * first, `pageSize` to a page, fresh each call. A page past the end is
+   * empty, its `total` still right.
+   */
+  list(args: { page: number }): Promise<NotificationsPage>;
   markRead(id: string): Promise<void>;
   /** Marks every Notification read, or every one from `app`. */
   markAllRead(app?: string): Promise<void>;

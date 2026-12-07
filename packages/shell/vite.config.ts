@@ -4,7 +4,7 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [tailwindcss(), reactRouter()],
-  // Fixed so the Apps' ports (5174-5178) never collide with it.
+  // Fixed so the Apps' ports (5174-5179) never collide with it.
   server: { port: 5173, strictPort: true },
   resolve: {
     tsconfigPaths: true,

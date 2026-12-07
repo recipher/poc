@@ -2,7 +2,9 @@
 
 The navigation and header around a page, shared so an Isolated App can draw the Shell's ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)). Everything takes plain props: chrome never works out the current App from the router. The Shell's `ShellLayout` does that from its route.
 
-`apps` is the registry of Apps, with each App's optional `role` and `canSee(app, roles)`. An App with `placement: "footer"` (Service) is pinned to the bottom of the sidebar, still inside the one "Apps" navigation. An App with `separated: true` (Access) has a line between it and the entries above it.
+`apps` is the registry of Apps, with each App's optional `role` and `canSee(app, roles)`, and `appSlugs`, every App's slug, which each App's frame options take as the slugs a Navigation request may name. An App with `placement: "footer"` (Service) is pinned to the bottom of the sidebar, still inside the one "Apps" navigation. An App with `placement: "header"` (the Inbox, reached from the bell) has no sidebar entry at all: while it's current the sidebar selects nothing, and otherwise it's an App like any other, framed at `/inbox` and a `ShellLink` target. An App with `separated: true` (Access) has a line between it and the entries above it.
+
+`time-ago`'s `timeAgo(iso, now)` is how long ago a Notification was ("5 minutes ago", "yesterday"), as the bell's rows and the Inbox's say it.
 
 `components/not-permitted`'s `NotPermitted` is what an App only Administrators can use shows a User who isn't one, in place of any page, when their Session for the App and the Shell's disagree. It takes the App's label.
 

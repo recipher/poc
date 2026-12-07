@@ -17,11 +17,12 @@ export function qaZone() {
 
 /** The packages: the Shell and the Apps. */
 export type Package =
-  "shell" | "home" | "worker" | "account" | "access" | "service";
+  "shell" | "home" | "worker" | "account" | "access" | "service" | "inbox";
 
 /**
  * Each package's hostname label, and its fixed dev port, which matches the
- * port in that package's `vite.config.ts` (Access's `dev` script).
+ * port in that package's `vite.config.ts` (Access's and the Inbox's `dev`
+ * scripts).
  */
 const packages: Record<Package, { label: string; port: number }> = {
   shell: { label: "platform", port: 5173 },
@@ -30,6 +31,7 @@ const packages: Record<Package, { label: string; port: number }> = {
   account: { label: "account", port: 5176 },
   access: { label: "access", port: 5177 },
   service: { label: "service", port: 5178 },
+  inbox: { label: "inbox", port: 5179 },
 };
 
 /**

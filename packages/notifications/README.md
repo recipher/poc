@@ -21,6 +21,7 @@ Plain React hooks, no router or framework ([ADR 0009](../../docs/adr/0009-the-sh
 A `NotificationsClient` (each call rejects on failure):
 
 - `unreadCount()`; `latest()`, the latest 10 (`latestCount`) not done, newest first, fresh each call (no cache);
+- `list({ page })`, the Inbox's page `page` (from 1) of those not done, newest first, `pageSize` (10) to a page, as `{ notifications, total }`: Novu's list has no total, so it counts with the same filter beside it;
 - `markRead(id)`; `markAllRead(app?)`, every Notification or every one from `app`;
 - `onUnreadCount(listener)`, `connected()`, `onConnected(listener)`, `close()`.
 
@@ -28,7 +29,7 @@ A `Notification` is `{ id, subject, body, app, path, read, done, createdAt }`. `
 
 ## Testing
 
-`@poc/notifications/testing`'s `fakeNotifications(notifications?)` is an in-memory client (`fake.client`) with controls: `receive(notification)` adds one as Novu would (and announces the new count), `connect()` / `disconnect()`, `calls.markRead` / `calls.markAllRead`, and `closed`. `aNotification(overrides)` makes one. A test replaces the Novu-backed `openNotifications` with it, so the real hooks run over the fake:
+`@poc/notifications/testing`'s `fakeNotifications(notifications?)` is an in-memory client (`fake.client`) with controls: `receive(notification)` adds one as Novu would (and announces the new count), `connect()` / `disconnect()`, `calls.list` (pages asked for) / `calls.markRead` / `calls.markAllRead`, and `closed`. `aNotification(overrides)` makes one. A test replaces the Novu-backed `openNotifications` with it, so the real hooks run over the fake:
 
 ```ts
 vi.mock("@poc/notifications/novu", () => ({

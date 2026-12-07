@@ -14,6 +14,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 
 import { findApp } from "../apps";
+import { timeAgo } from "../time-ago";
 
 /** How many Notifications the sheet shows at most. */
 const latest = 10;
@@ -293,26 +294,4 @@ export function isPlainClick(event: React.MouseEvent) {
     !event.shiftKey &&
     !event.altKey
   );
-}
-
-const units: [Intl.RelativeTimeFormatUnit, number][] = [
-  ["year", 365 * 24 * 60 * 60],
-  ["month", 30 * 24 * 60 * 60],
-  ["week", 7 * 24 * 60 * 60],
-  ["day", 24 * 60 * 60],
-  ["hour", 60 * 60],
-  ["minute", 60],
-];
-
-const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
-
-/** How long ago `iso` was, before `now`: "5 minutes ago", "yesterday", "just now". */
-function timeAgo(iso: string, now: number) {
-  const seconds = Math.round((new Date(iso).getTime() - now) / 1000);
-  for (const [unit, size] of units) {
-    if (Math.abs(seconds) >= size) {
-      return relative.format(Math.round(seconds / size), unit);
-    }
-  }
-  return "just now";
 }

@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
  * Each package's port for the suite: its own, 100 above the ports `infra/`
  * fixes for `sst dev`, so the suite can run while `npm run dev` is up.
  * Access's is 101 above, since the Isolated Worker came first at 5277, and
- * Service's 103, past the Isolated Access and the stub.
+ * Service's 103, past the Isolated Access and the stub, and the Inbox's 104,
+ * past the Isolated Service.
  */
 export const ports = {
   shell: 5273,
@@ -17,6 +18,7 @@ export const ports = {
   account: 5276,
   access: 5278,
   service: 5281,
+  inbox: 5283,
 } as const;
 
 export type Package = keyof typeof ports;
@@ -63,6 +65,12 @@ export const isolatedServiceUrl = `http://service.poc.localhost:${isolatedServic
 // At a static asset, as for Access: Isolation redirects its pages to its own
 // hostname, which Node can't resolve.
 export const isolatedServiceReadyUrl = `http://localhost:${isolatedServicePort}/favicon.ico`;
+
+/** And the Inbox in Isolation, at the Inbox's hostname, as its client. */
+export const isolatedInboxPort = 5284;
+export const isolatedInboxUrl = `http://inbox.poc.localhost:${isolatedInboxPort}`;
+// At a static asset, as for Access.
+export const isolatedInboxReadyUrl = `http://localhost:${isolatedInboxPort}/favicon.ico`;
 
 /** The stub sign-in provider, standing in for Auth0's domain. */
 export const stubPort = 5280;

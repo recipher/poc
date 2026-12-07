@@ -11,7 +11,14 @@ test("each package's cookies go only to that package", async ({
   page,
   context,
 }) => {
-  for (const slug of ["home", "worker", "account", "access", "service"]) {
+  for (const slug of [
+    "home",
+    "worker",
+    "account",
+    "access",
+    "service",
+    "inbox",
+  ]) {
     await page.goto(`${urls.shell}/${slug}`);
     await expect(appIn(page).getByTestId("user")).not.toBeEmpty();
   }

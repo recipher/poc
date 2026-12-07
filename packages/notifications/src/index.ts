@@ -6,8 +6,10 @@ import type { NotificationsSettings } from "./settings";
 
 export {
   latestCount,
+  pageSize,
   type Notification,
   type NotificationsClient,
+  type NotificationsPage,
 } from "./client";
 export type { NotificationsSettings } from "./settings";
 

@@ -104,6 +104,16 @@ declare module "sst" {
       "name": string
       "type": "sst.aws.Dynamo"
     }
+    "Inbox": {
+      "type": "sst.aws.Nextjs"
+      "url": string
+    }
+    "InboxAuth": {
+      "clientId": string
+      "clientSecret": string
+      "cookieSecret": string
+      "type": "sst.sst.Linkable"
+    }
     "InboxFailedEvents": {
       "type": "sst.aws.Queue"
       "url": string

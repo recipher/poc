@@ -140,6 +140,7 @@ describe("ShellLayout", () => {
       account: "https://account.example",
       access: "https://access.example",
       service: "https://service.example",
+      inbox: "https://inbox.example",
     };
 
     afterEach(() => {

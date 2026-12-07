@@ -2,6 +2,7 @@ import { type Notification as NovuNotification, Novu } from "@novu/js";
 
 import {
   latestCount,
+  pageSize,
   type Notification,
   type NotificationsClient,
 } from "./client";
@@ -53,6 +54,22 @@ export function openNotifications(
         useCache: false,
       });
       return ok(list).notifications.map(fromNovu);
+    },
+    async list({ page }) {
+      // Novu's list has no total, so a count with the same filter gives it.
+      const [list, count] = await Promise.all([
+        novu.notifications.list({
+          archived: false,
+          limit: pageSize,
+          offset: (page - 1) * pageSize,
+          useCache: false,
+        }),
+        novu.notifications.count({ archived: false }),
+      ]);
+      return {
+        notifications: ok(list).notifications.map(fromNovu),
+        total: ok(count).count,
+      };
     },
     async markRead(id) {
       ok(await novu.notifications.read({ notificationId: id }));

@@ -3,6 +3,7 @@ import { access } from "./access";
 import { authLinks, impersonationEnvironment } from "./auth";
 import { devUrl, domain, shellUrl } from "./domain";
 import { home } from "./home";
+import { inbox } from "./inbox";
 import { novuLinks } from "./novu";
 import { service } from "./service";
 import { worker } from "./worker";
@@ -18,6 +19,7 @@ export const shell = new sst.aws.React("Shell", {
     account,
     access,
     service,
+    inbox,
     ...authLinks("shell"),
     ...novuLinks(),
   ],

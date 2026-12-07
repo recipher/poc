@@ -1,5 +1,6 @@
 import {
   latestCount,
+  pageSize,
   type Notification,
   type NotificationsClient,
 } from "./client";
@@ -36,8 +37,12 @@ export function fakeNotifications(initial: Notification[] = []) {
   const fake = {
     notifications,
     closed: false,
-    /** Every call to `markRead`, by id, and to `markAllRead`, by App (or `undefined`). */
+    /**
+     * Every call to `list`, by page, to `markRead`, by id, and to
+     * `markAllRead`, by App (or `undefined`).
+     */
     calls: {
+      list: [] as number[],
       markRead: [] as string[],
       markAllRead: [] as (string | undefined)[],
     },
@@ -61,6 +66,18 @@ export function fakeNotifications(initial: Notification[] = []) {
           .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
           .slice(0, latestCount)
           .map((notification) => ({ ...notification }));
+      },
+      async list({ page }) {
+        fake.calls.list.push(page);
+        const listed = notifications
+          .filter(({ done }) => !done)
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        return {
+          notifications: listed
+            .slice((page - 1) * pageSize, page * pageSize)
+            .map((notification) => ({ ...notification })),
+          total: listed.length,
+        };
       },
       async markRead(id) {
         fake.calls.markRead.push(id);
