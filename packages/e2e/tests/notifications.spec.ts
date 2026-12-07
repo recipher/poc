@@ -143,11 +143,14 @@ test.describe("the bell", () => {
     const workerId = new URL(bobsPage.url()).pathname.split("/").at(-1);
     await bobs.close();
 
-    // Alice's count rises without a reload.
+    // Alice's count rises without a reload, and a toast tells her.
     await expect(bell).toHaveAccessibleName(
       "Notifications, 1 unread",
       delivery,
     );
+    await expect(
+      page.getByRole("status").getByRole("link", { name: new RegExp(name) }),
+    ).toContainText("Bob Okafor added you as a Worker.");
 
     await bell.click();
     const sheet = page.getByRole("dialog", { name: "Notifications" });
@@ -169,6 +172,27 @@ test.describe("the bell", () => {
       "Notifications, 0 unread",
       delivery,
     );
+
+    // With the Inbox open, the next one shows no toast: the bell counts it,
+    // and still no toast has shown a moment later. In this test, as only it
+    // tells Alice, so the count is hers.
+    await page.goto(`${urls.shell}/inbox`);
+    await expect(
+      appIn(page).getByRole("heading", { name: "Inbox" }),
+    ).toBeVisible();
+    await expect(bell).toHaveAttribute("data-connected", "true", delivery);
+    await addAccountFor(
+      browser,
+      "bob",
+      unique("Quiet Ltd"),
+      user("alice").email,
+    );
+    await expect(bell).toHaveAccessibleName(
+      "Notifications, 1 unread",
+      delivery,
+    );
+    await page.waitForTimeout(1000);
+    await expect(page.getByRole("status")).toHaveCount(0);
   });
 });
 
