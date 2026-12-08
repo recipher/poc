@@ -2,6 +2,8 @@ import type { Migrations } from "@poc/db";
 
 import * as createHolidays from "./2026120800_create_holidays.ts";
 import * as createHolidaysHistory from "./2026120801_create_holidays_history.ts";
+import * as createRegions from "./2026120802_create_regions.ts";
+import * as createSyncs from "./2026120803_create_syncs.ts";
 
 /**
  * Holidays' migrations, by their timestamp-prefixed names, run in order on
@@ -12,4 +14,6 @@ import * as createHolidaysHistory from "./2026120801_create_holidays_history.ts"
 export const migrations: Migrations = {
   "2026120800_create_holidays": createHolidays,
   "2026120801_create_holidays_history": createHolidaysHistory,
+  "2026120802_create_regions": createRegions,
+  "2026120803_create_syncs": createSyncs,
 };

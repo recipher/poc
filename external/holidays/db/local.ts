@@ -19,10 +19,18 @@ export const holidays: LocalApp = {
       "holidays.country": "Country",
       "holidays.created_by": "Author",
       "holidays.updated_by": "Author",
+      "regions.country": "Country",
+      "syncs.started_by": "Author",
+      "syncs.outcome": "SyncOutcome | null",
+      "syncs.reason": "SyncReason | null",
+      "syncs.failures": "ColumnType<SyncFailure[], string | undefined, string>",
     },
     imports: {
       Author: "@poc/db#Author",
       Country: "@poc/ui/lib/countries#Country",
+      SyncFailure: "../app/sync/types.ts#SyncFailure",
+      SyncOutcome: "../app/sync/types.ts#SyncOutcome",
+      SyncReason: "../app/sync/types.ts#SyncReason",
     },
   },
 };
