@@ -3,6 +3,7 @@ import {
   PutEventsCommand,
 } from "@aws-sdk/client-eventbridge";
 
+import type { BusEvent } from "../index.ts";
 import { PublishError, type Publisher } from "./publisher.ts";
 
 /**
@@ -15,8 +16,11 @@ import { PublishError, type Publisher } from "./publisher.ts";
  * entry's result is checked, and the refused ones are named in a
  * `PublishError`. Region, credentials and endpoint come from the
  * environment: e2e points it at its stub with `AWS_ENDPOINT_URL_EVENTBRIDGE`.
+ * It takes any Event, an owning App's or Holidays' `Sync finished`.
  */
-export function eventBridgePublisher(busName: () => string): Publisher {
+export function eventBridgePublisher(
+  busName: () => string,
+): Publisher<BusEvent> {
   let client: EventBridgeClient | undefined;
   return {
     async publish(events, { signal } = {}) {
