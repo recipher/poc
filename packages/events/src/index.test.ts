@@ -13,6 +13,7 @@ import {
   isRecordEvent,
   pageViewedDetail,
   pageViewVias,
+  sessionEndedDetail,
   settingsDetailTypes,
   settingsSource,
   shellDetailTypes,
@@ -364,10 +365,56 @@ describe("a Page viewed Event's detail", () => {
   });
 });
 
+const sessionEnded = {
+  id: "5e1d7c2a-3b4f-4c6d-8e9f-0a1b2c3d4e5f",
+  sid: "sid-abc",
+  at: "2026-12-20T11:00:00.000Z",
+};
+
+describe("a Session ended Event's detail", () => {
+  it("accepts its own id, the Session's sid and when it ended", () => {
+    expect(sessionEndedDetail.parse(sessionEnded)).toEqual(sessionEnded);
+  });
+
+  it("refuses a detail missing a part, or with an empty sid", () => {
+    for (const field of Object.keys(
+      sessionEnded,
+    ) as (keyof typeof sessionEnded)[]) {
+      const without: Partial<typeof sessionEnded> = { ...sessionEnded };
+      delete without[field];
+      expect(sessionEndedDetail.safeParse(without).success).toBe(false);
+    }
+    for (const detail of [
+      { ...sessionEnded, sid: "" },
+      { ...sessionEnded, at: "just now" },
+      { ...sessionEnded, id: "not-a-uuid" },
+    ]) {
+      expect(sessionEndedDetail.safeParse(detail).success).toBe(false);
+    }
+  });
+
+  it("isn't about a record, so no Copy is kept of it", () => {
+    expect(
+      isRecordEvent({
+        source: shellSource,
+        detailType: "Session ended",
+        detail: sessionEnded,
+      }),
+    ).toBe(false);
+  });
+});
+
 describe("the detail-types", () => {
-  it("names Page viewed, from the Shell", () => {
+  it("names Page viewed and Session ended, from the Shell", () => {
     expect(shellSource).toBe("poc.shell");
-    expect(shellDetailTypes).toEqual({ pageViewed: "Page viewed" });
+    expect(shellDetailTypes).toEqual({
+      pageViewed: "Page viewed",
+      sessionEnded: "Session ended",
+    });
+    expect(detailSchemas["Session ended"]).toEqual({
+      source: "poc.shell",
+      schema: sessionEndedDetail,
+    });
     expect(detailSchemas["Page viewed"]).toEqual({
       source: "poc.shell",
       schema: pageViewedDetail,
@@ -415,7 +462,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(11);
+    expect(Object.keys(detailSchemas)).toHaveLength(12);
   });
 });
 

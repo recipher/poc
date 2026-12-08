@@ -4,9 +4,10 @@
 // `Novu` link its root hashes the effective User's email with for the
 // Notifications tab and the Email change emails its link through, its
 // database and its outbox's sweep, and the `Bus` its confirmed Email change
-// announces `Email changed` on. Its sign-in links include the sign-out
-// record's writer, to end the Session of a User who confirms an Email
-// change (`recordActions`).
+// announces `Email changed` on, and the `Session ended` that ending the
+// User's Session puts there for Service (ADR 0037). Its sign-in links
+// include the sign-out record's writer, to end the Session of a User who
+// confirms an Email change (`recordActions`).
 
 import { impersonationEnvironment } from "@poc/auth/infra";
 

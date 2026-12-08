@@ -1192,6 +1192,73 @@ describe("signing out", () => {
     );
   });
 
+  it("tells onSessionEnded the sid once the record is written, for the Shell to put Session ended on the Bus", async () => {
+    const record = inMemoryRecord();
+    const ended: { sid: string; recorded: boolean }[] = [];
+    const { auth, signIn } = await setUp({
+      record,
+      onSessionEnded: async (sid) => {
+        ended.push({ sid, recorded: record.ended.has(sid) });
+      },
+    });
+    const cookie = cookieHeader(setCookies(await signIn("/", alice, "sid-7")));
+
+    await auth.handler(
+      new Request(`${shellUrl}/auth/logout`, {
+        method: "POST",
+        headers: { Cookie: cookie },
+      }),
+    );
+
+    expect(ended).toEqual([{ sid: "sid-7", recorded: true }]);
+  });
+
+  it("signs out all the same when onSessionEnded fails, since it's best-effort", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const record = inMemoryRecord();
+    const { auth, signIn } = await setUp({
+      record,
+      onSessionEnded: () => Promise.reject(new Error("Bus unreachable")),
+    });
+    const cookie = cookieHeader(setCookies(await signIn("/", alice, "sid-7")));
+
+    const response = await auth.handler(
+      new Request(`${shellUrl}/auth/logout`, {
+        method: "POST",
+        headers: { Cookie: cookie },
+      }),
+    );
+
+    expect(record.ended).toEqual(new Set(["sid-7"]));
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toMatch(
+      /^https:\/\/auth\.example\/oidc\/logout\?/,
+    );
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it("doesn't tell onSessionEnded of a sign-out it couldn't record", async () => {
+    const onSessionEnded = vi.fn(async () => {});
+    const { auth, signIn } = await setUp({
+      record: {
+        hasEnded: async () => false,
+        end: () => Promise.reject(new Error("table unreachable")),
+      },
+      onSessionEnded,
+    });
+    const cookie = cookieHeader(setCookies(await signIn("/")));
+
+    await auth.handler(
+      new Request(`${shellUrl}/auth/logout`, {
+        method: "POST",
+        headers: { Cookie: cookie },
+      }),
+    );
+
+    expect(onSessionEnded).not.toHaveBeenCalled();
+  });
+
   it("doesn't leave for Auth0 until the record is written", async () => {
     const { auth, signIn } = await setUp({
       record: {

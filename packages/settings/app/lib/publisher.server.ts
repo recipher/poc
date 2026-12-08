@@ -1,5 +1,9 @@
 import type { EmailChangedEvent } from "@poc/events";
-import { eventBridgePublisher, type Publisher } from "@poc/events/server";
+import {
+  announceSessionEnded,
+  eventBridgePublisher,
+  type Publisher,
+} from "@poc/events/server";
 import { Resource } from "sst";
 
 /**
@@ -10,3 +14,13 @@ import { Resource } from "sst";
  */
 export const settingsPublisher: Publisher<EmailChangedEvent> =
   eventBridgePublisher(() => Resource.Bus.name);
+
+/**
+ * Puts `Session ended` on the Bus, best-effort and without the outbox, when
+ * `endSession` ends a Session after an Email change, for Service to show it
+ * as signed out (ADR 0037). It's sent under the Shell's `source`, which only
+ * Service hears.
+ */
+export const settingsSessionEnded = announceSessionEnded(
+  eventBridgePublisher(() => Resource.Bus.name),
+);

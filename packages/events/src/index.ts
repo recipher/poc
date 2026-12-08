@@ -214,6 +214,18 @@ export const pageViewedDetail = z.object({
   received: z.iso.datetime(),
 });
 
+/**
+ * A `Session ended` Event's `detail` (ADR 0037): the Event's own id, made
+ * where it's sent, so a receiver can tell a duplicate; the Session's `sid`;
+ * and when it ended, by the sender's clock. It names no User: Service
+ * already knows the Session's from its Page views.
+ */
+export const sessionEndedDetail = z.object({
+  id: z.uuid(),
+  sid: z.string().min(1),
+  at: z.iso.datetime(),
+});
+
 export type Author = z.infer<typeof author>;
 export type Before = z.infer<typeof before>;
 export type AccountRecord = z.infer<typeof accountRecord>;
@@ -226,6 +238,7 @@ export type SyncFinishedDetail = z.infer<typeof syncFinishedDetail>;
 export type EmailChangedDetail = z.infer<typeof emailChangedDetail>;
 export type PageViewVia = (typeof pageViewVias)[number];
 export type PageViewedDetail = z.infer<typeof pageViewedDetail>;
+export type SessionEndedDetail = z.infer<typeof sessionEndedDetail>;
 
 /**
  * Fields every record has that say nothing about what changed, never
@@ -312,9 +325,13 @@ export const settingsDetailTypes = {
   emailChanged: "Email changed",
 } as const;
 
-/** The Shell's Events' `detail-type`s (ADR 0037). */
+/**
+ * The Shell's Events' `detail-type`s (ADR 0037). Settings sends `Session
+ * ended` too, under the Shell's `source`: see {@link SessionEndedEvent}.
+ */
 export const shellDetailTypes = {
   pageViewed: "Page viewed",
+  sessionEnded: "Session ended",
 } as const;
 
 export type AccountDetailType =
@@ -364,6 +381,23 @@ export type PageViewedEvent = {
 };
 
 /**
+ * The Event put on the Bus, best-effort, when a Session is recorded as
+ * ended: by the Shell's server at sign-out, and by Settings when an Email
+ * change ends the Session (ADR 0037). Service keeps when, against the
+ * `sid`, to tell a signed-out Session from an expired one.
+ *
+ * It carries the Shell's `source` whoever sends it. The Session is the one
+ * the Shell's Trails are keyed by, `detailSchemas` gives each `detail-type`
+ * one `source`, and only Service's rule names `poc.shell`: under
+ * `poc.settings` it would reach every App that hears `Email changed`.
+ */
+export type SessionEndedEvent = {
+  source: typeof shellSource;
+  detailType: typeof shellDetailTypes.sessionEnded;
+  detail: SessionEndedDetail;
+};
+
+/**
  * Every Event about a record, told apart by `source`, then `detailType`.
  * Holidays' and Settings' are apart, as `HolidaysEvent` and
  * `EmailChangedEvent`: no Copy is kept of a Sync or an Email change.
@@ -372,7 +406,11 @@ export type Event = AccountEvent | WorkerEvent;
 
 /** Every Event anything puts on the platform's Bus. */
 export type BusEvent =
-  Event | HolidaysEvent | EmailChangedEvent | PageViewedEvent;
+  | Event
+  | HolidaysEvent
+  | EmailChangedEvent
+  | PageViewedEvent
+  | SessionEndedEvent;
 
 /** What happened in `event`, from its `detailType`: `Account archived` → `archived`. */
 export function eventKind(event: Event): EventKind {
@@ -409,7 +447,16 @@ export const detailSchemas = {
     source: shellSource,
     schema: pageViewedDetail,
   },
+  [shellDetailTypes.sessionEnded]: {
+    source: shellSource,
+    schema: sessionEndedDetail,
+  },
 } as {
+  [T in typeof shellDetailTypes.sessionEnded]: {
+    source: typeof shellSource;
+    schema: typeof sessionEndedDetail;
+  };
+} & {
   [T in typeof shellDetailTypes.pageViewed]: {
     source: typeof shellSource;
     schema: typeof pageViewedDetail;

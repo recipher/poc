@@ -109,7 +109,8 @@ const emailChangeLinks = {
 
 /**
  * The Apps whose writes publish Events: Settings' `Email changed`, from a
- * confirmed Email change, too.
+ * confirmed Email change, too, and the `Session ended` it puts on the Bus
+ * when that ends the Session.
  */
 const writers: readonly Package[] = ["worker", "account", "settings"];
 
@@ -200,7 +201,8 @@ export default defineConfig({
       ...authLinks("shell"),
       // For the bell: the local Novu's e2e organisation.
       ...novuLink(),
-      // The stub's Bus, for its Page views (ADR 0037).
+      // The stub's Bus, for its Page views and the `Session ended` a
+      // sign-out puts there (ADR 0037).
       ...busLinks,
     }),
     ...apps.map((app) =>
