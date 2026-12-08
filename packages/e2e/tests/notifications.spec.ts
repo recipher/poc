@@ -1,9 +1,13 @@
 import { randomBytes } from "node:crypto";
 
-import type { Browser, FrameLocator } from "@playwright/test";
+import type {
+  APIRequestContext,
+  Browser,
+  FrameLocator,
+} from "@playwright/test";
 
 import { isolatedInboxUrl, urls } from "../playwright.config";
-import type { UserName } from "../stub/config.ts";
+import { stubUrl, type UserName } from "../stub/config.ts";
 import { e2eNovu } from "../stub/novu.ts";
 import { appIn, apps } from "./frames";
 import { expect, signInAtStub, test, user } from "./test";
@@ -374,5 +378,112 @@ test.describe("the Inbox", () => {
     }).toPass(delivery);
     await expect(row).toHaveAttribute("aria-disabled", "true");
     await expect(row).not.toHaveAttribute("href");
+  });
+});
+
+/** A ULID no other test's Event has. */
+function ulid() {
+  const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+  const random = [...randomBytes(22)].map((byte) => crockford[byte % 32]);
+  return `01KH${random.join("")}`;
+}
+
+/**
+ * Puts `detail` on the stub's Bus as Holidays' `Sync finished`, as Holidays'
+ * Sync Lambda does on a stage: Holidays doesn't run in this suite.
+ */
+async function announceSyncFinished(
+  request: APIRequestContext,
+  detail: Record<string, unknown>,
+) {
+  const response = await request.post(stubUrl, {
+    headers: {
+      "X-Amz-Target": "AWSEvents.PutEvents",
+      "Content-Type": "application/x-amz-json-1.1",
+    },
+    data: JSON.stringify({
+      Entries: [
+        {
+          EventBusName: "poc-e2e-Bus",
+          Source: "poc.holidays",
+          DetailType: "Sync finished",
+          Detail: JSON.stringify(detail),
+        },
+      ],
+    }),
+  });
+  expect(response.ok()).toBe(true);
+}
+
+test.describe("a Sync finished", () => {
+  test("tells the Administrator who started it, for each outcome, linking to the Sync page for its year", async ({
+    request,
+  }) => {
+    // An Administrator no other test tells, so every Notification they have
+    // is this test's.
+    const email = `sync.${randomBytes(4).toString("hex")}@example.com`;
+    const by = { id: `auth0|${email}`, name: "Sam Sync", email };
+    const counts = { added: 312, updated: 45, dropped: 12, kept: 8 };
+    const outcomes = [
+      {
+        detail: {
+          year: 2027,
+          outcome: "finished",
+          countries: { done: 230, failed: 0, total: 230 },
+        },
+        subject: "2027's Holidays Synced",
+        body: "312 added, 45 updated and 12 dropped; 8 kept as changed by hand.",
+      },
+      {
+        detail: {
+          year: 2028,
+          outcome: "finished-with-failures",
+          countries: { done: 230, failed: 3, total: 230 },
+        },
+        subject: "2028's Sync finished with failures",
+        body: "312 added, 45 updated and 12 dropped; 8 kept as changed by hand. 3 Countries failed.",
+      },
+      {
+        detail: {
+          year: 2029,
+          outcome: "failed",
+          reason: "licence",
+          countries: { done: 40, failed: 0, total: 230 },
+        },
+        subject: "2029's Sync failed",
+        body: "It stopped after 40 of 230 Countries: HolidayAPI refused our licence.",
+      },
+    ];
+
+    for (const { detail } of outcomes) {
+      await announceSyncFinished(request, {
+        id: ulid(),
+        by,
+        counts,
+        ...detail,
+      });
+    }
+
+    await expect(async () => {
+      const notifications = (await notificationsFor(email)).map(
+        ({ subject, content, data }) => ({
+          subject,
+          content,
+          app: data?.app,
+          path: data?.path,
+        }),
+      );
+      expect(notifications).toHaveLength(outcomes.length);
+      expect(notifications).toEqual(
+        expect.arrayContaining(
+          outcomes.map(({ detail, subject, body }) => ({
+            subject,
+            content: body,
+            app: "holidays",
+            path: `/sync?year=${detail.year}`,
+          })),
+        ),
+      );
+    }).toPass(delivery);
   });
 });

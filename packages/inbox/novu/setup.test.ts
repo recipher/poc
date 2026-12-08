@@ -26,19 +26,49 @@ describe("setUpNovu", () => {
 
     await setUpNovu({ apiUrl, secretKey });
 
-    expect(novu.workflows).toHaveLength(1);
-    const [workflow] = novu.workflows;
+    const workflow = novu.workflows.find(
+      ({ workflowId }) => workflowId === "record-changed",
+    );
     expect(workflow).toMatchObject({
       workflowId: "record-changed",
       active: true,
     });
-    expect(workflow.steps).toEqual([
+    expect(workflow?.steps).toEqual([
       expect.objectContaining({
         type: "in_app",
         controlValues: expect.objectContaining({
           subject: "{{payload.subject}}",
           body: "{{payload.body}}",
         }),
+      }),
+    ]);
+  });
+
+  it("creates holidays-sync-finished, active, with one in-app step of the payload's subject and body, mapping its app, path, year and outcome for the browser", async () => {
+    const novu = fakeNovu({ apiUrl, secretKey });
+
+    await setUpNovu({ apiUrl, secretKey });
+
+    expect(novu.workflows.map(({ workflowId }) => workflowId)).toEqual([
+      "record-changed",
+      "holidays-sync-finished",
+    ]);
+    const workflow = novu.workflows[1];
+    expect(workflow).toMatchObject({ active: true });
+    expect(workflow.steps).toEqual([
+      expect.objectContaining({
+        type: "in_app",
+        controlValues: {
+          subject: "{{payload.subject}}",
+          body: "{{payload.body}}",
+          data: {
+            app: "{{payload.data.app}}",
+            path: "{{payload.data.path}}",
+            year: "{{payload.data.year}}",
+            outcome: "{{payload.data.outcome}}",
+          },
+          disableOutputSanitization: true,
+        },
       }),
     ]);
   });
@@ -62,7 +92,7 @@ describe("setUpNovu", () => {
     });
   });
 
-  it("updates record-changed on a second run rather than duplicating it", async () => {
+  it("updates both workflows on a second run rather than duplicating them", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
     await setUpNovu({ apiUrl, secretKey });
     const first = structuredClone(novu.workflows);
@@ -75,7 +105,10 @@ describe("setUpNovu", () => {
     ).toEqual([
       "PUT /v2/workflows/record-changed",
       "POST /v2/workflows",
+      "PUT /v2/workflows/holidays-sync-finished",
+      "POST /v2/workflows",
       "PUT /v2/workflows/record-changed",
+      "PUT /v2/workflows/holidays-sync-finished",
     ]);
   });
 
@@ -97,6 +130,7 @@ describe("setUpNovu", () => {
     [429, "GET", "/v1/integrations"],
     [400, "PUT", "/v2/workflows/record-changed"],
     [500, "POST", "/v2/workflows"],
+    [400, "PUT", "/v2/workflows/holidays-sync-finished"],
   ])(
     "throws, saying so, when Novu answers %s to %s %s",
     async (status, method, path) => {

@@ -557,6 +557,169 @@ describe("Who InboxSubscriber tells", () => {
   });
 });
 
+const syncId = "01KH0000000000000000000SY1";
+
+/** Holidays' `Sync finished` for 2027, started by `by`, Jane unless said otherwise. */
+function syncFinished({
+  by = jane,
+  ...detail
+}: { by?: Author } & Record<string, unknown> = {}) {
+  return envelope("Sync finished", "poc.holidays", {
+    id: syncId,
+    by,
+    year: 2027,
+    outcome: "finished",
+    counts: { added: 312, updated: 45, dropped: 12, kept: 8 },
+    countries: { done: 230, failed: 0, total: 230 },
+    ...detail,
+  });
+}
+
+describe("InboxSubscriber, on a Sync finished", () => {
+  it("tells the Administrator who started it, by holidays-sync-finished, opening the Sync page for its year", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(syncFinished());
+
+    expect(fake.triggers).toEqual([
+      {
+        name: "holidays-sync-finished",
+        to: { subscriberId: "jane@example.com" },
+        transactionId: syncId,
+        payload: {
+          subject: "2027's Holidays Synced",
+          body: "312 added, 45 updated and 12 dropped; 8 kept as changed by hand.",
+          data: {
+            app: "holidays",
+            path: "/sync?year=2027",
+            year: 2027,
+            outcome: "finished",
+          },
+        },
+      },
+    ]);
+  });
+});
+
+describe("InboxSubscriber's wording, for a Sync finished", () => {
+  it.each([
+    {
+      outcome: "finished",
+      subject: "2027's Holidays Synced",
+      body: "312 added, 45 updated and 12 dropped; 8 kept as changed by hand.",
+    },
+    {
+      outcome: "finished-with-failures",
+      countries: { done: 230, failed: 3, total: 230 },
+      subject: "2027's Sync finished with failures",
+      body: "312 added, 45 updated and 12 dropped; 8 kept as changed by hand. 3 Countries failed.",
+    },
+    {
+      outcome: "finished-with-failures",
+      countries: { done: 230, failed: 1, total: 230 },
+      subject: "2027's Sync finished with failures",
+      body: "312 added, 45 updated and 12 dropped; 8 kept as changed by hand. 1 Country failed.",
+    },
+    {
+      outcome: "failed",
+      reason: "licence",
+      countries: { done: 40, failed: 0, total: 230 },
+      subject: "2027's Sync failed",
+      body: "It stopped after 40 of 230 Countries: HolidayAPI refused our licence.",
+    },
+    {
+      outcome: "failed",
+      reason: "key-refused",
+      countries: { done: 0, failed: 0, total: 230 },
+      subject: "2027's Sync failed",
+      body: "It stopped after 0 of 230 Countries: our key was refused.",
+    },
+    {
+      outcome: "failed",
+      reason: "other",
+      countries: { done: 40, failed: 2, total: 230 },
+      subject: "2027's Sync failed",
+      body: "It stopped after 40 of 230 Countries: something went wrong.",
+    },
+    {
+      outcome: "failed",
+      reason: "quota-on-fire",
+      countries: { done: 40, failed: 0, total: 230 },
+      subject: "2027's Sync failed",
+      body: "It stopped after 40 of 230 Countries: something went wrong.",
+    },
+    {
+      outcome: "failed",
+      countries: { done: 40, failed: 0, total: 230 },
+      subject: "2027's Sync failed",
+      body: "It stopped after 40 of 230 Countries: something went wrong.",
+    },
+  ])(
+    "says $subject / $body ($outcome, $reason)",
+    async ({ subject, body, ...detail }) => {
+      const fake = fakeNovu(novu);
+
+      await handler()(syncFinished(detail));
+
+      expect(told(fake)).toEqual([
+        { to: "jane@example.com", subject, body, path: "/sync?year=2027" },
+      ]);
+    },
+  );
+
+  it("opens the Sync page for the Sync's own year", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(syncFinished({ year: 2031 }));
+
+    expect(told(fake)).toEqual([
+      expect.objectContaining({
+        subject: "2031's Holidays Synced",
+        path: "/sync?year=2031",
+      }),
+    ]);
+  });
+});
+
+describe("Who InboxSubscriber tells about a Sync finished", () => {
+  it("tells only the Administrator who started it, by email whatever its case", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(
+      syncFinished({ by: { ...jane, email: "  Jane@Example.COM " } }),
+    );
+
+    expect(told(fake).map(({ to }) => to)).toEqual(["jane@example.com"]);
+  });
+
+  it("tells nobody when System started it", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(syncFinished({ by: system }));
+
+    expect(fake.triggers).toEqual([]);
+  });
+
+  it("sends a repeat under the same transactionId, the Sync's id, so Novu ignores it", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(syncFinished());
+    await handler()(syncFinished());
+
+    expect(fake.triggers.map(({ transactionId }) => transactionId)).toEqual([
+      syncId,
+      syncId,
+    ]);
+  });
+
+  it("throws when Novu refuses, so the Event is retried", async () => {
+    const fake = fakeNovu(novu);
+    fake.refuseNext(500, "POST", "/v1/events/trigger");
+
+    await expect(handler()(syncFinished())).rejects.toThrow("500");
+  });
+});
+
 describe("InboxSubscriber, when Novu fails", () => {
   const ownerChange = () =>
     accountEvent("changed", { before: { ownerEmail: "bob@example.com" } });

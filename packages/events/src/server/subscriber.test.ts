@@ -4,7 +4,7 @@ import { sql, type Kysely } from "kysely";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FixtureDatabase } from "../../test/fixture.ts";
-import type { Event } from "../index.ts";
+import type { BusEvent, Event } from "../index.ts";
 import { addToOutbox, eventHandler, subscriberHandler } from "./index.ts";
 
 const db = await testDb<FixtureDatabase>();
@@ -46,6 +46,16 @@ function envelope(detailType: string, detail: unknown, source = "poc.account") {
     detail,
   };
 }
+
+/** Holidays' `Sync finished`, which only the Inbox hears. */
+const syncFinished = {
+  id: "01KH00000000000000000000S1",
+  by,
+  year: 2027,
+  outcome: "finished",
+  counts: { added: 312, updated: 45, dropped: 12, kept: 8 },
+  countries: { done: 249, failed: 0, total: 249 },
+};
 
 /** A `receive` that records what it's given, and the database it's given. */
 function recording() {
@@ -131,6 +141,18 @@ describe("a subscriber's handler", () => {
     expect(log).toHaveBeenCalledWith(expect.stringContaining("Account merged"));
   });
 
+  it("acknowledges Holidays' Sync finished without receiving it, since no Copy is kept of a Sync", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { received, receive } = recording();
+    const handler = subscriberHandler({ connection, receive });
+
+    await expect(
+      handler(envelope("Sync finished", syncFinished, "poc.holidays")),
+    ).resolves.toBeUndefined();
+
+    expect(received).toEqual([]);
+  });
+
   it("throws on a known detail-type whose detail doesn't validate, so it's retried", async () => {
     const { received, receive } = recording();
     const handler = subscriberHandler({ connection, receive });
@@ -169,10 +191,10 @@ describe("a subscriber's handler", () => {
 describe("a database-less subscriber's handler", () => {
   /** A `receive` that records the Events it's given. */
   function receiving() {
-    const received: Event[] = [];
+    const received: BusEvent[] = [];
     return {
       received,
-      receive: async (event: Event) => {
+      receive: async (event: BusEvent) => {
         received.push(event);
       },
     };
@@ -198,6 +220,32 @@ describe("a database-less subscriber's handler", () => {
         detail: { id: "01KH00000000000000000000E6", by, account },
       },
     ]);
+  });
+
+  it("hands receive Holidays' Sync finished, from poc.holidays", async () => {
+    const { received, receive } = receiving();
+    const handler = eventHandler({ receive });
+
+    await handler(envelope("Sync finished", syncFinished, "poc.holidays"));
+
+    expect(received).toEqual([
+      {
+        source: "poc.holidays",
+        detailType: "Sync finished",
+        detail: syncFinished,
+      },
+    ]);
+  });
+
+  it("throws on a Sync finished from a source other than poc.holidays", async () => {
+    const { received, receive } = receiving();
+    const handler = eventHandler({ receive });
+
+    await expect(
+      handler(envelope("Sync finished", syncFinished, "poc.account")),
+    ).rejects.toThrow(/poc\.account/);
+
+    expect(received).toEqual([]);
   });
 
   it("logs and acknowledges a detail-type it doesn't know", async () => {

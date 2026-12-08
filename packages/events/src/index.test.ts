@@ -227,9 +227,13 @@ describe("the detail-types", () => {
   it("names Sync finished, from Holidays", () => {
     expect(holidaysSource).toBe("poc.holidays");
     expect(holidaysDetailTypes).toEqual({ syncFinished: "Sync finished" });
+    expect(detailSchemas["Sync finished"]).toEqual({
+      source: "poc.holidays",
+      schema: syncFinishedDetail,
+    });
   });
 
-  it("names four for each source, each with its detail's schema", () => {
+  it("names four for each record source, each with its detail's schema", () => {
     expect(accountSource).toBe("poc.account");
     expect(workerSource).toBe("poc.worker");
     expect(Object.values(accountDetailTypes)).toEqual([
@@ -252,7 +256,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(8);
+    expect(Object.keys(detailSchemas)).toHaveLength(9);
   });
 });
 

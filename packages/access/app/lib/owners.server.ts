@@ -7,7 +7,7 @@
  */
 
 import { eventHandler, type EventBridgeEnvelope } from "@poc/events/server";
-import type { Event } from "@poc/events";
+import type { BusEvent } from "@poc/events";
 
 import {
   authenticationClient,
@@ -93,7 +93,7 @@ function clientsFor(link: ManagementLink): Clients {
  * can't change an Owner, for an Account Event with no Owner email, and for
  * Events Access doesn't need.
  */
-function ownerOf(event: Event): Owner | undefined {
+function ownerOf(event: BusEvent): Owner | undefined {
   if (
     event.detailType === "Worker added" ||
     event.detailType === "Worker changed"
