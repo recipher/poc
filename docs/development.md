@@ -254,7 +254,7 @@ The platform's deploy reads every `/poc/<stage>/apps/*/contract` before it publi
 
 ### Packing
 
-An External App vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui`, and `@poc/history` if it keeps History, as `npm pack` tarballs, all from one platform commit. Pack them with:
+An External App vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui`, `@poc/db` if it has a database, and `@poc/history` (which needs `@poc/db`) if it keeps History, as `npm pack` tarballs, all from one platform commit. Pack them with:
 
 ```sh
 npm run pack:poc -- <out-dir>

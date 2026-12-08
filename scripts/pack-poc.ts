@@ -1,5 +1,5 @@
 /**
- * Packs `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui` and
+ * Packs `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db` and
  * `@poc/history` into tarballs an External App can vendor, as one snapshot
  * of one commit.
  *
@@ -19,7 +19,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The packages an External App vendors, by directory under `packages/`. */
-const PACKAGES = ["frame", "chrome", "auth", "ui", "history"];
+const PACKAGES = ["frame", "chrome", "auth", "ui", "db", "history"];
 
 /** The dependency fields a `@poc/*` specifier can appear in. */
 const DEPENDENCY_FIELDS = [
