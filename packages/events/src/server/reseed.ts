@@ -1,4 +1,5 @@
 import { newId, SYSTEM } from "@poc/db";
+import { addChange, type WrittenRecord } from "@poc/history";
 import type { Kysely } from "kysely";
 
 import {
@@ -8,7 +9,6 @@ import {
   workerSource,
   type Event,
 } from "../index.ts";
-import { addChange, type WrittenRecord } from "./history.ts";
 import { addToOutbox } from "./outbox.ts";
 
 /** The record a reseed writes: Account's accounts or Worker's workers. */

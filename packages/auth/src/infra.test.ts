@@ -10,6 +10,8 @@ import {
   impersonationEnvironment,
   platformLinkGrants,
   platformLinkProperties,
+  platformNetworkParameters,
+  platformNetworkProperties,
   platformParameterPath,
   platformParameters,
   platformParameterValues,
@@ -443,5 +445,63 @@ describe("platformLinkGrants", () => {
       Auth0: [],
       SignOutRecord: ["dynamodb:GetItem"],
     });
+  });
+});
+
+// The platform's private network, for an External App's own cluster and
+// servers (ADR 0026), published only on deployed stages.
+describe("platformNetworkParameters", () => {
+  it("names the network's parameters under the platform's path", () => {
+    expect(platformNetworkParameters("qa")).toEqual({
+      vpcId: "/poc/qa/platform/network/vpc-id",
+      privateSubnetIds: "/poc/qa/platform/network/private-subnet-ids",
+      natSecurityGroupId: "/poc/qa/platform/network/nat-security-group-id",
+    });
+  });
+});
+
+describe("platformNetworkProperties", () => {
+  const network = [
+    { name: "/poc/qa/platform/network/vpc-id", value: "vpc-1" },
+    {
+      name: "/poc/qa/platform/network/private-subnet-ids",
+      value: "subnet-a,subnet-b",
+    },
+    {
+      name: "/poc/qa/platform/network/nat-security-group-id",
+      value: "sg-nat",
+    },
+  ];
+
+  it("reads the VPC, both private subnets and the NAT's security group", () => {
+    expect(
+      platformNetworkProperties({
+        stage: "qa",
+        parameters: [...published("qa", false), ...network],
+      }),
+    ).toEqual({
+      vpcId: "vpc-1",
+      privateSubnetIds: ["subnet-a", "subnet-b"],
+      natSecurityGroupId: "sg-nat",
+    });
+  });
+
+  it("fails when the platform's stage hasn't published its network", () => {
+    expect(() =>
+      platformNetworkProperties({
+        stage: "qa",
+        parameters: published("qa", false),
+      }),
+    ).toThrow(
+      "no platform network on stage `qa`: deploy the platform to `qa` first",
+    );
+  });
+
+  it("fails when part of the network is missing", () => {
+    expect(() =>
+      platformNetworkProperties({ stage: "qa", parameters: network.slice(1) }),
+    ).toThrow(
+      "no platform network on stage `qa`: deploy the platform to `qa` first",
+    );
   });
 });

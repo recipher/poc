@@ -234,7 +234,7 @@ On a deployed stage without a domain it has no URL, so the Shell leaves it out o
 
 ### The platform's stage first
 
-An External App rebuilds the platform's links from values the platform publishes to SSM, once per stage, under `/poc/<stage>/platform/…` (`infra/platform.ts`): the `Auth0` link's domain and Shell client id, the `SignOutRecord` table's name, off `qa` the `ImpersonationRecord` table's name and the `ImpersonationLookup` client (its secret a `SecureString`), and the Contract floor. `@poc/auth/infra`'s `platformParameters(stage)` names them, for both sides.
+An External App rebuilds the platform's links from values the platform publishes to SSM, once per stage, under `/poc/<stage>/platform/…` (`infra/platform.ts`): the `Auth0` link's domain and Shell client id, the `SignOutRecord` table's name, off `qa` the `ImpersonationRecord` table's name and the `ImpersonationLookup` client (its secret a `SecureString`), and the Contract floor. On deployed stages it also publishes its private network under `/poc/<stage>/platform/network/…`: the VPC id, the two private subnet ids (a `StringList`) and the NAT instance's security group id, which an External App reads with `platformNetwork()` to put its own cluster in those subnets behind its own security group ([ADR 0026](adr/0026-an-external-app-owns-an-aurora-cluster-in-the-platforms-private-subnets.md)); `sst dev` publishes no network. `@poc/auth/infra`'s `platformParameters(stage)` and `platformNetworkParameters(stage)` name them, for both sides.
 
 So the platform's stage comes first: run the platform's `npm run dev` on your personal stage (once is enough, since the parameters stay until the stage is removed), or deploy it, before the External App's `npm run dev` or deploy on the same stage. Both default to the same personal stage name. Until then, the External App's deploy fails, telling you to run the platform's `sst dev` on that stage first. A deployed stage without a domain publishes nothing.
 
@@ -254,7 +254,7 @@ The platform's deploy reads every `/poc/<stage>/apps/*/contract` before it publi
 
 ### Packing
 
-An External App vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui` as `npm pack` tarballs, and `@poc/stub` for its e2e as a dev dependency ([ADR 0029](adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)), all from one platform commit. Pack them with:
+An External App vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui`, and `@poc/history` if it keeps History, as `npm pack` tarballs, and `@poc/stub` for its e2e as a dev dependency ([ADR 0029](adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)), all from one platform commit. Pack them with:
 
 ```sh
 npm run pack:poc -- <out-dir>

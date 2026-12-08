@@ -1,5 +1,6 @@
 import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import { readHistory } from "@poc/history";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { FixtureDatabase } from "../../test/fixture.ts";
@@ -8,7 +9,6 @@ import {
   addToOutbox,
   drainOutbox,
   memoryPublisher,
-  readHistory,
   writeAndAnnounce,
 } from "./index.ts";
 

@@ -1,6 +1,6 @@
 import { runSeed, SYSTEM } from "@poc/db";
-import { readHistory } from "@poc/events/server";
 import { testDb } from "@poc/db/testing";
+import { readHistory } from "@poc/history";
 import { workers } from "@poc/worker/seed";
 import type { Selectable } from "kysely";
 import { afterEach, describe, expect, it } from "vitest";

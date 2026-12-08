@@ -29,6 +29,7 @@
     "@poc/db": "*",
     "@poc/events": "*",
     "@poc/frame": "*",
+    "@poc/history": "*",
     "@poc/nudge": "*",
     "@poc/ui": "*",
     "@poc/worker": "*",
