@@ -3,6 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "compose.yaml"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./local": "./src/local/index.ts",

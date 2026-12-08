@@ -1,13 +1,13 @@
 /**
- * Re-vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui` from the
- * platform, as one snapshot of one platform commit.
+ * Re-vendors `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui` and `@poc/db`
+ * from the platform, as one snapshot of one platform commit.
  *
  *   npm run vendor
  *   POC_PLATFORM=/path/to/poc npm run vendor
  *
  * It runs the platform's `pack:poc` (in `POC_PLATFORM`, by default `../..`)
  * into a temporary directory, so a refused pack leaves `vendor/` as it was.
- * Then it replaces the tarballs in `vendor/`, points the four `file:vendor/…`
+ * Then it replaces the tarballs in `vendor/`, points the `file:vendor/…`
  * specifiers at the new ones, runs `npm install`, and runs Holidays' checks.
  * Commit `vendor/`, `package.json` and the lockfile together.
  */
@@ -26,7 +26,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The packages Holidays vendors, by their names under `@poc/`. */
-const PACKAGES = ["frame", "chrome", "auth", "ui"];
+const PACKAGES = ["frame", "chrome", "auth", "ui", "db"];
 
 const CHECKS = ["typecheck", "lint", "test", "format:check"];
 

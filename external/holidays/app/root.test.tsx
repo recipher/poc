@@ -1,3 +1,4 @@
+import { testDb } from "@poc/db/testing";
 import { render, screen } from "@testing-library/react";
 import {
   impersonationContext,
@@ -11,8 +12,16 @@ import {
 } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { DB } from "../db/types.ts";
+import {
+  createHolidaysData,
+  holidaysDataContext,
+} from "./data/holidays.server";
 import App, { ErrorBoundary, Layout, loader } from "./root";
-import Home, { meta } from "./routes/home";
+import Countries, { loader as countriesLoader, meta } from "./routes/countries";
+import CountriesIndex from "./routes/countries-index";
+
+const db = await testDb<DB>();
 
 const administrator = {
   id: "auth0|alice",
@@ -28,11 +37,12 @@ type User = typeof administrator;
 /** The page's Impersonation, as the auth middleware leaves it: offered. */
 const impersonation = { offered: true };
 
-/** A request's context, as the auth middleware leaves it for `user`. */
+/** A request's context, as the root middleware leaves it for `user`. */
 function requestContext(user: User) {
   const context = new RouterContextProvider();
   context.set(userContext, user);
   context.set(impersonationContext, impersonation);
+  context.set(holidaysDataContext, createHolidaysData(db, user));
   return context;
 }
 
@@ -65,13 +75,13 @@ function renderRoot({ user, thrown }: { user: User; thrown?: unknown }) {
         ErrorBoundary,
         children: [
           {
-            index: true,
-            Component: Home,
+            Component: Countries,
             meta,
-            loader: () => {
+            loader: (args: Parameters<typeof countriesLoader>[0]) => {
               if (thrown !== undefined) throw thrown;
-              return null;
+              return countriesLoader(args);
             },
+            children: [{ index: true, Component: CountriesIndex }],
           },
         ],
       },
