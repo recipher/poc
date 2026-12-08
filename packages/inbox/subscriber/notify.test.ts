@@ -115,7 +115,7 @@ afterEach(() => {
 });
 
 describe("InboxSubscriber, on an Account's Events", () => {
-  it("tells the Owner which fields someone else changed, opening the Changes tab", async () => {
+  it("tells the Owner which fields someone else changed, opening the Changes tab, on account-changed", async () => {
     const fake = fakeNovu(novu);
 
     await handler()(
@@ -124,7 +124,7 @@ describe("InboxSubscriber, on an Account's Events", () => {
 
     expect(fake.triggers).toEqual([
       {
-        name: "record-changed",
+        name: "account-changed",
         to: { subscriberId: "owner@example.com" },
         transactionId: `${accountEventId}:owner@example.com`,
         payload: {
@@ -140,6 +140,46 @@ describe("InboxSubscriber, on an Account's Events", () => {
           },
         },
       },
+    ]);
+  });
+});
+
+describe("InboxSubscriber's workflow, one per App (ADR 0032)", () => {
+  it("triggers account-changed for every Owner an Account's Event tells", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(
+      accountEvent("changed", {
+        before: { ownerEmail: "old@example.com" },
+      }),
+    );
+
+    expect(
+      fake.triggers.map(({ name, to }) => [
+        name,
+        (to as { subscriberId: string }).subscriberId,
+      ]),
+    ).toEqual([
+      ["account-changed", "owner@example.com"],
+      ["account-changed", "old@example.com"],
+    ]);
+  });
+
+  it("triggers worker-changed for every email a Worker's Event tells", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(
+      workerEvent("changed", { before: { email: "old@example.com" } }),
+    );
+
+    expect(
+      fake.triggers.map(({ name, to }) => [
+        name,
+        (to as { subscriberId: string }).subscriberId,
+      ]),
+    ).toEqual([
+      ["worker-changed", "mia@example.com"],
+      ["worker-changed", "old@example.com"],
     ]);
   });
 });
@@ -453,14 +493,14 @@ describe("InboxSubscriber's wording, for a Worker", () => {
     ]);
   });
 
-  it("sends the Worker's data: app, path, kind, record, fields and Author", async () => {
+  it("triggers worker-changed, sending the Worker's data: app, path, kind, record, fields and Author", async () => {
     const fake = fakeNovu(novu);
 
     await handler()(workerEvent("changed", { before: { status: "Leave" } }));
 
     expect(fake.triggers).toEqual([
       {
-        name: "record-changed",
+        name: "worker-changed",
         to: { subscriberId: "mia@example.com" },
         transactionId: `${workerEventId}:mia@example.com`,
         payload: {

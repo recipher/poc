@@ -29,7 +29,7 @@ A `NotificationsClient` (each call rejects on failure):
 - `markAllRead(app?)`, every Notification or every one from `app`;
 - `onUnreadCount(listener)`; `onReceived(listener)`, each new Notification as it arrives over the live connection (Novu's `notification_received`): the Shell's toasts and the Inbox's live list; `connected()`, `onConnected(listener)`, `close()`.
 
-A `Notification` is `{ id, subject, body, app, path, read, done, createdAt }`. `app` and `path` are the record's App slug and its Location in that App, from the `record-changed` step's `data` (see `@poc/inbox`'s README): check them as a `poc:navigate` request is before navigating. Rows the Shell can't check get no link.
+A `Notification` is `{ id, subject, body, app, path, read, done, createdAt }`. `app` and `path` are the record's App slug and its Location in that App, from the in-app step's `data` of the App's workflow (`worker-changed`, `account-changed`, `holidays-sync-finished`; see `@poc/inbox`'s README): check them as a `poc:navigate` request is before navigating. Rows the Shell can't check get no link.
 
 ## Testing
 
