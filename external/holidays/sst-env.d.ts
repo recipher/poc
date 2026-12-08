@@ -33,6 +33,15 @@ declare module "sst" {
       "cookieSecret": string
       "type": "sst.sst.Linkable"
     }
+    "HolidaysDatabase": {
+      "database": string
+      "host": string
+      "password": string
+      "port": number
+      "ssl": boolean
+      "type": "sst.sst.Linkable"
+      "user": string
+    }
     "ImpersonationLookup": {
       "clientId": string
       "clientSecret": string

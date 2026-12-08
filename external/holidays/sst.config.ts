@@ -22,6 +22,12 @@ export default $config({
     const { impersonationEnvironment } = await import("@poc/auth/infra");
     const { platformLinks } = await import("@poc/auth/platform-links");
     const { holidaysAuth } = await import("./infra/auth");
+    const {
+      declareDatabase,
+      declareLocalDatabase,
+      declareNetwork,
+      withRdsCertificates,
+    } = await import("./infra/database");
     const { devUrl, domain, hostUrl } = await import("./infra/domain");
 
     const url = hostUrl("holidays");
@@ -32,6 +38,13 @@ export default $config({
       );
     }
 
+    // Under `sst dev`, Holidays' database in the platform's local container;
+    // on deployed stages, its own cluster in the platform's private subnets,
+    // behind its own security group (ADR 0026), migrated on every deploy.
+    if ($dev) declareLocalDatabase();
+    const network = $dev ? undefined : declareNetwork();
+    const { database, migration } = declareDatabase(network);
+
     const holidays = new sst.aws.React("Holidays", {
       path: ".",
       // On `qa`, `holidays.poc.qa.testglobal.net`, with its own certificate
@@ -39,6 +52,7 @@ export default $config({
       domain: domain(),
       link: [
         holidaysAuth(url),
+        database,
         // `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and
         // `ImpersonationLookup`: the platform's, rebuilt from SSM, reading
         // only. Holidays grants itself nothing else on the platform's tables.
@@ -51,7 +65,16 @@ export default $config({
         // Holidays' own, for signing in.
         SHELL_URL: shell,
         APP_URL: url,
+        // Waits for the migrator, and changes only with the schema, so the
+        // server updates after its migrations and only when they change.
+        ...(migration ? { HOLIDAYS_DATABASE_MIGRATION: migration } : {}),
       },
+      // In the platform's private subnets, to reach the cluster; out to Auth0
+      // through the platform's NAT instance. None under `sst dev`.
+      vpc: network,
+      // A paused cluster takes about 15 s to resume.
+      server: { timeout: "30 seconds" },
+      transform: { server: withRdsCertificates },
       // `npm run dev` is `sst dev` itself.
       dev: { command: "npx react-router dev", url: devUrl("holidays") },
     });
