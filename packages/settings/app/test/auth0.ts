@@ -22,7 +22,9 @@ export interface PasswordEmail {
  * `testing/auth0.ts`): hands out client-credentials tokens and keeps
  * `users`, answering the Management API's update of one User (`PATCH
  * /api/v2/users/<id>`, the body's fields merged in) from them, and a 404
- * for one it doesn't hold. The Authentication API's Change Password email
+ * for one it doesn't hold, and its lookup by email (`GET
+ * /api/v2/users-by-email?email=`, matched case-insensitively, as Auth0
+ * keeps emails lowercased). The Authentication API's Change Password email
  * (`POST /dbconnections/change_password`), which needs no token, is
  * recorded in `passwordEmails`, not sent. Add the other calls as Settings
  * makes them.
@@ -31,7 +33,9 @@ export interface PasswordEmail {
  * `method` and to `path`, if given) with that status instead, as Auth0 does
  * when rate-limiting (429) or failing. `requests` records each call but
  * the token's, as `METHOD path` (decoded), and `bodies` each one's JSON
- * body, if any. Call `vi.unstubAllGlobals()` after each test.
+ * body, if any. A call to any other origin goes to the `fetch` it
+ * replaced, so another fake (`@poc/inbox`'s `fakeNovu`) stubbed first still
+ * answers its own. Call `vi.unstubAllGlobals()` after each test.
  */
 export function fakeAuth0Tenant({
   domain,
@@ -47,7 +51,11 @@ export function fakeAuth0Tenant({
     requests: [] as string[],
     bodies: [] as unknown[],
     passwordEmails: [] as PasswordEmail[],
-    refuseNext(status: number, method?: "POST" | "PATCH", path?: string) {
+    refuseNext(
+      status: number,
+      method?: "GET" | "POST" | "PATCH",
+      path?: string,
+    ) {
       refusals.push({ status, method, path });
     },
   };
@@ -67,12 +75,13 @@ export function fakeAuth0Tenant({
     );
   }
 
+  const others = globalThis.fetch;
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof globalThis.fetch>(async (input, init) => {
       const request = new Request(input, init);
       const url = new URL(request.url);
-      if (url.origin !== base) throw new Error(`Unexpected ${request.url}`);
+      if (url.origin !== base) return others(input, init);
 
       if (url.pathname === "/oauth/token") {
         return Response.json({ access_token: "token", expires_in: 86_400 });
@@ -103,6 +112,16 @@ export function fakeAuth0Tenant({
       if (body !== undefined) state.bodies.push(body);
       const refusal = refused(request, url.pathname);
       if (refusal) return refusal;
+
+      if (
+        request.method === "GET" &&
+        url.pathname === "/api/v2/users-by-email"
+      ) {
+        const email = url.searchParams.get("email")?.toLowerCase();
+        return Response.json(
+          state.users.filter((user) => user.email.toLowerCase() === email),
+        );
+      }
 
       const one = /^\/api\/v2\/users\/([^/]+)$/.exec(url.pathname);
       const user =

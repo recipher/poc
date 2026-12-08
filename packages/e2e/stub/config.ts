@@ -111,12 +111,24 @@ export const managementClient = {
 };
 
 /**
+ * Settings' machine-to-machine client for the stub's fake Management API,
+ * in the `SettingsManagement` link's shape but for its `domain`, the
+ * stub's.
+ */
+export const settingsManagementClient = {
+  clientId: "poc-e2e-settings-management",
+  clientSecret: "poc-e2e-settings-management-secret",
+};
+
+/**
  * The stub's Users, who sign in without a password, with their roles: alice
- * is an Administrator, and bob, carol, dana and erin aren't. carol is the
- * one `block.spec.ts` blocks, so no other spec signs her in. dana and erin
- * are `settings.spec.ts`'s, whose Notification preferences it changes (dana's
- * In-app, erin's Email), so no other spec tells them anything. Access's
- * directory (`stub/management.ts`) has only alice, bob and carol.
+ * is an Administrator, and bob, carol, dana, erin and frank aren't. carol is
+ * the one `block.spec.ts` blocks, so no other spec signs her in. dana and
+ * erin are `settings.spec.ts`'s, whose Notification preferences it changes
+ * (dana's In-app, erin's Email), so no other spec tells them anything.
+ * frank is its throwaway User for the Email change (`emailChangeUsers`),
+ * so no other spec signs him in or makes him an Owner. Access's directory
+ * (`stub/management.ts`) has only alice, bob and carol.
  */
 export const users = {
   alice: {
@@ -128,9 +140,19 @@ export const users = {
   carol: { name: "Carol Diaz", email: "carol@example.com", roles: [] },
   dana: { name: "Dana Reyes", email: "dana@example.com", roles: [] },
   erin: { name: "Erin Walsh", email: "erin@example.com", roles: [] },
+  frank: { name: "Frank Moss", email: "frank@example.com", roles: [] },
 } as const;
 
 export type UserName = keyof typeof users;
+
+/**
+ * The stub's flag that turns the Email change on for these throwaway Users
+ * (ADR 0031), whom no stage has records for: the suite signs in at the
+ * stub, which, like a personal stage, stands for the shared dev tenant,
+ * where the Email change is otherwise off. Settings' servers get it as
+ * `POC_EMAIL_CHANGE_FOR`, honoured only on a dev server.
+ */
+export const emailChangeUsers: readonly UserName[] = ["frank"];
 
 /**
  * The stub's self-signed certificate, made before the suite starts, in a

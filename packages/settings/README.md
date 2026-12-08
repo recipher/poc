@@ -24,17 +24,21 @@ Loaders and actions read and write only through the data factory, `app/data/sett
   - `management`, the Management API client (below), undefined on stages without its link;
   - `db`, Settings' database ([below](#the-database));
   - `authentication`, Auth0's Authentication API (`app/lib/authentication.server.ts`);
-  - `now`, the clock.
-  - Later slices add a publisher and the tenant flag.
-- `me()` gives the User's name and email, as the Session has them.
+  - `now`, the clock;
+  - `sharesDevTenant`, whether the stage signs in with the shared dev tenant, where the Email change is off (true unless told otherwise; `app/lib/email-change.server.ts`' `sharesDevTenant(email)`, below);
+  - `novu`, the `Novu` environment (`apiUrl`, `secretKey`), which emails the Email change's link, and `shellUrl`, `SHELL_URL`, where the link goes.
+  - A later slice adds a publisher.
+- `me()` gives the User's name and email, as the Session has them, and their pending Email change, if any, until it expires.
 - `rename(name)` sets the User's Auth0 `name`, trimmed. It answers `{ ok: true }`, or `{ ok: false, error }` with the reason in words: during an Impersonation, for an empty or whitespace-only name, without a Management API client, or when Auth0 refuses. It changes nothing else: not the Worker record's name, which stays an Administrator's to change.
 - `passwordLink()` and `sendPasswordLink()` are the Password tab's ([below](#password)).
+- `emailChangeOffered`, `startEmailChange(newEmail, { authTime })` and `cancelEmailChange()` are the Email change's ([below](#the-email-change)).
 
 ### The database
 
 Settings has its own Postgres database ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md)), set up as Worker's is (`@poc/db`'s README, [docs/development.md](../../docs/development.md#databases)): `db/` holds its migrations, which run on every deploy before the new server ([ADR 0012](../../docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)), its generated `types.ts`, its seed, its migrator and its sweep. It connects as `settings_app` through `app/lib/db.server.ts`'s `settingsDb()`. Locally it's `settings` in the shared Docker container, with the usual `db:*` scripts, and `settings_e2e` for e2e. On deployed stages `infra/settings.ts` declares `SettingsCluster`, `SettingsDatabase` and `SettingsMigrator` with `declareAppDatabase`, and the server joins the stage's private network.
 
 - `password_links`: when each User (by Auth0 `user_id`) last asked for a password link.
+- `email_changes`: each Email change a User started: its id (a ULID), their `user_id`, the old and new emails, the SHA-256 of its link's token (never the token), when it was created and expires (24 hours on), and its `state`, `pending`, `confirmed`, `cancelled` or `replaced`. A partial unique index keeps at most one `pending` per User. `settings_app` can't delete, so a change is never deleted, only moved on from `pending`. An expired change stays `pending` until another replaces it: readers check `expires_at`.
 - `outbox`: Events waiting to be published, as Worker's (`@poc/events`'s README). Nothing writes to it yet: the Email change's `Email changed` will. `SettingsOutboxSweep` (`db/sweep.ts`, with the publisher in `app/lib/publisher.server.ts`) drains it to the Bus.
 - The seed adds nothing: every row is a User's own. So the migrator announces nothing and isn't linked to the Bus.
 
@@ -45,7 +49,19 @@ Settings has its own machine-to-machine client for Auth0's Management API, `Sett
 ## My Information
 
 - **Name**: Change opens a form, with a note that the new name shows in the header, and on the Changes the User makes, from their next sign-in (until then the Session, and so every App, has the old one). A save closes the form and shows the name saved, with a toast; a refusal keeps the form and what was typed, with an error toast saying why. During an Impersonation, Change is disabled, with a note.
+- **Email**: the User's email, and Change, which opens a form to start an [Email change](#the-email-change). A link sent closes the form, with a toast; a refusal keeps it and what was typed, with an error toast saying why ("That email is already in use", say). A pending change shows below, with its new address, when it expires (in the reader's time zone) and Cancel change. On a stage that shares the dev tenant, and during an Impersonation, Change is disabled, with a note.
+- The action takes each form's `intent`: `rename`, `startEmailChange` or `cancelEmailChange`, and answers with it, so each form's fetcher reads only its own answer.
 - The root mounts the App's `Toasts` (`app/components/toasts.tsx`), in its own frame, as Worker does.
+
+## The Email change
+
+A User's email changes only once they confirm it, by a link sent to the new address ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)). This App starts, shows and cancels it; following the link is the confirmation page's.
+
+- **`startEmailChange(newEmail, { authTime })`** refuses, in this order, each as a `failure`: `devTenant` on a stage that shares the dev tenant; `impersonating`; `signInAgain` when `authTime` (when the User last signed in, `@poc/auth`'s `getSignedInAt`) is over 5 minutes ago or unknown; `malformed` for an address that isn't an email (`zod`'s, as `Email changed` will carry it); `own` for the User's own email; `notSetUp` without the Management API client, Novu or the Shell's URL; and `inUse` when Auth0's lookup by email (`GET users-by-email`) finds another User with it. The new email is taken trimmed and lowercased.
+- **Otherwise**, in one transaction, it marks any pending change `replaced`, stores the new one, pending for 24 hours, and triggers Novu's critical `email-change-confirmation` workflow (`@poc/inbox/novu/setup`, which `setUpNovu` creates) to the new address (`to: { subscriberId, email }`, the address both, ADR 0021), `transactionId` the change's id, with `payload.link`, the confirmation page's Shell URL (`<Shell>/settings/info/confirm-email?token=<token>`, `confirmEmailPath`), and `payload.expiresAt`, in UTC, in words. The token is 32 random bytes, base64url; the database keeps only its SHA-256 (`tokenHash`). If Novu or Auth0 fails, it throws, the transaction rolls back, and the earlier pending change stands; the action answers `failed` with a 502. Two started at once leave one pending: the second fails on the index.
+- **`cancelEmailChange()`** marks the pending change `cancelled`; refused during an Impersonation.
+- **Signing in again.** The action passes `getSignedInAt(context)`. Auth0 says when the User signed in only when asked to sign in again, so the first Email change of a Session usually needs it: the page sends the whole window to `@poc/auth`'s `signInAgainUrl(returnTo)` (`window.open(url, "_top")`, since Auth0's page can't be framed, with a "Sign in again" link in case the browser stops it), coming back to `/info?email=<typed>` at its Shell URL (its own in Isolation), which opens the form with the address typed.
+- **Which tenant.** `infra/settings.ts` sets `SHARES_DEV_TENANT` from `sharesDevTenant()`: `false` only on `qa`. Unset (a bare dev server, e2e), the stage counts as sharing the dev tenant. On a dev server only, `POC_EMAIL_CHANGE_FOR`, a comma-separated list of emails, turns the Email change on for those Users anyway: e2e's flag, for its throwaway Users.
 
 ## Password
 
@@ -69,13 +85,13 @@ The User's Notification preferences live in Novu ([ADR 0032](../../docs/adr/0032
 
 They need Docker, for the local Postgres: the Vitest project's `globalSetup` builds a migrated template, and each file's `testDb()` gets its own copy.
 
-- `app/data/settings.test.ts` drives the factory on `testDb()`, with a fixed clock and `app/test/auth0.ts`'s fake Auth0 tenant behind `fetch` (on the model of Access's `testing/auth0.ts`), which answers the Management API and records the Change Password emails asked for.
-- `app/routes/info.test.tsx` drives My Information's name form, with the same fake tenant, and `password.test.tsx` the Password tab.
+- `app/data/settings.test.ts` drives the factory on `testDb()`, with a fixed clock and `app/test/auth0.ts`'s fake Auth0 tenant behind `fetch` (on the model of Access's `testing/auth0.ts`), which answers the Management API (an update, and the lookup by email) and records the Change Password emails asked for, and `@poc/inbox`'s `fakeNovu` for the Email change's link.
+- `app/routes/info.test.tsx` drives My Information's name form, with the same fake tenant, and its Email change, with `@poc/inbox`'s `fakeNovu` too (stubbed before the tenant, which passes other origins on to it), and `password.test.tsx` the Password tab. `renderPage`'s third argument also takes `signedInAt` (when the User signed in, unknown by default) and `shellOrigin`.
 - `app/routes/settings.test.tsx` drives the tabs. The page tests go through `app/test/render-page.ts`'s `renderPage(url, deps, root)`: Settings' routes as `routes.ts` lays them out, under `app/test/test-root.tsx`'s `TestRoot`, which shows the page's path in `data-testid="at"` and mounts the toasts, with the factory built from `testDeps(deps)` (`ada`, on the file's copy of the database from `app/test/db.ts`, asking `tenantDomain`, now) in the router context, and `root`'s `roles` and `notifications` as the root loader's data. Add a route there as `routes.ts` gains one.
 - `app/routes/notifications.test.tsx` drives the Notifications tab with Novu faked by `@poc/notifications/testing`'s `fakeNotifications`, as the Inbox's page tests do.
 - `app/root.test.tsx` covers the root: the middleware building the factory for the effective User from the links, the loader (with and without the `Novu` link), and the error boundary. It fakes the links through a mocked `sst`'s `Resource`, filled in `vi.hoisted` since the root reads some as it's imported, then points `SettingsDatabase` at its copy of the database.
 - `db/*.test.ts` cover the migrations' index, `settings_app`'s grants and the migrator.
-- e2e's `settings.spec.ts` reaches it from the user menu and sheet, framed and at its Own URL, and in Isolation; sends a password link, which the stub records (`packages/e2e/stub/authentication.ts`); turns In-app off for Worker, so that a Worker's Change makes no Notification, then on again; and turns Email on for Worker, so that a Worker's Change is emailed, to Mailpit, then off again, so that the next is not. Its servers get Settings' database and the `Novu` link to the local Novu's e2e organisation.
+- e2e's `settings.spec.ts` reaches it from the user menu and sheet, framed and at its Own URL, and in Isolation; sends a password link, which the stub records (`packages/e2e/stub/authentication.ts`); turns In-app off for Worker, so that a Worker's Change makes no Notification, then on again; and turns Email on for Worker, so that a Worker's Change is emailed, to Mailpit, then off again, so that the next is not; and starts an Email change as frank, signing in again at the stub first, and finds the confirmation email in Mailpit. Its servers get Settings' database, the `Novu` link to the local Novu's e2e organisation, `SettingsManagement` at the stub's fake Management API, and the stub's flag, `POC_EMAIL_CHANGE_FOR`, for frank.
 
 ## Things the code won't tell you
 

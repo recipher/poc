@@ -33,6 +33,41 @@ describe("settings_app", () => {
     ).rejects.toThrow(/permission denied/);
   });
 
+  it("can record an Email change and move it on from pending, but not delete it", async () => {
+    await grantAppRole(owner, "settings", "settings_app");
+    const id = "01KH00000000000000000000EC";
+
+    await app
+      .insertInto("emailChanges")
+      .values({
+        id,
+        userId: "auth0|roles",
+        oldEmail: "roles@example.com",
+        newEmail: "roles.new@example.com",
+        tokenHash: "hash-roles",
+        createdAt: "2026-12-08T10:00:00Z",
+        expiresAt: "2026-12-09T10:00:00Z",
+        state: "pending",
+      })
+      .execute();
+    await app
+      .updateTable("emailChanges")
+      .set({ state: "cancelled" })
+      .where("id", "=", id)
+      .execute();
+
+    expect(
+      await app
+        .selectFrom("emailChanges")
+        .select("state")
+        .where("id", "=", id)
+        .executeTakeFirst(),
+    ).toEqual({ state: "cancelled" });
+    await expect(
+      app.deleteFrom("emailChanges").where("id", "=", id).execute(),
+    ).rejects.toThrow(/permission denied/);
+  });
+
   it("can add to the outbox and delete from it, once published", async () => {
     await grantAppRole(owner, "settings", "settings_app");
     const id = "01KH00000000000000000000ES";

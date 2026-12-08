@@ -18,6 +18,7 @@ import type {
   TenantUser,
   UserLookup,
 } from "./impersonation";
+import { signInAgainUrl } from "./sign-in-again";
 import type { SignOutRecord } from "./sign-out-record";
 import type { User } from "./user";
 
@@ -83,6 +84,7 @@ async function requireSignInFor(options: AuthOptions, request: Request) {
     user: result.kind === "signed-in" ? result.user : undefined,
     impersonation:
       result.kind === "signed-in" ? result.impersonation : undefined,
+    signedInAt: result.kind === "signed-in" ? result.signedInAt : undefined,
     response:
       result.kind === "respond" ? result.response : new Response("page"),
   };
@@ -282,6 +284,50 @@ describe("signing in", () => {
     expect(prompt(interactive)).toBeNull();
   });
 
+  // Before a change to the User's own sign-in, such as their email (ADR
+  // 0031): Auth0 asks for the password again, however recent its Session.
+  it("asks Auth0 to sign the User in again, whatever their Session, when asked to", async () => {
+    const { auth } = await setUp();
+
+    const again = await auth.handler(
+      new Request(new URL(signInAgainUrl(`${shellUrl}/worker`), shellUrl)),
+    );
+
+    const authorize = new URL(again.headers.get("Location")!);
+    expect(authorize.searchParams.get("prompt")).toBe("login");
+    expect(authorize.searchParams.get("max_age")).toBe("0");
+  });
+
+  it("comes back to the page it was asked for after signing in again", async () => {
+    const { auth, auth0 } = await setUp();
+    const login = await auth.handler(
+      new Request(
+        new URL(signInAgainUrl(`${shellUrl}/settings/info`), shellUrl),
+      ),
+    );
+
+    const callback = await auth.handler(
+      new Request(auth0.authorize(login.headers.get("Location")!, alice), {
+        headers: { Cookie: cookieHeader(setCookies(login)) },
+      }),
+    );
+
+    expect(callback.headers.get("Location")).toBe(`${shellUrl}/settings/info`);
+  });
+
+  it("never signs in again silently: asked for both, it asks for the password", async () => {
+    const { auth } = await setUp();
+
+    const again = await auth.handler(
+      new Request(
+        `${shellUrl}/auth/login?returnTo=%2Fworker&prompt=none&reauthenticate=1`,
+      ),
+    );
+
+    const authorize = new URL(again.headers.get("Location")!);
+    expect(authorize.searchParams.get("prompt")).toBe("login");
+  });
+
   it("comes back to the page it was asked for, signed in", async () => {
     const { signIn } = await setUp();
     const page = `${shellUrl}/worker/jobs?q=plumb#notes`;
@@ -332,6 +378,33 @@ describe("signing in", () => {
     });
 
     expect(user?.roles).toEqual(["administrator"]);
+  });
+
+  /** When the package reads the User last signed in, from a sign-in's Session. */
+  async function signedInAtAfterSigningIn(user: FakeUser) {
+    const { signIn } = await setUp();
+    const callback = await signIn(`${shellUrl}/`, user);
+    const { passed, signedInAt } = await requireSignInFor(
+      configured,
+      new Request(`${shellUrl}/`, {
+        headers: {
+          "Sec-Fetch-Dest": "document",
+          Cookie: cookieHeader(setCookies(callback)),
+        },
+      }),
+    );
+    expect(passed).toBe(true);
+    return signedInAt;
+  }
+
+  it("knows when the User last signed in at Auth0, from the ID token's auth_time", async () => {
+    expect(
+      await signedInAtAfterSigningIn({ ...alice, authTime: 1_796_724_000 }),
+    ).toEqual(new Date(1_796_724_000_000));
+  });
+
+  it("doesn't know when the User signed in when the ID token has no auth_time", async () => {
+    expect(await signedInAtAfterSigningIn(alice)).toBeUndefined();
   });
 
   it("gives the User no roles when the ID token has no roles claim", async () => {

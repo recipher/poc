@@ -8,6 +8,7 @@ import {
   type AuthOptions,
   createAuth,
   getImpersonation,
+  getSignedInAt,
   getUser,
   shellAuth,
   userContext,
@@ -103,6 +104,33 @@ describe("the middleware", () => {
       email: alice.email,
       roles: ["administrator"],
     });
+  });
+
+  it("puts when the User last signed in in context, when Auth0 said", async () => {
+    const { auth, auth0 } = await setUp();
+    const signedIn = async (user: typeof alice & { authTime?: number }) => {
+      const login = await auth.route.loader({
+        request: new Request(`${shellUrl}/auth/login?returnTo=%2F`),
+      });
+      const callback = await auth.route.loader({
+        request: new Request(
+          auth0.authorize(login.headers.get("Location")!, user, "sid-1"),
+          { headers: { Cookie: cookiesFrom(login) } },
+        ),
+      });
+      const { context } = await runMiddleware(
+        auth,
+        new Request(`${shellUrl}/settings`, {
+          headers: { Cookie: cookiesFrom(callback) },
+        }),
+      );
+      return getSignedInAt(context);
+    };
+
+    expect(await signedIn({ ...alice, authTime: 1_796_724_000 })).toEqual(
+      new Date(1_796_724_000_000),
+    );
+    expect(await signedIn(alice)).toBeUndefined();
   });
 
   it("puts the Impersonated User in context, and the Impersonator beside it", async () => {

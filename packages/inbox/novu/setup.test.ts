@@ -199,6 +199,53 @@ describe("setUpNovu", () => {
     ]);
   });
 
+  // Settings' Email change (ADR 0031): emailed to the new address, whatever
+  // the User's Notification preferences.
+  it("creates email-change-confirmation, active, email only, with the confirmation link and its expiry", async () => {
+    const novu = fakeNovu({ apiUrl, secretKey });
+
+    await setUp();
+
+    const workflow = novu.workflows.find(
+      (each) => each.workflowId === "email-change-confirmation",
+    );
+    expect(workflow).toMatchObject({ active: true });
+    expect(workflow?.steps).toEqual([
+      {
+        stepId: "email",
+        name: "Email",
+        type: "email",
+        controlValues: {
+          subject: "Confirm your new email for POC",
+          editorType: "html",
+          body: expect.stringContaining(
+            '<a href="{{payload.link | escape}}">Confirm your new email</a>',
+          ),
+        },
+      },
+    ]);
+    const { body } = (
+      workflow?.steps as { controlValues: { body: string } }[]
+    )[0].controlValues;
+    expect(body).toContain("{{payload.expiresAt | escape}}");
+  });
+
+  it("makes email-change-confirmation critical: email on, and no preference can turn it off", async () => {
+    const novu = fakeNovu({ apiUrl, secretKey });
+
+    await setUp();
+
+    const workflow = novu.workflows.find(
+      (each) => each.workflowId === "email-change-confirmation",
+    );
+    expect(workflow?.preferences).toEqual({
+      user: {
+        all: { enabled: true, readOnly: true },
+        channels: { email: { enabled: true } },
+      },
+    });
+  });
+
   // Novu hands the browser the in-app step's `data`, not the trigger's
   // payload, and only scalars: InboxSubscriber's `payload.data` scalars are
   // mapped through.
@@ -298,6 +345,7 @@ describe("setUpNovu", () => {
     expect(novu.workflows).toEqual(first);
     expect(novu.workflows.map(({ workflowId }) => workflowId).sort()).toEqual([
       "account-changed",
+      "email-change-confirmation",
       "email-changed",
       "holidays-sync-finished",
       "record-changed",
@@ -305,9 +353,10 @@ describe("setUpNovu", () => {
     ]);
     const secondRun = novu.requests
       .filter((request) => request.includes("/v2/workflows"))
-      .slice(10);
+      .slice(12);
     expect(secondRun.sort()).toEqual([
       "PUT /v2/workflows/account-changed",
+      "PUT /v2/workflows/email-change-confirmation",
       "PUT /v2/workflows/email-changed",
       "PUT /v2/workflows/holidays-sync-finished",
       "PUT /v2/workflows/record-changed",
@@ -343,6 +392,7 @@ describe("setUpNovu", () => {
     [400, "PUT", "/v2/workflows/holidays-sync-finished"],
     [400, "PUT", "/v2/workflows/worker-changed"],
     [400, "PUT", "/v2/workflows/account-changed"],
+    [400, "PUT", "/v2/workflows/email-change-confirmation"],
     [400, "PUT", "/v2/workflows/email-changed"],
   ])(
     "throws, saying so, when Novu answers %s to %s %s",

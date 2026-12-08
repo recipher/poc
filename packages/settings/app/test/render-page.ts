@@ -1,3 +1,4 @@
+import { signedInAtContext } from "@poc/auth/react-router.server";
 import type { NotificationsSettings } from "@poc/notifications";
 import { render } from "@testing-library/react";
 import { createElement } from "react";
@@ -55,21 +56,32 @@ export function testDeps(deps: Partial<SettingsDeps> = {}): SettingsDeps {
   };
 }
 
-/** A request's context, as the root middleware leaves it for `deps`. */
-export function requestContext(deps: Partial<SettingsDeps> = {}) {
+/**
+ * A request's context, as the auth middleware leaves it, with when the User
+ * signed in (unknown by default), and then the root middleware, for `deps`.
+ */
+export function requestContext(
+  deps: Partial<SettingsDeps> = {},
+  { signedInAt }: { signedInAt?: Date } = {},
+) {
   const context = new RouterContextProvider();
+  context.set(signedInAtContext, signedInAt);
   context.set(settingsDataContext, createSettingsData(testDeps(deps)));
   return context;
 }
 
 /**
  * What the root loader gives the pages beside the User: their `roles`
- * (none by default), and the settings that open their Notifications (none
- * by default, as on a stage without Novu).
+ * (none by default), the settings that open their Notifications (none by
+ * default, as on a stage without Novu), and the Shell's origin (none by
+ * default, as in Isolation). And what the auth middleware does: when the
+ * User signed in (unknown by default).
  */
 export type RootData = {
   roles?: string[];
   notifications?: NotificationsSettings;
+  shellOrigin?: string;
+  signedInAt?: Date;
 };
 
 /**
@@ -82,14 +94,18 @@ export type RootData = {
 export function renderPage(
   url: string,
   deps: Partial<SettingsDeps> = {},
-  { roles = [], notifications }: RootData = {},
+  { roles = [], notifications, shellOrigin, signedInAt }: RootData = {},
 ) {
   const user = deps.user ?? ada;
   const Stub = createRoutesStub(
     [
       {
         id: "root",
-        loader: () => ({ user: { ...user, roles }, notifications }),
+        loader: () => ({
+          user: { ...user, roles },
+          notifications,
+          shellOrigin,
+        }),
         Component: TestRoot,
         children: [
           {
@@ -114,7 +130,7 @@ export function renderPage(
         ],
       },
     ] as Parameters<typeof createRoutesStub>[0],
-    requestContext({ ...deps, user }),
+    requestContext({ ...deps, user }, { signedInAt }),
   );
   return render(createElement(Stub, { initialEntries: [url] }));
 }

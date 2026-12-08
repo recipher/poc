@@ -24,6 +24,17 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface EmailChanges {
+  createdAt: Timestamp;
+  expiresAt: Timestamp;
+  id: string;
+  newEmail: string;
+  oldEmail: string;
+  state: string;
+  tokenHash: string;
+  userId: string;
+}
+
 export interface Outbox {
   createdAt: Generated<Timestamp>;
   detail: Json;
@@ -38,6 +49,7 @@ export interface PasswordLinks {
 }
 
 export interface DB {
+  emailChanges: EmailChanges;
   outbox: Outbox;
   passwordLinks: PasswordLinks;
 }

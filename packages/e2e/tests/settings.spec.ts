@@ -424,3 +424,64 @@ test.describe("Notification preferences", () => {
     }).toPass(delivery);
   });
 });
+
+test.describe("the Email change", () => {
+  // Frank, the stub's throwaway User for it, whom no other test signs in:
+  // the stub's flag turns the Email change on for him alone (ADR 0031).
+  test.use({ user: "frank" });
+
+  test("signs in again, then emails the new address a link to confirm it, and shows the change pending", async ({
+    page,
+  }) => {
+    // Mailpit keeps email across runs: a new address each run.
+    const newEmail = `frank.${randomBytes(4).toString("hex")}@example.com`;
+    const app = appIn(page);
+    const info = app.getByRole("region", { name: "My Information" });
+    await page.goto(`${urls.shell}/settings/info`);
+
+    await info.getByRole("button", { name: "Change email" }).click();
+    const form = info.getByRole("form", { name: "Change email" });
+    await form.getByRole("textbox", { name: "New email" }).fill(newEmail);
+    await form.getByRole("button", { name: "Send link" }).click();
+
+    // Signed in by the stub a moment ago, but Auth0 says when only when
+    // asked to sign in again: so the whole window does, at the stub's form.
+    await expect(
+      page.getByRole("heading", { name: "Sign in as…" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Frank Moss" }).click();
+
+    // Back at the form, in the Shell, with the address typed.
+    await expect(page).toHaveURL(
+      `${urls.shell}/settings/info?${new URLSearchParams({ email: newEmail })}`,
+    );
+    await expect(form.getByRole("textbox", { name: "New email" })).toHaveValue(
+      newEmail,
+    );
+    await form.getByRole("button", { name: "Send link" }).click();
+
+    await expect(app.getByRole("status")).toHaveText(
+      `We've sent a link to ${newEmail}. Follow it within 24 hours to change your email.`,
+    );
+    await expect(
+      info.getByRole("group", { name: "Pending email change" }),
+    ).toContainText(newEmail);
+    // Nothing has changed yet.
+    await expect(info.getByText(user("frank").email)).toBeVisible();
+
+    await expect(async () => {
+      const [email] = await emailsTo(newEmail);
+      expect(email).toMatchObject({
+        subject: "Confirm your new email for POC",
+        to: [newEmail],
+      });
+      expect(email.links).toContainEqual(
+        expect.stringMatching(
+          new RegExp(
+            `^${urls.shell.replaceAll(".", "\\.")}/settings/info/confirm-email\\?token=[\\w-]{43}$`,
+          ),
+        ),
+      );
+    }).toPass(delivery);
+  });
+});

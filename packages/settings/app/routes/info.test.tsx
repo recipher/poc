@@ -1,4 +1,6 @@
-import { screen, within } from "@testing-library/react";
+import { signInAgainUrl } from "@poc/auth/react-router";
+import { fakeNovu } from "@poc/inbox/testing/novu";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -36,6 +38,7 @@ async function myInformation() {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("My Information's name", () => {
@@ -151,4 +154,259 @@ describe("My Information's name", () => {
       expect(auth0.users[0].name).toBe("Ada Lovelace");
     },
   );
+});
+
+describe("My Information's email", () => {
+  const apiUrl = "http://novu.test";
+  const secretKey = "sk_test";
+
+  /**
+   * A User of their own for each test, since the file's tests share its
+   * database.
+   */
+  function someone(name: string) {
+    return {
+      id: `auth0|${name}`,
+      name,
+      email: `${name}@example.com`,
+      roles: [],
+    };
+  }
+
+  /**
+   * Novu, a tenant holding `user` and grace, and the deps for `user` on a
+   * stage with its own tenant.
+   */
+  function changing(user: ReturnType<typeof someone>) {
+    const novu = fakeNovu({ apiUrl, secretKey });
+    const auth0 = fakeAuth0Tenant({
+      domain,
+      users: [
+        { user_id: user.id, email: user.email, email_verified: true },
+        {
+          user_id: "auth0|grace",
+          email: "grace@example.com",
+          email_verified: true,
+        },
+      ],
+    });
+    const deps = {
+      user,
+      management: managementClient({
+        domain,
+        clientId: "settings-management",
+        clientSecret: "secret",
+      }),
+      novu: { apiUrl, secretKey },
+      shellUrl: "https://platform.test",
+      sharesDevTenant: false,
+    };
+    return { novu, auth0, deps };
+  }
+
+  /** A sign-in moments ago. */
+  const signedIn = () => ({ signedInAt: new Date() });
+
+  /** Opens the email form, types `email` and sends the link. */
+  async function startChange(
+    user: ReturnType<typeof userEvent.setup>,
+    email: string,
+  ) {
+    const info = await myInformation();
+    await user.click(
+      within(info).getByRole("button", { name: "Change email" }),
+    );
+    const form = within(info).getByRole("form", { name: "Change email" });
+    await user.type(
+      within(form).getByRole("textbox", { name: "New email" }),
+      email,
+    );
+    await user.click(within(form).getByRole("button", { name: "Send link" }));
+    return form;
+  }
+
+  it("shows the User's email", async () => {
+    renderPage("/info", { user: someone("ann") });
+    const info = await myInformation();
+
+    expect(within(info).getByText("ann@example.com")).toBeVisible();
+  });
+
+  it("emails a link to the new address, and shows the change pending until it expires, with a toast", async () => {
+    const user = userEvent.setup();
+    const ben = someone("ben");
+    const { novu, deps } = changing(ben);
+    renderPage("/info", deps, signedIn());
+
+    await startChange(user, "ben.new@example.com");
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "We've sent a link to ben.new@example.com. Follow it within 24 hours to change your email.",
+    );
+    const info = await myInformation();
+    const pending = await within(info).findByRole("group", {
+      name: "Pending email change",
+    });
+    expect(pending).toHaveTextContent(
+      "Waiting for you to follow the link sent to ben.new@example.com",
+    );
+    expect(within(pending).getByText(/^Expires/)).toBeVisible();
+    expect(within(info).queryByRole("form")).not.toBeInTheDocument();
+    expect(novu.triggers).toHaveLength(1);
+  });
+
+  it("shows when the pending change expires, 24 hours after it was started", async () => {
+    const user = userEvent.setup();
+    const cat = someone("cat");
+    const { deps } = changing(cat);
+    const now = new Date(Date.UTC(2026, 11, 8, 10, 0));
+    renderPage("/info", { ...deps, now: () => now }, { signedInAt: now });
+
+    await startChange(user, "cat.new@example.com");
+
+    const pending = await screen.findByRole("group", {
+      name: "Pending email change",
+    });
+    expect(pending.querySelector("time")).toHaveAttribute(
+      "datetime",
+      "2026-12-09T10:00:00.000Z",
+    );
+  });
+
+  it("cancels the pending change, with a toast", async () => {
+    const user = userEvent.setup();
+    const dee = someone("dee");
+    const { deps } = changing(dee);
+    renderPage("/info", deps, signedIn());
+    await startChange(user, "dee.new@example.com");
+    const pending = await screen.findByRole("group", {
+      name: "Pending email change",
+    });
+
+    await user.click(
+      within(pending).getByRole("button", { name: "Cancel change" }),
+    );
+
+    expect(
+      await screen.findByText("Cancelled the change to dee.new@example.com."),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("group", { name: "Pending email change" }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it.each([
+    [
+      "an email another User has",
+      "grace@example.com",
+      "That email is already in use",
+    ],
+    ["the User's own email", "eve@example.com", "That's already your email."],
+    [
+      "an address that isn't an email",
+      "eve@example",
+      "Enter an email address.",
+    ],
+  ])(
+    "refuses %s, keeping the form and what was typed, with an error toast",
+    async (_, typed, reason) => {
+      const user = userEvent.setup();
+      const eve = someone("eve");
+      const { novu, deps } = changing(eve);
+      renderPage("/info", deps, signedIn());
+
+      const form = await startChange(user, typed);
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        `Couldn't change your email: ${reason}`,
+      );
+      expect(
+        within(form).getByRole("textbox", { name: "New email" }),
+      ).toHaveValue(typed);
+      expect(novu.triggers).toEqual([]);
+    },
+  );
+
+  it("sends the whole window to sign in again, coming back to the form with the email typed, when the User signed in over 5 minutes ago", async () => {
+    const user = userEvent.setup();
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const fay = someone("fay");
+    const { novu, deps } = changing(fay);
+    renderPage("/info", deps, {
+      signedInAt: new Date(Date.now() - 6 * 60_000),
+    });
+
+    await startChange(user, "fay.new@example.com");
+
+    const again = signInAgainUrl("/info?email=fay.new%40example.com");
+    await waitFor(() => expect(open).toHaveBeenCalledWith(again, "_top"));
+    // In case the browser stops a frame sending the window away.
+    const link = await screen.findByRole("link", { name: "Sign in again" });
+    expect(link).toHaveAttribute("href", again);
+    expect(link).toHaveAttribute("target", "_top");
+    expect(novu.triggers).toEqual([]);
+  });
+
+  it("comes back to the Shell URL of the form when framed", async () => {
+    const user = userEvent.setup();
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    const gil = someone("gil");
+    const { deps } = changing(gil);
+    renderPage("/info", deps, { shellOrigin: "https://platform.test" });
+
+    await startChange(user, "gil.new@example.com");
+
+    await waitFor(() =>
+      expect(open).toHaveBeenCalledWith(
+        signInAgainUrl(
+          "https://platform.test/settings/info?email=gil.new%40example.com",
+        ),
+        "_top",
+      ),
+    );
+  });
+
+  it("opens the form with the email typed before signing in again", async () => {
+    const hal = someone("hal");
+    const { deps } = changing(hal);
+    renderPage("/info?email=hal.new%40example.com", deps, signedIn());
+    const info = await myInformation();
+
+    const form = within(info).getByRole("form", { name: "Change email" });
+    expect(
+      within(form).getByRole("textbox", { name: "New email" }),
+    ).toHaveValue("hal.new@example.com");
+  });
+
+  it("disables Change on a stage that shares the dev tenant, saying why", async () => {
+    const { deps } = changing(someone("ike"));
+    renderPage("/info", { ...deps, sharesDevTenant: true }, signedIn());
+    const info = await myInformation();
+
+    expect(
+      within(info).getByRole("button", { name: "Change email" }),
+    ).toBeDisabled();
+    expect(
+      within(info).getByText(
+        "Changing your email is off on this stage, which shares its sign-in with other stages: their records would keep your old email.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("disables Change during an Impersonation, saying why", async () => {
+    const { deps } = changing(someone("jan"));
+    renderPage("/info", { ...deps, impersonating: true }, signedIn());
+    const info = await myInformation();
+
+    expect(
+      within(info).getByRole("button", { name: "Change email" }),
+    ).toBeDisabled();
+    expect(
+      within(info).getByText(
+        "You can't change jan's email while you're signed in as them.",
+      ),
+    ).toBeVisible();
+  });
 });

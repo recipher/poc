@@ -18,6 +18,13 @@ The framework-neutral core is under `core/` ([ADR 0009](../../docs/adr/0009-the-
 
 `createAuth`'s `role` is `shell`, `app` or `isolated-app`. `core/role`'s `capabilities(role)` is the one place that says what each does: whether it signs in silently and for whom, whether it signs out, and as which client and back to where, and whether it starts Impersonations or only honours them. The rest of the package asks the client's `can`, never `role.kind`.
 
+## Signing in again
+
+Before a change to the User's own sign-in, such as their email ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)), an App can ask for a recent sign-in.
+
+- **When the User last signed in**: the Session keeps the ID token's `auth_time`, and the React Router adapter's `getSignedInAt(context)` gives it as a `Date`: the Session's own User's, an Impersonator's during an Impersonation. It's undefined when Auth0 didn't say, which it doesn't unless asked to sign in again (`max_age`), so treat undefined as too old.
+- **Signing in again**: `signInAgainUrl(returnTo)` (`@poc/auth/react-router`, for the browser) is `/auth/login?returnTo=…&reauthenticate=1`, which sends Auth0 `prompt=login` and `max_age=0`: it asks for the password however recent its Session, never silently, and puts `auth_time` in the ID token. Auth0's page can't be framed, so a framed App sends the whole window there (`window.open(url, "_top")`, with a `target="_top"` link in case the browser stops it), coming back to the Shell URL.
+
 ## Impersonation
 
 An Administrator acting as another User in local development ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)). It's on for a package only when all three are passed in. `impersonationOptions(runtime, Resource)` reads them, each link as `"X" in Resource` (`currentRuntime` from `@poc/frame/isolation.server`):

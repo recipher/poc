@@ -29,6 +29,7 @@ import App, { ErrorBoundary, Layout, loader, middleware } from "./root";
 import Info, { loader as infoLoader } from "./routes/info";
 import Settings, { meta } from "./routes/settings";
 import { fakeAuth0Tenant } from "./test/auth0";
+import { fakeNovu } from "@poc/inbox/testing/novu";
 
 /**
  * The links the root reads: `Auth0` and `SettingsAuth` at a fake tenant,
@@ -45,6 +46,11 @@ const { resource } = vi.hoisted(() => ({
       cookieSecret: "cookie",
     },
     SettingsDatabase: {},
+    SettingsManagement: {
+      domain: "tenant.auth0.test",
+      clientId: "settings-management",
+      clientSecret: "secret",
+    },
   } as Record<string, unknown>,
 }));
 
@@ -241,6 +247,62 @@ describe("the root middleware", () => {
     expect(
       await db.selectFrom("passwordLinks").select("userId").execute(),
     ).toEqual([{ userId: "auth0|ada" }]);
+  });
+
+  // ADR 0031: on the dev tenant, a change would strand other stages'
+  // records on the old email.
+  it("offers the Email change only on a stage with a tenant of its own", async () => {
+    const unsaid = await requestContext(ada);
+    vi.stubEnv("SHARES_DEV_TENANT", "true");
+    const devTenant = await requestContext(ada);
+    vi.stubEnv("SHARES_DEV_TENANT", "false");
+    const ownTenant = await requestContext(ada);
+
+    expect(unsaid.get(settingsDataContext).emailChangeOffered).toBe(false);
+    expect(devTenant.get(settingsDataContext).emailChangeOffered).toBe(false);
+    expect(ownTenant.get(settingsDataContext).emailChangeOffered).toBe(true);
+  });
+
+  // The e2e stub's flag, for its throwaway Users, whom no stage has records
+  // for.
+  it("offers it on the dev tenant to the Users POC_EMAIL_CHANGE_FOR lists, on a dev server", async () => {
+    vi.stubEnv("SHARES_DEV_TENANT", "true");
+    vi.stubEnv("POC_EMAIL_CHANGE_FOR", "someone@example.com, BOB@example.com");
+
+    const listed = await requestContext(bob);
+    const unlisted = await requestContext(ada);
+
+    expect(listed.get(settingsDataContext).emailChangeOffered).toBe(true);
+    expect(unlisted.get(settingsDataContext).emailChangeOffered).toBe(false);
+  });
+
+  it("emails the Email change's link through the linked Novu, checking the email with the linked Management API, to the Shell's URL", async () => {
+    vi.stubEnv("SHARES_DEV_TENANT", "false");
+    vi.stubEnv("SHELL_URL", "https://platform.test");
+    const novu = fakeNovu({
+      apiUrl: novuLink.apiUrl,
+      secretKey: novuLink.secretKey,
+    });
+    const tenant = fakeAuth0Tenant({ domain: "tenant.auth0.test" });
+    const settings = (await requestContext(ada)).get(settingsDataContext);
+
+    expect(
+      await settings.startEmailChange("ada.new@example.com", {
+        authTime: new Date(),
+      }),
+    ).toMatchObject({ ok: true });
+
+    expect(tenant.requests).toEqual(["GET /api/v2/users-by-email"]);
+    expect(novu.triggers).toEqual([
+      expect.objectContaining({
+        name: "email-change-confirmation",
+        payload: expect.objectContaining({
+          link: expect.stringMatching(
+            /^https:\/\/platform\.test\/settings\/info\/confirm-email\?token=/,
+          ),
+        }),
+      }),
+    ]);
   });
 
   it("says whether an Impersonation is running, so the Impersonated User's sign-in stays theirs", async () => {

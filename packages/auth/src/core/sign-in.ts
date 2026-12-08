@@ -38,7 +38,16 @@ export type RequestInFramework = {
  * goes no further.
  */
 export type SignInRequirement =
-  | { kind: "signed-in"; user: User; impersonation: ImpersonationState }
+  | {
+      kind: "signed-in";
+      user: User;
+      impersonation: ImpersonationState;
+      /**
+       * When the Session's own User last signed in at Auth0 (the ID token's
+       * `auth_time`), if Auth0 said: it does when asked to sign in again.
+       */
+      signedInAt?: Date;
+    }
   | { kind: "auth-route" }
   | { kind: "respond"; response: Response };
 
@@ -106,7 +115,7 @@ export async function requireSignIn(
     throw error;
   }
   if (session) {
-    const { user, impersonated } = session;
+    const { user, impersonated, signedInAt } = session;
     return {
       kind: "signed-in",
       user: impersonated ?? user,
@@ -114,6 +123,7 @@ export async function requireSignIn(
         offered: client.offersImpersonation(session),
         ...(impersonated && { impersonator: user }),
       },
+      ...(signedInAt && { signedInAt }),
     };
   }
 

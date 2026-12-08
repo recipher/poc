@@ -11,6 +11,11 @@ export type FakeUser = {
   name: string;
   email: string;
   roles?: string[];
+  /**
+   * When they last signed in at Auth0, in seconds since the epoch: the ID
+   * token's `auth_time`, which it leaves out without one.
+   */
+  authTime?: number;
 };
 
 /**
@@ -37,6 +42,7 @@ export async function fakeAuth0(domain: string, { padding = 0 } = {}) {
       email: user.email,
       ...(sid !== null && { sid }),
       ...(user.roles && { [rolesClaim]: user.roles }),
+      ...(user.authTime !== undefined && { auth_time: user.authTime }),
       ...(padding && { padding: "x".repeat(padding) }),
     };
     return new SignJWT(claims)
