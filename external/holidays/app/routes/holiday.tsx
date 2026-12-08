@@ -1,13 +1,17 @@
 import {
   ArchiveBoxXMarkIcon,
+  ArrowUturnLeftIcon,
   NoSymbolIcon,
   PencilIcon,
   PlusIcon,
 } from "@heroicons/react/16/solid";
 import { Badge } from "@poc/ui/components/badge";
+import { Button } from "@poc/ui/components/button";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { countryName } from "@poc/ui/lib/countries";
 import {
+  data,
+  Form,
   isRouteErrorResponse,
   Link,
   Outlet,
@@ -17,6 +21,7 @@ import {
 } from "react-router";
 
 import { BackLink } from "../components/back-link";
+import { RemoveHoliday } from "../components/remove-holiday";
 import { holidaysDataContext, type Holiday } from "../data/holidays.server";
 import { backClasses } from "../lib/columns";
 import {
@@ -25,7 +30,12 @@ import {
   holidayPath,
   notFound,
 } from "../lib/country";
-import { useListSearch } from "../lib/search";
+import { keepListSearch, useListSearch } from "../lib/search";
+import {
+  failurePrefixFor,
+  toastUnexpectedFailure,
+  useSubmissionToast,
+} from "../lib/submission-toast";
 
 import type { Route } from "./+types/holiday";
 
@@ -60,6 +70,38 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   return { holiday };
 }
 
+/**
+ * Removes or restores the Holiday, as the form's `intent` says, then shows
+ * its page again, keeping the search. A repeat of either does nothing, and
+ * says it's done.
+ */
+export async function action({ request, params, context }: Route.ActionArgs) {
+  const intent = (await request.formData()).get("intent");
+  const holidays = context.get(holidaysDataContext);
+  const written =
+    intent === "remove"
+      ? await holidays.removeHoliday(params.id)
+      : intent === "restore"
+        ? await holidays.restoreHoliday(params.id)
+        : undefined;
+  if (!written) throw data(null, { status: 400 });
+  if (!written.ok) notFound();
+  return redirect(
+    holidayPath(written.holiday) + keepListSearch(new URL(request.url).search),
+  );
+}
+
+/**
+ * Keeps the page as it was, with an error toast, if a Remove or restore
+ * fails. Each form submits the Holiday's `name` for the toast.
+ */
+export async function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  return toastUnexpectedFailure(serverAction, await failurePrefixFor(request));
+}
+
 export function meta({ loaderData }: Route.MetaArgs) {
   return [
     {
@@ -69,9 +111,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 /**
- * The Holiday column, the deepest: the Holiday's name and badges above its
- * tabs, and the current tab below them. Its ← to the year shows while the
- * Holidays column is hidden.
+ * The Holiday column, the deepest: the Holiday's name, badges and actions
+ * above its tabs, and the current tab below them. Its ← to the year shows
+ * while the Holidays column is hidden.
  */
 export default function HolidayPage({ loaderData }: Route.ComponentProps) {
   const { holiday } = loaderData;
@@ -79,6 +121,7 @@ export default function HolidayPage({ loaderData }: Route.ComponentProps) {
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
   const base = holidayPath(holiday);
+  useSubmissionToast();
 
   return (
     <article aria-labelledby="holiday-heading" className="flex flex-col gap-4">
@@ -90,11 +133,14 @@ export default function HolidayPage({ loaderData }: Route.ComponentProps) {
         label={`${countryName(holiday.country)} ${holiday.year}`}
         className={backClasses(3, 3)}
       />
-      <header className="flex flex-col gap-2">
-        <h2 id="holiday-heading" className="text-xl font-semibold">
-          {holiday.name}
-        </h2>
-        <HolidayBadges holiday={holiday} />
+      <header className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <h2 id="holiday-heading" className="text-xl font-semibold">
+            {holiday.name}
+          </h2>
+          <HolidayBadges holiday={holiday} />
+        </div>
+        <HolidayActions holiday={holiday} search={search} />
       </header>
       <TabBar
         label="Holiday"
@@ -107,6 +153,49 @@ export default function HolidayPage({ loaderData }: Route.ComponentProps) {
       />
       <Outlet context={{ holiday } satisfies HolidayOutletContext} />
     </article>
+  );
+}
+
+/**
+ * What can be done to the Holiday, by its state: a Dropped one nothing, a
+ * Removed one only restored, any other edited or Removed.
+ */
+function HolidayActions({
+  holiday,
+  search,
+}: {
+  holiday: Holiday;
+  search: string;
+}) {
+  if (holiday.dropped) return null;
+  if (holiday.removed) {
+    return (
+      // Restoring is quick to undo, so it doesn't ask.
+      <Form method="post">
+        <input type="hidden" name="name" value={holiday.name} />
+        <Button
+          type="submit"
+          name="intent"
+          value="restore"
+          variant="outline"
+          size="sm"
+        >
+          <ArrowUturnLeftIcon aria-hidden className="size-4" />
+          Restore
+        </Button>
+      </Form>
+    );
+  }
+  return (
+    <div className="flex gap-2">
+      <Button variant="outline" size="sm" asChild>
+        <Link to={{ pathname: `${holidayPath(holiday)}/edit`, search }}>
+          <PencilIcon aria-hidden className="size-4" />
+          Edit
+        </Link>
+      </Button>
+      <RemoveHoliday name={holiday.name} added={holiday.added} />
+    </div>
   );
 }
 

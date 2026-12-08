@@ -19,21 +19,28 @@ export type Unsaved = { unsaved: true; leave?: string };
 
 /**
  * What each form's `intent` does, to name it in a toast. Add's form submits
- * `add`; a form with no `intent` saves.
+ * `add`, and a Holiday's page `remove` or `restore`; a form with no
+ * `intent`, Edit's, saves.
  */
 const verbs = {
   save: { failed: "save", done: "Saved" },
   add: { failed: "add", done: "Added" },
+  remove: { failed: "remove", done: "Removed" },
+  restore: { failed: "restore", done: "Restored" },
 };
 
 function verbsFor(submitted: FormData) {
-  return submitted.get("intent") === "add" ? verbs.add : verbs.save;
+  const intent = submitted.get("intent");
+  return intent === "add" || intent === "remove" || intent === "restore"
+    ? verbs[intent]
+    : verbs.save;
 }
 
 /**
  * What an error toast starts with for `request`'s submission, naming what
  * it tried and the record its form's `name` names: "Couldn't add
- * Christmas Day", "Couldn't save Christmas Day".
+ * Christmas Day", "Couldn't save Christmas Day", "Couldn't remove
+ * Christmas Day".
  */
 export async function failurePrefixFor(request: Request) {
   // A clone, as the server action still has to read the body.
@@ -67,6 +74,18 @@ export async function toastUnexpectedFailure<T>(
 }
 
 /**
+ * Shows an error toast, `message`, and has the page leave for `to`, for a
+ * save that can't be tried again, such as an edit to a Holiday Removed
+ * since the form opened. The page gets `Unsaved` as its action data, so
+ * `useSubmissionToast` knows it wasn't saved and leaves; its 409 stops the
+ * page reloading first.
+ */
+export function leaveUnsaved(message: string, to: string) {
+  toastError(message);
+  return data<Unsaved>({ unsaved: true, leave: to }, { status: 409 });
+}
+
+/**
  * The fields a form's action data says are invalid, if it says so, rather
  * than that the save failed some other way.
  */
@@ -97,7 +116,8 @@ function isUnsaved(actionData: unknown): actionData is Unsaved {
  * The page that submitted shows it, so nothing carries it across the
  * redirect. A save redirects, either to another page (add and edit, to the
  * Holiday's page), seen while this page is still here loading it, or back
- * to this page, seen once it's done with no action data.
+ * to this page (Remove and restore), seen once it's done with no action
+ * data.
  * Action data means the save was refused and the page shows why, inline or,
  * when it's `Unsaved`, in the error toast its `clientAction` showed; then,
  * if it says to leave, the page leaves. A thrown error leaves for the error
