@@ -81,13 +81,26 @@ npx sst secret set HolidayApiKey <key> --fallback
 
 Production sets its own.
 
+### Setting them from `.env`
+
+`npm run secrets:set` sets all four from `.env` (`scripts/set-secrets.sh`), each from its upper-case variable, listed in `.env.example`:
+
+| Variable              | Secret              |
+| --------------------- | ------------------- |
+| `AUTH0_DOMAIN`        | `Auth0Domain`       |
+| `AUTH0_CLIENT_ID`     | `Auth0ClientId`     |
+| `AUTH0_CLIENT_SECRET` | `Auth0ClientSecret` |
+| `HOLIDAY_API_KEY`     | `HolidayApiKey`     |
+
+It fails, setting none, if any is missing or empty, and passes its arguments on to `sst secret set`, so `npm run secrets:set -- --fallback` sets every personal stage's. With `--stage <stage>` it reads `.env.<stage>` instead of `.env`, if that exists: `npm run secrets:set -- --stage qa` sets `qa`'s from `.env.qa`.
+
 ### The platform's Auth0 settings are the reference
 
 Holidays' client, in `infra/auth.ts`, is declared as the platform declares a Platform App's in its `infra/auth.ts`: `regular_web`, named `poc-<stage>-holidays`, RS256 pinned, `/auth/callback`, a logout URL back to its own `/` everywhere but `qa` ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)), `initiateLoginUri` on `qa`, `ClientCredentials`, a random cookie secret, and one `ConnectionClient` on the database connection, looked up by name. When the platform changes how it declares its Apps' clients, change Holidays' to match. The tenant's settings, its roles and its post-login Action are the platform's alone.
 
 ### `.env`
 
-`.env` (gitignored, from `.env.example`) holds `POC_IMPERSONATE`, the emails an Administrator may impersonate ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)). It's Holidays' own, apart from the platform's: `npm run dev` reads it in `sst.config.ts`, and `npm run dev:isolated` loads it through `sst shell`. A value on the command line wins. In Shell mode, list the same emails as the platform's `.env`, so Holidays honours the Impersonations the Shell starts.
+`.env` (gitignored, from `.env.example`) holds the secrets' values for [`npm run secrets:set`](#setting-them-from-env), and `POC_IMPERSONATE`, the emails an Administrator may impersonate ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)). It's Holidays' own, apart from the platform's: `npm run dev` reads it in `sst.config.ts`, and `npm run dev:isolated` loads it through `sst shell`. A value on the command line wins. In Shell mode, list the same emails as the platform's `.env`, so Holidays honours the Impersonations the Shell starts.
 
 ## Shell mode
 
@@ -141,6 +154,8 @@ On `qa`, Holidays runs at `https://holidays.poc.qa.testglobal.net`, framed by th
    ```sh
    npx sst secret set HolidayApiKey <key> --stage qa
    ```
+
+   Or put all four in `.env.qa` and run `npm run secrets:set -- --stage qa` ([Setting them from `.env`](#setting-them-from-env)).
 
 2. **The platform first**: deploy the platform to `qa` (`npm run deploy:qa` in its checkout), from a commit with Holidays' Admission. That publishes the values Holidays rebuilds its links from, under `/poc/qa/platform/…`, and gives the Shell Holidays' URL, for its navigation and `frame-ancestors`.
 3. **Then Holidays**, from `external/holidays/`:

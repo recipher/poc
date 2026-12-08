@@ -11,6 +11,7 @@
     "dev:isolated": "sst shell --target Holidays -- env POC_ISOLATED=1 APP_URL=http://holidays.poc.localhost:5180 react-router dev",
     "deploy": "sst deploy",
     "deploy:qa": "sst deploy --stage qa",
+    "secrets:set": "bash scripts/set-secrets.sh",
     "build": "react-router build",
     "typecheck": "react-router typegen && tsc && tsc -p tsconfig.sst.json && tsx db/scripts.ts types --verify",
     "lint": "eslint .",
