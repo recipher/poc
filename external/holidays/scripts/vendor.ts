@@ -1,6 +1,8 @@
 /**
  * Re-vendors `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`,
- * `@poc/history` and `@poc/events` from the platform, as one snapshot of one platform commit.
+ * `@poc/history` and `@poc/events` from the platform, and `@poc/stub`, the
+ * e2e's stand-in for Auth0, as a dev dependency (ADR 0029), as one snapshot
+ * of one platform commit.
  *
  *   npm run vendor
  *   POC_PLATFORM=/path/to/poc npm run vendor
@@ -26,7 +28,19 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The packages Holidays vendors, by their names under `@poc/`. */
-const PACKAGES = ["frame", "chrome", "auth", "ui", "db", "history", "events"];
+const PACKAGES = [
+  "frame",
+  "chrome",
+  "auth",
+  "ui",
+  "db",
+  "history",
+  "events",
+  "stub",
+];
+
+/** The vendored packages only the e2e needs, so dev dependencies. */
+const DEV_PACKAGES = ["stub"];
 
 const CHECKS = ["typecheck", "lint", "test", "format:check"];
 
@@ -70,7 +84,10 @@ try {
   const manifestPath = join(ROOT, "package.json");
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   for (const [name, file] of tarballs) {
-    manifest.dependencies[`@poc/${name}`] = `file:vendor/${file}`;
+    const field = DEV_PACKAGES.includes(name)
+      ? "devDependencies"
+      : "dependencies";
+    manifest[field][`@poc/${name}`] = `file:vendor/${file}`;
   }
   await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
 } finally {
