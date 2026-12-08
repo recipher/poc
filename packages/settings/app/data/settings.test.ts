@@ -218,7 +218,8 @@ describe("rename", () => {
 
     expect(await settings.rename(name)).toEqual({
       ok: false,
-      error: "Enter a name.",
+      error: "Enter a name",
+      field: "name",
     });
 
     expect(auth0.requests).toEqual([]);

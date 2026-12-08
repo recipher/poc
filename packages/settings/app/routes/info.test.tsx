@@ -31,6 +31,14 @@ function tenant() {
   return { auth0, management };
 }
 
+/** The name field's hint. */
+const nameHint =
+  "Your new name shows in the header, and on the Changes you make, from your next sign-in.";
+
+/** The email field's hint. */
+const emailHint =
+  "We'll email a link to the new address. Your email changes only once you follow it, within 24 hours, while signed in.";
+
 /** My Information, once it has loaded. */
 async function myInformation() {
   return screen.findByRole("region", { name: "My Information" });
@@ -50,12 +58,8 @@ describe("My Information's name", () => {
 
     await user.click(within(info).getByRole("button", { name: "Change name" }));
     const form = within(info).getByRole("form", { name: "Change name" });
-    expect(
-      within(form).getByText(
-        "Your new name shows in the header, and on the Changes you make, from your next sign-in.",
-      ),
-    ).toBeVisible();
     const field = within(form).getByRole("textbox", { name: "Name" });
+    expect(field).toHaveAccessibleDescription(nameHint);
     expect(field).toHaveValue("Ada Lovelace");
     await user.clear(field);
     await user.type(field, "Augusta Ada King");
@@ -120,40 +124,87 @@ describe("My Information's name", () => {
     ).toBeVisible();
   });
 
-  it.each([
-    ["the name is only spaces", () => {}, "   ", "Enter a name."],
-    [
-      "Auth0 refuses",
-      (auth0: ReturnType<typeof tenant>["auth0"]) =>
-        auth0.refuseNext(503, "PATCH"),
-      "Augusta Ada King",
-      "Something went wrong. Try again.",
-    ],
-  ])(
-    "keeps the form and what was typed when %s, with an error toast",
-    async (_, refuse, typed, reason) => {
-      const user = userEvent.setup();
-      const { auth0, management } = tenant();
-      refuse(auth0);
-      renderPage("/info", { management });
-      const info = await myInformation();
+  it("keeps the form and what was typed when Auth0 refuses, with an error toast", async () => {
+    const user = userEvent.setup();
+    const { auth0, management } = tenant();
+    auth0.refuseNext(503, "PATCH");
+    renderPage("/info", { management });
+    const info = await myInformation();
 
-      await user.click(
-        within(info).getByRole("button", { name: "Change name" }),
-      );
-      const form = within(info).getByRole("form", { name: "Change name" });
-      const field = within(form).getByRole("textbox", { name: "Name" });
-      await user.clear(field);
-      await user.type(field, typed);
-      await user.click(within(form).getByRole("button", { name: "Save" }));
+    await user.click(within(info).getByRole("button", { name: "Change name" }));
+    const form = within(info).getByRole("form", { name: "Change name" });
+    const field = within(form).getByRole("textbox", { name: "Name" });
+    await user.clear(field);
+    await user.type(field, "Augusta Ada King");
+    await user.click(within(form).getByRole("button", { name: "Save" }));
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        `Couldn't save your name: ${reason}`,
-      );
-      expect(field).toHaveValue(typed);
-      expect(auth0.users[0].name).toBe("Ada Lovelace");
-    },
-  );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't save your name: Something went wrong. Try again.",
+    );
+    expect(field).toHaveValue("Augusta Ada King");
+    expect(auth0.users[0].name).toBe("Ada Lovelace");
+  });
+
+  it("shows an empty name's error in place of the hint once the User leaves it, and the hint once it's fixed", async () => {
+    const user = userEvent.setup();
+    const { management } = tenant();
+    renderPage("/info", { management });
+    const info = await myInformation();
+
+    await user.click(within(info).getByRole("button", { name: "Change name" }));
+    const field = within(info).getByRole("textbox", { name: "Name" });
+    await user.clear(field);
+    await user.type(field, "   ");
+    await user.tab();
+
+    expect(field).toHaveAccessibleDescription("Enter a name");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+
+    await user.type(field, "Ada");
+    await user.tab();
+
+    expect(field).toHaveAccessibleDescription(nameHint);
+    expect(field).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("doesn't send a Save with the name empty, but counts it on Save and goes to it", async () => {
+    const user = userEvent.setup();
+    const { auth0, management } = tenant();
+    renderPage("/info", { management });
+    const info = await myInformation();
+
+    await user.click(within(info).getByRole("button", { name: "Change name" }));
+    const form = within(info).getByRole("form", { name: "Change name" });
+    const field = within(form).getByRole("textbox", { name: "Name" });
+    await user.clear(field);
+    await user.click(within(form).getByRole("button", { name: "Save" }));
+
+    expect(field).toHaveFocus();
+    expect(field).toHaveAccessibleDescription("Enter a name");
+    expect(
+      within(form).getByRole("button", { name: "Save (1 to fix)" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(auth0.requests).toEqual([]);
+
+    // Rechecked as the User types, once they've tried to Save.
+    await user.type(field, "A");
+    expect(field).toHaveAccessibleDescription(nameHint);
+    expect(within(form).getByRole("button", { name: "Save" })).toBeVisible();
+  });
+
+  it("gives the name an id and autocomplete a browser won't fill with the User's details", async () => {
+    const user = userEvent.setup();
+    const { management } = tenant();
+    renderPage("/info", { management });
+    const info = await myInformation();
+
+    await user.click(within(info).getByRole("button", { name: "Change name" }));
+    const field = within(info).getByRole("textbox", { name: "Name" });
+
+    expect(field).toHaveAttribute("id", "rename-name");
+    expect(field).toHaveAttribute("autocomplete", "off-rename-name");
+  });
 });
 
 describe("My Information's email", () => {
@@ -298,37 +349,88 @@ describe("My Information's email", () => {
     );
   });
 
+  it("refuses an email another User has in place of the hint, keeping what was typed until it changes", async () => {
+    const user = userEvent.setup();
+    const eve = someone("eve");
+    const { novu, deps } = changing(eve);
+    renderPage("/info", deps, signedIn());
+
+    const form = await startChange(user, "grace@example.com");
+
+    const field = within(form).getByRole("textbox", { name: "New email" });
+    await waitFor(() =>
+      expect(field).toHaveAccessibleDescription("That email is already in use"),
+    );
+    expect(field).toHaveAttribute("aria-invalid", "true");
+    expect(field).toHaveValue("grace@example.com");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(novu.triggers).toEqual([]);
+
+    await user.type(field, "x");
+    expect(field).toHaveAccessibleDescription(emailHint);
+  });
+
   it.each([
-    [
-      "an email another User has",
-      "grace@example.com",
-      "That email is already in use",
-    ],
-    ["the User's own email", "eve@example.com", "That's already your email."],
-    [
-      "an address that isn't an email",
-      "eve@example",
-      "Enter an email address.",
-    ],
+    ["the User's own email", "Kim@Example.com", "That's already your email"],
+    ["an address that isn't an email", "kim@example", "Enter a valid email"],
   ])(
-    "refuses %s, keeping the form and what was typed, with an error toast",
+    "refuses %s before sending, counting it on Send link and going to it",
     async (_, typed, reason) => {
       const user = userEvent.setup();
-      const eve = someone("eve");
-      const { novu, deps } = changing(eve);
+      const { novu, auth0, deps } = changing(someone("kim"));
       renderPage("/info", deps, signedIn());
 
       const form = await startChange(user, typed);
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        `Couldn't change your email: ${reason}`,
-      );
+      const field = within(form).getByRole("textbox", { name: "New email" });
+      expect(field).toHaveFocus();
+      expect(field).toHaveAccessibleDescription(reason);
       expect(
-        within(form).getByRole("textbox", { name: "New email" }),
-      ).toHaveValue(typed);
+        within(form).getByRole("button", { name: "Send link (1 to fix)" }),
+      ).toBeVisible();
+      expect(field).toHaveValue(typed);
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(auth0.requests).toEqual([]);
       expect(novu.triggers).toEqual([]);
     },
   );
+
+  it("shows a mistyped email's error in place of the hint once the User leaves it", async () => {
+    const user = userEvent.setup();
+    const { deps } = changing(someone("lou"));
+    renderPage("/info", deps, signedIn());
+    const info = await myInformation();
+
+    await user.click(
+      within(info).getByRole("button", { name: "Change email" }),
+    );
+    const field = within(info).getByRole("textbox", { name: "New email" });
+    expect(field).toHaveAccessibleDescription(emailHint);
+    await user.type(field, "lou@");
+    await user.tab();
+
+    expect(field).toHaveAccessibleDescription("Enter a valid email");
+
+    await user.type(field, "example.org");
+    await user.tab();
+
+    expect(field).toHaveAccessibleDescription(emailHint);
+  });
+
+  it("gives the new email an id and autocomplete a browser won't fill with the User's own", async () => {
+    const user = userEvent.setup();
+    const { deps } = changing(someone("max"));
+    renderPage("/info", deps, signedIn());
+    const info = await myInformation();
+
+    await user.click(
+      within(info).getByRole("button", { name: "Change email" }),
+    );
+    const field = within(info).getByRole("textbox", { name: "New email" });
+
+    expect(field).toHaveAttribute("id", "email-change-email");
+    expect(field).toHaveAttribute("autocomplete", "off-email-change-email");
+  });
 
   it("sends the whole window to sign in again, coming back to the form with the email typed, when the User signed in over 5 minutes ago", async () => {
     const user = userEvent.setup();
