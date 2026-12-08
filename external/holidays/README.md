@@ -142,11 +142,11 @@ On `qa`, Holidays runs at `https://holidays.poc.qa.testglobal.net`, framed by th
    npx sst secret set HolidayApiKey <key> --stage qa
    ```
 
-2. **The platform first**: deploy the platform to `qa` (`npm run deploy -- --stage qa` in its checkout), from a commit with Holidays' Admission. That publishes the values Holidays rebuilds its links from, under `/poc/qa/platform/…`, and gives the Shell Holidays' URL, for its navigation and `frame-ancestors`.
+2. **The platform first**: deploy the platform to `qa` (`npm run deploy:qa` in its checkout), from a commit with Holidays' Admission. That publishes the values Holidays rebuilds its links from, under `/poc/qa/platform/…`, and gives the Shell Holidays' URL, for its navigation and `frame-ancestors`.
 3. **Then Holidays**, from `external/holidays/`:
 
    ```sh
-   npm run deploy -- --stage qa
+   npm run deploy:qa
    ```
 
    Its deploy fails when the platform's `qa` stage hasn't published its values, or when the vendored Contract level is below the platform's `qa` floor. Otherwise it publishes its level at `/poc/qa/apps/holidays/contract`, which the platform's next `qa` deploy checks a raised floor against.
