@@ -3,7 +3,9 @@ import type { TestProject } from "vitest/node";
 import { createDb } from "../create-db.ts";
 import { migrate, type Migrations } from "../migrate.ts";
 import { runSeed, type Seed } from "../seed.ts";
+import type { DeleteRole } from "../delete-role.ts";
 import { appConnection, ownerConnection } from "../local/constants.ts";
+import { localDeleteRoles } from "../local/delete-roles.ts";
 import { up } from "../local/docker.ts";
 import { asSuperuser, dropDatabase, provision } from "../local/provision.ts";
 import "./provided.ts";
@@ -14,6 +16,7 @@ export interface DatabaseSetupOptions {
   migrations: Migrations;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each App's seed has its own Database type.
   seed: Seed<any>;
+  deleteRoles?: DeleteRole[];
 }
 
 /** Crashed runs' databases older than this are dropped. */
@@ -29,7 +32,12 @@ const STALE_AFTER_MS = 60 * 60 * 1000;
  * export default databaseSetup({ app: "worker", migrations, seed });
  * ```
  */
-export function databaseSetup({ app, migrations, seed }: DatabaseSetupOptions) {
+export function databaseSetup({
+  app,
+  migrations,
+  seed,
+  deleteRoles,
+}: DatabaseSetupOptions) {
   return async function setup(project: TestProject) {
     await up();
     await provision(app);
@@ -51,6 +59,7 @@ export function databaseSetup({ app, migrations, seed }: DatabaseSetupOptions) {
           app,
           appPassword: appConnection(app).password,
           migrations,
+          deleteRoles: localDeleteRoles(deleteRoles),
         });
         await runSeed(db, seed);
       } finally {

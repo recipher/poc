@@ -1,12 +1,28 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AppSlug } from "@poc/chrome/apps";
 import type { ImpersonationState } from "@poc/chrome/components/app-layout";
 
 import { ShellLayout } from "./shell-layout";
+
+// One Unmigrated Application, since none exists in code yet.
+vi.mock("@poc/chrome/apps", async (importOriginal) => {
+  const { BanknotesIcon } = await import("@heroicons/react/20/solid");
+  return {
+    ...(await importOriginal<typeof import("@poc/chrome/apps")>()),
+    unmigratedApplications: [
+      {
+        slug: "payroll",
+        label: "Payroll",
+        href: "https://payroll.example/home",
+        icon: BanknotesIcon,
+      },
+    ],
+  };
+});
 
 function renderLayout({
   path = "/home",
@@ -69,7 +85,36 @@ describe("ShellLayout", () => {
       ["Account", "/account", null],
       ["Holidays", "/holidays", null],
       ["Access", "/access", null],
+      ["Payroll", "https://payroll.example/home", "_top"],
       ["Service", "/service", null],
+    ]);
+  });
+
+  it("records leaving for an Unmigrated Application, with its address, when its entry is clicked", async () => {
+    const sent: unknown[] = [];
+    Object.defineProperty(navigator, "sendBeacon", {
+      configurable: true,
+      value: (_url: string, body: string) => {
+        sent.push(...(JSON.parse(body) as unknown[]));
+        return true;
+      },
+    });
+    const user = userEvent.setup();
+    const nav = renderLayout({ path: "/worker" });
+    // jsdom doesn't navigate: stop it trying.
+    document.addEventListener("click", (event) => event.preventDefault(), {
+      once: true,
+    });
+
+    await user.click(within(nav).getByRole("link", { name: "Payroll" }));
+
+    expect(sent).toMatchObject([
+      {
+        app: "payroll",
+        location: "https://payroll.example/home",
+        title: "Payroll",
+        via: "navigation",
+      },
     ]);
   });
 
@@ -80,7 +125,7 @@ describe("ShellLayout", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Home", "Worker", "Account"]);
+    ).toEqual(["Home", "Worker", "Account", "Payroll"]);
   });
 
   it("shows the Impersonated User's navigation, and who is impersonating them", () => {
@@ -96,7 +141,7 @@ describe("ShellLayout", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Home", "Worker", "Account"]);
+    ).toEqual(["Home", "Worker", "Account", "Payroll"]);
     expect(
       within(screen.getByRole("banner")).getByRole("button", {
         name: "Alice signed in as Ada Lovelace",
@@ -123,6 +168,7 @@ describe("ShellLayout", () => {
       ["Account", "https://platform.example/account", "_top"],
       ["Holidays", "https://platform.example/holidays", "_top"],
       ["Access", "https://platform.example/access", "_top"],
+      ["Payroll", "https://payroll.example/home", "_top"],
       ["Service", "https://platform.example/service", "_top"],
     ]);
     expect(within(nav).getByRole("link", { name: "Worker" })).toHaveAttribute(

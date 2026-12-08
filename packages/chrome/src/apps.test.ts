@@ -7,6 +7,7 @@ import {
   canSee,
   canUse,
   findApp,
+  findUnmigrated,
   notificationWorkflows,
   notifyingApps,
 } from "./apps";
@@ -83,6 +84,14 @@ describe("findApp", () => {
   it("finds nothing for an unknown or missing slug", () => {
     expect(findApp("nope")).toBeUndefined();
     expect(findApp(undefined)).toBeUndefined();
+  });
+});
+
+describe("findUnmigrated", () => {
+  it("finds no Unmigrated Application for an App's slug, an unknown one or none", () => {
+    expect(findUnmigrated("worker")).toBeUndefined();
+    expect(findUnmigrated("nope")).toBeUndefined();
+    expect(findUnmigrated(undefined)).toBeUndefined();
   });
 });
 

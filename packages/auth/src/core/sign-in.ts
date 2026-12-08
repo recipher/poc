@@ -40,6 +40,8 @@ export type RequestInFramework = {
 export type SignInRequirement =
   | {
       kind: "signed-in";
+      /** The Session's id: the ID token's `sid`, shared by every package. */
+      sid: string;
       user: User;
       impersonation: ImpersonationState;
       /**
@@ -124,6 +126,7 @@ export async function requireSignIn(
     const { sid, user, impersonated, signedInAt } = session;
     return {
       kind: "signed-in",
+      sid,
       user: impersonated ?? user,
       impersonation: {
         offered: client.offersImpersonation(session),

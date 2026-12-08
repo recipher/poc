@@ -2,6 +2,8 @@ import { sql, type Kysely } from "kysely";
 import { Migrator, type Migration } from "kysely/migration";
 
 import { appRole } from "./app-role.ts";
+import { grantDeleteRole, type DeleteRole } from "./delete-role.ts";
+import { retryingRaces } from "./retrying-races.ts";
 
 /** An App's migrations, keyed by their timestamp-prefixed names. */
 export type Migrations = Record<string, Migration>;
@@ -14,16 +16,27 @@ export interface MigrateOptions {
   migrations: Migrations;
   /** `latest` (the default) applies every pending migration; `down` reverts the last one. */
   direction?: "latest" | "down";
+  /**
+   * The App's delete roles, each with the password it gets, whose step
+   * runs after the migrations, once their tables exist.
+   */
+  deleteRoles?: (DeleteRole & { password: string })[];
 }
 
 /**
- * Runs the role step, then the App's migrations. `db` connects as the
- * database's owner. Throws the migration's error: a failed batch is rolled
+ * Runs the role step, then the App's migrations, then each delete role's
+ * step. `db` connects as the database's owner. Throws the migration's error: a failed batch is rolled
  * back as a whole. Returns the name of the latest migration applied.
  */
 export async function migrate<DB>(
   db: Kysely<DB>,
-  { app, appPassword, migrations, direction = "latest" }: MigrateOptions,
+  {
+    app,
+    appPassword,
+    migrations,
+    direction = "latest",
+    deleteRoles = [],
+  }: MigrateOptions,
 ): Promise<{ migration: string | undefined }> {
   await grantAppRole(db, app, appPassword);
 
@@ -38,6 +51,9 @@ export async function migrate<DB>(
   if (error) throw error instanceof Error ? error : new Error(String(error));
   // A migration may just have created the outbox or the History.
   await grantExceptions(db, appRole(app));
+  for (const { password, ...deleteRole } of deleteRoles) {
+    await grantDeleteRole(db, deleteRole, password);
+  }
 
   const applied = (await migrator.getMigrations()).filter(
     (migration) => migration.executedAt,
@@ -58,28 +74,7 @@ export async function grantAppRole<DB>(
   app: string,
   password: string,
 ): Promise<void> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await roleStep(db, app, password);
-    } catch (error) {
-      if (attempt >= 5 || !racedAnotherRoleStep(error)) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 50 * attempt));
-    }
-  }
-}
-
-/**
- * Roles and database grants live in catalogs every database shares, so a
- * role step on another database at the same moment can collide with this
- * one. Its transaction rolls back whole, so it's safe to run again.
- */
-function racedAnotherRoleStep(error: unknown): boolean {
-  const { code, message } = error as { code?: string; message?: string };
-  return (
-    code === "42710" || // duplicate_object: it created the role first
-    code === "23505" || // unique_violation, the same, caught lower down
-    (code === "XX000" && /concurrently/.test(message ?? ""))
-  );
+  await retryingRaces(() => roleStep(db, app, password));
 }
 
 async function roleStep<DB>(

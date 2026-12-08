@@ -1,6 +1,6 @@
 import { SidebarInset, SidebarProvider } from "@poc/ui/components/sidebar";
 
-import type { AppSlug } from "../apps";
+import type { AppSlug, UnmigratedApplication } from "../apps";
 import type { Theme } from "../theme";
 import {
   AppHeader,
@@ -24,7 +24,9 @@ export type { ImpersonationState, LiveBell, TopWindowUrl, User };
  * back from an Impersonation returns the top window to `topWindowUrl`, this
  * window's own by default. `bell` is the User's live Notification bell,
  * inert without one. The user menu's Settings item goes where `links`
- * sends Settings' entry, and is inert without one.
+ * sends Settings' entry, and is inert without one. The sidebar lists the
+ * `unmigrated` Applications below the Apps, telling `onLeave` when one is
+ * chosen.
  */
 export function AppLayout({
   sidebarOpen,
@@ -35,6 +37,8 @@ export function AppLayout({
   theme,
   current,
   links,
+  unmigrated,
+  onLeave,
   bell,
   children,
 }: {
@@ -46,6 +50,8 @@ export function AppLayout({
   theme?: Theme;
   current?: AppSlug;
   links: AppLinks;
+  unmigrated?: readonly UnmigratedApplication[];
+  onLeave?: (application: UnmigratedApplication) => void;
   bell?: LiveBell;
   children: React.ReactNode;
 }) {
@@ -55,7 +61,13 @@ export function AppLayout({
       // Wide enough for the 40px nav buttons and the group's 8px padding.
       style={{ "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}
     >
-      <AppSidebar current={current} links={links} roles={roles} />
+      <AppSidebar
+        current={current}
+        links={links}
+        roles={roles}
+        unmigrated={unmigrated}
+        onLeave={onLeave}
+      />
       <SidebarInset>
         <AppHeader
           user={user}

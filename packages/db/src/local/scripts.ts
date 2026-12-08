@@ -1,7 +1,9 @@
 import { createDb } from "../create-db.ts";
+import type { DeleteRole } from "../delete-role.ts";
 import { migrate, type Migrations } from "../migrate.ts";
 import { runSeed, type Seed } from "../seed.ts";
 import { appConnection, ownerConnection } from "./constants.ts";
+import { localDeleteRoles } from "./delete-roles.ts";
 import { down, up } from "./docker.ts";
 import { asSuperuser, dropDatabase, provision } from "./provision.ts";
 import { generateTypes, type TypesOptions } from "./types.ts";
@@ -14,6 +16,8 @@ export interface LocalApp {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each App's seed has its own Database type.
   seed: Seed<any>;
   types: Omit<TypesOptions, "migrations" | "verify">;
+  /** The App's delete roles, if any, such as Service's `service_retention`. */
+  deleteRoles?: DeleteRole[];
 }
 
 const usage =
@@ -33,7 +37,10 @@ const allowedArguments = {
 type Command = keyof typeof allowedArguments;
 
 /** An App's database: what migrates and seeds it. */
-type AppDatabase = Pick<LocalApp, "app" | "migrations" | "seed">;
+type AppDatabase = Pick<
+  LocalApp,
+  "app" | "migrations" | "seed" | "deleteRoles"
+>;
 
 async function withOwner(
   app: string,
@@ -49,7 +56,7 @@ async function withOwner(
 }
 
 async function runMigrate(
-  { app, migrations }: AppDatabase,
+  { app, migrations, deleteRoles }: AppDatabase,
   direction: "latest" | "down",
   database = app,
 ): Promise<void> {
@@ -59,6 +66,7 @@ async function runMigrate(
       appPassword: appConnection(app).password,
       migrations,
       direction,
+      deleteRoles: localDeleteRoles(deleteRoles),
     });
     console.log(`${database}: migrated to ${migration ?? "nothing"}`);
   });

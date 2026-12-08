@@ -40,9 +40,9 @@ POC_IMPERSONATE=bob@example.com,carol@example.com
 
 ## Databases
 
-Worker, Account, Home and Settings each have their own Postgres database ([ADR 0010](adr/0010-each-app-owns-its-database.md)). On deployed stages, each is its own Aurora cluster ([below](#deployed-stages)). Locally every App's database lives in one Docker container, `postgres:17` on port 5433, defined by `@poc/db` ([README](../packages/db/README.md)).
+Worker, Account, Home, Settings and Service each have their own Postgres database ([ADR 0010](adr/0010-each-app-owns-its-database.md)). On deployed stages, each is its own Aurora cluster ([below](#deployed-stages)). Locally every App's database lives in one Docker container, `postgres:17` on port 5433, defined by `@poc/db` ([README](../packages/db/README.md)).
 
-- **Docker is a prerequisite** for `npm run dev`, `npm test` and `npm run e2e` (and, for `npm run dev`, runs the local Novu too: [Notifications](#notifications)). Packages without data (the Shell, UI, chrome, frame, Access, Service) test without it.
+- **Docker is a prerequisite** for `npm run dev`, `npm test` and `npm run e2e` (and, for `npm run dev`, runs the local Novu too: [Notifications](#notifications)). Packages without data (the Shell, UI, chrome, frame, Access) test without it.
 - **`npm run dev` brings it up**: a `Databases` pane in `sst dev` runs `db:dev`, which runs `db:up`, `db:migrate` and `db:seed`. If it fails, its pane says why; `npm run db:dev` runs the same steps by hand. The container keeps running after `sst dev` exits, for tests, Isolation and e2e, until `npm run db:down`. `npm run db:down -- -v` deletes its data too.
 - **When the container is down**, an App's page says to run `npm run db:up`. That's the fix.
 
@@ -67,6 +67,7 @@ At the root, each fans out to every App with a database. In an App, `npm run db:
 
 - **The owner**, named after the App (`worker`, password `worker`), owns the database, migrates and seeds it.
 - **`<app>_app`** (`worker_app`, password `worker_app`) is what the App connects as, in `sst dev`, Isolation, tests and e2e, and on deployed stages. It can read, insert and update, but never create tables or delete, except the published rows of its own `outbox` ([Events](#events)), so a missing grant shows up locally.
+- **A delete role**, such as Service's `service_retention` (password `service_retention`), may only delete from one table: Service's retention job and erasure script use it ([Service's README](../packages/service/README.md#retention-and-erasure)).
 
 The passwords are committed: they're local only, never SST secrets.
 
@@ -250,7 +251,7 @@ The deploying client is the machine-to-machine application whose id is the `Auth
 - `read:triggers`, `update:triggers`
 - `read:roles`, `read:role_members` (looking a role up reads its members too, and fails with 403 without this)
 - `create:roles`, `update:roles`, `delete:roles` (on `qa`)
-- `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` (for Access's and Settings' Management API clients, and Impersonation's)
+- `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` (for Access's, Settings' and Service's Management API clients, and Impersonation's)
 
 An External App deploys its own Auth0 client with its own deploying client, `poc-<slug>-deploy`, scoped to the clients, client keys and connections scopes above only (see `external/holidays/README.md`).
 

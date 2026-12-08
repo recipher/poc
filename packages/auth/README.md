@@ -14,6 +14,14 @@ The framework-neutral core is under `core/` ([ADR 0009](../../docs/adr/0009-the-
 - Each root component calls `useRevalidateOnVisible()`.
 - In an App, the root renders the User's name in a `hidden` `data-testid="user"` element for e2e: in Shell mode Apps have no visible User UI.
 
+## The Session's id
+
+The React Router adapter's `getSid(context)` gives the request's Session id, the ID token's `sid`, which every package's Session for one sign-in shares and a sign-out records as ended (ADR 0005). The Shell keys each Page view by it ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)). It's undefined where the auth middleware found no Session, which happens only on a route an App lets through signed out, as the Shell does its Page views endpoint. It was added beside the rest, so a vendored copy without it still works.
+
+## Telling of a Session's end
+
+The option `onSessionEnded(sid)` is told each `sid` the package records as ended, once the sign-out record is written: at `POST /auth/logout`, and by `endSession(context)`. The Shell passes `announceSessionEnded(publisher)` from `@poc/events/server`, to put `Session ended` on the Bus for Service ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)). It's best-effort: what it rejects with is logged, and the sign-out goes on to Auth0 all the same. It isn't told of a sign-out the record refused. It's optional and additive, so a vendored copy without it still works.
+
 ## Roles decide capabilities
 
 `createAuth`'s `role` is `shell`, `app` or `isolated-app`. `core/role`'s `capabilities(role)` is the one place that says what each does: whether it signs in silently and for whom, whether it signs out, and as which client and back to where, and whether it starts Impersonations or only honours them. The rest of the package asks the client's `can`, never `role.kind`.

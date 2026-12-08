@@ -16,6 +16,7 @@ import {
   type HolidaysEvent,
   isRecordEvent,
   settingsSource,
+  shellSource,
 } from "@poc/events";
 import { eventHandler, type EventBridgeEnvelope } from "@poc/events/server";
 import { shellHref } from "@poc/frame/shell";
@@ -118,6 +119,14 @@ export function notificationsHandler({
 ) => Promise<void> {
   return eventHandler({
     receive: async (event) => {
+      // Page views are Service's alone (ADR 0037): the Inbox's rule doesn't
+      // name the Shell's source, so only a misrouted one gets here.
+      if (event.source === shellSource) {
+        console.warn(
+          `Acknowledged "${event.detailType}" from ${event.source}: the Inbox tells nobody about it`,
+        );
+        return;
+      }
       if (event.source === settingsSource) {
         await moveSubscriber(novu(), event.detail);
         if (sendsEmail()) {

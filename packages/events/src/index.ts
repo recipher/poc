@@ -1,7 +1,8 @@
 // The shapes of Events: what Worker and Account announce over EventBridge
 // when one of their records changes, what Holidays, an External App,
 // announces when a Sync finishes (ADR 0028), and what Settings announces
-// when a User's Email change is confirmed (ADR 0031). Shapes only, safe to import anywhere;
+// when a User's Email change is confirmed (ADR 0031), and what the Shell
+// announces for each Page view (ADR 0037). Shapes only, safe to import anywhere;
 // publishing is in `@poc/events/server`.
 //
 // A shape changes only by adding fields, which receivers treat as optional;
@@ -172,6 +173,59 @@ export const emailChangedDetail = z.object({
   at: z.iso.datetime(),
 });
 
+/**
+ * How a User got to a Page view (ADR 0037): opening the Shell at it (or
+ * reloading it), arriving through an App's Bridge, the Shell's navigation, an
+ * App's Navigation request (`link`), the browser's back or forward across
+ * Apps (`history`), or moving inside the App (`app`). One added later is a
+ * new `detail-type`, since a receiver a deploy behind would refuse it.
+ */
+export const pageViewVias = [
+  "open",
+  "bridge",
+  "navigation",
+  "link",
+  "history",
+  "app",
+] as const;
+
+/**
+ * A `Page viewed` Event's `detail` (ADR 0037), one per revision of a Page
+ * view: the Page view's own id, made in the browser, and its `revision`, which
+ * a title-only change bumps; the Session's `sid`, the User's `sub` (the
+ * Impersonated User's, while impersonating) and the Impersonator's `sub` or
+ * null, all from the Shell's own Session; the App's slug, the Location (path,
+ * search and hash, credentials redacted), the title and `via`; the browser
+ * tab's random id; and `time`, the browser's clock, and `received`, the
+ * Shell server's. No names or emails, and no Contract level.
+ */
+export const pageViewedDetail = z.object({
+  id: z.uuid(),
+  revision: z.int().positive(),
+  sid: z.string().min(1),
+  user: z.string().min(1),
+  impersonator: z.string().min(1).nullable(),
+  app: z.string().min(1),
+  location: z.string(),
+  title: z.string(),
+  via: z.enum(pageViewVias),
+  tab: z.string().min(1),
+  time: z.iso.datetime(),
+  received: z.iso.datetime(),
+});
+
+/**
+ * A `Session ended` Event's `detail` (ADR 0037): the Event's own id, made
+ * where it's sent, so a receiver can tell a duplicate; the Session's `sid`;
+ * and when it ended, by the sender's clock. It names no User: Service
+ * already knows the Session's from its Page views.
+ */
+export const sessionEndedDetail = z.object({
+  id: z.uuid(),
+  sid: z.string().min(1),
+  at: z.iso.datetime(),
+});
+
 export type Author = z.infer<typeof author>;
 export type Before = z.infer<typeof before>;
 export type AccountRecord = z.infer<typeof accountRecord>;
@@ -182,6 +236,9 @@ export type SyncOutcome = (typeof syncOutcomes)[number];
 export type SyncFailureReason = (typeof syncFailureReasons)[number];
 export type SyncFinishedDetail = z.infer<typeof syncFinishedDetail>;
 export type EmailChangedDetail = z.infer<typeof emailChangedDetail>;
+export type PageViewVia = (typeof pageViewVias)[number];
+export type PageViewedDetail = z.infer<typeof pageViewedDetail>;
+export type SessionEndedDetail = z.infer<typeof sessionEndedDetail>;
 
 /**
  * Fields every record has that say nothing about what changed, never
@@ -230,6 +287,8 @@ export const workerSource = "poc.worker";
 export const holidaysSource = "poc.holidays";
 /** Settings' Events' `source`. */
 export const settingsSource = "poc.settings";
+/** The Shell's Events' `source`, which Service's subscriber hears (ADR 0037). */
+export const shellSource = "poc.shell";
 
 /** A kind of Event: what happened to a record. */
 export type EventKind = "added" | "changed" | "archived" | "restored";
@@ -264,6 +323,15 @@ export const emailChangeReason = "Email change";
 /** Settings' Events' `detail-type`s. */
 export const settingsDetailTypes = {
   emailChanged: "Email changed",
+} as const;
+
+/**
+ * The Shell's Events' `detail-type`s (ADR 0037). Settings sends `Session
+ * ended` too, under the Shell's `source`: see {@link SessionEndedEvent}.
+ */
+export const shellDetailTypes = {
+  pageViewed: "Page viewed",
+  sessionEnded: "Session ended",
 } as const;
 
 export type AccountDetailType =
@@ -303,6 +371,33 @@ export type EmailChangedEvent = {
 };
 
 /**
+ * The Event the Shell's server puts on the Bus for each revision of a Page
+ * view, for Service to keep in its Trails (ADR 0037).
+ */
+export type PageViewedEvent = {
+  source: typeof shellSource;
+  detailType: typeof shellDetailTypes.pageViewed;
+  detail: PageViewedDetail;
+};
+
+/**
+ * The Event put on the Bus, best-effort, when a Session is recorded as
+ * ended: by the Shell's server at sign-out, and by Settings when an Email
+ * change ends the Session (ADR 0037). Service keeps when, against the
+ * `sid`, to tell a signed-out Session from an expired one.
+ *
+ * It carries the Shell's `source` whoever sends it. The Session is the one
+ * the Shell's Trails are keyed by, `detailSchemas` gives each `detail-type`
+ * one `source`, and only Service's rule names `poc.shell`: under
+ * `poc.settings` it would reach every App that hears `Email changed`.
+ */
+export type SessionEndedEvent = {
+  source: typeof shellSource;
+  detailType: typeof shellDetailTypes.sessionEnded;
+  detail: SessionEndedDetail;
+};
+
+/**
  * Every Event about a record, told apart by `source`, then `detailType`.
  * Holidays' and Settings' are apart, as `HolidaysEvent` and
  * `EmailChangedEvent`: no Copy is kept of a Sync or an Email change.
@@ -310,7 +405,12 @@ export type EmailChangedEvent = {
 export type Event = AccountEvent | WorkerEvent;
 
 /** Every Event anything puts on the platform's Bus. */
-export type BusEvent = Event | HolidaysEvent | EmailChangedEvent;
+export type BusEvent =
+  | Event
+  | HolidaysEvent
+  | EmailChangedEvent
+  | PageViewedEvent
+  | SessionEndedEvent;
 
 /** What happened in `event`, from its `detailType`: `Account archived` → `archived`. */
 export function eventKind(event: Event): EventKind {
@@ -343,7 +443,25 @@ export const detailSchemas = {
     source: settingsSource,
     schema: emailChangedDetail,
   },
+  [shellDetailTypes.pageViewed]: {
+    source: shellSource,
+    schema: pageViewedDetail,
+  },
+  [shellDetailTypes.sessionEnded]: {
+    source: shellSource,
+    schema: sessionEndedDetail,
+  },
 } as {
+  [T in typeof shellDetailTypes.sessionEnded]: {
+    source: typeof shellSource;
+    schema: typeof sessionEndedDetail;
+  };
+} & {
+  [T in typeof shellDetailTypes.pageViewed]: {
+    source: typeof shellSource;
+    schema: typeof pageViewedDetail;
+  };
+} & {
   [T in typeof settingsDetailTypes.emailChanged]: {
     source: typeof settingsSource;
     schema: typeof emailChangedDetail;

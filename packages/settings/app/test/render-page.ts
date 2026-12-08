@@ -1,5 +1,6 @@
 import {
   endSessionContext,
+  sidContext,
   signedInAtContext,
 } from "@poc/auth/react-router.server";
 import type { NotificationsSettings } from "@poc/notifications";
@@ -73,10 +74,16 @@ export function requestContext(
   {
     signedInAt,
     endSession = async () => {},
-  }: { signedInAt?: Date; endSession?: () => Promise<void> } = {},
+    sid = null,
+  }: {
+    signedInAt?: Date;
+    endSession?: () => Promise<void>;
+    sid?: string | null;
+  } = {},
 ) {
   const context = new RouterContextProvider();
   context.set(signedInAtContext, signedInAt);
+  context.set(sidContext, sid);
   context.set(endSessionContext, endSession);
   context.set(settingsDataContext, createSettingsData(testDeps(deps)));
   return context;
@@ -99,6 +106,8 @@ export type RootData = {
   signOutUrl?: string;
   signedInAt?: Date;
   endSession?: () => Promise<void>;
+  /** The Session's `sid`: none by default. */
+  sid?: string;
 };
 
 /**
@@ -119,6 +128,7 @@ export function renderPage(
     signOutUrl,
     signedInAt,
     endSession,
+    sid,
   }: RootData = {},
 ) {
   const user = deps.user ?? ada;
@@ -163,7 +173,7 @@ export function renderPage(
         ],
       },
     ] as Parameters<typeof createRoutesStub>[0],
-    requestContext({ ...deps, user }, { signedInAt, endSession }),
+    requestContext({ ...deps, user }, { signedInAt, endSession, sid }),
   );
   return render(createElement(Stub, { initialEntries: [url] }));
 }

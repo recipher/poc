@@ -213,6 +213,7 @@ test.describe("the App in the Shell's frame", () => {
     await expect(appIn(page).getByTestId("user")).toHaveText(alice.name);
     await switchTo(page, "dark");
     await apps(page).getByRole("link", { name: "Worker" }).click();
+    await expect(page).toHaveURL(`${urls.shell}/worker`);
     await expect(html(appIn(page))).toHaveClass(/\bdark\b/);
     await page.goBack();
     await expect(page).toHaveURL(`${urls.shell}/home`);

@@ -135,6 +135,29 @@ for (const app of isolatedApps) {
       await expect(page).toHaveURL(`${app.url}${app.home}`);
     });
 
+    test("records no Page views: it has no Shell to record them", async ({
+      page,
+    }) => {
+      const sent: string[] = [];
+      page.on("request", (request) => {
+        if (new URL(request.url()).pathname.endsWith("/page-views")) {
+          sent.push(request.url());
+        }
+      });
+      await page.goto(`${app.url}${app.home}`);
+      await expect(
+        page.getByRole("heading", { name: app.heading }),
+      ).toBeVisible();
+      await page.goto(`${app.url}${app.deeper.path}`);
+      await expect(
+        page.getByRole("heading", { name: app.deeper.heading }),
+      ).toBeVisible();
+      // Leaving is when the Shell would send what's waiting.
+      await page.goto("about:blank");
+
+      expect(sent).toEqual([]);
+    });
+
     test("shows a missing page inside the navigation and header", async ({
       page,
     }) => {

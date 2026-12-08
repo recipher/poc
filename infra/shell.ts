@@ -3,6 +3,7 @@ import { impersonationEnvironment } from "@poc/auth/infra";
 import { account } from "./account";
 import { access } from "./access";
 import { authLinks } from "./auth";
+import { bus } from "./bus";
 import { devUrl, domain, shellUrl } from "./domain";
 import { holidays } from "./holidays";
 import { home } from "./home";
@@ -16,7 +17,9 @@ const url = shellUrl();
 
 export const shell = new sst.aws.React("Shell", {
   path: "packages/shell",
-  // Novu's, for the bell: its server hashes the User's subscriber id.
+  // Novu's, for the bell: its server hashes the User's subscriber id. The
+  // Bus, for its Page views and the `Session ended` a sign-out puts there
+  // (ADR 0037): the Shell stays out of the VPC, as EventBridge is public.
   link: [
     home,
     worker,
@@ -26,6 +29,7 @@ export const shell = new sst.aws.React("Shell", {
     service,
     inbox,
     settings,
+    bus,
     ...authLinks("shell"),
     ...novuLinks(),
   ],

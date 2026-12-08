@@ -25,6 +25,7 @@ import {
   ports,
   readyUrls,
   nudgeLinks,
+  serviceManagementClient,
   settingsManagementClient,
   stubHost,
   stubUrl,
@@ -108,8 +109,21 @@ const emailChangeLinks = {
 };
 
 /**
+ * Service's link to the Management API, `ServiceManagement`, at the stub's
+ * fake one, which gives it a token with only `read:users`: Service names the
+ * Users on a Trail through it.
+ */
+const serviceManagementLinks = {
+  SST_RESOURCE_ServiceManagement: link({
+    domain: stubHost,
+    ...serviceManagementClient,
+  }),
+};
+
+/**
  * The Apps whose writes publish Events: Settings' `Email changed`, from a
- * confirmed Email change, too.
+ * confirmed Email change, too, and the `Session ended` it puts on the Bus
+ * when that ends the Session.
  */
 const writers: readonly Package[] = ["worker", "account", "settings"];
 
@@ -200,6 +214,9 @@ export default defineConfig({
       ...authLinks("shell"),
       // For the bell: the local Novu's e2e organisation.
       ...novuLink(),
+      // The stub's Bus, for its Page views and the `Session ended` a
+      // sign-out puts there (ADR 0037).
+      ...busLinks,
     }),
     ...apps.map((app) =>
       server(app, {
@@ -210,8 +227,10 @@ export default defineConfig({
         ...(app === "worker" || app === "account" || app === "home"
           ? { ...databaseLink(app), ...nudgeLinks.server }
           : {}),
-        // Settings' database, for when Users last asked for a password link.
-        ...(app === "settings" ? databaseLink(app) : {}),
+        // Settings' database, for when Users last asked for a password link,
+        // and Service's, for the Trail.
+        ...(app === "settings" || app === "service" ? databaseLink(app) : {}),
+        ...(app === "service" ? serviceManagementLinks : {}),
         ...(writers.includes(app) ? busLinks : {}),
         // For the Notifications tab, and the Email change's link: the local
         // Novu's e2e organisation.
@@ -273,6 +292,8 @@ export default defineConfig({
         SHELL_URL: urls.shell,
         APP_URL: isolatedServiceUrl,
         ...authLinks("service"),
+        ...databaseLink("service"),
+        ...serviceManagementLinks,
       },
       { port: isolatedServicePort, url: isolatedServiceReadyUrl },
     ),

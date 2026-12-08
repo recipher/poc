@@ -164,6 +164,30 @@ declare module "sst" {
       "cookieSecret": string
       "type": "sst.sst.Linkable"
     }
+    "ServiceDatabase": {
+      "database": string
+      "host": string
+      "password": string
+      "port": number
+      "ssl": boolean
+      "type": "sst.sst.Linkable"
+      "user": string
+    }
+    "ServiceManagement": {
+      "clientId": string
+      "clientSecret": string
+      "domain": string
+      "type": "sst.sst.Linkable"
+    }
+    "ServiceRetentionDatabase": {
+      "database": string
+      "host": string
+      "password": string
+      "port": number
+      "ssl": boolean
+      "type": "sst.sst.Linkable"
+      "user": string
+    }
     "Settings": {
       "type": "sst.aws.React"
       "url": string

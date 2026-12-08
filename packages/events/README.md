@@ -1,6 +1,6 @@
 # @poc/events
 
-Events: what Worker and Account announce over EventBridge when one of their records changes, so other Apps can keep Copies of them without reading their databases ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0014](../../docs/adr/0014-apps-share-data-by-events-into-copies.md)), what Holidays, an External App, announces when a Sync finishes ([ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), and what Settings announces when a User's Email change is confirmed ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)). The shapes, the outbox that makes a committed write's Event certain to go out, and the publishers.
+Events: what Worker and Account announce over EventBridge when one of their records changes, so other Apps can keep Copies of them without reading their databases ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0014](../../docs/adr/0014-apps-share-data-by-events-into-copies.md)), what Holidays, an External App, announces when a Sync finishes ([ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), and what Settings announces when a User's Email change is confirmed ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)), and what the Shell announces for each Page view ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)). The shapes, the outbox that makes a committed write's Event certain to go out, and the publishers.
 
 ## Exports
 
@@ -11,9 +11,10 @@ Events: what Worker and Account announce over EventBridge when one of their reco
   - `AccountEvent`, `WorkerEvent` and their union `Event`: `{ source, detailType, detail }`.
   - `holidaysSource` (`poc.holidays`), `holidaysDetailTypes` (`{ syncFinished: "Sync finished" }`), `syncFinishedDetail`, its schema, with `syncOutcomes` and `syncFailureReasons`, and `HolidaysEvent`. See [Sync finished](#sync-finished).
   - `settingsSource` (`poc.settings`), `settingsDetailTypes` (`{ emailChanged: "Email changed" }`), `emailChangedDetail`, its schema, `EmailChangedEvent`, `toEmailKey(email)`, an email trimmed and lowercased as its `from` and `to` are, and `emailChangeReason` (`Email change`), the reason a Change it causes gives in its History. See [Email changed](#email-changed).
-  - `BusEvent` is every Event on the Bus: `Event`, `HolidaysEvent` or `EmailChangedEvent`.
+  - `shellSource` (`poc.shell`), the `source` of the Shell's Events, which only Service's rule names ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)), `shellDetailTypes` (`{ pageViewed: "Page viewed", sessionEnded: "Session ended" }`), `pageViewedDetail`, its schema, with `pageViewVias` and `PageViewVia`, and `PageViewedEvent`; `sessionEndedDetail`, its schema, and `SessionEndedEvent`. See [Page viewed](#page-viewed) and [Session ended](#session-ended).
+  - `BusEvent` is every Event on the Bus: `Event`, `HolidaysEvent`, `EmailChangedEvent`, `PageViewedEvent` or `SessionEndedEvent`.
   - `eventKind(event)`: the `EventKind` of an `Event`, from its `detailType` (`Account archived` → `archived`).
-  - `detailSchemas`: each `detail-type`'s `source` and `detail` schema, for a receiver to validate what arrives, `Sync finished` and `Email changed` among them.
+  - `detailSchemas`: each `detail-type`'s `source` and `detail` schema, for a receiver to validate what arrives, `Sync finished`, `Email changed`, `Page viewed` and `Session ended` among them.
   - `isRecordEvent(event)`: whether a `BusEvent` is an `Event`, about an Account or a Worker, rather than Holidays' or Settings'.
   - `workerFields` and `accountFields`: each record kind's changeable fields, keyed by field and labelled as its form labels them, in form order (such as `{ name: "Name", role: "Role", accountId: "Account", … }`). See [Field labels](#field-labels).
 - **`@poc/events/server`**, for the publishing App's server and its sweep, and the receiving App's subscriber:
@@ -28,6 +29,7 @@ Events: what Worker and Account announce over EventBridge when one of their reco
   - `seedCopy(db, table, rows)`, a Copy's seed, built from the owning App's seed list (`@poc/account/seed`, `@poc/worker/seed`): each row goes in un-Archived at `version 1` and, as with `applyToCopy`, overwrites a row only when that `version` is higher, so it adds the records the Copy lacks and never rolls back one Events have moved on. `rows` hold the Copy's columns bar `archived` and `version`. Account's, Worker's and Home's seeds use it.
   - `eventHandler({ receive })`, a subscriber's Lambda handler for an App with no database, with `EventBridgeEnvelope` and `EventHandlerOptions`.
   - `subscriberHandler({ receive, connection })`, an `<App>Subscriber`'s Lambda handler for an App with a database, with `SubscriberOptions` and `ReceivedEvent`, what it hands `receive`: an `Event` or an `EmailChangedEvent`.
+  - `announceSessionEnded(publisher, { now })`, what the Shell and Settings hand `@poc/auth` as `onSessionEnded`: given a `sid`, it puts one `Session ended` on the Bus, best-effort. See [Session ended](#session-ended).
 
 ## What an Event carries
 
@@ -73,6 +75,37 @@ Settings announces `Email changed` (source `poc.settings`) once a User confirms 
 - `at` is when it was confirmed, an ISO time.
 
 It's a `BusEvent` but not a record `Event`: no Copy is kept of it, and `isRecordEvent` is false for it. `subscriberHandler` hands it to `receive`, beside record Events, for Worker and Account, whose rules name `poc.settings`, to move their Owner emails as Changes by System, each giving `emailChangeReason` as its reason (their READMEs); Home ignores it. It was added to the shapes additively, so an External App's vendored `@poc/events` is unaffected: one a deploy behind doesn't know the `detail-type`, and its handler logs and acknowledges it.
+
+## Page viewed
+
+The Shell's server announces `Page viewed` (source `poc.shell`) for each revision of a Page view its browser side sends it, best-effort and without an outbox, for Service to keep in its Trails ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)). Its `detail`, `pageViewedDetail`, is:
+
+```
+{ id, revision, sid, user, impersonator, app, location, title, via, tab, time, received }
+```
+
+- `id` is the Page view's own id, a UUID made in the browser, the same on every revision. `revision` starts at 1 and a title-only change bumps it, so a receiver keeps the highest whatever the order they arrive in.
+- `sid` is the Session's id, `user` the User's `sub` (the Impersonated User's, while impersonating), and `impersonator` the Impersonator's `sub`, or null. The Shell's server takes all three from its own Session, never from the browser.
+- `app` is the App's slug, `location` its path, search and hash, with credential-like query parameters (`token`, `code`, `state`, `access_token`, `id_token`) redacted, and `title` the page's title.
+- `via` is how the User got there, one of `pageViewVias`: `open`, `bridge`, `navigation`, `link`, `history` or `app`. A new one is a new `detail-type`, since a receiver a deploy behind would refuse it.
+- `tab` is the browser tab's random id, `time` the browser's clock and `received` the Shell server's, each an ISO time.
+
+It holds no names or emails, and no Contract level. It isn't a record `Event`, so `subscriberHandler` acknowledges it without handing it on; Service's subscriber takes it through `eventHandler`. It was added to the shapes additively: an External App's vendored `@poc/events` doesn't know it, and no External App hears `poc.shell`.
+
+## Session ended
+
+`Session ended` (source `poc.shell`) is put on the Bus, best-effort and without an outbox, once a Session is recorded as ended: by the Shell's server at sign-out, and by Settings when an Email change ends the Session ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)). Service keeps when, against the `sid`, to show the Session as signed out rather than expired. Its `detail`, `sessionEndedDetail`, is:
+
+```
+{ id, sid, at }
+```
+
+- `id` is the Event's own UUID, made where it's sent. A Session can end twice over (an Email change, then a sign-out), so a receiver keys on `sid` and keeps the earliest `at`.
+- `sid` is the Session's id, and `at` when it ended, by the sending server's clock, as an ISO time.
+
+It carries the Shell's `source` even when Settings sends it. `detailSchemas` gives each `detail-type` one `source`, the Session is the one the Shell's Trails are keyed by, and only Service's rule names `poc.shell`. Under `poc.settings` it would reach Worker's, Account's and the Inbox's subscribers, and `subscriberHandler` hands any `poc.settings` Event on as an `Email changed`.
+
+Both send it through `announceSessionEnded(publisher)`: the Shell hands it to `@poc/auth` as `onSessionEnded`, called once the sign-out record is written, and Settings calls it once its `endSession` after an Email change has written the record (not on its sign-out in Isolation). It never rejects: a Bus that fails or refuses is only logged, and the Session ends all the same. A lost one shows the Session as expired. It was added to the shapes additively, as `Page viewed` was.
 
 ## Field labels
 

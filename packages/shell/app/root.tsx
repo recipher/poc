@@ -20,6 +20,8 @@ import { isBridged } from "@poc/frame/shell";
 import { ShellLayout } from "./components/shell-layout";
 import { appUrls } from "./lib/apps.server";
 import { auth } from "./lib/auth.server";
+import { pageViewsPath } from "./lib/page-views";
+import { passSignedOutAt } from "./lib/page-views.server";
 import { notificationsSettingsFor } from "@poc/notifications/server";
 
 export const middleware: Route.MiddlewareFunction[] = [
@@ -34,8 +36,10 @@ export const middleware: Route.MiddlewareFunction[] = [
     );
     return response;
   },
-  // Every page requires sign-in, before anything else runs.
-  auth.middleware,
+  // Every page requires sign-in, before anything else runs. A beacon of Page
+  // views can't follow sign-in's redirect, so signed out it goes on to its
+  // endpoint with no Session, which drops it (ADR 0037).
+  passSignedOutAt(pageViewsPath, auth.middleware),
 ];
 
 // The SVG follows the colour scheme; browsers without SVG favicons fall back to the ICO.

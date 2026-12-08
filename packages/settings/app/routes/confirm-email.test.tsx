@@ -1,4 +1,8 @@
-import { type EmailChangedEvent } from "@poc/events";
+import {
+  type EmailChangedEvent,
+  type SessionEndedEvent,
+  shellDetailTypes,
+} from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { fakeNovu } from "@poc/inbox/testing/novu";
 import { screen, within } from "@testing-library/react";
@@ -46,7 +50,7 @@ async function started(user: ReturnType<typeof someone>) {
       },
     ],
   });
-  const publisher = memoryPublisher<EmailChangedEvent>();
+  const publisher = memoryPublisher<EmailChangedEvent | SessionEndedEvent>();
   const deps: Partial<SettingsDeps> = {
     user,
     management: managementClient({
@@ -114,6 +118,7 @@ describe("the confirmation page", () => {
     renderPage(`/info/confirm-email?token=${token}`, deps, {
       endSession,
       signOutUrl,
+      sid: "sid-bo",
     });
     const page = await confirmation();
 
@@ -127,8 +132,13 @@ describe("the confirmation page", () => {
       ),
     ).toBeVisible();
     expect(auth0.users[0].email).toBe("bo.new@example.com");
-    expect(publisher.published.map(({ detail }) => detail.to)).toEqual([
-      "bo.new@example.com",
+    // `Email changed`, then `Session ended` for Service's Trails (ADR 0037).
+    expect(publisher.published).toMatchObject([
+      { detail: { to: "bo.new@example.com" } },
+      {
+        detailType: shellDetailTypes.sessionEnded,
+        detail: { sid: "sid-bo" },
+      },
     ]);
     expect(endSession).toHaveBeenCalledOnce();
     // At the top level here: framed, it asks the Shell to do this.
@@ -152,6 +162,7 @@ describe("the confirmation page", () => {
     renderPage(`/info/confirm-email?token=${token}`, deps, {
       endSession,
       signOutUrl,
+      sid: "sid-lu",
     });
     const page = await confirmation();
 
@@ -179,6 +190,14 @@ describe("the confirmation page", () => {
     ).toBeVisible();
     expect(endSession).toHaveBeenCalledTimes(2);
     expect(open).toHaveBeenCalledWith(signOutUrl, "_top");
+    // `Session ended` once, only when the Session did end.
+    expect(publisher.published).toMatchObject([
+      { detail: { to: "lu.new@example.com" } },
+      {
+        detailType: shellDetailTypes.sessionEnded,
+        detail: { sid: "sid-lu" },
+      },
+    ]);
   });
 
   it.each([

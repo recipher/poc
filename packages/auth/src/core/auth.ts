@@ -59,6 +59,13 @@ export type AuthOptions = {
   /** Stands in for the sign-out record's table in unit tests. */
   record?: SignOutRecord;
   /**
+   * Told each `sid` this package records as ended, once the record is
+   * written: at sign-out, and by `endSession`. For the Shell and Settings to
+   * put `Session ended` on the Bus (ADR 0037). Best-effort: a rejection is
+   * only logged, and the Session ends all the same.
+   */
+  onSessionEnded?: (sid: string) => Promise<void>;
+  /**
    * The email addresses that may be impersonated (ADR 0015), from
    * {@link impersonatable}: none, and Impersonation is off.
    */
@@ -145,10 +152,12 @@ export type AuthClient = Client | undefined;
  * to its own `/`.
  */
 export function createAuthClient(options: AuthOptions): AuthClient {
-  const { url, auth0, client, signOutRecord } = options;
-  const record =
+  const { url, auth0, client, signOutRecord, onSessionEnded } = options;
+  const linked =
     options.record ??
     (signOutRecord ? dynamoSignOutRecord(signOutRecord) : undefined);
+  const record =
+    linked && onSessionEnded ? telling(linked, onSessionEnded) : linked;
   return url && auth0 && client && record
     ? createClient({
         ...options,
@@ -162,6 +171,28 @@ export function createAuthClient(options: AuthOptions): AuthClient {
 }
 
 /**
+ * `record`, telling `onSessionEnded` each `sid` once it's recorded as ended.
+ * The record is where every Session ends, by sign-out or `endSession`. What
+ * `onSessionEnded` rejects with is logged, never passed on.
+ */
+function telling(
+  record: SignOutRecord,
+  onSessionEnded: (sid: string) => Promise<void>,
+): SignOutRecord {
+  return {
+    hasEnded: (sid) => record.hasEnded(sid),
+    async end(sid) {
+      await record.end(sid);
+      try {
+        await onSessionEnded(sid);
+      } catch (error) {
+        console.error("onSessionEnded failed:", error);
+      }
+    },
+  };
+}
+
+/**
  * A package's links, which it reads itself with `"X" in Resource ? … :
  * undefined` (an absent link is `undefined`), and the unit tests' stand-ins.
  */
@@ -172,6 +203,7 @@ export type AuthLinks = Pick<
   | "signOutRecord"
   | "customFetch"
   | "record"
+  | "onSessionEnded"
   | "impersonatable"
   | "impersonationRecord"
   | "impersonationLookup"

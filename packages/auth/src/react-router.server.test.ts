@@ -9,6 +9,7 @@ import {
   createAuth,
   endSession,
   getImpersonation,
+  getSid,
   getSignedInAt,
   getUser,
   shellAuth,
@@ -106,6 +107,29 @@ describe("the middleware", () => {
       email: alice.email,
       roles: ["administrator"],
     });
+  });
+
+  it("puts the Session's sid in context, and none without a Session", async () => {
+    const { auth, auth0 } = await setUp();
+    const login = await auth.route.loader({
+      request: new Request(`${shellUrl}/auth/login?returnTo=%2F`),
+    });
+    const callback = await auth.route.loader({
+      request: new Request(
+        auth0.authorize(login.headers.get("Location")!, alice, "sid-3"),
+        { headers: { Cookie: cookiesFrom(login) } },
+      ),
+    });
+
+    const { context } = await runMiddleware(
+      auth,
+      new Request(`${shellUrl}/worker`, {
+        headers: { Cookie: cookiesFrom(callback) },
+      }),
+    );
+
+    expect(getSid(context)).toBe("sid-3");
+    expect(getSid(new RouterContextProvider())).toBeUndefined();
   });
 
   it("puts when the User last signed in in context, when Auth0 said", async () => {
@@ -258,6 +282,45 @@ describe("endSession", () => {
     expect([...ended]).toEqual(["sid-7"]);
     const { next } = await runMiddleware(auth, page());
     expect(next).not.toHaveBeenCalled();
+  });
+
+  it("tells onSessionEnded the sid when endSession ends the Session, and ends it even when that fails", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const ended = new Set<string>();
+    const told: string[] = [];
+    const { auth, auth0 } = await setUp({
+      record: {
+        hasEnded: async (sid) => ended.has(sid),
+        end: async (sid) => {
+          ended.add(sid);
+        },
+      },
+      onSessionEnded: async (sid) => {
+        told.push(sid);
+        throw new Error("Bus unreachable");
+      },
+    });
+    const login = await auth.route.loader({
+      request: new Request(`${shellUrl}/auth/login?returnTo=%2F`),
+    });
+    const callback = await auth.route.loader({
+      request: new Request(
+        auth0.authorize(login.headers.get("Location")!, alice, "sid-7"),
+        { headers: { Cookie: cookiesFrom(login) } },
+      ),
+    });
+    const { context } = await runMiddleware(
+      auth,
+      new Request(`${shellUrl}/settings`, {
+        headers: { Cookie: cookiesFrom(callback) },
+      }),
+    );
+
+    await expect(endSession(context)).resolves.toBe(undefined);
+
+    expect(told).toEqual(["sid-7"]);
+    expect([...ended]).toEqual(["sid-7"]);
+    error.mockRestore();
   });
 });
 

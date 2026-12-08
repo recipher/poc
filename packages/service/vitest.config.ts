@@ -8,8 +8,10 @@ export default defineConfig({
     tsconfigPaths: true,
   },
   test: {
-    coverage: coverage(["app/**/*.{ts,tsx}"]),
+    coverage: coverage(["app/**/*.{ts,tsx}", "db/**/*.{ts,tsx}"]),
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
+    // A migrated, seeded copy of Service's database for each test file.
+    globalSetup: ["./vitest.global-setup.ts"],
   },
 });
