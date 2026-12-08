@@ -1,15 +1,17 @@
 import { createDb, type Connection } from "@poc/db";
 
+import type { BusEvent, Event } from "../index.ts";
 import { drainOutbox } from "./outbox.ts";
 import type { Publisher } from "./publisher.ts";
 
-export interface SweepOptions {
+/** `E` is the Events the App's outbox holds: see `Publisher`. */
+export interface SweepOptions<E extends BusEvent = Event> {
   /**
    * The App's `<App>Database` link, read on each run, not when the handler
    * is made: `() => Resource.AccountDatabase`.
    */
   connection: () => Connection;
-  publisher: Publisher;
+  publisher: Publisher<E>;
 }
 
 /**
@@ -18,10 +20,10 @@ export interface SweepOptions {
  * fails throws, so the run shows as failed; what it couldn't publish stays
  * for the next drain or sweep.
  */
-export function sweepHandler({
+export function sweepHandler<E extends BusEvent = Event>({
   connection,
   publisher,
-}: SweepOptions): () => Promise<void> {
+}: SweepOptions<E>): () => Promise<void> {
   return async () => {
     // A paused cluster takes about 15 s to resume, inside the 30 s timeout.
     const db = createDb<{ outbox: unknown }>(connection(), {

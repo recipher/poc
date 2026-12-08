@@ -15,8 +15,10 @@ import { expect, test } from "./test";
 // one on the stub's Bus reaches Worker's, Account's and the Inbox's real
 // subscriber handlers. Worker and Account move the Owner emails as Changes
 // by System; the Inbox moves the User's Novu subscriber, in the local
-// Novu, and emails the old address, in Mailpit. Settings doesn't announce
-// it yet, so the test does.
+// Novu, and emails the old address, in Mailpit. The test announces it
+// itself, for seeded records and Accounts no stub User can confirm a change
+// for; `settings.spec.ts` confirms a whole Email change, which Settings
+// announces.
 
 /** How long the Event may take to move the records. */
 const delivery = { timeout: 10_000 };

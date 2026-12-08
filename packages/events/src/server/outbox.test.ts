@@ -3,7 +3,7 @@ import { testDb } from "@poc/db/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FixtureDatabase } from "../../test/fixture.ts";
-import type { AccountEvent, Event } from "../index.ts";
+import type { AccountEvent, EmailChangedEvent, Event } from "../index.ts";
 import {
   addToOutbox,
   drainAfterWrite,
@@ -136,6 +136,27 @@ describe("the outbox", () => {
 
     expect(held.published).toEqual(events.slice(0, 10));
     expect(second.published).toEqual(events.slice(10));
+    expect(await pending()).toEqual([]);
+  });
+
+  it("carries Events that aren't about a record, such as Settings' Email changed", async () => {
+    const event: EmailChangedEvent = {
+      source: "poc.settings",
+      detailType: "Email changed",
+      detail: {
+        id: newId(),
+        userId: "auth0|alice",
+        from: "alice@x.test",
+        to: "alice@y.test",
+        at: "2026-12-08T10:00:00.000Z",
+      },
+    };
+    await db.transaction().execute((trx) => addToOutbox(trx, event));
+    const publisher = memoryPublisher<EmailChangedEvent>();
+
+    await drainOutbox(db, publisher);
+
+    expect(publisher.published).toEqual([event]);
     expect(await pending()).toEqual([]);
   });
 });

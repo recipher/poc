@@ -476,8 +476,9 @@ const declared = shellUrl() ? declare() : undefined;
  * `SignOutRecord`, and Impersonation's `ImpersonationRecord` and
  * `ImpersonationLookup` (ADR 0015), which every package gets but `qa` lacks.
  * The records grant only what `recordActions` allows: the Shell gets their
- * writers too, `SignOutRecordWriter` and `ImpersonationRecordWriter`.
- * Nothing on deployed stages without a domain.
+ * writers too, `SignOutRecordWriter` and `ImpersonationRecordWriter`, and
+ * Settings `SignOutRecordWriter`, to end the Session of a User who confirms
+ * an Email change (ADR 0031). Nothing on deployed stages without a domain.
  */
 export function authLinks(name: Package) {
   if (!declared) return [];

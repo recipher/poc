@@ -49,6 +49,15 @@ describe("Settings' tabs", () => {
     }
   });
 
+  it("keeps My Information marked on its own pages, such as an Email change's confirmation", async () => {
+    renderPage("/info/confirm-email?token=unknown");
+    await screen.findByRole("heading", { name: "Email change" });
+
+    expect(
+      within(tabs()).getByRole("link", { name: "My Information" }),
+    ).toHaveAttribute("aria-current", "page");
+  });
+
   it("moves between tabs, changing the address", async () => {
     const user = userEvent.setup();
     renderPage("/info");

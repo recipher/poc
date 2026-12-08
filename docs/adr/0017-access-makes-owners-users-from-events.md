@@ -21,4 +21,4 @@ Every **Worker** and **Account** has an **Owner**, a **User** known by their ema
 
 - An Owner's User appears about a second after the save, later if Auth0 refuses. An Event that fails for good lands in `AccessFailedEvents`, and that Owner has no User until the record next changes.
 - Records that existed before this change get an Owner's User only when they next change. A reseed changes every seeded row.
-- An Owner whose email is changed in Auth0 itself no longer matches their records. Authorization will have to decide what that means.
+- A User changes their email through **Settings**' **Email change** ([0031](./0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)): once they confirm it, `Email changed` moves every Worker `email` and Account `owner_email` on the old email to the new one, so they keep their records. Access then upserts the new email, finds the confirmed User, and changes nothing. Only an email changed in Auth0 itself, outside Settings, still leaves the Owner's records on the old one.

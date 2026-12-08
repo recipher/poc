@@ -5,6 +5,7 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  type ShouldRevalidateFunctionArgs,
   useRouteLoaderData,
 } from "react-router";
 
@@ -46,6 +47,8 @@ import { settingsAuthentication } from "./lib/authentication.server";
 import { settingsDb } from "./lib/db.server";
 import { novuEnvironment, sharesDevTenant } from "./lib/email-change.server";
 import { management } from "./lib/management.server";
+import { settingsPublisher } from "./lib/publisher.server";
+import { endedSession } from "./lib/session-ended";
 
 /**
  * This App's slug in the Shell. Reached from the user menu, it has no
@@ -81,6 +84,7 @@ export const middleware: Route.MiddlewareFunction[] = [
         sharesDevTenant: sharesDevTenant(user.email),
         novu: novuEnvironment(),
         shellUrl: process.env.SHELL_URL,
+        publisher: settingsPublisher,
       }),
     ),
   ),
@@ -132,11 +136,22 @@ export function loader({ request, context }: Route.LoaderArgs) {
     // What opens the effective User's Notification preferences in the
     // browser, as the Inbox's layout makes it: none without Novu.
     notifications: notificationsSettingsFor(user.email),
+    // Where the window on top goes once an Email change ends the Session:
+    // Auth0's sign-out, as the Shell's client, or its own in Isolation.
+    signOutUrl: auth.signOutUrl,
     // In Isolation, the navigation and header the Shell would draw (ADR 0006).
     isolation: isolated()
       ? isolationData(request, user, getImpersonation(context))
       : undefined,
   };
+}
+
+/** Once an Email change ends the Session: see `endedSession`. */
+export function shouldRevalidate({
+  actionResult,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  return endedSession(actionResult) ? false : defaultShouldRevalidate;
 }
 
 export default function App({ loaderData }: Route.ComponentProps) {

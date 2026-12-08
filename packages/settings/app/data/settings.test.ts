@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 
 import { databaseConnection } from "@poc/auth/core/connection";
 import { testDb } from "@poc/db/testing";
+import { type EmailChangedEvent, emailChangedDetail } from "@poc/events";
+import { memoryPublisher } from "@poc/events/server";
 import { fakeNovu } from "@poc/inbox/testing/novu";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -9,7 +11,11 @@ import type { DB } from "../../db/types";
 import { authenticationClient } from "../lib/authentication.server";
 import { managementClient } from "../lib/management-client.server";
 import { fakeAuth0Tenant } from "../test/auth0";
-import { createSettingsData, type SettingsDeps } from "./settings.server";
+import {
+  createSettingsData,
+  type SettingsDeps,
+  tokenHash,
+} from "./settings.server";
 
 const db = await testDb<DB>();
 
@@ -314,15 +320,22 @@ describe("an Email change", () => {
       clientId: "settings-management",
       clientSecret: "secret",
     });
-    const settings = settingsAt(when, {
+    const all: Partial<SettingsDeps> = {
       user,
       management,
       novu: { apiUrl, secretKey },
       shellUrl,
       sharesDevTenant: false,
       ...deps,
-    });
-    return { novu, auth0, settings };
+    };
+    return {
+      novu,
+      auth0,
+      settings: settingsAt(when, all),
+      /** The same User's data, on the same tenant and Novu, at `later`. */
+      at: (later: Date, more: Partial<SettingsDeps> = {}) =>
+        settingsAt(later, { ...all, ...more }),
+    };
   }
 
   /** The confirmation link a trigger to Novu carries. */
@@ -641,4 +654,348 @@ describe("an Email change", () => {
     expect(await changesOf(yan)).toEqual([]);
     expect(novu.triggers).toEqual([]);
   });
+});
+
+describe("confirming an Email change", () => {
+  const apiUrl = "http://novu.test";
+  const secretKey = "sk_test";
+  const shellUrl = "https://platform.example";
+  /** 10:00, and a sign-in a minute before it. */
+  const now = at();
+  const recently = new Date(now.getTime() - 60_000);
+  /** 24 hours on from 10:00, when a link started then expires. */
+  const expiry = new Date(Date.UTC(2026, 11, 9, 10, 0, 0));
+
+  /**
+   * A tenant holding `user` and grace (`grace@example.com`), Novu, and a
+   * publisher, with `user`'s Email change to `<name>.new@example.com`
+   * started at 10:00 on a stage with its own tenant. Gives the link's
+   * token, the change's id, and `user`'s data at any time.
+   */
+  async function started(user: ReturnType<typeof someone>) {
+    const novu = fakeNovu({ apiUrl, secretKey });
+    const auth0 = fakeAuth0Tenant({
+      domain,
+      users: [
+        {
+          user_id: user.id,
+          email: user.email.trim().toLowerCase(),
+          name: user.name,
+          email_verified: true,
+        },
+        {
+          user_id: "auth0|grace",
+          email: "grace@example.com",
+          name: "Grace",
+          email_verified: true,
+        },
+      ],
+    });
+    const publisher = memoryPublisher<EmailChangedEvent>();
+    const deps: Partial<SettingsDeps> = {
+      user,
+      management: managementClient({
+        domain,
+        clientId: "settings-management",
+        clientSecret: "secret",
+      }),
+      novu: { apiUrl, secretKey },
+      shellUrl,
+      sharesDevTenant: false,
+      publisher,
+    };
+    const at = (when: Date, more: Partial<SettingsDeps> = {}) =>
+      settingsAt(when, { ...deps, ...more });
+    const { token, id } = await start(
+      at(now),
+      novu,
+      `${user.name}.new@example.com`,
+    );
+    return { user, novu, auth0, publisher, token, id, at, settings: at(now) };
+  }
+
+  type Started = Awaited<ReturnType<typeof started>>;
+
+  /**
+   * Starts a change to `newEmail`, giving its link's token and its id, as
+   * the database holds it.
+   */
+  async function start(
+    settings: ReturnType<typeof settingsAt>,
+    novu: ReturnType<typeof fakeNovu>,
+    newEmail: string,
+  ) {
+    await settings.startEmailChange(newEmail, { authTime: recently });
+    const trigger = novu.triggers.at(-1)!;
+    const link = new URL((trigger.payload as { link: string }).link);
+    const token = link.searchParams.get("token")!;
+    const { id } = await db
+      .selectFrom("emailChanges")
+      .select("id")
+      .where("tokenHash", "=", tokenHash(token))
+      .executeTakeFirstOrThrow();
+    return { token, id };
+  }
+
+  /** The Auth0 PATCHes the fake tenant was asked for. */
+  const patches = (auth0: Started["auth0"]) =>
+    auth0.requests.filter((request) => request.startsWith("PATCH"));
+
+  it("shows the change waiting to be confirmed, with both emails", async () => {
+    const abe = { ...someone("abe"), email: "Abe@Example.com" };
+    const { settings, token } = await started(abe);
+
+    expect(await settings.emailChangeToConfirm(token)).toEqual({
+      ok: true,
+      value: { oldEmail: "Abe@Example.com", newEmail: "abe.new@example.com" },
+    });
+  });
+
+  it("changes the email in Auth0, verified and with no verification email, then announces Email changed, its emails trimmed and lowercased", async () => {
+    const bea = { ...someone("bea"), email: " Bea@Example.com" };
+    const { settings, auth0, publisher, token, id } = await started(bea);
+
+    expect(await settings.confirmEmailChange(token)).toEqual({
+      ok: true,
+      value: { from: "bea@example.com", to: "bea.new@example.com" },
+    });
+
+    expect(auth0.users[0]).toMatchObject({
+      email: "bea.new@example.com",
+      email_verified: true,
+    });
+    expect(auth0.bodies.at(-1)).toEqual({
+      email: "bea.new@example.com",
+      email_verified: true,
+      verify_email: false,
+    });
+    expect(publisher.published).toEqual([
+      {
+        source: "poc.settings",
+        detailType: "Email changed",
+        detail: {
+          id,
+          userId: bea.id,
+          from: "bea@example.com",
+          to: "bea.new@example.com",
+          at: "2026-12-08T10:00:00.000Z",
+        },
+      },
+    ]);
+    expect(
+      emailChangedDetail.safeParse(publisher.published[0].detail).success,
+    ).toBe(true);
+  });
+
+  // The Inbox emails the old address with the Event's id as Novu's
+  // `transactionId`, and Novu ignores a trigger whose `transactionId` it has
+  // seen: so the confirmation email mustn't have taken it.
+  it("keys the confirmation email apart from Email changed, so Novu sends the old address's email too", async () => {
+    const ann = someone("ann");
+    const { settings, novu, publisher, token } = await started(ann);
+
+    await settings.confirmEmailChange(token);
+
+    expect(
+      novu.triggers.map(({ transactionId }) => transactionId),
+    ).not.toContain(publisher.published[0].detail.id);
+  });
+
+  it("marks it confirmed, so it's no longer pending and its link says so", async () => {
+    const cal = someone("cal");
+    const { settings, auth0, publisher, token } = await started(cal);
+    await settings.confirmEmailChange(token);
+
+    expect(await settings.me()).not.toHaveProperty("emailChange");
+    expect(await settings.emailChangeToConfirm(token)).toEqual({
+      ok: false,
+      failure: "confirmed",
+    });
+    expect(await settings.confirmEmailChange(token)).toEqual({
+      ok: false,
+      failure: "confirmed",
+    });
+    expect(patches(auth0)).toHaveLength(1);
+    expect(publisher.published).toHaveLength(1);
+  });
+
+  it("announces once when confirmed twice at once", async () => {
+    const dee = someone("dee");
+    const { at, publisher, token } = await started(dee);
+
+    const results = await Promise.all([
+      at(now).confirmEmailChange(token),
+      at(now).confirmEmailChange(token),
+    ]);
+
+    expect(results.map(({ ok }) => ok).sort()).toEqual([false, true]);
+    expect(publisher.published).toHaveLength(1);
+  });
+
+  it("works for 24 hours", async () => {
+    const eve = someone("eve");
+    const { at, token } = await started(eve);
+
+    expect(
+      await at(new Date(expiry.getTime() - 1000)).emailChangeToConfirm(token),
+    ).toMatchObject({ ok: true });
+    expect(await at(expiry).emailChangeToConfirm(token)).toEqual({
+      ok: false,
+      failure: "expired",
+    });
+  });
+
+  it.each([
+    [
+      "expired",
+      "flo",
+      "expired",
+      ({ at, token }: Started) => ({ token, settings: at(expiry) }),
+    ],
+    [
+      "replaced by a newer change",
+      "fay2",
+      "replaced",
+      async ({ at, novu, token, user }: Started) => {
+        await start(at(now), novu, `${user.name}.newer@example.com`);
+        return { token, settings: at(now) };
+      },
+    ],
+    [
+      "cancelled",
+      "fen",
+      "cancelled",
+      async ({ settings, token }: Started) => {
+        await settings.cancelEmailChange();
+        return { token, settings };
+      },
+    ],
+    [
+      "unknown",
+      "fox",
+      "unknown",
+      ({ settings }: Started) => ({ token: "A".repeat(43), settings }),
+    ],
+    [
+      "another User's",
+      "fry",
+      "unknown",
+      ({ at, token }: Started) => ({
+        token,
+        settings: at(now, { user: someone("grace") }),
+      }),
+    ],
+  ] as const)(
+    "says a link that's %s is so, changing nothing",
+    async (_, name, failure, arrange) => {
+      const begun = await started(someone(name));
+      const { token, settings } = await arrange(begun);
+
+      expect(await settings.emailChangeToConfirm(token)).toEqual({
+        ok: false,
+        failure,
+      });
+      expect(await settings.confirmEmailChange(token)).toEqual({
+        ok: false,
+        failure,
+      });
+
+      expect(patches(begun.auth0)).toEqual([]);
+      expect(begun.auth0.users[0].email).toBe(`${name}@example.com`);
+      expect(begun.publisher.published).toEqual([]);
+    },
+  );
+
+  it("checks again that no other User has the new email, changing nothing if one does", async () => {
+    const gil = someone("gil");
+    const { settings, auth0, publisher, token } = await started(gil);
+    // Someone else took the address after the link was sent.
+    auth0.users.push({
+      user_id: "auth0|taker",
+      email: "gil.new@example.com",
+      email_verified: true,
+    });
+
+    expect(await settings.confirmEmailChange(token)).toEqual({
+      ok: false,
+      failure: "inUse",
+    });
+
+    expect(patches(auth0)).toEqual([]);
+    expect(auth0.users[0].email).toBe("gil@example.com");
+    expect(publisher.published).toEqual([]);
+  });
+
+  it("commits on a retry after a failed commit, finding Auth0 already changed", async () => {
+    const hugh = someone("hugh");
+    const { settings, auth0, publisher, token, id } = await started(hugh);
+    // Something already in the outbox with the change's id fails the commit.
+    await db
+      .insertInto("outbox")
+      .values({ id, source: "test", detailType: "test", detail: "{}" })
+      .execute();
+
+    await expect(settings.confirmEmailChange(token)).rejects.toThrow();
+
+    expect(auth0.users[0].email).toBe("hugh.new@example.com");
+    expect(await settings.emailChangeToConfirm(token)).toMatchObject({
+      ok: true,
+    });
+    expect(publisher.published).toEqual([]);
+
+    await db.deleteFrom("outbox").where("id", "=", id).execute();
+    expect(await settings.confirmEmailChange(token)).toEqual({
+      ok: true,
+      value: { from: "hugh@example.com", to: "hugh.new@example.com" },
+    });
+    expect(patches(auth0)).toHaveLength(1);
+    expect(publisher.published.map(({ detail }) => detail.id)).toEqual([id]);
+  });
+
+  it("throws when Auth0 fails, leaving the change pending and announcing nothing", async () => {
+    const ida = someone("ida");
+    const { settings, auth0, publisher, token } = await started(ida);
+    auth0.refuseNext(429, "PATCH");
+
+    await expect(settings.confirmEmailChange(token)).rejects.toThrow(/429/);
+
+    expect(await settings.emailChangeToConfirm(token)).toMatchObject({
+      ok: true,
+    });
+    expect(publisher.published).toEqual([]);
+  });
+
+  it.each([
+    [
+      "during an Impersonation",
+      "jay",
+      { impersonating: true },
+      "impersonating",
+    ],
+    [
+      "on a stage that shares the dev tenant",
+      "jem",
+      { sharesDevTenant: true },
+      "devTenant",
+    ],
+    [
+      "on a stage without a Management API client",
+      "jon",
+      { management: undefined },
+      "notSetUp",
+    ],
+  ] as const)(
+    "refuses %s, changing nothing",
+    async (_, name, deps, failure) => {
+      const { at, auth0, publisher, token } = await started(someone(name));
+
+      expect(await at(now, deps).confirmEmailChange(token)).toEqual({
+        ok: false,
+        failure,
+      });
+
+      expect(patches(auth0)).toEqual([]);
+      expect(publisher.published).toEqual([]);
+    },
+  );
 });

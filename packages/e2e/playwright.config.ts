@@ -107,8 +107,11 @@ const emailChangeLinks = {
     .join(","),
 };
 
-/** The Apps whose writes publish Events. */
-const writers: readonly Package[] = ["worker", "account"];
+/**
+ * The Apps whose writes publish Events: Settings' `Email changed`, from a
+ * confirmed Email change, too.
+ */
+const writers: readonly Package[] = ["worker", "account", "settings"];
 
 /**
  * The React Router Apps. Access and the Inbox are Next.js Apps, with their
@@ -283,6 +286,7 @@ export default defineConfig({
         APP_URL: isolatedSettingsUrl,
         ...authLinks("settings"),
         ...databaseLink("settings"),
+        ...busLinks,
         ...novuLink(),
         ...emailChangeLinks,
       },

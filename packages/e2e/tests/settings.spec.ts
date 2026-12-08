@@ -3,11 +3,19 @@ import { randomBytes } from "node:crypto";
 import { databaseConnection } from "@poc/auth/core/connection";
 import type { Browser, FrameLocator, Page } from "@playwright/test";
 
+import { deleteSubscribers } from "../../inbox/novu/subscribers.ts";
 import { isolatedSettingsUrl, urls } from "../playwright.config";
 import { clients, stubUrl, type UserName } from "../stub/config.ts";
+import { e2eNovu } from "../stub/novu.ts";
 import { appIn, apps, bridged, frameUrl, open } from "./frames";
 import { emailsTo } from "./mailpit";
-import { emailStepsFor, inAppStepsFor, notificationsFor } from "./novu";
+import {
+  choosePreferences,
+  emailStepsFor,
+  inAppStepsFor,
+  notificationsFor,
+  preferencesOf,
+} from "./novu";
 import { expect, signInAtStub, test, user } from "./test";
 
 const alice = user("alice");
@@ -483,5 +491,153 @@ test.describe("the Email change", () => {
         ),
       );
     }).toPass(delivery);
+  });
+});
+
+/**
+ * Starts an Email change to `newEmail` on My Information in `page`, signed
+ * in as `who`: signs in again at the stub's form first, as Auth0 says when
+ * the User signed in only then.
+ */
+async function startEmailChange(page: Page, who: UserName, newEmail: string) {
+  const app = appIn(page);
+  const info = app.getByRole("region", { name: "My Information" });
+  await page.goto(`${urls.shell}/settings/info`);
+  await info.getByRole("button", { name: "Change email" }).click();
+  const form = info.getByRole("form", { name: "Change email" });
+  await form.getByRole("textbox", { name: "New email" }).fill(newEmail);
+  await form.getByRole("button", { name: "Send link" }).click();
+  await page.getByRole("button", { name: user(who).name }).click();
+  await expect(form.getByRole("textbox", { name: "New email" })).toHaveValue(
+    newEmail,
+  );
+  await form.getByRole("button", { name: "Send link" }).click();
+  await expect(app.getByRole("status")).toHaveText(/^We've sent a link to /);
+}
+
+/** The confirmation link emailed to `newEmail`, once it's in Mailpit. */
+async function confirmationLink(newEmail: string) {
+  let link: string | undefined;
+  await expect(async () => {
+    const [email] = await emailsTo(newEmail);
+    link = email?.links.find((each) =>
+      each.startsWith(`${urls.shell}/settings/info/confirm-email?token=`),
+    );
+    expect(link).toBeDefined();
+  }).toPass(delivery);
+  return link!;
+}
+
+test.describe("confirming an Email change", () => {
+  // Gina, the stub's other throwaway User for it, whom only this test signs
+  // in or makes an Owner. Confirming changes her email at the stub for the
+  // run, so the test puts it back, before and after.
+  test.use({ user: "gina" });
+  const gina = user("gina");
+
+  test.beforeEach(async ({ request }) => {
+    await request.post(`${stubUrl}/__test/reset-email`, {
+      data: { user: "gina" },
+    });
+  });
+
+  test.afterEach(async ({ request }) => {
+    await request.post(`${stubUrl}/__test/reset-email`, {
+      data: { user: "gina" },
+    });
+  });
+
+  test("moves the User to their new email: signed out, they sign in with it to find their Worker record, Changes by System, and preferences on it, and their old address is told", async ({
+    page,
+    browser,
+  }) => {
+    // Mailpit keeps email across runs: a new address each run.
+    const newEmail = `gina.${randomBytes(4).toString("hex")}@example.com`;
+    const name = unique("Gina Ford");
+    try {
+      // Gina owns a Worker, and has chosen her Notification preferences.
+      const workerUrl = await addWorkerFor(browser, name, gina.email);
+      await choosePreferences(gina.email, "worker-changed", {
+        in_app: false,
+        email: true,
+      });
+
+      await startEmailChange(page, "gina", newEmail);
+      const link = await confirmationLink(newEmail);
+
+      // She follows the link in a browser that isn't signed in: she signs
+      // in, and lands back on it.
+      const context = await browser.newContext();
+      const elsewhere = await context.newPage();
+      await elsewhere.goto(link);
+      await expect(
+        elsewhere.getByRole("heading", { name: "Sign in as…" }),
+      ).toBeVisible();
+      await elsewhere.getByRole("button", { name: gina.name }).click();
+      await expect(elsewhere).toHaveURL(link);
+      const confirmation = appIn(elsewhere).getByRole("region", {
+        name: "Confirm your new email",
+      });
+      await expect(confirmation).toContainText(
+        `from ${gina.email} to ${newEmail}`,
+      );
+      await expect(confirmation.getByRole("note")).toContainText(
+        `Your Notifications so far stay with ${gina.email}`,
+      );
+
+      // Confirmed, she's signed out: the whole window is at sign-in.
+      await confirmation
+        .getByRole("button", { name: "Confirm new email" })
+        .click();
+      await expect(elsewhere).toHaveURL((url) => url.href.startsWith(stubUrl));
+      await expect(
+        elsewhere.getByRole("heading", { name: "Sign in as…" }),
+      ).toBeVisible();
+
+      // She signs in again, now with her new email.
+      await elsewhere.getByRole("button", { name: gina.name }).click();
+      await elsewhere.goto(`${urls.shell}/settings/info`);
+      const info = appIn(elsewhere).getByRole("region", {
+        name: "My Information",
+      });
+      await expect(info.getByText(newEmail, { exact: true })).toBeVisible();
+
+      // Her Worker record moved to it, as a Change by System.
+      const app = appIn(elsewhere);
+      await expect(async () => {
+        await elsewhere.goto(`${workerUrl}/changes`);
+        const change = app
+          .getByRole("list", { name: "Changes" })
+          .getByRole("listitem")
+          .first();
+        await expect(change.locator("header")).toHaveText(
+          /^Edited\s*System\s*Email change$/,
+          { timeout: 1000 },
+        );
+        await expect(change.getByRole("definition")).toHaveText(
+          `${gina.email} → ${newEmail}`,
+        );
+      }).toPass(delivery);
+
+      // Her Notification preferences moved with her.
+      await expect(async () => {
+        expect(await preferencesOf(newEmail)).toMatchObject({
+          "worker-changed": { in_app: false, email: true },
+        });
+      }).toPass(delivery);
+
+      // And her old address was told.
+      await expect(async () => {
+        const told = (await emailsTo(gina.email)).find(
+          ({ subject, text }) =>
+            subject === "Your POC email changed" &&
+            text.includes(`to ${newEmail}`),
+        );
+        expect(told).toBeDefined();
+      }).toPass(delivery);
+      await context.close();
+    } finally {
+      await deleteSubscribers(e2eNovu(), [newEmail]);
+    }
   });
 });

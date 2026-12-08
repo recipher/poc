@@ -1,6 +1,16 @@
 import { createHash, randomBytes } from "node:crypto";
 
 import { newId, type Result } from "@poc/db";
+import {
+  type EmailChangedEvent,
+  settingsDetailTypes,
+  settingsSource,
+} from "@poc/events";
+import {
+  addToOutbox,
+  drainAfterWrite,
+  type Publisher,
+} from "@poc/events/server";
 import { shellHref } from "@poc/frame/shell";
 import { call, type NovuEnvironment } from "@poc/inbox/novu/api";
 import { emailChangeConfirmation } from "@poc/inbox/novu/setup";
@@ -49,6 +59,11 @@ export interface SettingsDeps {
   novu?: NovuEnvironment;
   /** The Shell's URL, where the Email change's link goes. */
   shellUrl?: string;
+  /**
+   * Where `Email changed` is published once its write commits. Without
+   * one, it waits in the outbox for the sweep.
+   */
+  publisher?: Publisher<EmailChangedEvent>;
 }
 
 /** What My Information shows of the User. */
@@ -80,6 +95,44 @@ export type EmailChangeRefusal =
   | "own"
   | "inUse"
   | "notSetUp";
+
+/**
+ * Why an Email change's link can't be confirmed: on a stage that shares the
+ * dev tenant; during an Impersonation; without Auth0 to change it in; for a
+ * link that's expired, replaced by a newer change, cancelled or already
+ * confirmed; for one Settings doesn't know, or another User's (`unknown`,
+ * which tells nobody whose it is); or for an email another User has taken
+ * since the link was sent.
+ */
+export type EmailConfirmRefusal =
+  | "devTenant"
+  | "impersonating"
+  | "notSetUp"
+  | "expired"
+  | "replaced"
+  | "cancelled"
+  | "confirmed"
+  | "unknown"
+  | "inUse";
+
+/**
+ * Why an Email change's link can't be confirmed, as its page says before
+ * the User clicks: all but what only confirming checks.
+ */
+export type EmailLinkRefusal = Exclude<
+  EmailConfirmRefusal,
+  "notSetUp" | "inUse"
+>;
+
+/** Where an Email change is: `email_changes.state`. */
+type EmailChangeState = "pending" | "confirmed" | "cancelled" | "replaced";
+
+/** An Email change waiting to be confirmed: from and to which email. */
+export interface EmailChangeToConfirm {
+  /** The email as the User's Session had it when they started the change. */
+  oldEmail: string;
+  newEmail: string;
+}
 
 /** How recent a sign-in an Email change needs, in milliseconds. */
 export const emailChangeSignInMs = 5 * 60 * 1000;
@@ -161,6 +214,28 @@ export interface SettingsData {
   ): Promise<Result<PendingEmailChange, EmailChangeRefusal>>;
   /** Cancels the User's pending Email change, if any. */
   cancelEmailChange(): Promise<Result<void, "impersonating">>;
+  /**
+   * The User's Email change that the link with `token` confirms, while it
+   * can be: refused as {@link EmailConfirmRefusal} says, but for `notSetUp`
+   * and `inUse`, which only confirming checks.
+   */
+  emailChangeToConfirm(
+    token: string,
+  ): Promise<Result<EmailChangeToConfirm, EmailLinkRefusal>>;
+  /**
+   * Confirms the User's Email change by its link's `token` (ADR 0031):
+   * checks again that no other User has the new email, sets it as the
+   * User's Auth0 `email`, verified and with no verification email, then,
+   * in one transaction, marks the change confirmed and writes `Email
+   * changed` to the outbox, and publishes it. A retry after a failed commit
+   * finds Auth0 already changed, and commits. Answers with the emails, from
+   * and to, trimmed and lowercased; refused as {@link EmailConfirmRefusal}
+   * says. Throws if Auth0 fails, and then the change stays pending. Ending
+   * the User's Session is the caller's.
+   */
+  confirmEmailChange(
+    token: string,
+  ): Promise<Result<{ from: string; to: string }, EmailConfirmRefusal>>;
 }
 
 /**
@@ -182,7 +257,35 @@ export function createSettingsData({
   sharesDevTenant = true,
   novu,
   shellUrl,
+  publisher,
 }: SettingsDeps): SettingsData {
+  /**
+   * The User's change that the link with `token` confirms, at `at`, or why
+   * it can't be confirmed. Another User's change is `unknown`, as one that
+   * doesn't exist is.
+   */
+  async function toConfirm(
+    token: string,
+    at: Date,
+  ): Promise<
+    Result<{ id: string; oldEmail: string; newEmail: string }, EmailLinkRefusal>
+  > {
+    if (sharesDevTenant) return { ok: false, failure: "devTenant" };
+    if (impersonating) return { ok: false, failure: "impersonating" };
+    const change = await db
+      .selectFrom("emailChanges")
+      .select(["id", "oldEmail", "newEmail", "state", "expiresAt"])
+      .where("tokenHash", "=", tokenHash(token))
+      .where("userId", "=", user.id)
+      .executeTakeFirst();
+    if (!change) return { ok: false, failure: "unknown" };
+    const state = change.state as EmailChangeState;
+    if (state !== "pending") return { ok: false, failure: state };
+    if (change.expiresAt <= at) return { ok: false, failure: "expired" };
+    const { id, oldEmail, newEmail } = change;
+    return { ok: true, value: { id, oldEmail, newEmail } };
+  }
+
   return {
     impersonating,
     emailChangeOffered: !sharesDevTenant,
@@ -267,7 +370,10 @@ export function createSettingsData({
             // Novu knows a User by their lowercased email (ADR 0021), and
             // an email step needs the address too.
             to: { subscriberId: to, email: to },
-            transactionId: id,
+            // Not the change's bare id: `Email changed` carries that, and
+            // the Inbox emails the old address under it, which Novu would
+            // ignore as a repeat of this.
+            transactionId: `${id}:${to}`,
             payload: {
               link,
               expiresAt: `${expiryFormat.format(expiresAt)} UTC`,
@@ -292,6 +398,66 @@ export function createSettingsData({
         .where("state", "=", "pending")
         .execute();
       return { ok: true, value: undefined };
+    },
+
+    async emailChangeToConfirm(token) {
+      const found = await toConfirm(token, now());
+      if (!found.ok) return found;
+      const { oldEmail, newEmail } = found.value;
+      return { ok: true, value: { oldEmail, newEmail } };
+    },
+
+    async confirmEmailChange(token) {
+      const at = now();
+      const found = await toConfirm(token, at);
+      if (!found.ok) return found;
+      if (!management) return { ok: false, failure: "notSetUp" };
+      const { id, oldEmail, newEmail } = found.value;
+
+      // Checked again: someone may have taken the address since the link
+      // went. The User themselves already on it is a retry after a failed
+      // commit, so Auth0 needn't change again.
+      const holders = await management.findUsersByEmail(newEmail);
+      if (holders.some(({ user_id }) => user_id !== user.id)) {
+        return { ok: false, failure: "inUse" };
+      }
+      if (holders.length === 0) {
+        await management.updateUser(user.id, {
+          email: newEmail,
+          email_verified: true,
+          verify_email: false,
+        });
+      }
+
+      const from = oldEmail.trim().toLowerCase();
+      const event: EmailChangedEvent = {
+        source: settingsSource,
+        detailType: settingsDetailTypes.emailChanged,
+        detail: {
+          id,
+          userId: user.id,
+          from,
+          to: newEmail,
+          at: at.toISOString(),
+        },
+      };
+      // Only one confirmation moves the change on from pending, so only one
+      // announces it.
+      const confirmed = await db.transaction().execute(async (trx) => {
+        const moved = await trx
+          .updateTable("emailChanges")
+          .set({ state: "confirmed" })
+          .where("id", "=", id)
+          .where("state", "=", "pending")
+          .returning("id")
+          .executeTakeFirst();
+        if (!moved) return false;
+        await addToOutbox(trx, event);
+        return true;
+      });
+      if (!confirmed) return { ok: false, failure: "confirmed" };
+      if (publisher) await drainAfterWrite(db, publisher);
+      return { ok: true, value: { from, to: newEmail } };
     },
 
     async rename(name) {

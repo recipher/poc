@@ -122,13 +122,16 @@ export const settingsManagementClient = {
 
 /**
  * The stub's Users, who sign in without a password, with their roles: alice
- * is an Administrator, and bob, carol, dana, erin and frank aren't. carol is
- * the one `block.spec.ts` blocks, so no other spec signs her in. dana and
- * erin are `settings.spec.ts`'s, whose Notification preferences it changes
- * (dana's In-app, erin's Email), so no other spec tells them anything.
- * frank is its throwaway User for the Email change (`emailChangeUsers`),
- * so no other spec signs him in or makes him an Owner. Access's directory
- * (`stub/management.ts`) has only alice, bob and carol.
+ * is an Administrator, and bob, carol, dana, erin, frank and gina aren't.
+ * carol is the one `block.spec.ts` blocks, so no other spec signs her in.
+ * dana and erin are `settings.spec.ts`'s, whose Notification preferences it
+ * changes (dana's In-app, erin's Email), so no other spec tells them
+ * anything. frank and gina are its throwaway Users for the Email change
+ * (`emailChangeUsers`): frank starts one, and gina confirms one, which
+ * changes her email at the stub until a test puts it back
+ * (`/__test/reset-email`). So no other spec signs either in or makes either
+ * an Owner. Access's directory (`stub/management.ts`) has only alice, bob
+ * and carol.
  */
 export const users = {
   alice: {
@@ -141,6 +144,7 @@ export const users = {
   dana: { name: "Dana Reyes", email: "dana@example.com", roles: [] },
   erin: { name: "Erin Walsh", email: "erin@example.com", roles: [] },
   frank: { name: "Frank Moss", email: "frank@example.com", roles: [] },
+  gina: { name: "Gina Ford", email: "gina@example.com", roles: [] },
 } as const;
 
 export type UserName = keyof typeof users;
@@ -152,7 +156,7 @@ export type UserName = keyof typeof users;
  * where the Email change is otherwise off. Settings' servers get it as
  * `POC_EMAIL_CHANGE_FOR`, honoured only on a dev server.
  */
-export const emailChangeUsers: readonly UserName[] = ["frank"];
+export const emailChangeUsers: readonly UserName[] = ["frank", "gina"];
 
 /**
  * The stub's self-signed certificate, made before the suite starts, in a

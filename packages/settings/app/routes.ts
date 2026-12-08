@@ -10,6 +10,8 @@ export default [
   layout("routes/settings.tsx", [
     index("routes/settings-index.tsx"),
     route("info", "routes/info.tsx"),
+    // Where an Email change's link goes (ADR 0031), under My Information.
+    route("info/confirm-email", "routes/confirm-email.tsx"),
     route("password", "routes/password.tsx"),
     route("notifications", "routes/notifications.tsx"),
   ]),

@@ -25,34 +25,44 @@ import {
 
 import type { DB } from "../db/types";
 import { settingsDataContext } from "./data/settings.server";
-import App, { ErrorBoundary, Layout, loader, middleware } from "./root";
+import App, {
+  ErrorBoundary,
+  Layout,
+  loader,
+  middleware,
+  shouldRevalidate,
+} from "./root";
 import Info, { loader as infoLoader } from "./routes/info";
 import Settings, { meta } from "./routes/settings";
 import { fakeAuth0Tenant } from "./test/auth0";
 import { fakeNovu } from "@poc/inbox/testing/novu";
 
 /**
- * The links the root reads: `Auth0` and `SettingsAuth` at a fake tenant,
- * `SettingsDatabase`, which `beforeAll` points at this file's copy of the
- * database, and `Novu`, which each test sets. Read as the modules load, so
- * filled in before.
+ * The links the root reads: `Auth0`, `SettingsAuth` and `SignOutRecord` at
+ * a fake tenant, with the App's own URL, `SettingsDatabase`, which
+ * `beforeAll` points at this file's copy of the database, and `Novu`, which
+ * each test sets. Read as the modules load, so filled in before.
  */
-const { resource } = vi.hoisted(() => ({
-  resource: {
-    Auth0: { domain: "tenant.auth0.test", shellClientId: "shell-client" },
-    SettingsAuth: {
-      clientId: "settings-client",
-      clientSecret: "secret",
-      cookieSecret: "cookie",
-    },
-    SettingsDatabase: {},
-    SettingsManagement: {
-      domain: "tenant.auth0.test",
-      clientId: "settings-management",
-      clientSecret: "secret",
-    },
-  } as Record<string, unknown>,
-}));
+const { resource } = vi.hoisted(() => {
+  process.env.APP_URL = "https://settings.test";
+  return {
+    resource: {
+      Auth0: { domain: "tenant.auth0.test", shellClientId: "shell-client" },
+      SettingsAuth: {
+        clientId: "settings-client",
+        clientSecret: "secret",
+        cookieSecret: "a-cookie-secret-that-is-long-enough-to-use",
+      },
+      SignOutRecord: { name: "sign-out-record" },
+      SettingsDatabase: {},
+      SettingsManagement: {
+        domain: "tenant.auth0.test",
+        clientId: "settings-management",
+        clientSecret: "secret",
+      },
+    } as Record<string, unknown>,
+  };
+});
 
 vi.mock("sst", () => ({ Resource: resource }));
 
@@ -354,6 +364,12 @@ describe("the root loader", () => {
     expect((await load(ada)).notifications).toBeUndefined();
   });
 
+  it("gives Auth0's sign-out, where the window goes once an Email change ends the Session", async () => {
+    expect((await load(ada)).signOutUrl).toMatch(
+      /^https:\/\/tenant\.auth0\.test\/oidc\/logout\?/,
+    );
+  });
+
   it("gives the navigation and header's data in Isolation, with the page's Impersonation", async () => {
     vi.stubEnv("POC_ISOLATED", "1");
     expect((await load(bob, "sidebar_state=false")).isolation).toMatchObject({
@@ -362,6 +378,27 @@ describe("the root loader", () => {
       sidebarOpen: false,
       impersonation,
     });
+  });
+});
+
+describe("revalidating", () => {
+  const args = (actionResult: unknown) =>
+    ({ actionResult, defaultShouldRevalidate: true }) as Parameters<
+      typeof shouldRevalidate
+    >[0];
+
+  it("reloads the User after an action, as usual", () => {
+    expect(shouldRevalidate(args({ intent: "rename", ok: true }))).toBe(true);
+  });
+
+  // Its Session has ended, so loading anything would reload the page to
+  // sign in, while the page leaves through sign-out.
+  it("doesn't once a confirmed Email change ends the Session", () => {
+    expect(
+      shouldRevalidate(
+        args({ ok: true, to: "ada@new.test", sessionEnded: true }),
+      ),
+    ).toBe(false);
   });
 });
 

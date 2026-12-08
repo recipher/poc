@@ -12,6 +12,6 @@ A **Notification** goes to an **Owner**, and records know an Owner only by email
 ## Consequences
 
 - A Notification to someone with no User yet waits in Novu under their email. They see it on first sign-in if that's within the 30 days Novu keeps it. It still waits if Access never makes the User.
-- A User whose email is changed in Auth0 loses sight of the Notifications under their old email. They are no longer told about records still owned under it, as ADR 0017 already found for ownership itself. Nothing migrates their Novu subscriber.
+- A User who changes their email through **Settings**' **Email change** ([0031](./0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)) keeps being told: `Email changed` moves their records to the new email, and the Inbox creates the new subscriber with the old one's **Notification preferences**. Novu can't rename a subscriber, so the Notifications they already had stay with the old email, out of sight, as Settings warns them before they confirm. An email changed in Auth0 itself, outside Settings, still moves nothing.
 - A Session with no email gets no Notifications.
 - Switching to another id later means moving every Novu subscriber and their Notifications.

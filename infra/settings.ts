@@ -3,8 +3,10 @@
 // links), its `SettingsManagement` client (declared in `auth.ts`), the
 // `Novu` link its root hashes the effective User's email with for the
 // Notifications tab and the Email change emails its link through, its
-// database and its outbox's sweep. Its link to `Bus` joins it here as the
-// Settings App grows.
+// database and its outbox's sweep, and the `Bus` its confirmed Email change
+// announces `Email changed` on. Its sign-in links include the sign-out
+// record's writer, to end the Session of a User who confirms an Email
+// change (`recordActions`).
 
 import { impersonationEnvironment } from "@poc/auth/infra";
 
@@ -43,6 +45,9 @@ export const settings = new sst.aws.React("Settings", {
     ...authLinks("settings"),
     ...settingsManagementLinks(),
     database,
+    // Its writes drain the outbox to the Bus once they commit: `Email
+    // changed`, from a confirmed Email change (ADR 0031).
+    bus,
     // Without the `Novu` link (a stage without Novu), the Notifications tab
     // says Notifications aren't set up here.
     ...novuLinks(),
