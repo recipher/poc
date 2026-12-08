@@ -50,6 +50,6 @@ Models are immutable versions, so each deploy's servers are pinned to the model 
 
 - Setting up `qa` or production gains a manual step: one store and four clients in the dashboard, then their values in `.env.<stage>`. The runbook is in `docs/development.md`, "A stage's FGA".
 - A deploy needs FGA up, as it needs Novu up.
-- Auth0's caches (reads up to about 20 s stale) are only on `qa` and production. Locally, OpenFGA is fresher, so staleness bugs show up only on deployed stages.
+- Auth0's caches (reads up to about 20 s stale) are only on `qa` and production. Locally, OpenFGA's own check cache stands in for them ([0038](./0038-local-openfga-keeps-its-tuples-in-the-local-postgres-in-fixed-stores-with-its-check-cache-on.md)).
 - Production's FGA waits on buying Enterprise.
 - Holidays needs its own `holidays` client's credentials on every stage that has FGA.
