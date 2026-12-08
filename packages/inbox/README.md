@@ -18,9 +18,9 @@ A Next.js App set up as Access is ([ADR 0008](../../docs/adr/0008-access-is-a-ne
 
 ## `InboxSubscriber`
 
-The only thing that makes Notifications ([ADR 0019](../../docs/adr/0019-inbox-makes-notifications-from-events-that-carry-their-before-state.md)): a Lambda on the Bus for Worker's and Account's Events, declared in `infra/inbox.ts` with `declareBusSubscriber("Inbox", …)` only on stages with the `Novu` link. Lambda's 2 retries, then `InboxFailedEvents` (14 days), a 30 s timeout, and reserved concurrency 1, so every stage sharing a Novu environment stays far below its 60 triggers a second.
+The only thing that makes Notifications ([ADR 0019](../../docs/adr/0019-inbox-makes-notifications-from-events-that-carry-their-before-state.md)): a Lambda on the Bus for Worker's and Account's Events and Holidays' `Sync finished` (`poc.holidays`, [ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), declared in `infra/inbox.ts` with `declareBusSubscriber("Inbox", …)` only on stages with the `Novu` link. Lambda's 2 retries, then `InboxFailedEvents` (14 days), a 30 s timeout, and reserved concurrency 1, so every stage sharing a Novu environment stays far below its 60 triggers a second.
 
-- **`subscriber/handler.ts`** is the Lambda's handler: `notificationsHandler({ novu: () => Resource.Novu })`, from **`subscriber/notify.ts`**, on `@poc/events`' database-less `eventHandler`.
+- **`subscriber/handler.ts`** is the Lambda's handler: `notificationsHandler({ novu: () => Resource.Novu })`, from **`subscriber/notify.ts`**, on `@poc/events`' database-less `eventHandler`, which hands it Holidays' Events as well as Worker's and Account's. A record Event goes to `record-changed`, worded by `subscriber/wording.ts`; a `Sync finished` to `holidays-sync-finished`, worded by `subscriber/sync.ts` (see [A Sync finished](#a-sync-finished)).
 - **Who is told** (`subscriber/wording.ts`): the Owner after the write (an Account's `ownerEmail`, a Worker's own `email`), plus the Owner before it when `before` holds a different one (or none: an Account left with no Owner tells only its old Owner), minus whoever's email is the Author's, and nobody when the Author is System (`by.id === "system"`). Emails are keys trimmed and lowercased (ADR 0021), so case never tells or spares anyone. An Owner email changed only in case is an edit, told to the one Owner.
 - **What they're told**, in our code, not Novu's: the subject is the record's name after the write, and the body one sentence led by the Author's name (`by.name`):
 
@@ -39,11 +39,29 @@ The only thing that makes Notifications ([ADR 0019](../../docs/adr/0019-inbox-ma
 - **The trigger**: `POST /v1/events/trigger` of `record-changed`, `to: { subscriberId }` only (no profile), `transactionId` the Event's `detail.id` and the recipient (`<id>:<email>`), and `payload: { subject, body, data }`, `data` being `{ app, path, kind, recordId, fields, author }`. `path` opens the record's Changes tab for an edit (`/accounts/:id/changes`, `/workers/:id/changes`), its Details for everything else, Owner changes included.
 - **Errors**: recipients are sent to in turn, and the first failure throws, so Lambda retries the whole Event and Novu ignores the `transactionId`s already sent (only once the first has been processed: two at the same moment both get through). Every refusal throws, 429 included (its `Retry-After` ignored), and so does a network failure, a call over 10 s, or a 201 whose `status` isn't `processed` (an inactive or missing workflow). Plain `fetch` (`novu/api.ts`), so nothing retries but Lambda.
 
+### A Sync finished
+
+When Holidays announces `Sync finished` (`@poc/events`' `syncFinishedDetail`), the Inbox tells **the Administrator who started the Sync**, the Event's `by`, and no one else: never an Owner, and nobody when `by` is System or has no email. Their email is the key, trimmed and lowercased (ADR 0021).
+
+- **What they're told**, by outcome, counts only (`subscriber/sync.ts`):
+
+  | Outcome                  | Subject                            | Body                                                                                                               |
+  | ------------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+  | `finished`               | 2027's Holidays Synced             | 312 added, 45 updated and 12 dropped; 8 kept as changed by hand.                                                   |
+  | `finished-with-failures` | 2027's Sync finished with failures | 312 added, 45 updated and 12 dropped; 8 kept as changed by hand. 3 Countries failed. ("1 Country failed." for one) |
+  | `failed`                 | 2027's Sync failed                 | It stopped after 40 of 230 Countries: HolidayAPI refused our licence.                                              |
+
+  A failed Sync's ending is by `reason`: `licence` "HolidayAPI refused our licence", `key-refused` "our key was refused", and `other` (or none, or one the Inbox doesn't know yet) "something went wrong".
+
+- **The trigger**: `POST /v1/events/trigger` of `holidays-sync-finished`, `to: { subscriberId }` only, `transactionId` the Event's `detail.id` (the Sync's own ULID: there's one recipient, so a repeat of the Event is deduped), and `payload: { subject, body, data }`, `data` being `{ app: "holidays", path: "/sync?year=<year>", year, outcome }`. So the Notification opens `/holidays/sync?year=<year>`, the Sync page for that year. Errors are as for `record-changed`.
+- It lands in the Holidays folder, which only Administrators have.
+
 ## Novu
 
 - **`compose.yaml`**: the local Novu, Novu's community Docker Compose without its dashboard, for `npm run dev` and e2e. Its secrets are local only, so committed.
-- **`novu/setup.ts`** (`@poc/inbox/novu/setup`): `setUpNovu({ apiUrl, secretKey })` sets one Novu environment up, idempotently: it switches HMAC on for the environment's Novu in-app integration (`PUT /v1/integrations/:id`, `credentials: { hmac: true }`), and updates the `record-changed` workflow, creating it if Novu answers 404 (`/v2/workflows`). Any other refusal throws a `NovuApiError` with its status. Plain `fetch`, free of SST and `@novu/api`, so `novu:dev` runs it on Node and infra on the deploying machine.
+- **`novu/setup.ts`** (`@poc/inbox/novu/setup`): `setUpNovu({ apiUrl, secretKey })` sets one Novu environment up, idempotently: it switches HMAC on for the environment's Novu in-app integration (`PUT /v1/integrations/:id`, `credentials: { hmac: true }`), and updates the `record-changed` and `holidays-sync-finished` workflows, creating each if Novu answers 404 (`/v2/workflows`). Any other refusal throws a `NovuApiError` with its status. Plain `fetch`, free of SST and `@novu/api`, so `novu:dev` runs it on Node and infra on the deploying machine.
 - **`record-changed`**: one in-app step, subject `{{payload.subject}}` and body `{{payload.body}}`, which `InboxSubscriber` composes. Novu hands the browser the step's own `data`, not the trigger's payload, and only scalars (at most 10, each at most 256 characters), so the step maps `payload.data`'s `app`, `path`, `kind` and `recordId` into it. The payload's `fields` and `author` stay in Novu. Output sanitising is off: the subject and body are plain text, rendered as text.
+- **`holidays-sync-finished`**: the same one in-app step, its `data` mapping `payload.data`'s `app`, `path`, `year` and `outcome`.
 - **`novu/keys.ts`** (`@poc/inbox/novu/keys`): the keys file `novu:dev` writes at the repo root, `.novu-keys.json` (gitignored): the local URLs and each organisation's (`dev`, `e2e`) secret key and application identifier. `novuLink(keys, organisation)` is that organisation's `Novu` link; infra's `localNovu(root, organisation)` reads the file for `sst dev`, and e2e can for its organisation.
 - **`novu/api.ts`**: `call(environment, method, path, body?)`, Novu's API as one environment's secret key, unwrapping `{ data }`, throwing a `NovuApiError` with its status on any refusal.
 - **`novu/subscribers.ts`**: `deleteSubscribers(environment, emails)`, which e2e's global setup runs so each run starts with no Notifications.
@@ -51,4 +69,4 @@ The only thing that makes Notifications ([ADR 0019](../../docs/adr/0019-inbox-ma
 
 ## Testing
 
-`testing/novu.ts`'s `fakeNovu({ apiUrl, secretKey })` is an in-process fake of Novu's HTTP API behind `fetch`, as Access's tests fake Auth0: integrations, workflows, triggers (kept in `triggers`, duplicates too, answered with `triggerStatus`) and deleting subscribers, each call recorded, `refuseNext(status, method?, path?, { after? })` for refusals and `breakNext(method?, path?)` for a network failure. `InboxSubscriber` is tested through its handler with EventBridge-shaped envelopes (`subscriber/notify.test.ts`), the wording with it. `npm test` needs no Novu.
+`testing/novu.ts`'s `fakeNovu({ apiUrl, secretKey })` is an in-process fake of Novu's HTTP API behind `fetch`, as Access's tests fake Auth0: integrations, workflows, triggers (kept in `triggers`, duplicates too, answered with `triggerStatus`) and deleting subscribers, each call recorded, `refuseNext(status, method?, path?, { after? })` for refusals and `breakNext(method?, path?)` for a network failure. `InboxSubscriber` is tested through its handler with EventBridge-shaped envelopes (`subscriber/notify.test.ts`), the wording with it, a `Sync finished`'s too. e2e's `notifications.spec.ts` "a Sync finished" puts a hand-made `Sync finished` of each outcome on the stub's Bus and checks each Notification's subject, body and link in Novu. `npm test` needs no Novu.

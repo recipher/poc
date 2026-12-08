@@ -1,16 +1,19 @@
 /**
- * How the Inbox tells Owners about Changes (ADRs 0019, 0020, 0021):
+ * How the Inbox tells Users what happened (ADRs 0019, 0020, 0021):
  * `InboxSubscriber` hears Worker's and Account's Events and, for each,
- * triggers `record-changed` in Novu once per User to tell, worded by
- * `wording.ts`.
+ * triggers `record-changed` in Novu once per Owner to tell, worded by
+ * `wording.ts`; and Holidays' `Sync finished`, for which it triggers
+ * `holidays-sync-finished` for the Administrator who started the Sync,
+ * worded by `sync.ts`.
  */
 
-import type { Event } from "@poc/events";
+import { type BusEvent, isRecordEvent } from "@poc/events";
 import { eventHandler, type EventBridgeEnvelope } from "@poc/events/server";
 
 import { call, type NovuEnvironment } from "../novu/api.ts";
-import { recordChanged } from "../novu/setup.ts";
-import { notificationsAbout, type Notification } from "./wording.ts";
+import { holidaysSyncFinished, recordChanged } from "../novu/setup.ts";
+import { syncNotification } from "./sync.ts";
+import { notificationsAbout } from "./wording.ts";
 
 export interface NotificationsHandlerOptions {
   /** The `Novu` link, read when the first Event arrives. */
@@ -21,6 +24,43 @@ export interface NotificationsHandlerOptions {
 interface TriggerResult {
   acknowledged: boolean;
   status: string;
+}
+
+/** One trigger of a workflow, for one recipient. */
+interface Trigger {
+  workflow: string;
+  /** The recipient's email, as a key (ADR 0021). */
+  to: string;
+  /** Novu's dedupe key: a repeat with the same one is ignored. */
+  transactionId: string;
+  payload: { subject: string; body: string; data: object };
+}
+
+/**
+ * The triggers an Event makes: a record Event's to each Owner told, each
+ * identified by the Event's id and the recipient (ADR 0020); a Sync's to
+ * the Administrator who started it, identified by the Sync's id.
+ */
+function triggersFor(event: BusEvent): Trigger[] {
+  if (isRecordEvent(event)) {
+    return notificationsAbout(event).map(({ to, subject, body, data }) => ({
+      workflow: recordChanged,
+      to,
+      transactionId: `${event.detail.id}:${to}`,
+      payload: { subject, body, data },
+    }));
+  }
+  const notification = syncNotification(event);
+  if (!notification) return [];
+  const { to, subject, body, data } = notification;
+  return [
+    {
+      workflow: holidaysSyncFinished,
+      to,
+      transactionId: event.detail.id,
+      payload: { subject, body, data },
+    },
+  ];
 }
 
 /**
@@ -37,39 +77,32 @@ export function notificationsHandler({
 ) => Promise<void> {
   return eventHandler({
     receive: async (event) => {
-      for (const notification of notificationsAbout(event)) {
-        await trigger(novu(), event, notification);
+      for (const each of triggersFor(event)) {
+        await trigger(novu(), each);
       }
     },
   });
 }
 
 /**
- * Triggers `record-changed` for one Notification: to its recipient's
- * subscriber, by lowercased email and nothing else (ADR 0021), identified by
- * the Event's id and the recipient (ADR 0020). Throws on any refusal, and on
- * a 201 that Novu didn't process (an inactive or missing workflow), so a
- * misconfigured stage fills `InboxFailedEvents` rather than dropping.
+ * Triggers a workflow for one Notification: to its recipient's subscriber,
+ * by lowercased email and nothing else (ADR 0021). Throws on any refusal,
+ * and on a 201 that Novu didn't process (an inactive or missing workflow),
+ * so a misconfigured stage fills `InboxFailedEvents` rather than dropping.
  */
 async function trigger(
   environment: NovuEnvironment,
-  event: Event,
-  { to, subject, body, data }: Notification,
+  { workflow, to, transactionId, payload }: Trigger,
 ) {
   const result = await call<TriggerResult>(
     environment,
     "POST",
     "/v1/events/trigger",
-    {
-      name: recordChanged,
-      to: { subscriberId: to },
-      transactionId: `${event.detail.id}:${to}`,
-      payload: { subject, body, data },
-    },
+    { name: workflow, to: { subscriberId: to }, transactionId, payload },
   );
   if (result.status !== "processed") {
     throw new Error(
-      `Novu didn't process ${recordChanged} for ${to}: ${result.status}`,
+      `Novu didn't process ${workflow} for ${to}: ${result.status}`,
     );
   }
 }
