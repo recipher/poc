@@ -104,6 +104,7 @@ describe("adding a Holiday", () => {
       "Added Christmas Day",
     );
     expect(await openHoliday("Christmas Day")).toEqual({
+      Name: "Christmas Day",
       Date: "25 Dec 2026",
       "Observed date": "28 Dec 2026",
       Regions: "Nationwide",

@@ -28,13 +28,15 @@ type HolidayFormProps = {
   intent?: "add";
   /**
    * The Holiday to edit, whose values fill the form, or what Add starts
-   * with.
+   * with. A Holiday edited has its `added` and `corrected`.
    */
   holiday?: {
     name: string;
     date: string;
     observed: string | null;
     regions: readonly string[];
+    added?: boolean;
+    corrected?: boolean;
   };
   /**
    * The Country's Regions, by name, to choose the Holiday's from: none for
@@ -49,7 +51,9 @@ type HolidayFormProps = {
 /**
  * A Holiday's Name, Date, Observed date and Regions (none for nationwide),
  * to add one or edit one. The Country and year come from the URL. The
- * server validates; the attributes here are only a courtesy.
+ * server validates; the attributes here are only a courtesy. Editing a
+ * Synced Holiday not yet Corrected says, above Save, that a change makes
+ * it so.
  */
 export function HolidayForm({
   title,
@@ -139,6 +143,12 @@ export function HolidayForm({
             {...invalidProps("regions")}
           />,
         )}
+      {holiday?.added === false && !holiday.corrected && (
+        <p className="text-sm text-muted-foreground">
+          Saving a change makes this Holiday Corrected: Sync will leave it as
+          you edit it until you restore it.
+        </p>
+      )}
       <div className="flex gap-2">
         <Button type="submit" disabled={saving}>
           Save

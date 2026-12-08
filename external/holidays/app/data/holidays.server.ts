@@ -73,6 +73,24 @@ export type Holiday = Pick<
 > & { added: boolean };
 
 /**
+ * What the last Sync said of a Synced Holiday: HolidayAPI's values, which
+ * restoring it puts back, and whether HolidayAPI still lists it.
+ */
+export interface SyncedValues {
+  name: string;
+  date: string;
+  observed: string | null;
+  regions: string[];
+  listed: boolean;
+}
+
+/**
+ * A Holiday as its own page shows it: with what the last Sync said, or
+ * `null` for an Added one, which Sync never touches.
+ */
+export type HolidayWithSynced = Holiday & { synced: SyncedValues | null };
+
+/**
  * Why an edit wasn't saved: there's no Holiday with that id, or it's
  * read-only now, Removed by an Administrator or Dropped by Sync. `holiday`
  * is the Holiday as it is.
@@ -131,8 +149,11 @@ export interface HolidaysData extends SyncsData {
     options?: { region?: string; removed?: boolean },
   ): Promise<Holiday[]>;
 
-  /** The Holiday with `id`, whatever its markers, if there is one. */
-  findHoliday(id: string | undefined): Promise<Holiday | undefined>;
+  /**
+   * The Holiday with `id`, whatever its markers, with what the last Sync
+   * said of it, if there is one.
+   */
+  findHoliday(id: string | undefined): Promise<HolidayWithSynced | undefined>;
 
   /**
    * Adds a Holiday to `country`'s `year`, by the User, with
@@ -161,8 +182,12 @@ export interface HolidaysData extends SyncsData {
   ): Promise<Written | { ok: false; failure: "notFound" }>;
 
   /**
-   * Lifts the Remove on the Holiday with `id`, by the User. One not Removed
-   * is left as it is.
+   * Restores the Holiday with `id`, by the User, as one Change. An Added
+   * one only has its Remove lifted. A Synced one is handed back to Sync:
+   * its Remove and Corrected are cleared and the last-Synced values put
+   * back, and if HolidayAPI no longer lists it, it's Dropped. One with
+   * nothing to restore (neither Removed nor Corrected), or Dropped, is left
+   * as it is.
    */
   restoreHoliday(
     id: string,
@@ -201,6 +226,41 @@ const columns = [
   "removed",
   "dropped",
 ] as const;
+
+/** What the last Sync said of a Holiday: none of it for an Added one. */
+const syncedColumns = [
+  "syncedName",
+  "syncedDate",
+  "syncedObserved",
+  "syncedRegions",
+  "syncedListed",
+] as const;
+
+/** A Holiday as read with `syncedColumns`. */
+type WithSyncedColumns = Holiday &
+  Pick<Selectable<Holidays>, (typeof syncedColumns)[number]>;
+
+/** `row`'s Holiday, with what the last Sync said of it, if anything. */
+function withSynced({
+  syncedName,
+  syncedDate,
+  syncedObserved,
+  syncedRegions,
+  syncedListed,
+  ...holiday
+}: WithSyncedColumns): HolidayWithSynced {
+  const synced =
+    holiday.added || syncedName === null || syncedDate === null
+      ? null
+      : {
+          name: syncedName,
+          date: syncedDate,
+          observed: syncedObserved,
+          regions: syncedRegions ?? [],
+          listed: syncedListed ?? false,
+        };
+  return { ...holiday, synced };
+}
 
 /** Whether a Holiday is Added: it has no HolidayAPI uuid. */
 const added = (eb: ExpressionBuilder<DB, "holidays">) =>
@@ -294,12 +354,14 @@ export function createHolidaysData(
 
     async findHoliday(id) {
       if (id === undefined) return undefined;
-      return db
+      const found = await db
         .selectFrom("holidays")
         .select(columns)
         .select(added)
+        .select(syncedColumns)
         .where("id", "=", id)
         .executeTakeFirst();
+      return found && withSynced(found);
     },
 
     async addHoliday(country, year, input) {
@@ -354,29 +416,46 @@ export function createHolidaysData(
     },
 
     async removeHoliday(id) {
-      return setRemoved(id, true);
+      return db.transaction().execute(async (trx) => {
+        const current = await forUpdate(trx, id);
+        if (!current) return { ok: false, failure: "notFound" } as const;
+        if (current.removed) {
+          return { ok: true, holiday: shownOf(current) } as const;
+        }
+        return write(trx, current, { removed: true });
+      });
     },
 
     async restoreHoliday(id) {
-      return setRemoved(id, false);
+      return db.transaction().execute(async (trx) => {
+        const current = await forUpdate(trx, id);
+        if (!current) return { ok: false, failure: "notFound" } as const;
+        if (current.dropped || (!current.removed && !current.corrected)) {
+          return { ok: true, holiday: shownOf(current) } as const;
+        }
+        if (current.added) return write(trx, current, { removed: false });
+        // Handed back to Sync: what it last said, Dropped if it's gone.
+        const said = await trx
+          .selectFrom("holidays")
+          .select(syncedColumns)
+          .where("id", "=", id)
+          .executeTakeFirstOrThrow();
+        return write(trx, current, {
+          removed: false,
+          corrected: false,
+          name: said.syncedName ?? current.name,
+          date: said.syncedDate ?? current.date,
+          observed: said.syncedObserved,
+          regions: said.syncedRegions ?? [],
+          dropped: said.syncedListed === false,
+        });
+      });
     },
 
     async listChanges(id, { page } = {}) {
       return readHistory(db, { record, id, page });
     },
   };
-
-  /** Removes or restores the Holiday with `id`, unless it already is. */
-  async function setRemoved(id: string, removed: boolean) {
-    return db.transaction().execute(async (trx) => {
-      const current = await forUpdate(trx, id);
-      if (!current) return { ok: false, failure: "notFound" } as const;
-      if (current.removed === removed) {
-        return { ok: true, holiday: shownOf(current) } as const;
-      }
-      return write(trx, current, { removed });
-    });
-  }
 
   /**
    * Writes `changes` to `current`, by the User, with the one Change it
