@@ -159,8 +159,15 @@ const read = (form: HTMLFormElement) =>
   Object.fromEntries(new FormData(form)) as Record<string, string>;
 
 const firstOf = (errors: Errors) => fields.find((f) => errors[f]);
+
+/**
+ * Each control's id. Browsers guess what to autofill partly from ids like
+ * "name" and "email", so these don't look like personal info.
+ */
+const idOf = (field: Field) => `worker-${field}`;
+const fieldOfId = (id: string) => id.replace(/^worker-/, "");
 const focus = (field: Field) => {
-  const el = document.getElementById(field);
+  const el = document.getElementById(idOf(field));
   el?.focus();
   el?.scrollIntoView({ block: "center", behavior: "smooth" });
 };
@@ -168,7 +175,7 @@ const focus = (field: Field) => {
 /** The field an event came from, by its control's name or id. */
 function fieldOf(event: SyntheticEvent) {
   const el = event.target as HTMLElement & { name?: string };
-  const name = el.name || el.id || el.closest("[id]")?.id || "";
+  const name = el.name || fieldOfId(el.id || el.closest("[id]")?.id || "");
   return isField(name) ? name : undefined;
 }
 
@@ -197,10 +204,12 @@ function useControls({ worker, accounts, invalid }: Props) {
   ): ReactNode => {
     const text = (props: React.ComponentProps<typeof Input>) => (
       <Input
-        id={field}
+        id={idOf(field)}
         name={field}
         defaultValue={value(field) ?? ""}
-        autoComplete="off"
+        // Not "off", which Chrome and Edge ignore on fields they think are
+        // personal info: a token they don't know, which they respect more.
+        autoComplete={`off-worker-${field}`}
         className={className}
         {...aria}
         {...props}
@@ -210,7 +219,7 @@ function useControls({ worker, accounts, invalid }: Props) {
       case "accountId":
         return (
           <Combobox
-            id="accountId"
+            id={idOf("accountId")}
             name="accountId"
             options={accounts}
             none="No account"
@@ -224,7 +233,7 @@ function useControls({ worker, accounts, invalid }: Props) {
         return (
           <Select name="status" defaultValue={oneOf(workerStatuses, "status")}>
             <SelectTrigger
-              id="status"
+              id={idOf("status")}
               className={cn("w-full", className)}
               {...aria}
             >
@@ -242,7 +251,7 @@ function useControls({ worker, accounts, invalid }: Props) {
       case "country":
         return (
           <CountrySelect
-            id="country"
+            id={idOf("country")}
             name="country"
             defaultValue={oneOf(countries, "country") as Country | undefined}
             className={cn("w-full", className)}
@@ -331,7 +340,7 @@ function VariantB(props: Props) {
             {problems.map((f) => (
               <li key={f}>
                 <a
-                  href={`#${f}`}
+                  href={`#${idOf(f)}`}
                   onClick={(e) => {
                     e.preventDefault();
                     focus(f);
@@ -353,7 +362,7 @@ function VariantB(props: Props) {
             errors[f] && "border-l-4 border-destructive pl-3",
           )}
         >
-          <Label htmlFor={f} className={cn(errors[f] && "font-semibold")}>
+          <Label htmlFor={idOf(f)} className={cn(errors[f] && "font-semibold")}>
             {labels[f]}
           </Label>
           {errors[f] && (
@@ -441,7 +450,7 @@ function VariantC(props: Props) {
         const ok = touched[f] && !errors[f] && f !== "accountId";
         return (
           <div key={f} className="flex flex-col gap-2">
-            <Label htmlFor={f}>{labels[f]}</Label>
+            <Label htmlFor={idOf(f)}>{labels[f]}</Label>
             <div className="relative">
               {control(
                 f,
@@ -574,7 +583,7 @@ function VariantD(props: Props) {
       {fields.map((f) => (
         <div key={f} className="grid grid-cols-[7rem_1fr] items-center gap-3">
           <Label
-            htmlFor={f}
+            htmlFor={idOf(f)}
             className={cn(
               "justify-end text-right",
               errors[f] && "text-destructive",
@@ -685,7 +694,7 @@ function VariantE(props: Props) {
             {section.fields.map((f) => (
               <div key={f} className="flex flex-col gap-1.5">
                 <Label
-                  htmlFor={f}
+                  htmlFor={idOf(f)}
                   className={cn(errors[f] && "text-destructive")}
                 >
                   {labels[f]}
