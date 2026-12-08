@@ -11,6 +11,7 @@ import {
   type PlatformLinkName,
   platformLinkGrants,
   platformLinkProperties,
+  platformNetworkProperties,
   platformParameterPath,
   platformParameters,
 } from "./infra";
@@ -86,4 +87,41 @@ export function platformLinks({
         : [];
     return new sst.Linkable(name, { properties: shape, include: grant });
   });
+}
+
+/**
+ * The platform's private network on its deployed `stage` (ADR 0026), read
+ * from what it publishes under `/poc/<stage>/platform/network/…`: the VPC id,
+ * the two private subnet ids and the NAT instance's security group id. An
+ * External App puts its own cluster and servers in those subnets behind a
+ * security group of its own, in `vpcId`, letting in Postgres from itself and
+ * from `natSecurityGroupId`. It never joins the platform's own group.
+ *
+ * Call it only on deployed stages: under `sst dev` nothing is published, as
+ * databases are local. The deploy fails when the platform's stage hasn't
+ * been deployed.
+ */
+export function platformNetwork({ stage }: { stage: string }) {
+  const published = aws.ssm.getParametersByPathOutput({
+    path: `${platformParameterPath(stage)}/network`,
+    recursive: false,
+    withDecryption: false,
+  });
+  const network = published.apply(({ names, values }) => {
+    try {
+      return platformNetworkProperties({
+        stage,
+        parameters: names.map((name, i) => ({ name, value: values[i] })),
+      });
+    } catch (error) {
+      // Logged first, as in `platformLinks()`.
+      $util.log.error((error as Error).message);
+      throw error;
+    }
+  });
+  return {
+    vpcId: network.vpcId,
+    privateSubnetIds: network.privateSubnetIds,
+    natSecurityGroupId: network.natSecurityGroupId,
+  };
 }
