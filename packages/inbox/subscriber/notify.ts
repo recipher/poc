@@ -3,22 +3,26 @@
  * `InboxSubscriber` hears Worker's and Account's Events and, for each,
  * triggers the App's own workflow in Novu (`worker-changed` or
  * `account-changed`, ADR 0032) once per Owner to tell, worded by
- * `wording.ts`; and Holidays' `Sync finished`, for which it triggers
+ * `wording.ts`; Holidays' `Sync finished`, for which it triggers
  * `holidays-sync-finished` for the Administrator who started the Sync,
- * worded by `sync.ts`.
+ * worded by `sync.ts`; and Settings' `Email changed`, for which it moves
+ * the User's subscriber and tells their old email (ADR 0031,
+ * `email-change.ts`).
  */
 
 import { type BusEvent, isRecordEvent, settingsSource } from "@poc/events";
 import { eventHandler, type EventBridgeEnvelope } from "@poc/events/server";
 import { shellHref } from "@poc/frame/shell";
 
-import { call, type NovuEnvironment } from "../novu/api.ts";
+import type { NovuEnvironment } from "../novu/api.ts";
 import {
   accountChanged,
   holidaysSyncFinished,
   workerChanged,
 } from "../novu/setup.ts";
+import { emailChangedTrigger, moveSubscriber } from "./email-change.ts";
 import { syncNotification } from "./sync.ts";
+import { type Trigger, trigger } from "./trigger.ts";
 import { notificationsAbout } from "./wording.ts";
 
 export interface NotificationsHandlerOptions {
@@ -31,34 +35,33 @@ export interface NotificationsHandlerOptions {
   shellUrl: () => string;
 }
 
-/** What Novu answers a trigger with. */
-interface TriggerResult {
-  acknowledged: boolean;
-  status: string;
+/** A Notification's subject and body, and where it opens. */
+interface Notification {
+  subject: string;
+  body: string;
+  data: { app: string; path: string };
 }
 
-/** One trigger of a workflow, for one recipient. */
-interface Trigger {
-  workflow: string;
-  /** The recipient's email, as a key (ADR 0021). */
-  to: string;
-  /** Novu's dedupe key: a repeat with the same one is ignored. */
-  transactionId: string;
-  payload: {
-    subject: string;
-    body: string;
-    data: { app: string; path: string };
-  };
+/**
+ * A Notification's payload: its subject, body and data, and `url`, the
+ * Shell URL of where it opens, which its email links to.
+ */
+function notificationPayload(shell: string, notification: Notification) {
+  const url = shellHref(shell, notification.data.app, {
+    path: notification.data.path,
+    search: "",
+    hash: "",
+  });
+  return { ...notification, url };
 }
 
 /**
  * The triggers an Event makes: a record Event's to each Owner told, each
  * identified by the Event's id and the recipient (ADR 0020); a Sync's to
- * the Administrator who started it, identified by the Sync's id. Settings'
- * `Email changed` makes none: the Owner emails it moves come as Changes by
- * System, which tell nobody.
+ * the Administrator who started it, identified by the Sync's id; an Email
+ * change's to the old email, identified by the change's id.
  */
-function triggersFor(event: BusEvent): Trigger[] {
+function triggersFor(event: BusEvent, shell: () => string): Trigger[] {
   if (isRecordEvent(event)) {
     const workflow =
       event.source === "poc.account" ? accountChanged : workerChanged;
@@ -66,10 +69,12 @@ function triggersFor(event: BusEvent): Trigger[] {
       workflow,
       to,
       transactionId: `${event.detail.id}:${to}`,
-      payload: { subject, body, data },
+      payload: notificationPayload(shell(), { subject, body, data }),
     }));
   }
-  if (event.source === settingsSource) return [];
+  if (event.source === settingsSource) {
+    return [emailChangedTrigger(event.detail)];
+  }
   const notification = syncNotification(event);
   if (!notification) return [];
   const { to, subject, body, data } = notification;
@@ -78,7 +83,7 @@ function triggersFor(event: BusEvent): Trigger[] {
       workflow: holidaysSyncFinished,
       to,
       transactionId: event.detail.id,
-      payload: { subject, body, data },
+      payload: notificationPayload(shell(), { subject, body, data }),
     },
   ];
 }
@@ -86,9 +91,10 @@ function triggersFor(event: BusEvent): Trigger[] {
 /**
  * `InboxSubscriber`'s Lambda handler: validates the EventBridge envelope and
  * triggers a Notification for each User the Event's Change is told to, in
- * turn. The first failure throws, so the whole Event is retried, then lands
- * in `InboxFailedEvents`; a retry triggers the earlier Users again, with the
- * same `transactionId`, which Novu ignores.
+ * turn; for an Email change, first moves the User's subscriber. The first
+ * failure throws, so the whole Event is retried, then lands in
+ * `InboxFailedEvents`; a retry repeats every step, triggering the earlier
+ * Users again with the same `transactionId`, which Novu ignores.
  */
 export function notificationsHandler({
   novu,
@@ -98,46 +104,12 @@ export function notificationsHandler({
 ) => Promise<void> {
   return eventHandler({
     receive: async (event) => {
-      for (const each of triggersFor(event)) {
-        await trigger(novu(), shellUrl(), each);
+      if (event.source === settingsSource) {
+        await moveSubscriber(novu(), event.detail);
+      }
+      for (const each of triggersFor(event, shellUrl)) {
+        await trigger(novu(), each);
       }
     },
   });
-}
-
-/**
- * Triggers a workflow for one Notification: to its recipient's subscriber,
- * by lowercased email, given as its email too, since Novu has no profile
- * for it and an email step needs an address (ADRs 0021, 0032). The payload
- * gains `url`, the record's Shell URL, which the email links to. Throws on
- * any refusal, and on a 201 that Novu didn't process (an inactive or
- * missing workflow), so a misconfigured stage fills `InboxFailedEvents`
- * rather than dropping.
- */
-async function trigger(
-  environment: NovuEnvironment,
-  shell: string,
-  { workflow, to, transactionId, payload }: Trigger,
-) {
-  const url = shellHref(shell, payload.data.app, {
-    path: payload.data.path,
-    search: "",
-    hash: "",
-  });
-  const result = await call<TriggerResult>(
-    environment,
-    "POST",
-    "/v1/events/trigger",
-    {
-      name: workflow,
-      to: { subscriberId: to, email: to },
-      transactionId,
-      payload: { ...payload, url },
-    },
-  );
-  if (result.status !== "processed") {
-    throw new Error(
-      `Novu didn't process ${workflow} for ${to}: ${result.status}`,
-    );
-  }
 }

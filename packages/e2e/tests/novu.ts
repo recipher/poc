@@ -1,6 +1,8 @@
 // Reading the local Novu's e2e organisation through its API, with the
-// organisation's secret key, to check what a test's Change made there.
+// organisation's secret key, to check what a test's Change made there, and
+// choosing a subscriber's preferences there.
 
+import { call, NovuApiError } from "../../inbox/novu/api.ts";
 import { e2eNovu } from "../stub/novu.ts";
 
 /** A Notification as Novu's API lists a subscriber's in-app messages. */
@@ -94,4 +96,54 @@ export function inAppStepsFor(email: string): Promise<Step[]> {
  */
 export function emailStepsFor(email: string): Promise<Step[]> {
   return stepsFor(email, "email");
+}
+
+/** A Channel's on or off, by Channel (`in_app`, `email`). */
+export type Channels = Record<string, boolean>;
+
+/** `email`'s subscriber's path in Novu's API. */
+const subscriberPath = (email: string) =>
+  `/v2/subscribers/${encodeURIComponent(email)}`;
+
+/**
+ * Makes `email`'s subscriber, if Novu has none, and chooses `channels` for
+ * one workflow, as a User does on Settings' Notifications tab.
+ */
+export async function choosePreferences(
+  email: string,
+  workflowId: string,
+  channels: Channels,
+): Promise<void> {
+  const environment = e2eNovu();
+  await call(environment, "POST", "/v2/subscribers", {
+    subscriberId: email,
+    email,
+  });
+  await call(environment, "PATCH", `${subscriberPath(email)}/preferences`, {
+    workflowId,
+    channels,
+  });
+}
+
+/**
+ * `email`'s subscriber's Channels for each workflow, by workflowId, or
+ * `undefined` when Novu has no subscriber for it.
+ */
+export async function preferencesOf(
+  email: string,
+): Promise<Record<string, Channels> | undefined> {
+  try {
+    const { workflows } = await call<{
+      workflows: { channels: Channels; workflow: { identifier: string } }[];
+    }>(e2eNovu(), "GET", `${subscriberPath(email)}/preferences`);
+    return Object.fromEntries(
+      workflows.map(({ channels, workflow }) => [
+        workflow.identifier,
+        channels,
+      ]),
+    );
+  } catch (error) {
+    if (error instanceof NovuApiError && error.status === 404) return undefined;
+    throw error;
+  }
 }

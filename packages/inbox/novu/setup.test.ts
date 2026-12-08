@@ -166,6 +166,39 @@ describe("setUpNovu", () => {
     },
   );
 
+  // An Email change's security email to the old address (ADR 0031): no
+  // Notification preference may turn it off, so Novu never offers it as one.
+  it("creates email-changed, active, email only and critical, saying what changed, when, and what to do if it wasn't them", async () => {
+    const novu = fakeNovu({ apiUrl, secretKey });
+
+    await setUp();
+
+    const workflow = novu.workflows.find(
+      (each) => each.workflowId === "email-changed",
+    );
+    expect(workflow).toMatchObject({ active: true });
+    expect(workflow?.preferences).toEqual({
+      user: {
+        all: { enabled: true, readOnly: true },
+        channels: { email: { enabled: true } },
+      },
+    });
+    expect(workflow?.steps).toEqual([
+      {
+        stepId: "email",
+        name: "Email",
+        type: "email",
+        controlValues: {
+          subject: "Your POC email changed",
+          editorType: "html",
+          body:
+            "<p>The email you sign in to POC with changed from {{payload.from | escape}} to {{payload.to | escape}} on {{payload.when | escape}}. POC writes to the new one from now on.</p>" +
+            "<p>If you didn't change it, someone else may have signed in as you: tell your Administrator straight away.</p>",
+        },
+      },
+    ]);
+  });
+
   // Novu hands the browser the in-app step's `data`, not the trigger's
   // payload, and only scalars: InboxSubscriber's `payload.data` scalars are
   // mapped through.
@@ -265,15 +298,17 @@ describe("setUpNovu", () => {
     expect(novu.workflows).toEqual(first);
     expect(novu.workflows.map(({ workflowId }) => workflowId).sort()).toEqual([
       "account-changed",
+      "email-changed",
       "holidays-sync-finished",
       "record-changed",
       "worker-changed",
     ]);
     const secondRun = novu.requests
       .filter((request) => request.includes("/v2/workflows"))
-      .slice(8);
+      .slice(10);
     expect(secondRun.sort()).toEqual([
       "PUT /v2/workflows/account-changed",
+      "PUT /v2/workflows/email-changed",
       "PUT /v2/workflows/holidays-sync-finished",
       "PUT /v2/workflows/record-changed",
       "PUT /v2/workflows/worker-changed",
@@ -308,6 +343,7 @@ describe("setUpNovu", () => {
     [400, "PUT", "/v2/workflows/holidays-sync-finished"],
     [400, "PUT", "/v2/workflows/worker-changed"],
     [400, "PUT", "/v2/workflows/account-changed"],
+    [400, "PUT", "/v2/workflows/email-changed"],
   ])(
     "throws, saying so, when Novu answers %s to %s %s",
     async (status, method, path) => {

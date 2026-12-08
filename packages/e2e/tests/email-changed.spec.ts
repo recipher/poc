@@ -2,15 +2,21 @@ import { randomBytes } from "node:crypto";
 
 import type { APIRequestContext, FrameLocator, Page } from "@playwright/test";
 
+import { deleteSubscribers } from "../../inbox/novu/subscribers.ts";
 import { urls } from "../playwright.config";
 import { stubUrl } from "../stub/config.ts";
+import { e2eNovu } from "../stub/novu.ts";
 import { appIn } from "./frames";
+import { emailsTo } from "./mailpit.ts";
+import { choosePreferences, preferencesOf } from "./novu.ts";
 import { expect, test } from "./test";
 
 // Settings' `Email changed` end to end, with no AWS (ADR 0031): a hand-made
-// one on the stub's Bus reaches Worker's and Account's real subscriber
-// handlers, which move the Owner emails as Changes by System. Settings
-// doesn't announce it yet, so the test does.
+// one on the stub's Bus reaches Worker's, Account's and the Inbox's real
+// subscriber handlers. Worker and Account move the Owner emails as Changes
+// by System; the Inbox moves the User's Novu subscriber, in the local
+// Novu, and emails the old address, in Mailpit. Settings doesn't announce
+// it yet, so the test does.
 
 /** How long the Event may take to move the records. */
 const delivery = { timeout: 10_000 };
@@ -114,5 +120,49 @@ test.describe("Settings' Email changed", () => {
       "Owner email",
       to,
     );
+  });
+
+  test("moves a User's Notification preferences to their new email in Novu, and emails the old one", async ({
+    request,
+  }) => {
+    // New addresses every run: Mailpit keeps email across runs.
+    const run = ulid().toLowerCase();
+    const from = `moving-${run}@example.com`;
+    const to = `moved-${run}@example.com`;
+    await choosePreferences(from, "worker-changed", {
+      in_app: false,
+      email: true,
+    });
+    await choosePreferences(from, "account-changed", { email: true });
+
+    try {
+      await announceEmailChanged(request, {
+        id: ulid(),
+        userId: "auth0|moving",
+        from,
+        to,
+        at: new Date().toISOString(),
+      });
+
+      await expect(async () => {
+        expect(await preferencesOf(to)).toMatchObject({
+          "worker-changed": { in_app: false, email: true },
+          "account-changed": { in_app: true, email: true },
+          "holidays-sync-finished": { in_app: true, email: false },
+        });
+      }).toPass(delivery);
+      await expect(async () => {
+        const [email] = await emailsTo(from);
+        expect(email?.subject).toBe("Your POC email changed");
+        expect(email?.text).toContain(`from ${from} to ${to}`);
+        expect(email?.text).toContain("tell your Administrator");
+      }).toPass(delivery);
+      // The old subscriber stays, with its preferences.
+      expect(await preferencesOf(from)).toMatchObject({
+        "worker-changed": { in_app: false, email: true },
+      });
+    } finally {
+      await deleteSubscribers(e2eNovu(), [from, to]);
+    }
   });
 });

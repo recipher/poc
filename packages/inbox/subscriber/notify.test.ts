@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { setUpNovu } from "../novu/setup.ts";
 import { fakeNovu } from "../testing/novu.ts";
 import { notificationsHandler } from "./notify.ts";
 
@@ -636,22 +637,6 @@ describe("Who InboxSubscriber tells", () => {
     expect(fake.triggers).toEqual([]);
   });
 
-  it("triggers nothing for Settings' Email changed itself", async () => {
-    const fake = fakeNovu(novu);
-
-    await handler()(
-      envelope("Email changed", "poc.settings", {
-        id: "01KH00000000000000000000C1",
-        userId: "auth0|jane",
-        from: "old@example.com",
-        to: "new@example.com",
-        at: "2026-12-08T10:00:00.000Z",
-      }),
-    );
-
-    expect(fake.triggers).toEqual([]);
-  });
-
   it("tells nobody about an Event it doesn't know, and acknowledges it", async () => {
     const fake = fakeNovu(novu);
 
@@ -880,6 +865,235 @@ describe("InboxSubscriber, when Novu fails", () => {
       `${accountEventId}:owner@example.com`,
       `${accountEventId}:owner@example.com`,
       `${accountEventId}:bob@example.com`,
+    ]);
+  });
+});
+
+const emailChangeId = "01KH00000000000000000000C1";
+
+/** Settings' `Email changed`, Jane moving from her old email to her new. */
+function emailChanged(detail: Record<string, unknown> = {}) {
+  return envelope("Email changed", "poc.settings", {
+    id: emailChangeId,
+    userId: "auth0|jane",
+    from: "old@example.com",
+    to: "new@example.com",
+    at: "2026-12-08T10:00:00.000Z",
+    ...detail,
+  });
+}
+
+/** The fake, set up as a stage's Novu is, with every workflow. */
+async function setUpFake() {
+  const fake = fakeNovu(novu);
+  await setUpNovu({
+    ...novu,
+    email: {
+      provider: "smtp",
+      host: "mailpit",
+      port: 1025,
+      from: "notifications@poc.localhost",
+      senderName: "POC",
+    },
+  });
+  fake.requests.length = 0;
+  return fake;
+}
+
+describe("InboxSubscriber, on Settings' Email changed (ADR 0031)", () => {
+  it("creates the subscriber for the new email", async () => {
+    const fake = await setUpFake();
+
+    await handler()(emailChanged());
+
+    expect(fake.subscribers.has("new@example.com")).toBe(true);
+  });
+
+  it("gives the new subscriber the old one's global and per-workflow Notification preferences", async () => {
+    const fake = await setUpFake();
+    fake.choose("old@example.com", { in_app: false });
+    fake.choose(
+      "old@example.com",
+      { in_app: true, email: true },
+      "worker-changed",
+    );
+    fake.choose("old@example.com", { email: true }, "holidays-sync-finished");
+    const old = fake.preferencesOf("old@example.com");
+
+    await handler()(emailChanged());
+
+    expect(fake.preferencesOf("new@example.com")).toEqual(old);
+    expect(
+      fake
+        .preferencesOf("new@example.com")
+        ?.workflows.map(({ workflow, channels }) => [
+          workflow.identifier,
+          channels,
+        ]),
+    ).toEqual([
+      ["record-changed", { in_app: false }],
+      ["holidays-sync-finished", { in_app: false, email: true }],
+      ["worker-changed", { in_app: true, email: true }],
+      ["account-changed", { in_app: false, email: false }],
+    ]);
+  });
+
+  // Novu shows a global Channel nobody chose as on, and a global Channel
+  // chosen on overrides every workflow's default, a workflow added later's
+  // too: copying it would turn Email on for that workflow.
+  it("chooses no global Channel the old subscriber has on, so a workflow added later keeps its own default", async () => {
+    const fake = await setUpFake();
+    fake.choose("old@example.com", { email: true }, "worker-changed");
+
+    await handler()(emailChanged());
+    fake.workflows.push({
+      workflowId: "later-changed",
+      name: "Later changed",
+      preferences: {
+        user: {
+          all: { enabled: true, readOnly: false },
+          channels: { in_app: { enabled: true }, email: { enabled: false } },
+        },
+      },
+      steps: [{ type: "in_app" }, { type: "email" }],
+    });
+
+    expect(fake.preferencesOf("new@example.com")).toEqual(
+      fake.preferencesOf("old@example.com"),
+    );
+  });
+
+  it("replaces what the new subscriber had chosen with the old one's preferences", async () => {
+    const fake = await setUpFake();
+    fake.choose("new@example.com", { in_app: false }, "account-changed");
+    fake.choose("old@example.com", { email: true }, "worker-changed");
+
+    await handler()(emailChanged());
+
+    expect(fake.preferencesOf("new@example.com")).toEqual(
+      fake.preferencesOf("old@example.com"),
+    );
+  });
+
+  it("tells the old email by email-changed, what changed and when, under the Email change's id", async () => {
+    const fake = await setUpFake();
+
+    await handler()(emailChanged());
+
+    expect(fake.triggers).toEqual([
+      {
+        name: "email-changed",
+        to: { subscriberId: "old@example.com", email: "old@example.com" },
+        transactionId: emailChangeId,
+        payload: {
+          from: "old@example.com",
+          to: "new@example.com",
+          when: "8 December 2026 at 10:00 UTC",
+        },
+      },
+    ]);
+  });
+
+  it("keys both subscribers by email trimmed and lowercased", async () => {
+    const fake = await setUpFake();
+
+    await handler()(
+      emailChanged({ from: " Old@Example.com", to: "NEW@example.com " }),
+    );
+
+    expect(fake.subscribers.has("new@example.com")).toBe(true);
+    expect(fake.triggers.map(({ to }) => to)).toEqual([
+      { subscriberId: "old@example.com", email: "old@example.com" },
+    ]);
+  });
+
+  it("leaves the old subscriber, and its Notifications, where they are", async () => {
+    const fake = await setUpFake();
+    fake.choose("old@example.com", { email: true }, "worker-changed");
+
+    await handler()(emailChanged());
+
+    expect(fake.subscribers.has("old@example.com")).toBe(true);
+    expect(fake.requests.filter((r) => r.startsWith("DELETE"))).toEqual([]);
+  });
+
+  it("repeats every step harmlessly on a retry, the email under the same transactionId", async () => {
+    const fake = await setUpFake();
+    fake.choose("old@example.com", { in_app: false }, "account-changed");
+    const subscriber = handler();
+
+    await subscriber(emailChanged());
+    const once = fake.preferencesOf("new@example.com");
+    await subscriber(emailChanged());
+
+    expect(fake.preferencesOf("new@example.com")).toEqual(once);
+    expect(fake.triggers.map(({ transactionId }) => transactionId)).toEqual([
+      emailChangeId,
+      emailChangeId,
+    ]);
+  });
+
+  it.each([
+    ["POST", "/v2/subscribers"],
+    ["GET", "/v2/subscribers/old%40example.com/preferences"],
+    ["PATCH", "/v2/subscribers/new%40example.com/preferences"],
+    ["POST", "/v1/events/trigger"],
+  ])(
+    "throws when Novu refuses %s %s, and a retry then finishes the move",
+    async (method, path) => {
+      const fake = await setUpFake();
+      fake.choose("old@example.com", { in_app: false });
+      fake.choose("old@example.com", { email: true }, "worker-changed");
+      fake.refuseNext(429, method, path);
+      const subscriber = handler();
+
+      await expect(subscriber(emailChanged())).rejects.toThrow("429");
+      await subscriber(emailChanged());
+
+      expect(fake.preferencesOf("new@example.com")).toEqual(
+        fake.preferencesOf("old@example.com"),
+      );
+      expect(fake.triggers.at(-1)).toMatchObject({
+        name: "email-changed",
+        transactionId: emailChangeId,
+      });
+    },
+  );
+
+  it("throws on a network failure", async () => {
+    const fake = await setUpFake();
+    fake.breakNext("POST", "/v2/subscribers");
+
+    await expect(handler()(emailChanged())).rejects.toThrow("fetch failed");
+    expect(fake.triggers).toEqual([]);
+  });
+
+  it("throws when Novu accepts the email but doesn't process it", async () => {
+    const fake = await setUpFake();
+    fake.triggerStatus = "trigger_not_active";
+
+    await expect(handler()(emailChanged())).rejects.toThrow(
+      "trigger_not_active",
+    );
+  });
+
+  it("leaves the new subscriber on the defaults when the old email has no subscriber", async () => {
+    const fake = await setUpFake();
+
+    await handler()(emailChanged());
+
+    expect(
+      fake
+        .preferencesOf("new@example.com")
+        ?.workflows.map(({ workflow, channels }) => [
+          workflow.identifier,
+          channels,
+        ]),
+    ).toEqual([
+      ["record-changed", { in_app: true }],
+      ["holidays-sync-finished", { in_app: true, email: false }],
+      ["worker-changed", { in_app: true, email: false }],
+      ["account-changed", { in_app: true, email: false }],
     ]);
   });
 });

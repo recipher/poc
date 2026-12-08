@@ -23,6 +23,44 @@ export type FakeTrigger = Record<string, unknown> & {
   transactionId?: string;
 };
 
+/** A Channel's on or off, by Channel (`in_app`, `email`). */
+export type FakeChannels = Record<string, boolean>;
+
+/** A subscriber's Notification preferences, as Novu's API shows them. */
+export interface FakePreferences {
+  global: { enabled: boolean; channels: FakeChannels };
+  workflows: {
+    enabled: boolean;
+    channels: FakeChannels;
+    workflow: { identifier: string; name: string };
+  }[];
+}
+
+/** The Channels Novu's preferences cover that our workflows use. */
+const stepChannels = ["in_app", "email"];
+
+/** The Channels a workflow has a step for. */
+function channelsOf(workflow: FakeWorkflow): string[] {
+  const steps = (workflow.steps ?? []) as { type?: string }[];
+  return stepChannels.filter((channel) =>
+    steps.some(({ type }) => type === channel),
+  );
+}
+
+/** A workflow's own `preferences.user`, if it has any. */
+function preferencesIn(workflow: FakeWorkflow) {
+  return (
+    workflow.preferences as
+      | {
+          user?: {
+            all?: { readOnly?: boolean };
+            channels?: Record<string, { enabled?: boolean }>;
+          } | null;
+        }
+      | undefined
+  )?.user;
+}
+
 /**
  * A fake Novu environment at `apiUrl`, behind `fetch`, answering only to
  * `Authorization: ApiKey <secretKey>` (401 otherwise), with every response
@@ -46,8 +84,16 @@ export type FakeTrigger = Record<string, unknown> & {
  *   drops it later, in its worker), answered 201 with `status`
  *   `triggerStatus` (`"processed"` unless set). Its subscriber, by
  *   `to.subscriberId`, joins `subscribers`.
+ * - `POST /v2/subscribers`: adds `subscriberId` to `subscribers`, or
+ *   leaves it there, as Novu upserts.
+ * - `GET /v2/subscribers/:subscriberId/preferences`: its Notification
+ *   preferences (`preferencesOf`), 404 for a subscriber it doesn't hold.
+ * - `PATCH /v2/subscribers/:subscriberId/preferences`: `{ channels,
+ *   workflowId? }`, one workflow's Channels, or with no `workflowId` the
+ *   global ones, which, as Novu's do, also replace every workflow's for
+ *   the Channels given. 404 for a subscriber or workflow it doesn't hold.
  * - `DELETE /v2/subscribers/:subscriberId`: removes it from `subscribers`,
- *   404 when absent.
+ *   its preferences with it, 404 when absent.
  *
  * `refuseNext(status, method?, path?, { after? })` answers the next
  * matching call (or the one after `after` more) with that status instead, and `breakNext(method?, path?)` fails it as the
@@ -96,6 +142,79 @@ export function fakeNovu({
     workflows: [] as FakeWorkflow[],
     triggers: [] as FakeTrigger[],
     subscribers: new Set<string>(),
+    /**
+     * The preferences each subscriber chose, by subscriberId: the global
+     * Channels, and each workflow's, by workflowId. What they didn't choose
+     * comes from the workflow's own `preferences`.
+     */
+    chosen: new Map<
+      string,
+      { global: FakeChannels; workflows: Map<string, FakeChannels> }
+    >(),
+    /**
+     * A subscriber's Notification preferences, as Novu's API shows them:
+     * every workflow but the critical (`readOnly`) ones, each Channel it has
+     * a step for being what the subscriber chose for the workflow, else
+     * their global choice, else the workflow's default (on unless it says
+     * otherwise). `undefined` for a subscriber it doesn't hold.
+     */
+    preferencesOf(subscriberId: string): FakePreferences | undefined {
+      if (!state.subscribers.has(subscriberId)) return undefined;
+      const chosen = state.chosen.get(subscriberId);
+      const global = chosen?.global ?? {};
+      return {
+        global: {
+          enabled: true,
+          channels: { in_app: true, email: true, ...global },
+        },
+        workflows: state.workflows
+          .filter((workflow) => !preferencesIn(workflow)?.all?.readOnly)
+          .map((workflow) => {
+            const own = chosen?.workflows.get(workflow.workflowId) ?? {};
+            const defaults = preferencesIn(workflow)?.channels ?? {};
+            const channels = Object.fromEntries(
+              channelsOf(workflow).map((channel) => [
+                channel,
+                own[channel] ??
+                  global[channel] ??
+                  defaults[channel]?.enabled ??
+                  true,
+              ]),
+            );
+            return {
+              enabled: true,
+              channels,
+              workflow: {
+                identifier: workflow.workflowId,
+                name: String(workflow.name ?? workflow.workflowId),
+              },
+            };
+          }),
+      };
+    },
+    /**
+     * Chooses `channels` for a subscriber, made if new: for one workflow, or
+     * with no `workflowId` globally, as `PATCH .../preferences` does.
+     */
+    choose(subscriberId: string, channels: FakeChannels, workflowId?: string) {
+      state.subscribers.add(subscriberId);
+      const chosen = state.chosen.get(subscriberId) ?? {
+        global: {},
+        workflows: new Map<string, FakeChannels>(),
+      };
+      state.chosen.set(subscriberId, chosen);
+      if (workflowId) {
+        chosen.workflows.set(workflowId, {
+          ...chosen.workflows.get(workflowId),
+          ...channels,
+        });
+        return;
+      }
+      Object.assign(chosen.global, channels);
+      for (const own of chosen.workflows.values()) {
+        for (const channel of Object.keys(channels)) delete own[channel];
+      }
+    },
     /** The `status` a trigger is answered with. */
     triggerStatus: "processed",
     requests: [] as string[],
@@ -266,12 +385,48 @@ export function fakeNovu({
         );
       }
 
+      if (method === "POST" && path === "/v2/subscribers") {
+        const body = (await request.json()) as {
+          subscriberId: string;
+          email?: string;
+        };
+        state.subscribers.add(body.subscriberId);
+        return Response.json({ data: body }, { status: 201 });
+      }
+
+      const preferences = /^\/v2\/subscribers\/([^/]+)\/preferences$/.exec(
+        path,
+      );
+      if (preferences) {
+        const id = decodeURIComponent(preferences[1]);
+        if (!state.subscribers.has(id)) {
+          return error(404, `Subscriber with id: ${id} not found`);
+        }
+        if (method === "PATCH") {
+          const body = (await request.json()) as {
+            channels: FakeChannels;
+            workflowId?: string;
+          };
+          if (
+            body.workflowId &&
+            !state.workflows.some((w) => w.workflowId === body.workflowId)
+          ) {
+            return error(404, `Workflow ${body.workflowId} not found`);
+          }
+          state.choose(id, body.channels, body.workflowId);
+        }
+        if (method === "GET" || method === "PATCH") {
+          return Response.json({ data: state.preferencesOf(id) });
+        }
+      }
+
       const subscriber = /^\/v2\/subscribers\/([^/]+)$/.exec(path);
       if (method === "DELETE" && subscriber) {
         const id = decodeURIComponent(subscriber[1]);
         if (!state.subscribers.delete(id)) {
           return error(404, `Subscriber ${id} not found`);
         }
+        state.chosen.delete(id);
         return Response.json({
           data: { acknowledged: true, status: "deleted" },
         });
