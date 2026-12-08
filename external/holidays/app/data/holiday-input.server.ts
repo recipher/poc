@@ -13,17 +13,46 @@ const timeOf = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 
 const realDate = "Enter a real date";
 
+/** What the form submitted, as it was typed and chosen. */
+export interface HolidayValues {
+  name?: string;
+  date?: string;
+  observed?: string;
+  /** The chosen Regions' codes: none for nationwide. */
+  regions: string[];
+}
+
+/** The Holiday's fields in a submitted form: one `regions` per Region. */
+export function holidayValues(form: FormData): HolidayValues {
+  const text = (field: string) => {
+    const value = form.get(field);
+    return typeof value === "string" ? value : undefined;
+  };
+  return {
+    name: text("name"),
+    date: text("date"),
+    observed: text("observed"),
+    regions: form
+      .getAll("regions")
+      .filter((value): value is string => typeof value === "string"),
+  };
+}
+
 /**
- * What an Administrator submits to add a Holiday to a Country's `year`, as
- * the form sends it. The action is the authority: it parses with this and
- * returns its field errors. Server only, so the browser gets no zod.
+ * What an Administrator submits to add a Holiday to a Country's `year`, or
+ * edit one, as `holidayValues` reads it from the form. The action is the
+ * authority: it parses with this and returns its field errors. Server only,
+ * so the browser gets no zod.
  *
  * - Name: required, trimmed, at most 100 characters.
  * - Date: required, in `year`.
  * - Observed date: optional, within 7 days of the date either side, in
  *   any year; none when it's the date itself.
+ * - Regions: each one of `regions`, the Country's Regions' codes; none for
+ *   nationwide. Kept in code order, each once.
  */
-export function holidayInput(year: number) {
+export function holidayInput(year: number, regions: readonly string[]) {
+  const known = new Set(regions);
   return z
     .object({
       name: z
@@ -49,6 +78,12 @@ export function holidayInput(year: number) {
         .optional()
         .transform((date) => date || null)
         .pipe(z.iso.date({ error: realDate }).nullable()),
+      regions: z
+        .array(z.string())
+        .refine((chosen) => chosen.every((code) => known.has(code)), {
+          error: "Choose only this Country's Regions",
+        })
+        .transform((chosen) => [...new Set(chosen)].sort()),
     })
     .superRefine(({ date, observed }, context) => {
       if (
