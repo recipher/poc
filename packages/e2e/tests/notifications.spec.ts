@@ -259,6 +259,8 @@ test.describe("the Inbox", () => {
     await expect(page).toHaveURL(`${urls.shell}/inbox?app=worker`);
     await expect(row).toBeHidden();
     await rail.getByRole("link", { name: /^Account/ }).click();
+    // Before Unread, which otherwise may apply to the folder still showing.
+    await expect(page).toHaveURL(`${urls.shell}/inbox?app=account`);
     await inbox.getByRole("button", { name: "Unread" }).click();
     await expect(page).toHaveURL(`${urls.shell}/inbox?app=account&unread=true`);
     await page.reload();

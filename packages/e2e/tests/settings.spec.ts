@@ -271,8 +271,12 @@ test.describe("Notification preferences", () => {
       const form = appIn(alices);
       await alices.goto(workerUrl);
       await form.getByRole("link", { name: "Edit" }).click();
+      await expect(alices).toHaveURL(`${workerUrl}/edit`);
       await form.getByRole("textbox", { name: "Role" }).fill("Site lead");
       await saveWorker(form, name);
+      // Saved: back on the Worker's page, which the edit page's heading
+      // doesn't show.
+      await expect(alices).toHaveURL(workerUrl);
     });
     await expect(async () => {
       expect(
