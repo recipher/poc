@@ -3,10 +3,18 @@ import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { startSync, stuckAfter } from "../sync/sync.server.ts";
-import type { SyncFailure, SyncOutcome, SyncReason } from "../sync/types.ts";
+import {
+  isStoppedReason,
+  stoppedReasons,
+  type RunCounts,
+  type StoppedReason,
+  type SyncFailure,
+  type SyncOutcome,
+  type SyncReason,
+} from "../sync/types.ts";
 
-/** A Sync run, as the Sync page shows one. */
-export interface SyncRun {
+/** A Sync run, as the Sync page shows one, with what it did so far. */
+export interface SyncRun extends RunCounts {
   id: string;
   year: number;
   /** The Administrator who started it. */
@@ -18,10 +26,6 @@ export interface SyncRun {
   outcome: SyncOutcome | null;
   /** Why it failed, only when it did. */
   reason: SyncReason | null;
-  added: number;
-  updated: number;
-  dropped: number;
-  kept: number;
   /** The Countries done, failed ones included. */
   countriesDone: number;
   countriesFailed: number;
@@ -53,9 +57,6 @@ export interface SyncPage {
   /** Each year's latest run, the newest year first. */
   synced: SyncedYear[];
 }
-
-/** Why HolidayAPI stopped a run: it refused our licence (or quota), or key. */
-export type StoppedReason = Extract<SyncReason, "licence" | "key-refused">;
 
 /** The licence error: the run HolidayAPI stopped, which Holidays shows. */
 export interface LicenceError {
@@ -119,9 +120,6 @@ const runColumns = [
 
 /** The finished outcomes: a run that finished, with or without failures. */
 const finished: SyncOutcome[] = ["finished", "finished-with-failures"];
-
-/** Why HolidayAPI stops a run, as opposed to a failed Country. */
-const stoppedReasons: StoppedReason[] = ["licence", "key-refused"];
 
 /**
  * The Sync page's reads and starting a Sync, as `author` on `db`. `launch`
@@ -196,7 +194,8 @@ export function createSyncsData(
         .orderBy("finishedAt", "desc")
         .limit(1)
         .executeTakeFirst();
-      return stopped && { ...stopped, reason: stopped.reason as StoppedReason };
+      if (!stopped || !isStoppedReason(stopped.reason)) return undefined;
+      return { ...stopped, reason: stopped.reason };
     },
 
     async lastSynced(year) {

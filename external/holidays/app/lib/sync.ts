@@ -1,6 +1,11 @@
 import { searchOf } from "@poc/ui/lib/search-string";
 
-import type { SyncFailure, SyncReason } from "../sync/types";
+import type {
+  RunCounts,
+  StoppedReason,
+  SyncFailure,
+  SyncReason,
+} from "../sync/types";
 import { keepListSearch } from "./search";
 
 /**
@@ -12,14 +17,6 @@ export function syncSearch(search: string, year: number) {
   params.delete("region");
   params.set("year", String(year));
   return searchOf(params);
-}
-
-/** What a run did to the Holidays, its four counts. */
-export interface RunCounts {
-  added: number;
-  updated: number;
-  dropped: number;
-  kept: number;
 }
 
 /** "312 added, 45 updated, 12 dropped, 8 kept as changed by hand". */
@@ -40,28 +37,30 @@ export function failureText(failure: SyncFailure) {
 }
 
 /**
- * What HolidayAPI did to the last Sync, for the licence error: "HolidayAPI
- * refused our key".
+ * Why a run failed, as a clause: what HolidayAPI did, for the reasons it
+ * stops a run, and an aside, if any, set off by commas.
  */
-export function stoppedText(reason: "licence" | "key-refused") {
-  switch (reason) {
-    case "licence":
-      return "HolidayAPI rejected our licence, or our quota ran out,";
-    case "key-refused":
-      return "HolidayAPI refused our key";
-  }
+const reasons: Record<SyncReason, { text: string; aside?: string }> = {
+  licence: {
+    text: "HolidayAPI rejected our licence",
+    aside: "or our quota ran out",
+  },
+  "key-refused": { text: "HolidayAPI refused our key" },
+  other: { text: "Something went wrong" },
+  "stopped-responding": { text: "It stopped responding" },
+};
+
+/**
+ * What HolidayAPI did to the last Sync, for the licence error to go on
+ * with: "HolidayAPI rejected our licence, or our quota ran out,".
+ */
+export function stoppedText(reason: StoppedReason) {
+  const { text, aside } = reasons[reason];
+  return aside ? `${text}, ${aside},` : text;
 }
 
 /** Why a run failed, as a sentence. */
 export function reasonText(reason: SyncReason) {
-  switch (reason) {
-    case "licence":
-      return "HolidayAPI refused our licence, or our quota ran out.";
-    case "key-refused":
-      return "HolidayAPI refused our key.";
-    case "other":
-      return "Something went wrong.";
-    case "stopped-responding":
-      return "It stopped responding.";
-  }
+  const { text, aside } = reasons[reason];
+  return aside ? `${text}, ${aside}.` : `${text}.`;
 }

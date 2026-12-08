@@ -18,13 +18,19 @@ import {
 
 import type { DB, Holidays } from "../../db/types.ts";
 import { changeFields, record } from "../data/changes.server.ts";
+import { observedDate } from "../lib/dates.ts";
 import {
   SourceError,
   type Source,
   type SourceCountry,
   type SourceHoliday,
 } from "./source.ts";
-import type { SyncFailure, SyncOutcome, SyncReason } from "./types.ts";
+import type {
+  RunCounts,
+  SyncFailure,
+  SyncOutcome,
+  SyncReason,
+} from "./types.ts";
 
 /**
  * Groupings of Regions the source names a Holiday's Regions by, which
@@ -335,16 +341,8 @@ async function withRetries<T>(
   }
 }
 
-/** What merging one Country did to its Holidays. */
-interface Counts {
-  added: number;
-  updated: number;
-  dropped: number;
-  kept: number;
-}
-
 /** Records a Country done, adding what its merge did to the run's counts. */
-async function progress(trx: Transaction<DB>, id: string, counts: Counts) {
+async function progress(trx: Transaction<DB>, id: string, counts: RunCounts) {
   await trx
     .updateTable("syncs")
     .set((eb) => ({
@@ -397,7 +395,7 @@ async function mergeCountry(
   year: number,
   listing: SourceCountry | undefined,
   listed: SourceHoliday[],
-): Promise<Counts> {
+): Promise<RunCounts> {
   // Its Regions, without the groupings, which aren't Regions.
   const regions = new Map(
     (listing?.regions ?? [])
@@ -420,11 +418,7 @@ async function mergeCountry(
     incoming.set(holiday.uuid, {
       name: holiday.name,
       date: holiday.date,
-      // Only when it isn't the date.
-      observed:
-        holiday.observed && holiday.observed !== holiday.date
-          ? holiday.observed
-          : null,
+      observed: observedDate(holiday.date, holiday.observed),
       regions: [...codes].sort(),
     });
   }
@@ -443,7 +437,7 @@ async function mergeCountry(
   }
   const names = await regionNamesOf(trx, country);
 
-  const counts: Counts = { added: 0, updated: 0, dropped: 0, kept: 0 };
+  const counts: RunCounts = { added: 0, updated: 0, dropped: 0, kept: 0 };
   const existing = await trx
     .selectFrom("holidays")
     .selectAll()

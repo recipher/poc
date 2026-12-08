@@ -24,6 +24,7 @@ import {
 import { createContext } from "react-router";
 
 import type { DB, Holidays } from "../../db/types.ts";
+import { sameRegions } from "../lib/regions.ts";
 import { changeFields, record, regionNames } from "./changes.server.ts";
 import type { HolidayInput } from "./holiday-input.server.ts";
 import {
@@ -186,12 +187,16 @@ export interface HolidaysData extends SyncsData {
    * one only has its Remove lifted. A Synced one is handed back to Sync:
    * its Remove and Corrected are cleared and the last-Synced values put
    * back, and if HolidayAPI no longer lists it, it's Dropped. One with
-   * nothing to restore (neither Removed nor Corrected), or Dropped, is left
-   * as it is.
+   * nothing to restore (neither Removed nor Corrected) is left as it is. A
+   * Dropped one is read-only, so the restore is refused.
    */
   restoreHoliday(
     id: string,
-  ): Promise<Written | { ok: false; failure: "notFound" }>;
+  ): Promise<
+    | Written
+    | { ok: false; failure: "notFound" }
+    | { ok: false; failure: "dropped"; holiday: Holiday }
+  >;
 
   /** Page `page` of the Holiday with `id`'s History, newest first. */
   listChanges(id: string, options?: { page?: number }): Promise<ChangesPage>;
@@ -430,7 +435,14 @@ export function createHolidaysData(
       return db.transaction().execute(async (trx) => {
         const current = await forUpdate(trx, id);
         if (!current) return { ok: false, failure: "notFound" } as const;
-        if (current.dropped || (!current.removed && !current.corrected)) {
+        if (current.dropped) {
+          return {
+            ok: false,
+            failure: "dropped",
+            holiday: shownOf(current),
+          } as const;
+        }
+        if (!current.removed && !current.corrected) {
           return { ok: true, holiday: shownOf(current) } as const;
         }
         if (current.added) return write(trx, current, { removed: false });
@@ -509,12 +521,6 @@ function forUpdate(
     .where("id", "=", id)
     .forUpdate()
     .executeTakeFirst();
-}
-
-/** Whether `a` and `b` are the same Regions, in any order. */
-function sameRegions(a: readonly string[], b: readonly string[]) {
-  const set = new Set(a);
-  return set.size === new Set(b).size && b.every((code) => set.has(code));
 }
 
 /** `stored` as the pages show it, without its `version`. */

@@ -509,7 +509,7 @@ describe("the Years table", () => {
     await table();
     const open = latest(2027);
     expect(open).toHaveTextContent(
-      "HolidayAPI refused our licence, or our quota ran out.",
+      "HolidayAPI rejected our licence, or our quota ran out.",
     );
     expect(open).toHaveTextContent("It stopped after 40 of 249 Countries.");
     const failed = within(open).getByRole("list", { name: "Failed Countries" });
@@ -556,6 +556,23 @@ describe("the Years table", () => {
     expect(
       within(open).getByRole("link", { name: /France.*HolidayAPI error/ }),
     ).toHaveAttribute("href", "/countries/fr/2026");
+  });
+
+  it("opens a running run's row saying it's still running, with its counts so far", async () => {
+    await addRun({
+      year: 2027,
+      startedAt: ago(minute),
+      finishedAt: null,
+      outcome: null,
+      countriesDone: 40,
+      added: 5,
+    });
+    renderAt("/sync?year=2027", data);
+
+    await table();
+    expect(latest(2027)).toHaveTextContent(
+      "It's still running: 40 of 249 Countries done so far, 5 added, 0 updated, 0 dropped, 0 kept as changed by hand.",
+    );
   });
 
   it("says a year with no runs has never been Synced", async () => {

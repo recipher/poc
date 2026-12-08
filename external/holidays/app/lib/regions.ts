@@ -14,6 +14,12 @@ export function regionsText(
         .join(", ");
 }
 
+/** Whether `a` and `b` are the same Regions, in any order. */
+export function sameRegions(a: readonly string[], b: readonly string[]) {
+  const set = new Set(a);
+  return set.size === new Set(b).size && b.every((code) => set.has(code));
+}
+
 /** The most Regions a list's row names before it counts the rest. */
 const maxAbbreviated = 3;
 

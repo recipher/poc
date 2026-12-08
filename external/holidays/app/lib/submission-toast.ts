@@ -74,6 +74,15 @@ export async function toastUnexpectedFailure<T>(
 }
 
 /**
+ * Why a write to a Holiday read-only since the page loaded wasn't made,
+ * by what made it so, for after "Couldn't save Plough Monday: ".
+ */
+export const refusals = {
+  removed: "it was removed by someone else",
+  dropped: "Sync dropped it",
+};
+
+/**
  * Shows an error toast, `message`, and has the page leave for `to`, for a
  * save that can't be tried again, such as an edit to a Holiday Removed
  * since the form opened. The page gets `Unsaved` as its action data, so

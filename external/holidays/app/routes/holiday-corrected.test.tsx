@@ -522,4 +522,28 @@ describe("a Dropped Holiday", () => {
     expect(actions("Plough Monday")).toEqual([]);
     expect(location()).toBe(`/countries/gb/2026/holidays/${id}`);
   });
+
+  it("isn't restored once Sync Dropped it, saying so rather than that it was", async () => {
+    const id = await synced(
+      { name: "Twelfth Night", date: "2026-01-05" },
+      { name: "Epiphany Eve" },
+    );
+    renderAt(`/countries/gb/2026/holidays/${id}`, data);
+    await screen.findByRole("article", { name: "Epiphany Eve" });
+    await owner
+      .updateTable("holidays")
+      .set({ dropped: true, syncedListed: false })
+      .where("id", "=", id)
+      .execute();
+
+    const dialog = await openRestore("Epiphany Eve");
+    fireEvent.click(dialog.getByRole("button", { name: "Restore" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't restore Epiphany Eve: Sync dropped it",
+    );
+    await waitFor(() => expect(actions("Epiphany Eve")).toEqual([]));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(location()).toBe(`/countries/gb/2026/holidays/${id}`);
+  });
 });

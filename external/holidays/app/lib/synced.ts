@@ -1,7 +1,7 @@
 import { formatDate } from "@poc/ui/lib/date";
 
 import type { Holiday, SyncedValues } from "../data/holidays.server";
-import { regionsText } from "./regions";
+import { regionsText, sameRegions } from "./regions";
 
 /** A Holiday's shown values, as Details labels them. */
 export type Field = "name" | "date" | "observed" | "regions";
@@ -39,7 +39,7 @@ export function fieldText(
 
 const same = (a: Values, b: Values, field: Field) =>
   field === "regions"
-    ? [...a.regions].sort().join() === [...b.regions].sort().join()
+    ? sameRegions(a.regions, b.regions)
     : a[field] === b[field];
 
 /**
