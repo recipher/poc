@@ -1,3 +1,5 @@
+import { ArrowPathIcon } from "@heroicons/react/16/solid";
+import { Button } from "@poc/ui/components/button";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
@@ -55,6 +57,12 @@ export default function Countries({ loaderData }: Route.ComponentProps) {
           <h1 id="countries-heading" className="text-2xl font-semibold">
             Holidays
           </h1>
+          <Button size="sm" asChild>
+            <Link to={{ pathname: "/sync", search }}>
+              <ArrowPathIcon aria-hidden className="size-4" />
+              Sync
+            </Link>
+          </Button>
         </header>
         <SearchInput
           label="Search countries"

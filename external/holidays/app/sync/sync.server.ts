@@ -43,7 +43,7 @@ const batchSize = 10;
 const retryDelays = [1000, 4000];
 
 /** How long a run may go without an outcome before it's stopped responding. */
-const stuckAfter = "15 minutes";
+export const stuckAfter = "15 minutes";
 
 export interface RunOptions {
   /** Where the Holidays come from. */

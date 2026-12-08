@@ -20,6 +20,8 @@ export default [
       ]),
       route("holidays/:id/edit", "routes/holiday-edit.tsx"),
     ]),
+    // Sync, in place of the second and third columns.
+    route("sync", "routes/sync.tsx"),
   ]),
   route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),

@@ -26,6 +26,7 @@ import {
 } from "react-router";
 
 import { BackLink } from "../components/back-link";
+import { When } from "../components/sync-run";
 import { holidaysDataContext, type Holiday } from "../data/holidays.server";
 import { backClasses, columnClasses, useDepth } from "../lib/columns";
 import {
@@ -37,6 +38,7 @@ import {
 } from "../lib/country";
 import { dayAndMonth } from "../lib/dates";
 import { regionsAbbreviated, regionsText } from "../lib/regions";
+import { syncSearch } from "../lib/sync";
 import {
   listSearchOf,
   listSearchOfRequest,
@@ -69,9 +71,10 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 
   const holidays = context.get(holidaysDataContext);
   const { region: param, removed } = listSearchOfRequest(request);
-  const [years, regions] = await Promise.all([
+  const [years, regions, lastSynced] = await Promise.all([
     holidays.listYears(country),
     holidays.listRegions(country),
+    holidays.lastSynced(year),
   ]);
   // A Region that isn't the Country's is every Region.
   const region = regions.find(({ code }) => code.toLowerCase() === param);
@@ -87,6 +90,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     regions,
     region: region?.code,
     holidays: listed,
+    lastSynced,
   };
 }
 
@@ -108,7 +112,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * ← to the Countries shows while they're hidden.
  */
 export default function CountryYear({ loaderData }: Route.ComponentProps) {
-  const { country, year, years, regions, region, holidays } = loaderData;
+  const { country, year, years, regions, region, holidays, lastSynced } =
+    loaderData;
   const depth = useDepth();
   const search = useListSearch();
   const navigate = useNavigate();
@@ -201,6 +206,21 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
             </Select>
           )}
         </div>
+        {lastSynced ? (
+          <p className="text-sm text-muted-foreground">
+            Last Synced <When at={lastSynced} />
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {year} hasn&apos;t been Synced.{" "}
+            <Link
+              to={{ pathname: "/sync", search: syncSearch(search, year) }}
+              className="text-foreground underline-offset-4 hover:underline"
+            >
+              Sync {year}
+            </Link>
+          </p>
+        )}
         {holidays.length > 0 ? (
           <ul aria-label="Holidays" className="flex flex-col gap-1">
             {holidays.map((holiday) => (
@@ -210,9 +230,11 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            {year} hasn&apos;t been Synced.
-          </p>
+          lastSynced && (
+            <p className="text-sm text-muted-foreground">
+              No Holidays in {year}.
+            </p>
+          )
         )}
         <Link
           to={{
