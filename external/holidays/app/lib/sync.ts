@@ -39,6 +39,19 @@ export function failureText(failure: SyncFailure) {
   }
 }
 
+/**
+ * What HolidayAPI did to the last Sync, for the licence error: "HolidayAPI
+ * refused our key".
+ */
+export function stoppedText(reason: "licence" | "key-refused") {
+  switch (reason) {
+    case "licence":
+      return "HolidayAPI rejected our licence, or our quota ran out,";
+    case "key-refused":
+      return "HolidayAPI refused our key";
+  }
+}
+
 /** Why a run failed, as a sentence. */
 export function reasonText(reason: SyncReason) {
   switch (reason) {
