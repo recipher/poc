@@ -4,9 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
+import { loadAsNavigation } from "../test/loader";
 import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
 import { expectNoToast } from "../test/toasts";
+import { loader as editLoader } from "./holiday-edit";
 
 // The tests edit Holidays, so they get their own database.
 const db = await testDb<DB>();
@@ -243,6 +245,19 @@ describe("an Edit and a Remove at once", () => {
 });
 
 describe("an Edit's URL", () => {
+  it("opens on a client-side navigation, whose request is its `.data`", async () => {
+    const holiday = await added("Burns Night", "2026-01-25");
+
+    const loaded = await loadAsNavigation(
+      editLoader,
+      `/countries/gb/2026/holidays/${holiday.id}/edit?q=uni`,
+      { country: "gb", year: "2026", id: holiday.id },
+      data,
+    );
+
+    expect(loaded).toMatchObject({ holiday: { name: "Burns Night" } });
+  });
+
   it("redirects a Holiday under the wrong year to its own", async () => {
     const holiday = await added("Hogmanay", "2026-12-31");
     renderAt(`/countries/gb/2027/holidays/${holiday.id}/edit?q=uni`, data);

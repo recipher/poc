@@ -1,13 +1,10 @@
 import { testDb } from "@poc/db/testing";
 import { screen, waitFor, within } from "@testing-library/react";
-import { RouterContextProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import {
-  createHolidaysData,
-  holidaysDataContext,
-} from "../data/holidays.server";
+import { createHolidaysData } from "../data/holidays.server";
+import { loadAsNavigation } from "../test/loader";
 import { renderAt, shownAt } from "../test/render";
 import { loader as holidayLoader } from "./holiday";
 
@@ -71,23 +68,13 @@ const fields = (change: HTMLElement) =>
     label.nextElementSibling!.textContent,
   ]);
 
-/** Runs the Holiday route's loader for `url`, as a request would. */
-async function load(url: string) {
+/** Runs the Holiday route's loader for `url`, as a navigation would. */
+function load(url: string) {
   const [, , country, year, , id] = new URL(
     url,
     "https://holidays.test",
   ).pathname.split("/");
-  const context = new RouterContextProvider();
-  context.set(holidaysDataContext, data);
-  try {
-    return await holidayLoader({
-      request: new Request(new URL(url, "https://holidays.test")),
-      params: { country, year, id },
-      context,
-    } as unknown as Parameters<typeof holidayLoader>[0]);
-  } catch (thrown) {
-    return thrown;
-  }
+  return loadAsNavigation(holidayLoader, url, { country, year, id }, data);
 }
 
 describe("a Holiday's page", () => {

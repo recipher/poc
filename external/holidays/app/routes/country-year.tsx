@@ -58,12 +58,18 @@ import type { Route } from "./+types/country-year";
  * this page and every page under it. `:year` is four digits; an unknown
  * Country or any other year is a 404.
  */
-export async function loader({ request, params, context }: Route.LoaderArgs) {
+export async function loader({
+  request,
+  url,
+  params,
+  context,
+}: Route.LoaderArgs) {
   const country = countryOfParam(params.country);
   const year = yearOfParam(params.year);
   const code = country.toLowerCase();
   if (params.country !== code) {
-    const url = new URL(request.url);
+    // `url`, not `request.url`, which ends `.data` on a client-side
+    // navigation.
     const segments = url.pathname.split("/");
     segments[2] = code;
     throw redirect(segments.join("/") + url.search);
