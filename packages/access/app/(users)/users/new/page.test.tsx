@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { usersQuery } from "../../../lib/queries";
@@ -25,8 +25,12 @@ function invite(email: string, name: string) {
     target: { value: email },
   });
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: name } });
-  fireEvent.click(screen.getByRole("button", { name: "Invite" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Invite/ }));
 }
+
+const field = (label: string) => screen.getByLabelText(label);
+/** Moves focus out of the field labelled `label`, as tabbing away does. */
+const leave = (label: string) => fireEvent.focusOut(field(label));
 
 /** The toast showing, with `role`, in the Toaster's corner. */
 async function toast(role: "status" | "alert") {
@@ -209,17 +213,27 @@ describe("the Invite page", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("says on the form, not in a toast, that a User has that email already", async () => {
+  it("says by the Email, not in a toast, that a User has that email already, until it changes", async () => {
     fakeApi([]).refuse(409, "A User with that email already exists.");
     renderAt("/users/new");
 
     invite("dan@example.com", "Dan Day");
 
-    const form = screen.getByRole("button", { name: "Invite" }).closest("form");
-    expect(await within(form!).findByRole("alert")).toHaveTextContent(
+    await waitFor(() =>
+      expect(field("Email")).toHaveAccessibleDescription(
+        "A User with that email already exists.",
+      ),
+    );
+    expect(field("Email")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Email")).toHaveValue("dan@example.com");
+    fireEvent.change(field("Name"), { target: { value: "Dan Daly" } });
+    expect(field("Email")).toHaveAccessibleDescription(
       "A User with that email already exists.",
     );
-    expect(screen.getByLabelText("Email")).toHaveValue("dan@example.com");
+    fireEvent.change(field("Email"), { target: { value: "dan@example.org" } });
+    expect(field("Email")).toHaveAccessibleDescription(
+      "They'll sign in with this email",
+    );
     expect(
       within(screen.getByRole("region", { name: /Notifications/ })).queryByRole(
         "alert",
@@ -242,15 +256,64 @@ describe("the Invite page", () => {
     expect(screen.getByLabelText("Name")).toHaveValue("Dan Day");
     expect(screen.getByRole("button", { name: "Invite" })).toBeEnabled();
   });
+});
 
-  it("names the User by their email in a failed invite's toast when the name is blank", async () => {
-    fakeApi([]).refuse(502, "Auth0 is unavailable");
+describe("the Invite form's inline errors", () => {
+  it("shows a field's error in place of its hint once the Administrator leaves it wrong, and the hint once it's fixed", () => {
+    fakeApi([]);
     renderAt("/users/new");
 
-    invite("dan@example.com", "   ");
-
-    expect(await toast("alert")).toHaveTextContent(
-      "Couldn't invite dan@example.com: Auth0 is unavailable",
+    expect(field("Email")).toHaveAccessibleDescription(
+      "They'll sign in with this email",
     );
+    fireEvent.change(field("Email"), { target: { value: "dan" } });
+    leave("Email");
+
+    expect(field("Email")).toHaveAccessibleDescription("Enter a valid email");
+    expect(field("Email")).toHaveAttribute("aria-invalid", "true");
+    // A field the Administrator hasn't been to stays quiet.
+    expect(field("Name")).not.toHaveAttribute("aria-invalid");
+
+    fireEvent.change(field("Email"), { target: { value: "dan@example.com" } });
+    leave("Email");
+
+    expect(field("Email")).toHaveAccessibleDescription(
+      "They'll sign in with this email",
+    );
+  });
+
+  it("doesn't send an invite with errors, but goes to the first and counts them, then rechecks as they type", async () => {
+    const api = fakeApi([]);
+    renderAt("/users/new");
+
+    invite("", "   ");
+
+    expect(field("Email")).toHaveFocus();
+    expect(field("Email")).toHaveAccessibleDescription("Enter their email");
+    expect(field("Name")).toHaveAccessibleDescription("Enter their name");
+    expect(
+      screen.getByRole("button", { name: "Invite (2 to fix)" }),
+    ).toBeInTheDocument();
+
+    fireEvent.change(field("Name"), { target: { value: "Dan Day" } });
+
+    expect(field("Name")).toHaveAccessibleDescription("Their full name");
+    expect(
+      screen.getByRole("button", { name: "Invite (1 to fix)" }),
+    ).toBeInTheDocument();
+    expect(api.requests.filter(({ method }) => method === "POST")).toEqual([]);
+  });
+
+  it("gives no field an id a browser would fill with the Administrator's own details", () => {
+    fakeApi([]);
+    renderAt("/users/new");
+
+    for (const [label, id] of [
+      ["Email", "invite-email"],
+      ["Name", "invite-name"],
+    ]) {
+      expect(field(label)).toHaveAttribute("id", id);
+      expect(field(label)).toHaveAttribute("autocomplete", `off-${id}`);
+    }
   });
 });

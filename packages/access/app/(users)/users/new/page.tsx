@@ -2,14 +2,17 @@
 
 import { Button } from "@poc/ui/components/button";
 import { Input } from "@poc/ui/components/input";
+import { FormField } from "@poc/ui/components/form-field";
 import { Label } from "@poc/ui/components/label";
 import { toastError, toastSuccess } from "@poc/ui/components/sonner";
+import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import { api, ApiError } from "../../../lib/api";
+import { checkInvite, inviteFields } from "../../../lib/invite-checks";
 import { usersKey, usersPath } from "../../../lib/queries";
 import { useListSearch } from "../../../lib/search";
 import {
@@ -49,6 +52,16 @@ export default function InviteUser() {
     },
   });
   const invited = invite.data;
+  // An email a User has already shows by the Email, as the form's own
+  // errors do, until it changes.
+  const { error, variables } = invite;
+  const refused = useMemo(
+    () =>
+      emailTaken(error) && variables
+        ? { errors: { email: error.message }, values: { ...variables } }
+        : undefined,
+    [error, variables],
+  );
 
   return (
     <article className="flex max-w-md flex-col gap-4">
@@ -70,7 +83,7 @@ export default function InviteUser() {
       ) : (
         <InviteForm
           pending={invite.isPending}
-          error={emailTaken(invite.error) ? invite.error.message : undefined}
+          refused={refused}
           cancelHref={listHref(search)}
           onInvite={(request) => invite.mutate(request)}
         />
@@ -86,58 +99,76 @@ function emailTaken(error: Error | null): error is ApiError {
 
 function InviteForm({
   pending,
-  error,
+  refused,
   cancelHref,
   onInvite,
 }: {
   pending: boolean;
-  error: string | undefined;
+  /** The API's refusal of the last invite, by field, and what it was sent. */
+  refused:
+    { errors: { email: string }; values: Record<string, string> } | undefined;
   cancelHref: string;
   onInvite: (request: InviteRequest) => void;
 }) {
-  const id = useId();
+  const checks = useInlineChecks({
+    fields: inviteFields,
+    check: checkInvite,
+    idPrefix: "invite",
+    server: refused,
+  });
+  const { onSubmit, ...form } = checks.form;
   return (
     <form
       className="flex flex-col gap-4"
+      {...form}
       onSubmit={(event) => {
+        onSubmit(event);
+        if (event.defaultPrevented) return;
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
+        const values = new FormData(event.currentTarget);
         onInvite({
-          email: String(form.get("email")),
-          name: String(form.get("name")),
+          email: String(values.get("email")),
+          name: String(values.get("name")),
         });
       }}
     >
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={`${id}-email`}>Email</Label>
-        <Input
-          id={`${id}-email`}
-          name="email"
-          type="email"
-          // Not "off", which browsers ignore on a field that looks like
-          // personal info: a token they don't know, so they don't offer
-          // the User's own email for someone else's.
-          autoComplete="off-invite-email"
-          required
-        />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={`${id}-name`}>Name</Label>
-        <Input
-          id={`${id}-name`}
-          name="name"
-          autoComplete="off-invite-name"
-          required
-        />
-      </div>
-      {error && (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      )}
+      {/*
+       * Not "off", which browsers ignore on a field that looks like personal
+       * info: a token they don't know, so they don't offer the
+       * Administrator's own details for someone else's.
+       */}
+      <FormField
+        {...checks.field("email")}
+        label="Email"
+        hint="They'll sign in with this email"
+      >
+        {(control) => (
+          <Input
+            {...control}
+            name="email"
+            type="email"
+            autoComplete="off-invite-email"
+            required
+          />
+        )}
+      </FormField>
+      <FormField {...checks.field("name")} label="Name" hint="Their full name">
+        {(control) => (
+          <Input
+            {...control}
+            name="name"
+            autoComplete="off-invite-name"
+            required
+          />
+        )}
+      </FormField>
       <div className="flex gap-2">
         <Button type="submit" disabled={pending}>
-          {pending ? "Inviting…" : "Invite"}
+          {pending
+            ? "Inviting…"
+            : checks.toFix
+              ? `Invite (${checks.toFix} to fix)`
+              : "Invite"}
         </Button>
         <Button variant="outline" asChild>
           <Link href={cancelHref}>Cancel</Link>
