@@ -1,5 +1,11 @@
 import { memoryPublisher } from "@poc/events/server";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { testDb } from "@poc/db/testing";
 import { createRoutesStub, data, RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -113,8 +119,11 @@ async function choose(label: string, option: string) {
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
+/** Moves focus out of the field labelled `label`, as tabbing away does. */
+const leave = (label: string) => fireEvent.focusOut(field(label));
+
 const save = () =>
-  fireEvent.click(within(pane()).getByRole("button", { name: "Save" }));
+  fireEvent.click(within(pane()).getByRole("button", { name: /^Save/ }));
 
 /**
  * Saves as a browser that doesn't check the form's attributes would, so the
@@ -213,6 +222,107 @@ describe("adding a Worker", () => {
   });
 });
 
+describe("the form's inline errors", () => {
+  it("shows a field's error in place of its hint once the User leaves it wrong", async () => {
+    renderAt("/workers/new");
+    await screen.findByRole("heading", { name: "New worker" });
+
+    expect(field("Name")).toHaveAccessibleDescription(
+      "As it appears on their contract",
+    );
+    leave("Name");
+
+    expect(field("Name")).toHaveAccessibleDescription("Enter a name");
+    expect(field("Name")).toHaveAttribute("aria-invalid", "true");
+    // Fields the User hasn't been to stay quiet.
+    expect(field("Role")).toHaveAccessibleDescription("e.g. Site engineer");
+
+    type("Name", "Mia Novak");
+    leave("Name");
+
+    expect(field("Name")).toHaveAccessibleDescription(
+      "As it appears on their contract",
+    );
+    expect(field("Name")).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("gives no field an id or autocomplete a browser would fill with the User's own details", async () => {
+    renderAt("/workers/new");
+    await screen.findByRole("heading", { name: "New worker" });
+
+    for (const [label, id] of [
+      ["Name", "worker-name"],
+      ["Email", "worker-email"],
+      ["Location", "worker-location"],
+      ["Role", "worker-role"],
+      ["Start date", "worker-startDate"],
+    ]) {
+      expect(field(label)).toHaveAttribute("id", id);
+      expect(field(label)).toHaveAttribute("autocomplete", `off-${id}`);
+    }
+    for (const [label, id] of [
+      ["Country", "worker-country"],
+      ["Status", "worker-status"],
+      ["Account", "worker-accountId"],
+    ]) {
+      expect(
+        within(pane()).getByRole("combobox", { name: label }),
+      ).toHaveAttribute("id", id);
+    }
+  });
+
+  it("doesn't count opening a list as leaving its field", async () => {
+    renderAt("/workers/new");
+    await screen.findByRole("heading", { name: "New worker" });
+    const status = within(pane()).getByRole("combobox", { name: "Status" });
+
+    status.focus();
+    fireEvent.keyDown(status, { key: "Enter" });
+    await screen.findByRole("option", { name: "On leave" });
+
+    expect(status).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("doesn't send a Save with errors, but shows them all, counts them on Save and goes to the first", async () => {
+    renderAt("/workers/new");
+    await screen.findByRole("heading", { name: "New worker" });
+
+    type("Name", "Mia Novak");
+    type("Email", "mia@");
+    save();
+
+    expect(field("Email")).toHaveFocus();
+    expect(field("Email")).toHaveAccessibleDescription("Enter a valid email");
+    expect(field("Location")).toHaveAccessibleDescription("Enter a location");
+    expect(field("Name")).not.toHaveAttribute("aria-invalid");
+    expect(
+      within(pane()).getByRole("button", { name: "Save (6 to fix)" }),
+    ).toBeInTheDocument();
+    await expectNoToast();
+  });
+
+  it("rechecks as the User types or chooses once they've tried to Save", async () => {
+    renderAt("/workers/new");
+    await screen.findByRole("heading", { name: "New worker" });
+
+    save();
+    type("Location", "York");
+    expect(field("Location")).toHaveAccessibleDescription("Town or city");
+    type("Location", " ");
+    expect(field("Location")).toHaveAccessibleDescription("Enter a location");
+    await choose("Status", "On leave");
+
+    await waitFor(() =>
+      expect(
+        within(pane()).getByRole("combobox", { name: "Status" }),
+      ).not.toHaveAttribute("aria-invalid"),
+    );
+    expect(
+      within(pane()).getByRole("button", { name: "Save (6 to fix)" }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("editing a Worker", () => {
   it("opens a filled form from the detail page's Edit, keeping the search", async () => {
     renderAt(`/workers/${luka.id}?q=lu`);
@@ -305,6 +415,16 @@ describe("editing a Worker", () => {
     expect(field("Email")).toHaveValue("LUKAKovacevic@recipher.co.uk");
     expect(field("Location")).toHaveValue("Ghent");
     await expectNoToast();
+
+    // It stays while the User changes other fields, and goes once they change the email.
+    type("Location", "Bruges");
+    expect(field("Email")).toHaveAccessibleDescription(
+      "Another worker has this email",
+    );
+    type("Email", "lotte.peeters@example.org");
+    expect(field("Email")).toHaveAccessibleDescription(
+      "The email they sign in with",
+    );
   });
 });
 

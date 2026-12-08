@@ -20,6 +20,7 @@ import { z } from "zod";
 
 import type { DB } from "../../db/types";
 import type { Authentication } from "../lib/authentication.server";
+import { checkName, type NameField } from "../lib/info-checks";
 import {
   type ManagementClient,
   ManagementError,
@@ -157,6 +158,22 @@ export const confirmEmailPath = "/info/confirm-email";
 /** An email, as `Email changed` will carry it (`@poc/events`). */
 const email = z.email();
 
+/**
+ * What's wrong with `newEmail` as the User's new email, if anything: it
+ * isn't an email (`zod`'s, taken trimmed and lowercased, as `Email
+ * changed` will carry it), or it's `ownEmail`. The browser's copy is
+ * `app/lib/info-checks.ts`' `checkNewEmail`.
+ */
+export function newEmailRefusal(
+  newEmail: string,
+  ownEmail: string,
+): "malformed" | "own" | undefined {
+  const to = newEmail.trim().toLowerCase();
+  if (!email.safeParse(to).success) return "malformed";
+  if (to === ownEmail.trim().toLowerCase()) return "own";
+  return undefined;
+}
+
 /** An expiry as the email says it: in UTC, which it names. */
 const expiryFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
@@ -251,9 +268,11 @@ export interface SettingsData {
 }
 
 /**
- * Whether a write was made, or why it was refused, in words for the User.
+ * Whether a write was made, or why it was refused, in words for the User,
+ * with the form field it's about, if it's one's.
  */
-export type Written = { ok: true } | { ok: false; error: string };
+export type Written =
+  { ok: true } | { ok: false; error: string; field?: NameField };
 
 /**
  * Settings' reads and writes for one request, as its User: the only way
@@ -334,13 +353,9 @@ export function createSettingsData({
       ) {
         return { ok: false, failure: "signInAgain" };
       }
+      const refusal = newEmailRefusal(newEmail, user.email);
+      if (refusal) return { ok: false, failure: refusal };
       const to = newEmail.trim().toLowerCase();
-      if (!email.safeParse(to).success) {
-        return { ok: false, failure: "malformed" };
-      }
-      if (to === user.email.trim().toLowerCase()) {
-        return { ok: false, failure: "own" };
-      }
       if (!management || !novu || !shellUrl) {
         return { ok: false, failure: "notSetUp" };
       }
@@ -486,8 +501,9 @@ export function createSettingsData({
           error: "You can't change the name of a User you're signed in as.",
         };
       }
+      const wrong = checkName({ name }).name;
+      if (wrong) return { ok: false, error: wrong, field: "name" };
       const trimmed = name.trim();
-      if (!trimmed) return { ok: false, error: "Enter a name." };
       if (!management) {
         return { ok: false, error: "Changing your name isn't set up here." };
       }

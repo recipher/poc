@@ -11,6 +11,10 @@ An Account's `ownerEmail` is its Owner, the User it belongs to (ADR 0017), so wh
 - **Repeats**: an Account no longer owned by `from` is left alone, so a duplicate or stale Event changes nothing, and writes and announces nothing.
 - **Who hears it**: the Inbox tells nobody, since the Author is System, so the Owner isn't told about their own Accounts moving. Access finds the User for the new email and does nothing. Worker's and Home's Copies update from `Account changed` as usual, and `NudgeForwarder` nudges Account's pages from it.
 
+## Form errors
+
+The add and edit form (`app/components/account-form.tsx`) shows what's wrong inline, with `@poc/ui`'s `FormField` and `useInlineChecks` (see its README's Forms): each field as the User leaves it, and every field on Save, which sends nothing while one is wrong. `app/lib/account-checks.ts` is the browser's copy of the server's schema, which stays the authority: the two share their messages, and `app/lib/account-checks.test.ts` checks they agree. Change both together.
+
 ## Toasts
 
 Every save a User makes ends with a toast in the bottom-right corner of Account's own frame, naming the Account: "Saved Acme Construction" after an add or edit, "Archived Acme Construction", "Restored Acme Construction". The toasts are `@poc/ui`'s (`components/sonner`), shown as the Worker App shows them: Account has its own copy of the same React Router glue.

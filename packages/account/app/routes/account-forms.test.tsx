@@ -114,8 +114,11 @@ async function choose(label: string, option: string) {
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
+/** Moves focus out of the field labelled `label`, as tabbing away does. */
+const leave = (label: string) => fireEvent.focusOut(field(label));
+
 const save = () =>
-  fireEvent.click(within(pane()).getByRole("button", { name: "Save" }));
+  fireEvent.click(within(pane()).getByRole("button", { name: /^Save/ }));
 
 /**
  * Saves as a browser that doesn't check the form's attributes would, so the
@@ -232,6 +235,89 @@ describe("adding an Account", () => {
       "Enter a valid email",
     );
     expect(field("Owner email")).toHaveValue("Ada Byrne");
+  });
+});
+
+describe("the form's inline errors", () => {
+  it("shows a field's error in place of its hint once the User leaves it wrong, and the hint once it's fixed", async () => {
+    renderAt("/accounts/new");
+    await screen.findByRole("heading", { name: "New account" });
+
+    expect(field("Seats")).toHaveAccessibleDescription(
+      "A whole number, 0 or more",
+    );
+    type("Seats", "2.5");
+    leave("Seats");
+
+    expect(field("Seats")).toHaveAccessibleDescription(
+      "Enter a whole number of 0 or more",
+    );
+    expect(field("Seats")).toHaveAttribute("aria-invalid", "true");
+    // Fields the User hasn't been to stay quiet.
+    expect(field("Name")).not.toHaveAttribute("aria-invalid");
+    leave("Name");
+    expect(field("Name")).toHaveAccessibleDescription("Enter a name");
+
+    type("Seats", "3");
+    leave("Seats");
+
+    expect(field("Seats")).toHaveAccessibleDescription(
+      "A whole number, 0 or more",
+    );
+  });
+
+  it("doesn't send a Save with errors, but goes to the first and counts them, then rechecks as the User types", async () => {
+    renderAt("/accounts/new");
+    await screen.findByRole("heading", { name: "New account" });
+
+    type("Name", "Ada Builders");
+    type("Owner email", "Ada Byrne");
+    save();
+
+    expect(field("Owner email")).toHaveFocus();
+    expect(field("Owner email")).toHaveAccessibleDescription(
+      "Enter a valid email",
+    );
+    expect(field("Seats")).toHaveAccessibleDescription(
+      "Enter a whole number of 0 or more",
+    );
+    expect(
+      within(pane()).getByRole("button", { name: "Save (6 to fix)" }),
+    ).toBeInTheDocument();
+    await expectNoToast();
+
+    type("Owner email", "ada@x.test");
+
+    expect(field("Owner email")).toHaveAccessibleDescription(
+      "The email of the User it belongs to",
+    );
+    expect(
+      within(pane()).getByRole("button", { name: "Save (5 to fix)" }),
+    ).toBeInTheDocument();
+  });
+
+  it("gives no field an id or autocomplete a browser would fill with the User's own details", async () => {
+    renderAt("/accounts/new");
+    await screen.findByRole("heading", { name: "New account" });
+
+    for (const [label, id] of [
+      ["Name", "account-name"],
+      ["Owner email", "account-ownerEmail"],
+      ["Customer since", "account-customerSince"],
+      ["Seats", "account-seats"],
+    ]) {
+      expect(field(label)).toHaveAttribute("id", id);
+      expect(field(label)).toHaveAttribute("autocomplete", `off-${id}`);
+    }
+    for (const [label, id] of [
+      ["Country", "account-country"],
+      ["Plan", "account-plan"],
+      ["Status", "account-status"],
+    ]) {
+      expect(
+        within(pane()).getByRole("combobox", { name: label }),
+      ).toHaveAttribute("id", id);
+    }
   });
 });
 
