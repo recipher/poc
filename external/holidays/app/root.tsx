@@ -36,6 +36,7 @@ import { isolated } from "@poc/frame/isolation.server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
+import { LicenceError } from "./components/licence-error";
 import { Toasts } from "./components/toasts";
 import {
   createHolidaysData,
@@ -104,14 +105,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function loader({ request, context }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   const user = getUser(context);
+  // Only an Administrator sees a page (ADR 0004): the Shell hides Holidays
+  // from the rest, but their Session for it and the Shell's can disagree.
+  const permitted = canUse(slug, user.roles);
   return {
     ...frameLoader(frame),
     user,
-    // Only an Administrator sees a page (ADR 0004): the Shell hides Holidays
-    // from the rest, but their Session for it and the Shell's can disagree.
-    permitted: canUse(slug, user.roles),
+    permitted,
+    // HolidayAPI stopped the last Sync: shown across the top of every page.
+    licenceError: permitted
+      ? await context.get(holidaysDataContext).licenceError()
+      : undefined,
     // In Isolation, the navigation and header the Shell would draw (ADR 0006).
     isolation: isolated()
       ? isolationData(request, user, getImpersonation(context))
@@ -130,7 +136,16 @@ export default function App({ loaderData }: Route.ComponentProps) {
       <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
         {/* The rest still get the frame wiring above, so the Shell hears
             from the frame and its theme still applies. */}
-        {loaderData.permitted ? <Outlet /> : <NotPermitted app="Holidays" />}
+        {loaderData.permitted ? (
+          <>
+            {loaderData.licenceError && (
+              <LicenceError error={loaderData.licenceError} />
+            )}
+            <Outlet />
+          </>
+        ) : (
+          <NotPermitted app="Holidays" />
+        )}
       </ChromeInIsolation>
       {/* Each page's save shows its own toast here, in Holidays' frame. */}
       <Toasts />
