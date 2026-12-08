@@ -16,6 +16,7 @@
   "dependencies": {
     "@aws-sdk/client-eventbridge": "^3.1184.0",
     "@poc/db": "*",
+    "@poc/history": "*",
     "kysely": "^0.29.9",
     "zod": "^4.6.7"
   },

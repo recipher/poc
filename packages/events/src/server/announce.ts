@@ -1,7 +1,7 @@
+import { addChange, type NewChange } from "@poc/history";
 import type { Kysely, Transaction } from "kysely";
 
 import type { Event } from "../index.ts";
-import { addChange, type NewChange } from "./history.ts";
 import { addToOutbox, drainAfterWrite } from "./outbox.ts";
 import type { Publisher } from "./publisher.ts";
 

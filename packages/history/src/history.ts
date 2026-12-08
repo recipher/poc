@@ -16,8 +16,12 @@ import type { ColumnType, Kysely } from "kysely";
 export type ChangeKind =
   "added" | "edited" | "archived" | "restored" | "started";
 
-/** The kind of record a History holds Changes to. */
-export type RecordKind = "worker" | "account";
+/**
+ * The kind of record a History holds Changes to, a name the App chooses
+ * (Worker's `worker`, Account's `account`, Holidays' `holiday`) and keeps:
+ * its Changes are read back by it (ADR 0027).
+ */
+export type RecordKind = string;
 
 /** A record's fields as a Change holds them, keyed as the record's fields. */
 export type ChangeFields = Record<string, unknown>;
@@ -49,12 +53,12 @@ export interface ChangesPage {
 }
 
 /**
- * An App's `history` table, as its migration creates it (Worker's
- * `2026121200_create_worker_history`): one row per Change, insert-only.
+ * An App's `history` table, as `historyMigration` creates it: one row per
+ * Change, insert-only.
  */
 export interface HistoryTable {
   id: string;
-  /** The kind of record: `worker` or `account`. */
+  /** The kind of record, such as `worker`. */
   recordKind: RecordKind;
   recordId: string;
   version: number;
@@ -81,7 +85,7 @@ type WithHistory = Kysely<any>;
 export type WrittenRecord = { id: string; version: number } & ChangeFields;
 
 export interface NewChange {
-  /** The kind of record: `worker` or `account`. */
+  /** The kind of record, such as `worker`. */
   record: RecordKind;
   kind: ChangeKind;
   by: Author;
