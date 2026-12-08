@@ -27,7 +27,7 @@ const scope = "openid profile email";
 
 /**
  * The Session cookie, keeping only what the packages use: the User's `sub`,
- * `name`, `email`, `sid` and roles claim, and the store's own bookkeeping. Left to
+ * `name`, `email`, `sid`, roles claim and `auth_time` (when Auth0 sent it), and the store's own bookkeeping. Left to
  * itself, the library keeps every ID token claim, the ID token and the
  * access token, each encrypted and base64-encoded again. Real Auth0 tokens
  * took that to four 3 KB cookies, past the 10 KB of request headers the
@@ -43,7 +43,7 @@ class SessionStore extends StatelessStateStore<CookieJar> {
     const { user, internal, sessionExpiresAt } = state;
     const kept = user && {
       sub: user.sub,
-      ...pick(user, ["name", "email", "sid", rolesClaim]),
+      ...pick(user, ["name", "email", "sid", rolesClaim, "auth_time"]),
     };
     return super.set(
       identifier,
@@ -70,7 +70,12 @@ function pick<T extends object, K extends keyof T>(from: T, keys: K[]) {
 }
 
 /** What `/auth/login` remembers through Auth0, for the callback. */
-export type SignInState = { returnTo?: string; silent?: true };
+export type SignInState = {
+  returnTo?: string;
+  silent?: true;
+  /** Auth0 asks for the password again, however recent its Session. */
+  reauthenticate?: true;
+};
 
 /** Everything {@link createClient} needs: a package's options, all linked. */
 export type ClientOptions = {
@@ -98,10 +103,16 @@ export type ImpersonationSetup = {
 };
 
 /**
- * A signed-in Session: its `sid`, its own User (from its cookie), and the
- * Impersonated User, if an Impersonation is running in it.
+ * A signed-in Session: its `sid`, its own User (from its cookie), the
+ * Impersonated User, if an Impersonation is running in it, and when its own
+ * User last signed in at Auth0, if its ID token said (`auth_time`).
  */
-export type SignedIn = { sid: string; user: User; impersonated?: User };
+export type SignedIn = {
+  sid: string;
+  user: User;
+  impersonated?: User;
+  signedInAt?: Date;
+};
 
 export type Client = ReturnType<typeof createClient>;
 
@@ -280,7 +291,15 @@ export function createClient(options: ClientOptions) {
         .catch((error) => {
           throw new RecordError(error);
         });
-      return { sid, user, ...(impersonated && { impersonated }) };
+      const authTime = claims.auth_time;
+      return {
+        sid,
+        user,
+        ...(impersonated && { impersonated }),
+        ...(typeof authTime === "number" && {
+          signedInAt: new Date(authTime * 1000),
+        }),
+      };
     },
 
     /**
@@ -297,13 +316,20 @@ export function createClient(options: ClientOptions) {
       await stateStore.delete(sessionCookie, jar);
     },
 
-    /** Auth0's authorize URL for a sign-in, silent with `prompt=none`. */
+    /**
+     * Auth0's authorize URL for a sign-in: silent with `prompt=none`, or
+     * asking for the password again, however recent Auth0's Session, with
+     * `prompt=login` and `max_age=0`, which also has Auth0 put `auth_time`
+     * in the ID token.
+     */
     async startSignIn(appState: SignInState, jar: CookieJar) {
+      const authorizationParams = appState.reauthenticate
+        ? { prompt: "login", max_age: 0 }
+        : appState.silent
+          ? { prompt: "none" }
+          : undefined;
       return auth0.startInteractiveLogin(
-        {
-          appState,
-          ...(appState.silent && { authorizationParams: { prompt: "none" } }),
-        },
+        { appState, ...(authorizationParams && { authorizationParams }) },
         jar,
       );
     },

@@ -2,6 +2,16 @@
 
 The Worker App: a React Router App, framed by the Shell at `/worker/*`, that owns Workers and their database, and keeps a Copy of Accounts. Its data goes through `app/data` (see `@poc/db`'s README), its Events through `@poc/events`, and its pages hear Nudges through `@poc/nudge`.
 
+## When a User's email changes
+
+A Worker's `email` is its Owner, the User it belongs to (ADR 0017), so when a User confirms an Email change, Worker moves their Worker record to the new email (ADR 0031). `WorkerSubscriber`'s rule takes Settings' `poc.settings` as well as Account's `poc.account`, and `receive` (`app/data/receive.server.ts`) hands `Email changed` to `moveWorkerEmail` (`app/data/workers.server.ts`):
+
+- **Which Workers**: every one whose `email`, trimmed and lowercased, is the Event's `from`, Archived ones too, which stay Archived. Workers with other Owners are left alone.
+- **How**: each move is Worker's normal write, by System, through `writeAndAnnounce`. In its own transaction it sets `email` to `to`, bumps `version`, adds an `edited` Change by System to the History with the reason `Email change` (`@poc/events`' `emailChangeReason`), and puts `Worker changed` in the outbox. It then drains the outbox to the Bus, which the subscriber is linked to for this. The Changes tab shows "Edited · System · Email change", with the email's before and after.
+- **Repeats**: a Worker no longer on `from` is left alone, so a duplicate or stale Event changes nothing, and writes and announces nothing.
+- **Who hears it**: the Inbox tells nobody, since the Author is System. Access finds the User for the new email and does nothing. Account's and Home's Copies update from `Worker changed` as usual, and `NudgeForwarder` nudges Worker's pages from it.
+- **A clash**: where another Worker already has `to` (`workers_email_key` is on `lower(email)`), the Worker stays on `from`, and a warning naming both Workers is logged, for an Administrator to settle. The Event succeeds, since no retry could move it. Settings refuses an email another User has, so this needs a Worker whose email has no User (an Access failure), which the User then owns by confirming its email (ADR 0031's consequences).
+
 ## Form errors
 
 The add and edit form (`app/components/worker-form.tsx`) shows what's wrong inline, with `@poc/ui`'s `FormField` and `useInlineChecks` (see its README's Forms): each field as the User leaves it, and every field on Save, which sends nothing while one is wrong. `app/lib/worker-checks.ts` is the browser's copy of the server's schema, which stays the authority: the two share their messages, and `app/lib/worker-checks.test.ts` checks they agree. Change both together.

@@ -19,13 +19,17 @@ import { describe, expect, it } from "vitest";
 import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import type { AccountInput } from "../data/account-input.server";
-import { accountDataContext, createAccountData } from "../data/accounts.server";
+import {
+  accountDataContext,
+  createAccountData,
+  moveOwnerEmail,
+} from "../data/accounts.server";
 import Account, {
   action as accountAction,
   loader as accountLoader,
 } from "./account";
 import AccountChanges, { loader as changesLoader } from "./account-changes";
-import AccountDetails from "./account-details";
+import AccountNotes from "./account-notes";
 import AccountWorkers, { loader as workersLoader } from "./account-workers";
 import Accounts, { loader as accountsLoader } from "./accounts";
 import AccountsIndex from "./accounts-index";
@@ -113,12 +117,12 @@ function renderAt(url: string) {
                 loader: accountLoader,
                 action: accountAction,
                 children: [
-                  { index: true, Component: AccountDetails },
                   {
-                    path: "workers",
+                    index: true,
                     Component: AccountWorkers,
                     loader: workersLoader,
                   },
+                  { path: "notes", Component: AccountNotes },
                   {
                     path: "changes",
                     Component: AccountChanges,
@@ -166,7 +170,7 @@ const fields = (change: HTMLElement) =>
   ]);
 
 describe("an Account's Changes tab", () => {
-  it("is the tab after Workers, marked current at /changes, keeping the list's search", async () => {
+  it("is the tab after Notes, marked current at /changes, keeping the list's search", async () => {
     renderAt(`/accounts/${juniperId}/changes?q=juniper`);
 
     await changes();
@@ -174,18 +178,42 @@ describe("an Account's Changes tab", () => {
       within(pane().getByRole("navigation", { name: "Account" }))
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Details", "Workers", "Changes"]);
+    ).toEqual(["Workers", "Notes", "Changes"]);
     expect(tab("Changes")).toHaveAttribute("aria-current", "page");
     expect(tab("Changes")).toHaveAttribute(
       "href",
       `/accounts/${juniperId}/changes?q=juniper`,
     );
-    expect(tab("Details")).toHaveAttribute(
+    expect(tab("Workers")).toHaveAttribute(
       "href",
       `/accounts/${juniperId}?q=juniper`,
     );
-    expect(tab("Details")).not.toHaveAttribute("aria-current");
+    expect(tab("Notes")).toHaveAttribute(
+      "href",
+      `/accounts/${juniperId}/notes?q=juniper`,
+    );
+    expect(tab("Notes")).not.toHaveAttribute("aria-current");
     expect(tab("Workers")).not.toHaveAttribute("aria-current");
+  });
+
+  it("keeps the Account's details in the header above it", async () => {
+    renderAt(`/accounts/${juniperId}/changes`);
+
+    await changes();
+    const header = pane()
+      .getByRole("heading", { name: "Juniper Builds" })
+      .closest("header")!;
+    expect(within(header).getByText("Owned by ada@x.test")).toBeInTheDocument();
+    expect(within(header).getByText("Enterprise")).toBeInTheDocument();
+    expect(within(header).getByText("Trial")).toBeInTheDocument();
+    expect(
+      within(header)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["Country", "Seats", "Customer since"]);
+    expect(within(header).getByText("Ireland")).toBeInTheDocument();
+    expect(within(header).getByText("5")).toBeInTheDocument();
+    expect(within(header).getByText("2 Feb 2026")).toBeInTheDocument();
   });
 
   it("marks Changes current with a trailing slash", async () => {
@@ -260,6 +288,26 @@ describe("an Account's Changes tab", () => {
     ]);
   });
 
+  it("shows an Owner email System moved for an Email change, giving the reason", async () => {
+    const id = await add({
+      ...juniper,
+      name: "Lark Moved",
+      ownerEmail: "lark@old.test",
+    });
+    await moveOwnerEmail(db, memoryPublisher(), {
+      from: "lark@old.test",
+      to: "lark@new.test",
+    });
+    renderAt(`/accounts/${id}/changes`);
+
+    const [moved, added] = await changes();
+    expect(heading(moved)).toBe("EditedSystemEmail change");
+    expect(fields(moved)).toEqual([
+      ["Owner email", "lark@old.test → lark@new.test"],
+    ]);
+    expect(heading(added)).toBe("AddedAlice");
+  });
+
   it("shows the History of an Archived Account", async () => {
     const dunmore = seeded("Dunmore Estates");
     await data.archiveAccount(dunmore.id);
@@ -295,7 +343,7 @@ describe("an Account's Changes tab", () => {
 });
 
 describe("how an Account's Change shows its fields", () => {
-  it("shows plan, status, country, customer since and seats as the Details tab does", async () => {
+  it("shows plan, status, country, customer since and seats as the header does", async () => {
     const larch = { ...juniper, name: "Larch & Sons" };
     const id = await add(larch);
     await data.editAccount(id, {
@@ -396,7 +444,7 @@ describe("the Changes tab's pages", () => {
     );
     expect(tab("Workers")).toHaveAttribute(
       "href",
-      `/accounts/${kestrelId}/workers?q=kestrel&size=5`,
+      `/accounts/${kestrelId}?q=kestrel&size=5`,
     );
     expect(pane().getByRole("link", { name: "Edit" })).toHaveAttribute(
       "href",

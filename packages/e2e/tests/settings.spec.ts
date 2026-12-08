@@ -1,0 +1,643 @@
+import { randomBytes } from "node:crypto";
+
+import { databaseConnection } from "@poc/auth/core/connection";
+import type { Browser, FrameLocator, Page } from "@playwright/test";
+
+import { deleteSubscribers } from "../../inbox/novu/subscribers.ts";
+import { isolatedSettingsUrl, urls } from "../playwright.config";
+import { clients, stubUrl, type UserName } from "../stub/config.ts";
+import { e2eNovu } from "../stub/novu.ts";
+import { appIn, apps, bridged, frameUrl, open } from "./frames";
+import { emailsTo } from "./mailpit";
+import {
+  choosePreferences,
+  emailStepsFor,
+  inAppStepsFor,
+  notificationsFor,
+  preferencesOf,
+} from "./novu";
+import { expect, signInAtStub, test, user } from "./test";
+
+const alice = user("alice");
+const large = { width: 1280, height: 800 };
+const small = { width: 390, height: 844 };
+
+// The system's theme, so the Shell's toggle starts on light.
+test.use({ colorScheme: "light" });
+
+/** Settings' tabs, in the page or frame showing it. */
+function tabs(page: Page | FrameLocator) {
+  return page.getByRole("navigation", { name: "Settings" });
+}
+
+/** My Information, as any page or frame shows it, with alice's details. */
+async function expectMyInformation(page: Page | FrameLocator) {
+  const info = page.getByRole("region", { name: "My Information" });
+  await expect(
+    info.getByRole("heading", { name: "My Information" }),
+  ).toBeVisible();
+  await expect(info.getByText(alice.name, { exact: true })).toBeVisible();
+  await expect(info.getByText(alice.email, { exact: true })).toBeVisible();
+  await expect(
+    tabs(page).getByRole("link", { name: "My Information" }),
+  ).toHaveAttribute("aria-current", "page");
+}
+
+test.describe("Settings in the Shell", () => {
+  test("opens on My Information from the user menu, titled Settings, with nothing in the sidebar selected", async ({
+    page,
+  }) => {
+    await page.setViewportSize(large);
+    await page.goto(`${urls.shell}/home`);
+    await expect(appIn(page).getByTestId("user")).toHaveText(alice.name);
+    const menu = page.getByRole("menu");
+
+    await open(
+      page.locator("header").getByRole("button", { name: alice.name }),
+      menu,
+    );
+    await menu.getByRole("menuitem", { name: "Settings" }).click();
+
+    await expect(page).toHaveURL(`${urls.shell}/settings/info`);
+    await expectMyInformation(appIn(page));
+    await expect(page).toHaveTitle("Settings");
+    await expect(
+      apps(page).getByRole("link", { name: "Settings" }),
+    ).toHaveCount(0);
+    for (const link of await apps(page).getByRole("link").all()) {
+      await expect(link).not.toHaveAttribute("aria-current");
+    }
+  });
+
+  test("opens from the small screens' sheet too", async ({ page }) => {
+    await page.setViewportSize(small);
+    await page.goto(`${urls.shell}/home`);
+    await expect(appIn(page).getByTestId("user")).toHaveText(alice.name);
+    const sheet = page.getByRole("dialog");
+
+    await open(
+      page
+        .locator("header")
+        .getByRole("button", { name: `Account: ${alice.name}` }),
+      sheet,
+    );
+    await sheet.getByRole("link", { name: "Settings" }).click();
+
+    await expect(page).toHaveURL(`${urls.shell}/settings/info`);
+    await expectMyInformation(appIn(page));
+    await expect(sheet).toBeHidden();
+  });
+
+  test("keeps each tab at its own address, across a reload", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/settings/info`);
+    await expectMyInformation(appIn(page));
+
+    await tabs(appIn(page)).getByRole("link", { name: "Password" }).click();
+
+    await expect(page).toHaveURL(`${urls.shell}/settings/password`);
+    await expect(
+      appIn(page).getByRole("heading", { name: "Password" }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(
+      tabs(appIn(page)).getByRole("link", { name: "Password" }),
+    ).toHaveAttribute("aria-current", "page");
+    await expect
+      .poll(() => frameUrl(page, urls.settings))
+      .toBe(`${urls.settings}/password`);
+  });
+
+  test("follows the Shell's theme", async ({ page }) => {
+    await page.goto(`${urls.shell}/settings`);
+    const app = appIn(page);
+    await expectMyInformation(app);
+    await expect(app.locator("html")).not.toHaveClass(/\bdark\b/);
+
+    await expect(async () => {
+      await page
+        .locator("header")
+        .getByRole("button", { name: "Switch to dark theme" })
+        .click({ timeout: 1000 });
+      await expect(app.locator("html")).toHaveClass(/\bdark\b/, {
+        timeout: 1000,
+      });
+    }).toPass();
+  });
+
+  test("shows itself inside the Shell at its Own URL", async ({ page }) => {
+    await page.goto(`${urls.settings}/`);
+
+    await expectMyInformation(bridged(page).app);
+    await expect(page).toHaveURL(`${urls.settings}/info`);
+  });
+});
+
+test.describe("the Password tab", () => {
+  // Bob, whom no other test here asks a link for: the wait is per User, in
+  // Settings' e2e database, which every run makes afresh.
+  test.use({ user: "bob" });
+  const bob = user("bob");
+
+  test("asks Auth0 to email a link to set a new password, then waits, across a reload", async ({
+    page,
+    request,
+  }) => {
+    await page.goto(`${urls.shell}/settings/password`);
+    const app = appIn(page);
+    const sendLink = app.getByRole("button", { name: "Send link" });
+    await expect(
+      app.getByText(
+        `We'll email a link to set a new password to ${bob.email}.`,
+      ),
+    ).toBeVisible();
+
+    await sendLink.click();
+
+    await expect(app.getByText("Sent: check your email")).toBeVisible();
+    await expect(sendLink).toBeDisabled();
+    const asked = await request.get(`${stubUrl}/__test/password-emails`);
+    expect(await asked.json()).toContainEqual({
+      client_id: clients.settings.clientId,
+      email: bob.email,
+      connection: databaseConnection,
+    });
+
+    await page.reload();
+    await expect(appIn(page).getByText("Sent: check your email")).toBeVisible();
+    await expect(
+      appIn(page).getByRole("button", { name: "Send link" }),
+    ).toBeDisabled();
+  });
+});
+
+test.describe("Settings in Isolation", () => {
+  test("shows My Information itself, inside the navigation and header, not a Bridge", async ({
+    page,
+  }) => {
+    await page.setViewportSize(large);
+    const response = await page.goto(`${isolatedSettingsUrl}/`);
+
+    await expectMyInformation(page);
+    await expect(page).toHaveURL(`${isolatedSettingsUrl}/info`);
+    await expect(page.locator("iframe")).toHaveCount(0);
+    await expect(apps(page)).toBeVisible();
+    expect(response?.headers()["content-security-policy"]).toBe(
+      "frame-ancestors 'none'",
+    );
+  });
+
+  test("leads the user menu's Settings to its own `/`", async ({ page }) => {
+    await page.setViewportSize(large);
+    await page.goto(`${isolatedSettingsUrl}/password`);
+    await expect(page.getByRole("heading", { name: "Password" })).toBeVisible();
+    const menu = page.getByRole("menu");
+
+    await open(
+      page.locator("header").getByRole("button", { name: alice.name }),
+      menu,
+    );
+    await menu.getByRole("menuitem", { name: "Settings" }).click();
+
+    await expect(page).toHaveURL(`${isolatedSettingsUrl}/info`);
+    await expectMyInformation(page);
+  });
+});
+
+/** How long a Change may take to reach Novu. */
+const delivery = { timeout: 15_000 };
+
+/** A name no seeded or other test's record has. */
+function unique(name: string) {
+  return `${name} ${randomBytes(4).toString("hex")}`;
+}
+
+/** Picks `option` from the Radix Select labelled `label`. */
+async function choose(app: FrameLocator, label: string, option: string) {
+  await app.getByRole("combobox", { name: label }).click();
+  await app.getByRole("option", { name: option, exact: true }).click();
+}
+
+/** Saves the Worker's form, then waits for the Worker's page it goes to. */
+async function saveWorker(app: FrameLocator, name: string) {
+  await app.getByRole("button", { name: "Save" }).click();
+  await expect(
+    app
+      .getByRole("region", { name: "Selected worker" })
+      .getByRole("heading", { name }),
+  ).toBeVisible();
+}
+
+/** Does `act` in a page of `author`'s own, signed in at the stub. */
+async function asAuthor(
+  browser: Browser,
+  author: UserName,
+  act: (page: Page) => Promise<void>,
+) {
+  const context = await browser.newContext();
+  await signInAtStub(context, author);
+  await act(await context.newPage());
+  await context.close();
+}
+
+/** Makes `owner` a new Worker's Owner, as alice, returning its Shell URL. */
+async function addWorkerFor(browser: Browser, name: string, owner: string) {
+  let workerUrl = "";
+  await asAuthor(browser, "alice", async (alices) => {
+    const form = appIn(alices);
+    await alices.goto(`${urls.shell}/worker/workers/new`);
+    await form.getByRole("textbox", { name: "Name" }).fill(name);
+    await form.getByRole("textbox", { name: "Role" }).fill("Site supervisor");
+    await form.getByRole("textbox", { name: "Location" }).fill("Porto");
+    await choose(form, "Status", "Active");
+    await choose(form, "Country", "Portugal");
+    await form.getByRole("textbox", { name: "Email" }).fill(owner);
+    await form.getByLabel("Start date").fill("2026-02-01");
+    await saveWorker(form, name);
+    workerUrl = alices.url();
+  });
+  return workerUrl;
+}
+
+/** Changes the Worker at `workerUrl`'s Role to `role`, as alice. */
+async function changeRole(
+  browser: Browser,
+  workerUrl: string,
+  name: string,
+  role: string,
+) {
+  await asAuthor(browser, "alice", async (alices) => {
+    const form = appIn(alices);
+    await alices.goto(workerUrl);
+    await form.getByRole("link", { name: "Edit" }).click();
+    await expect(alices).toHaveURL(`${workerUrl}/edit`);
+    await form.getByRole("textbox", { name: "Role" }).fill(role);
+    await saveWorker(form, name);
+    // Saved: back on the Worker's page, which the edit page's heading
+    // doesn't show.
+    await expect(alices).toHaveURL(workerUrl);
+  });
+}
+
+test.describe("Email Notifications", () => {
+  // Erin, whom only this test signs in, tells anything or makes a Worker's
+  // Owner, so her emails and preferences are its own.
+  test.use({ user: "erin" });
+
+  test("turning Email on for Worker emails a Worker's Change, to Mailpit, with its subject and a link to its Shell URL, and turning it off stops it", async ({
+    page,
+    browser,
+  }) => {
+    const erin = user("erin");
+    const name = unique("Ezra Email");
+    const app = appIn(page);
+    const worker = app.getByRole("switch", { name: "Worker: Email" });
+    const saved = app.getByRole("status");
+    /** Erin's emails about the Worker. */
+    const emails = async () =>
+      (await emailsTo(erin.email)).filter(({ subject }) => subject === name);
+    /** The email steps of the triggers about the Worker. */
+    const steps = async () =>
+      (await emailStepsFor(erin.email)).filter(
+        ({ subject }) => subject === name,
+      );
+
+    // Email is off until she chooses, In-app on.
+    await page.goto(`${urls.shell}/settings/notifications`);
+    await expect(worker).toBeEnabled(delivery);
+    await expect(worker).not.toBeChecked();
+    await expect(
+      app.getByRole("switch", { name: "Worker: In-app" }),
+    ).toBeChecked();
+    await expect(
+      app.getByRole("switch", { name: "Account: Email" }),
+    ).not.toBeChecked();
+
+    await worker.click();
+    await expect(saved).toHaveText("Saved");
+    await expect(worker).toBeChecked();
+
+    // Alice makes Erin a Worker's Owner: she's emailed, with a link to the
+    // Worker's Details in the Shell.
+    const workerUrl = await addWorkerFor(browser, name, erin.email);
+    await expect(async () => {
+      expect(await emails()).toEqual([
+        expect.objectContaining({
+          to: [erin.email],
+          text: expect.stringContaining("Alice Martin added you as a Worker."),
+          links: expect.arrayContaining([workerUrl]),
+        }),
+      ]);
+    }).toPass(delivery);
+
+    // Still on after a reload: it's saved in Novu. Erin turns it off.
+    await page.reload();
+    await expect(worker).toBeEnabled(delivery);
+    await expect(worker).toBeChecked();
+    await worker.click();
+    await expect(saved).toHaveText("Saved");
+    await expect(worker).not.toBeChecked();
+
+    // Alice changes the Worker's Role: Novu has the trigger, but the
+    // preference filters its email step out, so no second email comes.
+    await changeRole(browser, workerUrl, name, "Site lead");
+    await expect(async () => {
+      expect(await steps()).toEqual([
+        expect.objectContaining({
+          status: "canceled",
+          details: expect.arrayContaining([
+            "Step filtered by subscriber workflow preferences",
+          ]),
+        }),
+        expect.objectContaining({ status: "completed" }),
+      ]);
+    }).toPass(delivery);
+    expect(await emails()).toHaveLength(1);
+  });
+});
+
+test.describe("Notification preferences", () => {
+  // Dana, whom only this test signs in, tells anything or makes a Worker's
+  // Owner, so her Notifications and preferences are its own.
+  test.use({ user: "dana" });
+
+  test("turning In-app off for Worker stops a Worker's Change telling the User, and turning it on again starts it", async ({
+    page,
+    browser,
+  }) => {
+    const dana = user("dana");
+    const name = unique("Petra Prefs");
+    const app = appIn(page);
+    const worker = app.getByRole("switch", { name: "Worker: In-app" });
+    const saved = app.getByRole("status");
+
+    // Dana, with no role, has Worker's and Account's rows only, enabled
+    // once her preferences load, In-app on until she chooses.
+    await page.goto(`${urls.shell}/settings/notifications`);
+    await expect(worker).toBeEnabled(delivery);
+    await expect(worker).toBeChecked();
+    await expect(
+      app.getByRole("switch", { name: "Account: In-app" }),
+    ).toBeChecked();
+    await expect(app.getByRole("switch")).toHaveCount(4);
+
+    await worker.click();
+    await expect(saved).toHaveText("Saved");
+    await expect(worker).not.toBeChecked();
+
+    // Alice makes Dana a Worker's Owner, by giving it her email: Novu has
+    // the trigger, but the preference filters its in-app step out.
+    const workerUrl = await addWorkerFor(browser, name, dana.email);
+    await expect(async () => {
+      expect(
+        (await inAppStepsFor(dana.email)).filter(
+          (step) => step.subject === name,
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          status: "canceled",
+          details: expect.arrayContaining([
+            "Step filtered by subscriber workflow preferences",
+          ]),
+        }),
+      ]);
+    }).toPass(delivery);
+    expect(
+      (await notificationsFor(dana.email)).filter(
+        (message) => message.subject === name,
+      ),
+    ).toEqual([]);
+
+    // Still off after a reload: it's saved in Novu. Dana turns it on again.
+    await page.reload();
+    await expect(worker).toBeEnabled(delivery);
+    await expect(worker).not.toBeChecked();
+    await worker.click();
+    await expect(saved).toHaveText("Saved");
+    await expect(worker).toBeChecked();
+
+    // Alice changes the Worker's Role: this one tells Dana.
+    await changeRole(browser, workerUrl, name, "Site lead");
+    await expect(async () => {
+      expect(
+        (await notificationsFor(dana.email)).filter(
+          (message) => message.subject === name,
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          content: expect.stringMatching(/^Alice Martin changed your /),
+        }),
+      ]);
+    }).toPass(delivery);
+  });
+});
+
+test.describe("the Email change", () => {
+  // Frank, the stub's throwaway User for it, whom no other test signs in:
+  // the stub's flag turns the Email change on for him alone (ADR 0031).
+  test.use({ user: "frank" });
+
+  test("signs in again, then emails the new address a link to confirm it, and shows the change pending", async ({
+    page,
+  }) => {
+    // Mailpit keeps email across runs: a new address each run.
+    const newEmail = `frank.${randomBytes(4).toString("hex")}@example.com`;
+    const app = appIn(page);
+    const info = app.getByRole("region", { name: "My Information" });
+    await page.goto(`${urls.shell}/settings/info`);
+
+    await info.getByRole("button", { name: "Change email" }).click();
+    const form = info.getByRole("form", { name: "Change email" });
+    await form.getByRole("textbox", { name: "New email" }).fill(newEmail);
+    await form.getByRole("button", { name: "Send link" }).click();
+
+    // Signed in by the stub a moment ago, but Auth0 says when only when
+    // asked to sign in again: so the whole window does, at the stub's form.
+    await expect(
+      page.getByRole("heading", { name: "Sign in as…" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Frank Moss" }).click();
+
+    // Back at the form, in the Shell, with the address typed.
+    await expect(page).toHaveURL(
+      `${urls.shell}/settings/info?${new URLSearchParams({ email: newEmail })}`,
+    );
+    await expect(form.getByRole("textbox", { name: "New email" })).toHaveValue(
+      newEmail,
+    );
+    await form.getByRole("button", { name: "Send link" }).click();
+
+    await expect(app.getByRole("status")).toHaveText(
+      `We've sent a link to ${newEmail}. Follow it within 24 hours to change your email.`,
+    );
+    await expect(
+      info.getByRole("group", { name: "Pending email change" }),
+    ).toContainText(newEmail);
+    // Nothing has changed yet.
+    await expect(info.getByText(user("frank").email)).toBeVisible();
+
+    await expect(async () => {
+      const [email] = await emailsTo(newEmail);
+      expect(email).toMatchObject({
+        subject: "Confirm your new email for POC",
+        to: [newEmail],
+      });
+      expect(email.links).toContainEqual(
+        expect.stringMatching(
+          new RegExp(
+            `^${urls.shell.replaceAll(".", "\\.")}/settings/info/confirm-email\\?token=[\\w-]{43}$`,
+          ),
+        ),
+      );
+    }).toPass(delivery);
+  });
+});
+
+/**
+ * Starts an Email change to `newEmail` on My Information in `page`, signed
+ * in as `who`: signs in again at the stub's form first, as Auth0 says when
+ * the User signed in only then.
+ */
+async function startEmailChange(page: Page, who: UserName, newEmail: string) {
+  const app = appIn(page);
+  const info = app.getByRole("region", { name: "My Information" });
+  await page.goto(`${urls.shell}/settings/info`);
+  await info.getByRole("button", { name: "Change email" }).click();
+  const form = info.getByRole("form", { name: "Change email" });
+  await form.getByRole("textbox", { name: "New email" }).fill(newEmail);
+  await form.getByRole("button", { name: "Send link" }).click();
+  await page.getByRole("button", { name: user(who).name }).click();
+  await expect(form.getByRole("textbox", { name: "New email" })).toHaveValue(
+    newEmail,
+  );
+  await form.getByRole("button", { name: "Send link" }).click();
+  await expect(app.getByRole("status")).toHaveText(/^We've sent a link to /);
+}
+
+/** The confirmation link emailed to `newEmail`, once it's in Mailpit. */
+async function confirmationLink(newEmail: string) {
+  let link: string | undefined;
+  await expect(async () => {
+    const [email] = await emailsTo(newEmail);
+    link = email?.links.find((each) =>
+      each.startsWith(`${urls.shell}/settings/info/confirm-email?token=`),
+    );
+    expect(link).toBeDefined();
+  }).toPass(delivery);
+  return link!;
+}
+
+test.describe("confirming an Email change", () => {
+  // Gina, the stub's other throwaway User for it, whom only this test signs
+  // in or makes an Owner. Confirming changes her email at the stub for the
+  // run, so the test puts it back, before and after.
+  test.use({ user: "gina" });
+  const gina = user("gina");
+
+  test.beforeEach(async ({ request }) => {
+    await request.post(`${stubUrl}/__test/reset-email`, {
+      data: { user: "gina" },
+    });
+  });
+
+  test.afterEach(async ({ request }) => {
+    await request.post(`${stubUrl}/__test/reset-email`, {
+      data: { user: "gina" },
+    });
+  });
+
+  test("moves the User to their new email: signed out, they sign in with it to find their Worker record, Changes by System, and preferences on it, and their old address is told", async ({
+    page,
+    browser,
+  }) => {
+    // Mailpit keeps email across runs: a new address each run.
+    const newEmail = `gina.${randomBytes(4).toString("hex")}@example.com`;
+    const name = unique("Gina Ford");
+    try {
+      // Gina owns a Worker, and has chosen her Notification preferences.
+      const workerUrl = await addWorkerFor(browser, name, gina.email);
+      await choosePreferences(gina.email, "worker-changed", {
+        in_app: false,
+        email: true,
+      });
+
+      await startEmailChange(page, "gina", newEmail);
+      const link = await confirmationLink(newEmail);
+
+      // She follows the link in a browser that isn't signed in: she signs
+      // in, and lands back on it.
+      const context = await browser.newContext();
+      const elsewhere = await context.newPage();
+      await elsewhere.goto(link);
+      await expect(
+        elsewhere.getByRole("heading", { name: "Sign in as…" }),
+      ).toBeVisible();
+      await elsewhere.getByRole("button", { name: gina.name }).click();
+      await expect(elsewhere).toHaveURL(link);
+      const confirmation = appIn(elsewhere).getByRole("region", {
+        name: "Confirm your new email",
+      });
+      await expect(confirmation).toContainText(
+        `from ${gina.email} to ${newEmail}`,
+      );
+      await expect(confirmation.getByRole("note")).toContainText(
+        `Your Notifications so far stay with ${gina.email}`,
+      );
+
+      // Confirmed, she's signed out: the whole window is at sign-in.
+      await confirmation
+        .getByRole("button", { name: "Confirm new email" })
+        .click();
+      await expect(elsewhere).toHaveURL((url) => url.href.startsWith(stubUrl));
+      await expect(
+        elsewhere.getByRole("heading", { name: "Sign in as…" }),
+      ).toBeVisible();
+
+      // She signs in again, now with her new email.
+      await elsewhere.getByRole("button", { name: gina.name }).click();
+      await elsewhere.goto(`${urls.shell}/settings/info`);
+      const info = appIn(elsewhere).getByRole("region", {
+        name: "My Information",
+      });
+      await expect(info.getByText(newEmail, { exact: true })).toBeVisible();
+
+      // Her Worker record moved to it, as a Change by System.
+      const app = appIn(elsewhere);
+      await expect(async () => {
+        await elsewhere.goto(`${workerUrl}/changes`);
+        const change = app
+          .getByRole("list", { name: "Changes" })
+          .getByRole("listitem")
+          .first();
+        await expect(change.locator("header")).toHaveText(
+          /^Edited\s*System\s*Email change$/,
+          { timeout: 1000 },
+        );
+        await expect(change.getByRole("definition")).toHaveText(
+          `${gina.email} → ${newEmail}`,
+        );
+      }).toPass(delivery);
+
+      // Her Notification preferences moved with her.
+      await expect(async () => {
+        expect(await preferencesOf(newEmail)).toMatchObject({
+          "worker-changed": { in_app: false, email: true },
+        });
+      }).toPass(delivery);
+
+      // And her old address was told.
+      await expect(async () => {
+        const told = (await emailsTo(gina.email)).find(
+          ({ subject, text }) =>
+            subject === "Your POC email changed" &&
+            text.includes(`to ${newEmail}`),
+        );
+        expect(told).toBeDefined();
+      }).toPass(delivery);
+      await context.close();
+    } finally {
+      await deleteSubscribers(e2eNovu(), [newEmail]);
+    }
+  });
+});

@@ -5,6 +5,7 @@ import {
   IdentificationIcon,
   InboxIcon,
   ShieldCheckIcon,
+  UserCircleIcon,
   UsersIcon,
 } from "@heroicons/react/20/solid";
 
@@ -15,7 +16,8 @@ import {
  * the others don't see it at all. An App with `placement: "footer"` is pinned
  * to the bottom of the sidebar, apart from the main list; one with
  * `placement: "header"` has no sidebar entry at all, being reached from the
- * header (the Inbox, from the Notification bell). An App that's `separated`
+ * header (the Inbox, from the Notification bell; Settings, from the user
+ * menu). An App that's `separated`
  * has a line between it and the entries above it. An App that `notifies`
  * has Notifications made about its records, so it's a folder in the Inbox.
  * An External App (Holidays) is listed like any other: only the infra
@@ -52,6 +54,12 @@ export const apps = [
     placement: "footer",
   },
   { slug: "inbox", label: "Inbox", icon: InboxIcon, placement: "header" },
+  {
+    slug: "settings",
+    label: "Settings",
+    icon: UserCircleIcon,
+    placement: "header",
+  },
 ] as const;
 
 export type App = (typeof apps)[number];
@@ -63,13 +71,31 @@ export type AppSlug = App["slug"];
  */
 export const appSlugs: readonly AppSlug[] = apps.map((app) => app.slug);
 
-/** The slug of an App Notifications come from. */
-export type NotifyingAppSlug = Extract<App, { notifies: true }>["slug"];
+/** An App Notifications come from. */
+export type NotifyingApp = Extract<App, { notifies: true }>;
 
-/** The Apps Notifications come from, in sidebar order: the Inbox's folders. */
-export const notifyingApps: readonly App[] = apps.filter(
-  (app) => "notifies" in app && app.notifies,
+/** The slug of an App Notifications come from. */
+export type NotifyingAppSlug = NotifyingApp["slug"];
+
+/**
+ * The Apps Notifications come from, in sidebar order: the Inbox's folders,
+ * and the rows of Settings' Notification preferences.
+ */
+export const notifyingApps: readonly NotifyingApp[] = apps.filter(
+  (app): app is NotifyingApp => "notifies" in app && app.notifies,
 );
+
+/**
+ * The Novu workflow each App's Notifications are triggered on (ADR 0032):
+ * Novu keeps a Notification preference per workflow, so one per App.
+ * `@poc/inbox`'s `setUpNovu` makes them, and `InboxSubscriber` triggers them,
+ * by its own constants: its `novu/setup.test.ts` checks they agree.
+ */
+export const notificationWorkflows = {
+  worker: "worker-changed",
+  account: "account-changed",
+  holidays: "holidays-sync-finished",
+} as const satisfies Record<NotifyingAppSlug, string>;
 
 export function findApp(slug: string | undefined): App | undefined {
   return apps.find((app) => app.slug === slug);

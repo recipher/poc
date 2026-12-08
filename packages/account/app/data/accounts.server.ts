@@ -5,14 +5,17 @@ import {
   pageSize,
   pagesOf,
   shownPage,
+  SYSTEM,
   type Author,
   type Result,
 } from "@poc/db";
 import {
   accountDetailTypes,
+  emailChangeReason,
   accountSource,
   type AccountEvent,
   type AccountRecord,
+  type EmailChangedDetail,
   type EventKind,
 } from "@poc/events";
 import {
@@ -181,40 +184,6 @@ export function createAccountData(
   // roles, which must never be stored.
   const author: Author = { id: user.id, name: user.name, email: user.email };
 
-  /** What every real change sets besides its fields. */
-  const change = () => ({
-    updatedAt: sql<Date>`now()`,
-    updatedBy: author,
-    version: sql<number>`version + 1`,
-  });
-
-  /** The Event of `kind` announcing `account`, as the write left it. */
-  const announcement = (
-    kind: EventKind,
-    account: WrittenAccount,
-  ): AccountEvent => ({
-    source: accountSource,
-    detailType: accountDetailTypes[kind],
-    detail: { id: newId(), by: author, account: toAccountRecord(account) },
-  });
-
-  /**
-   * The Change of `kind` to `account`, by the User, for `writeAndAnnounce` to
-   * add to its History: `before` is the Account as it was, `null` for one
-   * just added.
-   */
-  const changeOf = (
-    kind: ChangeKind,
-    before: Account | null,
-    account: WrittenAccount,
-  ): NewChange => ({
-    record: "account",
-    kind,
-    by: author,
-    before,
-    after: account,
-  });
-
   /** Runs `write` in one transaction, announcing what it changed. */
   const announcing = <R>(
     write: (trx: Transaction<DB>) => Promise<Announced<R>>,
@@ -297,8 +266,8 @@ export function createAccountData(
           .executeTakeFirstOrThrow();
         return {
           result: { ok: true, value: toAccount(account) },
-          announce: announcement("added", account),
-          change: changeOf("added", null, account),
+          announce: announcementBy(author, "added", account),
+          change: newChange(author, "added", null, account),
         };
       });
     },
@@ -324,14 +293,14 @@ export function createAccountData(
 
           const account = await trx
             .updateTable("accounts")
-            .set({ ...input, ...change() })
+            .set({ ...input, ...changeBy(author) })
             .where("id", "=", id)
             .returning(writtenColumns)
             .executeTakeFirstOrThrow();
           return {
             result: { ok: true, value: toAccount(account) },
-            announce: announcement("changed", account),
-            change: changeOf("edited", current, account),
+            announce: announcementBy(author, "changed", account),
+            change: newChange(author, "edited", current, account),
           };
         },
       );
@@ -370,19 +339,114 @@ export function createAccountData(
 
         const account = await trx
           .updateTable("accounts")
-          .set({ archived, ...change() })
+          .set({ archived, ...changeBy(author) })
           .where("id", "=", id)
           .returning(writtenColumns)
           .executeTakeFirstOrThrow();
         const kind = archived ? "archived" : "restored";
         return {
           result: { ok: true, value: toAccount(account) },
-          announce: announcement(kind, account),
-          change: changeOf(kind, current, account),
+          announce: announcementBy(author, kind, account),
+          change: newChange(author, kind, current, account),
         };
       },
     );
   }
+}
+
+/**
+ * Moves every Account whose Owner email, trimmed and lowercased, is `from`
+ * to `to`, for Settings' `Email changed` (ADR 0031). Each move is Account's
+ * normal write, by System: in its own transaction it bumps the Account's
+ * `version`, adds an `edited` Change by System, its `reason` the Email
+ * change, to the History, and `Account changed` to the outbox, then drains
+ * it to `publisher`. Archived Accounts move too, and stay Archived.
+ *
+ * An Account no longer owned by `from` when its turn comes is left alone,
+ * so a duplicate or stale Event changes nothing. Owner emails needn't be
+ * unique, so the new email already owning Accounts is no clash.
+ */
+export async function moveOwnerEmail(
+  db: Kysely<DB>,
+  publisher: Publisher,
+  { from, to }: Pick<EmailChangedDetail, "from" | "to">,
+): Promise<void> {
+  if (from === to) return;
+  const owned = await db
+    .selectFrom("accounts")
+    .select("id")
+    .where(sql<string>`lower(trim(owner_email))`, "=", from)
+    .orderBy("id")
+    .execute();
+  for (const { id } of owned) {
+    await writeAndAnnounce(
+      db,
+      publisher,
+      async (trx): Promise<Announced<void>> => {
+        const current = await trx
+          .selectFrom("accounts")
+          .select(columns)
+          .where("id", "=", id)
+          .where(sql<string>`lower(trim(owner_email))`, "=", from)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!current) return { result: undefined };
+        const account = await trx
+          .updateTable("accounts")
+          .set({ ownerEmail: to, ...changeBy(SYSTEM) })
+          .where("id", "=", id)
+          .returning(writtenColumns)
+          .executeTakeFirstOrThrow();
+        return {
+          result: undefined,
+          announce: announcementBy(SYSTEM, "changed", account),
+          change: {
+            ...newChange(SYSTEM, "edited", current, account),
+            reason: emailChangeReason,
+          },
+        };
+      },
+    );
+  }
+}
+
+/** What every real change by `author` sets besides its fields. */
+function changeBy(author: Author) {
+  return {
+    updatedAt: sql<Date>`now()`,
+    updatedBy: author,
+    version: sql<number>`version + 1`,
+  };
+}
+
+/**
+ * The Event of `kind` by `author` announcing `account`, as the write left
+ * it.
+ */
+function announcementBy(
+  author: Author,
+  kind: EventKind,
+  account: WrittenAccount,
+): AccountEvent {
+  return {
+    source: accountSource,
+    detailType: accountDetailTypes[kind],
+    detail: { id: newId(), by: author, account: toAccountRecord(account) },
+  };
+}
+
+/**
+ * The Change of `kind` to `account` by `author`, for `writeAndAnnounce` to
+ * add to its History: `before` is the Account as it was, `null` for one
+ * just added.
+ */
+function newChange(
+  author: Author,
+  kind: ChangeKind,
+  before: Account | null,
+  account: WrittenAccount,
+): NewChange {
+  return { record: "account", kind, by: author, before, after: account };
 }
 
 /** An Account as a page shows it, from the row a write returned. */

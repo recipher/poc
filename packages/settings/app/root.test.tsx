@@ -1,0 +1,465 @@
+import { render, screen } from "@testing-library/react";
+import {
+  impersonationContext,
+  userContext,
+} from "@poc/auth/react-router.server";
+import {
+  createRoutesStub,
+  data,
+  RouterContextProvider,
+  useLoaderData,
+} from "react-router";
+import { appConnection } from "@poc/db/local/constants";
+import { testDb } from "@poc/db/testing";
+import { sql } from "kysely";
+import { Resource } from "sst";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+import type { DB } from "../db/types";
+import { settingsDataContext } from "./data/settings.server";
+import App, {
+  ErrorBoundary,
+  Layout,
+  loader,
+  middleware,
+  shouldRevalidate,
+} from "./root";
+import Info, { loader as infoLoader } from "./routes/info";
+import Settings, { meta } from "./routes/settings";
+import { fakeAuth0Tenant } from "./test/auth0";
+import { fakeNovu } from "@poc/inbox/testing/novu";
+
+/**
+ * The links the root reads: `Auth0`, `SettingsAuth` and `SignOutRecord` at
+ * a fake tenant, with the App's own URL, `SettingsDatabase`, which
+ * `beforeAll` points at this file's copy of the database, and `Novu`, which
+ * each test sets. Read as the modules load, so filled in before.
+ */
+const { resource } = vi.hoisted(() => {
+  process.env.APP_URL = "https://settings.test";
+  return {
+    resource: {
+      Auth0: { domain: "tenant.auth0.test", shellClientId: "shell-client" },
+      SettingsAuth: {
+        clientId: "settings-client",
+        clientSecret: "secret",
+        cookieSecret: "a-cookie-secret-that-is-long-enough-to-use",
+      },
+      SignOutRecord: { name: "sign-out-record" },
+      SettingsDatabase: {},
+      SettingsManagement: {
+        domain: "tenant.auth0.test",
+        clientId: "settings-management",
+        clientSecret: "secret",
+      },
+    } as Record<string, unknown>,
+  };
+});
+
+vi.mock("sst", () => ({ Resource: resource }));
+
+const db = await testDb<DB>();
+
+beforeAll(async () => {
+  const {
+    rows: [{ database }],
+  } = await sql<{
+    database: string;
+  }>`select current_database() as database`.execute(db);
+  // Before the root first makes its pool from it.
+  Object.assign(Resource.SettingsDatabase, {
+    ...appConnection("settings", database),
+    ssl: false,
+  });
+});
+
+/** The `Novu` link's properties, as infra gives them, sending email. */
+const novuLink = {
+  secretKey: "novu-secret",
+  applicationIdentifier: "novu-app",
+  apiUrl: "http://localhost:3000",
+  socketUrl: "http://localhost:3002",
+  email: true,
+};
+
+// HMAC-SHA256 of each email with "novu-secret", hex.
+const adaHash =
+  "30d9ddf8e15f493b94ae9322f76b2d99651d78e0065848778d00d7126dcd2cff";
+const bobHash =
+  "b602c4c21d3160aa8d78ac94db986678697bbb80623f08b97bab8472829fd5c1";
+
+const ada = {
+  id: "auth0|ada",
+  name: "Ada Lovelace",
+  email: "ada@example.com",
+  roles: ["administrator"],
+};
+
+const bob = {
+  id: "auth0|bob",
+  name: "Bob Okafor",
+  email: "bob@example.com",
+  roles: [],
+};
+
+type User = typeof ada;
+
+/** The page's Impersonation, as the auth middleware leaves it: offered. */
+const impersonation = { offered: true };
+
+/**
+ * A request's context, as the auth middleware leaves it for `user` (the
+ * Impersonated User during an Impersonation), and then the root's own
+ * middleware after it.
+ */
+async function requestContext(
+  user: User,
+  state: { offered: boolean; impersonator?: User } = impersonation,
+) {
+  const context = new RouterContextProvider();
+  context.set(userContext, user);
+  context.set(impersonationContext, state);
+  const url = new URL("https://settings.test/info");
+  // The middleware after Isolation and sign-in, which the context stands
+  // in for: the one that builds Settings' data.
+  const withData = middleware[2];
+  await withData(
+    {
+      request: new Request(url),
+      url,
+      context,
+      params: {},
+    } as unknown as Parameters<typeof withData>[0],
+    async () => new Response(null),
+  );
+  return context;
+}
+
+async function load(
+  user: User,
+  cookie?: string,
+  state?: Parameters<typeof requestContext>[1],
+) {
+  return loader({
+    request: new Request("https://settings.test/info", {
+      headers: cookie ? { Cookie: cookie } : {},
+    }),
+    context: await requestContext(user, state),
+    params: {},
+  } as unknown as Parameters<typeof loader>[0]);
+}
+
+/** The root route around My Information, or a page that throws `thrown`. */
+async function renderRoot({ user, thrown }: { user: User; thrown?: unknown }) {
+  const context = await requestContext(user);
+  const Stub = createRoutesStub(
+    [
+      {
+        id: "root",
+        loader: () => load(user),
+        Component: function Root() {
+          const loaderData = useLoaderData<typeof loader>();
+          return (
+            <Layout>
+              <App {...({ loaderData } as Parameters<typeof App>[0])} />
+            </Layout>
+          );
+        },
+        ErrorBoundary,
+        children: [
+          {
+            Component: Settings,
+            meta,
+            children: [
+              {
+                path: "info",
+                Component: Info,
+                loader: (args: Parameters<typeof infoLoader>[0]) => {
+                  if (thrown !== undefined) throw thrown;
+                  return infoLoader(args);
+                },
+              },
+            ],
+          },
+        ],
+      },
+    ] as Parameters<typeof createRoutesStub>[0],
+    context,
+  );
+  render(<Stub initialEntries={["/info"]} />, { container: document });
+}
+
+// ScrollRestoration scrolls, which jsdom doesn't implement.
+beforeEach(() => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+});
+
+beforeEach(() => {
+  resource.Novu = novuLink;
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("the root middleware", () => {
+  it("builds Settings' data for the signed-in User", async () => {
+    const context = await requestContext(ada);
+
+    expect(await context.get(settingsDataContext).me()).toEqual({
+      name: "Ada Lovelace",
+      email: "ada@example.com",
+    });
+  });
+
+  it("builds it for the Impersonated User during an Impersonation", async () => {
+    const context = await requestContext(bob, {
+      offered: false,
+      impersonator: ada,
+    });
+
+    expect(await context.get(settingsDataContext).me()).toEqual({
+      name: "Bob Okafor",
+      email: "bob@example.com",
+    });
+    // And knows it's one, so it sends them no password link.
+    expect(await context.get(settingsDataContext).sendPasswordLink()).toEqual({
+      ok: false,
+      failure: "impersonating",
+    });
+  });
+
+  it("sends password links through the linked Auth0, as Settings' sign-in client, recording them in the linked database", async () => {
+    const tenant = fakeAuth0Tenant({ domain: "tenant.auth0.test" });
+    const context = await requestContext(ada);
+    const settings = context.get(settingsDataContext);
+
+    expect(await settings.sendPasswordLink()).toEqual({
+      ok: true,
+      value: { waitSeconds: 60 },
+    });
+
+    expect(tenant.passwordEmails).toEqual([
+      expect.objectContaining({
+        client_id: "settings-client",
+        email: "ada@example.com",
+      }),
+    ]);
+    expect(
+      await db.selectFrom("passwordLinks").select("userId").execute(),
+    ).toEqual([{ userId: "auth0|ada" }]);
+  });
+
+  // ADR 0031: on the dev tenant, a change would strand other stages'
+  // records on the old email.
+  it("offers the Email change only on a stage with a tenant of its own", async () => {
+    const unsaid = await requestContext(ada);
+    vi.stubEnv("SHARES_DEV_TENANT", "true");
+    const devTenant = await requestContext(ada);
+    vi.stubEnv("SHARES_DEV_TENANT", "false");
+    const ownTenant = await requestContext(ada);
+
+    expect(unsaid.get(settingsDataContext).emailChangeOff).toBe("devTenant");
+    expect(devTenant.get(settingsDataContext).emailChangeOff).toBe("devTenant");
+    expect(ownTenant.get(settingsDataContext).emailChangeOff).toBeUndefined();
+  });
+
+  // Its link can't be emailed: infra/novu.ts' `emailStages`.
+  it("doesn't offer it on a stage whose Novu doesn't send email, or without Novu", async () => {
+    vi.stubEnv("SHARES_DEV_TENANT", "false");
+    resource.Novu = { ...novuLink, email: false };
+    const noEmail = await requestContext(ada);
+    delete resource.Novu;
+    const noNovu = await requestContext(ada);
+
+    expect(noEmail.get(settingsDataContext).emailChangeOff).toBe("noEmail");
+    expect(noNovu.get(settingsDataContext).emailChangeOff).toBe("noEmail");
+  });
+
+  // The e2e stub's flag, for its throwaway Users, whom no stage has records
+  // for.
+  it("offers it on the dev tenant to the Users POC_EMAIL_CHANGE_FOR lists, on a dev server", async () => {
+    vi.stubEnv("SHARES_DEV_TENANT", "true");
+    vi.stubEnv("POC_EMAIL_CHANGE_FOR", "someone@example.com, BOB@example.com");
+
+    const listed = await requestContext(bob);
+    const unlisted = await requestContext(ada);
+
+    expect(listed.get(settingsDataContext).emailChangeOff).toBeUndefined();
+    expect(unlisted.get(settingsDataContext).emailChangeOff).toBe("devTenant");
+  });
+
+  it("emails the Email change's link through the linked Novu, checking the email with the linked Management API, to the Shell's URL", async () => {
+    vi.stubEnv("SHARES_DEV_TENANT", "false");
+    vi.stubEnv("SHELL_URL", "https://platform.test");
+    const novu = fakeNovu({
+      apiUrl: novuLink.apiUrl,
+      secretKey: novuLink.secretKey,
+    });
+    const tenant = fakeAuth0Tenant({ domain: "tenant.auth0.test" });
+    const settings = (await requestContext(ada)).get(settingsDataContext);
+
+    expect(
+      await settings.startEmailChange("ada.new@example.com", {
+        authTime: new Date(),
+      }),
+    ).toMatchObject({ ok: true });
+
+    expect(tenant.requests).toEqual(["GET /api/v2/users-by-email"]);
+    expect(novu.triggers).toEqual([
+      expect.objectContaining({
+        name: "email-change-confirmation",
+        payload: expect.objectContaining({
+          link: expect.stringMatching(
+            /^https:\/\/platform\.test\/settings\/info\/confirm-email\?token=/,
+          ),
+        }),
+      }),
+    ]);
+  });
+
+  it("says whether an Impersonation is running, so the Impersonated User's sign-in stays theirs", async () => {
+    const impersonated = await requestContext(bob, {
+      offered: false,
+      impersonator: ada,
+    });
+    const signedIn = await requestContext(ada);
+
+    expect(impersonated.get(settingsDataContext).impersonating).toBe(true);
+    expect(signedIn.get(settingsDataContext).impersonating).toBe(false);
+  });
+});
+
+describe("the root loader", () => {
+  it("gives the signed-in User, and no Isolation data when framed", async () => {
+    const data = await load(ada);
+    expect(data.user).toEqual(ada);
+    expect(data.isolation).toBeUndefined();
+  });
+
+  it("gives the settings that open the User's Notifications, as the Inbox's layout does", async () => {
+    expect((await load(ada)).notifications).toEqual({
+      subscriberId: "ada@example.com",
+      subscriberHash: adaHash,
+      applicationIdentifier: "novu-app",
+      apiUrl: "http://localhost:3000",
+      socketUrl: "http://localhost:3002",
+    });
+  });
+
+  it("never gives the browser Novu's secret key", async () => {
+    expect(JSON.stringify(await load(ada))).not.toContain("novu-secret");
+  });
+
+  it("gives the Impersonated User's during an Impersonation", async () => {
+    expect(
+      (await load(bob, undefined, { offered: false, impersonator: ada }))
+        .notifications,
+    ).toMatchObject({
+      subscriberId: "bob@example.com",
+      subscriberHash: bobHash,
+    });
+  });
+
+  it("gives none on a stage without Novu", async () => {
+    delete resource.Novu;
+
+    expect((await load(ada)).notifications).toBeUndefined();
+  });
+
+  // For the Notifications tab's Email column: infra/novu.ts' `emailStages`.
+  it("says whether the stage sends email, as the linked Novu says", async () => {
+    expect((await load(ada)).sendsEmail).toBe(true);
+    resource.Novu = { ...novuLink, email: false };
+    expect((await load(ada)).sendsEmail).toBe(false);
+    delete resource.Novu;
+    expect((await load(ada)).sendsEmail).toBe(false);
+  });
+
+  it("gives Auth0's sign-out, where the window goes once an Email change ends the Session", async () => {
+    expect((await load(ada)).signOutUrl).toMatch(
+      /^https:\/\/tenant\.auth0\.test\/oidc\/logout\?/,
+    );
+  });
+
+  it("gives the navigation and header's data in Isolation, with the page's Impersonation", async () => {
+    vi.stubEnv("POC_ISOLATED", "1");
+    expect((await load(bob, "sidebar_state=false")).isolation).toMatchObject({
+      user: bob,
+      roles: [],
+      sidebarOpen: false,
+      impersonation,
+    });
+  });
+});
+
+describe("revalidating", () => {
+  const args = (actionResult: unknown) =>
+    ({ actionResult, defaultShouldRevalidate: true }) as Parameters<
+      typeof shouldRevalidate
+    >[0];
+
+  it("reloads the User after an action, as usual", () => {
+    expect(shouldRevalidate(args({ intent: "rename", ok: true }))).toBe(true);
+  });
+
+  // Its Session has ended, so loading anything would reload the page to
+  // sign in, while the page leaves through sign-out.
+  it("doesn't once a confirmed Email change ends the Session", () => {
+    expect(
+      shouldRevalidate(
+        args({ ok: true, to: "ada@new.test", sessionEnded: true }),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("the root route", () => {
+  it("shows any User My Information, titled Settings, with the User for e2e", async () => {
+    await renderRoot({ user: bob });
+
+    expect(
+      await screen.findByRole("heading", { name: "My Information" }),
+    ).toBeVisible();
+    expect(screen.getByText("bob@example.com")).toBeVisible();
+    expect(screen.getByTestId("user")).toHaveTextContent("Bob Okafor");
+    expect(document.title).toBe("Settings");
+  });
+
+  it("says a missing page couldn't be found", async () => {
+    await renderRoot({ user: ada, thrown: data(null, { status: 404 }) });
+
+    expect(await screen.findByRole("heading", { name: "404" })).toBeVisible();
+    expect(
+      screen.getByText("The requested page could not be found."),
+    ).toBeVisible();
+  });
+
+  it("gives another error response's status text", async () => {
+    await renderRoot({
+      user: ada,
+      thrown: new Response(null, { status: 403, statusText: "Forbidden" }),
+    });
+
+    expect(await screen.findByRole("heading", { name: "Error" })).toBeVisible();
+    expect(screen.getByText("Forbidden")).toBeVisible();
+  });
+
+  it("shows a thrown error's message and stack on a dev server", async () => {
+    await renderRoot({ user: ada, thrown: new Error("Something broke") });
+
+    expect(await screen.findByRole("heading", { name: "Oops!" })).toBeVisible();
+    expect(screen.getByText("Something broke")).toBeVisible();
+    expect(screen.getByText(/at /, { selector: "code" })).toBeInTheDocument();
+  });
+});

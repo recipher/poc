@@ -25,8 +25,9 @@ import {
 } from "./infra";
 
 // Only the Shell changes the records keyed by `sid`: it records sign-outs
-// (ADR 0005) and starts and ends Impersonations (ADR 0015). Every App only
-// checks them (#225), External Apps included.
+// (ADR 0005) and starts and ends Impersonations (ADR 0015). Settings also
+// records the sign-out that ends a confirmed Email change (ADR 0031). Every
+// other App only checks them (#225), External Apps included.
 describe("recordActions", () => {
   it("lets the Shell record sign-outs, and start and end Impersonations", () => {
     expect(recordActions("shell")).toEqual({
@@ -36,6 +37,13 @@ describe("recordActions", () => {
         "dynamodb:PutItem",
         "dynamodb:DeleteItem",
       ],
+    });
+  });
+
+  it("lets Settings record sign-outs too, and only read Impersonations", () => {
+    expect(recordActions("settings")).toEqual({
+      SignOutRecord: ["dynamodb:GetItem", "dynamodb:PutItem"],
+      ImpersonationRecord: ["dynamodb:GetItem"],
     });
   });
 
@@ -65,6 +73,13 @@ describe("writeActions", () => {
       "dynamodb:PutItem",
       "dynamodb:DeleteItem",
     ]);
+  });
+
+  it("gives Settings writes on the sign-out record alone", () => {
+    expect(writeActions("settings", "SignOutRecord")).toEqual([
+      "dynamodb:PutItem",
+    ]);
+    expect(writeActions("settings", "ImpersonationRecord")).toEqual([]);
   });
 
   it.each([

@@ -23,6 +23,13 @@ export interface NovuLink {
   applicationIdentifier: string;
   apiUrl: string;
   socketUrl: string;
+  /**
+   * Whether the environment sends email: true locally (to Mailpit), and on
+   * a deployed stage only once infra lists it as sending email
+   * (`infra/novu.ts`' `emailStages`). Without it, nothing should need
+   * Novu to email anyone.
+   */
+  email: boolean;
 }
 
 /** The keys file's contents. */
@@ -40,6 +47,12 @@ export const localUrls = {
   apiUrl: "http://localhost:3000",
   socketUrl: "http://localhost:3002",
 };
+
+/**
+ * Mailpit's web UI and API, on its host port in `compose.yaml`: every email
+ * the local Novu sends, from either organisation, lands there (ADR 0032).
+ */
+export const mailpitUrl = "http://localhost:8025";
 
 /** The keys file at `file`, or undefined if there's none. */
 export function readKeys(file: string): NovuKeys | undefined {
@@ -60,11 +73,15 @@ export function writeKeys(file: string, keys: NovuKeys): boolean {
   return true;
 }
 
-/** One organisation's `Novu` link, from the keys file's contents. */
+/**
+ * One organisation's `Novu` link, from the keys file's contents: sending
+ * email, to Mailpit.
+ */
 export function novuLink(keys: NovuKeys, organisation: Organisation): NovuLink {
   return {
     ...keys.organisations[organisation],
     apiUrl: keys.apiUrl,
     socketUrl: keys.socketUrl,
+    email: true,
   };
 }

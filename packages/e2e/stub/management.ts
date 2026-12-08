@@ -1,12 +1,19 @@
 // The stub's fake Auth0 Management API, for Access's `AccessManagement`
-// client: a client-credentials token, and Users with search and paging, in
-// Auth0's shapes. In memory for the run, shared by every test, like the
-// sign-out record. Access reaches it at the link's `domain`, the stub's.
+// client and Settings' `SettingsManagement`: a client-credentials token, and
+// Users with search and paging, and their lookup by email, in Auth0's
+// shapes. In memory for the run, shared by every test, like the sign-out
+// record. Each App reaches it at its link's `domain`, the stub's.
 
 import { databaseConnection } from "@poc/auth/core/connection";
+import type { StubUser } from "@poc/stub/stub";
 import { randomBytes } from "node:crypto";
 
-import { managementClient, stubUrl, users } from "./config.ts";
+import {
+  managementClient,
+  settingsManagementClient,
+  stubUrl,
+  users,
+} from "./config.ts";
 
 /** A User as the Management API returns one (the fields Access reads). */
 export interface ManagementUser {
@@ -34,6 +41,16 @@ const created = "2026-01-01T09:00:00.000Z";
  * Auth0.
  */
 export const directory = new Map<string, ManagementUser>();
+
+/**
+ * The stub's own Users, by id, as it signs them in: `users`, with the email
+ * Settings has since set on any of them by `PATCH /api/v2/users/:id` (an
+ * Email change, ADR 0031), so they sign in with it, as with Auth0. For the
+ * run, like `directory`; `POST /__test/reset-email` puts one back.
+ */
+export const signInUsers: Record<string, StubUser> = Object.fromEntries(
+  Object.entries(users).map(([id, user]) => [id, { ...user }]),
+);
 
 /**
  * The Users as a search sees them. Auth0's search is eventually consistent:
@@ -103,8 +120,11 @@ add({
   logins_count: 0,
 });
 
-/** The access tokens the stub has issued to Access's client. */
+/** The access tokens the stub has issued to Access's and Settings' clients. */
 const tokens = new Set<string>();
+
+/** The clients the fake Management API hands tokens to. */
+const clients = [managementClient, settingsManagementClient];
 
 export interface ManagementRequest {
   method: string;
@@ -139,8 +159,10 @@ function error(
 /** `POST /oauth/token` with `grant_type: "client_credentials"`. */
 function token(body: Record<string, unknown>): ManagementResponse {
   if (
-    body.client_id !== managementClient.clientId ||
-    body.client_secret !== managementClient.clientSecret
+    !clients.some(
+      ({ clientId, clientSecret }) =>
+        body.client_id === clientId && body.client_secret === clientSecret,
+    )
   ) {
     return {
       status: 401,
@@ -243,6 +265,45 @@ function listUsers(query: URLSearchParams): ManagementResponse {
   };
 }
 
+/**
+ * `GET /api/v2/users-by-email`: the Users with the email, matched as Auth0
+ * keeps it, lowercased. The stub's own Users are in it too, by their
+ * accounts' ids, though only alice, bob and carol are in `directory`.
+ */
+function usersByEmail(query: URLSearchParams): ManagementResponse {
+  const email = query.get("email")?.toLowerCase();
+  if (!email) {
+    return error(
+      400,
+      "Bad Request",
+      "Query validation error",
+      "invalid_query_string",
+    );
+  }
+  const found = [...directory.values()].filter(
+    (user) => user.email.toLowerCase() === email,
+  );
+  for (const [id, user] of Object.entries(signInUsers)) {
+    if (user.email === email && !directory.has(id)) {
+      found.push(stubOwn(id, user));
+    }
+  }
+  return { status: 200, body: found };
+}
+
+/** One of the stub's own Users, as the Management API returns one. */
+function stubOwn(id: string, user: StubUser): ManagementUser {
+  return {
+    user_id: id,
+    email: user.email,
+    email_verified: true,
+    name: user.name,
+    created_at: created,
+    updated_at: created,
+    logins_count: 1,
+  };
+}
+
 /** `GET /api/v2/users/:id`. */
 function getUser(id: string): ManagementResponse {
   const user = directory.get(id);
@@ -312,30 +373,65 @@ function passwordTicket(body: Record<string, unknown>): ManagementResponse {
 }
 
 /**
- * `PATCH /api/v2/users/:id`: only `blocked`, which is all Access changes.
- * Auth0 keeps `blocked: false` once unblocked rather than dropping it.
+ * `PATCH /api/v2/users/:id`: only `blocked`, which is all Access changes,
+ * and `email`, with `email_verified` and `verify_email`, which Settings
+ * changes once an Email change is confirmed (ADR 0031). Auth0 keeps
+ * `blocked: false` once unblocked rather than dropping it. A stub's own
+ * User (`signInUsers`) signs in with a new email from then on.
  */
 function updateUser(
   id: string,
   body: Record<string, unknown>,
 ): ManagementResponse {
   const user = directory.get(id);
-  if (!user) {
+  const own = Object.hasOwn(signInUsers, id) ? signInUsers[id] : undefined;
+  if (!user && !own) {
     return error(404, "Not Found", "User not found", "inexistent_user");
   }
-  const { blocked, ...rest } = body;
-  if (typeof blocked !== "boolean" || Object.keys(rest).length > 0) {
+  const { blocked, email, email_verified, verify_email, ...rest } = body;
+  if (
+    Object.keys(rest).length > 0 ||
+    (blocked === undefined && email === undefined) ||
+    (blocked !== undefined && typeof blocked !== "boolean") ||
+    (email !== undefined && typeof email !== "string") ||
+    (email_verified !== undefined && typeof email_verified !== "boolean") ||
+    (verify_email !== undefined && typeof verify_email !== "boolean")
+  ) {
     return error(
       400,
       "Bad Request",
-      "Payload validation error: the stub only updates 'blocked'.",
+      "Payload validation error: the stub only updates 'blocked', and 'email' with 'email_verified' and 'verify_email'.",
       "invalid_body",
     );
   }
-  const updated = { ...user, blocked, updated_at: new Date().toISOString() };
+  const newEmail = typeof email === "string" ? email.toLowerCase() : undefined;
+  if (own && newEmail) own.email = newEmail;
+  if (!user) return { status: 200, body: stubOwn(id, own!) };
+  const updated: ManagementUser = {
+    ...user,
+    ...(typeof blocked === "boolean" && { blocked }),
+    ...(newEmail && {
+      email: newEmail,
+      email_verified: email_verified === true,
+    }),
+    updated_at: new Date().toISOString(),
+  };
   directory.set(id, updated);
   setTimeout(() => searchIndex.set(id, updated), searchLag);
   return { status: 200, body: updated };
+}
+
+/**
+ * `POST /__test/reset-email` with `{ user }`: puts back the email the stub's
+ * own User `user` started the run with, after a test changed it.
+ */
+function resetEmail(body: Record<string, unknown>): ManagementResponse {
+  const id = String(body.user);
+  if (!Object.hasOwn(users, id)) {
+    return error(404, "Not Found", `No stub User ${id}`);
+  }
+  signInUsers[id].email = users[id as keyof typeof users].email;
+  return { status: 200, body: stubOwn(id, signInUsers[id]) };
 }
 
 /**
@@ -374,6 +470,10 @@ export async function management(
 ): Promise<ManagementResponse | undefined> {
   const { method, path, query, authorization } = request;
 
+  if (method === "POST" && path === "/__test/reset-email") {
+    return resetEmail((await request.body()) as Record<string, unknown>);
+  }
+
   if (method === "POST" && path === "/oauth/token" && request.json) {
     const body = (await request.body()) as Record<string, unknown>;
     if (body.grant_type === "client_credentials") return token(body);
@@ -388,6 +488,9 @@ export async function management(
   }
 
   if (method === "GET" && path === "/api/v2/users") return listUsers(query);
+  if (method === "GET" && path === "/api/v2/users-by-email") {
+    return usersByEmail(query);
+  }
   if (method === "GET" && path === "/api/v2/logs") return searchLogs(query);
 
   const user = /^\/api\/v2\/users\/([^/]+)$/.exec(path);

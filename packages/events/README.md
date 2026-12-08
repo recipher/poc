@@ -1,6 +1,6 @@
 # @poc/events
 
-Events: what Worker and Account announce over EventBridge when one of their records changes, so other Apps can keep Copies of them without reading their databases ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0014](../../docs/adr/0014-apps-share-data-by-events-into-copies.md)), and what Holidays, an External App, announces when a Sync finishes ([ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)). The shapes, the outbox that makes a committed write's Event certain to go out, and the publishers.
+Events: what Worker and Account announce over EventBridge when one of their records changes, so other Apps can keep Copies of them without reading their databases ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0014](../../docs/adr/0014-apps-share-data-by-events-into-copies.md)), what Holidays, an External App, announces when a Sync finishes ([ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), and what Settings announces when a User's Email change is confirmed ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)). The shapes, the outbox that makes a committed write's Event certain to go out, and the publishers.
 
 ## Exports
 
@@ -9,13 +9,15 @@ Events: what Worker and Account announce over EventBridge when one of their reco
   - `accountDetailTypes` and `workerDetailTypes`: the `detail-type`s by what happened (`added`, `changed`, `archived`, `restored`), such as `Account changed`. `EventKind`, the kind of Event, is that union.
   - zod 4 schemas for each `detail`, `accountDetail` and `workerDetail`, with their parts (`author`, `accountRecord`, `workerRecord`, `before`) and inferred types.
   - `AccountEvent`, `WorkerEvent` and their union `Event`: `{ source, detailType, detail }`.
-  - `holidaysSource` (`poc.holidays`), `holidaysDetailTypes` (`{ syncFinished: "Sync finished" }`), `syncFinishedDetail`, its schema, with `syncOutcomes` and `syncFailureReasons`, and `HolidaysEvent`. See [Sync finished](#sync-finished). `BusEvent` is every Event on the Bus: `Event` or `HolidaysEvent`.
+  - `holidaysSource` (`poc.holidays`), `holidaysDetailTypes` (`{ syncFinished: "Sync finished" }`), `syncFinishedDetail`, its schema, with `syncOutcomes` and `syncFailureReasons`, and `HolidaysEvent`. See [Sync finished](#sync-finished).
+  - `settingsSource` (`poc.settings`), `settingsDetailTypes` (`{ emailChanged: "Email changed" }`), `emailChangedDetail`, its schema, `EmailChangedEvent`, `toEmailKey(email)`, an email trimmed and lowercased as its `from` and `to` are, and `emailChangeReason` (`Email change`), the reason a Change it causes gives in its History. See [Email changed](#email-changed).
+  - `BusEvent` is every Event on the Bus: `Event`, `HolidaysEvent` or `EmailChangedEvent`.
   - `eventKind(event)`: the `EventKind` of an `Event`, from its `detailType` (`Account archived` → `archived`).
-  - `detailSchemas`: each `detail-type`'s `source` and `detail` schema, for a receiver to validate what arrives, `Sync finished` among them.
-  - `isRecordEvent(event)`: whether a `BusEvent` is an `Event`, about an Account or a Worker, rather than Holidays'.
+  - `detailSchemas`: each `detail-type`'s `source` and `detail` schema, for a receiver to validate what arrives, `Sync finished` and `Email changed` among them.
+  - `isRecordEvent(event)`: whether a `BusEvent` is an `Event`, about an Account or a Worker, rather than Holidays' or Settings'.
   - `workerFields` and `accountFields`: each record kind's changeable fields, keyed by field and labelled as its form labels them, in form order (such as `{ name: "Name", role: "Role", accountId: "Account", … }`). See [Field labels](#field-labels).
 - **`@poc/events/server`**, for the publishing App's server and its sweep, and the receiving App's subscriber:
-  - `addToOutbox(trx, event)`, `drainOutbox(db, publisher, { signal })` and `drainAfterWrite(db, publisher)`.
+  - `addToOutbox(trx, event)`, `drainOutbox(db, publisher, { signal })` and `drainAfterWrite(db, publisher)`. The outbox takes any `BusEvent`, not only record Events: Settings' holds `Email changed`, drained to a `Publisher<EmailChangedEvent>` (`drainOutbox`, `drainAfterWrite` and `sweepHandler` take the publisher's `E`).
   - `writeAndAnnounce(db, publisher, write)`, an owning App's write that records and announces its change, with `Announced`, what `write` gives back: `{ result, announce?, change? }`.
   - `Publisher`, the port: `publish(events, { signal })`, with `PublishError` naming the Events refused. `Publisher<E>` takes `E`, `Event` by default.
   - `eventBridgePublisher(busName)`, the adapter for the linked Bus, which takes any `BusEvent`, and `memoryPublisher<E>()`, the fake for tests (`memoryPublisher<HolidaysEvent>()` for Holidays').
@@ -25,7 +27,7 @@ Events: what Worker and Account announce over EventBridge when one of their reco
   - `applyToCopy(db, table, row)`, how a receiver applies a record to a Copy: inserts it if the Copy doesn't know it, overwrites it only when `row.version` is higher, and never deletes. It resolves to whether it changed the Copy: `true` for an insert or a higher `version`, `false` for an equal or lower one (a duplicate or out-of-order Event).
   - `seedCopy(db, table, rows)`, a Copy's seed, built from the owning App's seed list (`@poc/account/seed`, `@poc/worker/seed`): each row goes in un-Archived at `version 1` and, as with `applyToCopy`, overwrites a row only when that `version` is higher, so it adds the records the Copy lacks and never rolls back one Events have moved on. `rows` hold the Copy's columns bar `archived` and `version`. Account's, Worker's and Home's seeds use it.
   - `eventHandler({ receive })`, a subscriber's Lambda handler for an App with no database, with `EventBridgeEnvelope` and `EventHandlerOptions`.
-  - `subscriberHandler({ receive, connection })`, an `<App>Subscriber`'s Lambda handler for an App with a database, with `SubscriberOptions`.
+  - `subscriberHandler({ receive, connection })`, an `<App>Subscriber`'s Lambda handler for an App with a database, with `SubscriberOptions` and `ReceivedEvent`, what it hands `receive`: an `Event` or an `EmailChangedEvent`.
 
 ## What an Event carries
 
@@ -56,6 +58,21 @@ Holidays announces `Sync finished` (source `poc.holidays`) once a Sync's outcome
 - `reason`, for a failed one, is why it stopped: `licence` (HolidayAPI refused our licence, or the quota ran out), `key-refused` or `other`. A reason a receiver doesn't know yet parses as `other`, so one can be added.
 
 It's part of the Shell–App contract (`@poc/frame`'s README): Holidays vendors `@poc/events` for it, so it changes only by adding fields. It's in `detailSchemas`, so `eventHandler` hands it on; only the Inbox's rule names `poc.holidays`, to tell the Administrator who started the Sync (the Inbox's README). Holidays has no outbox in v1, so it publishes with `eventBridgePublisher` directly, once, and only logs a failure.
+
+## Email changed
+
+Settings announces `Email changed` (source `poc.settings`) once a User confirms an Email change, from its outbox in the confirmation's transaction, so each App moves what it keys by the old email to the new one ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)). Its `detail`, `emailChangedDetail`, is:
+
+```
+{ id, userId, from, to, at }
+```
+
+- `id` is the Email change's own ULID, the same on every delivery, so a receiver can tell a duplicate.
+- `userId` is the User's Auth0 `user_id`.
+- `from` and `to` are the old and new emails, trimmed and lowercased as they parse, as Novu's subscriber ids are ([ADR 0021](../../docs/adr/0021-novu-knows-a-user-by-their-lowercased-email.md)). Each must be an email.
+- `at` is when it was confirmed, an ISO time.
+
+It's a `BusEvent` but not a record `Event`: no Copy is kept of it, and `isRecordEvent` is false for it. `subscriberHandler` hands it to `receive`, beside record Events, for Worker and Account, whose rules name `poc.settings`, to move their Owner emails as Changes by System, each giving `emailChangeReason` as its reason (their READMEs); Home ignores it. It was added to the shapes additively, so an External App's vendored `@poc/events` is unaffected: one a deploy behind doesn't know the `detail-type`, and its handler logs and acknowledges it.
 
 ## Field labels
 
@@ -96,13 +113,14 @@ Every write that changes a record hands `writeAndAnnounce` its Change, `{ record
 
 ## How an App receives Events
 
-Each receiving App has one subscriber, `<App>Subscriber`, declared with `declareSubscriber` in `infra/database.ts` and filtered on `source` only (Worker's on `poc.account`, Account's on `poc.worker`, Home's on both). Access and the Inbox have no database, so their `AccessSubscriber` and `InboxSubscriber` are declared with `declareBusSubscriber` in `infra/subscriber.ts`, on both (the Inbox's on `poc.holidays` too), and receive through `eventHandler`.
+Each receiving App has one subscriber, `<App>Subscriber`, declared with `declareSubscriber` in `infra/database.ts` and filtered on `source` only (Worker's on `poc.account` and `poc.settings`, Account's on `poc.worker` and `poc.settings`, Home's on `poc.worker` and `poc.account`). Access and the Inbox have no database, so their `AccessSubscriber` and `InboxSubscriber` are declared with `declareBusSubscriber` in `infra/subscriber.ts`, on both (the Inbox's on `poc.holidays` too), and receive through `eventHandler`.
 
 - **`receive(db, event, nudger)`** is the App's own plain code, beside its data (Worker's is `app/data/receive.server.ts`). It applies the Event to the App's Copies, tables named `<record>_copies` keyed by the record's `id` in the owning App, holding only the columns the App reads plus `archived` and `version`. It writes each with `applyToCopy`, which upserts only when the incoming `version` is higher than the Copy's, inserts a record it doesn't know (so `changed` before `added` works), and never deletes. It returns whether the Copy changed, so `receive` can act only on a real change. All four kinds of Event apply the same way. It ignores Events it doesn't need. Test it on `testDb()` with duplicate and out-of-order Events.
 - **Nudging the App's pages** ([ADR 0016](../../docs/adr/0016-pages-hear-nudges-over-realtime-each-app-nudging-its-own.md)), in every receiver with a database (Worker, Account and Home): when `applyToCopy` changed a row, `receive` sends one Nudge, `{ kind, id }` for the record's kind and id, on the App's own topic through `bestEffort(nudger)` (`@poc/nudge/server`). So a page refetches only once its Copy has the change, and a duplicate or stale Event nudges nobody. A failed Nudge is logged and swallowed, never thrown: a retried Event would find the Copy up to date and nudge nobody anyway. Tests pass `memoryNudger()` and check `nudged`.
 - **The subscriber module**, `packages/<app>/db/subscriber.ts`, a sibling of the migrator, is `subscriberHandler({ connection: () => Resource.<App>Database, receive: (db, event) => receive(db, event, nudger) })`, with one `realtimeNudger()` per container. Without the `Realtime` and `Nudges` links, as in `subscriber.test.ts`, it publishes nothing.
 - **`eventHandler`** reads the EventBridge envelope (`source`, `detail-type`, `detail`), validates `detail` against `detailSchemas[detail-type]`, checks the `source` matches, and calls `receive(event)` with the typed Event, stripped of fields the schema doesn't know. The Event is a `BusEvent`, Holidays' too: a receiver ignores what it doesn't need (`isRecordEvent` tells them apart). It opens no database, so an App with none (Access) receives through it directly.
-- **`subscriberHandler`** is `eventHandler` with a database: it calls `receive(db, event)`, keeping one `Kysely` per container (`max: 1`, 25 s to connect, for a paused cluster), made when the first known Event arrives. It hands `receive` only record `Event`s, which Copies are kept of; a `Sync finished` that reached it is logged and acknowledged.
+- **`subscriberHandler`** is `eventHandler` with a database: it calls `receive(db, event)`, keeping one `Kysely` per container (`max: 1`, 25 s to connect, for a paused cluster), made when the first known Event arrives. It hands `receive` record `Event`s, which Copies are kept of, and Settings' `Email changed` (together, `ReceivedEvent`), and nothing else: any other Event that reaches it, such as a `Sync finished`, is logged and acknowledged.
+- **Writing on an Event.** Worker's and Account's `receive` take a `Publisher` too: on `Email changed` they write to their own records, through `writeAndAnnounce`, and drain their Events as their servers do. So their subscribers are linked to the Bus (`declareSubscriber`'s `publishes`) as well, and import the App's publisher.
   - An unknown `detail-type` is logged (`console.warn`) and acknowledged, so a publisher a deploy ahead doesn't fill the failure queue.
   - A known one whose `detail` doesn't validate, or from the wrong `source`, throws, so it's retried and never silently dropped.
 - **Infra.** The Lambda runs in the VPC with the RDS certificates, a 30 s timeout and no reserved concurrency, linked to `<App>Database` (so it writes as `<app>_app`) and to `Realtime` and `Nudges` (`nudgeLinks.publisher` from `infra/realtime.ts`, to nudge, out through the NAT instance; never the token secret), and takes `<APP>_DATABASE_MIGRATION`, so it updates only after the App's migrations. An Event that arrives before the Copy tables exist throws and is retried.

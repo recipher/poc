@@ -4,8 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./novu/api": "./novu/api.ts",
     "./novu/keys": "./novu/keys.ts",
-    "./novu/setup": "./novu/setup.ts"
+    "./novu/setup": "./novu/setup.ts",
+    "./novu/trigger": "./novu/trigger.ts",
+    "./testing/novu": "./testing/novu.ts"
   },
   "scripts": {
     "dev": "next dev --port 5179",

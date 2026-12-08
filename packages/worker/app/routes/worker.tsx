@@ -2,15 +2,17 @@ import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
+import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
+import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
+import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
+import { formatDate } from "@poc/ui/lib/date";
 import { useNudges } from "@poc/nudge/react-router";
 import { data, Form, Link, Outlet, useLocation } from "react-router";
 
 import { ArchiveWorker } from "../components/archive-worker";
-import {
-  workerDataContext,
-  type WorkerWithAccount,
-} from "../data/workers.server";
+import { WorkerAccount } from "../components/worker-account";
+import { workerDataContext } from "../data/workers.server";
 import { useListSearch } from "../lib/search";
 import {
   failurePrefixFor,
@@ -21,17 +23,12 @@ import { toWorker } from "../lib/worker-form.server";
 
 import type { Route } from "./+types/worker";
 
-/** What the Worker's page hands its tabs: the Worker it loaded. */
-export interface WorkerOutletContext {
-  worker: WorkerWithAccount;
-}
-
 /**
  * The Worker's tabs, each a child route at the Worker's address plus
  * `path`. Another tab is another child route and another entry here.
  */
 const tabs = [
-  { label: "Details", path: "" },
+  { label: "Notes", path: "" },
   { label: "Changes", path: "/changes" },
 ];
 
@@ -72,8 +69,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 /**
- * A Worker's page: its header, with Edit, Archive or Restore, above its
- * tabs, and the current tab below them.
+ * A Worker's page: its header, with Edit, Archive or Restore and the
+ * Worker's details, above its tabs, so the details show on every tab, and
+ * the current tab below them.
  */
 export default function Worker({ loaderData }: Route.ComponentProps) {
   const { worker } = loaderData;
@@ -96,41 +94,71 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
       >
         <ArrowLeftIcon aria-hidden className="size-5" />
       </Link>
-      <header className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-semibold">{worker.name}</h2>
-            {worker.archived && <ArchivedBadge />}
-          </div>
-          <p className="text-sm text-muted-foreground">{worker.role}</p>
-        </div>
-        {worker.archived ? (
-          // Restoring is quick to undo, so it doesn't ask.
-          <Form method="post">
-            <input type="hidden" name="name" value={worker.name} />
-            <Button
-              type="submit"
-              name="intent"
-              value="restore"
-              variant="outline"
-              size="sm"
-            >
-              <ArrowUturnLeftIcon aria-hidden className="size-4" />
-              Restore
-            </Button>
-          </Form>
-        ) : (
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" asChild>
-              <Link to={{ pathname: `/workers/${worker.id}/edit`, search }}>
-                <PencilIcon aria-hidden className="size-4" />
-                Edit
-              </Link>
-            </Button>
-            <ArchiveWorker name={worker.name} />
-          </div>
-        )}
-      </header>
+      <RecordHeader
+        title={worker.name}
+        badges={worker.archived && <ArchivedBadge />}
+        actions={
+          worker.archived ? (
+            // Restoring is quick to undo, so it doesn't ask.
+            <Form method="post">
+              <input type="hidden" name="name" value={worker.name} />
+              <Button
+                type="submit"
+                name="intent"
+                value="restore"
+                variant="outline"
+                size="sm"
+              >
+                <ArrowUturnLeftIcon aria-hidden className="size-4" />
+                Restore
+              </Button>
+            </Form>
+          ) : (
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" asChild>
+                <Link to={{ pathname: `/workers/${worker.id}/edit`, search }}>
+                  <PencilIcon aria-hidden className="size-4" />
+                  Edit
+                </Link>
+              </Button>
+              <ArchiveWorker name={worker.name} />
+            </div>
+          )
+        }
+        summary={
+          <>
+            <span>{worker.role}</span>
+            <WorkerStatusBadge status={worker.status} />
+            {worker.accountId ? (
+              <span className="text-foreground">
+                <WorkerAccount
+                  accountId={worker.accountId}
+                  account={worker.account}
+                />
+              </span>
+            ) : (
+              // Only here: elsewhere, such as the Changes tab, it's "None".
+              <span>Not allocated</span>
+            )}
+          </>
+        }
+        details={[
+          { label: "Location", value: worker.location },
+          {
+            label: "Country",
+            value: <CountryWithFlag country={worker.country} />,
+          },
+          {
+            label: "Email",
+            value: (
+              <a href={`mailto:${worker.email}`} className="underline">
+                {worker.email}
+              </a>
+            ),
+          },
+          { label: "Started", value: formatDate(worker.startDate) },
+        ]}
+      />
       <TabBar
         label="Worker"
         tabs={tabs.map((tab) => ({
@@ -140,7 +168,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
         }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />
-      <Outlet context={{ worker } satisfies WorkerOutletContext} />
+      <Outlet />
     </article>
   );
 }

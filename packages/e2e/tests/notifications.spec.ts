@@ -8,13 +8,14 @@ import type {
 
 import { isolatedInboxUrl, urls } from "../playwright.config";
 import { stubUrl, type UserName } from "../stub/config.ts";
-import { e2eNovu } from "../stub/novu.ts";
 import { appIn, apps } from "./frames";
+import { notificationsFor } from "./novu";
 import { expect, signInAtStub, test, user } from "./test";
 
 // Notifications end to end, against the real local Novu's e2e organisation:
 // a write's Event goes through the stub's EventBridge to the Inbox's real
-// subscriber handler, which triggers `record-changed` in Novu. Global setup
+// subscriber handler, which triggers the App's workflow in Novu
+// (`worker-changed` or `account-changed`). Global setup
 // deletes the stub's Users' subscribers, so each run starts with none.
 
 /** How long a Notification may take to reach Novu. */
@@ -23,33 +24,6 @@ const delivery = { timeout: 15_000 };
 /** A name no seeded or other test's record has. */
 function unique(name: string) {
   return `${name} ${randomBytes(4).toString("hex")}`;
-}
-
-/** A Notification as Novu's API lists a subscriber's in-app messages. */
-interface Message {
-  subject?: string;
-  content: string;
-  transactionId: string;
-  payload?: { data?: Record<string, unknown> };
-  data?: Record<string, unknown>;
-}
-
-/** The in-app messages Novu holds for `email`'s subscriber, newest first. */
-async function notificationsFor(email: string): Promise<Message[]> {
-  const { apiUrl, secretKey } = e2eNovu();
-  const url = new URL("/v1/messages", apiUrl);
-  url.searchParams.set("channel", "in_app");
-  url.searchParams.set("subscriberId", email);
-  url.searchParams.set("limit", "100");
-  const response = await fetch(url, {
-    headers: { Authorization: `ApiKey ${secretKey}` },
-  });
-  if (!response.ok) {
-    throw new Error(
-      `Novu answered ${response.status}: ${await response.text()}`,
-    );
-  }
-  return ((await response.json()) as { data: Message[] }).data;
 }
 
 /** Picks `option` from the Radix Select labelled `label`. */
@@ -166,7 +140,7 @@ test.describe("the bell", () => {
     await expect(row).toContainText("Bob Okafor added you as a Worker.");
     await row.click();
 
-    // It opens the Worker's Details in the Shell, and is read.
+    // It opens the Worker's page in the Shell, and is read.
     await expect(sheet).toBeHidden();
     await expect(page).toHaveURL(`${urls.shell}/worker/workers/${workerId}`);
     await expect(
@@ -285,6 +259,8 @@ test.describe("the Inbox", () => {
     await expect(page).toHaveURL(`${urls.shell}/inbox?app=worker`);
     await expect(row).toBeHidden();
     await rail.getByRole("link", { name: /^Account/ }).click();
+    // Before Unread, which otherwise may apply to the folder still showing.
+    await expect(page).toHaveURL(`${urls.shell}/inbox?app=account`);
     await inbox.getByRole("button", { name: "Unread" }).click();
     await expect(page).toHaveURL(`${urls.shell}/inbox?app=account&unread=true`);
     await page.reload();
@@ -296,7 +272,7 @@ test.describe("the Inbox", () => {
 
     await row.click();
 
-    // It opens the Account's Details in the Shell.
+    // It opens the Account's page in the Shell.
     await expect(page).toHaveURL(`${urls.shell}/account/accounts/${accountId}`);
     await expect(
       appIn(page)

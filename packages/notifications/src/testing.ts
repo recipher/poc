@@ -1,11 +1,16 @@
 import {
+  type Channel,
   type Ids,
   latestCount,
   pageSize,
   type Notification,
   type NotificationsClient,
   type NotificationsFilter,
+  type Preferences,
 } from "./client";
+
+/** The fake's calls that `hold` can hold and `failures` can fail. */
+type Holdable = "preferences" | "updatePreference";
 
 /**
  * An in-memory stand-in for a User's Notifications, for tests of what uses
@@ -19,9 +24,22 @@ import {
  * `receive` adds a Notification as Novu would (announcing it to `onReceived`
  * and the new count to `onUnreadCount`), and `connect` opens the live
  * connection. `opened` is whether a hook asked for it and hasn't closed it.
+ * `initialPreferences` are the User's Notification preferences, by workflow,
+ * as Novu holds them; `failures` and `hold` make their calls fail or wait.
  */
-export function fakeNotifications(initial: Notification[] = []) {
+export function fakeNotifications(
+  initial: Notification[] = [],
+  initialPreferences: Preferences = {},
+) {
   const notifications = initial.map((notification) => ({ ...notification }));
+  const preferences: Preferences = Object.fromEntries(
+    Object.entries(initialPreferences).map(([workflow, channels]) => [
+      workflow,
+      { ...channels },
+    ]),
+  );
+  /** The calls `hold` is holding, each until its release. */
+  const held: Partial<Record<Holdable, Promise<void>>> = {};
   const unreadListeners = new Set<(count: number) => void>();
   const connectedListeners = new Set<(connected: boolean) => void>();
   const receivedListeners = new Set<(notification: Notification) => void>();
@@ -55,14 +73,40 @@ export function fakeNotifications(initial: Notification[] = []) {
     announce();
   };
 
+  /** Waits while `call` is held, then rejects with its failure, if it has one. */
+  const answer = async (call: Holdable) => {
+    await held[call];
+    const failure = fake.failures[call];
+    if (failure) throw failure;
+  };
+
   const fake = {
     notifications,
+    /** The User's Notification preferences, by workflow, as Novu holds them. */
+    preferences,
+    /** An error each of these calls rejects with, while it's set. */
+    failures: {} as Partial<Record<Holdable, Error>>,
+    /**
+     * Holds every call to `call` (`preferences` or `updatePreference`)
+     * until the function it returns is called: to see what shows while it
+     * loads or saves.
+     */
+    hold(call: Holdable) {
+      let release!: () => void;
+      held[call] = new Promise((resolve) => {
+        release = resolve;
+      });
+      return () => {
+        delete held[call];
+        release();
+      };
+    },
     closed: false,
     /**
      * Every call to `list`, by its page and filter, to `unreadCounts`, by
      * the Apps asked about, to `markRead`, `markUnread`, `markDone` and
-     * `moveToInbox`, by each id they were given, and to `markAllRead`, by
-     * App (or `undefined`).
+     * `moveToInbox`, by each id they were given, to `markAllRead`, by
+     * App (or `undefined`), and to `updatePreference`, by its arguments.
      */
     calls: {
       list: [] as ({ page: number } & NotificationsFilter)[],
@@ -72,6 +116,11 @@ export function fakeNotifications(initial: Notification[] = []) {
       markDone: [] as string[],
       moveToInbox: [] as string[],
       markAllRead: [] as (string | undefined)[],
+      updatePreference: [] as {
+        workflow: string;
+        channel: Channel;
+        enabled: boolean;
+      }[],
     },
     /** Adds `notification` as Novu would on its arrival, telling `onReceived`'s listeners, then announces the new count. */
     receive(notification: Notification) {
@@ -143,6 +192,24 @@ export function fakeNotifications(initial: Notification[] = []) {
           if (!app || notification.app === app) notification.read = true;
         }
         announce();
+      },
+      async preferences() {
+        await answer("preferences");
+        return Object.fromEntries(
+          Object.entries(preferences).map(([workflow, channels]) => [
+            workflow,
+            { ...channels },
+          ]),
+        );
+      },
+      async updatePreference(workflow, channel, enabled) {
+        fake.calls.updatePreference.push({ workflow, channel, enabled });
+        await answer("updatePreference");
+        // As Novu does, a workflow without one gets the defaults first.
+        preferences[workflow] = {
+          ...(preferences[workflow] ?? { inApp: true, email: false }),
+          [channel]: enabled,
+        };
       },
       async unreadCounts(apps) {
         fake.calls.unreadCounts.push([...apps]);

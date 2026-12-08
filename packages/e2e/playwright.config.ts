@@ -1,8 +1,10 @@
 import { defineConfig, devices } from "@playwright/test";
 
 import {
+  busLinks,
   certificateFile,
   clients,
+  emailChangeUsers,
   isolatedAccessPort,
   isolatedAccessReadyUrl,
   isolatedAccessUrl,
@@ -12,6 +14,9 @@ import {
   isolatedServicePort,
   isolatedServiceReadyUrl,
   isolatedServiceUrl,
+  isolatedSettingsPort,
+  isolatedSettingsReadyUrl,
+  isolatedSettingsUrl,
   isolatedWorkerPort,
   isolatedWorkerReadyUrl,
   isolatedWorkerUrl,
@@ -20,9 +25,11 @@ import {
   ports,
   readyUrls,
   nudgeLinks,
+  settingsManagementClient,
   stubHost,
   stubUrl,
   urls,
+  users,
 } from "./stub/config.ts";
 import { databaseLink } from "./stub/databases.ts";
 import { novuLink } from "./stub/novu.ts";
@@ -31,6 +38,7 @@ export {
   isolatedAccessUrl,
   isolatedInboxUrl,
   isolatedServiceUrl,
+  isolatedSettingsUrl,
   isolatedWorkerUrl,
   urls,
 };
@@ -82,27 +90,34 @@ const managementLinks = {
 };
 
 /**
- * A writing App's `Bus` link, and its EventBridge client pointed at the
- * stub, which answers `PutEvents` and hands each Event to its subscribers'
- * real handlers. Region and dummy credentials come with `authLinks`.
+ * What Settings' servers get for the Email change (ADR 0031): their link to
+ * the Management API, `SettingsManagement`, at the stub's fake one, which
+ * checks no other User has the new email; and the stub's flag that turns
+ * the Email change on for its throwaway Users, since the stub stands for
+ * the shared dev tenant, where it's otherwise off. The link goes to Novu,
+ * which `novuLink()` gives them.
  */
-const busLinks = {
-  SST_RESOURCE_Bus: JSON.stringify({
-    name: "poc-e2e-Bus",
-    arn: "arn:aws:events:eu-west-2:000000000000:event-bus/poc-e2e-Bus",
-    type: "sst.aws.Bus",
+const emailChangeLinks = {
+  SST_RESOURCE_SettingsManagement: link({
+    domain: stubHost,
+    ...settingsManagementClient,
   }),
-  AWS_ENDPOINT_URL_EVENTBRIDGE: stubUrl,
+  POC_EMAIL_CHANGE_FOR: emailChangeUsers
+    .map((name) => users[name].email)
+    .join(","),
 };
 
-/** The Apps whose writes publish Events. */
-const writers: readonly Package[] = ["worker", "account"];
+/**
+ * The Apps whose writes publish Events: Settings' `Email changed`, from a
+ * confirmed Email change, too.
+ */
+const writers: readonly Package[] = ["worker", "account", "settings"];
 
 /**
  * The React Router Apps. Access and the Inbox are Next.js Apps, with their
  * own command.
  */
-const apps = ["home", "worker", "account", "service"] as const;
+const apps = ["home", "worker", "account", "service", "settings"] as const;
 
 /** Starts a package's dev server on its port for the suite. */
 function server(
@@ -128,9 +143,9 @@ function server(
 }
 
 /**
- * Starts the seven dev servers on the suite's own ports, wired as `sst dev`
- * would wire them, four more for the Worker, Access, Service and the Inbox
- * in Isolation, and the stub sign-in provider standing in for Auth0, with no
+ * Starts the eight dev servers on the suite's own ports, wired as `sst dev`
+ * would wire them, five more for the Worker, Access, Service, the Inbox and
+ * Settings in Isolation, and the stub sign-in provider standing in for Auth0, with no
  * AWS involved. `npm run e2e` makes the stub's certificate first.
  */
 export default defineConfig({
@@ -181,6 +196,7 @@ export default defineConfig({
       SST_RESOURCE_Access: resource(urls.access),
       SST_RESOURCE_Service: resource(urls.service),
       SST_RESOURCE_Inbox: resource(urls.inbox),
+      SST_RESOURCE_Settings: resource(urls.settings),
       ...authLinks("shell"),
       // For the bell: the local Novu's e2e organisation.
       ...novuLink(),
@@ -194,7 +210,12 @@ export default defineConfig({
         ...(app === "worker" || app === "account" || app === "home"
           ? { ...databaseLink(app), ...nudgeLinks.server }
           : {}),
+        // Settings' database, for when Users last asked for a password link.
+        ...(app === "settings" ? databaseLink(app) : {}),
         ...(writers.includes(app) ? busLinks : {}),
+        // For the Notifications tab, and the Email change's link: the local
+        // Novu's e2e organisation.
+        ...(app === "settings" ? { ...novuLink(), ...emailChangeLinks } : {}),
       }),
     ),
     // Access gets its own `distDir`, since a `next dev` locks the one it
@@ -254,6 +275,22 @@ export default defineConfig({
         ...authLinks("service"),
       },
       { port: isolatedServicePort, url: isolatedServiceReadyUrl },
+    ),
+    // As Settings' `dev:isolated` runs it, likewise, its Notifications tab
+    // on the local Novu.
+    server(
+      "settings",
+      {
+        POC_ISOLATED: "1",
+        SHELL_URL: urls.shell,
+        APP_URL: isolatedSettingsUrl,
+        ...authLinks("settings"),
+        ...databaseLink("settings"),
+        ...busLinks,
+        ...novuLink(),
+        ...emailChangeLinks,
+      },
+      { port: isolatedSettingsPort, url: isolatedSettingsReadyUrl },
     ),
     // As the Inbox's `dev:isolated` runs it, likewise, its pages still on
     // the local Novu.

@@ -1,23 +1,40 @@
 // @vitest-environment node
+import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import type {
-  Event,
   AccountDetailType,
   AccountEvent,
   AccountRecord,
+  EmailChangedEvent,
   WorkerEvent,
 } from "@poc/events";
-import { memoryNudger } from "@poc/nudge/server";
+import {
+  memoryPublisher,
+  type Publisher,
+  type ReceivedEvent,
+} from "@poc/events/server";
+import { memoryNudger, type Nudger } from "@poc/nudge/server";
 import type { Kysely } from "kysely";
 import { describe, expect, it, vi } from "vitest";
 
+import { workers as seeded } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
-import { receive as receiveNudging } from "./receive.server.ts";
+import { receive as receiveWith } from "./receive.server.ts";
+import type { WorkerInput } from "./worker-input.server.ts";
+import { createWorkerData } from "./workers.server.ts";
 
 const db = await testDb<DB>();
 
+/** `receive`, publishing to memory. */
+const receiveNudging = (
+  db: Kysely<DB>,
+  event: ReceivedEvent,
+  nudger: Nudger,
+  publisher: Publisher = memoryPublisher(),
+) => receiveWith(db, event, nudger, publisher);
+
 /** `receive`, for the tests that don't look at its Nudges. */
-const receive = (db: Kysely<DB>, event: Event) =>
+const receive = (db: Kysely<DB>, event: ReceivedEvent) =>
   receiveNudging(db, event, memoryNudger());
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
@@ -245,5 +262,258 @@ describe("nudging Worker's pages once its Copy has changed", () => {
     expect(await copyOf(id)).toMatchObject({ name: "Acme Unnudged" });
     expect(logged).toHaveBeenCalled();
     logged.mockRestore();
+  });
+});
+
+/** Its own database, so the Workers, Events and History there are its own. */
+const movingDb = await testDb<DB>();
+
+describe("receiving Settings' Email changed", () => {
+  const db = movingDb;
+  const alice = {
+    id: "auth0|alice",
+    name: "Alice",
+    email: "alice@example.com",
+  };
+  const data = createWorkerData(db, alice, memoryPublisher());
+
+  let changes = 0;
+  /** Settings' `Email changed`, moving `from` to `to`, with its own id. */
+  function emailChanged(
+    from: string,
+    to: string,
+    id = `01KH000000000000000000C${String((changes += 1)).padStart(3, "0")}`,
+  ): EmailChangedEvent {
+    return {
+      source: "poc.settings",
+      detailType: "Email changed",
+      detail: {
+        id,
+        userId: "auth0|someone",
+        from,
+        to,
+        at: "2026-12-08T10:00:00.000Z",
+      },
+    };
+  }
+
+  /** Adds a Worker with `email`, as Alice. */
+  async function added(email: string): Promise<string> {
+    const result = await data.addWorker({
+      name: "Mia Novak",
+      role: "Painter",
+      location: "York",
+      status: "Active",
+      country: "GB",
+      email,
+      startDate: "2026-02-02",
+      accountId: null,
+    } satisfies WorkerInput);
+    if (!result.ok) throw new Error(result.failure);
+    return result.value.id;
+  }
+
+  const workerOf = (id: string) =>
+    db
+      .selectFrom("workers")
+      .select(["email", "version", "archived", "updatedBy"])
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+
+  const historyOf = async (id: string) =>
+    (await data.listChanges(id, { size: 100 })).changes;
+
+  it("moves the Worker whose email is the old one, matching across case and whitespace", async () => {
+    const id = await added(" Mia.Novak@Example.COM");
+    const publisher = memoryPublisher();
+
+    await receiveNudging(
+      db,
+      emailChanged("mia.novak@example.com", "mia@novak.test"),
+      memoryNudger(),
+      publisher,
+    );
+
+    expect(await workerOf(id)).toEqual({
+      email: "mia@novak.test",
+      version: 2,
+      archived: false,
+      updatedBy: SYSTEM,
+    });
+  });
+
+  it("records the move as a Change by System, for an Email change", async () => {
+    const id = await added("theo.hart@example.com");
+
+    await receive(db, emailChanged("theo.hart@example.com", "theo@hart.test"));
+
+    expect((await historyOf(id))[0]).toEqual({
+      id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+      kind: "edited",
+      version: 2,
+      by: SYSTEM,
+      reason: "Email change",
+      at: expect.any(Date),
+      before: { email: "theo.hart@example.com" },
+      after: { email: "theo@hart.test" },
+    });
+  });
+
+  it("announces the move as Worker changed, by System, and publishes it", async () => {
+    const id = await added("ines.costa@example.com");
+    const publisher = memoryPublisher();
+
+    await receiveNudging(
+      db,
+      emailChanged("ines.costa@example.com", "ines@costa.test"),
+      memoryNudger(),
+      publisher,
+    );
+
+    expect(publisher.published).toEqual([
+      {
+        source: "poc.worker",
+        detailType: "Worker changed",
+        detail: {
+          id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+          by: SYSTEM,
+          worker: expect.objectContaining({
+            id,
+            email: "ines@costa.test",
+            version: 2,
+            updatedBy: SYSTEM,
+          }),
+          before: { email: "ines.costa@example.com" },
+        },
+      },
+    ]);
+    expect(await db.selectFrom("outbox").select("id").execute()).toEqual([]);
+  });
+
+  it("moves an Archived Worker too, leaving it Archived", async () => {
+    const id = await added("ola.berg@example.com");
+    await data.archiveWorker(id);
+
+    await receive(db, emailChanged("ola.berg@example.com", "ola@berg.test"));
+
+    expect(await workerOf(id)).toMatchObject({
+      email: "ola@berg.test",
+      version: 3,
+      archived: true,
+    });
+  });
+
+  it("leaves Workers with other Owners alone", async () => {
+    const before = await db
+      .selectFrom("workers")
+      .select(["id", "email", "version"])
+      .where(
+        "email",
+        "in",
+        seeded.map((worker) => worker.email),
+      )
+      .orderBy("id")
+      .execute();
+    const id = await added("kai.lund@example.com");
+
+    await receive(db, emailChanged("kai.lund@example.com", "kai@lund.test"));
+
+    expect(
+      await db
+        .selectFrom("workers")
+        .select(["id", "email", "version"])
+        .where(
+          "id",
+          "in",
+          before.map((worker) => worker.id),
+        )
+        .orderBy("id")
+        .execute(),
+    ).toEqual(before);
+    expect(await workerOf(id)).toMatchObject({ email: "kai@lund.test" });
+  });
+
+  it("changes nothing for a duplicate", async () => {
+    const id = await added("noor.haddad@example.com");
+    const event = emailChanged("noor.haddad@example.com", "noor@haddad.test");
+    await receive(db, event);
+    const publisher = memoryPublisher();
+
+    await receiveNudging(db, event, memoryNudger(), publisher);
+
+    expect(await workerOf(id)).toMatchObject({
+      email: "noor@haddad.test",
+      version: 2,
+    });
+    expect(await historyOf(id)).toHaveLength(2);
+    expect(publisher.batches).toEqual([]);
+  });
+
+  it("changes nothing for a stale Event, from an email the Worker has moved on from", async () => {
+    const id = await added("luca.ferri@example.com");
+    await receive(
+      db,
+      emailChanged("luca.ferri@example.com", "luca@ferri.test"),
+    );
+    await receive(db, emailChanged("luca@ferri.test", "luca@ferri.example"));
+    const publisher = memoryPublisher();
+
+    await receiveNudging(
+      db,
+      emailChanged("luca.ferri@example.com", "luca@ferri.test"),
+      memoryNudger(),
+      publisher,
+    );
+
+    expect(await workerOf(id)).toMatchObject({
+      email: "luca@ferri.example",
+      version: 3,
+    });
+    expect(publisher.batches).toEqual([]);
+  });
+
+  // A Worker on the new email whose User Access never made (ADR 0031's
+  // consequences): the User takes it over, and an Administrator settles the
+  // two records. Moving the old one would clash on `workers_email_key`,
+  // which no retry fixes.
+  it("leaves a Worker on the old email where another Worker has the new one, saying so, and doesn't fail the Event", async () => {
+    const id = await added("rhea.moss@example.com");
+    const other = await added("Rhea@Moss.test");
+    const publisher = memoryPublisher();
+    const logged = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await receiveNudging(
+      db,
+      emailChanged("rhea.moss@example.com", "rhea@moss.test"),
+      memoryNudger(),
+      publisher,
+    );
+
+    expect(await workerOf(id)).toMatchObject({
+      email: "rhea.moss@example.com",
+      version: 1,
+    });
+    expect(await workerOf(other)).toMatchObject({
+      email: "Rhea@Moss.test",
+      version: 1,
+    });
+    expect(await historyOf(id)).toHaveLength(1);
+    expect(publisher.batches).toEqual([]);
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining(id));
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining(other));
+    logged.mockRestore();
+  });
+
+  it("nudges nobody: NudgeForwarder nudges Worker's pages from the Event", async () => {
+    await added("ada.byrne@example.com");
+    const nudged = memoryNudger();
+
+    await receiveNudging(
+      db,
+      emailChanged("ada.byrne@example.com", "ada@byrne.test"),
+      nudged,
+    );
+
+    expect(nudged.nudged).toEqual([]);
   });
 });

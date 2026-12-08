@@ -19,14 +19,18 @@ import { describe, expect, it } from "vitest";
 
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
-import { createWorkerData, workerDataContext } from "../data/workers.server";
+import {
+  createWorkerData,
+  moveWorkerEmail,
+  workerDataContext,
+} from "../data/workers.server";
 import type { WorkerInput } from "../data/worker-input.server";
 import Worker, {
   action as workerAction,
   loader as workerLoader,
 } from "./worker";
 import WorkerChanges, { loader as changesLoader } from "./worker-changes";
-import WorkerDetails from "./worker-details";
+import WorkerNotes from "./worker-notes";
 import Workers, { loader as workersLoader } from "./workers";
 import WorkersIndex from "./workers-index";
 
@@ -114,7 +118,7 @@ function renderAt(url: string) {
                 loader: workerLoader,
                 action: workerAction,
                 children: [
-                  { index: true, Component: WorkerDetails },
+                  { index: true, Component: WorkerNotes },
                   {
                     path: "changes",
                     Component: WorkerChanges,
@@ -161,7 +165,7 @@ const fields = (change: HTMLElement) =>
   ]);
 
 describe("a Worker's Changes tab", () => {
-  it("is the tab after Details, marked current at /changes, keeping the list's search", async () => {
+  it("is the tab after Notes, marked current at /changes, keeping the list's search", async () => {
     renderAt(`/workers/${inesId}/changes?q=brandt`);
 
     await changes();
@@ -169,17 +173,35 @@ describe("a Worker's Changes tab", () => {
       within(pane().getByRole("navigation", { name: "Worker" }))
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Details", "Changes"]);
+    ).toEqual(["Notes", "Changes"]);
     expect(tab("Changes")).toHaveAttribute("aria-current", "page");
     expect(tab("Changes")).toHaveAttribute(
       "href",
       `/workers/${inesId}/changes?q=brandt`,
     );
-    expect(tab("Details")).toHaveAttribute(
-      "href",
-      `/workers/${inesId}?q=brandt`,
-    );
-    expect(tab("Details")).not.toHaveAttribute("aria-current");
+    expect(tab("Notes")).toHaveAttribute("href", `/workers/${inesId}?q=brandt`);
+    expect(tab("Notes")).not.toHaveAttribute("aria-current");
+  });
+
+  it("keeps the Worker's details in the header above it", async () => {
+    renderAt(`/workers/${inesId}/changes`);
+
+    await changes();
+    const header = pane()
+      .getByRole("heading", { name: "Ines Brandt" })
+      .closest("header")!;
+    expect(within(header).getByText("Decorator")).toBeInTheDocument();
+    expect(within(header).getByText("Not allocated")).toBeInTheDocument();
+    expect(
+      within(header)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["Location", "Country", "Email", "Started"]);
+    expect(within(header).getByText("Leipzig")).toBeInTheDocument();
+    expect(
+      within(header).getByRole("link", { name: "ines.brandt@example.com" }),
+    ).toHaveAttribute("href", "mailto:ines.brandt@example.com");
+    expect(within(header).getByText("2 Feb 2026")).toBeInTheDocument();
   });
 
   it("marks Changes current with a trailing slash", async () => {
@@ -258,6 +280,21 @@ describe("a Worker's Changes tab", () => {
     ]);
   });
 
+  it("shows an email System moved for an Email change, giving the reason", async () => {
+    const lena = { ...ines, name: "Lena Moved", email: "lena@old.test" };
+    const id = await add(lena);
+    await moveWorkerEmail(db, memoryPublisher(), {
+      from: "lena@old.test",
+      to: "lena@new.test",
+    });
+    renderAt(`/workers/${id}/changes`);
+
+    const [moved, added] = await changes();
+    expect(heading(moved)).toBe("EditedSystemEmail change");
+    expect(fields(moved)).toEqual([["Email", "lena@old.test → lena@new.test"]]);
+    expect(heading(added)).toBe("AddedAlice");
+  });
+
   it("shows the History of an Archived Worker", async () => {
     const tendai = seeded("Tendai Moyo");
     await data.archiveWorker(tendai.id);
@@ -320,7 +357,7 @@ describe("how a Worker's Change shows its fields", () => {
       })
       .execute();
 
-  it("shows status, country and start date as the Details tab does", async () => {
+  it("shows status, country and start date as the header does", async () => {
     const kofi = {
       ...ines,
       name: "Kofi Mensah",
@@ -471,7 +508,7 @@ describe("the Changes tab's pages", () => {
       "href",
       `/workers/${paoloId}/changes?q=paolo&size=5`,
     );
-    expect(tab("Details")).toHaveAttribute(
+    expect(tab("Notes")).toHaveAttribute(
       "href",
       `/workers/${paoloId}?q=paolo&size=5`,
     );

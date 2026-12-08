@@ -18,7 +18,7 @@ const owner = await testDb<DB>({ owner: true });
 
 /** `receive`, without looking at its Nudges. */
 const receive = (db: Kysely<DB>, event: Event) =>
-  receiveNudging(db, event, memoryNudger());
+  receiveNudging(db, event, memoryNudger(), memoryPublisher());
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createAccountData(db, alice, memoryPublisher());

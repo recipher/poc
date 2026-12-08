@@ -1,0 +1,79 @@
+// Settings: where a User changes what is theirs alone (ADRs 0031 and 0032).
+// Its component, its sign-in client (which also asks Auth0 for password
+// links), its `SettingsManagement` client (declared in `auth.ts`), the
+// `Novu` link its root hashes the effective User's email with for the
+// Notifications tab and the Email change emails its link through, its
+// database and its outbox's sweep, and the `Bus` its confirmed Email change
+// announces `Email changed` on. Its sign-in links include the sign-out
+// record's writer, to end the Session of a User who confirms an Email
+// change (`recordActions`).
+
+import { impersonationEnvironment } from "@poc/auth/infra";
+
+import { authLinks, settingsManagementLinks, sharesDevTenant } from "./auth";
+import { bus } from "./bus";
+import {
+  declareAppDatabase,
+  declareOutboxSweep,
+  withRdsCertificates,
+} from "./database";
+import { devUrl, domain, hostUrl, shellUrl } from "./domain";
+import { novuLinks } from "./novu";
+import { network } from "./vpc";
+
+const shell = shellUrl();
+const url = hostUrl("settings");
+
+/**
+ * Settings' database (ADR 0010): under `sst dev` only `SettingsDatabase`,
+ * to the local container; on deployed stages `SettingsCluster`,
+ * `SettingsDatabase` as `settings_app`, and `SettingsMigrator`, run on every
+ * deploy. Its seed adds nothing, so the migrator announces nothing and has
+ * no Bus.
+ */
+const { database, migration } = declareAppDatabase("settings", network);
+
+/**
+ * `SettingsOutboxSweep`: publishes the Events Settings' writes left in its
+ * outbox, daily while its cluster can pause.
+ */
+declareOutboxSweep("settings", { database, bus, network });
+
+export const settings = new sst.aws.React("Settings", {
+  path: "packages/settings",
+  link: [
+    ...authLinks("settings"),
+    ...settingsManagementLinks(),
+    database,
+    // Its writes drain the outbox to the Bus once they commit: `Email
+    // changed`, from a confirmed Email change (ADR 0031).
+    bus,
+    // Without the `Novu` link (a stage without Novu), the Notifications tab
+    // says Notifications aren't set up here. Its `email` false (a stage
+    // `infra/novu.ts` doesn't list as sending email), the Email column and
+    // the Email change are disabled.
+    ...novuLinks(),
+  ],
+  domain: domain("settings"),
+  environment: {
+    // Impersonation (ADR 0015), honoured under `sst dev` only.
+    ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
+    // Whether the stage signs in with the shared dev tenant, where the
+    // Email change is off (ADR 0031): on every stage but `qa`.
+    SHARES_DEV_TENANT: sharesDevTenant() ? "true" : "false",
+    // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's
+    // own, for signing in. Unset on deployed stages without a domain, which
+    // have neither.
+    ...(shell && url ? { SHELL_URL: shell, APP_URL: url } : {}),
+    // Waits for the migrator, and changes only with the schema, so the server
+    // updates after its migrations and only when they change.
+    ...(migration ? { SETTINGS_DATABASE_MIGRATION: migration } : {}),
+  },
+  // In the stage's private network, to reach the cluster; out to Auth0
+  // through its NAT instance. None under `sst dev`.
+  vpc: network,
+  // A paused cluster takes about 15 s to resume.
+  server: { timeout: "30 seconds" },
+  transform: { server: withRdsCertificates },
+  dev: { url: devUrl("settings") },
+});

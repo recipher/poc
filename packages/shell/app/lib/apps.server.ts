@@ -23,6 +23,8 @@ export function appUrl(slug: AppSlug): string | undefined {
       return Resource.Service.url;
     case "inbox":
       return Resource.Inbox.url;
+    case "settings":
+      return Resource.Settings.url;
   }
 }
 

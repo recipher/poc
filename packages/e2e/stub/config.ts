@@ -10,8 +10,8 @@ import { certificateFiles } from "@poc/stub/certificate";
  * Each package's port for the suite: its own, 100 above the ports `infra/`
  * fixes for `sst dev`, so the suite can run while `npm run dev` is up.
  * Access's is 101 above, since the Isolated Worker came first at 5277, and
- * Service's 103, past the Isolated Access and the stub, and the Inbox's 104,
- * past the Isolated Service.
+ * Service's 103, past the Isolated Access and the stub, the Inbox's 104,
+ * past the Isolated Service, and Settings' 104, past the Isolated Inbox.
  */
 export const ports = {
   shell: 5273,
@@ -21,6 +21,7 @@ export const ports = {
   access: 5278,
   service: 5281,
   inbox: 5283,
+  settings: 5285,
 } as const;
 
 export type Package = keyof typeof ports;
@@ -74,6 +75,12 @@ export const isolatedInboxUrl = `http://inbox.poc.localhost:${isolatedInboxPort}
 // At a static asset, as for Access.
 export const isolatedInboxReadyUrl = `http://localhost:${isolatedInboxPort}/favicon.ico`;
 
+/** And Settings in Isolation, at Settings' hostname, as its client. */
+export const isolatedSettingsPort = 5286;
+export const isolatedSettingsUrl = `http://settings.poc.localhost:${isolatedSettingsPort}`;
+// At a static asset, as for Access.
+export const isolatedSettingsReadyUrl = `http://localhost:${isolatedSettingsPort}/favicon.ico`;
+
 /** The stub sign-in provider, standing in for Auth0's domain. */
 export const stubPort = 5280;
 export const stubHost = `localhost:${stubPort}`;
@@ -104,9 +111,27 @@ export const managementClient = {
 };
 
 /**
+ * Settings' machine-to-machine client for the stub's fake Management API,
+ * in the `SettingsManagement` link's shape but for its `domain`, the
+ * stub's.
+ */
+export const settingsManagementClient = {
+  clientId: "poc-e2e-settings-management",
+  clientSecret: "poc-e2e-settings-management-secret",
+};
+
+/**
  * The stub's Users, who sign in without a password, with their roles: alice
- * is an Administrator, and bob and carol aren't. carol is the one
- * `block.spec.ts` blocks, so no other spec signs her in.
+ * is an Administrator, and bob, carol, dana, erin, frank and gina aren't.
+ * carol is the one `block.spec.ts` blocks, so no other spec signs her in.
+ * dana and erin are `settings.spec.ts`'s, whose Notification preferences it
+ * changes (dana's In-app, erin's Email), so no other spec tells them
+ * anything. frank and gina are its throwaway Users for the Email change
+ * (`emailChangeUsers`): frank starts one, and gina confirms one, which
+ * changes her email at the stub until a test puts it back
+ * (`/__test/reset-email`). So no other spec signs either in or makes either
+ * an Owner. Access's directory (`stub/management.ts`) has only alice, bob
+ * and carol.
  */
 export const users = {
   alice: {
@@ -116,9 +141,22 @@ export const users = {
   },
   bob: { name: "Bob Okafor", email: "bob@example.com", roles: [] },
   carol: { name: "Carol Diaz", email: "carol@example.com", roles: [] },
+  dana: { name: "Dana Reyes", email: "dana@example.com", roles: [] },
+  erin: { name: "Erin Walsh", email: "erin@example.com", roles: [] },
+  frank: { name: "Frank Moss", email: "frank@example.com", roles: [] },
+  gina: { name: "Gina Ford", email: "gina@example.com", roles: [] },
 } as const;
 
 export type UserName = keyof typeof users;
+
+/**
+ * The stub's flag that turns the Email change on for these throwaway Users
+ * (ADR 0031), whom no stage has records for: the suite signs in at the
+ * stub, which, like a personal stage, stands for the shared dev tenant,
+ * where the Email change is otherwise off. Settings' servers get it as
+ * `POC_EMAIL_CHANGE_FOR`, honoured only on a dev server.
+ */
+export const emailChangeUsers: readonly UserName[] = ["frank", "gina"];
 
 /**
  * The stub's self-signed certificate, made before the suite starts, in a
@@ -128,6 +166,22 @@ export const certificateDir = fileURLToPath(
   new URL("../.certificate/", import.meta.url),
 );
 export const { certificateFile, keyFile } = certificateFiles(certificateDir);
+
+/**
+ * A writing App's `Bus` link, and its EventBridge client pointed at the
+ * stub, which answers `PutEvents` and hands each Event to its subscribers'
+ * real handlers: for Worker's and Account's servers, and their forked
+ * subscribers, which write on `Email changed`. Region and dummy credentials
+ * come with `authLinks`, or `nudgeLinks.publisher` for a subscriber.
+ */
+export const busLinks = {
+  SST_RESOURCE_Bus: JSON.stringify({
+    name: "poc-e2e-Bus",
+    arn: "arn:aws:events:eu-west-2:000000000000:event-bus/poc-e2e-Bus",
+    type: "sst.aws.Bus",
+  }),
+  AWS_ENDPOINT_URL_EVENTBRIDGE: stubUrl,
+};
 
 /** The topic prefix the suite's Apps' Nudges go under, as `poc/<stage>`. */
 export const nudgesTopicPrefix = "poc/e2e";

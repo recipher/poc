@@ -132,6 +132,7 @@ declare module "sst" {
     "Novu": {
       "apiUrl": string
       "applicationIdentifier": string
+      "email": boolean
       "secretKey": string
       "socketUrl": string
       "type": "sst.sst.Linkable"
@@ -161,6 +162,31 @@ declare module "sst" {
       "clientId": string
       "clientSecret": string
       "cookieSecret": string
+      "type": "sst.sst.Linkable"
+    }
+    "Settings": {
+      "type": "sst.aws.React"
+      "url": string
+    }
+    "SettingsAuth": {
+      "clientId": string
+      "clientSecret": string
+      "cookieSecret": string
+      "type": "sst.sst.Linkable"
+    }
+    "SettingsDatabase": {
+      "database": string
+      "host": string
+      "password": string
+      "port": number
+      "ssl": boolean
+      "type": "sst.sst.Linkable"
+      "user": string
+    }
+    "SettingsManagement": {
+      "clientId": string
+      "clientSecret": string
+      "domain": string
       "type": "sst.sst.Linkable"
     }
     "Shell": {

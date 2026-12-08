@@ -60,6 +60,40 @@ export function getImpersonation(
   return context.get(impersonationContext);
 }
 
+/** Where the middleware puts when the Session's User last signed in. */
+export const signedInAtContext = createContext<Date | undefined>(undefined);
+
+/**
+ * When the Session's own User last signed in at Auth0 (the ID token's
+ * `auth_time`), in a loader or action: undefined when Auth0 didn't say,
+ * which it does after `signInAgainUrl`'s sign-in. Before a change to the
+ * User's own sign-in, such as their email (ADR 0031), an App asks for a
+ * recent one.
+ */
+export function getSignedInAt(
+  context: Readonly<RouterContextProvider>,
+): Date | undefined {
+  return context.get(signedInAtContext);
+}
+
+/** Where the middleware puts the way to end the request's Session. */
+export const endSessionContext = createContext<() => Promise<void>>();
+
+/**
+ * Ends the request's Session everywhere, in a loader or action: records its
+ * `sid` as signed out (ADR 0005), so every package treats it as signed out
+ * on its next request. For a change the Session's claims no longer fit,
+ * such as the User's email (ADR 0031). The window on top then goes to
+ * Auth0's sign-out (`signOutUrl`) to end Auth0's own session. Rejects if
+ * the record can't be written. Only a package granted writes on the record
+ * may (`@poc/auth/infra`'s `recordActions`).
+ */
+export function endSession(
+  context: Readonly<RouterContextProvider>,
+): Promise<void> {
+  return context.get(endSessionContext)();
+}
+
 /**
  * Root middleware, right after the auth middleware, that hands each page's
  * User and context to `use`, such as to set the App's data for the request.
@@ -106,6 +140,8 @@ export function createAuth(options: AuthOptions) {
     if (result.kind === "signed-in") {
       context.set(userContext, result.user);
       context.set(impersonationContext, result.impersonation);
+      context.set(signedInAtContext, result.signedInAt);
+      context.set(endSessionContext, result.end);
     }
     return next();
   };

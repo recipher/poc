@@ -14,7 +14,8 @@ import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
 import Account, { loader as accountLoader } from "./account";
-import AccountDetails from "./account-details";
+import AccountNotes from "./account-notes";
+import AccountWorkers, { loader as workersLoader } from "./account-workers";
 import Accounts, { loader as accountsLoader } from "./accounts";
 import AccountsIndex from "./accounts-index";
 import { loader as redirectLoader } from "./accounts-redirect";
@@ -52,7 +53,10 @@ function renderAt(url: string) {
             path: "/accounts/:id",
             Component: Account,
             loader: accountLoader,
-            children: [{ index: true, Component: AccountDetails }],
+            children: [
+              { index: true, Component: AccountWorkers, loader: workersLoader },
+              { path: "notes", Component: AccountNotes },
+            ],
           },
         ],
       },
@@ -61,6 +65,10 @@ function renderAt(url: string) {
   );
   render(<Stub initialEntries={[url]} />);
 }
+
+/** The list of Accounts, beside the selected Account's page. */
+const accountsList = () =>
+  within(screen.getByRole("region", { name: "Accounts" })).getByRole("list");
 
 describe("Accounts", () => {
   it("lists every account with nothing selected", async () => {
@@ -110,7 +118,7 @@ describe("Accounts", () => {
     expect(screen.getByText("Customer since")).toBeInTheDocument();
     expect(screen.getByText("11 Feb 2020")).toBeInTheDocument();
 
-    const links = within(screen.getByRole("list")).getAllByRole("link");
+    const links = within(accountsList()).getAllByRole("link");
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveAttribute("href", `/accounts/${acme.id}?q=acme`);
     expect(links[0]).toHaveAttribute("aria-current", "page");
@@ -131,7 +139,7 @@ describe("Accounts", () => {
     await waitFor(() =>
       expect(value.querySelector('[data-slot="flag"]')).toBeInTheDocument(),
     );
-    expect(within(details).queryByRole("img")).not.toBeInTheDocument();
+    expect(within(value).queryByRole("img")).not.toBeInTheDocument();
   });
 
   it("says when nothing matches", async () => {
@@ -158,12 +166,10 @@ describe("Accounts", () => {
 
     // Dunmore Estates is in the list before the search too.
     await waitFor(() =>
-      expect(
-        within(screen.getByRole("list")).getAllByRole("link"),
-      ).toHaveLength(1),
+      expect(within(accountsList()).getAllByRole("link")).toHaveLength(1),
     );
     expect(
-      within(screen.getByRole("list")).getByText("Dunmore Estates"),
+      within(accountsList()).getByText("Dunmore Estates"),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Acme Construction" }),

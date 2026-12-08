@@ -25,7 +25,7 @@ import type { Route } from "./+types/worker-changes";
 
 /**
  * A Worker's fields, labelled and in order as `@poc/events` gives them,
- * shown as the Details tab shows them, then whether it's Archived. Its
+ * shown as the page's header shows them, then whether it's Archived. Its
  * Account shows by its current name from `accounts`, as `listChanges` gives
  * them.
  */

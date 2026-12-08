@@ -17,7 +17,10 @@ export const readActions = ["dynamodb:GetItem"];
  * The DynamoDB actions a package, named by its slug, may take on each record.
  * Every package reads both, on every request. Only the Shell changes them: it
  * records sign-outs (ADR 0005), and starts and ends Impersonations (ADR 0015).
- * Every App, Platform or External, only reads them.
+ * The one exception is Settings, which records the sign-out that ends a
+ * User's Session once they confirm an Email change (ADR 0031), since the
+ * Session's claims carry the old email. Every other App, Platform or
+ * External, only reads them.
  *
  * An Isolated App signs itself out and starts Impersonations too (ADRs 0006
  * and 0015), but only on a dev server, which runs with the developer's own
@@ -25,6 +28,12 @@ export const readActions = ["dynamodb:GetItem"];
  * would only let it change records the Shell owns.
  */
 export function recordActions(name: string): Record<RecordName, string[]> {
+  if (name === "settings") {
+    return {
+      SignOutRecord: [...readActions, "dynamodb:PutItem"],
+      ImpersonationRecord: readActions,
+    };
+  }
   if (name !== "shell") {
     return { SignOutRecord: readActions, ImpersonationRecord: readActions };
   }

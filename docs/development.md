@@ -40,7 +40,7 @@ POC_IMPERSONATE=bob@example.com,carol@example.com
 
 ## Databases
 
-Worker, Account and Home each have their own Postgres database ([ADR 0010](adr/0010-each-app-owns-its-database.md)). On deployed stages, each is its own Aurora cluster ([below](#deployed-stages)). Locally every App's database lives in one Docker container, `postgres:17` on port 5433, defined by `@poc/db` ([README](../packages/db/README.md)).
+Worker, Account, Home and Settings each have their own Postgres database ([ADR 0010](adr/0010-each-app-owns-its-database.md)). On deployed stages, each is its own Aurora cluster ([below](#deployed-stages)). Locally every App's database lives in one Docker container, `postgres:17` on port 5433, defined by `@poc/db` ([README](../packages/db/README.md)).
 
 - **Docker is a prerequisite** for `npm run dev`, `npm test` and `npm run e2e` (and, for `npm run dev`, runs the local Novu too: [Notifications](#notifications)). Packages without data (the Shell, UI, chrome, frame, Access, Service) test without it.
 - **`npm run dev` brings it up**: a `Databases` pane in `sst dev` runs `db:dev`, which runs `db:up`, `db:migrate` and `db:seed`. If it fails, its pane says why; `npm run db:dev` runs the same steps by hand. The container keeps running after `sst dev` exits, for tests, Isolation and e2e, until `npm run db:down`. `npm run db:down -- -v` deletes its data too.
@@ -126,17 +126,20 @@ When a Worker or Account changes, each App sends its open pages a Nudge, and a p
 
 ## Notifications
 
-Novu makes, stores and delivers Notifications ([ADR 0020](adr/0020-notifications-go-through-novu-cloud-in-the-eu.md)). Deployed stages with Novu use Novu Cloud in the EU; `npm run dev` and e2e use a Novu running in Docker on your machine ([ADR 0022](adr/0022-local-dev-and-e2e-run-novu-in-docker.md)). The Shell's server, the Inbox's and `InboxSubscriber` reach it through the `Novu` link: an environment's secret key, its application identifier, and its API and socket URLs (`infra/novu.ts`).
+Novu makes, stores and delivers Notifications ([ADR 0020](adr/0020-notifications-go-through-novu-cloud-in-the-eu.md)). Deployed stages with Novu use Novu Cloud in the EU; `npm run dev` and e2e use a Novu running in Docker on your machine ([ADR 0022](adr/0022-local-dev-and-e2e-run-novu-in-docker.md)). The Shell's server, the Inbox's, Settings' and `InboxSubscriber` reach it through the `Novu` link: an environment's secret key, its application identifier, its API and socket URLs, and `email`, whether it sends email (`infra/novu.ts`).
+
+Notifications reach a User in the app and, where their Notification preferences turn Email on, by email ([ADR 0032](adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)). Novu sends the email too: to Mailpit, on your machine, locally and in e2e, and through Amazon SES in `eu-west-2` on a stage that has [turned email on](#a-stages-novu). Email is opt-in per stage, and off on `qa` for now. Stages without Novu send no email.
 
 ### The local Novu
 
-Novu's community Docker Compose, without its dashboard, in `packages/inbox/compose.yaml`: its api on port 3000, ws on 3002, and a worker, MongoDB and Redis inside Docker. The images are about 1.2 GB. One instance per machine holds two organisations: `dev`, for `npm run dev`, and `e2e`, for the e2e suite.
+Novu's community Docker Compose, without its dashboard, in `packages/inbox/compose.yaml`: its api on port 3000, ws on 3002, and a worker, MongoDB and Redis inside Docker; and Mailpit, which catches the email it sends, with its web UI on port 8025. The images are about 1.2 GB. One instance per machine holds two organisations: `dev`, for `npm run dev`, and `e2e`, for the e2e suite.
 
-- **`npm run dev` sets it up first**: its `predev` runs `novu:dev`, which starts the containers (about 40 s from cold), registers the `dev` and `e2e` organisations on a fresh Novu (or signs in to them), sets each one's Development environment up (HMAC on, and the `record-changed` and `holidays-sync-finished` workflows created or updated), and writes their keys and URLs to `.novu-keys.json` at the repo root (gitignored). Running it again changes nothing. The containers keep running after `sst dev` exits, as Postgres does, until `npm run novu:down`.
+- **`npm run dev` sets it up first**: its `predev` runs `novu:dev`, which starts the containers (about 40 s from cold), registers the `dev` and `e2e` organisations on a fresh Novu (or signs in to them), sets each one's Development environment up (HMAC on, email by SMTP to Mailpit, and every workflow created or updated), and writes their keys and URLs to `.novu-keys.json` at the repo root (gitignored). Running it again changes nothing. The containers keep running after `sst dev` exits, as Postgres does, until `npm run novu:down`.
 - **`sst dev` builds the `Novu` link from that file**: the `dev` organisation, at `http://localhost:3000` and `http://localhost:3002`. Without the file it stops, saying to run `npm run novu:dev`, which is the fix. So does a plain `npx sst dev` on a fresh machine, which skips `predev`.
 - **A fresh volume has new keys.** After `npm run novu:down -- -v` (which deletes Novu's data), `novu:dev` registers the organisations again and rewrites the file; restart `sst dev` to pick the new keys up.
 - **`npm test` needs no Novu**: tests fake Novu's API in-process (`packages/inbox/testing/novu.ts`). `npm run e2e` uses the `e2e` organisation of the real local Novu, which `npm run e2e` sets up as `novu:dev` does (see `packages/e2e/README.md`).
 - **`InboxSubscriber` runs under `sst dev`** as any subscriber does: the personal stage's rule forwards each Event to the laptop, where it triggers the local Novu's `dev` organisation.
+- **Email goes to Mailpit.** Turn Email on for an App in Settings' Notifications tab, make a Change that tells you, and read the email at `http://localhost:8025`. Nothing leaves your machine: Mailpit accepts mail for any address and sends none on. It holds the `dev` and `e2e` organisations' email alike, the latest 5000, until `npm run novu:down` removes its container. e2e reads it through Mailpit's API (`packages/e2e/tests/mailpit.ts`).
 
 | Script      | Does                                                                    |
 | ----------- | ----------------------------------------------------------------------- |
@@ -155,9 +158,26 @@ npx sst secret set NovuApplicationIdentifier '<application identifier>' --stage 
 
 Every other deployed stage gets no `Novu` link, and so no Notifications. `sst dev` never reads these secrets: it uses the local Novu.
 
-**Every deploy of a stage with Novu sets its environment up**, on the deploying machine, before anything that links `Novu`: HMAC on for its in-app integration, and `record-changed` and `holidays-sync-finished` created or updated (`setUpNovu`, `packages/inbox/novu/setup.ts`). Novu's API can switch HMAC on but can't report it to an API key, so setting it on every deploy is the only guarantee. If Novu refuses, the deploy fails there. `sst diff` doesn't run it.
+**Email is opt-in per stage**, and off on `qa` and production for now. A stage with Novu sends email only once `infra/novu.ts`' `emailStages` lists it. Until then it has no SES resources, the deploy leaves its Novu environment's email integrations alone, and its `Novu` link's `email` is `false`, so:
 
-**Prod, unchecked.** Novu's docs say a Production environment is view-only for workflows: they're made in Development and published to Production. Novu's open-source API has no such guard on `/v2/workflows`, but Novu Cloud may. Whether Cloud lets the setup step create `record-changed` and `holidays-sync-finished` directly with Prod's key is untested until production gets a Shell. If it refuses, the production deploy fails at the setup step, and the fix is to publish from Dev instead: with Dev's secret key, `PUT /v2/workflows/<workflow>/sync` (for each of `record-changed` and `holidays-sync-finished`) with `{ "targetEnvironmentId": "<Prod's _id>" }` (Prod's `_id` is in `GET /v1/environments`). HMAC can be set directly with Prod's key either way, since integrations belong to each environment.
+- Settings' Notifications tab shows the Email column off and disabled, saying email isn't set up here;
+- Settings' Email change is disabled, saying why, since its confirmation email can't be sent (so spec #290's Email change on `qa` waits until `qa` sends email);
+- `InboxSubscriber` still moves a User's subscriber on `Email changed`, but doesn't email the old address.
+
+To turn email on for a stage, add it to `emailStages` (for `qa`: `const emailStages: string[] = ["qa"];`) and deploy. The stage needs a domain of its own to send from (only `qa` has one; a stage listed without one stops the deploy, saying so), and see SES's sandbox below before anyone expects their email. The deploy then creates what follows, and makes SES Novu's primary email integration.
+
+**Email by SES.** A stage that sends email also gets, from `infra/novu.ts`:
+
+- an SES sending identity for its domain (`sst.aws.Email` `NotificationsEmail`; on `qa`, `poc.qa.testglobal.net`), whose DKIM records, and a DMARC record of `v=DMARC1; p=none;`, go in the stage's own zone, so SES verifies the domain by itself, a few minutes after the deploy;
+- an IAM user, `NovuSesUser`, allowed only `ses:SendEmail` and `ses:SendRawEmail` on that identity (and its configuration set), and an access key for it, which the setup step hands Novu's SES integration. Novu Cloud keeps the key; it never goes in an SST secret.
+
+Email is sent as `POC <notifications@<domain>>`. Production has no domain yet, so it needs one, as for its Shell, before it sends email.
+
+**SES's sandbox.** A new AWS account's SES sends only to addresses verified in SES, until AWS grants production access (SES console, Account dashboard, "Request production access", in `eu-west-2`). Until then, verify a tester's address in SES to email them, and expect Novu to log other emails as failed. Bounces and complaints aren't handled yet.
+
+**Every deploy of a stage with Novu sets its environment up**, on the deploying machine, before anything that links `Novu`: HMAC on for its in-app integration, on a stage that sends email its SES email integration created or updated with the IAM user's key and made the email Channel's primary one, and every workflow (`record-changed`, `holidays-sync-finished`, `worker-changed`, `account-changed`, `email-changed` and `email-change-confirmation`) created or updated (`setUpNovu`, `packages/inbox/novu/setup.ts`). Novu's API can switch HMAC on but can't report it to an API key, so setting it on every deploy is the only guarantee. If Novu refuses, the deploy fails there. `sst diff` doesn't run it.
+
+**Prod, unchecked.** Novu's docs say a Production environment is view-only for workflows: they're made in Development and published to Production. Novu's open-source API has no such guard on `/v2/workflows`, but Novu Cloud may. Whether Cloud lets the setup step create the workflows directly with Prod's key is untested until production gets a Shell. If it refuses, the production deploy fails at the setup step, and the fix is to publish from Dev instead: with Dev's secret key, `PUT /v2/workflows/<workflow>/sync` (for each workflow) with `{ "targetEnvironmentId": "<Prod's _id>" }` (Prod's `_id` is in `GET /v1/environments`). HMAC can be set directly with Prod's key either way, since integrations belong to each environment.
 
 ## Test coverage
 
@@ -193,7 +213,7 @@ Adding a Worker or an Account, or changing its Owner's email, makes that email a
 
   Ask another developer for the one in use: every Owner already on the dev tenant has it. `qa` doesn't have this secret: its new Owners get Auth0's Change Password email instead, caught by Mailtrap, to set their own.
 
-- **No stage manages the Change Password email template.** On every tenant it's set in the Auth0 dashboard, since the deploying client can't overwrite an existing one. On `qa`, word it as both a welcome and a reset, since "Forgot password" sends it too.
+- **No stage manages the Change Password email template.** On every tenant it's set in the Auth0 dashboard, since the deploying client can't overwrite an existing one. On `qa`, word it to suit all three Users who get it: a new Owner Access welcomes, one who chose "Forgot password", and one who asked from Settings' Password tab (`packages/settings/README.md`). Elsewhere, word it for the last two.
 - **No new scopes for Access.** Its Management API client already has `read:users`, which the lookup by email needs, `create:users`, which also sets a new User's `app_metadata`, and `update:users`, which clears the mark on a `qa` Owner once their email is sent. The Change Password email is an Authentication API call, which needs no scope, only a client enabled on the connection (Access's sign-in client).
 
 ## The deploying client's scopes
@@ -209,7 +229,7 @@ The deploying client is the machine-to-machine application whose id is the `Auth
 - `read:triggers`, `update:triggers`
 - `read:roles`, `read:role_members` (looking a role up reads its members too, and fails with 403 without this)
 - `create:roles`, `update:roles`, `delete:roles` (on `qa`)
-- `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` (for Access's Management API client, and Impersonation's)
+- `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` (for Access's and Settings' Management API clients, and Impersonation's)
 
 An External App deploys its own Auth0 client with its own deploying client, `poc-<slug>-deploy`, scoped to the clients, client keys and connections scopes above only (see `external/holidays/README.md`).
 

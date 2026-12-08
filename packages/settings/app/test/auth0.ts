@@ -1,0 +1,178 @@
+import { vi } from "vitest";
+
+/** A User the fake tenant holds, in the Management API's shape. */
+export interface TenantUser {
+  user_id: string;
+  email: string;
+  name?: string;
+  email_verified: boolean;
+  app_metadata?: Record<string, unknown>;
+}
+
+/** A Change Password email requested of the fake tenant: its request's body. */
+export interface PasswordEmail {
+  client_id: string;
+  email: string;
+  connection: string;
+}
+
+/**
+ * A fake Auth0 tenant at `https://<domain>`, behind `fetch`, for Settings'
+ * `SettingsManagement` client (on the model of Access's
+ * `testing/auth0.ts`): hands out client-credentials tokens and keeps
+ * `users`, answering the Management API's update of one User (`PATCH
+ * /api/v2/users/<id>`, the body's fields merged in) from them, and a 404
+ * for one it doesn't hold, and its lookup by email (`GET
+ * /api/v2/users-by-email?email=`, matched case-insensitively, as Auth0
+ * keeps emails lowercased). The Authentication API's Change Password email
+ * (`POST /dbconnections/change_password`), which needs no token, is
+ * recorded in `passwordEmails`, not sent. Add the other calls as Settings
+ * makes them.
+ *
+ * `refuseNext(status, method?, path?)` answers the next call (with
+ * `method` and to `path`, if given) with that status instead, as Auth0 does
+ * when rate-limiting (429) or failing. `holdNext(method?, path?)` keeps the
+ * next such call waiting, as a slow Auth0 does: its `reached` resolves once
+ * the call arrives, and `release()` lets it be answered. `requests` records each call but
+ * the token's, as `METHOD path` (decoded), and `bodies` each one's JSON
+ * body, if any. A call to any other origin goes to the `fetch` it
+ * replaced, so another fake (`@poc/inbox`'s `fakeNovu`) stubbed first still
+ * answers its own. Call `vi.unstubAllGlobals()` after each test.
+ */
+export function fakeAuth0Tenant({
+  domain,
+  users = [],
+}: {
+  domain: string;
+  users?: TenantUser[];
+}) {
+  const base = `https://${domain}`;
+  const refusals: { status: number; method?: string; path?: string }[] = [];
+  const holds: {
+    method?: string;
+    path?: string;
+    arrived: () => void;
+    released: Promise<void>;
+  }[] = [];
+  const state = {
+    users: users.map((user) => ({ ...user })),
+    requests: [] as string[],
+    bodies: [] as unknown[],
+    passwordEmails: [] as PasswordEmail[],
+    refuseNext(
+      status: number,
+      method?: "GET" | "POST" | "PATCH",
+      path?: string,
+    ) {
+      refusals.push({ status, method, path });
+    },
+    holdNext(method?: "GET" | "POST" | "PATCH", path?: string) {
+      let arrived!: () => void;
+      let release!: () => void;
+      const reached = new Promise<void>((resolve) => (arrived = resolve));
+      const released = new Promise<void>((resolve) => (release = resolve));
+      holds.push({ method, path, arrived, released });
+      return { reached, release };
+    },
+  };
+
+  /** Waits out the hold planned for this call, if any. */
+  async function held(request: Request, path: string) {
+    const index = holds.findIndex(
+      (hold) =>
+        (!hold.method || hold.method === request.method) &&
+        (!hold.path || hold.path === path),
+    );
+    if (index < 0) return;
+    const [{ arrived, released }] = holds.splice(index, 1);
+    arrived();
+    await released;
+  }
+
+  /** The refusal planned for this call, if any, as Auth0 would answer it. */
+  function refused(request: Request, path: string) {
+    const index = refusals.findIndex(
+      (refusal) =>
+        (!refusal.method || refusal.method === request.method) &&
+        (!refusal.path || refusal.path === path),
+    );
+    if (index < 0) return undefined;
+    const [{ status }] = refusals.splice(index, 1);
+    return Response.json(
+      { statusCode: status, message: `Refused with ${status}` },
+      { status },
+    );
+  }
+
+  const others = globalThis.fetch;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof globalThis.fetch>(async (input, init) => {
+      const request = new Request(input, init);
+      const url = new URL(request.url);
+      if (url.origin !== base) return others(input, init);
+
+      if (url.pathname === "/oauth/token") {
+        return Response.json({ access_token: "token", expires_in: 86_400 });
+      }
+
+      if (
+        request.method === "POST" &&
+        url.pathname === "/dbconnections/change_password"
+      ) {
+        state.requests.push(`${request.method} ${url.pathname}`);
+        const refusal = refused(request, url.pathname);
+        if (refusal) return refusal;
+        state.passwordEmails.push((await request.json()) as PasswordEmail);
+        // Auth0 answers in plain text, whether or not the email has a User.
+        return new Response(
+          "We've just sent you an email to reset your password.",
+        );
+      }
+
+      if (request.headers.get("Authorization") !== "Bearer token") {
+        return Response.json({ message: "Invalid token" }, { status: 401 });
+      }
+
+      state.requests.push(
+        `${request.method} ${decodeURIComponent(url.pathname)}`,
+      );
+      const body = request.body ? await request.json() : undefined;
+      if (body !== undefined) state.bodies.push(body);
+      await held(request, url.pathname);
+      const refusal = refused(request, url.pathname);
+      if (refusal) return refusal;
+
+      if (
+        request.method === "GET" &&
+        url.pathname === "/api/v2/users-by-email"
+      ) {
+        const email = url.searchParams.get("email")?.toLowerCase();
+        return Response.json(
+          state.users.filter((user) => user.email.toLowerCase() === email),
+        );
+      }
+
+      const one = /^\/api\/v2\/users\/([^/]+)$/.exec(url.pathname);
+      const user =
+        one &&
+        state.users.find(
+          ({ user_id }) => user_id === decodeURIComponent(one[1]),
+        );
+      if (one && !user) {
+        return Response.json(
+          { statusCode: 404, message: "The user does not exist." },
+          { status: 404 },
+        );
+      }
+      if (request.method === "PATCH" && user) {
+        Object.assign(user, body);
+        return Response.json(user);
+      }
+
+      return Response.json({ message: "Not found" }, { status: 404 });
+    }),
+  );
+
+  return state;
+}

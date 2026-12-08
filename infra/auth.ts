@@ -2,7 +2,8 @@
 // tenant's settings, the roles and their claim, the `qa` custom domain and
 // Change Password email, the
 // sign-out record, Impersonation's record and lookup client (ADR 0015, off
-// `qa`), and the links that hand them to the packages. Only stages
+// `qa`), Access's and Settings' Management API clients, and the links that
+// hand them to the packages. Only stages
 // with a Shell URL (`qa` and `sst dev`) get any of it; deployed stages without
 // a domain get nothing, and their packages refuse every page.
 
@@ -21,11 +22,12 @@ const packages: Package[] = [
   "access",
   "service",
   "inbox",
+  "settings",
 ];
 
 /**
  * The link names: `ShellAuth`, `HomeAuth`, `WorkerAuth`, `AccountAuth`,
- * `AccessAuth`, `ServiceAuth`, `InboxAuth`.
+ * `AccessAuth`, `ServiceAuth`, `InboxAuth`, `SettingsAuth`.
  */
 function linkName(name: Package) {
   return `${titleCase(name)}Auth`;
@@ -143,12 +145,20 @@ function declare() {
   const signOutRecord = recordLinks("SignOutRecord", "SignOutTable");
 
   const accessManagement = declareAccessManagement(tenantDomain, opts);
+  const settingsManagement = declareSettingsManagement(tenantDomain, opts);
 
   const impersonation = sharesDevTenant()
     ? declareImpersonation(tenantDomain, opts)
     : undefined;
 
-  return { auth0Link, clients, signOutRecord, accessManagement, impersonation };
+  return {
+    auth0Link,
+    clients,
+    signOutRecord,
+    accessManagement,
+    settingsManagement,
+    impersonation,
+  };
 }
 
 /**
@@ -303,6 +313,61 @@ function declareAccessManagement(
 }
 
 /**
+ * Settings' own machine-to-machine client for Auth0's Management API, on the
+ * model of Access's: separate from its sign-in client, and granted only
+ * what Settings does with the signed-in User, read them (and look them up
+ * by email) and change their name or email. Its link, `SettingsManagement`,
+ * goes to Settings alone, with the tenant's canonical domain, since a
+ * Management API token is for the domain it was got through. It isn't
+ * enabled on the database connection: it has no Users of its own.
+ *
+ * On a personal stage this changes the dev tenant's Users, which every
+ * developer shares.
+ */
+function declareSettingsManagement(
+  tenantDomain: sst.Secret,
+  opts: { provider: auth0.Provider },
+) {
+  const client = new auth0.Client(
+    "SettingsManagementClient",
+    {
+      name: `poc-${$app.stage}-settings-management`,
+      appType: "non_interactive",
+      grantTypes: ["client_credentials"],
+      jwtConfiguration: { alg: "RS256" },
+    },
+    opts,
+  );
+
+  // Reading the secret back needs `read:client_keys`.
+  const credentials = new auth0.ClientCredentials(
+    "SettingsManagementCredentials",
+    { clientId: client.clientId, authenticationMethod: "client_secret_post" },
+    opts,
+  );
+
+  new auth0.ClientGrant(
+    "SettingsManagementGrant",
+    {
+      clientId: client.clientId,
+      audience: tenantDomain.value.apply(
+        (domain) => `https://${domain}/api/v2/`,
+      ),
+      scopes: ["read:users", "update:users"],
+    },
+    opts,
+  );
+
+  return new sst.Linkable("SettingsManagement", {
+    properties: {
+      domain: tenantDomain.value,
+      clientId: client.clientId,
+      clientSecret: credentials.clientSecret.apply((secret) => secret!),
+    },
+  });
+}
+
+/**
  * The ID token claim with the User's roles. Namespaced, since Auth0
  * restricts a bare `roles`; it needn't resolve. Repeats `@poc/auth`'s
  * `rolesClaim`, which reads it.
@@ -411,8 +476,9 @@ const declared = shellUrl() ? declare() : undefined;
  * `SignOutRecord`, and Impersonation's `ImpersonationRecord` and
  * `ImpersonationLookup` (ADR 0015), which every package gets but `qa` lacks.
  * The records grant only what `recordActions` allows: the Shell gets their
- * writers too, `SignOutRecordWriter` and `ImpersonationRecordWriter`.
- * Nothing on deployed stages without a domain.
+ * writers too, `SignOutRecordWriter` and `ImpersonationRecordWriter`, and
+ * Settings `SignOutRecordWriter`, to end the Session of a User who confirms
+ * an Email change (ADR 0031). Nothing on deployed stages without a domain.
  */
 export function authLinks(name: Package) {
   if (!declared) return [];
@@ -458,6 +524,14 @@ export function sharedLinkProperties() {
  */
 export function accessManagementLinks() {
   return declared ? [declared.accessManagement] : [];
+}
+
+/**
+ * Settings' link to Auth0's Management API, `SettingsManagement`, which no
+ * other package gets. Nothing on deployed stages without a domain.
+ */
+export function settingsManagementLinks() {
+  return declared ? [declared.settingsManagement] : [];
 }
 
 /**

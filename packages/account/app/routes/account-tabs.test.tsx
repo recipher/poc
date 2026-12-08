@@ -12,7 +12,7 @@ import Account, {
   action as accountAction,
   loader as accountLoader,
 } from "./account";
-import AccountDetails from "./account-details";
+import AccountNotes from "./account-notes";
 import AccountEdit, {
   action as editAction,
   loader as editLoader,
@@ -67,12 +67,12 @@ function renderAt(url: string, { isolated = false } = {}) {
                 loader: accountLoader,
                 action: accountAction,
                 children: [
-                  { index: true, Component: AccountDetails },
                   {
-                    path: "workers",
+                    index: true,
                     Component: AccountWorkers,
                     loader: workersLoader,
                   },
+                  { path: "notes", Component: AccountNotes },
                 ],
               },
               {
@@ -104,87 +104,93 @@ async function rows() {
 }
 
 describe("an Account's tabs", () => {
-  it("opens Details at the Account's address, marked as the current page", async () => {
+  it("opens Workers at the Account's address, marked as the current page, keeping the search", async () => {
     renderAt(`/accounts/${acme.id}?q=acme`);
 
-    await screen.findByRole("heading", { name: "Acme Construction" });
+    await rows();
     expect(
       within(tabs())
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Details", "Workers", "Changes"]);
-    expect(tab("Details")).toHaveAttribute("aria-current", "page");
-    expect(tab("Workers")).not.toHaveAttribute("aria-current");
-    expect(tab("Details")).toHaveAttribute(
+    ).toEqual(["Workers", "Notes", "Changes"]);
+    expect(tab("Workers")).toHaveAttribute("aria-current", "page");
+    expect(tab("Notes")).not.toHaveAttribute("aria-current");
+    expect(tab("Workers")).toHaveAttribute(
       "href",
       `/accounts/${acme.id}?q=acme`,
     );
-    expect(tab("Workers")).toHaveAttribute(
+    expect(tab("Notes")).toHaveAttribute(
       "href",
-      `/accounts/${acme.id}/workers?q=acme`,
+      `/accounts/${acme.id}/notes?q=acme`,
     );
     expect(tab("Changes")).toHaveAttribute(
       "href",
       `/accounts/${acme.id}/changes?q=acme`,
     );
-    expect(within(pane()).getByText("Customer since")).toBeInTheDocument();
-    expect(
-      within(pane()).getByRole("heading", { name: "Notes" }).closest("section"),
-    ).toHaveAttribute("id", "notes");
-  });
-
-  it("opens Workers at the Account's address plus /workers, under the same header", async () => {
-    renderAt(`/accounts/${acme.id}/workers`);
-
-    await rows();
     expect(
       within(pane()).getByRole("heading", { name: "Acme Construction" }),
     ).toBeInTheDocument();
     expect(within(pane()).getByRole("link", { name: "Edit" })).toBeVisible();
-    expect(tab("Workers")).toHaveAttribute("aria-current", "page");
-    expect(tab("Details")).not.toHaveAttribute("aria-current");
-    expect(within(pane()).queryByText("Customer since")).toBeNull();
+    expect(within(pane()).getByText("Customer since")).toBeInTheDocument();
+    expect(within(pane()).queryByText("No notes yet.")).toBeNull();
   });
 
-  it("marks Details current at the Account's address with a trailing slash", async () => {
+  it("marks Workers current at the Account's address with a trailing slash", async () => {
     renderAt(`/accounts/${acme.id}/`);
-
-    await screen.findByText("Customer since");
-    expect(tab("Details")).toHaveAttribute("aria-current", "page");
-    expect(tab("Workers")).not.toHaveAttribute("aria-current");
-  });
-
-  it("marks Workers current at /workers with a trailing slash", async () => {
-    renderAt(`/accounts/${acme.id}/workers/`);
 
     await rows();
     expect(tab("Workers")).toHaveAttribute("aria-current", "page");
-    expect(tab("Details")).not.toHaveAttribute("aria-current");
+    expect(tab("Notes")).not.toHaveAttribute("aria-current");
+  });
+
+  it("opens Notes at the Account's address plus /notes, under the same header, with no heading of its own", async () => {
+    renderAt(`/accounts/${acme.id}/notes`);
+
+    const notes = await screen.findByRole("note");
+    expect(notes).toHaveTextContent("No notes yet.");
+    expect(notes.closest("section")).toHaveAttribute("id", "notes");
+    expect(within(pane()).queryByRole("alert")).toBeNull();
+    expect(within(pane()).queryByRole("heading", { name: "Notes" })).toBeNull();
+    expect(tab("Notes")).toHaveAttribute("aria-current", "page");
+    expect(tab("Workers")).not.toHaveAttribute("aria-current");
+    expect(within(pane()).getByText("Customer since")).toBeInTheDocument();
+  });
+
+  it("marks Notes current at /notes with a trailing slash", async () => {
+    renderAt(`/accounts/${acme.id}/notes/`);
+
+    await screen.findByText("No notes yet.");
+    expect(tab("Notes")).toHaveAttribute("aria-current", "page");
+    expect(tab("Workers")).not.toHaveAttribute("aria-current");
   });
 
   it("moves between the tabs", async () => {
     renderAt(`/accounts/${acme.id}`);
-    await screen.findByRole("heading", { name: "Acme Construction" });
+    await rows();
+
+    fireEvent.click(tab("Notes"));
+    expect(await screen.findByText("No notes yet.")).toBeInTheDocument();
+    expect(tab("Notes")).toHaveAttribute("aria-current", "page");
 
     fireEvent.click(tab("Workers"));
     await rows();
     expect(tab("Workers")).toHaveAttribute("aria-current", "page");
-
-    fireEvent.click(tab("Details"));
-    expect(await screen.findByText("Customer since")).toBeInTheDocument();
-    expect(tab("Details")).toHaveAttribute("aria-current", "page");
   });
 
-  it("shows every tab for an Archived Account", async () => {
+  it("shows every tab and the details for an Archived Account", async () => {
     const dunmore = seeded("Dunmore Estates");
     await data.archiveAccount(dunmore.id);
-    renderAt(`/accounts/${dunmore.id}/workers`);
+    renderAt(`/accounts/${dunmore.id}`);
 
     await rows();
     expect(within(pane()).getByText("Archived")).toBeInTheDocument();
-    expect(tab("Details")).toBeInTheDocument();
+    expect(tab("Notes")).toBeInTheDocument();
     expect(tab("Workers")).toHaveAttribute("aria-current", "page");
     expect(tab("Changes")).toBeInTheDocument();
+    expect(
+      within(pane()).getByText(`Owned by ${dunmore.ownerEmail}`),
+    ).toBeInTheDocument();
+    expect(within(pane()).getByText("Customer since")).toBeInTheDocument();
   });
 
   it("leaves the tabs out while editing", async () => {
@@ -201,7 +207,7 @@ describe("an Account's tabs", () => {
 
 describe("an Account's Workers tab", () => {
   it("lists the Account's Workers by name, each with its flag, role and status", async () => {
-    renderAt(`/accounts/${acme.id}/workers`);
+    renderAt(`/accounts/${acme.id}`);
 
     expect(await rows()).toEqual([
       "Catalina MuñozSurveyorActive",
@@ -219,7 +225,7 @@ describe("an Account's Workers tab", () => {
   });
 
   it("links each Worker to its page in Worker through the Shell", async () => {
-    renderAt(`/accounts/${acme.id}/workers`);
+    renderAt(`/accounts/${acme.id}`);
     await rows();
 
     const sanne = worker("Sanne Visser");
@@ -234,7 +240,7 @@ describe("an Account's Workers tab", () => {
   });
 
   it("disables each Worker's link in Isolation", async () => {
-    renderAt(`/accounts/${acme.id}/workers`, { isolated: true });
+    renderAt(`/accounts/${acme.id}`, { isolated: true });
     await rows();
 
     const link = within(pane()).getByText("Sanne Visser").closest("a")!;
@@ -249,7 +255,7 @@ describe("an Account's Workers tab", () => {
       .set({ archived: true, version: 2 })
       .where("id", "=", worker("Brice Ngono").id)
       .execute();
-    renderAt(`/accounts/${granite.id}/workers`);
+    renderAt(`/accounts/${granite.id}`);
 
     const names = await rows();
     expect(names).toHaveLength(4);
@@ -267,7 +273,7 @@ describe("an Account's Workers tab", () => {
       seats: 5,
     });
     if (!added.ok) throw new Error("Couldn't add Juniper Builds");
-    renderAt(`/accounts/${added.value.id}/workers`);
+    renderAt(`/accounts/${added.value.id}`);
 
     expect(
       await screen.findByText("No workers for this account."),

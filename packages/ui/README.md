@@ -25,6 +25,10 @@ A form's fields show what's wrong with them inline, in the line of help under ea
 - **Ids and `autoComplete`.** These forms hold someone else's details, so the User's own are never right. Chrome and Edge ignore `autoComplete="off"` on a field they guess is personal info, partly from its id, so give each control an id that doesn't look like one (`idPrefix`: `worker-name`, not `name`), and a text input an `autoComplete` token browsers don't know (`off-worker-name`).
 - **An invalid control has a thin red border**, with no ring until it's focused. The controls here draw it from `aria-invalid`.
 
+## Record pages
+
+**`components/record-header`** (`RecordHeader`) is the header of a record's page (a Worker's, an Account's), above its tabs so it shows on every tab: the record's `title` with its `badges` (the Archived badge) and its `actions` (Edit, Archive, Restore) on the right, a muted `summary` line under the name of the facts that matter most, spaced apart with no separators, and its other `details` as a label/value list on a tinted panel. Each App picks its own fields; `components/tab-bar` (`TabBar`) draws the tabs below it.
+
 ## Toasts
 
 `components/sonner` is shadcn's `sonner`, with Heroicons for its icons and no `next-themes`:

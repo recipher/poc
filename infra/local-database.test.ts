@@ -5,7 +5,7 @@ import { localDatabase } from "./local-database";
 // `sst dev`'s links must carry the local container's values, which the
 // `db:*` scripts provision and Isolation reads through `sst shell` (#75).
 describe("localDatabase", () => {
-  it.each(["worker", "account", "home"] as const)(
+  it.each(["worker", "account", "home", "settings"] as const)(
     "links %s to its own database on the local container, as its read-only role",
     (app) => {
       expect(localDatabase(app)).toEqual({

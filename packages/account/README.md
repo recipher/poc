@@ -2,6 +2,16 @@
 
 The Account App: a React Router App, framed by the Shell at `/account/*`, that owns Accounts and their database, and keeps a Copy of Workers for each Account's Workers tab. Its data goes through `app/data` (see `@poc/db`'s README), its Events through `@poc/events`, and its pages hear Nudges through `@poc/nudge`.
 
+## When a User's email changes
+
+An Account's `ownerEmail` is its Owner, the User it belongs to (ADR 0017), so when a User confirms an Email change, Account moves their Accounts to the new email (ADR 0031). `AccountSubscriber`'s rule takes Settings' `poc.settings` as well as Worker's `poc.worker`, and `receive` (`app/data/receive.server.ts`) hands `Email changed` to `moveOwnerEmail` (`app/data/accounts.server.ts`):
+
+- **Which Accounts**: every one whose `ownerEmail`, trimmed and lowercased, is the Event's `from`, Archived ones too, which stay Archived. Accounts with other Owners are left alone.
+- **How**: each move is Account's normal write, by System, through `writeAndAnnounce`, one Account to a transaction. It sets `ownerEmail` to `to`, bumps `version`, adds an `edited` Change by System to the History with the reason `Email change` (`@poc/events`' `emailChangeReason`), and puts `Account changed` in the outbox. It then drains the outbox to the Bus, which the subscriber is linked to for this. The Changes tab shows "Edited · System · Email change", with the Owner email's before and after.
+- **Repeats**: an Account no longer owned by `from` is left alone, so a duplicate or stale Event changes nothing, and writes and announces nothing.
+- **No clash**: an Owner may own any number of Accounts, so `to` already owning some is no obstacle: the moved ones join them. (Worker's move can clash, since two Workers can't share an email: see its README.)
+- **Who hears it**: the Inbox tells nobody, since the Author is System, so the Owner isn't told about their own Accounts moving. Access finds the User for the new email and does nothing. Worker's and Home's Copies update from `Account changed` as usual, and `NudgeForwarder` nudges Account's pages from it.
+
 ## Form errors
 
 The add and edit form (`app/components/account-form.tsx`) shows what's wrong inline, with `@poc/ui`'s `FormField` and `useInlineChecks` (see its README's Forms): each field as the User leaves it, and every field on Save, which sends nothing while one is wrong. `app/lib/account-checks.ts` is the browser's copy of the server's schema, which stays the authority: the two share their messages, and `app/lib/account-checks.test.ts` checks they agree. Change both together.
@@ -12,8 +22,8 @@ Every save a User makes ends with a toast in the bottom-right corner of Account'
 
 - **The root mounts one `Toaster`**, through `app/components/toasts.tsx`'s `Toasts`, after the page. It follows the theme `<html>` shows, which framed is the one the Shell sends (ADR 0007). It's drawn in the App's frame, never the Shell's, so it works in Isolation too.
 - **Each submitting route calls `useSubmissionToast()`** (`app/lib/submission-toast.ts`). It names what was done (the form's `intent`, `archive` or `restore`, or else a save) and the record the form's `name` field names, so every form posts a `name`, hidden on Archive and restore. It knows the route's own submission by the route's form action (`useFormAction`), and shows the success toast once it saves:
-  - a save that redirects to another page (add and edit, to the detail page; Archive and restore from the Workers tab, to the Details tab) shows it while this page is still there, loading the next;
-  - a save that redirects back to the same page (Archive and restore from the Details tab) shows it once the page has loaded again with no action data.
+  - a save that redirects to another page (add and edit, to the detail page; Archive and restore from the Notes or Changes tab, to the Workers tab) shows it while this page is still there, loading the next;
+  - a save that redirects back to the same page (Archive and restore from the Workers tab) shows it once the page has loaded again with no action data.
   - It goes by the form action, not the page's address, because the Account's page posts to `/accounts/:id` from either tab.
 - **No toast** for invalid input: the action returns it as data, and the form shows it inline. Nor for a Nudge's revalidation or a reload, which submit nothing. Forms show invalid fields with `invalid={invalidIn(actionData)}`, as their action data may be `{ unsaved: true }` instead.
 

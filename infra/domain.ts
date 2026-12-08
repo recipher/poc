@@ -17,7 +17,14 @@ export function qaZone() {
 
 /** The packages: the Shell and the Platform Apps. */
 export type Package =
-  "shell" | "home" | "worker" | "account" | "access" | "service" | "inbox";
+  | "shell"
+  | "home"
+  | "worker"
+  | "account"
+  | "access"
+  | "service"
+  | "inbox"
+  | "settings";
 
 /**
  * The admitted External Apps (ADR 0023). Each deploys from its own SST app,
@@ -42,6 +49,7 @@ const hosts: Record<Host, { label: string; port: number }> = {
   service: { label: "service", port: 5178 },
   inbox: { label: "inbox", port: 5179 },
   holidays: { label: "holidays", port: 5180 },
+  settings: { label: "settings", port: 5181 },
 };
 
 /**

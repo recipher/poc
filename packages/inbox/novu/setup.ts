@@ -1,6 +1,9 @@
-// Sets a Novu environment up for Notifications (ADRs 0020, 0022): HMAC on
-// for its in-app integration, and the `record-changed` and
-// `holidays-sync-finished` workflows. Idempotent,
+// Sets a Novu environment up for Notifications (ADRs 0020, 0022, 0032): HMAC
+// on for its in-app integration, its email integration (SES on a stage
+// that sends email, SMTP to Mailpit locally), and the `record-changed`,
+// `holidays-sync-finished`, `worker-changed` and `account-changed`
+// workflows, and the critical `email-changed` and
+// `email-change-confirmation` (ADR 0031). Idempotent,
 // so `novu:dev` runs it on every start and each deploy of a stage with Novu
 // runs it too: Novu's API can switch HMAC on but, with an API key, can't
 // report it, so setting it every time is the only guarantee.
@@ -16,6 +19,38 @@ interface Integration {
   _id: string;
   providerId: string;
   channel: string;
+  identifier?: string;
+}
+
+/**
+ * Where a Novu environment's email goes (ADR 0032): Amazon SES, on a stage,
+ * by the access key infra makes for Novu; or an SMTP server, Mailpit for the
+ * local Novu. `from` is the sending address, and `senderName` its name.
+ */
+export type EmailIntegration =
+  | {
+      provider: "ses";
+      region: string;
+      accessKeyId: string;
+      secretAccessKey: string;
+      from: string;
+      senderName: string;
+    }
+  | {
+      provider: "smtp";
+      host: string;
+      port: number;
+      from: string;
+      senderName: string;
+    };
+
+/**
+ * What `setUpNovu` sets up: the environment, and where its email goes.
+ * Without `email` (a stage that doesn't send email yet, infra/novu.ts),
+ * its email integrations are left as they are.
+ */
+export interface NovuSetup extends NovuEnvironment {
+  email?: EmailIntegration;
 }
 
 /**
@@ -40,14 +75,99 @@ async function turnHmacOn(environment: NovuEnvironment): Promise<void> {
   });
 }
 
-/** The workflow every Change to a Worker or Account is triggered on. */
+/**
+ * The email integration Novu is given for `email`: its provider, our own
+ * identifier (one per provider, so a second run finds it), and its
+ * credentials as Novu names them. SES's access key goes in as `apiKey` and
+ * `secretKey`; Novu stores SMTP's port as a string.
+ */
+function emailIntegration(email: EmailIntegration) {
+  if (email.provider === "ses") {
+    return {
+      providerId: "ses",
+      identifier: "poc-email-ses",
+      name: "POC email (SES)",
+      credentials: {
+        apiKey: email.accessKeyId,
+        secretKey: email.secretAccessKey,
+        region: email.region,
+        from: email.from,
+        senderName: email.senderName,
+      },
+    };
+  }
+  return {
+    providerId: "nodemailer",
+    identifier: "poc-email-smtp",
+    name: "POC email (SMTP)",
+    credentials: {
+      host: email.host,
+      port: String(email.port),
+      secure: false,
+      from: email.from,
+      senderName: email.senderName,
+    },
+  };
+}
+
+/**
+ * Makes the environment's email go where `email` says: our integration,
+ * updated (credentials, name, active) or created, then made the email
+ * Channel's primary one, which Novu sends every email step through. Any
+ * other email integration (Novu Cloud's demo one) is left, no longer
+ * primary.
+ */
+async function setUpEmail(
+  environment: NovuEnvironment,
+  email: EmailIntegration,
+): Promise<void> {
+  const { providerId, identifier, name, credentials } = emailIntegration(email);
+  const integrations = await call<Integration[]>(
+    environment,
+    "GET",
+    "/v1/integrations",
+  );
+  const existing = integrations.find(
+    (integration) => integration.identifier === identifier,
+  );
+  const { _id } = existing
+    ? await call<Integration>(
+        environment,
+        "PUT",
+        `/v1/integrations/${existing._id}`,
+        { name, active: true, check: false, credentials },
+      )
+    : await call<Integration>(environment, "POST", "/v1/integrations", {
+        providerId,
+        channel: "email",
+        identifier,
+        name,
+        active: true,
+        check: false,
+        credentials,
+      });
+  await call(environment, "POST", `/v1/integrations/${_id}/set-primary`, {});
+}
+
+/**
+ * The workflow every Change to a Worker or Account was triggered on, before
+ * each App had its own (ADR 0032). Kept up to date until a later deploy
+ * deletes it (expand and contract, ADR 0024): an `InboxSubscriber` one
+ * deploy behind still triggers it.
+ */
 export const recordChanged = "record-changed";
+
+/** The workflow a Change to a Worker is triggered on. */
+export const workerChanged = "worker-changed";
+
+/** The workflow a Change to an Account is triggered on. */
+export const accountChanged = "account-changed";
 
 /** The workflow a Holidays Sync's finishing is triggered on. */
 export const holidaysSyncFinished = "holidays-sync-finished";
 
 /**
- * `record-changed`: one in-app step showing the subject and body
+ * A record Event's in-app step, showing the subject and body
  * `InboxSubscriber` composes. Novu hands the browser the step's rendered
  * `data`, not the trigger's payload, and only scalars (at most 10, each at
  * most 256 characters), so the step maps the payload's `data` scalars
@@ -55,6 +175,55 @@ export const holidaysSyncFinished = "holidays-sync-finished";
  * off because the subject and body are plain text, which the Inbox renders
  * as text: sanitised, an `&` in a name would show as `&amp;`.
  */
+const recordInAppStep = {
+  stepId: "in-app",
+  name: "In-app",
+  type: "in_app",
+  controlValues: {
+    subject: "{{payload.subject}}",
+    body: "{{payload.body}}",
+    data: {
+      app: "{{payload.data.app}}",
+      path: "{{payload.data.path}}",
+      kind: "{{payload.data.kind}}",
+      recordId: "{{payload.data.recordId}}",
+    },
+    disableOutputSanitization: true,
+  },
+};
+
+/**
+ * Every App's email step (ADR 0032): the in-app step's subject and body, and
+ * a link to the record's Shell URL, `payload.url`, which `InboxSubscriber`
+ * composes. The body is HTML, so the payload's plain text is escaped into
+ * it; the subject is plain text already. Novu sends it to the address the
+ * trigger gives (`to.email`), and only when the User's Notification
+ * preference for the workflow has Email on.
+ */
+const emailStep = {
+  stepId: "email",
+  name: "Email",
+  type: "email",
+  controlValues: {
+    subject: "{{payload.subject}}",
+    editorType: "html",
+    body: '<p>{{payload.body | escape}}</p><p><a href="{{payload.url | escape}}">Open in POC</a></p>',
+  },
+};
+
+/**
+ * A User's Notification preferences for a workflow until they choose (ADR
+ * 0032): In-app on and Email off. Novu stores every Channel left out as on,
+ * and `readOnly: false` lets a User change them.
+ */
+const defaultPreferences = {
+  user: {
+    all: { enabled: true, readOnly: false },
+    channels: { in_app: { enabled: true }, email: { enabled: false } },
+  },
+};
+
+/** `record-changed`: the record Event's in-app step, for either App. */
 const workflow = {
   workflowId: recordChanged,
   name: "Record changed",
@@ -62,39 +231,48 @@ const workflow = {
   validatePayload: false,
   // Required on update. `null`: no preferences of our own.
   preferences: { user: null },
-  steps: [
-    {
-      stepId: "in-app",
-      name: "In-app",
-      type: "in_app",
-      controlValues: {
-        subject: "{{payload.subject}}",
-        body: "{{payload.body}}",
-        data: {
-          app: "{{payload.data.app}}",
-          path: "{{payload.data.path}}",
-          kind: "{{payload.data.kind}}",
-          recordId: "{{payload.data.recordId}}",
-        },
-        disableOutputSanitization: true,
-      },
-    },
-  ],
+  steps: [recordInAppStep],
 };
 
 /**
- * `holidays-sync-finished`: one in-app step showing the subject and body
+ * `worker-changed`: `record-changed`'s in-app step, and the email step, for
+ * Worker's Events.
+ */
+const workerChangedWorkflow = {
+  workflowId: workerChanged,
+  name: "Worker changed",
+  active: true,
+  validatePayload: false,
+  preferences: defaultPreferences,
+  steps: [recordInAppStep, emailStep],
+};
+
+/**
+ * `account-changed`: `record-changed`'s in-app step, and the email step, for
+ * Account's Events.
+ */
+const accountChangedWorkflow = {
+  workflowId: accountChanged,
+  name: "Account changed",
+  active: true,
+  validatePayload: false,
+  preferences: defaultPreferences,
+  steps: [recordInAppStep, emailStep],
+};
+
+/**
+ * `holidays-sync-finished`: an in-app step showing the subject and body
  * `InboxSubscriber` composes for a finished Sync, told to the Administrator
- * who started it. As `record-changed`, the step maps the payload's `data`
- * scalars through for the browser: `app` and `path` open the Sync page for
- * the year.
+ * who started it, and the email step. As `record-changed`, the in-app step
+ * maps the payload's `data` scalars through for the browser: `app` and
+ * `path` open the Sync page for the year.
  */
 const syncFinishedWorkflow = {
   workflowId: holidaysSyncFinished,
   name: "Holidays Sync finished",
   active: true,
   validatePayload: false,
-  preferences: { user: null },
+  preferences: defaultPreferences,
   steps: [
     {
       stepId: "in-app",
@@ -110,6 +288,90 @@ const syncFinishedWorkflow = {
           outcome: "{{payload.data.outcome}}",
         },
         disableOutputSanitization: true,
+      },
+    },
+    emailStep,
+  ],
+};
+
+/**
+ * The workflow an Email change's confirmation triggers to the User's old
+ * address (ADR 0031), telling them their email changed.
+ */
+export const emailChanged = "email-changed";
+
+/**
+ * The workflow Settings triggers when a User starts an Email change (ADR
+ * 0031), to the new address: the link to confirm it, `payload.link` (the
+ * confirmation page's Shell URL), and when it expires, `payload.expiresAt`,
+ * in words.
+ */
+export const emailChangeConfirmation = "email-change-confirmation";
+
+/**
+ * A workflow no Notification preference can turn off (ADRs 0031, 0032):
+ * `readOnly`, so Novu never lists it among a subscriber's preferences, and
+ * it sends whatever a User chose.
+ */
+const criticalPreferences = {
+  user: {
+    all: { enabled: true, readOnly: true },
+    channels: { email: { enabled: true } },
+  },
+};
+
+/**
+ * `email-changed`: email only, and critical, to the old address: what
+ * changed and when, and what to do if it wasn't them. The payload's `from`,
+ * `to` and `when` (the time, already worded) are plain text, so escaped
+ * into the HTML.
+ */
+const emailChangedWorkflow = {
+  workflowId: emailChanged,
+  name: "Email changed",
+  active: true,
+  validatePayload: false,
+  preferences: criticalPreferences,
+  steps: [
+    {
+      stepId: "email",
+      name: "Email",
+      type: "email",
+      controlValues: {
+        subject: "Your POC email changed",
+        editorType: "html",
+        body:
+          "<p>The email you sign in to POC with changed from {{payload.from | escape}} to {{payload.to | escape}} on {{payload.when | escape}}. POC writes to the new one from now on.</p>" +
+          "<p>If you didn't change it, someone else may have signed in as you: tell your Administrator straight away.</p>",
+      },
+    },
+  ],
+};
+
+/**
+ * `email-change-confirmation`: email only, and critical, to the new
+ * address. The body is HTML, so the payload is escaped into it.
+ */
+const emailChangeConfirmationWorkflow = {
+  workflowId: emailChangeConfirmation,
+  name: "Email change confirmation",
+  active: true,
+  validatePayload: false,
+  preferences: criticalPreferences,
+  steps: [
+    {
+      stepId: "email",
+      name: "Email",
+      type: "email",
+      controlValues: {
+        subject: "Confirm your new email for POC",
+        editorType: "html",
+        body: [
+          "<p>You asked to sign in to POC with this email address from now on.</p>",
+          "<p>To confirm, open this link while you're signed in to POC. It works until {{payload.expiresAt | escape}}.</p>",
+          '<p><a href="{{payload.link | escape}}">Confirm your new email</a></p>',
+          "<p>If it wasn't you, ignore this email: nothing changes unless the link is followed.</p>",
+        ].join(""),
       },
     },
   ],
@@ -136,9 +398,21 @@ async function putWorkflow(
   }
 }
 
-/** Sets the environment up: HMAC on, and every workflow as it should be. */
-export async function setUpNovu(environment: NovuEnvironment): Promise<void> {
+/**
+ * Sets the environment up: HMAC on, its email going where `email` says (or
+ * its email integrations left alone without one), and every workflow as it
+ * should be.
+ */
+export async function setUpNovu({
+  email,
+  ...environment
+}: NovuSetup): Promise<void> {
   await turnHmacOn(environment);
+  if (email) await setUpEmail(environment, email);
   await putWorkflow(environment, workflow);
   await putWorkflow(environment, syncFinishedWorkflow);
+  await putWorkflow(environment, workerChangedWorkflow);
+  await putWorkflow(environment, accountChangedWorkflow);
+  await putWorkflow(environment, emailChangedWorkflow);
+  await putWorkflow(environment, emailChangeConfirmationWorkflow);
 }

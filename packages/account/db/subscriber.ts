@@ -1,15 +1,18 @@
 // `AccountSubscriber`'s Lambda handler: applies Worker's Events from the
 // stage's Bus to Account's Copy of Workers, as `account_app`, and nudges
-// Account's pages on the stage's `Realtime` when the Copy changed.
+// Account's pages on the stage's `Realtime` when the Copy changed. On
+// Settings' `Email changed` it moves Accounts to their Owner's new email,
+// publishing their `Account changed` to the Bus.
 import { subscriberHandler } from "@poc/events/server";
 import { realtimeNudger } from "@poc/nudge/server";
 import { Resource } from "sst";
 
 import { receive } from "../app/data/receive.server.ts";
+import { accountPublisher } from "../app/lib/publisher.server.ts";
 
 const nudger = realtimeNudger();
 
 export const handler = subscriberHandler({
   connection: () => Resource.AccountDatabase,
-  receive: (db, event) => receive(db, event, nudger),
+  receive: (db, event) => receive(db, event, nudger, accountPublisher),
 });

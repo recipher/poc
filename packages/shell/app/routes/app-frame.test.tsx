@@ -21,6 +21,7 @@ const { resource } = vi.hoisted(() => ({
     Access: { url: "https://poc-access.example" },
     Service: { url: "https://poc-service.example" },
     Inbox: { url: "https://poc-inbox.example" },
+    Settings: { url: "https://poc-settings.example" },
   } as Record<string, { url?: string }>,
 }));
 
@@ -116,6 +117,13 @@ describe("app frame loader", () => {
 
     expect(inbox.src).toBe("https://poc-inbox.example/?page=2");
     expect(inbox.label).toBe("Inbox");
+  });
+
+  it("frames Settings for any User, titled Settings", () => {
+    const settings = load("/settings/info", "iframe", []);
+
+    expect(settings.src).toBe("https://poc-settings.example/info");
+    expect(settings.label).toBe("Settings");
   });
 
   it("ignores the marker on a top-level load", () => {

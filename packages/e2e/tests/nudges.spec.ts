@@ -354,12 +354,11 @@ async function newWorkerOffering(page: Page, account: string) {
   return option;
 }
 
-/** The Account row of a Worker's page. */
+/** The Account in the summary line of a Worker's page's header. */
 function accountOf(app: AppScope) {
   return app
     .getByRole("region", { name: "Selected worker" })
-    .getByRole("definition")
-    .first();
+    .locator('header a[href*="/accounts/"]');
 }
 
 test.describe("a Worker's page", () => {
@@ -413,11 +412,8 @@ test.describe("an Account's Workers tab", () => {
     await save(app, account);
 
     const other = await context.newPage();
-    const opened = await openHearing(
-      other,
-      `${pathOf(page)}/workers`,
-      accountApp,
-    );
+    // The Workers tab is at the Account's own address.
+    const opened = await openHearing(other, pathOf(page), accountApp);
     await expect(
       opened.app.getByText("No workers for this account."),
     ).toBeVisible();

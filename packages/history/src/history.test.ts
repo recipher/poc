@@ -1,4 +1,4 @@
-import { newId } from "@poc/db";
+import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
 
@@ -141,6 +141,37 @@ describe("a record's History", () => {
 
     expect(page).toMatchObject({ page: 2, pages: 2 });
     expect(page.changes.map((change) => change.version)).toEqual([1]);
+  });
+
+  it("keeps the reason a Change gives, such as an Email change by System", async () => {
+    const holiday = christmas();
+    await addChange(db, {
+      record: "holiday",
+      kind: "added",
+      by,
+      before: null,
+      after: holiday,
+    });
+
+    await addChange(db, {
+      record: "holiday",
+      kind: "edited",
+      by: SYSTEM,
+      reason: "Email change",
+      before: holiday,
+      after: { ...holiday, version: 2, name: "Xmas" },
+    });
+
+    const { changes } = await readHistory(db, {
+      record: "holiday",
+      id: holiday.id,
+    });
+    expect(changes[0]).toMatchObject({
+      kind: "edited",
+      by: SYSTEM,
+      reason: "Email change",
+    });
+    expect(changes[1]).not.toHaveProperty("reason");
   });
 
   it("refuses a second Change at the same version of a record", async () => {

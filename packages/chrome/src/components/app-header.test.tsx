@@ -1,5 +1,5 @@
 import { MoonIcon, SunIcon } from "@heroicons/react/20/solid";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -9,6 +9,7 @@ import { SidebarProvider } from "@poc/ui/components/sidebar";
 
 import type { Theme } from "../theme";
 import { AppHeader } from "./app-header";
+import type { AppLink } from "./app-sidebar";
 import type {
   ImpersonationState,
   ImpersonationCandidate,
@@ -76,6 +77,147 @@ describe("the User menu", () => {
 });
 
 const bob = { id: "auth0|bob", name: "Bob Dylan", email: "bob@example.com" };
+
+/**
+ * The header for ada, its Settings item going to `settings`, in a router
+ * at `/home`.
+ */
+function renderWithSettings(
+  settings: AppLink | undefined,
+  impersonation?: ImpersonationState,
+) {
+  const element = (
+    <SidebarProvider>
+      <AppHeader
+        user={impersonation?.impersonator ? bob : ada}
+        impersonation={impersonation}
+        settings={settings}
+      />
+    </SidebarProvider>
+  );
+  const router = createMemoryRouter([{ path: "*", element }], {
+    initialEntries: ["/home"],
+  });
+  render(<RouterProvider router={router} />);
+  return { router };
+}
+
+describe("the Settings item", () => {
+  it("sits above Sign out in the menu, and opens Settings", async () => {
+    const user = userEvent.setup();
+    const { router } = renderWithSettings({ to: "/settings" });
+
+    await user.click(screen.getByRole("button", { name: "Ada Lovelace" }));
+    const menu = await screen.findByRole("menu");
+
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Settings", "Sign out"]);
+    await user.click(within(menu).getByRole("menuitem", { name: "Settings" }));
+
+    expect(router.state.location.pathname).toBe("/settings");
+    await waitFor(() => {
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    });
+  });
+
+  it("sits above Sign out in the small screens' sheet, and opens Settings", async () => {
+    const user = userEvent.setup();
+    const { router } = renderWithSettings({ to: "/settings" });
+
+    await user.click(
+      screen.getByRole("button", { name: "Account: Ada Lovelace" }),
+    );
+    const sheet = await screen.findByRole("dialog");
+    const settings = within(sheet).getByRole("link", { name: "Settings" });
+    const signOut = within(sheet).getByRole("button", { name: "Sign out" });
+
+    expect(
+      settings.compareDocumentPosition(signOut) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    await user.click(settings);
+
+    expect(router.state.location.pathname).toBe("/settings");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  });
+
+  it("sits above Switch back while impersonating, in the menu and the sheet", async () => {
+    const user = userEvent.setup();
+    renderWithSettings(
+      { to: "/settings" },
+      { offered: false, impersonator: ada },
+    );
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Ada Lovelace signed in as Bob Dylan",
+      }),
+    );
+    const menu = await screen.findByRole("menu");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Settings", "Switch back to Ada Lovelace"]);
+    await user.keyboard("{Escape}");
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Account: Ada Lovelace signed in as Bob Dylan",
+      }),
+    );
+    const sheet = await screen.findByRole("dialog");
+    const settings = within(sheet).getByRole("link", { name: "Settings" });
+    const switchBack = within(sheet).getByRole("button", {
+      name: "Switch back to Ada Lovelace",
+    });
+    expect(
+      settings.compareDocumentPosition(switchBack) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("goes to an href in the window its target names, as in a Bridged Shell", async () => {
+    const user = userEvent.setup();
+    renderWithSettings({
+      href: "https://platform.example/settings",
+      target: "_top",
+    });
+
+    await user.click(screen.getByRole("button", { name: "Ada Lovelace" }));
+    const settings = within(await screen.findByRole("menu")).getByRole(
+      "menuitem",
+      { name: "Settings" },
+    );
+
+    expect(settings).toHaveAttribute(
+      "href",
+      "https://platform.example/settings",
+    );
+    expect(settings).toHaveAttribute("target", "_top");
+  });
+
+  it("is inert without a link, as in another App's Isolation", async () => {
+    const user = userEvent.setup();
+    const { router } = renderWithSettings(undefined);
+
+    await user.click(screen.getByRole("button", { name: "Ada Lovelace" }));
+    const settings = within(await screen.findByRole("menu")).getByRole(
+      "menuitem",
+      { name: "Settings" },
+    );
+
+    expect(settings).toHaveAttribute("aria-disabled", "true");
+    expect(settings).not.toHaveAttribute("href");
+    await user.click(settings);
+    expect(router.state.location.pathname).toBe("/home");
+  });
+});
 
 function renderImpersonationHeader(impersonation: ImpersonationState) {
   const router = createMemoryRouter([
@@ -221,7 +363,7 @@ describe("Sign in as…", () => {
 describe("the header while impersonating", () => {
   const impersonating = { offered: false, impersonator: ada };
 
-  it("reads 'Ada signed in as Bob', with Bob's email and only Switch back to Ada", async () => {
+  it("reads 'Ada signed in as Bob', with Bob's email, Settings and Switch back to Ada", async () => {
     const user = userEvent.setup();
     const { formFor } = renderImpersonationHeader(impersonating);
     const trigger = screen.getByRole("button", {
@@ -237,13 +379,15 @@ describe("the header while impersonating", () => {
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByText(bob.email)).toBeInTheDocument();
     const items = within(menu).getAllByRole("menuitem");
-    expect(items).toHaveLength(1);
-    expect(items[0]).toHaveAccessibleName("Switch back to Ada Lovelace");
-    expect(items[0]).toHaveAttribute("type", "submit");
+    // Settings, then the one action.
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveAccessibleName("Settings");
+    expect(items[1]).toHaveAccessibleName("Switch back to Ada Lovelace");
+    expect(items[1]).toHaveAttribute("type", "submit");
     const switchBack = formFor("/auth/impersonation/end");
     expect(switchBack).toHaveAttribute("method", "post");
     expect(switchBack).toHaveAttribute("target", "_top");
-    expect((items[0] as HTMLButtonElement).form).toBe(switchBack);
+    expect((items[1] as HTMLButtonElement).form).toBe(switchBack);
     expect(formFor("/auth/logout")).toBeUndefined();
   });
 
