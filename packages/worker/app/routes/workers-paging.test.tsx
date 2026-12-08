@@ -18,7 +18,7 @@ import Worker, {
   action as workerAction,
   loader as workerLoader,
 } from "./worker";
-import WorkerDetails from "./worker-details";
+import WorkerNotes from "./worker-notes";
 import WorkerEdit, {
   action as editAction,
   loader as editLoader,
@@ -69,7 +69,7 @@ function renderAt(url: string) {
             Component: Worker,
             loader: workerLoader,
             action: workerAction,
-            children: [{ index: true, Component: WorkerDetails }],
+            children: [{ index: true, Component: WorkerNotes }],
           },
           {
             path: "/workers/:id/edit",

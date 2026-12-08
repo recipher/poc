@@ -112,9 +112,9 @@ function isUnsaved(actionData: unknown): actionData is Unsaved {
  *
  * The page that submitted shows it, so nothing carries it across the
  * redirect. A save redirects, either to another page (add and edit, to the
- * detail page; Archive and restore from the Workers tab, to the Details
- * tab), seen while this page is still here loading it, or back to this page
- * (Archive and restore from the Details tab), seen once it's done with no
+ * detail page; Archive and restore from the Notes or Changes tab, to the
+ * Workers tab), seen while this page is still here loading it, or back to
+ * this page (Archive and restore from the Workers tab), seen once it's done with no
  * action data. Its forms are known by the route's form action, not the
  * page's address, as the Account's page posts to itself from either tab.
  * Action data means the save was refused and the page shows why, inline or,

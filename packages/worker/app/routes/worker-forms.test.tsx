@@ -22,7 +22,7 @@ import {
   serverError,
   withServer,
 } from "../test/server-action";
-import WorkerDetails from "./worker-details";
+import WorkerNotes from "./worker-notes";
 import WorkerEdit, {
   action as editAction,
   clientAction as editClientAction,
@@ -86,7 +86,7 @@ function renderAt(url: string, server?: () => never) {
                 Component: Worker,
                 // Slow, so a form sees its redirect load here.
                 loader: overTheNetwork(workerLoader),
-                children: [{ index: true, Component: WorkerDetails }],
+                children: [{ index: true, Component: WorkerNotes }],
               },
               {
                 path: "/workers/:id/edit",

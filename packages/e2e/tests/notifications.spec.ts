@@ -140,7 +140,7 @@ test.describe("the bell", () => {
     await expect(row).toContainText("Bob Okafor added you as a Worker.");
     await row.click();
 
-    // It opens the Worker's Details in the Shell, and is read.
+    // It opens the Worker's page in the Shell, and is read.
     await expect(sheet).toBeHidden();
     await expect(page).toHaveURL(`${urls.shell}/worker/workers/${workerId}`);
     await expect(
@@ -272,7 +272,7 @@ test.describe("the Inbox", () => {
 
     await row.click();
 
-    // It opens the Account's Details in the Shell.
+    // It opens the Account's page in the Shell.
     await expect(page).toHaveURL(`${urls.shell}/account/accounts/${accountId}`);
     await expect(
       appIn(page)

@@ -91,12 +91,11 @@ async function addWorker(page: Page, name: string, account: string) {
   return page.url();
 }
 
-/** The Account row of a Worker's page. */
+/** The Account in the summary line of a Worker's page's header. */
 function accountOf(app: FrameLocator): Locator {
   return app
     .getByRole("region", { name: "Selected worker" })
-    .getByRole("definition")
-    .first();
+    .locator('header a[href*="/accounts/"]');
 }
 
 test.describe("an Account's Events", () => {
