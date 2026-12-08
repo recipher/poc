@@ -24,6 +24,7 @@ import {
 import { createContext } from "react-router";
 
 import type { DB, Holidays } from "../../db/types.ts";
+import { sameRegions } from "../lib/regions.ts";
 import { changeFields, record, regionNames } from "./changes.server.ts";
 import type { HolidayInput } from "./holiday-input.server.ts";
 import {
@@ -509,12 +510,6 @@ function forUpdate(
     .where("id", "=", id)
     .forUpdate()
     .executeTakeFirst();
-}
-
-/** Whether `a` and `b` are the same Regions, in any order. */
-function sameRegions(a: readonly string[], b: readonly string[]) {
-  const set = new Set(a);
-  return set.size === new Set(b).size && b.every((code) => set.has(code));
 }
 
 /** `stored` as the pages show it, without its `version`. */
