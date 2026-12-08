@@ -2,7 +2,7 @@
 // on for its in-app integration, its email integration (SES on a stage,
 // SMTP to Mailpit locally), and the `record-changed`,
 // `holidays-sync-finished`, `worker-changed` and `account-changed`
-// workflows. Idempotent,
+// workflows, and the critical `email-changed` (ADR 0031). Idempotent,
 // so `novu:dev` runs it on every start and each deploy of a stage with Novu
 // runs it too: Novu's API can switch HMAC on but, with an API key, can't
 // report it, so setting it every time is the only guarantee.
@@ -290,6 +290,52 @@ const syncFinishedWorkflow = {
 };
 
 /**
+ * The workflow an Email change's confirmation triggers to the User's old
+ * address (ADR 0031), telling them their email changed.
+ */
+export const emailChanged = "email-changed";
+
+/**
+ * A workflow no Notification preference can turn off (ADRs 0031, 0032):
+ * `readOnly`, so Novu never lists it among a subscriber's preferences, and
+ * it sends whatever a User chose.
+ */
+const criticalPreferences = {
+  user: {
+    all: { enabled: true, readOnly: true },
+    channels: { email: { enabled: true } },
+  },
+};
+
+/**
+ * `email-changed`: email only, and critical, to the old address: what
+ * changed and when, and what to do if it wasn't them. The payload's `from`,
+ * `to` and `when` (the time, already worded) are plain text, so escaped
+ * into the HTML.
+ */
+const emailChangedWorkflow = {
+  workflowId: emailChanged,
+  name: "Email changed",
+  active: true,
+  validatePayload: false,
+  preferences: criticalPreferences,
+  steps: [
+    {
+      stepId: "email",
+      name: "Email",
+      type: "email",
+      controlValues: {
+        subject: "Your POC email changed",
+        editorType: "html",
+        body:
+          "<p>The email you sign in to POC with changed from {{payload.from | escape}} to {{payload.to | escape}} on {{payload.when | escape}}. POC writes to the new one from now on.</p>" +
+          "<p>If you didn't change it, someone else may have signed in as you: tell your Administrator straight away.</p>",
+      },
+    },
+  ],
+};
+
+/**
  * Updates a workflow to `definition`, or creates it when the environment
  * has none: Novu's own idempotent pattern, keyed by `workflowId`.
  */
@@ -324,4 +370,5 @@ export async function setUpNovu({
   await putWorkflow(environment, syncFinishedWorkflow);
   await putWorkflow(environment, workerChangedWorkflow);
   await putWorkflow(environment, accountChangedWorkflow);
+  await putWorkflow(environment, emailChangedWorkflow);
 }
