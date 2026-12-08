@@ -173,6 +173,12 @@ declare module "sst" {
       "cookieSecret": string
       "type": "sst.sst.Linkable"
     }
+    "SettingsManagement": {
+      "clientId": string
+      "clientSecret": string
+      "domain": string
+      "type": "sst.sst.Linkable"
+    }
     "Shell": {
       "type": "sst.aws.React"
       "url": string
