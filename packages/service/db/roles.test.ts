@@ -21,4 +21,41 @@ describe("service_app", () => {
       app.schema.createTable("others").addColumn("id", "text").execute(),
     ).rejects.toThrow(/permission denied/);
   });
+
+  it("writes and reads Page views, but never deletes one", async () => {
+    const id = "00000000-0000-4000-8000-0000000000r1";
+    await app
+      .insertInto("pageViews")
+      .values({
+        id,
+        revision: 1,
+        sid: "sid-roles",
+        userSub: "auth0|bob",
+        impersonatorSub: null,
+        app: "worker",
+        location: "/workers",
+        title: "Workers",
+        via: "open",
+        tab: "tab-1",
+        time: "2026-12-20T10:00:00.000Z",
+        received: "2026-12-20T10:00:01.000Z",
+      })
+      .execute();
+    await app
+      .updateTable("pageViews")
+      .set({ revision: 2 })
+      .where("id", "=", id)
+      .execute();
+
+    expect(
+      await app
+        .selectFrom("pageViews")
+        .select("revision")
+        .where("id", "=", id)
+        .execute(),
+    ).toEqual([{ revision: 2 }]);
+    await expect(
+      app.deleteFrom("pageViews").where("id", "=", id).execute(),
+    ).rejects.toThrow(/permission denied/);
+  });
 });

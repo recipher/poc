@@ -3,4 +3,25 @@
  * Please do not edit it manually.
  */
 
-export interface DB {}
+import type { ColumnType } from "kysely";
+
+export type Timestamp = ColumnType<Date, Date | string, Date | string>;
+
+export interface PageViews {
+  app: string;
+  id: string;
+  impersonatorSub: string | null;
+  location: string;
+  received: Timestamp;
+  revision: number;
+  sid: string;
+  tab: string;
+  time: Timestamp;
+  title: string;
+  userSub: string;
+  via: string;
+}
+
+export interface DB {
+  pageViews: PageViews;
+}

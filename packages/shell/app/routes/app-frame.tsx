@@ -22,6 +22,7 @@ import { data, useLocation, useNavigate } from "react-router";
 
 import { frameSrc } from "../lib/apps";
 import { useFrameLoading } from "../lib/frame-loading";
+import { recordPageView } from "../lib/page-views";
 import { appUrl } from "../lib/apps.server";
 import { auth } from "../lib/auth.server";
 
@@ -69,6 +70,7 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
   const { slug, label, origin, bridged, src, signOutUrl } = loaderData;
   const frame = useRef<HTMLIFrameElement>(null);
   const location = useLocation();
+  const fragment = useFragment(location.key);
   const navigate = useNavigate();
   const frameLoad = useFrameLoading(frame, origin, label);
   // The App shows the Shell's theme, even where its own cookie is blocked.
@@ -87,6 +89,16 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
     );
     if (message.title) document.title = message.title;
     if (bridged) window.parent.postMessage(message, origin);
+    // Each change of Location is a Page view in the Session's Trail (ADR
+    // 0037), keyed to the frame, which each Shell navigation replaces.
+    recordPageView(
+      { bridged, frame: location.key + fragment },
+      {
+        app: slug,
+        location: message.path + message.search + message.hash,
+        title: message.title,
+      },
+    );
   });
 
   useSignInRequired(frame, origin, (message) => {
@@ -137,8 +149,6 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
       window.history.replaceState(window.history.state, "", url);
     }
   }, [bridged, location.key]);
-
-  const fragment = useFragment(location.key);
 
   return (
     <div

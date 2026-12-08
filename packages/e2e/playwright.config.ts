@@ -200,6 +200,8 @@ export default defineConfig({
       ...authLinks("shell"),
       // For the bell: the local Novu's e2e organisation.
       ...novuLink(),
+      // The stub's Bus, for its Page views (ADR 0037).
+      ...busLinks,
     }),
     ...apps.map((app) =>
       server(app, {
