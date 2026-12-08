@@ -2,17 +2,14 @@ import { countries } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
 import { accountStatuses, plans } from "../../db/values.ts";
+import {
+  accountMessages as messages,
+  emailPattern,
+  mostSeats,
+} from "../lib/account-checks";
 
 const required = (message: string) =>
   z.string({ error: message }).trim().min(1, message);
-
-/**
- * Enough of an email address to be worth sending to Auth0: the same check
- * Access makes on an invite's email.
- */
-const emailPattern = /^[^\s@]+@[^\s@]+$/;
-
-const wholeNumber = "Enter a whole number of 0 or more";
 
 /**
  * What a User submits to add or edit an Account, as the form sends it. The
@@ -20,23 +17,23 @@ const wholeNumber = "Enter a whole number of 0 or more";
  * Server only, so the browser gets no zod.
  */
 export const accountInput = z.object({
-  name: required("Enter a name"),
+  name: required(messages.name),
   /** The Owner: the User the Account belongs to, by email. */
-  ownerEmail: required("Enter the owner's email").regex(
+  ownerEmail: required(messages.ownerEmail).regex(
     emailPattern,
-    "Enter a valid email",
+    messages.validEmail,
   ),
-  plan: z.enum(plans, { error: "Choose a plan" }),
-  status: z.enum(accountStatuses, { error: "Choose a status" }),
-  country: z.enum(countries, { error: "Choose a country" }),
-  customerSince: z.iso.date({ error: "Enter a real date" }),
+  plan: z.enum(plans, { error: messages.plan }),
+  status: z.enum(accountStatuses, { error: messages.status }),
+  country: z.enum(countries, { error: messages.country }),
+  customerSince: z.iso.date({ error: messages.customerSince }),
   seats: z
-    .string({ error: wholeNumber })
+    .string({ error: messages.seats })
     .trim()
-    .regex(/^\d+$/, wholeNumber)
+    .regex(/^\d+$/, messages.seats)
     .transform(Number)
     // `seats` is a Postgres `integer`.
-    .pipe(z.number().max(2_147_483_647, "Enter a smaller number")),
+    .pipe(z.number().max(mostSeats, messages.fewerSeats)),
 });
 
 /** An Account's every field, parsed: what `addAccount` and `editAccount` take. */

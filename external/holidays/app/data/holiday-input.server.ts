@@ -1,19 +1,11 @@
 import { z } from "zod";
 
 import { observedDate } from "../lib/dates.ts";
-
-/** The longest name a Holiday may have. */
-export const maxNameLength = 100;
-
-/** How far either side of its date a Holiday's Observed date may fall. */
-export const maxObservedDays = 7;
-
-const dayMs = 24 * 60 * 60 * 1000;
-
-/** `iso`, a `YYYY-MM-DD` date, as UTC midnight's time. */
-const timeOf = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
-
-const realDate = "Enter a real date";
+import {
+  holidayMessages as messages,
+  maxNameLength,
+  observedTooFar,
+} from "../lib/holiday-checks.ts";
 
 /** What the form submitted, as it was typed and chosen. */
 export interface HolidayValues {
@@ -58,47 +50,51 @@ export function holidayInput(year: number, regions: readonly string[]) {
   return z
     .object({
       name: z
-        .string({ error: "Enter a name" })
+        .string({ error: messages.name })
         .trim()
-        .min(1, "Enter a name")
-        .max(
-          maxNameLength,
-          `Keep the name to ${maxNameLength} characters or fewer`,
-        ),
+        .min(1, messages.name)
+        .max(maxNameLength, messages.longName),
       date: z
-        .string({ error: "Enter a date" })
+        .string({ error: messages.date })
         .trim()
-        .min(1, "Enter a date")
-        .pipe(z.iso.date({ error: realDate }))
+        .min(1, messages.date)
+        .pipe(z.iso.date({ error: messages.realDate }))
         .refine((date) => Number(date.slice(0, 4)) === year, {
-          error: `Enter a date in ${year}`,
+          error: messages.dateIn(year),
         }),
       // "" or nothing for none.
       observed: z
-        .string({ error: realDate })
+        .string({ error: messages.realDate })
         .trim()
         .optional()
         .transform((date) => date || null)
-        .pipe(z.iso.date({ error: realDate }).nullable()),
+        .pipe(z.iso.date({ error: messages.realDate }).nullable()),
       regions: z
         .array(z.string())
         .refine((chosen) => chosen.every((code) => known.has(code)), {
-          error: "Choose only this Country's Regions",
+          error: messages.regions,
         })
         .transform((chosen) => [...new Set(chosen)].sort()),
     })
-    .superRefine(({ date, observed }, context) => {
-      if (
-        observed &&
-        Math.abs(timeOf(observed) - timeOf(date)) > maxObservedDays * dayMs
-      ) {
-        context.addIssue({
-          code: "custom",
-          path: ["observed"],
-          message: `Enter an observed date within ${maxObservedDays} days of the date`,
-        });
-      }
-    })
+    .superRefine(
+      ({ date, observed }, context) => {
+        if (observed && observedTooFar(date, observed)) {
+          context.addIssue({
+            code: "custom",
+            path: ["observed"],
+            message: messages.farObserved,
+          });
+        }
+      },
+      // Whenever the date and Observed date are each fine, though another
+      // field isn't, so it's said at once, as the form says it.
+      {
+        when: ({ issues }) =>
+          issues.every(
+            ({ path }) => !["date", "observed"].includes(String(path?.[0])),
+          ),
+      },
+    )
     .transform((input) => ({
       ...input,
       observed: observedDate(input.date, input.observed),
