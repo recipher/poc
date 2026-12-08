@@ -22,6 +22,12 @@ export interface PageViews {
   via: string;
 }
 
+export interface SessionEnds {
+  at: Timestamp;
+  sid: string;
+}
+
 export interface DB {
   pageViews: PageViews;
+  sessionEnds: SessionEnds;
 }

@@ -283,6 +283,45 @@ describe("endSession", () => {
     const { next } = await runMiddleware(auth, page());
     expect(next).not.toHaveBeenCalled();
   });
+
+  it("tells onSessionEnded the sid, for Settings to put Session ended on the Bus, and ends the Session even when that fails", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const ended = new Set<string>();
+    const told: string[] = [];
+    const { auth, auth0 } = await setUp({
+      record: {
+        hasEnded: async (sid) => ended.has(sid),
+        end: async (sid) => {
+          ended.add(sid);
+        },
+      },
+      onSessionEnded: async (sid) => {
+        told.push(sid);
+        throw new Error("Bus unreachable");
+      },
+    });
+    const login = await auth.route.loader({
+      request: new Request(`${shellUrl}/auth/login?returnTo=%2F`),
+    });
+    const callback = await auth.route.loader({
+      request: new Request(
+        auth0.authorize(login.headers.get("Location")!, alice, "sid-7"),
+        { headers: { Cookie: cookiesFrom(login) } },
+      ),
+    });
+    const { context } = await runMiddleware(
+      auth,
+      new Request(`${shellUrl}/settings`, {
+        headers: { Cookie: cookiesFrom(callback) },
+      }),
+    );
+
+    await expect(endSession(context)).resolves.toBe(undefined);
+
+    expect(told).toEqual(["sid-7"]);
+    expect([...ended]).toEqual(["sid-7"]);
+    error.mockRestore();
+  });
 });
 
 describe("withUser", () => {

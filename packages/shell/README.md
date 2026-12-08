@@ -30,6 +30,10 @@ The Shell records every Page view in every App, keyed by the Session, for Servic
 
 The auth middleware sends a signed-out request to sign in, which a beacon can't follow. So `app/root.tsx` wraps it in `passSignedOutAt("/page-views", auth.middleware)`: at that path alone, a request the auth middleware would answer itself (signed out, or the sign-out record unreadable) goes on to the endpoint with no Session in context, and is dropped with a 204. Signed in, and anywhere else, the auth middleware is unchanged.
 
+## Session ended at sign-out
+
+When a sign-out (`POST /auth/logout`) records the Session as ended, the Shell's server puts `Session ended` on the Bus for Service, to show the Session as signed out rather than expired (ADR 0037). `app/lib/auth.server.ts` passes `@poc/events`' `announceSessionEnded(shellPublisher)` as `@poc/auth`'s `onSessionEnded`. It's best-effort, as Page views are: a failure is only logged, and the sign-out goes on to Auth0 all the same. `@poc/auth`'s and `@poc/events`' unit tests cover it.
+
 ## Things the code won't tell you
 
 - **The Shell stays out of the VPC.** It reaches Service only through the Bus, which is public, so linking `bus` is all it needs.
