@@ -1,8 +1,12 @@
 // Reading the local Novu's e2e organisation through its API, with the
-// organisation's secret key, to check what a test's Change made there, and
-// choosing a subscriber's preferences there.
+// organisation's secret key, to check what a test's Change made there,
+// choosing a subscriber's preferences there, and making a Notification under
+// `record-changed`, the workflow before the split (ADR 0032).
+
+import { randomUUID } from "node:crypto";
 
 import { call, NovuApiError } from "../../inbox/novu/api.ts";
+import { trigger } from "../../inbox/novu/trigger.ts";
 import { e2eNovu } from "../stub/novu.ts";
 
 /** A Notification as Novu's API lists a subscriber's in-app messages. */
@@ -145,5 +149,74 @@ export async function preferencesOf(
   } catch (error) {
     if (error instanceof NovuApiError && error.status === 404) return undefined;
     throw error;
+  }
+}
+
+/**
+ * `record-changed` as it was before the split into a workflow per App
+ * (ADR 0032), which `setUpNovu` now deletes: its in-app step mapping
+ * `payload.data`'s scalars for the browser.
+ */
+const recordChanged = {
+  workflowId: "record-changed",
+  name: "Record changed",
+  active: true,
+  validatePayload: false,
+  preferences: { user: null },
+  steps: [
+    {
+      stepId: "in-app",
+      name: "In-app",
+      type: "in_app",
+      controlValues: {
+        subject: "{{payload.subject}}",
+        body: "{{payload.body}}",
+        data: {
+          app: "{{payload.data.app}}",
+          path: "{{payload.data.path}}",
+          kind: "{{payload.data.kind}}",
+          recordId: "{{payload.data.recordId}}",
+        },
+        disableOutputSanitization: true,
+      },
+    },
+  ],
+};
+
+/**
+ * Makes `record-changed` again in the e2e organisation, as a stage had it
+ * before the split, so a test can make a Notification under it.
+ */
+export async function makeRecordChanged(): Promise<void> {
+  try {
+    await call(e2eNovu(), "POST", "/v2/workflows", recordChanged);
+  } catch (error) {
+    // Left by a run that stopped before deleting it.
+    if (!(error instanceof NovuApiError && error.status === 409)) throw error;
+  }
+}
+
+/**
+ * Triggers `record-changed` for `email`, as `InboxSubscriber` did before the
+ * split: `payload` is its subject, body and `data`.
+ */
+export async function triggerRecordChanged(
+  email: string,
+  payload: Record<string, unknown>,
+): Promise<void> {
+  await trigger(e2eNovu(), {
+    workflow: "record-changed",
+    to: email,
+    transactionId: randomUUID(),
+    payload,
+  });
+}
+
+/** Deletes `record-changed` from the e2e organisation, as `setUpNovu` does. */
+export async function deleteRecordChanged(): Promise<void> {
+  try {
+    await call(e2eNovu(), "DELETE", "/v2/workflows/record-changed");
+  } catch (error) {
+    if (!(error instanceof NovuApiError && error.status === 404)) throw error;
   }
 }

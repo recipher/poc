@@ -9,7 +9,12 @@ import type {
 import { isolatedInboxUrl, urls } from "../playwright.config";
 import { stubUrl, type UserName } from "../stub/config.ts";
 import { appIn, apps } from "./frames";
-import { notificationsFor } from "./novu";
+import {
+  deleteRecordChanged,
+  makeRecordChanged,
+  notificationsFor,
+  triggerRecordChanged,
+} from "./novu";
 import { expect, signInAtStub, test, user } from "./test";
 
 // Notifications end to end, against the real local Novu's e2e organisation:
@@ -354,6 +359,53 @@ test.describe("the Inbox", () => {
     }).toPass(delivery);
     await expect(row).toHaveAttribute("aria-disabled", "true");
     await expect(row).not.toHaveAttribute("href");
+  });
+
+  // Before each App had its own workflow (ADR 0032), both Apps' Events went
+  // to `record-changed`, which `setUpNovu` now deletes. The Notifications it
+  // made keep their `data.app`, so they stay in their App's folder.
+  test("keeps a Notification made under record-changed in its App's folder once record-changed is deleted", async ({
+    page,
+  }) => {
+    const name = unique("Before Split Ltd");
+    const bob = user("bob").email;
+    await makeRecordChanged();
+    try {
+      await triggerRecordChanged(bob, {
+        subject: name,
+        body: `Alice Martin added ${name}, and you own it.`,
+        data: {
+          app: "account",
+          path: "/accounts/before-split",
+          kind: "changed",
+          recordId: "before-split",
+        },
+      });
+      // Made, before its workflow goes.
+      await expect(async () => {
+        expect(
+          (await notificationsFor(bob)).map(({ subject }) => subject),
+        ).toContain(name);
+      }).toPass(delivery);
+    } finally {
+      await deleteRecordChanged();
+    }
+
+    await page.goto(`${urls.shell}/inbox?app=account`);
+    const inbox = appIn(page);
+    const row = inbox
+      .getByRole("list", { name: "Notifications" })
+      .getByRole("link", { name: new RegExp(name) });
+    await expect(row).toBeVisible(delivery);
+    await expect(row).toContainText(
+      `Alice Martin added ${name}, and you own it.`,
+    );
+    await inbox
+      .getByRole("navigation", { name: "Inbox folders" })
+      .getByRole("link", { name: /^Worker/ })
+      .click();
+    await expect(page).toHaveURL(`${urls.shell}/inbox?app=worker`);
+    await expect(row).toBeHidden();
   });
 });
 

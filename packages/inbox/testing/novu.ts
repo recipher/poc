@@ -76,9 +76,10 @@ function preferencesIn(workflow: FakeWorkflow) {
  *   and sets `active` and `name` if sent.
  * - `POST /v1/integrations/:id/set-primary`: makes it its Channel's one
  *   primary integration, and active.
- * - `GET`, `PUT /v2/workflows/:workflowId` (404 when absent; `PUT` needs
- *   `preferences`, 400 without, as Novu's DTO does) and `POST
- *   /v2/workflows` (409 for a `workflowId` it holds).
+ * - `GET`, `PUT`, `DELETE /v2/workflows/:workflowId` (404 when absent;
+ *   `PUT` needs `preferences`, 400 without, as Novu's DTO does; `DELETE`
+ *   answers 204 with no body, as Novu does) and `POST /v2/workflows` (409
+ *   for a `workflowId` it holds).
  * - `POST /v1/events/trigger`: kept in `triggers`, every one, duplicates
  *   too (Novu answers a repeated `transactionId` with 201 as well, and
  *   drops it later, in its worker), answered 201 with `status`
@@ -365,6 +366,11 @@ export function fakeNovu({
           }
           state.workflows[index] = { ...body, workflowId: workflow[1] };
           return Response.json({ data: state.workflows[index] });
+        }
+        if (method === "DELETE") {
+          if (index < 0) return error(404, "Workflow not found");
+          state.workflows.splice(index, 1);
+          return new Response(null, { status: 204 });
         }
       }
 
