@@ -146,6 +146,7 @@ function declare() {
 
   const accessManagement = declareAccessManagement(tenantDomain, opts);
   const settingsManagement = declareSettingsManagement(tenantDomain, opts);
+  const serviceManagement = declareServiceManagement(tenantDomain, opts);
 
   const impersonation = sharesDevTenant()
     ? declareImpersonation(tenantDomain, opts)
@@ -157,6 +158,7 @@ function declare() {
     signOutRecord,
     accessManagement,
     settingsManagement,
+    serviceManagement,
     impersonation,
   };
 }
@@ -368,6 +370,57 @@ function declareSettingsManagement(
 }
 
 /**
+ * Service's own machine-to-machine client for Auth0's Management API, on the
+ * model of Settings': granted only `read:users`, to name the Users on a Trail
+ * by looking each `sub` up by id and to search for them, copying nothing
+ * about them into Service (ADR 0037). Its link, `ServiceManagement`, goes to
+ * Service alone, with the tenant's canonical domain. It isn't enabled on
+ * the database connection: it has no Users of its own.
+ */
+function declareServiceManagement(
+  tenantDomain: sst.Secret,
+  opts: { provider: auth0.Provider },
+) {
+  const client = new auth0.Client(
+    "ServiceManagementClient",
+    {
+      name: `poc-${$app.stage}-service-management`,
+      appType: "non_interactive",
+      grantTypes: ["client_credentials"],
+      jwtConfiguration: { alg: "RS256" },
+    },
+    opts,
+  );
+
+  // Reading the secret back needs `read:client_keys`.
+  const credentials = new auth0.ClientCredentials(
+    "ServiceManagementCredentials",
+    { clientId: client.clientId, authenticationMethod: "client_secret_post" },
+    opts,
+  );
+
+  new auth0.ClientGrant(
+    "ServiceManagementGrant",
+    {
+      clientId: client.clientId,
+      audience: tenantDomain.value.apply(
+        (domain) => `https://${domain}/api/v2/`,
+      ),
+      scopes: ["read:users"],
+    },
+    opts,
+  );
+
+  return new sst.Linkable("ServiceManagement", {
+    properties: {
+      domain: tenantDomain.value,
+      clientId: client.clientId,
+      clientSecret: credentials.clientSecret.apply((secret) => secret!),
+    },
+  });
+}
+
+/**
  * The ID token claim with the User's roles. Namespaced, since Auth0
  * restricts a bare `roles`; it needn't resolve. Repeats `@poc/auth`'s
  * `rolesClaim`, which reads it.
@@ -532,6 +585,14 @@ export function accessManagementLinks() {
  */
 export function settingsManagementLinks() {
   return declared ? [declared.settingsManagement] : [];
+}
+
+/**
+ * Service's link to Auth0's Management API, `ServiceManagement`, which no
+ * other package gets. Nothing on deployed stages without a domain.
+ */
+export function serviceManagementLinks() {
+  return declared ? [declared.serviceManagement] : [];
 }
 
 /**

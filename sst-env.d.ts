@@ -173,6 +173,12 @@ declare module "sst" {
       "type": "sst.sst.Linkable"
       "user": string
     }
+    "ServiceManagement": {
+      "clientId": string
+      "clientSecret": string
+      "domain": string
+      "type": "sst.sst.Linkable"
+    }
     "Settings": {
       "type": "sst.aws.React"
       "url": string

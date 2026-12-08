@@ -1,11 +1,12 @@
 // Service: where an Administrator keeps the platform and its Apps running.
-// Its component, its sign-in client, its database, and `ServiceSubscriber`,
+// Its component, its sign-in client, its `ServiceManagement` client (declared
+// in `auth.ts`), its database, and `ServiceSubscriber`,
 // which hears the Shell's Events, for the Trail (ADR 0037).
 
 import { impersonationEnvironment } from "@poc/auth/infra";
 import { shellSource } from "@poc/events";
 
-import { authLinks } from "./auth";
+import { authLinks, serviceManagementLinks } from "./auth";
 import { bus } from "./bus";
 import {
   declareAppDatabase,
@@ -44,7 +45,9 @@ declareSubscriber("service", {
 
 export const service = new sst.aws.React("Service", {
   path: "packages/service",
-  link: [...authLinks("service"), database],
+  // Its own Management API client, `ServiceManagement` (`read:users` only),
+  // to name the Users on a Trail.
+  link: [...authLinks("service"), database, ...serviceManagementLinks()],
   domain: domain("service"),
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.

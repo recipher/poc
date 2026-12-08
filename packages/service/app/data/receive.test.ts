@@ -5,9 +5,10 @@ import type {
   PageViewedEvent,
   SessionEndedEvent,
 } from "@poc/events";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
+import { ManagementError } from "../lib/management-client.server.ts";
 import { receive } from "./receive.server.ts";
 import { createServiceData } from "./service.server.ts";
 
@@ -235,5 +236,40 @@ describe("a Session's Trail", () => {
 
   it("is empty for a Session with no Page views", async () => {
     expect(await service.trail("sid-unknown")).toEqual([]);
+  });
+});
+
+describe("a User", () => {
+  /** A Management API that knows only bob, and fails for `auth0|broken`. */
+  const management = {
+    getUser: async (id: string) => {
+      if (id === "auth0|bob") {
+        return { user_id: id, name: "Bob", email: "bob@example.com" };
+      }
+      if (id === "auth0|broken") throw new Error("Auth0 is down");
+      throw new ManagementError(404, "The user does not exist.");
+    },
+  };
+
+  it("is looked up by `sub` through the Management API", async () => {
+    await expect(
+      createServiceData(db, { management }).user("auth0|bob"),
+    ).resolves.toEqual({
+      sub: "auth0|bob",
+      name: "Bob",
+      email: "bob@example.com",
+    });
+  });
+
+  it("is unknown when the Management API has no such User, fails, or isn't there", async () => {
+    const data = createServiceData(db, { management });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(data.user("auth0|gone")).resolves.toBeUndefined();
+    expect(logged).not.toHaveBeenCalled();
+    await expect(data.user("auth0|broken")).resolves.toBeUndefined();
+    expect(logged).toHaveBeenCalledOnce();
+    await expect(service.user("auth0|bob")).resolves.toBeUndefined();
+    logged.mockRestore();
   });
 });
