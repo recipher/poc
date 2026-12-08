@@ -118,6 +118,7 @@ describe("editing a Holiday", () => {
       "Saved St Stephen's Day",
     );
     expect(await details("St Stephen's Day")).toEqual({
+      Name: "St Stephen's Day",
       Date: "26 Dec 2026",
       "Observed date": "28 Dec 2026",
       Regions: "Nationwide",

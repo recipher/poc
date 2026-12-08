@@ -123,8 +123,14 @@ function isUnsaved(actionData: unknown): actionData is Unsaved {
  * if it says to leave, the page leaves. A thrown error leaves for the error
  * page, and a revalidation or a reload submits nothing, so none of
  * those shows a toast.
+ *
+ * `restoredNote`, if given, follows a restore's toast after a colon, as
+ * the page says once it has loaded again: "Restored Christmas Day:
+ * HolidayAPI no longer lists it, so it's Dropped".
  */
-export function useSubmissionToast() {
+export function useSubmissionToast({
+  restoredNote,
+}: { restoredNote?: string } = {}) {
   const navigation = useNavigation();
   const navigate = useNavigate();
   // Where this route's forms post, as `navigation.formAction` gives it.
@@ -153,8 +159,10 @@ export function useSubmissionToast() {
       return;
     }
     submitted.current = undefined;
-    toastSuccess(`${verbsFor(form).done} ${form.get("name")}`);
-  }, [navigation, action, pathname, actionData]);
+    const done = `${verbsFor(form).done} ${form.get("name")}`;
+    const note = form.get("intent") === "restore" ? restoredNote : undefined;
+    toastSuccess(note ? `${done}: ${note}` : done);
+  }, [navigation, action, pathname, actionData, restoredNote]);
 
   const leave = isUnsaved(actionData) ? actionData.leave : undefined;
   useEffect(() => {
