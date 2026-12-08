@@ -17,6 +17,7 @@ import {
   failurePrefixFor,
   invalidIn,
   leaveUnsaved,
+  refusals,
   toastUnexpectedFailure,
   useSubmissionToast,
 } from "../lib/submission-toast";
@@ -84,12 +85,6 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   }
   return redirect(holidayPath(edited.holiday) + searchOf(request));
 }
-
-/** Why an edit to a read-only Holiday wasn't saved, by what made it so. */
-const refusals = {
-  removed: "it was removed by someone else",
-  dropped: "Sync dropped it",
-};
 
 /**
  * Keeps the form as it was, with an error toast, if the save fails
