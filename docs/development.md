@@ -256,7 +256,7 @@ The platform's deploy reads every `/poc/<stage>/apps/*/contract` before it publi
 
 ### Packing
 
-An External App vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui`, and `@poc/history` if it keeps History, as `npm pack` tarballs, all from one platform commit. Pack them with:
+An External App vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui`, and `@poc/history` if it keeps History, as `npm pack` tarballs, and `@poc/stub` for its e2e as a dev dependency ([ADR 0029](adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)), all from one platform commit. Pack them with:
 
 ```sh
 npm run pack:poc -- <out-dir>
