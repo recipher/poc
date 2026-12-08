@@ -64,6 +64,10 @@ Worker is the model; Account and Home copy it.
 - **`app/root.tsx`**: right after `auth.middleware`, `withUser` from `@poc/auth/react-router.server` sets the factory's result, built with the User, on the context (skipping `/auth/*`, which has no User). Loaders call `context.get(workerDataContext)` and never see Kysely. Route tests give `createRoutesStub` a `RouterContextProvider` holding the factory on `testDb()`.
 - **`infra/<app>.ts`**, the App's own infra module: `declareAppDatabase(app, network)` from `infra/database.ts` declares, from that module, under `sst dev` only `<App>Database`, to the local container; on deployed stages `<App>Cluster`, `<App>Database` as `<app>_app` with a `RandomPassword`, `<App>Migrator` and its invocation on every deploy. It returns `{ database, migration }`. The App's `sst.aws.React` joins the stage's private network (`network` from `infra/vpc.ts`), links `database`, takes `migration` as `<APP>_DATABASE_MIGRATION`, sets `server.timeout: "30 seconds"` and `transform.server: withRdsCertificates`. The shared settings, including the minimum capacity to raise for production, are in `infra/database.ts`; `DatabaseApp` and the dev link's properties, `localDatabase(app)`, are in `infra/local-database.ts`, free of SST's globals, so its test and e2e's stand-in links use it too.
 
+## Vendored by an External App
+
+`pack:poc` packs `@poc/db` for an External App with a database, such as Holidays ([ADR 0026](../../docs/adr/0026-an-external-app-owns-an-aurora-cluster-in-the-platforms-private-subnets.md)). Its `files` list ships `src` without the tests, and `compose.yaml`, which `@poc/db/local` starts the shared `poc` container from. `generateTypes` imports `@electric-sql/pglite`, `kysely-codegen` and `prettier`, which are this package's dev dependencies, so an App that vendors it lists them as its own.
+
 ## Things the code won't tell you
 
 - **Never edit an applied migration.** Add a new one, and regenerate the types.

@@ -14,7 +14,7 @@
     "resolveJsonModule": true,
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
-    // scripts/ runs on Node directly, which needs the extensions and only
+    // scripts/ and db/ run on Node directly, which needs the extensions and only
     // erasable syntax.
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
@@ -26,6 +26,7 @@
   },
   "include": [
     "app",
+    "db",
     "scripts",
     "sst-env.d.ts",
     "**/.server/**/*",
@@ -34,6 +35,7 @@
     "react-router.config.ts",
     "vite.config.ts",
     "vitest.config.ts",
-    "vitest.setup.ts"
+    "vitest.setup.ts",
+    "vitest.global-setup.ts"
   ]
 }

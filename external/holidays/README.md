@@ -1,6 +1,6 @@
 # Holidays
 
-Holidays is the first **External App**: a React Router App the Shell frames at `/holidays`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)). Only Administrators use it. It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks. For now it's one page with a title.
+Holidays is the first **External App**: a React Router App the Shell frames at `/holidays`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)). Only Administrators use it. It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks, and its own database ([below](#the-database)). So far it lists the Countries: `/` is the Countries column, with `@poc/ui`'s 249 Countries (flag and English name), searchable by name or alpha-2 code and paged as Worker's list is, with "Pick a Country" beside it on wide screens. `/countries/:country` redirects to `/countries/<code>/<current year, UTC>`, lowercasing the code and keeping the search, and that page so far shows only the Country and year.
 
 It was admitted into the platform's `apps` list by one platform change ([ADR 0023](../../docs/adr/0023-external-apps-are-admitted-into-the-platforms-static-list-of-apps.md)), so `@poc/chrome` type-checks `slug="holidays"`.
 
@@ -21,7 +21,7 @@ cp .env.example .env
 
 Then, once per tenant, set the three secrets (below), and run the platform's stage first ([Shell mode](#shell-mode)).
 
-Holidays has its own SST app, `poc-holidays`, in `sst.config.ts` and `infra/`: the platform's AWS account, `eu-west-2`, Auth0 tenants and stage names, with its own pinned `sst` version, which started at the platform's. It declares Holidays' site, `Holidays`, and its own Auth0 client, linked as `HolidaysAuth`, and it links the platform's `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and `ImpersonationLookup`, which `platformLinks()` rebuilds from what the platform publishes to SSM ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)). The site gets `SHELL_URL` and `APP_URL` from the platform's hostname convention, repeated in `infra/domain.ts`, and `POC_IMPERSONATE` from `impersonationEnvironment()`.
+Holidays has its own SST app, `poc-holidays`, in `sst.config.ts` and `infra/`: the platform's AWS account, `eu-west-2`, Auth0 tenants and stage names, with its own pinned `sst` version, which started at the platform's. It declares Holidays' site, `Holidays`, its own Auth0 client, linked as `HolidaysAuth`, and its database, linked as `HolidaysDatabase` ([The database](#the-database)), and it links the platform's `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and `ImpersonationLookup`, which `platformLinks()` rebuilds from what the platform publishes to SSM ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)). The site gets `SHELL_URL` and `APP_URL` from the platform's hostname convention, repeated in `infra/domain.ts`, and `POC_IMPERSONATE` from `impersonationEnvironment()`.
 
 ### The secrets
 
@@ -66,7 +66,7 @@ Holidays framed by the Shell at `http://platform.poc.localhost:5173/holidays`, w
    npm run dev
    ```
 
-   It runs `sst dev`, which deploys Holidays' Auth0 client and links, then runs `react-router dev` at `http://holidays.poc.localhost:5180`, on a strict port.
+   It runs `sst dev`, which deploys Holidays' Auth0 client and links, then runs `react-router dev` at `http://holidays.poc.localhost:5180`, on a strict port, and a `Database` pane that runs `npm run db:dev` ([The database](#the-database)).
 
 Sign-in, sign-out, the theme, navigation and Impersonation then work as for a Platform App. Holidays' own URL, opened directly, puts you back in the Shell through its Bridge.
 
@@ -76,7 +76,7 @@ Sign-in, sign-out, the theme, navigation and Impersonation then work as for a Pl
 npm run dev:isolated
 ```
 
-It runs Holidays alone, without the Shell and with no platform process running ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)): `sst shell --target Holidays` hands it its links, then `react-router dev` runs with `POC_ISOLATED=1`. It draws the navigation and header itself, and signs itself in and out. It needs `npm run dev` to have deployed the stage once, and it uses the same port, so it can't run alongside `npm run dev`.
+It runs Holidays alone, without the Shell and with no platform process running ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)): `sst shell --target Holidays` hands it its links, then `react-router dev` runs with `POC_ISOLATED=1`. It draws the navigation and header itself, and signs itself in and out. It needs `npm run dev` to have deployed the stage once, and it uses the same port, so it can't run alongside `npm run dev`. It doesn't start the database: run `npm run db:up` if nothing has since Docker last restarted.
 
 ## `qa`
 
@@ -99,12 +99,49 @@ On `qa`, Holidays runs at `https://holidays.poc.qa.testglobal.net`, framed by th
 
    Its deploy fails when the platform's `qa` stage hasn't published its values, or when the vendored Contract level is below the platform's `qa` floor. Otherwise it publishes its level at `/poc/qa/apps/holidays/contract`, which the platform's next `qa` deploy checks a raised floor against.
 
+## The database
+
+Holidays owns a Postgres database, as each Platform App does ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0026](../../docs/adr/0026-an-external-app-owns-an-aurora-cluster-in-the-platforms-private-subnets.md)), reached through Kysely and `pg` with the vendored `@poc/db`, laid out as the platform's per-App pattern ([`@poc/db`'s README](../../packages/db/README.md#the-per-app-pattern)): `db/` holds its migrations (`migrations/index.ts` lists them), its seed, its generated `types.ts`, `local.ts`, `scripts.ts` and `migrator.ts`. Its seed holds no Holidays and no Sync runs, on any stage, so a reseed never fights Sync or an Administrator's edits. It has no tables yet: they come with its first records.
+
+Loaders and actions reach it only through the data factory, `createHolidaysData(db, user)` in `app/data/holidays.server.ts`, which the root middleware puts in the router context as `holidaysDataContext`, on the process's one `Kysely` (`app/lib/db.server.ts`, from `Resource.HolidaysDatabase`). Countries aren't a table: the factory searches and pages `@poc/ui`'s `countries`.
+
+### Locally
+
+Holidays' database is `holidays` in the platform's one local Postgres, the `poc` Docker container, started from the vendored `@poc/db/local`, so it needs no container of its own. Its owner role is `holidays` (password `holidays`), which migrates and seeds, and Holidays connects as `holidays_app` (password `holidays_app`), which reads, inserts and updates, but never deletes or creates a table.
+
+| Script                    | Runs                                                                        |
+| ------------------------- | --------------------------------------------------------------------------- |
+| `npm run db:dev`          | `db:up`, `db:migrate`, then `db:seed`: what `npm run dev`'s `Database` runs |
+| `npm run db:up`           | starts the shared container and provisions Holidays' roles and database     |
+| `npm run db:down`         | stops the shared container, every App's (`-- -v` deletes its data too)      |
+| `npm run db:migrate`      | runs the role step, then every pending migration                            |
+| `npm run db:migrate:down` | reverts the latest migration                                                |
+| `npm run db:seed`         | reseeds                                                                     |
+| `npm run db:reset`        | drops `holidays`, then creates, migrates and seeds it again                 |
+| `npm run db:types`        | regenerates `db/types.ts` from the migrations, without Docker               |
+
+They run `db/scripts.ts` through `tsx`, since Node doesn't strip types under `node_modules`, where the vendored `@poc/db` is. To add a migration, add a timestamp-prefixed file to `db/migrations/`, list it in `index.ts`, run `npm run db:migrate`, then `npm run db:types`, and commit `db/types.ts`: `npm run typecheck` fails until you do. Each migration stays backwards-compatible with the code one deploy behind, and an applied one is never edited ([ADR 0012](../../docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)).
+
+Tests get their own copies: `vitest.global-setup.ts` builds a migrated, seeded `holidays_test_…` template each run, and each test file's `testDb()` copies it ([`@poc/db`'s test harness](../../packages/db/README.md#the-test-harness)). So `npm test` needs Docker running.
+
+### On deployed stages
+
+`infra/database.ts` copies the platform's `declareAppDatabase` and `withRdsCertificates` (`infra/database.ts` in the platform), which are the reference: when the platform changes how it declares an App's database, change Holidays' to match. On a deployed stage it declares:
+
+- **Holidays' network**: the platform's two private subnets, read with `platformNetwork()` from what the platform publishes under `/poc/<stage>/platform/network/…`, and `HolidaysSecurityGroup`, Holidays' own security group, which lets in Postgres from itself and from the platform's NAT instance's group, for Session Manager. It never joins the platform's `StageSecurityGroup`, so it can't reach the platform's clusters. The cluster, migrator and site all join it; the site reaches Auth0 through the platform's NAT.
+- **`HolidaysCluster`**, an Aurora Serverless v2 cluster (Postgres 17, 0 to 2 ACU, pausing after 30 minutes idle), with production's protections as the platform's.
+- **`HolidaysDatabase`**, the link the site reads, as `holidays_app` with a `RandomPassword` (bump its `rotation` keeper to rotate it), over verified TLS: the site's server gets the RDS certificates through `withRdsCertificates`.
+- **`HolidaysMigrator`**, run on every deploy by `HolidaysMigration`, before the site updates. As the cluster's master user, it runs the role step, setting `holidays_app`'s password, then the migrations, then, off production, the seed. A failed migration fails the deploy. It returns the latest migration's name, which the site gets as `HOLIDAYS_DATABASE_MIGRATION` (`none` until there's one), so the site updates only when the schema changes.
+
+To reach the cluster by hand, forward a port through the platform's NAT instance with Session Manager, as for the platform's clusters ([docs/development.md](../../docs/development.md)). Remove Holidays' stage before the platform's: the cluster sits in the platform's subnets.
+
 ## How stages fail
 
 Each side removes only its own resources, and both fail closed, on a personal stage and on `qa` alike. Each message below shows as an error line of its own in the output of `npm run dev` or the deploy, besides Pulumi's wrapped error and its stack trace:
 
 - **No platform stage**: until the platform's `sst dev` has run on the stage (or it's deployed, as on `qa`), Holidays' `npm run dev` or deploy fails with "no platform stage `<stage>`: run the platform's `sst dev` on `<stage>` first". The same happens once the platform's stage is removed. On `qa`, Holidays' site stays deployed until then, but nothing frames it, and its Bridge sends a visitor to a Shell that isn't there.
 - **A stale snapshot**: when the vendored Contract level is below the platform's Contract floor, it fails with "re-vendor `@poc/*`" ([Re-vendoring](#re-vendoring)).
+- **No platform network**: on a deployed stage, Holidays' deploy fails with "no platform network on stage `<stage>`: deploy the platform to `<stage>` first" until the platform's stage has published its network.
 - **No domain**: Holidays runs only under `sst dev` and on `qa`. A deployed stage without a domain has no URLs, so it fails at once.
 - **Holidays' stage removed**: the Shell still lists Holidays and frames its URL, but the frame doesn't load. On `qa`, Holidays' DNS record and certificate go with its stage, so `holidays.poc.qa.testglobal.net` no longer resolves. Holidays' published Contract level goes too, so it no longer holds the platform's floor down.
 
@@ -112,25 +149,28 @@ Each side removes only its own resources, and both fail closed, on a personal st
 
 Run these from `external/holidays/` before calling work done. The platform's root checks don't cover `external/`.
 
-| Script                 | Runs                                    |
-| ---------------------- | --------------------------------------- |
-| `npm run typecheck`    | `react-router typegen && tsc`, twice    |
-| `npm run lint`         | `eslint .`                              |
-| `npm test`             | `vitest run`                            |
-| `npm run format`       | `prettier --write .`                    |
-| `npm run format:check` | `prettier --check .`                    |
-| `npm run vendor`       | re-vendors `@poc/*`, then runs the rest |
+| Script                 | Runs                                                           |
+| ---------------------- | -------------------------------------------------------------- |
+| `npm run typecheck`    | `react-router typegen && tsc`, twice, then `db:types --verify` |
+| `npm run lint`         | `eslint .`                                                     |
+| `npm test`             | `vitest run`                                                   |
+| `npm run format`       | `prettier --write .`                                           |
+| `npm run format:check` | `prettier --check .`                                           |
+| `npm run vendor`       | re-vendors `@poc/*`, then runs the rest                        |
 
 - TypeScript and its strictness match the platform's (`~6.0.3`, `strict`, `verbatimModuleSyntax`, `isolatedModules`), because `tsc` type-checks the vendored `@poc/*` source as well as Holidays' own.
+- **`@poc/db`'s tools** for `db:types`, `@electric-sql/pglite`, `kysely-codegen` and `prettier`, are its dev dependencies, so Holidays lists them as its own.
 - The SST app is type-checked apart, with `tsc -p tsconfig.sst.json`, as the platform's root `tsconfig.json` checks its own: SST's platform source, which `sst.config.ts` pulls in, isn't written for the App's module options. It needs `npx sst install` first. It also checks the vendored `platformLinks()`, which uses SST's globals.
-- `vitest.config.ts` is kept separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code: `app/root.test.tsx` that an Administrator sees the page and anyone else Not permitted, `app/routes/home.test.tsx` checks the page's title, and `app/routes/not-found.test.ts` that any other path is a 404, which runs the root's middleware (sign-in, framing) on it.
+- `typecheck` last checks `db/types.ts` matches the migrations, as the platform's Apps do.
+- `vitest.config.ts` is kept separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code, against a test database as Worker's are ([Locally](#locally)): `app/root.test.tsx` that an Administrator sees the Countries and anyone else Not permitted; `app/routes/countries.test.tsx` the Countries column's search, pages and links and a Country's redirect to its current year, rendered with `createRoutesStub` and the data factory in the router context; `db/roles.test.ts` what `holidays_app` may do; `db/migrator.test.ts` the deployed migrator; and `app/routes/not-found.test.ts` that any other path is a 404, which runs the root's middleware (sign-in, framing) on it.
 
 ## The vendored `@poc/*` packages
 
-Holidays depends on `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui` as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`. All four come from one platform commit, whose full sha is in their names. They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
+Holidays depends on `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui` and `@poc/db` as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`. All five come from one platform commit, whose full sha is in their names. They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
 
 - **Never edit `vendor/` by hand**, and never install a `@poc/*` package another way. Re-vendor instead.
 - **Styles:** the root imports `@poc/ui/globals.css`. Its `@source` lines are relative, so Tailwind finds the classes in the vendored `@poc/ui` and `@poc/chrome` under `node_modules/@poc/`, as well as Holidays' own.
+- **`@poc/db`'s tools** for `db:types`, `@electric-sql/pglite`, `kysely-codegen` and `prettier`, are its dev dependencies, so Holidays lists them as its own.
 
 ### Re-vendoring
 
@@ -142,7 +182,7 @@ It:
 
 1. runs the platform's `npm run pack:poc` in the platform checkout (`POC_PLATFORM`, by default `../..`), which refuses a dirty tree, so commit there first;
 2. replaces the tarballs in `vendor/` with the new ones;
-3. rewrites the four `file:vendor/…` specifiers in `package.json`;
+3. rewrites the `file:vendor/…` specifiers in `package.json`;
 4. runs `npm install`, then `typecheck`, `lint`, `test` and `format:check`.
 
 Commit `vendor/`, `package.json` and `package-lock.json` together. To vendor from another checkout, `POC_PLATFORM=/path/to/poc npm run vendor`.

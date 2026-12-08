@@ -9,7 +9,11 @@ import {
 } from "react-router";
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
-import { getImpersonation, getUser } from "@poc/auth/react-router.server";
+import {
+  getImpersonation,
+  getUser,
+  withUser,
+} from "@poc/auth/react-router.server";
 import { appSlugs, canUse } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
@@ -32,7 +36,12 @@ import { isolated } from "@poc/frame/isolation.server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
+import {
+  createHolidaysData,
+  holidaysDataContext,
+} from "./data/holidays.server";
 import { auth } from "./lib/auth.server";
+import { holidaysDb } from "./lib/db.server";
 
 /**
  * Holidays' slug in the Shell, and its own entry in the navigation. It's an
@@ -53,6 +62,10 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Every page requires sign-in, before anything else runs: at the top level
   // before the bridge is served, silently when framed.
   auth.middleware,
+  // Holidays' data for the request, read and written as its User.
+  withUser((user, context) =>
+    context.set(holidaysDataContext, createHolidaysData(holidaysDb(), user)),
+  ),
   // Loaded at the top level, Holidays shows itself inside the Shell; framed,
   // it lets only the Shell and its own bridge frame it. In Isolation there's
   // no Shell or bridge.
