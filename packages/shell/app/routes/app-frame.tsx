@@ -18,11 +18,18 @@ import {
 } from "@poc/frame/shell";
 import { Spinner } from "@poc/ui/components/spinner";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { data, useLocation, useNavigate } from "react-router";
+import {
+  data,
+  type Location,
+  type NavigationType,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+} from "react-router";
 
 import { frameSrc } from "../lib/apps";
 import { useFrameLoading } from "../lib/frame-loading";
-import { recordPageView } from "../lib/page-views";
+import { type Arrival, recordPageView } from "../lib/page-views";
 import { appUrl } from "../lib/apps.server";
 import { auth } from "../lib/auth.server";
 
@@ -70,6 +77,7 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
   const { slug, label, origin, bridged, src, signOutUrl } = loaderData;
   const frame = useRef<HTMLIFrameElement>(null);
   const location = useLocation();
+  const arrival = arrivalAt(location, useNavigationType());
   const fragment = useFragment(location.key);
   const navigate = useNavigate();
   const frameLoad = useFrameLoading(frame, origin, label);
@@ -92,7 +100,7 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
     // Each change of Location is a Page view in the Session's Trail (ADR
     // 0037), keyed to the frame, which each Shell navigation replaces.
     recordPageView(
-      { bridged, frame: location.key + fragment },
+      { bridged, frame: location.key + fragment, arrival },
       {
         app: slug,
         location: message.path + message.search + message.hash,
@@ -137,8 +145,9 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
       window.parent.postMessage(message, origin);
       return;
     }
-    // As a sidebar click does: the target's frame replaces this one.
-    void navigate(shellPath(message.slug, message));
+    // As a sidebar click does: the target's frame replaces this one. Marked
+    // as a link's, for the Page view it leads to.
+    void navigate(shellPath(message.slug, message), { state: linked });
   });
 
   useEffect(() => {
@@ -184,6 +193,24 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
       )}
     </div>
   );
+}
+
+/** The history state of a Shell navigation an App's link asked for. */
+const linked = { via: "link" };
+
+/**
+ * How the Shell came to `location`, which it reached by `type`: Back or
+ * Forward, an App's link ({@link linked}), or else its own navigation.
+ */
+function arrivalAt(location: Location, type: NavigationType): Arrival {
+  if (type === "POP") return "history";
+  const state: unknown = location.state;
+  return state &&
+    typeof state === "object" &&
+    "via" in state &&
+    state.via === linked.via
+    ? "link"
+    : "navigation";
 }
 
 function subscribeToNothing() {
