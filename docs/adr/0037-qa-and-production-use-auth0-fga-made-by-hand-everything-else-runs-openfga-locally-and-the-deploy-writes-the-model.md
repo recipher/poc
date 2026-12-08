@@ -4,12 +4,12 @@ FGA answers what every **User** may see and do ([0033](./0033-fga-knows-a-user-b
 
 **Which FGA each stage uses:**
 
-| Stage | FGA |
-| ----- | --- |
-| `qa` | its own Auth0 FGA store, on the Free Trial |
-| production | its own Auth0 FGA store, on Enterprise, made when production gets a Shell |
-| personal stages (`sst dev`), Isolation, e2e | the local OpenFGA in Docker |
-| other deployed stages | none: they have no Shell and no Auth0, so their packages refuse every page anyway |
+| Stage                                       | FGA                                                                               |
+| ------------------------------------------- | --------------------------------------------------------------------------------- |
+| `qa`                                        | its own Auth0 FGA store, on the Free Trial                                        |
+| production                                  | its own Auth0 FGA store, on Enterprise, made when production gets a Shell         |
+| personal stages (`sst dev`), Isolation, e2e | the local OpenFGA in Docker                                                       |
+| other deployed stages                       | none: they have no Shell and no Auth0, so their packages refuse every page anyway |
 
 **The EU jurisdiction**, `https://api.eu1.fga.dev` (token issuer `auth.fga.dev`), runs in AWS `eu-west-1` and `eu-central-1`, not in `eu-west-2` with the rest. Tuples hold Users' lowercased emails, which stay in the EU, as Novu Cloud's data does. Only the Private Cloud add-on offers London.
 
