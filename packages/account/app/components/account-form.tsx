@@ -2,6 +2,7 @@ import { Button } from "@poc/ui/components/button";
 import { CountrySelect } from "@poc/ui/components/country-select";
 import { Input } from "@poc/ui/components/input";
 import { FormField, type FieldControl } from "@poc/ui/components/form-field";
+import { FormSection } from "@poc/ui/components/form-section";
 import {
   Select,
   SelectContent,
@@ -120,7 +121,7 @@ export function AccountForm({
       {...checks.form}
     >
       <h2 className="text-xl font-semibold">{title}</h2>
-      <Section title="The business">
+      <FormSection title="The business">
         {row("name", "Name", text("name"))}
         {row(
           "ownerEmail",
@@ -141,8 +142,8 @@ export function AccountForm({
           "Customer since",
           text("customerSince", { type: "date" }),
         )}
-      </Section>
-      <Section title="Their plan">
+      </FormSection>
+      <FormSection title="Their plan">
         {row("plan", "Plan", choice("plan", plans, "Choose a plan"))}
         {row(
           "status",
@@ -159,7 +160,7 @@ export function AccountForm({
             inputMode: "numeric",
           }),
         )}
-      </Section>
+      </FormSection>
       <div className="flex gap-2">
         <Button type="submit" disabled={saving}>
           {checks.toFix ? `Save (${checks.toFix} to fix)` : "Save"}
@@ -169,19 +170,5 @@ export function AccountForm({
         </Button>
       </div>
     </Form>
-  );
-}
-
-/** A titled group of fields, two to a row on wider screens. */
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <fieldset className="rounded-lg border p-4">
-      <legend className="px-1 text-sm font-medium text-muted-foreground">
-        {title}
-      </legend>
-      <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
-        {children}
-      </div>
-    </fieldset>
   );
 }

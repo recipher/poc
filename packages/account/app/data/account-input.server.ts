@@ -3,7 +3,7 @@ import { z } from "zod";
 
 import { accountStatuses, plans } from "../../db/values.ts";
 import {
-  accountMessages as says,
+  accountMessages as messages,
   emailPattern,
   mostSeats,
 } from "../lib/account-checks";
@@ -17,20 +17,23 @@ const required = (message: string) =>
  * Server only, so the browser gets no zod.
  */
 export const accountInput = z.object({
-  name: required(says.name),
+  name: required(messages.name),
   /** The Owner: the User the Account belongs to, by email. */
-  ownerEmail: required(says.ownerEmail).regex(emailPattern, says.validEmail),
-  plan: z.enum(plans, { error: says.plan }),
-  status: z.enum(accountStatuses, { error: says.status }),
-  country: z.enum(countries, { error: says.country }),
-  customerSince: z.iso.date({ error: says.customerSince }),
+  ownerEmail: required(messages.ownerEmail).regex(
+    emailPattern,
+    messages.validEmail,
+  ),
+  plan: z.enum(plans, { error: messages.plan }),
+  status: z.enum(accountStatuses, { error: messages.status }),
+  country: z.enum(countries, { error: messages.country }),
+  customerSince: z.iso.date({ error: messages.customerSince }),
   seats: z
-    .string({ error: says.seats })
+    .string({ error: messages.seats })
     .trim()
-    .regex(/^\d+$/, says.seats)
+    .regex(/^\d+$/, messages.seats)
     .transform(Number)
     // `seats` is a Postgres `integer`.
-    .pipe(z.number().max(mostSeats, says.fewerSeats)),
+    .pipe(z.number().max(mostSeats, messages.fewerSeats)),
 });
 
 /** An Account's every field, parsed: what `addAccount` and `editAccount` take. */

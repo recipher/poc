@@ -3,6 +3,7 @@ import { Combobox, type ComboboxOption } from "@poc/ui/components/combobox";
 import { CountrySelect } from "@poc/ui/components/country-select";
 import { Input } from "@poc/ui/components/input";
 import { FormField, type FieldControl } from "@poc/ui/components/form-field";
+import { FormSection } from "@poc/ui/components/form-section";
 import {
   Select,
   SelectContent,
@@ -12,6 +13,7 @@ import {
 } from "@poc/ui/components/select";
 import { countries, type Country } from "@poc/ui/lib/countries";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
+import type { ReactNode } from "react";
 import { Form, Link, useNavigation, type To } from "react-router";
 
 import { workerStatuses } from "../../db/values.ts";
@@ -92,7 +94,7 @@ export function WorkerForm({
   const row = (
     field: Field,
     label: string,
-    control: (control: FieldControl) => React.ReactNode,
+    control: (control: FieldControl) => ReactNode,
   ) => (
     <FormField
       {...checks.field(field)}
@@ -109,7 +111,7 @@ export function WorkerForm({
       {...checks.form}
     >
       <h2 className="text-xl font-semibold">{title}</h2>
-      <Section title="Who they are">
+      <FormSection title="Who they are">
         {row("name", "Name", text("name"))}
         {row("email", "Email", text("email", { type: "email" }))}
         {row("country", "Country", (control) => (
@@ -122,8 +124,8 @@ export function WorkerForm({
           />
         ))}
         {row("location", "Location", text("location"))}
-      </Section>
-      <Section title="Their work">
+      </FormSection>
+      <FormSection title="Their work">
         {row("role", "Role", text("role"))}
         {row("status", "Status", (control) => (
           <Select
@@ -155,7 +157,7 @@ export function WorkerForm({
           />
         ))}
         {row("startDate", "Start date", text("startDate", { type: "date" }))}
-      </Section>
+      </FormSection>
       <div className="flex gap-2">
         <Button type="submit" disabled={saving}>
           {checks.toFix ? `Save (${checks.toFix} to fix)` : "Save"}
@@ -165,25 +167,5 @@ export function WorkerForm({
         </Button>
       </div>
     </Form>
-  );
-}
-
-/** A titled group of fields, two to a row on wider screens. */
-function Section({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <fieldset className="rounded-lg border p-4">
-      <legend className="px-1 text-sm font-medium text-muted-foreground">
-        {title}
-      </legend>
-      <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
-        {children}
-      </div>
-    </fieldset>
   );
 }

@@ -51,9 +51,9 @@ export function useInlineChecks<F extends string>({
   /** Whether the User has tried to Save. */
   const [tried, setTried] = useState(Boolean(server));
   // A new answer from the server replaces what shows.
-  const [answer, setAnswer] = useState(server);
-  if (answer !== server) {
-    setAnswer(server);
+  const [serverAnswer, setServerAnswer] = useState(server);
+  if (serverAnswer !== server) {
+    setServerAnswer(server);
     setErrors(server?.errors ?? {});
     if (server) setTried(true);
   }
@@ -68,8 +68,9 @@ export function useInlineChecks<F extends string>({
     const values = valuesOf(form);
     const found = check(values);
     for (const field of fields) {
-      const said = answer?.errors[field];
-      if (said && values[field] === answer.values[field]) found[field] ??= said;
+      const said = serverAnswer?.errors[field];
+      if (said && values[field] === serverAnswer.values[field])
+        found[field] ??= said;
     }
     return found;
   };
@@ -91,11 +92,11 @@ export function useInlineChecks<F extends string>({
   };
 
   /**
-   * Checks every field once a choice settles, once the User has tried to
-   * Save. A Select or Combobox sets its value as it renders, after the click
-   * or key that chose it.
+   * Checks every field after any click or key, once the User has tried to
+   * Save, for a choice: a Select or Combobox sets its value as it renders,
+   * after the click or key that chose it, and fires no change.
    */
-  const onChoose = (event: FormEvent<HTMLFormElement>) => {
+  const recheckSoon = (event: FormEvent<HTMLFormElement>) => {
     if (!tried) return;
     const form = event.currentTarget;
     setTimeout(() => setErrors(wrongIn(form)));
@@ -113,15 +114,14 @@ export function useInlineChecks<F extends string>({
   };
 
   return {
-    errors,
     /** How many fields are wrong, once the User has tried to Save. */
     toFix: tried ? fields.filter((field) => errors[field]).length : 0,
     form: {
       noValidate: true,
       onBlur,
       onChange,
-      onClick: onChoose,
-      onKeyUp: onChoose,
+      onClick: recheckSoon,
+      onKeyUp: recheckSoon,
       onSubmit,
     },
     field: (name: F) => ({ name, id: idOf(name), error: errors[name] }),

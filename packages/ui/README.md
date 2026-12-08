@@ -14,6 +14,7 @@ Both search by name only, never by value, and drop a `defaultValue` they don't o
 A form's fields show what's wrong with them inline, in the line of help under each one, so nothing moves when an error shows.
 
 - **`components/form-field`** (`FormField`): a field's label, its control, and a line under it that shows its `hint`, or its `error` in place of the hint. The label and line turn red for an error. The line keeps its space with no hint, and is `aria-live="polite"`, so a changed error is read out. It gives its control, a render prop, an `id`, an `aria-describedby` pointing at the line, and `aria-invalid` while it's wrong.
+- **`components/form-section`** (`FormSection`): a titled group of a form's fields (a `fieldset` and `legend`), two to a row on wider screens.
 - **`hooks/use-inline-checks`** (`useInlineChecks`): when the fields show their errors. Give it the form's `fields` in order, a `check` that says what's wrong with the form's values, an `idPrefix`, and the `server`'s answer to the last Save, if it refused it (`{ errors, values }`). Spread its `form` on the form and give each `FormField` its `field(name)`.
   - A field is checked when the User leaves it, but not for the list it opens (a Select's or Combobox's, which it `aria-controls`).
   - Save checks every field. While one is wrong it sends nothing, but goes to the first, and `toFix` counts them, for the button: "Save (3 to fix)".

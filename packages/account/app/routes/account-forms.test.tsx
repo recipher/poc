@@ -255,6 +255,8 @@ describe("the form's inline errors", () => {
     expect(field("Seats")).toHaveAttribute("aria-invalid", "true");
     // Fields the User hasn't been to stay quiet.
     expect(field("Name")).not.toHaveAttribute("aria-invalid");
+    leave("Name");
+    expect(field("Name")).toHaveAccessibleDescription("Enter a name");
 
     type("Seats", "3");
     leave("Seats");

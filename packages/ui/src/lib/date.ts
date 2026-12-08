@@ -13,10 +13,12 @@ export function formatDate(iso: string) {
   return dateFormat.format(new Date(`${iso}T00:00:00Z`));
 }
 
-/** Whether `value` is a real date written as `formatDate` takes it. */
+/**
+ * Whether `value` is a real calendar date written as `formatDate` takes it:
+ * `2026-02-30` isn't, though `Date` would roll it over to March.
+ */
 export function isDate(value: string) {
-  return (
-    /^\d{4}-\d\d-\d\d$/.test(value) &&
-    !Number.isNaN(Date.parse(`${value}T00:00:00Z`))
-  );
+  if (!/^\d{4}-\d\d-\d\d$/.test(value)) return false;
+  const date = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }

@@ -20,18 +20,22 @@ function serverSays(values: Record<string, string>) {
   return parsed.success ? {} : fieldErrors(parsed.error);
 }
 
+const each = <K extends keyof typeof valid>(key: K, values: string[]) =>
+  values.map((value): [string, Partial<typeof valid>] => [
+    `the ${key} ${JSON.stringify(value)}`,
+    { [key]: value },
+  ]);
+
 const cases: [string, Partial<typeof valid>][] = [
   ["nothing wrong", {}],
   [
     "everything blank",
-    Object.fromEntries(Object.keys(valid).map((k) => [k, ""])),
+    Object.fromEntries(Object.keys(valid).map((key) => [key, ""])),
   ],
   ["only spaces", { name: "  ", role: " ", location: "\t" }],
-  ["a status not in the list", { status: "Retired" }],
-  ["a status in the wrong case", { status: "active" }],
-  ["a country not in the list", { country: "XX" }],
-  ["a lower-case country", { country: "gb" }],
-  ...[
+  ...each("status", ["Retired", "active"]),
+  ...each("country", ["XX", "gb"]),
+  ...each("email", [
     "mia@",
     "mia@example",
     "mia@example.c",
@@ -47,11 +51,8 @@ const cases: [string, Partial<typeof valid>][] = [
     "mia example@example.org",
     "mia@exa_mple.org",
     "o'brien@example.ie",
-  ].map((email): [string, Partial<typeof valid>] => [
-    `the email ${JSON.stringify(email)}`,
-    { email },
   ]),
-  ...[
+  ...each("startDate", [
     "2026-02-30",
     "2024-02-29",
     "2025-02-29",
@@ -59,9 +60,6 @@ const cases: [string, Partial<typeof valid>][] = [
     "2026-1-1",
     "02/02/2026",
     "20260202",
-  ].map((startDate): [string, Partial<typeof valid>] => [
-    `the start date ${JSON.stringify(startDate)}`,
-    { startDate },
   ]),
 ];
 

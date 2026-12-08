@@ -1,5 +1,6 @@
 import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
 import { countries } from "@poc/ui/lib/countries";
+import { isDate } from "@poc/ui/lib/date";
 
 import { accountStatuses, plans } from "../../db/values.ts";
 
@@ -37,16 +38,6 @@ export const emailPattern = /^[^\s@]+@[^\s@]+$/;
 /** The most `accounts.seats`, a Postgres `integer`, holds. */
 export const mostSeats = 2_147_483_647;
 
-/** A real calendar date, as `YYYY-MM-DD`. */
-function isDate(value: string) {
-  const date = new Date(`${value}T00:00:00Z`);
-  return (
-    /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-    !Number.isNaN(date.getTime()) &&
-    date.toISOString().startsWith(value)
-  );
-}
-
 const among = (list: readonly string[], value: string | undefined) =>
   list.includes(value ?? "");
 
@@ -59,18 +50,18 @@ export function checkAccount(
   values: Record<string, string>,
 ): FieldErrors<AccountField> {
   const errors: FieldErrors<AccountField> = {};
-  const says = accountMessages;
-  if (!values.name?.trim()) errors.name = says.name;
+  const messages = accountMessages;
+  if (!values.name?.trim()) errors.name = messages.name;
   const email = values.ownerEmail?.trim() ?? "";
-  if (!email) errors.ownerEmail = says.ownerEmail;
-  else if (!emailPattern.test(email)) errors.ownerEmail = says.validEmail;
-  if (!among(plans, values.plan)) errors.plan = says.plan;
-  if (!among(accountStatuses, values.status)) errors.status = says.status;
-  if (!among(countries, values.country)) errors.country = says.country;
+  if (!email) errors.ownerEmail = messages.ownerEmail;
+  else if (!emailPattern.test(email)) errors.ownerEmail = messages.validEmail;
+  if (!among(plans, values.plan)) errors.plan = messages.plan;
+  if (!among(accountStatuses, values.status)) errors.status = messages.status;
+  if (!among(countries, values.country)) errors.country = messages.country;
   if (!isDate(values.customerSince ?? ""))
-    errors.customerSince = says.customerSince;
+    errors.customerSince = messages.customerSince;
   const seats = values.seats?.trim() ?? "";
-  if (!/^\d+$/.test(seats)) errors.seats = says.seats;
-  else if (Number(seats) > mostSeats) errors.seats = says.fewerSeats;
+  if (!/^\d+$/.test(seats)) errors.seats = messages.seats;
+  else if (Number(seats) > mostSeats) errors.seats = messages.fewerSeats;
   return errors;
 }

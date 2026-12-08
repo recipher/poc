@@ -20,7 +20,6 @@ type FormFieldProps = {
   hint?: string;
   /** What's wrong with it, shown in place of the hint. */
   error?: string;
-  className?: string;
   /** The control, given its id and description. */
   children: (control: FieldControl) => ReactNode;
 };
@@ -35,12 +34,11 @@ export function FormField({
   label,
   hint,
   error,
-  className,
   children,
 }: FormFieldProps) {
   const help = `${id}-help`;
   return (
-    <div data-field={name} className={cn("flex flex-col gap-1.5", className)}>
+    <div data-field={name} className="flex flex-col gap-1.5">
       <Label htmlFor={id} className={cn(error && "text-destructive")}>
         {label}
       </Label>

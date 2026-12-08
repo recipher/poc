@@ -2,7 +2,7 @@ import { countries } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
 import { workerStatuses } from "../../db/values.ts";
-import { workerMessages as says } from "../lib/worker-checks";
+import { workerMessages as messages } from "../lib/worker-checks";
 
 const required = (message: string) =>
   z.string({ error: message }).trim().min(1, message);
@@ -14,16 +14,16 @@ const required = (message: string) =>
  * browser gets no zod.
  */
 export const workerInput = z.object({
-  name: required(says.name),
-  role: required(says.role),
-  location: required(says.location),
-  status: z.enum(workerStatuses, { error: says.status }),
-  country: z.enum(countries, { error: says.country }),
+  name: required(messages.name),
+  role: required(messages.role),
+  location: required(messages.location),
+  status: z.enum(workerStatuses, { error: messages.status }),
+  country: z.enum(countries, { error: messages.country }),
   email: z
-    .string({ error: says.email })
+    .string({ error: messages.email })
     .trim()
-    .pipe(z.email({ error: says.email })),
-  startDate: z.iso.date({ error: says.startDate }),
+    .pipe(z.email({ error: messages.email })),
+  startDate: z.iso.date({ error: messages.startDate }),
   // The Account's id, or "" or nothing for none. Whether the Worker may work
   // for it is the data's to say.
   accountId: z
