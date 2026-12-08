@@ -4,7 +4,8 @@
 import { appConnection } from "@poc/db/local/constants";
 
 /** The Apps with a database of their own. */
-export type DatabaseApp = "worker" | "account" | "home" | "settings";
+export type DatabaseApp =
+  "worker" | "account" | "home" | "settings" | "service";
 
 /**
  * An App's `<App>Database` properties under `sst dev`: its `<app>_app` role

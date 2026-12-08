@@ -13,7 +13,7 @@ import { novuLink } from "./novu.ts";
 import { forward } from "./nudges.ts";
 
 /** The Apps that receive Events, each with its subscriber. */
-const receivers = ["worker", "account", "home", "inbox"] as const;
+const receivers = ["worker", "account", "home", "inbox", "service"] as const;
 type Receiver = (typeof receivers)[number];
 
 export function isReceiver(app: unknown): app is Receiver {
@@ -23,14 +23,16 @@ export function isReceiver(app: unknown): app is Receiver {
 /**
  * Who receives each `source`, as `infra/` subscribes them: Worker takes
  * Account's Events, Account takes Worker's, Home and the Inbox take both,
- * the Inbox alone takes Holidays' (`Sync finished`), and Worker, Account
- * and the Inbox take Settings' (`Email changed`).
+ * the Inbox alone takes Holidays' (`Sync finished`), Worker, Account and
+ * the Inbox take Settings' (`Email changed`), and Service alone takes the
+ * Shell's (ADR 0037).
  */
 const subscriptions: Record<string, Receiver[]> = {
   "poc.account": ["worker", "home", "inbox"],
   "poc.worker": ["account", "home", "inbox"],
   "poc.holidays": ["inbox"],
   "poc.settings": ["worker", "account", "inbox"],
+  "poc.shell": ["service"],
 };
 
 /**
@@ -40,10 +42,13 @@ const subscriptions: Record<string, Receiver[]> = {
  * to publish what they write on `Email changed`; the Inbox gets the `Novu`
  * link to the local Novu's e2e organisation, read when its first Event
  * comes, after global setup has written the keys, and the suite's Shell
- * URL, which its emails link into, as `infra/inbox.ts` gives it.
+ * URL, which its emails link into, as `infra/inbox.ts` gives it; Service
+ * gets only its `ServiceDatabase`, as it nudges nothing and publishes
+ * nothing.
  */
 function links(app: Receiver): Record<string, string> {
   if (app === "inbox") return { ...novuLink(), SHELL_URL: urls.shell };
+  if (app === "service") return databaseLink(app);
   return {
     ...databaseLink(app),
     ...nudgeLinks.publisher,

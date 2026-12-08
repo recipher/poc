@@ -1,9 +1,9 @@
-// What Worker, Account, Home and Settings' databases have in common (ADR 0010). Each
-// App declares its own database from its own infra module, through
-// `declareAppDatabase`: under `sst dev` only its `<App>Database` link to the
-// one local Docker container from `@poc/db`; on deployed stages its own Aurora
-// Serverless v2 cluster in the stage's private network (ADR 0011), migrated on every
-// deploy (ADR 0012). This module also starts the local container, and holds
+// What Worker, Account, Home, Settings and Service's databases have in common
+// (ADR 0010). Each App declares its own database from its own infra module,
+// through `declareAppDatabase`: under `sst dev` only its `<App>Database` link
+// to the one local Docker container from `@poc/db`; on deployed stages its own
+// Aurora Serverless v2 cluster in the stage's private network (ADR 0011),
+// migrated on every deploy (ADR 0012). This module also starts the local container, and holds
 // the settings they share.
 
 import { appRole } from "@poc/db/local/constants";
@@ -186,6 +186,9 @@ export function declareOutboxSweep(
  * `Email changed`, ADR 0031) to publish their Events, as the App's server
  * does, out through the NAT instance.
  *
+ * With `failedEvents: false`, it has no `<App>FailedEvents`: an Event that
+ * fails for good is dropped (Service's, ADR 0037).
+ *
  * Under `sst dev` the handler runs on the laptop against the local container.
  */
 export function declareSubscriber(
@@ -198,6 +201,7 @@ export function declareSubscriber(
     sources,
     nudgeLinks,
     publishes = false,
+    failedEvents,
   }: {
     database: sst.Linkable<object>;
     bus: sst.aws.Bus;
@@ -206,11 +210,13 @@ export function declareSubscriber(
     migration?: $util.Input<string>;
     sources: string[];
     publishes?: boolean;
+    failedEvents?: boolean;
   },
 ) {
   return declareBusSubscriber(titleCase(app), {
     bus,
     sources,
+    failedEvents,
     handler: `packages/${app}/db/subscriber.handler`,
     vpc: network,
     link: [database, ...nudgeLinks, ...(publishes ? [bus] : [])],

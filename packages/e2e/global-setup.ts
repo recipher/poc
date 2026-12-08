@@ -3,6 +3,7 @@ import { type LocalApp, recreateDatabase, up } from "@poc/db/local";
 import { account } from "../account/db/local.ts";
 import { home } from "../home/db/local.ts";
 import { deleteSubscribers } from "../inbox/novu/subscribers.ts";
+import { service } from "../service/db/local.ts";
 import { settings } from "../settings/db/local.ts";
 import { worker } from "../worker/db/local.ts";
 import { users } from "./stub/config.ts";
@@ -15,6 +16,7 @@ const localApps: Record<DatabaseApp, LocalApp> = {
   account,
   home,
   settings,
+  service,
 };
 
 /**

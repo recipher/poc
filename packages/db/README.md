@@ -27,7 +27,7 @@ On deployed stages, each App's `<App>Migrator` Lambda runs on every deploy, befo
 
 `@poc/db` doesn't depend on `sst`: the App reads its links, `() => ({ cluster: Resource.WorkerCluster, database: Resource.WorkerDatabase })`, so they're type-checked against its `Resource`. `<App>Cluster` exists only on deployed stages, so `sst dev`'s `sst-env.d.ts` lacks it, and each App declares it in `db/cluster-link.d.ts`, matching SST's generated type.
 
-It runs `migrate` (role step first), then, only if `SEED` is set, `runSeed`. A migration or seed error throws, which fails the deploy, and a failed migration seeds nothing. It closes its pool and returns `{ migration }`, the latest migration's name, which infra hands the App's server as `<APP>_DATABASE_MIGRATION`. It never looks at the stage: infra sets `SEED` only off production. The infra is in each App's own module (`infra/worker.ts`, `infra/account.ts`, `infra/home.ts`, `infra/settings.ts`), with what they share in `infra/database.ts`.
+It runs `migrate` (role step first), then, only if `SEED` is set, `runSeed`. A migration or seed error throws, which fails the deploy, and a failed migration seeds nothing. It closes its pool and returns `{ migration }`, the latest migration's name, which infra hands the App's server as `<APP>_DATABASE_MIGRATION`. It never looks at the stage: infra sets `SEED` only off production. The infra is in each App's own module (`infra/worker.ts`, `infra/account.ts`, `infra/home.ts`, `infra/settings.ts`, `infra/service.ts`), with what they share in `infra/database.ts`.
 
 **Publishing after the seed.** An App that publishes Events (Account, Worker) gives it `publish: (db) => drainOutbox(db, publisher)`, with the App's one EventBridge publisher (`app/lib/publisher.server.ts`), so its migrator links the Bus too (`declareAppDatabase(app, network, { bus })`). Once the seed commits, the handler awaits `publish`, which sends what the reseed announced ([below](#the-per-app-pattern)). A failed publish is logged and doesn't fail the deploy: the Events wait in the outbox for the App's sweep. Home publishes nothing, so its migrator has no `publish` and no Bus. Locally, `db:seed` never publishes, so a local reseed's Events wait in the outbox for the next write's drain or the sweep.
 
@@ -48,7 +48,7 @@ It works under jsdom too, so route tests use it directly.
 
 ## The per-App pattern
 
-Worker is the model; Account, Home and Settings copy it.
+Worker is the model; Account, Home, Settings and Service copy it.
 
 - **`db/`**, outside `app/`, as the deployed migrator is its own Lambda:
   - `migrations/`: timestamp-prefixed TypeScript files, each exporting `up` and `down` on `Kysely<any>`, listed in `migrations/index.ts`. A test checks the index matches the folder.

@@ -1,6 +1,7 @@
-// The deployed stage's private network (ADR 0011), which Worker, Account and
-// Home join to reach their Aurora clusters. The Shell, Access and Service stay
-// out. None under `sst dev`, where the databases are local.
+// The deployed stage's private network (ADR 0011), which Worker, Account,
+// Home, Settings and Service join to reach their Aurora clusters, with their
+// subscribers. The Shell and Access stay out. None under `sst dev`, where the
+// databases are local.
 
 /**
  * The AWS account's default VPC. The account's policy denies

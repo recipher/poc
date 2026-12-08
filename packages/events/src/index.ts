@@ -230,6 +230,8 @@ export const workerSource = "poc.worker";
 export const holidaysSource = "poc.holidays";
 /** Settings' Events' `source`. */
 export const settingsSource = "poc.settings";
+/** The Shell's Events' `source`, which Service's subscriber hears (ADR 0037). */
+export const shellSource = "poc.shell";
 
 /** A kind of Event: what happened to a record. */
 export type EventKind = "added" | "changed" | "archived" | "restored";

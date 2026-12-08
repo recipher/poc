@@ -9,7 +9,11 @@ import {
 } from "react-router";
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
-import { getImpersonation, getUser } from "@poc/auth/react-router.server";
+import {
+  getImpersonation,
+  getUser,
+  withUser,
+} from "@poc/auth/react-router.server";
 import { appSlugs, canUse } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
@@ -32,7 +36,9 @@ import { isolated } from "@poc/frame/isolation.server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
+import { createServiceData, serviceDataContext } from "./data/service.server";
 import { auth } from "./lib/auth.server";
+import { serviceDb } from "./lib/db.server";
 
 /** This App's slug in the Shell, and its own entry in the navigation. */
 const slug = "service";
@@ -50,6 +56,10 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Every page requires sign-in, before anything else runs: at the top level
   // before the Bridge is served, silently when framed.
   auth.middleware,
+  // Service's data for the request, from its own database (ADR 0037).
+  withUser((_user, context) =>
+    context.set(serviceDataContext, createServiceData(serviceDb())),
+  ),
   // Loaded at the top level, the App shows itself inside the Shell; framed,
   // it lets only the Shell and its own Bridge frame it. In Isolation there's
   // no Shell or Bridge.

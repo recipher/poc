@@ -210,8 +210,9 @@ export default defineConfig({
         ...(app === "worker" || app === "account" || app === "home"
           ? { ...databaseLink(app), ...nudgeLinks.server }
           : {}),
-        // Settings' database, for when Users last asked for a password link.
-        ...(app === "settings" ? databaseLink(app) : {}),
+        // Settings' database, for when Users last asked for a password link,
+        // and Service's, for the Trail.
+        ...(app === "settings" || app === "service" ? databaseLink(app) : {}),
         ...(writers.includes(app) ? busLinks : {}),
         // For the Notifications tab, and the Email change's link: the local
         // Novu's e2e organisation.
@@ -273,6 +274,7 @@ export default defineConfig({
         SHELL_URL: urls.shell,
         APP_URL: isolatedServiceUrl,
         ...authLinks("service"),
+        ...databaseLink("service"),
       },
       { port: isolatedServicePort, url: isolatedServiceReadyUrl },
     ),
