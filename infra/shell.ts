@@ -9,6 +9,7 @@ import { home } from "./home";
 import { inbox } from "./inbox";
 import { novuLinks } from "./novu";
 import { service } from "./service";
+import { settings } from "./settings";
 import { worker } from "./worker";
 
 const url = shellUrl();
@@ -24,6 +25,7 @@ export const shell = new sst.aws.React("Shell", {
     access,
     service,
     inbox,
+    settings,
     ...authLinks("shell"),
     ...novuLinks(),
   ],

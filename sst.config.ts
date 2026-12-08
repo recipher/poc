@@ -29,6 +29,7 @@ export default $config({
     const { account } = await import("./infra/account");
     const { access } = await import("./infra/access");
     const { service } = await import("./infra/service");
+    const { settings } = await import("./infra/settings");
     const { shell } = await import("./infra/shell");
     // The values External Apps rebuild their links from, and the Contract
     // floor, published to SSM (ADRs 0024 and 0025).
@@ -42,6 +43,7 @@ export default $config({
       access: access.url,
       service: service.url,
       inbox: inbox.url,
+      settings: settings.url,
     };
   },
 });

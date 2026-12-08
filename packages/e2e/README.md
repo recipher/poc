@@ -7,7 +7,7 @@ npx playwright install chromium firefox webkit   # first time
 npm run e2e
 ```
 
-It starts its own servers (`playwright.config.ts`, with ports and URLs in `stub/config.ts`), four of them in Isolation (the Worker, Access, Service and the Inbox), and reuses only its own if they're already up, so it runs alongside `npm run dev`. It needs no AWS and no Auth0: a stub stands in for Auth0, DynamoDB's sign-out record, Auth0's Management API, EventBridge and Realtime, at `https://localhost:5280` with a self-signed certificate the servers trust through `NODE_EXTRA_CA_CERTS`. Novu is the real local one, in Docker (see [Notifications](#notifications)).
+It starts its own servers (`playwright.config.ts`, with ports and URLs in `stub/config.ts`), five of them in Isolation (the Worker, Access, Service, the Inbox and Settings), and reuses only its own if they're already up, so it runs alongside `npm run dev`. It needs no AWS and no Auth0: a stub stands in for Auth0, DynamoDB's sign-out record, Auth0's Management API, EventBridge and Realtime, at `https://localhost:5280` with a self-signed certificate the servers trust through `NODE_EXTRA_CA_CERTS`. Novu is the real local one, in Docker (see [Notifications](#notifications)).
 
 ## The stub
 

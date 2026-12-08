@@ -47,6 +47,39 @@ describe("IsolatedLayout", () => {
     expect(screen.getByText("Page content")).toBeInTheDocument();
   });
 
+  it("leads the user menu's Settings to its own `/` in Settings' Isolation", async () => {
+    const userEvents = userEvent.setup();
+    renderAt(
+      "/info",
+      <IsolatedLayout
+        slug="settings"
+        sidebarOpen={false}
+        user={user}
+        roles={[]}
+      >
+        <p>Page content</p>
+      </IsolatedLayout>,
+    );
+    // Reached from the header, it has no entry in the sidebar.
+    expect(
+      within(screen.getByRole("navigation", { name: "Apps" })).queryByRole(
+        "link",
+        { name: "Settings" },
+      ),
+    ).not.toBeInTheDocument();
+
+    await userEvents.click(
+      screen.getByRole("button", { name: "Ada Lovelace" }),
+    );
+    const settings = within(await screen.findByRole("menu")).getByRole(
+      "menuitem",
+      { name: "Settings" },
+    );
+
+    expect(settings).toHaveAttribute("href", "/");
+    expect(settings).not.toHaveAttribute("aria-disabled");
+  });
+
   it("leaves out an app whose role the User doesn't have", () => {
     renderAt(
       "/",
@@ -189,7 +222,7 @@ describe("ChromeInIsolation, with Impersonation", () => {
     ).toBeDisabled();
   });
 
-  it("reads 'Ada signed in as Bob' while impersonating, with only Switch back to Ada", async () => {
+  it("reads 'Ada signed in as Bob' while impersonating, with an inert Settings and Switch back to Ada", async () => {
     const user = userEvent.setup();
     renderAt(
       "/jobs",
@@ -215,9 +248,12 @@ describe("ChromeInIsolation, with Impersonation", () => {
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByText(bob.email)).toBeInTheDocument();
     const items = within(menu).getAllByRole("menuitem");
-    expect(items).toHaveLength(1);
-    expect(items[0]).toHaveAccessibleName("Switch back to Ada Lovelace");
-    expect((items[0] as HTMLButtonElement).form).toBe(
+    expect(items).toHaveLength(2);
+    // Settings isn't running beside an Isolated Worker.
+    expect(items[0]).toHaveAccessibleName("Settings");
+    expect(items[0]).toHaveAttribute("aria-disabled", "true");
+    expect(items[1]).toHaveAccessibleName("Switch back to Ada Lovelace");
+    expect((items[1] as HTMLButtonElement).form).toBe(
       formFor("/auth/impersonation/end"),
     );
     expect(formFor("/auth/logout")).toBeUndefined();

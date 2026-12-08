@@ -144,6 +144,7 @@ describe("ShellLayout", () => {
       access: "https://access.example",
       service: "https://service.example",
       inbox: "https://inbox.example",
+      settings: "https://settings.example",
     };
 
     afterEach(() => {

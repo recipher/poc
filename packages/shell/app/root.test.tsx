@@ -26,6 +26,7 @@ const { resource, novu } = vi.hoisted(() => ({
     Access: { url: "https://poc-access.example" },
     Service: { url: "https://poc-service.example" },
     Inbox: { url: "https://poc-inbox.example" },
+    Settings: { url: "https://poc-settings.example" },
   } as Record<string, unknown>,
   novu: {
     fake: undefined as
@@ -157,7 +158,7 @@ describe("the root middleware", () => {
     )) as Response;
 
     expect(response.headers.get("Content-Security-Policy")).toBe(
-      "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-account.example https://poc-holidays.example https://poc-access.example https://poc-service.example https://poc-inbox.example",
+      "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-account.example https://poc-holidays.example https://poc-access.example https://poc-service.example https://poc-inbox.example https://poc-settings.example",
     );
   });
 
@@ -172,7 +173,7 @@ describe("the root middleware", () => {
       )) as Response;
 
       expect(response.headers.get("Content-Security-Policy")).toBe(
-        "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-account.example https://poc-access.example https://poc-service.example https://poc-inbox.example",
+        "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-account.example https://poc-access.example https://poc-service.example https://poc-inbox.example https://poc-settings.example",
       );
     } finally {
       resource.Holidays = holidays;
@@ -274,6 +275,7 @@ describe("the root loader", () => {
       access: "https://poc-access.example",
       service: "https://poc-service.example",
       inbox: "https://poc-inbox.example",
+      settings: "https://poc-settings.example",
     });
     expect(load("https://poc.example/worker").appUrls).toBeUndefined();
   });
@@ -298,6 +300,44 @@ describe("the root route", () => {
     for (const link of within(nav).getAllByRole("link")) {
       expect(link).not.toHaveAttribute("aria-current");
     }
+  });
+
+  it("opens Settings from the user menu, selecting nothing in the sidebar", async () => {
+    const user = userEvent.setup();
+    renderRoot({ url: "https://poc.example/worker" });
+    expect(await screen.findByText("At /worker")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Ada Lovelace" }));
+    await user.click(
+      within(await screen.findByRole("menu")).getByRole("menuitem", {
+        name: "Settings",
+      }),
+    );
+
+    expect(await screen.findByText("At /settings")).toBeVisible();
+    const nav = screen.getByRole("navigation", { name: "Apps" });
+    expect(
+      within(nav).queryByRole("link", { name: "Settings" }),
+    ).not.toBeInTheDocument();
+    for (const link of within(nav).getAllByRole("link")) {
+      expect(link).not.toHaveAttribute("aria-current");
+    }
+  });
+
+  it("leaves a Bridged Shell for Settings' Shell URL from the user menu", async () => {
+    vi.stubEnv("SHELL_URL", "https://poc.example");
+    const user = userEvent.setup();
+    renderRoot({ url: "https://poc.example/worker?_shell=bridge" });
+    expect(await screen.findByText("At /worker")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Ada Lovelace" }));
+    const settings = within(await screen.findByRole("menu")).getByRole(
+      "menuitem",
+      { name: "Settings" },
+    );
+
+    expect(settings).toHaveAttribute("href", "https://poc.example/settings");
+    expect(settings).toHaveAttribute("target", "_top");
   });
 
   it("says a missing page couldn't be found", async () => {

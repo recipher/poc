@@ -13,6 +13,7 @@ import {
   isolatedAccessUrl,
   isolatedInboxUrl,
   isolatedServiceUrl,
+  isolatedSettingsUrl,
   isolatedWorkerUrl,
   keyFile,
   type Package,
@@ -32,6 +33,7 @@ const isolatedUrls: Partial<Record<Package, string>> = {
   access: isolatedAccessUrl,
   service: isolatedServiceUrl,
   inbox: isolatedInboxUrl,
+  settings: isolatedSettingsUrl,
 };
 
 /**
