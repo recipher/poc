@@ -11,7 +11,7 @@ import { data, Form, Link, Outlet, useLocation } from "react-router";
 
 import { ArchiveAccount } from "../components/archive-account";
 import { PlanBadge, StatusBadge } from "../components/badges";
-import { accountDataContext, type Account } from "../data/accounts.server";
+import { accountDataContext } from "../data/accounts.server";
 import { toAccount } from "../lib/account-form.server";
 import { useListSearch } from "../lib/search";
 import {
@@ -21,11 +21,6 @@ import {
 } from "../lib/submission-toast";
 
 import type { Route } from "./+types/account";
-
-/** What the Account's page hands its tabs: the Account it loaded. */
-export interface AccountOutletContext {
-  account: Account;
-}
 
 /**
  * The Account's tabs, each a child route at the Account's address plus
@@ -154,7 +149,7 @@ export default function Account({ loaderData }: Route.ComponentProps) {
         }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />
-      <Outlet context={{ account } satisfies AccountOutletContext} />
+      <Outlet />
     </article>
   );
 }

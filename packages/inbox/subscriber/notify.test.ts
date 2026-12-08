@@ -370,7 +370,7 @@ describe("InboxSubscriber's wording, for an Account", () => {
     ]);
   });
 
-  it("tells the old Owner when someone else leaves the Account with no Owner, opening its Details", async () => {
+  it("tells the old Owner when someone else leaves the Account with no Owner, opening its page", async () => {
     const fake = fakeNovu(novu);
 
     await handler()(

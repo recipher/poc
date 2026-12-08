@@ -44,7 +44,7 @@ export interface Notification {
 
 /**
  * A sentence for one recipient: its body, and whether it opens the
- * record's Changes tab (an edit) rather than its Details.
+ * record's Changes tab (an edit) rather than its own page.
  */
 interface Told {
   to: string | undefined;

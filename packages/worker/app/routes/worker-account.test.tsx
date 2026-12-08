@@ -146,11 +146,11 @@ describe("a Worker's page header", () => {
   it("shows its Account after its role, flagged, linked to Account through the Shell", async () => {
     renderAt(`/workers/${worker("Sanne Visser").id}`);
 
-    const row = await summary("Sanne Visser");
-    expect(row.getByText("Site supervisor")).toBe(
-      row.getByText("Site supervisor").parentElement!.firstElementChild,
+    const line = await summary("Sanne Visser");
+    expect(line.getByText("Site supervisor")).toBe(
+      line.getByText("Site supervisor").parentElement!.firstElementChild,
     );
-    const link = row.getByRole("link", { name: "Acme Construction" });
+    const link = line.getByRole("link", { name: "Acme Construction" });
     expect(link).toHaveAttribute(
       "href",
       `https://shell.example/account/accounts/${acme.id}`,
@@ -159,7 +159,7 @@ describe("a Worker's page header", () => {
     await waitFor(() =>
       expect(link.parentElement!.querySelector("svg")).not.toBeNull(),
     );
-    expect(row.queryByText("Archived")).toBeNull();
+    expect(line.queryByText("Archived")).toBeNull();
   });
 
   it("marks an Account that's been Archived", async () => {
@@ -169,17 +169,19 @@ describe("a Worker's page header", () => {
     await archiveInCopy(granite.id);
     renderAt(`/workers/${brice.id}`);
 
-    const row = await summary("Brice Ngono");
-    expect(row.getByRole("link", { name: "Granite & Co" })).toBeInTheDocument();
-    expect(row.getByText("Archived")).toBeInTheDocument();
+    const line = await summary("Brice Ngono");
+    expect(
+      line.getByRole("link", { name: "Granite & Co" }),
+    ).toBeInTheDocument();
+    expect(line.getByText("Archived")).toBeInTheDocument();
   });
 
   it("says Not allocated without an Account", async () => {
     renderAt(`/workers/${worker("Aminata Diop").id}`);
 
-    const row = await summary("Aminata Diop");
-    expect(row.getByText("Not allocated")).toBeInTheDocument();
-    expect(row.queryByRole("link")).toBeNull();
+    const line = await summary("Aminata Diop");
+    expect(line.getByText("Not allocated")).toBeInTheDocument();
+    expect(line.queryByRole("link")).toBeNull();
   });
 
   it("says Unknown account, still linked, when the Copy doesn't know it", async () => {
@@ -187,8 +189,8 @@ describe("a Worker's page header", () => {
     await assign(kenji.id, unknownId);
     renderAt(`/workers/${kenji.id}`);
 
-    const row = await summary("Kenji Watanabe");
-    expect(row.getByRole("link", { name: "Unknown account" })).toHaveAttribute(
+    const line = await summary("Kenji Watanabe");
+    expect(line.getByRole("link", { name: "Unknown account" })).toHaveAttribute(
       "href",
       `https://shell.example/account/accounts/${unknownId}`,
     );
@@ -197,8 +199,8 @@ describe("a Worker's page header", () => {
   it("disables the Account's link in Isolation", async () => {
     renderAt(`/workers/${worker("Sanne Visser").id}`, { isolated: true });
 
-    const row = await summary("Sanne Visser");
-    const link = row.getByRole("link", { name: "Acme Construction" });
+    const line = await summary("Sanne Visser");
+    const link = line.getByRole("link", { name: "Acme Construction" });
     expect(link).toHaveAttribute("aria-disabled", "true");
     expect(link).not.toHaveAttribute("href");
   });
@@ -289,9 +291,9 @@ describe("assigning a Worker's Account", () => {
     await pick("Dunmore Estates");
     save();
 
-    const row = await summary("Mia Novak");
+    const line = await summary("Mia Novak");
     expect(
-      row.getByRole("link", { name: "Dunmore Estates" }),
+      line.getByRole("link", { name: "Dunmore Estates" }),
     ).toBeInTheDocument();
   });
 
@@ -304,9 +306,9 @@ describe("assigning a Worker's Account", () => {
     await pick("Evergreen Maintenance");
     save();
 
-    const row = await summary("Luka Kovačević");
+    const line = await summary("Luka Kovačević");
     expect(
-      row.getByRole("link", { name: "Evergreen Maintenance" }),
+      line.getByRole("link", { name: "Evergreen Maintenance" }),
     ).toBeInTheDocument();
   });
 
@@ -318,8 +320,8 @@ describe("assigning a Worker's Account", () => {
     await pick("No account");
     save();
 
-    const row = await summary("Lotte Peeters");
-    expect(row.getByText("Not allocated")).toBeInTheDocument();
+    const line = await summary("Lotte Peeters");
+    expect(line.getByText("Not allocated")).toBeInTheDocument();
   });
 
   it("offers a Worker's current Account though Archived, marked, and keeps it", async () => {
@@ -338,10 +340,10 @@ describe("assigning a Worker's Account", () => {
     });
     save();
 
-    const row = await summary("Tendai Moyo");
+    const line = await summary("Tendai Moyo");
     expect(within(pane()).getByText("Foreman")).toBeInTheDocument();
     expect(
-      row.getByRole("link", { name: "Dunmore Estates" }),
+      line.getByRole("link", { name: "Dunmore Estates" }),
     ).toBeInTheDocument();
   });
 
@@ -354,9 +356,9 @@ describe("assigning a Worker's Account", () => {
     expect(picker()).toHaveTextContent("Unknown account");
     save();
 
-    const row = await summary("Mariana Quispe");
+    const line = await summary("Mariana Quispe");
     expect(
-      row.getByRole("link", { name: "Unknown account" }),
+      line.getByRole("link", { name: "Unknown account" }),
     ).toBeInTheDocument();
   });
 });

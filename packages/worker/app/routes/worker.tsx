@@ -12,10 +12,7 @@ import { data, Form, Link, Outlet, useLocation } from "react-router";
 
 import { ArchiveWorker } from "../components/archive-worker";
 import { WorkerAccount } from "../components/worker-account";
-import {
-  workerDataContext,
-  type WorkerWithAccount,
-} from "../data/workers.server";
+import { workerDataContext } from "../data/workers.server";
 import { useListSearch } from "../lib/search";
 import {
   failurePrefixFor,
@@ -25,11 +22,6 @@ import {
 import { toWorker } from "../lib/worker-form.server";
 
 import type { Route } from "./+types/worker";
-
-/** What the Worker's page hands its tabs: the Worker it loaded. */
-export interface WorkerOutletContext {
-  worker: WorkerWithAccount;
-}
 
 /**
  * The Worker's tabs, each a child route at the Worker's address plus
@@ -176,7 +168,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
         }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />
-      <Outlet context={{ worker } satisfies WorkerOutletContext} />
+      <Outlet />
     </article>
   );
 }

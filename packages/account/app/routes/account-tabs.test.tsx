@@ -175,7 +175,7 @@ describe("an Account's tabs", () => {
     expect(tab("Notes")).toHaveAttribute("aria-current", "page");
   });
 
-  it("shows every tab for an Archived Account", async () => {
+  it("shows every tab and the details for an Archived Account", async () => {
     const dunmore = seeded("Dunmore Estates");
     await data.archiveAccount(dunmore.id);
     renderAt(`/accounts/${dunmore.id}/workers`);
@@ -185,6 +185,10 @@ describe("an Account's tabs", () => {
     expect(tab("Notes")).toBeInTheDocument();
     expect(tab("Workers")).toHaveAttribute("aria-current", "page");
     expect(tab("Changes")).toBeInTheDocument();
+    expect(
+      within(pane()).getByText(`Owned by ${dunmore.ownerEmail}`),
+    ).toBeInTheDocument();
+    expect(within(pane()).getByText("Customer since")).toBeInTheDocument();
   });
 
   it("leaves the tabs out while editing", async () => {
