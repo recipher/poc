@@ -196,16 +196,33 @@ Run these from `external/holidays/` before calling work done. The platform's roo
 | `npm run format`       | `prettier --write .`                                           |
 | `npm run format:check` | `prettier --check .`                                           |
 | `npm run vendor`       | re-vendors `@poc/*`, then runs the rest                        |
+| `npm run e2e`          | the Playwright suite, in Isolation ([e2e](#e2e))               |
 
 - TypeScript and its strictness match the platform's (`~6.0.3`, `strict`, `verbatimModuleSyntax`, `isolatedModules`), because `tsc` type-checks the vendored `@poc/*` source as well as Holidays' own.
 - **`@poc/db`'s tools** for `db:types`, `@electric-sql/pglite`, `kysely-codegen` and `prettier`, are its dev dependencies, so Holidays lists them as its own.
 - The SST app is type-checked apart, with `tsc -p tsconfig.sst.json`, as the platform's root `tsconfig.json` checks its own: SST's platform source, which `sst.config.ts` pulls in, isn't written for the App's module options. It needs `npx sst install` first. It also checks the vendored `platformLinks()`, which uses SST's globals.
 - `typecheck` last checks `db/types.ts` matches the migrations, as the platform's Apps do.
-- `vitest.config.ts` is kept separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code, against a test database as Worker's are ([Locally](#locally)): `app/root.test.tsx` that an Administrator sees the Countries and anyone else Not permitted; the route tests, rendered with `createRoutesStub` and the data factory in the router context (`app/test/render.tsx`): `app/routes/countries.test.tsx` the Countries column's search, pages and links and a Country's redirect to its current year, `country-year.test.tsx` the year's list, picker, canonical redirects, not-found and columns, `holiday.test.tsx` a Holiday's tabs, redirects, not-found and columns, and `holiday-new.test.tsx` Add, its validation, toasts and its one Change; `app/sync/sync.test.ts` Sync's core on the fake source, with an in-memory announcer; `db/roles.test.ts` what `holidays_app` may do; `db/migrator.test.ts` the deployed migrator; and `app/routes/not-found.test.ts` that any other path is a 404, which runs the root's middleware (sign-in, framing) on it.
+- `vitest.config.ts` is kept separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code, against a test database as Worker's are ([Locally](#locally)): `app/root.test.tsx` that an Administrator sees the Countries and anyone else Not permitted; the route tests, rendered with `createRoutesStub` and the data factory in the router context (`app/test/render.tsx`): `app/routes/countries.test.tsx` the Countries column's search, pages and links and a Country's redirect to its current year, `country-year.test.tsx` the year's list, picker, canonical redirects, not-found and columns, `holiday.test.tsx` a Holiday's tabs, redirects, not-found and columns, and `holiday-new.test.tsx` Add, its validation, toasts and its one Change; `app/sync/sync.test.ts` Sync's core on the fake source, with an in-memory announcer; `db/roles.test.ts` what `holidays_app` may do; `db/migrator.test.ts` the deployed migrator; and `app/routes/not-found.test.ts` that any other path is a 404, which runs the root's middleware (sign-in, framing) on it. A loader's canonical redirects are tested as a client-side navigation runs them (`app/test/loader.ts`), whose request is the page's `.data`: read the page's path from a loader's `url`, never `request.url`.
+
+### e2e
+
+A small Playwright suite of Holidays' own, in Isolation, against the vendored `@poc/stub` standing in for Auth0 and the sign-out record ([ADR 0029](../../docs/adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)). It needs no AWS and no Auth0, but it needs Docker, for the local Postgres. Run it on demand, not with the checks above:
+
+```sh
+npx playwright install chromium   # first time
+npm run e2e
+```
+
+- **Its servers** (`playwright.config.ts`, with ports, URLs, the client and Users in `e2e/config.ts`): the stub at `https://localhost:5381` (`e2e/stub.ts`), with a self-signed certificate `npm run e2e` makes first (`e2e/certificate.ts`, into git-ignored `e2e/.certificate/`), and Holidays as `dev:isolated` runs it at `http://holidays.poc.localhost:5380`, with its links at the stub and trusting its certificate through `NODE_EXTRA_CA_CERTS`. Chromium only, on ports of their own, so it runs alongside `npm run dev`, `npm run dev:isolated` and the platform's e2e. It reuses its own servers if they're already up.
+- **Its database** is `holidays_e2e`, beside `holidays` in the shared container. The global setup (`e2e/global-setup.ts`, running `e2e/database.ts`) drops, creates, migrates and seeds it on every run, then Syncs 2026 into it in process, on the fake source with no delay, so each run starts with the same Synced Holidays and never touches dev data.
+- **Its Users**: `alice`, an Administrator, signs in by default; `bob` has no role (`test.use({ user: "bob" })`). Import `test`, `expect` and `open` (which waits for the page to hydrate) from `e2e/test.ts`.
+- **Its specs** (`e2e/tests/`): `sign-in.spec.ts`, alice sees the Countries and bob is refused; `sync.spec.ts`, Syncing 2027 from the Sync page and watching it finish with its counts, the only spec that Syncs, since one Sync runs at a time; and `holidays.spec.ts`, adding a Holiday, and editing a Synced one so it's Corrected, seeing it on its Changes tab, then Removing and restoring it. Tests run in parallel, so each changes Holidays no other reads.
+- **`tsx`**: the stub, the certificate and the database setup import the vendored `@poc/stub` and `@poc/db`, so they run through `tsx`, as the `db:*` scripts do. `e2e/config.ts`, which Playwright's config reads, imports none of them: it names the certificate's files and the `HolidaysDatabase` link's properties itself, and `e2e/certificate.ts` and `e2e/database.ts` fail if `@poc/stub` or `@poc/db` disagree.
+- It covers only what Isolation can do: Holidays hears no Events and announces none, and framing in the Shell is checked by hand and on `qa`.
 
 ## The vendored `@poc/*` packages
 
-Holidays depends on `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`, `@poc/history` and `@poc/events` (for the `Sync finished` Event's shape, [ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)) as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`. All seven come from one platform commit, whose full sha is in their names. They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
+Holidays depends on `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`, `@poc/history` and `@poc/events` (for the `Sync finished` Event's shape, [ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), and, as a dev dependency, `@poc/stub` (for the [e2e](#e2e)), as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`. All eight come from one platform commit, whose full sha is in their names. They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
 
 - **Never edit `vendor/` by hand**, and never install a `@poc/*` package another way. Re-vendor instead.
 - **Styles:** the root imports `@poc/ui/globals.css`. Its `@source` lines are relative, so Tailwind finds the classes in the vendored `@poc/ui` and `@poc/chrome` under `node_modules/@poc/`, as well as Holidays' own.
@@ -221,7 +238,7 @@ It:
 
 1. runs the platform's `npm run pack:poc` in the platform checkout (`POC_PLATFORM`, by default `../..`), which refuses a dirty tree, so commit there first;
 2. replaces the tarballs in `vendor/` with the new ones;
-3. rewrites the `file:vendor/…` specifiers in `package.json`;
+3. rewrites the `file:vendor/…` specifiers in `package.json`, `@poc/stub`'s under `devDependencies`;
 4. runs `npm install`, then `typecheck`, `lint`, `test` and `format:check`.
 
 Commit `vendor/`, `package.json` and `package-lock.json` together. To vendor from another checkout, `POC_PLATFORM=/path/to/poc npm run vendor`.
