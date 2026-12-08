@@ -30,6 +30,7 @@
     "test": "vitest run && npm run test --workspaces --if-present",
     "test:coverage": "vitest run --coverage && npm run test:coverage --workspaces --if-present",
     "e2e": "npm run e2e -w @poc/e2e",
+    "prototype:inline-errors": "npm run dev:isolated -w @poc/worker",
     "build": "npm run build --workspaces --if-present",
     "pack:poc": "node scripts/pack-poc.ts",
     "format": "prettier --write .",

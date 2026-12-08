@@ -1,6 +1,6 @@
 import { data, useLocation } from "react-router";
 
-import { WorkerForm } from "../components/worker-form";
+import { WorkerFormPrototype as WorkerForm } from "../components/worker-form.prototype";
 import { workerDataContext } from "../data/workers.server";
 import {
   failurePrefixFor,
