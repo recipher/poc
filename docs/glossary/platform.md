@@ -2,7 +2,7 @@
 
 How the product, made of separately built and deployed web apps, is shown to the user inside a common **Shell**: framing, addresses and navigation between **Apps**.
 
-Uses **User** from [Identity](identity.md).
+Uses **User**, **Session**, **Impersonated User** and **Impersonator** from [Identity](identity.md).
 
 ## Language
 
@@ -72,3 +72,11 @@ _Avoid_: Sync, navigation event
 **Navigation request**:
 An **App** asking the **Shell** to show a **Location** in another **App**, when the **User** follows a link there.
 _Avoid_: Redirect, navigate event
+
+**Page view**:
+A **User** arriving at a **Location** in an **App** during a **Session**, whether by moving within the **App**, coming from another, or opening its **Shell URL** or **Own URL**; or leaving the **Shell** for an **Unmigrated Application**. A change of title alone isn't one. During an **Impersonation** it is the **Impersonated User**'s, with the **Impersonator** alongside.
+_Avoid_: Navigation event, hit, pageview event
+
+**Trail**:
+Every **Page view** of one **Session**, in order, across the **Shell** and every **App**.
+_Avoid_: Clickstream, journey, session log
