@@ -36,6 +36,7 @@ import { isolated } from "@poc/frame/isolation.server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
+import { Toasts } from "./components/toasts";
 import {
   createHolidaysData,
   holidaysDataContext,
@@ -121,11 +122,15 @@ export default function App({ loaderData }: Route.ComponentProps) {
   // Catches a Session signed out in another tab once this one is looked at.
   useRevalidateOnVisible();
   return (
-    <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
-      {/* The rest still get the frame wiring above, so the Shell hears from
-          the frame and its theme still applies. */}
-      {loaderData.permitted ? <Outlet /> : <NotPermitted app="Holidays" />}
-    </ChromeInIsolation>
+    <>
+      <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
+        {/* The rest still get the frame wiring above, so the Shell hears
+            from the frame and its theme still applies. */}
+        {loaderData.permitted ? <Outlet /> : <NotPermitted app="Holidays" />}
+      </ChromeInIsolation>
+      {/* Each page's save shows its own toast here, in Holidays' frame. */}
+      <Toasts />
+    </>
   );
 }
 

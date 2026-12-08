@@ -5,6 +5,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
 import { holidaysDataContext } from "../data/holidays.server";
+import { columnClasses, useDepth } from "../lib/columns";
 import { countryPath } from "../lib/country";
 import { listSearchOfRequest, searchFor, useSearch } from "../lib/search";
 
@@ -26,24 +27,25 @@ export function meta() {
 }
 
 /**
- * The Countries column, beside the Country picked, if any. Narrow, it shows
- * only one of them: the Countries at `/`, the Country at `/countries/…`.
+ * The Countries column, the first of three, beside the Country's year
+ * picked, if any, and the Holiday open in it. All three show from `lg`, the
+ * deepest two from `md`, and the deepest alone below that.
  */
 export default function Countries({ loaderData }: Route.ComponentProps) {
   const { query, size, countries, page, pages } = loaderData;
   const { pathname } = useLocation();
-  const picked = pathname !== "/";
+  const depth = useDepth();
   const onSearch = useSearch();
   // Every link keeps the column's search and page.
   const search = searchFor({ query, page, size });
 
   return (
-    <main className="flex min-h-svh flex-col gap-6 p-6 md:flex-row">
+    <main className="flex min-h-svh gap-6 p-6">
       <section
         aria-labelledby="countries-heading"
         className={cn(
-          "flex flex-col gap-4 md:flex md:w-60 md:shrink-0 md:border-r md:pr-6",
-          picked && "hidden",
+          "min-w-0 flex-1 flex-col gap-4 md:w-60 md:flex-none md:shrink-0 md:border-r md:pr-6",
+          columnClasses(1, depth),
         )}
       >
         <header className="flex items-center justify-between gap-4">
@@ -96,12 +98,16 @@ export default function Countries({ loaderData }: Route.ComponentProps) {
           )}
         />
       </section>
-      <section
-        aria-label="Picked country"
-        className={cn("min-w-0 flex-1 md:block", !picked && "hidden")}
+      {/* The Country's year and its Holiday, or, from `md`, Pick a Country. */}
+      <div
+        data-column
+        className={cn(
+          "min-w-0 flex-1",
+          depth === 1 ? "hidden md:block" : "block",
+        )}
       >
         <Outlet />
-      </section>
+      </div>
     </main>
   );
 }
