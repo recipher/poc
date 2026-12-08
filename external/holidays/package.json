@@ -28,12 +28,12 @@
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
-    "@poc/auth": "file:vendor/poc-auth-0.1.0-401107689eaee299f0aab4eff3133abbf8741ef3.tgz",
-    "@poc/chrome": "file:vendor/poc-chrome-0.1.0-401107689eaee299f0aab4eff3133abbf8741ef3.tgz",
-    "@poc/db": "file:vendor/poc-db-0.1.0-401107689eaee299f0aab4eff3133abbf8741ef3.tgz",
-    "@poc/frame": "file:vendor/poc-frame-0.1.0-401107689eaee299f0aab4eff3133abbf8741ef3.tgz",
-    "@poc/history": "file:vendor/poc-history-0.1.0-401107689eaee299f0aab4eff3133abbf8741ef3.tgz",
-    "@poc/ui": "file:vendor/poc-ui-0.1.0-401107689eaee299f0aab4eff3133abbf8741ef3.tgz",
+    "@poc/auth": "file:vendor/poc-auth-0.1.0-c3b286e0ee81136219e577dafe5024f0c09bdc72.tgz",
+    "@poc/chrome": "file:vendor/poc-chrome-0.1.0-c3b286e0ee81136219e577dafe5024f0c09bdc72.tgz",
+    "@poc/db": "file:vendor/poc-db-0.1.0-c3b286e0ee81136219e577dafe5024f0c09bdc72.tgz",
+    "@poc/frame": "file:vendor/poc-frame-0.1.0-c3b286e0ee81136219e577dafe5024f0c09bdc72.tgz",
+    "@poc/history": "file:vendor/poc-history-0.1.0-c3b286e0ee81136219e577dafe5024f0c09bdc72.tgz",
+    "@poc/ui": "file:vendor/poc-ui-0.1.0-c3b286e0ee81136219e577dafe5024f0c09bdc72.tgz",
     "@react-router/node": "^8.5.3",
     "isbot": "^5.2.5",
     "kysely": "^0.29.9",
@@ -43,7 +43,7 @@
     "react-router": "^8.5.3",
     "sst": "4.17.2",
     "zod": "^4.6.7",
-    "@poc/events": "file:vendor/poc-events-0.1.0-401107689eaee299f0aab4eff3133abbf8741ef3.tgz"
+    "@poc/events": "file:vendor/poc-events-0.1.0-c3b286e0ee81136219e577dafe5024f0c09bdc72.tgz"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",
@@ -71,6 +71,7 @@
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.74.0",
     "vite": "^8.4.1",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "@poc/stub": "file:vendor/poc-stub-0.1.0-c3b286e0ee81136219e577dafe5024f0c09bdc72.tgz"
   }
 }
