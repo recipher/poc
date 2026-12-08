@@ -1,8 +1,9 @@
 // Sets a Novu environment up for Notifications (ADRs 0020, 0022, 0032): HMAC
 // on for its in-app integration, its email integration (SES on a stage,
 // SMTP to Mailpit locally), and the `record-changed`,
-// `holidays-sync-finished`, `worker-changed`, `account-changed` and
-// `email-change-confirmation` workflows. Idempotent,
+// `holidays-sync-finished`, `worker-changed` and `account-changed`
+// workflows, and the critical `email-changed` and
+// `email-change-confirmation` (ADR 0031). Idempotent,
 // so `novu:dev` runs it on every start and each deploy of a stage with Novu
 // runs it too: Novu's API can switch HMAC on but, with an API key, can't
 // report it, so setting it every time is the only guarantee.
@@ -290,6 +291,12 @@ const syncFinishedWorkflow = {
 };
 
 /**
+ * The workflow an Email change's confirmation triggers to the User's old
+ * address (ADR 0031), telling them their email changed.
+ */
+export const emailChanged = "email-changed";
+
+/**
  * The workflow Settings triggers when a User starts an Email change (ADR
  * 0031), to the new address: the link to confirm it, `payload.link` (the
  * confirmation page's Shell URL), and when it expires, `payload.expiresAt`,
@@ -298,9 +305,9 @@ const syncFinishedWorkflow = {
 export const emailChangeConfirmation = "email-change-confirmation";
 
 /**
- * A security email's preferences: email on, and `readOnly`, so Novu never
- * lists the workflow as a preference, and sends it whatever the User chose
- * for the others.
+ * A workflow no Notification preference can turn off (ADRs 0031, 0032):
+ * `readOnly`, so Novu never lists it among a subscriber's preferences, and
+ * it sends whatever a User chose.
  */
 const criticalPreferences = {
   user: {
@@ -310,8 +317,36 @@ const criticalPreferences = {
 };
 
 /**
- * `email-change-confirmation`: one email step, critical. The body is HTML,
- * so the payload is escaped into it.
+ * `email-changed`: email only, and critical, to the old address: what
+ * changed and when, and what to do if it wasn't them. The payload's `from`,
+ * `to` and `when` (the time, already worded) are plain text, so escaped
+ * into the HTML.
+ */
+const emailChangedWorkflow = {
+  workflowId: emailChanged,
+  name: "Email changed",
+  active: true,
+  validatePayload: false,
+  preferences: criticalPreferences,
+  steps: [
+    {
+      stepId: "email",
+      name: "Email",
+      type: "email",
+      controlValues: {
+        subject: "Your POC email changed",
+        editorType: "html",
+        body:
+          "<p>The email you sign in to POC with changed from {{payload.from | escape}} to {{payload.to | escape}} on {{payload.when | escape}}. POC writes to the new one from now on.</p>" +
+          "<p>If you didn't change it, someone else may have signed in as you: tell your Administrator straight away.</p>",
+      },
+    },
+  ],
+};
+
+/**
+ * `email-change-confirmation`: email only, and critical, to the new
+ * address. The body is HTML, so the payload is escaped into it.
  */
 const emailChangeConfirmationWorkflow = {
   workflowId: emailChangeConfirmation,
@@ -373,5 +408,6 @@ export async function setUpNovu({
   await putWorkflow(environment, syncFinishedWorkflow);
   await putWorkflow(environment, workerChangedWorkflow);
   await putWorkflow(environment, accountChangedWorkflow);
+  await putWorkflow(environment, emailChangedWorkflow);
   await putWorkflow(environment, emailChangeConfirmationWorkflow);
 }

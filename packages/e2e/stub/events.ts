@@ -23,14 +23,14 @@ export function isReceiver(app: unknown): app is Receiver {
 /**
  * Who receives each `source`, as `infra/` subscribes them: Worker takes
  * Account's Events, Account takes Worker's, Home and the Inbox take both,
- * the Inbox alone takes Holidays' (`Sync finished`), and Worker and Account
- * take Settings' (`Email changed`).
+ * the Inbox alone takes Holidays' (`Sync finished`), and Worker, Account
+ * and the Inbox take Settings' (`Email changed`).
  */
 const subscriptions: Record<string, Receiver[]> = {
   "poc.account": ["worker", "home", "inbox"],
   "poc.worker": ["account", "home", "inbox"],
   "poc.holidays": ["inbox"],
-  "poc.settings": ["worker", "account"],
+  "poc.settings": ["worker", "account", "inbox"],
 };
 
 /**
