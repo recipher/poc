@@ -43,6 +43,8 @@ export interface SyncedYear {
    * finished: none if no run of it has.
    */
   lastSynced: Date | null;
+  /** Its Holidays in use now, across every Country: neither Removed nor Dropped. */
+  holidays: number;
 }
 
 /** What the Sync page shows. */
@@ -132,7 +134,7 @@ export function createSyncsData(
 ): SyncsData {
   return {
     async syncPage() {
-      const [latest, lastSynced, years, running] = await Promise.all([
+      const [latest, lastSynced, years, running, inUse] = await Promise.all([
         db
           .selectFrom("syncs")
           .select(runColumns)
@@ -162,8 +164,18 @@ export function createSyncsData(
           )
           .where("outcome", "is", null)
           .executeTakeFirst(),
+        db
+          .selectFrom("holidays")
+          .select(["year", (eb) => eb.fn.countAll<string>().as("count")])
+          .where("removed", "=", false)
+          .where("dropped", "=", false)
+          .groupBy("year")
+          .execute(),
       ]);
       const synced = new Map(lastSynced.map(({ year, at }) => [year, at]));
+      const holidays = new Map(
+        inUse.map(({ year, count }) => [year, Number(count)]),
+      );
       return {
         years: years.map(({ year }) => year),
         running,
@@ -171,6 +183,7 @@ export function createSyncsData(
           year: run.year,
           latest: run,
           lastSynced: synced.get(run.year) ?? null,
+          holidays: holidays.get(run.year) ?? 0,
         })),
       };
     },

@@ -24,6 +24,12 @@ export function countsText({ added, updated, dropped, kept }: RunCounts) {
   return `${added} added, ${updated} updated, ${dropped} dropped, ${kept} kept as changed by hand`;
 }
 
+/** A year's Holidays in use, as a sentence: "2027 has 312 Holidays." */
+export function holidaysText(year: number, holidays: number) {
+  if (holidays === 0) return `${year} has no Holidays.`;
+  return `${year} has ${holidays} ${holidays === 1 ? "Holiday" : "Holidays"}.`;
+}
+
 /** Why a failed Country failed, in short: "unknown Region gb-xyz". */
 export function failureText(failure: SyncFailure) {
   switch (failure.reason) {

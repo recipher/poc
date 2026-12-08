@@ -64,6 +64,28 @@ async function addRun(
   return id;
 }
 
+/** Adds a Holiday in `year`, in use unless it's Removed or Dropped. */
+async function addHoliday(
+  year: number,
+  { removed = false, dropped = false } = {},
+) {
+  const author = { id: alice.id, name: alice.name, email: alice.email };
+  await owner
+    .insertInto("holidays")
+    .values({
+      id: newId(),
+      country: "GB",
+      year,
+      name: "Holiday",
+      date: `${year}-05-04`,
+      removed,
+      dropped,
+      createdBy: author,
+      updatedBy: author,
+    })
+    .execute();
+}
+
 describe("the Sync page", () => {
   it("opens from Sync beside the Countries' heading, keeping their search", async () => {
     renderAt("/?q=uni", data);
@@ -271,6 +293,10 @@ describe("the running card", () => {
       "aria-valuenow",
       "40",
     );
+    expect(within(card).getByRole("progressbar")).toHaveAttribute(
+      "data-state",
+      "running",
+    );
     expect(card).toHaveTextContent("40 of 249 Countries");
     expect(card).toHaveTextContent(
       "31 added, 4 updated, 1 dropped, 2 kept as changed by hand",
@@ -362,6 +388,98 @@ describe("while a run is going", () => {
     await new Promise((resolve) => setTimeout(resolve, 200));
 
     expect(await runningCard()).toHaveTextContent("40 of 249 Countries");
+  });
+
+  it("keeps the card once the run it watched finishes, its bar done", async () => {
+    const id = await addRun({
+      year: 2027,
+      outcome: null,
+      finishedAt: null,
+      startedAt: new Date(),
+      countriesDone: 40,
+    });
+    renderAt("/sync?year=2027", data);
+    await runningCard();
+
+    await owner
+      .updateTable("syncs")
+      .set({ outcome: "finished", finishedAt: new Date(), countriesDone: 249 })
+      .where("id", "=", id)
+      .execute();
+    vi.advanceTimersByTime(2000);
+
+    const card = await screen.findByRole("region", { name: "Finished Sync" });
+    expect(card).toHaveTextContent("249 of 249 Countries");
+    expect(within(card).getByRole("progressbar")).toHaveAttribute(
+      "data-state",
+      "finished",
+    );
+  });
+
+  it("keeps the card once the run it watched fails, its bar failed", async () => {
+    const id = await addRun({
+      year: 2027,
+      outcome: null,
+      finishedAt: null,
+      startedAt: new Date(),
+      countriesDone: 40,
+    });
+    renderAt("/sync?year=2027", data);
+    await runningCard();
+
+    await owner
+      .updateTable("syncs")
+      .set({ outcome: "failed", reason: "licence", finishedAt: new Date() })
+      .where("id", "=", id)
+      .execute();
+    vi.advanceTimersByTime(2000);
+
+    const card = await screen.findByRole("region", { name: "Failed Sync" });
+    expect(card).toHaveTextContent("40 of 249 Countries");
+    expect(within(card).getByRole("progressbar")).toHaveAttribute(
+      "data-state",
+      "failed",
+    );
+  });
+
+  it("can't be closed while the run is going", async () => {
+    await addRun({
+      year: 2027,
+      outcome: null,
+      finishedAt: null,
+      startedAt: new Date(),
+    });
+    renderAt("/sync?year=2027", data);
+
+    const card = await runningCard();
+    expect(within(card).getByRole("button", { name: "Close" })).toBeDisabled();
+  });
+
+  it("closes once the run it watched has ended", async () => {
+    const id = await addRun({
+      year: 2027,
+      outcome: null,
+      finishedAt: null,
+      startedAt: new Date(),
+    });
+    renderAt("/sync?year=2027", data);
+    await runningCard();
+
+    await owner
+      .updateTable("syncs")
+      .set({ outcome: "finished", finishedAt: new Date() })
+      .where("id", "=", id)
+      .execute();
+    vi.advanceTimersByTime(2000);
+    const card = await screen.findByRole("region", { name: "Finished Sync" });
+    const close = within(card).getByRole("button", { name: "Close" });
+    expect(close).toBeEnabled();
+
+    fireEvent.click(close);
+
+    expect(
+      screen.queryByRole("region", { name: "Finished Sync" }),
+    ).not.toBeInTheDocument();
   });
 
   it("stops once the run has an outcome", async () => {
@@ -456,6 +574,23 @@ describe("the Years table", () => {
     expect(row(2027)).toHaveTextContent(/Running.*5 minutes ago.*Alice/);
   });
 
+  it("shows each year's Holidays in use, even when its latest run changed none", async () => {
+    await addRun({ year: 2026 });
+    await addRun({ year: 2025, outcome: "failed", reason: "other" });
+    await addHoliday(2026);
+    await addHoliday(2026);
+    await addHoliday(2026, { removed: true });
+    await addHoliday(2026, { dropped: true });
+    renderAt("/sync", data);
+
+    const headers = within(await table())
+      .getAllByRole("columnheader")
+      .map((header) => header.textContent);
+    expect(headers.slice(3, 5)).toEqual(["By", "Holidays"]);
+    expect(row(2026)).toHaveTextContent(/Alice\s*2\s*0\s*0\s*0\s*0$/);
+    expect(row(2025)).toHaveTextContent(/Alice\s*0\s*0\s*0\s*0\s*0$/);
+  });
+
   it("calls a clean run's year Synced", async () => {
     await addRun({ year: 2026 });
     renderAt("/sync", data);
@@ -548,10 +683,11 @@ describe("the Years table", () => {
     });
     renderAt("/sync?year=2026", data);
 
+    await addHoliday(2026);
     await table();
     const open = latest(2026);
     expect(open).toHaveTextContent(
-      "312 added, 45 updated, 12 dropped, 8 kept as changed by hand",
+      "2026 has 1 Holiday. 312 added, 45 updated, 12 dropped, 8 kept as changed by hand",
     );
     expect(
       within(open).getByRole("link", { name: /France.*HolidayAPI error/ }),
@@ -572,6 +708,22 @@ describe("the Years table", () => {
     await table();
     expect(latest(2027)).toHaveTextContent(
       "It's still running: 40 of 249 Countries done so far, 5 added, 0 updated, 0 dropped, 0 kept as changed by hand.",
+    );
+  });
+
+  it("leads a year's open row with its Holidays in use, or says it has none", async () => {
+    await addRun({ year: 2026 });
+    await addRun({ year: 2025, outcome: "failed", reason: "other" });
+    await addHoliday(2026);
+    await addHoliday(2026);
+    renderAt("/sync?year=2026", data);
+
+    await table();
+    expect(latest(2026)).toHaveTextContent(/^2026 has 2 Holidays\. 0 added/);
+
+    fireEvent.click(screen.getByRole("link", { name: "2025" }));
+    await waitFor(() =>
+      expect(latest(2025)).toHaveTextContent(/^2025 has no Holidays\. /),
     );
   });
 

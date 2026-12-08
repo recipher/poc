@@ -57,7 +57,7 @@ export default function Countries({ loaderData }: Route.ComponentProps) {
           <h1 id="countries-heading" className="text-2xl font-semibold">
             Holidays
           </h1>
-          <Button size="sm" asChild>
+          <Button variant="outline" size="sm" asChild>
             <Link to={{ pathname: "/sync", search }}>
               <ArrowPathIcon aria-hidden className="size-4" />
               Sync

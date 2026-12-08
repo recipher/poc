@@ -3,6 +3,7 @@ import {
   CheckCircleIcon,
   ExclamationTriangleIcon,
   XCircleIcon,
+  XMarkIcon,
 } from "@heroicons/react/16/solid";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
@@ -23,7 +24,7 @@ import {
   TableRow,
 } from "@poc/ui/components/table";
 import { cn } from "@poc/ui/lib/utils";
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   data,
   Form,
@@ -41,7 +42,7 @@ import { backClasses, columnClasses, useDepth } from "../lib/columns";
 import { currentYear } from "../lib/country";
 import { useListSearch } from "../lib/search";
 import { toastUnexpectedFailure } from "../lib/submission-toast";
-import { countsText, reasonText, syncSearch } from "../lib/sync";
+import { countsText, holidaysText, reasonText, syncSearch } from "../lib/sync";
 
 import type { Route } from "./+types/sync";
 
@@ -123,6 +124,8 @@ export default function Sync({ loaderData }: Route.ComponentProps) {
   const blocked = running && !running.stuck;
   // Watches it work, until it has an outcome.
   useRevalidateEvery(blocked ? 2000 : undefined);
+  const watched = useWatchedRun(running, synced);
+  const [closed, setClosed] = useState<string>();
 
   return (
     <section
@@ -170,7 +173,13 @@ export default function Sync({ loaderData }: Route.ComponentProps) {
           finishes.
         </p>
       )}
-      {running && <RunningCard run={running} search={search} />}
+      {watched && watched.id !== closed && (
+        <RunCard
+          run={watched}
+          search={search}
+          onClose={() => setClosed(watched.id)}
+        />
+      )}
       {synced.length > 0 && (
         <YearsTable synced={synced} open={year} search={search} />
       )}
@@ -181,6 +190,22 @@ export default function Sync({ loaderData }: Route.ComponentProps) {
       )}
     </section>
   );
+}
+
+/**
+ * The run the card shows: the one going now, or, once it ends, the one the
+ * page watched going, from its year's latest, so its bar shows how it ended.
+ * A page opened with no run going shows none.
+ */
+function useWatchedRun(
+  running: SyncPage["running"],
+  synced: SyncedYear[],
+): WatchedRun | undefined {
+  const [watchedId, setWatchedId] = useState(running?.id);
+  if (running && running.id !== watchedId) setWatchedId(running.id);
+  if (running) return running;
+  const ended = synced.find((each) => each.latest.id === watchedId)?.latest;
+  return ended && { ...ended, stuck: false };
 }
 
 /**
@@ -212,28 +237,44 @@ function OutcomeBadge({ outcome }: { outcome: SyncRun["outcome"] }) {
     case "finished":
       return (
         <Badge variant="secondary">
-          <CheckCircleIcon aria-hidden data-icon="inline-start" />
+          <CheckCircleIcon
+            aria-hidden
+            data-icon="inline-start"
+            className={runStates.finished.icon}
+          />
           Synced
         </Badge>
       );
     case "finished-with-failures":
       return (
         <Badge variant="outline">
-          <ExclamationTriangleIcon aria-hidden data-icon="inline-start" />
+          <ExclamationTriangleIcon
+            aria-hidden
+            data-icon="inline-start"
+            className={runStates.finished.icon}
+          />
           Finished with failures
         </Badge>
       );
     case "failed":
       return (
         <Badge variant="destructive">
-          <XCircleIcon aria-hidden data-icon="inline-start" />
+          <XCircleIcon
+            aria-hidden
+            data-icon="inline-start"
+            className={runStates.failed.icon}
+          />
           Failed
         </Badge>
       );
     case null:
       return (
         <Badge variant="outline">
-          <ArrowPathIcon aria-hidden data-icon="inline-start" />
+          <ArrowPathIcon
+            aria-hidden
+            data-icon="inline-start"
+            className={runStates.running.icon}
+          />
           Running
         </Badge>
       );
@@ -263,6 +304,7 @@ function YearsTable({
           <TableHead>Outcome</TableHead>
           <TableHead>Started</TableHead>
           <TableHead>By</TableHead>
+          <TableHead className="text-right">Holidays</TableHead>
           <TableHead className="text-right">Added</TableHead>
           <TableHead className="text-right">Updated</TableHead>
           <TableHead className="text-right">Dropped</TableHead>
@@ -270,7 +312,7 @@ function YearsTable({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {synced.map(({ year, latest, lastSynced }) => (
+        {synced.map(({ year, latest, lastSynced, holidays }) => (
           <Fragment key={year}>
             <TableRow data-state={year === open ? "selected" : undefined}>
               <TableHead scope="row">
@@ -302,6 +344,7 @@ function YearsTable({
                 <When at={latest.startedAt} />
               </TableCell>
               <TableCell>{latest.startedBy.name}</TableCell>
+              <TableCell className="text-right">{holidays}</TableCell>
               <TableCell className="text-right">{latest.added}</TableCell>
               <TableCell className="text-right">{latest.updated}</TableCell>
               <TableCell className="text-right">{latest.dropped}</TableCell>
@@ -309,8 +352,8 @@ function YearsTable({
             </TableRow>
             {year === open && (
               <TableRow>
-                <TableCell colSpan={8} className="whitespace-normal">
-                  <OpenRow run={latest} search={search} />
+                <TableCell colSpan={9} className="whitespace-normal">
+                  <OpenRow run={latest} holidays={holidays} search={search} />
                 </TableCell>
               </TableRow>
             )}
@@ -322,11 +365,19 @@ function YearsTable({
 }
 
 /**
- * What a year's latest run did: a running one's progress and counts so far,
- * a failed one's reason and how far it got, or a finished one's counts,
- * then its failed Countries.
+ * What a year's latest run did, after how many Holidays the year has in use:
+ * a running one's progress and counts so far, a failed one's reason and how
+ * far it got, or a finished one's counts, then its failed Countries.
  */
-function OpenRow({ run, search }: { run: SyncRun; search: string }) {
+function OpenRow({
+  run,
+  holidays,
+  search,
+}: {
+  run: SyncRun;
+  holidays: number;
+  search: string;
+}) {
   return (
     <div
       role="region"
@@ -335,16 +386,20 @@ function OpenRow({ run, search }: { run: SyncRun; search: string }) {
     >
       {run.outcome === null ? (
         <p className="text-sm">
-          It&apos;s still running: {run.countriesDone} of {run.countriesTotal}{" "}
-          Countries done so far, {countsText(run)}.
+          {holidaysText(run.year, holidays)} It&apos;s still running:{" "}
+          {run.countriesDone} of {run.countriesTotal} Countries done so far,{" "}
+          {countsText(run)}.
         </p>
       ) : run.outcome === "failed" ? (
         <p className="text-sm">
+          {holidaysText(run.year, holidays)}{" "}
           {run.reason && reasonText(run.reason)} It stopped after{" "}
           {run.countriesDone} of {run.countriesTotal} Countries.
         </p>
       ) : (
-        <p className="text-sm">{countsText(run)}</p>
+        <p className="text-sm">
+          {holidaysText(run.year, holidays)} {countsText(run)}
+        </p>
       )}
       <FailedCountries
         failures={run.failures}
@@ -355,24 +410,69 @@ function OpenRow({ run, search }: { run: SyncRun; search: string }) {
   );
 }
 
+/** A run the card shows, and whether it's stuck. */
+type WatchedRun = SyncRun & { stuck: boolean };
+
+/** How a run looks, by how it stands: its card's label, its bar, and its badge's icon, in the toasts' icons' colours. */
+const runStates = {
+  running: {
+    label: "Running Sync",
+    bar: "bg-amber-600 dark:bg-amber-500",
+    icon: "text-amber-600 dark:text-amber-500",
+  },
+  finished: {
+    label: "Finished Sync",
+    bar: "bg-green-600 dark:bg-green-500",
+    icon: "text-green-600 dark:text-green-500",
+  },
+  failed: {
+    label: "Failed Sync",
+    bar: "bg-destructive",
+    icon: "text-destructive",
+  },
+} as const;
+
+/** How a run stands: going, finished (with or without failed Countries), or failed. */
+function runState(run: SyncRun): keyof typeof runStates {
+  if (run.outcome === null) return "running";
+  return run.outcome === "failed" ? "failed" : "finished";
+}
+
 /**
- * The run going now: its year, who started it and when, how many of the
- * Countries it's done, its counts and failed Countries so far. A stuck one
- * says starting another fails it.
+ * The run going now, or the one the page watched until it ended: its year,
+ * who started it and when, how many of the Countries it's done, its counts
+ * and failed Countries. Its bar is amber while it runs, then green when it
+ * finishes or red when it fails, as the toasts' icons are. A stuck one says
+ * starting another fails it. Its × closes it once the run has ended.
  */
-function RunningCard({
+function RunCard({
   run,
   search,
+  onClose,
 }: {
-  run: NonNullable<SyncPage["running"]>;
+  run: WatchedRun;
   search: string;
+  onClose: () => void;
 }) {
+  const state = runState(run);
   return (
     <section
-      aria-label="Running Sync"
+      aria-label={runStates[state].label}
       className="flex flex-col gap-3 rounded-lg border p-4"
     >
-      <h3 className="text-lg font-semibold">{run.year}</h3>
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-lg font-semibold">{run.year}</h3>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Close"
+          disabled={state === "running"}
+          onClick={onClose}
+        >
+          <XMarkIcon aria-hidden className="size-4" />
+        </Button>
+      </div>
       <p className="text-sm text-muted-foreground">
         <StartedBy by={run.startedBy} at={run.startedAt} />
       </p>
@@ -387,10 +487,14 @@ function RunningCard({
         aria-valuemin={0}
         aria-valuemax={run.countriesTotal}
         aria-valuenow={run.countriesDone}
+        data-state={state}
         className="h-2 overflow-hidden rounded-full bg-muted"
       >
         <div
-          className="h-full bg-primary transition-[width]"
+          className={cn(
+            "h-full transition-[width,background-color]",
+            runStates[state].bar,
+          )}
           style={{
             width: `${(100 * run.countriesDone) / Math.max(run.countriesTotal, 1)}%`,
           }}

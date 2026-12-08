@@ -35,7 +35,7 @@ test("an Administrator Syncs 2027 and watches it finish", async ({ page }) => {
   await expect(running).toHaveCount(0, { timeout: 90_000 });
   const latest = sync.getByRole("region", { name: "2027's latest Sync" });
   await expect(latest).toHaveText(
-    "9 added, 0 updated, 0 dropped, 0 kept as changed by hand",
+    /^2027 has \d+ Holidays\. 9 added, 0 updated, 0 dropped, 0 kept as changed by hand$/,
   );
   const row = sync
     .getByRole("table", { name: "Years" })
