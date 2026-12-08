@@ -31,7 +31,9 @@ describe("creating the History", () => {
       migrations,
     };
     const sanne = seeded.find((worker) => worker.name === "Sanne Visser")!;
-    // Back to before the History, with a Worker moved on since it was seeded.
+    // Back to before the History, past its reason, with a Worker moved on
+    // since it was seeded.
+    await migrate(owner, { ...options, direction: "down" });
     await migrate(owner, { ...options, direction: "down" });
     await owner
       .updateTable("workers")

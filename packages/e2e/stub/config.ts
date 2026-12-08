@@ -136,6 +136,22 @@ export const certificateDir = fileURLToPath(
 );
 export const { certificateFile, keyFile } = certificateFiles(certificateDir);
 
+/**
+ * A writing App's `Bus` link, and its EventBridge client pointed at the
+ * stub, which answers `PutEvents` and hands each Event to its subscribers'
+ * real handlers: for Worker's and Account's servers, and their forked
+ * subscribers, which write on `Email changed`. Region and dummy credentials
+ * come with `authLinks`, or `nudgeLinks.publisher` for a subscriber.
+ */
+export const busLinks = {
+  SST_RESOURCE_Bus: JSON.stringify({
+    name: "poc-e2e-Bus",
+    arn: "arn:aws:events:eu-west-2:000000000000:event-bus/poc-e2e-Bus",
+    type: "sst.aws.Bus",
+  }),
+  AWS_ENDPOINT_URL_EVENTBRIDGE: stubUrl,
+};
+
 /** The topic prefix the suite's Apps' Nudges go under, as `poc/<stage>`. */
 export const nudgesTopicPrefix = "poc/e2e";
 

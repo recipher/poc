@@ -1,23 +1,40 @@
 // @vitest-environment node
+import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import type {
   AccountEvent,
-  Event,
+  EmailChangedEvent,
   WorkerDetailType,
   WorkerEvent,
   WorkerRecord,
 } from "@poc/events";
-import { memoryNudger } from "@poc/nudge/server";
+import {
+  memoryPublisher,
+  type Publisher,
+  type ReceivedEvent,
+} from "@poc/events/server";
+import { memoryNudger, type Nudger } from "@poc/nudge/server";
 import type { Kysely } from "kysely";
 import { describe, expect, it, vi } from "vitest";
 
+import { accounts as seeded } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
-import { receive as receiveNudging } from "./receive.server.ts";
+import type { AccountInput } from "./account-input.server.ts";
+import { createAccountData } from "./accounts.server.ts";
+import { receive as receiveWith } from "./receive.server.ts";
 
 const db = await testDb<DB>();
 
+/** `receive`, publishing to memory. */
+const receiveNudging = (
+  db: Kysely<DB>,
+  event: ReceivedEvent,
+  nudger: Nudger,
+  publisher: Publisher = memoryPublisher(),
+) => receiveWith(db, event, nudger, publisher);
+
 /** `receive`, for the tests that don't look at its Nudges. */
-const receive = (db: Kysely<DB>, event: Event) =>
+const receive = (db: Kysely<DB>, event: ReceivedEvent) =>
   receiveNudging(db, event, memoryNudger());
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
@@ -286,5 +303,212 @@ describe("nudging Account's pages once its Copy has changed", () => {
     expect(await copyOf(id)).toMatchObject({ name: "Mia Unnudged" });
     expect(logged).toHaveBeenCalled();
     logged.mockRestore();
+  });
+});
+
+/** Its own database, so the Accounts, Events and History there are its own. */
+const movingDb = await testDb<DB>();
+
+describe("receiving Settings' Email changed", () => {
+  const db = movingDb;
+  const alice = {
+    id: "auth0|alice",
+    name: "Alice",
+    email: "alice@example.com",
+  };
+  const data = createAccountData(db, alice, memoryPublisher());
+
+  let changes = 0;
+  /** Settings' `Email changed`, moving `from` to `to`, with its own id. */
+  function emailChanged(
+    from: string,
+    to: string,
+    id = `01KH000000000000000000C${String((changes += 1)).padStart(3, "0")}`,
+  ): EmailChangedEvent {
+    return {
+      source: "poc.settings",
+      detailType: "Email changed",
+      detail: {
+        id,
+        userId: "auth0|someone",
+        from,
+        to,
+        at: "2026-12-08T10:00:00.000Z",
+      },
+    };
+  }
+
+  /** Adds an Account owned by `ownerEmail`, as Alice. */
+  async function added(ownerEmail: string, name = "Juniper Builds") {
+    const result = await data.addAccount({
+      name,
+      ownerEmail,
+      plan: "Team",
+      status: "Trial",
+      country: "IE",
+      customerSince: "2026-02-02",
+      seats: 5,
+    } satisfies AccountInput);
+    if (!result.ok) throw new Error("Couldn't add the Account");
+    return result.value.id;
+  }
+
+  const accountOf = (id: string) =>
+    db
+      .selectFrom("accounts")
+      .select(["ownerEmail", "version", "archived", "updatedBy"])
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+
+  const historyOf = async (id: string) =>
+    (await data.listChanges(id, { size: 100 })).changes;
+
+  it("moves every Account the old email owns, matching across case and whitespace", async () => {
+    const ids = [
+      await added("Ada@X.test ", "Juniper One"),
+      await added("ada@x.test", "Juniper Two"),
+      await added(" ADA@x.TEST", "Juniper Three"),
+    ];
+
+    await receive(db, emailChanged("ada@x.test", "ada@new.test"));
+
+    for (const id of ids) {
+      expect(await accountOf(id)).toEqual({
+        ownerEmail: "ada@new.test",
+        version: 2,
+        archived: false,
+        updatedBy: SYSTEM,
+      });
+    }
+  });
+
+  it("records each move as a Change by System, for an Email change", async () => {
+    const id = await added("ben@x.test");
+
+    await receive(db, emailChanged("ben@x.test", "ben@new.test"));
+
+    expect((await historyOf(id))[0]).toEqual({
+      id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+      kind: "edited",
+      version: 2,
+      by: SYSTEM,
+      reason: "Email change",
+      at: expect.any(Date),
+      before: { ownerEmail: "ben@x.test" },
+      after: { ownerEmail: "ben@new.test" },
+    });
+  });
+
+  it("announces each move as Account changed, by System, and publishes it", async () => {
+    const first = await added("cy@x.test", "Cobalt One");
+    const second = await added("cy@x.test", "Cobalt Two");
+    const publisher = memoryPublisher();
+
+    await receiveNudging(
+      db,
+      emailChanged("cy@x.test", "cy@new.test"),
+      memoryNudger(),
+      publisher,
+    );
+
+    const moved = (id: string) => ({
+      source: "poc.account",
+      detailType: "Account changed",
+      detail: {
+        id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+        by: SYSTEM,
+        account: expect.objectContaining({
+          id,
+          ownerEmail: "cy@new.test",
+          version: 2,
+          updatedBy: SYSTEM,
+        }),
+        before: { ownerEmail: "cy@x.test" },
+      },
+    });
+    expect(publisher.published).toEqual(
+      expect.arrayContaining([moved(first), moved(second)]),
+    );
+    expect(publisher.published).toHaveLength(2);
+    expect(await db.selectFrom("outbox").select("id").execute()).toEqual([]);
+  });
+
+  it("moves an Archived Account too, leaving it Archived", async () => {
+    const id = await added("di@x.test");
+    await data.archiveAccount(id);
+
+    await receive(db, emailChanged("di@x.test", "di@new.test"));
+
+    expect(await accountOf(id)).toMatchObject({
+      ownerEmail: "di@new.test",
+      version: 3,
+      archived: true,
+    });
+  });
+
+  it("leaves Accounts with other Owners alone", async () => {
+    const others = await db
+      .selectFrom("accounts")
+      .select(["id", "ownerEmail", "version"])
+      .where(
+        "id",
+        "in",
+        seeded.map((account) => account.id),
+      )
+      .orderBy("id")
+      .execute();
+    const id = await added("eve@x.test");
+
+    await receive(db, emailChanged("eve@x.test", "eve@new.test"));
+
+    expect(
+      await db
+        .selectFrom("accounts")
+        .select(["id", "ownerEmail", "version"])
+        .where(
+          "id",
+          "in",
+          seeded.map((account) => account.id),
+        )
+        .orderBy("id")
+        .execute(),
+    ).toEqual(others);
+    expect(await accountOf(id)).toMatchObject({ ownerEmail: "eve@new.test" });
+  });
+
+  it("changes nothing for a duplicate", async () => {
+    const id = await added("fay@x.test");
+    const event = emailChanged("fay@x.test", "fay@new.test");
+    await receive(db, event);
+    const publisher = memoryPublisher();
+
+    await receiveNudging(db, event, memoryNudger(), publisher);
+
+    expect(await accountOf(id)).toMatchObject({
+      ownerEmail: "fay@new.test",
+      version: 2,
+    });
+    expect(await historyOf(id)).toHaveLength(2);
+    expect(publisher.batches).toEqual([]);
+  });
+
+  it("changes nothing for a stale Event, from an email the Account has moved on from", async () => {
+    const id = await added("gus@x.test");
+    await receive(db, emailChanged("gus@x.test", "gus@new.test"));
+    await receive(db, emailChanged("gus@new.test", "gus@newer.test"));
+    const publisher = memoryPublisher();
+
+    await receiveNudging(
+      db,
+      emailChanged("gus@x.test", "gus@new.test"),
+      memoryNudger(),
+      publisher,
+    );
+
+    expect(await accountOf(id)).toMatchObject({
+      ownerEmail: "gus@newer.test",
+      version: 3,
+    });
+    expect(publisher.batches).toEqual([]);
   });
 });

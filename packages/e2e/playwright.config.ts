@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
 import {
+  busLinks,
   certificateFile,
   clients,
   isolatedAccessPort,
@@ -83,20 +84,6 @@ const managementLinks = {
     domain: stubHost,
     ...managementClient,
   }),
-};
-
-/**
- * A writing App's `Bus` link, and its EventBridge client pointed at the
- * stub, which answers `PutEvents` and hands each Event to its subscribers'
- * real handlers. Region and dummy credentials come with `authLinks`.
- */
-const busLinks = {
-  SST_RESOURCE_Bus: JSON.stringify({
-    name: "poc-e2e-Bus",
-    arn: "arn:aws:events:eu-west-2:000000000000:event-bus/poc-e2e-Bus",
-    type: "sst.aws.Bus",
-  }),
-  AWS_ENDPOINT_URL_EVENTBRIDGE: stubUrl,
 };
 
 /** The Apps whose writes publish Events. */

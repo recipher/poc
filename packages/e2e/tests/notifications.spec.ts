@@ -14,7 +14,8 @@ import { expect, signInAtStub, test, user } from "./test";
 
 // Notifications end to end, against the real local Novu's e2e organisation:
 // a write's Event goes through the stub's EventBridge to the Inbox's real
-// subscriber handler, which triggers `record-changed` in Novu. Global setup
+// subscriber handler, which triggers the App's workflow in Novu
+// (`worker-changed` or `account-changed`). Global setup
 // deletes the stub's Users' subscribers, so each run starts with none.
 
 /** How long a Notification may take to reach Novu. */

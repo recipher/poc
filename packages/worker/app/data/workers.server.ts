@@ -5,10 +5,12 @@ import {
   pageSize,
   pagesOf,
   shownPage,
+  SYSTEM,
   type Author,
   type Result,
 } from "@poc/db";
 import {
+  emailChangeReason,
   workerDetailTypes,
   workerSource,
   type EventKind,
@@ -203,21 +205,11 @@ export function createWorkerData(
   const author: Author = { id: user.id, name: user.name, email: user.email };
 
   /** What every real change sets besides its fields. */
-  const change = () => ({
-    updatedAt: sql<Date>`now()`,
-    updatedBy: author,
-    version: sql<number>`version + 1`,
-  });
+  const change = () => changeBy(author);
 
   /** The Event of `kind` announcing `worker`, as the write left it. */
-  const announcement = (
-    kind: EventKind,
-    worker: WrittenWorker,
-  ): WorkerEvent => ({
-    source: workerSource,
-    detailType: workerDetailTypes[kind],
-    detail: { id: newId(), by: author, worker: toWorkerRecord(worker) },
-  });
+  const announcement = (kind: EventKind, worker: WrittenWorker) =>
+    announcementBy(author, kind, worker);
 
   /**
    * The Change of `kind` to `worker`, by the User, for `writeAndAnnounce` to
@@ -228,13 +220,7 @@ export function createWorkerData(
     kind: ChangeKind,
     before: Worker | null,
     worker: WrittenWorker,
-  ): NewChange => ({
-    record: "worker",
-    kind,
-    by: author,
-    before,
-    after: worker,
-  });
+  ): NewChange => changeOfBy(author, kind, before, worker);
 
   /** Runs `write` in one transaction, announcing what it changed. */
   const announcing = <R>(
@@ -439,6 +425,99 @@ export function createWorkerData(
       },
     );
   }
+}
+
+/**
+ * Moves every Worker whose email, trimmed and lowercased, is `from` to `to`,
+ * for Settings' `Email changed` (ADR 0031). Each move is Worker's normal
+ * write, by System: in its own transaction it bumps the Worker's `version`,
+ * adds an `edited` Change by System, its `reason` the Email change, to the
+ * History, and `Worker changed` to the outbox, then drains it to
+ * `publisher`. Archived Workers move too, and stay Archived.
+ *
+ * A Worker no longer on `from` when its turn comes is left alone, so a
+ * duplicate or stale Event changes nothing. Another Worker already on `to`
+ * clashes on `workers_email_key`, which throws, so the Event is retried
+ * and, failing for good, kept in `WorkerFailedEvents`.
+ */
+export async function moveWorkerEmail(
+  db: Kysely<DB>,
+  publisher: Publisher,
+  { from, to }: { from: string; to: string },
+): Promise<void> {
+  if (from === to) return;
+  const matching = await db
+    .selectFrom("workers")
+    .select("id")
+    .where(sql<string>`lower(trim(email))`, "=", from)
+    .orderBy("id")
+    .execute();
+  for (const { id } of matching) {
+    await writeAndAnnounce(
+      db,
+      publisher,
+      async (trx): Promise<Announced<void>> => {
+        const current = await trx
+          .selectFrom("workers")
+          .select(columns)
+          .where("id", "=", id)
+          .where(sql<string>`lower(trim(email))`, "=", from)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!current) return { result: undefined };
+        const worker = await trx
+          .updateTable("workers")
+          .set({ email: to, ...changeBy(SYSTEM) })
+          .where("id", "=", id)
+          .returning(writtenColumns)
+          .executeTakeFirstOrThrow();
+        return {
+          result: undefined,
+          announce: announcementBy(SYSTEM, "changed", worker),
+          change: {
+            ...changeOfBy(SYSTEM, "edited", current, worker),
+            reason: emailChangeReason,
+          },
+        };
+      },
+    );
+  }
+}
+
+/** What every real change by `author` sets besides its fields. */
+function changeBy(author: Author) {
+  return {
+    updatedAt: sql<Date>`now()`,
+    updatedBy: author,
+    version: sql<number>`version + 1`,
+  };
+}
+
+/** The Event of `kind` by `author` announcing `worker`, as the write left it. */
+function announcementBy(
+  author: Author,
+  kind: EventKind,
+  worker: WrittenWorker,
+): WorkerEvent {
+  return {
+    source: workerSource,
+    detailType: workerDetailTypes[kind],
+    detail: { id: newId(), by: author, worker: toWorkerRecord(worker) },
+  };
+}
+
+/**
+ * The Change of `kind` to `worker` by `author`, for `writeAndAnnounce` to
+ * add to its History: `before` is the Worker as it was, `null` for one just
+ * added.
+ */
+function changeOfBy(
+  author: Author,
+  kind: ChangeKind,
+  before: Worker | null,
+  worker: WrittenWorker,
+): NewChange {
+  return { record: "worker", kind, by: author, before, after: worker };
 }
 
 /** A Worker's Account from the Copy, or `null` if it doesn't know it. */

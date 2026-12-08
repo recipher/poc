@@ -1,6 +1,7 @@
-// Sets a Novu environment up for Notifications (ADRs 0020, 0022): HMAC on
-// for its in-app integration, and the `record-changed` and
-// `holidays-sync-finished` workflows. Idempotent,
+// Sets a Novu environment up for Notifications (ADRs 0020, 0022, 0032): HMAC
+// on for its in-app integration, and the `record-changed`,
+// `holidays-sync-finished`, `worker-changed` and `account-changed`
+// workflows. Idempotent,
 // so `novu:dev` runs it on every start and each deploy of a stage with Novu
 // runs it too: Novu's API can switch HMAC on but, with an API key, can't
 // report it, so setting it every time is the only guarantee.
@@ -40,14 +41,25 @@ async function turnHmacOn(environment: NovuEnvironment): Promise<void> {
   });
 }
 
-/** The workflow every Change to a Worker or Account is triggered on. */
+/**
+ * The workflow every Change to a Worker or Account was triggered on, before
+ * each App had its own (ADR 0032). Kept up to date until a later deploy
+ * deletes it (expand and contract, ADR 0024): an `InboxSubscriber` one
+ * deploy behind still triggers it.
+ */
 export const recordChanged = "record-changed";
+
+/** The workflow a Change to a Worker is triggered on. */
+export const workerChanged = "worker-changed";
+
+/** The workflow a Change to an Account is triggered on. */
+export const accountChanged = "account-changed";
 
 /** The workflow a Holidays Sync's finishing is triggered on. */
 export const holidaysSyncFinished = "holidays-sync-finished";
 
 /**
- * `record-changed`: one in-app step showing the subject and body
+ * A record Event's in-app step, showing the subject and body
  * `InboxSubscriber` composes. Novu hands the browser the step's rendered
  * `data`, not the trigger's payload, and only scalars (at most 10, each at
  * most 256 characters), so the step maps the payload's `data` scalars
@@ -55,6 +67,36 @@ export const holidaysSyncFinished = "holidays-sync-finished";
  * off because the subject and body are plain text, which the Inbox renders
  * as text: sanitised, an `&` in a name would show as `&amp;`.
  */
+const recordInAppStep = {
+  stepId: "in-app",
+  name: "In-app",
+  type: "in_app",
+  controlValues: {
+    subject: "{{payload.subject}}",
+    body: "{{payload.body}}",
+    data: {
+      app: "{{payload.data.app}}",
+      path: "{{payload.data.path}}",
+      kind: "{{payload.data.kind}}",
+      recordId: "{{payload.data.recordId}}",
+    },
+    disableOutputSanitization: true,
+  },
+};
+
+/**
+ * A User's Notification preferences for a workflow until they choose (ADR
+ * 0032): In-app on and Email off. Novu stores every Channel left out as on,
+ * and `readOnly: false` lets a User change them.
+ */
+const defaultPreferences = {
+  user: {
+    all: { enabled: true, readOnly: false },
+    channels: { in_app: { enabled: true }, email: { enabled: false } },
+  },
+};
+
+/** `record-changed`: the record Event's in-app step, for either App. */
 const workflow = {
   workflowId: recordChanged,
   name: "Record changed",
@@ -62,24 +104,27 @@ const workflow = {
   validatePayload: false,
   // Required on update. `null`: no preferences of our own.
   preferences: { user: null },
-  steps: [
-    {
-      stepId: "in-app",
-      name: "In-app",
-      type: "in_app",
-      controlValues: {
-        subject: "{{payload.subject}}",
-        body: "{{payload.body}}",
-        data: {
-          app: "{{payload.data.app}}",
-          path: "{{payload.data.path}}",
-          kind: "{{payload.data.kind}}",
-          recordId: "{{payload.data.recordId}}",
-        },
-        disableOutputSanitization: true,
-      },
-    },
-  ],
+  steps: [recordInAppStep],
+};
+
+/** `worker-changed`: `record-changed`'s in-app step, for Worker's Events. */
+const workerChangedWorkflow = {
+  workflowId: workerChanged,
+  name: "Worker changed",
+  active: true,
+  validatePayload: false,
+  preferences: defaultPreferences,
+  steps: [recordInAppStep],
+};
+
+/** `account-changed`: `record-changed`'s in-app step, for Account's Events. */
+const accountChangedWorkflow = {
+  workflowId: accountChanged,
+  name: "Account changed",
+  active: true,
+  validatePayload: false,
+  preferences: defaultPreferences,
+  steps: [recordInAppStep],
 };
 
 /**
@@ -141,4 +186,6 @@ export async function setUpNovu(environment: NovuEnvironment): Promise<void> {
   await turnHmacOn(environment);
   await putWorkflow(environment, workflow);
   await putWorkflow(environment, syncFinishedWorkflow);
+  await putWorkflow(environment, workerChangedWorkflow);
+  await putWorkflow(environment, accountChangedWorkflow);
 }

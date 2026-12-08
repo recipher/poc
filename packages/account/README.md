@@ -2,6 +2,15 @@
 
 The Account App: a React Router App, framed by the Shell at `/account/*`, that owns Accounts and their database, and keeps a Copy of Workers for each Account's Workers tab. Its data goes through `app/data` (see `@poc/db`'s README), its Events through `@poc/events`, and its pages hear Nudges through `@poc/nudge`.
 
+## When a User's email changes
+
+An Account's `ownerEmail` is its Owner, the User it belongs to (ADR 0017), so when a User confirms an Email change, Account moves their Accounts to the new email (ADR 0031). `AccountSubscriber`'s rule takes Settings' `poc.settings` as well as Worker's `poc.worker`, and `receive` (`app/data/receive.server.ts`) hands `Email changed` to `moveOwnerEmail` (`app/data/accounts.server.ts`):
+
+- **Which Accounts**: every one whose `ownerEmail`, trimmed and lowercased, is the Event's `from`, Archived ones too, which stay Archived. Accounts with other Owners are left alone.
+- **How**: each move is Account's normal write, by System, through `writeAndAnnounce`, one Account to a transaction. It sets `ownerEmail` to `to`, bumps `version`, adds an `edited` Change by System to the History with the reason `Email change` (`@poc/events`' `emailChangeReason`), and puts `Account changed` in the outbox. It then drains the outbox to the Bus, which the subscriber is linked to for this. The Changes tab shows "Edited · System · Email change", with the Owner email's before and after.
+- **Repeats**: an Account no longer owned by `from` is left alone, so a duplicate or stale Event changes nothing, and writes and announces nothing.
+- **Who hears it**: the Inbox tells nobody, since the Author is System, so the Owner isn't told about their own Accounts moving. Access finds the User for the new email and does nothing. Worker's and Home's Copies update from `Account changed` as usual, and `NudgeForwarder` nudges Account's pages from it.
+
 ## Toasts
 
 Every save a User makes ends with a toast in the bottom-right corner of Account's own frame, naming the Account: "Saved Acme Construction" after an add or edit, "Archived Acme Construction", "Restored Acme Construction". The toasts are `@poc/ui`'s (`components/sonner`), shown as the Worker App shows them: Account has its own copy of the same React Router glue.

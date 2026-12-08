@@ -10,6 +10,7 @@ import * as createWorkerCopies from "./2026121100_create_worker_copies.ts";
 import * as addAccountOwnerEmail from "./2026121200_add_account_owner_email.ts";
 import * as createAccountHistory from "./2026121300_create_account_history.ts";
 import * as dropAccountOwner from "./2026121400_drop_account_owner.ts";
+import * as addAccountHistoryReason from "./2026121500_add_account_history_reason.ts";
 
 /** Every migration, in order. A test checks this matches the folder. */
 export const migrations: Migrations = {
@@ -23,4 +24,5 @@ export const migrations: Migrations = {
   "2026121200_add_account_owner_email": addAccountOwnerEmail,
   "2026121300_create_account_history": createAccountHistory,
   "2026121400_drop_account_owner": dropAccountOwner,
+  "2026121500_add_account_history_reason": addAccountHistoryReason,
 };

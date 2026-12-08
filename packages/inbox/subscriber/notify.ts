@@ -1,17 +1,22 @@
 /**
  * How the Inbox tells Users what happened (ADRs 0019, 0020, 0021):
  * `InboxSubscriber` hears Worker's and Account's Events and, for each,
- * triggers `record-changed` in Novu once per Owner to tell, worded by
+ * triggers the App's own workflow in Novu (`worker-changed` or
+ * `account-changed`, ADR 0032) once per Owner to tell, worded by
  * `wording.ts`; and Holidays' `Sync finished`, for which it triggers
  * `holidays-sync-finished` for the Administrator who started the Sync,
  * worded by `sync.ts`.
  */
 
-import { type BusEvent, isRecordEvent } from "@poc/events";
+import { type BusEvent, isRecordEvent, settingsSource } from "@poc/events";
 import { eventHandler, type EventBridgeEnvelope } from "@poc/events/server";
 
 import { call, type NovuEnvironment } from "../novu/api.ts";
-import { holidaysSyncFinished, recordChanged } from "../novu/setup.ts";
+import {
+  accountChanged,
+  holidaysSyncFinished,
+  workerChanged,
+} from "../novu/setup.ts";
 import { syncNotification } from "./sync.ts";
 import { notificationsAbout } from "./wording.ts";
 
@@ -39,17 +44,22 @@ interface Trigger {
 /**
  * The triggers an Event makes: a record Event's to each Owner told, each
  * identified by the Event's id and the recipient (ADR 0020); a Sync's to
- * the Administrator who started it, identified by the Sync's id.
+ * the Administrator who started it, identified by the Sync's id. Settings'
+ * `Email changed` makes none: the Owner emails it moves come as Changes by
+ * System, which tell nobody.
  */
 function triggersFor(event: BusEvent): Trigger[] {
   if (isRecordEvent(event)) {
+    const workflow =
+      event.source === "poc.account" ? accountChanged : workerChanged;
     return notificationsAbout(event).map(({ to, subject, body, data }) => ({
-      workflow: recordChanged,
+      workflow,
       to,
       transactionId: `${event.detail.id}:${to}`,
       payload: { subject, body, data },
     }));
   }
+  if (event.source === settingsSource) return [];
   const notification = syncNotification(event);
   if (!notification) return [];
   const { to, subject, body, data } = notification;

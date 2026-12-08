@@ -1,13 +1,19 @@
 // Worker's side of receiving Events (`@poc/events`): applies Account's
 // Events to Worker's read-only Copy of Accounts, then nudges Worker's pages
-// (ADR 0016). `WorkerSubscriber`'s handler (`db/subscriber.ts`) calls it, as
-// `worker_app`.
-import { accountSource, type Event } from "@poc/events";
-import { applyToCopy } from "@poc/events/server";
+// (ADR 0016), and moves Workers to a User's new email on Settings' `Email
+// changed` (ADR 0031). `WorkerSubscriber`'s handler (`db/subscriber.ts`)
+// calls it, as `worker_app`.
+import { accountSource, settingsSource } from "@poc/events";
+import {
+  applyToCopy,
+  type Publisher,
+  type ReceivedEvent,
+} from "@poc/events/server";
 import { bestEffort, type Nudger } from "@poc/nudge/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { moveWorkerEmail } from "./workers.server.ts";
 
 /**
  * Applies an Account Event to `account_copies` with `applyToCopy`: a higher
@@ -18,12 +24,21 @@ import type { DB } from "../../db/types.ts";
  * Only when the Copy changed does it send an `account` Nudge on Worker's
  * topic, so a page refetches once its Copy has the change. A failed Nudge is
  * logged and swallowed: retrying the Event would find the Copy up to date.
+ *
+ * On `Email changed` it moves the Workers on the old email to the new one,
+ * by System (`moveWorkerEmail`), publishing each `Worker changed` to
+ * `publisher`. It nudges nobody for those: `NudgeForwarder` does, from the
+ * Events.
  */
 export async function receive(
   db: Kysely<DB>,
-  event: Event,
+  event: ReceivedEvent,
   nudger: Nudger,
+  publisher: Publisher,
 ): Promise<void> {
+  if (event.source === settingsSource) {
+    return moveWorkerEmail(db, publisher, event.detail);
+  }
   if (event.source !== accountSource) return;
   const { id, name, country, archived, version } = event.detail.account;
   const changed = await applyToCopy(db, "accountCopies", {

@@ -10,4 +10,4 @@ export {
   type RecordKind,
   type WrittenRecord,
 } from "./history.ts";
-export { historyMigration } from "./migration.ts";
+export { historyMigration, historyReasonMigration } from "./migration.ts";
