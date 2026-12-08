@@ -138,7 +138,7 @@ async function developmentKeys(token: string) {
 /**
  * What `npm run dev` runs first: starts the local Novu, registers the dev
  * and e2e organisations on a fresh one (or signs in to them), sets each up
- * (`setUpNovu`: HMAC on, `record-changed` and `holidays-sync-finished`), and writes their keys to the
+ * (`setUpNovu`: HMAC on, and every workflow), and writes their keys to the
  * keys file. Running it again changes nothing.
  */
 export async function dev(): Promise<void> {
