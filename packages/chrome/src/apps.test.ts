@@ -37,7 +37,11 @@ describe("appSlugs", () => {
 
 describe("notifyingApps", () => {
   it("is the Apps Notifications come from, in sidebar order", () => {
-    expect(notifyingApps.map((app) => app.slug)).toEqual(["worker", "account"]);
+    expect(notifyingApps.map((app) => app.slug)).toEqual([
+      "worker",
+      "account",
+      "holidays",
+    ]);
   });
 });
 
@@ -91,7 +95,9 @@ describe("canUse", () => {
     expect(canUse("worker", [])).toBe(true);
   });
 
-  it("lets everyone use Holidays", () => {
-    expect(canUse("holidays", [])).toBe(true);
+  it("lets an Administrator use Holidays, and no one else", () => {
+    expect(canUse("holidays", ["administrator"])).toBe(true);
+    expect(canUse("holidays", [])).toBe(false);
+    expect(canUse("holidays", ["something-else"])).toBe(false);
   });
 });

@@ -1,8 +1,10 @@
 # Holidays
 
-Holidays is the first **External App**: a React Router App the Shell frames at `/holidays`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)). It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks. For now it's one page with a title.
+Holidays is the first **External App**: a React Router App the Shell frames at `/holidays`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)). Only Administrators use it. It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks. For now it's one page with a title.
 
 It was admitted into the platform's `apps` list by one platform change ([ADR 0023](../../docs/adr/0023-external-apps-are-admitted-into-the-platforms-static-list-of-apps.md)), so `@poc/chrome` type-checks `slug="holidays"`.
+
+**Only Administrators use it.** Its entry has `role: "administrator"`, so only Administrators see Holidays in the Shell's navigation, and the Shell answers 404 for `/holidays` to anyone else. It also has `notifies: true`, so Administrators, and only they, get a Holidays folder in the Inbox. Holidays refuses anyone else itself, as Service and Access do: its root loader's `permitted` is `@poc/chrome`'s `canUse("holidays", roles)`, and a User without the role sees `NotPermitted` ("Only Administrators can use Holidays.") in place of any page, a missing one included, since their Session for Holidays and the Shell's can disagree.
 
 ## Setup
 
@@ -121,7 +123,7 @@ Run these from `external/holidays/` before calling work done. The platform's roo
 
 - TypeScript and its strictness match the platform's (`~6.0.3`, `strict`, `verbatimModuleSyntax`, `isolatedModules`), because `tsc` type-checks the vendored `@poc/*` source as well as Holidays' own.
 - The SST app is type-checked apart, with `tsc -p tsconfig.sst.json`, as the platform's root `tsconfig.json` checks its own: SST's platform source, which `sst.config.ts` pulls in, isn't written for the App's module options. It needs `npx sst install` first. It also checks the vendored `platformLinks()`, which uses SST's globals.
-- `vitest.config.ts` is kept separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code: `app/routes/home.test.tsx` checks the page's title, and `app/routes/not-found.test.ts` that any other path is a 404, which runs the root's middleware (sign-in, framing) on it.
+- `vitest.config.ts` is kept separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code: `app/root.test.tsx` that an Administrator sees the page and anyone else Not permitted, `app/routes/home.test.tsx` checks the page's title, and `app/routes/not-found.test.ts` that any other path is a 404, which runs the root's middleware (sign-in, framing) on it.
 
 ## The vendored `@poc/*` packages
 

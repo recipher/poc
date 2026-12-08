@@ -67,6 +67,7 @@ export default async function RootLayout({
             <InboxSetup
               settings={notificationsSettingsFor(user.email)}
               shellOrigin={shellOrigin}
+              roles={user.roles}
             >
               <Providers>{children}</Providers>
             </InboxSetup>
