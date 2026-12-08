@@ -8,7 +8,10 @@ import type {
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import { ManagementError } from "../lib/management-client.server.ts";
+import {
+  ManagementError,
+  type ManagementUserPage,
+} from "../lib/management-client.server.ts";
 import { receive } from "./receive.server.ts";
 import { createServiceData } from "./service.server.ts";
 
@@ -165,6 +168,8 @@ describe("a Session", () => {
 
     expect(await data.session(sid)).toEqual({
       sid,
+      user: "auth0|bob",
+      impersonator: null,
       started: new Date("2026-12-20T10:00:00.000Z"),
       lastViewed: new Date("2026-12-20T10:05:00.000Z"),
       ended: null,
@@ -183,6 +188,101 @@ describe("a Session", () => {
 
   it("is undefined without Page views", async () => {
     expect(await service.session("sid-unknown")).toBeUndefined();
+  });
+});
+
+describe("a User's Sessions", () => {
+  const now = new Date("2026-12-20T12:00:00.000Z");
+  const data = createServiceData(db, { now: () => now });
+  const user = "auth0|sessions-carol";
+  const impersonator = "auth0|sessions-dev";
+
+  beforeAll(async () => {
+    const views = [
+      // Her first Session, two Page views, signed out.
+      ["00000000-0000-4000-8000-000000000041", "sid-carol-1", null, "09:00"],
+      ["00000000-0000-4000-8000-000000000042", "sid-carol-1", null, "09:10"],
+      // Her latest, impersonated by dev.
+      [
+        "00000000-0000-4000-8000-000000000043",
+        "sid-carol-3",
+        impersonator,
+        "11:00",
+      ],
+      // Between them, one Page view.
+      ["00000000-0000-4000-8000-000000000044", "sid-carol-2", null, "10:00"],
+    ] as const;
+    for (const [id, sid, by, time] of views) {
+      await receive(
+        db,
+        pageViewed({
+          id,
+          sid,
+          user,
+          impersonator: by,
+          time: `2026-12-20T${time}:00.000Z`,
+        }),
+      );
+    }
+    // dev's own Session.
+    await receive(
+      db,
+      pageViewed({
+        id: "00000000-0000-4000-8000-000000000045",
+        sid: "sid-dev-1",
+        user: impersonator,
+        time: "2026-12-20T08:00:00.000Z",
+      }),
+    );
+    await receive(db, sessionEnded("sid-carol-1", "2026-12-20T09:15:00.000Z"));
+  });
+
+  it("lists them newest first, each with its start, number of Page views and status", async () => {
+    expect(await data.sessions(user)).toEqual([
+      {
+        sid: "sid-carol-3",
+        user,
+        impersonator,
+        started: new Date("2026-12-20T11:00:00.000Z"),
+        lastViewed: new Date("2026-12-20T11:00:00.000Z"),
+        ended: null,
+        pageViews: 1,
+        status: "live",
+      },
+      {
+        sid: "sid-carol-2",
+        user,
+        impersonator: null,
+        started: new Date("2026-12-20T10:00:00.000Z"),
+        lastViewed: new Date("2026-12-20T10:00:00.000Z"),
+        ended: null,
+        pageViews: 1,
+        status: "live",
+      },
+      {
+        sid: "sid-carol-1",
+        user,
+        impersonator: null,
+        started: new Date("2026-12-20T09:00:00.000Z"),
+        lastViewed: new Date("2026-12-20T09:10:00.000Z"),
+        ended: new Date("2026-12-20T09:15:00.000Z"),
+        pageViews: 2,
+        status: "signed-out",
+      },
+    ]);
+  });
+
+  it("lists an Impersonated Session under the Impersonator too", async () => {
+    expect(
+      (await data.sessions(impersonator)).map(({ sid, user }) => [sid, user]),
+    ).toEqual([
+      ["sid-carol-3", user],
+      ["sid-dev-1", impersonator],
+    ]);
+  });
+
+  it("is empty for a User with no Page views", async () => {
+    expect(await data.sessions("auth0|nobody")).toEqual([]);
   });
 });
 
@@ -249,7 +349,55 @@ describe("a User", () => {
       if (id === "auth0|broken") throw new Error("Auth0 is down");
       throw new ManagementError(404, "The user does not exist.");
     },
+    searchUsers: async (): Promise<ManagementUserPage> => {
+      throw new Error("Not searched");
+    },
   };
+
+  it("is found by name or email through the Management API's user search", async () => {
+    const searched: unknown[] = [];
+    const data = createServiceData(db, {
+      management: {
+        ...management,
+        searchUsers: async (search) => {
+          searched.push(search);
+          return {
+            start: 0,
+            limit: 10,
+            length: 2,
+            total: 2,
+            users: [
+              { user_id: "auth0|bob", name: "Bob", email: "bob@example.com" },
+              { user_id: "auth0|nameless" },
+            ],
+          };
+        },
+      },
+    });
+
+    await expect(data.searchUsers("bob")).resolves.toEqual([
+      { sub: "auth0|bob", name: "Bob", email: "bob@example.com" },
+      { sub: "auth0|nameless", name: "auth0|nameless", email: "" },
+    ]);
+    expect(searched).toEqual([{ search: "bob", page: 0, perPage: 10 }]);
+  });
+
+  it("finds nobody when the search fails or there's no Management API", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const data = createServiceData(db, {
+      management: {
+        ...management,
+        searchUsers: async () => {
+          throw new Error("Auth0 is down");
+        },
+      },
+    });
+
+    await expect(data.searchUsers("bob")).resolves.toEqual([]);
+    expect(logged).toHaveBeenCalledOnce();
+    await expect(service.searchUsers("bob")).resolves.toEqual([]);
+    logged.mockRestore();
+  });
 
   it("is looked up by `sub` through the Management API", async () => {
     await expect(

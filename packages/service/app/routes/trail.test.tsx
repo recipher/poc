@@ -63,6 +63,8 @@ function sessionOf(
 ): Session {
   return {
     sid,
+    user: pageViews[0].user,
+    impersonator: pageViews[0].impersonator,
     started: pageViews[0].time,
     lastViewed: pageViews.at(-1)!.time,
     ended,
@@ -86,8 +88,10 @@ function serviceData(sessions: Record<string, Stored>): ServiceData {
         ? sessionOf(sid, stored.pageViews, stored.session)
         : undefined;
     },
+    sessions: async () => [],
     user: async (sub) =>
       directory[sub] ? { sub, ...directory[sub] } : undefined,
+    searchUsers: async () => [],
   };
 }
 

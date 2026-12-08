@@ -39,12 +39,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 
 /**
  * A Session's Trail (ADR 0037), by its `sid`: the right-hand side of
- * Service's Trail screen.
+ * Service's Trails, beside the search (`trails.tsx`).
  */
 export default function Trail({ loaderData }: Route.ComponentProps) {
-  return (
-    <main className="flex min-h-svh flex-col overflow-x-auto p-6">
-      <TrailView {...loaderData} />
-    </main>
-  );
+  return <TrailView {...loaderData} />;
 }
