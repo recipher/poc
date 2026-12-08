@@ -39,6 +39,13 @@ export interface PageViewRecorder {
    * resent as a new revision.
    */
   report(frame: string, report: Report, arrival?: Arrival): void;
+  /**
+   * Records leaving the Shell for an Unmigrated Application from its
+   * navigation, `report` giving its slug as the App and its address as the
+   * Location, and sends it at once with the rest waiting, since the page
+   * is going. The frame's Page views carry on as before, should it stay.
+   */
+  leave(report: Report): void;
   /** Sends the Page views waiting, if any. */
   flush(): void;
   /** Stops listening for the page being hidden away. */
@@ -165,6 +172,17 @@ export function createPageViewRecorder({
       };
       wait(current);
     },
+    leave(report) {
+      wait({
+        ...report,
+        id: crypto.randomUUID(),
+        revision: 1,
+        via: "navigation",
+        tab,
+        time: new Date().toISOString(),
+      });
+      flush();
+    },
     flush,
     stop() {
       clearTimeout(timer);
@@ -195,5 +213,22 @@ export function recordPageView(
     documentRecorder.report(frame, report, arrival);
   } catch (error) {
     console.warn("Couldn't record a Page view", error);
+  }
+}
+
+/**
+ * Records leaving the Shell for an Unmigrated Application, chosen in the
+ * Shell's navigation, with the Shell document's one recorder, and sends it
+ * at once: `report` is its slug, address and label.
+ */
+export function recordLeaving(
+  { bridged }: { bridged: boolean },
+  report: Report,
+): void {
+  try {
+    documentRecorder ??= createPageViewRecorder({ bridged });
+    documentRecorder.leave(report);
+  } catch (error) {
+    console.warn("Couldn't record leaving the Shell", error);
   }
 }

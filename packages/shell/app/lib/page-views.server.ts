@@ -3,7 +3,7 @@ import {
   getSid,
   getUser,
 } from "@poc/auth/react-router.server";
-import { appSlugs } from "@poc/chrome/apps";
+import { findApp, unmigratedApplications } from "@poc/chrome/apps";
 import {
   type PageViewedEvent,
   pageViewVias,
@@ -34,7 +34,15 @@ const chunkSize = 10;
 const pageViewEntry = z.object({
   id: z.uuid(),
   revision: z.int().positive(),
-  app: z.enum(appSlugs),
+  // An App's slug or, leaving the Shell, an Unmigrated Application's.
+  app: z
+    .string()
+    .refine(
+      (slug) =>
+        findApp(slug) !== undefined ||
+        unmigratedApplications.some((app) => app.slug === slug),
+    ),
+  // An App's path, search and hash, or an Unmigrated Application's address.
   location: z
     .string()
     .refine(
