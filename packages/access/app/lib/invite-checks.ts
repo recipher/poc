@@ -5,7 +5,7 @@ export const inviteFields = ["email", "name"] as const;
 export type InviteField = (typeof inviteFields)[number];
 
 /** Enough of an email address to be worth sending to Auth0. */
-export const emailPattern = /^[^\s@]+@[^\s@]+$/;
+const emailPattern = /^[^\s@]+@[^\s@]+$/;
 
 /**
  * What's wrong with an invite's email and name: in the browser, before the

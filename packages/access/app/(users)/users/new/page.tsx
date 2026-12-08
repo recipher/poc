@@ -45,9 +45,9 @@ export default function InviteUser() {
       return queryClient.invalidateQueries({ queryKey: usersKey });
     },
     // An email a User has already stays on the form, to correct it.
-    onError: (error, { name, email }) => {
+    onError: (error, { name }) => {
       if (!emailTaken(error)) {
-        toastError(`Couldn't invite ${name.trim() || email}: ${error.message}`);
+        toastError(`Couldn't invite ${name.trim()}: ${error.message}`);
       }
     },
   });
@@ -117,6 +117,9 @@ function InviteForm({
     server: refused,
   });
   const { onSubmit, ...form } = checks.form;
+  // Each `autoComplete` isn't "off", which browsers ignore on a field that
+  // looks like personal info, but a token they don't know, so they don't
+  // offer the Administrator's own details for someone else's.
   return (
     <form
       className="flex flex-col gap-4"
@@ -132,11 +135,6 @@ function InviteForm({
         });
       }}
     >
-      {/*
-       * Not "off", which browsers ignore on a field that looks like personal
-       * info: a token they don't know, so they don't offer the
-       * Administrator's own details for someone else's.
-       */}
       <FormField
         {...checks.field("email")}
         label="Email"
