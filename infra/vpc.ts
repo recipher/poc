@@ -159,16 +159,33 @@ function declare() {
   });
 
   return {
-    privateSubnets: privateSubnets.map((subnet) => subnet.id),
-    securityGroups: [securityGroup.id],
+    network: {
+      privateSubnets: privateSubnets.map((subnet) => subnet.id),
+      securityGroups: [securityGroup.id],
+    },
+    // What `infra/platform.ts` publishes for External Apps (ADR 0026), which
+    // join the subnets behind their own group, never `StageSecurityGroup`.
+    shared: {
+      vpcId: defaultVpcId,
+      privateSubnetIds: privateSubnets.map((subnet) => subnet.id),
+      natSecurityGroupId: natSecurityGroup.id,
+    },
   };
 }
 
+const declared = $dev ? undefined : declare();
+
 /** What joins the stage's private network. */
-export type Network = ReturnType<typeof declare>;
+export type Network = ReturnType<typeof declare>["network"];
 
 /**
  * The stage's private subnets and security group, or `undefined` under `sst
  * dev`. An `sst.aws.Function` or `sst.aws.React` takes it as `vpc`.
  */
-export const network = $dev ? undefined : declare();
+export const network = declared?.network;
+
+/**
+ * The VPC, the private subnets and the NAT instance's security group, for
+ * External Apps (ADR 0026), or `undefined` under `sst dev`.
+ */
+export const sharedNetwork = declared?.shared;

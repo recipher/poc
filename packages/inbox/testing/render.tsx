@@ -25,18 +25,23 @@ export function testQueryClient() {
 
 /**
  * Renders `ui` as the root layout gives a page to a signed-in User: with
- * Novu's `settings` (none on a stage without Novu) and the Shell's origin
- * (none in Isolation).
+ * Novu's `settings` (none on a stage without Novu), the Shell's origin
+ * (none in Isolation) and the User's `roles` (none by default).
  */
 export function renderPage(
   ui: React.ReactNode,
   setup: {
     settings?: NotificationsSettings;
     shellOrigin?: string;
+    roles?: readonly string[];
   } = { settings, shellOrigin },
 ) {
   render(
-    <InboxSetup settings={setup.settings} shellOrigin={setup.shellOrigin}>
+    <InboxSetup
+      settings={setup.settings}
+      shellOrigin={setup.shellOrigin}
+      roles={setup.roles ?? []}
+    >
       <QueryClientProvider client={testQueryClient()}>{ui}</QueryClientProvider>
     </InboxSetup>,
   );

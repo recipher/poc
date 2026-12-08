@@ -7,6 +7,9 @@ import {
   accountSource,
   detailSchemas,
   eventKind,
+  holidaysDetailTypes,
+  holidaysSource,
+  syncFinishedDetail,
   workerDetail,
   workerDetailTypes,
   workerFields,
@@ -142,8 +145,95 @@ describe("a Worker Event's detail", () => {
   });
 });
 
+const syncFinished = {
+  id: "01KH00000000000000000000S1",
+  by,
+  year: 2027,
+  outcome: "finished",
+  counts: { added: 312, updated: 45, dropped: 12, kept: 8 },
+  countries: { done: 230, failed: 0, total: 230 },
+};
+
+describe("a Sync finished Event's detail", () => {
+  it("accepts each outcome", () => {
+    const withFailures = {
+      ...syncFinished,
+      outcome: "finished-with-failures",
+      countries: { done: 227, failed: 3, total: 230 },
+    };
+    expect(syncFinishedDetail.parse(syncFinished)).toEqual(syncFinished);
+    expect(syncFinishedDetail.parse(withFailures)).toEqual(withFailures);
+  });
+
+  it("accepts a failed one with each reason", () => {
+    for (const reason of ["licence", "key-refused", "other"]) {
+      const failed = {
+        ...syncFinished,
+        outcome: "failed",
+        countries: { done: 40, failed: 0, total: 230 },
+        reason,
+      };
+      expect(syncFinishedDetail.parse(failed)).toEqual(failed);
+    }
+  });
+
+  it("reads a reason it doesn't know as other, so a newer publisher's still parse", () => {
+    expect(
+      syncFinishedDetail.parse({
+        ...syncFinished,
+        outcome: "failed",
+        reason: "stopped-responding",
+      }).reason,
+    ).toBe("other");
+  });
+
+  it("strips fields it doesn't know", () => {
+    expect(
+      syncFinishedDetail.parse({
+        ...syncFinished,
+        counts: { ...syncFinished.counts, merged: 3 },
+        startedAt: "2026-12-08T10:00:00.000Z",
+      }),
+    ).toEqual(syncFinished);
+  });
+
+  it("refuses an outcome it doesn't know", () => {
+    expect(
+      syncFinishedDetail.safeParse({ ...syncFinished, outcome: "running" })
+        .success,
+    ).toBe(false);
+  });
+
+  it("refuses a detail missing a count, a year or its starter", () => {
+    const { year, ...withoutYear } = syncFinished;
+    const { by: starter, ...withoutBy } = syncFinished;
+    expect(year).toBe(2027);
+    expect(starter).toBe(by);
+    for (const detail of [
+      withoutYear,
+      withoutBy,
+      { ...syncFinished, counts: { added: 1, updated: 2, dropped: 3 } },
+      { ...syncFinished, countries: { done: 1, total: 2 } },
+      { ...syncFinished, counts: { ...syncFinished.counts, added: -1 } },
+      { ...syncFinished, year: 2027.5 },
+      { ...syncFinished, id: "s1" },
+    ]) {
+      expect(syncFinishedDetail.safeParse(detail).success).toBe(false);
+    }
+  });
+});
+
 describe("the detail-types", () => {
-  it("names four for each source, each with its detail's schema", () => {
+  it("names Sync finished, from Holidays", () => {
+    expect(holidaysSource).toBe("poc.holidays");
+    expect(holidaysDetailTypes).toEqual({ syncFinished: "Sync finished" });
+    expect(detailSchemas["Sync finished"]).toEqual({
+      source: "poc.holidays",
+      schema: syncFinishedDetail,
+    });
+  });
+
+  it("names four for each record source, each with its detail's schema", () => {
     expect(accountSource).toBe("poc.account");
     expect(workerSource).toBe("poc.worker");
     expect(Object.values(accountDetailTypes)).toEqual([
@@ -166,7 +256,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(8);
+    expect(Object.keys(detailSchemas)).toHaveLength(9);
   });
 });
 

@@ -8,13 +8,15 @@ type Setup = {
   settings?: NotificationsSettings;
   /** The Shell's origin: none in Isolation, so rows can't be opened. */
   shellOrigin?: string;
+  /** The effective User's roles, which decide the App folders they have. */
+  roles: readonly string[];
 };
 
-const SetupContext = createContext<Setup>({});
+const SetupContext = createContext<Setup>({ roles: [] });
 
 /**
  * Gives the pages below the root layout what it made on the server: the
- * effective User's Notifications settings, and the Shell's origin.
+ * effective User's Notifications settings and roles, and the Shell's origin.
  */
 export function InboxSetup({
   children,

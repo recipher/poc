@@ -32,7 +32,7 @@ function register(region: HTMLElement | null) {
 
 /**
  * Where toasts show: one per page, in the bottom-right corner, with a green
- * icon on a success, a red one on an error, and a mustard bell on a notice.
+ * icon on a success, a red one on an error, and an amber bell on a notice.
  * A success or an error
  * replaces whatever's showing; notices stack, up to three in sight. `theme`
  * is the theme the page shows (`light` or `dark`), passed in
@@ -115,7 +115,7 @@ const noticeDuration = 8000;
 
 /**
  * Tells of something that happened elsewhere, such as a new Notification,
- * in `content` (which may hold a link), beside a mustard bell. It's
+ * in `content` (which may hold a link), beside an amber bell. It's
  * announced politely and goes by itself after about 8 seconds, so it has no
  * close button, as a success has none. It stacks with the toasts already
  * showing, each going in its own time.
@@ -127,7 +127,7 @@ function toastNotice(content: React.ReactNode) {
     icon: (
       <BellAlertIcon
         aria-hidden
-        className="size-4 text-yellow-600 dark:text-yellow-500"
+        className="size-4 text-amber-600 dark:text-amber-500"
       />
     ),
   });

@@ -35,6 +35,8 @@ export const apps = [
     label: "Holidays",
     icon: CalendarIcon,
     separated: true,
+    role: "administrator",
+    notifies: true,
   },
   {
     slug: "access",

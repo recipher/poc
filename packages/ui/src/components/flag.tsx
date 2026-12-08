@@ -10,17 +10,23 @@ import {
 type FlagComponent = ComponentType<SVGProps<SVGSVGElement>>;
 
 /**
+ * Every flag's module, by path, each its own chunk. A glob, not a template
+ * literal import: Vite expands a glob wherever this file is, including an
+ * External App's `node_modules`, where it leaves a template literal import
+ * as it is, which then can't load.
+ */
+const flagModules = import.meta.glob<{ default: FlagComponent }>(
+  "../flags/*.tsx",
+);
+
+/**
  * Each country's flag, loaded the first time it renders: one chunk per
  * country, cached once loaded.
  */
 const flags = {} as Record<Country, FlagComponent>;
 for (const country of countries) {
-  flags[country] = lazy(
-    () =>
-      import(`../flags/${country.toLowerCase()}.tsx`) as Promise<{
-        default: FlagComponent;
-      }>,
-  );
+  const load = flagModules[`../flags/${country.toLowerCase()}.tsx`];
+  if (load) flags[country] = lazy(load);
 }
 
 type FlagProps = {

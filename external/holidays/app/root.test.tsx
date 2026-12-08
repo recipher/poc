@@ -1,0 +1,307 @@
+import { newId } from "@poc/db";
+import { testDb } from "@poc/db/testing";
+import { render, screen, within } from "@testing-library/react";
+import {
+  impersonationContext,
+  userContext,
+} from "@poc/auth/react-router.server";
+import {
+  createRoutesStub,
+  data,
+  RouterContextProvider,
+  useLoaderData,
+} from "react-router";
+import type { Insertable } from "kysely";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { DB, Syncs } from "../db/types.ts";
+import {
+  createHolidaysData,
+  holidaysDataContext,
+} from "./data/holidays.server";
+import App, { ErrorBoundary, Layout, loader } from "./root";
+import Countries, { loader as countriesLoader, meta } from "./routes/countries";
+import CountriesIndex from "./routes/countries-index";
+import Sync, { loader as syncLoader } from "./routes/sync";
+
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+
+const administrator = {
+  id: "auth0|alice",
+  name: "Alice",
+  email: "alice@example.com",
+  roles: ["administrator"],
+};
+
+const worker = { ...administrator, id: "auth0|bob", name: "Bob", roles: [] };
+
+type User = typeof administrator;
+
+/** The page's Impersonation, as the auth middleware leaves it: offered. */
+const impersonation = { offered: true };
+
+/** A request's context, as the root middleware leaves it for `user`. */
+function requestContext(user: User) {
+  const context = new RouterContextProvider();
+  context.set(userContext, user);
+  context.set(impersonationContext, impersonation);
+  context.set(holidaysDataContext, createHolidaysData(db, user));
+  return context;
+}
+
+function load(user: User) {
+  return loader({
+    request: new Request("https://holidays.test/"),
+    context: requestContext(user),
+    params: {},
+  } as unknown as Parameters<typeof loader>[0]);
+}
+
+/**
+ * The root route at `url` (`/` by default), for `user`, around Holidays'
+ * page, or a page that throws `thrown`.
+ */
+function renderRoot({
+  user,
+  thrown,
+  url = "/",
+}: {
+  user: User;
+  thrown?: unknown;
+  url?: string;
+}) {
+  const Stub = createRoutesStub(
+    [
+      {
+        id: "root",
+        loader: () => load(user),
+        Component: function Root() {
+          const loaderData = useLoaderData<typeof loader>();
+          return (
+            <Layout>
+              <App {...({ loaderData } as Parameters<typeof App>[0])} />
+            </Layout>
+          );
+        },
+        ErrorBoundary,
+        children: [
+          {
+            Component: Countries,
+            meta,
+            loader: (args: Parameters<typeof countriesLoader>[0]) => {
+              if (thrown !== undefined) throw thrown;
+              return countriesLoader(args);
+            },
+            children: [
+              { index: true, Component: CountriesIndex },
+              { path: "/sync", Component: Sync, loader: syncLoader },
+            ],
+          },
+        ],
+      },
+    ] as Parameters<typeof createRoutesStub>[0],
+    requestContext(user),
+  );
+  render(<Stub initialEntries={[url]} />, { container: document });
+}
+
+// ScrollRestoration scrolls, which jsdom doesn't implement.
+beforeEach(() => {
+  vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("the root loader", () => {
+  it("permits an Administrator, and no one else", async () => {
+    expect((await load(administrator)).permitted).toBe(true);
+    expect((await load(worker)).permitted).toBe(false);
+  });
+});
+
+describe("the root route", () => {
+  it("shows an Administrator the page", async () => {
+    renderRoot({ user: administrator });
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Holidays" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Not permitted" })).toBeNull();
+  });
+
+  it("shows anyone else the Not permitted panel, not the page", async () => {
+    renderRoot({ user: worker });
+
+    expect(
+      await screen.findByRole("heading", { name: "Not permitted" }),
+    ).toBeVisible();
+    expect(
+      screen.getByText("Only Administrators can use Holidays."),
+    ).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Holidays" })).toBeNull();
+  });
+
+  it("shows anyone else the panel for a missing page too", async () => {
+    renderRoot({ user: worker, thrown: data(null, { status: 404 }) });
+
+    expect(
+      await screen.findByRole("heading", { name: "Not permitted" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "404" })).toBeNull();
+  });
+
+  it("says a missing page couldn't be found, to an Administrator", async () => {
+    renderRoot({ user: administrator, thrown: data(null, { status: 404 }) });
+
+    expect(await screen.findByRole("heading", { name: "404" })).toBeVisible();
+  });
+});
+
+describe("the licence error", () => {
+  const jane = {
+    id: "auth0|jane",
+    name: "Jane Doe",
+    email: "jane@example.com",
+  };
+
+  /** The day the runs start, early on, so no time zone moves it. */
+  const day = new Date("2026-12-08T09:00:00Z");
+
+  beforeEach(async () => {
+    await owner.deleteFrom("syncs").execute();
+  });
+
+  /**
+   * A Sync run of 2026 as Sync's core leaves one, by Jane, `minutes` into
+   * `day`, taking a minute: finished cleanly unless `run` says otherwise.
+   */
+  async function addRun(minutes: number, run: Partial<Insertable<Syncs>> = {}) {
+    const startedAt = new Date(day.getTime() + minutes * 60 * 1000);
+    await owner
+      .insertInto("syncs")
+      .values({
+        id: newId(),
+        year: 2026,
+        startedBy: jane,
+        startedAt,
+        finishedAt: new Date(startedAt.getTime() + 60 * 1000),
+        outcome: "finished",
+        countriesDone: 249,
+        countriesTotal: 249,
+        failures: "[]",
+        ...run,
+      })
+      .execute();
+  }
+
+  /** A run HolidayAPI stopped, for `reason`, 40 Countries in. */
+  const stopped = (reason: "licence" | "key-refused", year = 2026) => ({
+    year,
+    outcome: "failed" as const,
+    reason,
+    countriesDone: 40,
+  });
+
+  /** The error, once the page has loaded, or null. */
+  const shown = async () => {
+    await screen.findByRole("heading", { level: 1, name: "Holidays" });
+    return screen.queryByRole("alert");
+  };
+
+  it("shows while HolidayAPI rejected our licence on the latest finished run, linking to its year on the Sync page", async () => {
+    await addRun(0, { year: 2027 });
+    await addRun(10, stopped("licence", 2027));
+    renderRoot({ user: administrator, url: "/?q=uni&page=2" });
+
+    const alert = await shown();
+    expect(alert).toHaveTextContent(
+      "HolidayAPI rejected our licence, or our quota ran out, on the last Sync (8 Dec 2026, by Jane Doe). Holidays won't update until it's fixed.",
+    );
+    expect(
+      within(alert!).getByRole("link", { name: "See 2027's Sync" }),
+    ).toHaveAttribute("href", "/sync?q=uni&page=2&year=2027");
+  });
+
+  it("says when HolidayAPI refused our key", async () => {
+    await addRun(0, stopped("key-refused"));
+    renderRoot({ user: administrator });
+
+    expect(await shown()).toHaveTextContent(
+      "HolidayAPI refused our key on the last Sync (8 Dec 2026, by Jane Doe). Holidays won't update until it's fixed.",
+    );
+  });
+
+  it("shows on the Sync page too", async () => {
+    await addRun(0, stopped("licence"));
+    renderRoot({ user: administrator, url: "/sync?year=2026" });
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Sync" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "HolidayAPI rejected our licence",
+    );
+  });
+
+  it("isn't raised by failed Countries, nor by a run that failed otherwise", async () => {
+    await addRun(0, {
+      outcome: "finished-with-failures",
+      countriesFailed: 1,
+      failures: JSON.stringify([{ country: "GB", reason: "source" }]),
+    });
+    await addRun(10, { outcome: "failed", reason: "other" });
+    await addRun(20, { outcome: "failed", reason: "stopped-responding" });
+    renderRoot({ user: administrator });
+
+    expect(await shown()).toBeNull();
+  });
+
+  it("stays while a later Sync runs, or after one fails otherwise", async () => {
+    await addRun(0, stopped("licence"));
+    await addRun(10, { outcome: "failed", reason: "other" });
+    await addRun(20, { outcome: null, finishedAt: null });
+    renderRoot({ user: administrator });
+
+    expect(await shown()).toHaveTextContent("HolidayAPI rejected our licence");
+  });
+
+  it("names the latest stopped run, of whichever year", async () => {
+    await addRun(0, stopped("licence", 2027));
+    await addRun(10, stopped("key-refused", 2025));
+    renderRoot({ user: administrator });
+
+    const alert = await shown();
+    expect(alert).toHaveTextContent("HolidayAPI refused our key");
+    expect(within(alert!).getByRole("link")).toHaveAttribute(
+      "href",
+      "/sync?year=2025",
+    );
+  });
+
+  it.each([
+    ["finished", "finished"],
+    ["finished with failed Countries", "finished-with-failures"],
+  ] as const)(
+    "is cleared by a later run that %s, of any year",
+    async (_, outcome) => {
+      await addRun(0, stopped("licence"));
+      await addRun(10, { year: 2027, outcome });
+      renderRoot({ user: administrator });
+
+      expect(await shown()).toBeNull();
+    },
+  );
+
+  it("isn't shown to anyone else, who sees only the Not permitted panel", async () => {
+    await addRun(0, stopped("licence"));
+    renderRoot({ user: worker });
+
+    expect(
+      await screen.findByRole("heading", { name: "Not permitted" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});

@@ -9,12 +9,17 @@ import {
 } from "react-router";
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
-import { getImpersonation, getUser } from "@poc/auth/react-router.server";
-import { appSlugs } from "@poc/chrome/apps";
+import {
+  getImpersonation,
+  getUser,
+  withUser,
+} from "@poc/auth/react-router.server";
+import { appSlugs, canUse } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
   isolationData,
 } from "@poc/chrome/components/isolated-layout";
+import { NotPermitted } from "@poc/chrome/components/not-permitted";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { chooseTheme } from "@poc/chrome/theme";
 import {
@@ -31,7 +36,15 @@ import { isolated } from "@poc/frame/isolation.server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
+import { LicenceError } from "./components/licence-error";
+import { Toasts } from "./components/toasts";
+import {
+  createHolidaysData,
+  holidaysDataContext,
+} from "./data/holidays.server";
 import { auth } from "./lib/auth.server";
+import { holidaysDb } from "./lib/db.server";
+import { launchSync } from "./sync/launch.server";
 
 /**
  * Holidays' slug in the Shell, and its own entry in the navigation. It's an
@@ -52,6 +65,13 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Every page requires sign-in, before anything else runs: at the top level
   // before the bridge is served, silently when framed.
   auth.middleware,
+  // Holidays' data for the request, read and written as its User.
+  withUser((user, context) =>
+    context.set(
+      holidaysDataContext,
+      createHolidaysData(holidaysDb(), user, { launch: launchSync }),
+    ),
+  ),
   // Loaded at the top level, Holidays shows itself inside the Shell; framed,
   // it lets only the Shell and its own bridge frame it. In Isolation there's
   // no Shell or bridge.
@@ -85,11 +105,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function loader({ request, context }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   const user = getUser(context);
+  // Only an Administrator sees a page (ADR 0004): the Shell hides Holidays
+  // from the rest, but their Session for it and the Shell's can disagree.
+  const permitted = canUse(slug, user.roles);
   return {
     ...frameLoader(frame),
     user,
+    permitted,
+    // HolidayAPI stopped the last Sync: shown across the top of every page.
+    licenceError: permitted
+      ? await context.get(holidaysDataContext).licenceError()
+      : undefined,
     // In Isolation, the navigation and header the Shell would draw (ADR 0006).
     isolation: isolated()
       ? isolationData(request, user, getImpersonation(context))
@@ -104,9 +132,24 @@ export default function App({ loaderData }: Route.ComponentProps) {
   // Catches a Session signed out in another tab once this one is looked at.
   useRevalidateOnVisible();
   return (
-    <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
-      <Outlet />
-    </ChromeInIsolation>
+    <>
+      <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
+        {/* The rest still get the frame wiring above, so the Shell hears
+            from the frame and its theme still applies. */}
+        {loaderData.permitted ? (
+          <>
+            {loaderData.licenceError && (
+              <LicenceError error={loaderData.licenceError} />
+            )}
+            <Outlet />
+          </>
+        ) : (
+          <NotPermitted app="Holidays" />
+        )}
+      </ChromeInIsolation>
+      {/* Each page's save shows its own toast here, in Holidays' frame. */}
+      <Toasts />
+    </>
   );
 }
 
@@ -114,7 +157,18 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   useShellReport();
   useShellTheme(chooseTheme);
   // Undefined if the root loader itself failed.
-  const isolation = useRouteLoaderData<typeof loader>("root")?.isolation;
+  const root = useRouteLoaderData<typeof loader>("root");
+  const isolation = root?.isolation;
+
+  // Not permitted, a User sees the panel in place of any page, a path
+  // Holidays has no page for included.
+  if (root?.permitted === false) {
+    return (
+      <ChromeInIsolation slug={slug} isolation={isolation}>
+        <NotPermitted app="Holidays" />
+      </ChromeInIsolation>
+    );
+  }
 
   let message = "Oops!";
   let details = "An unexpected error occurred.";

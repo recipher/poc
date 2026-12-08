@@ -6,3 +6,6 @@ vendor
 package-lock.json
 sst-env.d.ts
 coverage
+test-results
+playwright-report
+e2e/.certificate

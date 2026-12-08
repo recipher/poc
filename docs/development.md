@@ -132,7 +132,7 @@ Novu makes, stores and delivers Notifications ([ADR 0020](adr/0020-notifications
 
 Novu's community Docker Compose, without its dashboard, in `packages/inbox/compose.yaml`: its api on port 3000, ws on 3002, and a worker, MongoDB and Redis inside Docker. The images are about 1.2 GB. One instance per machine holds two organisations: `dev`, for `npm run dev`, and `e2e`, for the e2e suite.
 
-- **`npm run dev` sets it up first**: its `predev` runs `novu:dev`, which starts the containers (about 40 s from cold), registers the `dev` and `e2e` organisations on a fresh Novu (or signs in to them), sets each one's Development environment up (HMAC on, and the `record-changed` workflow created or updated), and writes their keys and URLs to `.novu-keys.json` at the repo root (gitignored). Running it again changes nothing. The containers keep running after `sst dev` exits, as Postgres does, until `npm run novu:down`.
+- **`npm run dev` sets it up first**: its `predev` runs `novu:dev`, which starts the containers (about 40 s from cold), registers the `dev` and `e2e` organisations on a fresh Novu (or signs in to them), sets each one's Development environment up (HMAC on, and the `record-changed` and `holidays-sync-finished` workflows created or updated), and writes their keys and URLs to `.novu-keys.json` at the repo root (gitignored). Running it again changes nothing. The containers keep running after `sst dev` exits, as Postgres does, until `npm run novu:down`.
 - **`sst dev` builds the `Novu` link from that file**: the `dev` organisation, at `http://localhost:3000` and `http://localhost:3002`. Without the file it stops, saying to run `npm run novu:dev`, which is the fix. So does a plain `npx sst dev` on a fresh machine, which skips `predev`.
 - **A fresh volume has new keys.** After `npm run novu:down -- -v` (which deletes Novu's data), `novu:dev` registers the organisations again and rewrites the file; restart `sst dev` to pick the new keys up.
 - **`npm test` needs no Novu**: tests fake Novu's API in-process (`packages/inbox/testing/novu.ts`). `npm run e2e` uses the `e2e` organisation of the real local Novu, which `npm run e2e` sets up as `novu:dev` does (see `packages/e2e/README.md`).
@@ -155,9 +155,9 @@ npx sst secret set NovuApplicationIdentifier '<application identifier>' --stage 
 
 Every other deployed stage gets no `Novu` link, and so no Notifications. `sst dev` never reads these secrets: it uses the local Novu.
 
-**Every deploy of a stage with Novu sets its environment up**, on the deploying machine, before anything that links `Novu`: HMAC on for its in-app integration, and `record-changed` created or updated (`setUpNovu`, `packages/inbox/novu/setup.ts`). Novu's API can switch HMAC on but can't report it to an API key, so setting it on every deploy is the only guarantee. If Novu refuses, the deploy fails there. `sst diff` doesn't run it.
+**Every deploy of a stage with Novu sets its environment up**, on the deploying machine, before anything that links `Novu`: HMAC on for its in-app integration, and `record-changed` and `holidays-sync-finished` created or updated (`setUpNovu`, `packages/inbox/novu/setup.ts`). Novu's API can switch HMAC on but can't report it to an API key, so setting it on every deploy is the only guarantee. If Novu refuses, the deploy fails there. `sst diff` doesn't run it.
 
-**Prod, unchecked.** Novu's docs say a Production environment is view-only for workflows: they're made in Development and published to Production. Novu's open-source API has no such guard on `/v2/workflows`, but Novu Cloud may. Whether Cloud lets the setup step create `record-changed` directly with Prod's key is untested until production gets a Shell. If it refuses, the production deploy fails at the setup step, and the fix is to publish from Dev instead: with Dev's secret key, `PUT /v2/workflows/record-changed/sync` with `{ "targetEnvironmentId": "<Prod's _id>" }` (Prod's `_id` is in `GET /v1/environments`). HMAC can be set directly with Prod's key either way, since integrations belong to each environment.
+**Prod, unchecked.** Novu's docs say a Production environment is view-only for workflows: they're made in Development and published to Production. Novu's open-source API has no such guard on `/v2/workflows`, but Novu Cloud may. Whether Cloud lets the setup step create `record-changed` and `holidays-sync-finished` directly with Prod's key is untested until production gets a Shell. If it refuses, the production deploy fails at the setup step, and the fix is to publish from Dev instead: with Dev's secret key, `PUT /v2/workflows/<workflow>/sync` (for each of `record-changed` and `holidays-sync-finished`) with `{ "targetEnvironmentId": "<Prod's _id>" }` (Prod's `_id` is in `GET /v1/environments`). HMAC can be set directly with Prod's key either way, since integrations belong to each environment.
 
 ## Test coverage
 
@@ -234,9 +234,11 @@ On a deployed stage without a domain it has no URL, so the Shell leaves it out o
 
 ### The platform's stage first
 
-An External App rebuilds the platform's links from values the platform publishes to SSM, once per stage, under `/poc/<stage>/platform/…` (`infra/platform.ts`): the `Auth0` link's domain and Shell client id, the `SignOutRecord` table's name, off `qa` the `ImpersonationRecord` table's name and the `ImpersonationLookup` client (its secret a `SecureString`), and the Contract floor. `@poc/auth/infra`'s `platformParameters(stage)` names them, for both sides.
+An External App rebuilds the platform's links from values the platform publishes to SSM, once per stage, under `/poc/<stage>/platform/…` (`infra/platform.ts`): the `Auth0` link's domain and Shell client id, the `SignOutRecord` table's name, off `qa` the `ImpersonationRecord` table's name and the `ImpersonationLookup` client (its secret a `SecureString`), and the Contract floor. On deployed stages it also publishes its private network under `/poc/<stage>/platform/network/…`: the VPC id, the two private subnet ids (a `StringList`) and the NAT instance's security group id, which an External App reads with `platformNetwork()` to put its own cluster in those subnets behind its own security group ([ADR 0026](adr/0026-an-external-app-owns-an-aurora-cluster-in-the-platforms-private-subnets.md)); `sst dev` publishes no network. `@poc/auth/infra`'s `platformParameters(stage)` and `platformNetworkParameters(stage)` name them, for both sides.
 
-So the platform's stage comes first: run the platform's `npm run dev` on your personal stage (once is enough, since the parameters stay until the stage is removed), or deploy it, before the External App's `npm run dev` or deploy on the same stage. Both default to the same personal stage name. Until then, the External App's deploy fails, telling you to run the platform's `sst dev` on that stage first. A deployed stage without a domain publishes nothing.
+On every stage, personal ones included, it also publishes its Bus's name and ARN under `/poc/<stage>/platform/bus/…` (`platformBusParameters(stage)`), which an External App's `platformBus()` rebuilds into a `Bus` link granting only `events:PutEvents`, for whatever announces on it ([ADR 0028](adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)). Under `sst dev` that's your personal stage's real Bus, so an External App's announcements reach your `sst dev`'s subscribers.
+
+So the platform's stage comes first: run the platform's `npm run dev` on your personal stage (once is enough, since the parameters stay until the stage is removed), or deploy it, before the External App's `npm run dev` or deploy on the same stage. Both default to the same personal stage name. Until then, the External App's deploy fails, telling you to run the platform's `sst dev` on that stage first. A deployed stage without a domain publishes only its Bus.
 
 ### Shell mode
 
@@ -254,14 +256,14 @@ The platform's deploy reads every `/poc/<stage>/apps/*/contract` before it publi
 
 ### Packing
 
-An External App vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui` as `npm pack` tarballs, all four from one platform commit. Pack them with:
+An External App vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui`, `@poc/db` if it has a database, `@poc/history` (which needs `@poc/db`) if it keeps History, and `@poc/events` (which needs both) if it announces on the platform's Bus ([ADR 0028](adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), as `npm pack` tarballs, and `@poc/stub` for its e2e as a dev dependency ([ADR 0029](adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)), all from one platform commit. Pack them with:
 
 ```sh
 npm run pack:poc -- <out-dir>
 ```
 
 - It refuses a dirty working tree, so the snapshot names exactly the commit `HEAD` points at.
-- Each tarball is `poc-<name>-0.1.0-<sha>.tgz`, with the full 40-character commit sha, and each package pins its `@poc/*` dependencies to that same exact version, so the four install together and only together.
+- Each tarball is `poc-<name>-0.1.0-<sha>.tgz`, with the full 40-character commit sha, and each package pins its `@poc/*` dependencies to that same exact version, so they install together and only together.
 - They hold raw `.ts` and `.tsx` source, with no build step: each package's `files` list in its `package.json` picks the source and leaves out tests and test helpers. A file a vendored package needs at runtime has to be in that list.
 - Each package is staged in a temporary directory and packed there, so the working tree is unchanged and the workspace versions stay `0.0.0`.
 

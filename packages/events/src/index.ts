@@ -1,5 +1,6 @@
 // The shapes of Events: what Worker and Account announce over EventBridge
-// when one of their records changes. Shapes only, safe to import anywhere;
+// when one of their records changes, and what Holidays, an External App,
+// announces when a Sync finishes (ADR 0028). Shapes only, safe to import anywhere;
 // publishing is in `@poc/events/server`.
 //
 // A shape changes only by adding fields, which receivers treat as optional;
@@ -102,12 +103,58 @@ export const workerDetail = z.object({
   before: before.optional(),
 });
 
+/**
+ * How a Sync ended: every Country done, some failed, or stopped. A new
+ * outcome can't be added to a receiver one deploy behind, so it's a new
+ * `detail-type`.
+ */
+export const syncOutcomes = [
+  "finished",
+  "finished-with-failures",
+  "failed",
+] as const;
+
+/**
+ * Why a failed Sync stopped: HolidayAPI refused our licence or the quota ran
+ * out, refused our key, or something else. A reason a receiver doesn't know
+ * yet reads as `other`, so one can be added without a new `detail-type`.
+ */
+export const syncFailureReasons = ["licence", "key-refused", "other"] as const;
+
+/**
+ * A `Sync finished` Event's `detail` (ADR 0028): the Sync's own ULID, the
+ * User who started it, the year, its outcome, the Holidays it added, updated,
+ * dropped and kept (left alone as changed by hand), the Countries done,
+ * failed and in all, and for a failed one, why it stopped.
+ */
+export const syncFinishedDetail = z.object({
+  id: ulid,
+  by: author,
+  year: z.int(),
+  outcome: z.enum(syncOutcomes),
+  counts: z.object({
+    added: z.int().nonnegative(),
+    updated: z.int().nonnegative(),
+    dropped: z.int().nonnegative(),
+    kept: z.int().nonnegative(),
+  }),
+  countries: z.object({
+    done: z.int().nonnegative(),
+    failed: z.int().nonnegative(),
+    total: z.int().nonnegative(),
+  }),
+  reason: z.enum(syncFailureReasons).catch("other").optional(),
+});
+
 export type Author = z.infer<typeof author>;
 export type Before = z.infer<typeof before>;
 export type AccountRecord = z.infer<typeof accountRecord>;
 export type WorkerRecord = z.infer<typeof workerRecord>;
 export type AccountDetail = z.infer<typeof accountDetail>;
 export type WorkerDetail = z.infer<typeof workerDetail>;
+export type SyncOutcome = (typeof syncOutcomes)[number];
+export type SyncFailureReason = (typeof syncFailureReasons)[number];
+export type SyncFinishedDetail = z.infer<typeof syncFinishedDetail>;
 
 /**
  * Fields every record has that say nothing about what changed, never
@@ -152,6 +199,8 @@ export const accountFields = {
 export const accountSource = "poc.account";
 /** Worker's Events' `source`. */
 export const workerSource = "poc.worker";
+/** Holidays' Events' `source`. */
+export const holidaysSource = "poc.holidays";
 
 /** A kind of Event: what happened to a record. */
 export type EventKind = "added" | "changed" | "archived" | "restored";
@@ -172,6 +221,11 @@ export const workerDetailTypes = {
   restored: "Worker restored",
 } as const satisfies Record<EventKind, string>;
 
+/** Holidays' Events' `detail-type`s. */
+export const holidaysDetailTypes = {
+  syncFinished: "Sync finished",
+} as const;
+
 export type AccountDetailType =
   (typeof accountDetailTypes)[keyof typeof accountDetailTypes];
 export type WorkerDetailType =
@@ -191,8 +245,21 @@ export type WorkerEvent = {
   detail: WorkerDetail;
 };
 
-/** Every Event, told apart by `source`, then `detailType`. */
+/** The Event Holidays announces when a Sync finishes (ADR 0028). */
+export type HolidaysEvent = {
+  source: typeof holidaysSource;
+  detailType: typeof holidaysDetailTypes.syncFinished;
+  detail: SyncFinishedDetail;
+};
+
+/**
+ * Every Event about a record, told apart by `source`, then `detailType`.
+ * Holidays' are apart, as `HolidaysEvent`: no Copy is kept of a Sync.
+ */
 export type Event = AccountEvent | WorkerEvent;
+
+/** Every Event anything puts on the platform's Bus. */
+export type BusEvent = Event | HolidaysEvent;
 
 /** What happened in `event`, from its `detailType`: `Account archived` → `archived`. */
 export function eventKind(event: Event): EventKind {
@@ -202,6 +269,11 @@ export function eventKind(event: Event): EventKind {
   return kinds.find((kind) => detailTypes[kind] === event.detailType)!;
 }
 
+/** Whether `event` is about a record, an Account or a Worker: not Holidays'. */
+export function isRecordEvent(event: BusEvent): event is Event {
+  return event.source === accountSource || event.source === workerSource;
+}
+
 /**
  * Each known `detail-type`'s `source` and the schema its `detail` must
  * pass, for a receiver to validate what arrives.
@@ -209,7 +281,16 @@ export function eventKind(event: Event): EventKind {
 export const detailSchemas = {
   ...forEach(accountDetailTypes, accountSource, accountDetail),
   ...forEach(workerDetailTypes, workerSource, workerDetail),
+  [holidaysDetailTypes.syncFinished]: {
+    source: holidaysSource,
+    schema: syncFinishedDetail,
+  },
 } as {
+  [T in typeof holidaysDetailTypes.syncFinished]: {
+    source: typeof holidaysSource;
+    schema: typeof syncFinishedDetail;
+  };
+} & {
   [T in AccountDetailType]: {
     source: typeof accountSource;
     schema: typeof accountDetail;

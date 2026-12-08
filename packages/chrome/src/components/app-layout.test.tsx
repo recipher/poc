@@ -153,7 +153,7 @@ describe("AppLayout", () => {
       within(appsNav())
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Home", "Worker", "Account", "Holidays"]);
+    ).toEqual(["Home", "Worker", "Account"]);
   });
 
   it("keeps an app whose role the User has", () => {
@@ -190,13 +190,13 @@ describe("AppLayout", () => {
     );
   });
 
-  it("still draws the line when Access is left out", () => {
+  it("draws no line when Holidays and Access are left out", () => {
     const { sidebar } = renderLayout({ roles: [] });
     if (!sidebar) throw new Error("sidebar not rendered");
 
     expect(
-      within(mainListOf(sidebar)).getByRole("separator"),
-    ).toBeInTheDocument();
+      within(mainListOf(sidebar)).queryByRole("separator"),
+    ).not.toBeInTheDocument();
   });
 
   it("pins a footer app to the bottom of the sidebar, inside the Apps navigation", () => {

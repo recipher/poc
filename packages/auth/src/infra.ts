@@ -160,6 +160,69 @@ export function platformParameterValues<T>(
   });
 }
 
+/**
+ * The SSM parameters the platform publishes on every stage with a Bus (every
+ * stage, personal ones included), under `platformParameterPath(stage)`: its
+ * Bus's name and ARN, for an External App to announce on (ADR 0028). The
+ * names are part of the Shell–App contract: rename one by expand and
+ * contract.
+ */
+export function platformBusParameters(stage: string): {
+  name: string;
+  arn: string;
+} {
+  const bus = `${platformParameterPath(stage)}/bus`;
+  return { name: `${bus}/name`, arn: `${bus}/arn` };
+}
+
+/**
+ * The parameters the platform's deploy writes for its Bus on `stage`, from
+ * the Bus's `name` and `arn`: each with an `id` for its resource
+ * (`Bus<Property>`), its name, its type and its value.
+ */
+export function platformBusParameterValues<T>(
+  stage: string,
+  bus: { name: T; arn: T },
+): { id: string; name: string; type: "String"; value: T }[] {
+  const names = platformBusParameters(stage);
+  return [
+    { id: "BusName", name: names.name, type: "String", value: bus.name },
+    { id: "BusArn", name: names.arn, type: "String", value: bus.arn },
+  ];
+}
+
+/**
+ * The platform's Bus's name and ARN, read back by an External App's deploy
+ * on `stage` from the parameters read under `platformParameterPath(stage)`.
+ * Throws when the platform hasn't published them there.
+ */
+export function platformBusProperties({
+  stage,
+  parameters,
+}: {
+  stage: string;
+  parameters: { name: string; value: string }[];
+}): { name: string; arn: string } {
+  const names = platformBusParameters(stage);
+  const values = new Map(parameters.map(({ name, value }) => [name, value]));
+  const name = values.get(names.name);
+  const arn = values.get(names.arn);
+  if (name === undefined || arn === undefined) throw noPlatformStage(stage);
+  return { name, arn };
+}
+
+/**
+ * What an External App grants on the platform's Bus, and only to what
+ * announces (ADR 0028): putting Events on it.
+ */
+export const busPublishActions = ["events:PutEvents"];
+
+function noPlatformStage(stage: string) {
+  return new Error(
+    `no platform stage \`${stage}\`: run the platform's \`sst dev\` on \`${stage}\` first`,
+  );
+}
+
 /** Where External Apps publish their Contract levels on a stage. */
 export function appsParameterPath(stage: string) {
   return `/poc/${stage}/apps`;
@@ -245,6 +308,63 @@ export function checkContract({
   }
 }
 
+/** The platform's private network, as an External App reads it (ADR 0026). */
+export type PlatformNetwork = {
+  vpcId: string;
+  privateSubnetIds: string[];
+  natSecurityGroupId: string;
+};
+
+/**
+ * The SSM parameters the platform publishes on its deployed stages, under
+ * `platformParameterPath(stage)/network`, for an External App to put its own
+ * cluster and servers in the platform's private subnets (ADR 0026): the VPC
+ * id, the private subnet ids (a `StringList`) and the NAT instance's security
+ * group id. Nothing is published under `sst dev`, where databases are local.
+ * The names are part of the Shell–App contract: rename one by expand and
+ * contract.
+ */
+export function platformNetworkParameters(
+  stage: string,
+): Record<keyof PlatformNetwork, string> {
+  const network = `${platformParameterPath(stage)}/network`;
+  return {
+    vpcId: `${network}/vpc-id`,
+    privateSubnetIds: `${network}/private-subnet-ids`,
+    natSecurityGroupId: `${network}/nat-security-group-id`,
+  };
+}
+
+/**
+ * The platform's private network on `stage`, from the parameters read under
+ * `platformParameterPath(stage)`. Throws when the platform's stage hasn't
+ * published it: it hasn't been deployed (`sst dev` publishes no network).
+ */
+export function platformNetworkProperties({
+  stage,
+  parameters,
+}: {
+  stage: string;
+  parameters: { name: string; value: string }[];
+}): PlatformNetwork {
+  const names = platformNetworkParameters(stage);
+  const values = new Map(parameters.map(({ name, value }) => [name, value]));
+  const read = (name: string) => {
+    const value = values.get(name);
+    if (value === undefined) {
+      throw new Error(
+        `no platform network on stage \`${stage}\`: deploy the platform to \`${stage}\` first`,
+      );
+    }
+    return value;
+  };
+  return {
+    vpcId: read(names.vpcId),
+    privateSubnetIds: read(names.privateSubnetIds).split(","),
+    natSecurityGroupId: read(names.natSecurityGroupId),
+  };
+}
+
 /** The platform's links an External App rebuilds (ADR 0025). */
 export type PlatformLinkName = "Auth0" | RecordName | "ImpersonationLookup";
 
@@ -273,11 +393,7 @@ export function platformLinkProperties({
   const values = new Map(parameters.map(({ name, value }) => [name, value]));
   const read = (name: string) => {
     const value = values.get(name);
-    if (value === undefined) {
-      throw new Error(
-        `no platform stage \`${stage}\`: run the platform's \`sst dev\` on \`${stage}\` first`,
-      );
-    }
+    if (value === undefined) throw noPlatformStage(stage);
     return value;
   };
   checkContract({ level, floor: Number(read(names.contract)) });

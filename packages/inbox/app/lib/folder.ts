@@ -1,4 +1,13 @@
-import { notifyingApps } from "@poc/chrome/apps";
+import { type App, canSee, notifyingApps } from "@poc/chrome/apps";
+
+/**
+ * The Apps whose folders a User with `roles` has, in sidebar order: those
+ * Notifications come from that they can see, so only an Administrator has
+ * Holidays'.
+ */
+export function appFoldersFor(roles: readonly string[]): readonly App[] {
+  return notifyingApps.filter((app) => canSee(app, roles));
+}
 
 /**
  * What the Inbox shows, as its address's search params hold it, so a
@@ -14,8 +23,14 @@ export type Folder = {
   page: number;
 };
 
-/** The folder the address's search params name; anything unknown is left out. */
-export function folderFrom(search: URLSearchParams): Folder {
+/**
+ * The folder the address's search params name, among the App folders
+ * `apps`; anything unknown is left out, an App without a folder included.
+ */
+export function folderFrom(
+  search: URLSearchParams,
+  apps: readonly App[],
+): Folder {
   const page = Number(search.get("page"));
   const at = Number.isInteger(page) && page >= 1 ? page : 1;
   if (search.get("done") === "true") {
@@ -24,7 +39,7 @@ export function folderFrom(search: URLSearchParams): Folder {
   const app = search.get("app") ?? undefined;
   return {
     done: false,
-    app: notifyingApps.some(({ slug }) => slug === app) ? app : undefined,
+    app: apps.some(({ slug }) => slug === app) ? app : undefined,
     unread: search.get("unread") === "true",
     page: at,
   };

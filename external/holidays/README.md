@@ -1,8 +1,34 @@
 # Holidays
 
-Holidays is the first **External App**: a React Router App the Shell frames at `/holidays`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)). It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks. For now it's one page with a title.
+Holidays is the first **External App**: a React Router App the Shell frames at `/holidays`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)). Only Administrators use it. It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks, and its own database ([below](#the-database)). So far an Administrator browses a Country's Holidays by year, adds, edits, Removes and restores Holidays by hand, and Syncs a year from HolidayAPI ([Pages](#pages), [Sync](#sync)).
+
+## Pages
+
+Three columns, each a nested route that loads its own data: the Countries, a Country's Holidays for a year, and one Holiday (or Add). All three show from `lg` (the Countries about 15rem, the Holidays about 20rem, the Holiday the rest), the deepest two from `md`, and the deepest alone below that. A ← at the top of a column, shown only while the column above is hidden, goes to the parent route. The Countries column's search and page (`q`, `page`, `size`, as Worker's list), the Region (`region=gb-sct`) and Show removed (`removed=1`) ride on every link, the ←s and Cancel included, but for a Country's, which drops the Region.
+
+| Route                       | Shows                                                                                                                  |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `/`                         | The Countries column: `@poc/ui`'s 249, searchable by name or alpha-2 code, paged; "Pick a Country" beside it from `md` |
+| `/countries/:country`       | Redirects to the current year (UTC)                                                                                    |
+| `/countries/:country/:year` | The Holidays column: the Country with Add, the year and Region pickers, and the year's Holidays in date order          |
+| `…/holidays/new`            | Add, in place of the Holiday                                                                                           |
+| `…/holidays/:id`            | The Holiday's header and badges, and its Details tab                                                                   |
+| `…/holidays/:id/changes`    | Its Changes tab, `@poc/ui`'s `ChangesTab` over its History                                                             |
+| `…/holidays/:id/edit`       | Edit, in place of the Holiday                                                                                          |
+| `/sync`                     | The Sync page, in place of the second and third columns                                                                |
+
+- **The year picker** offers every year the Country has Holidays in, plus the current and next year (and the year shown). It says when the year was last Synced (its latest Sync that finished, with or without failed Countries), or that it hasn't been, linking to the year on the Sync page. **The Region picker**, for a Country with Regions, offers All Regions or one Region by name: one Region's view lists the nationwide Holidays and that Region's own. A Region that isn't the Country's lists them all. Each row shows its date, name and Regions abbreviated (`ENG, SCT`, named in a tooltip; up to three, then `+2`), with a plus for an Added Holiday or a pencil for a Corrected one, each with a tooltip. Removed and Dropped Holidays aren't listed, but for Show removed, which lists them struck through with their badge. Picking a year or Region, or toggling Show removed, closes the open Holiday.
+- **URLs**: `:country` is the lowercase alpha-2 code: any other case redirects, for every page under it too. `:year` is four digits; anything else, or an unknown Country, shows the Country column's not-found under the Countries. A Holiday under the wrong Country or year redirects to its own, keeping the tab and search; an unknown one shows the Holiday column's not-found beside the year's Holidays.
+- **Add**: Name (required, trimmed, at most 100 characters), Date (in the URL's year) and an optional Observed date (within 7 days of the date either side, in any year, saved as none when it's the date) and Regions, a searchable multi-select of the Country's Regions by name, none for nationwide. A Country whose Regions Sync doesn't know offers no Regions. Add starts with the Region being viewed. Every Region chosen must be one of the Country's. The server validates and shows errors inline, with no toast. A save goes to the new Holiday's page, toasting "Added Christmas Day"; an unexpected failure keeps the form with an error toast, as Worker's do (`app/lib/submission-toast.ts`).
+- **Edit** shares Add's form and validation. A save that changes nothing writes nothing and leaves no Change, but still goes to the Holiday's page saying "Saved Christmas Day". Editing a Synced Holiday makes it Corrected, so Sync leaves it alone; until it is, a note above Save says so. A Removed or Dropped Holiday is read-only: its Edit URL shows its page, and an Edit saved after someone else Removed it goes there too, toasting "Couldn't save Christmas Day: it was removed by someone else" (or "…: Sync dropped it"). Otherwise the last write wins.
+- **Remove** confirms ("Remove Christmas Day?"; a Synced Holiday's dialog adds that Sync won't bring it back), posts `intent=remove` to the Holiday's page and toasts "Removed Christmas Day". **Restore** lifts an Added Holiday's Remove. A Synced one it hands back to Sync: it clears Removed and Corrected and puts back the last-Synced values, Dropping it if HolidayAPI no longer lists it. It asks only when it loses edits or Drops the Holiday, listing HolidayAPI's values that go back (and "…so restoring it Drops it. You can't undo that."), and toasts "Restored Christmas Day" (or "…: HolidayAPI no longer lists it, so it's Dropped"). Repeating either, or restoring one with nothing to restore, succeeds quietly. A restore after Sync Dropped the Holiday restores nothing and toasts "Couldn't restore Christmas Day: Sync dropped it", showing it read-only. Each is one Change of kind `edited`, so the Changes tab shows Removed going from No to Yes, or back, and everything a Restore put back.
+- **A Holiday's page** shows its badges (Added by hand, Corrected, Removed, Dropped) and, on Details, its name, date, Observed date and Regions by name ("Nationwide" for none), as the Changes tab shows them. A Corrected Holiday's Details show, muted under each field it differs in, HolidayAPI's value ("HolidayAPI: 5 May 2026"), and "HolidayAPI no longer lists this holiday" when so. HolidayAPI's uuid is never shown. Its actions follow its state: Edit and Remove, plus Restore once it's Corrected, Restore alone once it's Removed, and none once it's Dropped.
+- **The Sync page** opens from Sync beside the Countries' heading. Its year select offers last year, this year, the next two, and every year with a Sync or Holidays; `?year=` picks the year (the current one without it) and opens its row. Sync starts that year's Sync at once, with no confirm, toasting "2027's Sync started". Only one runs at a time, across every year: while one is going, Sync is disabled, saying which year is running, and a page that started one after another began toasts "A Sync is already running" and reloads to show it. A run stuck past 15 minutes doesn't hold Sync back: starting another marks it failed ("stopped responding"). While a run is going, its card shows the year, who started it and when, a progress bar, "40 of 249 Countries", its counts and failed Countries so far, and the page reloads about every 2 s, but not in a hidden tab, until the run has an outcome. The bar is amber while the run goes; once it ends, the card stays (until you close it with its ×, disabled while the run goes, or leave the page) with the bar green if it finished, with or without failed Countries, or red if it failed, matching the toasts' icons. A page opened with no run going shows no card. The Years table shows each year's latest run, newest year first: its outcome (Synced, Finished with failures, Failed, Running), when it started (exactly on hover), who started it, the year's Holidays in use now (across every Country, neither Removed nor Dropped, so a run that changed nothing still shows the year has them) and its counts, with "Last Synced …" or "Never fully Synced" when it failed. The open row leads with the year's Holidays in use ("2027 has 312 Holidays.", or "has no Holidays."), then says a running run is still running, with how far it's got and its counts so far, or gives a failed run's reason and how far it got, or a finished run's counts, then the failed Countries, each linking to its Holidays for the year; a year with no runs "has never been Synced". Each run is in `syncs` ([below](#the-database)), read through the data factory, which also starts a run and launches it (`app/sync/launch.server.ts`).
+- **The licence error**: while the latest finished run of any year was stopped by HolidayAPI (licence or quota, or key refused), an error that can't be dismissed shows across the top of every page, the Sync page included: "HolidayAPI rejected our licence, or our quota ran out, on the last Sync (8 Dec 2026, by Jane Doe). Holidays won't update until it's fixed.", linking to that run's year on the Sync page. A failed Country, a run that failed otherwise, or one still running doesn't touch it; a later run that finished, with or without failed Countries, clears it. The root loader reads it through the data factory (`licenceError()`), for Administrators only.
 
 It was admitted into the platform's `apps` list by one platform change ([ADR 0023](../../docs/adr/0023-external-apps-are-admitted-into-the-platforms-static-list-of-apps.md)), so `@poc/chrome` type-checks `slug="holidays"`.
+
+**Only Administrators use it.** Its entry has `role: "administrator"`, so only Administrators see Holidays in the Shell's navigation, and the Shell answers 404 for `/holidays` to anyone else. It also has `notifies: true`, so Administrators, and only they, get a Holidays folder in the Inbox. Holidays refuses anyone else itself, as Service and Access do: its root loader's `permitted` is `@poc/chrome`'s `canUse("holidays", roles)`, and a User without the role sees `NotPermitted` ("Only Administrators can use Holidays.") in place of any page, a missing one included, since their Session for Holidays and the Shell's can disagree.
 
 ## Setup
 
@@ -17,13 +43,13 @@ npx sst install
 cp .env.example .env
 ```
 
-Then, once per tenant, set the three secrets (below), and run the platform's stage first ([Shell mode](#shell-mode)).
+Then, once per tenant, set the secrets (below), and run the platform's stage first ([Shell mode](#shell-mode)).
 
-Holidays has its own SST app, `poc-holidays`, in `sst.config.ts` and `infra/`: the platform's AWS account, `eu-west-2`, Auth0 tenants and stage names, with its own pinned `sst` version, which started at the platform's. It declares Holidays' site, `Holidays`, and its own Auth0 client, linked as `HolidaysAuth`, and it links the platform's `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and `ImpersonationLookup`, which `platformLinks()` rebuilds from what the platform publishes to SSM ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)). The site gets `SHELL_URL` and `APP_URL` from the platform's hostname convention, repeated in `infra/domain.ts`, and `POC_IMPERSONATE` from `impersonationEnvironment()`.
+Holidays has its own SST app, `poc-holidays`, in `sst.config.ts` and `infra/`: the platform's AWS account, `eu-west-2`, Auth0 tenants and stage names, with its own pinned `sst` version, which started at the platform's. It declares Holidays' site, `Holidays`, its own Auth0 client, linked as `HolidaysAuth`, and its database, linked as `HolidaysDatabase` ([The database](#the-database)), and it links the platform's `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and `ImpersonationLookup`, which `platformLinks()` rebuilds from what the platform publishes to SSM ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)). The site gets `SHELL_URL` and `APP_URL` from the platform's hostname convention, repeated in `infra/domain.ts`, and `POC_IMPERSONATE` from `impersonationEnvironment()`.
 
 ### The secrets
 
-Holidays' only secrets are the `poc-holidays-deploy` machine-to-machine client's, on each tenant: it deploys Holidays' Auth0 client and nothing else.
+Holidays has two kinds of secret: our HolidayAPI key, `HolidayApiKey` ([below](#the-holidayapi-key)), and the `poc-holidays-deploy` machine-to-machine client's, on each tenant, which deploys Holidays' Auth0 client and nothing else.
 
 | Secret              | Value                                       |
 | ------------------- | ------------------------------------------- |
@@ -45,6 +71,16 @@ npx sst secret set Auth0ClientId <client id> --fallback
 npx sst secret set Auth0ClientSecret <client secret> --fallback
 ```
 
+### The HolidayAPI key
+
+`HolidayApiKey` is our HolidayAPI key, on the States & Provinces plan. It's linked to Sync's Lambda alone ([Sync](#sync)), so nothing else can call HolidayAPI. Isolation doesn't need it. Set it once with `--fallback`, which every personal stage shares, and once for `qa` ([`qa`](#qa)):
+
+```sh
+npx sst secret set HolidayApiKey <key> --fallback
+```
+
+Production sets its own.
+
 ### The platform's Auth0 settings are the reference
 
 Holidays' client, in `infra/auth.ts`, is declared as the platform declares a Platform App's in its `infra/auth.ts`: `regular_web`, named `poc-<stage>-holidays`, RS256 pinned, `/auth/callback`, a logout URL back to its own `/` everywhere but `qa` ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)), `initiateLoginUri` on `qa`, `ClientCredentials`, a random cookie secret, and one `ConnectionClient` on the database connection, looked up by name. When the platform changes how it declares its Apps' clients, change Holidays' to match. The tenant's settings, its roles and its post-login Action are the platform's alone.
@@ -64,9 +100,11 @@ Holidays framed by the Shell at `http://platform.poc.localhost:5173/holidays`, w
    npm run dev
    ```
 
-   It runs `sst dev`, which deploys Holidays' Auth0 client and links, then runs `react-router dev` at `http://holidays.poc.localhost:5180`, on a strict port.
+   It runs `sst dev`, which deploys Holidays' Auth0 client and links, then runs `react-router dev` at `http://holidays.poc.localhost:5180`, on a strict port, and a `Database` pane that runs `npm run db:dev` ([The database](#the-database)).
 
 Sign-in, sign-out, the theme, navigation and Impersonation then work as for a Platform App. Holidays' own URL, opened directly, puts you back in the Shell through its Bridge.
+
+In Shell mode, the Sync page Syncs for real: its action invokes Sync's Lambda, which `sst dev` runs on your machine, on HolidayAPI with the shared fallback `HolidayApiKey`, and which announces on your stage's Bus, so the Inbox tells you when it finishes ([The Notification](#the-notification)).
 
 ## Isolation
 
@@ -74,7 +112,17 @@ Sign-in, sign-out, the theme, navigation and Impersonation then work as for a Pl
 npm run dev:isolated
 ```
 
-It runs Holidays alone, without the Shell and with no platform process running ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)): `sst shell --target Holidays` hands it its links, then `react-router dev` runs with `POC_ISOLATED=1`. It draws the navigation and header itself, and signs itself in and out. It needs `npm run dev` to have deployed the stage once, and it uses the same port, so it can't run alongside `npm run dev`.
+It runs Holidays alone, without the Shell and with no platform process running ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)): `sst shell --target Holidays` hands it its links, then `react-router dev` runs with `POC_ISOLATED=1`. It draws the navigation and header itself, and signs itself in and out. It uses the same port as `npm run dev`, so it can't run alongside it.
+
+`sst shell` hands out the links your stage had when `npm run dev` last deployed it, so Isolation needs a deploy that has every resource Holidays now links. Whenever a change adds a link (as `HolidaysDatabase` did), or on a new stage, run these in order:
+
+1. Set `HolidayApiKey` if your stage has no value for it ([The HolidayAPI key](#the-holidayapi-key)). Sync's Lambda links it, so `npm run dev` won't deploy without it, though Isolation itself never calls HolidayAPI.
+2. Run `npm run dev` until it's up, then stop it. This deploys the new resources, and its `Database` brings the database up and migrates it.
+3. Run `npm run dev:isolated`.
+
+Otherwise it fails on its first request with `"HolidaysDatabase" is not linked in your sst.config.ts`, naming whichever link is missing. Isolation doesn't start the database: after Docker restarts, run `npm run db:up` first, and run `npm run db:migrate` after pulling new migrations.
+
+In Isolation, the Sync page's Sync runs Sync's core in the server process without waiting for it, on the fake source (`app/sync/fake-source.ts`: a handful of Countries, the rest empty, 1.5 s per call, so you can watch it work), and announces nothing. It never calls HolidayAPI.
 
 ## `qa`
 
@@ -88,14 +136,105 @@ On `qa`, Holidays runs at `https://holidays.poc.qa.testglobal.net`, framed by th
    npx sst secret set Auth0ClientSecret <client secret> --stage qa
    ```
 
-2. **The platform first**: deploy the platform to `qa` (`npm run deploy -- --stage qa` in its checkout), from a commit with Holidays' Admission. That publishes the values Holidays rebuilds its links from, under `/poc/qa/platform/…`, and gives the Shell Holidays' URL, for its navigation and `frame-ancestors`.
+   And our HolidayAPI key, for `qa`'s Syncs:
+
+   ```sh
+   npx sst secret set HolidayApiKey <key> --stage qa
+   ```
+
+2. **The platform first**: deploy the platform to `qa` (`npm run deploy:qa` in its checkout), from a commit with Holidays' Admission. That publishes the values Holidays rebuilds its links from, under `/poc/qa/platform/…`, and gives the Shell Holidays' URL, for its navigation and `frame-ancestors`.
 3. **Then Holidays**, from `external/holidays/`:
 
    ```sh
-   npm run deploy -- --stage qa
+   npm run deploy:qa
    ```
 
    Its deploy fails when the platform's `qa` stage hasn't published its values, or when the vendored Contract level is below the platform's `qa` floor. Otherwise it publishes its level at `/poc/qa/apps/holidays/contract`, which the platform's next `qa` deploy checks a raised floor against.
+
+4. **After the first deploy**, an Administrator opens the Sync page on `qa` and Syncs the current year, then, once it has finished, the next year. Until then `qa` has no Holidays.
+
+## The database
+
+Holidays owns a Postgres database, as each Platform App does ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0026](../../docs/adr/0026-an-external-app-owns-an-aurora-cluster-in-the-platforms-private-subnets.md)), reached through Kysely and `pg` with the vendored `@poc/db`, laid out as the platform's per-App pattern ([`@poc/db`'s README](../../packages/db/README.md#the-per-app-pattern)): `db/` holds its migrations (`migrations/index.ts` lists them), its seed, its generated `types.ts`, `local.ts`, `scripts.ts` and `migrator.ts`. Its seed holds no Holidays and no Sync runs, on any stage, so a reseed never fights Sync or an Administrator's edits. Its tables:
+
+- **`holidays`**: our own id (a ULID), the Country (alpha-2) and year, the shown values (name, date, Observed date only when it isn't the date, Regions with none meaning nationwide), HolidayAPI's uuid (none for an Added Holiday), what the last Sync said (`synced_name`, `synced_date`, `synced_observed`, `synced_regions`, and `synced_listed`, whether HolidayAPI still lists it), the markers `corrected`, `removed` and `dropped`, `version`, and the audit columns. A Synced Holiday is unique on (Country, uuid, year), and a Holiday's date is in its year. Removed is a flag, never a delete.
+- **`regions`**: each Country's Regions, by ISO 3166-2 code, with their English names, as Sync last took them from HolidayAPI's Countries. Sync adds and renames them and never removes one. A grouping such as England and Wales (`GB-EAW`) is never one.
+- **`syncs`**: every Sync run, kept for good: its year, the Administrator who started it and when, when it finished, its outcome (`finished`, `finished-with-failures` or `failed`) and a failed one's reason (`licence`, `key-refused`, `other`, `stopped-responding`), the Holidays it added, updated, dropped and kept, the Countries done, failed and in all, and the failed Countries with their reasons (`failures`). A partial unique index on the running row (no outcome yet) lets only one run go at a time, across every year.
+- **`history`**: each Holiday's History, `@poc/history`'s table with record kind `holiday` ([ADR 0027](../../docs/adr/0027-history-is-a-package-of-its-own-with-an-open-record-kind.md)). Each write adds exactly one Change in its own transaction ([ADR 0018](../../docs/adr/0018-each-app-keeps-an-insert-only-history-written-in-the-writes-transaction.md)): a Holiday's first holds every field (Name, Date, Observed date, Regions, Removed, Dropped, Corrected), never its uuid or what Sync said.
+
+Loaders and actions reach it only through the data factory, `createHolidaysData(db, user)` in `app/data/holidays.server.ts`, which the root middleware puts in the router context as `holidaysDataContext`, on the process's one `Kysely` (`app/lib/db.server.ts`, from `Resource.HolidaysDatabase`). Countries aren't a table: the factory searches and pages `@poc/ui`'s `countries`.
+
+### Locally
+
+Holidays' database is `holidays` in the platform's one local Postgres, the `poc` Docker container, started from the vendored `@poc/db/local`, so it needs no container of its own. Its owner role is `holidays` (password `holidays`), which migrates and seeds, and Holidays connects as `holidays_app` (password `holidays_app`), which reads, inserts and updates, but never deletes or creates a table.
+
+| Script                    | Runs                                                                        |
+| ------------------------- | --------------------------------------------------------------------------- |
+| `npm run db:dev`          | `db:up`, `db:migrate`, then `db:seed`: what `npm run dev`'s `Database` runs |
+| `npm run db:up`           | starts the shared container and provisions Holidays' roles and database     |
+| `npm run db:down`         | stops the shared container, every App's (`-- -v` deletes its data too)      |
+| `npm run db:migrate`      | runs the role step, then every pending migration                            |
+| `npm run db:migrate:down` | reverts the latest migration                                                |
+| `npm run db:seed`         | reseeds                                                                     |
+| `npm run db:reset`        | drops `holidays`, then creates, migrates and seeds it again                 |
+| `npm run db:types`        | regenerates `db/types.ts` from the migrations, without Docker               |
+
+They run `db/scripts.ts` through `tsx`, since Node doesn't strip types under `node_modules`, where the vendored `@poc/db` is. To add a migration, add a timestamp-prefixed file to `db/migrations/`, list it in `index.ts`, run `npm run db:migrate`, then `npm run db:types`, and commit `db/types.ts`: `npm run typecheck` fails until you do. Each migration stays backwards-compatible with the code one deploy behind, and an applied one is never edited ([ADR 0012](../../docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)).
+
+Tests get their own copies: `vitest.global-setup.ts` builds a migrated, seeded `holidays_test_…` template each run, and each test file's `testDb()` copies it ([`@poc/db`'s test harness](../../packages/db/README.md#the-test-harness)). So `npm test` needs Docker running.
+
+### On deployed stages
+
+`infra/database.ts` copies the platform's `declareAppDatabase` and `withRdsCertificates` (`infra/database.ts` in the platform), which are the reference: when the platform changes how it declares an App's database, change Holidays' to match. On a deployed stage it declares:
+
+- **Holidays' network**: the platform's two private subnets, read with `platformNetwork()` from what the platform publishes under `/poc/<stage>/platform/network/…`, and `HolidaysSecurityGroup`, Holidays' own security group, which lets in Postgres from itself and from the platform's NAT instance's group, for Session Manager. It never joins the platform's `StageSecurityGroup`, so it can't reach the platform's clusters. The cluster, migrator and site all join it; the site reaches Auth0 through the platform's NAT.
+- **`HolidaysCluster`**, an Aurora Serverless v2 cluster (Postgres 17, 0 to 2 ACU, pausing after 30 minutes idle), with production's protections as the platform's.
+- **`HolidaysDatabase`**, the link the site reads, as `holidays_app` with a `RandomPassword` (bump its `rotation` keeper to rotate it), over verified TLS: the site's server gets the RDS certificates through `withRdsCertificates`.
+- **`HolidaysSync`**, Sync's Lambda, in Holidays' network with the RDS certificates ([Sync](#sync)).
+- **`HolidaysMigrator`**, run on every deploy by `HolidaysMigration`, before the site updates. As the cluster's master user, it runs the role step, setting `holidays_app`'s password, then the migrations, then, off production, the seed. A failed migration fails the deploy. It returns the latest migration's name, which the site gets as `HOLIDAYS_DATABASE_MIGRATION` (`none` until there's one), so the site updates only when the schema changes.
+
+To reach the cluster by hand, forward a port through the platform's NAT instance with Session Manager, as for the platform's clusters ([docs/development.md](../../docs/development.md)). Remove Holidays' stage before the platform's: the cluster sits in the platform's subnets.
+
+## Sync
+
+Sync's core is `app/sync/sync.server.ts`: `startSync(db, { year, by })` marks a run stuck past 15 minutes failed ("stopped responding") and adds the running run, or answers `undefined` while another runs; `runSync(db, id, { source, announce })` runs it to its end; `sync` does both. A **source** (`app/sync/source.ts`) has `countries()` and `holidays(countries, year)` in Sync's own shape; `app/sync/fake-source.ts` is the in-memory fake, over invented fixtures, never recorded, that can answer chosen errors.
+
+- **The real source** is the HolidayAPI client, `app/sync/holiday-api.ts`: `/countries` once, then `/holidays` for up to 10 Countries a call, always with `public=true` and `subdivisions=true`. A holiday's `subdivisions` are its Regions (none for nationwide), and a holiday naming a Region as its `country` is that Region's, in its Country. An error answer (`{ status, requests, error }`, or anything else with an error status) is the source's error, with its status and HolidayAPI's words but never the URL, which holds our key. A failure to reach HolidayAPI is let through as it is.
+- **Sync's Lambda**, `HolidaysSync` (`infra/sync.ts`, `app/sync/lambda.ts`), runs a started run on the real source and announces `Sync finished` on the platform's Bus. The site's action invokes it asynchronously with the run's `id` (`app/sync/launch.server.ts`), with retries off, so a run is never run twice. It runs for at most 15 minutes, after which the next Sync marks a run still going failed. It links `HolidaysDatabase`, `HolidayApiKey` and the platform's `Bus` (`platformBus()`, with `events:PutEvents` on it alone), in Holidays' network on deployed stages, reaching HolidayAPI and the Bus through the platform's NAT. Only the Lambda holds the key and may announce: the site links the Lambda only to invoke it. If the site can't invoke it, the run fails at once ("something went wrong"). In Isolation the site runs Sync itself instead ([Isolation](#isolation)).
+
+- **Countries** are `@poc/ui`'s 249, in batches of 10, each one call for the Countries in it the source lists (HolidayAPI's `UN` and `XK` are ignored). A batch that errs with anything but the below is asked for again one Country at a time, failing only those that still err. A `429` is retried twice (after about 1 s, then 4 s), then stops the run for the licence or quota; a `401` (the key) or `402` (the licence) stops it at once.
+- **Each Country** is one transaction: its Regions, its Holidays and their Changes by System, and the run's progress. Groupings are expanded (`GB-EAW` to England and Wales, `GB-GBN` to Great Britain's three, `GB-UKM` to all four); any other Region the source's Countries don't list fails the Country, as does one that can't be saved. An Observed date that's the date is saved as none.
+- **Merging**, by (Country, uuid, year): a newly listed Holiday is added; a listed one nobody Corrected follows the source, Removed or not (a Remove is never lifted), and a Dropped one comes back; an unlisted one nobody Corrected is Dropped; a Corrected one never changes, and counts as kept when Sync would otherwise have changed or Dropped it; an Added one is never touched. What the source said (`synced_*`, `synced_listed`) is always refreshed, which isn't a Change. Each write leaves one Change by System, its Regions by name.
+- **The outcome** is `finished`, `finished-with-failures` (any failed Country) or `failed` (stopped). Once it's committed, `announce` gets the `Sync finished` Event, `@poc/events`' shape; a failure to announce is logged. A run marked failed for stopping responding isn't announced.
+
+### The Notification
+
+When a Sync finishes, finishes with failures or fails, the Administrator who started it gets a Notification in the Holidays folder of their Inbox, and nobody else does. Opening it takes them to `/holidays/sync?year=<year>`, the Sync page for that year.
+
+- **Sync's Lambda announces it**, once, after committing the run's outcome: the `Sync finished` Event from `poc.holidays` on the platform's Bus, `@poc/events`' shape ([ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)). Its `id` is the run's ULID, which the Inbox makes Novu's `transactionId`, so a repeat is deduped. Its `by` is the Administrator who started it, with their email, which is who the Inbox tells.
+- **The Inbox words it**, in the platform (`packages/inbox/subscriber/sync.ts`): "2027's Holidays Synced" with the counts; "2027's Sync finished with failures" with the counts and how many Countries failed; or "2027's Sync failed" with how far it got and why (our licence, our key, or something else).
+- **A failed publish is logged** ("Sync `<id>`'s Sync finished wasn't announced"), and that Notification is lost: Holidays has no outbox yet. The run's outcome stands, and the Sync page shows it.
+- **No Notification** comes for a run marked failed for stopping responding, which isn't announced, nor from Isolation, where the site runs Sync itself and announces nothing, nor when the site couldn't invoke the Lambda.
+
+## Licence lapsed
+
+HolidayAPI's terms let Holidays keep what Sync takes only while we subscribe, and require deleting it all if we don't renew. `npm run purge` does that ([ADR 0030](../../docs/adr/0030-a-lapsed-holidayapi-licence-is-purged-by-a-script-that-deletes-history.md)): `purge` in `db/purge.ts`, in one transaction, deletes every Holiday with a HolidayAPI uuid, whatever its markers (Corrected, Removed, Dropped or none), with all of its History, the one exception to History being insert-only; the Regions no Added Holiday uses; and every Sync run but the latest one HolidayAPI stopped, so the licence error keeps showing. Added Holidays, their History and the Regions they use stay. After it, a Corrected Holiday's edits are gone with it.
+
+It runs as the database's owner, never `holidays_app`, which may never delete History: as `holidays_app` it refuses and deletes nothing. It also refuses while a Sync runs, which would put HolidayAPI's Holidays back (a run stuck past 15 minutes doesn't count). It asks you to type `purge` first (`npm run purge -- --yes` doesn't), then says how many Holidays, Changes, Regions and Sync runs it deleted. Run it from `external/holidays/`. There's no kill switch for Sync: the dead key stops it.
+
+1. **On `qa` and production**, through Session Manager, as each cluster's master user, which owns the database there ([On deployed stages](#on-deployed-stages)):
+   1. Read the master user's connection: `npx sst shell --stage <stage> -- printenv SST_RESOURCE_HolidaysCluster` (its `host`, `username` and `password`). Not `HolidaysDatabase`, which is `holidays_app`.
+   2. Forward a port to that host through the platform's NAT instance, as [docs/development.md](../../docs/development.md) shows, and leave it running.
+   3. Purge through it. The certificate names the cluster's host, not `localhost`, so TLS isn't verified:
+
+      ```sh
+      PGHOST=localhost PGPORT=15432 PGDATABASE=holidays PGUSER=<username> PGPASSWORD=<password> PGSSLMODE=no-verify npm run purge
+      ```
+
+2. **Locally**, have each developer purge their own database, with `npm run purge` (no `PG*` variables: the local `holidays`, as `holidays`), or drop it all with `npm run db:reset`.
+3. **Backups**: Aurora's automated backups keep the data until their retention period runs out: 35 days on production, 1 day (AWS's default) on `qa`. Delete any manual snapshots of each cluster: list them with `aws rds describe-db-cluster-snapshots --region eu-west-2 --snapshot-type manual --db-cluster-identifier <cluster>`, and delete each with `aws rds delete-db-cluster-snapshot --region eu-west-2 --db-cluster-snapshot-identifier <snapshot>`.
+4. **The key**: once it's dead, remove `HolidayApiKey` from each stage: `npx sst secret remove HolidayApiKey --stage <stage>`.
+5. **Confirmation**: if HolidayAPI asks, send them written confirmation that we've deleted what we took, with the date of each purge and when the backups' retention ran out.
 
 ## How stages fail
 
@@ -103,6 +242,7 @@ Each side removes only its own resources, and both fail closed, on a personal st
 
 - **No platform stage**: until the platform's `sst dev` has run on the stage (or it's deployed, as on `qa`), Holidays' `npm run dev` or deploy fails with "no platform stage `<stage>`: run the platform's `sst dev` on `<stage>` first". The same happens once the platform's stage is removed. On `qa`, Holidays' site stays deployed until then, but nothing frames it, and its Bridge sends a visitor to a Shell that isn't there.
 - **A stale snapshot**: when the vendored Contract level is below the platform's Contract floor, it fails with "re-vendor `@poc/*`" ([Re-vendoring](#re-vendoring)).
+- **No platform network**: on a deployed stage, Holidays' deploy fails with "no platform network on stage `<stage>`: deploy the platform to `<stage>` first" until the platform's stage has published its network.
 - **No domain**: Holidays runs only under `sst dev` and on `qa`. A deployed stage without a domain has no URLs, so it fails at once.
 - **Holidays' stage removed**: the Shell still lists Holidays and frames its URL, but the frame doesn't load. On `qa`, Holidays' DNS record and certificate go with its stage, so `holidays.poc.qa.testglobal.net` no longer resolves. Holidays' published Contract level goes too, so it no longer holds the platform's floor down.
 
@@ -110,25 +250,45 @@ Each side removes only its own resources, and both fail closed, on a personal st
 
 Run these from `external/holidays/` before calling work done. The platform's root checks don't cover `external/`.
 
-| Script                 | Runs                                    |
-| ---------------------- | --------------------------------------- |
-| `npm run typecheck`    | `react-router typegen && tsc`, twice    |
-| `npm run lint`         | `eslint .`                              |
-| `npm test`             | `vitest run`                            |
-| `npm run format`       | `prettier --write .`                    |
-| `npm run format:check` | `prettier --check .`                    |
-| `npm run vendor`       | re-vendors `@poc/*`, then runs the rest |
+| Script                 | Runs                                                           |
+| ---------------------- | -------------------------------------------------------------- |
+| `npm run typecheck`    | `react-router typegen && tsc`, twice, then `db:types --verify` |
+| `npm run lint`         | `eslint .`                                                     |
+| `npm test`             | `vitest run`                                                   |
+| `npm run format`       | `prettier --write .`                                           |
+| `npm run format:check` | `prettier --check .`                                           |
+| `npm run vendor`       | re-vendors `@poc/*`, then runs the rest                        |
+| `npm run e2e`          | the Playwright suite, in Isolation ([e2e](#e2e))               |
 
 - TypeScript and its strictness match the platform's (`~6.0.3`, `strict`, `verbatimModuleSyntax`, `isolatedModules`), because `tsc` type-checks the vendored `@poc/*` source as well as Holidays' own.
+- **`@poc/db`'s tools** for `db:types`, `@electric-sql/pglite`, `kysely-codegen` and `prettier`, are its dev dependencies, so Holidays lists them as its own.
 - The SST app is type-checked apart, with `tsc -p tsconfig.sst.json`, as the platform's root `tsconfig.json` checks its own: SST's platform source, which `sst.config.ts` pulls in, isn't written for the App's module options. It needs `npx sst install` first. It also checks the vendored `platformLinks()`, which uses SST's globals.
-- `vitest.config.ts` is kept separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code: `app/routes/home.test.tsx` checks the page's title, and `app/routes/not-found.test.ts` that any other path is a 404, which runs the root's middleware (sign-in, framing) on it.
+- `typecheck` last checks `db/types.ts` matches the migrations, as the platform's Apps do.
+- `vitest.config.ts` is kept separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code, against a test database as Worker's are ([Locally](#locally)): `app/root.test.tsx` that an Administrator sees the Countries and anyone else Not permitted; the route tests, rendered with `createRoutesStub` and the data factory in the router context (`app/test/render.tsx`): `app/routes/countries.test.tsx` the Countries column's search, pages and links and a Country's redirect to its current year, `country-year.test.tsx` the year's list, picker, canonical redirects, not-found and columns, `holiday.test.tsx` a Holiday's tabs, redirects, not-found and columns, and `holiday-new.test.tsx` Add, its validation, toasts and its one Change; `app/sync/sync.test.ts` Sync's core on the fake source, with an in-memory announcer; `app/sync/lambda.test.ts` Sync's Lambda putting `Sync finished` on a fake EventBridge endpoint (`app/test/fake-bus.ts`) once its outcome is committed, for each outcome, and logging a refused put; `app/sync/launch.test.ts` that a Sync launched in Isolation finishes and puts nothing on the Bus; `app/sync/holiday-api.test.ts` the HolidayAPI client against a stubbed `fetch`, with small hand-written bodies in HolidayAPI's shape, never recorded ones; `db/roles.test.ts` what `holidays_app` may do; `db/migrator.test.ts` the deployed migrator; `db/purge.test.ts` what the purge deletes and keeps, History included, that the licence error survives it, and that it refuses as `holidays_app` or while a Sync runs; and `app/routes/not-found.test.ts` that any other path is a 404, which runs the root's middleware (sign-in, framing) on it. A loader's canonical redirects are tested as a client-side navigation runs them (`app/test/loader.ts`), whose request is the page's `.data`: read the page's path from a loader's `url`, never `request.url`.
+
+### e2e
+
+A small Playwright suite of Holidays' own, in Isolation, against the vendored `@poc/stub` standing in for Auth0 and the sign-out record ([ADR 0029](../../docs/adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)). It needs no AWS and no Auth0, but it needs Docker, for the local Postgres. Run it on demand, not with the checks above:
+
+```sh
+npx playwright install chromium   # first time
+npm run e2e
+```
+
+- **Its servers** (`playwright.config.ts`, with ports, URLs, the client and Users in `e2e/config.ts`): the stub at `https://localhost:5381` (`e2e/stub.ts`), with a self-signed certificate `npm run e2e` makes first (`e2e/certificate.ts`, into git-ignored `e2e/.certificate/`), and Holidays as `dev:isolated` runs it at `http://holidays.poc.localhost:5380`, with its links at the stub and trusting its certificate through `NODE_EXTRA_CA_CERTS`. Chromium only, on ports of their own, so it runs alongside `npm run dev`, `npm run dev:isolated` and the platform's e2e. It reuses its own servers if they're already up.
+- **Its database** is `holidays_e2e`, beside `holidays` in the shared container. The global setup (`e2e/global-setup.ts`, running `e2e/database.ts`) drops, creates, migrates and seeds it on every run, then Syncs 2026 into it in process, on the fake source with no delay, so each run starts with the same Synced Holidays and never touches dev data.
+- **Its Users**: `alice`, an Administrator, signs in by default; `bob` has no role (`test.use({ user: "bob" })`). Import `test`, `expect` and `open` (which waits for the page to hydrate) from `e2e/test.ts`.
+- **Its specs** (`e2e/tests/`): `sign-in.spec.ts`, alice sees the Countries and bob is refused; `sync.spec.ts`, Syncing 2027 from the Sync page and watching it finish with its counts, the only spec that Syncs, since one Sync runs at a time; and `holidays.spec.ts`, adding a Holiday, and editing a Synced one so it's Corrected, seeing it on its Changes tab, then Removing and restoring it. Tests run in parallel, so each changes Holidays no other reads.
+- **`tsx`**: the stub, the certificate and the database setup import the vendored `@poc/stub` and `@poc/db`, so they run through `tsx`, as the `db:*` scripts do. `e2e/config.ts`, which Playwright's config reads, imports none of them: it names the certificate's files and the `HolidaysDatabase` link's properties itself, and `e2e/certificate.ts` and `e2e/database.ts` fail if `@poc/stub` or `@poc/db` disagree.
+- It covers only what Isolation can do: Holidays hears no Events and announces none, and framing in the Shell is checked by hand and on `qa`.
 
 ## The vendored `@poc/*` packages
 
-Holidays depends on `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui` as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`. All four come from one platform commit, whose full sha is in their names. They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
+Holidays depends on `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`, `@poc/history` and `@poc/events` (for the `Sync finished` Event's shape, [ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), and, as a dev dependency, `@poc/stub` (for the [e2e](#e2e)), as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`. All eight come from one platform commit, whose full sha is in their names. They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
 
 - **Never edit `vendor/` by hand**, and never install a `@poc/*` package another way. Re-vendor instead.
 - **Styles:** the root imports `@poc/ui/globals.css`. Its `@source` lines are relative, so Tailwind finds the classes in the vendored `@poc/ui` and `@poc/chrome` under `node_modules/@poc/`, as well as Holidays' own.
+- **`@poc/db`'s tools** for `db:types`, `@electric-sql/pglite`, `kysely-codegen` and `prettier`, are its dev dependencies, so Holidays lists them as its own.
 
 ### Re-vendoring
 
@@ -140,7 +300,7 @@ It:
 
 1. runs the platform's `npm run pack:poc` in the platform checkout (`POC_PLATFORM`, by default `../..`), which refuses a dirty tree, so commit there first;
 2. replaces the tarballs in `vendor/` with the new ones;
-3. rewrites the four `file:vendor/…` specifiers in `package.json`;
+3. rewrites the `file:vendor/…` specifiers in `package.json`, `@poc/stub`'s under `devDependencies`;
 4. runs `npm install`, then `typecheck`, `lint`, `test` and `format:check`.
 
 Commit `vendor/`, `package.json` and `package-lock.json` together. To vendor from another checkout, `POC_PLATFORM=/path/to/poc npm run vendor`.

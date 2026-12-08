@@ -73,14 +73,14 @@ describe("ShellLayout", () => {
     ]);
   });
 
-  it("leaves out Access and Service for a User who isn't an Administrator", () => {
+  it("leaves out Holidays, Access and Service for a User who isn't an Administrator", () => {
     const nav = renderLayout({ roles: [] });
 
     expect(
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Home", "Worker", "Account", "Holidays"]);
+    ).toEqual(["Home", "Worker", "Account"]);
   });
 
   it("shows the Impersonated User's navigation, and who is impersonating them", () => {
@@ -96,7 +96,7 @@ describe("ShellLayout", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Home", "Worker", "Account", "Holidays"]);
+    ).toEqual(["Home", "Worker", "Account"]);
     expect(
       within(screen.getByRole("banner")).getByRole("button", {
         name: "Alice signed in as Ada Lovelace",

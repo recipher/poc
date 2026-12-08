@@ -1,4 +1,4 @@
-import type { Event } from "../index.ts";
+import type { BusEvent, Event } from "../index.ts";
 
 /**
  * Where Events go once their write commits: EventBridge on a stage, memory in
@@ -7,9 +7,12 @@ import type { Event } from "../index.ts";
  * error when it can't tell, so the outbox keeps every Event not accepted.
  * `signal` is aborted once the caller has stopped waiting, so a publisher
  * can cancel what it's sending.
+ *
+ * `E` is the Events it takes: an owning App's, about its records, by default,
+ * or Holidays' `HolidaysEvent`.
  */
-export interface Publisher {
-  publish(events: Event[], options?: { signal?: AbortSignal }): Promise<void>;
+export interface Publisher<E extends BusEvent = Event> {
+  publish(events: E[], options?: { signal?: AbortSignal }): Promise<void>;
 }
 
 /** Some of a `publish`'s Events were refused; the rest were accepted. */
@@ -26,11 +29,13 @@ export class PublishError extends Error {
   }
 }
 
-export interface MemoryPublisher extends Publisher {
+export interface MemoryPublisher<
+  E extends BusEvent = Event,
+> extends Publisher<E> {
   /** Every Event accepted, in order. */
-  readonly published: Event[];
+  readonly published: E[];
   /** The Events of each `publish`, accepted or not, in order. */
-  readonly batches: Event[][];
+  readonly batches: E[][];
 }
 
 /**
@@ -38,15 +43,15 @@ export interface MemoryPublisher extends Publisher {
  * Events to refuse, as EventBridge refuses single entries; `throws` fails
  * every `publish` with that error.
  */
-export function memoryPublisher({
+export function memoryPublisher<E extends BusEvent = Event>({
   refuses,
   throws,
 }: {
-  refuses?: (event: Event) => boolean;
+  refuses?: (event: E) => boolean;
   throws?: Error;
-} = {}): MemoryPublisher {
-  const published: Event[] = [];
-  const batches: Event[][] = [];
+} = {}): MemoryPublisher<E> {
+  const published: E[] = [];
+  const batches: E[][] = [];
   return {
     published,
     batches,

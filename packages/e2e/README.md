@@ -9,6 +9,15 @@ npm run e2e
 
 It starts its own servers (`playwright.config.ts`, with ports and URLs in `stub/config.ts`), four of them in Isolation (the Worker, Access, Service and the Inbox), and reuses only its own if they're already up, so it runs alongside `npm run dev`. It needs no AWS and no Auth0: a stub stands in for Auth0, DynamoDB's sign-out record, Auth0's Management API, EventBridge and Realtime, at `https://localhost:5280` with a self-signed certificate the servers trust through `NODE_EXTRA_CA_CERTS`. Novu is the real local one, in Docker (see [Notifications](#notifications)).
 
+## The stub
+
+The stub (`stub/server.ts`) is in two parts ([ADR 0029](../../docs/adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)):
+
+- **`@poc/stub`** ([its README](../stub/README.md)) is what any package needs to sign in: the OIDC provider standing in for Auth0, with its "Sign in as…" form and `/__test/session`, the sign-out record, and the Impersonation record and lookup. It also makes the certificate (`stub/certificate.ts` calls its `ensureCertificate`). It's packable, so an External App vendors it and runs its own e2e in Isolation against it.
+- **This package** passes it the suite's clients (each package's, with its Isolated server's URLs) and Users (`stub/config.ts`), and blocks a User when Access blocks them through its fake Management API. It adds the platform's own fakes through `@poc/stub`'s `answer`: Auth0's Management API for Access (`stub/management.ts`), EventBridge (`stub/events.ts`) and Realtime (`stub/nudges.ts`, whose broker it attaches to `serveStub`'s server). Novu stays the real local one.
+
+A change to how sign-in works goes in `@poc/stub`, so External Apps get it when they re-vendor; a fake only the platform's Apps need goes here.
+
 ## Databases
 
 It needs Docker. `global-setup.ts` brings up the local Postgres container (`npm run db:up`'s), then drops each App's own e2e database (`worker_e2e`, `account_e2e`, `home_e2e`) `WITH (FORCE)`, and creates, migrates and seeds it again, on every run, so each run starts from the seed and never touches dev data. Playwright starts the servers before the globalSetup runs; a reused server's connections are closed by the drop, and it reconnects on the next page.
@@ -20,7 +29,7 @@ Each App server gets an `SST_RESOURCE_<App>Database` link to its e2e database as
 The stub fakes EventBridge too (`stub/events.ts`), so an Event goes end to end with no AWS.
 
 - **Publishing.** Every App server that writes (Worker, Account and the Isolated Worker) gets a faked `SST_RESOURCE_Bus` link and `AWS_ENDPOINT_URL_EVENTBRIDGE` at the stub. The Apps publish through their real EventBridge publisher after each write, as on a stage. No sweep runs, so an Event whose drain fails stays in the outbox.
-- **Delivering.** The stub answers `PutEvents` with 200, accepting every entry, then routes each Event by `source`, as `infra/` subscribes the Apps: `poc.account` to Worker, Home and the Inbox, `poc.worker` to Account, Home and the Inbox.
+- **Delivering.** The stub answers `PutEvents` with 200, accepting every entry, then routes each Event by `source`, as `infra/` subscribes the Apps: `poc.account` to Worker, Home and the Inbox, `poc.worker` to Account, Home and the Inbox, and `poc.holidays` to the Inbox alone. Holidays doesn't run in the platform's e2e, so a test puts a hand-made `Sync finished` on the stub's `PutEvents` itself (`notifications.spec.ts`).
   - Each receiving App's real subscriber handler (`packages/<app>/db/subscriber.ts`, the Inbox's `packages/inbox/subscriber/handler.ts`) runs in a process of its own (`stub/subscriber.ts`), forked on its first Event and kept, as a Lambda container is. It gets an EventBridge-shaped event and the App's links (`links` in `stub/events.ts`): an App with a database its `<App>Database` link to its e2e database, the Inbox the `Novu` link to the local Novu's e2e organisation (see [Notifications](#notifications)).
   - Nothing retries. A handler's error is logged in the stub's output and the Event dropped.
 - A test waits for an Event by reloading inside `toPass`, as `events.spec.ts` does: delivery takes a moment after the write's page has loaded.

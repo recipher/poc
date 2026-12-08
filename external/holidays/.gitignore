@@ -16,3 +16,8 @@ build/
 *.log
 *.tsbuildinfo
 coverage/
+
+# playwright, and the e2e stub's certificate
+test-results/
+playwright-report/
+e2e/.certificate/

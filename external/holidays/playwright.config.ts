@@ -1,0 +1,68 @@
+import { defineConfig, devices } from "@playwright/test";
+
+import {
+  certificateFile,
+  e2eConnection,
+  holidaysClient,
+  holidaysPort,
+  holidaysReadyUrl,
+  holidaysUrl,
+  shellClientId,
+  stubHost,
+  stubUrl,
+} from "./e2e/config.ts";
+
+/** Stands in for an `sst.Linkable`'s link: `Resource.<Name>` reads this. */
+function link(properties: object) {
+  return JSON.stringify({ ...properties, type: "sst.sst.Linkable" });
+}
+
+/**
+ * Holidays' e2e (ADR 0029): Holidays in Isolation, as `dev:isolated` runs it,
+ * with its links at the vendored `@poc/stub` standing in for Auth0 and the
+ * sign-out record, and its database the suite's own, with no AWS and no
+ * Auth0. Chromium only, on ports of its own (`e2e/config.ts`). `npm run e2e`
+ * makes the stub's certificate first.
+ */
+export default defineConfig({
+  testDir: "e2e/tests",
+  // Makes `holidays_e2e` afresh and Syncs 2026 into it.
+  globalSetup: "./e2e/global-setup.ts",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  reporter: "list",
+  // The stub's certificate is self-signed.
+  use: { trace: "retain-on-failure", ignoreHTTPSErrors: true },
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  webServer: [
+    {
+      // Through `tsx`: it imports the vendored `@poc/stub`.
+      command: "npx tsx e2e/stub.ts",
+      url: `${stubUrl}/.well-known/openid-configuration`,
+      ignoreHTTPSErrors: true,
+      // Only ever the suite's own, left up by an earlier run.
+      reuseExistingServer: true,
+    },
+    {
+      command: `npx react-router dev --port ${holidaysPort} --strictPort`,
+      url: holidaysReadyUrl,
+      reuseExistingServer: true,
+      env: {
+        POC_ISOLATED: "1",
+        APP_URL: holidaysUrl,
+        SST_RESOURCE_Auth0: link({ domain: stubHost, shellClientId }),
+        SST_RESOURCE_HolidaysAuth: link(holidaysClient),
+        SST_RESOURCE_SignOutRecord: link({ name: "poc-e2e-SignOutRecord" }),
+        SST_RESOURCE_HolidaysDatabase: link(e2eConnection),
+        // The sign-out record's DynamoDB client, at the stub, which ignores
+        // the dummy credentials' signature.
+        AWS_ENDPOINT_URL_DYNAMODB: stubUrl,
+        AWS_REGION: "eu-west-2",
+        AWS_ACCESS_KEY_ID: "e2e",
+        AWS_SECRET_ACCESS_KEY: "e2e",
+        // Trusts the stub's self-signed certificate.
+        NODE_EXTRA_CA_CERTS: certificateFile,
+      },
+    },
+  ],
+});

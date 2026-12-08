@@ -128,7 +128,7 @@ describe("app frame loader", () => {
     );
   });
 
-  // As if Access and Service didn't exist, with no frame. A Bridged Shell asks
+  // As if Holidays, Access and Service didn't exist, with no frame. A Bridged Shell asks
   // the same loader, so their Own URLs answer the same.
   it("responds 404 for an app the User has no role for", () => {
     for (const path of [
@@ -137,6 +137,8 @@ describe("app frame loader", () => {
       "/access?_shell=bridge",
       "/service",
       "/service/anything",
+      "/holidays",
+      "/holidays/anything",
     ]) {
       expect(() => load(path, "iframe", []), path).toThrow(
         expect.objectContaining({ init: { status: 404 } }),

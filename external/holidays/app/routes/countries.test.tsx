@@ -1,0 +1,280 @@
+import { testDb } from "@poc/db/testing";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { createRoutesStub, RouterContextProvider } from "react-router";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { DB } from "../../db/types.ts";
+import {
+  createHolidaysData,
+  holidaysDataContext,
+} from "../data/holidays.server";
+import Countries, { loader as countriesLoader } from "./countries";
+import CountriesIndex from "./countries-index";
+import { loader as countryLoader } from "./country";
+import CountryYear, { loader as countryYearLoader } from "./country-year";
+
+const db = await testDb<DB>();
+
+const user = {
+  id: "auth0|alice",
+  name: "Alice",
+  email: "alice@example.com",
+  roles: ["administrator"],
+};
+const data = createHolidaysData(db, user);
+
+/** A request's context, as the root middleware leaves it. */
+function requestContext() {
+  const context = new RouterContextProvider();
+  context.set(holidaysDataContext, data);
+  return context;
+}
+
+const routes = [
+  {
+    Component: Countries,
+    loader: countriesLoader,
+    children: [
+      { index: true, Component: CountriesIndex },
+      { path: "/countries/:country", loader: countryLoader },
+      {
+        path: "/countries/:country/:year",
+        Component: CountryYear,
+        loader: countryYearLoader,
+      },
+    ],
+  },
+] as Parameters<typeof createRoutesStub>[0];
+
+function renderAt(url: string) {
+  const Stub = createRoutesStub(routes, requestContext());
+  render(<Stub initialEntries={[url]} />);
+}
+
+/** Runs the Country route's loader for `url`, as a request would. */
+function loadCountry(url: string) {
+  const { pathname } = new URL(url, "https://holidays.test");
+  const country = pathname.split("/")[2]!;
+  return countryLoader({
+    request: new Request(new URL(url, "https://holidays.test")),
+    params: { country },
+    context: requestContext(),
+  } as unknown as Parameters<typeof countryLoader>[0]);
+}
+
+const list = () => within(screen.getByRole("region", { name: "Holidays" }));
+const pager = () => within(list().getByRole("navigation", { name: "Pages" }));
+/** The rows' links. */
+const rows = () => within(list().getByRole("list")).getAllByRole("link");
+const names = () => rows().map((row) => row.textContent);
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("the Countries column", () => {
+  it("lists the first 10 of the 249 Countries by English name, each with its flag", async () => {
+    renderAt("/");
+
+    expect(await screen.findByText("Page 1 of 25")).toBeInTheDocument();
+    expect(names()).toEqual([
+      "Afghanistan",
+      "Åland Islands",
+      "Albania",
+      "Algeria",
+      "American Samoa",
+      "Andorra",
+      "Angola",
+      "Anguilla",
+      "Antarctica",
+      "Antigua & Barbuda",
+    ]);
+    // Beside the name, the flag is decorative.
+    expect(rows()[0]!.querySelector("svg")).not.toBeNull();
+    expect(rows()[0]).toHaveAttribute("href", "/countries/af");
+  });
+
+  it("shows a quiet Pick a Country beside the list until one is picked", async () => {
+    renderAt("/");
+
+    expect(await screen.findByText("Pick a Country")).toBeInTheDocument();
+  });
+
+  it("searches by name, ignoring case", async () => {
+    renderAt("/?q=UNITED");
+    await screen.findByText("Page 1 of 1");
+
+    expect(names()).toEqual([
+      "United Arab Emirates",
+      "United Kingdom",
+      "United States",
+    ]);
+  });
+
+  it("searches by name, ignoring accents", async () => {
+    renderAt("/?q=aland");
+    await screen.findByText("Page 1 of 1");
+
+    expect(names()).toEqual(["Åland Islands", "New Zealand"]);
+  });
+
+  it.each([["gb"], ["GB"]])(
+    "finds a Country by its alpha-2 code, %s",
+    async (q) => {
+      renderAt(`/?q=${q}`);
+      await screen.findByText("Page 1 of 1");
+
+      expect(names()).toEqual(["United Kingdom"]);
+    },
+  );
+
+  it("puts the Country whose code it is before those whose names contain it", async () => {
+    renderAt("/?q=de");
+    await screen.findByText("Page 1 of 1");
+
+    expect(names()).toEqual([
+      "Germany",
+      "Bangladesh",
+      "Cape Verde",
+      "Denmark",
+      "Guadeloupe",
+      "Sweden",
+    ]);
+  });
+
+  it("says when nothing matches", async () => {
+    renderAt("/?q=atlantis");
+
+    expect(await screen.findByText(/No countries match/)).toHaveTextContent(
+      "No countries match atlantis.",
+    );
+  });
+
+  it("searches from the box, starting again at the first page, keeping the size", async () => {
+    renderAt("/?page=3&size=5");
+    await screen.findByText("Page 3 of 50");
+
+    fireEvent.change(list().getByRole("searchbox"), {
+      target: { value: "united" },
+    });
+    fireEvent.submit(list().getByRole("search"));
+
+    await waitFor(() =>
+      expect(names()).toEqual([
+        "United Arab Emirates",
+        "United Kingdom",
+        "United States",
+      ]),
+    );
+    expect(rows()[0]).toHaveAttribute("href", "/countries/ae?q=united&size=5");
+  });
+});
+
+describe("the Countries column's pages", () => {
+  it("pages as Worker's list does, keeping the search on Previous and Next", async () => {
+    renderAt("/?q=a&page=2");
+
+    expect(await screen.findByText(/^Page 2 of/)).toBeInTheDocument();
+    expect(
+      pager().getByRole("link", { name: "Previous page" }),
+    ).toHaveAttribute("href", "/?q=a");
+    expect(pager().getByRole("link", { name: "Next page" })).toHaveAttribute(
+      "href",
+      "/?q=a&page=3",
+    );
+  });
+
+  it("shows the size asked for", async () => {
+    renderAt("/?size=50");
+
+    expect(await screen.findByText("Page 1 of 5")).toBeInTheDocument();
+    expect(rows()).toHaveLength(50);
+  });
+
+  it("shows the last page for a page past the end", async () => {
+    renderAt("/?page=99");
+
+    expect(await screen.findByText("Page 25 of 25")).toBeInTheDocument();
+    expect(names()).toEqual([
+      "Vanuatu",
+      "Vatican City",
+      "Venezuela",
+      "Vietnam",
+      "Wallis & Futuna",
+      "Western Sahara",
+      "Yemen",
+      "Zambia",
+      "Zimbabwe",
+    ]);
+  });
+
+  it("keeps the search and page on each Country's link, and while a Country is open", async () => {
+    renderAt("/?q=a&page=2&size=5");
+    await screen.findByText(/^Page 2 of/);
+
+    for (const row of rows()) {
+      expect(row.getAttribute("href")).toMatch(
+        /^\/countries\/[a-z]{2}\?q=a&page=2&size=5$/,
+      );
+    }
+
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-06-01T12:00:00Z"));
+    fireEvent.click(rows()[0]!);
+
+    await screen.findByRole("heading", { level: 2 });
+    await waitFor(() =>
+      expect(rows()[0]).toHaveAttribute("aria-current", "page"),
+    );
+    expect(pager().getByText(/^Page 2 of/)).toBeInTheDocument();
+    expect(pager().getByRole("link", { name: "Next page" })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/countries\/[a-z]{2}\/2026\?q=a&page=3&size=5$/),
+    );
+  });
+});
+
+describe("a Country", () => {
+  it("opens on the current year in UTC, lowercasing its code and keeping the search", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // Still 2026 an hour west of Greenwich, but 2027 in UTC.
+    vi.setSystemTime(new Date("2026-12-31T23:30:00-01:00"));
+
+    const response = (await loadCountry("/countries/GB?q=gb&page=1")) as
+      Response | undefined;
+
+    expect(response?.status).toBe(302);
+    expect(response?.headers.get("Location")).toBe(
+      "/countries/gb/2027?q=gb&page=1",
+    );
+  });
+
+  it("shows the Country's name and year once picked", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-06-01T12:00:00Z"));
+    renderAt("/countries/gb?q=gb");
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "United Kingdom" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("2026")).toBeInTheDocument();
+    expect(rows()[0]).toHaveAttribute("aria-current", "page");
+  });
+
+  it("is a 404 for a code that isn't a Country", () => {
+    let thrown: unknown;
+    try {
+      loadCountry("/countries/xx");
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toMatchObject({ init: { status: 404 } });
+  });
+});

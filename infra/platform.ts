@@ -1,12 +1,16 @@
-// What the platform publishes for External Apps (ADRs 0024 and 0025), on the
-// stages with sign-in (`qa` and `sst dev`): its shared links' values under
-// `/poc/<stage>/platform/…`, which `platformLinks()` rebuilds the links from,
-// and the Contract floor. The names, and the links' shape, come from
-// `@poc/auth/infra`.
+// What the platform publishes for External Apps (ADRs 0024, 0025, 0026 and
+// 0028) under `/poc/<stage>/platform/…`: on every stage, its Bus's name and
+// ARN, which `platformBus()` reads; on the stages with sign-in (`qa` and
+// `sst dev`), its shared links' values, which `platformLinks()` rebuilds the
+// links from, and the Contract floor; and on deployed stages, its private
+// network under `/poc/<stage>/platform/network/…`, which `platformNetwork()`
+// reads. The names, and the links' shape, come from `@poc/auth/infra`.
 
 import {
   appsParameterPath,
   checkContractFloor,
+  platformBusParameterValues,
+  platformNetworkParameters,
   platformParameterPath,
   platformParameters,
   platformParameterValues,
@@ -14,6 +18,8 @@ import {
 } from "@poc/auth/infra";
 
 import { sharedLinkProperties } from "./auth";
+import { bus } from "./bus";
+import { sharedNetwork } from "./vpc";
 
 /**
  * The Contract floor (ADR 0024): the oldest Contract level the live Shell
@@ -67,4 +73,42 @@ function publish() {
   });
 }
 
+/**
+ * The private network, on deployed stages, for an External App's own cluster
+ * and servers (ADR 0026). None under `sst dev`, where databases are local.
+ */
+function publishNetwork() {
+  if (!sharedNetwork) return;
+  const names = platformNetworkParameters($app.stage);
+  new aws.ssm.Parameter("PlatformNetworkVpcId", {
+    name: names.vpcId,
+    type: "String",
+    value: sharedNetwork.vpcId,
+  });
+  new aws.ssm.Parameter("PlatformNetworkPrivateSubnetIds", {
+    name: names.privateSubnetIds,
+    type: "StringList",
+    value: $util
+      .all(sharedNetwork.privateSubnetIds)
+      .apply((ids) => ids.join(",")),
+  });
+  new aws.ssm.Parameter("PlatformNetworkNatSecurityGroupId", {
+    name: names.natSecurityGroupId,
+    type: "String",
+    value: sharedNetwork.natSecurityGroupId,
+  });
+}
+
+/** The Bus, which an External App announces on (ADR 0028), on every stage. */
+function publishBus() {
+  for (const { id, ...parameter } of platformBusParameterValues($app.stage, {
+    name: bus.name,
+    arn: bus.arn,
+  })) {
+    new aws.ssm.Parameter(`Platform${id}`, parameter);
+  }
+}
+
+publishBus();
 publish();
+publishNetwork();

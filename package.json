@@ -14,6 +14,7 @@
     "dev": "sst dev",
     "dev:hosts": "sh scripts/dev-hosts.sh",
     "deploy": "sst deploy",
+    "deploy:qa": "sst deploy --stage qa",
     "db:dev": "npm run db:up && npm run db:migrate && npm run db:seed",
     "db:up": "npm run db:up --workspaces --if-present --",
     "db:down": "npm run db:down --workspaces --if-present --",
