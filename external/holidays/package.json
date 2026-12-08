@@ -20,10 +20,10 @@
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
-    "@poc/auth": "file:vendor/poc-auth-0.1.0-ce21f46156f312f39f8d1b2e0c717b1476520f6a.tgz",
-    "@poc/chrome": "file:vendor/poc-chrome-0.1.0-ce21f46156f312f39f8d1b2e0c717b1476520f6a.tgz",
-    "@poc/frame": "file:vendor/poc-frame-0.1.0-ce21f46156f312f39f8d1b2e0c717b1476520f6a.tgz",
-    "@poc/ui": "file:vendor/poc-ui-0.1.0-ce21f46156f312f39f8d1b2e0c717b1476520f6a.tgz",
+    "@poc/auth": "file:vendor/poc-auth-0.1.0-6b4f5440c4d3f803ab436cdea0db69cfbf62f842.tgz",
+    "@poc/chrome": "file:vendor/poc-chrome-0.1.0-6b4f5440c4d3f803ab436cdea0db69cfbf62f842.tgz",
+    "@poc/frame": "file:vendor/poc-frame-0.1.0-6b4f5440c4d3f803ab436cdea0db69cfbf62f842.tgz",
+    "@poc/ui": "file:vendor/poc-ui-0.1.0-6b4f5440c4d3f803ab436cdea0db69cfbf62f842.tgz",
     "@react-router/node": "^8.5.3",
     "isbot": "^5.2.5",
     "kysely": "^0.29.9",
@@ -31,7 +31,8 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router": "^8.5.3",
-    "sst": "4.17.2"
+    "sst": "4.17.2",
+    "@poc/db": "file:vendor/poc-db-0.1.0-6b4f5440c4d3f803ab436cdea0db69cfbf62f842.tgz"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",
