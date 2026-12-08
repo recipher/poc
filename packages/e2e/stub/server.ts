@@ -1,7 +1,9 @@
 // The e2e suite's stand-in for Auth0, built on `@poc/stub` (ADR 0029),
 // which fakes sign-in, the sign-out record and the Impersonation lookup.
 // This adds the platform's own: Auth0's Management API for Access
-// (`management.ts`), EventBridge (`events.ts`) and Realtime (`nudges.ts`).
+// (`management.ts`), its Authentication API's Change Password email for
+// Settings (`authentication.ts`), EventBridge (`events.ts`) and Realtime
+// (`nudges.ts`).
 // Nothing test-only reaches the packages: tests drive it only through the
 // browser and `/__test/*`.
 
@@ -23,6 +25,7 @@ import {
   urls,
   users,
 } from "./config.ts";
+import { authentication } from "./authentication.ts";
 import { putEvents } from "./events.ts";
 import { attachBroker, topics } from "./nudges.ts";
 import { isBlocked, management } from "./management.ts";
@@ -81,6 +84,19 @@ const stub = createStub({
       ctx.status = answer.status;
       ctx.type = "application/json";
       ctx.body = JSON.stringify(answer.body);
+      return true;
+    }
+
+    // Settings' password link, through the Authentication API.
+    const authenticated = await authentication({
+      method: ctx.method,
+      path: ctx.path,
+      body: async () => JSON.parse((await readBody(ctx)) || "{}"),
+    });
+    if (authenticated) {
+      ctx.status = authenticated.status;
+      ctx.type = authenticated.type;
+      ctx.body = authenticated.body;
       return true;
     }
 

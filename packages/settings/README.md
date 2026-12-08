@@ -1,6 +1,6 @@
 # @poc/settings
 
-Settings, where any User changes what is theirs alone (see Settings in the [Identity glossary](../../docs/glossary/identity.md), and ADRs [0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md) and [0032](../../docs/adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)): a React Router App (framework mode) rendered on the server, set up like Service. It runs the same contract as every App, through `@poc/frame`'s and `@poc/auth`'s React Router adapters ([ADR 0009](../../docs/adr/0009-the-shell-app-contract-has-a-framework-neutral-core.md)). For now **My Information** shows the User's name and email, read-only, and the **Password** and **Notifications** tabs are empty.
+Settings, where any User changes what is theirs alone (see Settings in the [Identity glossary](../../docs/glossary/identity.md), and ADRs [0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md) and [0032](../../docs/adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)): a React Router App (framework mode) rendered on the server, set up like Service. It runs the same contract as every App, through `@poc/frame`'s and `@poc/auth`'s React Router adapters ([ADR 0009](../../docs/adr/0009-the-shell-app-contract-has-a-framework-neutral-core.md)). For now **My Information** shows the User's name and email, read-only, **Password** sends Auth0's link to set a new password, and **Notifications** is empty.
 
 ## Reaching it
 
@@ -18,17 +18,46 @@ Settings, where any User changes what is theirs alone (see Settings in the [Iden
 
 Loaders and actions read and write only through the data factory, `app/data/settings.server.ts`, from the router context (`context.get(settingsDataContext)`), as `@poc/db`'s README describes for every App.
 
-- `createSettingsData(deps)` is built per request from `SettingsDeps`. Today that's `user`, the effective User from the Session: the Impersonated User during an Impersonation. Later slices add what the writes need to `SettingsDeps` (the Management API client, the database and outbox, a clock, the tenant flag) and build them in the root's `withUser`.
-- `me()` gives the User's name and email. Settings has no database yet.
+- `createSettingsData(deps)` is built per request from `SettingsDeps`, in the root's `withUser`:
+  - `user`, the effective User from the Session: the Impersonated User during an Impersonation, when `impersonating` is true (from `getImpersonation(context).impersonator`);
+  - `db`, Settings' database ([below](#the-database));
+  - `authentication`, Auth0's Authentication API (`app/lib/authentication.server.ts`);
+  - `now`, the clock.
+
+  Later slices add what their writes need beside them (the Management API client, a publisher, the tenant flag).
+
+- `me()` gives the User's name and email.
+- `passwordLink()` and `sendPasswordLink()` are the Password tab's ([below](#the-password-link)).
+
+### The database
+
+Settings has its own Postgres database ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md)), set up as Worker's is (`@poc/db`'s README, [docs/development.md](../../docs/development.md#databases)): `db/` holds its migrations, which run on every deploy before the new server ([ADR 0012](../../docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)), its generated `types.ts`, its seed, its migrator and its sweep. It connects as `settings_app` through `app/lib/db.server.ts`'s `settingsDb()`. Locally it's `settings` in the shared Docker container, with the usual `db:*` scripts, and `settings_e2e` for e2e. On deployed stages `infra/settings.ts` declares `SettingsCluster`, `SettingsDatabase` and `SettingsMigrator` with `declareAppDatabase`, and the server joins the stage's private network.
+
+- `password_links`: when each User (by Auth0 `user_id`) last asked for a password link.
+- `outbox`: Events waiting to be published, as Worker's (`@poc/events`'s README). Nothing writes to it yet: the Email change's `Email changed` will. `SettingsOutboxSweep` (`db/sweep.ts`, with the publisher in `app/lib/publisher.server.ts`) drains it to the Bus.
+- The seed adds nothing: every row is a User's own. So the migrator announces nothing and isn't linked to the Bus.
+
+### The password link
+
+The Password tab says "We'll email a link to set a new password to <email>" and has a Send link button. Send link asks Auth0 for its Change Password email, the one "Forgot password" sends, through the Authentication API's `/dbconnections/change_password` for the User's email, on `@poc/auth`'s `databaseConnection`, as Settings' own sign-in client (`SettingsAuth`'s `clientId`, at `Auth0`'s domain), which `infra/auth.ts` enables on that connection. No password passes through Settings.
+
+- **Once a minute.** `sendPasswordLink()` records the request in `password_links` only if the last was 60 seconds ago or more, in a transaction that holds the User's row until Auth0 answers, so two servers asked at once send one email. If Auth0 fails, the transaction rolls back and the User can ask again at once. The loader gives how many seconds are left, and the button stays disabled, with "Sent: check your email", until they've passed, across reloads.
+- **Toasts.** Auth0 failing shows "Couldn't send the link: …" as an error toast (`app/components/toasts.tsx`, in the root), and a link refused as too soon (sent from another window, say) says so the same way.
+- **Impersonation.** The button is disabled, with a note, and the factory refuses it too.
+- **The email's wording** is the tenant's Change Password template, which also serves "Forgot password" and, on `qa`, Access's welcome to a new Owner ([ADR 0017](../../docs/adr/0017-access-makes-owners-users-from-events.md)), so it must suit all three.
 
 ## Tests
 
-- `app/data/settings.test.ts` drives the factory.
-- `app/routes/settings.test.tsx` drives the pages through `app/test/render-page.ts`'s `renderPage(url, deps)`: Settings' routes as `routes.ts` lays them out, under `app/test/test-root.tsx`'s `TestRoot`, which shows the page's path in `data-testid="at"`, with the factory built from `deps` (a User, `ada`, by default) in the router context. Add a route there as `routes.ts` gains one.
-- `app/root.test.tsx` covers the root: the middleware building the factory for the effective User, the loader, and the error boundary.
-- e2e's `settings.spec.ts` reaches it from the user menu and sheet, framed and at its Own URL, and in Isolation.
+They need Docker, for the local Postgres: the Vitest project's `globalSetup` builds a migrated template, and each file's `testDb()` gets its own copy.
+
+- `app/data/settings.test.ts` drives the factory on `testDb()`, with a fake Auth0 tenant behind `fetch` (`app/test/auth0.ts`'s `fakeAuth0Tenant`, which records the Change Password emails asked for, and can refuse the next) and a fixed clock.
+- `app/routes/settings.test.tsx` and `password.test.tsx` drive the pages through `app/test/render-page.ts`'s `renderPage(url, deps)`: Settings' routes as `routes.ts` lays them out, under `app/test/test-root.tsx`'s `TestRoot`, which shows the page's path in `data-testid="at"` and holds the root's toasts, with the factory built from `testDeps(deps)` (`ada`, on the file's copy of the database from `app/test/db.ts`, asking `tenantDomain`, now) in the router context. Add a route there as `routes.ts` gains one.
+- `app/root.test.tsx` covers the root: the middleware building the factory for the effective User from the links, the loader, and the error boundary. SST reads links once, when the root is imported, so it sets them in `vi.hoisted`, then points `SettingsDatabase` at its copy of the database.
+- `db/*.test.ts` cover the migrations' index, `settings_app`'s grants and the migrator.
+- e2e's `settings.spec.ts` reaches it from the user menu and sheet, framed and at its Own URL, and in Isolation, and sends a password link, which the stub records (`packages/e2e/stub/authentication.ts`).
 
 ## Things the code won't tell you
 
-- **`typecheck` runs `react-router typegen` first.**
+- **`typecheck` runs `react-router typegen` first**, and checks `db/types.ts` matches the migrations.
+- **Auth0 answers `/dbconnections/change_password` the same whether or not the email has a User**, so a 200 says only that Auth0 took the request.
 - **Rendering the root in Isolation under `createRoutesStub` runs out of memory** in jsdom, for Service's root too, so `root.test.tsx` checks the loader's Isolation data and leaves drawing it to `@poc/chrome`'s tests and e2e.

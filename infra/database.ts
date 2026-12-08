@@ -1,10 +1,10 @@
-// What Worker, Account and Home's databases have in common (ADR 0010). Each
+// What Worker, Account, Home and Settings' databases have in common (ADR 0010). Each
 // App declares its own database from its own infra module, through
 // `declareAppDatabase`: under `sst dev` only its `<App>Database` link to the
 // one local Docker container from `@poc/db`; on deployed stages its own Aurora
 // Serverless v2 cluster in the stage's private network (ADR 0011), migrated on every
 // deploy (ADR 0012). This module also starts the local container, and holds
-// the settings the three share.
+// the settings they share.
 
 import { appRole } from "@poc/db/local/constants";
 

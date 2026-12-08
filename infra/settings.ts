@@ -1,27 +1,59 @@
 // Settings: where a User changes what is theirs alone (ADRs 0031 and 0032).
-// For now its component and its sign-in client. Its database, its
-// `SettingsManagement` client, its sweep and its links to `Bus` and `Novu`
-// join it here as the Settings App grows.
+// Its component, its sign-in client (which also asks Auth0 for Password
+// links), its database and its outbox's sweep. Its `SettingsManagement`
+// client and its links to `Bus` and `Novu` join it here as the Settings App
+// grows.
 
 import { impersonationEnvironment } from "@poc/auth/infra";
 
 import { authLinks } from "./auth";
+import { bus } from "./bus";
+import {
+  declareAppDatabase,
+  declareOutboxSweep,
+  withRdsCertificates,
+} from "./database";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
+import { network } from "./vpc";
 
 const shell = shellUrl();
 const url = hostUrl("settings");
 
+/**
+ * Settings' database (ADR 0010): under `sst dev` only `SettingsDatabase`,
+ * to the local container; on deployed stages `SettingsCluster`,
+ * `SettingsDatabase` as `settings_app`, and `SettingsMigrator`, run on every
+ * deploy. Its seed adds nothing, so the migrator announces nothing and has
+ * no Bus.
+ */
+const { database, migration } = declareAppDatabase("settings", network);
+
+/**
+ * `SettingsOutboxSweep`: publishes the Events Settings' writes left in its
+ * outbox, daily while its cluster can pause.
+ */
+declareOutboxSweep("settings", { database, bus, network });
+
 export const settings = new sst.aws.React("Settings", {
   path: "packages/settings",
-  link: [...authLinks("settings")],
+  link: [...authLinks("settings"), database],
   domain: domain("settings"),
-  // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's own,
-  // for signing in. Unset on deployed stages without a domain, which have
-  // neither.
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.
     ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
+    // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's
+    // own, for signing in. Unset on deployed stages without a domain, which
+    // have neither.
     ...(shell && url ? { SHELL_URL: shell, APP_URL: url } : {}),
+    // Waits for the migrator, and changes only with the schema, so the server
+    // updates after its migrations and only when they change.
+    ...(migration ? { SETTINGS_DATABASE_MIGRATION: migration } : {}),
   },
+  // In the stage's private network, to reach the cluster; out to Auth0
+  // through its NAT instance. None under `sst dev`.
+  vpc: network,
+  // A paused cluster takes about 15 s to resume.
+  server: { timeout: "30 seconds" },
+  transform: { server: withRdsCertificates },
   dev: { url: devUrl("settings") },
 });

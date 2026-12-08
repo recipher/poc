@@ -39,7 +39,10 @@ import {
   createSettingsData,
   settingsDataContext,
 } from "./data/settings.server";
+import { Toasts } from "./components/toasts";
 import { auth } from "./lib/auth.server";
+import { settingsAuthentication } from "./lib/authentication.server";
+import { settingsDb } from "./lib/db.server";
 
 /**
  * This App's slug in the Shell. Reached from the user menu, it has no
@@ -61,9 +64,18 @@ export const middleware: Route.MiddlewareFunction[] = [
   // before the Bridge is served, silently when framed.
   auth.middleware,
   // Settings' data for the request, as its effective User: the Impersonated
-  // User during an Impersonation.
+  // User during an Impersonation, which it's told of.
   withUser((user, context) =>
-    context.set(settingsDataContext, createSettingsData({ user })),
+    context.set(
+      settingsDataContext,
+      createSettingsData({
+        user,
+        db: settingsDb(),
+        authentication: settingsAuthentication(),
+        now: () => new Date(),
+        impersonating: getImpersonation(context).impersonator !== undefined,
+      }),
+    ),
   ),
   // Loaded at the top level, the App shows itself inside the Shell; framed,
   // it lets only the Shell and its own Bridge frame it. In Isolation there's
@@ -124,9 +136,13 @@ export default function App({ loaderData }: Route.ComponentProps) {
   // Catches a Session signed out in another tab once this one is looked at.
   useRevalidateOnVisible();
   return (
-    <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
-      <Outlet />
-    </ChromeInIsolation>
+    <>
+      <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
+        <Outlet />
+      </ChromeInIsolation>
+      {/* Each tab's outcome shows as a toast here, in this App's frame. */}
+      <Toasts />
+    </>
   );
 }
 

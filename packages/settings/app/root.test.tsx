@@ -9,12 +9,60 @@ import {
   RouterContextProvider,
   useLoaderData,
 } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { appConnection } from "@poc/db/local/constants";
+import { testDb } from "@poc/db/testing";
+import { sql } from "kysely";
+import { Resource } from "sst";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
+import type { DB } from "../db/types";
 import { settingsDataContext } from "./data/settings.server";
 import App, { ErrorBoundary, Layout, loader, middleware } from "./root";
 import Info, { loader as infoLoader } from "./routes/info";
 import Settings, { meta } from "./routes/settings";
+import { fakeAuth0Tenant } from "./test/auth0";
+
+/**
+ * The links the root reads when building Settings' data: `Auth0` and
+ * `SettingsAuth` at a fake tenant, and `SettingsDatabase`, which
+ * `beforeAll` points at this file's copy of the database. SST reads them
+ * once, on first use, which importing the root does, so they're set first.
+ */
+vi.hoisted(() => {
+  process.env.SST_RESOURCE_Auth0 = JSON.stringify({
+    domain: "tenant.auth0.test",
+    shellClientId: "shell-client",
+  });
+  process.env.SST_RESOURCE_SettingsAuth = JSON.stringify({
+    clientId: "settings-client",
+    clientSecret: "secret",
+    cookieSecret: "cookie",
+  });
+  process.env.SST_RESOURCE_SettingsDatabase = JSON.stringify({});
+});
+
+const db = await testDb<DB>();
+
+beforeAll(async () => {
+  const {
+    rows: [{ database }],
+  } = await sql<{
+    database: string;
+  }>`select current_database() as database`.execute(db);
+  // Before the root first makes its pool from it.
+  Object.assign(Resource.SettingsDatabase, {
+    ...appConnection("settings", database),
+    ssl: false,
+  });
+});
 
 const ada = {
   id: "auth0|ada",
@@ -120,6 +168,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -143,6 +192,32 @@ describe("the root middleware", () => {
       name: "Bob Okafor",
       email: "bob@example.com",
     });
+    // And knows it's one, so it sends them no password link.
+    expect(await context.get(settingsDataContext).sendPasswordLink()).toEqual({
+      ok: false,
+      failure: "impersonating",
+    });
+  });
+
+  it("sends password links through the linked Auth0, as Settings' sign-in client, recording them in the linked database", async () => {
+    const tenant = fakeAuth0Tenant({ domain: "tenant.auth0.test" });
+    const context = await requestContext(ada);
+    const settings = context.get(settingsDataContext);
+
+    expect(await settings.sendPasswordLink()).toEqual({
+      ok: true,
+      value: { waitSeconds: 60 },
+    });
+
+    expect(tenant.passwordEmails).toEqual([
+      expect.objectContaining({
+        client_id: "settings-client",
+        email: "ada@example.com",
+      }),
+    ]);
+    expect(
+      await db.selectFrom("passwordLinks").select("userId").execute(),
+    ).toEqual([{ userId: "auth0|ada" }]);
   });
 });
 
