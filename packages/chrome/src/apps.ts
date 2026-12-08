@@ -8,6 +8,7 @@ import {
   UserCircleIcon,
   UsersIcon,
 } from "@heroicons/react/20/solid";
+import type { ComponentType } from "react";
 
 /**
  * The Apps, in sidebar order. The Shell serves each at `/<slug>`.
@@ -70,6 +71,29 @@ export type AppSlug = App["slug"];
  * request may name, in the sidebar or not.
  */
 export const appSlugs: readonly AppSlug[] = apps.map((app) => app.slug);
+
+/**
+ * An Unmigrated Application: one the navigation lists but the Shell doesn't
+ * show, so choosing it leaves the Shell for its address, `href`. It isn't an
+ * App, so its `slug` names no App and nothing frames it. Once it moves into
+ * the Shell, its Admission makes it an External App, listed in `apps`.
+ */
+export interface UnmigratedApplication {
+  slug: string;
+  label: string;
+  /** Its address, outside the Shell. */
+  href: string;
+  /** A Heroicon from the 20px solid set, as an App's. */
+  icon: ComponentType<{ className?: string }>;
+}
+
+/**
+ * The Unmigrated Applications, in sidebar order, below the Apps (and above
+ * the footer's). None yet: there's no application outside the Shell to
+ * list. The navigation and Trails handle any all the same, so adding one is
+ * adding it here.
+ */
+export const unmigratedApplications: readonly UnmigratedApplication[] = [];
 
 /** An App Notifications come from. */
 export type NotifyingApp = Extract<App, { notifies: true }>;

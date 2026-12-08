@@ -54,7 +54,7 @@ Page views are kept for 90 days after `received`, and one User's can be erased o
 
 ## The Trail
 
-`app/routes/trail.tsx`, at `/trails/:sid` (in the Shell, `/service/trails/<sid>`), is a Session's Trail: a plain table of its Page views in time order, each with its time (UTC, by the browser's clock), App, `via`, title and Location. It's reached only by the Session id for now. Its loader answers 404 to anyone but an Administrator (`canUse`), since a data request reaches it without the root's "Not permitted" panel. Reading a Trail records Page views into the reader's own Session, as any page in the Shell does.
+`app/routes/trail.tsx`, at `/trails/:sid` (in the Shell, `/service/trails/<sid>`), is a Session's Trail: a plain table of its Page views in time order, each with its time (UTC, by the browser's clock), App, `via`, title and Location. It's reached only by the Session id for now. A row for leaving the Shell has an Unmigrated Application's slug as its App (shown as the slug, since `findApp` doesn't know it), `via` `navigation`, its label as the title, and its absolute address as the Location. Its loader answers 404 to anyone but an Administrator (`canUse`), since a data request reaches it without the root's "Not permitted" panel. Reading a Trail records Page views into the reader's own Session, as any page in the Shell does.
 
 ## Things the code won't tell you
 

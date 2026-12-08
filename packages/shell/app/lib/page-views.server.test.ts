@@ -8,6 +8,19 @@ import { memoryPublisher } from "@poc/events/server";
 import { RouterContextProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// One Unmigrated Application, since none exists in code yet.
+vi.mock("@poc/chrome/apps", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@poc/chrome/apps")>()),
+  unmigratedApplications: [
+    {
+      slug: "payroll",
+      label: "Payroll",
+      href: "https://payroll.example/home",
+      icon: () => null,
+    },
+  ],
+}));
+
 import {
   pageViewsAction,
   passSignedOutAt,
@@ -147,7 +160,7 @@ describe("the Page views endpoint", () => {
 
   it("drops malformed entries one by one, keeping the rest", async () => {
     const { published } = await send([
-      entry(1, { app: "payroll" }),
+      entry(1, { app: "pensions" }),
       entry(2, { via: "teleport" }),
       entry(3, { location: `/${"a".repeat(2048)}` }),
       entry(4, { title: "t".repeat(513) }),
@@ -160,6 +173,26 @@ describe("the Page views endpoint", () => {
     expect(published.map((event) => event.detail.id)).toEqual([
       entry(6).id,
       entry(7).id,
+    ]);
+  });
+
+  it("takes leaving for an Unmigrated Application, with its slug as the App and its address as the Location", async () => {
+    const leaving = entry(1, {
+      app: "payroll",
+      location: "https://payroll.example/home",
+      title: "Payroll",
+      via: "navigation",
+    });
+
+    const { published } = await send([leaving]);
+
+    expect(published.map((event) => event.detail)).toMatchObject([
+      {
+        app: "payroll",
+        location: "https://payroll.example/home",
+        title: "Payroll",
+        via: "navigation",
+      },
     ]);
   });
 
