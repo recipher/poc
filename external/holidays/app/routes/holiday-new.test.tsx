@@ -152,9 +152,9 @@ describe("adding a Holiday", () => {
     type(/Observed date/, "2026-05-25");
     saveUnchecked();
 
-    expect(await openHoliday("Spring Bank Holiday")).toMatchObject({
-      "Observed date": "None",
-    });
+    expect(await openHoliday("Spring Bank Holiday")).not.toHaveProperty(
+      "Observed date",
+    );
   });
 
   it("allows an Observed date in the next year, within 7 days", async () => {

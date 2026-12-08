@@ -212,7 +212,6 @@ describe("a Corrected Holiday's Details", () => {
     expect(await details("Good Friday")).toEqual({
       Name: "Good Friday",
       Date: "3 Apr 2026",
-      "Observed date": "None",
       Regions: "Nationwide",
     });
   });
