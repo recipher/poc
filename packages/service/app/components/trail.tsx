@@ -1,5 +1,5 @@
 import { ArrowTopRightOnSquareIcon } from "@heroicons/react/16/solid";
-import { findApp } from "@poc/chrome/apps";
+import { findApp, unmigratedApplications } from "@poc/chrome/apps";
 import { ShellLink } from "@poc/frame/react-router";
 import { Badge } from "@poc/ui/components/badge";
 
@@ -190,7 +190,8 @@ function PageViewCard({ view, lane }: { view: PageView; lane: string }) {
             app.label
           ) : (
             <>
-              {view.app}{" "}
+              {unmigratedApplications.find(({ slug }) => slug === view.app)
+                ?.label ?? view.app}{" "}
               <span className="inline-flex items-center gap-0.5 text-xs font-normal text-muted-foreground">
                 <ArrowTopRightOnSquareIcon aria-hidden className="size-4" />
                 left the Shell

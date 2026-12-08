@@ -1,7 +1,20 @@
 import { userContext } from "@poc/auth/react-router.server";
 import { render, screen, within } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// The list is empty until the first Unmigrated Application is added.
+vi.mock("@poc/chrome/apps", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@poc/chrome/apps")>()),
+  unmigratedApplications: [
+    {
+      slug: "payroll",
+      label: "Payroll",
+      href: "https://payroll.example.com/",
+      icon: () => null,
+    },
+  ],
+}));
 
 import {
   type PageView,
@@ -348,7 +361,7 @@ describe("a Session's Trail", () => {
     const [worker, left] = pageViewRows();
     expect(worker[1]).toBe("Worker");
     expect(left.slice(1)).toEqual([
-      "payroll left the Shell",
+      "Payroll left the Shell",
       "Navigation",
       "Payroll",
       address,
@@ -356,6 +369,29 @@ describe("a Session's Trail", () => {
     const link = screen.getByRole("link", { name: address });
     expect(link).toHaveAttribute("href", address);
     expect(link).toHaveAttribute("target", "_blank");
+  });
+
+  it("shows leaving for an App it no longer knows by its slug, still as leaving the Shell", async () => {
+    const address = "https://retired.example.com/";
+    renderTrail("sid-1", {
+      "sid-1": {
+        pageViews: [
+          pageView({
+            id: "a",
+            app: "retired",
+            location: address,
+            title: "Retired",
+          }),
+        ],
+      },
+    });
+
+    await screen.findByRole("region", { name: "Session" });
+    expect(pageViewRows()[0][1]).toBe("retired left the Shell");
+    expect(screen.getByRole("link", { name: address })).toHaveAttribute(
+      "href",
+      address,
+    );
   });
 
   it("says when the Session has no Page views", async () => {

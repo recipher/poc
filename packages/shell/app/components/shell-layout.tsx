@@ -1,4 +1,9 @@
-import { type AppSlug, apps, findApp } from "@poc/chrome/apps";
+import {
+  type AppSlug,
+  apps,
+  findApp,
+  unmigratedApplications,
+} from "@poc/chrome/apps";
 import {
   type AppLinks,
   type ImpersonationState,
@@ -13,6 +18,7 @@ import { Toaster } from "@poc/ui/components/sonner";
 import { useMatch } from "react-router";
 
 import { useBell } from "../lib/bell";
+import { recordLeaving } from "../lib/page-views";
 
 /**
  * The Shell's navigation and header around a page. The App shown is the one
@@ -30,6 +36,10 @@ import { useBell } from "../lib/bell";
  * inert without. A new Notification shows in a toast, in this window, except
  * while the Inbox is shown. In a Bridged Shell, opening a Notification asks
  * the Bridge to leave for it, as an App's link to another App does.
+ *
+ * Below the Apps, the navigation lists the Unmigrated Applications. Each
+ * leaves the Shell (and any Bridge) for its address, recorded as a Page
+ * view with its slug as the App and its address as the Location.
  */
 export function ShellLayout({
   sidebarOpen,
@@ -86,6 +96,13 @@ export function ShellLayout({
       theme={theme}
       current={current}
       links={links}
+      unmigrated={unmigratedApplications}
+      onLeave={({ slug, href, label }) =>
+        recordLeaving(
+          { bridged: shellUrl !== undefined },
+          { app: slug, location: href, title: label },
+        )
+      }
       bell={bell}
     >
       {children}

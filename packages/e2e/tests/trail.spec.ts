@@ -1,6 +1,6 @@
 import { urls } from "../playwright.config";
 import { users } from "../stub/config.ts";
-import { appIn, apps } from "./frames";
+import { appIn, apps, bridged } from "./frames";
 import { expect, signInAtStub, test } from "./test";
 import { seededWorker } from "./workers";
 
@@ -53,6 +53,38 @@ test("a Page view in one Session shows on its Trail to an Administrator", async 
   await expect(trail.getByRole("columnheader")).toHaveText([
     "Time (UTC)",
     "Tab 1",
+  ]);
+});
+
+test("an arrival through an Own URL and the Bridge shows on its Trail as bridge", async ({
+  page,
+  browser,
+}) => {
+  const bobs = await browser.newContext();
+  const sid = await signInAtStub(bobs, "bob");
+  const bobsPage = await bobs.newPage();
+  await bobsPage.goto(`${urls.worker}/workers/${seededWorker.id}`);
+  await expect(
+    bridged(bobsPage).app.getByRole("heading", { name: seededWorker.name }),
+  ).toBeVisible();
+  // Leaving fires `pagehide` in the Bridged Shell too.
+  await bobsPage.goto("about:blank");
+  await bobs.close();
+
+  const trail = appIn(page);
+  const row = trail
+    .getByRole("row")
+    .filter({ hasText: `/workers/${seededWorker.id}` });
+  await expect(async () => {
+    await page.goto(`${urls.shell}/service/trails/${sid}`);
+    await expect(row).toBeVisible({ timeout: 1_000 });
+  }).toPass(delivery);
+  await expect(row.getByRole("cell")).toHaveText([
+    /.+/,
+    "Worker",
+    "Own URL",
+    seededWorker.name,
+    `/workers/${seededWorker.id}`,
   ]);
 });
 
