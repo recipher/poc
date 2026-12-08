@@ -6,7 +6,6 @@
 import {
   BuildingOffice2Icon,
   CalendarIcon,
-  ChevronDownIcon,
   EnvelopeIcon,
   MapPinIcon,
 } from "@heroicons/react/16/solid";
@@ -17,8 +16,7 @@ import type { PrototypeVariant } from "@poc/ui/components/prototype-switcher";
 import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
 import { formatDate } from "@poc/ui/lib/date";
 import { countryName } from "@poc/ui/lib/countries";
-import { cn } from "@poc/ui/lib/utils";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useLocation } from "react-router";
 
 import type { WorkerWithAccount } from "../data/workers.server";
@@ -29,7 +27,7 @@ export const workerHeaderVariants: PrototypeVariant[] = [
   { key: "B", name: "Meta strip" },
   { key: "C", name: "Field panel" },
   { key: "D", name: "Profile sidebar" },
-  { key: "E", name: "Summary + disclosure" },
+  { key: "E", name: "Summary + details box" },
 ];
 
 /** The variant in the address, `A` without one. */
@@ -228,12 +226,11 @@ function Stacked({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * E: the header shows only what you need at a glance (status, Account) and
- * a "Details" toggle that opens the full list in place. It stays open (or
- * shut) as you move between tabs, as the layout keeps it.
+ * E: a summary line of what you need at a glance (role, status, Account)
+ * beside the title, and the rest of the details always shown in a tinted
+ * box below it.
  */
 function VariantE({ worker, actions, children }: HeaderProps) {
-  const [open, setOpen] = useState(false);
   return (
     <>
       <header className="flex flex-col gap-2">
@@ -255,34 +252,20 @@ function VariantE({ worker, actions, children }: HeaderProps) {
           </div>
           {actions}
         </div>
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={() => setOpen(!open)}
-          className="inline-flex items-center gap-1 self-start text-sm text-muted-foreground hover:text-foreground"
-        >
-          {open ? "Hide details" : "Show details"}
-          <ChevronDownIcon
-            aria-hidden
-            className={cn("size-4 transition-transform", open && "rotate-180")}
-          />
-        </button>
-        {open && (
-          <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 rounded-md bg-muted/40 p-3 text-sm">
-            <dt className="text-muted-foreground">Location</dt>
-            <dd>{worker.location}</dd>
-            <dt className="text-muted-foreground">Country</dt>
-            <dd>
-              <CountryWithFlag country={worker.country} />
-            </dd>
-            <dt className="text-muted-foreground">Email</dt>
-            <dd>
-              <Email email={worker.email} />
-            </dd>
-            <dt className="text-muted-foreground">Started</dt>
-            <dd>{formatDate(worker.startDate)}</dd>
-          </dl>
-        )}
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 rounded-md bg-muted/40 p-3 text-sm">
+          <dt className="text-muted-foreground">Location</dt>
+          <dd>{worker.location}</dd>
+          <dt className="text-muted-foreground">Country</dt>
+          <dd>
+            <CountryWithFlag country={worker.country} />
+          </dd>
+          <dt className="text-muted-foreground">Email</dt>
+          <dd>
+            <Email email={worker.email} />
+          </dd>
+          <dt className="text-muted-foreground">Started</dt>
+          <dd>{formatDate(worker.startDate)}</dd>
+        </dl>
       </header>
       {children}
     </>
