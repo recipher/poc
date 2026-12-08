@@ -22,15 +22,3 @@ export {
 export { reseed, type ReseedOptions } from "./reseed.ts";
 export { applyToCopy, seedCopy } from "./copies.ts";
 export { writeAndAnnounce, type Announced } from "./announce.ts";
-export {
-  addChange,
-  readHistory,
-  type Change,
-  type ChangeFields,
-  type ChangeKind,
-  type ChangesPage,
-  type HistoryTable,
-  type NewChange,
-  type RecordKind,
-  type WrittenRecord,
-} from "./history.ts";
