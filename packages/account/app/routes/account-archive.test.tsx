@@ -27,7 +27,7 @@ import Account, {
   clientAction as accountClientAction,
   loader as accountLoader,
 } from "./account";
-import AccountDetails from "./account-details";
+import AccountNotes from "./account-notes";
 import AccountEdit, {
   action as editAction,
   clientAction as editClientAction,
@@ -83,7 +83,7 @@ function renderAt(url: string, server?: () => never) {
                   server ?? accountAction,
                 ),
                 children: [
-                  { index: true, Component: AccountDetails },
+                  { index: true, Component: AccountNotes },
                   {
                     path: "workers",
                     Component: AccountWorkers,
@@ -160,7 +160,7 @@ describe("archiving an Account", () => {
     );
   });
 
-  it("shows a toast when Archived from the Workers tab, then the Details tab", async () => {
+  it("shows a toast when Archived from the Workers tab, then the Notes tab", async () => {
     const harbour = seeded("Harbour Property Group");
     renderAt(`/accounts/${harbour.id}/workers`);
     await screen.findByRole("heading", { name: "Harbour Property Group" });
@@ -176,9 +176,10 @@ describe("archiving an Account", () => {
       "Archived Harbour Property Group",
     );
     expect(await within(pane()).findByText("Archived")).toBeInTheDocument();
-    expect(
-      within(pane()).getByRole("link", { name: "Details" }),
-    ).toHaveAttribute("aria-current", "page");
+    expect(within(pane()).getByRole("link", { name: "Notes" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 });
 

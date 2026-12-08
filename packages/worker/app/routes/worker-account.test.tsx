@@ -17,7 +17,7 @@ import { createWorkerData, workerDataContext } from "../data/workers.server";
 import { TestRoot } from "../test/test-root";
 import { expectNoToast } from "../test/toasts";
 import Worker, { loader as workerLoader } from "./worker";
-import WorkerDetails from "./worker-details";
+import WorkerNotes from "./worker-notes";
 import WorkerEdit, {
   action as editAction,
   loader as editLoader,
@@ -94,7 +94,7 @@ function renderAt(url: string, { isolated = false } = {}) {
                 path: "/workers/:id",
                 Component: Worker,
                 loader: workerLoader,
-                children: [{ index: true, Component: WorkerDetails }],
+                children: [{ index: true, Component: WorkerNotes }],
               },
               {
                 path: "/workers/:id/edit",
@@ -114,13 +114,13 @@ function renderAt(url: string, { isolated = false } = {}) {
 
 const pane = () => screen.getByRole("region", { name: "Selected worker" });
 
-/** The Worker's detail page's Account row. */
-async function accountRow(name: string) {
-  await screen.findByRole("heading", { name });
-  return within(
-    within(pane()).getByText("Account", { selector: "dt" })
-      .nextElementSibling as HTMLElement,
-  );
+/**
+ * The summary line under the Worker's name in its page's header: its role,
+ * its status, then its Account.
+ */
+async function summary(name: string) {
+  const heading = await screen.findByRole("heading", { name });
+  return within(heading.parentElement!.nextElementSibling as HTMLElement);
 }
 
 const picker = () => within(pane()).getByRole("combobox", { name: "Account" });
@@ -142,15 +142,14 @@ async function pick(name: string) {
 const save = () =>
   fireEvent.click(within(pane()).getByRole("button", { name: "Save" }));
 
-describe("a Worker's detail page", () => {
+describe("a Worker's page header", () => {
   it("shows its Account after its role, flagged, linked to Account through the Shell", async () => {
     renderAt(`/workers/${worker("Sanne Visser").id}`);
 
-    const row = await accountRow("Sanne Visser");
-    const terms = within(pane())
-      .getAllByRole("term")
-      .map((term) => term.textContent);
-    expect(terms[0]).toBe("Account");
+    const row = await summary("Sanne Visser");
+    expect(row.getByText("Site supervisor")).toBe(
+      row.getByText("Site supervisor").parentElement!.firstElementChild,
+    );
     const link = row.getByRole("link", { name: "Acme Construction" });
     expect(link).toHaveAttribute(
       "href",
@@ -158,9 +157,7 @@ describe("a Worker's detail page", () => {
     );
     expect(link).toHaveAttribute("target", "_top");
     await waitFor(() =>
-      expect(
-        row.getByText("Acme Construction").closest("dd")!.querySelector("svg"),
-      ).not.toBeNull(),
+      expect(link.parentElement!.querySelector("svg")).not.toBeNull(),
     );
     expect(row.queryByText("Archived")).toBeNull();
   });
@@ -172,16 +169,16 @@ describe("a Worker's detail page", () => {
     await archiveInCopy(granite.id);
     renderAt(`/workers/${brice.id}`);
 
-    const row = await accountRow("Brice Ngono");
+    const row = await summary("Brice Ngono");
     expect(row.getByRole("link", { name: "Granite & Co" })).toBeInTheDocument();
     expect(row.getByText("Archived")).toBeInTheDocument();
   });
 
-  it("says None without an Account", async () => {
+  it("says Not allocated without an Account", async () => {
     renderAt(`/workers/${worker("Aminata Diop").id}`);
 
-    const row = await accountRow("Aminata Diop");
-    expect(row.getByText("None")).toBeInTheDocument();
+    const row = await summary("Aminata Diop");
+    expect(row.getByText("Not allocated")).toBeInTheDocument();
     expect(row.queryByRole("link")).toBeNull();
   });
 
@@ -190,7 +187,7 @@ describe("a Worker's detail page", () => {
     await assign(kenji.id, unknownId);
     renderAt(`/workers/${kenji.id}`);
 
-    const row = await accountRow("Kenji Watanabe");
+    const row = await summary("Kenji Watanabe");
     expect(row.getByRole("link", { name: "Unknown account" })).toHaveAttribute(
       "href",
       `https://shell.example/account/accounts/${unknownId}`,
@@ -200,7 +197,7 @@ describe("a Worker's detail page", () => {
   it("disables the Account's link in Isolation", async () => {
     renderAt(`/workers/${worker("Sanne Visser").id}`, { isolated: true });
 
-    const row = await accountRow("Sanne Visser");
+    const row = await summary("Sanne Visser");
     const link = row.getByRole("link", { name: "Acme Construction" });
     expect(link).toHaveAttribute("aria-disabled", "true");
     expect(link).not.toHaveAttribute("href");
@@ -292,7 +289,7 @@ describe("assigning a Worker's Account", () => {
     await pick("Dunmore Estates");
     save();
 
-    const row = await accountRow("Mia Novak");
+    const row = await summary("Mia Novak");
     expect(
       row.getByRole("link", { name: "Dunmore Estates" }),
     ).toBeInTheDocument();
@@ -307,7 +304,7 @@ describe("assigning a Worker's Account", () => {
     await pick("Evergreen Maintenance");
     save();
 
-    const row = await accountRow("Luka Kovačević");
+    const row = await summary("Luka Kovačević");
     expect(
       row.getByRole("link", { name: "Evergreen Maintenance" }),
     ).toBeInTheDocument();
@@ -321,8 +318,8 @@ describe("assigning a Worker's Account", () => {
     await pick("No account");
     save();
 
-    const row = await accountRow("Lotte Peeters");
-    expect(row.getByText("None")).toBeInTheDocument();
+    const row = await summary("Lotte Peeters");
+    expect(row.getByText("Not allocated")).toBeInTheDocument();
   });
 
   it("offers a Worker's current Account though Archived, marked, and keeps it", async () => {
@@ -341,7 +338,7 @@ describe("assigning a Worker's Account", () => {
     });
     save();
 
-    const row = await accountRow("Tendai Moyo");
+    const row = await summary("Tendai Moyo");
     expect(within(pane()).getByText("Foreman")).toBeInTheDocument();
     expect(
       row.getByRole("link", { name: "Dunmore Estates" }),
@@ -357,7 +354,7 @@ describe("assigning a Worker's Account", () => {
     expect(picker()).toHaveTextContent("Unknown account");
     save();
 
-    const row = await accountRow("Mariana Quispe");
+    const row = await summary("Mariana Quispe");
     expect(
       row.getByRole("link", { name: "Unknown account" }),
     ).toBeInTheDocument();

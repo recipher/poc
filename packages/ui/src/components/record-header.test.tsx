@@ -1,0 +1,60 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { RecordHeader } from "./record-header";
+
+describe("RecordHeader", () => {
+  it("shows the record's name, badges, actions, summary and details", () => {
+    render(
+      <RecordHeader
+        title="Ada Lovelace"
+        badges={<span>Archived</span>}
+        actions={<button type="button">Edit</button>}
+        summary={
+          <>
+            <span>Engineer</span>
+            <span>Active</span>
+          </>
+        }
+        details={[
+          { label: "Location", value: "London" },
+          { label: "Started", value: "10 Dec 2015" },
+        ]}
+      />,
+    );
+
+    const header = screen.getByRole("banner");
+    expect(
+      within(header).getByRole("heading", { level: 2, name: "Ada Lovelace" }),
+    ).toBeInTheDocument();
+    expect(within(header).getByText("Archived")).toBeInTheDocument();
+    expect(
+      within(header).getByRole("button", { name: "Edit" }),
+    ).toBeInTheDocument();
+    expect(within(header).getByText("Engineer")).toBeInTheDocument();
+    expect(within(header).getByText("Active")).toBeInTheDocument();
+    expect(
+      within(header)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["Location", "Started"]);
+    expect(
+      within(header)
+        .getAllByRole("definition")
+        .map((definition) => definition.textContent),
+    ).toEqual(["London", "10 Dec 2015"]);
+  });
+
+  it("pairs each label with its value", () => {
+    render(
+      <RecordHeader
+        title="Acme"
+        details={[{ label: "Seats", value: <strong>12</strong> }]}
+      />,
+    );
+
+    expect(screen.getByText("Seats").nextElementSibling).toHaveTextContent(
+      "12",
+    );
+  });
+});

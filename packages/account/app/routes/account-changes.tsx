@@ -20,7 +20,7 @@ import type { Route } from "./+types/account-changes";
 
 /**
  * An Account's fields, labelled and in order as `@poc/events` gives them,
- * shown as the Details tab shows them, then whether it's Archived.
+ * shown as the page's header shows them, then whether it's Archived.
  */
 const fields = {
   ...labelled(accountFields),

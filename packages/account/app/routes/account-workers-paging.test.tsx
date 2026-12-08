@@ -21,7 +21,7 @@ import Account, {
   action as accountAction,
   loader as accountLoader,
 } from "./account";
-import AccountDetails from "./account-details";
+import AccountNotes from "./account-notes";
 import AccountEdit, {
   action as editAction,
   loader as editLoader,
@@ -123,7 +123,7 @@ function renderAt(url: string) {
                 loader: accountLoader,
                 action: accountAction,
                 children: [
-                  { index: true, Component: AccountDetails },
+                  { index: true, Component: AccountNotes },
                   {
                     path: "workers",
                     Component: AccountWorkers,
@@ -307,7 +307,7 @@ describe("the account pages' other links", () => {
     renderAt(at);
     await names();
 
-    expect(tabs().getByRole("link", { name: "Details" })).toHaveAttribute(
+    expect(tabs().getByRole("link", { name: "Notes" })).toHaveAttribute(
       "href",
       `/accounts/${paged.id}?page=2&size=5`,
     );
@@ -329,13 +329,13 @@ describe("the account pages' other links", () => {
     );
   });
 
-  it("start the Workers tab again at page 1 after Details", async () => {
+  it("start the Workers tab again at page 1 after Notes", async () => {
     renderAt(at);
     await names();
     expect(workersPager().getByText("Page 2 of 3")).toBeInTheDocument();
 
-    fireEvent.click(tabs().getByRole("link", { name: "Details" }));
-    await screen.findByText("Customer since");
+    fireEvent.click(tabs().getByRole("link", { name: "Notes" }));
+    await screen.findByRole("heading", { name: "Notes" });
     fireEvent.click(tabs().getByRole("link", { name: "Workers" }));
 
     await waitFor(() =>

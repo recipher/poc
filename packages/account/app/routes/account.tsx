@@ -2,11 +2,15 @@ import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
+import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
+import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
+import { formatDate } from "@poc/ui/lib/date";
 import { useNudges } from "@poc/nudge/react-router";
 import { data, Form, Link, Outlet, useLocation } from "react-router";
 
 import { ArchiveAccount } from "../components/archive-account";
+import { PlanBadge, StatusBadge } from "../components/badges";
 import { accountDataContext, type Account } from "../data/accounts.server";
 import { toAccount } from "../lib/account-form.server";
 import { useListSearch } from "../lib/search";
@@ -28,7 +32,7 @@ export interface AccountOutletContext {
  * `path`. Another tab is another child route and another entry here.
  */
 const tabs = [
-  { label: "Details", path: "" },
+  { label: "Notes", path: "" },
   { label: "Workers", path: "/workers" },
   { label: "Changes", path: "/changes" },
 ];
@@ -70,8 +74,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 /**
- * An Account's page: its header, with Edit, Archive or Restore, above its
- * tabs, and the current tab below them.
+ * An Account's page: its header, with Edit, Archive or Restore and the
+ * Account's details, above its tabs, so the details show on every tab, and
+ * the current tab below them.
  */
 export default function Account({ loaderData }: Route.ComponentProps) {
   const { account } = loaderData;
@@ -93,43 +98,53 @@ export default function Account({ loaderData }: Route.ComponentProps) {
       >
         <ArrowLeftIcon aria-hidden className="size-5" />
       </Link>
-      <header className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-semibold">{account.name}</h2>
-            {account.archived && <ArchivedBadge />}
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Owned by {account.ownerEmail}
-          </p>
-        </div>
-        {account.archived ? (
-          // Restoring is quick to undo, so it doesn't ask.
-          <Form method="post">
-            <input type="hidden" name="name" value={account.name} />
-            <Button
-              type="submit"
-              name="intent"
-              value="restore"
-              variant="outline"
-              size="sm"
-            >
-              <ArrowUturnLeftIcon aria-hidden className="size-4" />
-              Restore
-            </Button>
-          </Form>
-        ) : (
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" asChild>
-              <Link to={{ pathname: `/accounts/${account.id}/edit`, search }}>
-                <PencilIcon aria-hidden className="size-4" />
-                Edit
-              </Link>
-            </Button>
-            <ArchiveAccount name={account.name} />
-          </div>
-        )}
-      </header>
+      <RecordHeader
+        title={account.name}
+        badges={account.archived && <ArchivedBadge />}
+        actions={
+          account.archived ? (
+            // Restoring is quick to undo, so it doesn't ask.
+            <Form method="post">
+              <input type="hidden" name="name" value={account.name} />
+              <Button
+                type="submit"
+                name="intent"
+                value="restore"
+                variant="outline"
+                size="sm"
+              >
+                <ArrowUturnLeftIcon aria-hidden className="size-4" />
+                Restore
+              </Button>
+            </Form>
+          ) : (
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" asChild>
+                <Link to={{ pathname: `/accounts/${account.id}/edit`, search }}>
+                  <PencilIcon aria-hidden className="size-4" />
+                  Edit
+                </Link>
+              </Button>
+              <ArchiveAccount name={account.name} />
+            </div>
+          )
+        }
+        summary={
+          <>
+            <span>Owned by {account.ownerEmail}</span>
+            <PlanBadge plan={account.plan} />
+            <StatusBadge status={account.status} />
+          </>
+        }
+        details={[
+          {
+            label: "Country",
+            value: <CountryWithFlag country={account.country} />,
+          },
+          { label: "Seats", value: account.seats },
+          { label: "Customer since", value: formatDate(account.customerSince) },
+        ]}
+      />
       <TabBar
         label="Account"
         tabs={tabs.map((tab) => ({

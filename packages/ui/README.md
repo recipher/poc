@@ -9,6 +9,10 @@ The shared shadcn components, hooks, styles and flags every package draws with. 
 
 Both search by name only, never by value, and drop a `defaultValue` they don't offer.
 
+## Record pages
+
+**`components/record-header`** (`RecordHeader`) is the header of a record's page (a Worker's, an Account's), above its tabs so it shows on every tab: the record's `title` with its `badges` (the Archived badge) and its `actions` (Edit, Archive, Restore) on the right, a muted `summary` line under the name of the facts that matter most, spaced apart with no separators, and its other `details` as a label/value list on a tinted panel. Each App picks its own fields; `components/tab-bar` (`TabBar`) draws the tabs below it.
+
 ## Toasts
 
 `components/sonner` is shadcn's `sonner`, with Heroicons for its icons and no `next-themes`:

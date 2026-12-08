@@ -11,7 +11,7 @@ import Worker, {
   action as workerAction,
   loader as workerLoader,
 } from "./worker";
-import WorkerDetails from "./worker-details";
+import WorkerNotes from "./worker-notes";
 import WorkerEdit, {
   action as editAction,
   loader as editLoader,
@@ -60,7 +60,7 @@ function renderAt(url: string) {
                 Component: Worker,
                 loader: workerLoader,
                 action: workerAction,
-                children: [{ index: true, Component: WorkerDetails }],
+                children: [{ index: true, Component: WorkerNotes }],
               },
               {
                 path: "/workers/:id/edit",
@@ -83,7 +83,7 @@ const tabs = () => within(pane()).getByRole("navigation", { name: "Worker" });
 const tab = (name: string) => within(tabs()).getByRole("link", { name });
 
 describe("a Worker's tabs", () => {
-  it("opens Details at the Worker's address, marked as the current page, keeping the search", async () => {
+  it("opens Notes at the Worker's address, marked as the current page, keeping the search", async () => {
     renderAt(`/workers/${sanne.id}?q=visser`);
 
     await screen.findByRole("heading", { name: "Sanne Visser" });
@@ -91,9 +91,9 @@ describe("a Worker's tabs", () => {
       within(tabs())
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Details", "Changes"]);
-    expect(tab("Details")).toHaveAttribute("aria-current", "page");
-    expect(tab("Details")).toHaveAttribute(
+    ).toEqual(["Notes", "Changes"]);
+    expect(tab("Notes")).toHaveAttribute("aria-current", "page");
+    expect(tab("Notes")).toHaveAttribute(
       "href",
       `/workers/${sanne.id}?q=visser`,
     );
@@ -111,16 +111,16 @@ describe("a Worker's tabs", () => {
     ).toHaveAttribute("id", "notes");
   });
 
-  it("marks Details current at the Worker's address with a trailing slash", async () => {
+  it("marks Notes current at the Worker's address with a trailing slash", async () => {
     renderAt(`/workers/${sanne.id}/`);
 
     await within(
       await screen.findByRole("region", { name: "Selected worker" }),
     ).findByText(sanne.email);
-    expect(tab("Details")).toHaveAttribute("aria-current", "page");
+    expect(tab("Notes")).toHaveAttribute("aria-current", "page");
   });
 
-  it("shows the tabs and Details for an Archived Worker, with Restore", async () => {
+  it("shows the tabs and the details for an Archived Worker, with Restore", async () => {
     const tendai = seeded("Tendai Moyo");
     await data.archiveWorker(tendai.id);
     renderAt(`/workers/${tendai.id}`);
@@ -130,7 +130,7 @@ describe("a Worker's tabs", () => {
     expect(
       within(pane()).getByRole("button", { name: "Restore" }),
     ).toBeInTheDocument();
-    expect(tab("Details")).toHaveAttribute("aria-current", "page");
+    expect(tab("Notes")).toHaveAttribute("aria-current", "page");
     expect(within(pane()).getByText(tendai.email)).toBeInTheDocument();
   });
 

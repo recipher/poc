@@ -27,7 +27,7 @@ import Worker, {
   clientAction as workerClientAction,
   loader as workerLoader,
 } from "./worker";
-import WorkerDetails from "./worker-details";
+import WorkerNotes from "./worker-notes";
 import WorkerEdit, {
   action as editAction,
   clientAction as editClientAction,
@@ -78,7 +78,7 @@ function renderAt(url: string, server?: () => never) {
                 // Slow, so an edit's form sees its redirect load here.
                 loader: overTheNetwork(workerLoader),
                 action: withServer(workerClientAction, server ?? workerAction),
-                children: [{ index: true, Component: WorkerDetails }],
+                children: [{ index: true, Component: WorkerNotes }],
               },
               {
                 path: "/workers/:id/edit",

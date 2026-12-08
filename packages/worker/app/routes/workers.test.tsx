@@ -15,7 +15,7 @@ import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
 import Worker, { loader as workerLoader } from "./worker";
-import WorkerDetails from "./worker-details";
+import WorkerNotes from "./worker-notes";
 import Workers, { loader as workersLoader } from "./workers";
 import WorkersIndex from "./workers-index";
 import { loader as redirectLoader } from "./workers-redirect";
@@ -50,7 +50,7 @@ function renderAt(url: string) {
             path: "/workers/:id",
             Component: Worker,
             loader: workerLoader,
-            children: [{ index: true, Component: WorkerDetails }],
+            children: [{ index: true, Component: WorkerNotes }],
           },
         ],
       },

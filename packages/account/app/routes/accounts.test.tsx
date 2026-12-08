@@ -14,7 +14,7 @@ import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
 import Account, { loader as accountLoader } from "./account";
-import AccountDetails from "./account-details";
+import AccountNotes from "./account-notes";
 import Accounts, { loader as accountsLoader } from "./accounts";
 import AccountsIndex from "./accounts-index";
 import { loader as redirectLoader } from "./accounts-redirect";
@@ -52,7 +52,7 @@ function renderAt(url: string) {
             path: "/accounts/:id",
             Component: Account,
             loader: accountLoader,
-            children: [{ index: true, Component: AccountDetails }],
+            children: [{ index: true, Component: AccountNotes }],
           },
         ],
       },

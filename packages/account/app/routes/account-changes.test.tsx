@@ -29,7 +29,7 @@ import Account, {
   loader as accountLoader,
 } from "./account";
 import AccountChanges, { loader as changesLoader } from "./account-changes";
-import AccountDetails from "./account-details";
+import AccountNotes from "./account-notes";
 import AccountWorkers, { loader as workersLoader } from "./account-workers";
 import Accounts, { loader as accountsLoader } from "./accounts";
 import AccountsIndex from "./accounts-index";
@@ -117,7 +117,7 @@ function renderAt(url: string) {
                 loader: accountLoader,
                 action: accountAction,
                 children: [
-                  { index: true, Component: AccountDetails },
+                  { index: true, Component: AccountNotes },
                   {
                     path: "workers",
                     Component: AccountWorkers,
@@ -178,18 +178,38 @@ describe("an Account's Changes tab", () => {
       within(pane().getByRole("navigation", { name: "Account" }))
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Details", "Workers", "Changes"]);
+    ).toEqual(["Notes", "Workers", "Changes"]);
     expect(tab("Changes")).toHaveAttribute("aria-current", "page");
     expect(tab("Changes")).toHaveAttribute(
       "href",
       `/accounts/${juniperId}/changes?q=juniper`,
     );
-    expect(tab("Details")).toHaveAttribute(
+    expect(tab("Notes")).toHaveAttribute(
       "href",
       `/accounts/${juniperId}?q=juniper`,
     );
-    expect(tab("Details")).not.toHaveAttribute("aria-current");
+    expect(tab("Notes")).not.toHaveAttribute("aria-current");
     expect(tab("Workers")).not.toHaveAttribute("aria-current");
+  });
+
+  it("keeps the Account's details in the header above it", async () => {
+    renderAt(`/accounts/${juniperId}/changes`);
+
+    await changes();
+    const header = pane()
+      .getByRole("heading", { name: "Juniper Builds" })
+      .closest("header")!;
+    expect(within(header).getByText("Owned by ada@x.test")).toBeInTheDocument();
+    expect(within(header).getByText("Enterprise")).toBeInTheDocument();
+    expect(within(header).getByText("Trial")).toBeInTheDocument();
+    expect(
+      within(header)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["Country", "Seats", "Customer since"]);
+    expect(within(header).getByText("Ireland")).toBeInTheDocument();
+    expect(within(header).getByText("5")).toBeInTheDocument();
+    expect(within(header).getByText("2 Feb 2026")).toBeInTheDocument();
   });
 
   it("marks Changes current with a trailing slash", async () => {
@@ -319,7 +339,7 @@ describe("an Account's Changes tab", () => {
 });
 
 describe("how an Account's Change shows its fields", () => {
-  it("shows plan, status, country, customer since and seats as the Details tab does", async () => {
+  it("shows plan, status, country, customer since and seats as the header does", async () => {
     const larch = { ...juniper, name: "Larch & Sons" };
     const id = await add(larch);
     await data.editAccount(id, {

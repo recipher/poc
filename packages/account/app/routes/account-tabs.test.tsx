@@ -12,7 +12,7 @@ import Account, {
   action as accountAction,
   loader as accountLoader,
 } from "./account";
-import AccountDetails from "./account-details";
+import AccountNotes from "./account-notes";
 import AccountEdit, {
   action as editAction,
   loader as editLoader,
@@ -67,7 +67,7 @@ function renderAt(url: string, { isolated = false } = {}) {
                 loader: accountLoader,
                 action: accountAction,
                 children: [
-                  { index: true, Component: AccountDetails },
+                  { index: true, Component: AccountNotes },
                   {
                     path: "workers",
                     Component: AccountWorkers,
@@ -104,7 +104,7 @@ async function rows() {
 }
 
 describe("an Account's tabs", () => {
-  it("opens Details at the Account's address, marked as the current page", async () => {
+  it("opens Notes at the Account's address, marked as the current page", async () => {
     renderAt(`/accounts/${acme.id}?q=acme`);
 
     await screen.findByRole("heading", { name: "Acme Construction" });
@@ -112,13 +112,10 @@ describe("an Account's tabs", () => {
       within(tabs())
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Details", "Workers", "Changes"]);
-    expect(tab("Details")).toHaveAttribute("aria-current", "page");
+    ).toEqual(["Notes", "Workers", "Changes"]);
+    expect(tab("Notes")).toHaveAttribute("aria-current", "page");
     expect(tab("Workers")).not.toHaveAttribute("aria-current");
-    expect(tab("Details")).toHaveAttribute(
-      "href",
-      `/accounts/${acme.id}?q=acme`,
-    );
+    expect(tab("Notes")).toHaveAttribute("href", `/accounts/${acme.id}?q=acme`);
     expect(tab("Workers")).toHaveAttribute(
       "href",
       `/accounts/${acme.id}/workers?q=acme`,
@@ -142,15 +139,16 @@ describe("an Account's tabs", () => {
     ).toBeInTheDocument();
     expect(within(pane()).getByRole("link", { name: "Edit" })).toBeVisible();
     expect(tab("Workers")).toHaveAttribute("aria-current", "page");
-    expect(tab("Details")).not.toHaveAttribute("aria-current");
-    expect(within(pane()).queryByText("Customer since")).toBeNull();
+    expect(tab("Notes")).not.toHaveAttribute("aria-current");
+    expect(within(pane()).getByText("Customer since")).toBeInTheDocument();
+    expect(within(pane()).queryByRole("heading", { name: "Notes" })).toBeNull();
   });
 
-  it("marks Details current at the Account's address with a trailing slash", async () => {
+  it("marks Notes current at the Account's address with a trailing slash", async () => {
     renderAt(`/accounts/${acme.id}/`);
 
-    await screen.findByText("Customer since");
-    expect(tab("Details")).toHaveAttribute("aria-current", "page");
+    await screen.findByRole("heading", { name: "Notes" });
+    expect(tab("Notes")).toHaveAttribute("aria-current", "page");
     expect(tab("Workers")).not.toHaveAttribute("aria-current");
   });
 
@@ -159,7 +157,7 @@ describe("an Account's tabs", () => {
 
     await rows();
     expect(tab("Workers")).toHaveAttribute("aria-current", "page");
-    expect(tab("Details")).not.toHaveAttribute("aria-current");
+    expect(tab("Notes")).not.toHaveAttribute("aria-current");
   });
 
   it("moves between the tabs", async () => {
@@ -170,9 +168,11 @@ describe("an Account's tabs", () => {
     await rows();
     expect(tab("Workers")).toHaveAttribute("aria-current", "page");
 
-    fireEvent.click(tab("Details"));
-    expect(await screen.findByText("Customer since")).toBeInTheDocument();
-    expect(tab("Details")).toHaveAttribute("aria-current", "page");
+    fireEvent.click(tab("Notes"));
+    expect(
+      await screen.findByRole("heading", { name: "Notes" }),
+    ).toBeInTheDocument();
+    expect(tab("Notes")).toHaveAttribute("aria-current", "page");
   });
 
   it("shows every tab for an Archived Account", async () => {
@@ -182,7 +182,7 @@ describe("an Account's tabs", () => {
 
     await rows();
     expect(within(pane()).getByText("Archived")).toBeInTheDocument();
-    expect(tab("Details")).toBeInTheDocument();
+    expect(tab("Notes")).toBeInTheDocument();
     expect(tab("Workers")).toHaveAttribute("aria-current", "page");
     expect(tab("Changes")).toBeInTheDocument();
   });
