@@ -8,7 +8,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server.ts";
 import { fakeCountries, fakeHolidays, fakeSource } from "./fake-source.ts";
-import type { SourceHoliday } from "./source.ts";
+import { holidayApiSource } from "./holiday-api.ts";
+import type { Source, SourceHoliday } from "./source.ts";
 import { runSync, startSync, sync } from "./sync.server.ts";
 
 const db = await testDb<DB>();
@@ -29,7 +30,7 @@ beforeEach(async () => {
 });
 
 /** Syncs `year` as Alice, on `source` (the fake's fixtures by default). */
-function syncYear(year = 2026, source = fakeSource()) {
+function syncYear(year = 2026, source: Source = fakeSource()) {
   return sync(db, { year, by: alice, source, announce, sleep: async () => {} });
 }
 
@@ -679,6 +680,26 @@ describe("when the source errs", () => {
     expect(result.countries.done).toBeLessThan(249);
     expect(await holidaysOf("FR")).toEqual([]);
   });
+
+  it.each([
+    [401, "key-refused"],
+    [402, "licence"],
+    [429, "licence"],
+  ] as const)(
+    "stops for HolidayAPI's own %i, as the licence error needs",
+    async (status, reason) => {
+      const fetch = async () =>
+        Response.json({ status, requests: {}, error: "Refused." }, { status });
+      const source = holidayApiSource({ key: "test-key", fetch });
+
+      const result = await syncYear(2026, source);
+
+      expect(await runOf(result.id)).toMatchObject({
+        outcome: "failed",
+        reason,
+      });
+    },
+  );
 });
 
 describe("one Sync at a time", () => {

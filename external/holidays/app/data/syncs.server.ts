@@ -93,10 +93,11 @@ export interface SyncsData {
 }
 
 /**
- * Launches the started Sync run with `id`, without waiting for it: in
- * Isolation in the server process, deployed in Sync's Lambda.
+ * Launches the started Sync run with `id`, without waiting for it to run:
+ * in Isolation in the server process, otherwise in Sync's Lambda, which it
+ * resolves once it has invoked.
  */
-export type LaunchSync = (id: string) => void;
+export type LaunchSync = (id: string) => void | Promise<void>;
 
 const runColumns = [
   "id",
@@ -210,7 +211,7 @@ export function createSyncsData(
 
     async startSync(year) {
       const id = await startSync(db, { year, by: author });
-      if (id) launch(id);
+      if (id) await launch(id);
       return id;
     },
   };
