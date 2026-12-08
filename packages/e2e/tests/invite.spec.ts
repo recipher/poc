@@ -93,9 +93,13 @@ test.describe("inviting a User", () => {
       email: alice.email,
     });
 
-    await expect(pane.getByRole("alert")).toHaveText(
+    // Said inline by the Email, in place of its hint, not in a toast.
+    const email = pane.getByRole("textbox", { name: "Email" });
+    await expect(email).toHaveAccessibleDescription(
       "A User with that email already exists.",
     );
+    await expect(email).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByRole("alert")).toHaveCount(0);
     await expect(
       pane.getByRole("textbox", { name: "Invite link" }),
     ).toHaveCount(0);
