@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import type { AccountEvent } from "../index.ts";
+import type { AccountEvent, HolidaysEvent } from "../index.ts";
 import { eventBridgePublisher, PublishError } from "./index.ts";
 
 /** What the fake endpoint received: each PutEvents request's entries. */
@@ -115,6 +115,33 @@ describe("the EventBridge publisher", () => {
         Detail: JSON.stringify(event.detail),
       })),
     );
+  });
+
+  it("puts Holidays' Sync finished on the Bus", async () => {
+    const syncFinished: HolidaysEvent = {
+      source: "poc.holidays",
+      detailType: "Sync finished",
+      detail: {
+        id: "01KH00000000000000000000S1",
+        by,
+        year: 2027,
+        outcome: "failed",
+        counts: { added: 0, updated: 0, dropped: 0, kept: 0 },
+        countries: { done: 40, failed: 0, total: 230 },
+        reason: "licence",
+      },
+    };
+
+    await eventBridgePublisher(() => "poc-qa-Bus").publish([syncFinished]);
+
+    expect(requests[0].entries).toEqual([
+      {
+        EventBusName: "poc-qa-Bus",
+        Source: "poc.holidays",
+        DetailType: "Sync finished",
+        Detail: JSON.stringify(syncFinished.detail),
+      },
+    ]);
   });
 
   it("names the entries PutEvents refused, though it answered 200", async () => {

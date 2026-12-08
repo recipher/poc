@@ -4,7 +4,7 @@ SST v4 monorepo on AWS (`eu-west-2`): the Shell and the Apps it frames, plus sha
 
 - **Vocabulary**: use the terms in the glossaries `GLOSSARY-MAP.md` lists.
 - **Changing how the Shell and Apps fit together** (framing, sign-in, sign-out, Isolation, roles, the theme): read the ADRs in `docs/adr/` first.
-- **Working in a package**: read its `README.md` first (`auth`, `frame`, `chrome`, `ui`, `access`, `worker`, `account`, `service`, `inbox`, `notifications`, `db`, `history`, `events`, `nudge`, `e2e`).
+- **Working in a package**: read its `README.md` first (`auth`, `frame`, `chrome`, `ui`, `access`, `worker`, `account`, `service`, `inbox`, `notifications`, `db`, `history`, `events`, `nudge`, `stub`, `e2e`).
 - **Working in an External App** (`external/<slug>/`, e.g. `external/holidays`): it has its own SST app, lockfile and checks, run from its directory. Read its `README.md` and ADRs 0023–0025 first.
 - **Running locally, Isolation, databases, or setting up a stage or Auth0 tenant**: `docs/development.md`.
 

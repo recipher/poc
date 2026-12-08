@@ -4,6 +4,8 @@
 
 import { fileURLToPath } from "node:url";
 
+import { certificateFiles } from "@poc/stub/certificate";
+
 /**
  * Each package's port for the suite: its own, 100 above the ports `infra/`
  * fixes for `sst dev`, so the suite can run while `npm run dev` is up.
@@ -102,13 +104,6 @@ export const managementClient = {
 };
 
 /**
- * The ID token claim with the User's Auth0 roles, which Auth0's post-login
- * Action adds. Repeats `@poc/auth`'s `rolesClaim` (`core/user`), since the
- * stub runs in plain Node, outside the workspace's packages.
- */
-export const rolesClaim = "https://poc.testglobal.net/roles";
-
-/**
  * The stub's Users, who sign in without a password, with their roles: alice
  * is an Administrator, and bob and carol aren't. carol is the one
  * `block.spec.ts` blocks, so no other spec signs her in.
@@ -132,8 +127,7 @@ export type UserName = keyof typeof users;
 export const certificateDir = fileURLToPath(
   new URL("../.certificate/", import.meta.url),
 );
-export const certificateFile = `${certificateDir}cert.pem`;
-export const keyFile = `${certificateDir}key.pem`;
+export const { certificateFile, keyFile } = certificateFiles(certificateDir);
 
 /** The topic prefix the suite's Apps' Nudges go under, as `poc/<stage>`. */
 export const nudgesTopicPrefix = "poc/e2e";
