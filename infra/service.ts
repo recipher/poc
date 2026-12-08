@@ -6,6 +6,7 @@
 
 import { impersonationEnvironment } from "@poc/auth/infra";
 import { shellSource } from "@poc/events";
+import { retentionRole } from "@poc/service/db/retention-role";
 
 import { authLinks, serviceManagementLinks } from "./auth";
 import { bus } from "./bus";
@@ -34,7 +35,7 @@ const {
   deleteRoles: [retentionDatabase],
   migration,
 } = declareAppDatabase("service", network, {
-  deleteRoles: ["service_retention"],
+  deleteRoles: [retentionRole.role],
 });
 
 /**

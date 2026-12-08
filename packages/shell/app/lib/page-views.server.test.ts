@@ -9,17 +9,20 @@ import { RouterContextProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // One Unmigrated Application, since none exists in code yet.
-vi.mock("@poc/chrome/apps", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@poc/chrome/apps")>()),
-  unmigratedApplications: [
-    {
-      slug: "payroll",
-      label: "Payroll",
-      href: "https://payroll.example/home",
-      icon: () => null,
-    },
-  ],
-}));
+vi.mock("@poc/chrome/apps", async (importOriginal) => {
+  const payroll = {
+    slug: "payroll",
+    label: "Payroll",
+    href: "https://payroll.example/home",
+    icon: () => null,
+  };
+  return {
+    ...(await importOriginal<typeof import("@poc/chrome/apps")>()),
+    unmigratedApplications: [payroll],
+    findUnmigrated: (slug: string | undefined) =>
+      slug === payroll.slug ? payroll : undefined,
+  };
+});
 
 import {
   pageViewsAction,

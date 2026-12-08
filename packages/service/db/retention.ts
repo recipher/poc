@@ -5,6 +5,7 @@ import { createDb } from "@poc/db";
 import type { Kysely } from "kysely";
 import { Resource } from "sst";
 
+import { day } from "../app/data/day.ts";
 import type { DB } from "./types.ts";
 
 /** How long a Page view is kept after the Shell's server received it. */
@@ -18,7 +19,7 @@ export async function deleteExpiredPageViews(
   db: Kysely<DB>,
   now: Date = new Date(),
 ): Promise<number> {
-  const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000);
+  const cutoff = new Date(now.getTime() - retentionDays * day);
   const { numDeletedRows } = await db
     .deleteFrom("pageViews")
     .where("received", "<", cutoff)

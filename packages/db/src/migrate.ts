@@ -2,11 +2,8 @@ import { sql, type Kysely } from "kysely";
 import { Migrator, type Migration } from "kysely/migration";
 
 import { appRole } from "./app-role.ts";
-import {
-  grantDeleteRole,
-  retryingRaces,
-  type DeleteRole,
-} from "./delete-role.ts";
+import { grantDeleteRole, type DeleteRole } from "./delete-role.ts";
+import { retryingRaces } from "./retrying-races.ts";
 
 /** An App's migrations, keyed by their timestamp-prefixed names. */
 export type Migrations = Record<string, Migration>;

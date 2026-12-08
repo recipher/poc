@@ -1,3 +1,5 @@
+import { day } from "./day.ts";
+
 /**
  * How a Session stands (ADR 0037): `live`, still going; `signed-out`, ended
  * by a sign-out or an Email change, which sent `Session ended`; or
@@ -5,8 +7,6 @@
  * expired.
  */
 export type SessionStatus = "live" | "signed-out" | "expired";
-
-const day = 24 * 60 * 60 * 1000;
 
 /** Auth0's idle timeout: a Session unused this long has ended. */
 export const idleTimeout = 3 * day;

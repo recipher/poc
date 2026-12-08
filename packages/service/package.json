@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./db/retention-role": "./db/retention-role.ts"
+  },
   "scripts": {
     "dev": "react-router dev",
     "dev:isolated": "sst shell --target Service -- env POC_ISOLATED=1 APP_URL=http://service.poc.localhost:5178 react-router dev",

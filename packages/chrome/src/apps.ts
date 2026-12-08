@@ -125,6 +125,13 @@ export function findApp(slug: string | undefined): App | undefined {
   return apps.find((app) => app.slug === slug);
 }
 
+/** The Unmigrated Application with `slug`, if there's one. */
+export function findUnmigrated(
+  slug: string | undefined,
+): UnmigratedApplication | undefined {
+  return unmigratedApplications.find((app) => app.slug === slug);
+}
+
 /**
  * Whether a User with `roles` (the names of their Auth0 roles) may see an
  * App: any App without a `role`, and one with a `role` they have.

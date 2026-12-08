@@ -3,7 +3,7 @@ import {
   getSid,
   getUser,
 } from "@poc/auth/react-router.server";
-import { findApp, unmigratedApplications } from "@poc/chrome/apps";
+import { findApp, findUnmigrated } from "@poc/chrome/apps";
 import {
   type PageViewedEvent,
   pageViewVias,
@@ -39,8 +39,7 @@ const pageViewEntry = z.object({
     .string()
     .refine(
       (slug) =>
-        findApp(slug) !== undefined ||
-        unmigratedApplications.some((app) => app.slug === slug),
+        findApp(slug) !== undefined || findUnmigrated(slug) !== undefined,
     ),
   // An App's path, search and hash, or an Unmigrated Application's address.
   location: z

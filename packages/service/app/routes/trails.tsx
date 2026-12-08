@@ -1,15 +1,15 @@
-import { getUser } from "@poc/auth/react-router.server";
-import { canUse } from "@poc/chrome/apps";
 import { SearchInput } from "@poc/ui/components/search-input";
 import { cn } from "@poc/ui/lib/utils";
-import { data, NavLink, Outlet, redirect, useSearchParams } from "react-router";
+import { NavLink, Outlet, redirect, useSearchParams } from "react-router";
 
 import {
+  type NamedUser,
   type ServiceData,
   type Session,
   serviceDataContext,
 } from "../data/service.server";
 import { statusLabels } from "../lib/trail";
+import { nameOf, requireAdministrator } from "../lib/trails.server";
 import type { Route } from "./+types/trails";
 
 export function meta() {
@@ -25,18 +25,12 @@ interface ListedSession extends Session {
 }
 
 /** A User found, with their Sessions, newest first. */
-interface FoundUser {
-  sub: string;
-  name: string;
+interface FoundUser extends NamedUser {
   sessions: ListedSession[];
 }
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
-  // The root shows anyone else "Not permitted" in place of the page, but a
-  // data request reaches the loader without it.
-  if (!canUse("service", getUser(context).roles)) {
-    throw data(null, { status: 404 });
-  }
+  requireAdministrator(context);
   const url = new URL(request.url);
   const q = url.searchParams.get("q")?.trim() ?? "";
   if (!q) return { q, users: [] as FoundUser[] };
@@ -48,7 +42,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     throw redirect(`/trails/${encodeURIComponent(q)}${url.search}`);
   }
   const subs = pasted
-    ? [{ sub: pasted.user }]
+    ? [{ sub: pasted.userSub }]
     : // A pasted `sub` goes straight to its User's, without a search.
       (await service.sessions(q)).length > 0
       ? [{ sub: q }]
@@ -70,10 +64,7 @@ async function found(
   }
   const name = (sub: string) => {
     if (!names.has(sub)) {
-      names.set(
-        sub,
-        service.user(sub).then((user) => user?.name ?? sub),
-      );
+      names.set(sub, nameOf(service, sub));
     }
     return names.get(sub)!;
   };
@@ -84,12 +75,12 @@ async function found(
       sessions: await Promise.all(
         (await service.sessions(sub)).map(
           async (session): Promise<ListedSession> => {
-            if (!session.impersonator) return session;
-            return session.impersonator === sub
-              ? { ...session, impersonating: await name(session.user) }
+            if (!session.impersonatorSub) return session;
+            return session.impersonatorSub === sub
+              ? { ...session, impersonating: await name(session.userSub) }
               : {
                   ...session,
-                  impersonatedBy: await name(session.impersonator),
+                  impersonatedBy: await name(session.impersonatorSub),
                 };
           },
         ),
