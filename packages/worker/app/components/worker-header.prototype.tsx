@@ -237,11 +237,9 @@ function VariantE({ worker, actions, children }: HeaderProps) {
         <div className="flex items-start justify-between gap-4">
           <div className="flex flex-col gap-1">
             <Title worker={worker} />
-            <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
               <span>{worker.role}</span>
-              <span aria-hidden>·</span>
               <WorkerStatusBadge status={worker.status} />
-              <span aria-hidden>·</span>
               {worker.accountId ? (
                 <span className="text-foreground">
                   <WorkerAccount
