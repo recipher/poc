@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { observedDate } from "../lib/dates.ts";
+
 /** The longest name a Holiday may have. */
 export const maxNameLength = 100;
 
@@ -99,8 +101,7 @@ export function holidayInput(year: number, regions: readonly string[]) {
     })
     .transform((input) => ({
       ...input,
-      // The same as the date is no Observed date at all.
-      observed: input.observed === input.date ? null : input.observed,
+      observed: observedDate(input.date, input.observed),
     }));
 }
 

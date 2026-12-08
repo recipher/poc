@@ -11,3 +11,14 @@ const dayAndMonthFormat = new Intl.DateTimeFormat("en-GB", {
 export function dayAndMonth(iso: string) {
   return dayAndMonthFormat.format(new Date(`${iso}T00:00:00Z`));
 }
+
+/**
+ * A Holiday's Observed date from the one given: none when there's none, or
+ * when it's the date itself.
+ */
+export function observedDate(
+  date: string,
+  observed: string | null | undefined,
+): string | null {
+  return observed && observed !== date ? observed : null;
+}
