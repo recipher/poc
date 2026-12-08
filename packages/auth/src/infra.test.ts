@@ -46,6 +46,7 @@ describe("recordActions", () => {
     "access",
     "service",
     "inbox",
+    "settings",
     "holidays",
   ])("lets %s only read both records", (app) => {
     expect(recordActions(app)).toEqual({
@@ -74,6 +75,7 @@ describe("writeActions", () => {
     "access",
     "service",
     "inbox",
+    "settings",
     "holidays",
   ])("gives %s no writes", (app) => {
     expect(writeActions(app, "SignOutRecord")).toEqual([]);

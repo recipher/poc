@@ -18,6 +18,7 @@ test("each package's cookies go only to that package", async ({
     "access",
     "service",
     "inbox",
+    "settings",
   ]) {
     await page.goto(`${urls.shell}/${slug}`);
     await expect(appIn(page).getByTestId("user")).not.toBeEmpty();

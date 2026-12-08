@@ -1,4 +1,4 @@
-import { CalendarIcon } from "@heroicons/react/20/solid";
+import { CalendarIcon, UserCircleIcon } from "@heroicons/react/20/solid";
 import { describe, expect, it } from "vitest";
 
 import { apps, appSlugs, canSee, canUse, findApp, notifyingApps } from "./apps";
@@ -13,11 +13,22 @@ describe("apps", () => {
       "Access",
       "Service",
       "Inbox",
+      "Settings",
     ]);
   });
 
   it("shows Holidays with the calendar icon", () => {
     expect(findApp("holidays")?.icon).toBe(CalendarIcon);
+  });
+
+  it("reaches Settings from the header, with the user icon", () => {
+    const settings = findApp("settings");
+    expect(settings).toMatchObject({
+      label: "Settings",
+      icon: UserCircleIcon,
+      placement: "header",
+    });
+    expect(notifyingApps).not.toContain(settings);
   });
 });
 
@@ -31,6 +42,7 @@ describe("appSlugs", () => {
       "access",
       "service",
       "inbox",
+      "settings",
     ]);
   });
 });
@@ -80,6 +92,11 @@ describe("canSee", () => {
   it("lets every User see the Inbox", () => {
     expect(canSee(findApp("inbox")!, [])).toBe(true);
     expect(canUse("inbox", [])).toBe(true);
+  });
+
+  it("lets every User see Settings", () => {
+    expect(canSee(findApp("settings")!, [])).toBe(true);
+    expect(canUse("settings", [])).toBe(true);
   });
 });
 

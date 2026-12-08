@@ -4,6 +4,7 @@ import {
   ImpersonationForms,
   type TopWindowUrl,
 } from "./impersonation";
+import type { AppLink } from "./app-sidebar";
 import { Logo } from "./logo";
 import { MenuButton } from "./menu-button";
 import { type LiveBell, NotificationBell } from "./notification-bell";
@@ -19,7 +20,8 @@ export type { ImpersonationState, LiveBell, TopWindowUrl, User };
  * while one is running, `user` is the Impersonated User, and switching back
  * returns the top window to `topWindowUrl` (this window's own by default).
  * `bell` is the User's live Notification bell; without one (as in
- * Isolation) the bell is drawn but inert.
+ * Isolation) the bell is drawn but inert. `settings` is where the user
+ * menu's Settings item goes; without it the item is inert.
  */
 export function AppHeader({
   user,
@@ -27,12 +29,14 @@ export function AppHeader({
   topWindowUrl,
   theme,
   bell,
+  settings,
 }: {
   user: User;
   impersonation?: ImpersonationState;
   topWindowUrl?: TopWindowUrl;
   theme?: Theme;
   bell?: LiveBell;
+  settings?: AppLink;
 }) {
   return (
     <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4">
@@ -48,6 +52,7 @@ export function AppHeader({
         user={user}
         impersonation={impersonation}
         topWindowUrl={topWindowUrl}
+        settings={settings}
       />
     </header>
   );

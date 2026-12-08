@@ -12,6 +12,9 @@ import {
   isolatedServicePort,
   isolatedServiceReadyUrl,
   isolatedServiceUrl,
+  isolatedSettingsPort,
+  isolatedSettingsReadyUrl,
+  isolatedSettingsUrl,
   isolatedWorkerPort,
   isolatedWorkerReadyUrl,
   isolatedWorkerUrl,
@@ -31,6 +34,7 @@ export {
   isolatedAccessUrl,
   isolatedInboxUrl,
   isolatedServiceUrl,
+  isolatedSettingsUrl,
   isolatedWorkerUrl,
   urls,
 };
@@ -102,7 +106,7 @@ const writers: readonly Package[] = ["worker", "account"];
  * The React Router Apps. Access and the Inbox are Next.js Apps, with their
  * own command.
  */
-const apps = ["home", "worker", "account", "service"] as const;
+const apps = ["home", "worker", "account", "service", "settings"] as const;
 
 /** Starts a package's dev server on its port for the suite. */
 function server(
@@ -128,9 +132,9 @@ function server(
 }
 
 /**
- * Starts the seven dev servers on the suite's own ports, wired as `sst dev`
- * would wire them, four more for the Worker, Access, Service and the Inbox
- * in Isolation, and the stub sign-in provider standing in for Auth0, with no
+ * Starts the eight dev servers on the suite's own ports, wired as `sst dev`
+ * would wire them, five more for the Worker, Access, Service, the Inbox and
+ * Settings in Isolation, and the stub sign-in provider standing in for Auth0, with no
  * AWS involved. `npm run e2e` makes the stub's certificate first.
  */
 export default defineConfig({
@@ -181,6 +185,7 @@ export default defineConfig({
       SST_RESOURCE_Access: resource(urls.access),
       SST_RESOURCE_Service: resource(urls.service),
       SST_RESOURCE_Inbox: resource(urls.inbox),
+      SST_RESOURCE_Settings: resource(urls.settings),
       ...authLinks("shell"),
       // For the bell: the local Novu's e2e organisation.
       ...novuLink(),
@@ -254,6 +259,17 @@ export default defineConfig({
         ...authLinks("service"),
       },
       { port: isolatedServicePort, url: isolatedServiceReadyUrl },
+    ),
+    // As Settings' `dev:isolated` runs it, likewise.
+    server(
+      "settings",
+      {
+        POC_ISOLATED: "1",
+        SHELL_URL: urls.shell,
+        APP_URL: isolatedSettingsUrl,
+        ...authLinks("settings"),
+      },
+      { port: isolatedSettingsPort, url: isolatedSettingsReadyUrl },
     ),
     // As the Inbox's `dev:isolated` runs it, likewise, its pages still on
     // the local Novu.
