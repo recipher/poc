@@ -102,6 +102,27 @@ The clusters are private to the stage's subnets, in the account's default VPC. A
 
 Treat production's data with care: connect as `<app>_app` (from `<App>Database`) to look, not as the master user.
 
+## Secrets
+
+`npm run secrets:set` sets the platform's SST secrets from `.env` (`scripts/set-secrets.sh`), each from its upper-case variable: `AUTH0_DOMAIN` becomes `Auth0Domain`. It sets only the secrets the stage needs, and fails, setting none, if any is missing or empty. Its arguments go on to `sst secret set`:
+
+```sh
+npm run secrets:set -- --fallback      # every personal stage
+npm run secrets:set                    # your personal stage only
+npm run secrets:set -- --stage qa      # qa, from .env.qa
+```
+
+| Variable                      | Secret                      | Stages                    |
+| ----------------------------- | --------------------------- | ------------------------- |
+| `AUTH0_DOMAIN`                | `Auth0Domain`               | all                       |
+| `AUTH0_CLIENT_ID`             | `Auth0ClientId`             | all                       |
+| `AUTH0_CLIENT_SECRET`         | `Auth0ClientSecret`         | all                       |
+| `OWNER_DEFAULT_PASSWORD`      | `OwnerDefaultPassword`      | all but `qa` (dev tenant) |
+| `NOVU_SECRET_KEY`             | `NovuSecretKey`             | `qa`, `production`        |
+| `NOVU_APPLICATION_IDENTIFIER` | `NovuApplicationIdentifier` | `qa`, `production`        |
+
+With `--stage <stage>`, it reads `.env.<stage>` instead of `.env` if that exists, so a deployed stage's values never mix with the dev tenant's. Without `.env.<stage>`, it reads `.env`. Values go to `sst` on stdin, so they don't show in the process list.
+
 ## Events
 
 Worker and Account announce each change to their records as an Event, Worker, Account and Home keep Copies from them, and Access makes Worker and Account Owners' Users from them ([ADR 0014](adr/0014-apps-share-data-by-events-into-copies.md), [`@poc/events`](../packages/events/README.md)).
