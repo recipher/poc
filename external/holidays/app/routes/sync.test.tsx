@@ -509,7 +509,7 @@ describe("the Years table", () => {
     await table();
     const open = latest(2027);
     expect(open).toHaveTextContent(
-      "HolidayAPI refused our licence, or our quota ran out.",
+      "HolidayAPI rejected our licence, or our quota ran out.",
     );
     expect(open).toHaveTextContent("It stopped after 40 of 249 Countries.");
     const failed = within(open).getByRole("list", { name: "Failed Countries" });
