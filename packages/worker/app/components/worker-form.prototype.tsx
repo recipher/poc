@@ -695,6 +695,9 @@ function VariantE(props: Props) {
                   errors[f]
                     ? { "aria-invalid": true, "aria-describedby": `${f}-help` }
                     : { "aria-describedby": `${f}-help` },
+                  // A thin red border, without the shared wide red halo.
+                  // Focus still gets its usual ring.
+                  "aria-invalid:ring-0 aria-invalid:focus-visible:ring-3 aria-invalid:focus-visible:ring-destructive/20 dark:aria-invalid:border-destructive",
                 )}
                 <p
                   id={`${f}-help`}
