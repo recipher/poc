@@ -32,7 +32,8 @@ describe("localNovu", () => {
     );
   }
 
-  it("links the dev organisation, at the local URLs", () => {
+  // The local Novu sends every email to Mailpit (ADR 0032).
+  it("links the dev organisation, at the local URLs, sending email", () => {
     writeKeysFile();
 
     expect(localNovu(root)).toEqual({
@@ -40,6 +41,7 @@ describe("localNovu", () => {
       applicationIdentifier: "dev-app",
       apiUrl: "http://localhost:3000",
       socketUrl: "http://localhost:3002",
+      email: true,
     });
   });
 

@@ -33,3 +33,14 @@ export function novuEnvironment(): NovuEnvironment | undefined {
   const { apiUrl, secretKey } = Resource.Novu as NovuEnvironment;
   return { apiUrl, secretKey };
 }
+
+/**
+ * Whether the stage's Novu sends email (the `Novu` link's `email`): off on
+ * a stage without Novu, and on one infra doesn't list as sending email
+ * (`infra/novu.ts`' `emailStages`). The Email change's link, and the
+ * Notifications tab's Email column, need it.
+ */
+export function sendsEmail(): boolean {
+  if (!("Novu" in Resource)) return false;
+  return (Resource.Novu as { email?: boolean }).email === true;
+}

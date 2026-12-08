@@ -198,6 +198,7 @@ describe("My Information's email", () => {
         clientSecret: "secret",
       }),
       novu: { apiUrl, secretKey },
+      sendsEmail: true,
       shellUrl: "https://platform.test",
       sharesDevTenant: false,
     };
@@ -391,6 +392,22 @@ describe("My Information's email", () => {
     expect(
       within(info).getByText(
         "Changing your email is off on this stage, which shares its sign-in with other stages: their records would keep your old email.",
+      ),
+    ).toBeVisible();
+  });
+
+  // Its link can't be emailed: infra/novu.ts' `emailStages`.
+  it("disables Change on a stage that doesn't send email, saying why", async () => {
+    const { deps } = changing(someone("ivo"));
+    renderPage("/info", { ...deps, sendsEmail: false }, signedIn());
+    const info = await myInformation();
+
+    expect(
+      within(info).getByRole("button", { name: "Change email" }),
+    ).toBeDisabled();
+    expect(
+      within(info).getByText(
+        "Changing your email is off on this stage, which doesn't send email yet: we couldn't send you the link to confirm it.",
       ),
     ).toBeVisible();
   });

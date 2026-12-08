@@ -85,14 +85,16 @@ export function requestContext(
 /**
  * What the root loader gives the pages beside the User: their `roles`
  * (none by default), the settings that open their Notifications (none by
- * default, as on a stage without Novu), and the Shell's origin (none by
- * default, as in Isolation), and Auth0's sign-out (none by default). And
- * what the auth middleware does: when the User signed in (unknown by
- * default), and what ends their Session (nothing, by default).
+ * default, as on a stage without Novu), whether the stage sends email
+ * (true by default), the Shell's origin (none by default, as in
+ * Isolation), and Auth0's sign-out (none by default). And what the auth
+ * middleware does: when the User signed in (unknown by default), and what
+ * ends their Session (nothing, by default).
  */
 export type RootData = {
   roles?: string[];
   notifications?: NotificationsSettings;
+  sendsEmail?: boolean;
   shellOrigin?: string;
   signOutUrl?: string;
   signedInAt?: Date;
@@ -112,6 +114,7 @@ export function renderPage(
   {
     roles = [],
     notifications,
+    sendsEmail = true,
     shellOrigin,
     signOutUrl,
     signedInAt,
@@ -126,6 +129,7 @@ export function renderPage(
         loader: () => ({
           user: { ...user, roles },
           notifications,
+          sendsEmail,
           shellOrigin,
           signOutUrl,
         }),

@@ -132,6 +132,7 @@ declare module "sst" {
     "Novu": {
       "apiUrl": string
       "applicationIdentifier": string
+      "email": boolean
       "secretKey": string
       "socketUrl": string
       "type": "sst.sst.Linkable"

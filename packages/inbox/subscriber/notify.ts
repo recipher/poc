@@ -33,6 +33,12 @@ export interface NotificationsHandlerOptions {
    * each email links to the record's Shell URL there.
    */
   shellUrl: () => string;
+  /**
+   * Whether the stage sends email (the `Novu` link's `email`), read when
+   * the first Event arrives. Without it, an Email change's old address
+   * isn't told: there's nothing to email it with.
+   */
+  sendsEmail: () => boolean;
 }
 
 /** A Notification's subject and body, and where it opens. */
@@ -59,9 +65,14 @@ function notificationPayload(shell: string, notification: Notification) {
  * The triggers an Event makes: a record Event's to each Owner told, each
  * identified by the Event's id and the recipient (ADR 0020); a Sync's to
  * the Administrator who started it, identified by the Sync's id; an Email
- * change's to the old email, identified by the change's id.
+ * change's to the old email, identified by the change's id, only on a stage
+ * that sends email.
  */
-function triggersFor(event: BusEvent, shell: () => string): Trigger[] {
+function triggersFor(
+  event: BusEvent,
+  shell: () => string,
+  sendsEmail: () => boolean,
+): Trigger[] {
   if (isRecordEvent(event)) {
     const workflow =
       event.source === "poc.account" ? accountChanged : workerChanged;
@@ -73,7 +84,7 @@ function triggersFor(event: BusEvent, shell: () => string): Trigger[] {
     }));
   }
   if (event.source === settingsSource) {
-    return [emailChangedTrigger(event.detail)];
+    return sendsEmail() ? [emailChangedTrigger(event.detail)] : [];
   }
   const notification = syncNotification(event);
   if (!notification) return [];
@@ -99,6 +110,7 @@ function triggersFor(event: BusEvent, shell: () => string): Trigger[] {
 export function notificationsHandler({
   novu,
   shellUrl,
+  sendsEmail,
 }: NotificationsHandlerOptions): (
   envelope: EventBridgeEnvelope,
 ) => Promise<void> {
@@ -107,7 +119,7 @@ export function notificationsHandler({
       if (event.source === settingsSource) {
         await moveSubscriber(novu(), event.detail);
       }
-      for (const each of triggersFor(event, shellUrl)) {
+      for (const each of triggersFor(event, shellUrl, sendsEmail)) {
         await trigger(novu(), each);
       }
     },

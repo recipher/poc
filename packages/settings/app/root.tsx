@@ -45,7 +45,11 @@ import {
 import { auth } from "./lib/auth.server";
 import { settingsAuthentication } from "./lib/authentication.server";
 import { settingsDb } from "./lib/db.server";
-import { novuEnvironment, sharesDevTenant } from "./lib/email-change.server";
+import {
+  novuEnvironment,
+  sendsEmail,
+  sharesDevTenant,
+} from "./lib/email-change.server";
 import { management } from "./lib/management.server";
 import { settingsPublisher } from "./lib/publisher.server";
 import { endedSession } from "./lib/session-ended";
@@ -83,6 +87,7 @@ export const middleware: Route.MiddlewareFunction[] = [
         management,
         sharesDevTenant: sharesDevTenant(user.email),
         novu: novuEnvironment(),
+        sendsEmail: sendsEmail(),
         shellUrl: process.env.SHELL_URL,
         publisher: settingsPublisher,
       }),
@@ -136,6 +141,9 @@ export function loader({ request, context }: Route.LoaderArgs) {
     // What opens the effective User's Notification preferences in the
     // browser, as the Inbox's layout makes it: none without Novu.
     notifications: notificationsSettingsFor(user.email),
+    // Whether the stage sends email, for the Notifications tab's Email
+    // column: off until infra lists it (`infra/novu.ts`' `emailStages`).
+    sendsEmail: sendsEmail(),
     // Where the window on top goes once an Email change ends the Session:
     // Auth0's sign-out, as the Shell's client, or its own in Isolation.
     signOutUrl: auth.signOutUrl,

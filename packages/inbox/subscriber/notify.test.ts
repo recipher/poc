@@ -112,8 +112,13 @@ function workerEvent(
 /** The stage's Shell, which each email links into. */
 const shell = "https://platform.example";
 
-const handler = () =>
-  notificationsHandler({ novu: () => novu, shellUrl: () => shell });
+/** The handler, on a stage that sends email unless told otherwise. */
+const handler = ({ sendsEmail = true } = {}) =>
+  notificationsHandler({
+    novu: () => novu,
+    shellUrl: () => shell,
+    sendsEmail: () => sendsEmail,
+  });
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -992,6 +997,20 @@ describe("InboxSubscriber, on Settings' Email changed (ADR 0031)", () => {
         },
       },
     ]);
+  });
+
+  // A stage that doesn't send email yet (infra/novu.ts' `emailStages`) has
+  // nothing to send the old email with: Novu's email step would fail.
+  it("moves the subscriber but sends no email-changed on a stage that doesn't send email", async () => {
+    const fake = await setUpFake();
+    fake.choose("old@example.com", { in_app: false }, "worker-changed");
+
+    await handler({ sendsEmail: false })(emailChanged());
+
+    expect(fake.preferencesOf("new@example.com")).toEqual(
+      fake.preferencesOf("old@example.com"),
+    );
+    expect(fake.triggers).toEqual([]);
   });
 
   it("keys both subscribers by email trimmed and lowercased", async () => {
