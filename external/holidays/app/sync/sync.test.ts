@@ -475,7 +475,7 @@ describe("Syncing a year again", () => {
     await syncYear();
     await syncYear(2026, fakeSource({ holidays: {} }));
 
-    expect(await data.findHoliday(mine.id)).toEqual(mine);
+    expect(await data.findHoliday(mine.id)).toEqual({ ...mine, synced: null });
     expect(await changesOf(mine.id)).toHaveLength(1);
   });
 });

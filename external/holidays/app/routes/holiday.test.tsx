@@ -28,8 +28,7 @@ const christmas = await data.addHoliday("GB", 2026, {
   observed: "2026-12-28",
 });
 
-// Synced from HolidayAPI, then Corrected: its uuid and what Sync said are
-// never shown.
+// Synced from HolidayAPI, then Corrected: its uuid is never shown.
 const earlyMay = "01KC0000000000000000000000";
 await owner
   .insertInto("holidays")
@@ -115,7 +114,7 @@ describe("a Holiday's page", () => {
     expect(countriesColumn()).toBeInTheDocument();
   });
 
-  it("shows a Corrected Holiday's own values, never what Sync said", async () => {
+  it("shows a Corrected Holiday's own values, with HolidayAPI's beneath, never its uuid", async () => {
     renderAt(`/countries/gb/2026/holidays/${earlyMay}`, data);
 
     const holiday = within(
@@ -127,10 +126,9 @@ describe("a Holiday's page", () => {
         .map((badge) => badge.textContent),
     ).toEqual(["Corrected"]);
     expect(holiday.getByText("4 May 2026")).toBeInTheDocument();
-    expect(holiday.getByText("None")).toBeInTheDocument();
-    expect(
-      screen.queryByText(/May Day|5 May|4a3b5e2c/),
-    ).not.toBeInTheDocument();
+    expect(holiday.getByText("HolidayAPI: 5 May 2026")).toBeInTheDocument();
+    expect(holiday.getByText("HolidayAPI: May Day")).toBeInTheDocument();
+    expect(screen.queryByText(/4a3b5e2c/)).not.toBeInTheDocument();
   });
 
   it("has a Changes tab where adding it is the first Change, listing every field", async () => {

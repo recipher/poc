@@ -1,6 +1,5 @@
 import {
   ArchiveBoxXMarkIcon,
-  ArrowUturnLeftIcon,
   NoSymbolIcon,
   PencilIcon,
   PlusIcon,
@@ -11,7 +10,6 @@ import { TabBar } from "@poc/ui/components/tab-bar";
 import { countryName } from "@poc/ui/lib/countries";
 import {
   data,
-  Form,
   isRouteErrorResponse,
   Link,
   Outlet,
@@ -22,7 +20,12 @@ import {
 
 import { BackLink } from "../components/back-link";
 import { RemoveHoliday } from "../components/remove-holiday";
-import { holidaysDataContext, type Holiday } from "../data/holidays.server";
+import { RestoreHoliday } from "../components/restore-holiday";
+import {
+  holidaysDataContext,
+  type Holiday,
+  type HolidayWithSynced,
+} from "../data/holidays.server";
 import { backClasses } from "../lib/columns";
 import {
   countryOfParam,
@@ -41,7 +44,7 @@ import type { Route } from "./+types/holiday";
 
 /** What the Holiday's page hands its tabs: the Holiday it loaded. */
 export interface HolidayOutletContext {
-  holiday: Holiday;
+  holiday: HolidayWithSynced;
 }
 
 /**
@@ -121,7 +124,11 @@ export default function HolidayPage({ loaderData }: Route.ComponentProps) {
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
   const base = holidayPath(holiday);
-  useSubmissionToast();
+  useSubmissionToast({
+    restoredNote: holiday.dropped
+      ? "HolidayAPI no longer lists it, so it's Dropped"
+      : undefined,
+  });
 
   return (
     <article aria-labelledby="holiday-heading" className="flex flex-col gap-4">
@@ -158,34 +165,18 @@ export default function HolidayPage({ loaderData }: Route.ComponentProps) {
 
 /**
  * What can be done to the Holiday, by its state: a Dropped one nothing, a
- * Removed one only restored, any other edited or Removed.
+ * Removed one only restored, any other edited or Removed, and a Corrected
+ * one restored too, handing it back to Sync.
  */
 function HolidayActions({
   holiday,
   search,
 }: {
-  holiday: Holiday;
+  holiday: HolidayWithSynced;
   search: string;
 }) {
   if (holiday.dropped) return null;
-  if (holiday.removed) {
-    return (
-      // Restoring is quick to undo, so it doesn't ask.
-      <Form method="post">
-        <input type="hidden" name="name" value={holiday.name} />
-        <Button
-          type="submit"
-          name="intent"
-          value="restore"
-          variant="outline"
-          size="sm"
-        >
-          <ArrowUturnLeftIcon aria-hidden className="size-4" />
-          Restore
-        </Button>
-      </Form>
-    );
-  }
+  if (holiday.removed) return <RestoreHoliday holiday={holiday} />;
   return (
     <div className="flex gap-2">
       <Button variant="outline" size="sm" asChild>
@@ -195,6 +186,7 @@ function HolidayActions({
         </Link>
       </Button>
       <RemoveHoliday name={holiday.name} added={holiday.added} />
+      {holiday.corrected && <RestoreHoliday holiday={holiday} />}
     </div>
   );
 }
