@@ -2,6 +2,13 @@
 
 The shared shadcn components, hooks, styles and flags every package draws with. Import them as `@poc/ui/components/<name>`, `@poc/ui/hooks/<name>`, `@poc/ui/lib/<name>`, `@poc/ui/flags/<code>` and `@poc/ui/globals.css`. Add a shadcn component from any App with `npx shadcn add <name> -c packages/<app>`, and swap its `lucide-react` icons for Heroicons. The package knows no framework: nothing here imports React Router or Next.js.
 
+## Comboboxes
+
+- **`components/combobox`** (`Combobox`): picks one of many options, or none, by name, and submits its value (`""` for none).
+- **`components/multi-combobox`** (`MultiCombobox`): picks any number of options from a searchable checkbox list that stays open as the User toggles. It submits one field per chosen value under `name` (read them with `formData.getAll(name)`), and nothing when none is chosen. Its trigger reads `emptyLabel` ("Nationwide") for none, the chosen names in the order given, or `countLabel(n)` ("3 Regions") once more than `maxNamed` (2) are chosen.
+
+Both search by name only, never by value, and drop a `defaultValue` they don't offer.
+
 ## Toasts
 
 `components/sonner` is shadcn's `sonner`, with Heroicons for its icons and no `next-themes`:
