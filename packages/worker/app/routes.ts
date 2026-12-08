@@ -17,6 +17,12 @@ export default [
     route("workers/:id/edit", "routes/worker-edit.tsx"),
   ]),
   route("workers", "routes/workers-redirect.tsx"),
+  // PROTOTYPE (wayfinder #318), throwaway: the App with only one Worker.
+  route("prototype/one-record", "routes/prototype-one-record-start.tsx"),
+  route("prototype/one-record/:id", "routes/prototype-one-record.tsx", [
+    index("routes/worker-notes.tsx", { id: "prototype-notes" }),
+    route("changes", "routes/worker-changes.tsx", { id: "prototype-changes" }),
+  ]),
   route("nudges/token", "routes/nudge-token.ts"),
   route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),
