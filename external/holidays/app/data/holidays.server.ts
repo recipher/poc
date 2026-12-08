@@ -13,7 +13,14 @@ import {
   type ChangesPage,
 } from "@poc/history";
 import { countries, countryName, type Country } from "@poc/ui/lib/countries";
-import type { ExpressionBuilder, Kysely, Selectable } from "kysely";
+import {
+  sql,
+  type ExpressionBuilder,
+  type Kysely,
+  type Selectable,
+  type Transaction,
+  type Updateable,
+} from "kysely";
 import { createContext } from "react-router";
 
 import type { DB, Holidays } from "../../db/types.ts";
@@ -53,6 +60,18 @@ export type Holiday = Pick<
 > & { added: boolean };
 
 /**
+ * Why an edit wasn't saved: there's no Holiday with that id, or it's
+ * read-only now, Removed by an Administrator or Dropped by Sync. `holiday`
+ * is the Holiday as it is.
+ */
+export type EditRefused =
+  | { ok: false; failure: "notFound" }
+  | { ok: false; failure: "removed" | "dropped"; holiday: Holiday };
+
+/** What a write left: the Holiday as it is now. */
+export type Written = { ok: true; holiday: Holiday };
+
+/**
  * Holidays' reads and writes, for a request's User. Loaders and actions
  * reach Holidays' data only through it, from the router context, never
  * through Kysely.
@@ -74,9 +93,13 @@ export interface HolidaysData {
 
   /**
    * `country`'s Holidays in `year`, in date order, then by name: neither
-   * Removed nor Dropped ones.
+   * Removed nor Dropped ones, unless `removed`, which lists them too.
    */
-  listHolidays(country: Country, year: number): Promise<Holiday[]>;
+  listHolidays(
+    country: Country,
+    year: number,
+    options?: { removed?: boolean },
+  ): Promise<Holiday[]>;
 
   /** The Holiday with `id`, whatever its markers, if there is one. */
   findHoliday(id: string | undefined): Promise<Holiday | undefined>;
@@ -90,6 +113,30 @@ export interface HolidaysData {
     year: number,
     input: HolidayInput,
   ): Promise<Holiday>;
+
+  /**
+   * Edits the Holiday with `id` to `input`, by the User. A Synced one
+   * becomes Corrected. A Removed or Dropped one is read-only, so the edit
+   * is refused. An edit that changes nothing writes nothing and leaves no
+   * Change.
+   */
+  editHoliday(id: string, input: HolidayInput): Promise<Written | EditRefused>;
+
+  /**
+   * Removes the Holiday with `id`, by the User: it leaves the year's list
+   * but keeps its page. One already Removed is left as it is.
+   */
+  removeHoliday(
+    id: string,
+  ): Promise<Written | { ok: false; failure: "notFound" }>;
+
+  /**
+   * Lifts the Remove on the Holiday with `id`, by the User. One not Removed
+   * is left as it is.
+   */
+  restoreHoliday(
+    id: string,
+  ): Promise<Written | { ok: false; failure: "notFound" }>;
 
   /** Page `page` of the Holiday with `id`'s History, newest first. */
   listChanges(id: string, options?: { page?: number }): Promise<ChangesPage>;
@@ -199,15 +246,16 @@ export function createHolidaysData(db: Kysely<DB>, user: Author): HolidaysData {
       return rows.map(({ year }) => year);
     },
 
-    async listHolidays(country, year) {
+    async listHolidays(country, year, { removed = false } = {}) {
       return db
         .selectFrom("holidays")
         .select(columns)
         .select(added)
         .where("country", "=", country)
         .where("year", "=", year)
-        .where("removed", "=", false)
-        .where("dropped", "=", false)
+        .$if(!removed, (query) =>
+          query.where("removed", "=", false).where("dropped", "=", false),
+        )
         .orderBy("date")
         .orderBy("name")
         .orderBy("id")
@@ -250,8 +298,104 @@ export function createHolidaysData(db: Kysely<DB>, user: Author): HolidaysData {
       });
     },
 
+    async editHoliday(id, input) {
+      return db.transaction().execute(async (trx) => {
+        const current = await forUpdate(trx, id);
+        if (!current) return { ok: false, failure: "notFound" } as const;
+        if (current.removed || current.dropped) {
+          const failure = current.removed ? "removed" : "dropped";
+          return { ok: false, failure, holiday: shownOf(current) } as const;
+        }
+        if (
+          current.name === input.name &&
+          current.date === input.date &&
+          current.observed === input.observed
+        ) {
+          return { ok: true, holiday: shownOf(current) } as const;
+        }
+        // Sync leaves an edited Synced Holiday alone from now on.
+        return write(trx, current, { ...input, corrected: !current.added });
+      });
+    },
+
+    async removeHoliday(id) {
+      return setRemoved(id, true);
+    },
+
+    async restoreHoliday(id) {
+      return setRemoved(id, false);
+    },
+
     async listChanges(id, { page } = {}) {
       return readHistory(db, { record, id, page });
     },
   };
+
+  /** Removes or restores the Holiday with `id`, unless it already is. */
+  async function setRemoved(id: string, removed: boolean) {
+    return db.transaction().execute(async (trx) => {
+      const current = await forUpdate(trx, id);
+      if (!current) return { ok: false, failure: "notFound" } as const;
+      if (current.removed === removed) {
+        return { ok: true, holiday: shownOf(current) } as const;
+      }
+      return write(trx, current, { removed });
+    });
+  }
+
+  /**
+   * Writes `changes` to `current`, by the User, with the one Change it
+   * makes, in `trx`. Remove and restore are Changes of kind `edited` too,
+   * so the Changes tab shows the fields they change.
+   */
+  async function write(
+    trx: Transaction<DB>,
+    current: Stored,
+    changes: Updateable<Holidays>,
+  ): Promise<Written> {
+    const holiday = await trx
+      .updateTable("holidays")
+      .set({
+        ...changes,
+        updatedAt: sql<Date>`now()`,
+        updatedBy: author,
+        version: sql<number>`version + 1`,
+      })
+      .where("id", "=", current.id)
+      .returning([...columns, "version"])
+      .returning(added)
+      .executeTakeFirstOrThrow();
+    await addChange(trx, {
+      record,
+      kind: "edited" satisfies ChangeKind,
+      by: author,
+      before: changeFields(current),
+      after: changeFields(holiday),
+    });
+    return { ok: true, holiday: shownOf(holiday) };
+  }
+}
+
+/** A Holiday as a write reads it: as the pages show it, and its `version`. */
+type Stored = Holiday & { version: number };
+
+/** The Holiday with `id`, locked for the rest of `trx`, if there is one. */
+function forUpdate(
+  trx: Transaction<DB>,
+  id: string,
+): Promise<Stored | undefined> {
+  return trx
+    .selectFrom("holidays")
+    .select([...columns, "version"])
+    .select(added)
+    .where("id", "=", id)
+    .forUpdate()
+    .executeTakeFirst();
+}
+
+/** `stored` as the pages show it, without its `version`. */
+function shownOf(stored: Stored): Holiday {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- left out
+  const { version, ...holiday } = stored;
+  return holiday;
 }

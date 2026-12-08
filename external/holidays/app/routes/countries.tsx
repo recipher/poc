@@ -12,10 +12,11 @@ import { listSearchOfRequest, searchFor, useSearch } from "../lib/search";
 import type { Route } from "./+types/countries";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const { query, page, size } = listSearchOfRequest(request);
+  const { query, page, size, removed } = listSearchOfRequest(request);
   return {
     query,
     size,
+    removed,
     ...(await context
       .get(holidaysDataContext)
       .searchCountries(query, { page, size })),
@@ -32,12 +33,12 @@ export function meta() {
  * deepest two from `md`, and the deepest alone below that.
  */
 export default function Countries({ loaderData }: Route.ComponentProps) {
-  const { query, size, countries, page, pages } = loaderData;
+  const { query, size, removed, countries, page, pages } = loaderData;
   const { pathname } = useLocation();
   const depth = useDepth();
   const onSearch = useSearch();
-  // Every link keeps the column's search and page.
-  const search = searchFor({ query, page, size });
+  // Every link keeps the lists' search: the column's and Show removed.
+  const search = searchFor({ query, page, size, removed });
 
   return (
     <main className="flex min-h-svh gap-6 p-6">
@@ -92,7 +93,9 @@ export default function Countries({ loaderData }: Route.ComponentProps) {
         <Pager
           page={page}
           pages={pages}
-          href={(to) => pathname + searchFor({ query, page: to, size })}
+          href={(to) =>
+            pathname + searchFor({ query, page: to, size, removed })
+          }
           renderLink={({ href, ...props }) => (
             <Link to={href} preventScrollReset {...props} />
           )}

@@ -17,28 +17,35 @@ type HolidayFormProps = {
   title: string;
   /** The year the Holiday is in, which its date must be in. */
   year: number;
-  /** What the form submits as its `intent`, which names it in a toast. */
-  intent: "add";
+  /**
+   * What the form submits as its `intent`, which names it in a toast: Add's
+   * `add`, or none for Edit's, which saves.
+   */
+  intent?: "add";
+  /** The Holiday to edit, whose values fill the form, if not adding. */
+  holiday?: { name: string; date: string; observed: string | null };
   /** The last submission's errors and input, if it didn't validate. */
   invalid?: HolidayFormErrors;
   cancelTo: To;
 };
 
 /**
- * A Holiday's Name, Date and Observed date, to add one. The Country and
- * year come from the URL. The server validates; the attributes here are
+ * A Holiday's Name, Date and Observed date, to add one or edit one. The
+ * Country and year come from the URL. The server validates; the attributes here are
  * only a courtesy.
  */
 export function HolidayForm({
   title,
   year,
   intent,
+  holiday,
   invalid,
   cancelTo,
 }: HolidayFormProps) {
   const saving = useNavigation().state === "submitting";
   const errors = invalid?.errors ?? {};
-  const value = (field: Field) => invalid?.values[field] ?? "";
+  const value = (field: Field) =>
+    invalid?.values[field] ?? holiday?.[field] ?? "";
 
   /** Labels a field and shows its error, which describes it. */
   const row = (field: Field, label: string, control: ReactNode) => (
@@ -69,7 +76,7 @@ export function HolidayForm({
       <h2 id="holiday-form-heading" className="text-xl font-semibold">
         {title}
       </h2>
-      <input type="hidden" name="intent" value={intent} />
+      {intent && <input type="hidden" name="intent" value={intent} />}
       {row(
         "name",
         "Name",
