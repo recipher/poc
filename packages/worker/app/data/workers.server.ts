@@ -13,6 +13,7 @@ import {
   emailChangeReason,
   workerDetailTypes,
   workerSource,
+  type EmailChangedDetail,
   type EventKind,
   type WorkerEvent,
   type WorkerRecord,
@@ -204,24 +205,6 @@ export function createWorkerData(
   // roles, which must never be stored.
   const author: Author = { id: user.id, name: user.name, email: user.email };
 
-  /** What every real change sets besides its fields. */
-  const change = () => changeBy(author);
-
-  /** The Event of `kind` announcing `worker`, as the write left it. */
-  const announcement = (kind: EventKind, worker: WrittenWorker) =>
-    announcementBy(author, kind, worker);
-
-  /**
-   * The Change of `kind` to `worker`, by the User, for `writeAndAnnounce` to
-   * add to its History: `before` is the Worker as it was, `null` for one
-   * just added.
-   */
-  const changeOf = (
-    kind: ChangeKind,
-    before: Worker | null,
-    worker: WrittenWorker,
-  ): NewChange => changeOfBy(author, kind, before, worker);
-
   /** Runs `write` in one transaction, announcing what it changed. */
   const announcing = <R>(
     write: (trx: Transaction<DB>) => Promise<Announced<R>>,
@@ -301,8 +284,8 @@ export function createWorkerData(
               .executeTakeFirstOrThrow();
             return {
               result: { ok: true, value: toWorker(worker) },
-              announce: announcement("added", worker),
-              change: changeOf("added", null, worker),
+              announce: announcementBy(author, "added", worker),
+              change: newChange(author, "added", null, worker),
             };
           },
         ),
@@ -338,14 +321,14 @@ export function createWorkerData(
 
             const worker = await trx
               .updateTable("workers")
-              .set({ ...input, ...change() })
+              .set({ ...input, ...changeBy(author) })
               .where("id", "=", id)
               .returning(writtenColumns)
               .executeTakeFirstOrThrow();
             return {
               result: { ok: true, value: toWorker(worker) },
-              announce: announcement("changed", worker),
-              change: changeOf("edited", current, worker),
+              announce: announcementBy(author, "changed", worker),
+              change: newChange(author, "edited", current, worker),
             };
           },
         ),
@@ -412,15 +395,15 @@ export function createWorkerData(
 
         const worker = await trx
           .updateTable("workers")
-          .set({ archived, ...change() })
+          .set({ archived, ...changeBy(author) })
           .where("id", "=", id)
           .returning(writtenColumns)
           .executeTakeFirstOrThrow();
         const kind = archived ? "archived" : "restored";
         return {
           result: { ok: true, value: toWorker(worker) },
-          announce: announcement(kind, worker),
-          change: changeOf(kind, current, worker),
+          announce: announcementBy(author, kind, worker),
+          change: newChange(author, kind, current, worker),
         };
       },
     );
@@ -436,14 +419,18 @@ export function createWorkerData(
  * `publisher`. Archived Workers move too, and stay Archived.
  *
  * A Worker no longer on `from` when its turn comes is left alone, so a
- * duplicate or stale Event changes nothing. Another Worker already on `to`
- * clashes on `workers_email_key`, which throws, so the Event is retried
- * and, failing for good, kept in `WorkerFailedEvents`.
+ * duplicate or stale Event changes nothing.
+ *
+ * Where another Worker already has `to` (one whose User Access never made,
+ * which the User now takes over: ADR 0031's consequences), the Worker stays
+ * on `from`, since two Workers can't share an email (`workers_email_key`)
+ * and no retry would change that. It logs a warning naming both, for an
+ * Administrator to settle, and the Event succeeds.
  */
 export async function moveWorkerEmail(
   db: Kysely<DB>,
   publisher: Publisher,
-  { from, to }: { from: string; to: string },
+  { from, to }: Pick<EmailChangedDetail, "from" | "to">,
 ): Promise<void> {
   if (from === to) return;
   const matching = await db
@@ -465,6 +452,18 @@ export async function moveWorkerEmail(
           .forUpdate()
           .executeTakeFirst();
         if (!current) return { result: undefined };
+        const holder = await trx
+          .selectFrom("workers")
+          .select("id")
+          .where(sql<string>`lower(email)`, "=", to)
+          .where("id", "!=", id)
+          .executeTakeFirst();
+        if (holder) {
+          console.warn(
+            `Left Worker ${id} on its old email for an Email change: Worker ${holder.id} already has the new one`,
+          );
+          return { result: undefined };
+        }
         const worker = await trx
           .updateTable("workers")
           .set({ email: to, ...changeBy(SYSTEM) })
@@ -475,7 +474,7 @@ export async function moveWorkerEmail(
           result: undefined,
           announce: announcementBy(SYSTEM, "changed", worker),
           change: {
-            ...changeOfBy(SYSTEM, "edited", current, worker),
+            ...newChange(SYSTEM, "edited", current, worker),
             reason: emailChangeReason,
           },
         };
@@ -511,7 +510,7 @@ function announcementBy(
  * add to its History: `before` is the Worker as it was, `null` for one just
  * added.
  */
-function changeOfBy(
+function newChange(
   author: Author,
   kind: ChangeKind,
   before: Worker | null,

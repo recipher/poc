@@ -10,7 +10,7 @@ import type { EmailChangedDetail } from "@poc/events";
 
 import { call, NovuApiError, type NovuEnvironment } from "../novu/api.ts";
 import { emailChanged } from "../novu/setup.ts";
-import type { Trigger } from "./trigger.ts";
+import type { Trigger } from "../novu/trigger.ts";
 
 /** A subscriber's path in Novu's API, by its id, the email. */
 const subscriberPath = (email: string) =>

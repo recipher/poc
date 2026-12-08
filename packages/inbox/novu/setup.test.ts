@@ -1,8 +1,15 @@
 // @vitest-environment node
+import { notificationWorkflows } from "@poc/chrome/apps";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fakeNovu } from "../testing/novu.ts";
-import { type EmailIntegration, setUpNovu } from "./setup.ts";
+import {
+  accountChanged,
+  type EmailIntegration,
+  holidaysSyncFinished,
+  setUpNovu,
+  workerChanged,
+} from "./setup.ts";
 
 const apiUrl = "http://novu.test";
 const secretKey = "sk_test";
@@ -432,5 +439,18 @@ describe("setUpNovu", () => {
     fakeNovu({ apiUrl, secretKey });
 
     await expect(setUp(mailpit, "sk_wrong")).rejects.toThrow("with 401");
+  });
+});
+
+// Settings' Notifications tab reads and saves each App's preferences on
+// `@poc/chrome`'s `notificationWorkflows`, which these can't be built from:
+// infra runs `setUpNovu` on the deploying machine, free of `@poc/chrome`.
+describe("the workflows, one per App", () => {
+  it("are the ones @poc/chrome's notificationWorkflows names", () => {
+    expect(notificationWorkflows).toEqual({
+      worker: workerChanged,
+      account: accountChanged,
+      holidays: holidaysSyncFinished,
+    });
   });
 });

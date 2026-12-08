@@ -9,6 +9,7 @@ An Account's `ownerEmail` is its Owner, the User it belongs to (ADR 0017), so wh
 - **Which Accounts**: every one whose `ownerEmail`, trimmed and lowercased, is the Event's `from`, Archived ones too, which stay Archived. Accounts with other Owners are left alone.
 - **How**: each move is Account's normal write, by System, through `writeAndAnnounce`, one Account to a transaction. It sets `ownerEmail` to `to`, bumps `version`, adds an `edited` Change by System to the History with the reason `Email change` (`@poc/events`' `emailChangeReason`), and puts `Account changed` in the outbox. It then drains the outbox to the Bus, which the subscriber is linked to for this. The Changes tab shows "Edited · System · Email change", with the Owner email's before and after.
 - **Repeats**: an Account no longer owned by `from` is left alone, so a duplicate or stale Event changes nothing, and writes and announces nothing.
+- **No clash**: an Owner may own any number of Accounts, so `to` already owning some is no obstacle: the moved ones join them. (Worker's move can clash, since two Workers can't share an email: see its README.)
 - **Who hears it**: the Inbox tells nobody, since the Author is System, so the Owner isn't told about their own Accounts moving. Access finds the User for the new email and does nothing. Worker's and Home's Copies update from `Account changed` as usual, and `NudgeForwarder` nudges Account's pages from it.
 
 ## Form errors

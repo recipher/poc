@@ -44,6 +44,7 @@ export function checkNewEmail(
   values: Record<string, string | undefined>,
   ownEmail: string,
 ): FieldErrors<EmailField> {
+  // `@poc/events`' `toEmailKey`, by hand: importing it would bring zod.
   const email = values.email?.trim().toLowerCase() ?? "";
   if (!emailPattern.test(email)) return { email: infoMessages.malformed };
   if (email === ownEmail.trim().toLowerCase())

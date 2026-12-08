@@ -2,21 +2,17 @@ import { endSession } from "@poc/auth/react-router.server";
 import { signOutRequired } from "@poc/frame/message";
 import { Button } from "@poc/ui/components/button";
 import { toastError } from "@poc/ui/components/sonner";
-import { useEffect } from "react";
-import {
-  data,
-  Link,
-  type ShouldRevalidateFunctionArgs,
-  useFetcher,
-  useRouteLoaderData,
-} from "react-router";
+import { useEffect, useState } from "react";
+import { data, Link, useFetcher, useRouteLoaderData } from "react-router";
 
 import {
   type EmailConfirmRefusal,
   type EmailLinkRefusal,
   settingsDataContext,
 } from "../data/settings.server";
-import { endedSession } from "../lib/session-ended";
+import { infoMessages } from "../lib/info-checks";
+import { messages } from "../lib/messages";
+import { revalidateUnlessSessionEnded } from "../lib/session-ended";
 import type { loader as rootLoader } from "../root";
 
 import type { Route } from "./+types/confirm-email";
@@ -43,12 +39,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
  * email: the page then leaves through sign-out at the top level. Auth0
  * failing answers `failed`, with a 502, and the User stays signed in to try
  * again.
+ *
+ * If the Session can't be ended, the email has changed all the same: it
+ * answers `signOut`, with a 502 and the new email, and the page offers Sign
+ * out everywhere, the `endSession` intent, which tries again.
  */
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
-  if (form.get("intent") !== "confirmEmailChange") {
-    throw data(null, { status: 400 });
-  }
+  const intent = form.get("intent");
+  if (intent === "endSession") return endedEverywhere(context);
+  if (intent !== "confirmEmailChange") throw data(null, { status: 400 });
   const settings = context.get(settingsDataContext);
   let confirmed;
   try {
@@ -61,32 +61,36 @@ export async function action({ request, context }: Route.ActionArgs) {
     );
   }
   if (!confirmed.ok) return { ok: false as const, failure: confirmed.failure };
+  return endedEverywhere(context, confirmed.value.to);
+}
+
+/**
+ * Ends the request's Session everywhere, answering `sessionEnded`, or
+ * `signOut`, with a 502, if it couldn't. `to` is the new email, if it has
+ * just changed.
+ */
+async function endedEverywhere(
+  context: Route.ActionArgs["context"],
+  to?: string,
+) {
   try {
     await endSession(context);
   } catch (error) {
-    // The email has changed whatever happens here: Auth0's sign-out still
-    // ends Auth0's session, and each package's own ends within its
-    // cookie's lifetime.
-    console.error("Couldn't record the sign-out after an Email change", error);
+    console.error("Couldn't end the Session after an Email change", error);
+    return data(
+      { ok: false as const, failure: "signOut" as const, to },
+      { status: 502 },
+    );
   }
-  return {
-    ok: true as const,
-    to: confirmed.value.to,
-    sessionEnded: true as const,
-  };
+  return { ok: true as const, to, sessionEnded: true as const };
 }
 
-/** Once confirmed, the Session has ended: see `endedSession`. */
-export function shouldRevalidate({
-  actionResult,
-  defaultShouldRevalidate,
-}: ShouldRevalidateFunctionArgs) {
-  return endedSession(actionResult) ? false : defaultShouldRevalidate;
-}
+/** Not once confirming has ended the Session. */
+export const shouldRevalidate = revalidateUnlessSessionEnded;
 
 /** Why the link can't be confirmed, in words, for the page. */
 const refusals: Record<EmailLinkRefusal, string> = {
-  devTenant: "Changing your email is off on this stage.",
+  devTenant: messages.emailChangeOff,
   impersonating:
     "You can't confirm an email change for a User you're signed in as.",
   expired: "This link has expired.",
@@ -95,15 +99,17 @@ const refusals: Record<EmailLinkRefusal, string> = {
   cancelled: "This email change was cancelled.",
   confirmed: "This email change is already confirmed.",
   unknown:
+    "We don't know this link: check you followed the whole link from the latest email, or start again from My Information.",
+  notYours:
     "This link isn't for you: check you're signed in as the User who asked for it.",
 };
 
 /** Why confirming failed, in words, for an error toast. */
 const failures: Record<EmailConfirmRefusal | "failed", string> = {
   ...refusals,
-  notSetUp: "Changing your email isn't set up here.",
-  inUse: "That email is already in use",
-  failed: "Something went wrong. Try again.",
+  notSetUp: messages.emailChangeNotSetUp,
+  inUse: infoMessages.inUse,
+  failed: messages.failed,
 };
 
 /**
@@ -137,12 +143,46 @@ export default function ConfirmEmail({ loaderData }: Route.ComponentProps) {
   const root = useRouteLoaderData<typeof rootLoader>("root");
   const shellOrigin = root?.shellOrigin;
   const signOutUrl = root?.signOutUrl;
+  // The new email, once changed: a retried sign-out's answer doesn't say it.
+  const [changedTo, setChangedTo] = useState<string>();
+  const to = answer && "to" in answer ? answer.to : undefined;
+  if (to && to !== changedTo) setChangedTo(to);
 
   useEffect(() => {
     if (!answer) return;
     if (answer.ok) leaveThroughSignOut(shellOrigin, signOutUrl);
-    else toastError(`Couldn't change your email: ${failures[answer.failure]}`);
+    else if (answer.failure !== "signOut") {
+      toastError(`Couldn't change your email: ${failures[answer.failure]}`);
+    }
   }, [answer, shellOrigin, signOutUrl]);
+
+  if (answer && !answer.ok && answer.failure === "signOut") {
+    return (
+      <section
+        aria-labelledby="confirm-heading"
+        className="flex max-w-xl flex-col gap-3 text-sm"
+      >
+        <h2 id="confirm-heading" className="text-xl font-semibold">
+          Confirm your new email
+        </h2>
+        <p>
+          Your email is now {changedTo}, but we couldn&apos;t sign you out
+          everywhere, so you&apos;re still signed in with your old one.
+        </p>
+        <fetcher.Form method="post">
+          <Button
+            type="submit"
+            name="intent"
+            value="endSession"
+            size="sm"
+            disabled={fetcher.state !== "idle"}
+          >
+            Sign out everywhere
+          </Button>
+        </fetcher.Form>
+      </section>
+    );
+  }
 
   if (answer?.ok) {
     return (
@@ -154,7 +194,7 @@ export default function ConfirmEmail({ loaderData }: Route.ComponentProps) {
           Confirm your new email
         </h2>
         <p>
-          Your email is now {answer.to}. Signing you out, to sign in again with
+          Your email is now {changedTo}. Signing you out, to sign in again with
           it…
         </p>
         {signOutUrl && (

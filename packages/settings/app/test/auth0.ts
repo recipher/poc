@@ -31,7 +31,9 @@ export interface PasswordEmail {
  *
  * `refuseNext(status, method?, path?)` answers the next call (with
  * `method` and to `path`, if given) with that status instead, as Auth0 does
- * when rate-limiting (429) or failing. `requests` records each call but
+ * when rate-limiting (429) or failing. `holdNext(method?, path?)` keeps the
+ * next such call waiting, as a slow Auth0 does: its `reached` resolves once
+ * the call arrives, and `release()` lets it be answered. `requests` records each call but
  * the token's, as `METHOD path` (decoded), and `bodies` each one's JSON
  * body, if any. A call to any other origin goes to the `fetch` it
  * replaced, so another fake (`@poc/inbox`'s `fakeNovu`) stubbed first still
@@ -46,6 +48,12 @@ export function fakeAuth0Tenant({
 }) {
   const base = `https://${domain}`;
   const refusals: { status: number; method?: string; path?: string }[] = [];
+  const holds: {
+    method?: string;
+    path?: string;
+    arrived: () => void;
+    released: Promise<void>;
+  }[] = [];
   const state = {
     users: users.map((user) => ({ ...user })),
     requests: [] as string[],
@@ -58,7 +66,28 @@ export function fakeAuth0Tenant({
     ) {
       refusals.push({ status, method, path });
     },
+    holdNext(method?: "GET" | "POST" | "PATCH", path?: string) {
+      let arrived!: () => void;
+      let release!: () => void;
+      const reached = new Promise<void>((resolve) => (arrived = resolve));
+      const released = new Promise<void>((resolve) => (release = resolve));
+      holds.push({ method, path, arrived, released });
+      return { reached, release };
+    },
   };
+
+  /** Waits out the hold planned for this call, if any. */
+  async function held(request: Request, path: string) {
+    const index = holds.findIndex(
+      (hold) =>
+        (!hold.method || hold.method === request.method) &&
+        (!hold.path || hold.path === path),
+    );
+    if (index < 0) return;
+    const [{ arrived, released }] = holds.splice(index, 1);
+    arrived();
+    await released;
+  }
 
   /** The refusal planned for this call, if any, as Auth0 would answer it. */
   function refused(request: Request, path: string) {
@@ -110,6 +139,7 @@ export function fakeAuth0Tenant({
       );
       const body = request.body ? await request.json() : undefined;
       if (body !== undefined) state.bodies.push(body);
+      await held(request, url.pathname);
       const refusal = refused(request, url.pathname);
       if (refusal) return refusal;
 

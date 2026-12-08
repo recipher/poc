@@ -128,6 +128,7 @@ describe("My Information's name", () => {
     const user = userEvent.setup();
     const { auth0, management } = tenant();
     auth0.refuseNext(503, "PATCH");
+    vi.spyOn(console, "error").mockImplementation(() => {});
     renderPage("/info", { management });
     const info = await myInformation();
 

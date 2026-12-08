@@ -204,7 +204,10 @@ describe("rename", () => {
     const { auth0, management } = tenant();
     const settings = settingsAt(at(), { management });
 
-    expect(await settings.rename("Augusta Ada King")).toEqual({ ok: true });
+    expect(await settings.rename("Augusta Ada King")).toEqual({
+      ok: true,
+      value: undefined,
+    });
 
     expect(auth0.users[0].name).toBe("Augusta Ada King");
   });
@@ -218,8 +221,7 @@ describe("rename", () => {
 
     expect(await settings.rename(name)).toEqual({
       ok: false,
-      error: "Enter a name",
-      field: "name",
+      failure: "empty",
     });
 
     expect(auth0.requests).toEqual([]);
@@ -241,7 +243,7 @@ describe("rename", () => {
 
     expect(await settings.rename("Augusta Ada King")).toEqual({
       ok: false,
-      error: "You can't change the name of a User you're signed in as.",
+      failure: "impersonating",
     });
 
     expect(auth0.requests).toEqual([]);
@@ -258,15 +260,12 @@ describe("rename", () => {
     expect(auth0.bodies).toEqual([{ name: "Augusta Ada King" }]);
   });
 
-  it("says so when Auth0 refuses, leaving the name as it was", async () => {
+  it("throws when Auth0 refuses, leaving the name as it was", async () => {
     const { auth0, management } = tenant();
     auth0.refuseNext(429, "PATCH");
     const settings = settingsAt(at(), { management });
 
-    expect(await settings.rename("Augusta Ada King")).toEqual({
-      ok: false,
-      error: "Something went wrong. Try again.",
-    });
+    await expect(settings.rename("Augusta Ada King")).rejects.toThrow(/429/);
 
     expect(auth0.users[0].name).toBe("Ada Lovelace");
   });
@@ -276,7 +275,7 @@ describe("rename", () => {
 
     expect(await settings.rename("Augusta Ada King")).toEqual({
       ok: false,
-      error: "Changing your name isn't set up here.",
+      failure: "notSetUp",
     });
   });
 });
@@ -861,6 +860,44 @@ describe("confirming an Email change", () => {
     expect(publisher.published).toHaveLength(1);
   });
 
+  it.each([
+    ["cancelled", "dot", ({ at }: Started) => at(now).cancelEmailChange()],
+    [
+      "replaced by a newer change",
+      "dax",
+      ({ at, novu, user }: Started) =>
+        start(at(now), novu, `${user.name}.newer@example.com`),
+    ],
+  ] as const)(
+    "finishes a confirmation Auth0 is already changing before the change is %s, so Auth0 never changes without Email changed",
+    async (_, name, interrupt) => {
+      const begun = await started(someone(name));
+      const { settings, auth0, publisher, token, id } = begun;
+      const slowAuth0 = auth0.holdNext("PATCH");
+
+      const confirming = settings.confirmEmailChange(token);
+      await slowAuth0.reached;
+      const interrupting = interrupt(begun);
+      // Long enough for the interruption to land, if nothing makes it wait.
+      await Promise.race([
+        interrupting,
+        new Promise((resolve) => setTimeout(resolve, 200)),
+      ]);
+      slowAuth0.release();
+
+      expect(await confirming).toEqual({
+        ok: true,
+        value: {
+          from: `${name}@example.com`,
+          to: `${name}.new@example.com`,
+        },
+      });
+      await interrupting;
+      expect(auth0.users[0].email).toBe(`${name}.new@example.com`);
+      expect(publisher.published.map(({ detail }) => detail.id)).toEqual([id]);
+    },
+  );
+
   it("works for 24 hours", async () => {
     const eve = someone("eve");
     const { at, token } = await started(eve);
@@ -908,7 +945,7 @@ describe("confirming an Email change", () => {
     [
       "another User's",
       "fry",
-      "unknown",
+      "notYours",
       ({ at, token }: Started) => ({
         token,
         settings: at(now, { user: someone("grace") }),

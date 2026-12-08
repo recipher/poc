@@ -6,7 +6,8 @@ import {
   detailSchemas,
   type EmailChangedEvent,
   type Event,
-  holidaysSource,
+  isRecordEvent,
+  settingsSource,
 } from "../index.ts";
 
 /** What EventBridge hands a subscriber's Lambda: the parts it reads. */
@@ -51,6 +52,11 @@ export function eventHandler({
  */
 export type ReceivedEvent = Event | EmailChangedEvent;
 
+/** Whether `event` is one `subscriberHandler` hands an App's `receive`. */
+function isReceivedEvent(event: BusEvent): event is ReceivedEvent {
+  return isRecordEvent(event) || event.source === settingsSource;
+}
+
 export interface SubscriberOptions<DB> {
   /**
    * The App's `<App>Database` link, read when the first Event arrives, not
@@ -70,8 +76,8 @@ export interface SubscriberOptions<DB> {
  * `eventHandler`, with `receive` also given one `Kysely` the container
  * keeps, made when the first known Event arrives. It hands `receive` the
  * `ReceivedEvent`s: Events about records, which Copies are kept of, and
- * Settings' `Email changed`. Holidays' `Sync finished`, which no App with a
- * database needs, is logged and acknowledged.
+ * Settings' `Email changed`. Any other (Holidays' `Sync finished`, which no
+ * App with a database needs) is logged and acknowledged.
  */
 export function subscriberHandler<DB>({
   connection,
@@ -81,7 +87,7 @@ export function subscriberHandler<DB>({
 
   return eventHandler({
     receive: async (event) => {
-      if (event.source === holidaysSource) {
+      if (!isReceivedEvent(event)) {
         console.warn(
           `Acknowledged "${event.detailType}" from ${event.source}: no Copy is kept of it`,
         );
