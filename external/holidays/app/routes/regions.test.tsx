@@ -383,5 +383,11 @@ describe("the form's Regions", () => {
     ).toHaveTextContent("Choose only this Country's Regions");
     expect(location()).toBe("/countries/gb/2026/holidays/new");
     expect((await data.listHolidays("GB", 2026)).length).toBe(0);
+
+    // It stays while the Regions are as they were sent.
+    fireEvent.change(form("New holiday").getByLabelText("Name"), {
+      target: { value: "Fête nationale" },
+    });
+    expect(regions).toHaveAttribute("aria-invalid", "true");
   });
 });

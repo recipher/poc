@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { fieldErrors, holidayInput } from "../data/holiday-input.server";
-import { holidayChecks } from "./holiday-checks";
+import { holidayCheckFor } from "./holiday-checks";
 
 const year = 2026;
 
@@ -65,6 +65,6 @@ describe("the browser's checks on a Holiday", () => {
   it.each(cases)("agree with the server's for %s", (_, change) => {
     const values = { ...valid, ...change };
 
-    expect(holidayChecks(year)(values)).toEqual(serverSays(values));
+    expect(holidayCheckFor(year)(values)).toEqual(serverSays(values));
   });
 });

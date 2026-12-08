@@ -4,7 +4,7 @@ import { observedDate } from "../lib/dates.ts";
 import {
   holidayMessages as messages,
   maxNameLength,
-  tooFar,
+  observedTooFar,
 } from "../lib/holiday-checks.ts";
 
 /** What the form submitted, as it was typed and chosen. */
@@ -78,7 +78,7 @@ export function holidayInput(year: number, regions: readonly string[]) {
     })
     .superRefine(
       ({ date, observed }, context) => {
-        if (observed && tooFar(date, observed)) {
+        if (observed && observedTooFar(date, observed)) {
           context.addIssue({
             code: "custom",
             path: ["observed"],

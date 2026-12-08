@@ -8,19 +8,19 @@ import { useMemo, type ReactNode } from "react";
 import { Form, Link, useNavigation, type To } from "react-router";
 
 import {
-  holidayChecks,
+  holidayCheckFor,
   holidayFields,
   maxNameLength,
   maxObservedDays,
-  type HolidayField as Field,
+  type HolidayField,
 } from "../lib/holiday-checks";
 
 /** A text field the form submits. */
-type TextField = Exclude<Field, "regions">;
+type TextField = Exclude<HolidayField, "regions">;
 
 /** What the action returns for a form that didn't validate. */
 export type HolidayFormErrors = {
-  errors: Partial<Record<Field, string>>;
+  errors: Partial<Record<HolidayField, string>>;
   values: Partial<Record<TextField, string>> & { regions: string[] };
 };
 
@@ -73,7 +73,7 @@ export function HolidayForm({
   cancelTo,
 }: HolidayFormProps) {
   const saving = useNavigation().state === "submitting";
-  const check = useMemo(() => holidayChecks(year), [year]);
+  const check = useMemo(() => holidayCheckFor(year), [year]);
   // The hook reads the Regions, which the form submits one by one, joined
   // with commas.
   const server = useMemo(
@@ -94,14 +94,14 @@ export function HolidayForm({
     invalid?.values[field] ?? holiday?.[field] ?? "";
 
   /** A line of help under each field, which an error replaces. */
-  const hints: Record<Field, string> = {
+  const hints: Record<HolidayField, string> = {
     name: `Up to ${maxNameLength} characters`,
     regions: "None for nationwide",
     date: `A day in ${year}`,
     observed: `If it's taken on another day, within ${maxObservedDays} days`,
   };
   const row = (
-    field: Field,
+    field: HolidayField,
     label: string,
     control: (control: FieldControl) => ReactNode,
   ) => (

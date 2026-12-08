@@ -28,7 +28,7 @@ const dayMs = 24 * 60 * 60 * 1000;
 const timeOf = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
 
 /** Whether `observed` is more than `maxObservedDays` either side of `date`. */
-export const tooFar = (date: string, observed: string) =>
+export const observedTooFar = (date: string, observed: string) =>
   Math.abs(timeOf(observed) - timeOf(date)) > maxObservedDays * dayMs;
 
 /**
@@ -37,22 +37,23 @@ export const tooFar = (date: string, observed: string) =>
  * says, which stays the authority. A Region that isn't the Country's can't
  * be chosen in the browser, so only the server says so.
  */
-export function holidayChecks(year: number) {
+export function holidayCheckFor(year: number) {
   return (values: Record<string, string>): FieldErrors<HolidayField> => {
     const errors: FieldErrors<HolidayField> = {};
-    const messages = holidayMessages;
     const name = values.name?.trim() ?? "";
-    if (!name) errors.name = messages.name;
-    else if (name.length > maxNameLength) errors.name = messages.longName;
+    if (!name) errors.name = holidayMessages.name;
+    else if (name.length > maxNameLength)
+      errors.name = holidayMessages.longName;
     const date = values.date?.trim() ?? "";
-    if (!date) errors.date = messages.date;
-    else if (!isDate(date)) errors.date = messages.realDate;
+    if (!date) errors.date = holidayMessages.date;
+    else if (!isDate(date)) errors.date = holidayMessages.realDate;
     else if (Number(date.slice(0, 4)) !== year)
-      errors.date = messages.dateIn(year);
+      errors.date = holidayMessages.dateIn(year);
     const observed = values.observed?.trim() ?? "";
-    if (observed && !isDate(observed)) errors.observed = messages.realDate;
-    else if (observed && !errors.date && tooFar(date, observed))
-      errors.observed = messages.farObserved;
+    if (observed && !isDate(observed))
+      errors.observed = holidayMessages.realDate;
+    else if (observed && !errors.date && observedTooFar(date, observed))
+      errors.observed = holidayMessages.farObserved;
     return errors;
   };
 }
