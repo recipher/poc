@@ -1,0 +1,159 @@
+import { newId } from "@poc/db";
+import { testDb } from "@poc/db/testing";
+import { describe, expect, it } from "vitest";
+
+import type { FixtureDatabase } from "../test/fixture.ts";
+import { addChange, readHistory } from "./index.ts";
+
+const db = await testDb<FixtureDatabase>();
+
+const by = { id: "auth0|alice", name: "Alice Admin", email: "alice@x.test" };
+
+const christmas = (id = newId()) => ({
+  id,
+  version: 1,
+  name: "Christmas Day",
+  date: "2027-12-25",
+  regions: [],
+  removed: false,
+  createdAt: "2026-12-08T10:00:00.000Z",
+  updatedBy: by,
+});
+
+describe("a record's History", () => {
+  it("keeps a record of any kind the App names", async () => {
+    const holiday = christmas();
+
+    await addChange(db, {
+      record: "holiday",
+      kind: "added",
+      by,
+      before: null,
+      after: holiday,
+    });
+
+    const history = await readHistory(db, {
+      record: "holiday",
+      id: holiday.id,
+    });
+    expect(history).toMatchObject({ page: 1, pages: 1 });
+    expect(history.changes).toEqual([
+      {
+        id: expect.any(String),
+        kind: "added",
+        version: 1,
+        by,
+        at: expect.any(Date),
+        before: null,
+        after: {
+          name: "Christmas Day",
+          date: "2027-12-25",
+          regions: [],
+          removed: false,
+        },
+      },
+    ]);
+  });
+
+  it("keeps only the fields a Change changed, and gives back their before", async () => {
+    const holiday = christmas();
+    await addChange(db, {
+      record: "holiday",
+      kind: "added",
+      by,
+      before: null,
+      after: holiday,
+    });
+
+    const before = await addChange(db, {
+      record: "holiday",
+      kind: "edited",
+      by,
+      before: holiday,
+      after: { ...holiday, version: 2, name: "Xmas", regions: ["GB-ENG"] },
+    });
+
+    expect(before).toEqual({ name: "Christmas Day", regions: [] });
+    const { changes } = await readHistory(db, {
+      record: "holiday",
+      id: holiday.id,
+    });
+    expect(
+      changes.map(({ kind, version, before, after }) => ({
+        kind,
+        version,
+        before,
+        after,
+      })),
+    ).toEqual([
+      {
+        kind: "edited",
+        version: 2,
+        before: { name: "Christmas Day", regions: [] },
+        after: { name: "Xmas", regions: ["GB-ENG"] },
+      },
+      expect.objectContaining({ kind: "added", version: 1 }),
+    ]);
+  });
+
+  it("keeps each kind of record's History apart", async () => {
+    const id = newId();
+    await addChange(db, {
+      record: "holiday",
+      kind: "added",
+      by,
+      before: null,
+      after: christmas(id),
+    });
+
+    expect(await readHistory(db, { record: "region", id })).toEqual({
+      changes: [],
+      page: 1,
+      pages: 1,
+    });
+  });
+
+  it("pages newest first, a page past the end showing the last", async () => {
+    const holiday = christmas();
+    await addChange(db, {
+      record: "holiday",
+      kind: "added",
+      by,
+      before: null,
+      after: holiday,
+    });
+    for (const version of [2, 3]) {
+      await addChange(db, {
+        record: "holiday",
+        kind: "edited",
+        by,
+        before: { ...holiday, name: `v${version - 1}` },
+        after: { ...holiday, version, name: `v${version}` },
+      });
+    }
+
+    const page = await readHistory(db, {
+      record: "holiday",
+      id: holiday.id,
+      page: 9,
+      size: 2,
+    });
+
+    expect(page).toMatchObject({ page: 2, pages: 2 });
+    expect(page.changes.map((change) => change.version)).toEqual([1]);
+  });
+
+  it("refuses a second Change at the same version of a record", async () => {
+    const holiday = christmas();
+    const change = {
+      record: "holiday",
+      kind: "added",
+      by,
+      before: null,
+      after: holiday,
+    } as const;
+    await addChange(db, change);
+
+    await expect(addChange(db, change)).rejects.toThrow();
+  });
+});

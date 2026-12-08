@@ -1,12 +1,14 @@
 /**
- * A stand-in App for `@poc/events`' own tests: an outbox and a History,
- * created as a publishing App's migrations create them, and a Copy, as a
- * receiving App's does. `migrate` lets `events_app` delete from the outbox.
+ * A stand-in App for `@poc/events`' own tests: an outbox and a History
+ * (`@poc/history`'s migration), created as a publishing App's migrations
+ * create them, and a Copy, as a receiving App's does. `migrate` lets
+ * `events_app` delete from the outbox.
  */
 import type { Migrations, Seed } from "@poc/db";
+import { historyMigration, type HistoryTable } from "@poc/history";
 import { sql, type Kysely } from "kysely";
 
-import type { HistoryTable, OutboxTable } from "../src/server/index.ts";
+import type { OutboxTable } from "../src/server/index.ts";
 
 export interface FixtureDatabase {
   outbox: OutboxTable;
@@ -54,27 +56,7 @@ export const migrations: Migrations = {
       await sql`drop table thing_copies`.execute(db);
     },
   },
-  "2026120902_create_history": {
-    async up(db: Kysely<unknown>) {
-      await sql`
-        create table history (
-          id text primary key,
-          record_kind text not null,
-          record_id text not null,
-          version integer not null,
-          kind text not null,
-          author jsonb not null,
-          at timestamptz not null default now(),
-          before jsonb,
-          after jsonb not null,
-          unique (record_kind, record_id, version)
-        )
-      `.execute(db);
-    },
-    async down(db: Kysely<unknown>) {
-      await sql`drop table history`.execute(db);
-    },
-  },
+  "2026120902_create_history": historyMigration,
 };
 
 export const seed: Seed<FixtureDatabase> = async () => {};
