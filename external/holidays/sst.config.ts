@@ -29,6 +29,7 @@ export default $config({
       withRdsCertificates,
     } = await import("./infra/database");
     const { devUrl, domain, hostUrl } = await import("./infra/domain");
+    const { declareSync } = await import("./infra/sync");
 
     const url = hostUrl("holidays");
     const shell = hostUrl("shell");
@@ -45,6 +46,10 @@ export default $config({
     const network = $dev ? undefined : declareNetwork();
     const { database, migration } = declareDatabase(network);
 
+    // Sync's Lambda, which the site invokes to run a Sync on HolidayAPI and
+    // which alone announces on the platform's Bus (ADR 0028).
+    const sync = declareSync({ database, migration, network });
+
     const holidays = new sst.aws.React("Holidays", {
       path: ".",
       // On `qa`, `holidays.poc.qa.testglobal.net`, with its own certificate
@@ -53,6 +58,8 @@ export default $config({
       link: [
         holidaysAuth(url),
         database,
+        // To invoke it, and nothing else: the key and the Bus are its own.
+        sync,
         // `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and
         // `ImpersonationLookup`: the platform's, rebuilt from SSM, reading
         // only. Holidays grants itself nothing else on the platform's tables.
