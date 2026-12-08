@@ -52,7 +52,11 @@ export function listSearchOf(search: string): ListSearch {
  * such as a tab's own page.
  */
 export function keepListSearch(search: string) {
-  return searchFor(listSearchOf(search));
+  // PROTOTYPE: keep the header prototype's `variant` across the pages.
+  const variant = new URLSearchParams(search).get("variant");
+  const kept = new URLSearchParams(searchFor(listSearchOf(search)));
+  if (variant) kept.set("variant", variant);
+  return searchOf(kept);
 }
 
 /** `keepListSearch` of the current page's search, for its links. */

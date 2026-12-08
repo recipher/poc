@@ -4,11 +4,21 @@ import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
 import { useOutletContext } from "react-router";
 
 import { WorkerAccount } from "../components/worker-account";
+import { useWorkerHeaderVariant } from "../components/worker-header.prototype";
 import type { WorkerOutletContext } from "./worker";
 
 /** The Worker's Details tab, at the Worker's own address. */
 export default function WorkerDetails() {
   const { worker } = useOutletContext<WorkerOutletContext>();
+  // PROTOTYPE: the other variants carry the details in the header, so this
+  // tab is just the Worker's Notes.
+  if (useWorkerHeaderVariant() !== "A")
+    return (
+      <section id="notes">
+        <h3 className="sr-only">Notes</h3>
+        <p className="text-sm text-muted-foreground">No notes yet.</p>
+      </section>
+    );
 
   return (
     <>

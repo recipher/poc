@@ -1,12 +1,24 @@
 import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { useNudges } from "@poc/nudge/react-router";
-import { data, Form, Link, Outlet, useLocation } from "react-router";
+import { PrototypeSwitcher } from "@poc/ui/components/prototype-switcher";
+import {
+  data,
+  Form,
+  Link,
+  Outlet,
+  useLocation,
+  useSearchParams,
+} from "react-router";
 
 import { ArchiveWorker } from "../components/archive-worker";
+import {
+  WorkerHeaderPrototype,
+  useWorkerHeaderVariant,
+  workerHeaderVariants,
+} from "../components/worker-header.prototype";
 import {
   workerDataContext,
   type WorkerWithAccount,
@@ -85,6 +97,8 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
   // refetch it.
   useNudges({ kinds: ["worker"], id: worker.id });
   useSubmissionToast();
+  const variant = useWorkerHeaderVariant();
+  const [, setSearchParams] = useSearchParams();
 
   return (
     <article className="flex flex-col gap-4">
@@ -96,51 +110,63 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
       >
         <ArrowLeftIcon aria-hidden className="size-5" />
       </Link>
-      <header className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-semibold">{worker.name}</h2>
-            {worker.archived && <ArchivedBadge />}
-          </div>
-          <p className="text-sm text-muted-foreground">{worker.role}</p>
-        </div>
-        {worker.archived ? (
-          // Restoring is quick to undo, so it doesn't ask.
-          <Form method="post">
-            <input type="hidden" name="name" value={worker.name} />
-            <Button
-              type="submit"
-              name="intent"
-              value="restore"
-              variant="outline"
-              size="sm"
-            >
-              <ArrowUturnLeftIcon aria-hidden className="size-4" />
-              Restore
-            </Button>
-          </Form>
-        ) : (
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" asChild>
-              <Link to={{ pathname: `/workers/${worker.id}/edit`, search }}>
-                <PencilIcon aria-hidden className="size-4" />
-                Edit
-              </Link>
-            </Button>
-            <ArchiveWorker name={worker.name} />
-          </div>
-        )}
-      </header>
-      <TabBar
-        label="Worker"
-        tabs={tabs.map((tab) => ({
-          label: tab.label,
-          href: `${base}${tab.path}${search}`,
-          current: path === `${base}${tab.path}`,
-        }))}
-        renderLink={({ href, ...props }) => <Link to={href} {...props} />}
+      <WorkerHeaderPrototype
+        variant={variant}
+        worker={worker}
+        actions={
+          worker.archived ? (
+            // Restoring is quick to undo, so it doesn't ask.
+            <Form method="post">
+              <input type="hidden" name="name" value={worker.name} />
+              <Button
+                type="submit"
+                name="intent"
+                value="restore"
+                variant="outline"
+                size="sm"
+              >
+                <ArrowUturnLeftIcon aria-hidden className="size-4" />
+                Restore
+              </Button>
+            </Form>
+          ) : (
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" asChild>
+                <Link to={{ pathname: `/workers/${worker.id}/edit`, search }}>
+                  <PencilIcon aria-hidden className="size-4" />
+                  Edit
+                </Link>
+              </Button>
+              <ArchiveWorker name={worker.name} />
+            </div>
+          )
+        }
+      >
+        <TabBar
+          label="Worker"
+          tabs={tabs.map((tab) => ({
+            // PROTOTYPE: with details in the header, the index tab is Notes.
+            label: variant !== "A" && tab.path === "" ? "Notes" : tab.label,
+            href: `${base}${tab.path}${search}`,
+            current: path === `${base}${tab.path}`,
+          }))}
+          renderLink={({ href, ...props }) => <Link to={href} {...props} />}
+        />
+        <Outlet context={{ worker } satisfies WorkerOutletContext} />
+      </WorkerHeaderPrototype>
+      <PrototypeSwitcher
+        variants={workerHeaderVariants}
+        current={variant}
+        onChange={(key) =>
+          setSearchParams(
+            (params) => {
+              params.set("variant", key);
+              return params;
+            },
+            { replace: true, preventScrollReset: true },
+          )
+        }
       />
-      <Outlet context={{ worker } satisfies WorkerOutletContext} />
     </article>
   );
 }
