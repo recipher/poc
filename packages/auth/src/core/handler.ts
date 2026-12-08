@@ -34,18 +34,26 @@ function isSilentRefusal(error: unknown) {
 }
 
 /**
- * `GET /auth/login?returnTo=…[&prompt=none]`: starts signing in at Auth0,
- * silently with `prompt=none`, except in an Isolated App, which has no
- * parent to ask when a silent sign-in is refused.
+ * `GET /auth/login?returnTo=…[&prompt=none|&reauthenticate=1]`: starts
+ * signing in at Auth0, silently with `prompt=none`, except in an Isolated
+ * App, which has no parent to ask when a silent sign-in is refused. With
+ * `reauthenticate=1` (`signInAgainUrl`), Auth0 asks for the password
+ * again, however recent its Session, and never silently.
  */
 async function login(client: Client, request: Request) {
   const { searchParams } = new URL(request.url);
   const returnTo = client.safeReturnTo(searchParams.get("returnTo"));
+  const reauthenticate = searchParams.get("reauthenticate") === "1";
   const silent =
+    !reauthenticate &&
     client.can.silentSignIn !== undefined &&
     searchParams.get("prompt") === "none";
   const jar = newJar(request);
-  const appState: SignInState = { returnTo, ...(silent && { silent }) };
+  const appState: SignInState = {
+    returnTo,
+    ...(silent && { silent }),
+    ...(reauthenticate && { reauthenticate }),
+  };
   const authorize = await client.startSignIn(appState, jar);
   return withCookies(redirect(authorize.href), jar);
 }

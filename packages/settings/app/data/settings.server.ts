@@ -1,6 +1,12 @@
-import type { Result } from "@poc/db";
+import { createHash, randomBytes } from "node:crypto";
+
+import { newId, type Result } from "@poc/db";
+import { shellHref } from "@poc/frame/shell";
+import { call, type NovuEnvironment } from "@poc/inbox/novu/api";
+import { emailChangeConfirmation } from "@poc/inbox/novu/setup";
 import type { Kysely } from "kysely";
 import { createContext } from "react-router";
+import { z } from "zod";
 
 import type { DB } from "../../db/types";
 import type { Authentication } from "../lib/authentication.server";
@@ -34,12 +40,69 @@ export interface SettingsDeps {
   impersonating?: boolean;
   /** Settings' Management API client, `SettingsManagement`. */
   management?: ManagementClient;
+  /**
+   * Whether the stage signs in with the shared dev tenant, where the Email
+   * change is off (ADR 0031): true unless told otherwise.
+   */
+  sharesDevTenant?: boolean;
+  /** The `Novu` environment, which emails the Email change's link. */
+  novu?: NovuEnvironment;
+  /** The Shell's URL, where the Email change's link goes. */
+  shellUrl?: string;
 }
 
 /** What My Information shows of the User. */
 export interface Me {
   name: string;
   email: string;
+  /** The User's pending Email change, until it expires. */
+  emailChange?: PendingEmailChange;
+}
+
+/** An Email change waiting for its link to be followed. */
+export interface PendingEmailChange {
+  newEmail: string;
+  expiresAt: Date;
+}
+
+/**
+ * Why an Email change wasn't started: on a stage that shares the dev
+ * tenant; during an Impersonation; for a sign-in over 5 minutes old (or of
+ * unknown age), so the User signs in again first; for a malformed email; for
+ * the User's own; for one another User has; or without Auth0, Novu or the
+ * Shell's URL to send the link with.
+ */
+export type EmailChangeRefusal =
+  | "devTenant"
+  | "impersonating"
+  | "signInAgain"
+  | "malformed"
+  | "own"
+  | "inUse"
+  | "notSetUp";
+
+/** How recent a sign-in an Email change needs, in milliseconds. */
+export const emailChangeSignInMs = 5 * 60 * 1000;
+
+/** How long an Email change's link works, in milliseconds. */
+export const emailChangeLifetimeMs = 24 * 60 * 60 * 1000;
+
+/** Where the Email change's link goes: Settings' confirmation page. */
+export const confirmEmailPath = "/info/confirm-email";
+
+/** An email, as `Email changed` will carry it (`@poc/events`). */
+const email = z.email();
+
+/** An expiry as the email says it: in UTC, which it names. */
+const expiryFormat = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeStyle: "short",
+  timeZone: "UTC",
+});
+
+/** The SHA-256 of a link's token, hex: all the database keeps of it. */
+export function tokenHash(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
 }
 
 /** What the Password tab shows. */
@@ -79,6 +142,25 @@ export interface SettingsData {
   sendPasswordLink(): Promise<
     Result<{ waitSeconds: number }, PasswordLinkRefusal>
   >;
+  /**
+   * Whether the Email change is offered: not on a stage that shares the
+   * dev tenant (ADR 0031).
+   */
+  emailChangeOffered: boolean;
+  /**
+   * Starts an Email change to `newEmail` (ADR 0031): keeps it pending for
+   * 24 hours, replacing any pending one, and emails the new address a link
+   * to confirm it, whatever its Notification preferences. Nothing else
+   * changes until the link is followed. `authTime` is when the User last
+   * signed in. Refused for the reasons {@link EmailChangeRefusal} gives, in
+   * its order. Throws if Auth0 or Novu fails, and then nothing changes.
+   */
+  startEmailChange(
+    newEmail: string,
+    options: { authTime: Date | undefined },
+  ): Promise<Result<PendingEmailChange, EmailChangeRefusal>>;
+  /** Cancels the User's pending Email change, if any. */
+  cancelEmailChange(): Promise<Result<void, "impersonating">>;
 }
 
 /**
@@ -97,12 +179,119 @@ export function createSettingsData({
   now,
   impersonating = false,
   management,
+  sharesDevTenant = true,
+  novu,
+  shellUrl,
 }: SettingsDeps): SettingsData {
   return {
     impersonating,
+    emailChangeOffered: !sharesDevTenant,
 
     async me() {
-      return { name: user.name, email: user.email };
+      const pending = await db
+        .selectFrom("emailChanges")
+        .select(["newEmail", "expiresAt"])
+        .where("userId", "=", user.id)
+        .where("state", "=", "pending")
+        .where("expiresAt", ">", now())
+        .executeTakeFirst();
+      return {
+        name: user.name,
+        email: user.email,
+        ...(pending && { emailChange: pending }),
+      };
+    },
+
+    async startEmailChange(newEmail, { authTime }) {
+      const at = now();
+      if (sharesDevTenant) return { ok: false, failure: "devTenant" };
+      if (impersonating) return { ok: false, failure: "impersonating" };
+      if (
+        !authTime ||
+        at.getTime() - authTime.getTime() > emailChangeSignInMs
+      ) {
+        return { ok: false, failure: "signInAgain" };
+      }
+      const to = newEmail.trim().toLowerCase();
+      if (!email.safeParse(to).success) {
+        return { ok: false, failure: "malformed" };
+      }
+      if (to === user.email.trim().toLowerCase()) {
+        return { ok: false, failure: "own" };
+      }
+      if (!management || !novu || !shellUrl) {
+        return { ok: false, failure: "notSetUp" };
+      }
+      const others = await management.findUsersByEmail(to);
+      if (others.some(({ user_id }) => user_id !== user.id)) {
+        return { ok: false, failure: "inUse" };
+      }
+
+      const id = newId();
+      const token = randomBytes(32).toString("base64url");
+      const expiresAt = new Date(at.getTime() + emailChangeLifetimeMs);
+      const link = shellHref(shellUrl, "settings", {
+        path: confirmEmailPath,
+        search: `?${new URLSearchParams({ token })}`,
+        hash: "",
+      });
+      // The link goes out inside the transaction, so a failed email leaves
+      // the pending change as it was. Two at once can't both be pending:
+      // the second fails on the database's one-pending index.
+      await db.transaction().execute(async (trx) => {
+        await trx
+          .updateTable("emailChanges")
+          .set({ state: "replaced" })
+          .where("userId", "=", user.id)
+          .where("state", "=", "pending")
+          .execute();
+        await trx
+          .insertInto("emailChanges")
+          .values({
+            id,
+            userId: user.id,
+            oldEmail: user.email,
+            newEmail: to,
+            tokenHash: tokenHash(token),
+            createdAt: at,
+            expiresAt,
+            state: "pending",
+          })
+          .execute();
+        const result = await call<{ status: string }>(
+          novu,
+          "POST",
+          "/v1/events/trigger",
+          {
+            name: emailChangeConfirmation,
+            // Novu knows a User by their lowercased email (ADR 0021), and
+            // an email step needs the address too.
+            to: { subscriberId: to, email: to },
+            transactionId: id,
+            payload: {
+              link,
+              expiresAt: `${expiryFormat.format(expiresAt)} UTC`,
+            },
+          },
+        );
+        if (result.status !== "processed") {
+          throw new Error(
+            `Novu didn't process ${emailChangeConfirmation}: ${result.status}`,
+          );
+        }
+      });
+      return { ok: true, value: { newEmail: to, expiresAt } };
+    },
+
+    async cancelEmailChange() {
+      if (impersonating) return { ok: false, failure: "impersonating" };
+      await db
+        .updateTable("emailChanges")
+        .set({ state: "cancelled" })
+        .where("userId", "=", user.id)
+        .where("state", "=", "pending")
+        .execute();
+      return { ok: true, value: undefined };
     },
 
     async rename(name) {

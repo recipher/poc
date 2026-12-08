@@ -2,12 +2,13 @@
 // Its component, its sign-in client (which also asks Auth0 for password
 // links), its `SettingsManagement` client (declared in `auth.ts`), the
 // `Novu` link its root hashes the effective User's email with for the
-// Notifications tab, its database and its outbox's sweep. Its link to `Bus`
-// joins it here as the Settings App grows.
+// Notifications tab and the Email change emails its link through, its
+// database and its outbox's sweep. Its link to `Bus` joins it here as the
+// Settings App grows.
 
 import { impersonationEnvironment } from "@poc/auth/infra";
 
-import { authLinks, settingsManagementLinks } from "./auth";
+import { authLinks, settingsManagementLinks, sharesDevTenant } from "./auth";
 import { bus } from "./bus";
 import {
   declareAppDatabase,
@@ -50,6 +51,9 @@ export const settings = new sst.aws.React("Settings", {
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.
     ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
+    // Whether the stage signs in with the shared dev tenant, where the
+    // Email change is off (ADR 0031): on every stage but `qa`.
+    SHARES_DEV_TENANT: sharesDevTenant() ? "true" : "false",
     // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's
     // own, for signing in. Unset on deployed stages without a domain, which
     // have neither.

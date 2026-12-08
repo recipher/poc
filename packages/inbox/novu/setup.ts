@@ -1,8 +1,8 @@
 // Sets a Novu environment up for Notifications (ADRs 0020, 0022, 0032): HMAC
 // on for its in-app integration, its email integration (SES on a stage,
 // SMTP to Mailpit locally), and the `record-changed`,
-// `holidays-sync-finished`, `worker-changed` and `account-changed`
-// workflows. Idempotent,
+// `holidays-sync-finished`, `worker-changed`, `account-changed` and
+// `email-change-confirmation` workflows. Idempotent,
 // so `novu:dev` runs it on every start and each deploy of a stage with Novu
 // runs it too: Novu's API can switch HMAC on but, with an API key, can't
 // report it, so setting it every time is the only guarantee.
@@ -290,6 +290,55 @@ const syncFinishedWorkflow = {
 };
 
 /**
+ * The workflow Settings triggers when a User starts an Email change (ADR
+ * 0031), to the new address: the link to confirm it, `payload.link` (the
+ * confirmation page's Shell URL), and when it expires, `payload.expiresAt`,
+ * in words.
+ */
+export const emailChangeConfirmation = "email-change-confirmation";
+
+/**
+ * A security email's preferences: email on, and `readOnly`, so Novu never
+ * lists the workflow as a preference, and sends it whatever the User chose
+ * for the others.
+ */
+const criticalPreferences = {
+  user: {
+    all: { enabled: true, readOnly: true },
+    channels: { email: { enabled: true } },
+  },
+};
+
+/**
+ * `email-change-confirmation`: one email step, critical. The body is HTML,
+ * so the payload is escaped into it.
+ */
+const emailChangeConfirmationWorkflow = {
+  workflowId: emailChangeConfirmation,
+  name: "Email change confirmation",
+  active: true,
+  validatePayload: false,
+  preferences: criticalPreferences,
+  steps: [
+    {
+      stepId: "email",
+      name: "Email",
+      type: "email",
+      controlValues: {
+        subject: "Confirm your new email for POC",
+        editorType: "html",
+        body: [
+          "<p>You asked to sign in to POC with this email address from now on.</p>",
+          "<p>To confirm, open this link while you're signed in to POC. It works until {{payload.expiresAt | escape}}.</p>",
+          '<p><a href="{{payload.link | escape}}">Confirm your new email</a></p>',
+          "<p>If it wasn't you, ignore this email: nothing changes unless the link is followed.</p>",
+        ].join(""),
+      },
+    },
+  ],
+};
+
+/**
  * Updates a workflow to `definition`, or creates it when the environment
  * has none: Novu's own idempotent pattern, keyed by `workflowId`.
  */
@@ -324,4 +373,5 @@ export async function setUpNovu({
   await putWorkflow(environment, syncFinishedWorkflow);
   await putWorkflow(environment, workerChangedWorkflow);
   await putWorkflow(environment, accountChangedWorkflow);
+  await putWorkflow(environment, emailChangeConfirmationWorkflow);
 }

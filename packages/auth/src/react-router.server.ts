@@ -60,6 +60,22 @@ export function getImpersonation(
   return context.get(impersonationContext);
 }
 
+/** Where the middleware puts when the Session's User last signed in. */
+export const signedInAtContext = createContext<Date | undefined>(undefined);
+
+/**
+ * When the Session's own User last signed in at Auth0 (the ID token's
+ * `auth_time`), in a loader or action: undefined when Auth0 didn't say,
+ * which it does after `signInAgainUrl`'s sign-in. Before a change to the
+ * User's own sign-in, such as their email (ADR 0031), an App asks for a
+ * recent one.
+ */
+export function getSignedInAt(
+  context: Readonly<RouterContextProvider>,
+): Date | undefined {
+  return context.get(signedInAtContext);
+}
+
 /**
  * Root middleware, right after the auth middleware, that hands each page's
  * User and context to `use`, such as to set the App's data for the request.
@@ -106,6 +122,7 @@ export function createAuth(options: AuthOptions) {
     if (result.kind === "signed-in") {
       context.set(userContext, result.user);
       context.set(impersonationContext, result.impersonation);
+      context.set(signedInAtContext, result.signedInAt);
     }
     return next();
   };

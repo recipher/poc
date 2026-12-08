@@ -4,6 +4,7 @@ import {
   busLinks,
   certificateFile,
   clients,
+  emailChangeUsers,
   isolatedAccessPort,
   isolatedAccessReadyUrl,
   isolatedAccessUrl,
@@ -24,9 +25,11 @@ import {
   ports,
   readyUrls,
   nudgeLinks,
+  settingsManagementClient,
   stubHost,
   stubUrl,
   urls,
+  users,
 } from "./stub/config.ts";
 import { databaseLink } from "./stub/databases.ts";
 import { novuLink } from "./stub/novu.ts";
@@ -84,6 +87,24 @@ const managementLinks = {
     domain: stubHost,
     ...managementClient,
   }),
+};
+
+/**
+ * What Settings' servers get for the Email change (ADR 0031): their link to
+ * the Management API, `SettingsManagement`, at the stub's fake one, which
+ * checks no other User has the new email; and the stub's flag that turns
+ * the Email change on for its throwaway Users, since the stub stands for
+ * the shared dev tenant, where it's otherwise off. The link goes to Novu,
+ * which `novuLink()` gives them.
+ */
+const emailChangeLinks = {
+  SST_RESOURCE_SettingsManagement: link({
+    domain: stubHost,
+    ...settingsManagementClient,
+  }),
+  POC_EMAIL_CHANGE_FOR: emailChangeUsers
+    .map((name) => users[name].email)
+    .join(","),
 };
 
 /** The Apps whose writes publish Events. */
@@ -189,8 +210,9 @@ export default defineConfig({
         // Settings' database, for when Users last asked for a password link.
         ...(app === "settings" ? databaseLink(app) : {}),
         ...(writers.includes(app) ? busLinks : {}),
-        // For the Notifications tab: the local Novu's e2e organisation.
-        ...(app === "settings" ? novuLink() : {}),
+        // For the Notifications tab, and the Email change's link: the local
+        // Novu's e2e organisation.
+        ...(app === "settings" ? { ...novuLink(), ...emailChangeLinks } : {}),
       }),
     ),
     // Access gets its own `distDir`, since a `next dev` locks the one it
@@ -262,6 +284,7 @@ export default defineConfig({
         ...authLinks("settings"),
         ...databaseLink("settings"),
         ...novuLink(),
+        ...emailChangeLinks,
       },
       { port: isolatedSettingsPort, url: isolatedSettingsReadyUrl },
     ),

@@ -44,6 +44,7 @@ import {
 import { auth } from "./lib/auth.server";
 import { settingsAuthentication } from "./lib/authentication.server";
 import { settingsDb } from "./lib/db.server";
+import { novuEnvironment, sharesDevTenant } from "./lib/email-change.server";
 import { management } from "./lib/management.server";
 
 /**
@@ -77,6 +78,9 @@ export const middleware: Route.MiddlewareFunction[] = [
         now: () => new Date(),
         impersonating: getImpersonation(context).impersonator !== undefined,
         management,
+        sharesDevTenant: sharesDevTenant(user.email),
+        novu: novuEnvironment(),
+        shellUrl: process.env.SHELL_URL,
       }),
     ),
   ),

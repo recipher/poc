@@ -116,6 +116,15 @@ export function managementClient(link: ManagementLink) {
         fields,
       );
     },
+
+    /**
+     * The Users with `email`, in any connection: none if nobody has it.
+     * Auth0 matches it as it keeps it, lowercased, so pass it lowercased.
+     */
+    findUsersByEmail(email: string) {
+      const params = new URLSearchParams({ email });
+      return call<ManagementUser[]>("GET", `users-by-email?${params}`);
+    },
   };
 }
 

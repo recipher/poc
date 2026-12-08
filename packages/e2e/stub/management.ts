@@ -1,12 +1,18 @@
 // The stub's fake Auth0 Management API, for Access's `AccessManagement`
-// client: a client-credentials token, and Users with search and paging, in
-// Auth0's shapes. In memory for the run, shared by every test, like the
-// sign-out record. Access reaches it at the link's `domain`, the stub's.
+// client and Settings' `SettingsManagement`: a client-credentials token, and
+// Users with search and paging, and their lookup by email, in Auth0's
+// shapes. In memory for the run, shared by every test, like the sign-out
+// record. Each App reaches it at its link's `domain`, the stub's.
 
 import { databaseConnection } from "@poc/auth/core/connection";
 import { randomBytes } from "node:crypto";
 
-import { managementClient, stubUrl, users } from "./config.ts";
+import {
+  managementClient,
+  settingsManagementClient,
+  stubUrl,
+  users,
+} from "./config.ts";
 
 /** A User as the Management API returns one (the fields Access reads). */
 export interface ManagementUser {
@@ -103,8 +109,11 @@ add({
   logins_count: 0,
 });
 
-/** The access tokens the stub has issued to Access's client. */
+/** The access tokens the stub has issued to Access's and Settings' clients. */
 const tokens = new Set<string>();
+
+/** The clients the fake Management API hands tokens to. */
+const clients = [managementClient, settingsManagementClient];
 
 export interface ManagementRequest {
   method: string;
@@ -139,8 +148,10 @@ function error(
 /** `POST /oauth/token` with `grant_type: "client_credentials"`. */
 function token(body: Record<string, unknown>): ManagementResponse {
   if (
-    body.client_id !== managementClient.clientId ||
-    body.client_secret !== managementClient.clientSecret
+    !clients.some(
+      ({ clientId, clientSecret }) =>
+        body.client_id === clientId && body.client_secret === clientSecret,
+    )
   ) {
     return {
       status: 401,
@@ -241,6 +252,40 @@ function listUsers(query: URLSearchParams): ManagementResponse {
       users,
     },
   };
+}
+
+/**
+ * `GET /api/v2/users-by-email`: the Users with the email, matched as Auth0
+ * keeps it, lowercased. The stub's own Users are in it too, by their
+ * accounts' ids, though only alice, bob and carol are in `directory`.
+ */
+function usersByEmail(query: URLSearchParams): ManagementResponse {
+  const email = query.get("email")?.toLowerCase();
+  if (!email) {
+    return error(
+      400,
+      "Bad Request",
+      "Query validation error",
+      "invalid_query_string",
+    );
+  }
+  const found = [...directory.values()].filter(
+    (user) => user.email.toLowerCase() === email,
+  );
+  for (const [id, user] of Object.entries(users)) {
+    if (user.email === email && !directory.has(id)) {
+      found.push({
+        user_id: id,
+        email: user.email,
+        email_verified: true,
+        name: user.name,
+        created_at: created,
+        updated_at: created,
+        logins_count: 1,
+      });
+    }
+  }
+  return { status: 200, body: found };
 }
 
 /** `GET /api/v2/users/:id`. */
@@ -388,6 +433,9 @@ export async function management(
   }
 
   if (method === "GET" && path === "/api/v2/users") return listUsers(query);
+  if (method === "GET" && path === "/api/v2/users-by-email") {
+    return usersByEmail(query);
+  }
   if (method === "GET" && path === "/api/v2/logs") return searchLogs(query);
 
   const user = /^\/api\/v2\/users\/([^/]+)$/.exec(path);
