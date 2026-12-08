@@ -2,7 +2,7 @@
 
 The business records the **Apps** keep, **Workers** and **Accounts**, and how their changes are kept and shared between **Apps**. The **History** of a **Holiday** is kept the same way.
 
-Uses **App** from [Platform](platform.md), **User** and **Administrator** from [Identity](identity.md), and **Holiday** and **Sync** from [Holidays](holidays.md).
+Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session** and **Administrator** from [Identity](identity.md), and **Holiday** and **Sync** from [Holidays](holidays.md).
 
 ## Language
 
@@ -42,7 +42,7 @@ An **App**'s read-only record of another **App**'s **Worker** or **Account**, ho
 _Avoid_: Replica, cache, mirror, projection
 
 **Event**:
-What an **App** announces so that other **Apps** can act on it: one of its **Workers** or **Accounts** added, changed, **Archived** or restored, so that they can keep their **Copies** up to date, or a **Sync** finished, so that the **Administrator** who started it is told.
+What an **App** announces so that other **Apps** can act on it: one of its **Workers** or **Accounts** added, changed, **Archived** or restored, so that they can keep their **Copies** up to date; a **Sync** finished, so that the **Administrator** who started it is told; or a **Page view** or the end of a **Session**, so that **Trails** can be kept.
 _Avoid_: Message, notification
 
 **Nudge**:
