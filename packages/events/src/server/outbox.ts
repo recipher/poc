@@ -1,6 +1,6 @@
 import { sql, type ColumnType, type Kysely } from "kysely";
 
-import type { Event } from "../index.ts";
+import type { BusEvent, Event } from "../index.ts";
 import { PublishError, type Publisher } from "./publisher.ts";
 
 /**
@@ -40,11 +40,12 @@ const DRAIN_IDLE_LIMIT = "10s";
 
 /**
  * Adds `event` to the outbox, in the write's own transaction `trx`, so it
- * commits with the write or not at all.
+ * commits with the write or not at all. Usually an Event about a record, but
+ * any Event on the Bus may go, such as Settings' `Email changed`.
  */
 export async function addToOutbox(
   trx: WithOutbox,
-  event: Event,
+  event: BusEvent,
 ): Promise<void> {
   await outbox(trx)
     .insertInto("outbox")
@@ -69,9 +70,9 @@ export async function addToOutbox(
  * so its rows are free for the next drain at once, and the drain throws the
  * signal's reason. Events already sent may go out again, as delivery allows.
  */
-export async function drainOutbox(
+export async function drainOutbox<E extends BusEvent = Event>(
   db: WithOutbox,
-  publisher: Publisher,
+  publisher: Publisher<E>,
   { signal }: { signal?: AbortSignal } = {},
 ): Promise<void> {
   for (;;) {
@@ -99,7 +100,7 @@ export async function drainOutbox(
             publisher.publish(
               rows.map(
                 ({ source, detailType, detail }) =>
-                  ({ source, detailType, detail }) as Event,
+                  ({ source, detailType, detail }) as E,
               ),
               { signal },
             ),
@@ -142,9 +143,9 @@ const ROLLBACK_TIMEOUT_MS = 500;
  * the sweep. A timed-out drain is aborted, and awaited while it rolls back,
  * so its rows are unlocked before the response goes and Lambda freezes.
  */
-export async function drainAfterWrite(
+export async function drainAfterWrite<E extends BusEvent = Event>(
   db: WithOutbox,
-  publisher: Publisher,
+  publisher: Publisher<E>,
   { timeoutMs = DRAIN_TIMEOUT_MS }: { timeoutMs?: number } = {},
 ): Promise<void> {
   const controller = new AbortController();

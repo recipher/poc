@@ -22,9 +22,16 @@ export interface ManagementUser {
   name?: string;
 }
 
-/** What Settings changes of a User: see `updateUser`. */
+/**
+ * What Settings changes of a User: see `updateUser`. An Email change sets
+ * `email` with `email_verified: true` and `verify_email: false`, so Auth0
+ * sends no verification email: the User has already confirmed it.
+ */
 export interface UserUpdate {
   name?: string;
+  email?: string;
+  email_verified?: boolean;
+  verify_email?: boolean;
 }
 
 /**

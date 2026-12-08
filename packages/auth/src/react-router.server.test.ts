@@ -7,6 +7,7 @@ import {
   appAuth,
   type AuthOptions,
   createAuth,
+  endSession,
   getImpersonation,
   getSignedInAt,
   getUser,
@@ -39,7 +40,7 @@ const shellClient = {
   cookieSecret: "a-cookie-secret-that-is-long-enough-to-use",
 };
 
-async function setUp() {
+async function setUp(overrides: Partial<AuthOptions> = {}) {
   const auth0 = await fakeAuth0("auth.example");
   const options: AuthOptions = {
     name: "shell",
@@ -50,6 +51,7 @@ async function setUp() {
     signOutRecord: { name: "sign-out-record" },
     record,
     customFetch: auth0.customFetch,
+    ...overrides,
   };
   return { auth0, options, auth: createAuth(options) };
 }
@@ -222,6 +224,40 @@ describe("the middleware", () => {
     );
 
     expect(next).toHaveBeenCalled();
+  });
+});
+
+describe("endSession", () => {
+  it("ends the request's Session everywhere, recording its sid as signed out, so its next request is signed out", async () => {
+    const ended = new Set<string>();
+    const { auth, auth0 } = await setUp({
+      record: {
+        hasEnded: async (sid) => ended.has(sid),
+        end: async (sid) => {
+          ended.add(sid);
+        },
+      },
+    });
+    const login = await auth.route.loader({
+      request: new Request(`${shellUrl}/auth/login?returnTo=%2F`),
+    });
+    const callback = await auth.route.loader({
+      request: new Request(
+        auth0.authorize(login.headers.get("Location")!, alice, "sid-7"),
+        { headers: { Cookie: cookiesFrom(login) } },
+      ),
+    });
+    const page = () =>
+      new Request(`${shellUrl}/settings`, {
+        headers: { Cookie: cookiesFrom(callback) },
+      });
+    const { context } = await runMiddleware(auth, page());
+
+    await endSession(context);
+
+    expect([...ended]).toEqual(["sid-7"]);
+    const { next } = await runMiddleware(auth, page());
+    expect(next).not.toHaveBeenCalled();
   });
 });
 

@@ -29,7 +29,9 @@ export default function Settings() {
         tabs={tabs.map((tab) => ({
           label: tab.label,
           href: tab.path,
-          current: path === tab.path,
+          // A tab's own pages, such as an Email change's confirmation
+          // under My Information, keep it marked.
+          current: path === tab.path || path.startsWith(`${tab.path}/`),
         }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />

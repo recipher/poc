@@ -17,7 +17,7 @@ Events: what Worker and Account announce over EventBridge when one of their reco
   - `isRecordEvent(event)`: whether a `BusEvent` is an `Event`, about an Account or a Worker, rather than Holidays' or Settings'.
   - `workerFields` and `accountFields`: each record kind's changeable fields, keyed by field and labelled as its form labels them, in form order (such as `{ name: "Name", role: "Role", accountId: "Account", … }`). See [Field labels](#field-labels).
 - **`@poc/events/server`**, for the publishing App's server and its sweep, and the receiving App's subscriber:
-  - `addToOutbox(trx, event)`, `drainOutbox(db, publisher, { signal })` and `drainAfterWrite(db, publisher)`.
+  - `addToOutbox(trx, event)`, `drainOutbox(db, publisher, { signal })` and `drainAfterWrite(db, publisher)`. The outbox takes any `BusEvent`, not only record Events: Settings' holds `Email changed`, drained to a `Publisher<EmailChangedEvent>` (`drainOutbox`, `drainAfterWrite` and `sweepHandler` take the publisher's `E`).
   - `writeAndAnnounce(db, publisher, write)`, an owning App's write that records and announces its change, with `Announced`, what `write` gives back: `{ result, announce?, change? }`.
   - `Publisher`, the port: `publish(events, { signal })`, with `PublishError` naming the Events refused. `Publisher<E>` takes `E`, `Event` by default.
   - `eventBridgePublisher(busName)`, the adapter for the linked Bus, which takes any `BusEvent`, and `memoryPublisher<E>()`, the fake for tests (`memoryPublisher<HolidaysEvent>()` for Holidays').

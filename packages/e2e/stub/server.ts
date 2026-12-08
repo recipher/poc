@@ -23,12 +23,11 @@ import {
   stubPort,
   stubUrl,
   urls,
-  users,
 } from "./config.ts";
 import { authentication } from "./authentication.ts";
 import { putEvents } from "./events.ts";
 import { attachBroker, topics } from "./nudges.ts";
-import { isBlocked, management } from "./management.ts";
+import { isBlocked, management, signInUsers } from "./management.ts";
 
 /** The Apps the suite also runs in Isolation, at their Isolated URLs. */
 const isolatedUrls: Partial<Record<Package, string>> = {
@@ -67,7 +66,8 @@ const stub = createStub({
     redirectUris: signInUrls(name).map((url) => `${url}/auth/callback`),
     postLogoutRedirectUris: signOutUrls(name),
   })),
-  users,
+  // With any email Settings has changed since (an Email change).
+  users: signInUsers,
   // An Administrator blocks a User through the fake Management API.
   isBlocked,
   async answer(ctx) {

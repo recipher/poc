@@ -43,6 +43,12 @@ export type SignInRequirement =
       user: User;
       impersonation: ImpersonationState;
       /**
+       * Records the Session as signed out everywhere, by its `sid` (ADR
+       * 0005), for a change that its claims no longer fit, such as the
+       * User's email (ADR 0031). Rejects if the record can't be written.
+       */
+      end: () => Promise<void>;
+      /**
        * When the Session's own User last signed in at Auth0 (the ID token's
        * `auth_time`), if Auth0 said: it does when asked to sign in again.
        */
@@ -115,7 +121,7 @@ export async function requireSignIn(
     throw error;
   }
   if (session) {
-    const { user, impersonated, signedInAt } = session;
+    const { sid, user, impersonated, signedInAt } = session;
     return {
       kind: "signed-in",
       user: impersonated ?? user,
@@ -123,6 +129,7 @@ export async function requireSignIn(
         offered: client.offersImpersonation(session),
         ...(impersonated && { impersonator: user }),
       },
+      end: () => client.record.end(sid),
       ...(signedInAt && { signedInAt }),
     };
   }
