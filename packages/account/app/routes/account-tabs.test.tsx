@@ -275,9 +275,9 @@ describe("an Account's Workers tab", () => {
     if (!added.ok) throw new Error("Couldn't add Juniper Builds");
     renderAt(`/accounts/${added.value.id}`);
 
-    expect(
-      await screen.findByText("No workers for this account."),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("note")).toHaveTextContent(
+      "No workers for this account.",
+    );
     expect(within(pane()).queryByRole("list", { name: "Workers" })).toBeNull();
   });
 });

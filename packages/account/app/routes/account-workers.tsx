@@ -1,5 +1,7 @@
+import { InformationCircleIcon } from "@heroicons/react/24/outline";
 import { ShellLink } from "@poc/frame/react-router";
 import { useNudges } from "@poc/nudge/react-router";
+import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
 import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
@@ -24,7 +26,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * Shell. Its page is `workers-page`, which only its own Pager sets.
  *
  * It refetches on any `worker` Nudge, not just its own Workers': a change to
- * any Worker can move them into or out of this Account's list.
+ * any Worker can move them into or out of this Account's list. With no
+ * Workers it says so in a `note` Alert, as the Notes tab does when empty.
  */
 export default function AccountWorkers({ loaderData }: Route.ComponentProps) {
   const { workers, page, pages } = loaderData;
@@ -33,9 +36,10 @@ export default function AccountWorkers({ loaderData }: Route.ComponentProps) {
 
   if (workers.length === 0) {
     return (
-      <p className="text-sm text-muted-foreground">
-        No workers for this account.
-      </p>
+      <Alert role="note" className="border-0 bg-transparent px-0">
+        <InformationCircleIcon aria-hidden className="size-4" />
+        <AlertTitle>No workers for this account.</AlertTitle>
+      </Alert>
     );
   }
 
