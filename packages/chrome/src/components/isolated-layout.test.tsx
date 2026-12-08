@@ -60,7 +60,7 @@ describe("IsolatedLayout", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Home", "Worker", "Account", "Holidays"]);
+    ).toEqual(["Home", "Worker", "Account"]);
   });
 
   it("has the theme toggle in its header, showing the chosen theme", () => {

@@ -13,7 +13,7 @@ import {
   EnvelopeIcon,
   InboxIcon,
 } from "@heroicons/react/20/solid";
-import { findApp, notifyingApps } from "@poc/chrome/apps";
+import { findApp } from "@poc/chrome/apps";
 import { timeAgo } from "@poc/chrome/time-ago";
 import { ShellLink } from "@poc/frame/next";
 import {
@@ -41,7 +41,12 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { useInboxSetup } from "./components/inbox-setup";
-import { type Folder, folderFrom, folderHref } from "./lib/folder";
+import {
+  appFoldersFor,
+  type Folder,
+  folderFrom,
+  folderHref,
+} from "./lib/folder";
 
 /** The small-screen select's values for All Apps and Done, which no App's slug is. */
 const allApps = "all";
@@ -50,20 +55,23 @@ const doneFolder = "done";
 /**
  * The Inbox: the Notifications the User has that aren't done, newest first,
  * `pageSize` to a page, beside a rail of folders: All Apps, each App
- * Notifications come from, and Done. The folder and page are in the
+ * Notifications come from that the User can see, and Done. The folder and
+ * page are in the
  * address. Rows can be selected, on this page, for Mark read, Mark unread
  * and Mark done (in Done, Move to Inbox). A row opens its record in its App
  * in the Shell, marking it read first; in Isolation, with no Shell to go
  * to, rows are disabled links. A page past the end shows the last.
  */
 export default function InboxPage() {
-  const { settings, shellOrigin } = useInboxSetup();
+  const { settings, shellOrigin, roles } = useInboxSetup();
+  // Only the Apps the User can see: Holidays' for Administrators alone.
+  const appFolders = appFoldersFor(roles);
   const client = useNotifications(settings);
   const connected = useConnected(client);
   const search = useSearchParams();
   const pathname = usePathname();
   const router = useRouter();
-  const folder = folderFrom(search);
+  const folder = folderFrom(search, appFolders);
   const { done, app, unread, page } = folder;
   const queryClient = useQueryClient();
   const { data, error } = useQuery({
@@ -73,7 +81,7 @@ export default function InboxPage() {
   });
   const { data: counts } = useQuery({
     queryKey: ["notifications", settings?.subscriberId, "counts"],
-    queryFn: () => client!.unreadCounts(notifyingApps.map(({ slug }) => slug)),
+    queryFn: () => client!.unreadCounts(appFolders.map(({ slug }) => slug)),
     enabled: !!client,
   });
   const pages = Math.max(1, Math.ceil((data?.total ?? 0) / pageSize));
@@ -187,7 +195,7 @@ export default function InboxPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={allApps}>All Apps</SelectItem>
-              {notifyingApps.map((each) => (
+              {appFolders.map((each) => (
                 <SelectItem key={each.slug} value={each.slug}>
                   {each.label}
                 </SelectItem>
@@ -223,7 +231,7 @@ export default function InboxPage() {
             label="All Apps"
             unread={counts?.total}
           />
-          {notifyingApps.map((each) => (
+          {appFolders.map((each) => (
             <RailEntry
               key={each.slug}
               href={hrefFor({ done: false, app: each.slug, page: 1 })}

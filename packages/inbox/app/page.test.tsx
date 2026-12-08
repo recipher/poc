@@ -137,6 +137,59 @@ describe("choosing an App", () => {
     ]);
   });
 
+  it("offers an Administrator a Holidays folder, after Account", () => {
+    renderPage(<InboxPage />, {
+      settings,
+      shellOrigin,
+      roles: ["administrator"],
+    });
+
+    expect(
+      rail()
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["All Apps", "Worker", "Account", "Holidays", "Done"]);
+    expect(rail().getByRole("link", { name: /^Holidays/ })).toHaveAttribute(
+      "href",
+      "/?app=holidays",
+    );
+  });
+
+  it("offers anyone else no Holidays folder", () => {
+    renderPage(<InboxPage />, { settings, shellOrigin, roles: [] });
+
+    expect(rail().queryByRole("link", { name: /^Holidays/ })).toBeNull();
+  });
+
+  it("shows anyone else All Apps for Holidays, and counts none of its", async () => {
+    navigateTo("/?app=holidays");
+    renderPage(<InboxPage />, { settings, shellOrigin, roles: [] });
+
+    await screen.findByRole("list", { name: "Notifications" });
+    expect(novu.fake!.calls.list).toEqual([
+      { page: 1, app: undefined, unread: false },
+    ]);
+    expect(novu.fake!.calls.unreadCounts).toEqual([["worker", "account"]]);
+  });
+
+  it("shows an Administrator Holidays' Notifications, and counts them", async () => {
+    navigateTo("/?app=holidays");
+    renderPage(<InboxPage />, {
+      settings,
+      shellOrigin,
+      roles: ["administrator"],
+    });
+
+    await waitFor(() =>
+      expect(novu.fake!.calls.list).toEqual([
+        { page: 1, app: "holidays", unread: false },
+      ]),
+    );
+    expect(novu.fake!.calls.unreadCounts).toEqual([
+      ["worker", "account", "holidays"],
+    ]);
+  });
+
   it("keeps the App when paging", async () => {
     novu.fake = fakeNotifications(
       Array.from({ length: 12 }, (_, n) =>
