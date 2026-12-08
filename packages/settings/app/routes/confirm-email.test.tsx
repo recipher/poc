@@ -55,6 +55,7 @@ async function started(user: ReturnType<typeof someone>) {
       clientSecret: "secret",
     }),
     novu: { apiUrl, secretKey },
+    sendsEmail: true,
     shellUrl: "https://platform.test",
     sharesDevTenant: false,
     publisher,

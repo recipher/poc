@@ -39,6 +39,8 @@ const channels: { channel: Channel; label: string }[] = [
 export default function Notifications() {
   const root = useRouteLoaderData<typeof rootLoader>("root");
   const settings = root?.notifications;
+  // A stage with Novu may not send email yet (`infra/novu.ts`' `emailStages`).
+  const sendsEmail = root?.sendsEmail ?? false;
   const roles = root?.user.roles ?? [];
   const apps = notifyingApps.filter((app) => canSee(app, roles));
   const client = useNotifications(settings);
@@ -72,6 +74,11 @@ export default function Notifications() {
             Choose which Apps tell you about their changes, in the app and by
             email. Each switch saves as you flip it.
           </p>
+          {!sendsEmail && (
+            <p className="text-sm text-muted-foreground">
+              Email isn’t set up here, so Notifications come in the app only.
+            </p>
+          )}
           {error && (
             <p role="alert" className="text-sm text-destructive">
               Couldn’t load your Notification preferences: {error.message}
@@ -92,20 +99,28 @@ export default function Notifications() {
               {apps.map((app) => (
                 <TableRow key={app.slug}>
                   <TableCell className="font-medium">{app.label}</TableCell>
-                  {channels.map(({ channel, label }) => (
-                    <TableCell key={channel} className="text-center">
-                      <Switch
-                        aria-label={`${app.label}: ${label}`}
-                        // Off until they load, and disabled, so nothing is
-                        // flipped before its real state shows.
-                        checked={preferences?.[app.slug][channel] ?? false}
-                        disabled={!preferences}
-                        onCheckedChange={(enabled) =>
-                          save(app, channel, enabled)
-                        }
-                      />
-                    </TableCell>
-                  ))}
+                  {channels.map(({ channel, label }) => {
+                    // Email shows off, and disabled, on a stage that
+                    // doesn't send it, whatever Novu holds.
+                    const offered = channel !== "email" || sendsEmail;
+                    return (
+                      <TableCell key={channel} className="text-center">
+                        <Switch
+                          aria-label={`${app.label}: ${label}`}
+                          // Off until they load, and disabled, so nothing is
+                          // flipped before its real state shows.
+                          checked={
+                            offered &&
+                            (preferences?.[app.slug][channel] ?? false)
+                          }
+                          disabled={!preferences || !offered}
+                          onCheckedChange={(enabled) =>
+                            save(app, channel, enabled)
+                          }
+                        />
+                      </TableCell>
+                    );
+                  })}
                 </TableRow>
               ))}
             </TableBody>

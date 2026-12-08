@@ -320,6 +320,28 @@ describe("setUpNovu", () => {
     ]);
   });
 
+  // A stage that doesn't send email yet (infra/novu.ts' `emailStages`).
+  it("leaves the email integrations alone without an email, still setting up every workflow", async () => {
+    const novu = fakeNovu({ apiUrl, secretKey });
+    const before = structuredClone(novu.emailIntegrations());
+
+    await setUpNovu({ apiUrl, secretKey });
+
+    expect(novu.emailIntegrations()).toEqual(before);
+    // Only HMAC, on the in-app integration.
+    expect(
+      novu.requests.filter((request) => request.includes("/v1/integrations")),
+    ).toEqual(["GET /v1/integrations", expect.stringMatching(/^PUT /)]);
+    expect(novu.workflows.map(({ workflowId }) => workflowId).sort()).toEqual([
+      "account-changed",
+      "email-change-confirmation",
+      "email-changed",
+      "holidays-sync-finished",
+      "record-changed",
+      "worker-changed",
+    ]);
+  });
+
   it("puts back an email integration someone changed or turned off, rather than making another", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
     await setUp(ses);

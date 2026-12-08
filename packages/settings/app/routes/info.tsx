@@ -15,6 +15,7 @@ import {
 } from "react-router";
 
 import {
+  type EmailChangeOff,
   type EmailChangeRefusal,
   type PendingEmailChange,
   settingsDataContext,
@@ -28,7 +29,7 @@ export async function loader({ context }: Route.LoaderArgs) {
   return {
     me: await settings.me(),
     impersonating: settings.impersonating,
-    emailChangeOffered: settings.emailChangeOffered,
+    emailChangeOff: settings.emailChangeOff,
   };
 }
 
@@ -91,7 +92,7 @@ export async function action({ request, context }: Route.ActionArgs) {
  * (the Impersonated User's during an Impersonation, when they can't).
  */
 export default function Info({ loaderData }: Route.ComponentProps) {
-  const { me, impersonating, emailChangeOffered } = loaderData;
+  const { me, impersonating, emailChangeOff } = loaderData;
   return (
     <section aria-labelledby="info-heading" className="flex flex-col gap-4">
       <h2 id="info-heading" className="text-xl font-semibold">
@@ -109,7 +110,7 @@ export default function Info({ loaderData }: Route.ComponentProps) {
             email={me.email}
             pending={me.emailChange}
             impersonating={impersonating}
-            offered={emailChangeOffered}
+            off={emailChangeOff}
           />
         </dd>
       </dl>
@@ -225,12 +226,21 @@ const emailChangeRefusals: Record<
   string
 > = {
   devTenant: "Changing your email is off on this stage.",
+  noEmail: "Changing your email is off on this stage.",
   impersonating: "You can't change the email of a User you're signed in as.",
   malformed: "Enter an email address.",
   own: "That's already your email.",
   inUse: "That email is already in use",
   notSetUp: "Changing your email isn't set up here.",
   failed: "Something went wrong. Try again.",
+};
+
+/** Why the Email change is off on this stage, in words, beside Change. */
+const emailChangeOffNotes: Record<EmailChangeOff, string> = {
+  devTenant:
+    "Changing your email is off on this stage, which shares its sign-in with other stages: their records would keep your old email.",
+  noEmail:
+    "Changing your email is off on this stage, which doesn't send email yet: we couldn't send you the link to confirm it.",
 };
 
 /** The query that opens the email form, with the address typed. */
@@ -242,25 +252,27 @@ const emailParam = "email";
  * changes until it's followed, so a pending change shows here, with when it
  * expires, and Cancel. Starting one needs a sign-in in the last 5 minutes:
  * otherwise the whole window signs in again, coming back to this form with
- * the address typed (`?email=`). On a stage that shares the dev tenant, and
- * during an Impersonation, Change is disabled, with a note.
+ * the address typed (`?email=`). On a stage that shares the dev tenant, on
+ * one that doesn't send email, and during an Impersonation, Change is
+ * disabled, with a note.
  */
 function Email({
   name,
   email,
   pending,
   impersonating,
-  offered,
+  off,
 }: {
   name: string;
   email: string;
   pending: PendingEmailChange | undefined;
   impersonating: boolean;
-  offered: boolean;
+  /** Why the Email change is off on this stage, if it is. */
+  off: EmailChangeOff | undefined;
 }) {
   const [searchParams] = useSearchParams();
   const typed = searchParams.get(emailParam);
-  const allowed = offered && !impersonating;
+  const allowed = !off && !impersonating;
   const fetcher = useFetcher<typeof action>();
   const answer =
     fetcher.data?.intent === "startEmailChange" ? fetcher.data : undefined;
@@ -378,11 +390,9 @@ function Email({
               in as them.
             </p>
           ) : (
-            !offered && (
+            off && (
               <p className="text-xs text-muted-foreground">
-                Changing your email is off on this stage, which shares its
-                sign-in with other stages: their records would keep your old
-                email.
+                {emailChangeOffNotes[off]}
               </p>
             )
           )}

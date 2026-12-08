@@ -81,12 +81,13 @@ beforeAll(async () => {
   });
 });
 
-/** The `Novu` link's properties, as infra gives them. */
+/** The `Novu` link's properties, as infra gives them, sending email. */
 const novuLink = {
   secretKey: "novu-secret",
   applicationIdentifier: "novu-app",
   apiUrl: "http://localhost:3000",
   socketUrl: "http://localhost:3002",
+  email: true,
 };
 
 // HMAC-SHA256 of each email with "novu-secret", hex.
@@ -268,9 +269,21 @@ describe("the root middleware", () => {
     vi.stubEnv("SHARES_DEV_TENANT", "false");
     const ownTenant = await requestContext(ada);
 
-    expect(unsaid.get(settingsDataContext).emailChangeOffered).toBe(false);
-    expect(devTenant.get(settingsDataContext).emailChangeOffered).toBe(false);
-    expect(ownTenant.get(settingsDataContext).emailChangeOffered).toBe(true);
+    expect(unsaid.get(settingsDataContext).emailChangeOff).toBe("devTenant");
+    expect(devTenant.get(settingsDataContext).emailChangeOff).toBe("devTenant");
+    expect(ownTenant.get(settingsDataContext).emailChangeOff).toBeUndefined();
+  });
+
+  // Its link can't be emailed: infra/novu.ts' `emailStages`.
+  it("doesn't offer it on a stage whose Novu doesn't send email, or without Novu", async () => {
+    vi.stubEnv("SHARES_DEV_TENANT", "false");
+    resource.Novu = { ...novuLink, email: false };
+    const noEmail = await requestContext(ada);
+    delete resource.Novu;
+    const noNovu = await requestContext(ada);
+
+    expect(noEmail.get(settingsDataContext).emailChangeOff).toBe("noEmail");
+    expect(noNovu.get(settingsDataContext).emailChangeOff).toBe("noEmail");
   });
 
   // The e2e stub's flag, for its throwaway Users, whom no stage has records
@@ -282,8 +295,8 @@ describe("the root middleware", () => {
     const listed = await requestContext(bob);
     const unlisted = await requestContext(ada);
 
-    expect(listed.get(settingsDataContext).emailChangeOffered).toBe(true);
-    expect(unlisted.get(settingsDataContext).emailChangeOffered).toBe(false);
+    expect(listed.get(settingsDataContext).emailChangeOff).toBeUndefined();
+    expect(unlisted.get(settingsDataContext).emailChangeOff).toBe("devTenant");
   });
 
   it("emails the Email change's link through the linked Novu, checking the email with the linked Management API, to the Shell's URL", async () => {
@@ -362,6 +375,15 @@ describe("the root loader", () => {
     delete resource.Novu;
 
     expect((await load(ada)).notifications).toBeUndefined();
+  });
+
+  // For the Notifications tab's Email column: infra/novu.ts' `emailStages`.
+  it("says whether the stage sends email, as the linked Novu says", async () => {
+    expect((await load(ada)).sendsEmail).toBe(true);
+    resource.Novu = { ...novuLink, email: false };
+    expect((await load(ada)).sendsEmail).toBe(false);
+    delete resource.Novu;
+    expect((await load(ada)).sendsEmail).toBe(false);
   });
 
   it("gives Auth0's sign-out, where the window goes once an Email change ends the Session", async () => {

@@ -49,7 +49,9 @@ export const settings = new sst.aws.React("Settings", {
     // changed`, from a confirmed Email change (ADR 0031).
     bus,
     // Without the `Novu` link (a stage without Novu), the Notifications tab
-    // says Notifications aren't set up here.
+    // says Notifications aren't set up here. Its `email` false (a stage
+    // `infra/novu.ts` doesn't list as sending email), the Email column and
+    // the Email change are disabled.
     ...novuLinks(),
   ],
   domain: domain("settings"),

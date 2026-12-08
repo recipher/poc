@@ -57,6 +57,11 @@ export interface SettingsDeps {
   sharesDevTenant?: boolean;
   /** The `Novu` environment, which emails the Email change's link. */
   novu?: NovuEnvironment;
+  /**
+   * Whether the stage's Novu sends email (the `Novu` link's `email`), which
+   * the Email change's link needs: false unless told otherwise.
+   */
+  sendsEmail?: boolean;
   /** The Shell's URL, where the Email change's link goes. */
   shellUrl?: string;
   /**
@@ -81,14 +86,20 @@ export interface PendingEmailChange {
 }
 
 /**
+ * Why the Email change is off on a stage: it shares the dev tenant (ADR
+ * 0031), or it doesn't send email, which the link needs (ADR 0032).
+ */
+export type EmailChangeOff = "devTenant" | "noEmail";
+
+/**
  * Why an Email change wasn't started: on a stage that shares the dev
- * tenant; during an Impersonation; for a sign-in over 5 minutes old (or of
+ * tenant; on one that doesn't send email; during an Impersonation; for a sign-in over 5 minutes old (or of
  * unknown age), so the User signs in again first; for a malformed email; for
  * the User's own; for one another User has; or without Auth0, Novu or the
  * Shell's URL to send the link with.
  */
 export type EmailChangeRefusal =
-  | "devTenant"
+  | EmailChangeOff
   | "impersonating"
   | "signInAgain"
   | "malformed"
@@ -196,10 +207,11 @@ export interface SettingsData {
     Result<{ waitSeconds: number }, PasswordLinkRefusal>
   >;
   /**
-   * Whether the Email change is offered: not on a stage that shares the
-   * dev tenant (ADR 0031).
+   * Why the Email change is off on this stage, or undefined where it's
+   * offered: off on a stage that shares the dev tenant (ADR 0031), and on
+   * one that doesn't send email.
    */
-  emailChangeOffered: boolean;
+  emailChangeOff: EmailChangeOff | undefined;
   /**
    * Starts an Email change to `newEmail` (ADR 0031): keeps it pending for
    * 24 hours, replacing any pending one, and emails the new address a link
@@ -256,9 +268,16 @@ export function createSettingsData({
   management,
   sharesDevTenant = true,
   novu,
+  sendsEmail = false,
   shellUrl,
   publisher,
 }: SettingsDeps): SettingsData {
+  const emailChangeOff: EmailChangeOff | undefined = sharesDevTenant
+    ? "devTenant"
+    : sendsEmail
+      ? undefined
+      : "noEmail";
+
   /**
    * The User's change that the link with `token` confirms, at `at`, or why
    * it can't be confirmed. Another User's change is `unknown`, as one that
@@ -288,7 +307,7 @@ export function createSettingsData({
 
   return {
     impersonating,
-    emailChangeOffered: !sharesDevTenant,
+    emailChangeOff,
 
     async me() {
       const pending = await db
@@ -307,7 +326,7 @@ export function createSettingsData({
 
     async startEmailChange(newEmail, { authTime }) {
       const at = now();
-      if (sharesDevTenant) return { ok: false, failure: "devTenant" };
+      if (emailChangeOff) return { ok: false, failure: emailChangeOff };
       if (impersonating) return { ok: false, failure: "impersonating" };
       if (
         !authTime ||

@@ -324,6 +324,7 @@ describe("an Email change", () => {
       user,
       management,
       novu: { apiUrl, secretKey },
+      sendsEmail: true,
       shellUrl,
       sharesDevTenant: false,
       ...deps,
@@ -540,6 +541,13 @@ describe("an Email change", () => {
       "devTenant",
     ],
     [
+      "on a stage that doesn't send email, which the link needs",
+      { sendsEmail: false, impersonating: true },
+      undefined,
+      "not an email",
+      "noEmail",
+    ],
+    [
       "during an Impersonation",
       { impersonating: true },
       undefined,
@@ -596,12 +604,20 @@ describe("an Email change", () => {
     ).toMatchObject({ ok: true });
   });
 
-  it("isn't offered on a stage that shares the dev tenant", () => {
-    expect(changing(someone("vic")).settings.emailChangeOffered).toBe(true);
-    expect(
-      changing(someone("vic"), { sharesDevTenant: true }).settings
-        .emailChangeOffered,
-    ).toBe(false);
+  it("is offered on a stage with its own tenant that sends email", () => {
+    expect(changing(someone("vic")).settings.emailChangeOff).toBeUndefined();
+  });
+
+  it.each([
+    ["shares the dev tenant", { sharesDevTenant: true }, "devTenant"],
+    ["doesn't send email", { sendsEmail: false }, "noEmail"],
+    [
+      "shares the dev tenant and doesn't send email",
+      { sharesDevTenant: true, sendsEmail: false },
+      "devTenant",
+    ],
+  ] as const)("is off on a stage that %s", (_, deps, off) => {
+    expect(changing(someone("vic"), deps).settings.emailChangeOff).toBe(off);
   });
 
   it.each([
@@ -700,6 +716,7 @@ describe("confirming an Email change", () => {
         clientSecret: "secret",
       }),
       novu: { apiUrl, secretKey },
+      sendsEmail: true,
       shellUrl,
       sharesDevTenant: false,
       publisher,
@@ -799,6 +816,17 @@ describe("confirming an Email change", () => {
     expect(
       novu.triggers.map(({ transactionId }) => transactionId),
     ).not.toContain(publisher.published[0].detail.id);
+  });
+
+  // Confirming sends no email itself, so a link sent before a stage stopped
+  // sending email still confirms.
+  it("confirms on a stage that has stopped sending email", async () => {
+    const eli = someone("eli");
+    const { at, token } = await started(eli);
+
+    expect(
+      await at(now, { sendsEmail: false }).confirmEmailChange(token),
+    ).toMatchObject({ ok: true });
   });
 
   it("marks it confirmed, so it's no longer pending and its link says so", async () => {

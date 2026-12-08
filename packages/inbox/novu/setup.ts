@@ -1,6 +1,6 @@
 // Sets a Novu environment up for Notifications (ADRs 0020, 0022, 0032): HMAC
-// on for its in-app integration, its email integration (SES on a stage,
-// SMTP to Mailpit locally), and the `record-changed`,
+// on for its in-app integration, its email integration (SES on a stage
+// that sends email, SMTP to Mailpit locally), and the `record-changed`,
 // `holidays-sync-finished`, `worker-changed` and `account-changed`
 // workflows, and the critical `email-changed` and
 // `email-change-confirmation` (ADR 0031). Idempotent,
@@ -44,9 +44,13 @@ export type EmailIntegration =
       senderName: string;
     };
 
-/** What `setUpNovu` sets up: the environment, and where its email goes. */
+/**
+ * What `setUpNovu` sets up: the environment, and where its email goes.
+ * Without `email` (a stage that doesn't send email yet, infra/novu.ts),
+ * its email integrations are left as they are.
+ */
 export interface NovuSetup extends NovuEnvironment {
-  email: EmailIntegration;
+  email?: EmailIntegration;
 }
 
 /**
@@ -395,15 +399,16 @@ async function putWorkflow(
 }
 
 /**
- * Sets the environment up: HMAC on, its email going where `email` says, and
- * every workflow as it should be.
+ * Sets the environment up: HMAC on, its email going where `email` says (or
+ * its email integrations left alone without one), and every workflow as it
+ * should be.
  */
 export async function setUpNovu({
   email,
   ...environment
 }: NovuSetup): Promise<void> {
   await turnHmacOn(environment);
-  await setUpEmail(environment, email);
+  if (email) await setUpEmail(environment, email);
   await putWorkflow(environment, workflow);
   await putWorkflow(environment, syncFinishedWorkflow);
   await putWorkflow(environment, workerChangedWorkflow);

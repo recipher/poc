@@ -115,6 +115,24 @@ describe("the Notifications tab", () => {
     expect(email("Account")).toBeEnabled();
   });
 
+  // infra/novu.ts' `emailStages`: a stage with Novu may not send email yet.
+  it("disables the Email column, showing it off, on a stage that doesn't send email, saying so", async () => {
+    novu.fake = fakeNotifications([], {
+      "worker-changed": { inApp: true, email: true },
+    });
+    renderPage("/notifications", {}, { notifications, sendsEmail: false });
+    await waitFor(() => expect(inApp("Worker")).toBeEnabled());
+
+    expect(email("Worker")).toBeDisabled();
+    expect(email("Worker")).not.toBeChecked();
+    expect(email("Account")).toBeDisabled();
+    expect(
+      screen.getByText(
+        "Email isn’t set up here, so Notifications come in the app only.",
+      ),
+    ).toBeVisible();
+  });
+
   it("shows each App's Email preference as Novu holds it", async () => {
     novu.fake = fakeNotifications([], {
       "worker-changed": { inApp: true, email: true },
