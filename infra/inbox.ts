@@ -1,5 +1,5 @@
 import { impersonationEnvironment } from "@poc/auth/infra";
-import { accountSource, workerSource } from "@poc/events";
+import { accountSource, holidaysSource, workerSource } from "@poc/events";
 
 import { authLinks } from "./auth";
 import { bus } from "./bus";
@@ -12,7 +12,9 @@ const novu = novuLinks();
 /**
  * `InboxSubscriber` (ADRs 0019 to 0021): tells each Worker's and Account's
  * Owners about Changes to it, as Notifications in Novu, from Worker's and
- * Account's Events, with failures kept in `InboxFailedEvents` after
+ * Account's Events, and the Administrator who started a Holidays Sync that
+ * it finished, from Holidays' `Sync finished` (ADR 0028), with failures
+ * kept in `InboxFailedEvents` after
  * Lambda's 2 retries. Only on stages with the `Novu` link. One at a time,
  * so every stage sharing a Novu environment stays far below its 60
  * triggers a second, even when a reseed announces dozens of Changes.
@@ -20,7 +22,7 @@ const novu = novuLinks();
 if (novu.length > 0) {
   declareBusSubscriber("Inbox", {
     bus,
-    sources: [workerSource, accountSource],
+    sources: [workerSource, accountSource, holidaysSource],
     handler: "packages/inbox/subscriber/handler.handler",
     link: novu,
     timeout: "30 seconds",

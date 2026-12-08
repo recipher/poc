@@ -1,7 +1,12 @@
 import { createDb, type Connection } from "@poc/db";
 import type { Kysely } from "kysely";
 
-import { detailSchemas, type Event } from "../index.ts";
+import {
+  type BusEvent,
+  detailSchemas,
+  type Event,
+  isRecordEvent,
+} from "../index.ts";
 
 /** What EventBridge hands a subscriber's Lambda: the parts it reads. */
 export interface EventBridgeEnvelope {
@@ -12,10 +17,12 @@ export interface EventBridgeEnvelope {
 
 export interface EventHandlerOptions {
   /**
-   * Acts on an Event. It must handle duplicates and Events out of order,
-   * and ignore Events it doesn't need. What it throws is retried.
+   * Acts on an Event: any on the Bus, Holidays' too, though a receiver
+   * hears only the `source`s its rule names. It must handle duplicates and
+   * Events out of order, and ignore Events it doesn't need. What it throws
+   * is retried.
    */
-  receive: (event: Event) => Promise<void>;
+  receive: (event: BusEvent) => Promise<void>;
 }
 
 /**
@@ -52,7 +59,9 @@ export interface SubscriberOptions<DB> {
 /**
  * An `<App>Subscriber`'s Lambda handler for an App with a database:
  * `eventHandler`, with `receive` also given one `Kysely` the container
- * keeps, made when the first known Event arrives.
+ * keeps, made when the first known Event arrives. It hands `receive` only
+ * Events about records, which Copies are kept of; anything else (Holidays'
+ * `Sync finished`) is logged and acknowledged.
  */
 export function subscriberHandler<DB>({
   connection,
@@ -61,7 +70,13 @@ export function subscriberHandler<DB>({
   let db: Kysely<DB> | undefined;
 
   return eventHandler({
-    receive: (event) => {
+    receive: async (event) => {
+      if (!isRecordEvent(event)) {
+        console.warn(
+          `Acknowledged "${event.detailType}" from ${event.source}: no Copy is kept of it`,
+        );
+        return;
+      }
       // One connection per container, since each handles one Event at a
       // time. A paused cluster takes about 15 s to resume, inside the 30 s
       // timeout.
@@ -79,7 +94,7 @@ function parse({
   source,
   "detail-type": detailType,
   detail,
-}: EventBridgeEnvelope): Event | undefined {
+}: EventBridgeEnvelope): BusEvent | undefined {
   if (!Object.hasOwn(detailSchemas, detailType)) {
     console.warn(
       `Acknowledged an Event with an unknown detail-type, "${detailType}", from ${source}`,
@@ -96,5 +111,5 @@ function parse({
     source: known.source,
     detailType,
     detail: known.schema.parse(detail),
-  } as Event;
+  } as BusEvent;
 }
