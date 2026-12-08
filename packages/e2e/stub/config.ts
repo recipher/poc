@@ -121,6 +121,15 @@ export const settingsManagementClient = {
 };
 
 /**
+ * Service's machine-to-machine client for the stub's fake Management API,
+ * in the `ServiceManagement` link's shape but for its `domain`, the stub's.
+ */
+export const serviceManagementClient = {
+  clientId: "poc-e2e-service-management",
+  clientSecret: "poc-e2e-service-management-secret",
+};
+
+/**
  * The stub's Users, who sign in without a password, with their roles: alice
  * is an Administrator, and bob, carol, dana, erin, frank and gina aren't.
  * carol is the one `block.spec.ts` blocks, so no other spec signs her in.

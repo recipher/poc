@@ -2,6 +2,10 @@ import type { Kysely } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
+import {
+  type ManagementClient,
+  ManagementError,
+} from "../lib/management-client.server.ts";
 import { type SessionStatus, sessionStatus } from "./session-status.ts";
 
 /**
@@ -44,6 +48,16 @@ export interface Session {
   status: SessionStatus;
 }
 
+/**
+ * A User, as the Management API has them now: Service keeps nothing about
+ * Users but their `sub` (ADR 0037).
+ */
+export interface ServiceUser {
+  sub: string;
+  name: string;
+  email: string;
+}
+
 /** What Service's loaders read, for one request. */
 export interface ServiceData {
   /** The Session `sid`'s Trail: its Page views, in time order. */
@@ -53,19 +67,39 @@ export interface ServiceData {
    * views.
    */
   session(sid: string): Promise<Session | undefined>;
+  /**
+   * The User `sub`, looked up by id through `ServiceManagement`, or
+   * undefined if there's no such User, no client, or the lookup failed.
+   */
+  user(sub: string): Promise<ServiceUser | undefined>;
 }
 
 export interface ServiceDataOptions {
   /** The clock a Session's status is read by. */
   now?: () => Date;
+  /** Service's Management API client, `ServiceManagement`, if it has one. */
+  management?: Pick<ManagementClient, "getUser">;
 }
 
 /** Service's data, read from its own database as `service_app`. */
 export function createServiceData(
   db: Kysely<DB>,
-  { now = () => new Date() }: ServiceDataOptions = {},
+  { now = () => new Date(), management }: ServiceDataOptions = {},
 ): ServiceData {
   return {
+    user: async (sub) => {
+      if (!management) return undefined;
+      try {
+        const user = await management.getUser(sub);
+        return { sub, name: user.name ?? sub, email: user.email ?? "" };
+      } catch (error) {
+        // A name is a nicety: the Trail shows the `sub` without one.
+        if (!(error instanceof ManagementError && error.status === 404)) {
+          console.error(`Couldn't look up User ${sub}`, error);
+        }
+        return undefined;
+      }
+    },
     session: async (sid) => {
       const row = await db
         .selectFrom("pageViews")

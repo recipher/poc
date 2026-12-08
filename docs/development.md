@@ -251,7 +251,7 @@ The deploying client is the machine-to-machine application whose id is the `Auth
 - `read:triggers`, `update:triggers`
 - `read:roles`, `read:role_members` (looking a role up reads its members too, and fails with 403 without this)
 - `create:roles`, `update:roles`, `delete:roles` (on `qa`)
-- `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` (for Access's and Settings' Management API clients, and Impersonation's)
+- `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` (for Access's, Settings' and Service's Management API clients, and Impersonation's)
 
 An External App deploys its own Auth0 client with its own deploying client, `poc-<slug>-deploy`, scoped to the clients, client keys and connections scopes above only (see `external/holidays/README.md`).
 

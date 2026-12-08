@@ -39,6 +39,7 @@ import "@poc/ui/globals.css";
 import { createServiceData, serviceDataContext } from "./data/service.server";
 import { auth } from "./lib/auth.server";
 import { serviceDb } from "./lib/db.server";
+import { management } from "./lib/management.server";
 
 /** This App's slug in the Shell, and its own entry in the navigation. */
 const slug = "service";
@@ -56,9 +57,13 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Every page requires sign-in, before anything else runs: at the top level
   // before the Bridge is served, silently when framed.
   auth.middleware,
-  // Service's data for the request, from its own database (ADR 0037).
+  // Service's data for the request, from its own database (ADR 0037), with
+  // Users looked up through its own Management API client.
   withUser((_user, context) =>
-    context.set(serviceDataContext, createServiceData(serviceDb())),
+    context.set(
+      serviceDataContext,
+      createServiceData(serviceDb(), { management }),
+    ),
   ),
   // Loaded at the top level, the App shows itself inside the Shell; framed,
   // it lets only the Shell and its own Bridge frame it. In Isolation there's

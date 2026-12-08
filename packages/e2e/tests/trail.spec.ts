@@ -1,4 +1,5 @@
 import { urls } from "../playwright.config";
+import { users } from "../stub/config.ts";
 import { appIn, apps, bridged } from "./frames";
 import { expect, signInAtStub, test } from "./test";
 import { seededWorker } from "./workers";
@@ -37,9 +38,21 @@ test("a Page view in one Session shows on its Trail to an Administrator", async 
   await expect(row.getByRole("cell")).toHaveText([
     /.+/,
     "Worker",
-    "open",
+    "Opened",
     "New worker",
     "/workers/new",
+  ]);
+  // Named through Service's own `ServiceManagement`, which the fake
+  // Management API gives a token with only `read:users`, and still live.
+  const header = trail.getByRole("region", { name: "Session" });
+  await expect(
+    header.getByRole("heading", { name: users.bob.name }),
+  ).toBeVisible();
+  await expect(header.getByText(sid)).toBeVisible();
+  await expect(header).toContainText("Live");
+  await expect(trail.getByRole("columnheader")).toHaveText([
+    "Time (UTC)",
+    "Tab 1",
   ]);
 });
 
@@ -69,7 +82,7 @@ test("an arrival through an Own URL and the Bridge shows on its Trail as bridge"
   await expect(row.getByRole("cell")).toHaveText([
     /.+/,
     "Worker",
-    "bridge",
+    "Own URL",
     seededWorker.name,
     `/workers/${seededWorker.id}`,
   ]);
@@ -101,9 +114,9 @@ test("a journey shows on its Trail in order, each Page view with its App, how th
     await expect(rows).toHaveCount(3, { timeout: 1_000 });
   }).toPass(delivery);
   const shown = [
-    ["Worker", "open", "Workers", "/"],
-    ["Worker", "app", seededWorker.name, `/workers/${seededWorker.id}`],
-    ["Account", "navigation", "Accounts", "/"],
+    ["Worker", "Opened", "Workers", "/"],
+    ["Worker", "In App", seededWorker.name, `/workers/${seededWorker.id}`],
+    ["Account", "Navigation", "Accounts", "/"],
   ];
   for (const [index, cells] of shown.entries()) {
     await expect(rows.nth(index).getByRole("cell")).toHaveText([

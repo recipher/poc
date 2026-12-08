@@ -25,6 +25,7 @@ import {
   ports,
   readyUrls,
   nudgeLinks,
+  serviceManagementClient,
   settingsManagementClient,
   stubHost,
   stubUrl,
@@ -105,6 +106,18 @@ const emailChangeLinks = {
   POC_EMAIL_CHANGE_FOR: emailChangeUsers
     .map((name) => users[name].email)
     .join(","),
+};
+
+/**
+ * Service's link to the Management API, `ServiceManagement`, at the stub's
+ * fake one, which gives it a token with only `read:users`: Service names the
+ * Users on a Trail through it.
+ */
+const serviceManagementLinks = {
+  SST_RESOURCE_ServiceManagement: link({
+    domain: stubHost,
+    ...serviceManagementClient,
+  }),
 };
 
 /**
@@ -217,6 +230,7 @@ export default defineConfig({
         // Settings' database, for when Users last asked for a password link,
         // and Service's, for the Trail.
         ...(app === "settings" || app === "service" ? databaseLink(app) : {}),
+        ...(app === "service" ? serviceManagementLinks : {}),
         ...(writers.includes(app) ? busLinks : {}),
         // For the Notifications tab, and the Email change's link: the local
         // Novu's e2e organisation.
@@ -279,6 +293,7 @@ export default defineConfig({
         APP_URL: isolatedServiceUrl,
         ...authLinks("service"),
         ...databaseLink("service"),
+        ...serviceManagementLinks,
       },
       { port: isolatedServicePort, url: isolatedServiceReadyUrl },
     ),

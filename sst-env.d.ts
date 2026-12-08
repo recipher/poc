@@ -173,6 +173,12 @@ declare module "sst" {
       "type": "sst.sst.Linkable"
       "user": string
     }
+    "ServiceManagement": {
+      "clientId": string
+      "clientSecret": string
+      "domain": string
+      "type": "sst.sst.Linkable"
+    }
     "ServiceRetentionDatabase": {
       "database": string
       "host": string
