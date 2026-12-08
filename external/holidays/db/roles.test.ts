@@ -41,4 +41,16 @@ describe("holidays_app", () => {
       app.schema.createTable("others").addColumn("id", "text").execute(),
     ).rejects.toThrow(/permission denied/);
   });
+
+  it("never deletes a Holiday, and only adds to History", async () => {
+    await expect(sql`delete from holidays`.execute(app)).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(
+      sql`update history set kind = 'edited'`.execute(app),
+    ).rejects.toThrow(/permission denied/);
+    await expect(sql`delete from history`.execute(app)).rejects.toThrow(
+      /permission denied/,
+    );
+  });
 });

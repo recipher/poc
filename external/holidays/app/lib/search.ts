@@ -50,6 +50,29 @@ export function keepListSearch(search: string) {
   return searchFor(listSearchOf(search));
 }
 
+/** `keepListSearch` of the current page's search, for its links. */
+export function useListSearch() {
+  return keepListSearch(useLocation().search);
+}
+
+/** The Changes tab's page's param, which only its own Pager sets. */
+const changesPageParam = "changes-page";
+
+/** The Changes tab's page in a URL's search string, from `changes-page`. */
+export function changesPageOf(search: string) {
+  return pageOf(new URLSearchParams(search).get(changesPageParam));
+}
+
+/**
+ * The Changes tab's search: the list's search, then `changes-page=N` for a
+ * page after the first. Only the Changes tab's own Pager sets it.
+ */
+export function changesSearchFor(search: string, page: number) {
+  const params = new URLSearchParams(keepListSearch(search));
+  if (page > 1) params.set(changesPageParam, String(page));
+  return searchOf(params);
+}
+
 /**
  * Searches from the current page: keeps its path, so a Country stays open,
  * and the page size, starts again at the first page, and replaces the

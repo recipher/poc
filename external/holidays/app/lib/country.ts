@@ -6,14 +6,39 @@ export function countryPath(country: Country) {
   return `/countries/${country.toLowerCase()}`;
 }
 
+/** A Country's Holidays for a year: `/countries/gb/2027`. */
+export function countryYearPath(country: Country, year: number) {
+  return `${countryPath(country)}/${year}`;
+}
+
+/** A Holiday's page: `/countries/gb/2027/holidays/<id>`. */
+export function holidayPath(holiday: {
+  id: string;
+  country: Country;
+  year: number;
+}) {
+  return `${countryYearPath(holiday.country, holiday.year)}/holidays/${holiday.id}`;
+}
+
+/** A 404, for the nearest column's not-found to show. */
+export function notFound(): never {
+  throw data(null, { status: 404 });
+}
+
 /**
  * The Country a URL's `:country` names, in any case, or a 404 for one that
  * isn't any of the 249.
  */
 export function countryOfParam(param: string | undefined): Country {
   const code = param?.toUpperCase() ?? "";
-  if (!isCountry(code)) throw data(null, { status: 404 });
+  if (!isCountry(code)) notFound();
   return code;
+}
+
+/** The year a URL's `:year` names, four digits, or a 404 for anything else. */
+export function yearOfParam(param: string | undefined): number {
+  if (!param || !/^\d{4}$/.test(param)) notFound();
+  return Number(param);
 }
 
 /** The current year, in UTC. */

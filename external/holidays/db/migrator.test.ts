@@ -32,7 +32,9 @@ beforeAll(async () => {
 });
 
 describe("Holidays' migrator", () => {
-  it("migrates Holidays' database, which has no migrations yet", async () => {
-    expect(await handler()).toEqual({ migration: undefined });
+  it("migrates Holidays' database, returning its latest migration", async () => {
+    expect(await handler()).toEqual({
+      migration: "2026120801_create_holidays_history",
+    });
   });
 });

@@ -3,4 +3,66 @@
  * Please do not edit it manually.
  */
 
-export interface DB {}
+import type { Author } from "@poc/db";
+import type { Country } from "@poc/ui/lib/countries";
+import type { ColumnType } from "kysely";
+
+export type Generated<T> =
+  T extends ColumnType<infer S, infer I, infer U>
+    ? ColumnType<S, I | undefined, U>
+    : ColumnType<T, T | undefined, T>;
+
+export type Json = JsonValue;
+
+export type JsonArray = JsonValue[];
+
+export type JsonObject = {
+  [x: string]: JsonValue | undefined;
+};
+
+export type JsonPrimitive = boolean | number | string | null;
+
+export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
+
+export type Timestamp = ColumnType<Date, Date | string, Date | string>;
+
+export interface History {
+  after: Json;
+  at: Generated<Timestamp>;
+  author: Json;
+  before: Json | null;
+  id: string;
+  kind: string;
+  recordId: string;
+  recordKind: string;
+  version: number;
+}
+
+export interface Holidays {
+  corrected: Generated<boolean>;
+  country: Country;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  date: string;
+  dropped: Generated<boolean>;
+  id: string;
+  name: string;
+  observed: string | null;
+  regions: Generated<string[]>;
+  removed: Generated<boolean>;
+  syncedDate: string | null;
+  syncedListed: boolean | null;
+  syncedName: string | null;
+  syncedObserved: string | null;
+  syncedRegions: string[] | null;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  uuid: string | null;
+  version: Generated<number>;
+  year: number;
+}
+
+export interface DB {
+  history: History;
+  holidays: Holidays;
+}

@@ -15,5 +15,14 @@ export const holidays: LocalApp = {
   seed,
   types: {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
+    columns: {
+      "holidays.country": "Country",
+      "holidays.created_by": "Author",
+      "holidays.updated_by": "Author",
+    },
+    imports: {
+      Author: "@poc/db#Author",
+      Country: "@poc/ui/lib/countries#Country",
+    },
   },
 };
