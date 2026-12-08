@@ -36,6 +36,10 @@ export interface PageView {
  */
 export interface Session {
   sid: string;
+  /** The User's `sub` (the Impersonated User's, if impersonated). */
+  user: string;
+  /** The Impersonator's `sub`, or null if it isn't an Impersonated Session. */
+  impersonator: string | null;
   /** Its start: the time of its first Page view. */
   started: Date;
   /** The time of its last Page view. */
@@ -68,24 +72,78 @@ export interface ServiceData {
    */
   session(sid: string): Promise<Session | undefined>;
   /**
+   * The User `sub`'s Sessions, newest first, with their status now: their
+   * own, and those they impersonated someone in.
+   */
+  sessions(sub: string): Promise<Session[]>;
+  /**
    * The User `sub`, looked up by id through `ServiceManagement`, or
    * undefined if there's no such User, no client, or the lookup failed.
    */
   user(sub: string): Promise<ServiceUser | undefined>;
+  /**
+   * The first {@link searchPage} Users whose name or email matches `text`,
+   * through Auth0's user search, or none if there's no client or the
+   * search failed.
+   */
+  searchUsers(text: string): Promise<ServiceUser[]>;
 }
 
 export interface ServiceDataOptions {
   /** The clock a Session's status is read by. */
   now?: () => Date;
   /** Service's Management API client, `ServiceManagement`, if it has one. */
-  management?: Pick<ManagementClient, "getUser">;
+  management?: Pick<ManagementClient, "getUser" | "searchUsers">;
 }
+
+/** How many Users a search finds at most: support knows who it's after. */
+export const searchPage = 10;
 
 /** Service's data, read from its own database as `service_app`. */
 export function createServiceData(
   db: Kysely<DB>,
   { now = () => new Date(), management }: ServiceDataOptions = {},
 ): ServiceData {
+  /** The Sessions whose Page views match `where`, newest first. */
+  async function sessionsWhere(
+    where: (query: typeof sessionQuery) => typeof sessionQuery,
+  ): Promise<Session[]> {
+    const rows = await where(sessionQuery)
+      .orderBy("started", "desc")
+      .orderBy("pageViews.sid")
+      .execute();
+    return rows.map((row) => {
+      const times = {
+        started: row.started,
+        lastViewed: row.lastViewed,
+        ended: row.ended,
+      };
+      return {
+        sid: row.sid,
+        user: row.user,
+        impersonator: row.impersonator,
+        ...times,
+        pageViews: Number(row.pageViews),
+        status: sessionStatus(times, now()),
+      };
+    });
+  }
+  // Each Session's aggregate: a Session has one User and one Impersonator
+  // throughout, as Impersonation lasts the whole Session.
+  const sessionQuery = db
+    .selectFrom("pageViews")
+    .leftJoin("sessionEnds", "sessionEnds.sid", "pageViews.sid")
+    .select(({ fn }) => [
+      "pageViews.sid",
+      fn.min<string>("pageViews.userSub").as("user"),
+      fn.max<string | null>("pageViews.impersonatorSub").as("impersonator"),
+      fn.min<Date>("pageViews.time").as("started"),
+      fn.max<Date>("pageViews.time").as("lastViewed"),
+      fn.min<Date | null>("sessionEnds.at").as("ended"),
+      fn.countAll<string>().as("pageViews"),
+    ])
+    .groupBy("pageViews.sid");
+
   return {
     user: async (sub) => {
       if (!management) return undefined;
@@ -100,33 +158,43 @@ export function createServiceData(
         return undefined;
       }
     },
-    session: async (sid) => {
-      const row = await db
-        .selectFrom("pageViews")
-        .leftJoin("sessionEnds", "sessionEnds.sid", "pageViews.sid")
-        .select(({ fn }) => [
-          "pageViews.sid",
-          fn.min<Date>("pageViews.time").as("started"),
-          fn.max<Date>("pageViews.time").as("lastViewed"),
-          fn.min<Date | null>("sessionEnds.at").as("ended"),
-          fn.countAll<string>().as("pageViews"),
-        ])
-        .where("pageViews.sid", "=", sid)
-        .groupBy("pageViews.sid")
-        .executeTakeFirst();
-      if (!row) return undefined;
-      const times = {
-        started: row.started,
-        lastViewed: row.lastViewed,
-        ended: row.ended,
-      };
-      return {
-        sid: row.sid,
-        ...times,
-        pageViews: Number(row.pageViews),
-        status: sessionStatus(times, now()),
-      };
+    searchUsers: async (text) => {
+      if (!management) return [];
+      try {
+        const { users } = await management.searchUsers({
+          search: text,
+          page: 0,
+          perPage: searchPage,
+        });
+        return users.map((user) => ({
+          sub: user.user_id,
+          name: user.name ?? user.user_id,
+          email: user.email ?? "",
+        }));
+      } catch (error) {
+        // A pasted `sub` or Session id still finds its Sessions.
+        console.error("Couldn't search Users", error);
+        return [];
+      }
     },
+    session: async (sid) =>
+      (
+        await sessionsWhere((query) => query.where("pageViews.sid", "=", sid))
+      )[0],
+    sessions: (sub) =>
+      sessionsWhere((query) =>
+        query.where("pageViews.sid", "in", (db) =>
+          db
+            .selectFrom("pageViews")
+            .select("sid")
+            .where((where) =>
+              where.or([
+                where("userSub", "=", sub),
+                where("impersonatorSub", "=", sub),
+              ]),
+            ),
+        ),
+      ),
     trail: (sid) =>
       db
         .selectFrom("pageViews")

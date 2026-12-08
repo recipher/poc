@@ -21,6 +21,31 @@ export interface ManagementUser {
   name?: string;
 }
 
+/** A page of a User search, with the total. */
+export interface ManagementUserPage {
+  start: number;
+  limit: number;
+  length: number;
+  total: number;
+  users: ManagementUser[];
+}
+
+/** Lucene's special characters, escaped in a search's text. */
+const luceneSpecial = /[+\-&|!(){}[\]^"~*?:\\/ ]/g;
+
+/**
+ * The Lucene query (`search_engine=v3`) for what an Administrator typed, as
+ * Access builds it: Users whose name or email contains it, or, under three
+ * characters (a leading wildcard needs three), starts with it. Undefined for
+ * an empty search.
+ */
+export function searchQuery(text: string): string | undefined {
+  const term = text.trim().replace(luceneSpecial, "\\$&");
+  if (!term) return undefined;
+  const pattern = text.trim().length < 3 ? `${term}*` : `*${term}*`;
+  return `name:${pattern} OR email:${pattern}`;
+}
+
 /**
  * A call the Management API refused: its status, and Auth0's message and
  * `errorCode` from the body, when it had them.
@@ -87,6 +112,31 @@ export function managementClient(link: ManagementLink) {
   }
 
   return {
+    /**
+     * A page (zero-based) of Users whose name or email matches `search`,
+     * latest sign-in first, `perPage` to a page.
+     */
+    searchUsers({
+      search,
+      page,
+      perPage,
+    }: {
+      search: string;
+      page: number;
+      perPage: number;
+    }) {
+      const params = new URLSearchParams({
+        page: String(page),
+        per_page: String(perPage),
+        include_totals: "true",
+        search_engine: "v3",
+        sort: "last_login:-1",
+      });
+      const q = searchQuery(search);
+      if (q) params.set("q", q);
+      return get<ManagementUserPage>(`users?${params}`);
+    },
+
     /** A User by id (their `sub`); a 404 if there's none. */
     getUser(id: string) {
       return get<ManagementUser>(`users/${encodeURIComponent(id)}`);

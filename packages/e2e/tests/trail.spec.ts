@@ -125,3 +125,48 @@ test("a journey shows on its Trail in order, each Page view with its App, how th
     ]);
   }
 });
+
+test("an Administrator finds a signed-out Session by searching for its User, and opens its Trail", async ({
+  page,
+  browser,
+}) => {
+  const bobs = await browser.newContext();
+  const sid = await signInAtStub(bobs, "bob");
+  const bobsPage = await bobs.newPage();
+  await bobsPage.goto(`${urls.shell}/worker/workers/new`);
+  await expect(
+    appIn(bobsPage).getByRole("heading", { name: "New worker" }),
+  ).toBeVisible();
+  await bobsPage.goto("about:blank");
+  // Signing out as the User menu does, once the Page view has gone: from
+  // the Shell's page, `pagehide` would come only after the Session ended.
+  const signedOut = await bobs.request.post(`${urls.shell}/auth/logout`, {
+    maxRedirects: 0,
+  });
+  expect(signedOut.status()).toBe(302);
+  await bobs.close();
+
+  // alice searches for bob. In e2e "bob" is his `sub` too, which goes
+  // straight to his Sessions; Auth0 would find it in his name and email.
+  const service = appIn(page);
+  const listed = service.locator(`a[href*="${sid}"]`);
+  await expect(async () => {
+    await page.goto(`${urls.shell}/service/trails`);
+    const search = service.getByRole("searchbox", { name: "Search Users" });
+    await search.fill("bob");
+    await search.press("Enter");
+    await expect(listed).toContainText("Signed out", { timeout: 1_000 });
+  }).toPass(delivery);
+  await expect(
+    service.getByRole("region", { name: users.bob.name }).locator(listed),
+  ).toContainText("1 Page view");
+
+  await listed.click();
+
+  const header = service.getByRole("region", { name: "Session" });
+  await expect(header.getByText(sid)).toBeVisible();
+  await expect(header).toContainText("Signed out");
+  await expect(
+    service.getByRole("row").filter({ hasText: "/workers/new" }),
+  ).toBeVisible();
+});
