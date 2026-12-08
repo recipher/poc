@@ -269,6 +269,11 @@ export function eventKind(event: Event): EventKind {
   return kinds.find((kind) => detailTypes[kind] === event.detailType)!;
 }
 
+/** Whether `event` is about a record, an Account or a Worker: not Holidays'. */
+export function isRecordEvent(event: BusEvent): event is Event {
+  return event.source === accountSource || event.source === workerSource;
+}
+
 /**
  * Each known `detail-type`'s `source` and the schema its `detail` must
  * pass, for a receiver to validate what arrives.
@@ -276,7 +281,16 @@ export function eventKind(event: Event): EventKind {
 export const detailSchemas = {
   ...forEach(accountDetailTypes, accountSource, accountDetail),
   ...forEach(workerDetailTypes, workerSource, workerDetail),
+  [holidaysDetailTypes.syncFinished]: {
+    source: holidaysSource,
+    schema: syncFinishedDetail,
+  },
 } as {
+  [T in typeof holidaysDetailTypes.syncFinished]: {
+    source: typeof holidaysSource;
+    schema: typeof syncFinishedDetail;
+  };
+} & {
   [T in AccountDetailType]: {
     source: typeof accountSource;
     schema: typeof accountDetail;
