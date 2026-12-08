@@ -54,9 +54,29 @@ export interface SyncPage {
   synced: SyncedYear[];
 }
 
+/** Why HolidayAPI stopped a run: it refused our licence (or quota), or key. */
+export type StoppedReason = Extract<SyncReason, "licence" | "key-refused">;
+
+/** The licence error: the run HolidayAPI stopped, which Holidays shows. */
+export interface LicenceError {
+  year: number;
+  reason: StoppedReason;
+  /** The Administrator who started it. */
+  startedBy: Author;
+  startedAt: Date;
+}
+
 export interface SyncsData {
   /** The Sync page's view: the years offered, the running run, each year's latest. */
   syncPage(): Promise<SyncPage>;
+
+  /**
+   * The licence error: the latest run HolidayAPI stopped, of any year, while
+   * no run has finished since, with or without failed Countries. None
+   * otherwise: a running Sync, or one that failed for another reason,
+   * doesn't clear it.
+   */
+  licenceError(): Promise<LicenceError | undefined>;
 
   /**
    * When `year` was last Synced: when its latest run that finished, with or
@@ -99,6 +119,9 @@ const runColumns = [
 
 /** The finished outcomes: a run that finished, with or without failures. */
 const finished: SyncOutcome[] = ["finished", "finished-with-failures"];
+
+/** Why HolidayAPI stops a run, as opposed to a failed Country. */
+const stoppedReasons: StoppedReason[] = ["licence", "key-refused"];
 
 /**
  * The Sync page's reads and starting a Sync, as `author` on `db`. `launch`
@@ -152,6 +175,28 @@ export function createSyncsData(
           lastSynced: synced.get(run.year) ?? null,
         })),
       };
+    },
+
+    async licenceError() {
+      const stopped = await db
+        .selectFrom("syncs as stopped")
+        .select(["year", "reason", "startedBy", "startedAt"])
+        .where("outcome", "=", "failed")
+        .where("reason", "in", stoppedReasons)
+        .where(({ not, exists, selectFrom }) =>
+          not(
+            exists(
+              selectFrom("syncs as later")
+                .select("later.id")
+                .where("later.outcome", "in", finished)
+                .whereRef("later.finishedAt", ">", "stopped.finishedAt"),
+            ),
+          ),
+        )
+        .orderBy("finishedAt", "desc")
+        .limit(1)
+        .executeTakeFirst();
+      return stopped && { ...stopped, reason: stopped.reason as StoppedReason };
     },
 
     async lastSynced(year) {
