@@ -1,6 +1,6 @@
 /**
- * Re-vendors `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db` and
- * `@poc/history` from the platform, as one snapshot of one platform commit.
+ * Re-vendors `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`,
+ * `@poc/history` and `@poc/events` from the platform, as one snapshot of one platform commit.
  *
  *   npm run vendor
  *   POC_PLATFORM=/path/to/poc npm run vendor
@@ -26,7 +26,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The packages Holidays vendors, by their names under `@poc/`. */
-const PACKAGES = ["frame", "chrome", "auth", "ui", "db", "history"];
+const PACKAGES = ["frame", "chrome", "auth", "ui", "db", "history", "events"];
 
 const CHECKS = ["typecheck", "lint", "test", "format:check"];
 
