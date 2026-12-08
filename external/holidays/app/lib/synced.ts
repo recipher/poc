@@ -16,8 +16,15 @@ export const fieldLabels: Record<Field, string> = {
 
 type Values = Pick<SyncedValues, Field>;
 
-/** `values`' `field` as text, as Details shows it. */
-export function fieldText(values: Values, field: Field) {
+/**
+ * `values`' `field` as text, as Details shows it: Regions by name, from
+ * `regionNames`.
+ */
+export function fieldText(
+  values: Values,
+  field: Field,
+  regionNames?: ReadonlyMap<string, string>,
+) {
   switch (field) {
     case "name":
       return values.name;
@@ -26,7 +33,7 @@ export function fieldText(values: Values, field: Field) {
     case "observed":
       return values.observed ? formatDate(values.observed) : "None";
     case "regions":
-      return regionsText(values.regions);
+      return regionsText(values.regions, regionNames);
   }
 }
 
@@ -38,17 +45,18 @@ const same = (a: Values, b: Values, field: Field) =>
 /**
  * The fields where `holiday` differs from what the last Sync said of it,
  * `synced`, in Details' order, each with HolidayAPI's value as text: what
- * restoring it puts back.
+ * restoring it puts back. Regions are by name, from `regionNames`.
  */
 export function syncedDifferences(
   holiday: Pick<Holiday, Field>,
   synced: Values,
+  regionNames?: ReadonlyMap<string, string>,
 ): { field: Field; label: string; text: string }[] {
   return (Object.keys(fieldLabels) as Field[])
     .filter((field) => !same(holiday, synced, field))
     .map((field) => ({
       field,
       label: fieldLabels[field],
-      text: fieldText(synced, field),
+      text: fieldText(synced, field, regionNames),
     }));
 }

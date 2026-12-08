@@ -183,7 +183,7 @@ describe("a Corrected Holiday's Details", () => {
       Name: "Early May Bank HolidayHolidayAPI: May Day",
       Date: "5 May 2026",
       "Observed date": "NoneHolidayAPI: 6 May 2026",
-      Regions: "GB-SCTHolidayAPI: Nationwide",
+      Regions: "ScotlandHolidayAPI: Nationwide",
     });
     expect(
       screen.queryByText("HolidayAPI no longer lists this holiday"),

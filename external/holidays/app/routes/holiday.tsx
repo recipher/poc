@@ -18,6 +18,8 @@ import {
   useParams,
 } from "react-router";
 
+import { useMemo } from "react";
+
 import { BackLink } from "../components/back-link";
 import { RemoveHoliday } from "../components/remove-holiday";
 import { RestoreHoliday } from "../components/restore-holiday";
@@ -42,9 +44,13 @@ import {
 
 import type { Route } from "./+types/holiday";
 
-/** What the Holiday's page hands its tabs: the Holiday it loaded. */
+/**
+ * What the Holiday's page hands its tabs: the Holiday it loaded, and its
+ * Country's Regions' names, by code.
+ */
 export interface HolidayOutletContext {
   holiday: HolidayWithSynced;
+  regionNames: ReadonlyMap<string, string>;
 }
 
 /**
@@ -57,12 +63,13 @@ const tabs = [
 ];
 
 /**
- * The Holiday with `:id`, whatever its markers, or a 404. Under the wrong
- * Country or year, it redirects to the same tab under its own, keeping the
- * search.
+ * The Holiday with `:id`, whatever its markers, with its Country's Regions,
+ * or a 404. Under the wrong Country or year, it redirects to the same tab
+ * under its own, keeping the search.
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
-  const holiday = await context.get(holidaysDataContext).findHoliday(params.id);
+  const holidays = context.get(holidaysDataContext);
+  const holiday = await holidays.findHoliday(params.id);
   if (!holiday) notFound();
 
   const url = new URL(request.url);
@@ -70,7 +77,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const tab = url.pathname.slice(url.pathname.indexOf(own) + own.length);
   const canonical = holidayPath(holiday) + tab;
   if (url.pathname !== canonical) throw redirect(canonical + url.search);
-  return { holiday };
+  return { holiday, regions: await holidays.listRegions(holiday.country) };
 }
 
 /**
@@ -119,7 +126,11 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * while the Holidays column is hidden.
  */
 export default function HolidayPage({ loaderData }: Route.ComponentProps) {
-  const { holiday } = loaderData;
+  const { holiday, regions } = loaderData;
+  const regionNames = useMemo(
+    () => new Map(regions.map(({ code, name }) => [code, name])),
+    [regions],
+  );
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
@@ -147,7 +158,11 @@ export default function HolidayPage({ loaderData }: Route.ComponentProps) {
           </h2>
           <HolidayBadges holiday={holiday} />
         </div>
-        <HolidayActions holiday={holiday} search={search} />
+        <HolidayActions
+          holiday={holiday}
+          regionNames={regionNames}
+          search={search}
+        />
       </header>
       <TabBar
         label="Holiday"
@@ -158,7 +173,9 @@ export default function HolidayPage({ loaderData }: Route.ComponentProps) {
         }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />
-      <Outlet context={{ holiday } satisfies HolidayOutletContext} />
+      <Outlet
+        context={{ holiday, regionNames } satisfies HolidayOutletContext}
+      />
     </article>
   );
 }
@@ -170,13 +187,16 @@ export default function HolidayPage({ loaderData }: Route.ComponentProps) {
  */
 function HolidayActions({
   holiday,
+  regionNames,
   search,
 }: {
   holiday: HolidayWithSynced;
+  regionNames: ReadonlyMap<string, string>;
   search: string;
 }) {
   if (holiday.dropped) return null;
-  if (holiday.removed) return <RestoreHoliday holiday={holiday} />;
+  if (holiday.removed)
+    return <RestoreHoliday holiday={holiday} regionNames={regionNames} />;
   return (
     <div className="flex gap-2">
       <Button variant="outline" size="sm" asChild>
@@ -186,7 +206,9 @@ function HolidayActions({
         </Link>
       </Button>
       <RemoveHoliday name={holiday.name} added={holiday.added} />
-      {holiday.corrected && <RestoreHoliday holiday={holiday} />}
+      {holiday.corrected && (
+        <RestoreHoliday holiday={holiday} regionNames={regionNames} />
+      )}
     </div>
   );
 }

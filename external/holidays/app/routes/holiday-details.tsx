@@ -10,19 +10,18 @@ import type { HolidayOutletContext } from "./holiday";
 
 /**
  * The Holiday's Details tab, at the Holiday's own address: its name, its
- * date, its Observed date, if any, and its Regions, or Nationwide. A
- * Corrected Holiday's also shows, muted under each field it differs in,
+ * date, its Observed date, if any, and its Regions by name, or Nationwide.
+ * A Corrected Holiday's also shows, muted under each field it differs in,
  * what HolidayAPI says, and says when HolidayAPI no longer lists it.
  */
 export default function HolidayDetails() {
-  const { holiday } = useOutletContext<HolidayOutletContext>();
+  const { holiday, regionNames } = useOutletContext<HolidayOutletContext>();
   const synced = holiday.corrected ? holiday.synced : null;
   const differences = new Map(
     synced
-      ? syncedDifferences(holiday, synced).map(({ field, text }) => [
-          field,
-          text,
-        ])
+      ? syncedDifferences(holiday, synced, regionNames).map(
+          ({ field, text }) => [field, text],
+        )
       : [],
   );
 
@@ -33,7 +32,7 @@ export default function HolidayDetails() {
           <div key={field} className="contents">
             <dt className="text-muted-foreground">{fieldLabels[field]}</dt>
             <dd>
-              {fieldText(holiday, field)}
+              {fieldText(holiday, field, regionNames)}
               {differences.has(field) && (
                 <span className="block text-xs text-muted-foreground">
                   HolidayAPI: {differences.get(field)}

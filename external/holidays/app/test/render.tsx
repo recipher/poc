@@ -30,6 +30,7 @@ import HolidayDetails from "../routes/holiday-details";
 import HolidayNew, {
   action as newAction,
   clientAction as newClientAction,
+  loader as newLoader,
 } from "../routes/holiday-new";
 import { overTheNetwork, withServer } from "./server-action";
 import { TestRoot } from "./test-root";
@@ -67,6 +68,7 @@ export function renderAt(
                   {
                     path: "holidays/new",
                     Component: HolidayNew,
+                    loader: newLoader,
                     action: withServer(newClientAction, server ?? newAction),
                   },
                   {

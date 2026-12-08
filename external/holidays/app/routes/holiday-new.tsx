@@ -3,7 +3,11 @@ import { data, redirect, useParams } from "react-router";
 
 import { BackLink } from "../components/back-link";
 import { HolidayForm } from "../components/holiday-form";
-import { fieldErrors, holidayInput } from "../data/holiday-input.server";
+import {
+  fieldErrors,
+  holidayInput,
+  holidayValues,
+} from "../data/holiday-input.server";
 import { holidaysDataContext } from "../data/holidays.server";
 import { backClasses } from "../lib/columns";
 import {
@@ -12,7 +16,7 @@ import {
   holidayPath,
   yearOfParam,
 } from "../lib/country";
-import { keepListSearch, useListSearch } from "../lib/search";
+import { keepListSearch, listSearchOf, useListSearch } from "../lib/search";
 import {
   failurePrefixFor,
   invalidIn,
@@ -22,28 +26,35 @@ import {
 
 import type { Route } from "./+types/holiday-new";
 
+/** The Regions the Country's Holiday may be in, for the form to offer. */
+export async function loader({ params, context }: Route.LoaderArgs) {
+  const country = countryOfParam(params.country);
+  return {
+    regions: await context.get(holidaysDataContext).listRegions(country),
+  };
+}
+
 /**
- * Adds the Holiday the form submitted, nationwide, to the URL's Country and
- * year, then goes to its page, keeping the Countries' search. A form that
- * doesn't validate comes back with each invalid field's error and what was
- * typed.
+ * Adds the Holiday the form submitted to the URL's Country and year, then
+ * goes to its page, keeping the Countries' search. A form that doesn't
+ * validate comes back with each invalid field's error and what was typed.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const country = countryOfParam(params.country);
   const year = yearOfParam(params.year);
+  const holidays = context.get(holidaysDataContext);
 
-  const values: Record<string, string> = {};
-  for (const [field, value] of await request.formData()) {
-    if (typeof value === "string") values[field] = value;
-  }
-  const parsed = holidayInput(year).safeParse(values);
+  const values = holidayValues(await request.formData());
+  const regions = await holidays.listRegions(country);
+  const parsed = holidayInput(
+    year,
+    regions.map(({ code }) => code),
+  ).safeParse(values);
   if (!parsed.success) {
     return data({ errors: fieldErrors(parsed.error), values }, { status: 400 });
   }
 
-  const holiday = await context
-    .get(holidaysDataContext)
-    .addHoliday(country, year, parsed.data);
+  const holiday = await holidays.addHoliday(country, year, parsed.data);
   return redirect(
     holidayPath(holiday) + keepListSearch(new URL(request.url).search),
   );
@@ -63,13 +74,17 @@ export function meta() {
 
 /**
  * A blank Holiday to add to the Country's year, in place of the Holiday
- * column. Cancel and ← go back to the year.
+ * column, in the Region viewed, if any. Cancel and ← go back to the year.
  */
-export default function HolidayNew({ actionData }: Route.ComponentProps) {
+export default function HolidayNew({
+  loaderData,
+  actionData,
+}: Route.ComponentProps) {
   const params = useParams();
   const country = countryOfParam(params.country);
   const year = yearOfParam(params.year);
   const search = useListSearch();
+  const { region } = listSearchOf(search);
   const back = { pathname: countryYearPath(country, year), search };
   useSubmissionToast();
 
@@ -87,6 +102,17 @@ export default function HolidayNew({ actionData }: Route.ComponentProps) {
         title="New holiday"
         year={year}
         intent="add"
+        regions={loaderData.regions}
+        holiday={
+          region
+            ? {
+                name: "",
+                date: "",
+                observed: null,
+                regions: [region.toUpperCase()],
+              }
+            : undefined
+        }
         invalid={invalidIn(actionData)}
         cancelTo={back}
       />

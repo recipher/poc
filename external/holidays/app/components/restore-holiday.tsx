@@ -26,10 +26,19 @@ const drops =
  * HolidayAPI's values that go back; otherwise, as when lifting a Remove,
  * it's quick to undo, so it doesn't ask.
  */
-export function RestoreHoliday({ holiday }: { holiday: HolidayWithSynced }) {
+export function RestoreHoliday({
+  holiday,
+  regionNames,
+}: {
+  holiday: HolidayWithSynced;
+  /** The Country's Regions' names, by code. */
+  regionNames: ReadonlyMap<string, string>;
+}) {
   const [open, setOpen] = useState(false);
   const { synced } = holiday;
-  const goesBack = synced ? syncedDifferences(holiday, synced) : [];
+  const goesBack = synced
+    ? syncedDifferences(holiday, synced, regionNames)
+    : [];
   const dropping = synced !== null && !synced.listed;
 
   const button = (
