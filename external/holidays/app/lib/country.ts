@@ -1,5 +1,6 @@
 import { isCountry, type Country } from "@poc/ui/lib/countries";
-import { data } from "react-router";
+
+import { notFound } from "./not-found";
 
 /** A Country's code as its URLs write it: lowercase alpha-2, such as `gb`. */
 export function countryPath(country: Country) {
@@ -18,11 +19,6 @@ export function holidayPath(holiday: {
   year: number;
 }) {
   return `${countryYearPath(holiday.country, holiday.year)}/holidays/${holiday.id}`;
-}
-
-/** A 404, for the nearest column's not-found to show. */
-export function notFound(): never {
-  throw data(null, { status: 404 });
 }
 
 /**

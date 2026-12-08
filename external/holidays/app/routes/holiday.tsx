@@ -29,12 +29,8 @@ import {
   type HolidayWithSynced,
 } from "../data/holidays.server";
 import { backClasses } from "../lib/columns";
-import {
-  countryOfParam,
-  countryYearPath,
-  holidayPath,
-  notFound,
-} from "../lib/country";
+import { countryOfParam, countryYearPath, holidayPath } from "../lib/country";
+import { notFound } from "../lib/not-found";
 import { keepListSearch, useListSearch } from "../lib/search";
 import {
   failurePrefixFor,

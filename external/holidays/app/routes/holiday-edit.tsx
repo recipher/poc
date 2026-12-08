@@ -10,7 +10,8 @@ import {
 } from "../data/holiday-input.server";
 import { holidaysDataContext } from "../data/holidays.server";
 import { backClasses } from "../lib/columns";
-import { countryYearPath, holidayPath, notFound } from "../lib/country";
+import { countryYearPath, holidayPath } from "../lib/country";
+import { notFound } from "../lib/not-found";
 import { keepListSearch, useListSearch } from "../lib/search";
 import {
   failurePrefixFor,
