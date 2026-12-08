@@ -4,11 +4,12 @@ import type { SyncFailure, SyncReason } from "../sync/types";
 import { keepListSearch } from "./search";
 
 /**
- * The Sync page's search for `year`: the lists' search from `search`, then
- * `year=`, which picks the year and opens its row.
+ * The Sync page's search for `year`: the lists' search from `search`, but
+ * a Country's Region, then `year=`, which picks the year and opens its row.
  */
 export function syncSearch(search: string, year: number) {
   const params = new URLSearchParams(keepListSearch(search));
+  params.delete("region");
   params.set("year", String(year));
   return searchOf(params);
 }

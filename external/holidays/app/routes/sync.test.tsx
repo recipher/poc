@@ -607,9 +607,9 @@ describe("the Holidays column", () => {
     expect(within(column).getByText("3 days ago")).toHaveAttribute("title");
   });
 
-  it("says a year that hasn't been Synced so, linking to its Sync, keeping the Countries' search", async () => {
+  it("says a year that hasn't been Synced so, linking to its Sync, keeping the Countries' search but not the Region", async () => {
     await addRun({ year: 2027, outcome: "failed", reason: "other" });
-    renderAt("/countries/gb/2027?q=uni", data);
+    renderAt("/countries/gb/2027?q=uni&region=gb-sct", data);
 
     const column = await holidaysColumn();
     expect(column).toHaveTextContent("2027 hasn't been Synced.");

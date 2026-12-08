@@ -5,29 +5,43 @@ import { useLocation, useNavigate } from "react-router";
 
 /**
  * What the lists show: page `page`, `size` to a page, of the Countries
- * matching `query`, and a Country's year's Holidays, the Removed and
- * Dropped ones too if `removed`.
+ * matching `query`, and a Country's year's Holidays, only the nationwide
+ * ones and `region`'s if there's a `region` (its lowercase ISO 3166-2 code,
+ * such as `gb-sct`, or "" for every Region), the Removed and Dropped ones
+ * too if `removed`.
  */
 export interface ListSearch {
   query: string;
   page: number;
   size: number;
+  region: string;
   removed: boolean;
 }
+
+/** A Region's code as a URL writes it, lowercase: `gb-sct`. */
+const regionParam = /^[a-z]{2}-[a-z0-9]+$/;
 
 /**
  * The lists' search: the Countries column's, with Worker's parameters,
  * `?q=…` for a query, `page=N` for a page after the first and `size=N` for
- * other than `pageSize` to a page, then `removed=1` for Show removed in the
- * Holidays column. Nothing for the first page of every Country and the
- * Holidays in use.
+ * other than `pageSize` to a page, then the Holidays column's,
+ * `region=gb-sct` for one Region and `removed=1` for Show removed. Nothing
+ * for the first page of every Country and every Region's Holidays in use.
+ * No `region` is every Region, as for a Country just picked.
  */
-export function searchFor({ query, page, size, removed }: ListSearch) {
+export function searchFor({
+  query,
+  page,
+  size,
+  region = "",
+  removed,
+}: Omit<ListSearch, "region"> & { region?: string }) {
   const params = new URLSearchParams();
   const q = query.trim();
   if (q) params.set("q", q);
   if (page > 1) params.set("page", String(page));
   if (size !== pageSize) params.set("size", String(size));
+  if (region) params.set("region", region);
   if (removed) params.set("removed", "1");
   return searchOf(params);
 }
@@ -35,10 +49,12 @@ export function searchFor({ query, page, size, removed }: ListSearch) {
 /** The lists' search in a URL's search string. */
 export function listSearchOf(search: string): ListSearch {
   const params = new URLSearchParams(search);
+  const region = params.get("region")?.toLowerCase() ?? "";
   return {
     query: params.get("q") ?? "",
     page: pageOf(params.get("page")),
     size: sizeOf(params.get("size")),
+    region: regionParam.test(region) ? region : "",
     removed: params.get("removed") === "1",
   };
 }
@@ -81,19 +97,22 @@ export function changesSearchFor(search: string, page: number) {
 
 /**
  * Searches from the current page: keeps its path, so a Country stays open,
- * the page size and Show removed, starts again at the first page, and
- * replaces the history entry, so each search isn't a step back.
+ * the page size, Region and Show removed, starts again at the first page,
+ * and replaces the history entry, so each search isn't a step back.
  */
 export function useSearch() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
-  const { size, removed } = listSearchOf(search);
+  const { size, region, removed } = listSearchOf(search);
   return useCallback(
     (query: string) =>
       void navigate(
-        { pathname, search: searchFor({ query, page: 1, size, removed }) },
+        {
+          pathname,
+          search: searchFor({ query, page: 1, size, region, removed }),
+        },
         { replace: true, preventScrollReset: true },
       ),
-    [navigate, pathname, size, removed],
+    [navigate, pathname, size, region, removed],
   );
 }

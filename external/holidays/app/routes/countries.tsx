@@ -14,10 +14,11 @@ import { listSearchOfRequest, searchFor, useSearch } from "../lib/search";
 import type { Route } from "./+types/countries";
 
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const { query, page, size, removed } = listSearchOfRequest(request);
+  const { query, page, size, region, removed } = listSearchOfRequest(request);
   return {
     query,
     size,
+    region,
     removed,
     ...(await context
       .get(holidaysDataContext)
@@ -35,11 +36,12 @@ export function meta() {
  * deepest two from `md`, and the deepest alone below that.
  */
 export default function Countries({ loaderData }: Route.ComponentProps) {
-  const { query, size, removed, countries, page, pages } = loaderData;
+  const { query, size, region, removed, countries, page, pages } = loaderData;
   const { pathname } = useLocation();
   const depth = useDepth();
   const onSearch = useSearch();
-  // Every link keeps the lists' search: the column's and Show removed.
+  // Every Country's link keeps the lists' search: the column's and Show
+  // removed. It drops the Region, which is the open Country's.
   const search = searchFor({ query, page, size, removed });
 
   return (
@@ -97,12 +99,12 @@ export default function Countries({ loaderData }: Route.ComponentProps) {
             <strong className="font-semibold text-foreground">{query}</strong>.
           </p>
         )}
-        {/* Previous and Next keep the path, so the Country stays open. */}
+        {/* Previous and Next keep the path, so the Country stays open, with its Region. */}
         <Pager
           page={page}
           pages={pages}
           href={(to) =>
-            pathname + searchFor({ query, page: to, size, removed })
+            pathname + searchFor({ query, page: to, size, region, removed })
           }
           renderLink={({ href, ...props }) => (
             <Link to={href} preventScrollReset {...props} />

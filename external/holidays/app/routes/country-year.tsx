@@ -37,6 +37,7 @@ import {
   yearOfParam,
 } from "../lib/country";
 import { dayAndMonth } from "../lib/dates";
+import { regionsAbbreviated, regionsText } from "../lib/regions";
 import { syncSearch } from "../lib/sync";
 import {
   listSearchOf,
@@ -48,9 +49,11 @@ import {
 import type { Route } from "./+types/country-year";
 
 /**
- * A Country's Holidays for a year, the Removed and Dropped ones too under
- * Show removed (`?removed=1`), and the years to pick from: every year the
- * Country has Holidays in, the current and next years, and this one.
+ * A Country's Holidays for a year, only the nationwide ones and a Region's
+ * own for one Region (`?region=gb-sct`), the Removed and Dropped ones too
+ * under Show removed (`?removed=1`), the Country's Regions to pick from,
+ * and the years to pick from: every year the Country has Holidays in, the
+ * current and next years, and this one.
  * `:country` is the lowercase code: any other case redirects to it, for
  * this page and every page under it. `:year` is four digits; an unknown
  * Country or any other year is a 404.
@@ -67,18 +70,25 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   }
 
   const holidays = context.get(holidaysDataContext);
-  const [years, listed, lastSynced] = await Promise.all([
+  const { region: param, removed } = listSearchOfRequest(request);
+  const [years, regions, lastSynced] = await Promise.all([
     holidays.listYears(country),
-    holidays.listHolidays(country, year, {
-      removed: listSearchOfRequest(request).removed,
-    }),
+    holidays.listRegions(country),
     holidays.lastSynced(year),
   ]);
+  // A Region that isn't the Country's is every Region.
+  const region = regions.find(({ code }) => code.toLowerCase() === param);
+  const listed = await holidays.listHolidays(country, year, {
+    region: region?.code,
+    removed,
+  });
   const now = currentYear();
   return {
     country,
     year,
     years: [...new Set([...years, now, now + 1, year])].sort((a, b) => a - b),
+    regions,
+    region: region?.code,
     holidays: listed,
     lastSynced,
   };
@@ -96,18 +106,21 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 /**
  * The Holidays column, the second of three: the Country's name with Add,
- * the year picker, the year's Holidays in date order and Show removed,
- * beside the Holiday open, if any. Picking a year or toggling Show removed
- * closes it. Its ← to the Countries shows while they're hidden.
+ * the year picker, the Region picker for a Country with Regions, the
+ * year's Holidays in date order and Show removed, beside the Holiday open,
+ * if any. Picking a year or Region or toggling Show removed closes it. Its
+ * ← to the Countries shows while they're hidden.
  */
 export default function CountryYear({ loaderData }: Route.ComponentProps) {
-  const { country, year, years, holidays, lastSynced } = loaderData;
+  const { country, year, years, regions, region, holidays, lastSynced } =
+    loaderData;
   const depth = useDepth();
   const search = useListSearch();
   const navigate = useNavigate();
   const outlet = useOutlet();
   const base = countryYearPath(country, year);
   const listSearch = listSearchOf(search);
+  const names = new Map(regions.map(({ code, name }) => [code, name]));
 
   return (
     <div className="flex h-full gap-6">
@@ -145,26 +158,54 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
             </Link>
           </Button>
         </header>
-        <Select
-          value={String(year)}
-          onValueChange={(picked) =>
-            void navigate({
-              pathname: countryYearPath(country, Number(picked)),
-              search,
-            })
-          }
-        >
-          <SelectTrigger aria-label="Year" className="w-28">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {years.map((offered) => (
-              <SelectItem key={offered} value={String(offered)}>
-                {offered}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex flex-wrap gap-2">
+          <Select
+            value={String(year)}
+            onValueChange={(picked) =>
+              void navigate({
+                pathname: countryYearPath(country, Number(picked)),
+                search,
+              })
+            }
+          >
+            <SelectTrigger aria-label="Year" className="w-28">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {years.map((offered) => (
+                <SelectItem key={offered} value={String(offered)}>
+                  {offered}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {regions.length > 0 && (
+            <Select
+              value={region ?? allRegions}
+              onValueChange={(picked) =>
+                void navigate({
+                  pathname: base,
+                  search: searchFor({
+                    ...listSearch,
+                    region: picked === allRegions ? "" : picked.toLowerCase(),
+                  }),
+                })
+              }
+            >
+              <SelectTrigger aria-label="Region" className="min-w-36">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={allRegions}>All Regions</SelectItem>
+                {regions.map(({ code, name }) => (
+                  <SelectItem key={code} value={code}>
+                    {name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
         {lastSynced ? (
           <p className="text-sm text-muted-foreground">
             Last Synced <When at={lastSynced} />
@@ -184,7 +225,7 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
           <ul aria-label="Holidays" className="flex flex-col gap-1">
             {holidays.map((holiday) => (
               <li key={holiday.id}>
-                <HolidayRow holiday={holiday} search={search} />
+                <HolidayRow holiday={holiday} names={names} search={search} />
               </li>
             ))}
           </ul>
@@ -213,12 +254,25 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
   );
 }
 
+/** The Region picker's value for every Region, which no Region's code is. */
+const allRegions = "all";
+
 /**
- * A Holiday in the list: its date and name, marked if an Administrator
- * added or Corrected it. Under Show removed, a Removed or Dropped one is
- * struck through, with its badge.
+ * A Holiday in the list: its date, name and abbreviated Regions (with
+ * their names as a tooltip), marked if an Administrator added or Corrected
+ * it. Under Show removed, a Removed or Dropped one is struck through, with
+ * its badge.
  */
-function HolidayRow({ holiday, search }: { holiday: Holiday; search: string }) {
+function HolidayRow({
+  holiday,
+  names,
+  search,
+}: {
+  holiday: Holiday;
+  /** The Country's Regions' names, by code. */
+  names: ReadonlyMap<string, string>;
+  search: string;
+}) {
   const gone = holiday.removed || holiday.dropped;
   return (
     <NavLink
@@ -243,6 +297,14 @@ function HolidayRow({ holiday, search }: { holiday: Holiday; search: string }) {
           holiday.name
         )}
       </span>
+      {holiday.regions.length > 0 && (
+        <span
+          title={regionsText(holiday.regions, names)}
+          className="shrink-0 text-xs text-muted-foreground"
+        >
+          {regionsAbbreviated(holiday.regions)}
+        </span>
+      )}
       {holiday.removed ? (
         <Badge variant="outline">
           <ArchiveBoxXMarkIcon aria-hidden data-icon="inline-start" />

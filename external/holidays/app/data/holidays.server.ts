@@ -38,6 +38,13 @@ export interface CountryListing {
   name: string;
 }
 
+/** A Region of a Country, as Sync last took it: its code and English name. */
+export interface Region {
+  /** Its ISO 3166-2 code, uppercase, such as `GB-SCT`. */
+  code: string;
+  name: string;
+}
+
 /** A page of the Countries matching a search, and how many pages they fill. */
 export interface CountriesPage {
   countries: CountryListing[];
@@ -74,6 +81,15 @@ export type EditRefused =
   | { ok: false; failure: "notFound" }
   | { ok: false; failure: "removed" | "dropped"; holiday: Holiday };
 
+/**
+ * A Holiday's fields as an Administrator gives them: no `regions` is
+ * nationwide for a Holiday added, and its Regions as they are for one
+ * edited.
+ */
+export type HolidayFields = Omit<HolidayInput, "regions"> & {
+  regions?: string[];
+};
+
 /** What a write left: the Holiday as it is now. */
 export type Written = { ok: true; holiday: Holiday };
 
@@ -98,26 +114,34 @@ export interface HolidaysData extends SyncsData {
   listYears(country: Country): Promise<number[]>;
 
   /**
+   * The Regions Sync knows `country` has, by name: none for a Country that
+   * has none or has never been Synced.
+   */
+  listRegions(country: Country): Promise<Region[]>;
+
+  /**
    * `country`'s Holidays in `year`, in date order, then by name: neither
-   * Removed nor Dropped ones, unless `removed`, which lists them too.
+   * Removed nor Dropped ones, unless `removed`, which lists them too. Given
+   * a `region` (its uppercase code), only the nationwide ones and that
+   * Region's own.
    */
   listHolidays(
     country: Country,
     year: number,
-    options?: { removed?: boolean },
+    options?: { region?: string; removed?: boolean },
   ): Promise<Holiday[]>;
 
   /** The Holiday with `id`, whatever its markers, if there is one. */
   findHoliday(id: string | undefined): Promise<Holiday | undefined>;
 
   /**
-   * Adds a Holiday, nationwide, to `country`'s `year`, by the User, with
+   * Adds a Holiday to `country`'s `year`, by the User, with
    * its first Change, which holds every field.
    */
   addHoliday(
     country: Country,
     year: number,
-    input: HolidayInput,
+    input: HolidayFields,
   ): Promise<Holiday>;
 
   /**
@@ -126,7 +150,7 @@ export interface HolidaysData extends SyncsData {
    * is refused. An edit that changes nothing writes nothing and leaves no
    * Change.
    */
-  editHoliday(id: string, input: HolidayInput): Promise<Written | EditRefused>;
+  editHoliday(id: string, input: HolidayFields): Promise<Written | EditRefused>;
 
   /**
    * Removes the Holiday with `id`, by the User: it leaves the year's list
@@ -234,13 +258,31 @@ export function createHolidaysData(
       return rows.map(({ year }) => year);
     },
 
-    async listHolidays(country, year, { removed = false } = {}) {
+    async listRegions(country) {
+      return db
+        .selectFrom("regions")
+        .select(["code", "name"])
+        .where("country", "=", country)
+        .orderBy("name")
+        .orderBy("code")
+        .execute();
+    },
+
+    async listHolidays(country, year, { region, removed = false } = {}) {
       return db
         .selectFrom("holidays")
         .select(columns)
         .select(added)
         .where("country", "=", country)
         .where("year", "=", year)
+        .$if(region !== undefined, (query) =>
+          query.where((eb) =>
+            eb.or([
+              eb("regions", "=", sql<string[]>`'{}'`),
+              eb(sql.val(region), "=", eb.fn.any("regions")),
+            ]),
+          ),
+        )
         .$if(!removed, (query) =>
           query.where("removed", "=", false).where("dropped", "=", false),
         )
@@ -289,7 +331,7 @@ export function createHolidaysData(
       });
     },
 
-    async editHoliday(id, input) {
+    async editHoliday(id, fields) {
       return db.transaction().execute(async (trx) => {
         const current = await forUpdate(trx, id);
         if (!current) return { ok: false, failure: "notFound" } as const;
@@ -297,10 +339,12 @@ export function createHolidaysData(
           const failure = current.removed ? "removed" : "dropped";
           return { ok: false, failure, holiday: shownOf(current) } as const;
         }
+        const input = { ...fields, regions: fields.regions ?? current.regions };
         if (
           current.name === input.name &&
           current.date === input.date &&
-          current.observed === input.observed
+          current.observed === input.observed &&
+          sameRegions(current.regions, input.regions)
         ) {
           return { ok: true, holiday: shownOf(current) } as const;
         }
@@ -386,6 +430,12 @@ function forUpdate(
     .where("id", "=", id)
     .forUpdate()
     .executeTakeFirst();
+}
+
+/** Whether `a` and `b` are the same Regions, in any order. */
+function sameRegions(a: readonly string[], b: readonly string[]) {
+  const set = new Set(a);
+  return set.size === new Set(b).size && b.every((code) => set.has(code));
 }
 
 /** `stored` as the pages show it, without its `version`. */
