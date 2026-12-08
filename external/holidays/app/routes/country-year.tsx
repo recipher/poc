@@ -26,6 +26,7 @@ import {
 } from "react-router";
 
 import { BackLink } from "../components/back-link";
+import { When } from "../components/sync-run";
 import { holidaysDataContext, type Holiday } from "../data/holidays.server";
 import { backClasses, columnClasses, useDepth } from "../lib/columns";
 import {
@@ -36,6 +37,7 @@ import {
   yearOfParam,
 } from "../lib/country";
 import { dayAndMonth } from "../lib/dates";
+import { syncSearch } from "../lib/sync";
 import {
   listSearchOf,
   listSearchOfRequest,
@@ -65,11 +67,12 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   }
 
   const holidays = context.get(holidaysDataContext);
-  const [years, listed] = await Promise.all([
+  const [years, listed, lastSynced] = await Promise.all([
     holidays.listYears(country),
     holidays.listHolidays(country, year, {
       removed: listSearchOfRequest(request).removed,
     }),
+    holidays.lastSynced(year),
   ]);
   const now = currentYear();
   return {
@@ -77,6 +80,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     year,
     years: [...new Set([...years, now, now + 1, year])].sort((a, b) => a - b),
     holidays: listed,
+    lastSynced,
   };
 }
 
@@ -97,7 +101,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * closes it. Its ← to the Countries shows while they're hidden.
  */
 export default function CountryYear({ loaderData }: Route.ComponentProps) {
-  const { country, year, years, holidays } = loaderData;
+  const { country, year, years, holidays, lastSynced } = loaderData;
   const depth = useDepth();
   const search = useListSearch();
   const navigate = useNavigate();
@@ -161,6 +165,21 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
             ))}
           </SelectContent>
         </Select>
+        {lastSynced ? (
+          <p className="text-sm text-muted-foreground">
+            Last Synced <When at={lastSynced} />
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {year} hasn&apos;t been Synced.{" "}
+            <Link
+              to={{ pathname: "/sync", search: syncSearch(search, year) }}
+              className="text-foreground underline-offset-4 hover:underline"
+            >
+              Sync {year}
+            </Link>
+          </p>
+        )}
         {holidays.length > 0 ? (
           <ul aria-label="Holidays" className="flex flex-col gap-1">
             {holidays.map((holiday) => (
@@ -170,9 +189,11 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            {year} hasn&apos;t been Synced.
-          </p>
+          lastSynced && (
+            <p className="text-sm text-muted-foreground">
+              No Holidays in {year}.
+            </p>
+          )
         )}
         <Link
           to={{

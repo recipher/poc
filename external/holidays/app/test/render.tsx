@@ -31,6 +31,11 @@ import HolidayNew, {
   action as newAction,
   clientAction as newClientAction,
 } from "../routes/holiday-new";
+import Sync, {
+  action as syncAction,
+  clientAction as syncClientAction,
+  loader as syncLoader,
+} from "../routes/sync";
 import { overTheNetwork, withServer } from "./server-action";
 import { TestRoot } from "./test-root";
 
@@ -96,6 +101,12 @@ export function renderAt(
                     action: withServer(editClientAction, server ?? editAction),
                   },
                 ],
+              },
+              {
+                path: "/sync",
+                Component: Sync,
+                loader: syncLoader,
+                action: withServer(syncClientAction, server ?? syncAction),
               },
             ],
           },

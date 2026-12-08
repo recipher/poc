@@ -43,6 +43,7 @@ import {
 } from "./data/holidays.server";
 import { auth } from "./lib/auth.server";
 import { holidaysDb } from "./lib/db.server";
+import { launchSync } from "./sync/launch.server";
 
 /**
  * Holidays' slug in the Shell, and its own entry in the navigation. It's an
@@ -65,7 +66,10 @@ export const middleware: Route.MiddlewareFunction[] = [
   auth.middleware,
   // Holidays' data for the request, read and written as its User.
   withUser((user, context) =>
-    context.set(holidaysDataContext, createHolidaysData(holidaysDb(), user)),
+    context.set(
+      holidaysDataContext,
+      createHolidaysData(holidaysDb(), user, { launch: launchSync }),
+    ),
   ),
   // Loaded at the top level, Holidays shows itself inside the Shell; framed,
   // it lets only the Shell and its own bridge frame it. In Isolation there's

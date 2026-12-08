@@ -26,6 +26,11 @@ import { createContext } from "react-router";
 import type { DB, Holidays } from "../../db/types.ts";
 import { changeFields, record, regionNames } from "./changes.server.ts";
 import type { HolidayInput } from "./holiday-input.server.ts";
+import {
+  createSyncsData,
+  type LaunchSync,
+  type SyncsData,
+} from "./syncs.server.ts";
 
 /** A Country as the Countries column lists one. */
 export interface CountryListing {
@@ -77,7 +82,7 @@ export type Written = { ok: true; holiday: Holiday };
  * reach Holidays' data only through it, from the router context, never
  * through Kysely.
  */
-export interface HolidaysData {
+export interface HolidaysData extends SyncsData {
   /**
    * Page `page`, `size` to a page, of the Countries whose English name
    * contains `query` (ignoring case and accents) or whose alpha-2 code is
@@ -180,16 +185,23 @@ const added = (eb: ExpressionBuilder<DB, "holidays">) =>
 /**
  * Holidays' data, read and written as `user` on `db` (`holidays_app`).
  * Countries aren't a table: they're `@poc/ui`'s 249, named by `countryName`.
+ * `launch` runs each Sync started; by default none runs, for tests.
  *
  * Each write adds exactly one Change to the Holiday's History, in its own
  * transaction (ADR 0018).
  */
-export function createHolidaysData(db: Kysely<DB>, user: Author): HolidaysData {
+export function createHolidaysData(
+  db: Kysely<DB>,
+  user: Author,
+  { launch = () => {} }: { launch?: LaunchSync } = {},
+): HolidaysData {
   // What writes record as the Author: a User from `getUser` also carries
   // roles, which must never be stored.
   const author: Author = { id: user.id, name: user.name, email: user.email };
 
   return {
+    ...createSyncsData(db, author, launch),
+
     async searchCountries(query, { page = 1, size = pageSize } = {}) {
       const q = folded(query.trim());
       const matching = q
