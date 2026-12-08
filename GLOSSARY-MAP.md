@@ -18,3 +18,4 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Identity → Notifications**: every **Notification** is to one **User**
 - **Records → Notifications**: a **Change** to a **Worker** or **Account** is told to its **Owners** as **Notifications**
 - **Identity → Holidays**: only **Administrators** see the Holidays **App**
+- **Holidays → Notifications**: the **Administrator** who started a **Sync** is told when it finishes

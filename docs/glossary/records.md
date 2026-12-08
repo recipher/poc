@@ -2,7 +2,7 @@
 
 The business records the **Apps** keep, **Workers** and **Accounts**, and how their changes are kept and shared between **Apps**.
 
-Uses **App** from [Platform](platform.md), and **User** from [Identity](identity.md).
+Uses **App** from [Platform](platform.md), **User** and **Administrator** from [Identity](identity.md), and **Sync** from [Holidays](holidays.md).
 
 ## Language
 
@@ -42,7 +42,7 @@ An **App**'s read-only record of another **App**'s **Worker** or **Account**, ho
 _Avoid_: Replica, cache, mirror, projection
 
 **Event**:
-What an **App** announces when one of its **Workers** or **Accounts** is added, changed, **Archived** or restored, so that other **Apps** can keep their **Copies** up to date.
+What an **App** announces so that other **Apps** can act on it: one of its **Workers** or **Accounts** added, changed, **Archived** or restored, so that they can keep their **Copies** up to date, or a **Sync** finished, so that the **Administrator** who started it is told.
 _Avoid_: Message, notification
 
 **Nudge**:
