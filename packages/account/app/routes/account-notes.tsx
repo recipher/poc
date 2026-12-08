@@ -10,7 +10,7 @@ import { Alert, AlertTitle } from "@poc/ui/components/alert";
 export default function AccountNotes() {
   return (
     <section id="notes">
-      <Alert role="note">
+      <Alert role="note" className="border-0 bg-transparent px-0">
         <InformationCircleIcon aria-hidden className="size-4" />
         <AlertTitle>No notes yet.</AlertTitle>
       </Alert>
