@@ -11,7 +11,7 @@ The frame around every **App**: it owns the navigation and the address the user 
 _Avoid_: Core, platform, host, container
 
 **App**:
-A separately deployed part of the product (Home, Worker, Account, Access, Service, Inbox) that the **Shell** shows. The **Shell** is not an **App**.
+A separately deployed part of the product (Home, Worker, Account, Access, Service, Inbox, Settings) that the **Shell** shows. The **Shell** is not an **App**.
 _Avoid_: Sub-app, framed app, micro-frontend
 
 **External App**:
@@ -19,7 +19,7 @@ An **App** built and deployed apart from the **Shell** and the other **Apps**, t
 _Avoid_: Team app, remote app, third-party app
 
 **Platform App**:
-An **App** built and deployed together with the **Shell**: Home, Worker, Account, Access, Service and Inbox. Used only to contrast with an **External App**.
+An **App** built and deployed together with the **Shell**: Home, Worker, Account, Access, Service, Inbox and Settings. Used only to contrast with an **External App**.
 _Avoid_: Internal app, core app
 
 **Admission**:

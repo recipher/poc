@@ -2,7 +2,7 @@
 
 What the product tells a **User** about things they may want to know, and how they read it.
 
-Uses **User** from [Identity](identity.md), **App** from [Platform](platform.md), **Owner**, **Author** and **Change** from [Records](records.md), **Administrator** from [Identity](identity.md), and **Sync** from [Holidays](holidays.md).
+Uses **User** from [Identity](identity.md), **App** from [Platform](platform.md), **Owner**, **Author** and **Change** from [Records](records.md), **Administrator** from [Identity](identity.md), **Sync** from [Holidays](holidays.md), and **Settings** from [Identity](identity.md).
 
 ## Language
 
@@ -17,3 +17,11 @@ _Avoid_: Notification centre, feed
 **Done**:
 A **Notification** its **User** has put away, out of the **Inbox**'s list and the header, without losing it. It is read, and can be moved back to the **Inbox**.
 _Avoid_: Archived (a **Worker** or **Account** taken out of use), dismissed, cleared
+
+**Channel**:
+A way a **Notification** reaches its **User**: **In-app**, in the **Inbox** and the header, or **Email**.
+_Avoid_: Medium, transport, provider
+
+**Notification preference**:
+A **User**'s choice, for one **App** and one **Channel**, of whether they are told about what that **App**'s **Notifications** cover. Nothing is mandatory: a **User** may turn every **App** off on every **Channel**. Until they choose, **In-app** is on and **Email** off. They are set in **Settings**.
+_Avoid_: Subscription, opt-out, notification setting

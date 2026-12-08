@@ -5,7 +5,7 @@ One product made of separately built and deployed web apps, shown to the user in
 ## Contexts
 
 - [Platform](docs/glossary/platform.md): the **Shell**, the **Apps** it shows, and the addresses and navigation between them
-- [Identity](docs/glossary/identity.md): **Users**, their **Sessions**, **Administrators** and **Impersonation**
+- [Identity](docs/glossary/identity.md): **Users**, their **Sessions**, **Administrators**, **Impersonation** and **Settings**
 - [Records](docs/glossary/records.md): **Workers** and **Accounts**, the **History** of them and of **Holidays**, and the **Events**, **Copies** and **Nudges** that share them
 - [Notifications](docs/glossary/notifications.md): the **Notifications** a **User** is sent, and reads
 - [Holidays](docs/glossary/holidays.md): the **Holidays** of every **Country** and **Region**, and the **Sync** that brings them in
@@ -15,7 +15,7 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Identity → Platform**: a **User**'s **Session** is shared by the **Shell** and every **App**; only **Administrators** see the Access and Service **Apps**
 - **Identity → Records**: every **Worker** and **Account** has a **User** as its **Owner**, and every **Change** a **User** or **System** as its **Author**; Access makes each **Owner** a **User** from **Events**
 - **Platform → Records**: each **App** keeps its own records, and shares them with other **Apps** only through **Events** into **Copies**
-- **Identity → Notifications**: every **Notification** is to one **User**
+- **Identity → Notifications**: every **Notification** is to one **User**, who sets their **Notification preferences** in **Settings**
 - **Records → Notifications**: a **Change** to a **Worker** or **Account** is told to its **Owners** as **Notifications**
 - **Identity → Holidays**: only **Administrators** see the Holidays **App**
 - **Holidays → Records**: every **Holiday** has a **History**, whose **Changes** are by an **Administrator** or, for **Sync**'s, by **System**
