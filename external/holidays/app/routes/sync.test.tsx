@@ -155,7 +155,9 @@ describe("starting a Sync", () => {
   it("starts the year picked at once and launches it, with a toast, then shows it running", async () => {
     const launched: string[] = [];
     const launching = createHolidaysData(db, alice, {
-      launch: (id) => launched.push(id),
+      launch: (id) => {
+        launched.push(id);
+      },
     });
     renderAt("/sync?year=2027", launching);
 

@@ -23,6 +23,15 @@ declare module "sst" {
       "type": "sst.sst.Secret"
       "value": string
     }
+    "Bus": {
+      "arn": string
+      "name": string
+      "type": "sst.sst.Linkable"
+    }
+    "HolidayApiKey": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
     "Holidays": {
       "type": "sst.aws.React"
       "url": string
@@ -41,6 +50,10 @@ declare module "sst" {
       "ssl": boolean
       "type": "sst.sst.Linkable"
       "user": string
+    }
+    "HolidaysSync": {
+      "name": string
+      "type": "sst.aws.Function"
     }
     "ImpersonationLookup": {
       "clientId": string
