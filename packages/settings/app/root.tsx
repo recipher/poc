@@ -35,14 +35,15 @@ import { isolated } from "@poc/frame/isolation.server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
+import { Toasts } from "./components/toasts";
 import {
   createSettingsData,
   settingsDataContext,
 } from "./data/settings.server";
-import { Toasts } from "./components/toasts";
 import { auth } from "./lib/auth.server";
 import { settingsAuthentication } from "./lib/authentication.server";
 import { settingsDb } from "./lib/db.server";
+import { management } from "./lib/management.server";
 
 /**
  * This App's slug in the Shell. Reached from the user menu, it has no
@@ -64,7 +65,7 @@ export const middleware: Route.MiddlewareFunction[] = [
   // before the Bridge is served, silently when framed.
   auth.middleware,
   // Settings' data for the request, as its effective User: the Impersonated
-  // User during an Impersonation, which it's told of.
+  // User during an Impersonation, whose sign-in it then won't change.
   withUser((user, context) =>
     context.set(
       settingsDataContext,
@@ -74,6 +75,7 @@ export const middleware: Route.MiddlewareFunction[] = [
         authentication: settingsAuthentication(),
         now: () => new Date(),
         impersonating: getImpersonation(context).impersonator !== undefined,
+        management,
       }),
     ),
   ),
@@ -140,7 +142,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
       <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
         <Outlet />
       </ChromeInIsolation>
-      {/* Each tab's outcome shows as a toast here, in this App's frame. */}
+      {/* Each page's save shows its own toast here, in this App's frame. */}
       <Toasts />
     </>
   );

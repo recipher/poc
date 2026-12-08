@@ -219,6 +219,17 @@ describe("the root middleware", () => {
       await db.selectFrom("passwordLinks").select("userId").execute(),
     ).toEqual([{ userId: "auth0|ada" }]);
   });
+
+  it("says whether an Impersonation is running, so the Impersonated User's sign-in stays theirs", async () => {
+    const impersonated = await requestContext(bob, {
+      offered: false,
+      impersonator: ada,
+    });
+    const signedIn = await requestContext(ada);
+
+    expect(impersonated.get(settingsDataContext).impersonating).toBe(true);
+    expect(signedIn.get(settingsDataContext).impersonating).toBe(false);
+  });
 });
 
 describe("the root loader", () => {

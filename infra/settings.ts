@@ -1,12 +1,12 @@
 // Settings: where a User changes what is theirs alone (ADRs 0031 and 0032).
-// Its component, its sign-in client (which also asks Auth0 for Password
-// links), its database and its outbox's sweep. Its `SettingsManagement`
-// client and its links to `Bus` and `Novu` join it here as the Settings App
-// grows.
+// Its component, its sign-in client (which also asks Auth0 for password
+// links), its `SettingsManagement` client (declared in `auth.ts`), its
+// database and its outbox's sweep. Its links to `Bus` and `Novu` join it
+// here as the Settings App grows.
 
 import { impersonationEnvironment } from "@poc/auth/infra";
 
-import { authLinks } from "./auth";
+import { authLinks, settingsManagementLinks } from "./auth";
 import { bus } from "./bus";
 import {
   declareAppDatabase,
@@ -36,7 +36,7 @@ declareOutboxSweep("settings", { database, bus, network });
 
 export const settings = new sst.aws.React("Settings", {
   path: "packages/settings",
-  link: [...authLinks("settings"), database],
+  link: [...authLinks("settings"), ...settingsManagementLinks(), database],
   domain: domain("settings"),
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.

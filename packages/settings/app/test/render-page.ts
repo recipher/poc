@@ -8,7 +8,10 @@ import {
   settingsDataContext,
 } from "../data/settings.server";
 import { authenticationClient } from "../lib/authentication.server";
-import Info, { loader as infoLoader } from "../routes/info";
+import Info, {
+  action as infoAction,
+  loader as infoLoader,
+} from "../routes/info";
 import Notifications from "../routes/notifications";
 import Password, {
   action as passwordAction,
@@ -75,7 +78,12 @@ export function renderPage(url: string, deps: Partial<SettingsDeps> = {}) {
             Component: Settings,
             children: [
               { index: true, loader: indexLoader },
-              { path: "info", Component: Info, loader: infoLoader },
+              {
+                path: "info",
+                Component: Info,
+                loader: infoLoader,
+                action: infoAction,
+              },
               {
                 path: "password",
                 Component: Password,
