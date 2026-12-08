@@ -22,7 +22,8 @@ export class NovuApiError extends Error {
 const timeout = 10_000;
 
 /**
- * Calls Novu's API as the environment, unwrapping its `{ data }`. Any
+ * Calls Novu's API as the environment, unwrapping its `{ data }`
+ * (`undefined` for a 204, which has none). Any
  * answer but a 2xx throws a `NovuApiError`, 429 included, whatever its
  * `Retry-After`; a network failure or a call over 10 s throws as `fetch`
  * does.
@@ -50,5 +51,7 @@ export async function call<T>(
       await response.text(),
     );
   }
+  // A 204 (a delete) has no body.
+  if (response.status === 204) return undefined as T;
   return ((await response.json()) as { data: T }).data;
 }

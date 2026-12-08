@@ -86,27 +86,33 @@ describe("setUpNovu", () => {
     expect(novu.inAppIntegration().active).toBe(true);
   });
 
-  it("creates record-changed, active, with one in-app step of the payload's subject and body", async () => {
+  // The contract step of splitting record-changed into a workflow per App
+  // (ADR 0032): nothing triggers it any more, so it goes.
+  it("deletes record-changed, the workflow both Apps' Events went to before the split", async () => {
+    const novu = fakeNovu({ apiUrl, secretKey });
+    novu.workflows.push({
+      workflowId: "record-changed",
+      name: "Record changed",
+      active: true,
+      steps: [recordInAppStep],
+    });
+
+    await setUp();
+
+    expect(novu.workflows.map(({ workflowId }) => workflowId)).not.toContain(
+      "record-changed",
+    );
+    expect(novu.requests).toContain("DELETE /v2/workflows/record-changed");
+  });
+
+  it("makes no record-changed where there's none", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
 
     await setUp();
 
-    const workflow = novu.workflows.find(
-      ({ workflowId }) => workflowId === "record-changed",
+    expect(novu.workflows.map(({ workflowId }) => workflowId)).not.toContain(
+      "record-changed",
     );
-    expect(workflow).toMatchObject({
-      workflowId: "record-changed",
-      active: true,
-    });
-    expect(workflow?.steps).toEqual([
-      expect.objectContaining({
-        type: "in_app",
-        controlValues: expect.objectContaining({
-          subject: "{{payload.subject}}",
-          body: "{{payload.body}}",
-        }),
-      }),
-    ]);
   });
 
   it("creates holidays-sync-finished, active, with an in-app step of the payload's subject and body, mapping its app, path, year and outcome for the browser, and an email step", async () => {
@@ -140,7 +146,7 @@ describe("setUpNovu", () => {
   // One workflow per App, so a Notification preference can be set per App
   // (ADR 0032).
   it.each(["worker-changed", "account-changed"])(
-    "creates %s, active, with record-changed's in-app step, mapping its app, path, kind and recordId for the browser, and an email step",
+    "creates %s, active, with a record Event's in-app step, mapping its app, path, kind and recordId for the browser, and an email step",
     async (workflowId) => {
       const novu = fakeNovu({ apiUrl, secretKey });
 
@@ -261,9 +267,10 @@ describe("setUpNovu", () => {
 
     await setUp();
 
-    const [step] = novu.workflows[0].steps as {
-      controlValues: { data: unknown };
-    }[];
+    const workflow = novu.workflows.find(
+      (each) => each.workflowId === "worker-changed",
+    );
+    const [step] = workflow?.steps as { controlValues: { data: unknown } }[];
     expect(step.controlValues.data).toEqual({
       app: "{{payload.data.app}}",
       path: "{{payload.data.path}}",
@@ -344,7 +351,6 @@ describe("setUpNovu", () => {
       "email-change-confirmation",
       "email-changed",
       "holidays-sync-finished",
-      "record-changed",
       "worker-changed",
     ]);
   });
@@ -377,23 +383,24 @@ describe("setUpNovu", () => {
       "email-change-confirmation",
       "email-changed",
       "holidays-sync-finished",
-      "record-changed",
       "worker-changed",
     ]);
+    // The first run makes each of the five (PUT, a 404, then POST), and
+    // finds no record-changed to delete.
     const secondRun = novu.requests
       .filter((request) => request.includes("/v2/workflows"))
-      .slice(12);
+      .slice(11);
     expect(secondRun.sort()).toEqual([
+      "DELETE /v2/workflows/record-changed",
       "PUT /v2/workflows/account-changed",
       "PUT /v2/workflows/email-change-confirmation",
       "PUT /v2/workflows/email-changed",
       "PUT /v2/workflows/holidays-sync-finished",
-      "PUT /v2/workflows/record-changed",
       "PUT /v2/workflows/worker-changed",
     ]);
   });
 
-  it.each(["record-changed", "worker-changed", "account-changed"])(
+  it.each(["worker-changed", "account-changed"])(
     "puts back a %s someone changed, and HMAC someone turned off",
     async (workflowId) => {
       const novu = fakeNovu({ apiUrl, secretKey });
@@ -416,7 +423,7 @@ describe("setUpNovu", () => {
     [401, "PUT", "/v1/integrations/integration-in-app"],
     [429, "GET", "/v1/integrations"],
     [400, "POST", "/v1/integrations"],
-    [400, "PUT", "/v2/workflows/record-changed"],
+    [500, "DELETE", "/v2/workflows/record-changed"],
     [500, "POST", "/v2/workflows"],
     [400, "PUT", "/v2/workflows/holidays-sync-finished"],
     [400, "PUT", "/v2/workflows/worker-changed"],

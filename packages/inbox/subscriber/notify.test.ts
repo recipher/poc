@@ -936,7 +936,6 @@ describe("InboxSubscriber, on Settings' Email changed (ADR 0031)", () => {
           channels,
         ]),
     ).toEqual([
-      ["record-changed", { in_app: false }],
       ["holidays-sync-finished", { in_app: false, email: true }],
       ["worker-changed", { in_app: true, email: true }],
       ["account-changed", { in_app: false, email: false }],
@@ -1109,7 +1108,6 @@ describe("InboxSubscriber, on Settings' Email changed (ADR 0031)", () => {
           channels,
         ]),
     ).toEqual([
-      ["record-changed", { in_app: true }],
       ["holidays-sync-finished", { in_app: true, email: false }],
       ["worker-changed", { in_app: true, email: false }],
       ["account-changed", { in_app: true, email: false }],

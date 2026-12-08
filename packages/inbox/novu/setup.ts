@@ -1,9 +1,10 @@
 // Sets a Novu environment up for Notifications (ADRs 0020, 0022, 0032): HMAC
 // on for its in-app integration, its email integration (SES on a stage
-// that sends email, SMTP to Mailpit locally), and the `record-changed`,
+// that sends email, SMTP to Mailpit locally), the
 // `holidays-sync-finished`, `worker-changed` and `account-changed`
 // workflows, and the critical `email-changed` and
-// `email-change-confirmation` (ADR 0031). Idempotent,
+// `email-change-confirmation` (ADR 0031). It deletes `record-changed`,
+// which they replaced (ADR 0032). Idempotent,
 // so `novu:dev` runs it on every start and each deploy of a stage with Novu
 // runs it too: Novu's API can switch HMAC on but, with an API key, can't
 // report it, so setting it every time is the only guarantee.
@@ -151,11 +152,11 @@ async function setUpEmail(
 
 /**
  * The workflow every Change to a Worker or Account was triggered on, before
- * each App had its own (ADR 0032). Kept up to date until a later deploy
- * deletes it (expand and contract, ADR 0024): an `InboxSubscriber` one
- * deploy behind still triggers it.
+ * each App had its own (ADR 0032). Nothing triggers it now, so `setUpNovu`
+ * deletes it: the contract step of the split (ADR 0024's expand and
+ * contract). The Notifications it made keep their `data.app`.
  */
-export const recordChanged = "record-changed";
+const recordChanged = "record-changed";
 
 /** The workflow a Change to a Worker is triggered on. */
 export const workerChanged = "worker-changed";
@@ -223,19 +224,8 @@ const defaultPreferences = {
   },
 };
 
-/** `record-changed`: the record Event's in-app step, for either App. */
-const workflow = {
-  workflowId: recordChanged,
-  name: "Record changed",
-  active: true,
-  validatePayload: false,
-  // Required on update. `null`: no preferences of our own.
-  preferences: { user: null },
-  steps: [recordInAppStep],
-};
-
 /**
- * `worker-changed`: `record-changed`'s in-app step, and the email step, for
+ * `worker-changed`: the record Event's in-app step, and the email step, for
  * Worker's Events.
  */
 const workerChangedWorkflow = {
@@ -248,7 +238,7 @@ const workerChangedWorkflow = {
 };
 
 /**
- * `account-changed`: `record-changed`'s in-app step, and the email step, for
+ * `account-changed`: the record Event's in-app step, and the email step, for
  * Account's Events.
  */
 const accountChangedWorkflow = {
@@ -263,7 +253,7 @@ const accountChangedWorkflow = {
 /**
  * `holidays-sync-finished`: an in-app step showing the subject and body
  * `InboxSubscriber` composes for a finished Sync, told to the Administrator
- * who started it, and the email step. As `record-changed`, the in-app step
+ * who started it, and the email step. As a record Event's, the in-app step
  * maps the payload's `data` scalars through for the browser: `app` and
  * `path` open the Sync page for the year.
  */
@@ -399,9 +389,23 @@ async function putWorkflow(
 }
 
 /**
+ * Deletes a workflow, if the environment has it: a 404 is already done.
+ */
+export async function deleteWorkflow(
+  environment: NovuEnvironment,
+  workflowId: string,
+): Promise<void> {
+  try {
+    await call(environment, "DELETE", `/v2/workflows/${workflowId}`);
+  } catch (error) {
+    if (!(error instanceof NovuApiError && error.status === 404)) throw error;
+  }
+}
+
+/**
  * Sets the environment up: HMAC on, its email going where `email` says (or
- * its email integrations left alone without one), and every workflow as it
- * should be.
+ * its email integrations left alone without one), every workflow as it
+ * should be, and `record-changed` gone.
  */
 export async function setUpNovu({
   email,
@@ -409,10 +413,10 @@ export async function setUpNovu({
 }: NovuSetup): Promise<void> {
   await turnHmacOn(environment);
   if (email) await setUpEmail(environment, email);
-  await putWorkflow(environment, workflow);
   await putWorkflow(environment, syncFinishedWorkflow);
   await putWorkflow(environment, workerChangedWorkflow);
   await putWorkflow(environment, accountChangedWorkflow);
   await putWorkflow(environment, emailChangedWorkflow);
   await putWorkflow(environment, emailChangeConfirmationWorkflow);
+  await deleteWorkflow(environment, recordChanged);
 }
