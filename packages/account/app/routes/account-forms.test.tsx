@@ -17,6 +17,7 @@ import { TestRoot } from "../test/test-root";
 import { expectNoToast } from "../test/toasts";
 import Account, { loader as accountLoader } from "./account";
 import AccountNotes from "./account-notes";
+import AccountWorkers, { loader as workersLoader } from "./account-workers";
 import AccountEdit, {
   action as editAction,
   clientAction as editClientAction,
@@ -81,7 +82,14 @@ function renderAt(url: string, server?: () => never) {
                 Component: Account,
                 // Slow, so a form sees its redirect load here.
                 loader: overTheNetwork(accountLoader),
-                children: [{ index: true, Component: AccountNotes }],
+                children: [
+                  {
+                    index: true,
+                    Component: AccountWorkers,
+                    loader: workersLoader,
+                  },
+                  { path: "notes", Component: AccountNotes },
+                ],
               },
               {
                 path: "/accounts/:id/edit",

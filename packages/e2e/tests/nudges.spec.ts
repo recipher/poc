@@ -412,11 +412,8 @@ test.describe("an Account's Workers tab", () => {
     await save(app, account);
 
     const other = await context.newPage();
-    const opened = await openHearing(
-      other,
-      `${pathOf(page)}/workers`,
-      accountApp,
-    );
+    // The Workers tab is at the Account's own address.
+    const opened = await openHearing(other, pathOf(page), accountApp);
     await expect(
       opened.app.getByText("No workers for this account."),
     ).toBeVisible();

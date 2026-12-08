@@ -17,8 +17,8 @@ Every save a User makes ends with a toast in the bottom-right corner of Account'
 
 - **The root mounts one `Toaster`**, through `app/components/toasts.tsx`'s `Toasts`, after the page. It follows the theme `<html>` shows, which framed is the one the Shell sends (ADR 0007). It's drawn in the App's frame, never the Shell's, so it works in Isolation too.
 - **Each submitting route calls `useSubmissionToast()`** (`app/lib/submission-toast.ts`). It names what was done (the form's `intent`, `archive` or `restore`, or else a save) and the record the form's `name` field names, so every form posts a `name`, hidden on Archive and restore. It knows the route's own submission by the route's form action (`useFormAction`), and shows the success toast once it saves:
-  - a save that redirects to another page (add and edit, to the detail page; Archive and restore from the Workers tab, to the Notes tab) shows it while this page is still there, loading the next;
-  - a save that redirects back to the same page (Archive and restore from the Notes tab) shows it once the page has loaded again with no action data.
+  - a save that redirects to another page (add and edit, to the detail page; Archive and restore from the Notes or Changes tab, to the Workers tab) shows it while this page is still there, loading the next;
+  - a save that redirects back to the same page (Archive and restore from the Workers tab) shows it once the page has loaded again with no action data.
   - It goes by the form action, not the page's address, because the Account's page posts to `/accounts/:id` from either tab.
 - **No toast** for invalid input: the action returns it as data, and the form shows it inline. Nor for a Nudge's revalidation or a reload, which submit nothing. Forms show invalid fields with `invalid={invalidIn(actionData)}`, as their action data may be `{ unsaved: true }` instead.
 

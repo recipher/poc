@@ -117,12 +117,12 @@ function renderAt(url: string) {
                 loader: accountLoader,
                 action: accountAction,
                 children: [
-                  { index: true, Component: AccountNotes },
                   {
-                    path: "workers",
+                    index: true,
                     Component: AccountWorkers,
                     loader: workersLoader,
                   },
+                  { path: "notes", Component: AccountNotes },
                   {
                     path: "changes",
                     Component: AccountChanges,
@@ -170,7 +170,7 @@ const fields = (change: HTMLElement) =>
   ]);
 
 describe("an Account's Changes tab", () => {
-  it("is the tab after Workers, marked current at /changes, keeping the list's search", async () => {
+  it("is the tab after Notes, marked current at /changes, keeping the list's search", async () => {
     renderAt(`/accounts/${juniperId}/changes?q=juniper`);
 
     await changes();
@@ -178,15 +178,19 @@ describe("an Account's Changes tab", () => {
       within(pane().getByRole("navigation", { name: "Account" }))
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Notes", "Workers", "Changes"]);
+    ).toEqual(["Workers", "Notes", "Changes"]);
     expect(tab("Changes")).toHaveAttribute("aria-current", "page");
     expect(tab("Changes")).toHaveAttribute(
       "href",
       `/accounts/${juniperId}/changes?q=juniper`,
     );
-    expect(tab("Notes")).toHaveAttribute(
+    expect(tab("Workers")).toHaveAttribute(
       "href",
       `/accounts/${juniperId}?q=juniper`,
+    );
+    expect(tab("Notes")).toHaveAttribute(
+      "href",
+      `/accounts/${juniperId}/notes?q=juniper`,
     );
     expect(tab("Notes")).not.toHaveAttribute("aria-current");
     expect(tab("Workers")).not.toHaveAttribute("aria-current");
@@ -440,7 +444,7 @@ describe("the Changes tab's pages", () => {
     );
     expect(tab("Workers")).toHaveAttribute(
       "href",
-      `/accounts/${kestrelId}/workers?q=kestrel&size=5`,
+      `/accounts/${kestrelId}?q=kestrel&size=5`,
     );
     expect(pane().getByRole("link", { name: "Edit" })).toHaveAttribute(
       "href",

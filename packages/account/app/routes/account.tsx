@@ -27,8 +27,8 @@ import type { Route } from "./+types/account";
  * `path`. Another tab is another child route and another entry here.
  */
 const tabs = [
-  { label: "Notes", path: "" },
-  { label: "Workers", path: "/workers" },
+  { label: "Workers", path: "" },
+  { label: "Notes", path: "/notes" },
   { label: "Changes", path: "/changes" },
 ];
 

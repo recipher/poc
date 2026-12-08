@@ -11,8 +11,8 @@ export default [
     route("accounts/new", "routes/account-new.tsx"),
     // The Account's page, its tabs its children.
     route("accounts/:id", "routes/account.tsx", [
-      index("routes/account-notes.tsx"),
-      route("workers", "routes/account-workers.tsx"),
+      index("routes/account-workers.tsx"),
+      route("notes", "routes/account-notes.tsx"),
       route("changes", "routes/account-changes.tsx"),
     ]),
     route("accounts/:id/edit", "routes/account-edit.tsx"),

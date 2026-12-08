@@ -123,12 +123,12 @@ function renderAt(url: string) {
                 loader: accountLoader,
                 action: accountAction,
                 children: [
-                  { index: true, Component: AccountNotes },
                   {
-                    path: "workers",
+                    index: true,
                     Component: AccountWorkers,
                     loader: workersLoader,
                   },
+                  { path: "notes", Component: AccountNotes },
                 ],
               },
               {
@@ -161,7 +161,7 @@ async function names() {
 
 describe("the Workers tab's pages", () => {
   it("shows the first 10 Workers in use, then Page 1 of 3 with Next to workers-page=2", async () => {
-    renderAt(`/accounts/${paged.id}/workers`);
+    renderAt(`/accounts/${paged.id}`);
 
     expect(await names()).toEqual(
       Array.from({ length: 10 }, (_, i) => workerName(i)),
@@ -172,17 +172,17 @@ describe("the Workers tab's pages", () => {
     ).toBeDisabled();
     expect(
       workersPager().getByRole("link", { name: "Next page" }),
-    ).toHaveAttribute("href", `/accounts/${paged.id}/workers?workers-page=2`);
+    ).toHaveAttribute("href", `/accounts/${paged.id}?workers-page=2`);
   });
 
   it("steps to the next page and back, keeping the list's search", async () => {
-    renderAt(`/accounts/${paged.id}/workers?q=paged&size=5&workers-page=2`);
+    renderAt(`/accounts/${paged.id}?q=paged&size=5&workers-page=2`);
 
     expect(await names()).toEqual(
       Array.from({ length: 10 }, (_, i) => workerName(i + 10)),
     );
     expect(workersPager().getByText("Page 2 of 3")).toBeInTheDocument();
-    const base = `/accounts/${paged.id}/workers?q=paged&size=5`;
+    const base = `/accounts/${paged.id}?q=paged&size=5`;
     expect(
       workersPager().getByRole("link", { name: "Previous page" }),
     ).toHaveAttribute("href", base);
@@ -203,7 +203,7 @@ describe("the Workers tab's pages", () => {
   });
 
   it("sits below the list", async () => {
-    renderAt(`/accounts/${paged.id}/workers`);
+    renderAt(`/accounts/${paged.id}`);
     await names();
 
     const list = pane().getByRole("list", { name: "Workers" });
@@ -214,7 +214,7 @@ describe("the Workers tab's pages", () => {
   });
 
   it("shows the last page for one past the end", async () => {
-    renderAt(`/accounts/${paged.id}/workers?workers-page=9`);
+    renderAt(`/accounts/${paged.id}?workers-page=9`);
 
     expect(await names()).toEqual([
       workerName(20),
@@ -227,26 +227,26 @@ describe("the Workers tab's pages", () => {
     ).toBeDisabled();
     expect(
       workersPager().getByRole("link", { name: "Previous page" }),
-    ).toHaveAttribute("href", `/accounts/${paged.id}/workers?workers-page=2`);
+    ).toHaveAttribute("href", `/accounts/${paged.id}?workers-page=2`);
   });
 
   it.each(["abc", "0", "-1", "1.5", "1"])(
     "shows page 1, leaving workers-page out, for a malformed or first page: %s",
     async (page) => {
-      renderAt(`/accounts/${paged.id}/workers?workers-page=${page}`);
+      renderAt(`/accounts/${paged.id}?workers-page=${page}`);
 
       expect((await names())[0]).toBe(workerName(0));
       expect(workersPager().getByText("Page 1 of 3")).toBeInTheDocument();
       expect(
         workersPager().getByRole("link", { name: "Next page" }),
-      ).toHaveAttribute("href", `/accounts/${paged.id}/workers?workers-page=2`);
+      ).toHaveAttribute("href", `/accounts/${paged.id}?workers-page=2`);
     },
   );
 });
 
 describe("the account pages' other links", () => {
   // The list's search is page 2 of 9 Accounts at 5 to a page.
-  const at = `/accounts/${paged.id}/workers?page=2&size=5&workers-page=2`;
+  const at = `/accounts/${paged.id}?page=2&size=5&workers-page=2`;
   const list = () => within(screen.getByRole("region", { name: "Accounts" }));
   const tabs = () =>
     within(pane().getByRole("navigation", { name: "Account" }));
@@ -275,7 +275,7 @@ describe("the account pages' other links", () => {
     const pager = within(list().getByRole("navigation", { name: "Pages" }));
     expect(pager.getByRole("link", { name: "Previous page" })).toHaveAttribute(
       "href",
-      `/accounts/${paged.id}/workers?size=5`,
+      `/accounts/${paged.id}?size=5`,
     );
     expect(list().getByRole("link", { name: "Show archived" })).toHaveAttribute(
       "href",
@@ -299,7 +299,7 @@ describe("the account pages' other links", () => {
       workersPager().getByRole("link", { name: "Next page" }),
     ).toHaveAttribute(
       "href",
-      `/accounts/${paged.id}/workers?q=paged&size=5&workers-page=2`,
+      `/accounts/${paged.id}?q=paged&size=5&workers-page=2`,
     );
   });
 
@@ -309,11 +309,11 @@ describe("the account pages' other links", () => {
 
     expect(tabs().getByRole("link", { name: "Notes" })).toHaveAttribute(
       "href",
-      `/accounts/${paged.id}?page=2&size=5`,
+      `/accounts/${paged.id}/notes?page=2&size=5`,
     );
     expect(tabs().getByRole("link", { name: "Workers" })).toHaveAttribute(
       "href",
-      `/accounts/${paged.id}/workers?page=2&size=5`,
+      `/accounts/${paged.id}?page=2&size=5`,
     );
     expect(tabs().getByRole("link", { name: "Changes" })).toHaveAttribute(
       "href",
@@ -335,7 +335,7 @@ describe("the account pages' other links", () => {
     expect(workersPager().getByText("Page 2 of 3")).toBeInTheDocument();
 
     fireEvent.click(tabs().getByRole("link", { name: "Notes" }));
-    await screen.findByRole("heading", { name: "Notes" });
+    await pane().findByText("No notes yet.");
     fireEvent.click(tabs().getByRole("link", { name: "Workers" }));
 
     await waitFor(() =>
@@ -345,7 +345,7 @@ describe("the account pages' other links", () => {
 
   it("keep the list's search after Archiving and restoring, dropping workers-page", async () => {
     const listSearch = "?page=2&size=5";
-    renderAt(`/accounts/${paged.id}/workers${listSearch}&workers-page=3`);
+    renderAt(`/accounts/${paged.id}${listSearch}&workers-page=3`);
     await names();
 
     fireEvent.click(pane().getByRole("button", { name: "Archive" }));

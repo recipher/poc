@@ -19,6 +19,7 @@ import Account, {
   loader as accountLoader,
 } from "./account";
 import AccountNotes from "./account-notes";
+import AccountWorkers, { loader as workersLoader } from "./account-workers";
 import AccountEdit, {
   action as editAction,
   loader as editLoader,
@@ -65,7 +66,10 @@ function renderAt(url: string) {
             Component: Account,
             loader: accountLoader,
             action: accountAction,
-            children: [{ index: true, Component: AccountNotes }],
+            children: [
+              { index: true, Component: AccountWorkers, loader: workersLoader },
+              { path: "notes", Component: AccountNotes },
+            ],
           },
           {
             path: "/accounts/:id/edit",

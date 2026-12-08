@@ -106,9 +106,13 @@ describe("a Worker's tabs", () => {
     );
     expect(within(pane()).getByText(sanne.email)).toBeInTheDocument();
     expect(within(pane()).getByText("15 Mar 2021")).toBeInTheDocument();
-    expect(
-      within(pane()).getByRole("heading", { name: "Notes" }).closest("section"),
-    ).toHaveAttribute("id", "notes");
+    const notes = within(pane()).getByRole("note");
+    expect(notes).toHaveTextContent("No notes yet.");
+    expect(notes.closest("section")).toHaveAttribute("id", "notes");
+    // An empty tab is nothing to interrupt a screen reader for.
+    expect(within(pane()).queryByRole("alert")).toBeNull();
+    // The tab already says Notes, so the section has no heading of its own.
+    expect(within(pane()).queryByRole("heading", { name: "Notes" })).toBeNull();
   });
 
   it("marks Notes current at the Worker's address with a trailing slash", async () => {

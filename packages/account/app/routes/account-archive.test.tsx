@@ -83,12 +83,12 @@ function renderAt(url: string, server?: () => never) {
                   server ?? accountAction,
                 ),
                 children: [
-                  { index: true, Component: AccountNotes },
                   {
-                    path: "workers",
+                    index: true,
                     Component: AccountWorkers,
                     loader: workersLoader,
                   },
+                  { path: "notes", Component: AccountNotes },
                 ],
               },
               {
@@ -160,9 +160,9 @@ describe("archiving an Account", () => {
     );
   });
 
-  it("shows a toast when Archived from the Workers tab, then the Notes tab", async () => {
+  it("shows a toast when Archived from the Notes tab, then the Workers tab", async () => {
     const harbour = seeded("Harbour Property Group");
-    renderAt(`/accounts/${harbour.id}/workers`);
+    renderAt(`/accounts/${harbour.id}/notes`);
     await screen.findByRole("heading", { name: "Harbour Property Group" });
 
     fireEvent.click(within(pane()).getByRole("button", { name: "Archive" }));
@@ -176,10 +176,9 @@ describe("archiving an Account", () => {
       "Archived Harbour Property Group",
     );
     expect(await within(pane()).findByText("Archived")).toBeInTheDocument();
-    expect(within(pane()).getByRole("link", { name: "Notes" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    expect(
+      within(pane()).getByRole("link", { name: "Workers" }),
+    ).toHaveAttribute("aria-current", "page");
   });
 });
 

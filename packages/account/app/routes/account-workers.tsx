@@ -19,7 +19,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 }
 
 /**
- * The Account's Workers tab: a page of the Workers who work for it, as
+ * The Account's Workers tab, at the Account's own address: a page of the Workers who work for it, as
  * Worker's list shows them, each linked to its page in Worker through the
  * Shell. Its page is `workers-page`, which only its own Pager sets.
  *
