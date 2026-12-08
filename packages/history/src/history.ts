@@ -6,7 +6,7 @@ import {
   shownPage,
   type Author,
 } from "@poc/db";
-import type { ColumnType, Kysely } from "kysely";
+import { sql, type ColumnType, type Kysely } from "kysely";
 
 /**
  * What a Change did to its record (ADR 0018): `edited`, never an Event's
@@ -40,6 +40,12 @@ export interface Change {
   before: ChangeFields | null;
   /** The changed fields after the write: every field for `added` and `started`. */
   after: ChangeFields;
+  /**
+   * Why the Change was made, when its Author alone doesn't say, such as
+   * `Email change` for an Owner email System moved (ADR 0031). Absent for
+   * most Changes.
+   */
+  reason?: string;
 }
 
 /** A page of a record's History. */
@@ -67,6 +73,11 @@ export interface HistoryTable {
   at: ColumnType<Date, Date | string | undefined, never>;
   before: ColumnType<ChangeFields | null, string | null, never>;
   after: ColumnType<ChangeFields, string, never>;
+  /**
+   * Why, if the Change says: from `historyReasonMigration`, so absent from
+   * a History made before it.
+   */
+  reason?: ColumnType<string | null, string | null | undefined, never>;
 }
 
 interface HistoryDatabase {
@@ -89,6 +100,12 @@ export interface NewChange {
   record: RecordKind;
   kind: ChangeKind;
   by: Author;
+  /**
+   * Why, when the Author alone doesn't say: `Email change` for an Owner
+   * email System moved, say. Only an App whose History has the `reason`
+   * column (`historyReasonMigration`) may give one.
+   */
+  reason?: string;
   /**
    * The record before the write, every field of it, or `null` for one the
    * write added. Bookkeeping fields are ignored.
@@ -127,7 +144,7 @@ const isBookkeeping = (field: string) =>
  */
 export async function addChange(
   trx: WithHistory,
-  { record, kind, by, before, after }: NewChange,
+  { record, kind, by, reason, before, after }: NewChange,
 ): Promise<ChangeFields | null> {
   const fields = Object.keys(after).filter((field) => !isBookkeeping(field));
   const changed = before
@@ -155,6 +172,7 @@ export async function addChange(
       author: JSON.stringify({ id: by.id, name: by.name, email: by.email }),
       before: changedBefore ? JSON.stringify(changedBefore) : null,
       after: JSON.stringify(pick(after)),
+      ...(reason === undefined ? {} : { reason }),
     })
     .execute();
   return changedBefore;
@@ -186,15 +204,19 @@ export async function readHistory(
   const shown = shownPage(page, pages);
   const rows = await changes
     .select(["id", "kind", "version", "author", "at", "before", "after"])
+    // Read through the row as JSON, so a History without the column, made
+    // before `historyReasonMigration`, reads as having no reasons.
+    .select(sql<string | null>`to_jsonb(history) ->> 'reason'`.as("reason"))
     .orderBy("version", "desc")
     .limit(size)
     .offset(offsetOf(shown, size))
     .execute();
   return {
-    changes: rows.map(({ author, kind, ...change }) => ({
+    changes: rows.map(({ author, kind, reason, ...change }) => ({
       ...change,
       kind: kind as ChangeKind,
       by: author,
+      ...(reason === null ? {} : { reason }),
     })),
     page: shown,
     pages,

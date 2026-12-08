@@ -8,7 +8,7 @@
  * worded by `sync.ts`.
  */
 
-import { type BusEvent, isRecordEvent } from "@poc/events";
+import { type BusEvent, isRecordEvent, settingsSource } from "@poc/events";
 import { eventHandler, type EventBridgeEnvelope } from "@poc/events/server";
 
 import { call, type NovuEnvironment } from "../novu/api.ts";
@@ -44,7 +44,9 @@ interface Trigger {
 /**
  * The triggers an Event makes: a record Event's to each Owner told, each
  * identified by the Event's id and the recipient (ADR 0020); a Sync's to
- * the Administrator who started it, identified by the Sync's id.
+ * the Administrator who started it, identified by the Sync's id. Settings'
+ * `Email changed` makes none: the Owner emails it moves come as Changes by
+ * System, which tell nobody.
  */
 function triggersFor(event: BusEvent): Trigger[] {
   if (isRecordEvent(event)) {
@@ -57,6 +59,7 @@ function triggersFor(event: BusEvent): Trigger[] {
       payload: { subject, body, data },
     }));
   }
+  if (event.source === settingsSource) return [];
   const notification = syncNotification(event);
   if (!notification) return [];
   const { to, subject, body, data } = notification;

@@ -15,6 +15,8 @@ export interface ChangeEntry {
   id: string;
   kind: string;
   by: { name: string };
+  /** Why, when the Author alone doesn't say, such as `Email change`. */
+  reason?: string;
   at: Date;
   /** The changed fields before: `null` for `added` and `started`. */
   before: Record<string, unknown> | null;
@@ -91,7 +93,8 @@ const withoutFields = new Set(["archived", "restored"]);
 /**
  * A record's Changes tab: a page of its History, newest first, then the
  * shared Pager, labelled "Changes pages". Each Change shows its kind's label,
- * its Author's name, when it was relative to now (the exact time on hover),
+ * its Author's name, its reason if it gives one (an Email change, by
+ * System), when it was relative to now (the exact time on hover),
  * and, but for Archive and Restore, a row per field it holds: its label,
  * then *before → after*, or just its value for `added` and `started`. The
  * labels share one column down the page, as on a Details tab, so every
@@ -143,6 +146,11 @@ export function ChangesTab({
                 <span className="text-sm text-muted-foreground">
                   {change.by.name}
                 </span>
+                {change.reason && (
+                  <span className="text-sm text-muted-foreground before:mr-2 before:content-['·']">
+                    {change.reason}
+                  </span>
+                )}
               </header>
               <time
                 dateTime={change.at.toISOString()}

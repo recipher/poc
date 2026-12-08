@@ -76,3 +76,28 @@ export const historyMigration: Migration = {
     await db.schema.dropTable("history").execute();
   },
 };
+
+/**
+ * History's second migration: adds `reason`, why a Change was made when the
+ * Author alone doesn't say, such as an Email change by System (ADR 0031).
+ * `null` for every Change before it and most after. For an App's own
+ * migrations list, after `historyMigration`:
+ *
+ * ```ts
+ * "2027010200_add_holidays_history_reason": historyReasonMigration,
+ * ```
+ *
+ * Expand only (ADR 0012): a server a deploy behind neither writes nor reads
+ * it. Frozen like any applied migration.
+ */
+export const historyReasonMigration: Migration = {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async up(db: Kysely<any>): Promise<void> {
+    await db.schema.alterTable("history").addColumn("reason", "text").execute();
+  },
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  async down(db: Kysely<any>): Promise<void> {
+    await db.schema.alterTable("history").dropColumn("reason").execute();
+  },
+};

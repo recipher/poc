@@ -351,3 +351,35 @@ describe("nudging Home's pages once its Copies have changed", () => {
     logged.mockRestore();
   });
 });
+
+describe("receiving Settings' Email changed", () => {
+  it("ignores it: Home keeps no Owner emails", async () => {
+    const workers = await db.selectFrom("workerCopies").selectAll().execute();
+    const accounts = await db.selectFrom("accountCopies").selectAll().execute();
+    const nudged = memoryNudger();
+
+    await receiveNudging(
+      db,
+      {
+        source: "poc.settings",
+        detailType: "Email changed",
+        detail: {
+          id: "01KH00000000000000000000C1",
+          userId: "auth0|mia",
+          from: "mia.novak@example.com",
+          to: "mia@novak.test",
+          at: "2026-12-08T10:00:00.000Z",
+        },
+      },
+      nudged,
+    );
+
+    expect(await db.selectFrom("workerCopies").selectAll().execute()).toEqual(
+      workers,
+    );
+    expect(await db.selectFrom("accountCopies").selectAll().execute()).toEqual(
+      accounts,
+    );
+    expect(nudged.nudged).toEqual([]);
+  });
+});

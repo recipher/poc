@@ -588,6 +588,43 @@ describe("Who InboxSubscriber tells", () => {
     expect(fake.triggers).toEqual([]);
   });
 
+  it("tells nobody about the Owner emails System moves for an Email change", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(
+      workerEvent("changed", {
+        by: system,
+        before: { email: "old@example.com" },
+        worker: { email: "new@example.com" },
+      }),
+    );
+    await handler()(
+      accountEvent("changed", {
+        by: system,
+        before: { ownerEmail: "old@example.com" },
+        account: { ownerEmail: "new@example.com" },
+      }),
+    );
+
+    expect(fake.triggers).toEqual([]);
+  });
+
+  it("triggers nothing for Settings' Email changed itself", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(
+      envelope("Email changed", "poc.settings", {
+        id: "01KH00000000000000000000C1",
+        userId: "auth0|jane",
+        from: "old@example.com",
+        to: "new@example.com",
+        at: "2026-12-08T10:00:00.000Z",
+      }),
+    );
+
+    expect(fake.triggers).toEqual([]);
+  });
+
   it("tells nobody about an Event it doesn't know, and acknowledges it", async () => {
     const fake = fakeNovu(novu);
 

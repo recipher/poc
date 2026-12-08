@@ -4,7 +4,11 @@
  */
 import type { Migrations, Seed } from "@poc/db";
 
-import { historyMigration, type HistoryTable } from "../src/index.ts";
+import {
+  historyMigration,
+  historyReasonMigration,
+  type HistoryTable,
+} from "../src/index.ts";
 
 export interface FixtureDatabase {
   history: HistoryTable;
@@ -12,6 +16,7 @@ export interface FixtureDatabase {
 
 export const migrations: Migrations = {
   "2026120900_create_history": historyMigration,
+  "2026121000_add_history_reason": historyReasonMigration,
 };
 
 export const seed: Seed<FixtureDatabase> = async () => {};

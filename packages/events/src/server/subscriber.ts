@@ -4,8 +4,9 @@ import type { Kysely } from "kysely";
 import {
   type BusEvent,
   detailSchemas,
+  type EmailChangedEvent,
   type Event,
-  isRecordEvent,
+  holidaysSource,
 } from "../index.ts";
 
 /** What EventBridge hands a subscriber's Lambda: the parts it reads. */
@@ -43,6 +44,13 @@ export function eventHandler({
   };
 }
 
+/**
+ * What `subscriberHandler` hands an App with a database: Events about
+ * records, which it keeps Copies of, and Settings' `Email changed`, for it
+ * to move the records it keys by the old email (ADR 0031).
+ */
+export type ReceivedEvent = Event | EmailChangedEvent;
+
 export interface SubscriberOptions<DB> {
   /**
    * The App's `<App>Database` link, read when the first Event arrives, not
@@ -50,18 +58,20 @@ export interface SubscriberOptions<DB> {
    */
   connection: () => Connection;
   /**
-   * Applies an Event to the App's Copies, as `<app>_app`. It must handle
-   * duplicates and Events out of order, and ignore Events it doesn't need.
+   * Applies an Event to the App's Copies, or its own records, as
+   * `<app>_app`. It must handle duplicates and Events out of order, and
+   * ignore Events it doesn't need.
    */
-  receive: (db: Kysely<DB>, event: Event) => Promise<void>;
+  receive: (db: Kysely<DB>, event: ReceivedEvent) => Promise<void>;
 }
 
 /**
  * An `<App>Subscriber`'s Lambda handler for an App with a database:
  * `eventHandler`, with `receive` also given one `Kysely` the container
- * keeps, made when the first known Event arrives. It hands `receive` only
- * Events about records, which Copies are kept of; anything else (Holidays'
- * `Sync finished`) is logged and acknowledged.
+ * keeps, made when the first known Event arrives. It hands `receive` the
+ * `ReceivedEvent`s: Events about records, which Copies are kept of, and
+ * Settings' `Email changed`. Holidays' `Sync finished`, which no App with a
+ * database needs, is logged and acknowledged.
  */
 export function subscriberHandler<DB>({
   connection,
@@ -71,7 +81,7 @@ export function subscriberHandler<DB>({
 
   return eventHandler({
     receive: async (event) => {
-      if (!isRecordEvent(event)) {
+      if (event.source === holidaysSource) {
         console.warn(
           `Acknowledged "${event.detailType}" from ${event.source}: no Copy is kept of it`,
         );

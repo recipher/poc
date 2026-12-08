@@ -1,6 +1,7 @@
 // The shapes of Events: what Worker and Account announce over EventBridge
-// when one of their records changes, and what Holidays, an External App,
-// announces when a Sync finishes (ADR 0028). Shapes only, safe to import anywhere;
+// when one of their records changes, what Holidays, an External App,
+// announces when a Sync finishes (ADR 0028), and what Settings announces
+// when a User's Email change is confirmed (ADR 0031). Shapes only, safe to import anywhere;
 // publishing is in `@poc/events/server`.
 //
 // A shape changes only by adding fields, which receivers treat as optional;
@@ -146,6 +147,23 @@ export const syncFinishedDetail = z.object({
   reason: z.enum(syncFailureReasons).catch("other").optional(),
 });
 
+/** An email as a key: trimmed and lowercased, as Novu's subscriber id is. */
+const emailKey = z.string().trim().toLowerCase().pipe(z.email());
+
+/**
+ * An `Email changed` Event's `detail` (ADR 0031): the Email change's own
+ * ULID, so a receiver can tell a duplicate, the User's Auth0 `user_id`,
+ * their old email `from` and new email `to`, each trimmed and lowercased,
+ * and when it was confirmed.
+ */
+export const emailChangedDetail = z.object({
+  id: ulid,
+  userId: z.string().min(1),
+  from: emailKey,
+  to: emailKey,
+  at: z.iso.datetime(),
+});
+
 export type Author = z.infer<typeof author>;
 export type Before = z.infer<typeof before>;
 export type AccountRecord = z.infer<typeof accountRecord>;
@@ -155,6 +173,7 @@ export type WorkerDetail = z.infer<typeof workerDetail>;
 export type SyncOutcome = (typeof syncOutcomes)[number];
 export type SyncFailureReason = (typeof syncFailureReasons)[number];
 export type SyncFinishedDetail = z.infer<typeof syncFinishedDetail>;
+export type EmailChangedDetail = z.infer<typeof emailChangedDetail>;
 
 /**
  * Fields every record has that say nothing about what changed, never
@@ -201,6 +220,8 @@ export const accountSource = "poc.account";
 export const workerSource = "poc.worker";
 /** Holidays' Events' `source`. */
 export const holidaysSource = "poc.holidays";
+/** Settings' Events' `source`. */
+export const settingsSource = "poc.settings";
 
 /** A kind of Event: what happened to a record. */
 export type EventKind = "added" | "changed" | "archived" | "restored";
@@ -224,6 +245,17 @@ export const workerDetailTypes = {
 /** Holidays' Events' `detail-type`s. */
 export const holidaysDetailTypes = {
   syncFinished: "Sync finished",
+} as const;
+
+/**
+ * The `reason` an App's History gives a Change it made for an `Email
+ * changed` Event, moving an Owner email by System (ADR 0031).
+ */
+export const emailChangeReason = "Email change";
+
+/** Settings' Events' `detail-type`s. */
+export const settingsDetailTypes = {
+  emailChanged: "Email changed",
 } as const;
 
 export type AccountDetailType =
@@ -253,13 +285,24 @@ export type HolidaysEvent = {
 };
 
 /**
+ * The Event Settings announces once a User confirms an Email change, for
+ * each App to move what it keys by the old email to the new (ADR 0031).
+ */
+export type EmailChangedEvent = {
+  source: typeof settingsSource;
+  detailType: typeof settingsDetailTypes.emailChanged;
+  detail: EmailChangedDetail;
+};
+
+/**
  * Every Event about a record, told apart by `source`, then `detailType`.
- * Holidays' are apart, as `HolidaysEvent`: no Copy is kept of a Sync.
+ * Holidays' and Settings' are apart, as `HolidaysEvent` and
+ * `EmailChangedEvent`: no Copy is kept of a Sync or an Email change.
  */
 export type Event = AccountEvent | WorkerEvent;
 
 /** Every Event anything puts on the platform's Bus. */
-export type BusEvent = Event | HolidaysEvent;
+export type BusEvent = Event | HolidaysEvent | EmailChangedEvent;
 
 /** What happened in `event`, from its `detailType`: `Account archived` → `archived`. */
 export function eventKind(event: Event): EventKind {
@@ -269,7 +312,10 @@ export function eventKind(event: Event): EventKind {
   return kinds.find((kind) => detailTypes[kind] === event.detailType)!;
 }
 
-/** Whether `event` is about a record, an Account or a Worker: not Holidays'. */
+/**
+ * Whether `event` is about a record, an Account or a Worker: not Holidays'
+ * or Settings'.
+ */
 export function isRecordEvent(event: BusEvent): event is Event {
   return event.source === accountSource || event.source === workerSource;
 }
@@ -285,7 +331,16 @@ export const detailSchemas = {
     source: holidaysSource,
     schema: syncFinishedDetail,
   },
+  [settingsDetailTypes.emailChanged]: {
+    source: settingsSource,
+    schema: emailChangedDetail,
+  },
 } as {
+  [T in typeof settingsDetailTypes.emailChanged]: {
+    source: typeof settingsSource;
+    schema: typeof emailChangedDetail;
+  };
+} & {
   [T in typeof holidaysDetailTypes.syncFinished]: {
     source: typeof holidaysSource;
     schema: typeof syncFinishedDetail;
