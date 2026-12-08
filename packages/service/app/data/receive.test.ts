@@ -1,7 +1,11 @@
 // @vitest-environment node
 import { testDb } from "@poc/db/testing";
-import type { PageViewedDetail, PageViewedEvent } from "@poc/events";
-import { describe, expect, it } from "vitest";
+import type {
+  PageViewedDetail,
+  PageViewedEvent,
+  SessionEndedEvent,
+} from "@poc/events";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { receive } from "./receive.server.ts";
@@ -33,6 +37,65 @@ function pageViewed(
     },
   };
 }
+
+/** A `Session ended` Event for `sid`, at `at`. */
+function sessionEnded(sid: string, at: string): SessionEndedEvent {
+  return {
+    source: "poc.shell",
+    detailType: "Session ended",
+    detail: { id: crypto.randomUUID(), sid, at },
+  };
+}
+
+describe("receiving a Session ended", () => {
+  const now = new Date("2026-12-20T12:00:00.000Z");
+  const data = createServiceData(db, { now: () => now });
+
+  it("keeps when the Session ended, against its sid, so it shows as signed out", async () => {
+    const sid = "sid-ended";
+    await receive(
+      db,
+      pageViewed({ id: "00000000-0000-4000-8000-000000000021", sid }),
+    );
+
+    await receive(db, sessionEnded(sid, "2026-12-20T11:00:00.000Z"));
+
+    expect(await data.session(sid)).toMatchObject({
+      sid,
+      status: "signed-out",
+      ended: new Date("2026-12-20T11:00:00.000Z"),
+    });
+  });
+
+  it("is harmless twice over, keeping the earliest end", async () => {
+    const sid = "sid-ended-twice";
+    await receive(
+      db,
+      pageViewed({ id: "00000000-0000-4000-8000-000000000022", sid }),
+    );
+
+    await receive(db, sessionEnded(sid, "2026-12-20T11:05:00.000Z"));
+    await receive(db, sessionEnded(sid, "2026-12-20T11:00:00.000Z"));
+    await receive(db, sessionEnded(sid, "2026-12-20T11:10:00.000Z"));
+
+    expect(await data.session(sid)).toMatchObject({
+      status: "signed-out",
+      ended: new Date("2026-12-20T11:00:00.000Z"),
+    });
+  });
+
+  it("is kept even before the Session's Page views arrive", async () => {
+    const sid = "sid-ended-first";
+
+    await receive(db, sessionEnded(sid, "2026-12-20T11:00:00.000Z"));
+    await receive(
+      db,
+      pageViewed({ id: "00000000-0000-4000-8000-000000000023", sid }),
+    );
+
+    expect(await data.session(sid)).toMatchObject({ status: "signed-out" });
+  });
+});
 
 describe("receiving a Page viewed", () => {
   it("keeps the Page view in its Session's Trail", async () => {
@@ -78,6 +141,47 @@ describe("receiving a Page viewed", () => {
     expect(await service.trail(sid)).toMatchObject([
       { id, revision: 3, title: "Mia Novak" },
     ]);
+  });
+});
+
+describe("a Session", () => {
+  const sid = "sid-session";
+  const views = [
+    ["00000000-0000-4000-8000-000000000031", "2026-12-20T10:02:00.000Z"],
+    ["00000000-0000-4000-8000-000000000032", "2026-12-20T10:00:00.000Z"],
+    ["00000000-0000-4000-8000-000000000033", "2026-12-20T10:05:00.000Z"],
+  ] as const;
+  beforeAll(async () => {
+    for (const [id, time] of views) {
+      await receive(db, pageViewed({ id, sid, time }));
+    }
+  });
+
+  it("starts at its first Page view, and counts its Page views", async () => {
+    const data = createServiceData(db, {
+      now: () => new Date("2026-12-20T12:00:00.000Z"),
+    });
+
+    expect(await data.session(sid)).toEqual({
+      sid,
+      started: new Date("2026-12-20T10:00:00.000Z"),
+      lastViewed: new Date("2026-12-20T10:05:00.000Z"),
+      ended: null,
+      pageViews: 3,
+      status: "live",
+    });
+  });
+
+  it("is expired without a Session ended, once Auth0's idle timeout has passed", async () => {
+    const data = createServiceData(db, {
+      now: () => new Date("2026-12-23T10:05:00.000Z"),
+    });
+
+    expect(await data.session(sid)).toMatchObject({ status: "expired" });
+  });
+
+  it("is undefined without Page views", async () => {
+    expect(await service.session("sid-unknown")).toBeUndefined();
   });
 });
 

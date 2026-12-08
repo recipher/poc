@@ -37,7 +37,10 @@ function pageView(view: Partial<PageView> & Pick<PageView, "id">): PageView {
 
 /** Sessions' Trails, as Service's data reads them, by `sid`. */
 function serviceData(trails: Record<string, PageView[]>): ServiceData {
-  return { trail: async (sid) => trails[sid] ?? [] };
+  return {
+    trail: async (sid) => trails[sid] ?? [],
+    session: async () => undefined,
+  };
 }
 
 function requestContext(

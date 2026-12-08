@@ -18,8 +18,8 @@ const url = shellUrl();
 export const shell = new sst.aws.React("Shell", {
   path: "packages/shell",
   // Novu's, for the bell: its server hashes the User's subscriber id. The
-  // Bus, for its Page views (ADR 0037): the Shell stays out of the VPC, as
-  // EventBridge is public.
+  // Bus, for its Page views and the `Session ended` a sign-out puts there
+  // (ADR 0037): the Shell stays out of the VPC, as EventBridge is public.
   link: [
     home,
     worker,
