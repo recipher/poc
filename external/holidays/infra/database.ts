@@ -33,7 +33,9 @@ const minCapacity = "0 ACU";
  * (Aurora Postgres 17 requires TLS, and Lambda's Node 20+ runtimes don't load
  * them by default).
  */
-const rdsCertificates = { NODE_EXTRA_CA_CERTS: "/var/runtime/ca-cert.pem" };
+export const rdsCertificates = {
+  NODE_EXTRA_CA_CERTS: "/var/runtime/ca-cert.pem",
+};
 
 /**
  * `HolidaysMigrator`'s environment: the RDS certificates, and `SEED` off
