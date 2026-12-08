@@ -245,6 +245,63 @@ export function checkContract({
   }
 }
 
+/** The platform's private network, as an External App reads it (ADR 0026). */
+export type PlatformNetwork = {
+  vpcId: string;
+  privateSubnetIds: string[];
+  natSecurityGroupId: string;
+};
+
+/**
+ * The SSM parameters the platform publishes on its deployed stages, under
+ * `platformParameterPath(stage)/network`, for an External App to put its own
+ * cluster and servers in the platform's private subnets (ADR 0026): the VPC
+ * id, the private subnet ids (a `StringList`) and the NAT instance's security
+ * group id. Nothing is published under `sst dev`, where databases are local.
+ * The names are part of the Shell–App contract: rename one by expand and
+ * contract.
+ */
+export function platformNetworkParameters(
+  stage: string,
+): Record<keyof PlatformNetwork, string> {
+  const network = `${platformParameterPath(stage)}/network`;
+  return {
+    vpcId: `${network}/vpc-id`,
+    privateSubnetIds: `${network}/private-subnet-ids`,
+    natSecurityGroupId: `${network}/nat-security-group-id`,
+  };
+}
+
+/**
+ * The platform's private network on `stage`, from the parameters read under
+ * `platformParameterPath(stage)`. Throws when the platform's stage hasn't
+ * published it: it hasn't been deployed (`sst dev` publishes no network).
+ */
+export function platformNetworkProperties({
+  stage,
+  parameters,
+}: {
+  stage: string;
+  parameters: { name: string; value: string }[];
+}): PlatformNetwork {
+  const names = platformNetworkParameters(stage);
+  const values = new Map(parameters.map(({ name, value }) => [name, value]));
+  const read = (name: string) => {
+    const value = values.get(name);
+    if (value === undefined) {
+      throw new Error(
+        `no platform network on stage \`${stage}\`: deploy the platform to \`${stage}\` first`,
+      );
+    }
+    return value;
+  };
+  return {
+    vpcId: read(names.vpcId),
+    privateSubnetIds: read(names.privateSubnetIds).split(","),
+    natSecurityGroupId: read(names.natSecurityGroupId),
+  };
+}
+
 /** The platform's links an External App rebuilds (ADR 0025). */
 export type PlatformLinkName = "Auth0" | RecordName | "ImpersonationLookup";
 
