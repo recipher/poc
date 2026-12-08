@@ -2,6 +2,7 @@ export {
   appConnection,
   HOST,
   ownerConnection,
+  roleConnection,
   PORT,
   SUPERUSER,
   superuserConnection,
