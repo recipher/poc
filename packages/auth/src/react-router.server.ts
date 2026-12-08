@@ -60,6 +60,24 @@ export function getImpersonation(
   return context.get(impersonationContext);
 }
 
+/**
+ * Where the middleware puts the Session's `sid`: null until it does (React
+ * Router reads an `undefined` default as none, and throws).
+ */
+export const sidContext = createContext<string | null>(null);
+
+/**
+ * The request's Session id (the ID token's `sid`, which a sign-out records as
+ * ended, ADR 0005), in a loader or action: undefined where no Session was
+ * found, such as a route that lets a signed-out request through. For keying
+ * what happens in a Session, such as its Page views (ADR 0037).
+ */
+export function getSid(
+  context: Readonly<RouterContextProvider>,
+): string | undefined {
+  return context.get(sidContext) ?? undefined;
+}
+
 /** Where the middleware puts when the Session's User last signed in. */
 export const signedInAtContext = createContext<Date | undefined>(undefined);
 
@@ -141,6 +159,7 @@ export function createAuth(options: AuthOptions) {
       context.set(userContext, result.user);
       context.set(impersonationContext, result.impersonation);
       context.set(signedInAtContext, result.signedInAt);
+      context.set(sidContext, result.sid);
       context.set(endSessionContext, result.end);
     }
     return next();

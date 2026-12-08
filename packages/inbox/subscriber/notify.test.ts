@@ -649,6 +649,30 @@ describe("Who InboxSubscriber tells", () => {
 
     expect(fake.triggers).toEqual([]);
   });
+
+  it("tells nobody about a Page view, which only Service keeps", async () => {
+    const fake = fakeNovu(novu);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await handler()(
+      envelope("Page viewed", "poc.shell", {
+        id: "8c4b4a7e-2f0e-4a51-9d3e-6f1f2c3b4a5d",
+        revision: 1,
+        sid: "sid-jane",
+        user: "auth0|jane",
+        impersonator: null,
+        app: "account",
+        location: "/accounts",
+        title: "Accounts",
+        via: "app",
+        tab: "tab-1",
+        time: "2026-12-05T10:00:00.000Z",
+        received: "2026-12-05T10:00:01.000Z",
+      }),
+    );
+
+    expect(fake.triggers).toEqual([]);
+  });
 });
 
 const syncId = "01KH0000000000000000000SY1";

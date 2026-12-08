@@ -34,7 +34,7 @@ beforeAll(async () => {
 describe("Service's migrator", () => {
   it("migrates Service's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026122000_create_service",
+      migration: "2026122100_create_page_views",
     });
   });
 
@@ -42,7 +42,7 @@ describe("Service's migrator", () => {
     process.env.SEED = "true";
     try {
       expect(await handler()).toEqual({
-        migration: "2026122000_create_service",
+        migration: "2026122100_create_page_views",
       });
     } finally {
       delete process.env.SEED;

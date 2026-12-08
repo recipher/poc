@@ -11,8 +11,12 @@ import {
   holidaysDetailTypes,
   holidaysSource,
   isRecordEvent,
+  pageViewedDetail,
+  pageViewVias,
   settingsDetailTypes,
   settingsSource,
+  shellDetailTypes,
+  shellSource,
   syncFinishedDetail,
   workerDetail,
   workerDetailTypes,
@@ -284,7 +288,92 @@ describe("an Email changed Event's detail", () => {
   });
 });
 
+const pageViewed = {
+  id: "8c4b4a7e-2f0e-4a51-9d3e-6f1f2c3b4a5d",
+  revision: 2,
+  sid: "sid-abc",
+  user: "auth0|bob",
+  impersonator: null,
+  app: "worker",
+  location: "/workers?status=active#top",
+  title: "Workers",
+  via: "navigation" as const,
+  tab: "1f6d2b0c-9e4a-4c1d-8b7a-2d3e4f5a6b7c",
+  time: "2026-12-20T10:00:00.000Z",
+  received: "2026-12-20T10:00:01.000Z",
+};
+
+describe("a Page viewed Event's detail", () => {
+  it("accepts a Page view's revision, its Session, User, App, Location, title, via, tab and times", () => {
+    expect(pageViewedDetail.parse(pageViewed)).toEqual(pageViewed);
+  });
+
+  it("accepts the Impersonator alongside an Impersonated User's", () => {
+    const impersonated = { ...pageViewed, impersonator: "auth0|alice" };
+    expect(pageViewedDetail.parse(impersonated)).toEqual(impersonated);
+  });
+
+  it("accepts each via", () => {
+    expect(pageViewVias).toEqual([
+      "open",
+      "bridge",
+      "navigation",
+      "link",
+      "history",
+      "app",
+    ]);
+    for (const via of pageViewVias) {
+      expect(pageViewedDetail.safeParse({ ...pageViewed, via }).success).toBe(
+        true,
+      );
+    }
+  });
+
+  it("holds no names or emails, stripping fields it doesn't know", () => {
+    expect(
+      pageViewedDetail.parse({ ...pageViewed, name: "Bob", email: "b@x.test" }),
+    ).toEqual(pageViewed);
+  });
+
+  it("refuses a detail missing a part, or with a via or revision it doesn't know", () => {
+    for (const field of Object.keys(
+      pageViewed,
+    ) as (keyof typeof pageViewed)[]) {
+      const without: Partial<typeof pageViewed> = { ...pageViewed };
+      delete without[field];
+      expect(pageViewedDetail.safeParse(without).success).toBe(false);
+    }
+    for (const detail of [
+      { ...pageViewed, via: "teleport" },
+      { ...pageViewed, revision: 0 },
+      { ...pageViewed, sid: "" },
+      { ...pageViewed, time: "yesterday" },
+    ]) {
+      expect(pageViewedDetail.safeParse(detail).success).toBe(false);
+    }
+  });
+
+  it("isn't about a record, so no Copy is kept of it", () => {
+    expect(
+      isRecordEvent({
+        source: shellSource,
+        detailType: "Page viewed",
+        detail: pageViewed,
+      }),
+    ).toBe(false);
+  });
+});
+
 describe("the detail-types", () => {
+  it("names Page viewed, from the Shell", () => {
+    expect(shellSource).toBe("poc.shell");
+    expect(shellDetailTypes).toEqual({ pageViewed: "Page viewed" });
+    expect(detailSchemas["Page viewed"]).toEqual({
+      source: "poc.shell",
+      schema: pageViewedDetail,
+    });
+  });
+
   it("names Email changed, from Settings", () => {
     expect(settingsSource).toBe("poc.settings");
     expect(settingsDetailTypes).toEqual({ emailChanged: "Email changed" });
@@ -326,7 +415,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(10);
+    expect(Object.keys(detailSchemas)).toHaveLength(11);
   });
 });
 

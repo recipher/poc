@@ -37,11 +37,17 @@ afterEach(() => {
 describe("ServiceSubscriber", () => {
   it("acknowledges an Event from the Shell it doesn't know yet, as from a publisher a deploy ahead", async () => {
     await expect(
-      handler(envelope("poc.shell", "Page viewed", { id: "01KH0000000000" })),
+      handler(envelope("poc.shell", "Page printed", { id: "01KH0000000000" })),
     ).resolves.toBeUndefined();
 
     expect(console.warn).toHaveBeenCalledWith(
-      expect.stringContaining('"Page viewed"'),
+      expect.stringContaining('"Page printed"'),
     );
+  });
+
+  it("refuses a Page viewed that isn't one, so it's retried, then dropped", async () => {
+    await expect(
+      handler(envelope("poc.shell", "Page viewed", { id: "01KH0000000000" })),
+    ).rejects.toThrow();
   });
 });
