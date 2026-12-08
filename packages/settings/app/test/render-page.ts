@@ -8,7 +8,10 @@ import {
   type SettingsDeps,
   settingsDataContext,
 } from "../data/settings.server";
-import Info, { loader as infoLoader } from "../routes/info";
+import Info, {
+  action as infoAction,
+  loader as infoLoader,
+} from "../routes/info";
 import Notifications from "../routes/notifications";
 import Password from "../routes/password";
 import Settings from "../routes/settings";
@@ -64,7 +67,12 @@ export function renderPage(
             Component: Settings,
             children: [
               { index: true, loader: indexLoader },
-              { path: "info", Component: Info, loader: infoLoader },
+              {
+                path: "info",
+                Component: Info,
+                loader: infoLoader,
+                action: infoAction,
+              },
               { path: "password", Component: Password },
               { path: "notifications", Component: Notifications },
             ],

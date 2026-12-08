@@ -42,6 +42,7 @@ import {
   settingsDataContext,
 } from "./data/settings.server";
 import { auth } from "./lib/auth.server";
+import { management } from "./lib/management.server";
 
 /**
  * This App's slug in the Shell. Reached from the user menu, it has no
@@ -63,9 +64,16 @@ export const middleware: Route.MiddlewareFunction[] = [
   // before the Bridge is served, silently when framed.
   auth.middleware,
   // Settings' data for the request, as its effective User: the Impersonated
-  // User during an Impersonation.
+  // User during an Impersonation, whose sign-in it then won't change.
   withUser((user, context) =>
-    context.set(settingsDataContext, createSettingsData({ user })),
+    context.set(
+      settingsDataContext,
+      createSettingsData({
+        user,
+        impersonating: getImpersonation(context).impersonator !== undefined,
+        management,
+      }),
+    ),
   ),
   // Loaded at the top level, the App shows itself inside the Shell; framed,
   // it lets only the Shell and its own Bridge frame it. In Isolation there's
