@@ -3,6 +3,11 @@
  * Please do not edit it manually.
  */
 
+import type {
+  SyncFailure,
+  SyncOutcome,
+  SyncReason,
+} from "../app/sync/types.ts";
 import type { Author } from "@poc/db";
 import type { Country } from "@poc/ui/lib/countries";
 import type { ColumnType } from "kysely";
@@ -62,7 +67,33 @@ export interface Holidays {
   year: number;
 }
 
+export interface Regions {
+  code: string;
+  country: Country;
+  name: string;
+}
+
+export interface Syncs {
+  added: Generated<number>;
+  countriesDone: Generated<number>;
+  countriesFailed: Generated<number>;
+  countriesTotal: Generated<number>;
+  dropped: Generated<number>;
+  failures: ColumnType<SyncFailure[], string | undefined, string>;
+  finishedAt: Timestamp | null;
+  id: string;
+  kept: Generated<number>;
+  outcome: SyncOutcome | null;
+  reason: SyncReason | null;
+  startedAt: Generated<Timestamp>;
+  startedBy: Author;
+  updated: Generated<number>;
+  year: number;
+}
+
 export interface DB {
   history: History;
   holidays: Holidays;
+  regions: Regions;
+  syncs: Syncs;
 }

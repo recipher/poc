@@ -24,6 +24,7 @@ import {
 import { createContext } from "react-router";
 
 import type { DB, Holidays } from "../../db/types.ts";
+import { changeFields, record, regionNames } from "./changes.server.ts";
 import type { HolidayInput } from "./holiday-input.server.ts";
 
 /** A Country as the Countries column lists one. */
@@ -145,9 +146,6 @@ export interface HolidaysData {
 /** The request's Holidays data, which the root middleware sets. */
 export const holidaysDataContext = createContext<HolidaysData>();
 
-/** The kind of record a Holiday's History holds Changes to (ADR 0027). */
-const record = "holiday";
-
 /** Every Country, by its English name. */
 const listed: CountryListing[] = countries
   .map((country) => ({ country, name: countryName(country) }))
@@ -178,28 +176,6 @@ const columns = [
 /** Whether a Holiday is Added: it has no HolidayAPI uuid. */
 const added = (eb: ExpressionBuilder<DB, "holidays">) =>
   eb("uuid", "is", null).$castTo<boolean>().as("added");
-
-/**
- * The fields a Holiday's Changes hold, keyed as the Changes tab shows them:
- * never HolidayAPI's uuid or what the last Sync said, nor its Country and
- * year, which never change. `id` and `version` say which record and version
- * the Change is to.
- */
-function changeFields(
-  holiday: Pick<Selectable<Holidays>, (typeof columns)[number] | "version">,
-) {
-  return {
-    id: holiday.id,
-    version: holiday.version,
-    name: holiday.name,
-    date: holiday.date,
-    observed: holiday.observed,
-    regions: holiday.regions,
-    removed: holiday.removed,
-    dropped: holiday.dropped,
-    corrected: holiday.corrected,
-  };
-}
 
 /**
  * Holidays' data, read and written as `user` on `db` (`holidays_app`).
@@ -292,7 +268,10 @@ export function createHolidaysData(db: Kysely<DB>, user: Author): HolidaysData {
           kind: "added" satisfies ChangeKind,
           by: author,
           before: null,
-          after: changeFields({ ...shown, version }),
+          after: changeFields(
+            { ...shown, version },
+            await regionNames(trx, shown.regions),
+          ),
         });
         return { ...shown, added: true };
       });
@@ -365,12 +344,16 @@ export function createHolidaysData(db: Kysely<DB>, user: Author): HolidaysData {
       .returning([...columns, "version"])
       .returning(added)
       .executeTakeFirstOrThrow();
+    const names = await regionNames(trx, [
+      ...current.regions,
+      ...holiday.regions,
+    ]);
     await addChange(trx, {
       record,
       kind: "edited" satisfies ChangeKind,
       by: author,
-      before: changeFields(current),
-      after: changeFields(holiday),
+      before: changeFields(current, names),
+      after: changeFields(holiday, names),
     });
     return { ok: true, holiday: shownOf(holiday) };
   }
