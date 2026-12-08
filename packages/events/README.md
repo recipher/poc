@@ -105,7 +105,7 @@ It holds no names or emails, and no Contract level. It isn't a record `Event`, s
 
 It carries the Shell's `source` even when Settings sends it. `detailSchemas` gives each `detail-type` one `source`, the Session is the one the Shell's Trails are keyed by, and only Service's rule names `poc.shell`. Under `poc.settings` it would reach Worker's, Account's and the Inbox's subscribers, and `subscriberHandler` hands any `poc.settings` Event on as an `Email changed`.
 
-Both send it through `announceSessionEnded(publisher)`, which `@poc/auth` calls as `onSessionEnded` once the sign-out record is written. It never rejects: a Bus that fails or refuses is only logged, and the Session ends all the same. A lost one shows the Session as expired. It was added to the shapes additively, as `Page viewed` was.
+Both send it through `announceSessionEnded(publisher)`: the Shell hands it to `@poc/auth` as `onSessionEnded`, called once the sign-out record is written, and Settings calls it once its `endSession` after an Email change has written the record (not on its sign-out in Isolation). It never rejects: a Bus that fails or refuses is only logged, and the Session ends all the same. A lost one shows the Session as expired. It was added to the shapes additively, as `Page viewed` was.
 
 ## Field labels
 

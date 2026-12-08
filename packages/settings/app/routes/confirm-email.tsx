@@ -1,4 +1,4 @@
-import { endSession } from "@poc/auth/react-router.server";
+import { endSession, getSid } from "@poc/auth/react-router.server";
 import { signOutRequired } from "@poc/frame/message";
 import { Button } from "@poc/ui/components/button";
 import { toastError } from "@poc/ui/components/sonner";
@@ -66,8 +66,9 @@ export async function action({ request, context }: Route.ActionArgs) {
 
 /**
  * Ends the request's Session everywhere, answering `sessionEnded`, or
- * `signOut`, with a 502, if it couldn't. `to` is the new email, if it has
- * just changed.
+ * `signOut`, with a 502, if it couldn't. Once it has, it puts `Session
+ * ended` on the Bus for Service's Trails (ADR 0037), best-effort. `to` is
+ * the new email, if it has just changed.
  */
 async function endedEverywhere(
   context: Route.ActionArgs["context"],
@@ -82,6 +83,8 @@ async function endedEverywhere(
       { status: 502 },
     );
   }
+  const sid = getSid(context);
+  if (sid) await context.get(settingsDataContext).sessionEnded(sid);
   return { ok: true as const, to, sessionEnded: true as const };
 }
 

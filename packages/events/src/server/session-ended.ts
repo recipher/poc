@@ -6,9 +6,9 @@ import {
 import type { Publisher } from "./publisher.ts";
 
 /**
- * What a package hands `@poc/auth` as `onSessionEnded`, to put a `Session
- * ended` on the Bus for the `sid` once a Session is recorded as ended (ADR
- * 0037): the Shell's at sign-out, Settings' when an Email change ends the
+ * Puts a `Session ended` on the Bus for the `sid` once a Session is recorded
+ * as ended (ADR 0037): the Shell hands it `@poc/auth` as `onSessionEnded`,
+ * for sign-out, and Settings calls it when an Email change ends the
  * Session. Best-effort, with no outbox or retry: a Bus that fails or
  * refuses is only logged, and it never rejects, since a lost `Session ended`
  * only shows the Session as expired rather than signed out.

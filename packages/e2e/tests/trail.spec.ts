@@ -88,7 +88,7 @@ test("an arrival through an Own URL and the Bridge shows on its Trail as bridge"
   ]);
 });
 
-test("a journey shows on its Trail in order, each Page view with its App, how the User got there and its final title", async ({
+test("a Session's Page views show on its Trail in order, each Page view with its App, how the User got there and its final title", async ({
   page,
   browser,
 }) => {
@@ -146,14 +146,15 @@ test("an Administrator finds a signed-out Session by searching for its User, and
   expect(signedOut.status()).toBe(302);
   await bobs.close();
 
-  // alice searches for bob. In e2e "bob" is his `sub` too, which goes
-  // straight to his Sessions; Auth0 would find it in his name and email.
+  // alice searches for bob by his surname, which goes through the
+  // Management API's search. ("bob" itself is his `sub` in e2e, which would
+  // go straight to his Sessions without a search.)
   const service = appIn(page);
   const listed = service.locator(`a[href*="${sid}"]`);
   await expect(async () => {
     await page.goto(`${urls.shell}/service/trails`);
     const search = service.getByRole("searchbox", { name: "Search Users" });
-    await search.fill("bob");
+    await search.fill("Okafor");
     await search.press("Enter");
     await expect(listed).toContainText("Signed out", { timeout: 1_000 });
   }).toPass(delivery);

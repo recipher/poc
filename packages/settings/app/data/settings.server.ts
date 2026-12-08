@@ -3,12 +3,14 @@ import { createHash, randomBytes } from "node:crypto";
 import { newId, type Result } from "@poc/db";
 import {
   type EmailChangedEvent,
+  type SessionEndedEvent,
   settingsDetailTypes,
   settingsSource,
   toEmailKey,
 } from "@poc/events";
 import {
   addToOutbox,
+  announceSessionEnded,
   drainAfterWrite,
   type Publisher,
 } from "@poc/events/server";
@@ -65,10 +67,12 @@ export interface SettingsDeps {
   /** The Shell's URL, where the Email change's link goes. */
   shellUrl?: string;
   /**
-   * Where `Email changed` is published once its write commits. Without
-   * one, it waits in the outbox for the sweep.
+   * Where `Email changed` is published once its write commits, and
+   * `Session ended` once an Email change has ended the Session. Without
+   * one, `Email changed` waits in the outbox for the sweep, and `Session
+   * ended` isn't sent.
    */
-  publisher?: Publisher<EmailChangedEvent>;
+  publisher?: Publisher<EmailChangedEvent | SessionEndedEvent>;
 }
 
 /** What My Information shows of the User. */
@@ -279,6 +283,14 @@ export interface SettingsData {
   confirmEmailChange(
     token: string,
   ): Promise<Result<{ from: string; to: string }, EmailConfirmRefusal>>;
+  /**
+   * Puts `Session ended` on the Bus for the Session `sid`, once an Email
+   * change has ended it with `endSession`, for Service to show it as
+   * signed out (ADR 0037). Best-effort and without the outbox: a failure
+   * is only logged, and it never rejects. It's sent under the Shell's
+   * `source`, which only Service hears.
+   */
+  sessionEnded(sid: string): Promise<void>;
 }
 
 /**
@@ -498,6 +510,10 @@ export function createSettingsData({
         );
       if (confirmed.ok && publisher) await drainAfterWrite(db, publisher);
       return confirmed;
+    },
+
+    async sessionEnded(sid) {
+      if (publisher) await announceSessionEnded(publisher, { now })(sid);
     },
 
     async rename(name) {

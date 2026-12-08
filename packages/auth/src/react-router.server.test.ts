@@ -284,7 +284,7 @@ describe("endSession", () => {
     expect(next).not.toHaveBeenCalled();
   });
 
-  it("tells onSessionEnded the sid, for Settings to put Session ended on the Bus, and ends the Session even when that fails", async () => {
+  it("tells onSessionEnded the sid when endSession ends the Session, and ends it even when that fails", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const ended = new Set<string>();
     const told: string[] = [];

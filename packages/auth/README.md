@@ -20,7 +20,7 @@ The React Router adapter's `getSid(context)` gives the request's Session id, the
 
 ## Telling of a Session's end
 
-The option `onSessionEnded(sid)` is told each `sid` the package records as ended, once the sign-out record is written: at `POST /auth/logout`, and by `endSession(context)`. The Shell and Settings pass `announceSessionEnded(publisher)` from `@poc/events/server`, to put `Session ended` on the Bus for Service ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)). It's best-effort: what it rejects with is logged, and the sign-out goes on to Auth0 all the same. It isn't told of a sign-out the record refused. It's optional and additive, so a vendored copy without it still works.
+The option `onSessionEnded(sid)` is told each `sid` the package records as ended, once the sign-out record is written: at `POST /auth/logout`, and by `endSession(context)`. The Shell passes `announceSessionEnded(publisher)` from `@poc/events/server`, to put `Session ended` on the Bus for Service ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)). It's best-effort: what it rejects with is logged, and the sign-out goes on to Auth0 all the same. It isn't told of a sign-out the record refused. It's optional and additive, so a vendored copy without it still works.
 
 ## Roles decide capabilities
 
