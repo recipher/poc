@@ -25,11 +25,12 @@ test.describe("an Administrator", () => {
 
     await service.click();
 
+    // The Trails are Service's default page.
     await expect(page).toHaveURL(`${urls.shell}/service`);
     await expect(
-      appIn(page).getByRole("heading", { name: "Service" }),
+      appIn(page).getByRole("heading", { name: "Trails" }),
     ).toBeVisible();
-    await expect(page).toHaveTitle("Service");
+    await expect(page).toHaveTitle("Trails");
   });
 
   test("sees Service pinned to the bottom of the Shell's sidebar", async ({

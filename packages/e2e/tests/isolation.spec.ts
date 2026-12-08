@@ -45,9 +45,9 @@ const isolatedApps = [
     name: "Service",
     url: isolatedServiceUrl,
     home: "/",
-    heading: "Service",
-    // Service has only its `/`.
-    deeper: { path: "/?tab=x", heading: "Service" },
+    // The Trails are Service's default page.
+    heading: "Trails",
+    deeper: { path: "/trails", heading: "Trails" },
     client: clients.service,
   },
 ] as const;
