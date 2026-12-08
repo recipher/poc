@@ -2,6 +2,10 @@
 
 The Worker App: a React Router App, framed by the Shell at `/worker/*`, that owns Workers and their database, and keeps a Copy of Accounts. Its data goes through `app/data` (see `@poc/db`'s README), its Events through `@poc/events`, and its pages hear Nudges through `@poc/nudge`.
 
+## Form errors
+
+The add and edit form (`app/components/worker-form.tsx`) shows what's wrong inline, with `@poc/ui`'s `FormField` and `useInlineChecks` (see its README's Forms): each field as the User leaves it, and every field on Save, which sends nothing while one is wrong. `app/lib/worker-checks.ts` is the browser's copy of the server's schema, which stays the authority: the two share their messages, and `app/lib/worker-checks.test.ts` checks they agree. Change both together.
+
 ## Toasts
 
 Every save a User makes ends with a toast in the bottom-right corner of Worker's own frame, naming the Worker: "Saved Ada Lovelace" after an add or edit, "Archived Ada Lovelace", "Restored Ada Lovelace". The toasts are `@poc/ui`'s (`components/sonner`).

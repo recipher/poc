@@ -1,4 +1,5 @@
 import { ManagementError } from "../../lib/management-client.server";
+import { checkInvite } from "../../lib/invite-checks";
 import {
   type Invitation,
   type InviteRequest,
@@ -30,9 +31,6 @@ export const GET = forAdministrators(async (request, { management }) => {
   } satisfies UserPage);
 });
 
-/** Enough of an email address to be worth sending to Auth0. */
-const emailPattern = /^[^\s@]+@[^\s@]+$/;
-
 /** `POST /api/users`'s body, trimmed, or undefined if it isn't one. */
 async function inviteRequest(
   request: Request,
@@ -42,7 +40,8 @@ async function inviteRequest(
   const { email, name } = body as Record<string, unknown>;
   if (typeof email !== "string" || typeof name !== "string") return undefined;
   const invite = { email: email.trim(), name: name.trim() };
-  if (!emailPattern.test(invite.email) || !invite.name) return undefined;
+  // The same check the Invite form makes before it sends.
+  if (Object.keys(checkInvite(invite)).length) return undefined;
   return invite;
 }
 

@@ -2,6 +2,10 @@
 
 The Account App: a React Router App, framed by the Shell at `/account/*`, that owns Accounts and their database, and keeps a Copy of Workers for each Account's Workers tab. Its data goes through `app/data` (see `@poc/db`'s README), its Events through `@poc/events`, and its pages hear Nudges through `@poc/nudge`.
 
+## Form errors
+
+The add and edit form (`app/components/account-form.tsx`) shows what's wrong inline, with `@poc/ui`'s `FormField` and `useInlineChecks` (see its README's Forms): each field as the User leaves it, and every field on Save, which sends nothing while one is wrong. `app/lib/account-checks.ts` is the browser's copy of the server's schema, which stays the authority: the two share their messages, and `app/lib/account-checks.test.ts` checks they agree. Change both together.
+
 ## Toasts
 
 Every save a User makes ends with a toast in the bottom-right corner of Account's own frame, naming the Account: "Saved Acme Construction" after an add or edit, "Archived Acme Construction", "Restored Acme Construction". The toasts are `@poc/ui`'s (`components/sonner`), shown as the Worker App shows them: Account has its own copy of the same React Router glue.

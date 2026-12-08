@@ -41,10 +41,13 @@ function type(label: RegExp | string, value: string) {
  * server's validation is what answers.
  */
 function saveUnchecked() {
-  form().getByRole("button", { name: "Save" }).closest("form")!.noValidate =
+  form().getByRole("button", { name: /^Save/ }).closest("form")!.noValidate =
     true;
-  fireEvent.click(form().getByRole("button", { name: "Save" }));
+  fireEvent.click(form().getByRole("button", { name: /^Save/ }));
 }
+
+/** Moves focus out of the field labelled `label`, as tabbing away does. */
+const leave = (label: RegExp | string) => fireEvent.focusOut(field(label));
 
 /** Opens Add for the United Kingdom's 2026, with the Countries' search. */
 async function openAdd(search = "?q=uni") {
@@ -252,4 +255,56 @@ describe("Add's validation", () => {
       expect(location()).toBe("/countries/gb/2026/holidays/new");
     },
   );
+});
+
+describe("Add's inline errors", () => {
+  it("shows a field's error in place of its hint once the Administrator leaves it wrong, and the hint once it's fixed", async () => {
+    await openAdd();
+
+    expect(field("Date")).toHaveAccessibleDescription("A day in 2026");
+    type("Date", "2027-01-01");
+    leave("Date");
+
+    expect(errorFor("Date")).toBe("Enter a date in 2026");
+    // A field the Administrator hasn't been to stays quiet.
+    expect(field("Name")).not.toHaveAttribute("aria-invalid");
+
+    type("Date", "2026-12-25");
+    leave("Date");
+
+    expect(field("Date")).toHaveAccessibleDescription("A day in 2026");
+    expect(field("Date")).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("doesn't send a Save with errors, but goes to the first and counts them, then rechecks as the Administrator types", async () => {
+    await openAdd();
+
+    type(/Observed date/, "2026-12-01");
+    fireEvent.click(form().getByRole("button", { name: /^Save/ }));
+
+    expect(field("Name")).toHaveFocus();
+    expect(errorFor("Name")).toBe("Enter a name");
+    expect(errorFor("Date")).toBe("Enter a date");
+    expect(
+      form().getByRole("button", { name: "Save (2 to fix)" }),
+    ).toBeInTheDocument();
+
+    type("Date", "2026-12-25");
+
+    expect(errorFor(/Observed date/)).toBe(
+      "Enter an observed date within 7 days of the date",
+    );
+    expect(
+      form().getByRole("button", { name: "Save (2 to fix)" }),
+    ).toBeInTheDocument();
+    expect(location()).toBe("/countries/gb/2026/holidays/new?q=uni");
+    await expectNoToast();
+  });
+
+  it("gives the Name an id and autocomplete a browser wouldn't fill with the Administrator's own name", async () => {
+    await openAdd();
+
+    expect(field("Name")).toHaveAttribute("id", "holiday-name");
+    expect(field("Name")).toHaveAttribute("autocomplete", "off-holiday-name");
+  });
 });
