@@ -1,3 +1,4 @@
+import { toEmailKey } from "@poc/events";
 import { currentRuntime, type Runtime } from "@poc/frame/isolation.server";
 import type { NovuEnvironment } from "@poc/inbox/novu/api";
 import { Resource } from "sst";
@@ -19,9 +20,9 @@ export function sharesDevTenant(
   if (!dev) return true;
   const allowed = (env.POC_EMAIL_CHANGE_FOR ?? "")
     .split(",")
-    .map((each) => each.trim().toLowerCase())
+    .map(toEmailKey)
     .filter(Boolean);
-  return !allowed.includes(email.trim().toLowerCase());
+  return !allowed.includes(toEmailKey(email));
 }
 
 /**

@@ -472,6 +472,38 @@ describe("receiving Settings' Email changed", () => {
     expect(publisher.batches).toEqual([]);
   });
 
+  // A Worker on the new email whose User Access never made (ADR 0031's
+  // consequences): the User takes it over, and an Administrator settles the
+  // two records. Moving the old one would clash on `workers_email_key`,
+  // which no retry fixes.
+  it("leaves a Worker on the old email where another Worker has the new one, saying so, and doesn't fail the Event", async () => {
+    const id = await added("rhea.moss@example.com");
+    const other = await added("Rhea@Moss.test");
+    const publisher = memoryPublisher();
+    const logged = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await receiveNudging(
+      db,
+      emailChanged("rhea.moss@example.com", "rhea@moss.test"),
+      memoryNudger(),
+      publisher,
+    );
+
+    expect(await workerOf(id)).toMatchObject({
+      email: "rhea.moss@example.com",
+      version: 1,
+    });
+    expect(await workerOf(other)).toMatchObject({
+      email: "Rhea@Moss.test",
+      version: 1,
+    });
+    expect(await historyOf(id)).toHaveLength(1);
+    expect(publisher.batches).toEqual([]);
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining(id));
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining(other));
+    logged.mockRestore();
+  });
+
   it("nudges nobody: NudgeForwarder nudges Worker's pages from the Event", async () => {
     await added("ada.byrne@example.com");
     const nudged = memoryNudger();

@@ -1,7 +1,8 @@
 // Triggering one of the Inbox's Novu workflows for one recipient, as
-// `InboxSubscriber` does for every Notification and security email.
+// `InboxSubscriber` does for every Notification and security email, and
+// Settings for the Email change's link (`@poc/inbox/novu/trigger`).
 
-import { call, type NovuEnvironment } from "../novu/api.ts";
+import { call, type NovuEnvironment } from "./api.ts";
 
 /** One trigger of a workflow, for one recipient. */
 export interface Trigger {

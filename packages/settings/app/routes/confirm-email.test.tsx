@@ -139,6 +139,48 @@ describe("the confirmation page", () => {
     );
   });
 
+  it("says so when the Session can't be ended, staying until a retry ends it everywhere, and only then leaving through sign-out", async () => {
+    const user = userEvent.setup();
+    const lu = someone("lu");
+    const { auth0, publisher, deps, token } = await started(lu);
+    const endSession = vi
+      .fn<() => Promise<void>>()
+      .mockRejectedValueOnce(new Error("The sign-out record is unavailable"))
+      .mockResolvedValue(undefined);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const open = opened();
+    renderPage(`/info/confirm-email?token=${token}`, deps, {
+      endSession,
+      signOutUrl,
+    });
+    const page = await confirmation();
+
+    await user.click(
+      within(page).getByRole("button", { name: "Confirm new email" }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Your email is now lu.new@example.com, but we couldn't sign you out everywhere, so you're still signed in with your old one.",
+      ),
+    ).toBeVisible();
+    expect(auth0.users[0].email).toBe("lu.new@example.com");
+    expect(publisher.published).toHaveLength(1);
+    expect(open).not.toHaveBeenCalled();
+
+    await user.click(
+      screen.getByRole("button", { name: "Sign out everywhere" }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Your email is now lu.new@example.com. Signing you out, to sign in again with it…",
+      ),
+    ).toBeVisible();
+    expect(endSession).toHaveBeenCalledTimes(2);
+    expect(open).toHaveBeenCalledWith(signOutUrl, "_top");
+  });
+
   it.each([
     [
       "expired",
@@ -205,7 +247,7 @@ describe("the confirmation page", () => {
     },
   );
 
-  it("says an unknown link is unknown", async () => {
+  it("says an unknown link is unknown, rather than another User's", async () => {
     const { deps } = await started(someone("hal"));
 
     renderPage(`/info/confirm-email?token=${"A".repeat(43)}`, deps);
@@ -213,7 +255,7 @@ describe("the confirmation page", () => {
     expect(
       await screen.findByRole("region", { name: "Email change" }),
     ).toHaveTextContent(
-      "This link isn't for you: check you're signed in as the User who asked for it.",
+      "We don't know this link: check you followed the whole link from the latest email, or start again from My Information.",
     );
   });
 

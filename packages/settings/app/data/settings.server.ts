@@ -5,6 +5,7 @@ import {
   type EmailChangedEvent,
   settingsDetailTypes,
   settingsSource,
+  toEmailKey,
 } from "@poc/events";
 import {
   addToOutbox,
@@ -12,19 +13,17 @@ import {
   type Publisher,
 } from "@poc/events/server";
 import { shellHref } from "@poc/frame/shell";
-import { call, type NovuEnvironment } from "@poc/inbox/novu/api";
+import type { NovuEnvironment } from "@poc/inbox/novu/api";
 import { emailChangeConfirmation } from "@poc/inbox/novu/setup";
+import { trigger } from "@poc/inbox/novu/trigger";
 import type { Kysely } from "kysely";
 import { createContext } from "react-router";
 import { z } from "zod";
 
 import type { DB } from "../../db/types";
 import type { Authentication } from "../lib/authentication.server";
-import { checkName, type NameField } from "../lib/info-checks";
-import {
-  type ManagementClient,
-  ManagementError,
-} from "../lib/management-client.server";
+import { checkName } from "../lib/info-checks";
+import type { ManagementClient } from "../lib/management-client.server";
 
 /** The User Settings is for, as the Session has them. */
 export interface SettingsUser {
@@ -112,9 +111,10 @@ export type EmailChangeRefusal =
  * Why an Email change's link can't be confirmed: on a stage that shares the
  * dev tenant; during an Impersonation; without Auth0 to change it in; for a
  * link that's expired, replaced by a newer change, cancelled or already
- * confirmed; for one Settings doesn't know, or another User's (`unknown`,
- * which tells nobody whose it is); or for an email another User has taken
- * since the link was sent.
+ * confirmed; for one Settings doesn't know (`unknown`, a mangled link,
+ * say); for another User's (`notYours`, which tells nobody whose it is, or
+ * anything else of it); or for an email another User has taken since the
+ * link was sent.
  */
 export type EmailConfirmRefusal =
   | "devTenant"
@@ -125,6 +125,7 @@ export type EmailConfirmRefusal =
   | "cancelled"
   | "confirmed"
   | "unknown"
+  | "notYours"
   | "inUse";
 
 /**
@@ -168,9 +169,9 @@ export function newEmailRefusal(
   newEmail: string,
   ownEmail: string,
 ): "malformed" | "own" | undefined {
-  const to = newEmail.trim().toLowerCase();
+  const to = toEmailKey(newEmail);
   if (!email.safeParse(to).success) return "malformed";
-  if (to === ownEmail.trim().toLowerCase()) return "own";
+  if (to === toEmailKey(ownEmail)) return "own";
   return undefined;
 }
 
@@ -185,6 +186,13 @@ const expiryFormat = new Intl.DateTimeFormat("en-GB", {
 export function tokenHash(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
+
+/**
+ * Why a name wasn't saved: during an Impersonation; for an empty or
+ * whitespace-only name (`app/lib/info-checks.ts`' `checkName`, the form's
+ * own check); or without Auth0 to save it in.
+ */
+export type RenameRefusal = "impersonating" | "empty" | "notSetUp";
 
 /** What the Password tab shows. */
 export interface PasswordLink {
@@ -210,8 +218,12 @@ export interface SettingsData {
   impersonating: boolean;
   /** The User's name and email. */
   me(): Promise<Me>;
-  /** Sets the User's name in Auth0. */
-  rename(name: string): Promise<Written>;
+  /**
+   * Sets the User's name in Auth0, trimmed. Refused as {@link
+   * RenameRefusal} says. Throws if Auth0 fails, and then the name stays as
+   * it was.
+   */
+  rename(name: string): Promise<Result<void, RenameRefusal>>;
   /** The Password tab: where the link would go, and how long to wait. */
   passwordLink(): Promise<PasswordLink>;
   /**
@@ -256,8 +268,10 @@ export interface SettingsData {
    * checks again that no other User has the new email, sets it as the
    * User's Auth0 `email`, verified and with no verification email, then,
    * in one transaction, marks the change confirmed and writes `Email
-   * changed` to the outbox, and publishes it. A retry after a failed commit
-   * finds Auth0 already changed, and commits. Answers with the emails, from
+   * changed` to the outbox, and publishes it. The change stays locked
+   * throughout, so cancelling, replacing or confirming it meanwhile waits
+   * for it, and Auth0 never changes without `Email changed`. A retry after
+   * a failed commit finds Auth0 already changed, and commits. Answers with the emails, from
    * and to, trimmed and lowercased; refused as {@link EmailConfirmRefusal}
    * says. Throws if Auth0 fails, and then the change stays pending. Ending
    * the User's Session is the caller's.
@@ -266,13 +280,6 @@ export interface SettingsData {
     token: string,
   ): Promise<Result<{ from: string; to: string }, EmailConfirmRefusal>>;
 }
-
-/**
- * Whether a write was made, or why it was refused, in words for the User,
- * with the form field it's about, if it's one's.
- */
-export type Written =
-  { ok: true } | { ok: false; error: string; field?: NameField };
 
 /**
  * Settings' reads and writes for one request, as its User: the only way
@@ -299,24 +306,28 @@ export function createSettingsData({
 
   /**
    * The User's change that the link with `token` confirms, at `at`, or why
-   * it can't be confirmed. Another User's change is `unknown`, as one that
-   * doesn't exist is.
+   * it can't be confirmed, read through `reader`. Another User's change is
+   * `notYours`, and says nothing more of itself. `lock` holds the change's
+   * row until `reader`'s transaction ends, so nothing moves it on from
+   * pending meanwhile.
    */
   async function toConfirm(
+    reader: Kysely<DB>,
     token: string,
     at: Date,
+    { lock = false } = {},
   ): Promise<
     Result<{ id: string; oldEmail: string; newEmail: string }, EmailLinkRefusal>
   > {
     if (sharesDevTenant) return { ok: false, failure: "devTenant" };
     if (impersonating) return { ok: false, failure: "impersonating" };
-    const change = await db
+    const query = reader
       .selectFrom("emailChanges")
-      .select(["id", "oldEmail", "newEmail", "state", "expiresAt"])
-      .where("tokenHash", "=", tokenHash(token))
-      .where("userId", "=", user.id)
-      .executeTakeFirst();
+      .select(["id", "userId", "oldEmail", "newEmail", "state", "expiresAt"])
+      .where("tokenHash", "=", tokenHash(token));
+    const change = await (lock ? query.forUpdate() : query).executeTakeFirst();
     if (!change) return { ok: false, failure: "unknown" };
+    if (change.userId !== user.id) return { ok: false, failure: "notYours" };
     const state = change.state as EmailChangeState;
     if (state !== "pending") return { ok: false, failure: state };
     if (change.expiresAt <= at) return { ok: false, failure: "expired" };
@@ -355,7 +366,7 @@ export function createSettingsData({
       }
       const refusal = newEmailRefusal(newEmail, user.email);
       if (refusal) return { ok: false, failure: refusal };
-      const to = newEmail.trim().toLowerCase();
+      const to = toEmailKey(newEmail);
       if (!management || !novu || !shellUrl) {
         return { ok: false, failure: "notSetUp" };
       }
@@ -395,30 +406,18 @@ export function createSettingsData({
             state: "pending",
           })
           .execute();
-        const result = await call<{ status: string }>(
-          novu,
-          "POST",
-          "/v1/events/trigger",
-          {
-            name: emailChangeConfirmation,
-            // Novu knows a User by their lowercased email (ADR 0021), and
-            // an email step needs the address too.
-            to: { subscriberId: to, email: to },
-            // Not the change's bare id: `Email changed` carries that, and
-            // the Inbox emails the old address under it, which Novu would
-            // ignore as a repeat of this.
-            transactionId: `${id}:${to}`,
-            payload: {
-              link,
-              expiresAt: `${expiryFormat.format(expiresAt)} UTC`,
-            },
+        await trigger(novu, {
+          workflow: emailChangeConfirmation,
+          to,
+          // Not the change's bare id: `Email changed` carries that, and the
+          // Inbox emails the old address under it, which Novu would ignore
+          // as a repeat of this.
+          transactionId: `${id}:${to}`,
+          payload: {
+            link,
+            expiresAt: `${expiryFormat.format(expiresAt)} UTC`,
           },
-        );
-        if (result.status !== "processed") {
-          throw new Error(
-            `Novu didn't process ${emailChangeConfirmation}: ${result.status}`,
-          );
-        }
+        });
       });
       return { ok: true, value: { newEmail: to, expiresAt } };
     },
@@ -435,7 +434,7 @@ export function createSettingsData({
     },
 
     async emailChangeToConfirm(token) {
-      const found = await toConfirm(token, now());
+      const found = await toConfirm(db, token, now());
       if (!found.ok) return found;
       const { oldEmail, newEmail } = found.value;
       return { ok: true, value: { oldEmail, newEmail } };
@@ -443,77 +442,70 @@ export function createSettingsData({
 
     async confirmEmailChange(token) {
       const at = now();
-      const found = await toConfirm(token, at);
-      if (!found.ok) return found;
-      if (!management) return { ok: false, failure: "notSetUp" };
-      const { id, oldEmail, newEmail } = found.value;
+      // The change's row stays locked from the check that it's pending,
+      // through Auth0's update, until it's marked confirmed: cancelling or
+      // replacing it meanwhile, or confirming it again, waits, then finds it
+      // confirmed. Otherwise one could land between the check and the mark,
+      // leaving Auth0 changed and nothing announced, so the User locked out
+      // of what their old email keys.
+      const confirmed = await db
+        .transaction()
+        .execute(
+          async (
+            trx,
+          ): Promise<
+            Result<{ from: string; to: string }, EmailConfirmRefusal>
+          > => {
+            const found = await toConfirm(trx, token, at, { lock: true });
+            if (!found.ok) return found;
+            if (!management) return { ok: false, failure: "notSetUp" };
+            const { id, oldEmail, newEmail } = found.value;
 
-      // Checked again: someone may have taken the address since the link
-      // went. The User themselves already on it is a retry after a failed
-      // commit, so Auth0 needn't change again.
-      const holders = await management.findUsersByEmail(newEmail);
-      if (holders.some(({ user_id }) => user_id !== user.id)) {
-        return { ok: false, failure: "inUse" };
-      }
-      if (holders.length === 0) {
-        await management.updateUser(user.id, {
-          email: newEmail,
-          email_verified: true,
-          verify_email: false,
-        });
-      }
+            // Checked again: someone may have taken the address since the
+            // link went. The User themselves already on it is a retry after
+            // a failed commit, so Auth0 needn't change again.
+            const holders = await management.findUsersByEmail(newEmail);
+            if (holders.some(({ user_id }) => user_id !== user.id)) {
+              return { ok: false, failure: "inUse" };
+            }
+            if (holders.length === 0) {
+              await management.updateUser(user.id, {
+                email: newEmail,
+                email_verified: true,
+                verify_email: false,
+              });
+            }
 
-      const from = oldEmail.trim().toLowerCase();
-      const event: EmailChangedEvent = {
-        source: settingsSource,
-        detailType: settingsDetailTypes.emailChanged,
-        detail: {
-          id,
-          userId: user.id,
-          from,
-          to: newEmail,
-          at: at.toISOString(),
-        },
-      };
-      // Only one confirmation moves the change on from pending, so only one
-      // announces it.
-      const confirmed = await db.transaction().execute(async (trx) => {
-        const moved = await trx
-          .updateTable("emailChanges")
-          .set({ state: "confirmed" })
-          .where("id", "=", id)
-          .where("state", "=", "pending")
-          .returning("id")
-          .executeTakeFirst();
-        if (!moved) return false;
-        await addToOutbox(trx, event);
-        return true;
-      });
-      if (!confirmed) return { ok: false, failure: "confirmed" };
-      if (publisher) await drainAfterWrite(db, publisher);
-      return { ok: true, value: { from, to: newEmail } };
+            const from = toEmailKey(oldEmail);
+            await trx
+              .updateTable("emailChanges")
+              .set({ state: "confirmed" })
+              .where("id", "=", id)
+              .execute();
+            await addToOutbox(trx, {
+              source: settingsSource,
+              detailType: settingsDetailTypes.emailChanged,
+              detail: {
+                id,
+                userId: user.id,
+                from,
+                to: newEmail,
+                at: at.toISOString(),
+              },
+            } satisfies EmailChangedEvent);
+            return { ok: true, value: { from, to: newEmail } };
+          },
+        );
+      if (confirmed.ok && publisher) await drainAfterWrite(db, publisher);
+      return confirmed;
     },
 
     async rename(name) {
-      if (impersonating) {
-        return {
-          ok: false,
-          error: "You can't change the name of a User you're signed in as.",
-        };
-      }
-      const wrong = checkName({ name }).name;
-      if (wrong) return { ok: false, error: wrong, field: "name" };
-      const trimmed = name.trim();
-      if (!management) {
-        return { ok: false, error: "Changing your name isn't set up here." };
-      }
-      try {
-        await management.updateUser(user.id, { name: trimmed });
-      } catch (error) {
-        if (!(error instanceof ManagementError)) throw error;
-        return { ok: false, error: "Something went wrong. Try again." };
-      }
-      return { ok: true };
+      if (impersonating) return { ok: false, failure: "impersonating" };
+      if (checkName({ name }).name) return { ok: false, failure: "empty" };
+      if (!management) return { ok: false, failure: "notSetUp" };
+      await management.updateUser(user.id, { name: name.trim() });
+      return { ok: true, value: undefined };
     },
 
     async passwordLink() {

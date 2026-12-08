@@ -10,7 +10,13 @@
  * `email-change.ts`).
  */
 
-import { type BusEvent, isRecordEvent, settingsSource } from "@poc/events";
+import {
+  accountSource,
+  type Event,
+  type HolidaysEvent,
+  isRecordEvent,
+  settingsSource,
+} from "@poc/events";
 import { eventHandler, type EventBridgeEnvelope } from "@poc/events/server";
 import { shellHref } from "@poc/frame/shell";
 
@@ -20,9 +26,9 @@ import {
   holidaysSyncFinished,
   workerChanged,
 } from "../novu/setup.ts";
+import { type Trigger, trigger } from "../novu/trigger.ts";
 import { emailChangedTrigger, moveSubscriber } from "./email-change.ts";
 import { syncNotification } from "./sync.ts";
-import { type Trigger, trigger } from "./trigger.ts";
 import { notificationsAbout } from "./wording.ts";
 
 export interface NotificationsHandlerOptions {
@@ -62,29 +68,23 @@ function notificationPayload(shell: string, notification: Notification) {
 }
 
 /**
- * The triggers an Event makes: a record Event's to each Owner told, each
- * identified by the Event's id and the recipient (ADR 0020); a Sync's to
- * the Administrator who started it, identified by the Sync's id; an Email
- * change's to the old email, identified by the change's id, only on a stage
- * that sends email.
+ * The Notifications an Event makes: a record Event's to each Owner told,
+ * each identified by the Event's id and the recipient (ADR 0020); a Sync's
+ * to the Administrator who started it, identified by the Sync's id.
  */
-function triggersFor(
-  event: BusEvent,
+function notificationTriggers(
+  event: Event | HolidaysEvent,
   shell: () => string,
-  sendsEmail: () => boolean,
 ): Trigger[] {
   if (isRecordEvent(event)) {
     const workflow =
-      event.source === "poc.account" ? accountChanged : workerChanged;
+      event.source === accountSource ? accountChanged : workerChanged;
     return notificationsAbout(event).map(({ to, subject, body, data }) => ({
       workflow,
       to,
       transactionId: `${event.detail.id}:${to}`,
       payload: notificationPayload(shell(), { subject, body, data }),
     }));
-  }
-  if (event.source === settingsSource) {
-    return sendsEmail() ? [emailChangedTrigger(event.detail)] : [];
   }
   const notification = syncNotification(event);
   if (!notification) return [];
@@ -102,7 +102,9 @@ function triggersFor(
 /**
  * `InboxSubscriber`'s Lambda handler: validates the EventBridge envelope and
  * triggers a Notification for each User the Event's Change is told to, in
- * turn; for an Email change, first moves the User's subscriber. The first
+ * turn. For an Email change it moves the User's subscriber, then emails the
+ * old address, identified by the change's id, on a stage that sends email
+ * only. The first
  * failure throws, so the whole Event is retried, then lands in
  * `InboxFailedEvents`; a retry repeats every step, triggering the earlier
  * Users again with the same `transactionId`, which Novu ignores.
@@ -118,8 +120,12 @@ export function notificationsHandler({
     receive: async (event) => {
       if (event.source === settingsSource) {
         await moveSubscriber(novu(), event.detail);
+        if (sendsEmail()) {
+          await trigger(novu(), emailChangedTrigger(event.detail));
+        }
+        return;
       }
-      for (const each of triggersFor(event, shellUrl, sendsEmail)) {
+      for (const each of notificationTriggers(event, shellUrl)) {
         await trigger(novu(), each);
       }
     },

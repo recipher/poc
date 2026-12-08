@@ -5,7 +5,6 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
-  type ShouldRevalidateFunctionArgs,
   useRouteLoaderData,
 } from "react-router";
 
@@ -52,7 +51,7 @@ import {
 } from "./lib/email-change.server";
 import { management } from "./lib/management.server";
 import { settingsPublisher } from "./lib/publisher.server";
-import { endedSession } from "./lib/session-ended";
+import { revalidateUnlessSessionEnded } from "./lib/session-ended";
 
 /**
  * This App's slug in the Shell. Reached from the user menu, it has no
@@ -154,13 +153,8 @@ export function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
-/** Once an Email change ends the Session: see `endedSession`. */
-export function shouldRevalidate({
-  actionResult,
-  defaultShouldRevalidate,
-}: ShouldRevalidateFunctionArgs) {
-  return endedSession(actionResult) ? false : defaultShouldRevalidate;
-}
+/** Not once an Email change ends the Session. */
+export const shouldRevalidate = revalidateUnlessSessionEnded;
 
 export default function App({ loaderData }: Route.ComponentProps) {
   useShellReport();

@@ -10,7 +10,7 @@ A Worker's `email` is its Owner, the User it belongs to (ADR 0017), so when a Us
 - **How**: each move is Worker's normal write, by System, through `writeAndAnnounce`. In its own transaction it sets `email` to `to`, bumps `version`, adds an `edited` Change by System to the History with the reason `Email change` (`@poc/events`' `emailChangeReason`), and puts `Worker changed` in the outbox. It then drains the outbox to the Bus, which the subscriber is linked to for this. The Changes tab shows "Edited · System · Email change", with the email's before and after.
 - **Repeats**: a Worker no longer on `from` is left alone, so a duplicate or stale Event changes nothing, and writes and announces nothing.
 - **Who hears it**: the Inbox tells nobody, since the Author is System. Access finds the User for the new email and does nothing. Account's and Home's Copies update from `Worker changed` as usual, and `NudgeForwarder` nudges Worker's pages from it.
-- **A clash**: another Worker already on `to` fails `workers_email_key`, which throws, so the Event is retried and then kept in `WorkerFailedEvents`. Settings refuses an email another User has, so this needs a Worker whose email has no User.
+- **A clash**: where another Worker already has `to` (`workers_email_key` is on `lower(email)`), the Worker stays on `from`, and a warning naming both Workers is logged, for an Administrator to settle. The Event succeeds, since no retry could move it. Settings refuses an email another User has, so this needs a Worker whose email has no User (an Access failure), which the User then owns by confirming its email (ADR 0031's consequences).
 
 ## Form errors
 

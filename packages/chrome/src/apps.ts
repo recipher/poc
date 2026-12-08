@@ -88,7 +88,8 @@ export const notifyingApps: readonly NotifyingApp[] = apps.filter(
 /**
  * The Novu workflow each App's Notifications are triggered on (ADR 0032):
  * Novu keeps a Notification preference per workflow, so one per App.
- * `@poc/inbox`'s `setUpNovu` makes them, and `InboxSubscriber` triggers them.
+ * `@poc/inbox`'s `setUpNovu` makes them, and `InboxSubscriber` triggers them,
+ * by its own constants: its `novu/setup.test.ts` checks they agree.
  */
 export const notificationWorkflows = {
   worker: "worker-changed",

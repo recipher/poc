@@ -147,8 +147,16 @@ export const syncFinishedDetail = z.object({
   reason: z.enum(syncFailureReasons).catch("other").optional(),
 });
 
-/** An email as a key: trimmed and lowercased, as Novu's subscriber id is. */
-const emailKey = z.string().trim().toLowerCase().pipe(z.email());
+/**
+ * An email as a key, as `Email changed` carries it: trimmed and lowercased,
+ * as Novu's subscriber id is (ADR 0021).
+ */
+export function toEmailKey(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+/** An email as a key ({@link toEmailKey}), and an email. */
+const emailKey = z.string().transform(toEmailKey).pipe(z.email());
 
 /**
  * An `Email changed` Event's `detail` (ADR 0031): the Email change's own

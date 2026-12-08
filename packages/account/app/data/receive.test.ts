@@ -382,6 +382,24 @@ describe("receiving Settings' Email changed", () => {
     }
   });
 
+  // An Owner may own many Accounts, so unlike a Worker's email, the new
+  // email already owning some is no clash (ADR 0031's consequences).
+  it("moves the old email's Accounts to join those the new email already owns", async () => {
+    const owned = await added("cy@new.test", "Juniper Owned");
+    const moving = await added("cy@x.test", "Juniper Moving");
+
+    await receive(db, emailChanged("cy@x.test", "cy@new.test"));
+
+    expect(await accountOf(moving)).toMatchObject({
+      ownerEmail: "cy@new.test",
+      version: 2,
+    });
+    expect(await accountOf(owned)).toMatchObject({
+      ownerEmail: "cy@new.test",
+      version: 1,
+    });
+  });
+
   it("records each move as a Change by System, for an Email change", async () => {
     const id = await added("ben@x.test");
 
