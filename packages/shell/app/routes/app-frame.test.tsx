@@ -35,6 +35,10 @@ const { signOutUrl } = vi.hoisted(() => ({
 
 vi.mock("../lib/auth.server", () => ({ auth: { signOutUrl } }));
 
+const { recordPageView } = vi.hoisted(() => ({ recordPageView: vi.fn() }));
+
+vi.mock("../lib/page-views", () => ({ recordPageView }));
+
 /**
  * The router context the Shell's auth middleware leaves for a signed-in User
  * with `roles` (an Administrator unless told otherwise).
@@ -486,6 +490,57 @@ describe("AppFrame", () => {
     await act(() => router.navigate("/worker"));
 
     expect(screen.getByTitle("Worker")).not.toBe(frame);
+  });
+
+  it("records each Location report as a Page view, keyed to its frame, with how the Shell came to the frame", async () => {
+    recordPageView.mockClear();
+    const { router } = renderFrame();
+    const report = () => postFromApp(screen.getByTitle("Worker"));
+    report();
+    // An App's Navigation request: a link.
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent("message", {
+          origin: worker.origin,
+          source: (screen.getByTitle("Worker") as HTMLIFrameElement)
+            .contentWindow,
+          data: {
+            type: "poc:navigate",
+            slug: "account",
+            path: "/",
+            search: "",
+            hash: "",
+          },
+        }),
+      );
+    });
+    await vi.waitFor(() =>
+      expect(router.state.location.pathname).toBe("/account"),
+    );
+    report();
+    // The Shell's own navigation, then Back.
+    await act(() => router.navigate("/worker"));
+    report();
+    await act(() => router.navigate(-1));
+    report();
+
+    const calls = recordPageView.mock.calls as [
+      { bridged: boolean; frame: string; arrival: string },
+      { app: string; location: string; title: string },
+    ][];
+    expect(calls.map(([{ arrival }]) => arrival)).toEqual([
+      "history",
+      "link",
+      "navigation",
+      "history",
+    ]);
+    // Each frame keyed apart from the one it replaced.
+    const frames = calls.map(([{ frame }]) => frame);
+    expect(frames.slice(1).every((frame, i) => frame !== frames[i])).toBe(true);
+    expect(calls[0]).toEqual([
+      expect.objectContaining({ bridged: false }),
+      { app: "worker", location: "/jobs/42?x=1", title: "Job 42" },
+    ]);
   });
 });
 
