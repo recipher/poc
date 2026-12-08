@@ -1,6 +1,7 @@
 import { urls } from "../playwright.config";
-import { appIn } from "./frames";
+import { appIn, apps } from "./frames";
 import { expect, signInAtStub, test } from "./test";
+import { seededWorker } from "./workers";
 
 // Trails end to end (ADR 0037): the Shell records a Page view from each
 // Location report, beacons them to its own server on `pagehide`, which puts
@@ -40,4 +41,42 @@ test("a Page view in one Session shows on its Trail to an Administrator", async 
     "New worker",
     "/workers/new",
   ]);
+});
+
+test("a journey shows on its Trail in order, each Page view with its App, how the User got there and its final title", async ({
+  page,
+  browser,
+}) => {
+  const bobs = await browser.newContext();
+  const sid = await signInAtStub(bobs, "bob");
+  const bobsPage = await bobs.newPage();
+  // Opened at a typed URL, then a link inside the Worker App, then the
+  // Shell's own navigation to another App.
+  await bobsPage.goto(`${urls.shell}/worker`);
+  await appIn(bobsPage).getByRole("link", { name: seededWorker.name }).click();
+  await expect(bobsPage).toHaveTitle(seededWorker.name);
+  await apps(bobsPage).getByRole("link", { name: "Account" }).click();
+  await expect(
+    appIn(bobsPage).getByRole("heading", { name: "Accounts" }),
+  ).toBeVisible();
+  await bobsPage.goto("about:blank");
+  await bobs.close();
+
+  const trail = appIn(page);
+  const rows = trail.getByRole("row").filter({ has: trail.getByRole("cell") });
+  await expect(async () => {
+    await page.goto(`${urls.shell}/service/trails/${sid}`);
+    await expect(rows).toHaveCount(3, { timeout: 1_000 });
+  }).toPass(delivery);
+  const shown = [
+    ["Worker", "open", "Workers", "/"],
+    ["Worker", "app", seededWorker.name, `/workers/${seededWorker.id}`],
+    ["Account", "navigation", "Accounts", "/"],
+  ];
+  for (const [index, cells] of shown.entries()) {
+    await expect(rows.nth(index).getByRole("cell")).toHaveText([
+      /.+/,
+      ...cells,
+    ]);
+  }
 });
