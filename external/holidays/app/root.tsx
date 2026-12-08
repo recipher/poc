@@ -10,11 +10,12 @@ import {
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
 import { getImpersonation, getUser } from "@poc/auth/react-router.server";
-import { appSlugs } from "@poc/chrome/apps";
+import { appSlugs, canUse } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
   isolationData,
 } from "@poc/chrome/components/isolated-layout";
+import { NotPermitted } from "@poc/chrome/components/not-permitted";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { chooseTheme } from "@poc/chrome/theme";
 import {
@@ -90,6 +91,9 @@ export function loader({ request, context }: Route.LoaderArgs) {
   return {
     ...frameLoader(frame),
     user,
+    // Only an Administrator sees a page (ADR 0004): the Shell hides Holidays
+    // from the rest, but their Session for it and the Shell's can disagree.
+    permitted: canUse(slug, user.roles),
     // In Isolation, the navigation and header the Shell would draw (ADR 0006).
     isolation: isolated()
       ? isolationData(request, user, getImpersonation(context))
@@ -105,7 +109,9 @@ export default function App({ loaderData }: Route.ComponentProps) {
   useRevalidateOnVisible();
   return (
     <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
-      <Outlet />
+      {/* The rest still get the frame wiring above, so the Shell hears from
+          the frame and its theme still applies. */}
+      {loaderData.permitted ? <Outlet /> : <NotPermitted app="Holidays" />}
     </ChromeInIsolation>
   );
 }
@@ -114,7 +120,18 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   useShellReport();
   useShellTheme(chooseTheme);
   // Undefined if the root loader itself failed.
-  const isolation = useRouteLoaderData<typeof loader>("root")?.isolation;
+  const root = useRouteLoaderData<typeof loader>("root");
+  const isolation = root?.isolation;
+
+  // Not permitted, a User sees the panel in place of any page, a path
+  // Holidays has no page for included.
+  if (root?.permitted === false) {
+    return (
+      <ChromeInIsolation slug={slug} isolation={isolation}>
+        <NotPermitted app="Holidays" />
+      </ChromeInIsolation>
+    );
+  }
 
   let message = "Oops!";
   let details = "An unexpected error occurred.";
