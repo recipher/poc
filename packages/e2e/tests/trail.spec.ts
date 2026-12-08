@@ -44,7 +44,7 @@ test("a Page view in one Session shows on its Trail to an Administrator", async 
   ]);
   // Named through Service's own `ServiceManagement`, which the fake
   // Management API gives a token with only `read:users`, and still live.
-  const header = trail.getByRole("banner");
+  const header = trail.getByRole("region", { name: "Session" });
   await expect(
     header.getByRole("heading", { name: users.bob.name }),
   ).toBeVisible();

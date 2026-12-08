@@ -72,7 +72,7 @@ export function Trail({
 }: TrailProps) {
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-col gap-1">
+      <section aria-label="Session" className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold">{user?.name ?? "Trail"}</h1>
         <p className="text-sm text-muted-foreground">
           Session <code className="text-foreground">{sid}</code>
@@ -92,7 +92,7 @@ export function Trail({
             )}
           </p>
         )}
-      </header>
+      </section>
       {pageViews.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           No Page views in this Session.

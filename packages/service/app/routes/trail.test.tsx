@@ -138,7 +138,7 @@ describe("a Session's Trail", () => {
       },
     });
 
-    const header = await screen.findByRole("banner");
+    const header = await screen.findByRole("region", { name: "Session" });
     expect(within(header).getByRole("heading", { name: "Bob" })).toBeVisible();
     expect(within(header).getByText("sid-1")).toBeVisible();
     expect(header).toHaveTextContent(
@@ -152,7 +152,7 @@ describe("a Session's Trail", () => {
       "sid-1": { pageViews: [pageView({ id: "a" })] },
     });
 
-    const header = await screen.findByRole("banner");
+    const header = await screen.findByRole("region", { name: "Session" });
     expect(header).toHaveTextContent("20 Dec 2026, 10:00:00 to now");
     expect(header).toHaveTextContent("Live");
   });
@@ -168,7 +168,7 @@ describe("a Session's Trail", () => {
       },
     });
 
-    const header = await screen.findByRole("banner");
+    const header = await screen.findByRole("region", { name: "Session" });
     expect(header).toHaveTextContent(
       "20 Dec 2026, 10:00:00 to 20 Dec 2026, 11:00:00",
     );
@@ -208,7 +208,7 @@ describe("a Session's Trail", () => {
       },
     });
 
-    await screen.findByRole("banner");
+    await screen.findByRole("region", { name: "Session" });
     expect(pageViewRows()).toEqual([
       ["20 Dec, 10:00:00", "Home", "Opened", "Home", "/"],
       [
@@ -312,7 +312,7 @@ describe("a Session's Trail", () => {
       },
     });
 
-    const header = await screen.findByRole("banner");
+    const header = await screen.findByRole("region", { name: "Session" });
     expect(within(header).getByRole("heading", { name: "Bob" })).toBeVisible();
     expect(within(header).getByText("Impersonated by Dev")).toBeVisible();
   });
@@ -322,7 +322,7 @@ describe("a Session's Trail", () => {
       "sid-1": { pageViews: [pageView({ id: "a" })] },
     });
 
-    const header = await screen.findByRole("banner");
+    const header = await screen.findByRole("region", { name: "Session" });
     expect(within(header).queryByText(/Impersonated/)).toBeNull();
   });
 
@@ -344,7 +344,7 @@ describe("a Session's Trail", () => {
       },
     });
 
-    await screen.findByRole("banner");
+    await screen.findByRole("region", { name: "Session" });
     const [worker, left] = pageViewRows();
     expect(worker[1]).toBe("Worker");
     expect(left.slice(1)).toEqual([
