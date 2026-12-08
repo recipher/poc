@@ -1,10 +1,4 @@
-import {
-  ArchiveBoxXMarkIcon,
-  NoSymbolIcon,
-  PencilIcon,
-  PlusIcon,
-} from "@heroicons/react/16/solid";
-import { Badge } from "@poc/ui/components/badge";
+import { PlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { Flag } from "@poc/ui/components/flag";
 import {
@@ -26,6 +20,7 @@ import {
 } from "react-router";
 
 import { BackLink } from "../components/back-link";
+import { StateBadge, StateMarker } from "../components/holiday-state";
 import { When } from "../components/sync-run";
 import { holidaysDataContext, type Holiday } from "../data/holidays.server";
 import { backClasses, columnClasses, useDepth } from "../lib/columns";
@@ -312,40 +307,16 @@ function HolidayRow({
         </span>
       )}
       {holiday.removed ? (
-        <Badge variant="outline">
-          <ArchiveBoxXMarkIcon aria-hidden data-icon="inline-start" />
-          Removed
-        </Badge>
+        <StateBadge state="removed" />
       ) : (
-        holiday.dropped && (
-          <Badge variant="outline">
-            <NoSymbolIcon aria-hidden data-icon="inline-start" />
-            Dropped
-          </Badge>
-        )
+        holiday.dropped && <StateBadge state="dropped" />
       )}
       {holiday.added ? (
-        <Marker icon={PlusIcon} label="Added by hand" />
+        <StateMarker state="added" />
       ) : (
-        holiday.corrected && <Marker icon={PencilIcon} label="Corrected" />
+        holiday.corrected && <StateMarker state="corrected" />
       )}
     </NavLink>
-  );
-}
-
-/** A row's marker: an icon with `label` as its tooltip and its text. */
-function Marker({
-  icon: Icon,
-  label,
-}: {
-  icon: React.ComponentType<React.ComponentProps<"svg">>;
-  label: string;
-}) {
-  return (
-    <span title={label} className="self-center text-muted-foreground">
-      <Icon aria-hidden className="size-4" />
-      <span className="sr-only">{label}</span>
-    </span>
   );
 }
 

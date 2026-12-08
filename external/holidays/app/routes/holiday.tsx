@@ -1,10 +1,4 @@
-import {
-  ArchiveBoxXMarkIcon,
-  NoSymbolIcon,
-  PencilIcon,
-  PlusIcon,
-} from "@heroicons/react/16/solid";
-import { Badge } from "@poc/ui/components/badge";
+import { PencilIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { countryName } from "@poc/ui/lib/countries";
@@ -21,11 +15,11 @@ import {
 import { useMemo } from "react";
 
 import { BackLink } from "../components/back-link";
+import { StateBadges } from "../components/holiday-state";
 import { RemoveHoliday } from "../components/remove-holiday";
 import { RestoreHoliday } from "../components/restore-holiday";
 import {
   holidaysDataContext,
-  type Holiday,
   type HolidayWithSynced,
 } from "../data/holidays.server";
 import { backClasses } from "../lib/columns";
@@ -152,7 +146,7 @@ export default function HolidayPage({ loaderData }: Route.ComponentProps) {
           <h2 id="holiday-heading" className="text-xl font-semibold">
             {holiday.name}
           </h2>
-          <HolidayBadges holiday={holiday} />
+          <StateBadges holiday={holiday} />
         </div>
         <HolidayActions
           holiday={holiday}
@@ -206,30 +200,6 @@ function HolidayActions({
         <RestoreHoliday holiday={holiday} regionNames={regionNames} />
       )}
     </div>
-  );
-}
-
-/** The Holiday's state: Added by hand, Corrected, Removed or Dropped. */
-function HolidayBadges({ holiday }: { holiday: Holiday }) {
-  const badges = [
-    holiday.added && { icon: PlusIcon, label: "Added by hand" },
-    holiday.corrected && { icon: PencilIcon, label: "Corrected" },
-    holiday.removed && { icon: ArchiveBoxXMarkIcon, label: "Removed" },
-    holiday.dropped && { icon: NoSymbolIcon, label: "Dropped" },
-  ].filter((badge) => badge !== false);
-  if (badges.length === 0) return null;
-
-  return (
-    <ul aria-label="Badges" className="flex flex-wrap gap-2">
-      {badges.map(({ icon: Icon, label }) => (
-        <li key={label}>
-          <Badge variant="outline">
-            <Icon aria-hidden data-icon="inline-start" />
-            {label}
-          </Badge>
-        </li>
-      ))}
-    </ul>
   );
 }
 
