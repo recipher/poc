@@ -67,12 +67,12 @@ const tabs = [
  * or a 404. Under the wrong Country or year, it redirects to the same tab
  * under its own, keeping the search.
  */
-export async function loader({ request, params, context }: Route.LoaderArgs) {
+export async function loader({ url, params, context }: Route.LoaderArgs) {
   const holidays = context.get(holidaysDataContext);
   const holiday = await holidays.findHoliday(params.id);
   if (!holiday) notFound();
 
-  const url = new URL(request.url);
+  // `url`, not `request.url`, which ends `.data` on a client-side navigation.
   const own = `/holidays/${params.id}`;
   const tab = url.pathname.slice(url.pathname.indexOf(own) + own.length);
   const canonical = holidayPath(holiday) + tab;

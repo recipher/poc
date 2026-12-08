@@ -31,11 +31,11 @@ const searchOf = (request: Request) =>
  * year, it redirects to its own Edit, keeping the search. A Removed or
  * Dropped Holiday is read-only, so its Edit shows its page.
  */
-export async function loader({ request, params, context }: Route.LoaderArgs) {
+export async function loader({ url, params, context }: Route.LoaderArgs) {
   const holiday = await context.get(holidaysDataContext).findHoliday(params.id);
   if (!holiday) notFound();
 
-  const url = new URL(request.url);
+  // `url`, not `request.url`, which ends `.data` on a client-side navigation.
   if (holiday.removed || holiday.dropped) {
     throw redirect(holidayPath(holiday) + url.search);
   }

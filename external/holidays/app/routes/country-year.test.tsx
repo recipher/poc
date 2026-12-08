@@ -4,10 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
+import { loadAsNavigation } from "../test/loader";
 import { location, renderAt, shownAt } from "../test/render";
 import { loader as countryYearLoader } from "./country-year";
-import { holidaysDataContext } from "../data/holidays.server";
-import { RouterContextProvider } from "react-router";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -79,23 +78,13 @@ const rows = () =>
     .getAllByRole("listitem")
     .map((row) => row.textContent);
 
-/** Runs the Country-and-year route's loader for `url`, as a request would. */
-async function load(url: string) {
+/** Runs the Country-and-year route's loader for `url`, as a navigation would. */
+function load(url: string) {
   const [, , country, year] = new URL(
     url,
     "https://holidays.test",
   ).pathname.split("/");
-  const context = new RouterContextProvider();
-  context.set(holidaysDataContext, data);
-  try {
-    return await countryYearLoader({
-      request: new Request(new URL(url, "https://holidays.test")),
-      params: { country, year },
-      context,
-    } as unknown as Parameters<typeof countryYearLoader>[0]);
-  } catch (thrown) {
-    return thrown;
-  }
+  return loadAsNavigation(countryYearLoader, url, { country, year }, data);
 }
 
 describe("a Country's year", () => {
