@@ -322,8 +322,9 @@ function YearsTable({
 }
 
 /**
- * What a year's latest run did: a failed one's reason and how far it got,
- * or a clean one's counts, then its failed Countries.
+ * What a year's latest run did: a running one's progress and counts so far,
+ * a failed one's reason and how far it got, or a finished one's counts,
+ * then its failed Countries.
  */
 function OpenRow({ run, search }: { run: SyncRun; search: string }) {
   return (
@@ -332,7 +333,12 @@ function OpenRow({ run, search }: { run: SyncRun; search: string }) {
       aria-label={`${run.year}'s latest Sync`}
       className="flex flex-col gap-2 py-2"
     >
-      {run.outcome === "failed" ? (
+      {run.outcome === null ? (
+        <p className="text-sm">
+          It&apos;s still running: {run.countriesDone} of {run.countriesTotal}{" "}
+          Countries done so far, {countsText(run)}.
+        </p>
+      ) : run.outcome === "failed" ? (
         <p className="text-sm">
           {run.reason && reasonText(run.reason)} It stopped after{" "}
           {run.countriesDone} of {run.countriesTotal} Countries.
