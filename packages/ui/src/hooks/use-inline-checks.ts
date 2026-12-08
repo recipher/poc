@@ -12,7 +12,9 @@ type InlineChecksOptions<F extends string> = {
   idPrefix: string;
   /**
    * The server's answer to the last Save, if it refused it: its errors,
-   * which show as the browser's do, and what was submitted.
+   * which show as the browser's do, and what was submitted, by field, as
+   * `check` gets it: a field submitted more than once with its values
+   * joined with commas.
    */
   server?: { errors: FieldErrors<F>; values: Record<string, string> };
 };
@@ -29,10 +31,17 @@ function opens(from: Element, to: Element | null) {
   return Boolean(to && list && document.getElementById(list)?.contains(to));
 }
 
-const valuesOf = (form: HTMLFormElement) =>
-  Object.fromEntries(
-    [...new FormData(form)].map(([key, value]) => [key, String(value)]),
-  );
+/**
+ * What the form holds, by field. A field it submits more than once, such as
+ * a `MultiCombobox`'s, holds its values joined with commas.
+ */
+function valuesOf(form: HTMLFormElement) {
+  const values: Record<string, string> = {};
+  for (const [key, value] of new FormData(form)) {
+    values[key] = key in values ? `${values[key]},${value}` : String(value);
+  }
+  return values;
+}
 
 /**
  * When a form's fields show their errors: each one once the User leaves it,
