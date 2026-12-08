@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { accounts } from "@poc/account/seed";
 import { runSeed, SYSTEM } from "@poc/db";
-import { readHistory } from "@poc/events/server";
 import { testDb } from "@poc/db/testing";
+import { readHistory } from "@poc/history";
 import type { Selectable } from "kysely";
 import { afterEach, describe, expect, it } from "vitest";
 
