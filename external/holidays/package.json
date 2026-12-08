@@ -24,7 +24,8 @@
     "db:migrate:down": "tsx db/scripts.ts migrate:down",
     "db:seed": "tsx db/scripts.ts seed",
     "db:reset": "tsx db/scripts.ts reset",
-    "db:types": "tsx db/scripts.ts types"
+    "db:types": "tsx db/scripts.ts types",
+    "purge": "tsx db/purge-script.ts"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
