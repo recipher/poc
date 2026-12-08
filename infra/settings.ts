@@ -1,19 +1,23 @@
 // Settings: where a User changes what is theirs alone (ADRs 0031 and 0032).
-// For now its component and its sign-in client. Its database, its
-// `SettingsManagement` client, its sweep and its links to `Bus` and `Novu`
-// join it here as the Settings App grows.
+// For now its component, its sign-in client, and the `Novu` link its root
+// hashes the effective User's email with for the Notifications tab. Its
+// database, its `SettingsManagement` client, its sweep and its link to
+// `Bus` join it here as the Settings App grows.
 
 import { impersonationEnvironment } from "@poc/auth/infra";
 
 import { authLinks } from "./auth";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
+import { novuLinks } from "./novu";
 
 const shell = shellUrl();
 const url = hostUrl("settings");
 
 export const settings = new sst.aws.React("Settings", {
   path: "packages/settings",
-  link: [...authLinks("settings")],
+  // Without the `Novu` link (a stage without Novu), the Notifications tab
+  // says Notifications aren't set up here.
+  link: [...authLinks("settings"), ...novuLinks()],
   domain: domain("settings"),
   // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's own,
   // for signing in. Unset on deployed stages without a domain, which have

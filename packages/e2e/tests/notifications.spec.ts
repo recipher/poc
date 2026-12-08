@@ -8,8 +8,8 @@ import type {
 
 import { isolatedInboxUrl, urls } from "../playwright.config";
 import { stubUrl, type UserName } from "../stub/config.ts";
-import { e2eNovu } from "../stub/novu.ts";
 import { appIn, apps } from "./frames";
+import { notificationsFor } from "./novu";
 import { expect, signInAtStub, test, user } from "./test";
 
 // Notifications end to end, against the real local Novu's e2e organisation:
@@ -24,33 +24,6 @@ const delivery = { timeout: 15_000 };
 /** A name no seeded or other test's record has. */
 function unique(name: string) {
   return `${name} ${randomBytes(4).toString("hex")}`;
-}
-
-/** A Notification as Novu's API lists a subscriber's in-app messages. */
-interface Message {
-  subject?: string;
-  content: string;
-  transactionId: string;
-  payload?: { data?: Record<string, unknown> };
-  data?: Record<string, unknown>;
-}
-
-/** The in-app messages Novu holds for `email`'s subscriber, newest first. */
-async function notificationsFor(email: string): Promise<Message[]> {
-  const { apiUrl, secretKey } = e2eNovu();
-  const url = new URL("/v1/messages", apiUrl);
-  url.searchParams.set("channel", "in_app");
-  url.searchParams.set("subscriberId", email);
-  url.searchParams.set("limit", "100");
-  const response = await fetch(url, {
-    headers: { Authorization: `ApiKey ${secretKey}` },
-  });
-  if (!response.ok) {
-    throw new Error(
-      `Novu answered ${response.status}: ${await response.text()}`,
-    );
-  }
-  return ((await response.json()) as { data: Message[] }).data;
 }
 
 /** Picks `option` from the Radix Select labelled `label`. */

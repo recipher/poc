@@ -32,9 +32,11 @@ import {
   isolationMiddleware,
 } from "@poc/frame/react-router.server";
 import { isolated } from "@poc/frame/isolation.server";
+import { notificationsSettingsFor } from "@poc/notifications/server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
+import { Toasts } from "./components/toasts";
 import {
   createSettingsData,
   settingsDataContext,
@@ -110,6 +112,9 @@ export function loader({ request, context }: Route.LoaderArgs) {
   return {
     ...frameLoader(frame),
     user,
+    // What opens the effective User's Notification preferences in the
+    // browser, as the Inbox's layout makes it: none without Novu.
+    notifications: notificationsSettingsFor(user.email),
     // In Isolation, the navigation and header the Shell would draw (ADR 0006).
     isolation: isolated()
       ? isolationData(request, user, getImpersonation(context))
@@ -124,9 +129,13 @@ export default function App({ loaderData }: Route.ComponentProps) {
   // Catches a Session signed out in another tab once this one is looked at.
   useRevalidateOnVisible();
   return (
-    <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
-      <Outlet />
-    </ChromeInIsolation>
+    <>
+      <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
+        <Outlet />
+      </ChromeInIsolation>
+      {/* Each page's save shows its own toast here, in this App's frame. */}
+      <Toasts />
+    </>
   );
 }
 

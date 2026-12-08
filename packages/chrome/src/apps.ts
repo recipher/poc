@@ -71,13 +71,30 @@ export type AppSlug = App["slug"];
  */
 export const appSlugs: readonly AppSlug[] = apps.map((app) => app.slug);
 
-/** The slug of an App Notifications come from. */
-export type NotifyingAppSlug = Extract<App, { notifies: true }>["slug"];
+/** An App Notifications come from. */
+export type NotifyingApp = Extract<App, { notifies: true }>;
 
-/** The Apps Notifications come from, in sidebar order: the Inbox's folders. */
-export const notifyingApps: readonly App[] = apps.filter(
-  (app) => "notifies" in app && app.notifies,
+/** The slug of an App Notifications come from. */
+export type NotifyingAppSlug = NotifyingApp["slug"];
+
+/**
+ * The Apps Notifications come from, in sidebar order: the Inbox's folders,
+ * and the rows of Settings' Notification preferences.
+ */
+export const notifyingApps: readonly NotifyingApp[] = apps.filter(
+  (app): app is NotifyingApp => "notifies" in app && app.notifies,
 );
+
+/**
+ * The Novu workflow each App's Notifications are triggered on (ADR 0032):
+ * Novu keeps a Notification preference per workflow, so one per App.
+ * `@poc/inbox`'s `setUpNovu` makes them, and `InboxSubscriber` triggers them.
+ */
+export const notificationWorkflows = {
+  worker: "worker-changed",
+  account: "account-changed",
+  holidays: "holidays-sync-finished",
+} as const satisfies Record<NotifyingAppSlug, string>;
 
 export function findApp(slug: string | undefined): App | undefined {
   return apps.find((app) => app.slug === slug);

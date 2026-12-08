@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
-import type { NotificationsClient } from "./client";
+import type {
+  Channel,
+  ChannelPreferences,
+  NotificationsClient,
+  Preferences,
+} from "./client";
 import { openNotifications } from "./novu";
 import type { NotificationsSettings } from "./settings";
 
 export {
+  type Channel,
+  type ChannelPreferences,
   type Ids,
+  type Preferences,
   latestCount,
   pageSize,
   type Notification,
@@ -87,6 +95,96 @@ export function useUnreadCount(client: NotificationsClient | undefined) {
   }, [client]);
 
   return unread && unread.client === client ? unread.count : 0;
+}
+
+/**
+ * A User's Notification preferences for a workflow until they choose (ADR
+ * 0032): In-app on, Email off.
+ */
+export const defaultPreferences: ChannelPreferences = {
+  inApp: true,
+  email: false,
+};
+
+/**
+ * The User's Notification preferences for each App in `workflows` (each
+ * App's workflow, by App), and a way to change one. `preferences` is
+ * `undefined` until they load, and stays so if they fail to (`error`
+ * says why). An App whose workflow Novu holds none for has the defaults.
+ *
+ * `updatePreference(app, channel, enabled)` shows the change at once, then
+ * saves it; if saving fails, it puts it back and rejects.
+ */
+export function usePreferences<App extends string>(
+  client: NotificationsClient | undefined,
+  workflows: Readonly<Record<App, string>>,
+) {
+  const [loaded, setLoaded] = useState<{
+    client: NotificationsClient;
+    preferences?: Preferences;
+    error?: Error;
+  }>();
+
+  useEffect(() => {
+    if (!client) return;
+    let current = true;
+    client.preferences().then(
+      (preferences) => {
+        if (current) setLoaded({ client, preferences });
+      },
+      (error: Error) => {
+        if (current) setLoaded({ client, error });
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [client]);
+
+  const updatePreference = useCallback(
+    async (app: App, channel: Channel, enabled: boolean) => {
+      if (!client) throw new Error("Notifications aren’t set up here");
+      const workflow = workflows[app];
+      const show = (value: boolean) =>
+        setLoaded((was) =>
+          was?.client === client && was.preferences
+            ? {
+                client,
+                preferences: {
+                  ...was.preferences,
+                  [workflow]: {
+                    ...(was.preferences[workflow] ?? defaultPreferences),
+                    [channel]: value,
+                  },
+                },
+              }
+            : was,
+        );
+      show(enabled);
+      try {
+        await client.updatePreference(workflow, channel, enabled);
+      } catch (error) {
+        show(!enabled);
+        throw error;
+      }
+    },
+    [client, workflows],
+  );
+
+  const current = client && loaded?.client === client ? loaded : undefined;
+  const byWorkflow = current?.preferences;
+  return {
+    preferences:
+      byWorkflow &&
+      (Object.fromEntries(
+        Object.entries<string>(workflows).map(([app, workflow]) => [
+          app,
+          byWorkflow[workflow] ?? defaultPreferences,
+        ]),
+      ) as Record<App, ChannelPreferences>),
+    error: current?.error,
+    updatePreference,
+  };
 }
 
 /** Whether the client's live connection is open. */

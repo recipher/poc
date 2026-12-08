@@ -1,8 +1,12 @@
-import type { FrameLocator, Page } from "@playwright/test";
+import { randomBytes } from "node:crypto";
+
+import type { Browser, FrameLocator, Page } from "@playwright/test";
 
 import { isolatedSettingsUrl, urls } from "../playwright.config";
+import type { UserName } from "../stub/config.ts";
 import { appIn, apps, bridged, frameUrl, open } from "./frames";
-import { expect, test, user } from "./test";
+import { inAppStepsFor, notificationsFor } from "./novu";
+import { expect, signInAtStub, test, user } from "./test";
 
 const alice = user("alice");
 const large = { width: 1280, height: 800 };
@@ -150,5 +154,136 @@ test.describe("Settings in Isolation", () => {
 
     await expect(page).toHaveURL(`${isolatedSettingsUrl}/info`);
     await expectMyInformation(page);
+  });
+});
+
+/** How long a Change may take to reach Novu. */
+const delivery = { timeout: 15_000 };
+
+/** A name no seeded or other test's record has. */
+function unique(name: string) {
+  return `${name} ${randomBytes(4).toString("hex")}`;
+}
+
+/** Picks `option` from the Radix Select labelled `label`. */
+async function choose(app: FrameLocator, label: string, option: string) {
+  await app.getByRole("combobox", { name: label }).click();
+  await app.getByRole("option", { name: option, exact: true }).click();
+}
+
+/** Saves the Worker's form, then waits for the Worker's page it goes to. */
+async function saveWorker(app: FrameLocator, name: string) {
+  await app.getByRole("button", { name: "Save" }).click();
+  await expect(
+    app
+      .getByRole("region", { name: "Selected worker" })
+      .getByRole("heading", { name }),
+  ).toBeVisible();
+}
+
+/** Does `act` in a page of `author`'s own, signed in at the stub. */
+async function asAuthor(
+  browser: Browser,
+  author: UserName,
+  act: (page: Page) => Promise<void>,
+) {
+  const context = await browser.newContext();
+  await signInAtStub(context, author);
+  await act(await context.newPage());
+  await context.close();
+}
+
+test.describe("Notification preferences", () => {
+  // Dana, whom only this test signs in, tells anything or makes a Worker's
+  // Owner, so her Notifications and preferences are its own.
+  test.use({ user: "dana" });
+
+  test("turning In-app off for Worker stops a Worker's Change telling the User, and turning it on again starts it", async ({
+    page,
+    browser,
+  }) => {
+    const dana = user("dana");
+    const name = unique("Petra Prefs");
+    const app = appIn(page);
+    const worker = app.getByRole("switch", { name: "Worker: In-app" });
+    const saved = app.getByRole("status");
+
+    // Dana, with no role, has Worker's and Account's rows only, enabled
+    // once her preferences load, In-app on until she chooses.
+    await page.goto(`${urls.shell}/settings/notifications`);
+    await expect(worker).toBeEnabled(delivery);
+    await expect(worker).toBeChecked();
+    await expect(
+      app.getByRole("switch", { name: "Account: In-app" }),
+    ).toBeChecked();
+    await expect(app.getByRole("switch")).toHaveCount(2);
+
+    await worker.click();
+    await expect(saved).toHaveText("Saved");
+    await expect(worker).not.toBeChecked();
+
+    // Alice makes Dana a Worker's Owner, by giving it her email: Novu has
+    // the trigger, but the preference filters its in-app step out.
+    let workerUrl = "";
+    await asAuthor(browser, "alice", async (alices) => {
+      const form = appIn(alices);
+      await alices.goto(`${urls.shell}/worker/workers/new`);
+      await form.getByRole("textbox", { name: "Name" }).fill(name);
+      await form.getByRole("textbox", { name: "Role" }).fill("Site supervisor");
+      await form.getByRole("textbox", { name: "Location" }).fill("Porto");
+      await choose(form, "Status", "Active");
+      await choose(form, "Country", "Portugal");
+      await form.getByRole("textbox", { name: "Email" }).fill(dana.email);
+      await form.getByLabel("Start date").fill("2026-02-01");
+      await saveWorker(form, name);
+      workerUrl = alices.url();
+    });
+    await expect(async () => {
+      expect(
+        (await inAppStepsFor(dana.email)).filter(
+          (step) => step.subject === name,
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          status: "canceled",
+          details: expect.arrayContaining([
+            "Step filtered by subscriber workflow preferences",
+          ]),
+        }),
+      ]);
+    }).toPass(delivery);
+    expect(
+      (await notificationsFor(dana.email)).filter(
+        (message) => message.subject === name,
+      ),
+    ).toEqual([]);
+
+    // Still off after a reload: it's saved in Novu. Dana turns it on again.
+    await page.reload();
+    await expect(worker).toBeEnabled(delivery);
+    await expect(worker).not.toBeChecked();
+    await worker.click();
+    await expect(saved).toHaveText("Saved");
+    await expect(worker).toBeChecked();
+
+    // Alice changes the Worker's Role: this one tells Dana.
+    await asAuthor(browser, "alice", async (alices) => {
+      const form = appIn(alices);
+      await alices.goto(workerUrl);
+      await form.getByRole("link", { name: "Edit" }).click();
+      await form.getByRole("textbox", { name: "Role" }).fill("Site lead");
+      await saveWorker(form, name);
+    });
+    await expect(async () => {
+      expect(
+        (await notificationsFor(dana.email)).filter(
+          (message) => message.subject === name,
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          content: expect.stringMatching(/^Alice Martin changed your /),
+        }),
+      ]);
+    }).toPass(delivery);
   });
 });

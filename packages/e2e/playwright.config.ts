@@ -187,6 +187,8 @@ export default defineConfig({
           ? { ...databaseLink(app), ...nudgeLinks.server }
           : {}),
         ...(writers.includes(app) ? busLinks : {}),
+        // For the Notifications tab: the local Novu's e2e organisation.
+        ...(app === "settings" ? novuLink() : {}),
       }),
     ),
     // Access gets its own `distDir`, since a `next dev` locks the one it
@@ -247,7 +249,8 @@ export default defineConfig({
       },
       { port: isolatedServicePort, url: isolatedServiceReadyUrl },
     ),
-    // As Settings' `dev:isolated` runs it, likewise.
+    // As Settings' `dev:isolated` runs it, likewise, its Notifications tab
+    // on the local Novu.
     server(
       "settings",
       {
@@ -255,6 +258,7 @@ export default defineConfig({
         SHELL_URL: urls.shell,
         APP_URL: isolatedSettingsUrl,
         ...authLinks("settings"),
+        ...novuLink(),
       },
       { port: isolatedSettingsPort, url: isolatedSettingsReadyUrl },
     ),

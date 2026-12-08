@@ -1,5 +1,53 @@
-/** The Notifications tab: empty for now. */
+import {
+  canSee,
+  type NotifyingApp,
+  notificationWorkflows,
+  notifyingApps,
+} from "@poc/chrome/apps";
+import {
+  type Channel,
+  useNotifications,
+  usePreferences,
+} from "@poc/notifications";
+import { toastError, toastSuccess } from "@poc/ui/components/sonner";
+import { Switch } from "@poc/ui/components/switch";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@poc/ui/components/table";
+import { useRouteLoaderData } from "react-router";
+
+import type { loader as rootLoader } from "../root";
+
+/**
+ * The Notifications tab: the User's Notification preferences (the
+ * Impersonated User's during an Impersonation), one row for each App they
+ * get Notifications from and can see, and a switch for each Channel. Read
+ * and saved in the browser, on Novu (ADR 0032), with the settings the root
+ * made; each switch saves the moment it's flipped.
+ */
 export default function Notifications() {
+  const root = useRouteLoaderData<typeof rootLoader>("root");
+  const settings = root?.notifications;
+  const roles = root?.user.roles ?? [];
+  const apps = notifyingApps.filter((app) => canSee(app, roles));
+  const client = useNotifications(settings);
+  const { preferences, error, updatePreference } = usePreferences(
+    client,
+    notificationWorkflows,
+  );
+
+  function save(app: NotifyingApp, channel: Channel, enabled: boolean) {
+    updatePreference(app.slug, channel, enabled).then(
+      () => toastSuccess("Saved"),
+      (failure: Error) => toastError(`Couldn't save: ${failure.message}`),
+    );
+  }
+
   return (
     <section
       aria-labelledby="notifications-heading"
@@ -8,6 +56,48 @@ export default function Notifications() {
       <h2 id="notifications-heading" className="text-xl font-semibold">
         Notifications
       </h2>
+      {!settings ? (
+        <p className="text-sm text-muted-foreground">
+          Notifications aren’t set up here.
+        </p>
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground">
+            Choose which Apps tell you about their changes. Each switch saves as
+            you flip it.
+          </p>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              Couldn’t load your Notification preferences: {error.message}
+            </p>
+          )}
+          <Table aria-label="Notification preferences" className="max-w-xl">
+            <TableHeader>
+              <TableRow>
+                <TableHead>App</TableHead>
+                <TableHead className="w-24 text-center">In-app</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {apps.map((app) => (
+                <TableRow key={app.slug}>
+                  <TableCell className="font-medium">{app.label}</TableCell>
+                  <TableCell className="text-center">
+                    <Switch
+                      aria-label={`${app.label}: In-app`}
+                      // Off until they load, and disabled, so nothing is
+                      // flipped before its real state shows.
+                      checked={preferences?.[app.slug].inApp ?? false}
+                      disabled={!preferences}
+                      onCheckedChange={(enabled) => save(app, "inApp", enabled)}
+                    />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
+      )}
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import type { NotificationsSettings } from "@poc/notifications";
 import { render } from "@testing-library/react";
 import { createElement } from "react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
@@ -30,16 +31,33 @@ export function requestContext(deps: SettingsDeps) {
 }
 
 /**
+ * What the root loader gives the pages beside the User: their `roles`
+ * (none by default), and the settings that open their Notifications (none
+ * by default, as on a stage without Novu).
+ */
+export type RootData = {
+  roles?: string[];
+  notifications?: NotificationsSettings;
+};
+
+/**
  * Settings' pages at `url`, as `app/routes.ts` lays them out, under
  * `TestRoot`, with the data factory built from `deps` (ada by default) in
- * the router context. `screen.getByTestId("at")` holds the page's path.
- * Add a route here as `routes.ts` gains one.
+ * the router context, and the root loader's data from `root`.
+ * `screen.getByTestId("at")` holds the page's path. Add a route here as
+ * `routes.ts` gains one.
  */
-export function renderPage(url: string, deps: Partial<SettingsDeps> = {}) {
+export function renderPage(
+  url: string,
+  deps: Partial<SettingsDeps> = {},
+  { roles = [], notifications }: RootData = {},
+) {
+  const user = deps.user ?? ada;
   const Stub = createRoutesStub(
     [
       {
         id: "root",
+        loader: () => ({ user: { ...user, roles }, notifications }),
         Component: TestRoot,
         children: [
           {
@@ -54,7 +72,7 @@ export function renderPage(url: string, deps: Partial<SettingsDeps> = {}) {
         ],
       },
     ] as Parameters<typeof createRoutesStub>[0],
-    requestContext({ user: ada, ...deps }),
+    requestContext({ ...deps, user }),
   );
   return render(createElement(Stub, { initialEntries: [url] }));
 }
