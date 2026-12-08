@@ -59,8 +59,8 @@ function declare() {
 const novu = declare();
 
 /**
- * The `Novu` link, for `InboxSubscriber`, the Inbox's server and the Shell's
- * server only. None on a stage without Novu.
+ * The `Novu` link, for `InboxSubscriber` and the Inbox's, the Shell's and
+ * Settings' servers only. None on a stage without Novu.
  */
 export function novuLinks() {
   return novu ? [novu] : [];

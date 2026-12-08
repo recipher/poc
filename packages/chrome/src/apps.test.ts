@@ -1,7 +1,15 @@
 import { CalendarIcon, UserCircleIcon } from "@heroicons/react/20/solid";
 import { describe, expect, it } from "vitest";
 
-import { apps, appSlugs, canSee, canUse, findApp, notifyingApps } from "./apps";
+import {
+  apps,
+  appSlugs,
+  canSee,
+  canUse,
+  findApp,
+  notificationWorkflows,
+  notifyingApps,
+} from "./apps";
 
 describe("apps", () => {
   it("lists the Apps in sidebar order", () => {
@@ -53,6 +61,16 @@ describe("notifyingApps", () => {
       "worker",
       "account",
       "holidays",
+    ]);
+  });
+
+  it("each have the Novu workflow their Notifications are triggered on", () => {
+    expect(
+      notifyingApps.map((app) => [app.slug, notificationWorkflows[app.slug]]),
+    ).toEqual([
+      ["worker", "worker-changed"],
+      ["account", "account-changed"],
+      ["holidays", "holidays-sync-finished"],
     ]);
   });
 });

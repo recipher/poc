@@ -1,6 +1,6 @@
 # @poc/settings
 
-Settings, where any User changes what is theirs alone (see Settings in the [Identity glossary](../../docs/glossary/identity.md), and ADRs [0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md) and [0032](../../docs/adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)): a React Router App (framework mode) rendered on the server, set up like Service. It runs the same contract as every App, through `@poc/frame`'s and `@poc/auth`'s React Router adapters ([ADR 0009](../../docs/adr/0009-the-shell-app-contract-has-a-framework-neutral-core.md)). For now **My Information** shows the User's name, which they can change, and their email, **Password** sends Auth0's link to set a new password, and **Notifications** is empty.
+Settings, where any User changes what is theirs alone (see Settings in the [Identity glossary](../../docs/glossary/identity.md), and ADRs [0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md) and [0032](../../docs/adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)): a React Router App (framework mode) rendered on the server, set up like Service. It runs the same contract as every App, through `@poc/frame`'s and `@poc/auth`'s React Router adapters ([ADR 0009](../../docs/adr/0009-the-shell-app-contract-has-a-framework-neutral-core.md)). For now **My Information** shows the User's name, which they can change, and their email, **Password** sends Auth0's link to set a new password, and **Notifications** has the In-app column of their Notification preferences.
 
 ## Reaching it
 
@@ -56,16 +56,26 @@ The Password tab says "We'll email a link to set a new password to <email>" and 
 - **Impersonation.** The button is disabled, with a note, and the factory refuses it too.
 - **The email's wording** is the tenant's Change Password template, which also serves "Forgot password" and, on `qa`, Access's welcome to a new Owner ([ADR 0017](../../docs/adr/0017-access-makes-owners-users-from-events.md)), so it must suit all three.
 
+## Notifications tab
+
+The User's Notification preferences live in Novu ([ADR 0032](../../docs/adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)), so the tab reads and saves them in the browser, not through the data factory.
+
+- **The root loader** gives `notifications`: `@poc/notifications/server`'s `notificationsSettingsFor(user.email)` for the effective User (the Impersonated User during an Impersonation, whose preferences it then shows and saves), as the Inbox's layout does. None without the `Novu` link (`infra/settings.ts` links it where there is one), and the tab then says Notifications aren't set up here.
+- **The page**, `routes/notifications.tsx`, reads the root's data with `useRouteLoaderData("root")`, opens the client with `useNotifications`, and reads and saves with `usePreferences(client, notificationWorkflows)`.
+- **Rows** are `@poc/chrome/apps`' `notifyingApps` the User `canSee` (Worker and Account, and Holidays for Administrators), each App's workflow from `notificationWorkflows` beside it. Critical workflows are never rows. **Columns** are the Channels: In-app for now, each a `Switch` named "`<App>`: `<Channel>`".
+- **Saving**: the switches are disabled until the preferences load. A flip shows at once and saves; a "Saved" toast follows, or "Couldn't save: …" and the switch put back.
+
 ## Tests
 
 They need Docker, for the local Postgres: the Vitest project's `globalSetup` builds a migrated template, and each file's `testDb()` gets its own copy.
 
 - `app/data/settings.test.ts` drives the factory on `testDb()`, with a fixed clock and `app/test/auth0.ts`'s fake Auth0 tenant behind `fetch` (on the model of Access's `testing/auth0.ts`), which answers the Management API and records the Change Password emails asked for.
 - `app/routes/info.test.tsx` drives My Information's name form, with the same fake tenant, and `password.test.tsx` the Password tab.
-- `app/routes/settings.test.tsx` drives the tabs. The page tests go through `app/test/render-page.ts`'s `renderPage(url, deps)`: Settings' routes as `routes.ts` lays them out, under `app/test/test-root.tsx`'s `TestRoot`, which shows the page's path in `data-testid="at"` and mounts the toasts, with the factory built from `testDeps(deps)` (`ada`, on the file's copy of the database from `app/test/db.ts`, asking `tenantDomain`, now) in the router context. Add a route there as `routes.ts` gains one.
-- `app/root.test.tsx` covers the root: the middleware building the factory for the effective User from the links, the loader, and the error boundary. SST reads links once, when the root is imported, so it sets them in `vi.hoisted`, then points `SettingsDatabase` at its copy of the database.
+- `app/routes/settings.test.tsx` drives the tabs. The page tests go through `app/test/render-page.ts`'s `renderPage(url, deps, root)`: Settings' routes as `routes.ts` lays them out, under `app/test/test-root.tsx`'s `TestRoot`, which shows the page's path in `data-testid="at"` and mounts the toasts, with the factory built from `testDeps(deps)` (`ada`, on the file's copy of the database from `app/test/db.ts`, asking `tenantDomain`, now) in the router context, and `root`'s `roles` and `notifications` as the root loader's data. Add a route there as `routes.ts` gains one.
+- `app/routes/notifications.test.tsx` drives the Notifications tab with Novu faked by `@poc/notifications/testing`'s `fakeNotifications`, as the Inbox's page tests do.
+- `app/root.test.tsx` covers the root: the middleware building the factory for the effective User from the links, the loader (with and without the `Novu` link), and the error boundary. It fakes the links through a mocked `sst`'s `Resource`, filled in `vi.hoisted` since the root reads some as it's imported, then points `SettingsDatabase` at its copy of the database.
 - `db/*.test.ts` cover the migrations' index, `settings_app`'s grants and the migrator.
-- e2e's `settings.spec.ts` reaches it from the user menu and sheet, framed and at its Own URL, and in Isolation, and sends a password link, which the stub records (`packages/e2e/stub/authentication.ts`).
+- e2e's `settings.spec.ts` reaches it from the user menu and sheet, framed and at its Own URL, and in Isolation; sends a password link, which the stub records (`packages/e2e/stub/authentication.ts`); and turns In-app off for Worker, so that a Worker's Change makes no Notification, then on again. Its servers get Settings' database and the `Novu` link to the local Novu's e2e organisation.
 
 ## Things the code won't tell you
 

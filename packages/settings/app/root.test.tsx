@@ -31,23 +31,24 @@ import Settings, { meta } from "./routes/settings";
 import { fakeAuth0Tenant } from "./test/auth0";
 
 /**
- * The links the root reads when building Settings' data: `Auth0` and
- * `SettingsAuth` at a fake tenant, and `SettingsDatabase`, which
- * `beforeAll` points at this file's copy of the database. SST reads them
- * once, on first use, which importing the root does, so they're set first.
+ * The links the root reads: `Auth0` and `SettingsAuth` at a fake tenant,
+ * `SettingsDatabase`, which `beforeAll` points at this file's copy of the
+ * database, and `Novu`, which each test sets. Read as the modules load, so
+ * filled in before.
  */
-vi.hoisted(() => {
-  process.env.SST_RESOURCE_Auth0 = JSON.stringify({
-    domain: "tenant.auth0.test",
-    shellClientId: "shell-client",
-  });
-  process.env.SST_RESOURCE_SettingsAuth = JSON.stringify({
-    clientId: "settings-client",
-    clientSecret: "secret",
-    cookieSecret: "cookie",
-  });
-  process.env.SST_RESOURCE_SettingsDatabase = JSON.stringify({});
-});
+const { resource } = vi.hoisted(() => ({
+  resource: {
+    Auth0: { domain: "tenant.auth0.test", shellClientId: "shell-client" },
+    SettingsAuth: {
+      clientId: "settings-client",
+      clientSecret: "secret",
+      cookieSecret: "cookie",
+    },
+    SettingsDatabase: {},
+  } as Record<string, unknown>,
+}));
+
+vi.mock("sst", () => ({ Resource: resource }));
 
 const db = await testDb<DB>();
 
@@ -63,6 +64,20 @@ beforeAll(async () => {
     ssl: false,
   });
 });
+
+/** The `Novu` link's properties, as infra gives them. */
+const novuLink = {
+  secretKey: "novu-secret",
+  applicationIdentifier: "novu-app",
+  apiUrl: "http://localhost:3000",
+  socketUrl: "http://localhost:3002",
+};
+
+// HMAC-SHA256 of each email with "novu-secret", hex.
+const adaHash =
+  "30d9ddf8e15f493b94ae9322f76b2d99651d78e0065848778d00d7126dcd2cff";
+const bobHash =
+  "b602c4c21d3160aa8d78ac94db986678697bbb80623f08b97bab8472829fd5c1";
 
 const ada = {
   id: "auth0|ada",
@@ -111,12 +126,16 @@ async function requestContext(
   return context;
 }
 
-async function load(user: User, cookie?: string) {
+async function load(
+  user: User,
+  cookie?: string,
+  state?: Parameters<typeof requestContext>[1],
+) {
   return loader({
     request: new Request("https://settings.test/info", {
       headers: cookie ? { Cookie: cookie } : {},
     }),
-    context: await requestContext(user),
+    context: await requestContext(user, state),
     params: {},
   } as unknown as Parameters<typeof loader>[0]);
 }
@@ -164,6 +183,10 @@ async function renderRoot({ user, thrown }: { user: User; thrown?: unknown }) {
 // ScrollRestoration scrolls, which jsdom doesn't implement.
 beforeEach(() => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+});
+
+beforeEach(() => {
+  resource.Novu = novuLink;
 });
 
 afterEach(() => {
@@ -237,6 +260,36 @@ describe("the root loader", () => {
     const data = await load(ada);
     expect(data.user).toEqual(ada);
     expect(data.isolation).toBeUndefined();
+  });
+
+  it("gives the settings that open the User's Notifications, as the Inbox's layout does", async () => {
+    expect((await load(ada)).notifications).toEqual({
+      subscriberId: "ada@example.com",
+      subscriberHash: adaHash,
+      applicationIdentifier: "novu-app",
+      apiUrl: "http://localhost:3000",
+      socketUrl: "http://localhost:3002",
+    });
+  });
+
+  it("never gives the browser Novu's secret key", async () => {
+    expect(JSON.stringify(await load(ada))).not.toContain("novu-secret");
+  });
+
+  it("gives the Impersonated User's during an Impersonation", async () => {
+    expect(
+      (await load(bob, undefined, { offered: false, impersonator: ada }))
+        .notifications,
+    ).toMatchObject({
+      subscriberId: "bob@example.com",
+      subscriberHash: bobHash,
+    });
+  });
+
+  it("gives none on a stage without Novu", async () => {
+    delete resource.Novu;
+
+    expect((await load(ada)).notifications).toBeUndefined();
   });
 
   it("gives the navigation and header's data in Isolation, with the page's Impersonation", async () => {

@@ -32,6 +32,7 @@ import {
   isolationMiddleware,
 } from "@poc/frame/react-router.server";
 import { isolated } from "@poc/frame/isolation.server";
+import { notificationsSettingsFor } from "@poc/notifications/server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
@@ -124,6 +125,9 @@ export function loader({ request, context }: Route.LoaderArgs) {
   return {
     ...frameLoader(frame),
     user,
+    // What opens the effective User's Notification preferences in the
+    // browser, as the Inbox's layout makes it: none without Novu.
+    notifications: notificationsSettingsFor(user.email),
     // In Isolation, the navigation and header the Shell would draw (ADR 0006).
     isolation: isolated()
       ? isolationData(request, user, getImpersonation(context))

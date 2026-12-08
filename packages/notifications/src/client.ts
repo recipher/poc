@@ -41,6 +41,25 @@ export type NotificationsFilter = {
   unread?: boolean;
 };
 
+/**
+ * A Channel a Notification reaches its User on: In-app (the Inbox and the
+ * header) or Email.
+ */
+export type Channel = "inApp" | "email";
+
+/**
+ * A User's Notification preferences for one workflow: whether each Channel
+ * tells them.
+ */
+export type ChannelPreferences = Record<Channel, boolean>;
+
+/**
+ * A User's Notification preferences, by workflow id (`worker-changed`,
+ * say), for every workflow that isn't critical: a critical one always tells
+ * them, so it has none.
+ */
+export type Preferences = Record<string, ChannelPreferences>;
+
 /** One Notification's id, or many. */
 export type Ids = string | readonly string[];
 
@@ -80,6 +99,14 @@ export interface NotificationsClient {
   moveToInbox(ids: Ids): Promise<void>;
   /** Marks every Notification read, or every one from `app`. */
   markAllRead(app?: string): Promise<void>;
+  /** The User's Notification preferences, fresh each call. */
+  preferences(): Promise<Preferences>;
+  /** Turns `channel` on or off for the User's Notifications from `workflow`. */
+  updatePreference(
+    workflow: string,
+    channel: Channel,
+    enabled: boolean,
+  ): Promise<void>;
   /** Calls `listener` with the unread count whenever it changes. Returns a function that stops it. */
   onUnreadCount(listener: (count: number) => void): () => void;
   /**

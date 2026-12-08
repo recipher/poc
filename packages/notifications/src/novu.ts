@@ -1,6 +1,11 @@
-import { type Notification as NovuNotification, Novu } from "@novu/js";
+import {
+  type Notification as NovuNotification,
+  Novu,
+  PreferenceLevel,
+} from "@novu/js";
 
 import {
+  type Channel,
   type Ids,
   latestCount,
   pageSize,
@@ -123,6 +128,35 @@ export function openNotifications(
     async markAllRead(app) {
       ok(await novu.notifications.readAll(app ? { data: { app } } : {}));
     },
+    async preferences() {
+      // One for each workflow (`template`), beside the User's global one.
+      // A Channel the workflow has no step for isn't listed: it never
+      // tells them.
+      const preferences = ok(await novu.preferences.list());
+      return Object.fromEntries(
+        preferences.flatMap(({ level, workflow, channels }) =>
+          level === PreferenceLevel.TEMPLATE && workflow && !workflow.critical
+            ? [
+                [
+                  workflow.identifier,
+                  {
+                    inApp: channels.in_app ?? false,
+                    email: channels.email ?? false,
+                  },
+                ],
+              ]
+            : [],
+        ),
+      );
+    },
+    async updatePreference(workflow, channel, enabled) {
+      ok(
+        await novu.preferences.update({
+          workflowId: workflow,
+          channels: { [novuChannels[channel]]: enabled },
+        }),
+      );
+    },
     onUnreadCount(listener) {
       return novu.on("notifications.unread_count_changed", ({ result }) =>
         listener(result.total),
@@ -145,6 +179,12 @@ export function openNotifications(
     },
   };
 }
+
+/** Novu's name for each Channel. */
+const novuChannels = {
+  inApp: "in_app",
+  email: "email",
+} as const satisfies Record<Channel, string>;
 
 /**
  * Calls `mark` for each of `ids`, all at once, rejecting if any fails: Novu

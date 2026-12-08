@@ -112,8 +112,11 @@ export const managementClient = {
 
 /**
  * The stub's Users, who sign in without a password, with their roles: alice
- * is an Administrator, and bob and carol aren't. carol is the one
- * `block.spec.ts` blocks, so no other spec signs her in.
+ * is an Administrator, and bob, carol and dana aren't. carol is the one
+ * `block.spec.ts` blocks, so no other spec signs her in. dana is
+ * `settings.spec.ts`'s, whose Notification preferences it changes, so no
+ * other spec tells her anything. Access's directory (`stub/management.ts`)
+ * has only alice, bob and carol.
  */
 export const users = {
   alice: {
@@ -123,6 +126,7 @@ export const users = {
   },
   bob: { name: "Bob Okafor", email: "bob@example.com", roles: [] },
   carol: { name: "Carol Diaz", email: "carol@example.com", roles: [] },
+  dana: { name: "Dana Reyes", email: "dana@example.com", roles: [] },
 } as const;
 
 export type UserName = keyof typeof users;

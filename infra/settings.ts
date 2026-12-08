@@ -1,8 +1,9 @@
 // Settings: where a User changes what is theirs alone (ADRs 0031 and 0032).
 // Its component, its sign-in client (which also asks Auth0 for password
-// links), its `SettingsManagement` client (declared in `auth.ts`), its
-// database and its outbox's sweep. Its links to `Bus` and `Novu` join it
-// here as the Settings App grows.
+// links), its `SettingsManagement` client (declared in `auth.ts`), the
+// `Novu` link its root hashes the effective User's email with for the
+// Notifications tab, its database and its outbox's sweep. Its link to `Bus`
+// joins it here as the Settings App grows.
 
 import { impersonationEnvironment } from "@poc/auth/infra";
 
@@ -14,6 +15,7 @@ import {
   withRdsCertificates,
 } from "./database";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
+import { novuLinks } from "./novu";
 import { network } from "./vpc";
 
 const shell = shellUrl();
@@ -36,7 +38,14 @@ declareOutboxSweep("settings", { database, bus, network });
 
 export const settings = new sst.aws.React("Settings", {
   path: "packages/settings",
-  link: [...authLinks("settings"), ...settingsManagementLinks(), database],
+  link: [
+    ...authLinks("settings"),
+    ...settingsManagementLinks(),
+    database,
+    // Without the `Novu` link (a stage without Novu), the Notifications tab
+    // says Notifications aren't set up here.
+    ...novuLinks(),
+  ],
   domain: domain("settings"),
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.
