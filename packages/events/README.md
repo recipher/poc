@@ -1,6 +1,6 @@
 # @poc/events
 
-Events: what Worker and Account announce over EventBridge when one of their records changes, so other Apps can keep Copies of them without reading their databases ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0014](../../docs/adr/0014-apps-share-data-by-events-into-copies.md)). The shapes, the outbox that makes a committed write's Event certain to go out, and the publishers.
+Events: what Worker and Account announce over EventBridge when one of their records changes, so other Apps can keep Copies of them without reading their databases ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0014](../../docs/adr/0014-apps-share-data-by-events-into-copies.md)), and what Holidays, an External App, announces when a Sync finishes ([ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)). The shapes, the outbox that makes a committed write's Event certain to go out, and the publishers.
 
 ## Exports
 
@@ -9,14 +9,15 @@ Events: what Worker and Account announce over EventBridge when one of their reco
   - `accountDetailTypes` and `workerDetailTypes`: the `detail-type`s by what happened (`added`, `changed`, `archived`, `restored`), such as `Account changed`. `EventKind`, the kind of Event, is that union.
   - zod 4 schemas for each `detail`, `accountDetail` and `workerDetail`, with their parts (`author`, `accountRecord`, `workerRecord`, `before`) and inferred types.
   - `AccountEvent`, `WorkerEvent` and their union `Event`: `{ source, detailType, detail }`.
+  - `holidaysSource` (`poc.holidays`), `holidaysDetailTypes` (`{ syncFinished: "Sync finished" }`), `syncFinishedDetail`, its schema, with `syncOutcomes` and `syncFailureReasons`, and `HolidaysEvent`. See [Sync finished](#sync-finished). `BusEvent` is every Event on the Bus: `Event` or `HolidaysEvent`.
   - `eventKind(event)`: the `EventKind` of an `Event`, from its `detailType` (`Account archived` → `archived`).
   - `detailSchemas`: each `detail-type`'s `source` and `detail` schema, for a receiver to validate what arrives.
   - `workerFields` and `accountFields`: each record kind's changeable fields, keyed by field and labelled as its form labels them, in form order (such as `{ name: "Name", role: "Role", accountId: "Account", … }`). See [Field labels](#field-labels).
 - **`@poc/events/server`**, for the publishing App's server and its sweep, and the receiving App's subscriber:
   - `addToOutbox(trx, event)`, `drainOutbox(db, publisher, { signal })` and `drainAfterWrite(db, publisher)`.
   - `writeAndAnnounce(db, publisher, write)`, an owning App's write that records and announces its change, with `Announced`, what `write` gives back: `{ result, announce?, change? }`.
-  - `Publisher`, the port: `publish(events, { signal })`, with `PublishError` naming the Events refused.
-  - `eventBridgePublisher(busName)`, the adapter for the linked Bus, and `memoryPublisher()`, the fake for tests.
+  - `Publisher`, the port: `publish(events, { signal })`, with `PublishError` naming the Events refused. `Publisher<E>` takes `E`, `Event` by default.
+  - `eventBridgePublisher(busName)`, the adapter for the linked Bus, which takes any `BusEvent`, and `memoryPublisher<E>()`, the fake for tests (`memoryPublisher<HolidaysEvent>()` for Holidays').
   - `sweepHandler({ connection, publisher })`, an `<App>OutboxSweep`'s Lambda handler.
   - `reseed(trx, { table, rows, seededAt })`, an owning App's seed (`accounts` or `workers`) as a write by System: it inserts missing rows silently, puts back a row that differs from the seed or is Archived with `version` bumped and a `changed` or `restored` Event in the outbox, and leaves the rest alone. It records each Change by System in the owning App's History too: `added` for a row it inserts, `edited` (or `restored`, as the Event) for one it puts back, nothing for the rest. Its migrator publishes those Events once the seed commits (see `@poc/db`'s README).
   - `OutboxTable`, the outbox's row type.
@@ -39,6 +40,21 @@ Every real change bumps the record's `version`, and a Copy applies an Event only
 Columns with a fixed set of values (status, plan, country) are plain strings in the schemas: the owning App's check constraints decide them, and a value it adds later mustn't make a receiver one deploy behind refuse the Event.
 
 **A shape changes only by adding fields**, as migrations only expand ([ADR 0012](../../docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)). Receivers treat new fields as optional, and parsing strips fields a schema doesn't know (zod's default). Never rename, retype or remove a field anyone still reads: a change that can't be made by adding is a new `detail-type`. There's no schema version.
+
+## Sync finished
+
+Holidays announces `Sync finished` (source `poc.holidays`) once a Sync's outcome is committed, on the platform's Bus, which its Sync Lambda links through `platformBus()` from `@poc/auth/platform-links` ([ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)). Its `detail`, `syncFinishedDetail`, is:
+
+```
+{ id, by, year, outcome, counts: { added, updated, dropped, kept }, countries: { done, failed, total }, reason? }
+```
+
+- `id` is the Sync's own ULID, and `by` the User who started it, an `author`.
+- `outcome` is `finished`, `finished-with-failures` (some Country failed) or `failed` (stopped). A new outcome is a new `detail-type`, since a receiver a deploy behind would refuse it.
+- `counts` are the Holidays added, updated, dropped and kept (left alone as changed by hand); `countries` those done, failed and in all.
+- `reason`, for a failed one, is why it stopped: `licence` (HolidayAPI refused our licence, or the quota ran out), `key-refused` or `other`. A reason a receiver doesn't know yet parses as `other`, so one can be added.
+
+It's part of the Shell–App contract (`@poc/frame`'s README): Holidays vendors `@poc/events` for it, so it changes only by adding fields. It isn't in `detailSchemas` yet: `eventHandler` hands receivers record `Event`s, and the Inbox, which will hear it, widens that when it does. Holidays has no outbox in v1, so it publishes with `eventBridgePublisher` directly, once, and only logs a failure.
 
 ## Field labels
 
@@ -99,7 +115,7 @@ Each receiving App has one subscriber, `<App>Subscriber`, declared with `declare
 
 ## Infra
 
-One `sst.aws.Bus` per stage (`infra/bus.ts`), a Classic bus. It's real AWS even under `sst dev`, where it's the personal stage's own, and Account's and Worker's local servers publish to it with `sst dev`'s credentials. Account's and Worker's servers and sweeps link it. Each stage creates one, against a quota of 100 Classic buses per account per Region.
+One `sst.aws.Bus` per stage (`infra/bus.ts`), a Classic bus. It's real AWS even under `sst dev`, where it's the personal stage's own, and Account's and Worker's local servers publish to it with `sst dev`'s credentials. Account's and Worker's servers and sweeps link it. Each stage creates one, against a quota of 100 Classic buses per account per Region. Every stage publishes its name and ARN to SSM under `/poc/<stage>/platform/bus/…` (`infra/platform.ts`), for an External App's `platformBus()` to link it, granting only `events:PutEvents`.
 
 ## Things the code won't tell you
 

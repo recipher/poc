@@ -1,13 +1,16 @@
-// `platformLinks()`, for an External App's `sst.config.ts` (ADR 0025): the
-// thin wrapper around `./infra` that reads and writes SSM through SST's
-// globals (`aws`, `sst`), as the config sees them. So it isn't in this
-// package's own typecheck, but the root one, beside `sst.config.ts`, and
-// it's untested: what it decides is `./infra`'s, and tested there.
+// `platformLinks()`, `platformNetwork()` and `platformBus()`, for an External
+// App's `sst.config.ts` (ADRs 0025, 0026 and 0028): the thin wrappers around `./infra` that read and
+// write SSM through SST's globals (`aws`, `sst`), as the config sees them. So
+// they aren't in this package's own typecheck, but the root one, beside
+// `sst.config.ts`, and they're untested: what they decide is `./infra`'s, and
+// tested there.
 
 import { contract } from "@poc/frame/contract";
 
 import {
   appContractParameter,
+  busPublishActions,
+  platformBusProperties,
   type PlatformLinkName,
   platformLinkGrants,
   platformLinkProperties,
@@ -124,4 +127,43 @@ export function platformNetwork({ stage }: { stage: string }) {
     privateSubnetIds: network.privateSubnetIds,
     natSecurityGroupId: network.natSecurityGroupId,
   };
+}
+
+/**
+ * The platform's Bus on `stage`, rebuilt from what the platform publishes
+ * under `/poc/<stage>/platform/bus/…` (ADR 0028) as a link named `Bus`, with
+ * the platform's own Bus link's `name` and `arn`, so `@poc/events`'
+ * `eventBridgePublisher(() => Resource.Bus.name)` reads it unchanged. It
+ * grants only `events:PutEvents` on that Bus: link it to what announces, and
+ * nothing else.
+ *
+ * The deploy fails when the platform's stage hasn't published its Bus.
+ */
+export function platformBus({
+  stage,
+}: {
+  stage: string;
+}): sst.Linkable<{ name: $util.Output<string>; arn: $util.Output<string> }> {
+  const published = aws.ssm.getParametersByPathOutput({
+    path: platformParameterPath(stage),
+    recursive: true,
+  });
+  const bus = published.apply(({ names, values }) => {
+    try {
+      return platformBusProperties({
+        stage,
+        parameters: names.map((name, i) => ({ name, value: values[i] })),
+      });
+    } catch (error) {
+      $util.log.error((error as Error).message);
+      throw error;
+    }
+  });
+  const arn = bus.apply(({ arn }) => arn);
+  return new sst.Linkable("Bus", {
+    properties: { name: bus.apply(({ name }) => name), arn },
+    include: [
+      sst.aws.permission({ actions: busPublishActions, resources: [arn] }),
+    ],
+  });
 }

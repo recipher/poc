@@ -1,13 +1,15 @@
-// What the platform publishes for External Apps (ADRs 0024, 0025 and 0026):
-// on the stages with sign-in (`qa` and `sst dev`), its shared links' values
-// under `/poc/<stage>/platform/…`, which `platformLinks()` rebuilds the links
-// from, and the Contract floor; on deployed stages, its private network under
-// `/poc/<stage>/platform/network/…`, which `platformNetwork()` reads. The
-// names, and the links' shape, come from `@poc/auth/infra`.
+// What the platform publishes for External Apps (ADRs 0024, 0025, 0026 and
+// 0028) under `/poc/<stage>/platform/…`: on every stage, its Bus's name and
+// ARN, which `platformBus()` reads; on the stages with sign-in (`qa` and
+// `sst dev`), its shared links' values, which `platformLinks()` rebuilds the
+// links from, and the Contract floor; and on deployed stages, its private
+// network under `/poc/<stage>/platform/network/…`, which `platformNetwork()`
+// reads. The names, and the links' shape, come from `@poc/auth/infra`.
 
 import {
   appsParameterPath,
   checkContractFloor,
+  platformBusParameterValues,
   platformNetworkParameters,
   platformParameterPath,
   platformParameters,
@@ -16,6 +18,7 @@ import {
 } from "@poc/auth/infra";
 
 import { sharedLinkProperties } from "./auth";
+import { bus } from "./bus";
 import { sharedNetwork } from "./vpc";
 
 /**
@@ -96,5 +99,16 @@ function publishNetwork() {
   });
 }
 
+/** The Bus, which an External App announces on (ADR 0028), on every stage. */
+function publishBus() {
+  for (const { id, ...parameter } of platformBusParameterValues($app.stage, {
+    name: bus.name,
+    arn: bus.arn,
+  })) {
+    new aws.ssm.Parameter(`Platform${id}`, parameter);
+  }
+}
+
+publishBus();
 publish();
 publishNetwork();
