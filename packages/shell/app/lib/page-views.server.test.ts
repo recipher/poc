@@ -71,22 +71,36 @@ function signedIn(
   return context;
 }
 
-function post(body: unknown) {
-  return new Request("https://poc.example/page-views", {
+/** The Shell's own URL, its `SHELL_URL`. */
+const shellUrl = "https://poc.example";
+
+/** What a browser sends from a page on the Shell's own origin. */
+const fromTheShell = { Origin: shellUrl };
+
+function post(
+  body: unknown,
+  headers: Record<string, string>,
+  url = `${shellUrl}/page-views`,
+) {
+  return new Request(url, {
     method: "POST",
-    headers: { "Content-Type": "text/plain" },
+    headers: { "Content-Type": "text/plain", ...headers },
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
 
-/** Posts `body` to the endpoint, in `context`, publishing to `publisher`. */
+/**
+ * Posts `body` to the endpoint, in `context`, publishing to `publisher`,
+ * from the Shell's own origin unless `request` says otherwise.
+ */
 async function send(
   body: unknown,
   context = signedIn(),
   publisher = memoryPublisher<PageViewedEvent>(),
+  request = post(body, fromTheShell),
 ) {
-  const action = pageViewsAction({ publisher, now: () => received });
-  const response = await action({ request: post(body), context });
+  const action = pageViewsAction({ publisher, now: () => received, shellUrl });
+  const response = await action({ request, context });
   return { response, publisher, published: publisher.published };
 }
 
@@ -263,6 +277,87 @@ describe("the Page views endpoint", () => {
     ]);
     expect(failed.response.status).toBe(204);
     expect(console.error).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the Page views endpoint's origin check", () => {
+  it("drops a request from a foreign origin, answering 204 as signed out", async () => {
+    const body = [entry(1)];
+    const { response, publisher } = await send(
+      body,
+      signedIn(),
+      undefined,
+      post(body, { Origin: "https://evil.example" }),
+    );
+
+    expect(response.status).toBe(204);
+    expect(publisher.batches).toEqual([]);
+  });
+
+  it("drops a request without an Origin, answering 204 as signed out", async () => {
+    const body = [entry(1)];
+    const { response, publisher } = await send(
+      body,
+      signedIn(),
+      undefined,
+      post(body, {}),
+    );
+
+    expect(response.status).toBe(204);
+    expect(publisher.batches).toEqual([]);
+  });
+
+  it("drops a request from an App's origin, which no Shell page runs on", async () => {
+    const body = [entry(1)];
+    const { publisher } = await send(
+      body,
+      signedIn(),
+      undefined,
+      post(body, { Origin: "https://worker.poc.example" }),
+    );
+
+    expect(publisher.batches).toEqual([]);
+  });
+
+  it("takes a request from the Shell's own origin, judged by its public URL rather than the request's", async () => {
+    // Behind CloudFront the server sees its own address, not the public one.
+    const body = [entry(1)];
+    const { published } = await send(
+      body,
+      signedIn(),
+      undefined,
+      post(body, fromTheShell, "https://abc123.lambda-url.aws/page-views"),
+    );
+
+    expect(published.map((event) => event.detail.id)).toEqual([entry(1).id]);
+  });
+
+  it("takes a Bridged Shell's request: it's framed from the Shell's origin inside an App's Own URL", async () => {
+    const body = [entry(1, { via: "bridge" })];
+    const { published } = await send(
+      body,
+      signedIn(),
+      undefined,
+      post(body, {
+        Origin: shellUrl,
+        Referer: `${shellUrl}/worker/workers/1?_shell=bridge`,
+      }),
+    );
+
+    expect(published.map((event) => event.detail.via)).toEqual(["bridge"]);
+  });
+
+  it("drops everything when the Shell has no URL of its own", async () => {
+    const publisher = memoryPublisher<PageViewedEvent>();
+    const action = pageViewsAction({ publisher, shellUrl: undefined });
+
+    const response = await action({
+      request: post([entry(1)], fromTheShell),
+      context: signedIn(),
+    });
+
+    expect(response.status).toBe(204);
+    expect(publisher.batches).toEqual([]);
   });
 });
 
