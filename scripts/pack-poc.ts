@@ -1,6 +1,6 @@
 /**
  * Packs `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`,
- * `@poc/history` and `@poc/stub` into tarballs an External App can vendor,
+ * `@poc/history`, `@poc/events` and `@poc/stub` into tarballs an External App can vendor,
  * as one snapshot of one commit. `@poc/stub`, the e2e stand-in for Auth0, is
  * a dev dependency (ADR 0029).
  *
@@ -20,7 +20,16 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /** The packages an External App vendors, by directory under `packages/`. */
-const PACKAGES = ["frame", "chrome", "auth", "ui", "db", "history", "stub"];
+const PACKAGES = [
+  "frame",
+  "chrome",
+  "auth",
+  "ui",
+  "db",
+  "history",
+  "events",
+  "stub",
+];
 
 /** The dependency fields a `@poc/*` specifier can appear in. */
 const DEPENDENCY_FIELDS = [
