@@ -20,7 +20,7 @@ const cloudStages = ["qa", "production"];
 
 /**
  * The secret key, once `setUpNovu` has run with it (HMAC on, and
- * `record-changed` and `holidays-sync-finished` created or updated) on the deploying machine. Novu can
+ * every workflow created or updated) on the deploying machine. Novu can
  * switch HMAC on but not report it to an API key, so every deploy sets it.
  * Not on `sst diff` or `sst refresh`, which run this program too. As a link
  * property, the setup step fails the deploy if it throws.

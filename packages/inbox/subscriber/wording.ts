@@ -17,7 +17,10 @@ import {
 } from "@poc/events";
 import { subscriberId } from "@poc/notifications/server";
 
-/** What `record-changed` carries in its payload's `data`. */
+/**
+ * What a record Event's workflow (`worker-changed` or `account-changed`)
+ * carries in its payload's `data`.
+ */
 export interface NotificationData {
   /** The App whose Event it is: its slug, one Notifications come from. */
   app: NotifyingAppSlug;
