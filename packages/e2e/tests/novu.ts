@@ -6,6 +6,7 @@
 import { randomUUID } from "node:crypto";
 
 import { call, NovuApiError } from "../../inbox/novu/api.ts";
+import { deleteWorkflow } from "../../inbox/novu/setup.ts";
 import { trigger } from "../../inbox/novu/trigger.ts";
 import { e2eNovu } from "../stub/novu.ts";
 
@@ -196,13 +197,20 @@ export async function makeRecordChanged(): Promise<void> {
   }
 }
 
+/** What `InboxSubscriber` triggered `record-changed` with. */
+export type RecordChangedPayload = {
+  subject: string;
+  body: string;
+  data: { app: string; path: string; kind: string; recordId: string };
+};
+
 /**
  * Triggers `record-changed` for `email`, as `InboxSubscriber` did before the
- * split: `payload` is its subject, body and `data`.
+ * split.
  */
 export async function triggerRecordChanged(
   email: string,
-  payload: Record<string, unknown>,
+  payload: RecordChangedPayload,
 ): Promise<void> {
   await trigger(e2eNovu(), {
     workflow: "record-changed",
@@ -213,10 +221,6 @@ export async function triggerRecordChanged(
 }
 
 /** Deletes `record-changed` from the e2e organisation, as `setUpNovu` does. */
-export async function deleteRecordChanged(): Promise<void> {
-  try {
-    await call(e2eNovu(), "DELETE", "/v2/workflows/record-changed");
-  } catch (error) {
-    if (!(error instanceof NovuApiError && error.status === 404)) throw error;
-  }
+export function deleteRecordChanged(): Promise<void> {
+  return deleteWorkflow(e2eNovu(), "record-changed");
 }

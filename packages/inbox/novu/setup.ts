@@ -224,7 +224,10 @@ const defaultPreferences = {
   },
 };
 
-/** `worker-changed`: the record Event's in-app step, and the email step, for Worker's Events. */
+/**
+ * `worker-changed`: the record Event's in-app step, and the email step, for
+ * Worker's Events.
+ */
 const workerChangedWorkflow = {
   workflowId: workerChanged,
   name: "Worker changed",
@@ -234,7 +237,10 @@ const workerChangedWorkflow = {
   steps: [recordInAppStep, emailStep],
 };
 
-/** `account-changed`: the record Event's in-app step, and the email step, for Account's Events. */
+/**
+ * `account-changed`: the record Event's in-app step, and the email step, for
+ * Account's Events.
+ */
 const accountChangedWorkflow = {
   workflowId: accountChanged,
   name: "Account changed",
@@ -385,7 +391,7 @@ async function putWorkflow(
 /**
  * Deletes a workflow, if the environment has it: a 404 is already done.
  */
-async function deleteWorkflow(
+export async function deleteWorkflow(
   environment: NovuEnvironment,
   workflowId: string,
 ): Promise<void> {
