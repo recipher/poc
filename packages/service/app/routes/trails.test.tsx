@@ -29,14 +29,14 @@ const directory: ServiceUser[] = [
 
 function session(
   sid: string,
-  user: string,
+  userSub: string,
   started: string,
   more: Partial<Session> = {},
 ): Session {
   return {
     sid,
-    user,
-    impersonator: null,
+    userSub,
+    impersonatorSub: null,
     started: new Date(started),
     lastViewed: new Date(started),
     ended: null,
@@ -49,7 +49,7 @@ function session(
 /** Every Session, newest first, as Service's data lists them. */
 const sessions: Session[] = [
   session("sid-carol-2", "auth0|carol", "2026-12-20T11:00:00Z", {
-    impersonator: "auth0|dev",
+    impersonatorSub: "auth0|dev",
     pageViews: 4,
   }),
   session("sid-bob-2", "auth0|bob", "2026-12-20T10:00:00Z", {
@@ -70,7 +70,8 @@ const serviceData: ServiceData = {
   session: async (sid) => sessions.find((each) => each.sid === sid),
   sessions: async (sub) =>
     sessions.filter(
-      ({ user, impersonator }) => user === sub || impersonator === sub,
+      ({ userSub, impersonatorSub }) =>
+        userSub === sub || impersonatorSub === sub,
     ),
   user: async (sub) => directory.find((user) => user.sub === sub),
   // Auth0 searches names and emails, here by what they contain.
@@ -137,7 +138,7 @@ describe("finding a User's Sessions", () => {
     ]);
   });
 
-  it("lists an Impersonated Session under the Impersonator too", async () => {
+  it("lists a Session with an Impersonation under the Impersonator too", async () => {
     renderTrails("/trails?q=dev%20patel");
 
     expect(await sessionsUnder("Dev Patel")).toEqual([

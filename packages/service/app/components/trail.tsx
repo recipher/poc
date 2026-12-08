@@ -1,9 +1,9 @@
 import { ArrowTopRightOnSquareIcon } from "@heroicons/react/16/solid";
-import { findApp, unmigratedApplications } from "@poc/chrome/apps";
+import { findApp, findUnmigrated } from "@poc/chrome/apps";
 import { ShellLink } from "@poc/frame/react-router";
 import { Badge } from "@poc/ui/components/badge";
 
-import type { PageView, Session } from "../data/service.server";
+import type { NamedUser, PageView, Session } from "../data/service.server";
 import { Fragment } from "react";
 
 import {
@@ -13,12 +13,6 @@ import {
   viaLabel,
 } from "../lib/trail";
 
-/** A User on the Trail: their `sub`, and their name, or the `sub` without one. */
-export interface TrailUser {
-  sub: string;
-  name: string;
-}
-
 export interface TrailProps {
   sid: string;
   /** The Session, or undefined if it has no Page views. */
@@ -26,9 +20,9 @@ export interface TrailProps {
   /** Its Page views, in time order. */
   pageViews: PageView[];
   /** The User whose Session it is. */
-  user: TrailUser | undefined;
-  /** The Impersonator, if the Session is an Impersonated Session. */
-  impersonatedBy: TrailUser | undefined;
+  user: NamedUser | undefined;
+  /** The Impersonator, if the Session has an Impersonation. */
+  impersonatedBy: NamedUser | undefined;
 }
 
 /** A Session's start and end, by the browser's clock, in UTC. */
@@ -190,8 +184,7 @@ function PageViewCard({ view, lane }: { view: PageView; lane: string }) {
             app.label
           ) : (
             <>
-              {unmigratedApplications.find(({ slug }) => slug === view.app)
-                ?.label ?? view.app}{" "}
+              {findUnmigrated(view.app)?.label ?? view.app}{" "}
               <span className="inline-flex items-center gap-0.5 text-xs font-normal text-muted-foreground">
                 <ArrowTopRightOnSquareIcon aria-hidden className="size-4" />
                 left the Shell

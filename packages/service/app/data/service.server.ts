@@ -6,18 +6,23 @@ import {
   type ManagementClient,
   ManagementError,
 } from "../lib/management-client.server.ts";
-import { type SessionStatus, sessionStatus } from "./session-status.ts";
+import {
+  type SessionStatus,
+  sessionStatus,
+  type SessionTimes,
+} from "./session-status.ts";
 
 /**
  * A Page view in a Trail: one change of Location in an App (ADR 0037), at
- * its highest revision. `user` is the User's `sub` (the Impersonated User's,
- * while impersonating) and `impersonator` the Impersonator's, or null.
+ * its highest revision. `userSub` is the User's `sub` (the Impersonated
+ * User's, while impersonating) and `impersonatorSub` the Impersonator's, or
+ * null.
  */
 export interface PageView {
   id: string;
   revision: number;
-  user: string;
-  impersonator: string | null;
+  userSub: string;
+  impersonatorSub: string | null;
   app: string;
   location: string;
   title: string;
@@ -34,31 +39,29 @@ export interface PageView {
  * Times are the browser's clock, as the Page views' are, but `ended`, which
  * is the clock of the server that ended it.
  */
-export interface Session {
+export interface Session extends SessionTimes {
   sid: string;
   /** The User's `sub` (the Impersonated User's, if impersonated). */
-  user: string;
-  /** The Impersonator's `sub`, or null if it isn't an Impersonated Session. */
-  impersonator: string | null;
-  /** Its start: the time of its first Page view. */
-  started: Date;
-  /** The time of its last Page view. */
-  lastViewed: Date;
-  /** When it ended, from its `Session ended`, or null without one. */
-  ended: Date | null;
+  userSub: string;
+  /** The Impersonator's `sub`, or null if the Session has no Impersonation. */
+  impersonatorSub: string | null;
   /** How many Page views it has. */
   pageViews: number;
   /** Live, signed out or expired, at the time it was read. */
   status: SessionStatus;
 }
 
+/** A User by their `sub`, with their name, or the `sub` without one. */
+export interface NamedUser {
+  sub: string;
+  name: string;
+}
+
 /**
  * A User, as the Management API has them now: Service keeps nothing about
  * Users but their `sub` (ADR 0037).
  */
-export interface ServiceUser {
-  sub: string;
-  name: string;
+export interface ServiceUser extends NamedUser {
   email: string;
 }
 
@@ -120,8 +123,8 @@ export function createServiceData(
       };
       return {
         sid: row.sid,
-        user: row.user,
-        impersonator: row.impersonator,
+        userSub: row.userSub,
+        impersonatorSub: row.impersonatorSub,
         ...times,
         pageViews: Number(row.pageViews),
         status: sessionStatus(times, now()),
@@ -135,8 +138,8 @@ export function createServiceData(
     .leftJoin("sessionEnds", "sessionEnds.sid", "pageViews.sid")
     .select(({ fn }) => [
       "pageViews.sid",
-      fn.min<string>("pageViews.userSub").as("user"),
-      fn.max<string | null>("pageViews.impersonatorSub").as("impersonator"),
+      fn.min<string>("pageViews.userSub").as("userSub"),
+      fn.max<string | null>("pageViews.impersonatorSub").as("impersonatorSub"),
       fn.min<Date>("pageViews.time").as("started"),
       fn.max<Date>("pageViews.time").as("lastViewed"),
       fn.min<Date | null>("sessionEnds.at").as("ended"),
@@ -201,8 +204,8 @@ export function createServiceData(
         .select([
           "id",
           "revision",
-          "userSub as user",
-          "impersonatorSub as impersonator",
+          "userSub",
+          "impersonatorSub",
           "app",
           "location",
           "title",

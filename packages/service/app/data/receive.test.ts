@@ -115,8 +115,8 @@ describe("receiving a Page viewed", () => {
       {
         id: event.detail.id,
         revision: 1,
-        user: "auth0|bob",
-        impersonator: "auth0|alice",
+        userSub: "auth0|bob",
+        impersonatorSub: "auth0|alice",
         app: "worker",
         location: "/workers",
         title: "Workers",
@@ -168,8 +168,8 @@ describe("a Session", () => {
 
     expect(await data.session(sid)).toEqual({
       sid,
-      user: "auth0|bob",
-      impersonator: null,
+      userSub: "auth0|bob",
+      impersonatorSub: null,
       started: new Date("2026-12-20T10:00:00.000Z"),
       lastViewed: new Date("2026-12-20T10:05:00.000Z"),
       ended: null,
@@ -241,8 +241,8 @@ describe("a User's Sessions", () => {
     expect(await data.sessions(user)).toEqual([
       {
         sid: "sid-carol-3",
-        user,
-        impersonator,
+        userSub: user,
+        impersonatorSub: impersonator,
         started: new Date("2026-12-20T11:00:00.000Z"),
         lastViewed: new Date("2026-12-20T11:00:00.000Z"),
         ended: null,
@@ -251,8 +251,8 @@ describe("a User's Sessions", () => {
       },
       {
         sid: "sid-carol-2",
-        user,
-        impersonator: null,
+        userSub: user,
+        impersonatorSub: null,
         started: new Date("2026-12-20T10:00:00.000Z"),
         lastViewed: new Date("2026-12-20T10:00:00.000Z"),
         ended: null,
@@ -261,8 +261,8 @@ describe("a User's Sessions", () => {
       },
       {
         sid: "sid-carol-1",
-        user,
-        impersonator: null,
+        userSub: user,
+        impersonatorSub: null,
         started: new Date("2026-12-20T09:00:00.000Z"),
         lastViewed: new Date("2026-12-20T09:10:00.000Z"),
         ended: new Date("2026-12-20T09:15:00.000Z"),
@@ -272,9 +272,12 @@ describe("a User's Sessions", () => {
     ]);
   });
 
-  it("lists an Impersonated Session under the Impersonator too", async () => {
+  it("lists a Session with an Impersonation under the Impersonator too", async () => {
     expect(
-      (await data.sessions(impersonator)).map(({ sid, user }) => [sid, user]),
+      (await data.sessions(impersonator)).map(({ sid, userSub }) => [
+        sid,
+        userSub,
+      ]),
     ).toEqual([
       ["sid-carol-3", user],
       ["sid-dev-1", impersonator],

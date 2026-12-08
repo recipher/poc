@@ -4,17 +4,20 @@ import { createRoutesStub, RouterContextProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
 // The list is empty until the first Unmigrated Application is added.
-vi.mock("@poc/chrome/apps", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@poc/chrome/apps")>()),
-  unmigratedApplications: [
-    {
-      slug: "payroll",
-      label: "Payroll",
-      href: "https://payroll.example.com/",
-      icon: () => null,
-    },
-  ],
-}));
+vi.mock("@poc/chrome/apps", async (importOriginal) => {
+  const payroll = {
+    slug: "payroll",
+    label: "Payroll",
+    href: "https://payroll.example.com/",
+    icon: () => null,
+  };
+  return {
+    ...(await importOriginal<typeof import("@poc/chrome/apps")>()),
+    unmigratedApplications: [payroll],
+    findUnmigrated: (slug: string | undefined) =>
+      slug === payroll.slug ? payroll : undefined,
+  };
+});
 
 import {
   type PageView,
@@ -42,8 +45,8 @@ const directory: Record<string, { name: string; email: string }> = {
 function pageView(view: Partial<PageView> & Pick<PageView, "id">): PageView {
   return {
     revision: 1,
-    user: "auth0|bob",
-    impersonator: null,
+    userSub: "auth0|bob",
+    impersonatorSub: null,
     app: "worker",
     location: "/workers",
     title: "Workers",
@@ -63,8 +66,8 @@ function sessionOf(
 ): Session {
   return {
     sid,
-    user: pageViews[0].user,
-    impersonator: pageViews[0].impersonator,
+    userSub: pageViews[0].userSub,
+    impersonatorSub: pageViews[0].impersonatorSub,
     started: pageViews[0].time,
     lastViewed: pageViews.at(-1)!.time,
     ended,
@@ -194,7 +197,7 @@ describe("a Session's Trail", () => {
 
   it("names the User by their `sub` when the Management API doesn't know them", async () => {
     renderTrail("sid-1", {
-      "sid-1": { pageViews: [pageView({ id: "a", user: "auth0|gone" })] },
+      "sid-1": { pageViews: [pageView({ id: "a", userSub: "auth0|gone" })] },
     });
 
     expect(
@@ -319,12 +322,12 @@ describe("a Session's Trail", () => {
     ).toEqual(["One", "31 min gap", "Two", "Three", "10 min gap", "Four"]);
   });
 
-  it("badges an Impersonated Session with the Impersonator's name", async () => {
+  it("badges a Session with an Impersonation with the Impersonator's name", async () => {
     renderTrail("sid-1", {
       "sid-1": {
         pageViews: [
-          pageView({ id: "a", impersonator: "auth0|dev" }),
-          pageView({ id: "b", impersonator: "auth0|dev" }),
+          pageView({ id: "a", impersonatorSub: "auth0|dev" }),
+          pageView({ id: "b", impersonatorSub: "auth0|dev" }),
         ],
       },
     });
