@@ -11,6 +11,7 @@ Events: what Worker and Account announce over EventBridge when one of their reco
   - `AccountEvent`, `WorkerEvent` and their union `Event`: `{ source, detailType, detail }`.
   - `holidaysSource` (`poc.holidays`), `holidaysDetailTypes` (`{ syncFinished: "Sync finished" }`), `syncFinishedDetail`, its schema, with `syncOutcomes` and `syncFailureReasons`, and `HolidaysEvent`. See [Sync finished](#sync-finished).
   - `settingsSource` (`poc.settings`), `settingsDetailTypes` (`{ emailChanged: "Email changed" }`), `emailChangedDetail`, its schema, `EmailChangedEvent`, `toEmailKey(email)`, an email trimmed and lowercased as its `from` and `to` are, and `emailChangeReason` (`Email change`), the reason a Change it causes gives in its History. See [Email changed](#email-changed).
+  - `shellSource` (`poc.shell`), the `source` of the Shell's Events, which only Service's rule names ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)). It has no `detail-type`s yet, so a subscriber logs and acknowledges anything from it.
   - `BusEvent` is every Event on the Bus: `Event`, `HolidaysEvent` or `EmailChangedEvent`.
   - `eventKind(event)`: the `EventKind` of an `Event`, from its `detailType` (`Account archived` → `archived`).
   - `detailSchemas`: each `detail-type`'s `source` and `detail` schema, for a receiver to validate what arrives, `Sync finished` and `Email changed` among them.
