@@ -8,6 +8,7 @@ import * as addAccountCopies from "./2026120900_add_account_copies.ts";
 import * as addWorkerVersion from "./2026121000_add_worker_version.ts";
 import * as createWorkerOutbox from "./2026121100_create_worker_outbox.ts";
 import * as createWorkerHistory from "./2026121200_create_worker_history.ts";
+import * as addWorkerHistoryReason from "./2026121300_add_worker_history_reason.ts";
 
 /** Every migration, in order. A test checks this matches the folder. */
 export const migrations: Migrations = {
@@ -19,4 +20,5 @@ export const migrations: Migrations = {
   "2026121000_add_worker_version": addWorkerVersion,
   "2026121100_create_worker_outbox": createWorkerOutbox,
   "2026121200_create_worker_history": createWorkerHistory,
+  "2026121300_add_worker_history_reason": addWorkerHistoryReason,
 };

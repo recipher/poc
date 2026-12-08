@@ -2,6 +2,16 @@
 
 The Worker App: a React Router App, framed by the Shell at `/worker/*`, that owns Workers and their database, and keeps a Copy of Accounts. Its data goes through `app/data` (see `@poc/db`'s README), its Events through `@poc/events`, and its pages hear Nudges through `@poc/nudge`.
 
+## When a User's email changes
+
+A Worker's `email` is its Owner, the User it belongs to (ADR 0017), so when a User confirms an Email change, Worker moves their Worker record to the new email (ADR 0031). `WorkerSubscriber`'s rule takes Settings' `poc.settings` as well as Account's `poc.account`, and `receive` (`app/data/receive.server.ts`) hands `Email changed` to `moveWorkerEmail` (`app/data/workers.server.ts`):
+
+- **Which Workers**: every one whose `email`, trimmed and lowercased, is the Event's `from`, Archived ones too, which stay Archived. Workers with other Owners are left alone.
+- **How**: each move is Worker's normal write, by System, through `writeAndAnnounce`. In its own transaction it sets `email` to `to`, bumps `version`, adds an `edited` Change by System to the History with the reason `Email change` (`@poc/events`' `emailChangeReason`), and puts `Worker changed` in the outbox. It then drains the outbox to the Bus, which the subscriber is linked to for this. The Changes tab shows "Edited · System · Email change", with the email's before and after.
+- **Repeats**: a Worker no longer on `from` is left alone, so a duplicate or stale Event changes nothing, and writes and announces nothing.
+- **Who hears it**: the Inbox tells nobody, since the Author is System. Access finds the User for the new email and does nothing. Account's and Home's Copies update from `Worker changed` as usual, and `NudgeForwarder` nudges Worker's pages from it.
+- **A clash**: another Worker already on `to` fails `workers_email_key`, which throws, so the Event is retried and then kept in `WorkerFailedEvents`. Settings refuses an email another User has, so this needs a Worker whose email has no User.
+
 ## Toasts
 
 Every save a User makes ends with a toast in the bottom-right corner of Worker's own frame, naming the Worker: "Saved Ada Lovelace" after an add or edit, "Archived Ada Lovelace", "Restored Ada Lovelace". The toasts are `@poc/ui`'s (`components/sonner`).
