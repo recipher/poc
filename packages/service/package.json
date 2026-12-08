@@ -21,6 +21,7 @@
     "erase": "node db/erase-script.ts"
   },
   "dependencies": {
+    "@heroicons/react": "^2.2.0",
     "@poc/auth": "*",
     "@poc/chrome": "*",
     "@poc/db": "*",

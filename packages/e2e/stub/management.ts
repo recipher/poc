@@ -1,8 +1,9 @@
 // The stub's fake Auth0 Management API, for Access's `AccessManagement`
-// client and Settings' `SettingsManagement`: a client-credentials token, and
-// Users with search and paging, and their lookup by email, in Auth0's
-// shapes. In memory for the run, shared by every test, like the sign-out
-// record. Each App reaches it at its link's `domain`, the stub's.
+// client, Settings' `SettingsManagement` and Service's `ServiceManagement`:
+// a client-credentials token with its client's grant's scopes, and Users
+// with search and paging, and their lookup by email, in Auth0's shapes. In
+// memory for the run, shared by every test, like the sign-out record. Each
+// App reaches it at its link's `domain`, the stub's.
 
 import { databaseConnection } from "@poc/auth/core/connection";
 import type { StubUser } from "@poc/stub/stub";
@@ -10,6 +11,7 @@ import { randomBytes } from "node:crypto";
 
 import {
   managementClient,
+  serviceManagementClient,
   settingsManagementClient,
   stubUrl,
   users,
@@ -120,11 +122,30 @@ add({
   logins_count: 0,
 });
 
-/** The access tokens the stub has issued to Access's and Settings' clients. */
-const tokens = new Set<string>();
+/**
+ * The access tokens the stub has issued to Access's, Settings' and Service's
+ * clients, each with its client's scopes.
+ */
+const tokens = new Map<string, readonly string[]>();
 
-/** The clients the fake Management API hands tokens to. */
-const clients = [managementClient, settingsManagementClient];
+/**
+ * The clients the fake Management API hands tokens to, each with its
+ * grant's scopes, as `infra/auth.ts` grants them.
+ */
+const clients = [
+  {
+    ...managementClient,
+    scopes: [
+      "read:users",
+      "create:users",
+      "update:users",
+      "create:user_tickets",
+      "read:logs",
+    ],
+  },
+  { ...settingsManagementClient, scopes: ["read:users", "update:users"] },
+  { ...serviceManagementClient, scopes: ["read:users"] },
+];
 
 export interface ManagementRequest {
   method: string;
@@ -158,12 +179,11 @@ function error(
 
 /** `POST /oauth/token` with `grant_type: "client_credentials"`. */
 function token(body: Record<string, unknown>): ManagementResponse {
-  if (
-    !clients.some(
-      ({ clientId, clientSecret }) =>
-        body.client_id === clientId && body.client_secret === clientSecret,
-    )
-  ) {
+  const client = clients.find(
+    ({ clientId, clientSecret }) =>
+      body.client_id === clientId && body.client_secret === clientSecret,
+  );
+  if (!client) {
     return {
       status: 401,
       body: {
@@ -182,14 +202,13 @@ function token(body: Record<string, unknown>): ManagementResponse {
     };
   }
   const accessToken = randomBytes(24).toString("base64url");
-  tokens.add(accessToken);
+  tokens.set(accessToken, client.scopes);
   return {
     status: 200,
     body: {
       access_token: accessToken,
       expires_in: 86400,
-      scope:
-        "read:users create:users update:users create:user_tickets read:logs",
+      scope: client.scopes.join(" "),
       token_type: "Bearer",
     },
   };
@@ -465,6 +484,18 @@ export function isBlocked(id: string) {
  * `POST /oauth/token`, which tells it apart from the packages' form-encoded
  * sign-ins at the same path.
  */
+/** The scope a Management API call needs, or undefined for one it doesn't answer. */
+function scopeFor(method: string, path: string): string | undefined {
+  if (path === "/api/v2/logs") return "read:logs";
+  if (path === "/api/v2/tickets/password-change") return "create:user_tickets";
+  if (path === "/api/v2/users" && method === "POST") return "create:users";
+  if (path.startsWith("/api/v2/users") && method === "PATCH") {
+    return "update:users";
+  }
+  if (path.startsWith("/api/v2/users") && method === "GET") return "read:users";
+  return undefined;
+}
+
 export async function management(
   request: ManagementRequest,
 ): Promise<ManagementResponse | undefined> {
@@ -483,8 +514,20 @@ export async function management(
   if (!path.startsWith("/api/v2/")) return undefined;
 
   const bearer = authorization?.replace(/^Bearer /, "");
-  if (!bearer || !tokens.has(bearer)) {
+  const scopes = bearer ? tokens.get(bearer) : undefined;
+  if (!scopes) {
     return error(401, "Unauthorized", "Invalid token", "invalid_token");
+  }
+  // As Auth0 does, refuse a call the token's grant doesn't cover, so a
+  // client asking for more than its grant fails here too.
+  const needed = scopeFor(method, path);
+  if (needed && !scopes.includes(needed)) {
+    return error(
+      403,
+      "Forbidden",
+      `Insufficient scope, expected any of: ${needed}`,
+      "insufficient_scope",
+    );
   }
 
   if (method === "GET" && path === "/api/v2/users") return listUsers(query);
