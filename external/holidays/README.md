@@ -112,9 +112,17 @@ In Shell mode, the Sync page Syncs for real: its action invokes Sync's Lambda, w
 npm run dev:isolated
 ```
 
-It runs Holidays alone, without the Shell and with no platform process running ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)): `sst shell --target Holidays` hands it its links, then `react-router dev` runs with `POC_ISOLATED=1`. It draws the navigation and header itself, and signs itself in and out. It needs `npm run dev` to have deployed the stage once, and it uses the same port, so it can't run alongside `npm run dev`. It doesn't start the database: run `npm run db:up` if nothing has since Docker last restarted.
+It runs Holidays alone, without the Shell and with no platform process running ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)): `sst shell --target Holidays` hands it its links, then `react-router dev` runs with `POC_ISOLATED=1`. It draws the navigation and header itself, and signs itself in and out. It uses the same port as `npm run dev`, so it can't run alongside it.
 
-In Isolation, the Sync page's Sync runs Sync's core in the server process without waiting for it, on the fake source (`app/sync/fake-source.ts`: a handful of Countries, the rest empty, 1.5 s per call, so you can watch it work), and announces nothing. It needs no HolidayAPI key.
+`sst shell` hands out the links your stage had when `npm run dev` last deployed it, so Isolation needs a deploy that has every resource Holidays now links. Whenever a change adds a link (as `HolidaysDatabase` did), or on a new stage, run these in order:
+
+1. Set `HolidayApiKey` if your stage has no value for it ([The HolidayAPI key](#the-holidayapi-key)). Sync's Lambda links it, so `npm run dev` won't deploy without it, though Isolation itself never calls HolidayAPI.
+2. Run `npm run dev` until it's up, then stop it. This deploys the new resources, and its `Database` brings the database up and migrates it.
+3. Run `npm run dev:isolated`.
+
+Otherwise it fails on its first request with `"HolidaysDatabase" is not linked in your sst.config.ts`, naming whichever link is missing. Isolation doesn't start the database: after Docker restarts, run `npm run db:up` first, and run `npm run db:migrate` after pulling new migrations.
+
+In Isolation, the Sync page's Sync runs Sync's core in the server process without waiting for it, on the fake source (`app/sync/fake-source.ts`: a handful of Countries, the rest empty, 1.5 s per call, so you can watch it work), and announces nothing. It never calls HolidayAPI.
 
 ## `qa`
 
