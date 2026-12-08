@@ -1,8 +1,8 @@
 # Records
 
-The business records the **Apps** keep, **Workers** and **Accounts**, and how their changes are kept and shared between **Apps**.
+The business records the **Apps** keep, **Workers** and **Accounts**, and how their changes are kept and shared between **Apps**. The **History** of a **Holiday** is kept the same way.
 
-Uses **App** from [Platform](platform.md), **User** and **Administrator** from [Identity](identity.md), and **Sync** from [Holidays](holidays.md).
+Uses **App** from [Platform](platform.md), **User** and **Administrator** from [Identity](identity.md), and **Holiday** and **Sync** from [Holidays](holidays.md).
 
 ## Language
 
@@ -19,22 +19,22 @@ The **User** a **Worker** or **Account** belongs to, known by their email. A **W
 _Avoid_: Contact, assignee, holder
 
 **Author**:
-The **User** recorded as having created or last changed a record, as they were at the time.
+The **User** or **System** recorded as having made a **Change**, as they were at the time.
 _Avoid_: Owner (the **User** a record belongs to, not who changed it), creator, editor
 
 **System**:
-The **Author** of records that no **User** made.
+The **Author** of a **Change** no **User** made, such as one by **Sync**, or one that starts a **History**.
 
 **Archived**:
 A **Worker** or **Account** taken out of everyday use without being deleted: left out of lists, still found by its address, and able to be restored. Separate from its status.
 _Avoid_: Deleted, removed, inactive
 
 **Change**:
-One write to a **Worker** or **Account** that altered it, as kept by the **App** that owns it: it was added, edited, **Archived** or restored, by an **Author**, at a moment, from what it was before to what it was after. Writes to a **Copy** are not **Changes**.
+One write to a **Worker**, **Account** or **Holiday** that altered it, as kept by the **App** that owns it: by an **Author**, at a moment, from what it was before to what it was after. Writes to a **Copy** are not **Changes**.
 _Avoid_: Audit entry, audit log, revision, version, Event
 
 **History**:
-Every **Change** to one **Worker** or **Account**, which can never be altered or removed. A record that existed before **History** was kept starts with a **Change** by **System** that holds its state at that moment.
+Every **Change** to one **Worker**, **Account** or **Holiday**, which can never be altered or removed. A record that existed before **History** was kept starts with a **Change** by **System** that holds its state at that moment.
 _Avoid_: Audit log, audit trail, changelog
 
 **Copy**:
