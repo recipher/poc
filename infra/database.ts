@@ -9,8 +9,12 @@
 import { appRole } from "@poc/db/local/constants";
 
 import { declareBusSubscriber } from "./subscriber";
-import { type DatabaseApp, localDatabase } from "./local-database";
-import { titleCase } from "./names";
+import {
+  type DatabaseApp,
+  localDatabase,
+  localRoleDatabase,
+} from "./local-database";
+import { roleName, titleCase } from "./names";
 import type { Network } from "./vpc";
 
 /**
@@ -55,7 +59,9 @@ const outboxSweepSchedule =
  * (Aurora Postgres 17 requires TLS, and Lambda's Node 20+ runtimes don't load
  * them by default).
  */
-const rdsCertificates = { NODE_EXTRA_CA_CERTS: "/var/runtime/ca-cert.pem" };
+export const rdsCertificates = {
+  NODE_EXTRA_CA_CERTS: "/var/runtime/ca-cert.pem",
+};
 
 /**
  * An `<App>Migrator`'s environment: the RDS certificates, and `SEED` off
@@ -75,6 +81,12 @@ const migratorEnvironment = {
  * Given `bus` (Account and Worker, which publish Events), the migrator links
  * it, to publish what a reseed announces once the seed commits.
  *
+ * Given `deleteRoles` (Service's `service_retention`), each gets its own
+ * link, `<Role>Database` (`ServiceRetentionDatabase`), returned in
+ * `deleteRoles` in the same order: on deployed stages with its own
+ * `RandomPassword`, which the migrator links and sets, as it does
+ * `<app>_app`'s. The role's grants are the App's (`@poc/db`'s `DeleteRole`).
+ *
  * `migration` is the latest migration's name once the migrator has run
  * (`undefined` under `sst dev`). Give it to the App's server as
  * `<APP>_DATABASE_MIGRATION`, so the server waits for the migrator and
@@ -83,7 +95,7 @@ const migratorEnvironment = {
 export function declareAppDatabase(
   app: DatabaseApp,
   network?: Network,
-  { bus }: { bus?: sst.aws.Bus } = {},
+  { bus, deleteRoles = [] }: { bus?: sst.aws.Bus; deleteRoles?: string[] } = {},
 ) {
   const name = titleCase(app);
 
@@ -91,7 +103,13 @@ export function declareAppDatabase(
     const database = new sst.Linkable(`${name}Database`, {
       properties: localDatabase(app),
     });
-    return { database, migration: undefined };
+    const roles = deleteRoles.map(
+      (role) =>
+        new sst.Linkable(`${roleName(role)}Database`, {
+          properties: localRoleDatabase(app, role),
+        }),
+    );
+    return { database, deleteRoles: roles, migration: undefined };
   }
 
   const cluster = new sst.aws.Aurora(
@@ -118,13 +136,32 @@ export function declareAppDatabase(
     },
   });
 
+  // To rotate a delete role's password, bump `rotation` and deploy.
+  const roles = deleteRoles.map((role) => {
+    const rolePassword = new random.RandomPassword(
+      `${roleName(role)}DatabasePassword`,
+      { length: 32, special: false, keepers: { rotation: "1" } },
+    );
+    return new sst.Linkable(`${roleName(role)}Database`, {
+      properties: {
+        host: cluster.host,
+        port: cluster.port,
+        database: cluster.database,
+        user: role,
+        password: rolePassword.result,
+        ssl: true,
+      },
+    });
+  });
+
   const migrator = new sst.aws.Function(`${name}Migrator`, {
     handler: `packages/${app}/db/migrator.handler`,
     vpc: network,
     timeout: "5 minutes",
-    // The master user (the cluster), and the password `<app>_app` gets;
-    // for an App that publishes Events, the Bus its reseed announces to.
-    link: [cluster, database, ...(bus ? [bus] : [])],
+    // The master user (the cluster), and the passwords `<app>_app` and any
+    // delete roles get; for an App that publishes Events, the Bus its reseed
+    // announces to.
+    link: [cluster, database, ...roles, ...(bus ? [bus] : [])],
     environment: migratorEnvironment,
   });
 
@@ -136,7 +173,11 @@ export function declareAppDatabase(
     triggers: { deploy: Date.now().toString() },
   });
 
-  return { database, migration: latestMigration(invocation) };
+  return {
+    database,
+    deleteRoles: roles,
+    migration: latestMigration(invocation),
+  };
 }
 
 /**

@@ -25,6 +25,14 @@ export function appConnection(app: string, database = app): Connection {
   return { host: HOST, port: PORT, database, user: role, password: role };
 }
 
+/**
+ * Any other role of the App's, such as a delete role (`service_retention`).
+ * Locally its password is its name.
+ */
+export function roleConnection(role: string, database: string): Connection {
+  return { host: HOST, port: PORT, database, user: role, password: role };
+}
+
 export function superuserConnection(database = "postgres"): Connection {
   return { host: HOST, port: PORT, database, ...SUPERUSER };
 }

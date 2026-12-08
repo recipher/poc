@@ -67,6 +67,7 @@ At the root, each fans out to every App with a database. In an App, `npm run db:
 
 - **The owner**, named after the App (`worker`, password `worker`), owns the database, migrates and seeds it.
 - **`<app>_app`** (`worker_app`, password `worker_app`) is what the App connects as, in `sst dev`, Isolation, tests and e2e, and on deployed stages. It can read, insert and update, but never create tables or delete, except the published rows of its own `outbox` ([Events](#events)), so a missing grant shows up locally.
+- **A delete role**, such as Service's `service_retention` (password `service_retention`), may only delete from one table: Service's retention job and erasure script use it ([Service's README](../packages/service/README.md#retention-and-erasure)).
 
 The passwords are committed: they're local only, never SST secrets.
 

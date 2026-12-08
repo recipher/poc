@@ -1,6 +1,7 @@
 // Service: where an Administrator keeps the platform and its Apps running.
-// Its component, its sign-in client, its database, and `ServiceSubscriber`,
-// which hears the Shell's Events, for the Trail (ADR 0037).
+// Its component, its sign-in client, its database, `ServiceSubscriber`,
+// which hears the Shell's Events, for the Trail, and `ServiceRetention`,
+// which deletes Page views 90 days on (ADR 0037).
 
 import { impersonationEnvironment } from "@poc/auth/infra";
 import { shellSource } from "@poc/events";
@@ -10,6 +11,7 @@ import { bus } from "./bus";
 import {
   declareAppDatabase,
   declareSubscriber,
+  rdsCertificates,
   withRdsCertificates,
 } from "./database";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
@@ -19,12 +21,20 @@ const shell = shellUrl();
 const url = hostUrl("service");
 
 /**
- * Service's database (ADR 0010): under `sst dev` only `ServiceDatabase`, to
- * the local container; on deployed stages `ServiceCluster`,
- * `ServiceDatabase` as `service_app`, and `ServiceMigrator`, run on every
- * deploy. Its seed adds nothing, so the migrator has no Bus.
+ * Service's database (ADR 0010): under `sst dev` only `ServiceDatabase` and
+ * `ServiceRetentionDatabase`, to the local container; on deployed stages
+ * `ServiceCluster`, `ServiceDatabase` as `service_app`,
+ * `ServiceRetentionDatabase` as `service_retention`, which may only delete
+ * Page views, and `ServiceMigrator`, run on every deploy, which sets both
+ * roles' passwords. Its seed adds nothing, so the migrator has no Bus.
  */
-const { database, migration } = declareAppDatabase("service", network);
+const {
+  database,
+  deleteRoles: [retentionDatabase],
+  migration,
+} = declareAppDatabase("service", network, {
+  deleteRoles: ["service_retention"],
+});
 
 /**
  * `ServiceSubscriber`: applies the Shell's Events to Service's database,
@@ -41,6 +51,30 @@ declareSubscriber("service", {
   sources: [shellSource],
   failedEvents: false,
 });
+
+/**
+ * `ServiceRetention`: deletes Page views received more than 90 days ago,
+ * daily, as `service_retention`, on every deployed stage. Under `sst dev`
+ * there's none: local and e2e databases are wiped by `db:reset` and each
+ * e2e run. It takes `migration`, so it updates only after the migrator has
+ * granted `service_retention` its role.
+ */
+if (network) {
+  new sst.aws.CronV2("ServiceRetention", {
+    schedule: "rate(1 day)",
+    function: {
+      handler: "packages/service/db/retention.handler",
+      vpc: network,
+      link: [retentionDatabase],
+      // A paused cluster takes about 15 s to resume.
+      timeout: "30 seconds",
+      environment: {
+        ...rdsCertificates,
+        ...(migration ? { SERVICE_DATABASE_MIGRATION: migration } : {}),
+      },
+    },
+  });
+}
 
 export const service = new sst.aws.React("Service", {
   path: "packages/service",

@@ -11,19 +11,20 @@ Each App's own Postgres database ([ADR 0010](../../docs/adr/0010-each-app-owns-i
   - `Author`, `{ id, name, email }`, and `SYSTEM`, the Author of seeded rows.
   - `Result<T, Failure>`: what a data factory's write returns, `{ ok: true, value }` or `{ ok: false, failure }` for an expected failure such as `notFound`. Anything unexpected throws.
   - `newId()`: a new record's id, a ULID (monotonic within the process), as every `id` column's check requires.
-  - `migrate(db, { app, appPassword, migrations, direction })`: the role step, then Kysely's `Migrator` over the App's static index. Throws the migration's error; returns `{ migration }`, the latest applied. `grantAppRole` is the role step alone, and `appRole(app)` is `<app>_app`.
+  - `migrate(db, { app, appPassword, migrations, direction, deleteRoles })`: the role step, then Kysely's `Migrator` over the App's static index, then each delete role's step ([Roles](#roles)). Throws the migration's error; returns `{ migration }`, the latest applied. `grantAppRole` is the role step alone, and `appRole(app)` is `<app>_app`. `grantDeleteRole(db, deleteRole, password)` is a delete role's step alone, and `DeleteRole` is `{ role, table, columns }`.
   - `runSeed(db, seed)`: runs a `Seed<DB>` in one transaction.
 - **`@poc/db/local`**, for the `db:*` scripts and e2e: the container (`up`, `down`), `provision(app)`, `recreateDatabase(local, database)`, `generateTypes`, and `runScript(local, argv)`, the one CLI behind every App's `db:*` scripts.
-- **`@poc/db/local/constants`**: the port (5433), the committed local credentials and `ownerConnection` / `appConnection` / `superuserConnection`, and `appRole` again. It imports nothing at run time, so `infra/` builds the dev links from it and takes `appRole` from it for the deployed `<App>Database`'s user.
+- **`@poc/db/local/constants`**: the port (5433), the committed local credentials and `ownerConnection` / `appConnection` / `roleConnection` (a delete role's) / `superuserConnection`, and `appRole` again. It imports nothing at run time, so `infra/` builds the dev links from it and takes `appRole` from it for the deployed `<App>Database`'s user.
 - **`@poc/db/migrator`**: `migratorHandler({ app, migrations, seed, connection, publish })`, the deployed migrator's Lambda handler ([below](#the-migrator)), and its `ClusterConnection` and `MigratorConnection` types.
-- **`@poc/db/testing`**: `databaseSetup(local)`, a Vitest globalSetup, and `testDb<DB>({ owner })`.
+- **`@poc/db/testing`**: `databaseSetup(local)`, a Vitest globalSetup, and `testDb<DB>({ owner, role })`.
 
 ## The migrator
 
 On deployed stages, each App's `<App>Migrator` Lambda runs on every deploy, before the App's server updates ([ADR 0012](../../docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)). Its handler is `migratorHandler({ app, migrations, seed, connection, publish })`, exported as `handler` from the App's `db/migrator.ts`. `connection` returns two links, and the handler calls it on each invocation:
 
 - `cluster`, `<App>Cluster`, the Aurora cluster's master user (`host`, `port`, `database`, `username`, `password`), which it connects as (one connection, waiting up to 60 s for a paused cluster to resume);
-- `database`, `<App>Database`, for `<app>_app`'s password, which the role step sets, and whether to use TLS.
+- `database`, `<App>Database`, for `<app>_app`'s password, which the role step sets, and whether to use TLS;
+- `deleteRoles`, for an App with delete roles (`migratorHandler({ deleteRoles })`), each one's link, such as `ServiceRetentionDatabase`, for the password it gets, matched by its `user`.
 
 `@poc/db` doesn't depend on `sst`: the App reads its links, `() => ({ cluster: Resource.WorkerCluster, database: Resource.WorkerDatabase })`, so they're type-checked against its `Resource`. `<App>Cluster` exists only on deployed stages, so `sst dev`'s `sst-env.d.ts` lacks it, and each App declares it in `db/cluster-link.d.ts`, matching SST's generated type.
 
@@ -35,6 +36,8 @@ It runs `migrate` (role step first), then, only if `SEED` is set, `runSeed`. A m
 
 - **The owner** migrates and seeds: locally the `worker` role (password `worker`), which provisioning creates with `CREATEROLE`; on Aurora the master user.
 - **`<app>_app`** is what the App connects as. It reads and writes but never deletes a record: no App does. The role step, which every path that migrates runs first, creates it or resets its password, grants `CONNECT` and `USAGE` on `public`, sets default privileges so it can `SELECT`, `INSERT` and `UPDATE` tables the owner creates later, and grants the same on today's. Never `DELETE`, except on the App's `outbox` if it has one (`@poc/events`), whose drain deletes the Events it published; and never `UPDATE` the App's `history` if it has one (`@poc/history`), which is insert-only ([ADR 0018](../../docs/adr/0018-each-app-keeps-an-insert-only-history-written-in-the-writes-transaction.md)). The role step makes both exceptions, and `migrate` makes them again after the migrations, in case one just created either table. Locally its password is `worker_app`.
+
+- **A delete role**, such as Service's `service_retention`, is for a job that deletes what the App never does (Page views past retention, ADR 0037). An App lists its `DeleteRole`s, `{ role, table, columns }`, in its `LocalApp` (`deleteRoles`) and its migrator. After the migrations, every path that migrates runs its step, `grantDeleteRole`: it creates the role or resets its password, grants `CONNECT` and `USAGE` on `public`, revokes everything else it holds, and grants `DELETE` on `table` and `SELECT` on `columns` only, since Postgres lets a role filter a delete only on columns it may read. Nothing on `table` until a migration creates it. Locally its password is its name; on deployed stages it's its own link's (`declareAppDatabase(app, network, { deleteRoles })`), which the migrator sets. `testDb({ role })` connects as it.
 
 Always run the role step as the same role. The role that creates `<app>_app` holds `ADMIN` on it, which it needs to change the password later.
 
