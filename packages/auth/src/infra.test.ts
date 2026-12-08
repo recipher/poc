@@ -7,7 +7,11 @@ import {
   appContractParameter,
   checkContract,
   checkContractFloor,
+  busPublishActions,
   impersonationEnvironment,
+  platformBusParameters,
+  platformBusParameterValues,
+  platformBusProperties,
   platformLinkGrants,
   platformLinkProperties,
   platformParameterPath,
@@ -443,5 +447,74 @@ describe("platformLinkGrants", () => {
       Auth0: [],
       SignOutRecord: ["dynamodb:GetItem"],
     });
+  });
+});
+
+// The platform's Bus, which an External App announces on (ADR 0028).
+describe("platformBusParameters", () => {
+  it("names the Bus's name and ARN under the stage's platform path", () => {
+    expect(platformBusParameters("alice")).toEqual({
+      name: "/poc/alice/platform/bus/name",
+      arn: "/poc/alice/platform/bus/arn",
+    });
+  });
+});
+
+describe("platformBusParameterValues", () => {
+  it("gives the Bus's name and ARN, each a String with its resource id", () => {
+    expect(
+      platformBusParameterValues("qa", {
+        name: "poc-qa-BusBus",
+        arn: "arn:aws:events:eu-west-2:123:event-bus/poc-qa-BusBus",
+      }),
+    ).toEqual([
+      {
+        id: "BusName",
+        name: "/poc/qa/platform/bus/name",
+        type: "String",
+        value: "poc-qa-BusBus",
+      },
+      {
+        id: "BusArn",
+        name: "/poc/qa/platform/bus/arn",
+        type: "String",
+        value: "arn:aws:events:eu-west-2:123:event-bus/poc-qa-BusBus",
+      },
+    ]);
+  });
+});
+
+describe("platformBusProperties", () => {
+  it("reads the Bus's name and ARN back", () => {
+    expect(
+      platformBusProperties({
+        stage: "qa",
+        parameters: [
+          ...published("qa", false),
+          { name: "/poc/qa/platform/bus/name", value: "poc-qa-BusBus" },
+          { name: "/poc/qa/platform/bus/arn", value: "arn:bus" },
+        ],
+      }),
+    ).toEqual({ name: "poc-qa-BusBus", arn: "arn:bus" });
+  });
+
+  it("fails when the platform hasn't published its Bus on the stage", () => {
+    expect(() =>
+      platformBusProperties({
+        stage: "johnny",
+        parameters: [
+          { name: "/poc/johnny/platform/bus/name", value: "poc-johnny-Bus" },
+        ],
+      }),
+    ).toThrow(
+      "no platform stage `johnny`: run the platform's `sst dev` on `johnny` first",
+    );
+  });
+});
+
+// Only putting Events on the Bus: what announces gets nothing more.
+describe("busPublishActions", () => {
+  it("is PutEvents alone", () => {
+    expect(busPublishActions).toEqual(["events:PutEvents"]);
   });
 });

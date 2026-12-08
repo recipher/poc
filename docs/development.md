@@ -236,7 +236,9 @@ On a deployed stage without a domain it has no URL, so the Shell leaves it out o
 
 An External App rebuilds the platform's links from values the platform publishes to SSM, once per stage, under `/poc/<stage>/platform/…` (`infra/platform.ts`): the `Auth0` link's domain and Shell client id, the `SignOutRecord` table's name, off `qa` the `ImpersonationRecord` table's name and the `ImpersonationLookup` client (its secret a `SecureString`), and the Contract floor. `@poc/auth/infra`'s `platformParameters(stage)` names them, for both sides.
 
-So the platform's stage comes first: run the platform's `npm run dev` on your personal stage (once is enough, since the parameters stay until the stage is removed), or deploy it, before the External App's `npm run dev` or deploy on the same stage. Both default to the same personal stage name. Until then, the External App's deploy fails, telling you to run the platform's `sst dev` on that stage first. A deployed stage without a domain publishes nothing.
+On every stage, personal ones included, it also publishes its Bus's name and ARN under `/poc/<stage>/platform/bus/…` (`platformBusParameters(stage)`), which an External App's `platformBus()` rebuilds into a `Bus` link granting only `events:PutEvents`, for whatever announces on it ([ADR 0028](adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)). Under `sst dev` that's your personal stage's real Bus, so an External App's announcements reach your `sst dev`'s subscribers.
+
+So the platform's stage comes first: run the platform's `npm run dev` on your personal stage (once is enough, since the parameters stay until the stage is removed), or deploy it, before the External App's `npm run dev` or deploy on the same stage. Both default to the same personal stage name. Until then, the External App's deploy fails, telling you to run the platform's `sst dev` on that stage first. A deployed stage without a domain publishes only its Bus.
 
 ### Shell mode
 
