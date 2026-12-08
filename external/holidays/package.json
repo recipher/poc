@@ -16,7 +16,8 @@
     "test": "vitest run",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "vendor": "node scripts/vendor.ts"
+    "vendor": "node scripts/vendor.ts",
+    "prototype": "vite --config prototype/vite.config.ts"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
