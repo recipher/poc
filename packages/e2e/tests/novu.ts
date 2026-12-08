@@ -12,11 +12,11 @@ export interface Message {
   data?: Record<string, unknown>;
 }
 
-/** One trigger's in-app step, as Novu's activity feed shows it. */
-export interface InAppStep {
+/** One trigger's step (in-app or email), as Novu's activity feed shows it. */
+export interface Step {
   /** The trigger's payload's subject: the record's name. */
   subject?: string;
-  /** `completed` once it made a message; `canceled` if it was filtered out. */
+  /** `completed` once it made a message or sent; `canceled` if filtered out. */
   status: string;
   /** What happened to it, step by step. */
   details: string[];
@@ -50,11 +50,14 @@ export async function notificationsFor(email: string): Promise<Message[]> {
 }
 
 /**
- * The in-app steps of the latest triggers to `email`'s subscriber, newest
- * first, made into a message or not: Novu's activity feed keeps the
- * triggers a Notification preference filtered out too.
+ * The `type` steps of the latest triggers to `email`'s subscriber, newest
+ * first, sent or not: Novu's activity feed keeps the triggers a
+ * Notification preference filtered out too.
  */
-export async function inAppStepsFor(email: string): Promise<InAppStep[]> {
+async function stepsFor(
+  email: string,
+  type: "in_app" | "email",
+): Promise<Step[]> {
   const triggers = (await get("/v1/notifications", {
     subscriberIds: email,
   })) as {
@@ -67,11 +70,28 @@ export async function inAppStepsFor(email: string): Promise<InAppStep[]> {
   }[];
   return triggers.flatMap(({ jobs }) =>
     jobs
-      .filter(({ type }) => type === "in_app")
+      .filter((job) => job.type === type)
       .map((job) => ({
         subject: job.payload?.subject,
         status: job.status,
         details: (job.executionDetails ?? []).map(({ detail }) => detail),
       })),
   );
+}
+
+/**
+ * The in-app steps of the latest triggers to `email`'s subscriber, newest
+ * first, made into a message or not.
+ */
+export function inAppStepsFor(email: string): Promise<Step[]> {
+  return stepsFor(email, "in_app");
+}
+
+/**
+ * The email steps of the latest triggers to `email`'s subscriber, newest
+ * first, sent or not: `completed` once sent (to Mailpit, `tests/mailpit.ts`),
+ * `canceled` when Email is off for the workflow.
+ */
+export function emailStepsFor(email: string): Promise<Step[]> {
+  return stepsFor(email, "email");
 }

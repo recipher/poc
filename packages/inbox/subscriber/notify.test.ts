@@ -108,7 +108,11 @@ function workerEvent(
   });
 }
 
-const handler = () => notificationsHandler({ novu: () => novu });
+/** The stage's Shell, which each email links into. */
+const shell = "https://platform.example";
+
+const handler = () =>
+  notificationsHandler({ novu: () => novu, shellUrl: () => shell });
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -125,11 +129,12 @@ describe("InboxSubscriber, on an Account's Events", () => {
     expect(fake.triggers).toEqual([
       {
         name: "account-changed",
-        to: { subscriberId: "owner@example.com" },
+        to: { subscriberId: "owner@example.com", email: "owner@example.com" },
         transactionId: `${accountEventId}:owner@example.com`,
         payload: {
           subject: "Acme Ltd",
           body: "Jane Smith changed Plan and Seats.",
+          url: `https://platform.example/account/accounts/${accountId}/changes`,
           data: {
             app: "account",
             path: `/accounts/${accountId}/changes`,
@@ -140,6 +145,27 @@ describe("InboxSubscriber, on an Account's Events", () => {
           },
         },
       },
+    ]);
+  });
+});
+
+// Novu has no profile for our subscribers (ADR 0021), and an email step
+// needs an address: each trigger gives the subscriberId, the lowercased
+// email, as the email too.
+describe("InboxSubscriber's email address", () => {
+  it("is each recipient's subscriberId, its lowercased email, the old Owner's too", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(
+      accountEvent("changed", {
+        account: { ownerEmail: " New@Example.com " },
+        before: { ownerEmail: "OLD@example.com" },
+      }),
+    );
+
+    expect(fake.triggers.map(({ to }) => to)).toEqual([
+      { subscriberId: "new@example.com", email: "new@example.com" },
+      { subscriberId: "old@example.com", email: "old@example.com" },
     ]);
   });
 });
@@ -501,11 +527,12 @@ describe("InboxSubscriber's wording, for a Worker", () => {
     expect(fake.triggers).toEqual([
       {
         name: "worker-changed",
-        to: { subscriberId: "mia@example.com" },
+        to: { subscriberId: "mia@example.com", email: "mia@example.com" },
         transactionId: `${workerEventId}:mia@example.com`,
         payload: {
           subject: "Mia Novak",
           body: "Jane Smith changed your Status.",
+          url: `https://platform.example/worker/workers/${workerId}/changes`,
           data: {
             app: "worker",
             path: workerChanges,
@@ -661,11 +688,12 @@ describe("InboxSubscriber, on a Sync finished", () => {
     expect(fake.triggers).toEqual([
       {
         name: "holidays-sync-finished",
-        to: { subscriberId: "jane@example.com" },
+        to: { subscriberId: "jane@example.com", email: "jane@example.com" },
         transactionId: syncId,
         payload: {
           subject: "2027's Holidays Synced",
           body: "312 added, 45 updated and 12 dropped; 8 kept as changed by hand.",
+          url: "https://platform.example/holidays/sync?year=2027",
           data: {
             app: "holidays",
             path: "/sync?year=2027",

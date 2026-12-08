@@ -41,6 +41,12 @@ export const localUrls = {
   socketUrl: "http://localhost:3002",
 };
 
+/**
+ * Mailpit's web UI and API, on its host port in `compose.yaml`: every email
+ * the local Novu sends, from either organisation, lands there (ADR 0032).
+ */
+export const mailpitUrl = "http://localhost:8025";
+
 /** The keys file at `file`, or undefined if there's none. */
 export function readKeys(file: string): NovuKeys | undefined {
   if (!fs.existsSync(file)) return undefined;

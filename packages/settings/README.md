@@ -1,6 +1,6 @@
 # @poc/settings
 
-Settings, where any User changes what is theirs alone (see Settings in the [Identity glossary](../../docs/glossary/identity.md), and ADRs [0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md) and [0032](../../docs/adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)): a React Router App (framework mode) rendered on the server, set up like Service. It runs the same contract as every App, through `@poc/frame`'s and `@poc/auth`'s React Router adapters ([ADR 0009](../../docs/adr/0009-the-shell-app-contract-has-a-framework-neutral-core.md)). For now **My Information** shows the User's name, which they can change, and their email, **Password** sends Auth0's link to set a new password, and **Notifications** has the In-app column of their Notification preferences.
+Settings, where any User changes what is theirs alone (see Settings in the [Identity glossary](../../docs/glossary/identity.md), and ADRs [0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md) and [0032](../../docs/adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)): a React Router App (framework mode) rendered on the server, set up like Service. It runs the same contract as every App, through `@poc/frame`'s and `@poc/auth`'s React Router adapters ([ADR 0009](../../docs/adr/0009-the-shell-app-contract-has-a-framework-neutral-core.md)). For now **My Information** shows the User's name, which they can change, and their email, **Password** sends Auth0's link to set a new password, and **Notifications** has their Notification preferences, In-app and Email.
 
 ## Reaching it
 
@@ -62,7 +62,7 @@ The User's Notification preferences live in Novu ([ADR 0032](../../docs/adr/0032
 
 - **The root loader** gives `notifications`: `@poc/notifications/server`'s `notificationsSettingsFor(user.email)` for the effective User (the Impersonated User during an Impersonation, whose preferences it then shows and saves), as the Inbox's layout does. None without the `Novu` link (`infra/settings.ts` links it where there is one), and the tab then says Notifications aren't set up here.
 - **The page**, `routes/notifications.tsx`, reads the root's data with `useRouteLoaderData("root")`, opens the client with `useNotifications`, and reads and saves with `usePreferences(client, notificationWorkflows)`.
-- **Rows** are `@poc/chrome/apps`' `notifyingApps` the User `canSee` (Worker and Account, and Holidays for Administrators), each App's workflow from `notificationWorkflows` beside it. Critical workflows are never rows. **Columns** are the Channels: In-app for now, each a `Switch` named "`<App>`: `<Channel>`".
+- **Rows** are `@poc/chrome/apps`' `notifyingApps` the User `canSee` (Worker and Account, and Holidays for Administrators), each App's workflow from `notificationWorkflows` beside it. Critical workflows are never rows. **Columns** are the Channels, In-app and Email (`channels` in the page), each a `Switch` named "`<App>`: `<Channel>`". Until a User chooses, In-app is on and Email off: the workflows' defaults, which `setUpNovu` sets.
 - **Saving**: the switches are disabled until the preferences load. A flip shows at once and saves; a "Saved" toast follows, or "Couldn't save: …" and the switch put back.
 
 ## Tests
@@ -75,7 +75,7 @@ They need Docker, for the local Postgres: the Vitest project's `globalSetup` bui
 - `app/routes/notifications.test.tsx` drives the Notifications tab with Novu faked by `@poc/notifications/testing`'s `fakeNotifications`, as the Inbox's page tests do.
 - `app/root.test.tsx` covers the root: the middleware building the factory for the effective User from the links, the loader (with and without the `Novu` link), and the error boundary. It fakes the links through a mocked `sst`'s `Resource`, filled in `vi.hoisted` since the root reads some as it's imported, then points `SettingsDatabase` at its copy of the database.
 - `db/*.test.ts` cover the migrations' index, `settings_app`'s grants and the migrator.
-- e2e's `settings.spec.ts` reaches it from the user menu and sheet, framed and at its Own URL, and in Isolation; sends a password link, which the stub records (`packages/e2e/stub/authentication.ts`); and turns In-app off for Worker, so that a Worker's Change makes no Notification, then on again. Its servers get Settings' database and the `Novu` link to the local Novu's e2e organisation.
+- e2e's `settings.spec.ts` reaches it from the user menu and sheet, framed and at its Own URL, and in Isolation; sends a password link, which the stub records (`packages/e2e/stub/authentication.ts`); turns In-app off for Worker, so that a Worker's Change makes no Notification, then on again; and turns Email on for Worker, so that a Worker's Change is emailed, to Mailpit, then off again, so that the next is not. Its servers get Settings' database and the `Novu` link to the local Novu's e2e organisation.
 
 ## Things the code won't tell you
 

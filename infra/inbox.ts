@@ -8,6 +8,7 @@ import { novuLinks } from "./novu";
 import { declareBusSubscriber } from "./subscriber";
 
 const novu = novuLinks();
+const shell = shellUrl();
 
 /**
  * `InboxSubscriber` (ADRs 0019 to 0021): tells each Worker's and Account's
@@ -25,12 +26,14 @@ if (novu.length > 0) {
     sources: [workerSource, accountSource, holidaysSource],
     handler: "packages/inbox/subscriber/handler.handler",
     link: novu,
+    // Each email links to the record's Shell URL there. A stage with Novu
+    // always has a Shell URL (infra/novu.ts).
+    environment: shell ? { SHELL_URL: shell } : {},
     timeout: "30 seconds",
     concurrency: { reserved: 1 },
   });
 }
 
-const shell = shellUrl();
 const url = hostUrl("inbox");
 
 /**

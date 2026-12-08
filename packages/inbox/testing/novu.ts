@@ -5,7 +5,11 @@ export interface FakeIntegration {
   _id: string;
   providerId: string;
   channel: string;
+  identifier: string;
+  name: string;
   active: boolean;
+  /** The one Novu sends a Channel's messages through. */
+  primary: boolean;
   credentials: Record<string, unknown>;
 }
 
@@ -27,9 +31,13 @@ export type FakeTrigger = Record<string, unknown> & {
  * - `GET /v1/integrations`: the environment's integrations, credentials
  *   stripped, as Novu strips them for an API key. It starts with Novu's
  *   in-app integration, HMAC off as on a new Development environment, and
- *   an email one.
+ *   Novu Cloud's demo email one, primary.
+ * - `POST /v1/integrations`: adds one, not primary (409 for an
+ *   `identifier` it holds).
  * - `PUT /v1/integrations/:id`: replaces the credentials with those sent,
- *   and sets `active` if sent.
+ *   and sets `active` and `name` if sent.
+ * - `POST /v1/integrations/:id/set-primary`: makes it its Channel's one
+ *   primary integration, and active.
  * - `GET`, `PUT /v2/workflows/:workflowId` (404 when absent; `PUT` needs
  *   `preferences`, 400 without, as Novu's DTO does) and `POST
  *   /v2/workflows` (409 for a `workflowId` it holds).
@@ -68,14 +76,20 @@ export function fakeNovu({
         _id: "integration-in-app",
         providerId: "novu",
         channel: "in_app",
+        identifier: "novu-inbox",
+        name: "Novu Inbox",
         active: true,
+        primary: false,
         credentials: {},
       },
       {
         _id: "integration-email",
         providerId: "novu-email",
         channel: "email",
+        identifier: "novu-email",
+        name: "Novu Email",
         active: true,
+        primary: true,
         credentials: { apiKey: "email-key" },
       },
     ] as FakeIntegration[],
@@ -92,6 +106,10 @@ export function fakeNovu({
           integration.providerId === "novu" && integration.channel === "in_app",
       )!;
     },
+    /** The email integrations, credentials and all, oldest first. */
+    emailIntegrations() {
+      return state.integrations.filter(({ channel }) => channel === "email");
+    },
     refuseNext(
       status: number,
       method?: string,
@@ -104,6 +122,13 @@ export function fakeNovu({
       refusals.push({ status: 0, method, path, after: 0 });
     },
   };
+
+  /** An integration as Novu shows it to an API key: no credentials. */
+  function shown(integration: FakeIntegration) {
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { credentials, ...rest } = integration;
+    return rest;
+  }
 
   function error(status: number, message: string) {
     return Response.json({ statusCode: status, message }, { status });
@@ -142,12 +167,40 @@ export function fakeNovu({
       if (refusal) return refusal;
 
       if (method === "GET" && path === "/v1/integrations") {
-        return Response.json({
-          data: state.integrations.map(
-            // eslint-disable-next-line @typescript-eslint/no-unused-vars
-            ({ credentials, ...integration }) => integration,
-          ),
-        });
+        return Response.json({ data: state.integrations.map(shown) });
+      }
+
+      if (method === "POST" && path === "/v1/integrations") {
+        const body = (await request.json()) as Omit<
+          FakeIntegration,
+          "_id" | "primary"
+        >;
+        if (state.integrations.some((i) => i.identifier === body.identifier)) {
+          return error(409, "Integration identifier already exists");
+        }
+        const created: FakeIntegration = {
+          _id: `integration-${state.integrations.length + 1}`,
+          providerId: body.providerId,
+          channel: body.channel,
+          identifier: body.identifier,
+          name: body.name,
+          active: body.active ?? false,
+          primary: false,
+          credentials: body.credentials ?? {},
+        };
+        state.integrations.push(created);
+        return Response.json({ data: shown(created) }, { status: 201 });
+      }
+
+      const primary = /^\/v1\/integrations\/([^/]+)\/set-primary$/.exec(path);
+      if (method === "POST" && primary) {
+        const found = state.integrations.find(({ _id }) => _id === primary[1]);
+        if (!found) return error(404, "Integration not found");
+        for (const each of state.integrations) {
+          if (each.channel === found.channel) each.primary = each === found;
+        }
+        found.active = true;
+        return Response.json({ data: shown(found) });
       }
 
       const integration = /^\/v1\/integrations\/([^/]+)$/.exec(path);
@@ -159,12 +212,12 @@ export function fakeNovu({
         const body = (await request.json()) as {
           credentials?: Record<string, unknown>;
           active?: boolean;
+          name?: string;
         };
         if (body.credentials) found.credentials = body.credentials;
         if (body.active !== undefined) found.active = body.active;
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const { credentials, ...shown } = found;
-        return Response.json({ data: shown });
+        if (body.name !== undefined) found.name = body.name;
+        return Response.json({ data: shown(found) });
       }
 
       if (method === "POST" && path === "/v2/workflows") {

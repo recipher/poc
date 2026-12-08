@@ -13,9 +13,21 @@ import {
   organisations,
   writeKeys,
 } from "./keys.ts";
-import { setUpNovu } from "./setup.ts";
+import { type EmailIntegration, setUpNovu } from "./setup.ts";
 
 const run = promisify(execFile);
+
+/**
+ * The local Novu's email (ADR 0032): SMTP to Mailpit, in `compose.yaml`,
+ * which Novu's worker reaches inside Docker. Nothing leaves the machine.
+ */
+const mailpit: EmailIntegration = {
+  provider: "smtp",
+  host: "mailpit",
+  port: 1025,
+  from: "notifications@poc.localhost",
+  senderName: "POC",
+};
 
 function compose(args: string[]) {
   const file = fileURLToPath(new URL("../compose.yaml", import.meta.url));
@@ -45,7 +57,7 @@ export async function up(): Promise<void> {
   } catch (error) {
     const stderr = (error as { stderr?: string }).stderr;
     throw new Error(
-      `Couldn't start the local Novu on ports 3000 and 3002.${stderr ? `\n${stderr}` : ""}`,
+      `Couldn't start the local Novu on ports 3000, 3002 and 8025.${stderr ? `\n${stderr}` : ""}`,
       { cause: error },
     );
   }
@@ -138,8 +150,8 @@ async function developmentKeys(token: string) {
 /**
  * What `npm run dev` runs first: starts the local Novu, registers the dev
  * and e2e organisations on a fresh one (or signs in to them), sets each up
- * (`setUpNovu`: HMAC on, and every workflow), and writes their keys to the
- * keys file. Running it again changes nothing.
+ * (`setUpNovu`: HMAC on, email to Mailpit, and every workflow), and writes
+ * their keys to the keys file. Running it again changes nothing.
  */
 export async function dev(): Promise<void> {
   await up();
@@ -149,7 +161,11 @@ export async function dev(): Promise<void> {
   };
   for (const organisation of organisations) {
     const environment = await developmentKeys(await signIn(organisation));
-    await setUpNovu({ apiUrl: localUrls.apiUrl, ...environment });
+    await setUpNovu({
+      apiUrl: localUrls.apiUrl,
+      ...environment,
+      email: mailpit,
+    });
     keys.organisations[organisation] = environment;
     console.log(`Novu ${organisation}: set up`);
   }

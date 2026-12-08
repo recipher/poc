@@ -23,6 +23,12 @@ import { useRouteLoaderData } from "react-router";
 
 import type { loader as rootLoader } from "../root";
 
+/** The Channels, as the table's columns, in order. */
+const channels: { channel: Channel; label: string }[] = [
+  { channel: "inApp", label: "In-app" },
+  { channel: "email", label: "Email" },
+];
+
 /**
  * The Notifications tab: the User's Notification preferences (the
  * Impersonated User's during an Impersonation), one row for each App they
@@ -63,8 +69,8 @@ export default function Notifications() {
       ) : (
         <>
           <p className="text-sm text-muted-foreground">
-            Choose which Apps tell you about their changes. Each switch saves as
-            you flip it.
+            Choose which Apps tell you about their changes, in the app and by
+            email. Each switch saves as you flip it.
           </p>
           {error && (
             <p role="alert" className="text-sm text-destructive">
@@ -75,23 +81,31 @@ export default function Notifications() {
             <TableHeader>
               <TableRow>
                 <TableHead>App</TableHead>
-                <TableHead className="w-24 text-center">In-app</TableHead>
+                {channels.map(({ channel, label }) => (
+                  <TableHead key={channel} className="w-24 text-center">
+                    {label}
+                  </TableHead>
+                ))}
               </TableRow>
             </TableHeader>
             <TableBody>
               {apps.map((app) => (
                 <TableRow key={app.slug}>
                   <TableCell className="font-medium">{app.label}</TableCell>
-                  <TableCell className="text-center">
-                    <Switch
-                      aria-label={`${app.label}: In-app`}
-                      // Off until they load, and disabled, so nothing is
-                      // flipped before its real state shows.
-                      checked={preferences?.[app.slug].inApp ?? false}
-                      disabled={!preferences}
-                      onCheckedChange={(enabled) => save(app, "inApp", enabled)}
-                    />
-                  </TableCell>
+                  {channels.map(({ channel, label }) => (
+                    <TableCell key={channel} className="text-center">
+                      <Switch
+                        aria-label={`${app.label}: ${label}`}
+                        // Off until they load, and disabled, so nothing is
+                        // flipped before its real state shows.
+                        checked={preferences?.[app.slug][channel] ?? false}
+                        disabled={!preferences}
+                        onCheckedChange={(enabled) =>
+                          save(app, channel, enabled)
+                        }
+                      />
+                    </TableCell>
+                  ))}
                 </TableRow>
               ))}
             </TableBody>

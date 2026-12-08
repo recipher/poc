@@ -48,6 +48,19 @@ function inApp(app: string) {
   return screen.getByRole("switch", { name: `${app}: In-app` });
 }
 
+/** The Email switch on `app`'s row. */
+function email(app: string) {
+  return screen.getByRole("switch", { name: `${app}: Email` });
+}
+
+/** The table's column headers. */
+function columns() {
+  const table = screen.getByRole("table", { name: "Notification preferences" });
+  return within(table)
+    .getAllByRole("columnheader")
+    .map((header) => header.textContent);
+}
+
 /** The Notifications tab, once the User's preferences have loaded. */
 async function renderLoaded(roles: string[] = []) {
   renderPage("/notifications", {}, { notifications, roles });
@@ -64,12 +77,14 @@ describe("the Notifications tab", () => {
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
   });
 
-  it("has a row for Worker and Account, each with an In-app switch, for a User without a role", async () => {
+  it("has a row for Worker and Account, each with an In-app and an Email switch, for a User without a role", async () => {
     await renderLoaded();
 
+    expect(columns()).toEqual(["App", "In-app", "Email"]);
     expect(rows()).toEqual(["Worker", "Account"]);
     expect(inApp("Account")).toBeVisible();
-    expect(screen.getAllByRole("switch")).toHaveLength(2);
+    expect(email("Account")).toBeVisible();
+    expect(screen.getAllByRole("switch")).toHaveLength(4);
   });
 
   it("adds Holidays for an Administrator", async () => {
@@ -89,10 +104,36 @@ describe("the Notifications tab", () => {
     expect(worker).toBeDisabled();
     expect(inApp("Account")).toBeDisabled();
 
+    expect(email("Worker")).toBeDisabled();
+    expect(email("Account")).toBeDisabled();
+
     release();
 
     await waitFor(() => expect(worker).toBeEnabled());
     expect(inApp("Account")).toBeEnabled();
+    expect(email("Worker")).toBeEnabled();
+    expect(email("Account")).toBeEnabled();
+  });
+
+  it("shows each App's Email preference as Novu holds it", async () => {
+    novu.fake = fakeNotifications([], {
+      "worker-changed": { inApp: true, email: true },
+      "account-changed": { inApp: true, email: false },
+    });
+    await renderLoaded();
+
+    expect(email("Worker")).toBeChecked();
+    expect(email("Account")).not.toBeChecked();
+  });
+
+  it("shows Email off for an App the User hasn't chosen for", async () => {
+    novu.fake = fakeNotifications([], {
+      "worker-changed": { inApp: true, email: true },
+    });
+    await renderLoaded();
+
+    expect(email("Worker")).toBeChecked();
+    expect(email("Account")).not.toBeChecked();
   });
 
   it("shows each App's In-app preference as Novu holds it", async () => {
@@ -153,6 +194,44 @@ describe("the Notifications tab", () => {
     expect(novu.fake!.calls.updatePreference).toEqual([
       { workflow: "account-changed", channel: "inApp", enabled: true },
     ]);
+  });
+
+  it("saves an Email switch as In-app's saves, leaving In-app as it was", async () => {
+    const user = userEvent.setup();
+    await renderLoaded();
+    const release = novu.fake!.hold("updatePreference");
+
+    await user.click(email("Worker"));
+
+    expect(email("Worker")).toBeChecked();
+    release();
+    expect(await screen.findByRole("status")).toHaveTextContent("Saved");
+    expect(email("Worker")).toBeChecked();
+    expect(inApp("Worker")).toBeChecked();
+    expect(novu.fake!.calls.updatePreference).toEqual([
+      { workflow: "worker-changed", channel: "email", enabled: true },
+    ]);
+    expect(novu.fake!.preferences["worker-changed"]).toEqual({
+      inApp: true,
+      email: true,
+    });
+  });
+
+  it("puts an Email switch back, with an error toast, when saving fails", async () => {
+    const user = userEvent.setup();
+    await renderLoaded();
+    novu.fake!.failures.updatePreference = new Error("Novu is down");
+
+    await user.click(email("Account"));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't save: Novu is down",
+    );
+    expect(email("Account")).not.toBeChecked();
+    expect(novu.fake!.preferences["account-changed"]).toEqual({
+      inApp: false,
+      email: false,
+    });
   });
 
   it("puts the switch back, with an error toast, when saving fails", async () => {
