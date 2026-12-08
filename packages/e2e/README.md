@@ -7,20 +7,20 @@ npx playwright install chromium firefox webkit   # first time
 npm run e2e
 ```
 
-It starts its own servers (`playwright.config.ts`, with ports and URLs in `stub/config.ts`), five of them in Isolation (the Worker, Access, Service, the Inbox and Settings), and reuses only its own if they're already up, so it runs alongside `npm run dev`. It needs no AWS and no Auth0: a stub stands in for Auth0, DynamoDB's sign-out record, Auth0's Management API, EventBridge and Realtime, at `https://localhost:5280` with a self-signed certificate the servers trust through `NODE_EXTRA_CA_CERTS`. Novu is the real local one, in Docker (see [Notifications](#notifications)).
+It starts its own servers (`playwright.config.ts`, with ports and URLs in `stub/config.ts`), five of them in Isolation (the Worker, Access, Service, the Inbox and Settings), and reuses only its own if they're already up, so it runs alongside `npm run dev`. It needs no AWS and no Auth0: a stub stands in for Auth0, DynamoDB's sign-out record, Auth0's Management and Authentication APIs, EventBridge and Realtime, at `https://localhost:5280` with a self-signed certificate the servers trust through `NODE_EXTRA_CA_CERTS`. Novu is the real local one, in Docker (see [Notifications](#notifications)).
 
 ## The stub
 
 The stub (`stub/server.ts`) is in two parts ([ADR 0029](../../docs/adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)):
 
 - **`@poc/stub`** ([its README](../stub/README.md)) is what any package needs to sign in: the OIDC provider standing in for Auth0, with its "Sign in as…" form and `/__test/session`, the sign-out record, and the Impersonation record and lookup. It also makes the certificate (`stub/certificate.ts` calls its `ensureCertificate`). It's packable, so an External App vendors it and runs its own e2e in Isolation against it.
-- **This package** passes it the suite's clients (each package's, with its Isolated server's URLs) and Users (`stub/config.ts`), and blocks a User when Access blocks them through its fake Management API. It adds the platform's own fakes through `@poc/stub`'s `answer`: Auth0's Management API for Access (`stub/management.ts`), EventBridge (`stub/events.ts`) and Realtime (`stub/nudges.ts`, whose broker it attaches to `serveStub`'s server). Novu stays the real local one.
+- **This package** passes it the suite's clients (each package's, with its Isolated server's URLs) and Users (`stub/config.ts`), and blocks a User when Access blocks them through its fake Management API. It adds the platform's own fakes through `@poc/stub`'s `answer`: Auth0's Management API for Access (`stub/management.ts`), its Authentication API's Change Password email for Settings' password link (`stub/authentication.ts`, which records each and never sends it, for a test to read at `GET /__test/password-emails`), EventBridge (`stub/events.ts`) and Realtime (`stub/nudges.ts`, whose broker it attaches to `serveStub`'s server). Novu stays the real local one.
 
 A change to how sign-in works goes in `@poc/stub`, so External Apps get it when they re-vendor; a fake only the platform's Apps need goes here.
 
 ## Databases
 
-It needs Docker. `global-setup.ts` brings up the local Postgres container (`npm run db:up`'s), then drops each App's own e2e database (`worker_e2e`, `account_e2e`, `home_e2e`) `WITH (FORCE)`, and creates, migrates and seeds it again, on every run, so each run starts from the seed and never touches dev data. Playwright starts the servers before the globalSetup runs; a reused server's connections are closed by the drop, and it reconnects on the next page.
+It needs Docker. `global-setup.ts` brings up the local Postgres container (`npm run db:up`'s), then drops each App's own e2e database (`worker_e2e`, `account_e2e`, `home_e2e`, `settings_e2e`) `WITH (FORCE)`, and creates, migrates and seeds it again, on every run, so each run starts from the seed and never touches dev data. Playwright starts the servers before the globalSetup runs; a reused server's connections are closed by the drop, and it reconnects on the next page.
 
 Each App server gets an `SST_RESOURCE_<App>Database` link to its e2e database as `<app>_app` (`stub/databases.ts`), built by infra's own `localDatabase` (`infra/local-database.ts`), the same way it gets faked auth links. To add an App's database, add it to `DatabaseApp` in `infra/local-database.ts`, its `LocalApp` to `global-setup.ts`, and its link to its servers in `playwright.config.ts`. Expected Workers come from Worker's seed (`tests/workers.ts`).
 

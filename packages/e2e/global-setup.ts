@@ -3,13 +3,19 @@ import { type LocalApp, recreateDatabase, up } from "@poc/db/local";
 import { account } from "../account/db/local.ts";
 import { home } from "../home/db/local.ts";
 import { deleteSubscribers } from "../inbox/novu/subscribers.ts";
+import { settings } from "../settings/db/local.ts";
 import { worker } from "../worker/db/local.ts";
 import { users } from "./stub/config.ts";
 import { type DatabaseApp, e2eDatabase } from "./stub/databases.ts";
 import { e2eNovu } from "./stub/novu.ts";
 
 /** Each App's migrations and seed, by App. */
-const localApps: Record<DatabaseApp, LocalApp> = { worker, account, home };
+const localApps: Record<DatabaseApp, LocalApp> = {
+  worker,
+  account,
+  home,
+  settings,
+};
 
 /**
  * Brings the local containers up, then makes each App's e2e database

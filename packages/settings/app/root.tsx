@@ -41,6 +41,8 @@ import {
   settingsDataContext,
 } from "./data/settings.server";
 import { auth } from "./lib/auth.server";
+import { settingsAuthentication } from "./lib/authentication.server";
+import { settingsDb } from "./lib/db.server";
 import { management } from "./lib/management.server";
 
 /**
@@ -69,6 +71,9 @@ export const middleware: Route.MiddlewareFunction[] = [
       settingsDataContext,
       createSettingsData({
         user,
+        db: settingsDb(),
+        authentication: settingsAuthentication(),
+        now: () => new Date(),
         impersonating: getImpersonation(context).impersonator !== undefined,
         management,
       }),

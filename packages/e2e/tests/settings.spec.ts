@@ -1,6 +1,8 @@
+import { databaseConnection } from "@poc/auth/core/connection";
 import type { FrameLocator, Page } from "@playwright/test";
 
 import { isolatedSettingsUrl, urls } from "../playwright.config";
+import { clients, stubUrl } from "../stub/config.ts";
 import { appIn, apps, bridged, frameUrl, open } from "./frames";
 import { expect, test, user } from "./test";
 
@@ -117,6 +119,44 @@ test.describe("Settings in the Shell", () => {
 
     await expectMyInformation(bridged(page).app);
     await expect(page).toHaveURL(`${urls.settings}/info`);
+  });
+});
+
+test.describe("the Password tab", () => {
+  // Bob, whom no other test here asks a link for: the wait is per User, in
+  // Settings' e2e database, which every run makes afresh.
+  test.use({ user: "bob" });
+  const bob = user("bob");
+
+  test("asks Auth0 to email a link to set a new password, then waits, across a reload", async ({
+    page,
+    request,
+  }) => {
+    await page.goto(`${urls.shell}/settings/password`);
+    const app = appIn(page);
+    const sendLink = app.getByRole("button", { name: "Send link" });
+    await expect(
+      app.getByText(
+        `We'll email a link to set a new password to ${bob.email}.`,
+      ),
+    ).toBeVisible();
+
+    await sendLink.click();
+
+    await expect(app.getByText("Sent: check your email")).toBeVisible();
+    await expect(sendLink).toBeDisabled();
+    const asked = await request.get(`${stubUrl}/__test/password-emails`);
+    expect(await asked.json()).toContainEqual({
+      client_id: clients.settings.clientId,
+      email: bob.email,
+      connection: databaseConnection,
+    });
+
+    await page.reload();
+    await expect(appIn(page).getByText("Sent: check your email")).toBeVisible();
+    await expect(
+      appIn(page).getByRole("button", { name: "Send link" }),
+    ).toBeDisabled();
   });
 });
 

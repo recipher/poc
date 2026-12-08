@@ -186,6 +186,8 @@ export default defineConfig({
         ...(app === "worker" || app === "account" || app === "home"
           ? { ...databaseLink(app), ...nudgeLinks.server }
           : {}),
+        // Settings' database, for when Users last asked for a password link.
+        ...(app === "settings" ? databaseLink(app) : {}),
         ...(writers.includes(app) ? busLinks : {}),
       }),
     ),
@@ -255,6 +257,7 @@ export default defineConfig({
         SHELL_URL: urls.shell,
         APP_URL: isolatedSettingsUrl,
         ...authLinks("settings"),
+        ...databaseLink("settings"),
       },
       { port: isolatedSettingsPort, url: isolatedSettingsReadyUrl },
     ),

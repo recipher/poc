@@ -7,14 +7,19 @@ import {
   type SettingsDeps,
   settingsDataContext,
 } from "../data/settings.server";
+import { authenticationClient } from "../lib/authentication.server";
 import Info, {
   action as infoAction,
   loader as infoLoader,
 } from "../routes/info";
 import Notifications from "../routes/notifications";
-import Password from "../routes/password";
+import Password, {
+  action as passwordAction,
+  loader as passwordLoader,
+} from "../routes/password";
 import Settings from "../routes/settings";
 import { loader as indexLoader } from "../routes/settings-index";
+import { db } from "./db";
 import { TestRoot } from "./test-root";
 
 /** A User for the page tests. */
@@ -25,17 +30,41 @@ export const ada = {
   roles: [],
 };
 
+/** The Auth0 tenant the pages reach, for `fakeAuth0Tenant`. */
+export const tenantDomain = "tenant.auth0.test";
+
+/** Settings' sign-in client, as the pages ask Auth0. */
+export const settingsClientId = "settings-client";
+
+/**
+ * What the page tests build Settings' data from by default: ada, signed in
+ * as herself, on the test file's database, asking `tenantDomain`, now.
+ */
+export function testDeps(deps: Partial<SettingsDeps> = {}): SettingsDeps {
+  return {
+    user: ada,
+    db,
+    authentication: authenticationClient({
+      domain: tenantDomain,
+      clientId: settingsClientId,
+    }),
+    now: () => new Date(),
+    impersonating: false,
+    ...deps,
+  };
+}
+
 /** A request's context, as the root middleware leaves it for `deps`. */
-export function requestContext(deps: SettingsDeps) {
+export function requestContext(deps: Partial<SettingsDeps> = {}) {
   const context = new RouterContextProvider();
-  context.set(settingsDataContext, createSettingsData(deps));
+  context.set(settingsDataContext, createSettingsData(testDeps(deps)));
   return context;
 }
 
 /**
  * Settings' pages at `url`, as `app/routes.ts` lays them out, under
- * `TestRoot`, with the data factory built from `deps` (ada by default) in
- * the router context. `screen.getByTestId("at")` holds the page's path.
+ * `TestRoot`, with the data factory built from `testDeps(deps)` in the
+ * router context. `screen.getByTestId("at")` holds the page's path.
  * Add a route here as `routes.ts` gains one.
  */
 export function renderPage(url: string, deps: Partial<SettingsDeps> = {}) {
@@ -55,14 +84,19 @@ export function renderPage(url: string, deps: Partial<SettingsDeps> = {}) {
                 loader: infoLoader,
                 action: infoAction,
               },
-              { path: "password", Component: Password },
+              {
+                path: "password",
+                Component: Password,
+                loader: passwordLoader,
+                action: passwordAction,
+              },
               { path: "notifications", Component: Notifications },
             ],
           },
         ],
       },
     ] as Parameters<typeof createRoutesStub>[0],
-    requestContext({ user: ada, ...deps }),
+    requestContext(deps),
   );
   return render(createElement(Stub, { initialEntries: [url] }));
 }
