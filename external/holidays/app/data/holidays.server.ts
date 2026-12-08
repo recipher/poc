@@ -344,12 +344,16 @@ export function createHolidaysData(db: Kysely<DB>, user: Author): HolidaysData {
       .returning([...columns, "version"])
       .returning(added)
       .executeTakeFirstOrThrow();
+    const names = await regionNames(trx, [
+      ...current.regions,
+      ...holiday.regions,
+    ]);
     await addChange(trx, {
       record,
       kind: "edited" satisfies ChangeKind,
       by: author,
-      before: changeFields(current),
-      after: changeFields(holiday),
+      before: changeFields(current, names),
+      after: changeFields(holiday, names),
     });
     return { ok: true, holiday: shownOf(holiday) };
   }
