@@ -2,7 +2,7 @@
 
 Who the people using the product are, how they sign in, and what they may do.
 
-Uses **Shell** and **App** from [Platform](platform.md), **Author**, **Worker**, **Account**, **Change** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md).
+Uses **Shell** and **App** from [Platform](platform.md), **Author**, **Owner**, **Worker**, **Account**, **Change** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md).
 
 ## Language
 
@@ -11,8 +11,12 @@ A person who signs in once and is then known to the **Shell** and every **App**.
 _Avoid_: Account (an **App**'s business record, not a person's sign-in), login
 
 **Administrator**:
-A **User** allowed to use the **Apps** only for Administrators: Access, where they manage other **Users**, and Service, where they keep the platform and its **Apps** running. Other **Users** don't see those **Apps** at all.
-_Avoid_: admin, Access (that's the **App**), superuser, staff
+A **User** who may see and do anything: every **App**, and every **Worker** and **Account**. Only they see the **Apps** for Administrators: Access, where they manage other **Users**, Service, where they keep the platform and its **Apps** running, and Holidays. Other **Users** don't see those **Apps** at all.
+_Avoid_: admin, Access (that's the **App**), superuser, staff, role
+
+**Account Owner**:
+A **User** who is the **Owner** of at least one **Account**. They see and change those **Accounts** and their **Workers**, and nothing of any other.
+_Avoid_: Customer, client admin, Owner (of one record)
 
 **Session**:
 A **User**'s time signed in, begun by a successful **Sign-in**: one, shared by the **Shell** and every **App**. Signing out anywhere ends it everywhere.

@@ -15,7 +15,7 @@ A business the **Workers** work for, kept by the Account **App**. Not a **User**
 _Avoid_: Customer, client, tenant
 
 **Owner**:
-The **User** a **Worker** or **Account** belongs to, known by their email. A **Worker**'s Owner is that **Worker** themself. Every **Worker** and **Account** has exactly one Owner, which can be changed but never removed, and a **User** can own many.
+The **User** a **Worker** or **Account** belongs to, known by their email. A **Worker**'s Owner is that **Worker** themself. Every **Worker** and **Account** has exactly one Owner, which can be changed but never removed. A **User** can own many **Accounts** but only one **Worker**. Apart from an **Administrator**, a **User** sees only what they own and the **Workers** of the **Accounts** they own.
 _Avoid_: Contact, assignee, holder
 
 **Author**:
