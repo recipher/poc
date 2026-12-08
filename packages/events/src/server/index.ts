@@ -17,6 +17,7 @@ export {
   subscriberHandler,
   type EventBridgeEnvelope,
   type EventHandlerOptions,
+  type ReceivedEvent,
   type SubscriberOptions,
 } from "./subscriber.ts";
 export { reseed, type ReseedOptions } from "./reseed.ts";

@@ -181,6 +181,11 @@ export function declareOutboxSweep(
  * is public, so on deployed stages the publish goes out through the
  * network's NAT instance.
  *
+ * With `publishes`, it's linked to `bus` too, for the writes it makes to the
+ * App's own records (Worker's and Account's, moving Owner emails on Settings'
+ * `Email changed`, ADR 0031) to publish their Events, as the App's server
+ * does, out through the NAT instance.
+ *
  * Under `sst dev` the handler runs on the laptop against the local container.
  */
 export function declareSubscriber(
@@ -192,6 +197,7 @@ export function declareSubscriber(
     migration,
     sources,
     nudgeLinks,
+    publishes = false,
   }: {
     database: sst.Linkable<object>;
     bus: sst.aws.Bus;
@@ -199,6 +205,7 @@ export function declareSubscriber(
     network?: Network;
     migration?: $util.Input<string>;
     sources: string[];
+    publishes?: boolean;
   },
 ) {
   return declareBusSubscriber(titleCase(app), {
@@ -206,7 +213,7 @@ export function declareSubscriber(
     sources,
     handler: `packages/${app}/db/subscriber.handler`,
     vpc: network,
-    link: [database, ...nudgeLinks],
+    link: [database, ...nudgeLinks, ...(publishes ? [bus] : [])],
     // A paused cluster takes about 15 s to resume.
     timeout: "30 seconds",
     environment: {

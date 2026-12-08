@@ -6,9 +6,13 @@ import {
   accountFields,
   accountSource,
   detailSchemas,
+  emailChangedDetail,
   eventKind,
   holidaysDetailTypes,
   holidaysSource,
+  isRecordEvent,
+  settingsDetailTypes,
+  settingsSource,
   syncFinishedDetail,
   workerDetail,
   workerDetailTypes,
@@ -223,7 +227,73 @@ describe("a Sync finished Event's detail", () => {
   });
 });
 
+const emailChanged = {
+  id: "01KH00000000000000000000C1",
+  userId: "auth0|abc123",
+  from: "priya@old.test",
+  to: "priya@new.test",
+  at: "2026-12-08T10:00:00.000Z",
+};
+
+describe("an Email changed Event's detail", () => {
+  it("accepts the Email change's id, its User, both emails and when", () => {
+    expect(emailChangedDetail.parse(emailChanged)).toEqual(emailChanged);
+  });
+
+  it("trims and lowercases both emails", () => {
+    expect(
+      emailChangedDetail.parse({
+        ...emailChanged,
+        from: "  Priya@Old.TEST ",
+        to: "\tPRIYA@new.test  ",
+      }),
+    ).toEqual(emailChanged);
+  });
+
+  it("strips fields it doesn't know", () => {
+    expect(
+      emailChangedDetail.parse({ ...emailChanged, by: "settings" }),
+    ).toEqual(emailChanged);
+  });
+
+  it("refuses a detail missing a part, or with an email that isn't one", () => {
+    for (const field of ["id", "userId", "from", "to", "at"] as const) {
+      const without: Partial<typeof emailChanged> = { ...emailChanged };
+      delete without[field];
+      expect(emailChangedDetail.safeParse(without).success).toBe(false);
+    }
+    for (const detail of [
+      { ...emailChanged, id: "c1" },
+      { ...emailChanged, from: "priya" },
+      { ...emailChanged, to: "" },
+      { ...emailChanged, userId: "" },
+      { ...emailChanged, at: "yesterday" },
+    ]) {
+      expect(emailChangedDetail.safeParse(detail).success).toBe(false);
+    }
+  });
+
+  it("isn't about a record, so no Copy is kept of it", () => {
+    expect(
+      isRecordEvent({
+        source: settingsSource,
+        detailType: "Email changed",
+        detail: emailChanged,
+      }),
+    ).toBe(false);
+  });
+});
+
 describe("the detail-types", () => {
+  it("names Email changed, from Settings", () => {
+    expect(settingsSource).toBe("poc.settings");
+    expect(settingsDetailTypes).toEqual({ emailChanged: "Email changed" });
+    expect(detailSchemas["Email changed"]).toEqual({
+      source: "poc.settings",
+      schema: emailChangedDetail,
+    });
+  });
+
   it("names Sync finished, from Holidays", () => {
     expect(holidaysSource).toBe("poc.holidays");
     expect(holidaysDetailTypes).toEqual({ syncFinished: "Sync finished" });
@@ -256,7 +326,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(9);
+    expect(Object.keys(detailSchemas)).toHaveLength(10);
   });
 });
 

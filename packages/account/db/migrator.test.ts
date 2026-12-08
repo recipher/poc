@@ -37,7 +37,7 @@ afterEach(() => {
 describe("Account's migrator", () => {
   it("migrates Account's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026121400_drop_account_owner",
+      migration: "2026121500_add_account_history_reason",
     });
   });
 

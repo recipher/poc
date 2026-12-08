@@ -7,7 +7,7 @@
 import { type ChildProcess, fork } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
-import { nudgeLinks } from "./config.ts";
+import { busLinks, nudgeLinks } from "./config.ts";
 import { databaseLink } from "./databases.ts";
 import { novuLink } from "./novu.ts";
 import { forward } from "./nudges.ts";
@@ -23,24 +23,31 @@ export function isReceiver(app: unknown): app is Receiver {
 /**
  * Who receives each `source`, as `infra/` subscribes them: Worker takes
  * Account's Events, Account takes Worker's, Home and the Inbox take both,
- * and the Inbox alone takes Holidays' (`Sync finished`).
+ * the Inbox alone takes Holidays' (`Sync finished`), and Worker and Account
+ * take Settings' (`Email changed`).
  */
 const subscriptions: Record<string, Receiver[]> = {
   "poc.account": ["worker", "home", "inbox"],
   "poc.worker": ["account", "home", "inbox"],
   "poc.holidays": ["inbox"],
+  "poc.settings": ["worker", "account"],
 };
 
 /**
  * A receiver's links, as `infra/` links its subscriber: an App with a
  * database gets its `<App>Database`, to its e2e database, and the stub's
- * Realtime, to nudge its pages; the Inbox gets the `Novu` link to the local
- * Novu's e2e organisation, read when its first Event comes, after global
- * setup has written the keys.
+ * Realtime, to nudge its pages; Worker and Account get the stub's Bus too,
+ * to publish what they write on `Email changed`; the Inbox gets the `Novu`
+ * link to the local Novu's e2e organisation, read when its first Event
+ * comes, after global setup has written the keys.
  */
 function links(app: Receiver): Record<string, string> {
   if (app === "inbox") return novuLink();
-  return { ...databaseLink(app), ...nudgeLinks.publisher };
+  return {
+    ...databaseLink(app),
+    ...nudgeLinks.publisher,
+    ...(app === "home" ? {} : busLinks),
+  };
 }
 
 /** What the stub sends a subscriber's process: one EventBridge event. */

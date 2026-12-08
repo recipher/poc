@@ -4,8 +4,13 @@ import { sql, type Kysely } from "kysely";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FixtureDatabase } from "../../test/fixture.ts";
-import type { BusEvent, Event } from "../index.ts";
-import { addToOutbox, eventHandler, subscriberHandler } from "./index.ts";
+import type { BusEvent } from "../index.ts";
+import {
+  addToOutbox,
+  eventHandler,
+  type ReceivedEvent,
+  subscriberHandler,
+} from "./index.ts";
 
 const db = await testDb<FixtureDatabase>();
 const {
@@ -57,12 +62,21 @@ const syncFinished = {
   countries: { done: 249, failed: 0, total: 249 },
 };
 
+/** Settings' `Email changed`, for Worker and Account to move their Owners. */
+const emailChanged = {
+  id: "01KH00000000000000000000C1",
+  userId: "auth0|priya",
+  from: "priya@old.test",
+  to: "priya@new.test",
+  at: "2026-12-08T10:00:00.000Z",
+};
+
 /** A `receive` that records what it's given, and the database it's given. */
 function recording() {
-  const received: { db: Kysely<FixtureDatabase>; event: Event }[] = [];
+  const received: { db: Kysely<FixtureDatabase>; event: ReceivedEvent }[] = [];
   return {
     received,
-    receive: async (db: Kysely<FixtureDatabase>, event: Event) => {
+    receive: async (db: Kysely<FixtureDatabase>, event: ReceivedEvent) => {
       received.push({ db, event });
     },
   };
@@ -98,7 +112,9 @@ describe("a subscriber's handler", () => {
   it("gives receive a database it can write to as the App", async () => {
     const handler = subscriberHandler<FixtureDatabase>({
       connection,
-      receive: (db, event) => addToOutbox(db, event),
+      receive: async (db, event) => {
+        if (event.source !== "poc.settings") await addToOutbox(db, event);
+      },
     });
 
     await handler(
@@ -151,6 +167,27 @@ describe("a subscriber's handler", () => {
     ).resolves.toBeUndefined();
 
     expect(received).toEqual([]);
+  });
+
+  it("hands receive Settings' Email changed, for the App to move what it keys by email", async () => {
+    const { received, receive } = recording();
+    const handler = subscriberHandler({ connection, receive });
+
+    await handler(
+      envelope(
+        "Email changed",
+        { ...emailChanged, from: " Priya@Old.test" },
+        "poc.settings",
+      ),
+    );
+
+    expect(received.map(({ event }) => event)).toEqual([
+      {
+        source: "poc.settings",
+        detailType: "Email changed",
+        detail: emailChanged,
+      },
+    ]);
   });
 
   it("throws on a known detail-type whose detail doesn't validate, so it's retried", async () => {

@@ -34,8 +34,9 @@ describe("dropping the old owner name", () => {
     const brightside = seeded.find(
       (account) => account.name === "Brightside Homes",
     )!;
-    // Back to the expand half: an Account a deploy behind wrote, with only
-    // the old owner name.
+    // Back to the expand half, past the History's reason: an Account a
+    // deploy behind wrote, with only the old owner name.
+    await migrate(owner, { ...options, direction: "down" });
     await migrate(owner, { ...options, direction: "down" });
     await owner
       .updateTable("accounts")
@@ -66,8 +67,9 @@ describe("creating the History", () => {
     const acme = seeded.find(
       (account) => account.name === "Acme Construction",
     )!;
-    // Back to before the History, past dropping the old owner name, with an
-    // Account moved on since it was seeded.
+    // Back to before the History, past its reason and dropping the old owner
+    // name, with an Account moved on since it was seeded.
+    await migrate(owner, { ...options, direction: "down" });
     await migrate(owner, { ...options, direction: "down" });
     await migrate(owner, { ...options, direction: "down" });
     await owner

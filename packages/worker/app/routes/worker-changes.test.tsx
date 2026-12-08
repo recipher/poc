@@ -19,7 +19,11 @@ import { describe, expect, it } from "vitest";
 
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
-import { createWorkerData, workerDataContext } from "../data/workers.server";
+import {
+  createWorkerData,
+  moveWorkerEmail,
+  workerDataContext,
+} from "../data/workers.server";
 import type { WorkerInput } from "../data/worker-input.server";
 import Worker, {
   action as workerAction,
@@ -256,6 +260,21 @@ describe("a Worker's Changes tab", () => {
       ["Name", "Sanne Visser"],
       ["Role", "Site supervisor"],
     ]);
+  });
+
+  it("shows an email System moved for an Email change, giving the reason", async () => {
+    const lena = { ...ines, name: "Lena Moved", email: "lena@old.test" };
+    const id = await add(lena);
+    await moveWorkerEmail(db, memoryPublisher(), {
+      from: "lena@old.test",
+      to: "lena@new.test",
+    });
+    renderAt(`/workers/${id}/changes`);
+
+    const [moved, added] = await changes();
+    expect(heading(moved)).toBe("EditedSystemEmail change");
+    expect(fields(moved)).toEqual([["Email", "lena@old.test → lena@new.test"]]);
+    expect(heading(added)).toBe("AddedAlice");
   });
 
   it("shows the History of an Archived Worker", async () => {

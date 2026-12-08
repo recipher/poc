@@ -19,7 +19,11 @@ import { describe, expect, it } from "vitest";
 import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import type { AccountInput } from "../data/account-input.server";
-import { accountDataContext, createAccountData } from "../data/accounts.server";
+import {
+  accountDataContext,
+  createAccountData,
+  moveOwnerEmail,
+} from "../data/accounts.server";
 import Account, {
   action as accountAction,
   loader as accountLoader,
@@ -258,6 +262,26 @@ describe("an Account's Changes tab", () => {
       ["Name", "Acme Construction"],
       ["Owner email", "priyashah@recipher.co.uk"],
     ]);
+  });
+
+  it("shows an Owner email System moved for an Email change, giving the reason", async () => {
+    const id = await add({
+      ...juniper,
+      name: "Lark Moved",
+      ownerEmail: "lark@old.test",
+    });
+    await moveOwnerEmail(db, memoryPublisher(), {
+      from: "lark@old.test",
+      to: "lark@new.test",
+    });
+    renderAt(`/accounts/${id}/changes`);
+
+    const [moved, added] = await changes();
+    expect(heading(moved)).toBe("EditedSystemEmail change");
+    expect(fields(moved)).toEqual([
+      ["Owner email", "lark@old.test → lark@new.test"],
+    ]);
+    expect(heading(added)).toBe("AddedAlice");
   });
 
   it("shows the History of an Archived Account", async () => {
