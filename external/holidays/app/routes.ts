@@ -18,6 +18,7 @@ export default [
         index("routes/holiday-details.tsx"),
         route("changes", "routes/holiday-changes.tsx"),
       ]),
+      route("holidays/:id/edit", "routes/holiday-edit.tsx"),
     ]),
   ]),
   route("auth/*", "routes/auth.ts"),

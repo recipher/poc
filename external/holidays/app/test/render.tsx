@@ -13,9 +13,16 @@ import Countries, { loader as countriesLoader } from "../routes/countries";
 import CountriesIndex from "../routes/countries-index";
 import { loader as countryLoader } from "../routes/country";
 import Holiday, {
+  action as holidayAction,
+  clientAction as holidayClientAction,
   ErrorBoundary as HolidayError,
   loader as holidayLoader,
 } from "../routes/holiday";
+import HolidayEdit, {
+  action as editAction,
+  clientAction as editClientAction,
+  loader as editLoader,
+} from "../routes/holiday-edit";
 import HolidayChanges, {
   loader as changesLoader,
 } from "../routes/holiday-changes";
@@ -68,6 +75,10 @@ export function renderAt(
                     ErrorBoundary: HolidayError,
                     // Slow, so a form sees its redirect load here.
                     loader: overTheNetwork(holidayLoader),
+                    action: withServer(
+                      holidayClientAction,
+                      server ?? holidayAction,
+                    ),
                     children: [
                       { index: true, Component: HolidayDetails },
                       {
@@ -76,6 +87,13 @@ export function renderAt(
                         loader: changesLoader,
                       },
                     ],
+                  },
+                  {
+                    path: "holidays/:id/edit",
+                    Component: HolidayEdit,
+                    ErrorBoundary: HolidayError,
+                    loader: editLoader,
+                    action: withServer(editClientAction, server ?? editAction),
                   },
                 ],
               },
