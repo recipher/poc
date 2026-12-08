@@ -7,7 +7,7 @@
 import { type ChildProcess, fork } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
-import { busLinks, nudgeLinks } from "./config.ts";
+import { busLinks, nudgeLinks, urls } from "./config.ts";
 import { databaseLink } from "./databases.ts";
 import { novuLink } from "./novu.ts";
 import { forward } from "./nudges.ts";
@@ -39,10 +39,11 @@ const subscriptions: Record<string, Receiver[]> = {
  * Realtime, to nudge its pages; Worker and Account get the stub's Bus too,
  * to publish what they write on `Email changed`; the Inbox gets the `Novu`
  * link to the local Novu's e2e organisation, read when its first Event
- * comes, after global setup has written the keys.
+ * comes, after global setup has written the keys, and the suite's Shell
+ * URL, which its emails link into, as `infra/inbox.ts` gives it.
  */
 function links(app: Receiver): Record<string, string> {
-  if (app === "inbox") return novuLink();
+  if (app === "inbox") return { ...novuLink(), SHELL_URL: urls.shell };
   return {
     ...databaseLink(app),
     ...nudgeLinks.publisher,

@@ -2,20 +2,78 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fakeNovu } from "../testing/novu.ts";
-import { setUpNovu } from "./setup.ts";
+import { type EmailIntegration, setUpNovu } from "./setup.ts";
 
 const apiUrl = "http://novu.test";
 const secretKey = "sk_test";
+
+/** The local Novu's email: SMTP to Mailpit. */
+const mailpit: EmailIntegration = {
+  provider: "smtp",
+  host: "mailpit",
+  port: 1025,
+  from: "notifications@poc.localhost",
+  senderName: "POC",
+};
+
+/** A stage's email: SES in eu-west-2. */
+const ses: EmailIntegration = {
+  provider: "ses",
+  region: "eu-west-2",
+  accessKeyId: "AKIAEXAMPLE",
+  secretAccessKey: "ses-secret",
+  from: "notifications@poc.qa.testglobal.net",
+  senderName: "POC",
+};
+
+/** Sets the fake environment up, its email by Mailpit unless given. */
+function setUp(email: EmailIntegration = mailpit, key = secretKey) {
+  return setUpNovu({ apiUrl, secretKey: key, email });
+}
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** A record Event's in-app step, as `worker-changed` and `account-changed` have it. */
+const recordInAppStep = {
+  stepId: "in-app",
+  name: "In-app",
+  type: "in_app",
+  controlValues: {
+    subject: "{{payload.subject}}",
+    body: "{{payload.body}}",
+    data: {
+      app: "{{payload.data.app}}",
+      path: "{{payload.data.path}}",
+      kind: "{{payload.data.kind}}",
+      recordId: "{{payload.data.recordId}}",
+    },
+    disableOutputSanitization: true,
+  },
+};
+
+/**
+ * The email step every App's workflow has (ADR 0032): the in-app step's
+ * subject and body, and a link to the record's Shell URL. The body is HTML,
+ * so the payload's plain text is escaped into it.
+ */
+const emailStep = {
+  stepId: "email",
+  name: "Email",
+  type: "email",
+  controlValues: {
+    subject: "{{payload.subject}}",
+    editorType: "html",
+    body: '<p>{{payload.body | escape}}</p><p><a href="{{payload.url | escape}}">Open in POC</a></p>',
+  },
+};
+
 describe("setUpNovu", () => {
   it("turns HMAC on for the environment's in-app integration", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
 
-    await setUpNovu({ apiUrl, secretKey });
+    await setUp();
 
     expect(novu.inAppIntegration().credentials).toEqual({ hmac: true });
     expect(novu.inAppIntegration().active).toBe(true);
@@ -24,7 +82,7 @@ describe("setUpNovu", () => {
   it("creates record-changed, active, with one in-app step of the payload's subject and body", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
 
-    await setUpNovu({ apiUrl, secretKey });
+    await setUp();
 
     const workflow = novu.workflows.find(
       ({ workflowId }) => workflowId === "record-changed",
@@ -44,10 +102,10 @@ describe("setUpNovu", () => {
     ]);
   });
 
-  it("creates holidays-sync-finished, active, with one in-app step of the payload's subject and body, mapping its app, path, year and outcome for the browser", async () => {
+  it("creates holidays-sync-finished, active, with an in-app step of the payload's subject and body, mapping its app, path, year and outcome for the browser, and an email step", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
 
-    await setUpNovu({ apiUrl, secretKey });
+    await setUp();
 
     const workflow = novu.workflows.find(
       ({ workflowId }) => workflowId === "holidays-sync-finished",
@@ -68,49 +126,33 @@ describe("setUpNovu", () => {
           disableOutputSanitization: true,
         },
       }),
+      emailStep,
     ]);
   });
 
   // One workflow per App, so a Notification preference can be set per App
   // (ADR 0032).
   it.each(["worker-changed", "account-changed"])(
-    "creates %s, active, with record-changed's in-app step, mapping its app, path, kind and recordId for the browser",
+    "creates %s, active, with record-changed's in-app step, mapping its app, path, kind and recordId for the browser, and an email step",
     async (workflowId) => {
       const novu = fakeNovu({ apiUrl, secretKey });
 
-      await setUpNovu({ apiUrl, secretKey });
+      await setUp();
 
       const workflow = novu.workflows.find(
         (each) => each.workflowId === workflowId,
       );
       expect(workflow).toMatchObject({ workflowId, active: true });
-      expect(workflow?.steps).toEqual([
-        {
-          stepId: "in-app",
-          name: "In-app",
-          type: "in_app",
-          controlValues: {
-            subject: "{{payload.subject}}",
-            body: "{{payload.body}}",
-            data: {
-              app: "{{payload.data.app}}",
-              path: "{{payload.data.path}}",
-              kind: "{{payload.data.kind}}",
-              recordId: "{{payload.data.recordId}}",
-            },
-            disableOutputSanitization: true,
-          },
-        },
-      ]);
+      expect(workflow?.steps).toEqual([recordInAppStep, emailStep]);
     },
   );
 
-  it.each(["worker-changed", "account-changed"])(
+  it.each(["worker-changed", "account-changed", "holidays-sync-finished"])(
     "makes in-app on, and email off, %s's default preference",
     async (workflowId) => {
       const novu = fakeNovu({ apiUrl, secretKey });
 
-      await setUpNovu({ apiUrl, secretKey });
+      await setUp();
 
       const workflow = novu.workflows.find(
         (each) => each.workflowId === workflowId,
@@ -130,7 +172,7 @@ describe("setUpNovu", () => {
   it("maps the trigger's data scalars into the step's data, for the browser", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
 
-    await setUpNovu({ apiUrl, secretKey });
+    await setUp();
 
     const [step] = novu.workflows[0].steps as {
       controlValues: { data: unknown };
@@ -143,12 +185,82 @@ describe("setUpNovu", () => {
     });
   });
 
+  // Locally and in e2e, Novu's email goes to Mailpit, over SMTP (Novu's
+  // `nodemailer` provider).
+  it("makes an active, primary SMTP email integration from the email given", async () => {
+    const novu = fakeNovu({ apiUrl, secretKey });
+
+    await setUp(mailpit);
+
+    expect(novu.emailIntegrations()).toEqual([
+      expect.objectContaining({ providerId: "novu-email", primary: false }),
+      {
+        _id: expect.any(String),
+        providerId: "nodemailer",
+        channel: "email",
+        identifier: "poc-email-smtp",
+        name: "POC email (SMTP)",
+        active: true,
+        primary: true,
+        credentials: {
+          host: "mailpit",
+          port: "1025",
+          secure: false,
+          from: "notifications@poc.localhost",
+          senderName: "POC",
+        },
+      },
+    ]);
+  });
+
+  // On a stage, Novu's email goes through Amazon SES in eu-west-2.
+  it("makes an active, primary SES email integration from the email given", async () => {
+    const novu = fakeNovu({ apiUrl, secretKey });
+
+    await setUp(ses);
+
+    expect(novu.emailIntegrations()).toEqual([
+      expect.objectContaining({ providerId: "novu-email", primary: false }),
+      {
+        _id: expect.any(String),
+        providerId: "ses",
+        channel: "email",
+        identifier: "poc-email-ses",
+        name: "POC email (SES)",
+        active: true,
+        primary: true,
+        credentials: {
+          apiKey: "AKIAEXAMPLE",
+          secretKey: "ses-secret",
+          region: "eu-west-2",
+          from: "notifications@poc.qa.testglobal.net",
+          senderName: "POC",
+        },
+      },
+    ]);
+  });
+
+  it("puts back an email integration someone changed or turned off, rather than making another", async () => {
+    const novu = fakeNovu({ apiUrl, secretKey });
+    await setUp(ses);
+    const expected = structuredClone(novu.emailIntegrations());
+    const ours = novu.emailIntegrations()[1];
+    ours.active = false;
+    ours.primary = false;
+    ours.credentials = { apiKey: "old" };
+    novu.emailIntegrations()[0].primary = true;
+
+    await setUp(ses);
+
+    expect(novu.emailIntegrations()).toEqual(expected);
+  });
+
   it("updates every workflow on a second run rather than duplicating them", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
-    await setUpNovu({ apiUrl, secretKey });
+    await setUp();
     const first = structuredClone(novu.workflows);
 
-    await setUpNovu({ apiUrl, secretKey });
+    await setUp();
 
     expect(novu.workflows).toEqual(first);
     expect(novu.workflows.map(({ workflowId }) => workflowId).sort()).toEqual([
@@ -172,7 +284,7 @@ describe("setUpNovu", () => {
     "puts back a %s someone changed, and HMAC someone turned off",
     async (workflowId) => {
       const novu = fakeNovu({ apiUrl, secretKey });
-      await setUpNovu({ apiUrl, secretKey });
+      await setUp();
       const expected = structuredClone(novu.workflows);
       const index = novu.workflows.findIndex(
         (each) => each.workflowId === workflowId,
@@ -180,7 +292,7 @@ describe("setUpNovu", () => {
       novu.workflows[index] = { workflowId, active: false };
       novu.inAppIntegration().credentials = { hmac: false };
 
-      await setUpNovu({ apiUrl, secretKey });
+      await setUp();
 
       expect(novu.workflows).toEqual(expected);
       expect(novu.inAppIntegration().credentials).toEqual({ hmac: true });
@@ -190,6 +302,7 @@ describe("setUpNovu", () => {
   it.each([
     [401, "PUT", "/v1/integrations/integration-in-app"],
     [429, "GET", "/v1/integrations"],
+    [400, "POST", "/v1/integrations"],
     [400, "PUT", "/v2/workflows/record-changed"],
     [500, "POST", "/v2/workflows"],
     [400, "PUT", "/v2/workflows/holidays-sync-finished"],
@@ -201,7 +314,7 @@ describe("setUpNovu", () => {
       const novu = fakeNovu({ apiUrl, secretKey });
       novu.refuseNext(status, method, path);
 
-      await expect(setUpNovu({ apiUrl, secretKey })).rejects.toThrow(
+      await expect(setUp()).rejects.toThrow(
         `Novu answered ${method} ${path} with ${status}`,
       );
     },
@@ -210,8 +323,6 @@ describe("setUpNovu", () => {
   it("throws when the environment's secret key is wrong", async () => {
     fakeNovu({ apiUrl, secretKey });
 
-    await expect(setUpNovu({ apiUrl, secretKey: "sk_wrong" })).rejects.toThrow(
-      "with 401",
-    );
+    await expect(setUp(mailpit, "sk_wrong")).rejects.toThrow("with 401");
   });
 });

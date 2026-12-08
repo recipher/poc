@@ -10,6 +10,7 @@
 
 import { type BusEvent, isRecordEvent, settingsSource } from "@poc/events";
 import { eventHandler, type EventBridgeEnvelope } from "@poc/events/server";
+import { shellHref } from "@poc/frame/shell";
 
 import { call, type NovuEnvironment } from "../novu/api.ts";
 import {
@@ -23,6 +24,11 @@ import { notificationsAbout } from "./wording.ts";
 export interface NotificationsHandlerOptions {
   /** The `Novu` link, read when the first Event arrives. */
   novu: () => NovuEnvironment;
+  /**
+   * The stage's Shell URL, its origin, read when the first Event arrives:
+   * each email links to the record's Shell URL there.
+   */
+  shellUrl: () => string;
 }
 
 /** What Novu answers a trigger with. */
@@ -38,7 +44,11 @@ interface Trigger {
   to: string;
   /** Novu's dedupe key: a repeat with the same one is ignored. */
   transactionId: string;
-  payload: { subject: string; body: string; data: object };
+  payload: {
+    subject: string;
+    body: string;
+    data: { app: string; path: string };
+  };
 }
 
 /**
@@ -82,13 +92,14 @@ function triggersFor(event: BusEvent): Trigger[] {
  */
 export function notificationsHandler({
   novu,
+  shellUrl,
 }: NotificationsHandlerOptions): (
   envelope: EventBridgeEnvelope,
 ) => Promise<void> {
   return eventHandler({
     receive: async (event) => {
       for (const each of triggersFor(event)) {
-        await trigger(novu(), each);
+        await trigger(novu(), shellUrl(), each);
       }
     },
   });
@@ -96,19 +107,33 @@ export function notificationsHandler({
 
 /**
  * Triggers a workflow for one Notification: to its recipient's subscriber,
- * by lowercased email and nothing else (ADR 0021). Throws on any refusal,
- * and on a 201 that Novu didn't process (an inactive or missing workflow),
- * so a misconfigured stage fills `InboxFailedEvents` rather than dropping.
+ * by lowercased email, given as its email too, since Novu has no profile
+ * for it and an email step needs an address (ADRs 0021, 0032). The payload
+ * gains `url`, the record's Shell URL, which the email links to. Throws on
+ * any refusal, and on a 201 that Novu didn't process (an inactive or
+ * missing workflow), so a misconfigured stage fills `InboxFailedEvents`
+ * rather than dropping.
  */
 async function trigger(
   environment: NovuEnvironment,
+  shell: string,
   { workflow, to, transactionId, payload }: Trigger,
 ) {
+  const url = shellHref(shell, payload.data.app, {
+    path: payload.data.path,
+    search: "",
+    hash: "",
+  });
   const result = await call<TriggerResult>(
     environment,
     "POST",
     "/v1/events/trigger",
-    { name: workflow, to: { subscriberId: to }, transactionId, payload },
+    {
+      name: workflow,
+      to: { subscriberId: to, email: to },
+      transactionId,
+      payload: { ...payload, url },
+    },
   );
   if (result.status !== "processed") {
     throw new Error(

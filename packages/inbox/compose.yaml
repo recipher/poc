@@ -96,6 +96,11 @@ services:
       MONGO_AUTO_CREATE_INDEXES: "true"
       IS_API_IDEMPOTENCY_ENABLED: "false"
       IS_API_RATE_LIMITING_ENABLED: "false"
+      # Opening an Inbox session is rate limited by IP whatever the flag
+      # above, each costing 1000, so a handful at once (e2e's tests in
+      # parallel, every page's bell) get 429s and never open. Locally every
+      # session comes from one IP, so cost each as one request.
+      API_RATE_LIMIT_COST_KEYLESS: "1"
       IS_API_ACCESS_LOG_ENABLED: "false"
       IS_NEW_MESSAGES_API_RESPONSE_ENABLED: "true"
       IS_V2_ENABLED: "true"
@@ -120,6 +125,9 @@ services:
       MULTICAST_QUEUE_CHUNK_SIZE: 100
       IS_EMAIL_INLINE_CSS_DISABLED: "false"
       IS_USE_MERGED_DIGEST_ID_ENABLED: "false"
+      # Novu refuses SMTP to private addresses unless allowed: Mailpit's,
+      # inside Docker, is one.
+      NOVU_SAFE_OUTBOUND_ALLOW: mailpit
     healthcheck:
       test:
         - CMD-SHELL
@@ -139,6 +147,23 @@ services:
       test:
         - CMD-SHELL
         - wget --no-verbose --tries=1 --spider http://localhost:3002/v1/health-check || exit 1
+      <<: *health
+
+  # Where the local Novu's email goes (ADR 0032): Novu's worker sends to it
+  # over SMTP, inside Docker, at mailpit:1025. Nothing leaves the machine.
+  # Its web UI and API, which e2e reads, are on port 8025.
+  mailpit:
+    <<: *common
+    image: axllent/mailpit:v1.29.0
+    container_name: poc-novu-mailpit
+    environment:
+      MP_MAX_MESSAGES: 5000
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "true"
+    ports:
+      - "8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
       <<: *health
 
 volumes:

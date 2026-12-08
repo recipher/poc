@@ -6,7 +6,8 @@ import type { Browser, FrameLocator, Page } from "@playwright/test";
 import { isolatedSettingsUrl, urls } from "../playwright.config";
 import { clients, stubUrl, type UserName } from "../stub/config.ts";
 import { appIn, apps, bridged, frameUrl, open } from "./frames";
-import { inAppStepsFor, notificationsFor } from "./novu";
+import { emailsTo } from "./mailpit";
+import { emailStepsFor, inAppStepsFor, notificationsFor } from "./novu";
 import { expect, signInAtStub, test, user } from "./test";
 
 const alice = user("alice");
@@ -232,6 +233,122 @@ async function asAuthor(
   await context.close();
 }
 
+/** Makes `owner` a new Worker's Owner, as alice, returning its Shell URL. */
+async function addWorkerFor(browser: Browser, name: string, owner: string) {
+  let workerUrl = "";
+  await asAuthor(browser, "alice", async (alices) => {
+    const form = appIn(alices);
+    await alices.goto(`${urls.shell}/worker/workers/new`);
+    await form.getByRole("textbox", { name: "Name" }).fill(name);
+    await form.getByRole("textbox", { name: "Role" }).fill("Site supervisor");
+    await form.getByRole("textbox", { name: "Location" }).fill("Porto");
+    await choose(form, "Status", "Active");
+    await choose(form, "Country", "Portugal");
+    await form.getByRole("textbox", { name: "Email" }).fill(owner);
+    await form.getByLabel("Start date").fill("2026-02-01");
+    await saveWorker(form, name);
+    workerUrl = alices.url();
+  });
+  return workerUrl;
+}
+
+/** Changes the Worker at `workerUrl`'s Role to `role`, as alice. */
+async function changeRole(
+  browser: Browser,
+  workerUrl: string,
+  name: string,
+  role: string,
+) {
+  await asAuthor(browser, "alice", async (alices) => {
+    const form = appIn(alices);
+    await alices.goto(workerUrl);
+    await form.getByRole("link", { name: "Edit" }).click();
+    await expect(alices).toHaveURL(`${workerUrl}/edit`);
+    await form.getByRole("textbox", { name: "Role" }).fill(role);
+    await saveWorker(form, name);
+    // Saved: back on the Worker's page, which the edit page's heading
+    // doesn't show.
+    await expect(alices).toHaveURL(workerUrl);
+  });
+}
+
+test.describe("Email Notifications", () => {
+  // Erin, whom only this test signs in, tells anything or makes a Worker's
+  // Owner, so her emails and preferences are its own.
+  test.use({ user: "erin" });
+
+  test("turning Email on for Worker emails a Worker's Change, to Mailpit, with its subject and a link to its Shell URL, and turning it off stops it", async ({
+    page,
+    browser,
+  }) => {
+    const erin = user("erin");
+    const name = unique("Ezra Email");
+    const app = appIn(page);
+    const worker = app.getByRole("switch", { name: "Worker: Email" });
+    const saved = app.getByRole("status");
+    /** Erin's emails about the Worker. */
+    const emails = async () =>
+      (await emailsTo(erin.email)).filter(({ subject }) => subject === name);
+    /** The email steps of the triggers about the Worker. */
+    const steps = async () =>
+      (await emailStepsFor(erin.email)).filter(
+        ({ subject }) => subject === name,
+      );
+
+    // Email is off until she chooses, In-app on.
+    await page.goto(`${urls.shell}/settings/notifications`);
+    await expect(worker).toBeEnabled(delivery);
+    await expect(worker).not.toBeChecked();
+    await expect(
+      app.getByRole("switch", { name: "Worker: In-app" }),
+    ).toBeChecked();
+    await expect(
+      app.getByRole("switch", { name: "Account: Email" }),
+    ).not.toBeChecked();
+
+    await worker.click();
+    await expect(saved).toHaveText("Saved");
+    await expect(worker).toBeChecked();
+
+    // Alice makes Erin a Worker's Owner: she's emailed, with a link to the
+    // Worker's Details in the Shell.
+    const workerUrl = await addWorkerFor(browser, name, erin.email);
+    await expect(async () => {
+      expect(await emails()).toEqual([
+        expect.objectContaining({
+          to: [erin.email],
+          text: expect.stringContaining("Alice Martin added you as a Worker."),
+          links: expect.arrayContaining([workerUrl]),
+        }),
+      ]);
+    }).toPass(delivery);
+
+    // Still on after a reload: it's saved in Novu. Erin turns it off.
+    await page.reload();
+    await expect(worker).toBeEnabled(delivery);
+    await expect(worker).toBeChecked();
+    await worker.click();
+    await expect(saved).toHaveText("Saved");
+    await expect(worker).not.toBeChecked();
+
+    // Alice changes the Worker's Role: Novu has the trigger, but the
+    // preference filters its email step out, so no second email comes.
+    await changeRole(browser, workerUrl, name, "Site lead");
+    await expect(async () => {
+      expect(await steps()).toEqual([
+        expect.objectContaining({
+          status: "canceled",
+          details: expect.arrayContaining([
+            "Step filtered by subscriber workflow preferences",
+          ]),
+        }),
+        expect.objectContaining({ status: "completed" }),
+      ]);
+    }).toPass(delivery);
+    expect(await emails()).toHaveLength(1);
+  });
+});
+
 test.describe("Notification preferences", () => {
   // Dana, whom only this test signs in, tells anything or makes a Worker's
   // Owner, so her Notifications and preferences are its own.
@@ -255,7 +372,7 @@ test.describe("Notification preferences", () => {
     await expect(
       app.getByRole("switch", { name: "Account: In-app" }),
     ).toBeChecked();
-    await expect(app.getByRole("switch")).toHaveCount(2);
+    await expect(app.getByRole("switch")).toHaveCount(4);
 
     await worker.click();
     await expect(saved).toHaveText("Saved");
@@ -263,20 +380,7 @@ test.describe("Notification preferences", () => {
 
     // Alice makes Dana a Worker's Owner, by giving it her email: Novu has
     // the trigger, but the preference filters its in-app step out.
-    let workerUrl = "";
-    await asAuthor(browser, "alice", async (alices) => {
-      const form = appIn(alices);
-      await alices.goto(`${urls.shell}/worker/workers/new`);
-      await form.getByRole("textbox", { name: "Name" }).fill(name);
-      await form.getByRole("textbox", { name: "Role" }).fill("Site supervisor");
-      await form.getByRole("textbox", { name: "Location" }).fill("Porto");
-      await choose(form, "Status", "Active");
-      await choose(form, "Country", "Portugal");
-      await form.getByRole("textbox", { name: "Email" }).fill(dana.email);
-      await form.getByLabel("Start date").fill("2026-02-01");
-      await saveWorker(form, name);
-      workerUrl = alices.url();
-    });
+    const workerUrl = await addWorkerFor(browser, name, dana.email);
     await expect(async () => {
       expect(
         (await inAppStepsFor(dana.email)).filter(
@@ -306,17 +410,7 @@ test.describe("Notification preferences", () => {
     await expect(worker).toBeChecked();
 
     // Alice changes the Worker's Role: this one tells Dana.
-    await asAuthor(browser, "alice", async (alices) => {
-      const form = appIn(alices);
-      await alices.goto(workerUrl);
-      await form.getByRole("link", { name: "Edit" }).click();
-      await expect(alices).toHaveURL(`${workerUrl}/edit`);
-      await form.getByRole("textbox", { name: "Role" }).fill("Site lead");
-      await saveWorker(form, name);
-      // Saved: back on the Worker's page, which the edit page's heading
-      // doesn't show.
-      await expect(alices).toHaveURL(workerUrl);
-    });
+    await changeRole(browser, workerUrl, name, "Site lead");
     await expect(async () => {
       expect(
         (await notificationsFor(dana.email)).filter(
