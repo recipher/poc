@@ -100,6 +100,27 @@ export interface PageViewsOptions {
   publisher: Publisher<PageViewedEvent>;
   /** The server's clock, for `received`. */
   now?: () => Date;
+  /**
+   * The Shell's own public URL, its `SHELL_URL`: the only origin Page views
+   * are taken from. Unset, none are.
+   */
+  shellUrl?: string;
+}
+
+/**
+ * Whether `request` comes from a page on the Shell's own origin, as the
+ * Shell's browser side and a Bridged Shell (framed from the Shell's origin)
+ * both are. It reads `Origin`, which every browser sends on a POST, against
+ * the Shell's public URL rather than the request's, which behind CloudFront
+ * isn't the public one. A missing `Origin` is refused.
+ */
+function fromShell(request: Request, shellUrl: string | undefined): boolean {
+  const origin = request.headers.get("Origin");
+  return (
+    origin !== null &&
+    shellUrl !== undefined &&
+    origin === new URL(shellUrl).origin
+  );
 }
 
 /**
@@ -108,13 +129,16 @@ export interface PageViewsOptions {
  * with the Session, User and Impersonator from the Shell's own Session.
  *
  * Recording is best-effort, so it always answers 204: a request without a
- * live Session is dropped, malformed entries are dropped one by one, and a
- * refused or failed `PutEvents` is only logged, with no retry or outbox.
+ * live Session is dropped; one not from the Shell's own origin (a cross-site
+ * POST carrying the User's cookies) is dropped alike, with only a warning,
+ * so there's nothing to probe; malformed entries are dropped one by one; and
+ * a refused or failed `PutEvents` is only logged, with no retry or outbox.
  * It waits for `PutEvents`, 10 at a time, before answering.
  */
 export function pageViewsAction({
   publisher,
   now = () => new Date(),
+  shellUrl = process.env.SHELL_URL,
 }: PageViewsOptions) {
   return async ({
     request,
@@ -124,7 +148,9 @@ export function pageViewsAction({
     context: Readonly<RouterContextProvider>;
   }): Promise<Response> => {
     const session = sessionOf(context);
-    if (session) {
+    if (session && !fromShell(request, shellUrl)) {
+      console.warn("Page views dropped: not from the Shell's origin");
+    } else if (session) {
       const received = now().toISOString();
       const events = entriesIn(await request.text()).map(
         (entry): PageViewedEvent => ({
