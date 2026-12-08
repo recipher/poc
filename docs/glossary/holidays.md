@@ -22,6 +22,10 @@ _Avoid_: Bank holiday, public holiday, day off, event
 The date a **Holiday** is actually taken, when that isn't its date, such as the Monday after a **Holiday** that falls on a Sunday.
 _Avoid_: Substitute day, in-lieu date, actual date
 
+**Added**:
+A **Holiday** an **Administrator** added rather than **Sync**. **Sync** never changes or **Drops** it, even when the outside source lists the same holiday.
+_Avoid_: Manual, custom, hand-made
+
 **Removed**:
 A **Holiday** taken out of the year's list by an **Administrator** without being deleted. **Sync** never brings it back, but restoring it gives it back to **Sync**, undoing any edits as well.
 _Avoid_: Deleted, Archived (a **Worker** or **Account** taken out of use), hidden
