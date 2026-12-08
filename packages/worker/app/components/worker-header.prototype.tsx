@@ -242,12 +242,16 @@ function VariantE({ worker, actions, children }: HeaderProps) {
               <span aria-hidden>·</span>
               <WorkerStatusBadge status={worker.status} />
               <span aria-hidden>·</span>
-              <span className="text-foreground">
-                <WorkerAccount
-                  accountId={worker.accountId}
-                  account={worker.account}
-                />
-              </span>
+              {worker.accountId ? (
+                <span className="text-foreground">
+                  <WorkerAccount
+                    accountId={worker.accountId}
+                    account={worker.account}
+                  />
+                </span>
+              ) : (
+                <span>Not allocated</span>
+              )}
             </div>
           </div>
           {actions}
