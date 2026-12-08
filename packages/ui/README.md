@@ -9,6 +9,21 @@ The shared shadcn components, hooks, styles and flags every package draws with. 
 
 Both search by name only, never by value, and drop a `defaultValue` they don't offer.
 
+## Forms
+
+A form's fields show what's wrong with them inline, in the line of help under each one, so nothing moves when an error shows.
+
+- **`components/form-field`** (`FormField`): a field's label, its control, and a line under it that shows its `hint`, or its `error` in place of the hint. The label and line turn red for an error. The line keeps its space with no hint, and is `aria-live="polite"`, so a changed error is read out. It gives its control, a render prop, an `id`, an `aria-describedby` pointing at the line, and `aria-invalid` while it's wrong.
+- **`hooks/use-inline-checks`** (`useInlineChecks`): when the fields show their errors. Give it the form's `fields` in order, a `check` that says what's wrong with the form's values, an `idPrefix`, and the `server`'s answer to the last Save, if it refused it (`{ errors, values }`). Spread its `form` on the form and give each `FormField` its `field(name)`.
+  - A field is checked when the User leaves it, but not for the list it opens (a Select's or Combobox's, which it `aria-controls`).
+  - Save checks every field. While one is wrong it sends nothing, but goes to the first, and `toFix` counts them, for the button: "Save (3 to fix)".
+  - Once the User has tried to Save, every field is rechecked as they type or choose.
+  - The server's errors show as the browser's do. One only the server can say (a taken email) stays until its field changes.
+  - It sets `noValidate`, so the browser's own error bubbles never show; keep `required` on the controls, for assistive tech.
+- **The server stays the authority.** `check` is the browser's copy of the App's zod schema, which the browser doesn't load. The App shares the messages between them and tests that the two agree (Worker's `app/lib/worker-checks.ts`).
+- **Ids and `autoComplete`.** These forms hold someone else's details, so the User's own are never right. Chrome and Edge ignore `autoComplete="off"` on a field they guess is personal info, partly from its id, so give each control an id that doesn't look like one (`idPrefix`: `worker-name`, not `name`), and a text input an `autoComplete` token browsers don't know (`off-worker-name`).
+- **An invalid control has a thin red border**, with no ring until it's focused. The controls here draw it from `aria-invalid`.
+
 ## Toasts
 
 `components/sonner` is shadcn's `sonner`, with Heroicons for its icons and no `next-themes`:

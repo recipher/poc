@@ -2,17 +2,14 @@ import { countries } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
 import { accountStatuses, plans } from "../../db/values.ts";
+import {
+  accountMessages as says,
+  emailPattern,
+  mostSeats,
+} from "../lib/account-checks";
 
 const required = (message: string) =>
   z.string({ error: message }).trim().min(1, message);
-
-/**
- * Enough of an email address to be worth sending to Auth0: the same check
- * Access makes on an invite's email.
- */
-const emailPattern = /^[^\s@]+@[^\s@]+$/;
-
-const wholeNumber = "Enter a whole number of 0 or more";
 
 /**
  * What a User submits to add or edit an Account, as the form sends it. The
@@ -20,23 +17,20 @@ const wholeNumber = "Enter a whole number of 0 or more";
  * Server only, so the browser gets no zod.
  */
 export const accountInput = z.object({
-  name: required("Enter a name"),
+  name: required(says.name),
   /** The Owner: the User the Account belongs to, by email. */
-  ownerEmail: required("Enter the owner's email").regex(
-    emailPattern,
-    "Enter a valid email",
-  ),
-  plan: z.enum(plans, { error: "Choose a plan" }),
-  status: z.enum(accountStatuses, { error: "Choose a status" }),
-  country: z.enum(countries, { error: "Choose a country" }),
-  customerSince: z.iso.date({ error: "Enter a real date" }),
+  ownerEmail: required(says.ownerEmail).regex(emailPattern, says.validEmail),
+  plan: z.enum(plans, { error: says.plan }),
+  status: z.enum(accountStatuses, { error: says.status }),
+  country: z.enum(countries, { error: says.country }),
+  customerSince: z.iso.date({ error: says.customerSince }),
   seats: z
-    .string({ error: wholeNumber })
+    .string({ error: says.seats })
     .trim()
-    .regex(/^\d+$/, wholeNumber)
+    .regex(/^\d+$/, says.seats)
     .transform(Number)
     // `seats` is a Postgres `integer`.
-    .pipe(z.number().max(2_147_483_647, "Enter a smaller number")),
+    .pipe(z.number().max(mostSeats, says.fewerSeats)),
 });
 
 /** An Account's every field, parsed: what `addAccount` and `editAccount` take. */

@@ -2,11 +2,10 @@ import { countries } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
 import { workerStatuses } from "../../db/values.ts";
+import { workerMessages as says } from "../lib/worker-checks";
 
 const required = (message: string) =>
   z.string({ error: message }).trim().min(1, message);
-
-const validEmail = "Enter a valid email";
 
 /**
  * What a User submits to add or edit a Worker, as the form sends it. The
@@ -15,16 +14,16 @@ const validEmail = "Enter a valid email";
  * browser gets no zod.
  */
 export const workerInput = z.object({
-  name: required("Enter a name"),
-  role: required("Enter a role"),
-  location: required("Enter a location"),
-  status: z.enum(workerStatuses, { error: "Choose a status" }),
-  country: z.enum(countries, { error: "Choose a country" }),
+  name: required(says.name),
+  role: required(says.role),
+  location: required(says.location),
+  status: z.enum(workerStatuses, { error: says.status }),
+  country: z.enum(countries, { error: says.country }),
   email: z
-    .string({ error: validEmail })
+    .string({ error: says.email })
     .trim()
-    .pipe(z.email({ error: validEmail })),
-  startDate: z.iso.date({ error: "Enter a real date" }),
+    .pipe(z.email({ error: says.email })),
+  startDate: z.iso.date({ error: says.startDate }),
   // The Account's id, or "" or nothing for none. Whether the Worker may work
   // for it is the data's to say.
   accountId: z

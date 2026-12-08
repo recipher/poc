@@ -114,13 +114,21 @@ function InviteForm({
           id={`${id}-email`}
           name="email"
           type="email"
-          autoComplete="off"
+          // Not "off", which browsers ignore on a field that looks like
+          // personal info: a token they don't know, so they don't offer
+          // the User's own email for someone else's.
+          autoComplete="off-invite-email"
           required
         />
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-name`}>Name</Label>
-        <Input id={`${id}-name`} name="name" autoComplete="off" required />
+        <Input
+          id={`${id}-name`}
+          name="name"
+          autoComplete="off-invite-name"
+          required
+        />
       </div>
       {error && (
         <p role="alert" className="text-destructive">

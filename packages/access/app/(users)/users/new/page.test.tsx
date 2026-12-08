@@ -55,6 +55,22 @@ describe("the Invite page", () => {
     expect(screen.getByLabelText("Name")).toBeRequired();
   });
 
+  it("asks the browser not to fill in the User's own details", () => {
+    fakeApi([]);
+    renderAt("/users/new");
+
+    // Browsers ignore "off" on fields that look like personal info, but
+    // respect a token they don't know.
+    expect(screen.getByLabelText("Email")).toHaveAttribute(
+      "autocomplete",
+      "off-invite-email",
+    );
+    expect(screen.getByLabelText("Name")).toHaveAttribute(
+      "autocomplete",
+      "off-invite-name",
+    );
+  });
+
   it("goes back to the list on Cancel, keeping the search", () => {
     fakeApi([]);
     renderAt("/users/new?q=a&page=2");

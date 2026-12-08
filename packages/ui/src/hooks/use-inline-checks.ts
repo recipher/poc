@@ -1,0 +1,129 @@
+import { useState, type FocusEvent, type FormEvent } from "react";
+
+/** Each wrong field's error, by field. */
+export type FieldErrors<F extends string> = Partial<Record<F, string>>;
+
+type InlineChecksOptions<F extends string> = {
+  /** The form's fields, in order. */
+  fields: readonly F[];
+  /** The form's errors for what it holds, by field: the browser's copy of the server's rules. */
+  check: (values: Record<string, string>) => FieldErrors<F>;
+  /** Prefixes each control's id, e.g. "worker" for "worker-name". */
+  idPrefix: string;
+  /**
+   * The server's answer to the last Save, if it refused it: its errors,
+   * which show as the browser's do, and what was submitted.
+   */
+  server?: { errors: FieldErrors<F>; values: Record<string, string> };
+};
+
+/** The form field a `FormField` holds the element in, if any. */
+function fieldOf<F extends string>(element: Element, fields: readonly F[]) {
+  const name = element.closest("[data-field]")?.getAttribute("data-field");
+  return fields.find((field) => field === name);
+}
+
+/** Whether `to` is in the list `from` opens, which it `aria-controls`. */
+function opens(from: Element, to: Element | null) {
+  const list = from.getAttribute("aria-controls");
+  return Boolean(to && list && document.getElementById(list)?.contains(to));
+}
+
+const valuesOf = (form: HTMLFormElement) =>
+  Object.fromEntries(
+    [...new FormData(form)].map(([key, value]) => [key, String(value)]),
+  );
+
+/**
+ * When a form's fields show their errors: each one once the User leaves it,
+ * and all of them on Save, which sends nothing while one is wrong but goes
+ * to the first. After a Save, every field is rechecked as the User types or
+ * chooses. Spread `form` on the form, and give each `FormField`
+ * `field(name)`.
+ */
+export function useInlineChecks<F extends string>({
+  fields,
+  check,
+  idPrefix,
+  server,
+}: InlineChecksOptions<F>) {
+  const [errors, setErrors] = useState<FieldErrors<F>>(server?.errors ?? {});
+  /** Whether the User has tried to Save. */
+  const [tried, setTried] = useState(Boolean(server));
+  // A new answer from the server replaces what shows.
+  const [answer, setAnswer] = useState(server);
+  if (answer !== server) {
+    setAnswer(server);
+    setErrors(server?.errors ?? {});
+    if (server) setTried(true);
+  }
+  const idOf = (field: F) => `${idPrefix}-${field}`;
+
+  /**
+   * What's wrong with the form as it is: the browser's errors, and the
+   * server's for a field still as it was sent (a taken email), which only
+   * the server can say.
+   */
+  const wrongIn = (form: HTMLFormElement) => {
+    const values = valuesOf(form);
+    const found = check(values);
+    for (const field of fields) {
+      const said = answer?.errors[field];
+      if (said && values[field] === answer.values[field]) found[field] ??= said;
+    }
+    return found;
+  };
+
+  /**
+   * Checks the field the User leaves, but not for the list it opens (a
+   * Select's or Combobox's, which it `aria-controls`).
+   */
+  const onBlur = (event: FocusEvent<HTMLFormElement>) => {
+    const field = fieldOf(event.target, fields);
+    if (!field || opens(event.target, event.relatedTarget)) return;
+    const found = wrongIn(event.currentTarget);
+    setErrors((was) => ({ ...was, [field]: found[field] }));
+  };
+
+  /** Checks every field as the User types, once they've tried to Save. */
+  const onChange = (event: FormEvent<HTMLFormElement>) => {
+    if (tried) setErrors(wrongIn(event.currentTarget));
+  };
+
+  /**
+   * Checks every field once a choice settles, once the User has tried to
+   * Save. A Select or Combobox sets its value as it renders, after the click
+   * or key that chose it.
+   */
+  const onChoose = (event: FormEvent<HTMLFormElement>) => {
+    if (!tried) return;
+    const form = event.currentTarget;
+    setTimeout(() => setErrors(wrongIn(form)));
+  };
+
+  /** Checks every field, and sends nothing if one is wrong but goes to it. */
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    const found = check(valuesOf(event.currentTarget));
+    setErrors(found);
+    setTried(true);
+    const first = fields.find((field) => found[field]);
+    if (!first) return;
+    event.preventDefault();
+    document.getElementById(idOf(first))?.focus();
+  };
+
+  return {
+    errors,
+    /** How many fields are wrong, once the User has tried to Save. */
+    toFix: tried ? fields.filter((field) => errors[field]).length : 0,
+    form: {
+      noValidate: true,
+      onBlur,
+      onChange,
+      onClick: onChoose,
+      onKeyUp: onChoose,
+      onSubmit,
+    },
+    field: (name: F) => ({ name, id: idOf(name), error: errors[name] }),
+  };
+}

@@ -1,7 +1,7 @@
 import { Button } from "@poc/ui/components/button";
 import { CountrySelect } from "@poc/ui/components/country-select";
 import { Input } from "@poc/ui/components/input";
-import { Label } from "@poc/ui/components/label";
+import { FormField, type FieldControl } from "@poc/ui/components/form-field";
 import {
   Select,
   SelectContent,
@@ -10,13 +10,17 @@ import {
   SelectValue,
 } from "@poc/ui/components/select";
 import { countries, type Country } from "@poc/ui/lib/countries";
+import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import type { ReactNode } from "react";
 import { Form, Link, useNavigation, type To } from "react-router";
 
 import { accountStatuses, plans } from "../../db/values.ts";
 import type { Account } from "../data/accounts.server";
-
-type Field = Exclude<keyof Account, "id">;
+import {
+  accountFields,
+  checkAccount,
+  type AccountField as Field,
+} from "../lib/account-checks";
 
 /** What the action returns for a form that didn't validate. */
 export type AccountFormErrors = {
@@ -33,9 +37,18 @@ type AccountFormProps = {
   cancelTo: To;
 };
 
+/** A line of help under each field, which an error replaces. */
+const hints: Partial<Record<Field, string>> = {
+  name: "The business's name",
+  ownerEmail: "The email of the User it belongs to",
+  customerSince: "When they became a customer",
+  seats: "A whole number, 0 or more",
+};
+
 /**
- * An Account's every field, to add or edit one. The server validates; the
- * attributes here are only a courtesy.
+ * An Account's every field, to add or edit one, in two sections. The browser
+ * checks each field as the User leaves it; the server is the authority, and
+ * its errors show the same way.
  */
 export function AccountForm({
   title,
@@ -44,107 +57,131 @@ export function AccountForm({
   cancelTo,
 }: AccountFormProps) {
   const saving = useNavigation().state === "submitting";
-  const errors = invalid?.errors ?? {};
+  const checks = useInlineChecks({
+    fields: accountFields,
+    check: checkAccount,
+    idPrefix: "account",
+    server: invalid,
+  });
   const value = (field: Field) =>
     invalid ? invalid.values[field] : account?.[field]?.toString();
   const oneOf = <T extends string>(list: readonly T[], field: Field) =>
     list.find((item) => item === value(field));
 
-  /** Labels a field and shows its error, which describes it. */
-  const row = (field: Field, label: string, control: ReactNode) => (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={field}>{label}</Label>
-      {control}
-      {errors[field] && (
-        <p id={`${field}-error`} className="text-sm text-destructive">
-          {errors[field]}
-        </p>
-      )}
-    </div>
-  );
-  const described = (field: Field) =>
-    errors[field]
-      ? { "aria-invalid": true, "aria-describedby": `${field}-error` }
-      : {};
-  const text = (field: Field, props: React.ComponentProps<typeof Input>) => (
-    <Input
-      id={field}
-      name={field}
-      defaultValue={value(field) ?? ""}
-      required
-      {...described(field)}
-      {...props}
-    />
-  );
-  const choice = (
+  /**
+   * A text input. Its id and `autoComplete` don't look like personal info,
+   * so browsers don't offer the User's own details for someone else's.
+   */
+  const text =
+    (field: Field, props: React.ComponentProps<typeof Input> = {}) =>
+    (control: FieldControl) => (
+      <Input
+        {...control}
+        name={field}
+        defaultValue={value(field) ?? ""}
+        autoComplete={`off-account-${field}`}
+        required
+        {...props}
+      />
+    );
+  const choice =
+    (field: Field, list: readonly string[], placeholder: string) =>
+    (control: FieldControl) => (
+      <Select name={field} defaultValue={oneOf(list, field)} required>
+        <SelectTrigger {...control} className="w-full">
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent>
+          {list.map((item) => (
+            <SelectItem key={item} value={item}>
+              {item}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
+  const row = (
     field: Field,
-    list: readonly string[],
-    placeholder: string,
+    label: string,
+    control: (control: FieldControl) => ReactNode,
   ) => (
-    <Select name={field} defaultValue={oneOf(list, field)} required>
-      <SelectTrigger id={field} className="w-full" {...described(field)}>
-        <SelectValue placeholder={placeholder} />
-      </SelectTrigger>
-      <SelectContent>
-        {list.map((item) => (
-          <SelectItem key={item} value={item}>
-            {item}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <FormField
+      {...checks.field(field)}
+      label={label}
+      hint={hints[field]}
+      children={control}
+    />
   );
 
   return (
-    <Form method="post" className="flex max-w-md flex-col gap-4">
+    <Form
+      method="post"
+      className="flex max-w-2xl flex-col gap-6"
+      {...checks.form}
+    >
       <h2 className="text-xl font-semibold">{title}</h2>
-      {row("name", "Name", text("name", { autoComplete: "off" }))}
-      {row(
-        "ownerEmail",
-        "Owner email",
-        text("ownerEmail", { type: "email", autoComplete: "off" }),
-      )}
-      {row("plan", "Plan", choice("plan", plans, "Choose a plan"))}
-      {row(
-        "status",
-        "Status",
-        choice("status", accountStatuses, "Choose a status"),
-      )}
-      {row(
-        "country",
-        "Country",
-        <CountrySelect
-          id="country"
-          name="country"
-          defaultValue={oneOf(countries, "country") as Country | undefined}
-          required
-          className="w-full"
-          {...described("country")}
-        />,
-      )}
-      {row(
-        "customerSince",
-        "Customer since",
-        text("customerSince", { type: "date" }),
-      )}
-      {row(
-        "seats",
-        "Seats",
-        text("seats", {
-          type: "number",
-          min: 0,
-          step: 1,
-          inputMode: "numeric",
-        }),
-      )}
+      <Section title="The business">
+        {row("name", "Name", text("name"))}
+        {row(
+          "ownerEmail",
+          "Owner email",
+          text("ownerEmail", { type: "email" }),
+        )}
+        {row("country", "Country", (control) => (
+          <CountrySelect
+            {...control}
+            name="country"
+            defaultValue={oneOf(countries, "country") as Country | undefined}
+            required
+            className="w-full"
+          />
+        ))}
+        {row(
+          "customerSince",
+          "Customer since",
+          text("customerSince", { type: "date" }),
+        )}
+      </Section>
+      <Section title="Their plan">
+        {row("plan", "Plan", choice("plan", plans, "Choose a plan"))}
+        {row(
+          "status",
+          "Status",
+          choice("status", accountStatuses, "Choose a status"),
+        )}
+        {row(
+          "seats",
+          "Seats",
+          text("seats", {
+            type: "number",
+            min: 0,
+            step: 1,
+            inputMode: "numeric",
+          }),
+        )}
+      </Section>
       <div className="flex gap-2">
         <Button type="submit" disabled={saving}>
-          Save
+          {checks.toFix ? `Save (${checks.toFix} to fix)` : "Save"}
         </Button>
         <Button variant="outline" asChild>
           <Link to={cancelTo}>Cancel</Link>
         </Button>
       </div>
     </Form>
+  );
+}
+
+/** A titled group of fields, two to a row on wider screens. */
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className="rounded-lg border p-4">
+      <legend className="px-1 text-sm font-medium text-muted-foreground">
+        {title}
+      </legend>
+      <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
+        {children}
+      </div>
+    </fieldset>
   );
 }
