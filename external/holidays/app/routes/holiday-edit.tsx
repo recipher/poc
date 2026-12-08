@@ -3,7 +3,11 @@ import { data, redirect } from "react-router";
 
 import { BackLink } from "../components/back-link";
 import { HolidayForm } from "../components/holiday-form";
-import { fieldErrors, holidayInput } from "../data/holiday-input.server";
+import {
+  fieldErrors,
+  holidayInput,
+  holidayValues,
+} from "../data/holiday-input.server";
 import { holidaysDataContext } from "../data/holidays.server";
 import { backClasses } from "../lib/columns";
 import { countryYearPath, holidayPath, notFound } from "../lib/country";
@@ -37,7 +41,12 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   }
   const canonical = `${holidayPath(holiday)}/edit`;
   if (url.pathname !== canonical) throw redirect(canonical + url.search);
-  return { holiday };
+  return {
+    holiday,
+    regions: await context
+      .get(holidaysDataContext)
+      .listRegions(holiday.country),
+  };
 }
 
 /**
@@ -51,11 +60,12 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const holiday = await holidays.findHoliday(params.id);
   if (!holiday) notFound();
 
-  const values: Record<string, string> = {};
-  for (const [field, value] of await request.formData()) {
-    if (typeof value === "string") values[field] = value;
-  }
-  const parsed = holidayInput(holiday.year).safeParse(values);
+  const values = holidayValues(await request.formData());
+  const regions = await holidays.listRegions(holiday.country);
+  const parsed = holidayInput(
+    holiday.year,
+    regions.map(({ code }) => code),
+  ).safeParse(values);
   if (!parsed.success) {
     return data({ errors: fieldErrors(parsed.error), values }, { status: 400 });
   }
@@ -121,7 +131,7 @@ export default function HolidayEdit({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { holiday } = loaderData;
+  const { holiday, regions } = loaderData;
   const search = useListSearch();
   useSubmissionToast();
 
@@ -142,6 +152,7 @@ export default function HolidayEdit({
         title={`Edit ${holiday.name}`}
         year={holiday.year}
         holiday={holiday}
+        regions={regions}
         invalid={invalidIn(actionData)}
         cancelTo={{ pathname: holidayPath(holiday), search }}
       />

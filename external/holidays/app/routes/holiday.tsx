@@ -20,6 +20,8 @@ import {
   useParams,
 } from "react-router";
 
+import { useMemo } from "react";
+
 import { BackLink } from "../components/back-link";
 import { RemoveHoliday } from "../components/remove-holiday";
 import { holidaysDataContext, type Holiday } from "../data/holidays.server";
@@ -39,9 +41,13 @@ import {
 
 import type { Route } from "./+types/holiday";
 
-/** What the Holiday's page hands its tabs: the Holiday it loaded. */
+/**
+ * What the Holiday's page hands its tabs: the Holiday it loaded, and its
+ * Country's Regions' names, by code.
+ */
 export interface HolidayOutletContext {
   holiday: Holiday;
+  regionNames: ReadonlyMap<string, string>;
 }
 
 /**
@@ -54,12 +60,13 @@ const tabs = [
 ];
 
 /**
- * The Holiday with `:id`, whatever its markers, or a 404. Under the wrong
- * Country or year, it redirects to the same tab under its own, keeping the
- * search.
+ * The Holiday with `:id`, whatever its markers, with its Country's Regions,
+ * or a 404. Under the wrong Country or year, it redirects to the same tab
+ * under its own, keeping the search.
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
-  const holiday = await context.get(holidaysDataContext).findHoliday(params.id);
+  const holidays = context.get(holidaysDataContext);
+  const holiday = await holidays.findHoliday(params.id);
   if (!holiday) notFound();
 
   const url = new URL(request.url);
@@ -67,7 +74,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const tab = url.pathname.slice(url.pathname.indexOf(own) + own.length);
   const canonical = holidayPath(holiday) + tab;
   if (url.pathname !== canonical) throw redirect(canonical + url.search);
-  return { holiday };
+  return { holiday, regions: await holidays.listRegions(holiday.country) };
 }
 
 /**
@@ -116,7 +123,11 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * while the Holidays column is hidden.
  */
 export default function HolidayPage({ loaderData }: Route.ComponentProps) {
-  const { holiday } = loaderData;
+  const { holiday, regions } = loaderData;
+  const regionNames = useMemo(
+    () => new Map(regions.map(({ code, name }) => [code, name])),
+    [regions],
+  );
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
@@ -151,7 +162,9 @@ export default function HolidayPage({ loaderData }: Route.ComponentProps) {
         }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />
-      <Outlet context={{ holiday } satisfies HolidayOutletContext} />
+      <Outlet
+        context={{ holiday, regionNames } satisfies HolidayOutletContext}
+      />
     </article>
   );
 }
