@@ -3,7 +3,12 @@
 // grants and never evaluates the model; the writer records the tuples it's
 // given; the store holds them, for a reconcile's tests.
 
-import { type Asker, FgaUnavailable, maxChecks } from "./asker.ts";
+import {
+  type AskOptions,
+  type Asker,
+  FgaUnavailable,
+  maxChecks,
+} from "./asker.ts";
 import { gatedApps, type Tuple } from "./model.ts";
 import type { TupleReader } from "./server/reconcile.ts";
 import {
@@ -21,24 +26,42 @@ export interface FakeAsker extends Asker {
 }
 
 /**
- * An asker that answers from `grants`, the request's User's, whatever the
- * consistency asked for. With `unavailable`, every question throws
- * `FgaUnavailable`, as when FGA times out or throttles.
+ * An asker that answers from `grants`, the request's User's. With
+ * `unavailable`, every question throws `FgaUnavailable`, as when FGA times
+ * out or throttles.
+ *
+ * `stale` is what FGA's lagging reads still grant, as just after an Owner
+ * changed: a read (and the sidebar) answers yes from `stale` or `grants`, a
+ * mutation's check, asked with `HIGHER_CONSISTENCY`, from `grants` alone.
  */
 export function fakeAsker(
   grants: Grants = {},
-  { unavailable = false }: { unavailable?: boolean } = {},
+  {
+    unavailable = false,
+    stale = {},
+  }: { unavailable?: boolean; stale?: Grants } = {},
 ): FakeAsker {
-  const granted = (object: string, relation: string) =>
-    grants[object]?.includes(relation) === true;
+  const grantedIn = (table: Grants, object: string, relation: string) =>
+    table[object]?.includes(relation) === true;
+  const granted = (
+    object: string,
+    relation: string,
+    { mutation = false }: AskOptions = {},
+  ) =>
+    grantedIn(grants, object, relation) ||
+    (!mutation && grantedIn(stale, object, relation));
 
   const fake: FakeAsker = {
     unavailable,
-    async check(object: string, relation: string) {
+    async check(object, relation, options) {
       answerable();
-      return granted(object, relation);
+      return granted(object, relation, options);
     },
-    async can<R extends string>(object: string, relations: readonly R[]) {
+    async can<R extends string>(
+      object: string,
+      relations: readonly R[],
+      options?: AskOptions,
+    ) {
       if (relations.length > maxChecks) {
         throw new Error(
           `can asks at most ${maxChecks} checks at once, not ${relations.length}.`,
@@ -46,7 +69,10 @@ export function fakeAsker(
       }
       answerable();
       return Object.fromEntries(
-        relations.map((relation) => [relation, granted(object, relation)]),
+        relations.map((relation) => [
+          relation,
+          granted(object, relation, options),
+        ]),
       ) as Record<R, boolean>;
     },
     async visibleApps() {

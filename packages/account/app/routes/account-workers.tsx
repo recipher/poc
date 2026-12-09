@@ -9,11 +9,13 @@ import { isCountry } from "@poc/ui/lib/countries";
 import { Link, useLocation } from "react-router";
 
 import { accountDataContext } from "../data/accounts.server";
+import { viewableAccount } from "../lib/account-actions.server";
 import { listSearchOf, workersPageOf, workersSearchFor } from "../lib/search";
 
 import type { Route } from "./+types/account-workers";
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
+  await viewableAccount(context, params.id);
   const page = workersPageOf(new URL(request.url).search);
   return context
     .get(accountDataContext)

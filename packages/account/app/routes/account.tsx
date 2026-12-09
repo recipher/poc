@@ -12,6 +12,10 @@ import { data, Form, Link, Outlet, useLocation } from "react-router";
 import { ArchiveAccount } from "../components/archive-account";
 import { PlanBadge, StatusBadge } from "../components/badges";
 import { accountDataContext } from "../data/accounts.server";
+import {
+  accountActions,
+  accountPageActions,
+} from "../lib/account-actions.server";
 import { toAccount } from "../lib/account-form.server";
 import { useListSearch } from "../lib/search";
 import {
@@ -32,14 +36,29 @@ const tabs = [
   { label: "Changes", path: "/changes" },
 ];
 
+/**
+ * The Account, and what the User may do with it, from one BatchCheck: Not
+ * found if they may not view it.
+ */
 export async function loader({ params, context }: Route.LoaderArgs) {
+  const may = await accountActions(context, params.id, accountPageActions);
   const account = await context.get(accountDataContext).findAccount(params.id);
   if (!account) throw data(null, { status: 404 });
-  return { account };
+  return { account, may };
 }
 
-/** Archives or restores the Account, as the form's `intent` says. */
+/**
+ * Archives or restores the Account, as the form's `intent` says, if FGA,
+ * asked with `HIGHER_CONSISTENCY`, says the User may Archive it.
+ */
 export async function action({ request, params, context }: Route.ActionArgs) {
+  const { can_archive } = await accountActions(
+    context,
+    params.id,
+    ["can_archive"],
+    { mutation: true },
+  );
+  if (!can_archive) throw data(null, { status: 403 });
   const intent = (await request.formData()).get("intent");
   const accounts = context.get(accountDataContext);
   const written =
@@ -69,12 +88,12 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 /**
- * An Account's page: its header, with Edit, Archive or Restore and the
- * Account's details, above its tabs, so the details show on every tab, and
- * the current tab below them.
+ * An Account's page: its header, with the actions FGA allows (Edit and
+ * Archive, or Restore once Archived) and the Account's details, above its
+ * tabs, so the details show on every tab, and the current tab below them.
  */
 export default function Account({ loaderData }: Route.ComponentProps) {
-  const { account } = loaderData;
+  const { account, may } = loaderData;
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
@@ -97,32 +116,41 @@ export default function Account({ loaderData }: Route.ComponentProps) {
         title={account.name}
         badges={account.archived && <ArchivedBadge />}
         actions={
-          account.archived ? (
-            // Restoring is quick to undo, so it doesn't ask.
-            <Form method="post">
-              <input type="hidden" name="name" value={account.name} />
-              <Button
-                type="submit"
-                name="intent"
-                value="restore"
-                variant="outline"
-                size="sm"
-              >
-                <ArrowUturnLeftIcon aria-hidden className="size-4" />
-                Restore
-              </Button>
-            </Form>
-          ) : (
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" asChild>
-                <Link to={{ pathname: `/accounts/${account.id}/edit`, search }}>
-                  <PencilIcon aria-hidden className="size-4" />
-                  Edit
-                </Link>
-              </Button>
-              <ArchiveAccount name={account.name} />
-            </div>
-          )
+          account.archived
+            ? // Restoring is quick to undo, so it doesn't ask.
+              may.can_archive && (
+                <Form method="post">
+                  <input type="hidden" name="name" value={account.name} />
+                  <Button
+                    type="submit"
+                    name="intent"
+                    value="restore"
+                    variant="outline"
+                    size="sm"
+                  >
+                    <ArrowUturnLeftIcon aria-hidden className="size-4" />
+                    Restore
+                  </Button>
+                </Form>
+              )
+            : (may.can_edit || may.can_archive) && (
+                <div className="flex gap-2">
+                  {may.can_edit && (
+                    <Button variant="outline" size="sm" asChild>
+                      <Link
+                        to={{
+                          pathname: `/accounts/${account.id}/edit`,
+                          search,
+                        }}
+                      >
+                        <PencilIcon aria-hidden className="size-4" />
+                        Edit
+                      </Link>
+                    </Button>
+                  )}
+                  {may.can_archive && <ArchiveAccount name={account.name} />}
+                </div>
+              )
         }
         summary={
           <>

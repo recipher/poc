@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
+import { withFga } from "../test/fga";
 import Account, { loader as accountLoader } from "./account";
 import AccountNotes from "./account-notes";
 import AccountWorkers, { loader as workersLoader } from "./account-workers";
@@ -32,14 +33,14 @@ const user = {
   roles: [],
 };
 
-/** A request's context, as the root middleware leaves it. */
+/** A request's context, as the root middleware leaves it, for an Administrator. */
 function requestContext() {
   const context = new RouterContextProvider();
   context.set(
     accountDataContext,
     createAccountData(db, user, memoryPublisher(), fakeWriter()),
   );
-  return context;
+  return withFga(context);
 }
 
 function renderAt(url: string) {
@@ -194,6 +195,7 @@ describe("an account's loader", () => {
   it("finds a known account", async () => {
     expect(await load(acme.id)).toEqual({
       account: { ...acme, archived: false },
+      may: { can_edit: true, can_archive: true, can_change_owner: true },
     });
   });
 });

@@ -25,6 +25,7 @@ import {
   createAccountData,
   moveOwnerEmail,
 } from "../data/accounts.server";
+import { withFga } from "../test/fga";
 import Account, {
   action as accountAction,
   loader as accountLoader,
@@ -91,11 +92,11 @@ function Root() {
   );
 }
 
-/** A request's context, as the root middleware leaves it. */
+/** A request's context, as the root middleware leaves it, for an Administrator. */
 function requestContext() {
   const context = new RouterContextProvider();
   context.set(accountDataContext, data);
-  return context;
+  return withFga(context);
 }
 
 /** Account's routes under a root whose loader gives `shellOrigin`. */

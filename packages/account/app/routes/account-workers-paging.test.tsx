@@ -18,6 +18,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
+import { withFga } from "../test/fga";
 import Account, {
   action as accountAction,
   loader as accountLoader,
@@ -43,11 +44,11 @@ const user = {
 };
 const data = createAccountData(db, user, memoryPublisher(), fakeWriter());
 
-/** A request's context, as the root middleware leaves it. */
+/** A request's context, as the root middleware leaves it, for an Administrator. */
 function requestContext() {
   const context = new RouterContextProvider();
   context.set(accountDataContext, data);
-  return context;
+  return withFga(context);
 }
 
 // An Account with 23 Workers in use, so 3 pages, the last holding 3, and an

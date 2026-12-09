@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
+import { withFga } from "../test/fga";
 import {
   networkFailure,
   overTheNetwork,
@@ -47,14 +48,14 @@ const user = {
   roles: [],
 };
 
-/** A request's context, as the root middleware leaves it. */
+/** A request's context, as the root middleware leaves it, for an Administrator. */
 function requestContext() {
   const context = new RouterContextProvider();
   context.set(
     accountDataContext,
     createAccountData(db, user, memoryPublisher(), fakeWriter()),
   );
-  return context;
+  return withFga(context);
 }
 
 /**

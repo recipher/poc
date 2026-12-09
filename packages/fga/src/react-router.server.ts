@@ -10,6 +10,7 @@ import {
 
 import {
   appsVisibleTo,
+  type AskOptions,
   type Asker,
   type CheckClient,
   FgaUnavailable,
@@ -62,12 +63,24 @@ export const fgaUnavailableStatusText = "FGA is unavailable";
  * asker, a "no" asked again with `HIGHER_CONSISTENCY`. When FGA doesn't
  * answer, throws a 503 for the error boundary, never a "no".
  */
-export async function mayView(
+export function mayView(
   context: Readonly<RouterContextProvider>,
   slug: GatedApp,
 ): Promise<boolean> {
+  return askFga(context, (asker) => asker.check(`app:${slug}`, "can_view"));
+}
+
+/**
+ * `ask`'s answer, asked of `fgaContext`'s asker, for a loader or action.
+ * When FGA doesn't answer, throws a 503 for the error boundary, never a
+ * "no".
+ */
+export async function askFga<T>(
+  context: Readonly<RouterContextProvider>,
+  ask: (asker: Asker) => Promise<T>,
+): Promise<T> {
   try {
-    return await context.get(fgaContext).check(`app:${slug}`, "can_view");
+    return await ask(context.get(fgaContext));
   } catch (error) {
     if (!(error instanceof FgaUnavailable)) throw error;
     throw data(null, {
@@ -75,6 +88,29 @@ export async function mayView(
       statusText: fgaUnavailableStatusText,
     });
   }
+}
+
+/**
+ * What the request's User may do with the record `object` (e.g.
+ * `account:<id>`): each of `relations`, by name, from one BatchCheck that
+ * also asks `can_view`. A record the User may not view is Not found, a 404
+ * thrown, never the App gate's 403: it doesn't say the record exists. Pass
+ * `{ mutation: true }` from an action, so a former Owner can't act while
+ * FGA's reads lag. When FGA doesn't answer, throws a 503.
+ */
+export async function recordActions<R extends string>(
+  context: Readonly<RouterContextProvider>,
+  object: string,
+  relations: readonly R[],
+  options: AskOptions = {},
+): Promise<Record<R, boolean>> {
+  const answers = await askFga(context, (asker) =>
+    asker.can(object, ["can_view", ...relations], options),
+  );
+  if (!answers.can_view) throw data(null, { status: 404 });
+  return Object.fromEntries(
+    relations.map((relation) => [relation, answers[relation]]),
+  ) as Record<R, boolean>;
 }
 
 /** The status the App gate refuses a User with who may not view the App. */
