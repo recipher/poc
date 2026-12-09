@@ -1,5 +1,5 @@
 import { StopIcon } from "@heroicons/react/16/solid";
-import { ArrowUpIcon } from "@heroicons/react/20/solid";
+import { ChevronUpIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
 
@@ -95,8 +95,14 @@ export function Composer({
           <StopIcon className="size-4" />
         </Button>
       ) : (
-        <Button type="submit" size="icon" disabled={!canSend} aria-label="Send">
-          <ArrowUpIcon className="size-5" />
+        <Button
+          type="submit"
+          size="icon"
+          variant="outline"
+          disabled={!canSend}
+          aria-label="Send"
+        >
+          <ChevronUpIcon className="size-5" />
         </Button>
       )}
     </form>
