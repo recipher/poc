@@ -1,6 +1,6 @@
 # Records
 
-The business records the **Apps** keep, **Workers** and **Accounts**, and how their changes are kept and shared between **Apps**. The **History** of a **Holiday** is kept the same way.
+The business records the **Apps** keep, **Workers** and **Accounts**, the **Notes** written about them, and how their changes are kept and shared between **Apps**. The **History** of a **Holiday** is kept the same way.
 
 Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session** and **Administrator** from [Identity](identity.md), and **Holiday** and **Sync** from [Holidays](holidays.md).
 
@@ -19,8 +19,12 @@ The **User** a **Worker** or **Account** belongs to, known by their email. A **W
 _Avoid_: Contact, assignee, holder
 
 **Author**:
-The **User** or **System** recorded as having made a **Change**, as they were at the time.
+The **User** or **System** recorded as having made a **Change**, or the **User** who wrote a **Note**, as they were at the time.
 _Avoid_: Owner (the **User** a record belongs to, not who changed it), creator, editor
+
+**Note**:
+A piece of plain text a **User** writes about one **Worker** or **Account**, kept with its **Author** and when they wrote it. Anyone who can see the record can read its Notes, so a **Worker** reads the Notes about themself, and anyone who can edit it can add one, unless it is **Archived**. A Note can never be changed or removed, and adding one is not a **Change**.
+_Avoid_: Comment, memo, annotation, remark
 
 **System**:
 The **Author** of a **Change** no **User** made, such as one by **Sync**, or one that starts a **History**.
@@ -42,7 +46,7 @@ An **App**'s read-only record of another **App**'s **Worker** or **Account**, ho
 _Avoid_: Replica, cache, mirror, projection
 
 **Event**:
-What an **App** announces so that other **Apps** can act on it: one of its **Workers** or **Accounts** added, changed, **Archived** or restored, so that they can keep their **Copies** up to date; a **Sync** finished, so that the **Administrator** who started it is told; or a **Page view** or the end of a **Session**, so that **Trails** can be kept.
+What an **App** announces so that other **Apps**, or its own open pages, can act on it: one of its **Workers** or **Accounts** added, changed, **Archived** or restored, so that they can keep their **Copies** up to date; a **Note** added to one of its **Workers** or **Accounts**, so that its own open pages are nudged; a **Sync** finished, so that the **Administrator** who started it is told; or a **Page view** or the end of a **Session**, so that **Trails** can be kept.
 _Avoid_: Message, notification
 
 **Nudge**:
