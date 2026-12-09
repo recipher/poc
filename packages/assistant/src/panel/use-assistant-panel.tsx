@@ -24,7 +24,13 @@ export function useAssistantPanel(current: string | undefined): {
 } {
   const [shown, setShown] = useState<Shown>("closed");
   const open = shown === "open";
-  const { conversation, replying, send } = useConversation();
+  const {
+    conversation,
+    replying,
+    send,
+    open: openConversation,
+    startNew,
+  } = useConversation();
   const { where, read } = useWhere(current, open);
   const narrow = useNarrow();
 
@@ -43,6 +49,8 @@ export function useAssistantPanel(current: string | undefined): {
             where={where}
             hidden={!open}
             onSend={(text) => void send(text, read())}
+            onOpen={({ id, title }) => void openConversation(id, title)}
+            onNew={startNew}
             onMinimise={narrow ? undefined : () => setShown("minimised")}
             onClose={() => setShown("closed")}
           />

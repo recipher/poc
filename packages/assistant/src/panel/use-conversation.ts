@@ -1,6 +1,11 @@
 import { useCallback, useRef, useState } from "react";
 
-import { assistantPaths, type ReplyRequest, type Where } from "../index.ts";
+import {
+  assistantPaths,
+  type ConversationDetail,
+  type ReplyRequest,
+  type Where,
+} from "../index.ts";
 import { type EndReason, parseReplyEvents } from "../sse.ts";
 
 /** A reply's state: waiting for its first text, streaming, or ended. */
@@ -15,6 +20,8 @@ export interface PanelConversation {
   id?: string;
   title?: string;
   messages: PanelMessage[];
+  /** While an earlier Conversation's messages load. */
+  loading?: boolean;
 }
 
 const empty: PanelConversation = { messages: [] };
@@ -23,15 +30,19 @@ const empty: PanelConversation = { messages: [] };
  * The Conversation on screen, and sending to it: `send` posts the User's
  * message to the reply route and streams the reply in, read with `fetch`
  * and a body reader. The first reply names the Conversation, and later
- * sends carry it on.
+ * sends carry it on. `open` shows an earlier Conversation to carry on, and
+ * `startNew` clears the panel for a new one.
  */
 export function useConversation() {
   const [conversation, setConversation] = useState<PanelConversation>(empty);
   const [replying, setReplying] = useState(false);
   const id = useRef<string | undefined>(undefined);
   const keys = useRef(0);
+  /** Counts the Conversations shown, so a stale reply or load is ignored. */
+  const shown = useRef(0);
 
   const send = useCallback(async (text: string, where: Where) => {
+    const sentTo = shown.current;
     const userKey = `m${++keys.current}`;
     const replyKey = `m${++keys.current}`;
     setConversation((shown) => ({
@@ -71,6 +82,8 @@ export function useConversation() {
       if (!response.ok || !response.body) throw new Error(`${response.status}`);
       for await (const event of parseReplyEvents(response.body)) {
         if (event.type === "conversation") {
+          // Another Conversation is on screen now: it isn't this one.
+          if (shown.current !== sentTo) continue;
           id.current = event.id;
           setConversation((shown) => ({
             ...shown,
@@ -96,5 +109,63 @@ export function useConversation() {
     }
   }, []);
 
-  return { conversation, replying, send };
+  /** Clears the panel, so the next message starts a new Conversation. */
+  const startNew = useCallback(() => {
+    shown.current++;
+    id.current = undefined;
+    setConversation(empty);
+  }, []);
+
+  /**
+   * Shows the User's Conversation `id`, titled `title` until it loads, to
+   * carry it on. One that's gone (a 404) quietly leaves the panel empty.
+   */
+  const open = useCallback(async (openId: string, title?: string) => {
+    const opening = ++shown.current;
+    id.current = openId;
+    setConversation({ id: openId, title, messages: [], loading: true });
+    let loaded: PanelConversation = empty;
+    try {
+      const response = await fetch(assistantPaths.conversation(openId));
+      if (response.ok) {
+        loaded = fromDetail((await response.json()) as ConversationDetail);
+      } else if (response.status !== 404) {
+        throw new Error(`${response.status}`);
+      }
+    } catch (error) {
+      console.warn("The Assistant's Conversation didn't load:", error);
+    }
+    if (shown.current !== opening) return;
+    id.current = loaded.id;
+    setConversation(loaded);
+  }, []);
+
+  return { conversation, replying, send, open, startNew };
+}
+
+/** A Conversation from the server, as the panel shows it. */
+function fromDetail({ id, title, messages }: ConversationDetail) {
+  return {
+    id,
+    title,
+    messages: messages.map((message): PanelMessage =>
+      message.role === "user"
+        ? {
+            key: message.id,
+            role: "user",
+            text: message.text,
+            where: {
+              app: message.app,
+              location: message.location,
+              pageTitle: message.pageTitle,
+            },
+          }
+        : {
+            key: message.id,
+            role: "assistant",
+            text: message.text,
+            status: message.endReason,
+          },
+    ),
+  } satisfies PanelConversation;
 }

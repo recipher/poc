@@ -1,5 +1,7 @@
 import {
   bedrockModel,
+  conversationLoader,
+  conversationsLoader,
   createLocalTable,
   dynamoClient,
   dynamoConversationStore,
@@ -44,6 +46,8 @@ function assistantFromEnvironment() {
       model,
       ...(timeout > 0 && { timeoutMs: timeout }),
     }),
+    conversations: conversationsLoader({ store }),
+    conversation: conversationLoader({ store }),
   };
 }
 
@@ -83,4 +87,26 @@ export async function assistantRepliesAction(
   if (!configured) return new Response(null, { status: 503 });
   await configured.ready;
   return configured.replies(args);
+}
+
+type LoaderArgs = Parameters<ReturnType<typeof conversationLoader>>[0];
+
+/** `GET /assistant/conversations`, on the Shell's real dependencies. */
+export async function assistantConversationsLoader(
+  args: LoaderArgs,
+): Promise<Response> {
+  const configured = shellAssistant();
+  if (!configured) return new Response(null, { status: 503 });
+  await configured.ready;
+  return configured.conversations(args);
+}
+
+/** `GET /assistant/conversations/:id`, on the Shell's real dependencies. */
+export async function assistantConversationLoader(
+  args: LoaderArgs,
+): Promise<Response> {
+  const configured = shellAssistant();
+  if (!configured) return new Response(null, { status: 503 });
+  await configured.ready;
+  return configured.conversation(args);
 }

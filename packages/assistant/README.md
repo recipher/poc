@@ -27,19 +27,24 @@ The **Assistant**: the panel a User talks to it from, in the Shell, and the serv
 | `prompt.ts`        | The fixed `systemPrompt`, and `contextLine`, the `[In Worker at /worker/jobs/42, "Job 42"]` put before each User turn.                                                                                                                                |
 | `origin.ts`        | `fromShell`, the `Origin` check every non-GET route makes.                                                                                                                                                                                            |
 | `replies.ts`       | `repliesAction`, `POST /assistant/replies`'s handler factory.                                                                                                                                                                                         |
+| `conversations.ts` | `conversationsLoader` and `conversationLoader`, the handler factories for `GET /assistant/conversations` and `GET /assistant/conversations/:id`.                                                                                                      |
 
 ### Panel (`src/panel/`)
 
-| Module                    | What it holds                                                                                                                                     |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `use-assistant-panel.tsx` | `useAssistantPanel(current)`, the entry point: the header button's state (`@poc/chrome`'s `LiveAssistant`) and the panel to render over the page. |
-| `use-conversation.ts`     | The Conversation on screen, and `send`, which posts to the reply route and reads the stream in.                                                   |
-| `where.ts`                | Where the User is (App, Location, page title), read from the window, and its label, `Worker · /jobs/42`.                                          |
-| `assistant-panel.tsx`     | The floating window: title bar, transcript, location chip and composer. Full screen, with no Minimise, below `sm`.                                |
-| `pill.tsx`                | The minimised panel: a pill with the Conversation's title, or "Replying…", that restores it.                                                      |
-| `use-narrow.ts`           | Whether the screen is below Tailwind's `sm`, from `matchMedia`.                                                                                   |
-| `transcript.tsx`          | The messages: the empty state, User messages labelled with where they were sent from, and replies with dots, then the cursor.                     |
-| `composer.tsx`            | The text box, Send, and the counter.                                                                                                              |
+| Module                     | What it holds                                                                                                                                                          |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `use-assistant-panel.tsx`  | `useAssistantPanel(current)`, the entry point: the header button's state (`@poc/chrome`'s `LiveAssistant`) and the panel to render over the page.                      |
+| `use-conversation.ts`      | The Conversation on screen; `send`, which posts to the reply route and reads the stream in; `open`, which loads an earlier one; and `startNew`.                        |
+| `use-conversation-list.ts` | `useConversationList()`, the User's Conversations, fetched when the Conversations view opens.                                                                          |
+| `conversation-list.tsx`    | The Conversations view: newest first, with how long ago each was used.                                                                                                 |
+| `where.ts`                 | Where the User is (App, Location, page title), read from the window, and its label, `Worker · /jobs/42`.                                                               |
+| `assistant-panel.tsx`      | The floating window: title bar, and its two views, the chat (transcript, location chip and composer) and the Conversations. Full screen, with no Minimise, below `sm`. |
+| `pill.tsx`                 | The minimised panel: a pill with the Conversation's title, or "Replying…", that restores it.                                                                           |
+| `use-narrow.ts`            | Whether the screen is below Tailwind's `sm`, from `matchMedia`.                                                                                                        |
+| `transcript.tsx`           | The messages: the empty state, User messages labelled with where they were sent from, and replies with dots, then their Markdown and the cursor.                       |
+| `composer.tsx`             | The text box, Send, and the counter.                                                                                                                                   |
+| `reply-text.tsx`           | `ReplyText`, a reply's text, re-rendered at most once an animation frame; and `loadMarkdown`, which the panel's first opening calls.                                   |
+| `markdown.tsx`             | The Markdown renderer, lazy-loaded: the safe subset a reply renders, its code blocks with Copy, and its links, in place on the Shell or in a new tab.                  |
 
 The header's button itself is `@poc/chrome`'s `AssistantButton`, so an Isolated App's header draws it inert without depending on this package.
 
@@ -58,6 +63,15 @@ One table, keyed as ADR 0040 and the spec (#406) set out:
 - **Refuses before calling the model**, with a JSON `{ error }` (`RefusalError`): 403 from another origin, 400 `invalid` or `message-too-long`, and 404 `not-found` for a Conversation that isn't the User's.
 - **Saves the User's message first**, then streams SSE: `conversation` (id and title), `text` deltas, a `: ping` comment every 15 s, and `end` with the end reason. The reply is saved once, at the end, with its model id and usage.
 - **Ignores a client disconnect.** The model runs in a promise the response doesn't own, and writing to a cancelled stream is dropped, so the reply runs on and is saved. SST's Lambda gives the request no abort signal anyway (#406).
+
+## The Conversations routes
+
+`conversationsLoader({ store })` and `conversationLoader({ store })` return React Router loaders, for the Session's User (the Impersonated User's during an Impersonation):
+
+- **`GET /assistant/conversations`** lists their Conversations, newest first, through the `byUpdated` GSI, as a `ConversationList`: `{ conversations: [{ id, title, updated }] }`.
+- **`GET /assistant/conversations/:id`** returns one Conversation and its messages, oldest first, as a `ConversationDetail`: `{ id, title, messages }`. Messages carry only what the panel shows: never the Impersonator, the model or the usage. Another User's Conversation, or a missing one, is a 404 with `{ error: "not-found" }`.
+- Both bodies are objects, not bare lists, so more about the User's use of the Assistant, or the Conversation, can sit beside them.
+- They're GETs, so they make no `Origin` check: a cross-origin page can't read the response.
 
 ## Testing
 

@@ -44,6 +44,8 @@ export const systemPrompt = [
   "Scope: help with anything the User asks, not only questions about the product.",
   "",
   "Limits: you can't see the page, and you can't read or change any records. Never claim to have, and never invent data. When the User needs a record, tell them which App to look in.",
+  "",
+  "Formatting: reply in Markdown. Write links into the product only as root-relative paths, and only to an App's root (such as /worker) or to the User's current Location, the path in their latest message's context line.",
 ].join("\n");
 
 /**

@@ -17,6 +17,11 @@ export {
   type FakeModelOptions,
 } from "./fake-model.ts";
 export type { Model, ModelEvent, ModelRequest, Turn } from "./model.ts";
+export {
+  conversationLoader,
+  conversationsLoader,
+  type ConversationsOptions,
+} from "./conversations.ts";
 export { contextLine, systemPrompt } from "./prompt.ts";
 export { pingEveryMs, repliesAction, type RepliesOptions } from "./replies.ts";
 export {
