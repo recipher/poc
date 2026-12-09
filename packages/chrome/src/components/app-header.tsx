@@ -49,7 +49,10 @@ export function AppHeader({
       <MenuButton className="md:hidden" />
       <Logo />
       <span className="font-semibold">POC</span>
-      <SignOutForm impersonation={impersonation} />
+      <SignOutForm
+        impersonation={impersonation}
+        onSubmit={assistant?.onSignOut}
+      />
       <ImpersonationForms impersonation={impersonation} />
       <ThemeToggle theme={theme} />
       <AssistantButton assistant={assistant} />

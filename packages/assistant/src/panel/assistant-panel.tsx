@@ -44,6 +44,8 @@ export function AssistantPanel({
   dailyLimit,
   refusal,
   hidden = false,
+  draft,
+  onDraftChange,
   onSend,
   onStop,
   onTryAgain,
@@ -60,6 +62,9 @@ export function AssistantPanel({
   /** Why the last send was refused, if it was. */
   refusal?: RefusalError;
   hidden?: boolean;
+  /** The unsent draft in the composer. */
+  draft: string;
+  onDraftChange: React.Dispatch<React.SetStateAction<string>>;
   onSend: (text: string) => Promise<boolean> | void;
   onStop: () => void;
   onTryAgain: (replyKey: string) => void;
@@ -175,6 +180,8 @@ export function AssistantPanel({
           )}
           <LimitNotice dailyLimit={dailyLimit} full={full} onStartNew={onNew} />
           <Composer
+            text={draft}
+            onTextChange={onDraftChange}
             onSend={onSend}
             onStop={onStop}
             replying={replying}

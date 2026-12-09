@@ -47,12 +47,21 @@ const signOutForm = "sign-out";
  */
 export function SignOutForm({
   impersonation,
+  onSubmit,
 }: {
   impersonation?: ImpersonationState;
+  /** Called as it submits, before the window leaves. */
+  onSubmit?: () => void;
 }) {
   if (impersonation?.impersonator) return null;
   return (
-    <form id={signOutForm} method="post" action="/auth/logout" target="_top" />
+    <form
+      id={signOutForm}
+      method="post"
+      action="/auth/logout"
+      target="_top"
+      onSubmit={onSubmit}
+    />
   );
 }
 

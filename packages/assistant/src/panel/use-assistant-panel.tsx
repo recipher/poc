@@ -1,15 +1,18 @@
 import type { LiveAssistant } from "@poc/chrome/components/assistant-button";
-import { useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { AssistantPanel } from "./assistant-panel.tsx";
 import { Pill } from "./pill.tsx";
+import {
+  forgetAssistant,
+  readStoredPanel,
+  type Shown,
+  storePanel,
+} from "./stored-panel.ts";
 import { useConversation } from "./use-conversation.ts";
 import { useDailyLimit } from "./use-daily-limit.ts";
 import { useNarrow } from "./use-narrow.ts";
 import { useWhere } from "./where.ts";
-
-/** The panel open, minimised to its pill, or closed. */
-type Shown = "open" | "minimised" | "closed";
 
 /**
  * The Assistant for the Shell's layout: `button` for the header's
@@ -18,12 +21,22 @@ type Shown = "open" | "minimised" | "closed";
  *
  * Called in the layout, which stays mounted as the User moves between
  * Apps, so the panel stays open and its reply keeps streaming.
+ *
+ * Given `userId` (the Session's User's, the Impersonated User's during an
+ * Impersonation), the panel is kept in `sessionStorage` for a full page
+ * load: open, minimised or closed, its Conversation and the unsent draft,
+ * given back after hydration. A new tab starts closed. `button.onSignOut`
+ * forgets every User's.
  */
-export function useAssistantPanel(current: string | undefined): {
+export function useAssistantPanel(
+  current: string | undefined,
+  userId?: string,
+): {
   button: LiveAssistant;
   panel: React.ReactNode;
 } {
   const [shown, setShown] = useState<Shown>("closed");
+  const [draft, setDraft] = useState("");
   const open = shown === "open";
   const {
     conversation,
@@ -40,11 +53,50 @@ export function useAssistantPanel(current: string | undefined): {
   const { where, read } = useWhere(current, open);
   const narrow = useNarrow();
 
+  // Given back once hydrated, so the server's render (closed) matches. The
+  // panel is stored only once it's been given back to `userId`.
+  const hydrated = useSyncExternalStore(
+    subscribeToNothing,
+    () => true,
+    () => false,
+  );
+  const [restored, setRestored] = useState<{
+    userId: string;
+    conversationId?: string;
+  }>();
+  if (hydrated && userId && restored?.userId !== userId) {
+    const stored = readStoredPanel(userId);
+    setRestored({ userId, conversationId: stored?.conversationId });
+    setShown(stored?.shown ?? "closed");
+    setDraft(stored?.draft ?? "");
+  }
+  const restoredFor = restored?.userId;
+  const restoredConversation = restored?.conversationId;
+  useEffect(() => {
+    if (restoredConversation) void openConversation(restoredConversation);
+  }, [restoredFor, restoredConversation, openConversation]);
+
+  const signedOut = useRef(false);
+
+  const conversationId = conversation.id;
+  useEffect(() => {
+    if (!userId || restoredFor !== userId || signedOut.current) return;
+    storePanel(userId, {
+      shown,
+      ...(conversationId && { conversationId }),
+      draft,
+    });
+  }, [userId, restoredFor, shown, conversationId, draft]);
+
   return {
     button: {
       open,
       replying,
       onToggle: () => setShown(open ? "closed" : "open"),
+      onSignOut: () => {
+        signedOut.current = true;
+        forgetAssistant();
+      },
     },
     panel:
       shown === "closed" ? null : (
@@ -56,6 +108,8 @@ export function useAssistantPanel(current: string | undefined): {
             dailyLimit={dailyLimit}
             refusal={refusal}
             hidden={!open}
+            draft={draft}
+            onDraftChange={setDraft}
             onSend={(text) => send(text, read())}
             onStop={() => void stop()}
             onTryAgain={(replyKey) => void tryAgain(replyKey)}
@@ -76,3 +130,6 @@ export function useAssistantPanel(current: string | undefined): {
       ),
   };
 }
+
+/** Hydration never changes back, so there's nothing to subscribe to. */
+const subscribeToNothing = () => () => {};

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   assistantPaths,
@@ -10,8 +10,15 @@ import {
 } from "../index.ts";
 import { type EndReason, parseReplyEvents } from "../sse.ts";
 
-/** A reply's state: waiting for its first text, streaming, or ended. */
-export type ReplyStatus = "waiting" | "streaming" | EndReason;
+/**
+ * A reply's state: waiting for its first text, streaming, or ended; or `in
+ * flight` on the server, in a Conversation opened mid-reply, when its text
+ * shows only once it lands.
+ */
+export type ReplyStatus = "waiting" | "streaming" | "in flight" | EndReason;
+
+/** How often a Conversation opened mid-reply is fetched again, in ms. */
+export const pollEveryMs = 2000;
 
 export type PanelMessage =
   | { key: string; role: "user"; text: string; where: Where }
@@ -37,10 +44,18 @@ const empty: PanelConversation = { messages: [] };
  * before a failed or timed-out reply. `open` shows an earlier Conversation
  * to carry on, and `startNew` clears the panel for a new one. `remove`
  * deletes a Conversation.
+ *
+ * A Conversation opened while its reply is in flight (after a full page
+ * load, say) shows "Replying…", and is fetched again every 2 s until the
+ * reply lands. Meanwhile `replying` is true, as while a reply streams here,
+ * so Send stays disabled and `stop` stops it.
  */
 export function useConversation() {
   const [conversation, setConversation] = useState<PanelConversation>(empty);
-  const [replying, setReplying] = useState(false);
+  const [streaming, setStreaming] = useState(false);
+  /** The Conversation on screen, while its reply is in flight elsewhere. */
+  const [polling, setPolling] = useState<string>();
+  const replying = streaming || polling !== undefined;
   /**
    * Why the last send was refused, until the next one or another
    * Conversation: `replying` when a reply of the User's is in flight in
@@ -62,7 +77,7 @@ export function useConversation() {
       body: ReplyRequest,
     ): Promise<RefusalError | undefined> => {
       const sentTo = shown.current;
-      setReplying(true);
+      setStreaming(true);
       setRefusal(undefined);
       const update = (
         change: (reply: PanelMessage & { role: "assistant" }) => PanelMessage,
@@ -120,7 +135,7 @@ export function useConversation() {
         if (!ended && !refused) {
           update((reply) => ({ ...reply, status: "failed" }));
         }
-        setReplying(false);
+        setStreaming(false);
       }
       return undefined;
     },
@@ -133,6 +148,7 @@ export function useConversation() {
     id.current = undefined;
     setConversation(empty);
     setRefusal(undefined);
+    setPolling(undefined);
   }, []);
 
   /**
@@ -229,17 +245,22 @@ export function useConversation() {
   /**
    * Shows the User's Conversation `id`, titled `title` until it loads, to
    * carry it on. One that's gone (a 404) quietly leaves the panel empty.
+   * One with its reply in flight is polled until the reply lands.
    */
   const open = useCallback(async (openId: string, title?: string) => {
     const opening = ++shown.current;
     id.current = openId;
     setConversation({ id: openId, title, messages: [], loading: true });
     setRefusal(undefined);
+    setPolling(undefined);
     let loaded: PanelConversation = empty;
+    let inFlight = false;
     try {
       const response = await fetch(assistantPaths.conversation(openId));
       if (response.ok) {
-        loaded = fromDetail((await response.json()) as ConversationDetail);
+        const detail = (await response.json()) as ConversationDetail;
+        loaded = fromDetail(detail);
+        inFlight = detail.replying;
       } else if (response.status !== 404) {
         throw new Error(`${response.status}`);
       }
@@ -248,8 +269,42 @@ export function useConversation() {
     }
     if (shown.current !== opening) return;
     id.current = loaded.id;
-    setConversation(loaded);
+    setConversation(inFlight ? withReplyInFlight(loaded) : loaded);
+    if (inFlight) setPolling(loaded.id);
   }, []);
+
+  // Fetches the Conversation on screen again every 2 s while its reply is
+  // in flight, and shows it whole once the reply has landed.
+  useEffect(() => {
+    if (!polling) return;
+    const polled = shown.current;
+    let fetching = false;
+    const timer = setInterval(async () => {
+      if (fetching) return;
+      fetching = true;
+      try {
+        const response = await fetch(assistantPaths.conversation(polling));
+        if (shown.current !== polled) return;
+        if (response.status === 404) {
+          // Deleted elsewhere: the empty state, quietly.
+          id.current = undefined;
+          setConversation(empty);
+          setPolling(undefined);
+          return;
+        }
+        if (!response.ok) throw new Error(`${response.status}`);
+        const detail = (await response.json()) as ConversationDetail;
+        if (shown.current !== polled || detail.replying) return;
+        setConversation(fromDetail(detail));
+        setPolling(undefined);
+      } catch (error) {
+        console.warn("The Assistant's Conversation didn't load:", error);
+      } finally {
+        fetching = false;
+      }
+    }, pollEveryMs);
+    return () => clearInterval(timer);
+  }, [polling]);
 
   /**
    * Deletes the User's Conversation `deleteId`, for good: whether it was.
@@ -310,6 +365,17 @@ function fromDetail({ id, title, messages }: ConversationDetail) {
           },
     ),
   } satisfies PanelConversation;
+}
+
+/** `conversation`, with a reply in flight after its last message. */
+function withReplyInFlight(conversation: PanelConversation): PanelConversation {
+  return {
+    ...conversation,
+    messages: [
+      ...conversation.messages,
+      { key: "in-flight", role: "assistant", text: "", status: "in flight" },
+    ],
+  };
 }
 
 /** The reply route's refusal, if it refused with one. */
