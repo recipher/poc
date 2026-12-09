@@ -7,6 +7,7 @@ import {
   shownPage,
   SYSTEM,
   type Author,
+  authorOf,
   type Result,
 } from "@poc/db";
 import {
@@ -23,6 +24,12 @@ import {
   type Announced,
   type Publisher,
 } from "@poc/events/server";
+import type { Asker, Viewable } from "@poc/fga";
+import {
+  drainTuplesAfterWrite,
+  listCache,
+  type TupleWriter,
+} from "@poc/fga/server";
 import {
   readHistory,
   type ChangeKind,
@@ -34,6 +41,7 @@ import { createContext } from "react-router";
 
 import type { Accounts, DB, WorkerCopies } from "../../db/types.ts";
 import type { AccountInput } from "./account-input.server.ts";
+import { accountTuples } from "./account-tuples.server.ts";
 
 /** An Account as the pages show one: no audit columns. */
 export type Account = Pick<
@@ -82,15 +90,27 @@ export interface AccountWorkersPage {
 /** What Account's loaders read and its actions write, for one request's User. */
 export interface AccountData {
   /**
-   * Page `page` (1 by default) of the Accounts whose name or Owner email contains
-   * `query`, ignoring case, by name and then id, `size` (`pageSize` by
-   * default) to a page. Everyone for a blank query. Leaves Archived Accounts
-   * out, or, with `archived`, lists only them. A page past the end is the
-   * last.
+   * The Accounts `asker`'s User may see (ADR 0035): `"all"` for an
+   * Administrator, or else the ids FGA lists for `can_view` on `account`,
+   * through Account's list cache. Throws `FgaUnavailable` when FGA doesn't
+   * answer and nothing is cached.
+   */
+  viewableAccounts(asker: Asker): Promise<Viewable>;
+  /**
+   * Page `page` (1 by default) of the `visible` Accounts (all, or those with
+   * the ids) whose name or Owner email contains `query`, ignoring case, by
+   * name and then id, `size` (`pageSize` by default) to a page. Everyone
+   * visible for a blank query. Leaves Archived Accounts out, or, with
+   * `archived`, lists only them. A page past the end is the last.
    */
   searchAccounts(
     query: string,
-    options?: { archived?: boolean; page?: number; size?: number },
+    options: {
+      visible: Viewable;
+      archived?: boolean;
+      page?: number;
+      size?: number;
+    },
   ): Promise<AccountsPage>;
   /** The Account with `id`, or `undefined` if there's none. */
   findAccount(id: string | undefined): Promise<Account | undefined>;
@@ -165,8 +185,8 @@ type WrittenAccount = Pick<
 >;
 
 /**
- * Account's data, read and written as `user`. Keeps only the User's id,
- * name and email, never their roles, for when writes record who made them.
+ * Account's data, read and written as `user`, whom writes record as their
+ * Author (`authorOf`).
  *
  * A write that changes something bumps the Account's `version`, and adds its
  * Change to the History and its Event, carrying the Change's `before`, to
@@ -174,29 +194,52 @@ type WrittenAccount = Pick<
  * drains the outbox to `publisher` (`writeAndAnnounce`). A failed or slow
  * drain is logged and leaves the Event for the sweep: the write still
  * succeeds.
+ *
+ * A write that changes an Account's Owner also leaves a row in the tuple
+ * outbox, through its trigger, which the write then drains to `writer`
+ * (ADR 0034), likewise logging a failure and succeeding. It drains the
+ * tuples before the Event, so a receiver that clears its cached lists on
+ * hearing it (Worker's) asks FGA once FGA has the new Owner.
  */
 export function createAccountData(
   db: Kysely<DB>,
   user: Author,
   publisher: Publisher,
+  writer: TupleWriter,
 ): AccountData {
-  // What writes record as the Author: a User from `getUser` also carries
-  // roles, which must never be stored.
-  const author: Author = { id: user.id, name: user.name, email: user.email };
+  const author = authorOf(user);
 
   /** Runs `write` in one transaction, announcing what it changed. */
   const announcing = <R>(
     write: (trx: Transaction<DB>) => Promise<Announced<R>>,
   ) => writeAndAnnounce(db, publisher, write);
 
+  /**
+   * `announcing`, draining the tuple outbox before publishing, for a write
+   * that may change an Account's Owner.
+   */
+  const announcingTuples = <R>(
+    write: (trx: Transaction<DB>) => Promise<Announced<R>>,
+  ) =>
+    writeAndAnnounce(db, publisher, write, {
+      beforePublishing: () => drainTuplesAfterWrite(db, writer, accountTuples),
+    });
+
   return {
+    async viewableAccounts(asker) {
+      return asker.listViewable("account", listCache(db));
+    },
+
     async searchAccounts(
       query,
-      { archived = false, page = 1, size = pageSize } = {},
+      { visible, archived = false, page = 1, size = pageSize },
     ) {
       const pattern = contains(query);
       const matching = db
         .selectFrom("accounts")
+        .$if(visible !== "all", (qb) =>
+          qb.where("id", "=", sql<string>`any(${visible}::text[])`),
+        )
         .where("archived", "=", archived)
         .$if(pattern !== undefined, (qb) =>
           qb.where((eb) =>
@@ -253,7 +296,7 @@ export function createAccountData(
     },
 
     async addAccount(input) {
-      return announcing(async (trx) => {
+      return announcingTuples(async (trx) => {
         const account = await trx
           .insertInto("accounts")
           .values({
@@ -273,7 +316,7 @@ export function createAccountData(
     },
 
     async editAccount(id, input) {
-      return announcing(
+      return announcingTuples(
         async (
           trx,
         ): Promise<Announced<Result<Account, "notFound" | "archived">>> => {
@@ -365,10 +408,14 @@ export function createAccountData(
  * An Account no longer owned by `from` when its turn comes is left alone,
  * so a duplicate or stale Event changes nothing. Owner emails needn't be
  * unique, so the new email already owning Accounts is no clash.
+ *
+ * Each move drains the tuple outbox its trigger filled to `writer` (ADR
+ * 0034) before publishing its Event, logging a failure.
  */
 export async function moveOwnerEmail(
   db: Kysely<DB>,
   publisher: Publisher,
+  writer: TupleWriter,
   { from, to }: Pick<EmailChangedDetail, "from" | "to">,
 ): Promise<void> {
   if (from === to) return;
@@ -405,6 +452,10 @@ export async function moveOwnerEmail(
             reason: emailChangeReason,
           },
         };
+      },
+      {
+        beforePublishing: () =>
+          drainTuplesAfterWrite(db, writer, accountTuples),
       },
     );
   }

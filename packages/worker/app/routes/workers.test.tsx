@@ -1,4 +1,6 @@
 import { memoryPublisher } from "@poc/events/server";
+import { withFga } from "@poc/fga/react-router.testing";
+import { fakeWriter } from "@poc/fga/testing";
 import {
   fireEvent,
   render,
@@ -28,14 +30,16 @@ const user = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: [],
 };
 
 /** A request's context, as the root middleware leaves it. */
 function requestContext() {
   const context = new RouterContextProvider();
-  context.set(workerDataContext, createWorkerData(db, user, memoryPublisher()));
-  return context;
+  context.set(
+    workerDataContext,
+    createWorkerData(db, user, memoryPublisher(), fakeWriter()),
+  );
+  return withFga(context);
 }
 
 function renderAt(url: string) {
@@ -175,7 +179,7 @@ describe("a worker's loader", () => {
   });
 
   it("finds a known worker", async () => {
-    expect(await load(sanne.id)).toEqual({
+    expect(await load(sanne.id)).toMatchObject({
       worker: {
         ...sanne,
         archived: false,

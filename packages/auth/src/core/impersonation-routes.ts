@@ -2,30 +2,32 @@
  * Impersonation's `/auth/*` routes (ADR 0015), for a package that starts
  * them: the list of Users that may be impersonated, starting one, and
  * switching back. Starting and the list need the Session's own User (from
- * its cookie, never an Impersonation) to be an Administrator; switching back
- * needs only a running Impersonation.
+ * its cookie, never an Impersonation) to be an Administrator, as FGA says
+ * (ADR 0036); switching back needs only a running Impersonation.
  */
 import { impersonationRoutes } from "@poc/frame/impersonation";
 
 import {
   type Client,
-  type ImpersonationSetup,
   RecordError,
   type SignedIn,
+  type StartingSetup,
 } from "./client";
 import { newJar, withCookies } from "./cookies";
-import { candidates, choosable, isImpersonator } from "./impersonation";
+import { candidates, choosable } from "./impersonation";
 import {
+  administratorUnknown,
   impersonationRefused,
   lookupUnavailable,
   recordUnavailable,
   redirect,
 } from "./pages";
+import { userOf } from "./user";
 
 /** What each route answers with, given the Session the request is in. */
 type Route = (
   client: Client,
-  setup: ImpersonationSetup,
+  setup: StartingSetup,
   session: SignedIn | undefined,
   request: Request,
 ) => Promise<Response>;
@@ -34,7 +36,22 @@ function cantChoose() {
   return impersonationRefused(400, "That isn't a User you can sign in as.");
 }
 
-function notAnImpersonator() {
+/**
+ * The Session, if its own User (never the Impersonated User) is an
+ * Administrator, as FGA says; otherwise the refusal: 403 for no one signed
+ * in or someone who isn't one, and an error when FGA can't say.
+ */
+async function asAdministrator(
+  setup: StartingSetup,
+  session: SignedIn | undefined,
+): Promise<SignedIn | Response> {
+  if (session) {
+    try {
+      if (await setup.isAdministrator(session.user.email)) return session;
+    } catch (error) {
+      return administratorUnknown(error);
+    }
+  }
   return impersonationRefused(
     403,
     "Only an Administrator can sign in as someone else.",
@@ -42,10 +59,9 @@ function notAnImpersonator() {
 }
 
 /** GET: the listed Users, each saying whether it can be chosen, as JSON. */
-const list: Route = async (_client, setup, session) => {
-  if (!isImpersonator(session)) {
-    return notAnImpersonator();
-  }
+const list: Route = async (_client, setup, signedIn) => {
+  const session = await asAdministrator(setup, signedIn);
+  if (session instanceof Response) return session;
   try {
     const users = candidates(
       await setup.lookup.byEmail(setup.impersonatable),
@@ -65,10 +81,9 @@ const list: Route = async (_client, setup, session) => {
  * the window to this package's `/`, since the page it was on may be one the
  * Impersonated User can't see.
  */
-const start: Route = async (client, setup, session, request) => {
-  if (!isImpersonator(session)) {
-    return notAnImpersonator();
-  }
+const start: Route = async (client, setup, signedIn, request) => {
+  const session = await asAdministrator(setup, signedIn);
+  if (session instanceof Response) return session;
   if (session.impersonated) {
     return impersonationRefused(
       409,
@@ -92,9 +107,8 @@ const start: Route = async (client, setup, session, request) => {
   const user = choosable(found, session.user);
   if (!user) return cantChoose();
 
-  const { id, name, email: own, roles } = user;
   try {
-    await setup.record.start(session.sid, { id, name, email: own, roles });
+    await setup.record.start(session.sid, userOf(user));
   } catch (error) {
     return recordUnavailable(error);
   }
@@ -102,8 +116,8 @@ const start: Route = async (client, setup, session, request) => {
 };
 
 /**
- * POST `returnTo`: ends the running Impersonation, whatever the Impersonated
- * User's roles, and goes back to the page it was on.
+ * POST `returnTo`: ends the running Impersonation and goes back to the page
+ * it was on.
  */
 const switchBack: Route = async (client, setup, session, request) => {
   if (!session?.impersonated) {

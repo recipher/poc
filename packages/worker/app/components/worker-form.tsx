@@ -34,8 +34,19 @@ type WorkerFormProps = {
   title: string;
   /** The Worker being edited, or nothing for a new one. */
   worker?: Worker;
-  /** The Accounts it may be assigned to, by name. */
+  /**
+   * The Accounts it may be assigned to, by name, or, when the Account isn't
+   * editable, its current one.
+   */
   accounts: ComboboxOption[];
+  /** Whether the User may change the email: read-only, still submitted, if not. */
+  emailEditable?: boolean;
+  /** Whether the User may move it: its Account read-only, still submitted, if not. */
+  accountEditable?: boolean;
+  /** Whether an Account must be chosen, as for anyone but an Administrator. */
+  accountRequired?: boolean;
+  /** The Account a new Worker starts with, one of `accounts`. */
+  accountId?: string;
   /** The last submission's errors and input, if it didn't validate. */
   invalid?: WorkerFormErrors;
   cancelTo: To;
@@ -51,6 +62,9 @@ const hints: Partial<Record<Field, string>> = {
   startDate: "Their first working day",
 };
 
+/** The hint of a field only their Account’s Owner or an Administrator may change. */
+const notYours = "Only their Account’s Owner or an Administrator can change it";
+
 /**
  * A Worker's every field, to add or edit one, in two sections. The browser
  * checks each field as the User leaves it; the server is the authority, and
@@ -60,18 +74,28 @@ export function WorkerForm({
   title,
   worker,
   accounts,
+  emailEditable = true,
+  accountEditable = true,
+  accountRequired = false,
+  accountId: newAccountId,
   invalid,
   cancelTo,
 }: WorkerFormProps) {
   const saving = useNavigation().state === "submitting";
   const checks = useInlineChecks({
     fields: workerFields,
-    check: checkWorker,
+    check: (values) => checkWorker(values, { accountRequired }),
     idPrefix: "worker",
     server: invalid,
   });
   const value = (field: Field) =>
-    invalid ? invalid.values[field] : worker?.[field];
+    invalid
+      ? invalid.values[field]
+      : worker
+        ? worker[field]
+        : field === "accountId"
+          ? newAccountId
+          : undefined;
   const oneOf = <T extends string>(list: readonly T[], field: Field) =>
     list.find((item) => item === value(field));
 
@@ -95,14 +119,16 @@ export function WorkerForm({
     field: Field,
     label: string,
     control: (control: FieldControl) => ReactNode,
+    hint = hints[field],
   ) => (
     <FormField
       {...checks.field(field)}
       label={label}
-      hint={hints[field]}
+      hint={hint}
       children={control}
     />
   );
+  const accountId = value("accountId") ?? undefined;
 
   return (
     <Form
@@ -113,7 +139,14 @@ export function WorkerForm({
       <h2 className="text-xl font-semibold">{title}</h2>
       <FormSection title="Who they are">
         {row("name", "Name", text("name"))}
-        {row("email", "Email", text("email", { type: "email" }))}
+        {emailEditable
+          ? row("email", "Email", text("email", { type: "email" }))
+          : row(
+              "email",
+              "Email",
+              text("email", { type: "email", readOnly: true }),
+              notYours,
+            )}
         {row("country", "Country", (control) => (
           <CountrySelect
             {...control}
@@ -145,17 +178,41 @@ export function WorkerForm({
             </SelectContent>
           </Select>
         ))}
-        {row("accountId", "Account", (control) => (
-          <Combobox
-            {...control}
-            name="accountId"
-            options={accounts}
-            none="No account"
-            searchPlaceholder="Search accounts"
-            defaultValue={value("accountId") ?? undefined}
-            className="w-full"
-          />
-        ))}
+        {accountEditable
+          ? row(
+              "accountId",
+              "Account",
+              (control) => (
+                <Combobox
+                  {...control}
+                  name="accountId"
+                  options={accounts}
+                  none={accountRequired ? "Choose an account" : "No account"}
+                  searchPlaceholder="Search accounts"
+                  defaultValue={accountId}
+                  className="w-full"
+                />
+              ),
+              accountRequired ? "Who they work for" : hints.accountId,
+            )
+          : row(
+              "accountId",
+              "Account",
+              (control) => (
+                <>
+                  <input type="hidden" name="accountId" value={accountId} />
+                  <Input
+                    {...control}
+                    value={
+                      accounts.find((account) => account.value === accountId)
+                        ?.label ?? "No account"
+                    }
+                    readOnly
+                  />
+                </>
+              ),
+              notYours,
+            )}
         {row("startDate", "Start date", text("startDate", { type: "date" }))}
       </FormSection>
       <div className="flex gap-2">

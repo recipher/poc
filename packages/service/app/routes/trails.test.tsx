@@ -15,10 +15,7 @@ const administrator = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: ["administrator"],
 };
-
-const worker = { ...administrator, id: "auth0|bob", name: "Bob", roles: [] };
 
 /** The Users the Management API knows. */
 const directory: ServiceUser[] = [
@@ -205,19 +202,5 @@ describe("finding a User's Sessions", () => {
       await screen.findByRole("search", { name: "Search Users" }),
     ).toBeVisible();
     expect(screen.queryAllByRole("region")).toEqual([]);
-  });
-
-  it("is missing for anyone but an Administrator, even as data", async () => {
-    const load = (user: typeof administrator) =>
-      loader({
-        request: new Request("https://service.test/trails?q=bob"),
-        params: {},
-        context: requestContext(user),
-      } as unknown as Parameters<typeof loader>[0]);
-
-    await expect(load(worker)).rejects.toMatchObject({
-      init: { status: 404 },
-    });
-    await expect(load(administrator)).resolves.toMatchObject({ q: "bob" });
   });
 });

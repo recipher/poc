@@ -2,6 +2,7 @@ import { searchOf } from "@poc/ui/lib/search-string";
 import { useParams, useSearchParams } from "next/navigation";
 
 import {
+  administratorsOf,
   listParams,
   type ListSearch,
   pageOf,
@@ -10,12 +11,13 @@ import {
 } from "./users";
 
 /**
- * The list's search, page and size, read from the address, and as the
- * query (`?…`) that keeps them as the User selected changes.
+ * The list's filter, search, page and size, read from the address, and as
+ * the query (`?…`) that keeps them as the User selected changes.
  */
-export function useListSearch(): ListSearch & { search: string } {
+export function useListSearch(): Required<ListSearch> & { search: string } {
   const params = useSearchParams();
   const list = {
+    administrators: administratorsOf(params.get("administrators")),
     q: params.get("q") ?? "",
     page: pageOf(params.get("page")),
     size: sizeOf(params.get("size")),

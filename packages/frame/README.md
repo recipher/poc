@@ -13,6 +13,7 @@ An App's root:
 3. Puts `<BridgeFallback />` in its `<head>`.
 4. Calls `useShellReport()` and `useShellTheme(chooseTheme)` in its component and error boundary. `chooseTheme` comes from `@poc/chrome/theme`; passing it in keeps `@poc/frame` from depending on `@poc/chrome`.
 5. Keeps its catch-all `*` route, which throws a 404, so the middleware and root loader run for every path.
+6. Reads its root's data in `Layout`, component and error boundary with `useRootData<typeof loader>()`, not `useRouteLoaderData("root")`: it is the loader's data or, when a root middleware refused the request before any loader ran (`@poc/fga`'s App gate), the data that thrown response carries. The frame's hooks read the Shell's origin and the fallback script through it, so a refused page still reports its Location and follows the Shell's theme.
 
 Access wires the same steps through Next: see [its README](../access/README.md).
 
@@ -40,8 +41,9 @@ An External App runs a vendored copy of these packages against the live Shell, s
 
 - **Messages** (`message.ts`), in both directions and between a Bridge and its Bridged Shell: `poc:location`, `poc:sign-in-required`, `poc:sign-out-required`, `poc:report-location` with `navigate`, `poc:navigate` with `navigatePatterns`, and `poc:theme`.
 - **URLs each side builds into the other**: the App's `/auth/login?returnTo=` (`signInUrl`) and `/auth/*`, the Bridge served on a top-level load, and the Shell URL (`shellHref`, `shellPath`).
-- **Auth** (`@poc/auth`): the roles claim's name, `sid` on every Session, the items of the sign-out and Impersonation records, and the lifetimes.
-- **Deploy-time**: the `/poc/<stage>/platform/…` parameter names, the Bus's (`/poc/<stage>/platform/bus/name` and `…/arn`) among them, and what `platformLinks()` and `platformBus()` return; and the network's, under `/poc/<stage>/platform/network/…` (`vpc-id`, `private-subnet-ids`, `nat-security-group-id`), and what `platformNetwork()` returns.
+- **Auth** (`@poc/auth`): `sid` on every Session, the items of the sign-out and Impersonation records (the Impersonation record's User is its `id`, `name` and `email`), and the lifetimes.
+- **Deploy-time**: the `/poc/<stage>/platform/…` parameter names, the Bus's (`/poc/<stage>/platform/bus/name` and `…/arn`) among them, and what `platformLinks()` and `platformBus()` return; and the network's, under `/poc/<stage>/platform/network/…` (`vpc-id`, `private-subnet-ids`, `nat-security-group-id`), and what `platformNetwork()` returns; and on stages with Auth0 FGA, the store's, under `/poc/<stage>/platform/fga/…` (`api-url`, `issuer`, `store-id`, `model-id`: `platformFgaParameters(stage)`).
+- **FGA** ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), which an External App asks itself: `can_view` on `app:<slug>`, whether a User sees the App, and `administrator` on `platform:poc`, with a User known as `user:<lowercased email>`. Contract level 2 added these.
 - **Events an External App publishes** (`@poc/events`, [ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)): Holidays' `Sync finished`, from `poc.holidays`, and its `detail`'s shape. An Event's shape changes only by adding fields, and a change that can't is a new `detail-type`, so an Event never moves the Contract floor.
 
 Anything else may drift: `@poc/ui`, `@poc/chrome`'s Isolation chrome, and the `apps` list ([ADR 0023](../../docs/adr/0023-external-apps-are-admitted-into-the-platforms-static-list-of-apps.md)).

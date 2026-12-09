@@ -9,9 +9,8 @@ const user = {
   id: "1",
   name: "Ada Lovelace",
   email: "ada@example.com",
-  roles: [],
 };
-const ada = { id: user.id, name: user.name, email: user.email };
+const ada = user;
 
 function renderAt(path: string, element: React.ReactNode) {
   const router = createMemoryRouter([{ path: "*", element }], {
@@ -28,7 +27,7 @@ describe("IsolatedLayout", () => {
         slug="worker"
         sidebarOpen={false}
         user={user}
-        roles={["administrator"]}
+        visibleApps={["worker", "account", "holidays", "access", "service"]}
       >
         <p>Page content</p>
       </IsolatedLayout>,
@@ -55,7 +54,7 @@ describe("IsolatedLayout", () => {
         slug="settings"
         sidebarOpen={false}
         user={user}
-        roles={[]}
+        visibleApps={[]}
       >
         <p>Page content</p>
       </IsolatedLayout>,
@@ -80,10 +79,15 @@ describe("IsolatedLayout", () => {
     expect(settings).not.toHaveAttribute("aria-disabled");
   });
 
-  it("leaves out an app whose role the User doesn't have", () => {
+  it("leaves out a gated app the User doesn't see", () => {
     renderAt(
       "/",
-      <IsolatedLayout slug="worker" sidebarOpen={false} user={user} roles={[]}>
+      <IsolatedLayout
+        slug="worker"
+        sidebarOpen={false}
+        user={user}
+        visibleApps={["worker", "account"]}
+      >
         <p>Page content</p>
       </IsolatedLayout>,
     );
@@ -96,6 +100,30 @@ describe("IsolatedLayout", () => {
     ).toEqual(["Home", "Worker", "Account"]);
   });
 
+  it("shows only the Apps that aren't gated, with a retry, while FGA is unavailable", () => {
+    renderAt(
+      "/",
+      <IsolatedLayout
+        slug="settings"
+        sidebarOpen={false}
+        user={user}
+        visibleApps="unavailable"
+      >
+        <p>Page content</p>
+      </IsolatedLayout>,
+    );
+    const nav = screen.getByRole("navigation", { name: "Apps" });
+
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Home"]);
+    expect(
+      within(nav).getByRole("button", { name: /Try again/ }),
+    ).toBeInTheDocument();
+  });
+
   it("has the theme toggle in its header, showing the chosen theme", () => {
     renderAt(
       "/",
@@ -103,7 +131,7 @@ describe("IsolatedLayout", () => {
         slug="worker"
         sidebarOpen={false}
         user={user}
-        roles={[]}
+        visibleApps={[]}
         theme="dark"
       >
         <p>Page content</p>
@@ -124,7 +152,7 @@ describe("ChromeInIsolation", () => {
       "/",
       <ChromeInIsolation
         slug="worker"
-        isolation={{ user, roles: [], sidebarOpen: true }}
+        isolation={{ user, visibleApps: [], sidebarOpen: true }}
       >
         <p>Page content</p>
       </ChromeInIsolation>,
@@ -195,7 +223,7 @@ describe("ChromeInIsolation, with Impersonation", () => {
         slug="worker"
         isolation={{
           user: ada,
-          roles: [],
+          visibleApps: [],
           sidebarOpen: true,
           impersonation: { offered: true },
         }}
@@ -230,7 +258,7 @@ describe("ChromeInIsolation, with Impersonation", () => {
         slug="worker"
         isolation={{
           user: bob,
-          roles: [],
+          visibleApps: [],
           sidebarOpen: true,
           impersonation: { offered: false, impersonator: ada },
         }}

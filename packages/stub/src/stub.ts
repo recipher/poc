@@ -18,18 +18,10 @@ import Provider, {
 import { type LookupClient, lookup, lookupTokens } from "./lookup.ts";
 import { dynamo, tables } from "./records.ts";
 
-/**
- * The ID token claim with the User's Auth0 roles, which Auth0's post-login
- * Action adds. Repeats `@poc/auth`'s `rolesClaim` (`core/user`), so the stub
- * needn't depend on it.
- */
-export const rolesClaim = "https://poc.testglobal.net/roles";
-
-/** A User who signs in at the stub without a password, with their roles. */
+/** A User who signs in at the stub without a password. */
 export interface StubUser {
   name: string;
   email: string;
-  roles: readonly string[];
 }
 
 /** An Auth0 client at the stub: a package, as `<Package>Auth`. */
@@ -180,9 +172,7 @@ export function createStub(options: StubOptions): Stub {
     },
     scopes: ["openid", "profile", "email"],
     claims: {
-      // Every package asks for `openid`, so every ID token gets the roles, as
-      // Auth0's post-login Action gives them to every client.
-      openid: ["sub", rolesClaim],
+      openid: ["sub"],
       profile: ["name"],
       email: ["email", "email_verified"],
     },
@@ -213,7 +203,6 @@ export function createStub(options: StubOptions): Stub {
             name: user.name,
             email: user.email,
             email_verified: true,
-            [rolesClaim]: user.roles,
           };
         },
       };

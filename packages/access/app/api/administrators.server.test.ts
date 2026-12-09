@@ -1,6 +1,7 @@
 // @vitest-environment node
+import { type FakeAsker, fakeAsker } from "@poc/fga/testing";
 import { userHeader } from "@poc/frame/next.server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ManagementClient } from "../lib/management-client.server";
 import { ManagementError } from "../lib/management-client.server";
@@ -18,13 +19,25 @@ vi.mock("../lib/management.server", () => ({
 }));
 vi.mock("../lib/auth.server", () => ({ auth: { signOutUrl: undefined } }));
 
+/** Each User's FGA, by email. */
+const askers = vi.hoisted(() => new Map<string, FakeAsker>());
+
+vi.mock("../lib/fga.server", () => ({
+  fga: { asker: (email: string) => askers.get(email) },
+}));
+
+// Neither has a role: FGA alone decides who uses Access.
 const alice = {
   id: "alice",
   name: "Alice Chen",
   email: "alice@example.com",
-  roles: ["administrator"],
 };
-const bob = { ...alice, id: "bob", name: "Bob Okafor", roles: [] };
+const bob = {
+  ...alice,
+  id: "bob",
+  name: "Bob Okafor",
+  email: "bob@example.com",
+};
 
 /** A request to Access's API as the proxy hands it on, for `user` if any. */
 function request(user?: typeof alice) {
@@ -57,6 +70,8 @@ function refusedWith(status: number) {
 
 beforeEach(() => {
   link.management = {} as ManagementClient;
+  askers.set(alice.email, fakeAsker({ "app:access": ["can_view"] }));
+  askers.set(bob.email, fakeAsker());
 });
 
 describe("forAdministrators", () => {
@@ -79,7 +94,20 @@ describe("forAdministrators", () => {
     expect(response.status).toBe(401);
   });
 
-  it("refuses a User who isn't an Administrator with a 403, whatever they ask", async () => {
+  it("answers 503 when FGA is unavailable, never a 403", async () => {
+    askers.get(alice.email)!.unavailable = true;
+    const handler = vi.fn(async () => Response.json({}));
+
+    const response = await call(handler);
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error: "FGA is unavailable: try again in a moment",
+    });
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("refuses a User FGA says can't view Access with a 403, whatever they ask", async () => {
     const handler = vi.fn(async () => Response.json({}));
 
     const response = await call(handler, bob);
@@ -119,6 +147,67 @@ describe("forAdministrators", () => {
       expect(response.status).toBe(502);
     },
   );
+
+  describe("a request that changes something", () => {
+    /** A PATCH as alice, from `origin` (none if null). */
+    function patch(origin: string | null, appUrl?: string) {
+      if (appUrl) vi.stubEnv("APP_URL", appUrl);
+      const handler = vi.fn(async () => Response.json({}));
+      const headers = new Headers(request(alice).headers);
+      if (origin) headers.set("Origin", origin);
+      return {
+        handler,
+        response: forAdministrators<{ id: string }>(handler)(
+          new Request("https://access.example/api/users/bob", {
+            method: "PATCH",
+            headers,
+          }),
+          { params: Promise.resolve({ id: "auth0|bob" }) },
+        ),
+      };
+    }
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("goes through from Access's own origin", async () => {
+      const { handler, response } = patch("https://access.example");
+
+      expect((await response).status).toBe(200);
+      expect(handler).toHaveBeenCalled();
+    });
+
+    it("goes through from Access's public origin, `APP_URL`'s", async () => {
+      const { handler, response } = patch(
+        "https://access.poc.test",
+        "https://access.poc.test/",
+      );
+
+      expect((await response).status).toBe(200);
+      expect(handler).toHaveBeenCalled();
+    });
+
+    it.each([
+      ["another site", "https://evil.test"],
+      ["no origin", null],
+    ])("is refused from %s, with a 403", async (_, origin) => {
+      const { handler, response } = patch(origin);
+
+      expect((await response).status).toBe(403);
+      expect(handler).not.toHaveBeenCalled();
+    });
+
+    it("is refused from the request's own origin when `APP_URL` says another", async () => {
+      const { handler, response } = patch(
+        "https://access.example",
+        "https://access.poc.test",
+      );
+
+      expect((await response).status).toBe(403);
+      expect(handler).not.toHaveBeenCalled();
+    });
+  });
 
   it("lets any other error through", async () => {
     await expect(

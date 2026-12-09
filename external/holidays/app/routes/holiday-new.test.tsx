@@ -15,8 +15,6 @@ const user = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  // Roles are the User's, never recorded with a write.
-  roles: ["administrator"],
 };
 const data = createHolidaysData(db, user);
 

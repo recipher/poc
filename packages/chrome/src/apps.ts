@@ -13,9 +13,10 @@ import type { ComponentType } from "react";
 /**
  * The Apps, in sidebar order. The Shell serves each at `/<slug>`.
  * Icons are Heroicons' 20px solid set, drawn for the size the sidebar shows them at.
- * An App with a `role` is only for Users with that Auth0 role (ADR 0004):
- * the others don't see it at all. An App with `placement: "footer"` is pinned
- * to the bottom of the sidebar, apart from the main list; one with
+ * An App that's `gated` is shown only to the Users FGA says may view it
+ * (`can_view` on `app:<slug>`, ADR 0036): the others don't see it at all.
+ * Home, Inbox and Settings aren't gated, so every User sees them. An App
+ * with `placement: "footer"` is pinned to the bottom of the sidebar, apart from the main list; one with
  * `placement: "header"` has no sidebar entry at all, being reached from the
  * header (the Inbox, from the Notification bell; Settings, from the user
  * menu). An App that's `separated`
@@ -26,11 +27,18 @@ import type { ComponentType } from "react";
  */
 export const apps = [
   { slug: "home", label: "Home", icon: HomeIcon },
-  { slug: "worker", label: "Worker", icon: UsersIcon, notifies: true },
+  {
+    slug: "worker",
+    label: "Worker",
+    icon: UsersIcon,
+    gated: true,
+    notifies: true,
+  },
   {
     slug: "account",
     label: "Account",
     icon: IdentificationIcon,
+    gated: true,
     notifies: true,
   },
   {
@@ -38,20 +46,20 @@ export const apps = [
     label: "Holidays",
     icon: CalendarIcon,
     separated: true,
-    role: "administrator",
+    gated: true,
     notifies: true,
   },
   {
     slug: "access",
     label: "Access",
     icon: ShieldCheckIcon,
-    role: "administrator",
+    gated: true,
   },
   {
     slug: "service",
     label: "Service",
     icon: Cog6ToothIcon,
-    role: "administrator",
+    gated: true,
     placement: "footer",
   },
   { slug: "inbox", label: "Inbox", icon: InboxIcon, placement: "header" },
@@ -133,17 +141,17 @@ export function findUnmigrated(
 }
 
 /**
- * Whether a User with `roles` (the names of their Auth0 roles) may see an
- * App: any App without a `role`, and one with a `role` they have.
+ * The gated Apps a User sees, as `@poc/fga`'s `visibleApps()` answers
+ * (their slugs), or `"unavailable"` when FGA didn't answer: then the User
+ * sees only the Apps that aren't gated, Home, Inbox and Settings.
  */
-export function canSee(app: App, roles: readonly string[]): boolean {
-  return !("role" in app) || roles.includes(app.role);
-}
+export type VisibleApps = readonly AppSlug[] | "unavailable";
 
 /**
- * Whether a User with `roles` may use the App at `slug`: the check an App
- * makes of its own pages, the same one the Shell makes to show it.
+ * Whether a User who sees the gated Apps `visible` sees `app`: any App
+ * that isn't gated, and a gated one among `visible`.
  */
-export function canUse(slug: AppSlug, roles: readonly string[]): boolean {
-  return canSee(findApp(slug)!, roles);
+export function isVisible(app: App, visible: VisibleApps): boolean {
+  if (!("gated" in app && app.gated)) return true;
+  return visible !== "unavailable" && visible.includes(app.slug);
 }

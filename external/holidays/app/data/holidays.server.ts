@@ -5,6 +5,7 @@ import {
   pagesOf,
   shownPage,
   type Author,
+  authorOf,
 } from "@poc/db";
 import {
   addChange,
@@ -284,9 +285,7 @@ export function createHolidaysData(
   user: Author,
   { launch = () => {} }: { launch?: LaunchSync } = {},
 ): HolidaysData {
-  // What writes record as the Author: a User from `getUser` also carries
-  // roles, which must never be stored.
-  const author: Author = { id: user.id, name: user.name, email: user.email };
+  const author = authorOf(user);
 
   return {
     ...createSyncsData(db, author, launch),

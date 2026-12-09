@@ -13,6 +13,7 @@ import {
   type Publisher,
   type ReceivedEvent,
 } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { memoryNudger, type Nudger } from "@poc/nudge/server";
 import type { Kysely } from "kysely";
 import { describe, expect, it, vi } from "vitest";
@@ -31,7 +32,7 @@ const receiveNudging = (
   event: ReceivedEvent,
   nudger: Nudger,
   publisher: Publisher = memoryPublisher(),
-) => receiveWith(db, event, nudger, publisher);
+) => receiveWith(db, event, nudger, publisher, fakeWriter());
 
 /** `receive`, for the tests that don't look at its Nudges. */
 const receive = (db: Kysely<DB>, event: ReceivedEvent) =>
@@ -316,7 +317,7 @@ describe("receiving Settings' Email changed", () => {
     name: "Alice",
     email: "alice@example.com",
   };
-  const data = createAccountData(db, alice, memoryPublisher());
+  const data = createAccountData(db, alice, memoryPublisher(), fakeWriter());
 
   let changes = 0;
   /** Settings' `Email changed`, moving `from` to `to`, with its own id. */

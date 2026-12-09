@@ -113,21 +113,26 @@ async function roleStep<DB>(
 
 /**
  * The exceptions to `role`'s grants, for the tables the App has: it may
- * delete from its `outbox`, the only table an App deletes from, and may
- * never update its `history`, which only grows. `migrate` runs it again
- * after the migrations, in case one of them just created either.
+ * delete from its `outbox` and its `tuple_outbox`, the only tables an App
+ * deletes from, and may never update its `history`, which only grows.
+ * `migrate` runs it again after the migrations, in case one of them just
+ * created any of them.
  */
 async function grantExceptions<DB>(db: Kysely<DB>, role: string) {
   const {
-    rows: [{ outbox, history }],
+    rows: [{ outbox, tupleOutbox, history }],
   } = await sql<{
     outbox: string | null;
+    tupleOutbox: string | null;
     history: string | null;
-  }>`select to_regclass('public.outbox')::text as outbox, to_regclass('public.history')::text as history`.execute(
+  }>`select to_regclass('public.outbox')::text as outbox, to_regclass('public.tuple_outbox')::text as tuple_outbox, to_regclass('public.history')::text as history`.execute(
     db,
   );
   if (outbox !== null) {
     await sql`grant delete on outbox to ${sql.id(role)}`.execute(db);
+  }
+  if (tupleOutbox !== null) {
+    await sql`grant delete on tuple_outbox to ${sql.id(role)}`.execute(db);
   }
   if (history !== null) {
     await sql`revoke update, delete on history from ${sql.id(role)}`.execute(

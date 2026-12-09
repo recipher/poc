@@ -1,0 +1,53 @@
+{
+  "name": "@poc/fga",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "src",
+    "!src/**/*.test.ts",
+    "model/model.fga",
+    "compose.yaml"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./deploy": "./src/deploy/index.ts",
+    "./reconcile": "./src/deploy/reconcile.ts",
+    "./keys": "./src/keys.ts",
+    "./local": "./src/local/index.ts",
+    "./server": "./src/server/index.ts",
+    "./testing": "./src/testing.ts",
+    "./next.server": "./src/next.server.ts",
+    "./react-router.server": "./src/react-router.server.ts",
+    "./react-router.testing": "./src/react-router.testing.ts"
+  },
+  "scripts": {
+    "fga:up": "node src/local/scripts.ts up",
+    "fga:down": "node src/local/scripts.ts down",
+    "fga:dev": "node src/local/scripts.ts dev",
+    "db:down": "node src/local/scripts.ts down",
+    "typecheck": "tsc",
+    "lint": "eslint .",
+    "test": "npm run test:model && vitest run",
+    "test:model": "docker run --rm -v \"$PWD/model:/model:ro\" openfga/cli:v0.9.0 model test --tests /model/model.fga.yaml",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@openfga/sdk": "^0.9.8",
+    "@openfga/syntax-transformer": "^0.2.3",
+    "@poc/db": "*",
+    "kysely": "^0.29.9"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/react": "^19.3.3",
+    "react": "^19.3.1",
+    "react-router": "^8.5.3",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1",
+    "react-router": "^8.5.3"
+  }
+}

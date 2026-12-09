@@ -1,18 +1,20 @@
 import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
-import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
+import { ProfileSplit } from "@poc/ui/components/profile-split";
 import { RecordHeader } from "@poc/ui/components/record-header";
+import { RecordProfile } from "@poc/ui/components/record-profile";
 import { TabBar } from "@poc/ui/components/tab-bar";
-import { formatDate } from "@poc/ui/lib/date";
 import { useNudges } from "@poc/nudge/react-router";
+import { recordActions } from "@poc/fga/react-router.server";
 import { data, Form, Link, Outlet, useLocation } from "react-router";
 
+import { accountIdentity } from "../components/account-identity";
 import { ArchiveAccount } from "../components/archive-account";
-import { PlanBadge, StatusBadge } from "../components/badges";
 import { accountDataContext } from "../data/accounts.server";
+import { accountPageActions } from "../lib/account-actions.server";
 import { toAccount } from "../lib/account-form.server";
+import { useOneRecord } from "@poc/chrome/one-record";
 import { useListSearch } from "../lib/search";
 import {
   failurePrefixFor,
@@ -32,14 +34,33 @@ const tabs = [
   { label: "Changes", path: "/changes" },
 ];
 
+/**
+ * The Account, and what the User may do with it, from one BatchCheck: Not
+ * found if they may not view it.
+ */
 export async function loader({ params, context }: Route.LoaderArgs) {
+  const may = await recordActions(
+    context,
+    `account:${params.id}`,
+    accountPageActions,
+  );
   const account = await context.get(accountDataContext).findAccount(params.id);
   if (!account) throw data(null, { status: 404 });
-  return { account };
+  return { account, may };
 }
 
-/** Archives or restores the Account, as the form's `intent` says. */
+/**
+ * Archives or restores the Account, as the form's `intent` says, if FGA,
+ * asked with `HIGHER_CONSISTENCY`, says the User may Archive it.
+ */
 export async function action({ request, params, context }: Route.ActionArgs) {
+  const { can_archive } = await recordActions(
+    context,
+    `account:${params.id}`,
+    ["can_archive"],
+    { mutation: true },
+  );
+  if (!can_archive) throw data(null, { status: 403 });
   const intent = (await request.formData()).get("intent");
   const accounts = context.get(accountDataContext);
   const written =
@@ -69,21 +90,77 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 /**
- * An Account's page: its header, with Edit, Archive or Restore and the
- * Account's details, above its tabs, so the details show on every tab, and
- * the current tab below them.
+ * An Account's page: its header, with the actions FGA allows (Edit and
+ * Archive, or Restore once Archived) and the Account's details, above its
+ * tabs, so the details show on every tab, and the current tab below them.
+ * When it's the User's only Account, its profile is the profile split's
+ * left pane and its tabs the right, with no way back to a list.
  */
 export default function Account({ loaderData }: Route.ComponentProps) {
-  const { account } = loaderData;
+  const { account, may } = loaderData;
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
+  const oneAccount = useOneRecord();
   const base = `/accounts/${account.id}`;
   // Changes to this Account show without a reload; other Accounts' don't
   // refetch it.
   useNudges({ kinds: ["account"], id: account.id });
   useSubmissionToast();
 
+  const identity = {
+    ...accountIdentity(account),
+    actions: account.archived
+      ? // Restoring is quick to undo, so it doesn't ask.
+        may.can_archive && (
+          <Form method="post">
+            <input type="hidden" name="name" value={account.name} />
+            <Button
+              type="submit"
+              name="intent"
+              value="restore"
+              variant="outline"
+              size="sm"
+            >
+              <ArrowUturnLeftIcon aria-hidden className="size-4" />
+              Restore
+            </Button>
+          </Form>
+        )
+      : (may.can_edit || may.can_archive) && (
+          <div className="flex gap-2">
+            {may.can_edit && (
+              <Button variant="outline" size="sm" asChild>
+                <Link to={{ pathname: `/accounts/${account.id}/edit`, search }}>
+                  <PencilIcon aria-hidden className="size-4" />
+                  Edit
+                </Link>
+              </Button>
+            )}
+            {may.can_archive && <ArchiveAccount name={account.name} />}
+          </div>
+        ),
+  };
+  const tabBar = (
+    <TabBar
+      label="Account"
+      tabs={tabs.map((tab) => ({
+        label: tab.label,
+        href: `${base}${tab.path}${search}`,
+        current: path === `${base}${tab.path}`,
+      }))}
+      renderLink={({ href, ...props }) => <Link to={href} {...props} />}
+    />
+  );
+
+  if (oneAccount) {
+    return (
+      <ProfileSplit label="Account" profile={<RecordProfile {...identity} />}>
+        {tabBar}
+        <Outlet />
+      </ProfileSplit>
+    );
+  }
   return (
     <article className="flex flex-col gap-4">
       <Link
@@ -93,62 +170,8 @@ export default function Account({ loaderData }: Route.ComponentProps) {
       >
         <ArrowLeftIcon aria-hidden className="size-5" />
       </Link>
-      <RecordHeader
-        title={account.name}
-        badges={account.archived && <ArchivedBadge />}
-        actions={
-          account.archived ? (
-            // Restoring is quick to undo, so it doesn't ask.
-            <Form method="post">
-              <input type="hidden" name="name" value={account.name} />
-              <Button
-                type="submit"
-                name="intent"
-                value="restore"
-                variant="outline"
-                size="sm"
-              >
-                <ArrowUturnLeftIcon aria-hidden className="size-4" />
-                Restore
-              </Button>
-            </Form>
-          ) : (
-            <div className="flex gap-2">
-              <Button variant="outline" size="sm" asChild>
-                <Link to={{ pathname: `/accounts/${account.id}/edit`, search }}>
-                  <PencilIcon aria-hidden className="size-4" />
-                  Edit
-                </Link>
-              </Button>
-              <ArchiveAccount name={account.name} />
-            </div>
-          )
-        }
-        summary={
-          <>
-            <span>Owned by {account.ownerEmail}</span>
-            <PlanBadge plan={account.plan} />
-            <StatusBadge status={account.status} />
-          </>
-        }
-        details={[
-          {
-            label: "Country",
-            value: <CountryWithFlag country={account.country} />,
-          },
-          { label: "Seats", value: account.seats },
-          { label: "Customer since", value: formatDate(account.customerSince) },
-        ]}
-      />
-      <TabBar
-        label="Account"
-        tabs={tabs.map((tab) => ({
-          label: tab.label,
-          href: `${base}${tab.path}${search}`,
-          current: path === `${base}${tab.path}`,
-        }))}
-        renderLink={({ href, ...props }) => <Link to={href} {...props} />}
-      />
+      <RecordHeader {...identity} />
+      {tabBar}
       <Outlet />
     </article>
   );

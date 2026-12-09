@@ -1,4 +1,9 @@
-/** The Worker's detail page, keeping the list's search from `request`'s URL. */
+import { keepListSearch } from "./search";
+
+/**
+ * The Worker's detail page, keeping only the list's search from `request`'s
+ * URL, so New's `?account=` stays behind.
+ */
 export function workerPath(request: Request, id: string) {
-  return `/workers/${id}${new URL(request.url).search}`;
+  return `/workers/${id}${keepListSearch(new URL(request.url).search)}`;
 }

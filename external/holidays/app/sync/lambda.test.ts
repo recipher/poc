@@ -19,6 +19,11 @@ import { startSync } from "./sync.server.ts";
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
+// Each test runs a whole Sync: one transaction per Country, about 250 of
+// them, around a second alone and several times that while other suites
+// share the machine and its Postgres.
+vi.setConfig({ testTimeout: 20_000 });
+
 // What the Lambda is linked to: the test database, a made-up key and Bus.
 vi.mock("sst", () => ({
   Resource: {

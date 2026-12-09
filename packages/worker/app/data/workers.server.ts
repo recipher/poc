@@ -7,6 +7,7 @@ import {
   shownPage,
   SYSTEM,
   type Author,
+  authorOf,
   type Result,
 } from "@poc/db";
 import {
@@ -23,6 +24,12 @@ import {
   type Announced,
   type Publisher,
 } from "@poc/events/server";
+import type { Asker, Viewable } from "@poc/fga";
+import {
+  drainTuplesAfterWrite,
+  listCache,
+  type TupleWriter,
+} from "@poc/fga/server";
 import {
   readHistory,
   type ChangeKind,
@@ -41,6 +48,7 @@ import { createContext } from "react-router";
 
 import type { AccountCopies, DB, Workers } from "../../db/types.ts";
 import type { WorkerInput } from "./worker-input.server.ts";
+import { workerTuples } from "./worker-tuples.server.ts";
 
 /** A Worker as the pages show one: no audit columns. */
 export type Worker = Pick<
@@ -96,23 +104,38 @@ export interface WorkersPage {
 /** What Worker's loaders read and its actions write, for one request's User. */
 export interface WorkerData {
   /**
-   * Page `page` (1 by default) of the Workers whose name or role contains
-   * `query`, ignoring case, by name and then id, `size` (`pageSize` by
-   * default) to a page. Everyone for a blank query. Leaves Archived Workers
-   * out, or, with `archived`, lists only them. A page past the end is the
-   * last.
+   * The Workers `asker`'s User may see (ADR 0035): `"all"` for an
+   * Administrator, or else the ids FGA lists for `can_view` on `worker`,
+   * through Worker's list cache. Throws `FgaUnavailable` when FGA doesn't
+   * answer and nothing is cached.
+   */
+  viewableWorkers(asker: Asker): Promise<Viewable>;
+  /**
+   * Page `page` (1 by default) of the `visible` Workers (all, or those with
+   * the ids) whose name or role contains `query`, ignoring case, by name and
+   * then id, `size` (`pageSize` by default) to a page. Everyone visible for
+   * a blank query. Leaves Archived Workers out, or, with `archived`, lists
+   * only them. A page past the end is the last.
    */
   searchWorkers(
     query: string,
-    options?: { archived?: boolean; page?: number; size?: number },
+    options: {
+      visible: Viewable;
+      archived?: boolean;
+      page?: number;
+      size?: number;
+    },
   ): Promise<WorkersPage>;
   /** The Worker with `id`, or `undefined` if there's none. */
   findWorker(id: string | undefined): Promise<WorkerWithAccount | undefined>;
   /**
-   * The Accounts in Worker's Copy that a Worker may be assigned to: every
-   * one that isn't Archived, by name.
+   * The Accounts in Worker's Copy that `asker`'s User may assign a Worker
+   * to, by name: those FGA's ListObjects of `can_add_worker` gives, through
+   * Worker's list cache, or every one for an Administrator, leaving out the
+   * Archived. Throws `FgaUnavailable` when FGA doesn't answer and nothing is
+   * cached.
    */
-  listAccounts(): Promise<AssignableAccount[]>;
+  listAccounts(asker: Asker): Promise<AssignableAccount[]>;
   /**
    * Adds a Worker with a new id, by the User. `emailTaken` if another Worker
    * has its email, ignoring case. `accountUnavailable` if its Account isn't
@@ -186,8 +209,22 @@ const writtenColumns = [
 type WrittenWorker = Pick<Selectable<Workers>, (typeof writtenColumns)[number]>;
 
 /**
- * Worker's data, read and written as `user`. Keeps only the User's id,
- * name and email, never their roles, for when writes record who made them.
+ * Every Account a page of Worker Changes names, before or after, the
+ * Accounts the Copy doesn't know included.
+ */
+export function accountIdsOf({ changes }: Pick<ChangesPage, "changes">) {
+  return [
+    ...new Set(
+      changes
+        .flatMap(({ before, after }) => [before?.accountId, after.accountId])
+        .filter((accountId) => typeof accountId === "string"),
+    ),
+  ];
+}
+
+/**
+ * Worker's data, read and written as `user`, whom writes record as their
+ * Author (`authorOf`).
  *
  * A write that changes something bumps the Worker's `version`, and adds its
  * Change to the History and its Event, carrying the Change's `before`, to
@@ -195,33 +232,60 @@ type WrittenWorker = Pick<Selectable<Workers>, (typeof writtenColumns)[number]>;
  * drains the outbox to `publisher` (`writeAndAnnounce`). A failed or slow
  * drain is logged and leaves the Event for the sweep: the write still
  * succeeds.
+ *
+ * A write that changes a Worker's Owner or Account also leaves a row in the
+ * tuple outbox, through its trigger, which the write then drains to
+ * `writer` (ADR 0034), before publishing its Event, likewise logging a
+ * failure and succeeding. The drain clears the cached lists of the User
+ * making the write too, so an Account Owner sees a Worker they add at once,
+ * even while the Account Copy doesn't know them as its Owner.
  */
 export function createWorkerData(
   db: Kysely<DB>,
   user: Author,
   publisher: Publisher,
+  writer: TupleWriter,
 ): WorkerData {
-  // What writes record as the Author: a User from `getUser` also carries
-  // roles, which must never be stored.
-  const author: Author = { id: user.id, name: user.name, email: user.email };
+  const author = authorOf(user);
 
   /** Runs `write` in one transaction, announcing what it changed. */
   const announcing = <R>(
     write: (trx: Transaction<DB>) => Promise<Announced<R>>,
   ) => writeAndAnnounce(db, publisher, write);
 
+  /**
+   * `announcing`, draining the tuple outbox before publishing, for a write
+   * that may change a Worker's Owner or Account.
+   */
+  const announcingTuples = <R>(
+    write: (trx: Transaction<DB>) => Promise<Announced<R>>,
+  ) =>
+    writeAndAnnounce(db, publisher, write, {
+      beforePublishing: () =>
+        drainTuplesAfterWrite(db, writer, workerTuples, {
+          clearing: [author.email],
+        }),
+    });
+
   /** Workers with their Account from the Copy, if it knows it. */
   const withAccount = () =>
     db.selectFrom("workers").select(columns).select(account);
 
   return {
+    async viewableWorkers(asker) {
+      return asker.listViewable("worker", listCache(db));
+    },
+
     async searchWorkers(
       query,
-      { archived = false, page = 1, size = pageSize } = {},
+      { visible, archived = false, page = 1, size = pageSize },
     ) {
       const pattern = contains(query);
       const matching = db
         .selectFrom("workers")
+        .$if(visible !== "all", (qb) =>
+          qb.where("id", "=", sql<string>`any(${visible}::text[])`),
+        )
         .where("archived", "=", archived)
         .$if(pattern !== undefined, (qb) =>
           qb.where((eb) =>
@@ -253,10 +317,16 @@ export function createWorkerData(
       return withAccount().where("id", "=", id).executeTakeFirst();
     },
 
-    async listAccounts() {
+    async listAccounts(asker) {
+      const addable = await asker.listViewable("account", listCache(db), {
+        relation: "can_add_worker",
+      });
       return db
         .selectFrom("accountCopies")
         .select(["id", "name"])
+        .$if(addable !== "all", (qb) =>
+          qb.where("id", "=", sql<string>`any(${addable}::text[])`),
+        )
         .where("archived", "=", false)
         .orderBy("name")
         .orderBy("id")
@@ -265,7 +335,7 @@ export function createWorkerData(
 
     async addWorker(input) {
       return emailUnique(() =>
-        announcing(
+        announcingTuples(
           async (
             trx,
           ): Promise<Announced<Result<Worker, "accountUnavailable">>> => {
@@ -294,7 +364,7 @@ export function createWorkerData(
 
     async editWorker(id, input) {
       return emailUnique(() =>
-        announcing(
+        announcingTuples(
           async (
             trx,
           ): Promise<
@@ -350,16 +420,7 @@ export function createWorkerData(
         page,
         size,
       });
-      const ids = [
-        ...new Set(
-          shown.changes
-            .flatMap(({ before, after }) => [
-              before?.accountId,
-              after.accountId,
-            ])
-            .filter((accountId) => typeof accountId === "string"),
-        ),
-      ];
+      const ids = accountIdsOf(shown);
       const known =
         ids.length === 0
           ? []
@@ -421,6 +482,9 @@ export function createWorkerData(
  * A Worker no longer on `from` when its turn comes is left alone, so a
  * duplicate or stale Event changes nothing.
  *
+ * Each move drains the tuple outbox its trigger filled to `writer` (ADR
+ * 0034) before publishing its Event, logging a failure.
+ *
  * Where another Worker already has `to` (one whose User Access never made,
  * which the User now takes over: ADR 0031's consequences), the Worker stays
  * on `from`, since two Workers can't share an email (`workers_email_key`)
@@ -430,6 +494,7 @@ export function createWorkerData(
 export async function moveWorkerEmail(
   db: Kysely<DB>,
   publisher: Publisher,
+  writer: TupleWriter,
   { from, to }: Pick<EmailChangedDetail, "from" | "to">,
 ): Promise<void> {
   if (from === to) return;
@@ -478,6 +543,9 @@ export async function moveWorkerEmail(
             reason: emailChangeReason,
           },
         };
+      },
+      {
+        beforePublishing: () => drainTuplesAfterWrite(db, writer, workerTuples),
       },
     );
   }

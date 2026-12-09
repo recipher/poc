@@ -19,6 +19,7 @@ import {
   withRdsCertificates,
 } from "./database";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
+import { fgaLinks } from "./fga";
 import { novuLinks } from "./novu";
 import { network } from "./vpc";
 
@@ -44,6 +45,7 @@ export const settings = new sst.aws.React("Settings", {
   path: "packages/settings",
   link: [
     ...authLinks("settings"),
+    ...fgaLinks("settings"),
     ...settingsManagementLinks(),
     database,
     // Its writes drain the outbox to the Bus once they commit: `Email

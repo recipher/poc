@@ -1,0 +1,75 @@
+// The model's names (ADR 0033): its one platform, the gated Apps, a User's
+// object, and the fixed tuples written with the model.
+
+import fs from "node:fs";
+import { fileURLToPath } from "node:url";
+
+/** A relationship tuple: `user` is `relation` of `object`. */
+export interface Tuple {
+  user: string;
+  relation: string;
+  object: string;
+}
+
+/** The one platform, which every record and gated App links to. */
+export const platform = "platform:poc";
+
+/**
+ * The Apps FGA gates. Home, Inbox and Settings aren't among them: every
+ * User sees those.
+ */
+export const gatedApps = [
+  "worker",
+  "account",
+  "access",
+  "service",
+  "holidays",
+] as const;
+
+export type GatedApp = (typeof gatedApps)[number];
+
+/**
+ * The tuples written with the model, not by any App: each gated App's
+ * `platform`, and the Account App as the Worker App's `account_app`, so
+ * whoever owns an Account sees the Worker App and may add Workers there.
+ */
+export const fixedTuples: Tuple[] = [
+  ...gatedApps.map((app) => ({
+    user: platform,
+    relation: "platform",
+    object: `app:${app}`,
+  })),
+  { user: "app:account", relation: "account_app", object: "app:worker" },
+];
+
+/**
+ * A User's object: `user:<lowercased email>`. Throws on an email containing
+ * `#` or `:`, which clash with FGA's syntax. The error doesn't name the
+ * email, so a log of it holds none.
+ */
+export function userObject(email: string): string {
+  const normalised = email.trim().toLowerCase();
+  if (!normalised || /[#:]/.test(normalised)) {
+    throw new Error(
+      "FGA can't know a User by that email: an email can't be empty or contain # or :.",
+    );
+  }
+  return `user:${normalised}`;
+}
+
+/** The tuple that makes the User with `email` an Administrator. */
+export function administratorTuple(email: string): Tuple {
+  return {
+    user: userObject(email),
+    relation: "administrator",
+    object: platform,
+  };
+}
+
+/** The model's DSL, from `model/model.fga`. */
+export function modelDsl(): string {
+  return fs.readFileSync(
+    fileURLToPath(new URL("../model/model.fga", import.meta.url)),
+    "utf8",
+  );
+}

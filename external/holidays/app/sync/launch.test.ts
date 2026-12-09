@@ -10,6 +10,11 @@ import { startSync } from "./sync.server.ts";
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
+// Each test runs a whole Sync: one transaction per Country, about 250 of
+// them, around a second alone and several times that while other suites
+// share the machine and its Postgres.
+vi.setConfig({ testTimeout: 20_000 });
+
 // A Bus the server could find, were it ever to announce on it.
 vi.mock("sst", () => ({
   Resource: {
@@ -60,7 +65,7 @@ describe("launching a Sync in Isolation", () => {
           .executeTakeFirstOrThrow();
         expect(run.outcome).toBe("finished");
       },
-      { timeout: 10_000, interval: 50 },
+      { timeout: 15_000, interval: 50 },
     );
     expect(bus.entries).toEqual([]);
   });

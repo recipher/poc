@@ -33,16 +33,17 @@ POC_IMPERSONATE=bob@example.com,carol@example.com
 
 `npm run dev` reads `.env` in its infra (`sst dev` doesn't load it into the config itself), and each App's `npm run dev:isolated` loads it through `sst shell`. A value set on the command line wins over it: `POC_IMPERSONATE=bob@example.com npm run dev`.
 
-- **Dev only.** It's honoured only on a dev server, so a production build ignores it. Its `ImpersonationTable` table (linked as `ImpersonationRecord`) and `ImpersonationLookup` Auth0 client (read-only, `read:users` and `read:roles` on the Management API) are created on every stage but `qa`, and linked to the Shell and every App, which may only read the record; without them the Shell offers nothing.
-- **Only Users in the dev tenant** can be impersonated, with the roles they had when it started, and not a blocked User: the dialog shows those listed emails disabled, saying why ("not in the dev tenant", "blocked"). It leaves out your own email, if it's listed. Another Administrator can be. The Impersonation ends when you switch back, sign out, or the Session expires.
-- **Every App treats you as the Impersonated User**: its loaders read their data, its role checks use their roles (Access and Service say "not permitted" to a User who isn't an Administrator), and what you write records them as its Author. `sst dev` hands each App `POC_IMPERSONATE` too. An App under the Shell only honours an Impersonation: you start and end it from the Shell's header.
+- **Dev only.** It's honoured only on a dev server, so a production build ignores it. Its `ImpersonationTable` table (linked as `ImpersonationRecord`) and `ImpersonationLookup` Auth0 client (read-only, `read:users` on the Management API) are created on every stage but `qa`, and linked to the Shell and every App, which may only read the record; without them the Shell offers nothing.
+- **Only an Administrator, as FGA says**, can start one: `administrator` on `platform:poc` in your local `dev` store, which `POC_ADMINISTRATORS` grants (see [FGA](#fga)), asked of you, never the User you're Impersonating. If FGA can't answer, "Sign in as…" isn't offered, and starting one fails with an error.
+- **Only Users in the dev tenant** can be impersonated, and not a blocked User: the dialog shows those listed emails disabled, saying why ("not in the dev tenant", "blocked"). It leaves out your own email, if it's listed. Another Administrator can be. The Impersonation ends when you switch back, sign out, or the Session expires.
+- **Every App treats you as the Impersonated User**: its loaders read their data, FGA is asked as them, so the Shell's navigation and every App's gate show what they see (ADR 0036), and what you write records them as its Author. `sst dev` hands each App `POC_IMPERSONATE` too. An App under the Shell only honours an Impersonation: you start and end it from the Shell's header.
 - **In Isolation**, an App offers it as the Shell does: "Sign in as…" lands on the App's own `/`, and "Switch back" stays on the page. It reads `POC_IMPERSONATE` from the same `.env`, which `sst shell` passes on. It needs the links, so `sst dev` must have deployed the stage since Impersonation arrived. The record is keyed by the Session's `sid`, so any other package on the same Session follows it too.
 
 ## Databases
 
 Worker, Account, Home, Settings and Service each have their own Postgres database ([ADR 0010](adr/0010-each-app-owns-its-database.md)). On deployed stages, each is its own Aurora cluster ([below](#deployed-stages)). Locally every App's database lives in one Docker container, `postgres:17` on port 5433, defined by `@poc/db` ([README](../packages/db/README.md)).
 
-- **Docker is a prerequisite** for `npm run dev`, `npm test` and `npm run e2e` (and, for `npm run dev`, runs the local Novu too: [Notifications](#notifications)). Packages without data (the Shell, UI, chrome, frame, Access) test without it.
+- **Docker is a prerequisite** for `npm run dev`, `npm test` and `npm run e2e` (and, for `npm run dev` and e2e, runs the local Novu and the local OpenFGA too: [Notifications](#notifications), [FGA](#fga)). Packages without data (the Shell, UI, chrome, frame, Access) test without it.
 - **`npm run dev` brings it up**: a `Databases` pane in `sst dev` runs `db:dev`, which runs `db:up`, `db:migrate` and `db:seed`. If it fails, its pane says why; `npm run db:dev` runs the same steps by hand. The container keeps running after `sst dev` exits, for tests, Isolation and e2e, until `npm run db:down`. `npm run db:down -- -v` deletes its data too.
 - **When the container is down**, an App's page says to run `npm run db:up`. That's the fix.
 
@@ -54,7 +55,7 @@ Each runs against the local container with the committed credentials, not `sst s
 | ----------------- | ----------------------------------------------------------------------- |
 | `db:dev`          | `db:up`, `db:migrate`, then `db:seed`: what `sst dev` runs (root only)  |
 | `db:up`           | starts the container and provisions each App's roles and database       |
-| `db:down`         | stops the container (`-- -v` deletes its data)                          |
+| `db:down`         | stops the container and OpenFGA (`-- -v` deletes their data)            |
 | `db:migrate`      | runs the role step, then every pending migration                        |
 | `db:seed`         | reseeds: puts back the seed's rows, changing only those that differ     |
 | `db:reset`        | drops the database, then creates, migrates and seeds it again           |
@@ -121,6 +122,13 @@ npm run secrets:set -- --stage qa      # qa, from .env.qa
 | `OWNER_DEFAULT_PASSWORD`      | `OwnerDefaultPassword`      | all but `qa` (dev tenant) |
 | `NOVU_SECRET_KEY`             | `NovuSecretKey`             | `qa`, `production`        |
 | `NOVU_APPLICATION_IDENTIFIER` | `NovuApplicationIdentifier` | `qa`, `production`        |
+| `FGA_STORE_ID`                | `FgaStoreId`                | `qa`, `production`        |
+| `FGA_DEPLOY_CLIENT_ID`        | `FgaDeployClientId`         | `qa`, `production`        |
+| `FGA_DEPLOY_CLIENT_SECRET`    | `FgaDeployClientSecret`     | `qa`, `production`        |
+| `FGA_WRITER_CLIENT_ID`        | `FgaWriterClientId`         | `qa`, `production`        |
+| `FGA_WRITER_CLIENT_SECRET`    | `FgaWriterClientSecret`     | `qa`, `production`        |
+| `FGA_READER_CLIENT_ID`        | `FgaReaderClientId`         | `qa`, `production`        |
+| `FGA_READER_CLIENT_SECRET`    | `FgaReaderClientSecret`     | `qa`, `production`        |
 
 With `--stage <stage>`, it reads `.env.<stage>` instead of `.env` if that exists, so a deployed stage's values never mix with the dev tenant's. Without `.env.<stage>`, it reads `.env`. Values go to `sst` on stdin, so they don't show in the process list.
 
@@ -201,6 +209,63 @@ Email is sent as `POC <notifications@<domain>>`. Production has no domain yet, s
 
 **Prod, unchecked.** Novu's docs say a Production environment is view-only for workflows: they're made in Development and published to Production. Novu's open-source API has no such guard on `/v2/workflows`, but Novu Cloud may. Whether Cloud lets the setup step create the workflows directly with Prod's key is untested until production gets a Shell. If it refuses, the production deploy fails at the setup step, and the fix is to publish from Dev instead: with Dev's secret key, `PUT /v2/workflows/<workflow>/sync` (for each workflow) with `{ "targetEnvironmentId": "<Prod's _id>" }` (Prod's `_id` is in `GET /v1/environments`). HMAC can be set directly with Prod's key either way, since integrations belong to each environment.
 
+## FGA
+
+FGA decides what a User may see and do ([ADR 0033](adr/0033-fga-knows-a-user-by-email-and-answers-every-permission-as-a-relation.md)). Its model, its scenarios for each kind of User, and the asker every server asks it through are in `@poc/fga` ([README](../packages/fga/README.md)). Servers reach it through two links, in the same shape, built in `infra/fga.ts`: `Fga`, with the `reader` client's credentials, for every server that asks; and `FgaWriter`, with the `writer` client's, which only Worker, Account and Access get (`fgaLinks(app)`). Under `sst dev`, and in Isolation, both point at the local OpenFGA's `dev` store, read from `.fga-keys.json`, with no credentials: without the file, `sst dev` stops and says to run `npm run fga:dev`. `qa` and production use Auth0 FGA ([ADR 0039](adr/0039-qa-and-production-use-auth0-fga-made-by-hand-everything-else-runs-openfga-locally-and-the-deploy-writes-the-model.md)): see [A stage's FGA](#a-stages-fga). Every other deployed stage has no FGA: every question there throws `FgaUnavailable` (gated Apps answer 503), and Worker's and Account's drains write nothing and empty their tuple outboxes quietly, so a stage that gets FGA later needs the reconcile ([Repairing drift](#repairing-drift)).
+
+### The local OpenFGA
+
+`npm run dev`, Isolation and e2e use OpenFGA in Docker, from `packages/fga/compose.yaml`, with its HTTP API on port 8089 ([ADR 0038](adr/0038-local-openfga-keeps-its-tuples-in-the-local-postgres-in-fixed-stores-with-its-check-cache-on.md)). Its data is the `openfga` database in the local Postgres container ([Databases](#databases)), so its tuples outlive a Docker restart, and `npm run db:down -- -v` wipes them with the App databases. Its check cache is on, at 10 s: a check can be up to 10 s stale, unless it asks for `HIGHER_CONSISTENCY`.
+
+- **`npm run dev` sets it up first**: its `predev` runs `fga:dev` after `novu:dev`. That starts Postgres if it isn't running, creates the `openfga` database if there's none, brings its schema up to date (`openfga migrate`) and starts OpenFGA (`openfga run`). Then, for each of the `dev` and `e2e` stores, it finds the store by name or creates it, writes the model if it changed, and writes the fixed tuples (`app:worker#account_app@app:account` and each gated App's `platform`). It makes the emails in `POC_ADMINISTRATORS` the `dev` store's Administrators, removing any no longer listed. Finally it writes each store's id and model id to `.fga-keys.json` at the repo root (gitignored). Running it again changes nothing. The container keeps running after `sst dev` exits, until `npm run fga:down` or `npm run db:down`.
+- **Your Administrators come from `.env`**: list the emails, comma-separated, in `POC_ADMINISTRATORS` (see `.env.example`), and rerun `npm run fga:dev`. A value set on the command line wins over it.
+- **A fresh volume has new stores.** After `npm run db:down -- -v`, `fga:dev` makes the stores again, with new ids, and rewrites the file. Rerun it, then restart `sst dev`.
+- **Worker's and Account's tuples go to the `dev` store as you work**: their writes drain their tuple outboxes to OpenFGA, and so do `db:migrate` and `db:seed` (which fail, saying to run `npm run fga:dev`, without the keys file), so after `db:seed` every seeded Worker's and Account's Owner has their tuples ([ADR 0034](adr/0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md)). e2e's rebuild of `worker_e2e` and `account_e2e` drains to the `e2e` store. `npm test`'s template databases never drain.
+- **`npm test` needs no OpenFGA**, though it runs the model's scenarios with `fga model test` in Docker (`openfga/cli`). `npm run e2e` runs `fga:dev` too, then its global setup empties the `e2e` store (40 tuples at a time) and rewrites its fixed tuples, with `alice` its one Administrator, before it recreates the databases (see `packages/e2e/README.md`).
+
+| Script     | Does                                                                          |
+| ---------- | ----------------------------------------------------------------------------- |
+| `fga:dev`  | `fga:up`, sets the `dev` and `e2e` stores up, and writes `.fga-keys.json`     |
+| `fga:up`   | starts Postgres, migrates the `openfga` database, and starts OpenFGA          |
+| `fga:down` | stops OpenFGA (its data is in Postgres: `npm run db:down -- -v` deletes that) |
+
+### A stage's FGA
+
+`qa` has its own Auth0 FGA store, on the Free Trial. Production uses one on Enterprise, made the same way when production gets a Shell. Each is in the EU jurisdiction (API `https://api.eu1.fga.dev`, token issuer `auth.fga.dev`, constants in `infra/fga.ts`). Neither SST nor any API can make a store or its clients, so whoever sets the stage up makes them by hand, once:
+
+1. **The store.** In Auth0 FGA's dashboard (`https://dashboard.fga.dev`), signed in to the account in the EU jurisdiction, create a store named after the stage (`qa`). Copy its store id from its Settings.
+2. **Four clients**, in the store's Settings, under Authorized Clients, each with the narrowest permissions it needs. Copy each client's id and secret as it's made: the secret is shown once.
+
+   | Client     | Permissions                                                    | Used by                                                           |
+   | ---------- | -------------------------------------------------------------- | ----------------------------------------------------------------- |
+   | `deploy`   | Read and query; write and delete tuples; read and write models | the deploying machine, and the hand-run scripts                   |
+   | `writer`   | write and delete tuples                                        | Worker's, Account's and Access's drains, sweeps and receivers     |
+   | `reader`   | Read and query                                                 | the Shell's and every App's checks and ListObjects                |
+   | `holidays` | Read and query                                                 | Holidays alone: a secret in its own SST app, set by its own setup |
+
+3. **The secrets.** Put the store id and the `deploy`, `writer` and `reader` clients' ids and secrets in `.env.<stage>` (`FGA_STORE_ID`, `FGA_DEPLOY_CLIENT_ID`, …: see `.env.example` and [Secrets](#secrets)), and set them with `npm run secrets:set -- --stage <stage>`. Give the `holidays` client's to Holidays, as its `FgaHolidaysClientId` and `FgaHolidaysClientSecret` secrets (see `external/holidays/README.md`, "FGA").
+4. **Deploy.** Every deploy of a stage with FGA sets its store up, on the deploying machine, as the `deploy` client, before anything that links `Fga`: it writes the model (`packages/fga/model/model.fga`) only if its meaning changed, writes the fixed tuples (`app:worker#account_app@app:account` and each gated App's `platform`), and pins the model id in the `Fga` and `FgaWriter` links. If FGA refuses, the deploy fails there; `sst diff` doesn't run it, using the model id the last deploy published. The platform then publishes the store's API URL, issuer, store id and model id under `/poc/<stage>/platform/fga/…` (`api-url`, `issuer`, `store-id`, `model-id`: `platformFgaParameters(stage)` in `@poc/auth/infra`) for Holidays. A model change follows expand and contract ([ADR 0012](adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)): servers one deploy behind still ask under the old model's id.
+5. **The first Administrators.** Straight after the stage's first deploy with FGA, make its first Administrators, by the email each signs in with:
+
+   ```sh
+   npm run fga:administrator -- --stage qa ada@example.com bob@example.com
+   ```
+
+   It runs itself through `sst shell --stage <stage>`, as the `deploy` client (the `FgaDeploy` link, which no App links), and writes `platform:poc#administrator@user:<email>` for each, lowercasing the email. It refuses them all if any has `#` or `:`, and running it again changes nothing. It only grants: an Administrator removes another in Access. Local stores get their Administrators from `POC_ADMINISTRATORS` instead.
+
+#### Repairing drift
+
+Worker and Account keep their records' tuples in line as they write ([ADR 0034](adr/0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md)), so FGA drifts from their databases only through a hand edit or a bug. When it has, run the reconcile against the stage. Nothing schedules it.
+
+1. Open a tunnel to each of Worker's and Account's clusters, on two local ports, as in [Reaching a deployed cluster](#reaching-a-deployed-cluster) (steps 1 to 4, with `SST_RESOURCE_WorkerDatabase` and `SST_RESOURCE_AccountDatabase`), and leave them running.
+2. Run it, giving each tunnel's local port:
+
+   ```sh
+   npm run fga:reconcile -- --stage qa --worker-port 15432 --account-port 15433
+   ```
+
+It runs itself through `sst shell --stage <stage>`, as the `deploy` client (the `FgaDeploy` link), and connects to each database as `<app>_app` through its tunnel (TLS, unverified, as `sslmode=require`). For each of Worker and Account it enqueues every record again, Archived ones included, in the App's tuple outbox and drains it, so every record's tuples and its Owner's `app:<type>#member` are written as its row says now. Then it Reads the `app:worker` and `app:account` member tuples and deletes those of Users who own nothing of that type, as the owning App's database says, under the same lock per email as the drains. It prints how many records it wrote and memberships it removed. Running it again changes nothing. It doesn't touch Administrators, or the tuples of a record deleted from the database.
+
 ## Test coverage
 
 `npm run test:coverage` runs `npm test`'s suites with coverage, on demand: it's not one of the checks, and it reports without failing on low numbers. Like `npm test`, it needs Docker. `npm run test:coverage -w @poc/<name>` runs one package's.
@@ -211,22 +276,21 @@ Email is sent as `POC <notifications@<domain>>`. Production has no domain yet, s
 
 ## `qa`'s tenant is its own
 
-`qa` signs in with an Auth0 tenant no one else deploys to, and keeps it that way. Its deploy owns tenant-wide settings (the session lifetimes, the post-login Action on the `post-login` trigger) and the tenant's custom domain, `auth.poc.qa.testglobal.net` ([ADR 0004](adr/0004-each-package-signs-in-as-its-own-auth0-client.md)). On a tenant shared with another team, these clashed: their pipeline assumed the tenant's only custom domain was theirs.
+`qa` signs in with an Auth0 tenant no one else deploys to, and keeps it that way. Its deploy owns tenant-wide settings (the session lifetimes) and the tenant's custom domain, `auth.poc.qa.testglobal.net` ([ADR 0004](adr/0004-each-package-signs-in-as-its-own-auth0-client.md)). On a tenant shared with another team, these clashed: their pipeline assumed the tenant's only custom domain was theirs.
 
 ## The dev tenant is shared
 
 Every personal stage signs in with the same Auth0 dev tenant.
 
 - **Access manages everyone's Users there.** Blocking a User on your stage blocks them for every developer.
-- **The `administrator` role is made by hand, once.** Role names are unique on a tenant, so only `qa` creates its role. A personal stage looks the dev tenant's up by name, and its deploy fails until someone has created it in the dashboard (User Management, Roles). No stage owns it, so no stage's `sst remove` deletes it.
-- **Roles are granted outside the code**, in the dashboard or by a script. A change reaches each package at its next sign-in.
+- **Administrators are FGA's, not the tenant's** ([ADR 0036](adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)): your local stores take them from `POC_ADMINISTRATORS` ([FGA](#fga)), so making someone an Administrator on your stage changes no one else's.
 
 ### Owners on the dev tenant
 
 Adding a Worker or an Account, or changing its Owner's email, makes that email a User on the dev tenant, through Access's `AccessSubscriber` ([ADR 0017](adr/0017-access-makes-owners-users-from-events.md), [Access's README](../packages/access/README.md#owners-users)). It runs under `sst dev`, like the other subscribers, so only while `sst dev` does.
 
 - **A new Owner is created verified, with a shared default password**, so you can sign in as any Worker's or Account Owner's email at once. An email that's already a User is left as it was, password and all.
-- **Seeded Owners are at `recipher.co.uk`**: each seeded Worker's email, and each seeded Account's Owner email, is the person's name, lower case, letters only (`sannevisser@recipher.co.uk`, Acme's `priyashah@recipher.co.uk`). Robert Fugui, one of Harbour Property Group's Workers, also owns it, so `robertfugui@recipher.co.uk` is one User for both. A reseed announces only the seeded rows it puts back ([`@poc/db`'s README](../packages/db/README.md#the-per-app-pattern)), so each seeded Owner's User is made once, and later reseeds make none. On a deployed stage the migrator publishes those Events after the seed. Under `npm run dev`, `db:seed` doesn't publish: the Events wait in the App's outbox until its next write drains it, or the sweep, which runs daily on a personal stage. So edit any Worker or Account, with `sst dev` running, to make the seeded Owners' Users for that App. An Event that reaches the Bus while `sst dev` is off is dropped, and that Owner gets a User when their row next changes.
+- **Seeded Owners are at `recipher.co.uk`**: each seeded Worker's email, and each seeded Account's Owner email, is the person's name, lower case, letters only (`sannevisser@recipher.co.uk`, Acme's `priyashah@recipher.co.uk`). Robert Fugui, one of Harbour Property Group's Workers, also owns it, so `robertfugui@recipher.co.uk` is one User for both, and Priya Shah owns Granite & Co as well as Acme, so `priyashah@recipher.co.uk` Owns two Accounts. Granite & Co's Owner was `lucyfraser@recipher.co.uk`, so on a tenant seeded before then she is a User who owns nothing (on a newer one, invite someone in Access for that). `.env.example` suggests one of each kind for `POC_IMPERSONATE`. A reseed announces only the seeded rows it puts back ([`@poc/db`'s README](../packages/db/README.md#the-per-app-pattern)), so each seeded Owner's User is made once, and later reseeds make none. On a deployed stage the migrator publishes those Events after the seed. Under `npm run dev`, `db:seed` doesn't publish: the Events wait in the App's outbox until its next write drains it, or the sweep, which runs daily on a personal stage. So edit any Worker or Account, with `sst dev` running, to make the seeded Owners' Users for that App. An Event that reaches the Bus while `sst dev` is off is dropped, and that Owner gets a User when their row next changes.
 - **The password is the `OwnerDefaultPassword` secret**, set once for every personal stage, and never in the repo. It must meet the database connection's password policy, or creating each Owner fails and their Events land in `AccessFailedEvents`:
 
   ```sh
@@ -247,13 +311,17 @@ The deploying client is the machine-to-machine application whose id is the `Auth
 - `read:connections`, `update:connections` (looking `Global` up, and enabling each client on it)
 - `read:tenant_settings`, `update:tenant_settings`
 - `read:custom_domains`, `create:custom_domains`, `update:custom_domains`, `delete:custom_domains` (on `qa`)
-- `read:actions`, `create:actions`, `update:actions`, `delete:actions`
-- `read:triggers`, `update:triggers`
-- `read:roles`, `read:role_members` (looking a role up reads its members too, and fails with 403 without this)
-- `create:roles`, `update:roles`, `delete:roles` (on `qa`)
+- `read:actions`, `delete:actions`, `read:triggers`, `update:triggers`, and on `qa` `read:roles`, `delete:roles`: only while a stage on the tenant still has its post-login Action, which its deploy deletes, with its binding and `qa`'s `administrator` role ([The Auth0 roles' leftovers](#the-auth0-roles-leftovers))
 - `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` (for Access's, Settings' and Service's Management API clients, and Impersonation's)
 
 An External App deploys its own Auth0 client with its own deploying client, `poc-<slug>-deploy`, scoped to the clients, client keys and connections scopes above only (see `external/holidays/README.md`).
+
+## The Auth0 roles' leftovers
+
+FGA decides what a User may see and do ([ADR 0036](adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), and nothing reads Auth0 roles. A stage's deploy deletes its post-login Action (`poc-<stage>-roles-claim`) and its binding, if it still has them, and on `qa` the `administrator` role. The dev tenant's `administrator` role belongs to no stage, and a personal stage that doesn't deploy keeps its Action. So:
+
+- [ ] On `qa`, when its Action is gone: take the Actions, triggers and roles scopes off its deploying client ([its scopes](#the-deploying-clients-scopes)).
+- [ ] On the dev tenant, when no live personal stage still has its Action (Actions, Library): delete the `administrator` role (User Management, Roles); delete every `poc-<stage>-roles-claim` Action left, taking it out of the Login flow first if it's still bound; and take the same scopes off its deploying client.
 
 ## AWS IAM role names
 
@@ -267,7 +335,7 @@ An External App is an App the Shell frames that deploys from its own SST app, in
 
 One reviewed platform change admits an External App ([ADR 0023](adr/0023-external-apps-are-admitted-into-the-platforms-static-list-of-apps.md)). It has to merge and deploy before the External App first vendors `@poc/*`, so its slug type-checks there:
 
-1. **The list**: add its entry to `apps` in `packages/chrome/src/apps.ts` (slug, label, a Heroicon, and any `role` or `placement`), and cover it in `apps.test.ts`. Nothing marks it as External, and `AppSlug` stays strict.
+1. **The list**: add its entry to `apps` in `packages/chrome/src/apps.ts` (slug, label, a Heroicon, `gated` if FGA decides who sees it, and any `placement`), and cover it in `apps.test.ts`. Nothing marks it as External, and `AppSlug` stays strict.
 2. **The hostname**: add its slug to `ExternalApp` in `infra/domain.ts`, and its label and dev port (the next free one) to the hostname table there.
 3. **The link**: declare an `sst.Linkable` named after it, with `url: hostUrl("<slug>")`, in `infra/<slug>.ts` (see `infra/holidays.ts`), and link it to the Shell in `infra/shell.ts`. Add its case to `appUrl` in `packages/shell/app/lib/apps.server.ts`, and its link to `sst-env.d.ts`.
 4. **Safari**: add `<slug>.poc.localhost` to `names` in `scripts/dev-hosts.sh`.
@@ -298,7 +366,7 @@ The platform's deploy reads every `/poc/<stage>/apps/*/contract` before it publi
 
 ### Packing
 
-An External App vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui`, `@poc/db` if it has a database, `@poc/history` (which needs `@poc/db`) if it keeps History, and `@poc/events` (which needs both) if it announces on the platform's Bus ([ADR 0028](adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), as `npm pack` tarballs, and `@poc/stub` for its e2e as a dev dependency ([ADR 0029](adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)), all from one platform commit. Pack them with:
+An External App vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui`, `@poc/db` if it has a database, `@poc/history` (which needs `@poc/db`) if it keeps History, `@poc/events` (which needs both) if it announces on the platform's Bus ([ADR 0028](adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), and `@poc/fga` (which needs `@poc/db`) to ask FGA who may see it ([ADR 0036](adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), as `npm pack` tarballs, and `@poc/stub` for its e2e as a dev dependency ([ADR 0029](adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)), all from one platform commit. Pack them with:
 
 ```sh
 npm run pack:poc -- <out-dir>

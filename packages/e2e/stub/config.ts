@@ -130,8 +130,14 @@ export const serviceManagementClient = {
 };
 
 /**
- * The stub's Users, who sign in without a password, with their roles: alice
- * is an Administrator, and bob, carol, dana, erin, frank and gina aren't.
+ * The stub's Users, who sign in without a password. FGA decides what each
+ * may do (ADR 0036): global setup makes alice the `e2e` store's one
+ * Administrator by tuple, and the seeded records' tuples decide the rest. tom (Tom Hughes) Owns the seeded Account Brightside
+ * Homes, so sees Account and Worker; sanne (Sanne Visser) is a seeded
+ * Worker, at Acme Construction, so sees Worker; lucy (Lucy Fraser) Owns
+ * nothing, and no spec makes her an Owner, so sees neither. bob owns
+ * nothing either, until `notifications.spec.ts`' Inbox tests make him an
+ * Account's Owner: a spec counting on his seeing nothing should use lucy.
  * carol is the one `block.spec.ts` blocks, so no other spec signs her in.
  * dana and erin are `settings.spec.ts`'s, whose Notification preferences it
  * changes (dana's In-app, erin's Email), so no other spec tells them
@@ -139,21 +145,31 @@ export const serviceManagementClient = {
  * (`emailChangeUsers`): frank starts one, and gina confirms one, which
  * changes her email at the stub until a test puts it back
  * (`/__test/reset-email`). So no other spec signs either in or makes either
- * an Owner. Access's directory (`stub/management.ts`) has only alice, bob
- * and carol.
+ * an Owner. priya is the Owner of the seeded Accounts Acme Construction
+ * and Granite & Co (Account’s seed), and the one User the suite may
+ * impersonate (`impersonation.spec.ts`), so no other spec signs her in or
+ * changes her Accounts. hana is `administrators.spec.ts`'s, the one User
+ * a spec makes an Administrator, for a few seconds (and FGA's check cache
+ * may say so for 10 s more), so no other spec signs her in. Of these,
+ * Access's directory (`stub/management.ts`) has only alice, bob, carol and
+ * hana.
  */
 export const users = {
-  alice: {
-    name: "Alice Martin",
-    email: "alice@example.com",
-    roles: ["administrator"],
+  alice: { name: "Alice Martin", email: "alice@example.com" },
+  bob: { name: "Bob Okafor", email: "bob@example.com" },
+  carol: { name: "Carol Diaz", email: "carol@example.com" },
+  dana: { name: "Dana Reyes", email: "dana@example.com" },
+  erin: { name: "Erin Walsh", email: "erin@example.com" },
+  frank: { name: "Frank Moss", email: "frank@example.com" },
+  gina: { name: "Gina Ford", email: "gina@example.com" },
+  priya: { name: "Priya Shah", email: "priyashah@recipher.co.uk" },
+  tom: { name: "Tom Hughes", email: "tomhughes@recipher.co.uk" },
+  sanne: {
+    name: "Sanne Visser",
+    email: "sannevisser@recipher.co.uk",
   },
-  bob: { name: "Bob Okafor", email: "bob@example.com", roles: [] },
-  carol: { name: "Carol Diaz", email: "carol@example.com", roles: [] },
-  dana: { name: "Dana Reyes", email: "dana@example.com", roles: [] },
-  erin: { name: "Erin Walsh", email: "erin@example.com", roles: [] },
-  frank: { name: "Frank Moss", email: "frank@example.com", roles: [] },
-  gina: { name: "Gina Ford", email: "gina@example.com", roles: [] },
+  lucy: { name: "Lucy Fraser", email: "lucyfraser@recipher.co.uk" },
+  hana: { name: "Hana Sato", email: "hana@example.com" },
 } as const;
 
 export type UserName = keyof typeof users;

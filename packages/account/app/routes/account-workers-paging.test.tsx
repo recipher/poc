@@ -1,4 +1,6 @@
 import { memoryPublisher } from "@poc/events/server";
+import { withFga } from "@poc/fga/react-router.testing";
+import { fakeWriter } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import {
   fireEvent,
@@ -38,15 +40,14 @@ const user = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: [],
 };
-const data = createAccountData(db, user, memoryPublisher());
+const data = createAccountData(db, user, memoryPublisher(), fakeWriter());
 
-/** A request's context, as the root middleware leaves it. */
+/** A request's context, as the root middleware leaves it, for an Administrator. */
 function requestContext() {
   const context = new RouterContextProvider();
   context.set(accountDataContext, data);
-  return context;
+  return withFga(context);
 }
 
 // An Account with 23 Workers in use, so 3 pages, the last holding 3, and an

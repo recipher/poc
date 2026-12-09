@@ -5,7 +5,6 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
-  useRouteLoaderData,
 } from "react-router";
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
@@ -19,10 +18,15 @@ import {
   ChromeInIsolation,
   isolationData,
 } from "@poc/chrome/components/isolated-layout";
+import {
+  GateRefusal,
+  isGateRefusal,
+} from "@poc/chrome/components/gate-refusal";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { chooseTheme } from "@poc/chrome/theme";
 import {
   BridgeFallback,
+  useRootData,
   useShellReport,
   useShellTheme,
 } from "@poc/frame/react-router";
@@ -32,13 +36,21 @@ import {
   isolationMiddleware,
 } from "@poc/frame/react-router.server";
 import { isolated } from "@poc/frame/isolation.server";
+import {
+  appGate,
+  fgaContext,
+  visibleAppsOf,
+} from "@poc/fga/react-router.server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
 import { Toasts } from "./components/toasts";
 import { createWorkerData, workerDataContext } from "./data/workers.server";
 import { auth } from "./lib/auth.server";
+import { fga } from "./lib/fga.server";
 import { workerDb } from "./lib/db.server";
+import { workerWriter } from "./lib/fga-writer.server";
+import { notPermittedReason } from "./lib/not-permitted";
 import { workerPublisher } from "./lib/publisher.server";
 
 /** This app's slug in the shell, and its own entry in the navigation. */
@@ -57,18 +69,29 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Every page requires sign-in, before anything else runs: at the top level
   // before the bridge is served, silently when framed.
   auth.middleware,
+  // Asks FGA as the request's User: the Impersonated one, while an
+  // Impersonation runs (ADR 0036).
+  withUser((user, context) => context.set(fgaContext, fga.asker(user.email))),
   // Worker's data for the request, read and written as its User, publishing
-  // its writes' Events to the Bus.
+  // its writes' Events to the Bus and their tuples to FGA.
   withUser((user, context) =>
     context.set(
       workerDataContext,
-      createWorkerData(workerDb(), user, workerPublisher),
+      createWorkerData(workerDb(), user, workerPublisher, workerWriter),
     ),
   ),
   // Loaded at the top level, the app shows itself inside the shell; framed,
   // it lets only the shell and its own bridge frame it. In Isolation there's
   // no shell or bridge.
   frameMiddleware(frame),
+  // Only a User FGA says may view Worker gets any loader or action run (ADR
+  // 0036): one who is a Worker, or owns an Account. The Shell hides it from
+  // the rest, but a page, its data or its actions can be asked for by
+  // address. Anyone else gets Not permitted, and FGA's silence a 503, never
+  // a "no", each carrying the root's data for the error boundary. Last, so
+  // a top-level load still gets the Bridge and every answer the frame's
+  // headers.
+  appGate(slug, loader),
 ];
 
 // The SVG follows the colour scheme; browsers without SVG favicons fall back to the ICO.
@@ -78,7 +101,7 @@ export const links: Route.LinksFunction = () => [
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const user = useRouteLoaderData<typeof loader>("root")?.user.name;
+  const user = useRootData<typeof loader>()?.user.name;
   return (
     // The theme script sets its class and color-scheme before hydration.
     <html lang="en" suppressHydrationWarning>
@@ -105,16 +128,26 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function loader({ request, context }: Route.LoaderArgs) {
+/**
+ * The root's data, which the App gate also refuses with, so the error
+ * boundary has it when no loader ran: read it with `useRootData`.
+ */
+export async function loader({
+  request,
+  context,
+}: Pick<Route.LoaderArgs, "request" | "context">) {
   const user = getUser(context);
-  return {
-    ...frameLoader(frame),
-    user,
-    // In Isolation, the navigation and header the shell would draw (ADR 0006).
-    isolation: isolated()
-      ? isolationData(request, user, getImpersonation(context))
-      : undefined,
-  };
+  // In Isolation, the navigation and header the shell would draw (ADR
+  // 0006), with the Apps the User sees.
+  const isolation = isolated()
+    ? isolationData(
+        request,
+        user,
+        await visibleAppsOf(context),
+        getImpersonation(context),
+      )
+    : undefined;
+  return { ...frameLoader(frame), user, isolation };
 }
 
 export default function App({ loaderData }: Route.ComponentProps) {
@@ -137,8 +170,21 @@ export default function App({ loaderData }: Route.ComponentProps) {
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   useShellReport();
   useShellTheme(chooseTheme);
-  // Undefined if the root loader itself failed.
-  const isolation = useRouteLoaderData<typeof loader>("root")?.isolation;
+  // The App gate's refusal carries it too. Undefined if the root loader
+  // itself failed.
+  const isolation = useRootData<typeof loader>()?.isolation;
+
+  // Not permitted, or FGA's silence, a User sees the panel in place of any
+  // page, a path Worker has no page for included. The rest still get the
+  // frame wiring above, so the Shell hears from the frame and its theme
+  // still applies.
+  if (isGateRefusal(error)) {
+    return (
+      <ChromeInIsolation slug={slug} isolation={isolation}>
+        <GateRefusal error={error} app="Worker" reason={notPermittedReason} />
+      </ChromeInIsolation>
+    );
+  }
 
   let message = "Oops!";
   let details = "An unexpected error occurred.";

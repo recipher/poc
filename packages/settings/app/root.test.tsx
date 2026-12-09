@@ -3,6 +3,8 @@ import {
   impersonationContext,
   userContext,
 } from "@poc/auth/react-router.server";
+import { fgaContext } from "@poc/fga/react-router.server";
+import { fakeAsker } from "@poc/fga/testing";
 import {
   createRoutesStub,
   data,
@@ -100,17 +102,25 @@ const ada = {
   id: "auth0|ada",
   name: "Ada Lovelace",
   email: "ada@example.com",
-  roles: ["administrator"],
 };
 
 const bob = {
   id: "auth0|bob",
   name: "Bob Okafor",
   email: "bob@example.com",
-  roles: [],
 };
 
 type User = typeof ada;
+
+/** Whether FGA answers this test's questions: set `unavailable` to make it fail. */
+const asking = { unavailable: false };
+
+/** What FGA says of `user`: Ada, an Administrator, sees Holidays; Bob nothing. */
+function askerFor(user: User) {
+  return fakeAsker(user.id === ada.id ? { "app:holidays": ["can_view"] } : {}, {
+    unavailable: asking.unavailable,
+  });
+}
 
 /** The page's Impersonation, as the auth middleware leaves it: offered. */
 const impersonation = { offered: true };
@@ -127,6 +137,7 @@ async function requestContext(
   const context = new RouterContextProvider();
   context.set(userContext, user);
   context.set(impersonationContext, state);
+  context.set(fgaContext, askerFor(user));
   const url = new URL("https://settings.test/info");
   // The middleware after Isolation and sign-in, which the context stands
   // in for: the one that builds Settings' data.
@@ -204,6 +215,7 @@ beforeEach(() => {
 
 beforeEach(() => {
   resource.Novu = novuLink;
+  asking.unavailable = false;
 });
 
 afterEach(() => {
@@ -392,11 +404,22 @@ describe("the root loader", () => {
     );
   });
 
-  it("gives the navigation and header's data in Isolation, with the page's Impersonation", async () => {
+  it("gives the gated Apps the User sees, for the Notification rows", async () => {
+    expect((await load(ada)).visibleApps).toEqual(["holidays"]);
+    expect((await load(bob)).visibleApps).toEqual([]);
+  });
+
+  it("gives that FGA is unavailable when it doesn't answer, and still loads", async () => {
+    asking.unavailable = true;
+
+    expect((await load(ada)).visibleApps).toBe("unavailable");
+  });
+
+  it("gives the navigation and header's data in Isolation, with the Apps the User sees and the page's Impersonation", async () => {
     vi.stubEnv("POC_ISOLATED", "1");
-    expect((await load(bob, "sidebar_state=false")).isolation).toMatchObject({
-      user: bob,
-      roles: [],
+    expect((await load(ada, "sidebar_state=false")).isolation).toMatchObject({
+      user: ada,
+      visibleApps: ["holidays"],
       sidebarOpen: false,
       impersonation,
     });

@@ -1,4 +1,6 @@
 import { memoryPublisher } from "@poc/events/server";
+import { type CheckClient, fgaAsker, platform } from "@poc/fga";
+import { fakeAsker, fakeWriter } from "@poc/fga/testing";
 import { accounts } from "@poc/account/seed";
 import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
@@ -16,13 +18,18 @@ const user = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: [],
 };
-const data = createWorkerData(db, user, memoryPublisher());
+const data = createWorkerData(db, user, memoryPublisher(), fakeWriter());
 
-/** The Workers on the page `searchWorkers` shows. */
-const listed = async (...args: Parameters<typeof data.searchWorkers>) =>
-  (await data.searchWorkers(...args)).workers;
+/** `searchWorkers` of every Worker, as an Administrator sees them. */
+const searchAll = (
+  query: string,
+  options: Omit<Parameters<typeof data.searchWorkers>[1], "visible"> = {},
+) => data.searchWorkers(query, { visible: "all", ...options });
+
+/** The Workers on the page `searchAll` shows. */
+const listed = async (...args: Parameters<typeof searchAll>) =>
+  (await searchAll(...args)).workers;
 
 const accountNamed = (name: string) =>
   accounts.find((account) => account.name === name)!;
@@ -59,19 +66,64 @@ const mia: WorkerInput = {
 };
 
 describe("the Accounts a Worker may be assigned to", () => {
-  it("lists every Account in the Copy that isn't Archived, by name", async () => {
+  const administrator = fakeAsker({ [platform]: ["administrator"] });
+
+  it("are, for an Administrator, every Account in the Copy that isn't Archived, by name", async () => {
     await archiveInCopy(fairway.id);
 
-    expect(await data.listAccounts()).toEqual(
+    expect(await data.listAccounts(administrator)).toEqual(
       accounts
         .filter(({ id }) => id !== fairway.id)
         .map(({ id, name }) => ({ id, name }))
         .sort((a, b) => a.name.localeCompare(b.name)),
     );
-    expect((await data.listAccounts())[0]).toEqual({
+    expect((await data.listAccounts(administrator))[0]).toEqual({
       id: acme.id,
       name: "Acme Construction",
     });
+  });
+
+  it("are, for anyone else, those they may add a Worker to that aren't Archived", async () => {
+    await archiveInCopy(dunmore.id);
+    const owner = fakeAsker({
+      [`account:${harbour.id}`]: ["can_view", "can_add_worker"],
+      [`account:${brightside.id}`]: ["can_view", "can_add_worker"],
+      [`account:${dunmore.id}`]: ["can_view", "can_add_worker"],
+      [`account:${cobalt.id}`]: ["can_view"],
+    });
+
+    expect(await data.listAccounts(owner)).toEqual([
+      { id: brightside.id, name: "Brightside Homes" },
+      { id: harbour.id, name: "Harbour Property Group" },
+    ]);
+  });
+
+  it("come from FGA's ListObjects, cached in Worker's list cache", async () => {
+    let answering = true;
+    const client: CheckClient = {
+      check: async () => ({ allowed: false }),
+      batchCheck: async () => ({ result: [] }),
+      listObjects: async ({ relation, type }) => {
+        if (!answering) throw new Error("FGA is down");
+        return {
+          objects:
+            relation === "can_add_worker" && type === "account"
+              ? [`account:${evergreen.id}`]
+              : [],
+        };
+      },
+    };
+    const asker = () =>
+      fgaAsker({ client, email: "lists@example.com", log: () => {} });
+
+    const fetched = await data.listAccounts(asker());
+    answering = false;
+
+    expect(fetched).toEqual([
+      { id: evergreen.id, name: "Evergreen Maintenance" },
+    ]);
+    // FGA's silence serves the cached answer.
+    expect(await data.listAccounts(asker())).toEqual(fetched);
   });
 });
 

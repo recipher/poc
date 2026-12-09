@@ -1,14 +1,28 @@
 import type { LocalApp } from "@poc/db/local";
+import { localWriter } from "@poc/fga/local";
+import { drainTupleOutbox } from "@poc/fga/server";
 import { fileURLToPath } from "node:url";
 
+import { workerTuples } from "../app/data/worker-tuples.server.ts";
 import { migrations } from "./migrations/index.ts";
 import { seed } from "./seed.ts";
 
-/** Worker's database, for the `db:*` scripts and the test harness. */
+/**
+ * Worker's database, for the `db:*` scripts and the test harness.
+ * `db:migrate`, `db:seed` and e2e's rebuild drain its tuple outbox to the
+ * local OpenFGA at once: `worker_e2e` to the `e2e` store, any other to
+ * `dev`. The test harness's templates never drain.
+ */
 export const worker: LocalApp = {
   app: "worker",
   migrations,
   seed,
+  drain: (db, database) =>
+    drainTupleOutbox(
+      db,
+      localWriter(database.endsWith("_e2e") ? "e2e" : "dev"),
+      workerTuples,
+    ),
   types: {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
     columns: {

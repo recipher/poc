@@ -10,6 +10,7 @@ import {
   withRdsCertificates,
 } from "./database";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
+import { fgaLinks } from "./fga";
 import { nudgeLinks } from "./realtime";
 import { network } from "./vpc";
 
@@ -17,20 +18,29 @@ const shell = shellUrl();
 const url = hostUrl("account");
 
 /**
+ * Account's FGA links: `Fga`, and `FgaWriter`, which its writes, subscriber,
+ * sweep and migrator write its Accounts' tuples through (ADR 0034). None on
+ * a stage without FGA.
+ */
+const fga = fgaLinks("account");
+
+/**
  * Account's database: under `sst dev` only `AccountDatabase`, to the local
  * container; on deployed stages `AccountCluster`, `AccountDatabase` as
  * `account_app`, and `AccountMigrator`, run on every deploy, linked to the
- * Bus to publish what a reseed announces.
+ * Bus to publish what a reseed announces and to FGA to write what the tuple
+ * outbox holds.
  */
 const { database, migration } = declareAppDatabase("account", network, {
   bus,
+  links: fga,
 });
 
 /**
  * `AccountSubscriber`: applies Worker's Events to Account's Copy of Workers,
  * after Account's migrations, with failures kept in `AccountFailedEvents`.
  * On Settings' `Email changed` it moves Accounts to their Owner's new email,
- * publishing their Events to the Bus.
+ * publishing their Events to the Bus and writing their tuples to FGA.
  */
 declareSubscriber("account", {
   database,
@@ -40,19 +50,22 @@ declareSubscriber("account", {
   nudgeLinks: nudgeLinks.publisher,
   sources: [workerSource, settingsSource],
   publishes: true,
+  links: fga,
 });
 
 /**
  * `AccountOutboxSweep`: publishes the Events Account's writes left in its
- * outbox, daily while its cluster can pause.
+ * outbox, and writes the tuples left in its tuple outbox, daily while its
+ * cluster can pause.
  */
-declareOutboxSweep("account", { database, bus, network });
+declareOutboxSweep("account", { database, bus, network, links: fga });
 
 export const account = new sst.aws.React("Account", {
   path: "packages/account",
   // The Bus, for its writes to publish their Events; the Nudge links,
-  // for its pages to hear its Nudges.
-  link: [...authLinks("account"), database, bus, ...nudgeLinks.server],
+  // for its pages to hear its Nudges; FGA, for starting an Impersonation and
+  // its writes' tuples.
+  link: [...authLinks("account"), ...fga, database, bus, ...nudgeLinks.server],
   domain: domain("account"),
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.

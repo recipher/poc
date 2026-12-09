@@ -1,7 +1,9 @@
 import { holidaysUrl } from "../config.ts";
 import { expect, test } from "../test.ts";
 
-test("an Administrator signs in and sees the Countries", async ({ page }) => {
+test("an Administrator, as FGA says, signs in and sees the Countries", async ({
+  page,
+}) => {
   await page.goto(holidaysUrl);
 
   const countries = page.getByRole("region", { name: "Holidays" });
@@ -15,7 +17,7 @@ test("an Administrator signs in and sees the Countries", async ({ page }) => {
   await expect(page.getByText("Alice Martin")).toBeVisible();
 });
 
-test.describe("anyone else", () => {
+test.describe("anyone FGA says isn't an Administrator", () => {
   test.use({ user: "bob" });
 
   test("is refused", async ({ page }) => {

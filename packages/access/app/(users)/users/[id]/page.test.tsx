@@ -1,83 +1,282 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { aUser, fakeApi } from "../../../../testing/api";
+import { selfAdministratorRefusal } from "../../../lib/users";
+import { aUser, fakeApi, somePermissions } from "../../../../testing/api";
 import { navigateTo } from "../../../../testing/next";
 import { renderPage } from "../../../../testing/render";
 import SelectedUserLayout from "./layout";
-import UserDetailsPage from "./page";
+import PermissionsPage from "./page";
 
 vi.mock("next/navigation", () => import("../../../../testing/next"));
 vi.mock("next/link", () => import("../../../../testing/next"));
 
-const alice = aUser();
-const bob = aUser({
-  id: "auth0|bob",
-  name: "",
-  email: "bob@example.com",
-  emailVerified: false,
-  blocked: true,
-  lastSignIn: null,
-  signInCount: 0,
-});
+const bob = aUser({ id: "auth0|bob", name: "Bob Okafor", email: "bob@x.com" });
 
-/** A User's Details at `url`, inside the layout Next gives them. */
-function renderAt(url: string) {
+/** The page at a User's own address, inside the layout Next gives it. */
+function renderAt(url: string, options?: { signedInId?: string }) {
   navigateTo(url);
   return renderPage(
     <SelectedUserLayout>
-      <UserDetailsPage />
+      <PermissionsPage />
     </SelectedUserLayout>,
+    options,
   );
 }
 
-/** The value beside `term` in the User's details. */
-function detail(term: string) {
-  return screen.getByText(term, { selector: "dt" }).nextElementSibling;
+/** The page's header, found even while a dialog hides the page. */
+function banner() {
+  return within(screen.getByRole("banner", { hidden: true }));
+}
+
+/** The Administrator switch, once it's loaded. */
+function administratorSwitch() {
+  return screen.findByRole("switch", { name: "Administrator" });
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("a User's Details", () => {
-  it("shows everything Access knows of them", async () => {
-    fakeApi([alice]);
-    renderAt("/users/auth0%7Calice");
+describe("a User's Permissions tab", () => {
+  it("is the page at their own address, beside Sign-ins, keeping the list's search", async () => {
+    fakeApi([bob]);
+    renderAt("/users/auth0%7Cbob?q=bo");
 
-    expect(
-      await screen.findByRole("heading", { name: "Alice Archer" }),
-    ).toBeVisible();
-    expect(detail("Name")).toHaveTextContent("Alice Archer");
-    expect(detail("Email")).toHaveTextContent("alice@example.com");
-    expect(detail("Email verified")).toHaveTextContent("Yes");
-    expect(detail("Blocked")).toHaveTextContent("No");
-    expect(detail("Created")).toHaveTextContent("2 Jan 2026");
-    expect(detail("Last sign-in")).toHaveTextContent("1 Dec 2026");
-    expect(detail("Sign-ins")).toHaveTextContent("3");
-    expect(detail("User id")).toHaveTextContent("auth0|alice");
+    const tabs = within(
+      await screen.findByRole("navigation", { name: "User" }),
+    );
+    expect(tabs.getByRole("link", { name: "Permissions" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(tabs.getByRole("link", { name: "Permissions" })).toHaveAttribute(
+      "href",
+      "/users/auth0%7Cbob?q=bo",
+    );
+    expect(tabs.getByRole("link", { name: "Sign-ins" })).toHaveAttribute(
+      "href",
+      "/users/auth0%7Cbob/sign-ins?q=bo",
+    );
+    expect(tabs.getByRole("link", { name: "Sign-ins" })).not.toHaveAttribute(
+      "aria-current",
+    );
   });
 
-  it("says what a User without a name or sign-in doesn't have", async () => {
+  it("shows whether they're an Administrator, with the badge in their header", async () => {
+    fakeApi([bob], {
+      permissions: { "auth0|bob": somePermissions({ administrator: true }) },
+    });
+    renderAt("/users/auth0%7Cbob");
+
+    expect(await administratorSwitch()).toBeChecked();
+    expect(banner().getByText("Administrator")).toBeVisible();
+  });
+
+  it("shows no badge for a User who isn't one", async () => {
     fakeApi([bob]);
     renderAt("/users/auth0%7Cbob");
 
-    expect(
-      await screen.findByRole("heading", { name: "bob@example.com" }),
-    ).toBeVisible();
-    expect(detail("Name")).toHaveTextContent("Not set");
-    expect(detail("Email verified")).toHaveTextContent("No");
-    expect(detail("Blocked")).toHaveTextContent("Yes");
-    expect(detail("Last sign-in")).toHaveTextContent("Never");
+    expect(await administratorSwitch()).not.toBeChecked();
+    expect(banner().queryByText("Administrator")).toBeNull();
   });
 
-  it("fetches the User once, for the header and the Details both", async () => {
-    const api = fakeApi([alice]);
-    renderAt("/users/auth0%7Calice");
+  it("makes them an Administrator once confirmed", async () => {
+    const api = fakeApi([bob]);
+    renderAt("/users/auth0%7Cbob");
 
-    await screen.findByText("Alice Archer", { selector: "dd" });
-    expect(api.requests).toEqual([
-      { method: "GET", path: "/api/users/auth0%7Calice", body: undefined },
-    ]);
+    fireEvent.click(await administratorSwitch());
+    const dialog = within(screen.getByRole("dialog"));
+    expect(
+      dialog.getByRole("heading", {
+        name: "Make Bob Okafor an Administrator?",
+      }),
+    ).toBeVisible();
+    expect(dialog.getByText(/see and do everything/)).toBeVisible();
+    expect(dialog.getByText(/make and remove Administrators/)).toBeVisible();
+    fireEvent.click(dialog.getByRole("button", { name: "Make Administrator" }));
+
+    expect(
+      await screen.findByText("Made Bob Okafor an Administrator"),
+    ).toBeVisible();
+    expect(await administratorSwitch()).toBeChecked();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(banner().getByText("Administrator")).toBeVisible();
+    expect(api.requests).toContainEqual({
+      method: "PATCH",
+      path: "/api/users/auth0%7Cbob/permissions",
+      body: { administrator: true },
+    });
+  });
+
+  it("changes nothing when making them one is cancelled", async () => {
+    const api = fakeApi([bob]);
+    renderAt("/users/auth0%7Cbob");
+
+    fireEvent.click(await administratorSwitch());
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Cancel",
+      }),
+    );
+
+    expect(await administratorSwitch()).not.toBeChecked();
+    expect(api.requests.map(({ method }) => method)).not.toContain("PATCH");
+  });
+
+  it("removes them as an Administrator once confirmed", async () => {
+    fakeApi([bob], {
+      permissions: { "auth0|bob": somePermissions({ administrator: true }) },
+    });
+    renderAt("/users/auth0%7Cbob");
+
+    fireEvent.click(await administratorSwitch());
+    const dialog = within(screen.getByRole("dialog"));
+    expect(
+      dialog.getByRole("heading", {
+        name: "Remove Bob Okafor as an Administrator?",
+      }),
+    ).toBeVisible();
+    fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
+
+    expect(
+      await screen.findByText("Bob Okafor is no longer an Administrator"),
+    ).toBeVisible();
+    expect(await administratorSwitch()).not.toBeChecked();
+    expect(banner().queryByText("Administrator")).toBeNull();
+  });
+
+  it("can't remove yourself", async () => {
+    fakeApi([bob], {
+      permissions: { "auth0|bob": somePermissions({ administrator: true }) },
+    });
+    renderAt("/users/auth0%7Cbob", { signedInId: "auth0|bob" });
+
+    expect(await administratorSwitch()).toBeDisabled();
+    expect(
+      screen.getByText(selfAdministratorRefusal.replace("'", "’")),
+    ).toBeVisible();
+  });
+
+  it("can't be turned without can_manage_administrators", async () => {
+    fakeApi([bob], {
+      permissions: {
+        "auth0|bob": somePermissions({ canManageAdministrators: false }),
+      },
+    });
+    renderAt("/users/auth0%7Cbob");
+
+    expect(await administratorSwitch()).toBeDisabled();
+    expect(
+      screen.getByText(
+        "Only those who can manage Administrators can change this.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("says why it couldn't make them one, leaving the switch off", async () => {
+    const api = fakeApi([bob]);
+    renderAt("/users/auth0%7Cbob");
+    const toggle = await administratorSwitch();
+    api.refuse(
+      503,
+      "FGA is unavailable: try again in a moment",
+      "/api/users/auth0%7Cbob/permissions",
+    );
+
+    fireEvent.click(toggle);
+    fireEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "Make Administrator",
+      }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't make Bob Okafor an Administrator: FGA is unavailable: try again in a moment",
+    );
+    expect(toggle).not.toBeChecked();
+  });
+
+  it("says when FGA couldn't say what they have", async () => {
+    const api = fakeApi([bob]);
+    api.refuse(
+      503,
+      "FGA is unavailable: try again in a moment",
+      "/api/users/auth0%7Cbob/permissions",
+    );
+    renderAt("/users/auth0%7Cbob");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t load permissions: FGA is unavailable: try again in a moment",
+    );
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
+});
+
+describe("what a User owns", () => {
+  it("counts what they own, each linking to its page in its App", async () => {
+    fakeApi([bob], {
+      permissions: {
+        "auth0|bob": somePermissions({
+          owns: { workers: ["w1"], accounts: ["a1", "a2"] },
+        }),
+      },
+    });
+    renderAt("/users/auth0%7Cbob");
+
+    const owns = within(await screen.findByRole("region", { name: "Owns" }));
+    expect(owns.getByText(/1 Worker, 2 Accounts/)).toBeVisible();
+    expect(owns.getByText(/and their Accounts’ Workers/)).toBeVisible();
+    expect(owns.getByRole("link", { name: "Worker 1" })).toHaveAttribute(
+      "href",
+      "https://shell.test/worker/workers/w1",
+    );
+    expect(owns.getByRole("link", { name: "Account 2" })).toHaveAttribute(
+      "href",
+      "https://shell.test/account/accounts/a2",
+    );
+  });
+
+  it("counts a Worker's Owner's one Worker, without their Accounts' Workers", async () => {
+    fakeApi([bob], {
+      permissions: {
+        "auth0|bob": somePermissions({
+          owns: { workers: ["w1"], accounts: [] },
+        }),
+      },
+    });
+    renderAt("/users/auth0%7Cbob");
+
+    const owns = within(await screen.findByRole("region", { name: "Owns" }));
+    expect(owns.getByText(/1 Worker/)).toBeVisible();
+    expect(owns.queryByText(/Accounts’ Workers/)).toBeNull();
+  });
+
+  it("says a User who owns nothing sees nothing", async () => {
+    fakeApi([bob]);
+    renderAt("/users/auth0%7Cbob");
+
+    const owns = within(await screen.findByRole("region", { name: "Owns" }));
+    expect(
+      owns.getByText("Nothing: they see no Workers or Accounts."),
+    ).toBeVisible();
+  });
+
+  it("says an Administrator sees every Worker and Account, still listing what they own", async () => {
+    fakeApi([bob], {
+      permissions: {
+        "auth0|bob": somePermissions({
+          administrator: true,
+          owns: { workers: [], accounts: ["a1"] },
+        }),
+      },
+    });
+    renderAt("/users/auth0%7Cbob");
+
+    const owns = within(await screen.findByRole("region", { name: "Owns" }));
+    expect(
+      owns.getByText("As an Administrator, they see every Worker and Account."),
+    ).toBeVisible();
+    expect(owns.getByRole("link", { name: "Account 1" })).toBeVisible();
   });
 });

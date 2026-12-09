@@ -4,57 +4,79 @@ import {
   impersonationContext,
   userContext,
 } from "@poc/auth/react-router.server";
+import { fgaContext } from "@poc/fga/react-router.server";
+import { type FakeAsker, fakeAsker } from "@poc/fga/testing";
 import {
   createRoutesStub,
   data,
+  Form,
   RouterContextProvider,
   useLoaderData,
+  useRouteError,
 } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import App, { ErrorBoundary, Layout, loader } from "./root";
+import App, { ErrorBoundary, Layout, loader, middleware } from "./root";
 
 const user = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: [],
 };
 
 /** The page's Impersonation, as the auth middleware leaves it: offered. */
 const impersonation = { offered: true };
 
-/** A request's context, as the auth middleware leaves it. */
-function requestContext() {
+/** Alice may view Worker, as its Owner or an Administrator. */
+const viewer = () => fakeAsker({ "app:worker": ["can_view"] });
+
+/**
+ * A request's context, as the root middleware leaves it: asking FGA as
+ * Alice through `fga`.
+ */
+function requestContext(fga: FakeAsker = viewer()) {
   const context = new RouterContextProvider();
   context.set(userContext, user);
   context.set(impersonationContext, impersonation);
+  context.set(fgaContext, fga);
   return context;
 }
 
-function load(cookie?: string) {
+function load(cookie?: string, fga?: FakeAsker) {
   return loader({
     request: new Request("https://worker.test/accounts", {
       headers: cookie ? { Cookie: cookie } : {},
     }),
-    context: requestContext(),
+    context: requestContext(fga),
     params: {},
   } as unknown as Parameters<typeof loader>[0]);
 }
 
-/** The root route, around one page that renders `page` or throws `thrown`. */
+/** The root's App gate: last in its middleware. */
+const gate = middleware.at(-1)!;
+
+/**
+ * The root route, gated as the root's middleware gates it, around one page
+ * that renders `page` or throws `thrown`. `ran` hears each time the page's
+ * loader or action runs.
+ */
 function renderRoot({
   page = () => <p>The page</p>,
   thrown,
+  fga = viewer(),
+  ran = vi.fn(),
 }: {
   page?: () => React.ReactNode;
   thrown?: unknown;
+  fga?: FakeAsker;
+  ran?: (what: "loader" | "action") => void;
 }) {
   const Stub = createRoutesStub(
     [
       {
         id: "root",
-        loader: () => load(),
+        middleware: [gate],
+        loader: () => load(undefined, fga),
         Component: function Root() {
           const loaderData = useLoaderData<typeof loader>();
           return (
@@ -63,22 +85,45 @@ function renderRoot({
             </Layout>
           );
         },
-        ErrorBoundary,
+        ErrorBoundary: function Boundary() {
+          const error = useRouteError();
+          return (
+            <Layout>
+              <ErrorBoundary
+                {...({ error } as Parameters<typeof ErrorBoundary>[0])}
+              />
+            </Layout>
+          );
+        },
         children: [
           {
             index: true,
             Component: page,
             loader: () => {
+              ran("loader");
               if (thrown !== undefined) throw thrown;
+              return null;
+            },
+            action: () => {
+              ran("action");
               return null;
             },
           },
         ],
       },
     ] as Parameters<typeof createRoutesStub>[0],
-    requestContext(),
+    requestContext(fga),
   );
   render(<Stub />, { container: document });
+}
+
+/** A page with a form that posts to its own action. */
+function PageWithForm() {
+  return (
+    <Form method="post">
+      <button type="submit">Save</button>
+    </Form>
+  );
 }
 
 // ScrollRestoration scrolls, which jsdom doesn't implement.
@@ -93,20 +138,86 @@ afterEach(() => {
 });
 
 describe("the root loader", () => {
-  it("gives the signed-in User, and no Isolation data when framed", () => {
-    const data = load();
+  it("gives the signed-in User, and no Isolation data when framed", async () => {
+    const data = await load();
     expect(data.user).toEqual(user);
     expect(data.isolation).toBeUndefined();
   });
 
-  it("gives the navigation and header's data in Isolation, with the page's Impersonation", () => {
+  it("gives the navigation and header's data in Isolation, with the Apps the User sees and the page's Impersonation", async () => {
     vi.stubEnv("POC_ISOLATED", "1");
-    expect(load("sidebar_state=false").isolation).toMatchObject({
+    const fga = fakeAsker({
+      "app:worker": ["can_view"],
+      "app:account": ["can_view"],
+    });
+    expect((await load("sidebar_state=false", fga)).isolation).toMatchObject({
       user,
-      roles: [],
+      visibleApps: expect.arrayContaining(["worker", "account"]),
       sidebarOpen: false,
       impersonation,
     });
+  });
+
+  it("falls back to the Apps outside FGA in Isolation's sidebar while FGA is unavailable, as the gate fails", async () => {
+    vi.stubEnv("POC_ISOLATED", "1");
+    const fga = viewer();
+    fga.visibleApps = () => fakeAsker({}, { unavailable: true }).visibleApps();
+    expect((await load(undefined, fga)).isolation?.visibleApps).toBe(
+      "unavailable",
+    );
+  });
+});
+
+describe("the root route's gate", () => {
+  it("turns away a User who can't view Worker with Not permitted, saying why, and runs no page's loader", async () => {
+    const ran = vi.fn();
+    renderRoot({ fga: fakeAsker(), ran });
+
+    expect(
+      await screen.findByRole("heading", { name: "Not permitted" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("There are no workers here for you to see."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("The page")).not.toBeInTheDocument();
+    expect(screen.getByTestId("user")).toHaveTextContent("Alice");
+    expect(ran).not.toHaveBeenCalled();
+  });
+
+  it("refuses a page's action from a User who can no longer view Worker", async () => {
+    const ran = vi.fn();
+    const fga = viewer();
+    renderRoot({ page: PageWithForm, fga, ran });
+    const save = await screen.findByRole("button", { name: "Save" });
+    ran.mockClear();
+
+    fga.check = async () => false;
+    fireEvent.click(save);
+
+    expect(
+      await screen.findByRole("heading", { name: "Not permitted" }),
+    ).toBeInTheDocument();
+    expect(ran).not.toHaveBeenCalled();
+  });
+
+  it("shows the error, with Try again, when FGA doesn't answer, never Not permitted", async () => {
+    const fga = fakeAsker(
+      { "app:worker": ["can_view"] },
+      { unavailable: true },
+    );
+    renderRoot({ fga });
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Worker couldn’t check your access",
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Not permitted")).not.toBeInTheDocument();
+
+    fga.unavailable = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText("The page")).toBeInTheDocument();
   });
 });
 

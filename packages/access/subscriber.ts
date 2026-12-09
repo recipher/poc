@@ -1,14 +1,38 @@
 // `AccessSubscriber`'s Lambda handler: makes each Worker's and Account's Owner a User in
-// the stage's Auth0 tenant (ADR 0017). Access has no database, so it
+// the stage's Auth0 tenant (ADR 0017), and moves an Administrator to their
+// new email on `Email changed` (ADR 0034). Access has no database, so it
 // receives through `@poc/events`' database-less handler.
+import {
+  fgaReader,
+  fgaReaderLink,
+  fgaWriteClient,
+  fgaWriterLink,
+  type TupleClients,
+} from "@poc/fga";
 import { Resource } from "sst";
 
-import { ownersHandler, type OwnerTenant } from "./app/lib/owners.server";
+import type { OwnerTenant } from "./app/lib/owners.server.ts";
+import { accessSubscriberHandler } from "./app/lib/subscriber.server.ts";
 
-export const handler = ownersHandler({
+export const handler = accessSubscriberHandler({
   management: () => Resource.AccessManagement,
   tenant: ownerTenant,
+  fga: fgaTuples,
 });
+
+/**
+ * Access's tuples for `Email changed`: Reads as the reader (`Fga`), which
+ * may read, and Writes as the writer (`FgaWriter`), which may only write
+ * and delete tuples, as the Permissions tab's `tuples()` does.
+ */
+function fgaTuples(): TupleClients {
+  const { reader, writer } = fgaLinks();
+  // The SDK's own default: a Lambda has time to wait out a 429.
+  return {
+    reader: fgaReader(reader, { maxRetry: 3 }),
+    writer: fgaWriteClient(writer, { maxRetry: 3 }),
+  };
+}
 
 /**
  * The stage's tenant, from the environment `infra/access.ts` sets:
@@ -47,4 +71,18 @@ function ownerDefaultPassword() {
     throw new Error("OwnerDefaultPassword isn't linked");
   }
   return links.OwnerDefaultPassword.value;
+}
+
+/**
+ * The `Fga` and `FgaWriter` links, absent on a stage without FGA, whose
+ * generated `Resource` type lacks them. Email changes are offered only on
+ * stages with their own tenant, which have FGA (ADR 0031), so an `Email
+ * changed` without them throws, and lands in `AccessFailedEvents`.
+ */
+function fgaLinks() {
+  const reader = fgaReaderLink(Resource);
+  const writer = fgaWriterLink(Resource);
+  if (!reader) throw new Error("Fga isn't linked");
+  if (!writer) throw new Error("FgaWriter isn't linked");
+  return { reader, writer };
 }

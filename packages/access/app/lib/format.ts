@@ -11,7 +11,3 @@ const dateTime = new Intl.DateTimeFormat("en-GB", {
 export function formatDateTime(iso: string | null, never = "Never") {
   return iso ? dateTime.format(new Date(iso)) : never;
 }
-
-export function yesNo(value: boolean) {
-  return value ? "Yes" : "No";
-}

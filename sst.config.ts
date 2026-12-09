@@ -22,6 +22,10 @@ export default $config({
     // The `Novu` link: set up on every deploy of a stage with Novu; under
     // `sst dev`, read from the keys file `npm run novu:dev` writes.
     await import("./infra/novu");
+    // The `Fga` and `FgaWriter` links: set up (model and fixed tuples) on
+    // every deploy of a stage with Auth0 FGA, before anything links them;
+    // under `sst dev`, read from the keys file `npm run fga:dev` writes.
+    await import("./infra/fga");
     // The Inbox, and `InboxSubscriber` on stages with the `Novu` link.
     const { inbox } = await import("./infra/inbox");
     const { home } = await import("./infra/home");

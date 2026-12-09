@@ -33,6 +33,8 @@ import {
   users,
 } from "./stub/config.ts";
 import { databaseLink } from "./stub/databases.ts";
+import { fgaLink, fgaWriterLink } from "./stub/fga.ts";
+import { impersonationLinks } from "./stub/impersonation.ts";
 import { novuLink } from "./stub/novu.ts";
 
 export {
@@ -151,8 +153,13 @@ function server(
     url,
     // Only ever the suite's own servers, left up by an earlier run.
     reuseExistingServer: true,
-    // Trusts the stub's self-signed certificate.
-    env: { NODE_EXTRA_CA_CERTS: certificateFile, ...env },
+    // Trusts the stub's self-signed certificate. Impersonation is on in
+    // every server, as under `sst dev` with `POC_IMPERSONATE` set.
+    env: {
+      NODE_EXTRA_CA_CERTS: certificateFile,
+      ...impersonationLinks(),
+      ...env,
+    },
   };
 }
 
@@ -172,6 +179,11 @@ export default defineConfig({
   reporter: "list",
   // The stub's certificate is self-signed.
   use: { trace: "retain-on-failure", ignoreHTTPSErrors: true },
+  // The Apps run as dev servers, which serve each page as hundreds of
+  // modules, and a framed page loads a Shell and an App (and a Bridge, at
+  // an Own URL) afresh: on a busy machine a frame can take more than
+  // Playwright's default 5 s to show.
+  expect: { timeout: 10_000 },
   projects: [
     {
       name: "chromium",
@@ -232,6 +244,11 @@ export default defineConfig({
         ...(app === "settings" || app === "service" ? databaseLink(app) : {}),
         ...(app === "service" ? serviceManagementLinks : {}),
         ...(writers.includes(app) ? busLinks : {}),
+        // Worker and Account write their records' tuples to the local
+        // OpenFGA's e2e store.
+        ...(app === "worker" || app === "account"
+          ? { ...fgaLink(), ...fgaWriterLink() }
+          : {}),
         // For the Notifications tab, and the Email change's link: the local
         // Novu's e2e organisation.
         ...(app === "settings" ? { ...novuLink(), ...emailChangeLinks } : {}),
@@ -245,6 +262,10 @@ export default defineConfig({
       NEXT_DIST_DIR: ".next-e2e",
       ...authLinks("access"),
       ...managementLinks,
+      // FGA, which decides who may use Access, and its writer, for the
+      // Administrator switch: the local e2e store.
+      ...fgaLink(),
+      ...fgaWriterLink(),
     }),
     // The Inbox likewise, with the local Novu's e2e organisation, as the
     // Shell's bell has.
@@ -267,6 +288,8 @@ export default defineConfig({
         ...databaseLink("worker"),
         ...busLinks,
         ...nudgeLinks.server,
+        ...fgaLink(),
+        ...fgaWriterLink(),
       },
       { port: isolatedWorkerPort, url: isolatedWorkerReadyUrl },
     ),
@@ -281,6 +304,8 @@ export default defineConfig({
         NEXT_DIST_DIR: ".next-e2e-isolated",
         ...authLinks("access"),
         ...managementLinks,
+        ...fgaLink(),
+        ...fgaWriterLink(),
       },
       { port: isolatedAccessPort, url: isolatedAccessReadyUrl },
     ),

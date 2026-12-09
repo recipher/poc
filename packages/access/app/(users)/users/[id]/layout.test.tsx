@@ -7,7 +7,7 @@ import { aUser, fakeApi } from "../../../../testing/api";
 import { navigateTo } from "../../../../testing/next";
 import { renderPage, testQueryClient } from "../../../../testing/render";
 import SelectedUserLayout from "./layout";
-import UserDetailsPage from "./page";
+import UserPage from "./page";
 
 vi.mock("next/navigation", () => import("../../../../testing/next"));
 vi.mock("next/link", () => import("../../../../testing/next"));
@@ -23,10 +23,10 @@ const bob = aUser({
   signInCount: 0,
 });
 
-/** A User's page as Next gives it: the layout around their Details. */
+/** A User's page as Next gives it: the layout around its first tab. */
 const page = (
   <SelectedUserLayout>
-    <UserDetailsPage />
+    <UserPage />
   </SelectedUserLayout>
 );
 
@@ -35,9 +35,22 @@ function renderAt(url: string, options?: { signedInId?: string }) {
   return renderPage(page, options);
 }
 
-/** The value beside `term` in the User's details. */
+/**
+ * The page's header, found even while a dialog hides the page behind it
+ * from assistive technology.
+ */
+function banner() {
+  return within(screen.getByRole("banner", { hidden: true }));
+}
+
+/** The value beside `term` in the User's details, in their header. */
 function detail(term: string) {
-  return screen.getByText(term, { selector: "dt" }).nextElementSibling;
+  return banner().getByText(term, { selector: "dt" }).nextElementSibling;
+}
+
+/** The Blocked badge in the User's header, if they're blocked. */
+function blockedBadge() {
+  return banner().queryByText("Blocked");
 }
 
 /** The page's header, once it shows the User called `name`. */
@@ -63,7 +76,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("a User's page, around their Details", () => {
+describe("a User's page", () => {
   it("says it's loading the User", async () => {
     fakeApi([alice]);
     renderAt("/users/auth0%7Calice");
@@ -110,7 +123,9 @@ describe("a User's page, around their Details", () => {
     expect(
       await screen.findByRole("heading", { name: "Alice Afresh" }),
     ).toBeVisible();
-    expect(api.requests).toEqual([
+    expect(
+      api.requests.filter(({ path }) => path === "/api/users/auth0%7Calice"),
+    ).toEqual([
       { method: "GET", path: "/api/users/auth0%7Calice", body: undefined },
     ]);
   });
@@ -125,34 +140,74 @@ describe("a User's page, around their Details", () => {
     );
   });
 
-  it("has a Details tab and a Sign-ins tab, keeping the list's search, Details marked current", async () => {
+  it("shows their details in the header, beside the Blocked badge", async () => {
+    fakeApi([alice]);
+    renderAt("/users/auth0%7Calice");
+
+    const alices = await header("Alice Archer");
+    expect(alices.getByText("alice@example.com")).toBeVisible();
+    expect(alices.getByText("Email verified")).toBeVisible();
+    expect(alices.getAllByRole("term").map((term) => term.textContent)).toEqual(
+      ["Name", "Created", "Last sign-in", "Sign-ins", "User id"],
+    );
+    expect(detail("Name")).toHaveTextContent("Alice Archer");
+    expect(detail("Created")).toHaveTextContent("2 Jan 2026");
+    expect(detail("Last sign-in")).toHaveTextContent("1 Dec 2026");
+    expect(detail("Sign-ins")).toHaveTextContent("3");
+    expect(detail("User id")).toHaveTextContent("auth0|alice");
+  });
+
+  it("says what a User without a name, a verified email or a sign-in doesn't have", async () => {
+    fakeApi([bob]);
+    renderAt("/users/auth0%7Cbob");
+
+    const bobs = await header("bob@example.com");
+    expect(bobs.getByText("Blocked")).toBeVisible();
+    expect(bobs.getByText("Email not verified")).toBeVisible();
+    expect(detail("Name")).toHaveTextContent("Not set");
+    expect(detail("Last sign-in")).toHaveTextContent("Never");
+    expect(detail("Sign-ins")).toHaveTextContent("0");
+  });
+
+  it("fetches the User once, for the header and the tab both", async () => {
+    const api = fakeApi([alice]);
+    renderAt("/users/auth0%7Calice");
+
+    await header("Alice Archer");
+    await screen.findByRole("switch", { name: "Administrator" });
+    expect(
+      api.requests.filter(({ path }) => path === "/api/users/auth0%7Calice"),
+    ).toHaveLength(1);
+  });
+
+  it("has no Details tab: its first tab, Permissions, is the User's own address, then Sign-ins, keeping the list's search", async () => {
     fakeApi([alice]);
     renderAt("/users/auth0%7Calice?q=al&page=2");
 
     await screen.findByRole("heading", { name: "Alice Archer" });
     const tabs = within(screen.getByRole("navigation", { name: "User" }));
     expect(tabs.getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "Details",
+      "Permissions",
       "Sign-ins",
     ]);
-    expect(tabs.getByRole("link", { name: "Details" })).toHaveAttribute(
+    expect(tabs.getByRole("link", { name: "Permissions" })).toHaveAttribute(
       "href",
       "/users/auth0%7Calice?q=al&page=2",
-    );
-    expect(tabs.getByRole("link", { name: "Details" })).toHaveAttribute(
-      "aria-current",
-      "page",
     );
     expect(tabs.getByRole("link", { name: "Sign-ins" })).toHaveAttribute(
       "href",
       "/users/auth0%7Calice/sign-ins?q=al&page=2",
     );
-    expect(tabs.getByRole("link", { name: "Sign-ins" })).not.toHaveAttribute(
+    expect(tabs.getByRole("link", { name: "Permissions" })).toHaveAttribute(
       "aria-current",
+      "page",
     );
+    expect(
+      await screen.findByRole("switch", { name: "Administrator" }),
+    ).toBeVisible();
   });
 
-  it("marks Sign-ins current on the Sign-ins tab", async () => {
+  it("marks Sign-ins current at its address", async () => {
     fakeApi([alice]);
     navigateTo("/users/auth0%7Calice/sign-ins");
     renderPage(
@@ -166,9 +221,6 @@ describe("a User's page, around their Details", () => {
     expect(tabs.getByRole("link", { name: "Sign-ins" })).toHaveAttribute(
       "aria-current",
       "page",
-    );
-    expect(tabs.getByRole("link", { name: "Details" })).not.toHaveAttribute(
-      "aria-current",
     );
   });
 
@@ -214,8 +266,8 @@ describe("blocking a User", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(api.requests.map((r) => r.method)).toEqual(["GET"]);
-    expect(detail("Blocked")).toHaveTextContent("No");
+    expect(api.requests.map((r) => r.method)).not.toContain("PATCH");
+    expect(blockedBadge()).toBeNull();
   });
 
   it("no longer says when a block takes effect outside the confirmation", async () => {
@@ -245,10 +297,7 @@ describe("blocking a User", () => {
       "Blocked Alice Archer",
     );
     expect(screen.getByRole("button", { name: "Unblock" })).toBeEnabled();
-    expect(detail("Blocked")).toHaveTextContent("Yes");
-    expect(
-      within(screen.getByRole("banner")).getByText("Blocked"),
-    ).toBeVisible();
+    expect(blockedBadge()).toBeVisible();
     expect(api.requests).toContainEqual({
       method: "PATCH",
       path: "/api/users/auth0%7Calice",
@@ -285,7 +334,7 @@ describe("blocking a User", () => {
     expect(dialog.queryByRole("alert")).toBeNull();
     expect(screen.getByRole("dialog")).toBeVisible();
     expect(dialog.getByRole("button", { name: "Block" })).toBeEnabled();
-    expect(detail("Blocked")).toHaveTextContent("No");
+    expect(blockedBadge()).toBeNull();
   });
 
   it("stays open while it blocks them, so an error isn't lost", async () => {
@@ -330,7 +379,7 @@ describe("blocking a User", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Close" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(api.requests.map((r) => r.method)).toEqual(["GET"]);
+    expect(api.requests.map((r) => r.method)).not.toContain("PATCH");
   });
 });
 
@@ -346,7 +395,7 @@ describe("unblocking a User", () => {
       "Unblocked bob@example.com",
     );
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(detail("Blocked")).toHaveTextContent("No");
+    expect(blockedBadge()).toBeNull();
     expect(api.requests).toContainEqual({
       method: "PATCH",
       path: "/api/users/auth0%7Cbob",
@@ -367,6 +416,6 @@ describe("unblocking a User", () => {
     );
     expect(within(screen.getByRole("banner")).queryByRole("alert")).toBeNull();
     expect(screen.getByRole("button", { name: "Unblock" })).toBeEnabled();
-    expect(detail("Blocked")).toHaveTextContent("Yes");
+    expect(blockedBadge()).toBeVisible();
   });
 });

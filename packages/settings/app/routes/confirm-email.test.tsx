@@ -28,7 +28,6 @@ function someone(name: string) {
     id: `auth0|${name}`,
     name,
     email: `${name}@example.com`,
-    roles: [],
   };
 }
 

@@ -12,8 +12,11 @@ export interface Connection {
    * Whether to connect over TLS and verify the server's certificate. Aurora
    * Postgres 17 refuses connections without it; the local container has no
    * TLS. On Lambda, the RDS certificates need `NODE_EXTRA_CA_CERTS`.
+   * `"no-verify"` connects over TLS without verifying, as through a
+   * Session Manager tunnel, where the certificate names the cluster's host,
+   * not `localhost` (psql's `sslmode=require`).
    */
-  ssl?: boolean;
+  ssl?: boolean | "no-verify";
 }
 
 /**
@@ -48,7 +51,7 @@ export function createDb<DB>(
     database,
     user,
     password,
-    ssl,
+    ssl: ssl === "no-verify" ? { rejectUnauthorized: false } : ssl,
     max,
     connectionTimeoutMillis,
     types,

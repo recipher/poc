@@ -1,0 +1,108 @@
+// @vitest-environment node
+import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
+import { reconcileTuples } from "@poc/fga/server";
+import { fakeTupleStore } from "@poc/fga/testing";
+import { beforeEach, describe, expect, it } from "vitest";
+
+import type { DB } from "../../db/types.ts";
+import { accounts } from "../../db/seeded-accounts.ts";
+import { accountTuples } from "./account-tuples.server.ts";
+import { createAccountData } from "./accounts.server.ts";
+
+// Its own database, so the tuple outbox and the Accounts here are this
+// file's alone.
+const db = await testDb<DB>();
+
+const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
+const acme = accounts.find((account) => account.name === "Acme Construction")!;
+
+const platform = (id: string) => ({
+  user: "platform:poc",
+  relation: "platform",
+  object: `account:${id}`,
+});
+const ownerOf = (id: string, email: string) => ({
+  user: `user:${email}`,
+  relation: "owner",
+  object: `account:${id}`,
+});
+const member = (email: string) => ({
+  user: `user:${email}`,
+  relation: "member",
+  object: "app:account",
+});
+
+let store = fakeTupleStore();
+
+beforeEach(() => {
+  // FGA as drift might leave it: nothing of Account's at all.
+  store = fakeTupleStore();
+});
+
+describe("reconcileTuples, for Account", () => {
+  it("writes every Account's tuples and its Owner's membership again", async () => {
+    await reconcileTuples(db, store, accountTuples);
+
+    expect(store.tuples).toEqual(
+      expect.arrayContaining([
+        platform(acme.id),
+        ownerOf(acme.id, acme.ownerEmail),
+        member(acme.ownerEmail),
+      ]),
+    );
+  });
+
+  it("deletes the membership of a User who owns no Account, and leaves other tuples alone", async () => {
+    const elsewhere = {
+      user: "user:nobody@example.com",
+      relation: "member",
+      object: "app:worker",
+    };
+    store = fakeTupleStore([
+      member("nobody@example.com"),
+      member(acme.ownerEmail),
+      elsewhere,
+    ]);
+
+    const { removed } = await reconcileTuples(db, store, accountTuples);
+
+    expect(removed).toBe(1);
+    expect(store.tuples).not.toContainEqual(member("nobody@example.com"));
+    expect(store.tuples).toContainEqual(member(acme.ownerEmail));
+    expect(store.tuples).toContainEqual(elsewhere);
+  });
+
+  it("keeps the membership of an Owner whose only Account is Archived", async () => {
+    const data = createAccountData(db, alice, memoryPublisher(), store);
+    const added = await data.addAccount({
+      name: "Novak Painting",
+      country: "GB",
+      plan: "Team",
+      status: "Active",
+      ownerEmail: "mia@novak.test",
+      customerSince: "2026-02-02",
+      seats: 12,
+    });
+    if (!added.ok) throw new Error("not added");
+    await data.archiveAccount(added.value.id);
+    store = fakeTupleStore([member("mia@novak.test")]);
+
+    await reconcileTuples(db, store, accountTuples);
+
+    expect(store.tuples).toContainEqual(member("mia@novak.test"));
+  });
+
+  it("changes nothing when run a second time", async () => {
+    store = fakeTupleStore([member("nobody@example.com")]);
+    await reconcileTuples(db, store, accountTuples);
+    const after = [...store.tuples];
+    store.changed = 0;
+
+    const { removed } = await reconcileTuples(db, store, accountTuples);
+
+    expect(removed).toBe(0);
+    expect(store.changed).toBe(0);
+    expect(store.tuples).toEqual(after);
+  });
+});

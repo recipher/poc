@@ -26,7 +26,6 @@ const alice = {
   sub: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: ["administrator"],
 };
 
 const record: SignOutRecord = {
@@ -105,7 +104,6 @@ describe("the middleware", () => {
       id: alice.sub,
       name: alice.name,
       email: alice.email,
-      roles: ["administrator"],
     });
   });
 
@@ -165,7 +163,6 @@ describe("the middleware", () => {
       id: "auth0|bob",
       name: "Bob",
       email: "bob@example.com",
-      roles: [],
     };
     const auth = createAuth({
       ...(await setUp()).options,
@@ -202,7 +199,6 @@ describe("the middleware", () => {
         id: alice.sub,
         name: alice.name,
         email: alice.email,
-        roles: ["administrator"],
       },
     });
   });
@@ -329,7 +325,6 @@ describe("withUser", () => {
     id: alice.sub,
     name: alice.name,
     email: alice.email,
-    roles: alice.roles,
   };
 
   /** Runs `withUser(use)` as root middleware after the auth middleware. */

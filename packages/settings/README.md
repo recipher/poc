@@ -2,7 +2,7 @@
 
 Settings, where any User changes what is theirs alone (see Settings in the [Identity glossary](../../docs/glossary/identity.md), and ADRs [0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md) and [0032](../../docs/adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)): a React Router App (framework mode) rendered on the server, set up like Service, running the same contract as every App through `@poc/frame`'s and `@poc/auth`'s React Router adapters ([ADR 0009](../../docs/adr/0009-the-shell-app-contract-has-a-framework-neutral-core.md)). Its tabs are **My Information** (name and email), **Password** and **Notifications**; `app/routes.ts` lays them out, and a new tab is a child route of the layout in `routes/settings.tsx` and an entry in its `tabs`.
 
-Every User reaches it from the **user menu** (and the small-screen sheet); it has no sidebar entry and no `role` (`@poc/chrome`'s registry). The Shell frames it at `/settings/*`. It is declared in `infra/settings.ts`, signs in as its own Auth0 client (`SettingsAuth`), and runs in Isolation with `npm run dev:isolated -w @poc/settings` ([docs/development.md](../../docs/development.md)).
+Every User reaches it from the **user menu** (and the small-screen sheet); it has no sidebar entry and isn't `gated` (`@poc/chrome`'s registry). The Shell frames it at `/settings/*`. It is declared in `infra/settings.ts`, signs in as its own Auth0 client (`SettingsAuth`), and runs in Isolation with `npm run dev:isolated -w @poc/settings` ([docs/development.md](../../docs/development.md)).
 
 ## Data
 
@@ -48,14 +48,15 @@ Send link asks Auth0 for its Change Password email (the one "Forgot password" se
 
 ## Notifications tab
 
-Notification preferences live in Novu ([ADR 0032](../../docs/adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)), so `routes/notifications.tsx` reads and saves them in the browser through `@poc/notifications`, not through the data factory, for the effective User, as the Inbox does. Rows are the `notifyingApps` the User `canSee`; critical workflows are never rows. On a stage that doesn't send email, the Email column shows off and disabled, whatever Novu holds.
+Notification preferences live in Novu ([ADR 0032](../../docs/adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)), so `routes/notifications.tsx` reads and saves them in the browser through `@poc/notifications`, not through the data factory, for the effective User, as the Inbox does. Rows are the `notifyingApps` the User sees, by `isVisible` on the root loader's `visibleApps` (`@poc/fga`'s `visibleAppsOf`, [ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)); while FGA is unavailable there are none, with a line saying so and Try again. Critical workflows are never rows. On a stage that doesn't send email, the Email column shows off and disabled, whatever Novu holds.
 
 ## Tests
 
-They need Docker, for the local Postgres. The page tests go through `app/test/render-page.ts`'s `renderPage`, which mounts Settings' routes as `routes.ts` lays them out: add a route there as `routes.ts` gains one. `app/test/auth0.ts` fakes the Auth0 tenant behind `fetch`, with `refuseNext` and `holdNext` (to land a cancellation while Auth0 is changing the email); `@poc/inbox`'s `fakeNovu` fakes Novu, stubbed before the tenant, which passes other origins on to it. e2e's `settings.spec.ts` makes a whole Email change against the stub's fake Management API and Mailpit.
+They need Docker, for the local Postgres. The page tests go through `app/test/render-page.ts`'s `renderPage`, which mounts Settings' routes as `routes.ts` lays them out: add a route there as `routes.ts` gains one. `app/test/auth0.ts` fakes the Auth0 tenant behind `fetch`, with `refuseNext` and `holdNext` (to land a cancellation while Auth0 is changing the email); `@poc/inbox`'s `fakeNovu` fakes Novu, stubbed before the tenant, which passes other origins on to it. `renderPage` takes the root's `visibleApps` (Worker and Account by default), and `requestContext` puts a `fakeAsker` (granting nothing by default) on the context as `fgaContext`. e2e's `settings.spec.ts` makes a whole Email change against the stub's fake Management API and Mailpit.
 
 ## Things the code won't tell you
 
 - **`typecheck` runs `react-router typegen` first**, and checks `db/types.ts` matches the migrations.
 - **Rendering the root in Isolation under `createRoutesStub` runs out of memory** in jsdom, for Service's root too, so `root.test.tsx` checks the loader's Isolation data and leaves drawing it to `@poc/chrome`'s tests and e2e.
+- **The FGA middleware comes after `withUser`** in `app/root.tsx`, unlike Worker's, because `root.test.tsx` reaches `withUser` by its index.
 - **`root.test.tsx` fills its mocked `sst` `Resource` in `vi.hoisted`**, since the root reads some links as it's imported.

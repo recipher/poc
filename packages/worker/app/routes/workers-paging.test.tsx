@@ -1,4 +1,6 @@
 import { memoryPublisher } from "@poc/events/server";
+import { withFga } from "@poc/fga/react-router.testing";
+import { fakeWriter } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import {
   fireEvent,
@@ -37,9 +39,8 @@ const user = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: [],
 };
-const data = createWorkerData(db, user, memoryPublisher());
+const data = createWorkerData(db, user, memoryPublisher(), fakeWriter());
 
 const sanne = workers.find((worker) => worker.name === "Sanne Visser")!;
 
@@ -47,7 +48,7 @@ const sanne = workers.find((worker) => worker.name === "Sanne Visser")!;
 function requestContext() {
   const context = new RouterContextProvider();
   context.set(workerDataContext, data);
-  return context;
+  return withFga(context);
 }
 
 function renderAt(url: string) {

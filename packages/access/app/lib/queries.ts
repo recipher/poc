@@ -9,9 +9,11 @@ import {
 import { api } from "./api";
 import type { SignInPage } from "./sign-ins";
 import {
+  type AdministratorRequest,
   type BlockRequest,
   displayName,
   type ListSearch,
+  type Permissions,
   searchFor,
   type UserDetails,
   type UserPage,
@@ -40,13 +42,51 @@ export function userPath(id: string) {
   return `${usersPath}/${encodeURIComponent(id)}`;
 }
 
-/** A page (one-based) of the list, `size` to a page, for a search. */
-export function usersQuery({ q, page, size }: ListSearch) {
+/**
+ * A page (one-based) of the list, `size` to a page, for a search, of
+ * everyone or only the Administrators.
+ */
+export function usersQuery({
+  administrators = false,
+  q,
+  page,
+  size,
+}: ListSearch) {
+  const list = { administrators, q, page, size };
   return {
-    queryKey: [...usersKey, { q, page, size }],
+    queryKey: [...usersKey, list],
     // The list's own search, on its API.
-    queryFn: () => api<UserPage>(`${usersPath}${searchFor({ q, page, size })}`),
+    queryFn: () => api<UserPage>(`${usersPath}${searchFor(list)}`),
   };
+}
+
+/** The key every page of the Administrators view starts with. */
+const administratorsViewKey = [...usersKey, { administrators: true }] as const;
+
+/** Access's API for removing an email as an Administrator (`DELETE`). */
+export function administratorPath(email: string) {
+  return `/api/administrators/${encodeURIComponent(email)}`;
+}
+
+/**
+ * Removes `email`, one with no User yet, as an Administrator, then
+ * refetches the Administrators view, which FGA answers at once. A toast
+ * says how it went: "ops@example.com is no longer an Administrator", or why
+ * it couldn't.
+ */
+export function useRemoveAdministratorEmail(email: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => api<void>(administratorPath(email), { method: "DELETE" }),
+    onSuccess: async () => {
+      toastSuccess(`${email} is no longer an Administrator`);
+      await queryClient.invalidateQueries({ queryKey: administratorsViewKey });
+    },
+    onError: (error) =>
+      toastError(
+        `Couldn't remove ${email} as an Administrator: ${error.message}`,
+      ),
+  });
 }
 
 /** One User, by id. */
@@ -74,6 +114,62 @@ export function signInsQuery(id: string, page: number) {
   };
 }
 
+/** Access's API for a User's Permissions, by id, and for changing them. */
+export function permissionsPath(id: string) {
+  return `${userPath(id)}/permissions`;
+}
+
+/** A User's Permissions' key, apart from `["user", id]`, as Sign-ins' is. */
+export function permissionsKey(id: string) {
+  return ["permissions", id] as const;
+}
+
+/**
+ * A User's Permissions, by id: whether they're an Administrator, and what
+ * they own. Their page's header reads it for the badge, and their
+ * Permissions tab for everything.
+ */
+export function permissionsQuery(id: string) {
+  return {
+    queryKey: permissionsKey(id),
+    queryFn: () => api<Permissions>(permissionsPath(id)),
+  };
+}
+
+/**
+ * Makes `user` an Administrator, or removes them, writing their Permissions
+ * as the API answers into the cache. A toast says how it went: "Made Ada
+ * Lovelace an Administrator", "Ada Lovelace is no longer an Administrator",
+ * or why it couldn't.
+ */
+export function useSetAdministrator(user: UserDetails) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: AdministratorRequest) =>
+      api<Permissions>(permissionsPath(user.id), {
+        method: "PATCH",
+        body: request,
+      }),
+    onSuccess: (permissions, { administrator }) => {
+      queryClient.setQueryData(permissionsKey(user.id), permissions);
+      // The list's badge, at once, and the Administrators view afresh,
+      // since they've joined or left it.
+      setListedAdministrator(queryClient, user.id, permissions.administrator);
+      void queryClient.invalidateQueries({ queryKey: administratorsViewKey });
+      const name = displayName(user);
+      toastSuccess(
+        administrator
+          ? `Made ${name} an Administrator`
+          : `${name} is no longer an Administrator`,
+      );
+    },
+    onError: (error, { administrator }) =>
+      toastError(
+        `Couldn't ${administrator ? "make" : "remove"} ${displayName(user)} ${administrator ? "an" : "as an"} Administrator: ${error.message}`,
+      ),
+  });
+}
+
 /**
  * A User as some page of the list already has them, if any does: what their
  * detail shows while it fetches them afresh, so picking one from the list
@@ -98,12 +194,12 @@ export function useUser(id: string) {
 }
 
 /**
- * The User their page's layout fetched, for the tab inside it, which it
- * shows only once it has them. The tab doesn't fetch them again on
- * mounting, so they're fetched once a visit, not once by each.
+ * One User, by id, as their page's layout fetched them: for a tab inside
+ * it, which shows only once the layout has them, so doesn't fetch them
+ * again.
  */
-export function useShownUser(id: string) {
-  return useQuery({ ...useUserOptions(id), refetchOnMount: false });
+export function useLoadedUser(id: string) {
+  return useQuery({ ...userQuery(id), refetchOnMount: false });
 }
 
 function useUserOptions(id: string) {
@@ -127,7 +223,27 @@ export function updateListedUser(queryClient: QueryClient, user: UserDetails) {
     (page) =>
       page && {
         ...page,
-        users: page.users.map((each) => (each.id === user.id ? user : each)),
+        users: page.users.map((each) =>
+          each.id === user.id ? { ...each, ...user } : each,
+        ),
+      },
+  );
+}
+
+/** Badges the User with `id`, or not, in every page of the list that has them. */
+function setListedAdministrator(
+  queryClient: QueryClient,
+  id: string,
+  administrator: boolean,
+) {
+  queryClient.setQueriesData<UserPage>(
+    { queryKey: usersKey },
+    (page) =>
+      page && {
+        ...page,
+        users: page.users.map((each) =>
+          each.id === id ? { ...each, administrator } : each,
+        ),
       },
   );
 }

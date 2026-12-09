@@ -18,6 +18,9 @@ build/
 # the local Novu's keys, written by `npm run novu:dev`
 .novu-keys.json
 
+# the local OpenFGA's store and model ids, written by `npm run fga:dev`
+.fga-keys.json
+
 # playwright
 test-results/
 playwright-report/

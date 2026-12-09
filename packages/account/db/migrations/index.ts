@@ -11,6 +11,11 @@ import * as addAccountOwnerEmail from "./2026121200_add_account_owner_email.ts";
 import * as createAccountHistory from "./2026121300_create_account_history.ts";
 import * as dropAccountOwner from "./2026121400_drop_account_owner.ts";
 import * as addAccountHistoryReason from "./2026121500_add_account_history_reason.ts";
+import * as createTupleOutbox from "./2026121600_create_tuple_outbox.ts";
+import * as backfillTupleOutbox from "./2026121700_backfill_tuple_outbox.ts";
+import * as createListCache from "./2026121800_create_list_cache.ts";
+import * as announceAccountOwners from "./2026121900_announce_account_owners.ts";
+import * as keyTupleOutboxByOwnerEmail from "./2026122000_key_tuple_outbox_by_owner_email.ts";
 
 /** Every migration, in order. A test checks this matches the folder. */
 export const migrations: Migrations = {
@@ -25,4 +30,9 @@ export const migrations: Migrations = {
   "2026121300_create_account_history": createAccountHistory,
   "2026121400_drop_account_owner": dropAccountOwner,
   "2026121500_add_account_history_reason": addAccountHistoryReason,
+  "2026121600_create_tuple_outbox": createTupleOutbox,
+  "2026121700_backfill_tuple_outbox": backfillTupleOutbox,
+  "2026121800_create_list_cache": createListCache,
+  "2026121900_announce_account_owners": announceAccountOwners,
+  "2026122000_key_tuple_outbox_by_owner_email": keyTupleOutboxByOwnerEmail,
 };

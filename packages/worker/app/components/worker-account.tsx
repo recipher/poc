@@ -6,16 +6,18 @@ import { isCountry } from "@poc/ui/lib/countries";
 import type { WorkerWithAccount } from "../data/workers.server";
 
 /**
- * The Account a Worker works for: its flag and its name, linked to its page
- * in Account through the Shell, marked if it's Archived. "None" without
- * one, and "Unknown account", still linked, when Worker's Copy doesn't know
- * it.
+ * The Account a Worker works for: its flag and its name, marked if it's
+ * Archived. The name links to the Account's page in Account through the
+ * Shell when `linked`, as when the User may view it. "None" without one,
+ * and "Unknown account" when Worker's Copy doesn't know it.
  */
 export function WorkerAccount({
   accountId,
   account,
-}: Pick<WorkerWithAccount, "accountId" | "account">) {
+  linked,
+}: Pick<WorkerWithAccount, "accountId" | "account"> & { linked: boolean }) {
   if (!accountId) return <>None</>;
+  const name = account?.name ?? "Unknown account";
 
   return (
     <span className="flex flex-wrap items-center gap-2">
@@ -26,13 +28,17 @@ export function WorkerAccount({
           className="h-4 w-auto shrink-0"
         />
       )}
-      <ShellLink
-        app="account"
-        to={`/accounts/${accountId}`}
-        className="underline"
-      >
-        {account?.name ?? "Unknown account"}
-      </ShellLink>
+      {linked ? (
+        <ShellLink
+          app="account"
+          to={`/accounts/${accountId}`}
+          className="underline"
+        >
+          {name}
+        </ShellLink>
+      ) : (
+        <span>{name}</span>
+      )}
       {account?.archived && <ArchivedBadge />}
     </span>
   );

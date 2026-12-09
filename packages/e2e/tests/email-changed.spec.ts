@@ -6,16 +6,18 @@ import { deleteSubscribers } from "../../inbox/novu/subscribers.ts";
 import { urls } from "../playwright.config";
 import { stubUrl } from "../stub/config.ts";
 import { e2eNovu } from "../stub/novu.ts";
+import { canView, grantAdministrator, revokeAdministrator } from "./fga.ts";
 import { appIn } from "./frames";
 import { emailsTo } from "./mailpit.ts";
 import { choosePreferences, preferencesOf } from "./novu.ts";
 import { expect, test } from "./test";
 
 // Settings' `Email changed` end to end, with no AWS (ADR 0031): a hand-made
-// one on the stub's Bus reaches Worker's, Account's and the Inbox's real
-// subscriber handlers. Worker and Account move the Owner emails as Changes
-// by System; the Inbox moves the User's Novu subscriber, in the local
-// Novu, and emails the old address, in Mailpit. The test announces it
+// one on the stub's Bus reaches Worker's, Account's, the Inbox's and
+// Access's real subscriber handlers. Worker and Account move the Owner
+// emails as Changes by System; the Inbox moves the User's Novu subscriber,
+// in the local Novu, and emails the old address, in Mailpit; Access moves
+// an Administrator's tuple, in the local OpenFGA. The test announces it
 // itself, for seeded records and Accounts no stub User can confirm a change
 // for; `settings.spec.ts` confirms a whole Email change, which Settings
 // announces.
@@ -165,6 +167,34 @@ test.describe("Settings' Email changed", () => {
       });
     } finally {
       await deleteSubscribers(e2eNovu(), [from, to]);
+    }
+  });
+
+  test("keeps an Administrator an Administrator, at their new email", async ({
+    request,
+  }) => {
+    // New addresses every run, made an Administrator only here, so no other
+    // test's Administrator (alice) moves.
+    const run = ulid().toLowerCase();
+    const from = `admin-${run}@example.com`;
+    const to = `admin-moved-${run}@example.com`;
+    await grantAdministrator(from);
+
+    try {
+      await announceEmailChanged(request, {
+        id: ulid(),
+        userId: "auth0|admin",
+        from,
+        to,
+        at: new Date().toISOString(),
+      });
+
+      await expect(async () => {
+        expect(await canView(to, "access")).toBe(true);
+      }).toPass(delivery);
+      expect(await canView(from, "access")).toBe(false);
+    } finally {
+      await revokeAdministrator(from, to);
     }
   });
 });

@@ -4,12 +4,15 @@
 // `sst dev`), its shared links' values, which `platformLinks()` rebuilds the
 // links from, and the Contract floor; and on deployed stages, its private
 // network under `/poc/<stage>/platform/network/…`, which `platformNetwork()`
-// reads. The names, and the links' shape, come from `@poc/auth/infra`.
+// reads; and on stages with Auth0 FGA, its store under
+// `/poc/<stage>/platform/fga/…`. The names, and the links' shape, come from
+// `@poc/auth/infra`.
 
 import {
   appsParameterPath,
   checkContractFloor,
   platformBusParameterValues,
+  platformFgaParameters,
   platformNetworkParameters,
   platformParameterPath,
   platformParameters,
@@ -19,6 +22,7 @@ import {
 
 import { sharedLinkProperties } from "./auth";
 import { bus } from "./bus";
+import { fgaPublished } from "./fga";
 import { sharedNetwork } from "./vpc";
 
 /**
@@ -27,7 +31,7 @@ import { sharedNetwork } from "./vpc";
  * deploy refuses to raise it above any External App's published level on
  * the stage.
  */
-const contractFloor = 1;
+const contractFloor = 2;
 
 function publish() {
   const shared = sharedLinkProperties();
@@ -109,6 +113,25 @@ function publishBus() {
   }
 }
 
+/**
+ * The stage's Auth0 FGA store (ADR 0039), on stages with one, for an
+ * External App to ask FGA itself with its own client: the API URL, the
+ * issuer, the store id and the model id this deploy pinned.
+ */
+function publishFga() {
+  if (!fgaPublished) return;
+  const names = platformFgaParameters($app.stage);
+  for (const [property, value] of Object.entries(fgaPublished)) {
+    const key = property as keyof typeof names;
+    new aws.ssm.Parameter(`PlatformFga${key[0].toUpperCase()}${key.slice(1)}`, {
+      name: names[key],
+      type: "String",
+      value,
+    });
+  }
+}
+
 publishBus();
 publish();
 publishNetwork();
+publishFga();

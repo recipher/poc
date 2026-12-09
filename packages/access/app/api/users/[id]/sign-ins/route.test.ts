@@ -21,14 +21,16 @@ vi.mock("../../../../lib/management.server", () => ({
 vi.mock("../../../../lib/auth.server", () => ({
   auth: { signOutUrl: undefined },
 }));
+vi.mock("../../../../lib/fga.server", async () =>
+  (await import("../../../../../testing/fga")).fgaFor(["alice@example.com"]),
+);
 
 const alice = {
   id: "alice",
   name: "Alice Chen",
   email: "alice@example.com",
-  roles: ["administrator"],
 };
-const bob = { id: "bob", name: "Bob", email: "bob@example.com", roles: [] };
+const bob = { id: "bob", name: "Bob", email: "bob@example.com" };
 
 /**
  * `GET /api/users/<id>/sign-ins`, with `search` (`?page=…`, say), as `as`,

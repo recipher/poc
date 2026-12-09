@@ -6,7 +6,7 @@ An **External App** vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/u
 
 - the messages in both directions, the **Bridge**'s included;
 - the URLs each side builds into the other: the App's `/auth/login?returnTo=` and `/auth/*`, the Bridge on a top-level load, and the **Shell URL**;
-- the roles claim's name, `sid` on every Session, the items of the sign-out and Impersonation records (the Shell writes them and the App reads them), and the lifetimes;
+- the roles claim's name (_superseded by [0033](./0033-fga-knows-a-user-by-email-and-answers-every-permission-as-a-relation.md) and [0036](./0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md): an App asks FGA itself, and the claim left the contract when the floor reached 2_), `sid` on every Session, the items of the sign-out and Impersonation records (the Shell writes them and the App reads them), and the lifetimes;
 - the `/poc/<stage>/platform/…` parameter names and what `platformLinks()` returns.
 
 Everything else may drift, so the App looks one vendoring behind: `@poc/ui`'s tokens and components, `@poc/chrome`'s Isolation chrome, and the `apps` list ([0023](./0023-external-apps-are-admitted-into-the-platforms-static-list-of-apps.md)).

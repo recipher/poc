@@ -7,6 +7,7 @@ import { deleteSubscribers } from "../../inbox/novu/subscribers.ts";
 import { isolatedSettingsUrl, urls } from "../playwright.config";
 import { clients, stubUrl, type UserName } from "../stub/config.ts";
 import { e2eNovu } from "../stub/novu.ts";
+import { chooseCountry } from "./forms";
 import { appIn, apps, bridged, frameUrl, open } from "./frames";
 import { emailsTo } from "./mailpit";
 import {
@@ -251,13 +252,50 @@ async function addWorkerFor(browser: Browser, name: string, owner: string) {
     await form.getByRole("textbox", { name: "Role" }).fill("Site supervisor");
     await form.getByRole("textbox", { name: "Location" }).fill("Porto");
     await choose(form, "Status", "Active");
-    await choose(form, "Country", "Portugal");
+    await chooseCountry(form, "Portugal");
     await form.getByRole("textbox", { name: "Email" }).fill(owner);
     await form.getByLabel("Start date").fill("2026-02-01");
     await saveWorker(form, name);
     workerUrl = alices.url();
   });
   return workerUrl;
+}
+
+/**
+ * Makes `owner` a new Account's Owner, as alice, so FGA lets them see
+ * Account and Worker (ADR 0036), and so their Notification rows.
+ */
+async function addAccountFor(browser: Browser, name: string, owner: string) {
+  await asAuthor(browser, "alice", async (alices) => {
+    const form = appIn(alices);
+    await alices.goto(`${urls.shell}/account/accounts/new`);
+    await form.getByRole("textbox", { name: "Name" }).fill(name);
+    await form.getByRole("textbox", { name: "Owner email" }).fill(owner);
+    await choose(form, "Plan", "Team");
+    await choose(form, "Status", "Active");
+    await chooseCountry(form, "Portugal");
+    await form.getByLabel("Customer since").fill("2026-01-15");
+    await form.getByRole("spinbutton", { name: "Seats" }).fill("12");
+    await form.getByRole("button", { name: "Save" }).click();
+    await expect(
+      form
+        .getByRole("region", { name: "Selected account" })
+        .getByRole("heading", { name }),
+    ).toBeVisible();
+  });
+}
+
+/**
+ * Opens the Notifications tab once its Worker row shows: FGA's check cache
+ * (10 s) may still hold that the User sees no App.
+ */
+async function openNotificationsTab(page: Page) {
+  await expect(async () => {
+    await page.goto(`${urls.shell}/settings/notifications`);
+    await expect(
+      appIn(page).getByRole("switch", { name: "Worker: In-app" }),
+    ).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
 }
 
 /** Changes the Worker at `workerUrl`'s Role to `role`, as alice. */
@@ -303,8 +341,12 @@ test.describe("Email Notifications", () => {
         ({ subject }) => subject === name,
       );
 
+    // Alice makes Erin an Account's Owner, so she sees Worker's and
+    // Account's rows (ADR 0036). Account's Email is off, so it emails nothing.
+    await addAccountFor(browser, unique("Erin's Ltd"), erin.email);
+
     // Email is off until she chooses, In-app on.
-    await page.goto(`${urls.shell}/settings/notifications`);
+    await openNotificationsTab(page);
     await expect(worker).toBeEnabled(delivery);
     await expect(worker).not.toBeChecked();
     await expect(
@@ -372,9 +414,11 @@ test.describe("Notification preferences", () => {
     const worker = app.getByRole("switch", { name: "Worker: In-app" });
     const saved = app.getByRole("status");
 
-    // Dana, with no role, has Worker's and Account's rows only, enabled
-    // once her preferences load, In-app on until she chooses.
-    await page.goto(`${urls.shell}/settings/notifications`);
+    // Alice makes Dana an Account's Owner, so FGA lets her see Worker and
+    // Account (ADR 0036). She has their rows only, enabled once her
+    // preferences load, In-app on until she chooses.
+    await addAccountFor(browser, unique("Dana's Ltd"), dana.email);
+    await openNotificationsTab(page);
     await expect(worker).toBeEnabled(delivery);
     await expect(worker).toBeChecked();
     await expect(
@@ -507,6 +551,10 @@ async function startEmailChange(page: Page, who: UserName, newEmail: string) {
   const form = info.getByRole("form", { name: "Change email" });
   await form.getByRole("textbox", { name: "New email" }).fill(newEmail);
   await form.getByRole("button", { name: "Send link" }).click();
+  // At the stub's form: till then, the name is the Shell's user menu's.
+  await expect(
+    page.getByRole("heading", { name: "Sign in as…" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: user(who).name }).click();
   await expect(form.getByRole("textbox", { name: "New email" })).toHaveValue(
     newEmail,

@@ -1,4 +1,6 @@
 import { memoryPublisher } from "@poc/events/server";
+import { withFga } from "@poc/fga/react-router.testing";
+import { fakeWriter } from "@poc/fga/testing";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { testDb } from "@poc/db/testing";
 import { createRoutesStub, data, RouterContextProvider } from "react-router";
@@ -43,17 +45,16 @@ const user = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: [],
 };
 
-/** A request's context, as the root middleware leaves it. */
+/** A request's context, as the root middleware leaves it, for an Administrator. */
 function requestContext() {
   const context = new RouterContextProvider();
   context.set(
     accountDataContext,
-    createAccountData(db, user, memoryPublisher()),
+    createAccountData(db, user, memoryPublisher(), fakeWriter()),
   );
-  return context;
+  return withFga(context);
 }
 
 /**

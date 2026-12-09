@@ -13,12 +13,12 @@ import { expect, signInAtStub, test, user } from "./test";
 const alice = user("alice");
 const carol = user("carol");
 
-/** The User's page's field `term`, such as "Blocked". */
-function field(app: FrameLocator, term: string) {
+/** The Blocked badge in the User's header, there only while they're blocked. */
+function blockedBadge(app: FrameLocator) {
   return app
-    .getByRole("term")
-    .filter({ hasText: new RegExp(`^${term}$`) })
-    .locator("xpath=following-sibling::dd[1]");
+    .getByRole("region", { name: "Selected User" })
+    .locator("header")
+    .getByText("Blocked", { exact: true });
 }
 
 /** Opens `id`'s page in Access in the Shell, beside a search for them. */
@@ -59,7 +59,7 @@ test.describe("blocking a User", () => {
     browser,
   }) => {
     const app = await openUser(page, "carol", carol.name);
-    await expect(field(app, "Blocked")).toHaveText("No");
+    await expect(blockedBadge(app)).toHaveCount(0);
 
     await app.getByRole("button", { name: "Block" }).click();
     const confirmation = app.getByRole("dialog", {
@@ -76,7 +76,7 @@ test.describe("blocking a User", () => {
     // The toast shows in Access's own frame, not the Shell's.
     await expect(app.getByRole("status")).toHaveText(`Blocked ${carol.name}`);
     await expect(page.getByRole("status")).toHaveCount(0);
-    await expect(field(app, "Blocked")).toHaveText("Yes");
+    await expect(blockedBadge(app)).toBeVisible();
     await expect(app.getByRole("button", { name: "Unblock" })).toBeVisible();
 
     // The list beside her shows it at once, though Auth0's search, which the
@@ -96,11 +96,11 @@ test.describe("blocking a User", () => {
     browser,
   }) => {
     const app = await openUser(page, "carol", carol.name);
-    await expect(field(app, "Blocked")).toHaveText("Yes");
+    await expect(blockedBadge(app)).toBeVisible();
 
     await app.getByRole("button", { name: "Unblock" }).click();
 
-    await expect(field(app, "Blocked")).toHaveText("No");
+    await expect(blockedBadge(app)).toHaveCount(0);
     await expect(app.getByRole("button", { name: "Block" })).toBeVisible();
     await expect(listed(app, carol.name)).not.toContainText("Blocked");
 
@@ -122,7 +122,7 @@ test.describe("blocking yourself", () => {
     await expect(dialog.getByRole("button")).toHaveText(["Close"]);
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(dialog).toBeHidden();
-    await expect(field(app, "Blocked")).toHaveText("No");
+    await expect(blockedBadge(app)).toHaveCount(0);
   });
 
   test("Access's API answers 409", async ({ page }) => {
@@ -147,7 +147,7 @@ test.describe("blocking yourself", () => {
     });
     // Still not blocked.
     const app = await openUser(page, "alice", alice.name);
-    await expect(field(app, "Blocked")).toHaveText("No");
+    await expect(blockedBadge(app)).toHaveCount(0);
   });
 });
 

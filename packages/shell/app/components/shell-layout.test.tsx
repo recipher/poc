@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { AppSlug } from "@poc/chrome/apps";
+import type { AppSlug, VisibleApps } from "@poc/chrome/apps";
 import type { ImpersonationState } from "@poc/chrome/components/app-layout";
 
 import { ShellLayout } from "./shell-layout";
@@ -28,13 +28,13 @@ function renderLayout({
   path = "/home",
   shellUrl,
   appUrls,
-  roles = ["administrator"],
+  visibleApps = ["worker", "account", "holidays", "access", "service"],
   impersonation,
 }: {
   path?: string;
   shellUrl?: string;
   appUrls?: Record<AppSlug, string>;
-  roles?: string[];
+  visibleApps?: VisibleApps;
   impersonation?: ImpersonationState;
 } = {}) {
   const layout = (
@@ -44,8 +44,8 @@ function renderLayout({
         id: "1",
         name: "Ada Lovelace",
         email: "ada@example.com",
-        roles,
       }}
+      visibleApps={visibleApps}
       impersonation={impersonation}
       shellUrl={shellUrl}
       appUrls={appUrls}
@@ -118,8 +118,8 @@ describe("ShellLayout", () => {
     ]);
   });
 
-  it("leaves out Holidays, Access and Service for a User who isn't an Administrator", () => {
-    const nav = renderLayout({ roles: [] });
+  it("leaves out Holidays, Access and Service for an Account Owner, who sees Worker and Account", () => {
+    const nav = renderLayout({ visibleApps: ["worker", "account"] });
 
     expect(
       within(nav)
@@ -128,9 +128,22 @@ describe("ShellLayout", () => {
     ).toEqual(["Home", "Worker", "Account", "Payroll"]);
   });
 
+  it("shows only Home and the Unmigrated Applications, with a retry, while FGA is unavailable", () => {
+    const nav = renderLayout({ visibleApps: "unavailable" });
+
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Home", "Payroll"]);
+    expect(
+      within(nav).getByRole("button", { name: /Try again/ }),
+    ).toBeInTheDocument();
+  });
+
   it("shows the Impersonated User's navigation, and who is impersonating them", () => {
     const nav = renderLayout({
-      roles: [],
+      visibleApps: ["worker", "account"],
       impersonation: {
         offered: false,
         impersonator: { id: "2", name: "Alice", email: "alice@example.com" },

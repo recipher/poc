@@ -9,6 +9,7 @@ import {
   yesNo,
   type ChangeField,
 } from "@poc/ui/components/changes-tab";
+import { viewableRecord } from "@poc/fga/react-router.server";
 import { Link, useLocation } from "react-router";
 
 import { accountStatuses, plans } from "../../db/values.ts";
@@ -44,6 +45,7 @@ const fields = {
 } satisfies Record<Exclude<keyof Account, "id">, ChangeField>;
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
+  await viewableRecord(context, `account:${params.id}`);
   const page = changesPageOf(new URL(request.url).search);
   return context.get(accountDataContext).listChanges(params.id, { page });
 }

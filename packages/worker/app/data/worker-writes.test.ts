@@ -1,4 +1,5 @@
 import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { accounts } from "@poc/account/seed";
 import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
@@ -14,12 +15,18 @@ const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const user = { ...alice, roles: ["administrator"] };
-const data = createWorkerData(db, user, memoryPublisher());
+const user = { ...alice, nickname: "Al" };
+const data = createWorkerData(db, user, memoryPublisher(), fakeWriter());
 
-/** The Workers on the page `searchWorkers` shows. */
-const listed = async (...args: Parameters<typeof data.searchWorkers>) =>
-  (await data.searchWorkers(...args)).workers;
+/** `searchWorkers` of every Worker, as an Administrator sees them. */
+const searchAll = (
+  query: string,
+  options: Omit<Parameters<typeof data.searchWorkers>[1], "visible"> = {},
+) => data.searchWorkers(query, { visible: "all", ...options });
+
+/** The Workers on the page `searchAll` shows. */
+const listed = async (...args: Parameters<typeof searchAll>) =>
+  (await searchAll(...args)).workers;
 
 const mia: WorkerInput = {
   name: "Mia Novak",

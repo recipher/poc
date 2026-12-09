@@ -154,13 +154,16 @@ const logsPerPage = 100;
  * `errorCode` from the body, when it had them.
  */
 export class ManagementError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-    readonly errorCode?: string,
-  ) {
+  // Plain fields, not parameter properties, so Node can strip the types when
+  // the e2e stub runs `AccessSubscriber`'s handler.
+  readonly status: number;
+  readonly errorCode?: string;
+
+  constructor(status: number, message: string, errorCode?: string) {
     super(message);
     this.name = "ManagementError";
+    this.status = status;
+    this.errorCode = errorCode;
   }
 }
 
@@ -357,8 +360,8 @@ export function managementClient(link: ManagementLink) {
     },
 
     /**
-     * A new User in the default database connection, with no roles and no
-     * email sent; a 409 if one with that email exists. Without a
+     * A new User in the default database connection, with no email sent;
+     * a 409 if one with that email exists. Without a
      * `password`, they get a random one nobody is shown; without a `name`,
      * Auth0 uses their email. Unverified unless `emailVerified`, and
      * marked with `appMetadata` if given.

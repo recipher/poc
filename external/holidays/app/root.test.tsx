@@ -1,4 +1,5 @@
 import { newId } from "@poc/db";
+import { type Grants, fakeAsker } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import { render, screen, within } from "@testing-library/react";
 import {
@@ -10,6 +11,7 @@ import {
   data,
   RouterContextProvider,
   useLoaderData,
+  useRouteError,
 } from "react-router";
 import type { Insertable } from "kysely";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,7 +21,8 @@ import {
   createHolidaysData,
   holidaysDataContext,
 } from "./data/holidays.server";
-import App, { ErrorBoundary, Layout, loader } from "./root";
+import { fgaContext } from "./lib/fga.server";
+import App, { ErrorBoundary, Layout, loader, middleware } from "./root";
 import Countries, { loader as countriesLoader, meta } from "./routes/countries";
 import CountriesIndex from "./routes/countries-index";
 import Sync, { loader as syncLoader } from "./routes/sync";
@@ -31,51 +34,71 @@ const administrator = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: ["administrator"],
 };
 
-const worker = { ...administrator, id: "auth0|bob", name: "Bob", roles: [] };
+const worker = { ...administrator, id: "auth0|bob", name: "Bob" };
 
 type User = typeof administrator;
+
+/** What FGA grants each User: alice may view Holidays, and Bob nothing. */
+const grantsOf: Record<string, Grants> = {
+  [administrator.id]: { "app:holidays": ["can_view"] },
+};
 
 /** The page's Impersonation, as the auth middleware leaves it: offered. */
 const impersonation = { offered: true };
 
-/** A request's context, as the root middleware leaves it for `user`. */
-function requestContext(user: User) {
+/**
+ * A request's context, as the root middleware leaves it for `user`, with
+ * FGA answering from the User's grants, or unavailable.
+ */
+function requestContext(
+  user: User,
+  { unavailable = false }: { unavailable?: boolean } = {},
+) {
   const context = new RouterContextProvider();
   context.set(userContext, user);
   context.set(impersonationContext, impersonation);
   context.set(holidaysDataContext, createHolidaysData(db, user));
+  context.set(fgaContext, fakeAsker(grantsOf[user.id] ?? {}, { unavailable }));
   return context;
 }
 
-function load(user: User) {
+function load(user: User, options?: { unavailable?: boolean }) {
   return loader({
     request: new Request("https://holidays.test/"),
-    context: requestContext(user),
+    context: requestContext(user, options),
     params: {},
   } as unknown as Parameters<typeof loader>[0]);
 }
 
+/** The root's App gate: last in its middleware. */
+const gate = middleware.at(-1)!;
+
 /**
- * The root route at `url` (`/` by default), for `user`, around Holidays'
- * page, or a page that throws `thrown`.
+ * The root route at `url` (`/` by default), for `user`, gated as the root's
+ * middleware gates it, around Holidays' page, or a page that throws
+ * `thrown`. `ran` hears each time the page's loader runs.
  */
 function renderRoot({
   user,
   thrown,
   url = "/",
+  unavailable,
+  ran = vi.fn(),
 }: {
   user: User;
   thrown?: unknown;
   url?: string;
+  unavailable?: boolean;
+  ran?: () => void;
 }) {
   const Stub = createRoutesStub(
     [
       {
         id: "root",
-        loader: () => load(user),
+        middleware: [gate],
+        loader: () => load(user, { unavailable }),
         Component: function Root() {
           const loaderData = useLoaderData<typeof loader>();
           return (
@@ -84,12 +107,22 @@ function renderRoot({
             </Layout>
           );
         },
-        ErrorBoundary,
+        ErrorBoundary: function Boundary() {
+          const error = useRouteError();
+          return (
+            <Layout>
+              <ErrorBoundary
+                {...({ error } as Parameters<typeof ErrorBoundary>[0])}
+              />
+            </Layout>
+          );
+        },
         children: [
           {
             Component: Countries,
             meta,
             loader: (args: Parameters<typeof countriesLoader>[0]) => {
+              ran();
               if (thrown !== undefined) throw thrown;
               return countriesLoader(args);
             },
@@ -101,7 +134,7 @@ function renderRoot({
         ],
       },
     ] as Parameters<typeof createRoutesStub>[0],
-    requestContext(user),
+    requestContext(user, { unavailable }),
   );
   render(<Stub initialEntries={[url]} />, { container: document });
 }
@@ -116,9 +149,20 @@ afterEach(() => {
 });
 
 describe("the root loader", () => {
-  it("permits an Administrator, and no one else", async () => {
-    expect((await load(administrator)).permitted).toBe(true);
-    expect((await load(worker)).permitted).toBe(false);
+  it("gives the Isolated sidebar the Apps FGA says the User sees", async () => {
+    vi.stubEnv("POC_ISOLATED", "1");
+    grantsOf[administrator.id] = {
+      "app:holidays": ["can_view"],
+      "app:worker": ["can_view"],
+    };
+    try {
+      const { isolation } = await load(administrator);
+
+      expect(isolation?.visibleApps).toEqual(["worker", "holidays"]);
+    } finally {
+      grantsOf[administrator.id] = { "app:holidays": ["can_view"] };
+      vi.unstubAllEnvs();
+    }
   });
 });
 
@@ -132,8 +176,9 @@ describe("the root route", () => {
     expect(screen.queryByRole("heading", { name: "Not permitted" })).toBeNull();
   });
 
-  it("shows anyone else the Not permitted panel, not the page", async () => {
-    renderRoot({ user: worker });
+  it("shows anyone else the Not permitted panel, not the page, and runs no page's loader", async () => {
+    const ran = vi.fn();
+    renderRoot({ user: worker, ran });
 
     expect(
       await screen.findByRole("heading", { name: "Not permitted" }),
@@ -142,6 +187,7 @@ describe("the root route", () => {
       screen.getByText("Only Administrators can use Holidays."),
     ).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Holidays" })).toBeNull();
+    expect(ran).not.toHaveBeenCalled();
   });
 
   it("shows anyone else the panel for a missing page too", async () => {
@@ -151,6 +197,18 @@ describe("the root route", () => {
       await screen.findByRole("heading", { name: "Not permitted" }),
     ).toBeVisible();
     expect(screen.queryByRole("heading", { name: "404" })).toBeNull();
+  });
+
+  it("says Holidays couldn't check access, with a retry, when FGA is unavailable", async () => {
+    renderRoot({ user: administrator, unavailable: true });
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Holidays couldn’t check your access",
+      }),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Not permitted" })).toBeNull();
   });
 
   it("says a missing page couldn't be found, to an Administrator", async () => {

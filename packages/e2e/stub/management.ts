@@ -35,11 +35,11 @@ export interface ManagementUser {
 const created = "2026-01-01T09:00:00.000Z";
 
 /**
- * Every User the fake Management API knows, by `user_id`: alice, bob and
- * carol, whose ids are their stub accounts' (their ID tokens' `sub`), so they're
- * the same Users who sign in, sixty Members, who never sign in, enough for
- * six pages of a search for "member" (three at `?size=20`), and someone
- * with no name. A change to a User reaches the search a moment later, as in
+ * Every User the fake Management API knows, by `user_id`: alice, bob,
+ * carol and hana, whose ids are their stub accounts' (their ID tokens'
+ * `sub`), so they're the same Users who sign in, sixty Members, who never
+ * sign in, enough for six pages of a search for "member" (three at
+ * `?size=20`), and someone with no name. A change to a User reaches the search a moment later, as in
  * Auth0.
  */
 export const directory = new Map<string, ManagementUser>();
@@ -117,6 +117,18 @@ add({
   email: "nameless@example.com",
   name: "nameless@example.com",
   email_verified: false,
+  created_at: created,
+  updated_at: created,
+  logins_count: 0,
+});
+
+// `administrators.spec.ts`'s User, whom it makes an Administrator, after
+// the Members too, so the list's first page is the same with her.
+add({
+  user_id: "hana",
+  email: users.hana.email,
+  email_verified: true,
+  name: users.hana.name,
   created_at: created,
   updated_at: created,
   logins_count: 0,
@@ -287,7 +299,7 @@ function listUsers(query: URLSearchParams): ManagementResponse {
 /**
  * `GET /api/v2/users-by-email`: the Users with the email, matched as Auth0
  * keeps it, lowercased. The stub's own Users are in it too, by their
- * accounts' ids, though only alice, bob and carol are in `directory`.
+ * accounts' ids, though only alice, bob, carol and hana are in `directory`.
  */
 function usersByEmail(query: URLSearchParams): ManagementResponse {
   const email = query.get("email")?.toLowerCase();

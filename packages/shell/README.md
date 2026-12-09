@@ -2,7 +2,13 @@
 
 The Shell: a React Router App (framework mode), rendered on the server, that draws the navigation and header and frames every App at `/<slug>/*` ([ADR 0001](../../docs/adr/0001-compose-apps-with-cross-origin-iframes.md)). It signs in as its own Auth0 client (`@poc/auth`'s `shellAuth`), and talks to each framed App through `@poc/frame`'s contract. `infra/shell.ts` declares it.
 
-The framing, sign-in and theme are in `@poc/frame`'s, `@poc/auth`'s and `@poc/chrome`'s READMEs and the ADRs. This README covers what lives only in the Shell: recording Page views and announcing Session ends, for Service's Trails ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)).
+The framing, sign-in and theme are in `@poc/frame`'s, `@poc/auth`'s and `@poc/chrome`'s READMEs and the ADRs. This README covers what lives only in the Shell: which Apps a User sees, and recording Page views and announcing Session ends, for Service's Trails ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)).
+
+## Which Apps a User sees
+
+FGA decides ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), asked as `getUser`'s User, so the Impersonated User during an Impersonation (`app/lib/fga.server.ts`). The root loader's `visibleApps` drives the sidebar (see `@poc/chrome`'s README). `app/routes/app-frame.tsx`'s loader answers 404 for a gated App the User may not view, at its Shell URLs and, through the Bridge, its Own URLs, as for an App that doesn't exist, and 503 when FGA doesn't answer.
+
+- **The FGA middleware skips `/page-views`**, whose beacons may come with no User.
 
 ## Recording Page views
 

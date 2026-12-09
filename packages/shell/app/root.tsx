@@ -10,16 +10,22 @@ import {
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
-import { getImpersonation, getUser } from "@poc/auth/react-router.server";
+import {
+  getImpersonation,
+  getUser,
+  withUser,
+} from "@poc/auth/react-router.server";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { readSidebarOpen } from "@poc/chrome/sidebar-state";
 import { readTheme } from "@poc/chrome/theme";
+import { fgaContext, visibleAppsOf } from "@poc/fga/react-router.server";
 import { frameAncestors } from "@poc/frame/csp";
 import { isBridged } from "@poc/frame/shell";
 
 import { ShellLayout } from "./components/shell-layout";
 import { appUrls } from "./lib/apps.server";
 import { auth } from "./lib/auth.server";
+import { fga } from "./lib/fga.server";
 import { pageViewsPath } from "./lib/page-views";
 import { passSignedOutAt } from "./lib/page-views.server";
 import { notificationsSettingsFor } from "@poc/notifications/server";
@@ -40,7 +46,16 @@ export const middleware: Route.MiddlewareFunction[] = [
   // views can't follow sign-in's redirect, so signed out it goes on to its
   // endpoint with no Session, which drops it (ADR 0037).
   passSignedOutAt(pageViewsPath, auth.middleware),
+  // Asks FGA as the request's User: the Impersonated one, while an
+  // Impersonation runs (ADR 0036). A beacon of Page views may have no User,
+  // and asks nothing.
+  (args, next) =>
+    args.url.pathname === pageViewsPath ? next() : askAsUser(args, next),
 ];
+
+const askAsUser = withUser((user, context) =>
+  context.set(fgaContext, fga.asker(user.email)),
+);
 
 // The SVG follows the colour scheme; browsers without SVG favicons fall back to the ICO.
 export const links: Route.LinksFunction = () => [
@@ -68,7 +83,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function loader({ request, context }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   const cookie = request.headers.get("Cookie");
   const bridged = isBridged(request);
   const user = getUser(context);
@@ -83,6 +98,9 @@ export function loader({ request, context }: Route.LoaderArgs) {
     appUrls: bridged ? appUrls() : undefined,
     // The Impersonated User, while impersonating (ADR 0015).
     user,
+    // The gated Apps they see, for the sidebar (ADR 0036): `"unavailable"`
+    // when FGA doesn't answer, leaving Home, Inbox and Settings.
+    visibleApps: await visibleAppsOf(context),
     impersonation: getImpersonation(context),
     // The bell's: the effective User's Notifications, or none.
     notifications: notificationsSettingsFor(user.email),

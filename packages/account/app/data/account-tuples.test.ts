@@ -1,0 +1,273 @@
+// @vitest-environment node
+import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
+import { drainTupleOutbox } from "@poc/fga/server";
+import { fakeWriter } from "@poc/fga/testing";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { DB } from "../../db/types.ts";
+import { accountTuples } from "./account-tuples.server.ts";
+import type { AccountInput } from "./account-input.server.ts";
+import { createAccountData, moveOwnerEmail } from "./accounts.server.ts";
+
+// Its own database, so the tuple outbox here is this file's alone.
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+
+const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
+const writer = fakeWriter();
+const data = createAccountData(db, alice, memoryPublisher(), writer);
+
+let n = 0;
+/** A new Account's input, with an Owner email of its own. */
+function input(fields: Partial<AccountInput> = {}): AccountInput {
+  n += 1;
+  return {
+    name: `Novak Painting ${n}`,
+    country: "GB",
+    plan: "Team",
+    status: "Active",
+    ownerEmail: `mia${n}@novak.test`,
+    customerSince: "2026-02-02",
+    seats: 12,
+    ...fields,
+  };
+}
+
+async function added(fields: Partial<AccountInput> = {}) {
+  const account = input(fields);
+  const result = await data.addAccount(account);
+  if (!result.ok) throw new Error("not added");
+  return { id: result.value.id, input: account };
+}
+
+const platform = (id: string) => ({
+  user: "platform:poc",
+  relation: "platform",
+  object: `account:${id}`,
+});
+const ownerOf = (id: string, email: string) => ({
+  user: `user:${email}`,
+  relation: "owner",
+  object: `account:${id}`,
+});
+const member = (email: string) => ({
+  user: `user:${email}`,
+  relation: "member",
+  object: "app:account",
+});
+
+const outbox = () => db.selectFrom("tupleOutbox").select("recordId").execute();
+
+/**
+ * A publisher that notes, as it publishes each batch of Events, the tuples
+ * `writer` had written by then.
+ */
+function watchingWriter() {
+  const seen: unknown[][] = [];
+  const publisher = memoryPublisher();
+  const publish = publisher.publish.bind(publisher);
+  publisher.publish = async (events) => {
+    seen.push([...writer.written]);
+    return publish(events);
+  };
+  return { publisher, seen };
+}
+
+beforeEach(async () => {
+  // What the seed left, written before each test, so each sees only its own.
+  await drainTupleOutbox(db, writer, accountTuples);
+  writer.clear();
+  writer.failing = false;
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("Account's writes write its tuples", () => {
+  it("writes a new Account's platform and owner, and its Owner's membership", async () => {
+    const { id, input: novak } = await added();
+
+    expect(writer.written).toEqual(
+      expect.arrayContaining([
+        platform(id),
+        ownerOf(id, novak.ownerEmail),
+        member(novak.ownerEmail),
+      ]),
+    );
+    expect(writer.written).toHaveLength(3);
+    expect(writer.deleted).toEqual([]);
+    expect(await outbox()).toEqual([]);
+  });
+
+  it("knows an Owner by their lowercased, trimmed email", async () => {
+    const { id } = await added({ ownerEmail: " Ada.Byron@Example.COM" });
+
+    expect(writer.written).toContainEqual(ownerOf(id, "ada.byron@example.com"));
+    expect(writer.written).toContainEqual(member("ada.byron@example.com"));
+  });
+
+  it("moves the owner on an Owner change, and the old Owner's membership with their last Account", async () => {
+    const { id, input: novak } = await added();
+    writer.clear();
+
+    await data.editAccount(id, { ...novak, ownerEmail: "ola@berg.test" });
+
+    expect(writer.written).toEqual(
+      expect.arrayContaining([
+        ownerOf(id, "ola@berg.test"),
+        member("ola@berg.test"),
+      ]),
+    );
+    expect(writer.deleted).toEqual(
+      expect.arrayContaining([
+        ownerOf(id, novak.ownerEmail),
+        member(novak.ownerEmail),
+      ]),
+    );
+    expect(writer.deleted).toHaveLength(2);
+  });
+
+  it("writes nothing for an edit that leaves the Owner alone", async () => {
+    const { id, input: novak } = await added();
+    writer.clear();
+
+    await data.editAccount(id, { ...novak, seats: 40 });
+
+    expect(writer.written).toEqual([]);
+    expect(writer.deleted).toEqual([]);
+  });
+
+  it("writes nothing on Archive and restore", async () => {
+    const { id } = await added();
+    writer.clear();
+
+    await data.archiveAccount(id);
+    await data.restoreAccount(id);
+
+    expect(writer.written).toEqual([]);
+    expect(writer.deleted).toEqual([]);
+  });
+
+  it("moves the owner and membership on an Email change", async () => {
+    const { id, input: novak } = await added();
+    writer.clear();
+
+    await moveOwnerEmail(db, memoryPublisher(), writer, {
+      from: novak.ownerEmail,
+      to: "mia@new.test",
+    });
+
+    expect(writer.written).toEqual(
+      expect.arrayContaining([
+        ownerOf(id, "mia@new.test"),
+        member("mia@new.test"),
+      ]),
+    );
+    expect(writer.deleted).toEqual(
+      expect.arrayContaining([
+        ownerOf(id, novak.ownerEmail),
+        member(novak.ownerEmail),
+      ]),
+    );
+  });
+
+  it("writes an Owner change's tuples before announcing it, so Worker clears its lists after FGA has them", async () => {
+    const { id, input: novak } = await added();
+    const { publisher, seen } = watchingWriter();
+    const announcing = createAccountData(db, alice, publisher, writer);
+    writer.clear();
+
+    await announcing.editAccount(id, { ...novak, ownerEmail: "ola@berg.test" });
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toContainEqual(ownerOf(id, "ola@berg.test"));
+  });
+
+  it("writes an Email change's tuples before announcing it", async () => {
+    const { id, input: novak } = await added();
+    const { publisher, seen } = watchingWriter();
+    writer.clear();
+
+    await moveOwnerEmail(db, publisher, writer, {
+      from: novak.ownerEmail,
+      to: "mia@first.test",
+    });
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toContainEqual(ownerOf(id, "mia@first.test"));
+  });
+
+  it("keeps an Owner's membership until their last Account goes, Archived ones included", async () => {
+    const shared = "two@accounts.test";
+    const first = await added({ ownerEmail: shared });
+    const second = await added({ ownerEmail: shared });
+    await data.archiveAccount(second.id);
+    writer.clear();
+
+    await data.editAccount(first.id, {
+      ...first.input,
+      ownerEmail: "ola@berg.test",
+    });
+
+    expect(writer.deleted).toEqual([ownerOf(first.id, shared)]);
+    expect(writer.written).toContainEqual(member(shared));
+    writer.clear();
+
+    // Restored, as an Archived Account is read-only, then handed on.
+    await data.restoreAccount(second.id);
+    await data.editAccount(second.id, {
+      ...second.input,
+      ownerEmail: "ola@berg.test",
+    });
+
+    expect(writer.deleted).toEqual(
+      expect.arrayContaining([ownerOf(second.id, shared), member(shared)]),
+    );
+    expect(writer.written).not.toContainEqual(member(shared));
+  });
+
+  it("still saves when the drain fails, leaving the outbox for the sweep", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    writer.failing = true;
+
+    const { id, input: novak } = await added();
+
+    expect(await data.findAccount(id)).toMatchObject({
+      ownerEmail: novak.ownerEmail,
+    });
+    expect(error).toHaveBeenCalled();
+    expect(await outbox()).toEqual([{ recordId: id }]);
+
+    writer.failing = false;
+    await drainTupleOutbox(db, writer, accountTuples);
+    expect(writer.written).toContainEqual(ownerOf(id, novak.ownerEmail));
+    expect(await outbox()).toEqual([]);
+  });
+
+  it("rewrites today's Owner from a stale row", async () => {
+    const { id, input: novak } = await added();
+    await data.editAccount(id, { ...novak, ownerEmail: "ola@berg.test" });
+    writer.clear();
+    // A row as an old change left it, drained again.
+    await owner
+      .insertInto("tupleOutbox")
+      .values({
+        recordId: id,
+        before: null,
+        after: JSON.stringify({ ownerEmail: novak.ownerEmail }),
+      })
+      .execute();
+
+    await drainTupleOutbox(db, writer, accountTuples);
+
+    expect(writer.written).toContainEqual(ownerOf(id, "ola@berg.test"));
+    expect(writer.deleted).toEqual(
+      expect.arrayContaining([
+        ownerOf(id, novak.ownerEmail),
+        member(novak.ownerEmail),
+      ]),
+    );
+  });
+});

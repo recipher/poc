@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { userContext } from "@poc/auth/react-router.server";
+import { fgaContext } from "@poc/fga/react-router.server";
+import { type FakeAsker, fakeAsker } from "@poc/fga/testing";
 import {
   createMemoryRouter,
   NavLink,
@@ -39,35 +41,57 @@ const { recordPageView } = vi.hoisted(() => ({ recordPageView: vi.fn() }));
 
 vi.mock("../lib/page-views", () => ({ recordPageView }));
 
+/** What FGA says of an Administrator: they may view every gated App. */
+function administrator() {
+  return fakeAsker(
+    Object.fromEntries(
+      ["worker", "account", "holidays", "access", "service"].map((app) => [
+        `app:${app}`,
+        ["can_view"],
+      ]),
+    ),
+  );
+}
+
+/** What FGA says of a User who owns nothing: they may view no gated App. */
+const ownsNothing = () => fakeAsker();
+
 /**
- * The router context the Shell's auth middleware leaves for a signed-in User
- * with `roles` (an Administrator unless told otherwise).
+ * The router context the Shell's middleware leaves for a signed-in User,
+ * asking FGA through `fga` (an Administrator's unless told otherwise).
  */
-function signedIn(roles: string[] = ["administrator"]) {
+function signedIn(fga: FakeAsker = administrator()) {
   const context = new RouterContextProvider();
   context.set(userContext, {
     id: "auth0|ada",
     name: "Ada Lovelace",
     email: "ada@example.com",
-    roles,
   });
+  context.set(fgaContext, fga);
   return context;
 }
 
 /** The loader for a Shell URL, loaded in a frame unless `dest` says otherwise. */
-function load(path: string, dest = "iframe", roles?: string[]) {
+function load(path: string, dest = "iframe", fga?: FakeAsker) {
   const url = new URL(path, "https://poc.example");
   const [, app = "", ...rest] = url.pathname.split("/");
   return loader({
     params: { app, "*": rest.join("/") },
     request: new Request(url, { headers: { "Sec-Fetch-Dest": dest } }),
-    context: signedIn(roles),
+    context: signedIn(fga),
   } as unknown as Parameters<typeof loader>[0]);
 }
 
+/** That loading `path` answers `status`. */
+async function expectStatus(path: string, status: number, fga?: FakeAsker) {
+  await expect(load(path, "iframe", fga), path).rejects.toMatchObject({
+    init: expect.objectContaining({ status }),
+  });
+}
+
 describe("app frame loader", () => {
-  it("frames the app's root", () => {
-    expect(load("/home")).toEqual({
+  it("frames the app's root", async () => {
+    expect(await load("/home")).toEqual({
       slug: "home",
       label: "Home",
       origin: "https://poc-home.example",
@@ -77,73 +101,98 @@ describe("app frame loader", () => {
     });
   });
 
-  it("frames an External App at the URL the platform computes for it", () => {
-    expect(load("/holidays").src).toBe("https://poc-holidays.example/");
+  it("frames an External App at the URL the platform computes for it", async () => {
+    expect((await load("/holidays")).src).toBe("https://poc-holidays.example/");
   });
 
-  it("can't show an External App with no URL, on a stage without a domain", () => {
+  it("can't show an External App with no URL, on a stage without a domain", async () => {
     const holidays = resource.Holidays;
     resource.Holidays = {};
     try {
-      expect(() => load("/holidays")).toThrow(
-        expect.objectContaining({ init: { status: 404 } }),
-      );
+      await expectStatus("/holidays", 404);
     } finally {
       resource.Holidays = holidays;
     }
   });
 
-  it("passes the deeper path and query through to the app", () => {
-    expect(load("/worker/jobs/42?x=1").src).toBe(
+  it("passes the deeper path and query through to the app", async () => {
+    expect((await load("/worker/jobs/42?x=1")).src).toBe(
       "https://poc-worker.example/jobs/42?x=1",
     );
   });
 
-  it("notices a bridge framing the shell, and keeps the marker from the app", () => {
-    const framed = load("/worker/jobs?x=1&_shell=bridge");
+  it("notices a bridge framing the shell, and keeps the marker from the app", async () => {
+    const framed = await load("/worker/jobs?x=1&_shell=bridge");
 
     expect(framed.bridged).toBe(true);
     expect(framed.src).toBe("https://poc-worker.example/jobs?x=1");
   });
 
-  it("frames Access, the Next.js App, at its own URL", () => {
-    expect(load("/access/users?q=a").src).toBe(
+  it("frames Access, the Next.js App, at its own URL", async () => {
+    expect((await load("/access/users?q=a")).src).toBe(
       "https://poc-access.example/users?q=a",
     );
   });
 
-  it("frames Service at its own URL for an Administrator", () => {
-    expect(load("/service").src).toBe("https://poc-service.example/");
+  it("frames Service at its own URL for an Administrator", async () => {
+    expect((await load("/service")).src).toBe("https://poc-service.example/");
   });
 
-  it("frames the Inbox for any User, titled Inbox", () => {
-    const inbox = load("/inbox?page=2", "iframe", []);
+  it("frames the Inbox for any User, titled Inbox", async () => {
+    const inbox = await load("/inbox?page=2", "iframe", ownsNothing());
 
     expect(inbox.src).toBe("https://poc-inbox.example/?page=2");
     expect(inbox.label).toBe("Inbox");
   });
 
-  it("frames Settings for any User, titled Settings", () => {
-    const settings = load("/settings/info", "iframe", []);
+  it("frames Settings for any User, titled Settings", async () => {
+    const settings = await load("/settings/info", "iframe", ownsNothing());
 
     expect(settings.src).toBe("https://poc-settings.example/info");
     expect(settings.label).toBe("Settings");
   });
 
-  it("ignores the marker on a top-level load", () => {
-    expect(load("/worker?_shell=bridge", "document").bridged).toBe(false);
+  it("ignores the marker on a top-level load", async () => {
+    expect((await load("/worker?_shell=bridge", "document")).bridged).toBe(
+      false,
+    );
   });
 
-  it("responds 404 for an unknown app", () => {
-    expect(() => load("/nope")).toThrow(
-      expect.objectContaining({ init: { status: 404 } }),
-    );
+  it("responds 404 for an unknown app", async () => {
+    await expectStatus("/nope", 404);
+  });
+
+  it("frames Home, the Inbox and Settings for any User, even while FGA is unavailable", async () => {
+    const unavailable = fakeAsker({}, { unavailable: true });
+    for (const path of ["/home", "/inbox", "/settings"]) {
+      expect((await load(path, "iframe", unavailable)).src, path).toMatch(
+        /^https:/,
+      );
+    }
+  });
+
+  it("frames Worker and Account for an Account Owner, and no other gated App", async () => {
+    const owner = fakeAsker({
+      "app:worker": ["can_view"],
+      "app:account": ["can_view"],
+    });
+
+    expect((await load("/worker", "iframe", owner)).slug).toBe("worker");
+    expect((await load("/account", "iframe", owner)).slug).toBe("account");
+    await expectStatus("/access", 404, owner);
+  });
+
+  it("answers 503 for a gated App while FGA is unavailable, never 404", async () => {
+    await expectStatus("/worker", 503, fakeAsker({}, { unavailable: true }));
   });
 
   // As if Holidays, Access and Service didn't exist, with no frame. A Bridged Shell asks
   // the same loader, so their Own URLs answer the same.
-  it("responds 404 for an app the User has no role for", () => {
+  it("responds 404 for a gated app FGA says the User may not view", async () => {
     for (const path of [
+      "/worker",
+      "/worker/workers/42",
+      "/account",
       "/access",
       "/access/users/42",
       "/access?_shell=bridge",
@@ -152,9 +201,7 @@ describe("app frame loader", () => {
       "/holidays",
       "/holidays/anything",
     ]) {
-      expect(() => load(path, "iframe", []), path).toThrow(
-        expect.objectContaining({ init: { status: 404 } }),
-      );
+      await expectStatus(path, 404, ownsNothing());
     }
   });
 });

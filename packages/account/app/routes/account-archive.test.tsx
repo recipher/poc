@@ -1,4 +1,6 @@
 import { memoryPublisher } from "@poc/events/server";
+import { withFga } from "@poc/fga/react-router.testing";
+import { fakeWriter } from "@poc/fga/testing";
 import { dismissToasts } from "@poc/ui/components/sonner";
 import {
   fireEvent,
@@ -44,18 +46,17 @@ const user = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: [],
 };
-const data = createAccountData(db, user, memoryPublisher());
+const data = createAccountData(db, user, memoryPublisher(), fakeWriter());
 
 const seeded = (name: string) =>
   accounts.find((account) => account.name === name)!;
 
-/** A request's context, as the root middleware leaves it. */
+/** A request's context, as the root middleware leaves it, for an Administrator. */
 function requestContext() {
   const context = new RouterContextProvider();
   context.set(accountDataContext, data);
-  return context;
+  return withFga(context);
 }
 
 /**

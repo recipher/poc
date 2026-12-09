@@ -32,6 +32,7 @@ import {
   isolationMiddleware,
 } from "@poc/frame/react-router.server";
 import { isolated } from "@poc/frame/isolation.server";
+import { fgaContext, visibleAppsOf } from "@poc/fga/react-router.server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
@@ -40,6 +41,7 @@ import {
   dashboardDataContext,
 } from "./data/dashboard.server";
 import { auth } from "./lib/auth.server";
+import { fga } from "./lib/fga.server";
 import { homeDb } from "./lib/db.server";
 
 /** This app's slug in the shell, and its own entry in the navigation. */
@@ -58,6 +60,9 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Every page requires sign-in, before anything else runs: at the top level
   // before the bridge is served, silently when framed.
   auth.middleware,
+  // Asks FGA as the request's User: the Impersonated one, while an
+  // Impersonation runs (ADR 0036).
+  withUser((user, context) => context.set(fgaContext, fga.asker(user.email))),
   // Home's data for the request, read as its User.
   withUser((user, context) =>
     context.set(dashboardDataContext, createDashboardData(homeDb(), user)),
@@ -102,14 +107,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function loader({ request, context }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   const user = getUser(context);
   return {
     ...frameLoader(frame),
     user,
-    // In Isolation, the navigation and header the shell would draw (ADR 0006).
+    // In Isolation, the navigation and header the shell would draw (ADR
+    // 0006), with the Apps the User sees.
     isolation: isolated()
-      ? isolationData(request, user, getImpersonation(context))
+      ? isolationData(
+          request,
+          user,
+          await visibleAppsOf(context),
+          getImpersonation(context),
+        )
       : undefined,
   };
 }

@@ -1,6 +1,8 @@
 import { accounts } from "@poc/account/seed";
+import { withFga } from "@poc/fga/react-router.testing";
 import { SYSTEM } from "@poc/db";
 import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import {
   fireEvent,
@@ -42,9 +44,8 @@ const user = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: [],
 };
-const data = createWorkerData(db, user, memoryPublisher());
+const data = createWorkerData(db, user, memoryPublisher(), fakeWriter());
 
 const ines: WorkerInput = {
   name: "Ines Brandt",
@@ -95,7 +96,7 @@ function Root() {
 function requestContext() {
   const context = new RouterContextProvider();
   context.set(workerDataContext, data);
-  return context;
+  return withFga(context);
 }
 
 /** Worker's routes under a root whose loader gives `shellOrigin`. */
@@ -283,7 +284,7 @@ describe("a Worker's Changes tab", () => {
   it("shows an email System moved for an Email change, giving the reason", async () => {
     const lena = { ...ines, name: "Lena Moved", email: "lena@old.test" };
     const id = await add(lena);
-    await moveWorkerEmail(db, memoryPublisher(), {
+    await moveWorkerEmail(db, memoryPublisher(), fakeWriter(), {
       from: "lena@old.test",
       to: "lena@new.test",
     });

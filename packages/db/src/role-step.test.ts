@@ -1,6 +1,9 @@
+import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 
 import type { FixtureDatabase } from "../test/fixture.ts";
+import { createDb } from "./create-db.ts";
+import { ownerConnection } from "./local/constants.ts";
 import { grantAppRole } from "./migrate.ts";
 import { testDb } from "./testing/index.ts";
 
@@ -83,5 +86,27 @@ describe("the role step", () => {
         .selectAll()
         .execute(),
     ).resolves.toEqual([]);
+  });
+
+  it("survives many role steps at once, as concurrent test runs make", async () => {
+    // Each resets `<app>_app`'s password, and two updates of one catalog row
+    // at once fail with "tuple concurrently updated".
+    const {
+      rows: [{ database }],
+    } = await sql<{
+      database: string;
+    }>`select current_database() as database`.execute(owner);
+    const owners = Array.from({ length: 12 }, () =>
+      createDb(ownerConnection("fixture", database), { max: 1 }),
+    );
+    try {
+      await expect(
+        Promise.all(
+          owners.map((db) => grantAppRole(db, "fixture", "fixture_app")),
+        ),
+      ).resolves.toHaveLength(12);
+    } finally {
+      await Promise.all(owners.map((db) => db.destroy()));
+    }
   });
 });

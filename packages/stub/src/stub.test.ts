@@ -47,13 +47,9 @@ beforeAll(async () => {
       },
     ],
     users: {
-      alice: {
-        name: "Alice Martin",
-        email: "alice@example.com",
-        roles: ["administrator"],
-      },
-      bob: { name: "Bob Okafor", email: "bob@example.com", roles: [] },
-      carol: { name: "Carol Diaz", email: "carol@example.com", roles: [] },
+      alice: { name: "Alice Martin", email: "alice@example.com" },
+      bob: { name: "Bob Okafor", email: "bob@example.com" },
+      carol: { name: "Carol Diaz", email: "carol@example.com" },
     },
     isBlocked: (id) => id === "carol",
   }).listener;
@@ -83,7 +79,6 @@ describe("the Impersonation record", () => {
     id: "alice",
     name: "Alice Martin",
     email: "alice@example.com",
-    roles: ["administrator"],
   };
 
   it("holds the Impersonated User until it ends", async () => {
@@ -98,6 +93,31 @@ describe("the Impersonation record", () => {
     expect(await record.read("sid-3")).toBeUndefined();
   });
 
+  it("reads only the id, name and email of a record holding roles", async () => {
+    // An item as deploy A wrote it, its User still holding their roles.
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-amz-json-1.0",
+        "X-Amz-Target": "DynamoDB_20120810.PutItem",
+      },
+      body: JSON.stringify({
+        TableName: "poc-test-ImpersonationTable",
+        Item: {
+          sid: { S: "sid-5" },
+          user: { S: JSON.stringify({ ...alice, roles: ["Administrator"] }) },
+          expiresAt: { N: "4102444800" },
+        },
+      }),
+    });
+    expect(response.ok).toBe(true);
+
+    const record = dynamoImpersonationRecord({
+      name: "poc-test-ImpersonationTable",
+    });
+    expect(await record.read("sid-5")).toStrictEqual(alice);
+  });
+
   it("is a table apart from the sign-out record", async () => {
     const impersonations = dynamoImpersonationRecord({
       name: "poc-test-ImpersonationTable",
@@ -110,7 +130,7 @@ describe("the Impersonation record", () => {
 });
 
 describe("the Impersonation lookup", () => {
-  it("finds the stub's Users by email, with their roles", async () => {
+  it("finds the stub's Users by email", async () => {
     const lookup = managementUserLookup({
       domain: host,
       ...lookupClient,
@@ -125,7 +145,6 @@ describe("the Impersonation lookup", () => {
           id: "alice",
           name: "Alice Martin",
           email: "alice@example.com",
-          roles: ["administrator"],
           blocked: false,
         },
       },
@@ -135,7 +154,6 @@ describe("the Impersonation lookup", () => {
           id: "carol",
           name: "Carol Diaz",
           email: "carol@example.com",
-          roles: [],
           blocked: true,
         },
       },

@@ -1,4 +1,6 @@
 import { memoryPublisher } from "@poc/events/server";
+import { withFga } from "@poc/fga/react-router.testing";
+import { fakeWriter } from "@poc/fga/testing";
 import {
   fireEvent,
   render,
@@ -28,17 +30,16 @@ const user = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: [],
 };
 
-/** A request's context, as the root middleware leaves it. */
+/** A request's context, as the root middleware leaves it, for an Administrator. */
 function requestContext() {
   const context = new RouterContextProvider();
   context.set(
     accountDataContext,
-    createAccountData(db, user, memoryPublisher()),
+    createAccountData(db, user, memoryPublisher(), fakeWriter()),
   );
-  return context;
+  return withFga(context);
 }
 
 function renderAt(url: string) {
@@ -193,6 +194,7 @@ describe("an account's loader", () => {
   it("finds a known account", async () => {
     expect(await load(acme.id)).toEqual({
       account: { ...acme, archived: false },
+      may: { can_edit: true, can_archive: true, can_change_owner: true },
     });
   });
 });

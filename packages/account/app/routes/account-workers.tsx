@@ -1,12 +1,14 @@
-import { InformationCircleIcon } from "@heroicons/react/16/solid";
+import { InformationCircleIcon, PlusIcon } from "@heroicons/react/16/solid";
 import { ShellLink } from "@poc/frame/react-router";
 import { useNudges } from "@poc/nudge/react-router";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
+import { Button } from "@poc/ui/components/button";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
 import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
 import { isCountry } from "@poc/ui/lib/countries";
-import { Link, useLocation } from "react-router";
+import { recordActions } from "@poc/fga/react-router.server";
+import { Link, useLocation, useParams } from "react-router";
 
 import { accountDataContext } from "../data/accounts.server";
 import { listSearchOf, workersPageOf, workersSearchFor } from "../lib/search";
@@ -14,10 +16,14 @@ import { listSearchOf, workersPageOf, workersSearchFor } from "../lib/search";
 import type { Route } from "./+types/account-workers";
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
+  const may = await recordActions(context, `account:${params.id}`, [
+    "can_add_worker",
+  ]);
   const page = workersPageOf(new URL(request.url).search);
-  return context
+  const workers = await context
     .get(accountDataContext)
     .listAccountWorkers(params.id, { page });
+  return { ...workers, canAddWorker: may.can_add_worker };
 }
 
 /**
@@ -28,18 +34,28 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * It refetches on any `worker` Nudge, not just its own Workers': a change to
  * any Worker can move them into or out of this Account's list. With no
  * Workers it says so in a `note` Alert, as the Notes tab does when empty.
+ *
+ * Under its paging, for a User with `can_add_worker` on the Account, Add
+ * opens Worker's new Worker form through the Shell with the Account filled
+ * in, so an Account Owner can always add a Worker from their Account.
  */
 export default function AccountWorkers({ loaderData }: Route.ComponentProps) {
-  const { workers, page, pages } = loaderData;
+  const { workers, page, pages, canAddWorker } = loaderData;
   const { pathname, search } = useLocation();
+  const { id } = useParams();
   useNudges({ kinds: ["worker"] });
+
+  const add = canAddWorker && id && <AddWorker accountId={id} />;
 
   if (workers.length === 0) {
     return (
-      <Alert role="note" className="border-0 bg-transparent px-0">
-        <InformationCircleIcon aria-hidden className="size-4" />
-        <AlertTitle>No workers for this account.</AlertTitle>
-      </Alert>
+      <div className="flex flex-col gap-4">
+        <Alert role="note" className="border-0 bg-transparent px-0">
+          <InformationCircleIcon aria-hidden className="size-4" />
+          <AlertTitle>No workers for this account.</AlertTitle>
+        </Alert>
+        {add}
+      </div>
     );
   }
 
@@ -82,6 +98,28 @@ export default function AccountWorkers({ loaderData }: Route.ComponentProps) {
           <Link to={href} preventScrollReset {...props} />
         )}
       />
+      {add}
+    </div>
+  );
+}
+
+/**
+ * Add, to Worker's new Worker form through the Shell, with the Account
+ * `accountId` filled in (`?account=`, which Worker checks against the form's
+ * Account choices).
+ */
+function AddWorker({ accountId }: { accountId: string }) {
+  return (
+    <div>
+      <Button size="sm" asChild>
+        <ShellLink
+          app="worker"
+          to={`/workers/new?${new URLSearchParams({ account: accountId })}`}
+        >
+          <PlusIcon aria-hidden className="size-4" />
+          Add worker
+        </ShellLink>
+      </Button>
     </div>
   );
 }

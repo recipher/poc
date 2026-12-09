@@ -85,6 +85,36 @@ describe("a write that announces", () => {
     expect(publisher.published).toEqual([]);
   });
 
+  it("runs `beforePublishing` once the write is in, before it publishes", async () => {
+    const event = accountEvent();
+    const publisher = memoryPublisher();
+    const order: string[] = [];
+    const publish = publisher.publish.bind(publisher);
+    publisher.publish = async (events) => {
+      order.push("published");
+      return publish(events);
+    };
+
+    await writeAndAnnounce(
+      db,
+      publisher,
+      async (trx) => {
+        await trx
+          .insertInto("thingCopies")
+          .values({ id: "W3", name: "Crane", archived: false, version: 1 })
+          .execute();
+        return { result: undefined, announce: event };
+      },
+      {
+        beforePublishing: async () => {
+          order.push(`written: ${(await thing("W3"))?.name}`);
+        },
+      },
+    );
+
+    expect(order).toEqual(["written: Crane", "published"]);
+  });
+
   it("announces nothing for a write that fails", async () => {
     const publisher = memoryPublisher();
 

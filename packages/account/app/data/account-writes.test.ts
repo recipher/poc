@@ -1,4 +1,5 @@
 import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
@@ -13,12 +14,18 @@ const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const user = { ...alice, roles: ["administrator"] };
-const data = createAccountData(db, user, memoryPublisher());
+const user = { ...alice, nickname: "Al" };
+const data = createAccountData(db, user, memoryPublisher(), fakeWriter());
 
-/** The Accounts on the page `searchAccounts` shows. */
-const listed = async (...args: Parameters<typeof data.searchAccounts>) =>
-  (await data.searchAccounts(...args)).accounts;
+/** `searchAccounts` of every Account, as an Administrator sees them. */
+const searchAll = (
+  query: string,
+  options: Omit<Parameters<typeof data.searchAccounts>[1], "visible"> = {},
+) => data.searchAccounts(query, { visible: "all", ...options });
+
+/** The Accounts on the page `searchAll` shows. */
+const listed = async (...args: Parameters<typeof searchAll>) =>
+  (await searchAll(...args)).accounts;
 
 const juniper: AccountInput = {
   name: "Juniper Builds",

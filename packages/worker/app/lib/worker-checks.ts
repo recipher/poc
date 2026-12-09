@@ -13,6 +13,7 @@ export const workerMessages = {
   country: "Choose a country",
   email: "Enter a valid email",
   startDate: "Enter a real date",
+  accountId: "Choose an account",
 } as const;
 
 /** The fields the Worker form submits, in its order. */
@@ -39,10 +40,13 @@ const among = (list: readonly string[], value: string | undefined) =>
 /**
  * What's wrong with the Worker form's input, in the browser, before it's
  * sent: the same as the server's `workerInput` says, which stays the
- * authority. Whether an email is taken is only the server's to say.
+ * authority. Whether an email is taken is only the server's to say. With
+ * `accountRequired`, as for anyone but an Administrator, the Account must
+ * be chosen, as the action requires.
  */
 export function checkWorker(
   values: Record<string, string>,
+  { accountRequired = false }: { accountRequired?: boolean } = {},
 ): FieldErrors<WorkerField> {
   const errors: FieldErrors<WorkerField> = {};
   const messages = workerMessages;
@@ -53,5 +57,7 @@ export function checkWorker(
   if (!emailPattern.test(values.email?.trim() ?? ""))
     errors.email = messages.email;
   if (!isDate(values.startDate ?? "")) errors.startDate = messages.startDate;
+  if (accountRequired && !values.accountId?.trim())
+    errors.accountId = messages.accountId;
   return errors;
 }

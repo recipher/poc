@@ -374,6 +374,68 @@ export function platformNetworkProperties({
   };
 }
 
+/**
+ * A stage's Auth0 FGA store, as an External App reads it (ADR 0039): where
+ * it is, and the model the platform's servers ask under. Its credentials are
+ * its own `holidays` client's, never the platform's.
+ */
+export type PlatformFga = {
+  apiUrl: string;
+  issuer: string;
+  storeId: string;
+  modelId: string;
+};
+
+/**
+ * The SSM parameters the platform publishes on stages with Auth0 FGA (`qa`
+ * and production), under `platformParameterPath(stage)/fga`, for an External
+ * App to ask FGA itself (ADRs 0036, 0039): the API URL, the token issuer,
+ * the store id and the model id the deploy pinned. The names are part of the
+ * Shell–App contract: rename one by expand and contract.
+ */
+export function platformFgaParameters(
+  stage: string,
+): Record<keyof PlatformFga, string> {
+  const fga = `${platformParameterPath(stage)}/fga`;
+  return {
+    apiUrl: `${fga}/api-url`,
+    issuer: `${fga}/issuer`,
+    storeId: `${fga}/store-id`,
+    modelId: `${fga}/model-id`,
+  };
+}
+
+/**
+ * The stage's Auth0 FGA store, from the parameters read under
+ * `platformParameterPath(stage)/fga`. Throws when the platform hasn't
+ * published it: the stage has no Auth0 FGA.
+ */
+export function platformFgaProperties({
+  stage,
+  parameters,
+}: {
+  stage: string;
+  parameters: { name: string; value: string }[];
+}): PlatformFga {
+  const names = platformFgaParameters(stage);
+  const values = new Map(parameters.map(({ name, value }) => [name, value]));
+  const read = (name: string) => {
+    const value = values.get(name);
+    if (value === undefined) {
+      throw new Error(
+        `no FGA on stage \`${stage}\`: only stages with Auth0 FGA publish it, once deployed`,
+      );
+    }
+    return value;
+  };
+  return {
+    apiUrl: read(names.apiUrl),
+    issuer: read(names.issuer),
+    storeId: read(names.storeId),
+    modelId: read(names.modelId),
+  };
+}
+
 /** The platform's links an External App rebuilds (ADR 0025). */
 export type PlatformLinkName = "Auth0" | RecordName | "ImpersonationLookup";
 

@@ -1,5 +1,6 @@
 import { SYSTEM } from "@poc/db";
 import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import type { Event, WorkerRecord } from "@poc/events";
 import { memoryNudger } from "@poc/nudge/server";
@@ -18,10 +19,10 @@ const owner = await testDb<DB>({ owner: true });
 
 /** `receive`, without looking at its Nudges. */
 const receive = (db: Kysely<DB>, event: Event) =>
-  receiveNudging(db, event, memoryNudger(), memoryPublisher());
+  receiveNudging(db, event, memoryNudger(), memoryPublisher(), fakeWriter());
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const data = createAccountData(db, alice, memoryPublisher());
+const data = createAccountData(db, alice, memoryPublisher(), fakeWriter());
 
 const juniper: AccountInput = {
   name: "Juniper Builds",

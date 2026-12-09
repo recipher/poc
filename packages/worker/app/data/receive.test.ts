@@ -13,6 +13,8 @@ import {
   type Publisher,
   type ReceivedEvent,
 } from "@poc/events/server";
+import { listCache } from "@poc/fga/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { memoryNudger, type Nudger } from "@poc/nudge/server";
 import type { Kysely } from "kysely";
 import { describe, expect, it, vi } from "vitest";
@@ -31,7 +33,7 @@ const receiveNudging = (
   event: ReceivedEvent,
   nudger: Nudger,
   publisher: Publisher = memoryPublisher(),
-) => receiveWith(db, event, nudger, publisher);
+) => receiveWith(db, event, nudger, publisher, fakeWriter());
 
 /** `receive`, for the tests that don't look at its Nudges. */
 const receive = (db: Kysely<DB>, event: ReceivedEvent) =>
@@ -86,6 +88,7 @@ describe("receiving Account's Events into Worker's Copy", () => {
       id: acme.id,
       name: "Acme Construction",
       country: "GB",
+      ownerEmail: "priyashah@recipher.co.uk",
       archived: false,
       version: 1,
     });
@@ -101,6 +104,7 @@ describe("receiving Account's Events into Worker's Copy", () => {
         id,
         name: "Acme Demolition",
         country: "FR",
+        ownerEmail: "tomhughes@recipher.co.uk",
         version: 2,
       }),
     );
@@ -109,6 +113,7 @@ describe("receiving Account's Events into Worker's Copy", () => {
       id,
       name: "Acme Demolition",
       country: "FR",
+      ownerEmail: "tomhughes@recipher.co.uk",
       archived: false,
       version: 2,
     });
@@ -153,6 +158,7 @@ describe("receiving Account's Events into Worker's Copy", () => {
       id,
       name: "Acme Renamed",
       country: "GB",
+      ownerEmail: "priyashah@recipher.co.uk",
       archived: false,
       version: 2,
     });
@@ -265,6 +271,88 @@ describe("nudging Worker's pages once its Copy has changed", () => {
   });
 });
 
+describe("clearing Worker's cached lists from Account's Events", () => {
+  const cache = listCache(db);
+  const key = (email: string) => ({
+    email,
+    relation: "can_view",
+    type: "worker",
+  });
+  const fetched = new Date("2026-12-09T09:00:00Z");
+  /** Each of `emails` has a cached Worker list, fetched at `fetched`. */
+  async function cached(...emails: string[]) {
+    for (const email of emails) {
+      await cache.put(key(email), { ids: ["x"], fetchedAt: fetched });
+    }
+  }
+  const fetchedAt = async (email: string) =>
+    (await cache.get(key(email)))?.fetchedAt;
+
+  it("clears the Owners’ before and after when an Account changes Owner", async () => {
+    const id = "01KH00000000000000000000L1";
+    await receive(
+      db,
+      event("Account added", { id, ownerEmail: "old@owner.test" }),
+    );
+    await cached("old@owner.test", "new@owner.test", "bystander@owner.test");
+
+    await receive(
+      db,
+      event("Account changed", {
+        id,
+        ownerEmail: " New@Owner.TEST",
+        version: 2,
+      }),
+    );
+
+    expect(await fetchedAt("old@owner.test")).toEqual(new Date(0));
+    expect(await fetchedAt("new@owner.test")).toEqual(new Date(0));
+    expect(await fetchedAt("bystander@owner.test")).toEqual(fetched);
+  });
+
+  it("clears nothing for a duplicate or stale Event", async () => {
+    const id = "01KH00000000000000000000L2";
+    await receive(
+      db,
+      event("Account changed", {
+        id,
+        ownerEmail: "kept@owner.test",
+        version: 2,
+      }),
+    );
+    await cached("kept@owner.test", "stale@owner.test");
+
+    await receive(
+      db,
+      event("Account added", {
+        id,
+        ownerEmail: "stale@owner.test",
+        version: 1,
+      }),
+    );
+
+    expect(await fetchedAt("kept@owner.test")).toEqual(fetched);
+    expect(await fetchedAt("stale@owner.test")).toEqual(fetched);
+  });
+
+  it("clears only the new Owner’s when the Copy knew no Owner", async () => {
+    const id = "01KH00000000000000000000L3";
+    await receive(db, event("Account added", { id, ownerEmail: null }));
+    await cached("first@owner.test");
+
+    await receive(
+      db,
+      event("Account changed", {
+        id,
+        ownerEmail: "first@owner.test",
+        version: 2,
+      }),
+    );
+
+    expect(await fetchedAt("first@owner.test")).toEqual(new Date(0));
+  });
+});
+
 /** Its own database, so the Workers, Events and History there are its own. */
 const movingDb = await testDb<DB>();
 
@@ -275,7 +363,7 @@ describe("receiving Settings' Email changed", () => {
     name: "Alice",
     email: "alice@example.com",
   };
-  const data = createWorkerData(db, alice, memoryPublisher());
+  const data = createWorkerData(db, alice, memoryPublisher(), fakeWriter());
 
   let changes = 0;
   /** Settings' `Email changed`, moving `from` to `to`, with its own id. */

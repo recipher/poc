@@ -25,7 +25,6 @@ const user = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: ["administrator"],
 };
 const data = createHolidaysData(db, user);
 

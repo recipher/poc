@@ -1,16 +1,10 @@
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 
-import { rolesClaim } from "./user";
-
-/**
- * A User as the fake Auth0 knows them. Given `roles`, their ID token carries
- * the roles claim, as Auth0's post-login Action adds it.
- */
+/** A User as the fake Auth0 knows them. */
 export type FakeUser = {
   sub: string;
   name: string;
   email: string;
-  roles?: string[];
   /**
    * When they last signed in at Auth0, in seconds since the epoch: the ID
    * token's `auth_time`, which it leaves out without one.
@@ -41,7 +35,6 @@ export async function fakeAuth0(domain: string, { padding = 0 } = {}) {
       name: user.name,
       email: user.email,
       ...(sid !== null && { sid }),
-      ...(user.roles && { [rolesClaim]: user.roles }),
       ...(user.authTime !== undefined && { auth_time: user.authTime }),
       ...(padding && { padding: "x".repeat(padding) }),
     };

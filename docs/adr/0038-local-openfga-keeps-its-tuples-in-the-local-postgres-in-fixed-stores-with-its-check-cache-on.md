@@ -40,4 +40,4 @@ Holidays' e2e does the same in a `holidays-e2e` store of its own, in the same co
 - A spec asserting that a User has lost access waits out the 10 s cache. So does a developer checking the same by hand.
 - After `-v`, `fga:dev` makes new stores with new ids. Rerun it, then restart `sst dev`. Isolation needs `sst dev` to have deployed since.
 - The dev seed gains one Account Owner of two Accounts, so a filtered list can be tried by hand. `.env.example` suggests one seeded User of each kind for `POC_IMPERSONATE`.
-- The stub still issues `alice`'s roles claim until the roles are retired ([#317](https://github.com/recipher/poc/issues/317)'s step B).
+- The stub issues `alice`'s roles claim alongside her FGA tuple; the roles' retirement is [#317](https://github.com/recipher/poc/issues/317)'s step B.

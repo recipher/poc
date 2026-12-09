@@ -18,7 +18,6 @@ const alice = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: ["administrator"],
 };
 const bob = { id: "auth0|bob", name: "Bob", email: "bob@example.com" };
 const data = createHolidaysData(db, alice);
@@ -681,9 +680,9 @@ describe("the Years table", () => {
       dropped: 12,
       kept: 8,
     });
+    await addHoliday(2026);
     renderAt("/sync?year=2026", data);
 
-    await addHoliday(2026);
     await table();
     const open = latest(2026);
     expect(open).toHaveTextContent(

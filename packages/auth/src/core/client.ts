@@ -13,21 +13,22 @@ import {
 } from "./cookies";
 import { sessionCookieSeconds } from "./lifetimes";
 import { createLoopGuard } from "./loop-guard";
+import { errorName } from "./pages";
 import { type AuthRole, capabilities } from "./role";
-import {
-  type ImpersonationRecord,
-  isImpersonator,
-  type UserLookup,
+import type {
+  AdministratorCheck,
+  ImpersonationRecord,
+  UserLookup,
 } from "./impersonation";
 import type { SignOutRecord } from "./sign-out-record";
-import { rolesClaim, rolesIn, type User } from "./user";
+import type { User } from "./user";
 
 /** Identity only: no API access, no refresh tokens. */
 const scope = "openid profile email";
 
 /**
  * The Session cookie, keeping only what the packages use: the User's `sub`,
- * `name`, `email`, `sid`, roles claim and `auth_time` (when Auth0 sent it), and the store's own bookkeeping. Left to
+ * `name`, `email`, `sid` and `auth_time` (when Auth0 sent it), and the store's own bookkeeping. Left to
  * itself, the library keeps every ID token claim, the ID token and the
  * access token, each encrypted and base64-encoded again. Real Auth0 tokens
  * took that to four 3 KB cookies, past the 10 KB of request headers the
@@ -43,7 +44,7 @@ class SessionStore extends StatelessStateStore<CookieJar> {
     const { user, internal, sessionExpiresAt } = state;
     const kept = user && {
       sub: user.sub,
-      ...pick(user, ["name", "email", "sid", rolesClaim, "auth_time"]),
+      ...pick(user, ["name", "email", "sid", "auth_time"]),
     };
     return super.set(
       identifier,
@@ -93,13 +94,20 @@ export type ClientOptions = {
 
 /**
  * What Impersonation needs, when it's on: the emails that may be
- * impersonated, the record of running ones, and the lookup of the dev
- * tenant's Users.
+ * impersonated, the record of running ones, the lookup of the dev tenant's
+ * Users, and, to start one, whether a User is an Administrator. Without
+ * `isAdministrator`, a package honours a running one but starts none.
  */
 export type ImpersonationSetup = {
   impersonatable: string[];
   record: ImpersonationRecord;
   lookup: UserLookup;
+  isAdministrator?: AdministratorCheck;
+};
+
+/** What a package that starts Impersonations works with. */
+export type StartingSetup = ImpersonationSetup & {
+  isAdministrator: AdministratorCheck;
 };
 
 /**
@@ -207,8 +215,11 @@ export function createClient(options: ClientOptions) {
     return name.startsWith(sessionCookie);
   }
 
-  const startsImpersonation =
-    can.impersonation === "starts" ? options.impersonation : undefined;
+  const setup = options.impersonation;
+  const startsImpersonation: StartingSetup | undefined =
+    can.impersonation === "starts" && setup?.isAdministrator
+      ? { ...setup, isAdministrator: setup.isAdministrator }
+      : undefined;
 
   return {
     /** What this package's sign-in does, given its role. */
@@ -224,14 +235,20 @@ export function createClient(options: ClientOptions) {
     /**
      * Whether a signed-in Session is offered "Sign in as…": this package
      * starts Impersonations, none is running, and the Session's own User is
-     * an Administrator.
+     * an Administrator, as FGA says. Not offered when FGA can't say: the
+     * page goes on without it, and the failure is logged.
      */
-    offersImpersonation(session: SignedIn) {
-      return (
-        startsImpersonation !== undefined &&
-        !session.impersonated &&
-        isImpersonator(session)
-      );
+    async offersImpersonation(session: SignedIn) {
+      if (!startsImpersonation || session.impersonated) return false;
+      try {
+        return await startsImpersonation.isAdministrator(session.user.email);
+      } catch (error) {
+        // Only its name: an SDK's error may hold the request, and the email.
+        console.error(
+          `Couldn't ask whether to offer Impersonation: ${errorName(error)}`,
+        );
+        return false;
+      }
     },
     loopGuard: createLoopGuard(
       loopGuardCookie,
@@ -282,7 +299,6 @@ export function createClient(options: ClientOptions) {
         id: claims.sub,
         name: String(claims.name ?? claims.email ?? claims.sub),
         email: String(claims.email ?? ""),
-        roles: rolesIn(claims),
       };
       // Only once the Session is known not to have ended: an Impersonation
       // ends with its Session.

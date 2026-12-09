@@ -1,5 +1,7 @@
 import { SYSTEM } from "@poc/db";
+import { withFga } from "@poc/fga/react-router.testing";
 import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import {
   fireEvent,
@@ -42,9 +44,8 @@ const user = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: [],
 };
-const data = createAccountData(db, user, memoryPublisher());
+const data = createAccountData(db, user, memoryPublisher(), fakeWriter());
 
 const juniper: AccountInput = {
   name: "Juniper Builds",
@@ -90,11 +91,11 @@ function Root() {
   );
 }
 
-/** A request's context, as the root middleware leaves it. */
+/** A request's context, as the root middleware leaves it, for an Administrator. */
 function requestContext() {
   const context = new RouterContextProvider();
   context.set(accountDataContext, data);
-  return context;
+  return withFga(context);
 }
 
 /** Account's routes under a root whose loader gives `shellOrigin`. */
@@ -294,7 +295,7 @@ describe("an Account's Changes tab", () => {
       name: "Lark Moved",
       ownerEmail: "lark@old.test",
     });
-    await moveOwnerEmail(db, memoryPublisher(), {
+    await moveOwnerEmail(db, memoryPublisher(), fakeWriter(), {
       from: "lark@old.test",
       to: "lark@new.test",
     });

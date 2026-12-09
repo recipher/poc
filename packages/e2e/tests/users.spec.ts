@@ -191,34 +191,26 @@ test.describe("a User, beside the list", () => {
     ).toBeVisible();
   });
 
-  test("shows name, email, verified, blocked, created, last sign-in, sign-in count and user id", async ({
+  test("shows their details in the header: email, verified, name, created, last sign-in, sign-in count and user id", async ({
     page,
   }) => {
     await page.goto(`${urls.shell}/access/users/bob`);
-    const app = appIn(page);
+    const header = selected(appIn(page)).locator("header");
 
-    await expect(app.getByRole("heading", { name: bob.name })).toBeVisible();
-    const details = app.getByRole("definition");
-    const field = (term: string) =>
-      app.getByRole("term").getByText(term, { exact: true });
-    for (const term of [
+    await expect(header.getByRole("heading", { name: bob.name })).toBeVisible();
+    await expect(header.getByText(bob.email)).toBeVisible();
+    await expect(header.getByText("Email verified")).toBeVisible();
+    await expect(header.getByText("Blocked")).toHaveCount(0);
+    await expect(header.getByRole("term")).toHaveText([
       "Name",
-      "Email",
-      "Email verified",
-      "Blocked",
       "Created",
       "Last sign-in",
       "Sign-ins",
       "User id",
-    ]) {
-      await expect(field(term)).toBeVisible();
-    }
-    await expect(details).toContainText([
+    ]);
+    await expect(header.getByRole("definition")).toHaveText([
       bob.name,
-      bob.email,
-      "Yes",
-      "No",
-      "1 Jan 2026",
+      /1 Jan 2026/,
       "Never",
       "0",
       "bob",
@@ -278,28 +270,47 @@ test.describe("a User, beside the list", () => {
     await expect(page).toHaveTitle("Users");
   });
 
-  // The stub keeps no logs: Auth0's log search lags a few seconds behind a
-  // Sign-in, so real entries would make this flaky.
-  test("opens their Sign-ins tab at its own address, keeping the search", async ({
+  test("opens on their Permissions tab, with no Details tab, keeping the search", async ({
     page,
   }) => {
     await page.goto(`${urls.shell}/access/users/bob?q=okafor`);
     const app = appIn(page);
     const tabs = selected(app).getByRole("navigation", { name: "User" });
 
-    await tabs.getByRole("link", { name: "Sign-ins" }).click();
-
-    await expect(page).toHaveURL(
-      `${urls.shell}/access/users/bob/sign-ins?q=okafor`,
-    );
+    await expect(tabs.getByRole("link")).toHaveText([
+      "Permissions",
+      "Sign-ins",
+    ]);
+    await expect(
+      tabs.getByRole("link", { name: "Permissions" }),
+    ).toHaveAttribute("aria-current", "page");
     await expect(tabs.getByRole("link", { name: "Sign-ins" })).toHaveAttribute(
-      "aria-current",
-      "page",
+      "href",
+      /\/users\/bob\/sign-ins\?q=okafor$/,
     );
+    await expect(
+      selected(app).getByRole("switch", { name: "Administrator" }),
+    ).toBeVisible();
+    await expect(page).toHaveTitle(bob.name);
+  });
+
+  // The stub keeps no logs: Auth0's log search lags a few seconds behind a
+  // Sign-in, so real entries would make this flaky.
+  test("shows their Sign-ins on the Sign-ins tab", async ({ page }) => {
+    await page.goto(`${urls.shell}/access/users/bob/sign-ins`);
+    const app = appIn(page);
+
+    await expect(
+      selected(app).getByRole("heading", { name: bob.name }),
+    ).toBeVisible();
+    await expect(
+      selected(app)
+        .getByRole("navigation", { name: "User" })
+        .getByRole("link", { name: "Sign-ins" }),
+    ).toHaveAttribute("aria-current", "page");
     await expect(
       selected(app).getByText("No sign-ins in the time Auth0 keeps them"),
     ).toBeVisible();
-    await expect(page).toHaveTitle(bob.name);
   });
 });
 

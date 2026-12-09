@@ -1,4 +1,5 @@
 import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -11,12 +12,15 @@ import { createAccountData } from "./accounts.server.ts";
 const db = await testDb<DB>();
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const user = { ...alice, roles: ["administrator"] };
+const user = { ...alice, nickname: "Al" };
 
 /** The factory as the User, publishing to memory. */
 function writer() {
   const publisher = memoryPublisher();
-  return { data: createAccountData(db, user, publisher), publisher };
+  return {
+    data: createAccountData(db, user, publisher, fakeWriter()),
+    publisher,
+  };
 }
 
 const outbox = () => db.selectFrom("outbox").select("id").execute();
@@ -165,6 +169,7 @@ describe("Account's writes announce Events", () => {
       db,
       user,
       memoryPublisher({ throws: new Error("no network") }),
+      fakeWriter(),
     );
     const { id } = byName("Dunmore Estates");
 

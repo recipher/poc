@@ -446,15 +446,17 @@ describe("Worker's seeded Copy of Accounts", () => {
       id: "01KH2DJ200SHCYE5YWRWCEN6CD",
       name: "Acme Construction",
       country: "GB",
+      ownerEmail: "priyashah@recipher.co.uk",
       archived: false,
       version: 1,
     });
     expect(held).toEqual(
       accounts
-        .map(({ id, name, country }) => ({
+        .map(({ id, name, country, ownerEmail }) => ({
           id,
           name,
           country,
+          ownerEmail,
           archived: false,
           version: 1,
         }))
@@ -467,6 +469,7 @@ describe("Worker's seeded Copy of Accounts", () => {
       id: "01KH2DJ200SHCYE5YWRWCEN6CD",
       name: "Acme Demolition",
       country: "FR",
+      ownerEmail: "tomhughes@recipher.co.uk",
       archived: true,
       version: 4,
     };
@@ -505,6 +508,7 @@ describe("Worker's seeded Copy of Accounts", () => {
       id: "01KJRFX500SHZX7MWT5JRFK92V",
       name: "Harbour Property Group",
       country: "BR",
+      ownerEmail: "robertfugui@recipher.co.uk",
       archived: false,
       version: 1,
     });

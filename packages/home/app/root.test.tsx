@@ -3,6 +3,8 @@ import {
   impersonationContext,
   userContext,
 } from "@poc/auth/react-router.server";
+import { fgaContext } from "@poc/fga/react-router.server";
+import { type FakeAsker, fakeAsker } from "@poc/fga/testing";
 import {
   createRoutesStub,
   data,
@@ -17,26 +19,26 @@ const user = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: [],
 };
 
 /** The page's Impersonation, as the auth middleware leaves it: offered. */
 const impersonation = { offered: true };
 
-/** A request's context, as the auth middleware leaves it. */
-function requestContext() {
+/** A request's context, as the root middleware leaves it, asking FGA through `fga`. */
+function requestContext(fga: FakeAsker = fakeAsker()) {
   const context = new RouterContextProvider();
   context.set(userContext, user);
   context.set(impersonationContext, impersonation);
+  context.set(fgaContext, fga);
   return context;
 }
 
-function load(cookie?: string) {
+function load(cookie?: string, fga?: FakeAsker) {
   return loader({
     request: new Request("https://home.test/", {
       headers: cookie ? { Cookie: cookie } : {},
     }),
-    context: requestContext(),
+    context: requestContext(fga),
     params: {},
   } as unknown as Parameters<typeof loader>[0]);
 }
@@ -91,20 +93,29 @@ afterEach(() => {
 });
 
 describe("the root loader", () => {
-  it("gives the signed-in User, and no Isolation data when framed", () => {
-    const data = load();
+  it("gives the signed-in User, and no Isolation data when framed", async () => {
+    const data = await load();
     expect(data.user).toEqual(user);
     expect(data.isolation).toBeUndefined();
   });
 
-  it("gives the navigation and header's data in Isolation, with the page's Impersonation", () => {
+  it("gives the navigation and header's data in Isolation, with the Apps the User sees and the page's Impersonation", async () => {
     vi.stubEnv("POC_ISOLATED", "1");
-    expect(load("sidebar_state=false").isolation).toMatchObject({
+    const fga = fakeAsker({ "app:account": ["can_view"] });
+    expect((await load("sidebar_state=false", fga)).isolation).toMatchObject({
       user,
-      roles: [],
+      visibleApps: ["account"],
       sidebarOpen: false,
       impersonation,
     });
+  });
+
+  it("falls back to the Apps outside FGA in Isolation while FGA is unavailable, and still loads", async () => {
+    vi.stubEnv("POC_ISOLATED", "1");
+    const fga = fakeAsker({}, { unavailable: true });
+    expect((await load(undefined, fga)).isolation?.visibleApps).toBe(
+      "unavailable",
+    );
   });
 });
 

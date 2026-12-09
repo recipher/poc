@@ -13,9 +13,8 @@ import {
 
 import type { ImpersonationCandidate } from "@poc/frame/impersonation";
 
-import type { SignedIn } from "./client";
 import { impersonationRecordTtlSeconds } from "./lifetimes";
-import type { User } from "./user";
+import { type User, userOf } from "./user";
 
 /**
  * The running Impersonations, by the Session's `sid`, each with the
@@ -75,15 +74,14 @@ export function choosable(
     : undefined;
 }
 
-/** The role whose Users may start an Impersonation. */
-export const impersonatorRole = "administrator";
-
-/** Whether a Session's own User (from its cookie) may start an Impersonation. */
-export function isImpersonator(
-  session: SignedIn | undefined,
-): session is SignedIn {
-  return session?.user.roles.includes(impersonatorRole) === true;
-}
+/**
+ * Whether the User with an email is an Administrator, as FGA says (ADR
+ * 0036): who may start an Impersonation, asked of the Session's own User
+ * (from its cookie), never the Impersonated User. A package passes
+ * `@poc/fga`'s `administratorCheck`, so that this package doesn't depend on
+ * FGA. Rejects when FGA can't say, which is never a "no".
+ */
+export type AdministratorCheck = (email: string) => Promise<boolean>;
 
 /**
  * The email addresses that may be impersonated: `POC_IMPERSONATE`, comma
@@ -131,7 +129,7 @@ export function dynamoImpersonationRecord(table: {
         }),
       );
       const user = Item?.user?.S;
-      return user ? (JSON.parse(user) as User) : undefined;
+      return user ? userOf(JSON.parse(user) as User) : undefined;
     },
     async start(sid, user) {
       const now = Math.floor(Date.now() / 1000);
@@ -180,7 +178,7 @@ function retryWaitMs(response: Response, attempt: number) {
 
 /**
  * The User lookup through Auth0's Management API, as the read-only
- * `ImpersonationLookup` client (`read:users`, `read:roles`), over plain
+ * `ImpersonationLookup` client (`read:users`), over plain
  * `fetch`. A dev tenant's limits are tight (the token endpoint allows few
  * tokens, and the API refuses bursts with 429), so it keeps its token until
  * shortly before it expires, looks Users up one at a time, and retries a 429
@@ -250,16 +248,12 @@ export function managementUserLookup(link: LookupLink): UserLookup {
       { user_id: string; name?: string; email?: string; blocked?: boolean }[]
     >(`users-by-email?${new URLSearchParams({ email })}`);
     if (!found) return { email, user: undefined };
-    const roles = await get<{ name: string }[]>(
-      `users/${encodeURIComponent(found.user_id)}/roles`,
-    );
     return {
       email,
       user: {
         id: found.user_id,
         name: found.name ?? email,
         email: found.email ?? email,
-        roles: roles.map((role) => role.name),
         blocked: found.blocked === true,
       },
     };

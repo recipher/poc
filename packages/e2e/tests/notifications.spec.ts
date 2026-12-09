@@ -8,6 +8,7 @@ import type {
 
 import { isolatedInboxUrl, urls } from "../playwright.config";
 import { stubUrl, type UserName } from "../stub/config.ts";
+import { chooseCountry } from "./forms";
 import { appIn, apps } from "./frames";
 import {
   deleteRecordChanged,
@@ -48,21 +49,22 @@ async function save(app: FrameLocator, name: string) {
 }
 
 test.describe("a Change to another User's Worker", () => {
-  test.use({ user: "bob" });
+  // Alice, an Administrator, who may use Worker (ADR 0036): bob owns nothing
+  // that would let him.
 
   test("makes a Notification for its Owner in Novu", async ({ page }) => {
     const app = appIn(page);
     const name = unique("Nadia Notify");
     const owner = user("carol").email;
 
-    // Bob adds a Worker with an email of its own, then makes Carol its
+    // Alice adds a Worker with an email of its own, then makes Carol its
     // Owner by giving it hers.
     await page.goto(`${urls.shell}/worker/workers/new`);
     await app.getByRole("textbox", { name: "Name" }).fill(name);
     await app.getByRole("textbox", { name: "Role" }).fill("Site supervisor");
     await app.getByRole("textbox", { name: "Location" }).fill("Porto");
     await choose(app, "Status", "Active");
-    await choose(app, "Country", "Portugal");
+    await chooseCountry(app, "Portugal");
     await app
       .getByRole("textbox", { name: "Email" })
       .fill(`${name.replaceAll(" ", ".").toLowerCase()}@example.com`);
@@ -81,7 +83,7 @@ test.describe("a Change to another User's Worker", () => {
       expect(notifications).toEqual([
         expect.objectContaining({
           subject: name,
-          content: "Bob Okafor added you as a Worker.",
+          content: "Alice Martin added you as a Worker.",
           data: {
             app: "worker",
             path: `/workers/${workerId}`,
@@ -111,22 +113,27 @@ test.describe("the bell", () => {
     await expect(bell).toHaveAttribute("data-connected", "true", delivery);
     await expect(bell).toHaveAccessibleName("Notifications, 0 unread");
 
-    // Bob adds a Worker with Alice's email, so she owns it.
-    const bobs = await browser.newContext();
-    await signInAtStub(bobs, "bob");
-    const bobsPage = await bobs.newPage();
-    const app = appIn(bobsPage);
-    await bobsPage.goto(`${urls.shell}/worker/workers/new`);
+    // Tom, an Account Owner, whom FGA lets use Worker and Account (ADR
+    // 0036), adds a Worker to his Account with Alice's email, so she owns
+    // it, and he still may edit it.
+    const toms = await browser.newContext();
+    await signInAtStub(toms, "tom");
+    const tomsPage = await toms.newPage();
+    const app = appIn(tomsPage);
+    await tomsPage.goto(`${urls.shell}/worker/workers/new`);
     await app.getByRole("textbox", { name: "Name" }).fill(name);
     await app.getByRole("textbox", { name: "Role" }).fill("Analyst");
     await app.getByRole("textbox", { name: "Location" }).fill("Porto");
     await choose(app, "Status", "Active");
-    await choose(app, "Country", "Portugal");
+    await chooseCountry(app, "Portugal");
     await app.getByRole("textbox", { name: "Email" }).fill(user("alice").email);
+    await app.getByRole("combobox", { name: "Account" }).click();
+    await app
+      .getByRole("option", { name: "Brightside Homes", exact: true })
+      .click();
     await app.getByLabel("Start date").fill("2026-03-01");
     await save(app, name);
-    const workerId = new URL(bobsPage.url()).pathname.split("/").at(-1);
-    await bobs.close();
+    const workerId = new URL(tomsPage.url()).pathname.split("/").at(-1);
 
     // Alice's count rises without a reload, and a toast tells her.
     await expect(bell).toHaveAccessibleName(
@@ -135,14 +142,14 @@ test.describe("the bell", () => {
     );
     await expect(
       page.getByRole("status").getByRole("link", { name: new RegExp(name) }),
-    ).toContainText("Bob Okafor added you as a Worker.");
+    ).toContainText("Tom Hughes added you as a Worker.");
 
     await bell.click();
     const sheet = page.getByRole("dialog", { name: "Notifications" });
     const row = sheet
       .getByRole("region", { name: "New" })
       .getByRole("link", { name: new RegExp(name) });
-    await expect(row).toContainText("Bob Okafor added you as a Worker.");
+    await expect(row).toContainText("Tom Hughes added you as a Worker.");
     await row.click();
 
     // It opens the Worker's page in the Shell, and is read.
@@ -166,12 +173,12 @@ test.describe("the bell", () => {
       appIn(page).getByRole("heading", { name: "Inbox" }),
     ).toBeVisible();
     await expect(bell).toHaveAttribute("data-connected", "true", delivery);
-    await addAccountFor(
-      browser,
-      "bob",
-      unique("Quiet Ltd"),
-      user("alice").email,
-    );
+    // Tom, who may edit the Worker but create no Account (ADR 0036),
+    // changes its Role.
+    await app.getByRole("link", { name: "Edit" }).click();
+    await app.getByRole("textbox", { name: "Role" }).fill("Senior analyst");
+    await save(app, name);
+    await toms.close();
     await expect(bell).toHaveAccessibleName(
       "Notifications, 1 unread",
       delivery,
@@ -200,7 +207,7 @@ async function addAccountFor(
   await app.getByRole("textbox", { name: "Owner email" }).fill(owner);
   await choose(app, "Plan", "Team");
   await choose(app, "Status", "Active");
-  await choose(app, "Country", "Portugal");
+  await chooseCountry(app, "Portugal");
   await app.getByLabel("Customer since").fill("2026-01-15");
   await app.getByRole("spinbutton", { name: "Seats" }).fill("12");
   await app.getByRole("button", { name: "Save" }).click();
@@ -257,9 +264,19 @@ test.describe("the Inbox", () => {
       `Alice Martin added ${name}, and you own it.`,
     );
 
+    // Now he owns an Account, FGA lets him see Account and Worker, and so
+    // their folders (ADR 0036), once a reload asks again: FGA's check cache
+    // (10 s) may still hold that he sees neither.
+    const rail = inbox.getByRole("navigation", { name: "Inbox folders" });
+    await expect(async () => {
+      await page.reload();
+      await expect(rail.getByRole("link", { name: /^Account/ })).toBeVisible({
+        timeout: 2000,
+      });
+    }).toPass({ timeout: 20_000 });
+
     // Account's folder has it, unread too, and a reload keeps the folder;
     // Worker's doesn't.
-    const rail = inbox.getByRole("navigation", { name: "Inbox folders" });
     await rail.getByRole("link", { name: /^Worker/ }).click();
     await expect(page).toHaveURL(`${urls.shell}/inbox?app=worker`);
     await expect(row).toBeHidden();
@@ -279,11 +296,9 @@ test.describe("the Inbox", () => {
 
     // It opens the Account's page in the Shell.
     await expect(page).toHaveURL(`${urls.shell}/account/accounts/${accountId}`);
-    await expect(
-      appIn(page)
-        .getByRole("region", { name: "Selected account" })
-        .getByRole("heading", { name }),
-    ).toBeVisible();
+    // Beside the list, or alone in the profile split while it's bob's only
+    // Account.
+    await expect(appIn(page).getByRole("heading", { name })).toBeVisible();
   });
 
   test("marks a Notification unread and read, done, and moves it back to the Inbox", async ({
@@ -366,9 +381,13 @@ test.describe("the Inbox", () => {
   // made keep their `data.app`, so they stay in their App's folder.
   test("keeps a Notification made under record-changed in its App's folder once record-changed is deleted", async ({
     page,
+    browser,
   }) => {
     const name = unique("Before Split Ltd");
     const bob = user("bob").email;
+    // Bob owns an Account, so FGA lets him see Account and Worker, and so
+    // their folders (ADR 0036).
+    await addAccountFor(browser, "alice", unique("Folders Ltd"), bob);
     await makeRecordChanged();
     try {
       await triggerRecordChanged(bob, {
@@ -391,8 +410,15 @@ test.describe("the Inbox", () => {
       await deleteRecordChanged();
     }
 
-    await page.goto(`${urls.shell}/inbox?app=account`);
     const inbox = appIn(page);
+    const rail = inbox.getByRole("navigation", { name: "Inbox folders" });
+    // Once FGA's check cache (10 s) no longer holds that he sees neither.
+    await expect(async () => {
+      await page.goto(`${urls.shell}/inbox?app=account`);
+      await expect(rail.getByRole("link", { name: /^Worker/ })).toBeVisible({
+        timeout: 2000,
+      });
+    }).toPass({ timeout: 20_000 });
     const row = inbox
       .getByRole("list", { name: "Notifications" })
       .getByRole("link", { name: new RegExp(name) });
@@ -400,10 +426,7 @@ test.describe("the Inbox", () => {
     await expect(row).toContainText(
       `Alice Martin added ${name}, and you own it.`,
     );
-    await inbox
-      .getByRole("navigation", { name: "Inbox folders" })
-      .getByRole("link", { name: /^Worker/ })
-      .click();
+    await rail.getByRole("link", { name: /^Worker/ }).click();
     await expect(page).toHaveURL(`${urls.shell}/inbox?app=worker`);
     await expect(row).toBeHidden();
   });

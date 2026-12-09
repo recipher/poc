@@ -171,11 +171,12 @@ describe("account_copies", () => {
     id: "01KH00000000000000000000CA",
     name: "Acme Construction",
     country: "GB",
+    ownerEmail: "priyashah@recipher.co.uk",
     archived: false,
     version: 3,
   };
 
-  it("holds an Account's id, name, country, archived and version", async () => {
+  it("holds an Account's id, name, country, Owner email, archived and version", async () => {
     await owner.insertInto("accountCopies").values(copy).execute();
 
     expect(
@@ -204,4 +205,21 @@ describe("account_copies", () => {
       ).rejects.toThrow(/not-null constraint/);
     },
   );
+
+  it("lets the Owner email be null, as an Event from before Owner emails has none", async () => {
+    const ownerless = {
+      ...copy,
+      id: "01KH00000000000000000000CC",
+      ownerEmail: null,
+    };
+    await owner.insertInto("accountCopies").values(ownerless).execute();
+
+    expect(
+      await owner
+        .selectFrom("accountCopies")
+        .select("ownerEmail")
+        .where("id", "=", ownerless.id)
+        .executeTakeFirst(),
+    ).toEqual({ ownerEmail: null });
+  });
 });

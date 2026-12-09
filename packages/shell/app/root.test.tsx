@@ -4,6 +4,8 @@ import {
   impersonationContext,
   userContext,
 } from "@poc/auth/react-router.server";
+import { fgaContext } from "@poc/fga/react-router.server";
+import { type FakeAsker, fakeAsker } from "@poc/fga/testing";
 import { aNotification, fakeNotifications } from "@poc/notifications/testing";
 import {
   createRoutesStub,
@@ -66,13 +68,23 @@ const user = {
   id: "auth0|ada",
   name: "Ada Lovelace",
   email: "ada@example.com",
-  roles: ["administrator"],
 };
 
-/** A request's context, as the auth middleware leaves it. */
-function requestContext(signedIn: typeof user = user) {
+/** What FGA says of Ada, an Account Owner: she sees Worker and Account. */
+const accountOwner = () =>
+  fakeAsker({ "app:worker": ["can_view"], "app:account": ["can_view"] });
+
+/**
+ * A request's context, as the root middleware leaves it, asking FGA
+ * through `fga`.
+ */
+function requestContext(
+  signedIn: typeof user = user,
+  fga: FakeAsker = accountOwner(),
+) {
   const context = new RouterContextProvider();
   context.set(userContext, signedIn);
+  context.set(fgaContext, fga);
   return context;
 }
 
@@ -80,10 +92,11 @@ function load(
   url: string,
   headers: Record<string, string> = {},
   signedIn: typeof user = user,
+  fga?: FakeAsker,
 ) {
   return loader({
     request: new Request(url, { headers }),
-    context: requestContext(signedIn),
+    context: requestContext(signedIn, fga),
     params: {},
   } as unknown as Parameters<typeof loader>[0]);
 }
@@ -98,12 +111,13 @@ function AppAt() {
 function renderRoot({
   thrown,
   url = "https://poc.example/",
-}: { thrown?: unknown; url?: string } = {}) {
+  fga,
+}: { thrown?: unknown; url?: string; fga?: FakeAsker } = {}) {
   const Stub = createRoutesStub(
     [
       {
         id: "root",
-        loader: () => load(url),
+        loader: () => load(url, {}, user, fga),
         Component: function Root() {
           const loaderData = useLoaderData<typeof loader>();
           return (
@@ -182,9 +196,9 @@ describe("the root middleware", () => {
 });
 
 describe("the root loader", () => {
-  it("gives the User, their Notifications' settings, and the sidebar and theme their cookies keep", () => {
+  it("gives the User, their Notifications' settings, and the sidebar and theme their cookies keep", async () => {
     expect(
-      load("https://poc.example/", {
+      await load("https://poc.example/", {
         Cookie: "sidebar_state=false; theme=dark",
       }),
     ).toEqual({
@@ -192,6 +206,7 @@ describe("the root loader", () => {
       theme: "dark",
       shellUrl: undefined,
       user,
+      visibleApps: ["worker", "account"],
       impersonation: { offered: false },
       notifications: {
         subscriberId: "ada@example.com",
@@ -203,71 +218,88 @@ describe("the root loader", () => {
     });
   });
 
-  it("never gives the browser Novu's secret key", () => {
-    expect(JSON.stringify(load("https://poc.example/"))).not.toContain(
+  it("gives that FGA is unavailable when it doesn't answer, and still loads", async () => {
+    const data = await load(
+      "https://poc.example/",
+      {},
+      user,
+      fakeAsker({}, { unavailable: true }),
+    );
+
+    expect(data.visibleApps).toBe("unavailable");
+  });
+
+  it("never gives the browser Novu's secret key", async () => {
+    expect(JSON.stringify(await load("https://poc.example/"))).not.toContain(
       "novu-secret",
     );
   });
 
-  it("gives the page's Impersonation, as the auth middleware left it", () => {
+  it("gives the page's Impersonation, as the auth middleware left it", async () => {
     const impersonation = { offered: false, impersonator: user };
     const context = requestContext();
     context.set(impersonationContext, impersonation);
 
     expect(
-      loader({
-        request: new Request("https://poc.example/"),
-        context,
-        params: {},
-      } as unknown as Parameters<typeof loader>[0]).impersonation,
+      (
+        await loader({
+          request: new Request("https://poc.example/"),
+          context,
+          params: {},
+        } as unknown as Parameters<typeof loader>[0])
+      ).impersonation,
     ).toEqual(impersonation);
   });
 
-  it("opens the Impersonated User's Notifications, by their email, while impersonating", () => {
+  it("opens the Impersonated User's Notifications, by their email, while impersonating", async () => {
     const bob = {
       id: "auth0|bob",
       name: "Bob Okafor",
       email: "Bob@Example.com",
-      roles: [],
     };
     const context = requestContext(bob);
     context.set(impersonationContext, { offered: false, impersonator: user });
 
     expect(
-      loader({
-        request: new Request("https://poc.example/"),
-        context,
-        params: {},
-      } as unknown as Parameters<typeof loader>[0]).notifications,
+      (
+        await loader({
+          request: new Request("https://poc.example/"),
+          context,
+          params: {},
+        } as unknown as Parameters<typeof loader>[0])
+      ).notifications,
     ).toMatchObject({
       subscriberId: "bob@example.com",
       subscriberHash: bobHash,
     });
   });
 
-  it("gives no Notifications to a User without an email", () => {
+  it("gives no Notifications to a User without an email", async () => {
     expect(
-      load("https://poc.example/", {}, { ...user, email: "" }).notifications,
+      (await load("https://poc.example/", {}, { ...user, email: "" }))
+        .notifications,
     ).toBeUndefined();
   });
 
-  it("gives no Notifications on a stage without Novu", () => {
+  it("gives no Notifications on a stage without Novu", async () => {
     delete resource.Novu;
 
-    expect(load("https://poc.example/").notifications).toBeUndefined();
+    expect((await load("https://poc.example/")).notifications).toBeUndefined();
   });
 
-  it("gives the Shell URLs' base when an App's Bridge frames it", () => {
+  it("gives the Shell URLs' base when an App's Bridge frames it", async () => {
     vi.stubEnv("SHELL_URL", "https://poc.example");
 
-    expect(load("https://poc.example/worker?_shell=bridge").shellUrl).toBe(
-      "https://poc.example",
-    );
-    expect(load("https://poc.example/worker").shellUrl).toBeUndefined();
+    expect(
+      (await load("https://poc.example/worker?_shell=bridge")).shellUrl,
+    ).toBe("https://poc.example");
+    expect((await load("https://poc.example/worker")).shellUrl).toBeUndefined();
   });
 
-  it("gives each App's URL when an App's Bridge frames it, for its Own URLs", () => {
-    expect(load("https://poc.example/worker?_shell=bridge").appUrls).toEqual({
+  it("gives each App's URL when an App's Bridge frames it, for its Own URLs", async () => {
+    expect(
+      (await load("https://poc.example/worker?_shell=bridge")).appUrls,
+    ).toEqual({
       home: "https://poc-home.example",
       worker: "https://poc-worker.example",
       account: "https://poc-account.example/",
@@ -277,11 +309,46 @@ describe("the root loader", () => {
       inbox: "https://poc-inbox.example",
       settings: "https://poc-settings.example",
     });
-    expect(load("https://poc.example/worker").appUrls).toBeUndefined();
+    expect((await load("https://poc.example/worker")).appUrls).toBeUndefined();
   });
 });
 
 describe("the root route", () => {
+  it("shows the gated Apps FGA says the User sees, in the sidebar", async () => {
+    renderRoot();
+
+    const nav = await screen.findByRole("navigation", { name: "Apps" });
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Home", "Worker", "Account"]);
+  });
+
+  it("falls back to Home with a retry while FGA is unavailable, then shows the Apps once it answers", async () => {
+    const fga = fakeAsker(
+      { "app:worker": ["can_view"] },
+      { unavailable: true },
+    );
+    renderRoot({ fga });
+
+    const nav = await screen.findByRole("navigation", { name: "Apps" });
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Home"]);
+
+    fga.unavailable = false;
+    await userEvent.click(
+      within(nav).getByRole("button", { name: /Try again/ }),
+    );
+
+    expect(
+      await within(nav).findByRole("link", { name: "Worker" }),
+    ).toBeVisible();
+  });
+
   it("renders the page inside the Shell's navigation and header", async () => {
     renderRoot();
 

@@ -1,3 +1,4 @@
+import type { VisibleApps } from "@poc/chrome/apps";
 import type { NotificationsSettings } from "@poc/notifications";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
@@ -26,21 +27,22 @@ export function testQueryClient() {
 /**
  * Renders `ui` as the root layout gives a page to a signed-in User: with
  * Novu's `settings` (none on a stage without Novu), the Shell's origin
- * (none in Isolation) and the User's `roles` (none by default).
+ * (none in Isolation) and the gated Apps the User sees, `visibleApps`
+ * (Worker and Account by default, as an Account Owner sees).
  */
 export function renderPage(
   ui: React.ReactNode,
   setup: {
     settings?: NotificationsSettings;
     shellOrigin?: string;
-    roles?: readonly string[];
+    visibleApps?: VisibleApps;
   } = { settings, shellOrigin },
 ) {
   render(
     <InboxSetup
       settings={setup.settings}
       shellOrigin={setup.shellOrigin}
-      roles={setup.roles ?? []}
+      visibleApps={setup.visibleApps ?? ["worker", "account"]}
     >
       <QueryClientProvider client={testQueryClient()}>{ui}</QueryClientProvider>
     </InboxSetup>,

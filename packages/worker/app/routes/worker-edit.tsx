@@ -1,7 +1,13 @@
+import { toEmailKey } from "@poc/events";
+import { ProfileSplit } from "@poc/ui/components/profile-split";
+import { RecordProfile } from "@poc/ui/components/record-profile";
+import { recordActions } from "@poc/fga/react-router.server";
 import { data, useLocation } from "react-router";
 
 import { WorkerForm } from "../components/worker-form";
+import { workerIdentity } from "../components/worker-identity";
 import { workerDataContext } from "../data/workers.server";
+import { useOneRecord } from "@poc/chrome/one-record";
 import {
   failurePrefixFor,
   invalidIn,
@@ -11,7 +17,15 @@ import {
 } from "../lib/submission-toast";
 import { workerPath } from "../lib/worker-path";
 import {
+  isAdministrator,
+  workerAccountViewable,
+  workerPageActions,
+} from "../lib/worker-actions.server";
+import {
   accountOptions,
+  accountRequired,
+  checkAccountChoice,
+  currentAccount,
   failed,
   invalid,
   readWorker,
@@ -20,20 +34,65 @@ import {
 
 import type { Route } from "./+types/worker-edit";
 
-/** An Archived Worker is read-only, so its edit URL shows its detail page. */
+/**
+ * An Archived Worker is read-only, and so is one the User may not edit, so
+ * its edit URL shows its detail page. Not found if they may not view it.
+ * The email is read-only without `can_change_email`, and the Account
+ * without `can_change_account`; anyone but an Administrator who may
+ * change it must choose one. One who may not keeps it as it is, none
+ * included.
+ */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
+  const may = await recordActions(
+    context,
+    `worker:${params.id}`,
+    workerPageActions,
+  );
   const workers = context.get(workerDataContext);
   const worker = await workers.findWorker(params.id);
   if (!worker) throw data(null, { status: 404 });
-  if (worker.archived) throw toWorker(request, worker.id);
-  return { worker, accounts: await accountOptions(workers, worker) };
+  if (worker.archived || !may.can_edit) throw toWorker(request, worker.id);
+  return {
+    worker,
+    accountViewable: await workerAccountViewable(context, worker),
+    emailEditable: may.can_change_email,
+    accountEditable: may.can_change_account,
+    accountRequired:
+      may.can_change_account && !(await isAdministrator(context)),
+    accounts: may.can_change_account
+      ? await accountOptions(context, workers, worker)
+      : currentAccount(worker),
+  };
 }
 
+/**
+ * Saves the Worker if FGA, asked with `HIGHER_CONSISTENCY`, says the User
+ * may edit it, may change its email if that changed, and may move it if its
+ * Account changed: to an Account they may add a Worker to, or, only for an
+ * Administrator, to none.
+ */
 export async function action({ request, params, context }: Route.ActionArgs) {
+  const may = await recordActions(
+    context,
+    `worker:${params.id}`,
+    ["can_edit", "can_change_email", "can_change_account"],
+    { mutation: true },
+  );
+  if (!may.can_edit) throw data(null, { status: 403 });
   const submitted = await readWorker(request);
   if (!submitted.ok) return submitted.response;
 
   const workers = context.get(workerDataContext);
+  const current = await workers.findWorker(params.id);
+  if (!current) throw data(null, { status: 404 });
+  const { email, accountId } = submitted.input;
+  if (toEmailKey(email) !== toEmailKey(current.email) && !may.can_change_email)
+    throw data(null, { status: 403 });
+  if (accountId !== current.accountId) {
+    if (!may.can_change_account) throw data(null, { status: 403 });
+    if ((await checkAccountChoice(context, accountId)) === "accountRequired")
+      return invalid(accountRequired, submitted.values);
+  }
   const edited = await workers.editWorker(params.id, submitted.input);
   if (!edited.ok) {
     if (
@@ -87,17 +146,40 @@ export default function WorkerEdit({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { worker, accounts } = loaderData;
+  const {
+    worker,
+    accountViewable,
+    accounts,
+    emailEditable,
+    accountEditable,
+    accountRequired,
+  } = loaderData;
   const { search } = useLocation();
+  const oneWorker = useOneRecord();
   useSubmissionToast();
 
-  return (
+  const form = (
     <WorkerForm
       title={`Edit ${worker.name}`}
       worker={worker}
       accounts={accounts}
+      emailEditable={emailEditable}
+      accountEditable={accountEditable}
+      accountRequired={accountRequired}
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: `/workers/${worker.id}`, search }}
     />
+  );
+  // The User's only Worker: its profile stays on the left, without the
+  // page's actions, as it's being edited.
+  return oneWorker ? (
+    <ProfileSplit
+      label="Worker"
+      profile={<RecordProfile {...workerIdentity(worker, accountViewable)} />}
+    >
+      {form}
+    </ProfileSplit>
+  ) : (
+    form
   );
 }

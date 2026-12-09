@@ -3,9 +3,13 @@ import { readdir } from "node:fs/promises";
 import { migrate, SYSTEM } from "@poc/db";
 import { appConnection } from "@poc/db/local/constants";
 import { testDb } from "@poc/db/testing";
+import { accountDetail, accountDetailTypes, accountSource } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
+import { drainTupleOutbox } from "@poc/fga/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { describe, expect, it } from "vitest";
 
+import { accountTuples } from "../app/data/account-tuples.server.ts";
 import { createAccountData } from "../app/data/accounts.server.ts";
 import { migrations } from "./migrations/index.ts";
 import { accounts as seeded } from "./seeded-accounts.ts";
@@ -29,15 +33,25 @@ const options = {
   migrations,
 };
 
+/** Migrates down until `name` is the latest migration applied. */
+async function downTo(name: string): Promise<void> {
+  for (;;) {
+    const { migration } = await migrate(owner, {
+      ...options,
+      direction: "down",
+    });
+    if (migration === name || migration === undefined) return;
+  }
+}
+
 describe("dropping the old owner name", () => {
   it("gives an Account without an Owner email one made from its owner name, then drops the name", async () => {
     const brightside = seeded.find(
       (account) => account.name === "Brightside Homes",
     )!;
-    // Back to the expand half, past the History's reason: an Account a
-    // deploy behind wrote, with only the old owner name.
-    await migrate(owner, { ...options, direction: "down" });
-    await migrate(owner, { ...options, direction: "down" });
+    // Back to the expand half: an Account a deploy behind wrote, with only
+    // the old owner name.
+    await downTo("2026121300_create_account_history");
     await owner
       .updateTable("accounts")
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a column the types no longer have
@@ -47,7 +61,12 @@ describe("dropping the old owner name", () => {
 
     await migrate(owner, options);
 
-    const data = createAccountData(app, SYSTEM, memoryPublisher());
+    const data = createAccountData(
+      app,
+      SYSTEM,
+      memoryPublisher(),
+      fakeWriter(),
+    );
     expect(await data.findAccount(brightside.id)).toMatchObject({
       ownerEmail: "meilingobrien@recipher.co.uk",
     });
@@ -67,20 +86,30 @@ describe("creating the History", () => {
     const acme = seeded.find(
       (account) => account.name === "Acme Construction",
     )!;
-    // Back to before the History, past its reason and dropping the old owner
-    // name, with an Account moved on since it was seeded.
-    await migrate(owner, { ...options, direction: "down" });
-    await migrate(owner, { ...options, direction: "down" });
-    await migrate(owner, { ...options, direction: "down" });
+    // Back to before the History, with an Account moved on since it was
+    // seeded.
+    await downTo("2026121200_add_account_owner_email");
     await owner
       .updateTable("accounts")
       .set({ archived: true, seats: 150, version: 4 })
       .where("id", "=", acme.id)
       .execute();
+    // As they are now: an earlier test here took them up past the
+    // announcement, which bumps each one's version.
+    const versions = new Map(
+      (
+        await owner.selectFrom("accounts").select(["id", "version"]).execute()
+      ).map(({ id, version }) => [id, version]),
+    );
 
     await migrate(owner, options);
 
-    const data = createAccountData(app, SYSTEM, memoryPublisher());
+    const data = createAccountData(
+      app,
+      SYSTEM,
+      memoryPublisher(),
+      fakeWriter(),
+    );
     const { id, ...fields } = acme;
     expect((await data.listChanges(id)).changes).toEqual([
       {
@@ -99,9 +128,130 @@ describe("creating the History", () => {
         expect.objectContaining({
           kind: "started",
           by: SYSTEM,
-          version: account.id === id ? 4 : 1,
+          version: versions.get(account.id),
         }),
       ]);
     }
+  });
+});
+
+describe("the tuple backfill", () => {
+  it("enqueues every existing Account, Archived ones too, for a drain to write its tuples", async () => {
+    const acme = seeded.find(
+      (account) => account.name === "Acme Construction",
+    )!;
+    // Back to before the tuple outbox, with an Account Archived since.
+    await downTo("2026121500_add_account_history_reason");
+    await owner
+      .updateTable("accounts")
+      .set({ archived: true })
+      .where("id", "=", acme.id)
+      .execute();
+
+    await migrate(owner, options);
+
+    const queued = await app
+      .selectFrom("tupleOutbox")
+      .select("recordId")
+      .orderBy("id")
+      .execute();
+    const everyone = await app
+      .selectFrom("accounts")
+      .select("id")
+      .orderBy("id")
+      .execute();
+    expect(queued.map((row) => row.recordId)).toEqual(
+      everyone.map((row) => row.id),
+    );
+
+    const writer = fakeWriter();
+    await drainTupleOutbox(app, writer, accountTuples);
+    // As they are now: an earlier test here moved one to another Owner.
+    const accounts = await app
+      .selectFrom("accounts")
+      .select(["id", "ownerEmail"])
+      .execute();
+    expect(accounts).toHaveLength(seeded.length);
+    for (const account of accounts) {
+      expect(writer.written).toContainEqual({
+        user: `user:${account.ownerEmail}`,
+        relation: "owner",
+        object: `account:${account.id}`,
+      });
+      expect(writer.written).toContainEqual({
+        user: `user:${account.ownerEmail}`,
+        relation: "member",
+        object: "app:account",
+      });
+    }
+    expect(writer.deleted).toEqual([]);
+    expect(await app.selectFrom("tupleOutbox").select("id").execute()).toEqual(
+      [],
+    );
+  });
+});
+
+describe("announcing every Account's Owner", () => {
+  it("bumps each Account's version and announces it changed, by System, with its Owner email", async () => {
+    const acme = seeded.find(
+      (account) => account.name === "Acme Construction",
+    )!;
+    // Back to before the announcement, with an Account Archived since it
+    // was seeded, and nothing waiting in the outbox.
+    await downTo("2026121800_create_list_cache");
+    await owner
+      .updateTable("accounts")
+      .set({ archived: true, version: 4 })
+      .where("id", "=", acme.id)
+      .execute();
+    await owner.deleteFrom("outbox").execute();
+    const before = await app
+      .selectFrom("accounts")
+      .select(["id", "version", "ownerEmail", "updatedAt"])
+      .orderBy("id")
+      .execute();
+
+    await migrate(owner, options);
+
+    const events = await app
+      .selectFrom("outbox")
+      .select(["id", "source", "detailType", "detail"])
+      .orderBy("id")
+      .execute();
+    expect(events).toHaveLength(before.length);
+    const versions = new Map(
+      (
+        await app.selectFrom("accounts").select(["id", "version"]).execute()
+      ).map(({ id, version }) => [id, version]),
+    );
+    for (const account of before) {
+      const event = events.find(
+        (each) =>
+          (each.detail as { account: { id: string } }).account.id ===
+          account.id,
+      )!;
+      expect(event).toMatchObject({
+        source: accountSource,
+        detailType: accountDetailTypes.changed,
+      });
+      const detail = accountDetail.parse(event.detail);
+      expect(detail.id).toBe(event.id);
+      expect(detail.by).toEqual(SYSTEM);
+      expect(detail.before).toBeUndefined();
+      expect(detail.account).toMatchObject({
+        ownerEmail: account.ownerEmail,
+        version: account.version + 1,
+        updatedAt: account.updatedAt.toISOString(),
+      });
+      expect(versions.get(account.id)).toBe(account.version + 1);
+    }
+    expect(
+      events.find(
+        (each) =>
+          (each.detail as { account: { id: string } }).account.id === acme.id,
+      )?.detail,
+    ).toMatchObject({ account: { archived: true, version: 5 } });
+
+    await owner.deleteFrom("outbox").execute();
   });
 });

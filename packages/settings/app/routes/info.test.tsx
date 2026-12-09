@@ -221,7 +221,6 @@ describe("My Information's email", () => {
       id: `auth0|${name}`,
       name,
       email: `${name}@example.com`,
-      roles: [],
     };
   }
 

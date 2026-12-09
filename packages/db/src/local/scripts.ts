@@ -1,3 +1,5 @@
+import type { Kysely } from "kysely";
+
 import { createDb } from "../create-db.ts";
 import type { DeleteRole } from "../delete-role.ts";
 import { migrate, type Migrations } from "../migrate.ts";
@@ -18,6 +20,15 @@ export interface LocalApp {
   types: Omit<TypesOptions, "migrations" | "verify">;
   /** The App's delete roles, if any, such as Service's `service_retention`. */
   deleteRoles?: DeleteRole[];
+  /**
+   * Drains what migrating or seeding the local database `database` left
+   * for others, as its owner: for an App that writes FGA tuples, its tuple
+   * outbox, to the local OpenFGA's store for that database (ADR 0034).
+   * `db:migrate`, `db:seed` and `recreateDatabase` (`db:reset`, e2e) run
+   * it; the test harness's templates never do. A failure throws.
+   */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each App's seed has its own Database type.
+  drain?: (db: Kysely<any>, database: string) => Promise<void>;
 }
 
 const usage =
@@ -39,7 +50,7 @@ type Command = keyof typeof allowedArguments;
 /** An App's database: what migrates and seeds it. */
 type AppDatabase = Pick<
   LocalApp,
-  "app" | "migrations" | "seed" | "deleteRoles"
+  "app" | "migrations" | "seed" | "deleteRoles" | "drain"
 >;
 
 async function withOwner(
@@ -56,7 +67,7 @@ async function withOwner(
 }
 
 async function runMigrate(
-  { app, migrations, deleteRoles }: AppDatabase,
+  { app, migrations, deleteRoles, drain }: AppDatabase,
   direction: "latest" | "down",
   database = app,
 ): Promise<void> {
@@ -69,21 +80,36 @@ async function runMigrate(
       deleteRoles: localDeleteRoles(deleteRoles),
     });
     console.log(`${database}: migrated to ${migration ?? "nothing"}`);
+    if (direction === "latest") await drained(db, database, drain);
   });
 }
 
 async function runSeedScript(
-  { app, seed }: AppDatabase,
+  { app, seed, drain }: AppDatabase,
   database = app,
 ): Promise<void> {
-  await withOwner(app, database, (db) => runSeed(db, seed));
-  console.log(`${database}: seeded`);
+  await withOwner(app, database, async (db) => {
+    await runSeed(db, seed);
+    console.log(`${database}: seeded`);
+    await drained(db, database, drain);
+  });
+}
+
+/** Runs the App's `drain`, if it has one, saying so. */
+async function drained(
+  db: ReturnType<typeof createDb>,
+  database: string,
+  drain: LocalApp["drain"],
+): Promise<void> {
+  if (!drain) return;
+  await drain(db, database);
+  console.log(`${database}: drained`);
 }
 
 /**
  * Drops one of an App's local databases, closing anything connected to it,
- * then creates it again for the App's owner role, migrates and seeds it.
- * The App's database by default; e2e passes its own, such as `worker_e2e`.
+ * then creates it again for the App's owner role, migrates and seeds it,
+ * then runs the App's `drain`. The App's database by default; e2e passes its own, such as `worker_e2e`.
  * Provisions the App's roles first.
  */
 export async function recreateDatabase(
@@ -97,7 +123,8 @@ export async function recreateDatabase(
       `create database ${client.escapeIdentifier(database)} owner ${client.escapeIdentifier(local.app)}`,
     );
   });
-  await runMigrate(local, "latest", database);
+  // Drained once, after the seed.
+  await runMigrate({ ...local, drain: undefined }, "latest", database);
   await runSeedScript(local, database);
 }
 

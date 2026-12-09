@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./seed": "./db/seed.ts"
+    "./seed": "./db/seed.ts",
+    "./tuples": "./app/data/worker-tuples.server.ts"
   },
   "scripts": {
     "dev": "react-router dev",
@@ -29,6 +30,7 @@
     "@poc/chrome": "*",
     "@poc/db": "*",
     "@poc/events": "*",
+    "@poc/fga": "*",
     "@poc/frame": "*",
     "@poc/history": "*",
     "@poc/nudge": "*",

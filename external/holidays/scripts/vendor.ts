@@ -1,6 +1,6 @@
 /**
  * Re-vendors `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`,
- * `@poc/history` and `@poc/events` from the platform, and `@poc/stub`, the
+ * `@poc/history`, `@poc/events` and `@poc/fga` (ADR 0036) from the platform, and `@poc/stub`, the
  * e2e's stand-in for Auth0, as a dev dependency (ADR 0029), as one snapshot
  * of one platform commit.
  *
@@ -36,6 +36,7 @@ const PACKAGES = [
   "db",
   "history",
   "events",
+  "fga",
   "stub",
 ];
 

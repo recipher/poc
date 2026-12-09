@@ -1,5 +1,6 @@
+import { askFga } from "@poc/fga/react-router.server";
 import type { ComboboxOption } from "@poc/ui/components/combobox";
-import { data, redirect } from "react-router";
+import { data, redirect, type RouterContextProvider } from "react-router";
 
 import {
   fieldErrors,
@@ -8,6 +9,8 @@ import {
   type WorkerInput,
 } from "../data/worker-input.server";
 import type { WorkerData, WorkerWithAccount } from "../data/workers.server";
+import { isAdministrator, mayAddWorkerTo } from "./worker-actions.server";
+import { workerMessages } from "./worker-checks";
 import { workerPath } from "./worker-path";
 
 /** What the form shows when another Worker has the email. */
@@ -26,29 +29,68 @@ export function failed(failure: "emailTaken" | "accountUnavailable") {
 }
 
 /**
- * The Accounts the form offers, by name: every one a Worker may be assigned
- * to, plus `worker`'s current one, marked if it's Archived, or as "Unknown
- * account" if the Copy doesn't know it.
+ * The Accounts the form offers, by name: every one the request's User may
+ * assign a Worker to (see `listAccounts`), plus `worker`'s current one.
+ * Throws a 503 when FGA doesn't answer and nothing is cached.
  */
 export async function accountOptions(
+  context: Readonly<RouterContextProvider>,
   workers: WorkerData,
   worker?: WorkerWithAccount,
 ): Promise<ComboboxOption[]> {
-  const options: ComboboxOption[] = (await workers.listAccounts()).map(
-    ({ id, name }) => ({ value: id, label: name }),
-  );
+  const options: ComboboxOption[] = (
+    await askFga(context, (asker) => workers.listAccounts(asker))
+  ).map(({ id, name }) => ({ value: id, label: name }));
   const current = worker?.accountId;
   if (!current || options.some((option) => option.value === current)) {
     return options;
   }
-  const account = worker.account;
-  return [
-    ...options,
-    account
-      ? { value: current, label: account.name, archived: account.archived }
-      : { value: current, label: "Unknown account" },
-  ].sort((a, b) => a.label.localeCompare(b.label, "en"));
+  return [...options, ...currentAccount(worker)].sort((a, b) =>
+    a.label.localeCompare(b.label, "en"),
+  );
 }
+
+/**
+ * `worker`'s current Account as the form's only choice, for a User who may
+ * not move it: marked if it's Archived, or as "Unknown account" if the Copy
+ * doesn't know it. None if it has none.
+ */
+export function currentAccount(worker: WorkerWithAccount): ComboboxOption[] {
+  const { accountId, account } = worker;
+  if (!accountId) return [];
+  return [
+    account
+      ? { value: accountId, label: account.name, archived: account.archived }
+      : { value: accountId, label: "Unknown account" },
+  ];
+}
+
+/**
+ * Whether the request's User may give a Worker the Account `accountId`
+ * (`null` for none), asked with `HIGHER_CONSISTENCY`: `accountRequired`,
+ * the form's error, for none unless they're an Administrator, and a 403
+ * thrown for an Account they may not add a Worker to, which the form never
+ * offers them. FGA's silence is a 503.
+ */
+export async function checkAccountChoice(
+  context: Readonly<RouterContextProvider>,
+  accountId: string | null,
+): Promise<"ok" | "accountRequired"> {
+  if (accountId === null) {
+    return (await isAdministrator(context, { mutation: true }))
+      ? "ok"
+      : "accountRequired";
+  }
+  if (!(await mayAddWorkerTo(context, accountId))) {
+    throw data(null, { status: 403 });
+  }
+  return "ok";
+}
+
+/** What the form shows when only an Administrator may leave out the Account. */
+export const accountRequired: WorkerErrors = {
+  accountId: workerMessages.accountId,
+};
 
 /**
  * The Worker a form submitted, parsed, with the input as it came, or a 400
