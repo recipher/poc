@@ -124,10 +124,11 @@ function AppNavItem({
  *
  * Each of the `unmigrated` Applications sits right after the App its
  * `after` names, where that App is or, left out, would be, unless it's
- * gated and not among `visibleApps`, as a gated App is. Its entry leaves
- * the Shell for its address, in the whole window, marked as opening outside
- * the platform, and `onLeave` hears it chosen first, so the Shell can record
- * leaving.
+ * gated and not among `visibleApps`, as a gated App is. Given its address
+ * (an `UnmigratedEntry`), its entry leaves the Shell for it, in the whole
+ * window, marked as opening outside the platform, and `onLeave` hears it
+ * chosen first, so the Shell can record leaving. Without one, as in
+ * Isolation, its entry is inert, as an App's with no link is.
  */
 export function AppSidebar({
   current,
@@ -141,7 +142,7 @@ export function AppSidebar({
   links: AppLinks;
   visibleApps: VisibleApps;
   onRetry?: () => void;
-  unmigrated?: readonly UnmigratedEntry[];
+  unmigrated?: readonly (UnmigratedEntry | UnmigratedApplication)[];
   onLeave?: (application: UnmigratedEntry) => void;
 }) {
   const inSidebar = apps.filter((app) => !inHeader(app));
@@ -176,14 +177,23 @@ export function AppSidebar({
         if (application.after !== app.slug) continue;
         if (!isVisible(application, visibleApps)) continue;
         items.push(
-          <AppNavItem
-            key={application.slug}
-            app={application}
-            link={{ href: application.href, target: "_top" }}
-            current={false}
-            onChoose={() => onLeave?.(application)}
-            leaves
-          />,
+          "href" in application ? (
+            <AppNavItem
+              key={application.slug}
+              app={application}
+              link={{ href: application.href, target: "_top" }}
+              current={false}
+              onChoose={() => onLeave?.(application)}
+              leaves
+            />
+          ) : (
+            <AppNavItem
+              key={application.slug}
+              app={application}
+              link={undefined}
+              current={false}
+            />
+          ),
         );
       }
     }

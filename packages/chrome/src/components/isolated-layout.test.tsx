@@ -5,6 +5,30 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ChromeInIsolation, IsolatedLayout } from "./isolated-layout";
 
+// Stand-in Unmigrated Applications: Payroll isn't gated, Pensions is.
+vi.mock("../apps", async (importOriginal) => {
+  const { BanknotesIcon, BuildingLibraryIcon } =
+    await import("@heroicons/react/20/solid");
+  return {
+    ...(await importOriginal<typeof import("../apps")>()),
+    unmigratedApplications: [
+      {
+        slug: "payroll",
+        label: "Payroll",
+        icon: BanknotesIcon,
+        after: "account",
+      },
+      {
+        slug: "pensions",
+        label: "Pensions",
+        icon: BuildingLibraryIcon,
+        gated: true,
+        after: "worker",
+      },
+    ],
+  };
+});
+
 const user = {
   id: "1",
   name: "Ada Lovelace",
@@ -79,7 +103,34 @@ describe("IsolatedLayout", () => {
     expect(settings).not.toHaveAttribute("aria-disabled");
   });
 
-  it("leaves out a gated app the User doesn't see", () => {
+  it("shows each Unmigrated Application after the App it follows, inert", () => {
+    renderAt(
+      "/",
+      <IsolatedLayout
+        slug="worker"
+        sidebarOpen={false}
+        user={user}
+        visibleApps={["worker", "account", "pensions"]}
+      >
+        <p>Page content</p>
+      </IsolatedLayout>,
+    );
+    const nav = screen.getByRole("navigation", { name: "Apps" });
+
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Home", "Worker", "Pensions", "Account", "Payroll"]);
+    for (const name of ["Pensions", "Payroll"]) {
+      const entry = within(nav).getByRole("link", { name });
+      expect(entry).toHaveAttribute("aria-disabled", "true");
+      expect(entry).not.toHaveAttribute("href");
+      expect(entry).not.toHaveAttribute("title");
+    }
+  });
+
+  it("leaves out a gated App or Unmigrated Application the User doesn't see", () => {
     renderAt(
       "/",
       <IsolatedLayout
@@ -97,10 +148,10 @@ describe("IsolatedLayout", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Home", "Worker", "Account"]);
+    ).toEqual(["Home", "Worker", "Account", "Payroll"]);
   });
 
-  it("shows only the Apps that aren't gated, with a retry, while FGA is unavailable", () => {
+  it("shows only the entries that aren't gated, with a retry, while FGA is unavailable", () => {
     renderAt(
       "/",
       <IsolatedLayout
@@ -118,7 +169,7 @@ describe("IsolatedLayout", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Home"]);
+    ).toEqual(["Home", "Payroll"]);
     expect(
       within(nav).getByRole("button", { name: /Try again/ }),
     ).toBeInTheDocument();
