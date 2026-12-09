@@ -82,16 +82,10 @@ export type AppSlug = App["slug"];
 export const appSlugs: readonly AppSlug[] = apps.map((app) => app.slug);
 
 /**
- * An Unmigrated Application: one the navigation lists but the Shell doesn't
- * show, so choosing it leaves the Shell for its address. It isn't an App, so
- * its `slug` names no App and nothing frames it. Once it moves into the
- * Shell, its Admission makes it an External App, listed in `apps` at the
- * same position under the same slug.
- *
- * Its entry holds only what's the same on every stage. Its address differs
- * from stage to stage, so infra declares it, and the Shell's server resolves
- * it from the application's link: chrome never holds it, so an External
- * App's vendored copy never carries a stale one.
+ * An Unmigrated Application (ADR 0041): one the navigation lists but the
+ * Shell doesn't show, so choosing it leaves the Shell for its address. Its
+ * entry holds only what's the same on every stage: infra declares its
+ * address.
  */
 export interface UnmigratedApplication<Slug extends string = UnmigratedSlug> {
   slug: Slug;
@@ -109,12 +103,9 @@ export interface UnmigratedApplication<Slug extends string = UnmigratedSlug> {
 }
 
 /**
- * The Unmigrated Applications. Each sits in the sidebar right after the App
- * its `after` names. The navigation and Trails handle any all the same, so
- * adding one is adding it here, its address in infra and, if it's gated,
- * its FGA tuples in `@poc/fga`'s model.
- *
- * Payroll is shown to Administrators and to whoever owns an Account.
+ * The Unmigrated Applications, each after the App its `after` names. Who
+ * sees a gated one is `@poc/fga`'s to say. Adding one: "Adding an
+ * Unmigrated Application" in `docs/development.md`.
  */
 export const unmigratedApplications = [
   {

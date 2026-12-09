@@ -15,10 +15,10 @@ export { type Isolation, isolationData } from "../isolation";
  * An Isolated App's navigation and header around its page (ADR 0006): its
  * own entry is current on every page and goes to its own `/`, and the other
  * Apps' entries are inert, since they aren't running, as are the Unmigrated
- * Applications', each after the App it follows. It leaves out the gated
- * Apps and Unmigrated Applications the User doesn't see (`visibleApps`), as
- * the Shell does, and while FGA is unavailable offers to reload the page. Sign out posts to the
- * App's own `/auth/logout`, and the theme toggle keeps the App's own choice.
+ * Applications' (ADR 0041). It leaves out the gated entries the User
+ * doesn't see (`visibleApps`), as the Shell does, and while FGA is
+ * unavailable offers to reload the page. Sign out posts to the App's own
+ * `/auth/logout`, and the theme toggle keeps the App's own choice.
  * Given `impersonation` (ADR 0015), its user menu offers "Sign in as…" and
  * "Switch back" as the Shell's does, posting to the App's own routes.
  */

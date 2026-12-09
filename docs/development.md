@@ -320,6 +320,18 @@ FGA decides what a User may see and do ([ADR 0036](adr/0036-the-check-lives-in-p
 
 The AWS accounts deny creating any IAM role whose name contains `admin` or `Admin`. SST names a component's roles after the component, so no SST name may contain it.
 
+## Unmigrated Applications
+
+An Unmigrated Application is listed in the Shell's sidebar as a link that leaves the Shell ([ADR 0041](adr/0041-unmigrated-applications-are-listed-as-links-that-leave-the-shell.md)). Payroll is the first.
+
+### Adding an Unmigrated Application
+
+1. **The list**: add its entry to `unmigratedApplications` in `packages/chrome/src/apps.ts` (a slug no App takes, label, a Heroicon, `gated` if FGA decides who sees it, and `after`), and cover it in `apps.test.ts`.
+2. **The address**: add a function giving its address on each stage to `infra/unmigrated.ts`, with its `sst dev` address as a constant, and cover it in `infra/unmigrated.test.ts`.
+3. **The link**: declare an `sst.Linkable` named after it, with that function's `url`, in `infra/<slug>.ts` (see `infra/payroll.ts`), and link it to the Shell only, in `infra/shell.ts`. Add its link to `unmigratedLinks` in `packages/shell/app/lib/apps.server.ts`, and to the root `sst-env.d.ts` by hand.
+4. **The e2e**: give the Shell its link at the `sst dev` address, as `SST_RESOURCE_<Name>` in `packages/e2e/playwright.config.ts`'s Shell environment.
+5. **FGA**, if it's gated: add its slug to `gatedUnmigratedApplications` in `packages/fga/src/model.ts`, and its fixed tuples to `fixedTuples` there (its `platform`, and whatever decides who views it, as Payroll's `account_app`), covered in `model.test.ts` and `model/model.fga.yaml`'s scenarios.
+
 ## External Apps
 
 An External App is an App the Shell frames that deploys from its own SST app, in `external/<slug>/`, outside the npm workspaces ([ADR 0025](adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)). Holidays is the first.

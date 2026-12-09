@@ -9,7 +9,7 @@ The framing, sign-in and theme are in `@poc/frame`'s, `@poc/auth`'s and `@poc/ch
 FGA decides ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), asked as `getUser`'s User, so the Impersonated User during an Impersonation (`app/lib/fga.server.ts`). The root loader's `visibleApps` drives the sidebar (see `@poc/chrome`'s README). `app/routes/app-frame.tsx`'s loader answers 404 for a gated App the User may not view, at its Shell URLs and, through the Bridge, its Own URLs, as for an App that doesn't exist, and 503 when FGA doesn't answer.
 
 - **The FGA middleware skips `/page-views`**, whose beacons may come with no User.
-- **An Unmigrated Application's address comes from its link**, a `Linkable` named after it whose `url` is set only on stages with one: `app/lib/apps.server.ts`'s `unmigratedHrefs` resolves them, beside the App URLs, and the root loader's `unmigratedHrefs` gives the sidebar only those with an address.
+- **An Unmigrated Application's address comes from its link** ([ADR 0041](../../docs/adr/0041-unmigrated-applications-are-listed-as-links-that-leave-the-shell.md)): `app/lib/apps.server.ts`'s `unmigratedHrefs` resolves them, and the root loader passes them to the sidebar.
 
 ## Recording Page views
 
