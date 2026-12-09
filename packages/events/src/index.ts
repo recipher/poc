@@ -1,5 +1,5 @@
 // The shapes of Events: what Worker and Account announce over EventBridge
-// when one of their records changes, what Holidays, an External App,
+// when one of their records changes or gets a Note, what Holidays, an External App,
 // announces when a Sync finishes (ADR 0028), and what Settings announces
 // when a User's Email change is confirmed (ADR 0031), and what the Shell
 // announces for each Page view (ADR 0037). Shapes only, safe to import anywhere;
@@ -103,6 +103,28 @@ export const workerDetail = z.object({
   by: author,
   worker: workerRecord,
   before: before.optional(),
+});
+
+/**
+ * A `Worker note added` Event's `detail`: its id, the Note's ULID; the
+ * Note's Author; and the Worker's id. Never the Note's text, which stays in
+ * Worker.
+ */
+export const workerNoteAddedDetail = z.object({
+  id: ulid,
+  by: author,
+  worker: ulid,
+});
+
+/**
+ * An `Account note added` Event's `detail`: its id, the Note's ULID; the
+ * Note's Author; and the Account's id. Never the Note's text, which stays in
+ * Account.
+ */
+export const accountNoteAddedDetail = z.object({
+  id: ulid,
+  by: author,
+  account: ulid,
 });
 
 /**
@@ -232,6 +254,8 @@ export type AccountRecord = z.infer<typeof accountRecord>;
 export type WorkerRecord = z.infer<typeof workerRecord>;
 export type AccountDetail = z.infer<typeof accountDetail>;
 export type WorkerDetail = z.infer<typeof workerDetail>;
+export type WorkerNoteAddedDetail = z.infer<typeof workerNoteAddedDetail>;
+export type AccountNoteAddedDetail = z.infer<typeof accountNoteAddedDetail>;
 export type SyncOutcome = (typeof syncOutcomes)[number];
 export type SyncFailureReason = (typeof syncFailureReasons)[number];
 export type SyncFinishedDetail = z.infer<typeof syncFinishedDetail>;
@@ -309,6 +333,16 @@ export const workerDetailTypes = {
   restored: "Worker restored",
 } as const satisfies Record<EventKind, string>;
 
+/**
+ * Worker's and Account's Events about a record's Notes, not the record
+ * itself: no Copy, Change or Notification comes of them, only a Nudge for
+ * the record's open pages.
+ */
+export const noteDetailTypes = {
+  workerNoteAdded: "Worker note added",
+  accountNoteAdded: "Account note added",
+} as const;
+
 /** Holidays' Events' `detail-type`s. */
 export const holidaysDetailTypes = {
   syncFinished: "Sync finished",
@@ -352,6 +386,23 @@ export type WorkerEvent = {
   detailType: WorkerDetailType;
   detail: WorkerDetail;
 };
+
+/** The Event Worker announces when a Note is added to a Worker. */
+export type WorkerNoteAddedEvent = {
+  source: typeof workerSource;
+  detailType: typeof noteDetailTypes.workerNoteAdded;
+  detail: WorkerNoteAddedDetail;
+};
+
+/** The Event Account announces when a Note is added to an Account. */
+export type AccountNoteAddedEvent = {
+  source: typeof accountSource;
+  detailType: typeof noteDetailTypes.accountNoteAdded;
+  detail: AccountNoteAddedDetail;
+};
+
+/** An Event about a Note added to a Worker or an Account. */
+export type NoteAddedEvent = WorkerNoteAddedEvent | AccountNoteAddedEvent;
 
 /** The Event Holidays announces when a Sync finishes (ADR 0028). */
 export type HolidaysEvent = {
@@ -400,13 +451,21 @@ export type SessionEndedEvent = {
 /**
  * Every Event about a record, told apart by `source`, then `detailType`.
  * Holidays' and Settings' are apart, as `HolidaysEvent` and
- * `EmailChangedEvent`: no Copy is kept of a Sync or an Email change.
+ * `EmailChangedEvent`: no Copy is kept of a Sync or an Email change. So
+ * are a record's Notes', as `NoteAddedEvent`: no Copy is kept of a Note.
  */
 export type Event = AccountEvent | WorkerEvent;
+
+/**
+ * Every Event an owning App, Worker or Account, announces: about its
+ * records, or about their Notes.
+ */
+export type OwningAppEvent = Event | NoteAddedEvent;
 
 /** Every Event anything puts on the platform's Bus. */
 export type BusEvent =
   | Event
+  | NoteAddedEvent
   | HolidaysEvent
   | EmailChangedEvent
   | PageViewedEvent
@@ -422,10 +481,29 @@ export function eventKind(event: Event): EventKind {
 
 /**
  * Whether `event` is about a record, an Account or a Worker: not Holidays'
- * or Settings'.
+ * or Settings', nor about a record's Note.
  */
 export function isRecordEvent(event: BusEvent): event is Event {
-  return event.source === accountSource || event.source === workerSource;
+  const detailTypes: Record<EventKind, string> | undefined =
+    event.source === accountSource
+      ? accountDetailTypes
+      : event.source === workerSource
+        ? workerDetailTypes
+        : undefined;
+  return (
+    detailTypes !== undefined &&
+    Object.values(detailTypes).includes(event.detailType)
+  );
+}
+
+/** Whether `event` is about a Note added to a Worker or an Account. */
+export function isNoteAddedEvent(event: BusEvent): event is NoteAddedEvent {
+  return (
+    (event.source === workerSource &&
+      event.detailType === noteDetailTypes.workerNoteAdded) ||
+    (event.source === accountSource &&
+      event.detailType === noteDetailTypes.accountNoteAdded)
+  );
 }
 
 /**
@@ -435,6 +513,14 @@ export function isRecordEvent(event: BusEvent): event is Event {
 export const detailSchemas = {
   ...forEach(accountDetailTypes, accountSource, accountDetail),
   ...forEach(workerDetailTypes, workerSource, workerDetail),
+  [noteDetailTypes.workerNoteAdded]: {
+    source: workerSource,
+    schema: workerNoteAddedDetail,
+  },
+  [noteDetailTypes.accountNoteAdded]: {
+    source: accountSource,
+    schema: accountNoteAddedDetail,
+  },
   [holidaysDetailTypes.syncFinished]: {
     source: holidaysSource,
     schema: syncFinishedDetail,
@@ -452,6 +538,16 @@ export const detailSchemas = {
     schema: sessionEndedDetail,
   },
 } as {
+  [T in typeof noteDetailTypes.workerNoteAdded]: {
+    source: typeof workerSource;
+    schema: typeof workerNoteAddedDetail;
+  };
+} & {
+  [T in typeof noteDetailTypes.accountNoteAdded]: {
+    source: typeof accountSource;
+    schema: typeof accountNoteAddedDetail;
+  };
+} & {
   [T in typeof shellDetailTypes.sessionEnded]: {
     source: typeof shellSource;
     schema: typeof sessionEndedDetail;

@@ -1,6 +1,6 @@
 import { sql, type ColumnType, type Kysely } from "kysely";
 
-import type { BusEvent, Event } from "../index.ts";
+import type { BusEvent, OwningAppEvent } from "../index.ts";
 import { PublishError, type Publisher } from "./publisher.ts";
 
 /**
@@ -70,7 +70,7 @@ export async function addToOutbox(
  * so its rows are free for the next drain at once, and the drain throws the
  * signal's reason. Events already sent may go out again, as delivery allows.
  */
-export async function drainOutbox<E extends BusEvent = Event>(
+export async function drainOutbox<E extends BusEvent = OwningAppEvent>(
   db: WithOutbox,
   publisher: Publisher<E>,
   { signal }: { signal?: AbortSignal } = {},
@@ -143,7 +143,7 @@ const ROLLBACK_TIMEOUT_MS = 500;
  * the sweep. A timed-out drain is aborted, and awaited while it rolls back,
  * so its rows are unlocked before the response goes and Lambda freezes.
  */
-export async function drainAfterWrite<E extends BusEvent = Event>(
+export async function drainAfterWrite<E extends BusEvent = OwningAppEvent>(
   db: WithOutbox,
   publisher: Publisher<E>,
   { timeoutMs = DRAIN_TIMEOUT_MS }: { timeoutMs?: number } = {},

@@ -1,4 +1,4 @@
-import type { BusEvent, Event } from "../index.ts";
+import type { BusEvent, OwningAppEvent } from "../index.ts";
 
 /**
  * Where Events go once their write commits: EventBridge on a stage, memory in
@@ -8,10 +8,10 @@ import type { BusEvent, Event } from "../index.ts";
  * `signal` is aborted once the caller has stopped waiting, so a publisher
  * can cancel what it's sending.
  *
- * `E` is the Events it takes: an owning App's, about its records, by default,
+ * `E` is the Events it takes: an owning App's, about its records and their Notes, by default,
  * or Holidays' `HolidaysEvent`.
  */
-export interface Publisher<E extends BusEvent = Event> {
+export interface Publisher<E extends BusEvent = OwningAppEvent> {
   publish(events: E[], options?: { signal?: AbortSignal }): Promise<void>;
 }
 
@@ -30,7 +30,7 @@ export class PublishError extends Error {
 }
 
 export interface MemoryPublisher<
-  E extends BusEvent = Event,
+  E extends BusEvent = OwningAppEvent,
 > extends Publisher<E> {
   /** Every Event accepted, in order. */
   readonly published: E[];
@@ -43,7 +43,7 @@ export interface MemoryPublisher<
  * Events to refuse, as EventBridge refuses single entries; `throws` fails
  * every `publish` with that error.
  */
-export function memoryPublisher<E extends BusEvent = Event>({
+export function memoryPublisher<E extends BusEvent = OwningAppEvent>({
   refuses,
   throws,
 }: {

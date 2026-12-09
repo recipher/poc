@@ -1,4 +1,10 @@
-import { accountRecord, workerRecord } from "@poc/events";
+import {
+  accountNoteAddedDetail,
+  accountRecord,
+  noteDetailTypes,
+  workerNoteAddedDetail,
+  workerRecord,
+} from "@poc/events";
 import { z } from "zod";
 
 import { kindBySource, type NudgeKind } from "../index.ts";
@@ -26,16 +32,37 @@ const recordIds = {
 } satisfies Record<NudgeKind, z.ZodType<string, unknown>>;
 
 /**
- * The Nudge for the owning App's pages about the record an Event announces, or
- * `undefined` for an Event from no owning App, or one with no record id.
+ * The id of the record a Note was added to, from a Note added Event's
+ * `detail`, which names the record by its id alone.
+ */
+const notedRecordIds = {
+  account: accountNoteAddedDetail
+    .pick({ account: true })
+    .transform(({ account }) => account),
+  worker: workerNoteAddedDetail
+    .pick({ worker: true })
+    .transform(({ worker }) => worker),
+} satisfies Record<NudgeKind, z.ZodType<string, unknown>>;
+
+/** Whether `detailType` is a Note added's, whose record is named by id. */
+function isNoteAdded(detailType: string): boolean {
+  return Object.values<string>(noteDetailTypes).includes(detailType);
+}
+
+/**
+ * The Nudge for the owning App's pages about the record an Event announces,
+ * or a Note was added to, or `undefined` for an Event from no owning App, or
+ * one with no record id.
  */
 export function forwardedNudge({
   source,
+  "detail-type": detailType,
   detail,
 }: ForwardedEnvelope): Nudged | undefined {
   if (!Object.hasOwn(kindBySource, source)) return undefined;
   const kind = kindBySource[source as keyof typeof kindBySource];
-  const id = recordIds[kind].safeParse(detail);
+  const ids = isNoteAdded(detailType) ? notedRecordIds : recordIds;
+  const id = ids[kind].safeParse(detail);
   if (!id.success) return undefined;
   return { app: kind, nudge: { kind, id: id.data } };
 }

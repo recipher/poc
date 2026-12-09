@@ -462,7 +462,67 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(12);
+    expect(Object.keys(detailSchemas)).toHaveLength(14);
+  });
+});
+
+describe("a Note added Event", () => {
+  const by = { id: "auth0|bob", name: "Bob", email: "bob@example.com" };
+  const workerNote = {
+    id: "01KH00000000000000000000N1",
+    by,
+    worker: "01KH00000000000000000000W1",
+  };
+  const accountNote = {
+    id: "01KH00000000000000000000N2",
+    by,
+    account: "01KH00000000000000000000A1",
+  };
+
+  it("comes from the record's owning App, with its id, Author and the record's id", () => {
+    expect(detailSchemas["Worker note added"].source).toBe("poc.worker");
+    expect(detailSchemas["Account note added"].source).toBe("poc.account");
+    expect(detailSchemas["Worker note added"].schema.parse(workerNote)).toEqual(
+      workerNote,
+    );
+    expect(
+      detailSchemas["Account note added"].schema.parse(accountNote),
+    ).toEqual(accountNote);
+  });
+
+  it("never carries the Note's text", () => {
+    expect(
+      detailSchemas["Worker note added"].schema.parse({
+        ...workerNote,
+        text: "Prefers mornings",
+      }),
+    ).toEqual(workerNote);
+  });
+
+  it("names the record by its id alone", () => {
+    expect(
+      detailSchemas["Worker note added"].schema.safeParse({
+        ...workerNote,
+        worker: { id: workerNote.worker },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("isn't about a record, so no Copy is kept of it", () => {
+    expect(
+      isRecordEvent({
+        source: workerSource,
+        detailType: "Worker note added",
+        detail: workerNote,
+      }),
+    ).toBe(false);
+    expect(
+      isRecordEvent({
+        source: accountSource,
+        detailType: "Account note added",
+        detail: accountNote,
+      }),
+    ).toBe(false);
   });
 });
 
