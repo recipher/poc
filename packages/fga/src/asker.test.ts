@@ -275,6 +275,7 @@ describe("fgaAsker", () => {
             "access",
             "service",
             "holidays",
+            "entities",
             "payroll",
           ].map((app) => ({
             user: "user:alice@example.com",
@@ -298,6 +299,7 @@ describe("fgaAsker", () => {
         "app:access",
         "app:service",
         "app:holidays",
+        "app:entities",
         "app:payroll",
       ]);
     });
@@ -386,6 +388,7 @@ describe("fgaAsker", () => {
         "app:access",
         "app:service",
         "app:holidays",
+        "app:entities",
         "app:payroll",
       ]);
     });

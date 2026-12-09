@@ -28,9 +28,10 @@ An External App runs a vendored copy of these packages against the live Shell, s
 - **Messages** in both directions, and between a Bridge and its Bridged Shell: `src/message.ts`.
 - **URLs each side builds into the other**: the App's `/auth/login?returnTo=` and `/auth/*`, the Bridge served on a top-level load, and the Shell URL (`shellHref`, `shellPath`).
 - **Auth** (`@poc/auth`): `sid` on every Session, the items of the sign-out and Impersonation records, and the lifetimes.
-- **Deploy-time**: the `/poc/<stage>/platform/…` parameter names (`@poc/auth`'s `platformParameters` and `platformFgaParameters`) and what `platformLinks()`, `platformBus()` and `platformNetwork()` return.
+- **Deploy-time**: the `/poc/<stage>/platform/…` parameter names (`@poc/auth`'s `platformParameters` and `platformFgaParameters`) and what `platformLinks()`, `platformBus()`, `platformBusArn()` and `platformNetwork()` return.
 - **FGA** ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), which an External App asks itself: `can_view` on `app:<slug>`, `administrator` on `platform:poc`, and a User as `user:<lowercased email>`. Contract level 2 added these.
-- **Events an External App publishes** (`@poc/events`, [ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)). An Event's shape changes only by adding fields, and a change that can't is a new `detail-type`, so an Event never moves the Contract floor.
+- **Events an External App publishes** (`@poc/events`, [ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)): Holidays' `poc.holidays`, and Entities' `poc.entities`. An Event's shape changes only by adding fields, and a change that can't is a new `detail-type`, so an Event never moves the Contract floor.
+- **Events an External App receives** (`@poc/events`, [ADR 0043](../../docs/adr/0043-an-external-app-hears-the-platforms-bus-by-a-rule-in-its-own-sst-app.md)): for Entities, `poc.account`'s detail-types, `Account announced` included. They change by the same rule, so they never move the Contract floor either.
 
 Anything else may drift: `@poc/ui`, `@poc/chrome`'s Isolation chrome, and the `apps` list ([ADR 0023](../../docs/adr/0023-external-apps-are-admitted-into-the-platforms-static-list-of-apps.md)).
 

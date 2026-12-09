@@ -24,6 +24,7 @@ export const gatedApps = [
   "access",
   "service",
   "holidays",
+  "entities",
 ] as const;
 
 export type GatedApp = (typeof gatedApps)[number];

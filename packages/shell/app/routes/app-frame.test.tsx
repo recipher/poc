@@ -20,6 +20,7 @@ const { resource } = vi.hoisted(() => ({
     Worker: { url: "https://poc-worker.example" },
     Account: { url: "https://poc-account.example" },
     Holidays: { url: "https://poc-holidays.example" },
+    Entities: { url: "https://poc-entities.example" },
     Access: { url: "https://poc-access.example" },
     Service: { url: "https://poc-service.example" },
     Inbox: { url: "https://poc-inbox.example" },
@@ -45,10 +46,9 @@ vi.mock("../lib/page-views", () => ({ recordPageView }));
 function administrator() {
   return fakeAsker(
     Object.fromEntries(
-      ["worker", "account", "holidays", "access", "service"].map((app) => [
-        `app:${app}`,
-        ["can_view"],
-      ]),
+      ["worker", "account", "holidays", "entities", "access", "service"].map(
+        (app) => [`app:${app}`, ["can_view"]],
+      ),
     ),
   );
 }
@@ -105,15 +105,30 @@ describe("app frame loader", () => {
     expect((await load("/holidays")).src).toBe("https://poc-holidays.example/");
   });
 
-  it("can't show an External App with no URL, on a stage without a domain", async () => {
-    const holidays = resource.Holidays;
-    resource.Holidays = {};
-    try {
-      await expectStatus("/holidays", 404);
-    } finally {
-      resource.Holidays = holidays;
-    }
+  it("frames Entities, an External App, at the URL the platform computes for it", async () => {
+    expect(await load("/entities/entities/42?owner=internal")).toMatchObject({
+      slug: "entities",
+      label: "Entities",
+      origin: "https://poc-entities.example",
+      src: "https://poc-entities.example/entities/42?owner=internal",
+    });
   });
+
+  it.each([
+    ["Holidays", "/holidays"],
+    ["Entities", "/entities"],
+  ])(
+    "can't show %s, an External App with no URL, on a stage without a domain",
+    async (name, path) => {
+      const url = resource[name];
+      resource[name] = {};
+      try {
+        await expectStatus(path, 404);
+      } finally {
+        resource[name] = url;
+      }
+    },
+  );
 
   it("passes the deeper path and query through to the app", async () => {
     expect((await load("/worker/jobs/42?x=1")).src).toBe(
@@ -186,7 +201,7 @@ describe("app frame loader", () => {
     await expectStatus("/worker", 503, fakeAsker({}, { unavailable: true }));
   });
 
-  // As if Holidays, Access and Service didn't exist, with no frame. A Bridged Shell asks
+  // As if Holidays, Entities, Access and Service didn't exist, with no frame. A Bridged Shell asks
   // the same loader, so their Own URLs answer the same.
   it("responds 404 for a gated app FGA says the User may not view", async () => {
     for (const path of [
@@ -200,6 +215,8 @@ describe("app frame loader", () => {
       "/service/anything",
       "/holidays",
       "/holidays/anything",
+      "/entities",
+      "/entities/entities/42",
     ]) {
       await expectStatus(path, 404, ownsNothing());
     }

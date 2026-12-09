@@ -66,7 +66,7 @@ function workerEvent(
 
 /** What EventBridge hands `AccessSubscriber`, around an Account Event. */
 function accountEvent(
-  change: "added" | "changed" | "archived" | "restored",
+  change: "added" | "changed" | "archived" | "restored" | "announced",
   account: { ownerEmail?: string | null; version?: number } = {},
 ) {
   return envelope(
@@ -323,7 +323,7 @@ describe("AccessSubscriber, for Accounts on the dev tenant", () => {
     expect(tenant.requests).toEqual([]);
   });
 
-  it.each(["archived", "restored"] as const)(
+  it.each(["archived", "restored", "announced"] as const)(
     "does nothing when an Account is %s",
     async (change) => {
       const tenant = fakeAuth0Tenant({ domain: link.domain });

@@ -1,4 +1,5 @@
 import {
+  CalculatorIcon,
   CalendarIcon,
   Cog6ToothIcon,
   CurrencyDollarIcon,
@@ -23,7 +24,7 @@ import type { ComponentType } from "react";
  * menu). An App that's `separated`
  * has a line between it and the entries above it. An App that `notifies`
  * has Notifications made about its records, so it's a folder in the Inbox.
- * An External App (Holidays) is listed like any other: only the infra
+ * An External App (Holidays, Entities) is listed like any other: only the infra
  * differs, and adding it is its Admission (ADR 0023).
  */
 export const apps = [
@@ -49,6 +50,12 @@ export const apps = [
     separated: true,
     gated: true,
     notifies: true,
+  },
+  {
+    slug: "entities",
+    label: "Entities",
+    icon: CalculatorIcon,
+    gated: true,
   },
   {
     slug: "access",
