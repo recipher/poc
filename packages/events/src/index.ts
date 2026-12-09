@@ -563,9 +563,10 @@ export type Event = AccountEvent | WorkerEvent;
 
 /**
  * Every Event an owning App, Worker or Account, announces: about its
- * records, or about their Notes.
+ * records, about their Notes, or asking Settings for an Owner's Email
+ * change.
  */
-export type OwningAppEvent = Event | NoteAddedEvent;
+export type OwningAppEvent = Event | NoteAddedEvent | EmailChangeRequestedEvent;
 
 /** Every Event anything puts on the platform's Bus. */
 export type BusEvent =

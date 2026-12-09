@@ -107,10 +107,21 @@ const emailChangeLinks = {
     domain: stubHost,
     ...settingsManagementClient,
   }),
-  POC_EMAIL_CHANGE_FOR: emailChangeUsers
-    .map((name) => users[name].email)
-    .join(","),
+  ...emailChangeFlag(),
 };
+
+/**
+ * The stub's flag that turns the Email change on for its throwaway Users:
+ * in Settings, and in Account, which asks New Owner or Same person (ADR
+ * 0042) for an Account one of them owns.
+ */
+function emailChangeFlag() {
+  return {
+    POC_EMAIL_CHANGE_FOR: emailChangeUsers
+      .map((name) => users[name].email)
+      .join(","),
+  };
+}
 
 /**
  * Service's link to the Management API, `ServiceManagement`, at the stub's
@@ -262,6 +273,7 @@ export default defineConfig({
         // For the Notifications tab, and the Email change's link: the local
         // Novu's e2e organisation.
         ...(app === "settings" ? { ...novuLink(), ...emailChangeLinks } : {}),
+        ...(app === "account" ? emailChangeFlag() : {}),
       }),
     ),
     // Access gets its own `distDir`, since a `next dev` locks the one it

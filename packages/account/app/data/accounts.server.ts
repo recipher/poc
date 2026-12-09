@@ -17,8 +17,11 @@ import {
   type AccountEvent,
   type AccountRecord,
   type EmailChangedDetail,
+  emailChangeRequestDetailTypes,
+  type EmailChangeRequestedEvent,
   type EventKind,
   noteDetailTypes,
+  toEmailKey,
 } from "@poc/events";
 import {
   writeAndAnnounce,
@@ -149,10 +152,18 @@ export interface AccountData {
    * Replaces every field of the Account with `id`, by the User. An edit that
    * changes nothing writes nothing, leaving its last change as it was. An
    * Archived Account is read-only.
+   *
+   * With `samePerson` (ADR 0042), the Owner email stays as it was, and if
+   * `input`'s, trimmed and lowercased, differs, the same transaction adds
+   * `Email change requested` from it, by the User, to the outbox, for
+   * Settings to start an Email change for the Owner. Asking is no Change:
+   * if only the email differs, the Account and its History stay as they
+   * were.
    */
   editAccount(
     id: string,
     input: AccountInput,
+    options?: { samePerson?: boolean },
   ): Promise<Result<Account, "notFound" | "archived">>;
   /**
    * Archives the Account with `id`, by the User: it leaves the list but still
@@ -353,7 +364,7 @@ export function createAccountData(
       });
     },
 
-    async editAccount(id, input) {
+    async editAccount(id, submitted, { samePerson = false } = {}) {
       return announcingTuples(
         async (
           trx,
@@ -368,8 +379,16 @@ export function createAccountData(
           if (current.archived) {
             return { result: { ok: false, failure: "archived" } };
           }
+          const input = samePerson
+            ? { ...submitted, ownerEmail: current.ownerEmail }
+            : submitted;
+          const alsoAnnounce =
+            samePerson &&
+            toEmailKey(submitted.ownerEmail) !== toEmailKey(current.ownerEmail)
+              ? [emailChangeRequest(author, current, submitted.ownerEmail)]
+              : [];
           if (sameFields(current, input)) {
-            return { result: { ok: true, value: current } };
+            return { result: { ok: true, value: current }, alsoAnnounce };
           }
 
           const account = await trx
@@ -382,6 +401,7 @@ export function createAccountData(
             result: { ok: true, value: toAccount(account) },
             announce: announcementBy(author, "changed", account),
             change: newChange(author, "edited", current, account),
+            alsoAnnounce,
           };
         },
       );
@@ -585,6 +605,28 @@ function announcementBy(
     source: accountSource,
     detailType: accountDetailTypes[kind],
     detail: { id: newId(), by: author, account: toAccountRecord(account) },
+  };
+}
+
+/**
+ * `Email change requested` (ADR 0042), by `author`, for the Owner of
+ * `account` to move to `newEmail`.
+ */
+function emailChangeRequest(
+  author: Author,
+  account: Account,
+  newEmail: string,
+): EmailChangeRequestedEvent {
+  return {
+    source: accountSource,
+    detailType: emailChangeRequestDetailTypes.emailChangeRequested,
+    detail: {
+      id: newId(),
+      record: { kind: "account", id: account.id },
+      oldEmail: account.ownerEmail,
+      newEmail,
+      by: author,
+    },
   };
 }
 

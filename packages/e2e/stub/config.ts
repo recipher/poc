@@ -146,7 +146,9 @@ export const serviceManagementClient = {
  * changes her email at the stub until a test puts it back
  * (`/__test/reset-email`). So no other spec signs either in or makes either
  * an Owner. ivy is its third, for whom alice asks for an Email change from
- * an Account (ADR 0042), which ivy confirms: likewise hers alone. priya is the Owner of the seeded Accounts Acme Construction
+ * an Account (ADR 0042), which ivy confirms: likewise hers alone. kit is
+ * its fourth, whose Account alice gives a New Owner instead, so it's asked
+ * who: likewise hers alone. priya is the Owner of the seeded Accounts Acme Construction
  * and Granite & Co (Account’s seed), and the one User the suite may
  * impersonate (`impersonation.spec.ts`), so no other spec signs her in or
  * changes her Accounts. hana is `administrators.spec.ts`'s, the one User
@@ -164,6 +166,7 @@ export const users = {
   frank: { name: "Frank Moss", email: "frank@example.com" },
   gina: { name: "Gina Ford", email: "gina@example.com" },
   ivy: { name: "Ivy Lane", email: "ivy@example.com" },
+  kit: { name: "Kit Moreno", email: "kit@example.com" },
   priya: { name: "Priya Shah", email: "priyashah@recipher.co.uk" },
   tom: { name: "Tom Hughes", email: "tomhughes@recipher.co.uk" },
   sanne: {
@@ -180,10 +183,17 @@ export type UserName = keyof typeof users;
  * The stub's flag that turns the Email change on for these throwaway Users
  * (ADR 0031), whom no stage has records for: the suite signs in at the
  * stub, which, like a personal stage, stands for the shared dev tenant,
- * where the Email change is otherwise off. Settings' servers get it as
- * `POC_EMAIL_CHANGE_FOR`, honoured only on a dev server.
+ * where the Email change is otherwise off. Settings' and Account's servers
+ * get it as `POC_EMAIL_CHANGE_FOR`, honoured only on a dev server: Account
+ * asks New Owner or Same person (ADR 0042) when one of them owns the
+ * Account.
  */
-export const emailChangeUsers: readonly UserName[] = ["frank", "gina", "ivy"];
+export const emailChangeUsers: readonly UserName[] = [
+  "frank",
+  "gina",
+  "ivy",
+  "kit",
+];
 
 /**
  * The stub's self-signed certificate, made before the suite starts, in a

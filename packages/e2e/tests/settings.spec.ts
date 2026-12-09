@@ -694,13 +694,6 @@ test.describe("confirming an Email change", () => {
   });
 });
 
-/** A ULID no other test's Event has. */
-function ulid() {
-  const crockford = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-  const random = [...randomBytes(22)].map((byte) => crockford[byte % 32]);
-  return `01KH${random.join("")}`;
-}
-
 /**
  * Reloads the Changes tab of the record at `url` in `page` until its newest
  * Change is the Email change by System, from `from` to `to`.
@@ -726,6 +719,30 @@ async function expectMovedBySystem(
   }).toPass(delivery);
 }
 
+/**
+ * Changes the Owner email of the Account at `accountUrl` to `email` in
+ * `page`, choosing `change` when asked who it is, and returns the toast
+ * the save shows.
+ */
+async function changeOwnerEmail(
+  page: Page,
+  accountUrl: string,
+  email: string,
+  change: "New Owner" | "Same person",
+) {
+  const app = appIn(page);
+  await page.goto(`${accountUrl}/edit`);
+  await app.getByRole("textbox", { name: "Owner email" }).fill(email);
+  await app.getByRole("button", { name: "Save" }).click();
+  await app
+    .getByRole("dialog", { name: "New Owner or the same person?" })
+    .getByRole("button", { name: change })
+    .click();
+  const toast = app.getByRole("status");
+  await expect(toast).toContainText("Saved");
+  return toast;
+}
+
 test.describe("an Email change someone asked for", () => {
   // Ivy, the stub's third throwaway User for it, whom only this test signs
   // in or makes an Owner. Confirming changes her email at the stub for the
@@ -745,10 +762,9 @@ test.describe("an Email change someone asked for", () => {
     });
   });
 
-  test("starts from a hand-made Email change requested: the link and the notice name who asked, and once the User confirms, their Worker and Account move", async ({
+  test("an Administrator asks from the Owner's Account: the link and the notice name who asked, and once the User confirms, their Worker and Account move", async ({
     page,
     browser,
-    request,
   }) => {
     // Mailpit keeps email across runs: a new address each run.
     const newEmail = `ivy.${randomBytes(4).toString("hex")}@example.com`;
@@ -765,30 +781,22 @@ test.describe("an Email change someone asked for", () => {
         ivy.email,
       );
 
-      // Alice asks, from the Account, as Account would announce it.
-      const response = await request.post(stubUrl, {
-        headers: {
-          "X-Amz-Target": "AWSEvents.PutEvents",
-          "Content-Type": "application/x-amz-json-1.1",
-        },
-        data: JSON.stringify({
-          Entries: [
-            {
-              EventBusName: "poc-e2e-Bus",
-              Source: "poc.account",
-              DetailType: "Email change requested",
-              Detail: JSON.stringify({
-                id: ulid(),
-                record: { kind: "account", id: accountUrl.split("/").at(-1) },
-                oldEmail: ivy.email,
-                newEmail,
-                by: { id: "alice", name: alice.name, email: alice.email },
-              }),
-            },
-          ],
-        }),
+      // Alice changes the Account's Owner email, and says it's the Same
+      // person: the Account keeps Ivy's email until she confirms.
+      await asAuthor(browser, "alice", async (alices) => {
+        const toast = await changeOwnerEmail(
+          alices,
+          accountUrl,
+          newEmail,
+          "Same person",
+        );
+        await expect(toast).toContainText(
+          `A link was sent to ${newEmail}: their email changes once they confirm it.`,
+        );
+        await expect(
+          appIn(alices).getByText(`Owned by ${ivy.email}`),
+        ).toBeVisible();
       });
-      expect(response.ok()).toBe(true);
 
       // The link goes to the new address, naming alice; the old one is told.
       const link = await confirmationLink(newEmail);
@@ -828,6 +836,54 @@ test.describe("an Email change someone asked for", () => {
       // Her Worker and Account moved to the new email, as Changes by System.
       await expectMovedBySystem(page, workerUrl, ivy.email, newEmail);
       await expectMovedBySystem(page, accountUrl, ivy.email, newEmail);
+    } finally {
+      await deleteSubscribers(e2eNovu(), [newEmail]);
+    }
+  });
+});
+
+test.describe("a New Owner", () => {
+  // Kit, the stub's fourth throwaway User for the Email change, whom only
+  // this test signs in or makes an Owner.
+  test.use({ user: "kit" });
+  const kit = user("kit");
+
+  test("makes the new email the Account's Owner, and leaves the old User alone", async ({
+    page,
+    browser,
+  }) => {
+    // Mailpit keeps email across runs: a new address each run.
+    const newEmail = `kit.${randomBytes(4).toString("hex")}@example.com`;
+    const name = unique("Kit's Ltd");
+    try {
+      const accountUrl = await addAccountFor(browser, name, kit.email);
+
+      await asAuthor(browser, "alice", async (alices) => {
+        const toast = await changeOwnerEmail(
+          alices,
+          accountUrl,
+          newEmail,
+          "New Owner",
+        );
+        await expect(toast).toHaveText(`Saved ${name}`);
+        await expect(
+          appIn(alices).getByText(`Owned by ${newEmail}`),
+        ).toBeVisible();
+      });
+
+      // Kit keeps her email, with no change pending, and no link was sent.
+      await page.goto(`${urls.shell}/settings/info`);
+      const info = appIn(page).getByRole("region", { name: "My Information" });
+      await expect(info.getByText(kit.email, { exact: true })).toBeVisible();
+      await expect(
+        info.getByRole("group", { name: "Pending email change" }),
+      ).toHaveCount(0);
+      const sent = await emailsTo(newEmail);
+      expect(
+        sent
+          .flatMap(({ links }) => links)
+          .filter((link) => link.includes("/settings/info/confirm-email")),
+      ).toEqual([]);
     } finally {
       await deleteSubscribers(e2eNovu(), [newEmail]);
     }

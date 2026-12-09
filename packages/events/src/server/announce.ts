@@ -15,11 +15,17 @@ export interface Announced<R> {
   announce?: OwningAppEvent;
   /** The Change, as `addChange` takes it. */
   change?: NewChange;
+  /**
+   * Events the write announces besides its Change's, added to the outbox
+   * as they are, after `announce`: an `Email change requested`, which is no
+   * Change (ADR 0042), whether or not the write changed its record.
+   */
+  alsoAnnounce?: OwningAppEvent[];
 }
 
 /**
  * Runs `write` in one transaction on `db`, adding its Change to the History
- * (`addChange`) and the Event it announces to the outbox in that
+ * (`addChange`) and the Events it announces to the outbox in that
  * transaction, then, once it commits, drains the outbox to `publisher`
  * (`drainAfterWrite`, which never throws). The Event carries the Change's
  * `before`, the changed fields' old values, unless it has none, as for an
@@ -37,7 +43,11 @@ export async function writeAndAnnounce<DB, R>(
   write: (trx: Transaction<DB>) => Promise<Announced<R>>,
   { beforePublishing }: { beforePublishing?: () => Promise<void> } = {},
 ): Promise<R> {
-  const { result, announce } = await db.transaction().execute(async (trx) => {
+  const {
+    result,
+    announce,
+    alsoAnnounce = [],
+  } = await db.transaction().execute(async (trx) => {
     const outcome = await write(trx);
     const before = outcome.change ? await addChange(trx, outcome.change) : null;
     if (outcome.announce) {
@@ -46,10 +56,15 @@ export async function writeAndAnnounce<DB, R>(
         before ? withBefore(outcome.announce, before) : outcome.announce,
       );
     }
+    for (const event of outcome.alsoAnnounce ?? []) {
+      await addToOutbox(trx, event);
+    }
     return outcome;
   });
   await beforePublishing?.();
-  if (announce) await drainAfterWrite(db, publisher);
+  if (announce || alsoAnnounce.length > 0) {
+    await drainAfterWrite(db, publisher);
+  }
   return result;
 }
 

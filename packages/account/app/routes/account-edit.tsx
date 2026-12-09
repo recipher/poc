@@ -1,5 +1,9 @@
 import { toEmailKey } from "@poc/events";
 import { ProfileSplit } from "@poc/ui/components/profile-split";
+import {
+  ownerChangeField,
+  toOwnerChange,
+} from "@poc/ui/components/owner-change-dialog";
 import { RecordProfile } from "@poc/ui/components/record-profile";
 import { recordActions } from "@poc/fga/react-router.server";
 import { data } from "react-router";
@@ -10,6 +14,7 @@ import { accountDataContext } from "../data/accounts.server";
 import { accountPageActions } from "../lib/account-actions.server";
 import { readAccount, toAccount } from "../lib/account-form.server";
 import { accountPath } from "../lib/account-path";
+import { emailChangeOffered } from "../lib/email-change.server";
 import { useOneRecord } from "@poc/chrome/one-record";
 import { useListSearch } from "../lib/search";
 import {
@@ -35,12 +40,21 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const account = await context.get(accountDataContext).findAccount(params.id);
   if (!account) throw data(null, { status: 404 });
   if (account.archived || !may.can_edit) throw toAccount(request, account.id);
-  return { account, ownerEditable: may.can_change_owner };
+  return {
+    account,
+    ownerEditable: may.can_change_owner,
+    asksOwnerChange:
+      may.can_change_owner === true && emailChangeOffered(account.ownerEmail),
+  };
 }
 
 /**
  * Saves the Account if FGA, asked with `HIGHER_CONSISTENCY`, says the User
- * may edit it, and may change its Owner if the Owner changed.
+ * may edit it, and may change its Owner if the Owner email changed. Where
+ * the Email change is offered, a changed Owner email needs the User's
+ * Owner change (ADR 0042): a New Owner saves it; the Same person keeps it,
+ * asking Settings to change the Owner's email. Elsewhere, it makes a New
+ * Owner, whatever was chosen.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const may = await recordActions(
@@ -50,20 +64,25 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     { mutation: true },
   );
   if (!may.can_edit) throw data(null, { status: 403 });
+  const choice = toOwnerChange(
+    (await request.clone().formData()).get(ownerChangeField),
+  );
   const submitted = await readAccount(request);
   if (!submitted.ok) return submitted.response;
 
   const accounts = context.get(accountDataContext);
-  if (!may.can_change_owner) {
-    const current = await accounts.findAccount(params.id);
-    if (!current) throw data(null, { status: 404 });
-    if (
-      toEmailKey(current.ownerEmail) !== toEmailKey(submitted.input.ownerEmail)
-    ) {
-      throw data(null, { status: 403 });
-    }
+  const current = await accounts.findAccount(params.id);
+  if (!current) throw data(null, { status: 404 });
+  const ownerChanged =
+    toEmailKey(current.ownerEmail) !== toEmailKey(submitted.input.ownerEmail);
+  if (ownerChanged && !may.can_change_owner) {
+    throw data(null, { status: 403 });
   }
-  const edited = await accounts.editAccount(params.id, submitted.input);
+  const asking = ownerChanged && emailChangeOffered(current.ownerEmail);
+  if (asking && !choice) throw data(null, { status: 400 });
+  const edited = await accounts.editAccount(params.id, submitted.input, {
+    samePerson: asking && choice === "samePerson",
+  });
   if (!edited.ok) {
     if (edited.failure === "notFound") throw data(null, { status: 404 });
     // Archived since the form opened: it's read-only now, so the
@@ -112,7 +131,7 @@ export default function AccountEdit({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { account, ownerEditable } = loaderData;
+  const { account, ownerEditable, asksOwnerChange } = loaderData;
   const search = useListSearch();
   const oneAccount = useOneRecord();
   useSubmissionToast();
@@ -122,6 +141,7 @@ export default function AccountEdit({
       title={`Edit ${account.name}`}
       account={account}
       ownerEditable={ownerEditable}
+      asksOwnerChange={asksOwnerChange}
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: `/accounts/${account.id}`, search }}
     />

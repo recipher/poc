@@ -27,7 +27,8 @@ const cloudStages = ["qa", "production"];
  * and `NovuSesUser`. Add `"qa"` here to turn email on for `qa`
  * (docs/development.md, "A stage's Novu"). Off on a stage not listed: no SES
  * resources, Novu's email integrations left alone, Settings' Email column
- * and Email change disabled, and no `email-changed` sent.
+ * and Email change disabled, Account's New Owner or Same person not asked,
+ * and no `email-changed` sent.
  */
 const emailStages: string[] = [];
 
@@ -132,6 +133,15 @@ function declare() {
 }
 
 const novu = declare();
+
+/**
+ * Whether the stage's `Novu` link says it sends email (its `email`), as
+ * Settings reads it for the Email change: only a stage with Novu Cloud that
+ * `emailStages` lists.
+ */
+export function novuSendsEmail() {
+  return !$dev && novu !== undefined && emailStages.includes($app.stage);
+}
 
 /**
  * The `Novu` link, for `InboxSubscriber` and the Inbox's, the Shell's and
