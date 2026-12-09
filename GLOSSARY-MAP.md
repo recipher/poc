@@ -6,7 +6,7 @@ One product made of separately built and deployed web apps, shown to the user in
 
 - [Platform](docs/glossary/platform.md): the **Shell**, the **Apps** it shows, and the addresses and navigation between them
 - [Identity](docs/glossary/identity.md): **Users**, their **Sessions**, **Administrators**, **Impersonation** and **Settings**
-- [Records](docs/glossary/records.md): **Workers** and **Accounts**, their **Notes**, the **History** of them and of **Holidays**, and the **Events**, **Copies** and **Nudges** that share them
+- [Records](docs/glossary/records.md): **Workers** and **Accounts**, their **Notes**, the **History** of them, of **Holidays** and of **Legal Entities**, and the **Events**, **Copies** and **Nudges** that share them
 - [Notifications](docs/glossary/notifications.md): the **Notifications** a **User** is sent, and reads
 - [Holidays](docs/glossary/holidays.md): the **Holidays** of every **Country** and **Region**, and the **Sync** that brings them in
 - [Entities](docs/glossary/entities.md): the **Legal Entities** that employ and pay **Workers**, ours and our **Accounts'**
@@ -26,3 +26,5 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Identity → Assistant**: every **Conversation** is one **User**'s
 - **Records → Entities**: a **Legal Entity** that isn't an **Internal Legal Entity** belongs to one **Account**, and each **App** keeps a **Copy** of the other's
 - **Identity → Entities**: only **Administrators** see the Entities **App**
+- **Holidays → Entities**: every **Legal Entity** is registered in one **Country**
+- **Entities → Records**: every **Legal Entity** has a **History**, whose **Changes** are by an **Administrator** or **System**
