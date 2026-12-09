@@ -30,6 +30,17 @@ describe("searchFor", () => {
   });
 });
 
+describe("searchFor's filter", () => {
+  it("carries Administrators first, and leaves out All", () => {
+    expect(
+      searchFor({ administrators: true, q: "ada", page: 2, size: 10 }),
+    ).toBe("?administrators=1&q=ada&page=2");
+    expect(
+      searchFor({ administrators: false, q: "ada", page: 1, size: 10 }),
+    ).toBe("?q=ada");
+  });
+});
+
 describe("searchFor's size", () => {
   it("carries a size other than 10, last", () => {
     expect(searchFor({ q: "ada", page: 2, size: 25 })).toBe(

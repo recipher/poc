@@ -28,13 +28,20 @@ export interface TupleKey {
 }
 
 /**
+ * What a Read asks for: the tuples matching it. Without a `user`, every
+ * User's for `relation` on `object`, which must then be a whole object, as
+ * `platform:poc`.
+ */
+export type ReadKey = Omit<TupleKey, "user"> & { user?: string };
+
+/**
  * The part of OpenFGA's SDK client Access reads and writes through: Read,
  * a page at a time, and Write, with what to do about a duplicate write or a
  * missing delete.
  */
 export interface TupleClient {
   read(
-    tuple: TupleKey,
+    tuple: ReadKey,
     options?: {
       consistency?: ConsistencyPreference;
       continuationToken?: string;
@@ -96,7 +103,7 @@ export function administrator(email: string): TupleKey {
  * Every tuple matching `tuple`, read with higher consistency a page at a
  * time, following Read's continuation token to the end.
  */
-export async function readAll(client: TupleClient, tuple: TupleKey) {
+export async function readAll(client: TupleClient, tuple: ReadKey) {
   const keys: TupleKey[] = [];
   let continuationToken: string | undefined;
   do {

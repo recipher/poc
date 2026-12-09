@@ -24,9 +24,29 @@ export function displayName(user: UserDetails) {
   return user.name || user.email || user.id;
 }
 
-/** A page of a search: `GET /api/users?q=&page=&size=`. */
+/** A User in the list: with whether they're an Administrator, for the badge. */
+export interface ListedUser extends UserDetails {
+  administrator: boolean;
+}
+
+/**
+ * A page of a search: `GET /api/users?administrators=1&q=&page=&size=`. In
+ * the Administrators view (`administrators=1`) a page's Users come first,
+ * then the emails with no User.
+ */
 export interface UserPage {
-  users: UserDetails[];
+  users: ListedUser[];
+  /**
+   * The Administrators' emails on this page with no User yet, after the
+   * Users: FGA holds them, Auth0 doesn't. Empty but in the Administrators
+   * view.
+   */
+  emails: string[];
+  /**
+   * In the Administrators view only: whether the signed-in Administrator
+   * may remove an email (`can_manage_administrators` on `platform:poc`).
+   */
+  canManageAdministrators?: boolean;
   /** One-based, as in the address. */
   page: number;
   /** How many pages the search can show; at least one. */
@@ -93,31 +113,39 @@ export interface ApiErrorBody {
 }
 
 /**
- * Where the list is: a search (`""` for everyone), a one-based page, and
- * how many Users to a page.
+ * Where the list is: whether it shows only the Administrators (All, unless
+ * it says), a search (`""` for everyone), a one-based page, and how many
+ * Users to a page.
  */
 export interface ListSearch {
+  administrators?: boolean;
   q: string;
   page: number;
   size: number;
 }
 
 /**
- * The list's search, page and size as an address's query:
- * `?q=…&page=…&size=…`, leaving out an empty search, the first page and
- * `pageSize`, so everyone's first page is `""`.
+ * The list's filter, search, page and size as an address's query:
+ * `?administrators=1&q=…&page=…&size=…`, leaving out All, an empty search,
+ * the first page and `pageSize`, so everyone's first page is `""`.
  */
 export function searchFor(list: ListSearch) {
   return searchOf(listParams(list));
 }
 
 /** The list's search as params, in the order `searchFor` writes them. */
-export function listParams({ q, page, size }: ListSearch) {
+export function listParams({ administrators, q, page, size }: ListSearch) {
   const params = new URLSearchParams();
+  if (administrators) params.set("administrators", "1");
   if (q) params.set("q", q);
   if (page > 1) params.set("page", String(page));
   if (size !== pageSize) params.set("size", String(size));
   return params;
+}
+
+/** Whether the address's `administrators` asks for only them: `1`. */
+export function administratorsOf(value: string | null) {
+  return value === "1";
 }
 
 /** A one-based page number from the address; 1 for anything else. */

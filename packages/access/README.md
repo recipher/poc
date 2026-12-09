@@ -55,6 +55,15 @@ A User's Permissions tab, the page at `/users/<id>`, says what FGA gives them ([
 - **Owns** shows counts ("1 Worker, 2 Accounts"), each record an unnamed `ShellLink` ("Worker 1", "Account 2") to its page in its App (`/workers/<id>`, `/accounts/<id>`): Access has no Copies, so no names (ADR 0017). It adds "and their Accounts' Workers" for an Account's Owner, and says an Administrator sees every Worker and Account, still listing what they Own. The Shell's origin for the links comes from the root layout, through `SignedIn`'s `useShellOrigin`.
 - **The header's Administrator badge** reads the same query (`["permissions", id]`) as the tab, so the switch updates both. Until FGA answers, or if it can't, there's no badge.
 
+## The Administrators filter
+
+The Users list has an All / Administrators filter above its search, kept in the address as `?administrators=1` before `?q=&page=&size=` (`searchFor`, `app/lib/users.ts`), so it survives a reload and follows the selection. Changing it goes to the first page, keeping the search and size. The decision and prototype (variant A) are in #333.
+
+- **Every page of the list badges Administrators.** `GET /api/users` Reads every `platform:poc#administrator` tuple (`readAdministrators`, `app/lib/permissions.server.ts`: a Read with an object and relation but no user, every page, `HIGHER_CONSISTENCY`) beside Auth0's search, and marks each User whose email, lowercased, is one (`ListedUser`'s `administrator`). So the list, like every page, needs FGA: 503 without it.
+- **`?administrators=1` lists only them, from FGA, not Auth0's search.** Each email is looked up with the Management API's lookup by email (`findUsersByEmail`, five at once), and Access searches (name or email containing the search, in any case) and pages the result itself (`administratorsPage`, `app/api/users/administrators.server.ts`): Users by name, or email without one, then the emails with no User, by themselves, in `UserPage`'s `emails`. There's no 1000 limit, but each load looks every Administrator up, which is fine while they're few. The page also says whether the signed-in Administrator `can_manage_administrators`.
+- **An email with no User yet** (granted by the first-Administrator script, or left by a User's deletion) shows as itself, marked "No User yet", with no link and only Remove (`app/components/remove-administrator-email.tsx`), guarded as the switch is: a confirming dialog, a toast, disabled without `can_manage_administrators`. It calls `DELETE /api/administrators/<email>` (`app/api/administrators/[email]/route.ts`), which refuses your own email (409) and anyone without `can_manage_administrators` (403), then deletes the tuple, a missing one ignored: 204.
+- **The switch keeps the list current**: it rewrites the User's badge in every cached page and refetches the Administrators view.
+
 ## Things the code won't tell you
 
 - **`ThemeScript` and `BridgeFallback` must stay in the server root layout.** React warns about a script a client component creates.

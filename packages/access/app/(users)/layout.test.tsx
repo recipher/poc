@@ -199,6 +199,166 @@ describe("the list's pages", () => {
   });
 });
 
+/** The All / Administrators filter's links. */
+function filter() {
+  return within(screen.getByRole("group", { name: "Show" }));
+}
+
+/** The toast showing, with `role`, in the Toaster's corner. */
+async function toast(role: "status" | "alert") {
+  const toaster = await screen.findByRole("region", { name: /Notifications/ });
+  return within(toaster).findByRole(role);
+}
+
+describe("the Administrators filter", () => {
+  it("shows All, linking to Administrators from the first page, keeping the search, size and User selected", async () => {
+    fakeApi([alice, bob]);
+    renderAt("/users/auth0%7Cbob?q=example&page=2&size=5");
+
+    expect(filter().getByRole("link", { name: "All" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(
+      filter().getByRole("link", { name: "Administrators" }),
+    ).toHaveAttribute(
+      "href",
+      "/users/auth0%7Cbob?administrators=1&q=example&size=5",
+    );
+  });
+
+  it("badges the Administrators among everyone", async () => {
+    fakeApi([alice, bob], { administrators: ["Bob@example.com"] });
+    renderAt("/");
+
+    expect(await list().findByRole("link", { name: /Bob/ })).toHaveTextContent(
+      "Administrator",
+    );
+    expect(list().getByRole("link", { name: /Alice/ })).not.toHaveTextContent(
+      "Administrator",
+    );
+  });
+
+  it("shows only the Administrators at ?administrators=1, then the emails with no User yet", async () => {
+    const api = fakeApi([alice, bob, nameless], {
+      administrators: ["bob@example.com", "ops@example.com"],
+    });
+    renderAt("/?administrators=1");
+
+    expect(
+      filter().getByRole("link", { name: "Administrators" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(filter().getByRole("link", { name: "All" })).toHaveAttribute(
+      "href",
+      "/",
+    );
+    const items = within(await list().findByRole("list")).getAllByRole(
+      "listitem",
+    );
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Bob Bakerbob@example.comAdministratorBlocked",
+      "ops@example.comNo User yetRemove",
+    ]);
+    expect(within(items[1]!).queryByRole("link")).toBeNull();
+    expect(api.requests[0]!.path).toBe("/api/users?administrators=1");
+  });
+
+  it("searches and pages the Administrators, keeping the filter", async () => {
+    fakeApi(many, {
+      administrators: many.map((user) => user.email),
+    });
+    renderAt("/?administrators=1&q=user");
+
+    const pages = within(await screen.findByRole("navigation"));
+    expect(pages.getByText("Page 1 of 3")).toBeVisible();
+    expect(pages.getByRole("link", { name: "Next page" })).toHaveAttribute(
+      "href",
+      "/?administrators=1&q=user&page=2",
+    );
+
+    fireEvent.change(screen.getByRole("searchbox"), {
+      target: { value: "user 1" },
+    });
+    await vi.waitFor(() =>
+      expect(router.replace).toHaveBeenCalledWith(
+        "/?administrators=1&q=user+1",
+        { scroll: false },
+      ),
+    );
+  });
+
+  it("says when there are no Administrators to show", async () => {
+    fakeApi([alice]);
+    renderAt("/?administrators=1&q=zed");
+
+    expect(
+      (await screen.findByText("zed", { selector: "strong" })).closest("p"),
+    ).toHaveTextContent(/^No Administrators match zed\.$/);
+  });
+
+  it("removes an email with no User yet, once confirmed, with a toast", async () => {
+    const api = fakeApi([alice], { administrators: ["ops@example.com"] });
+    renderAt("/?administrators=1");
+
+    fireEvent.click(
+      await list().findByRole("button", { name: "Remove ops@example.com" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Remove ops@example.com as an Administrator?",
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+
+    expect(await toast("status")).toHaveTextContent(
+      "ops@example.com is no longer an Administrator",
+    );
+    expect(api.requests).toContainEqual({
+      method: "DELETE",
+      path: "/api/administrators/ops%40example.com",
+      body: undefined,
+    });
+    await vi.waitFor(() =>
+      expect(list().queryByText("ops@example.com")).toBeNull(),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps the email, and says why, when Access can't remove it", async () => {
+    const api = fakeApi([alice], { administrators: ["ops@example.com"] });
+    renderAt("/?administrators=1");
+
+    fireEvent.click(
+      await list().findByRole("button", { name: "Remove ops@example.com" }),
+    );
+    api.refuse(
+      503,
+      "FGA is unavailable",
+      "/api/administrators/ops%40example.com",
+    );
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove" }));
+
+    expect(await toast("alert")).toHaveTextContent(
+      "Couldn't remove ops@example.com as an Administrator: FGA is unavailable",
+    );
+    // Open still, to try again.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(list().getByText("ops@example.com")).toBeVisible();
+  });
+
+  it("can't remove an email without managing Administrators", async () => {
+    fakeApi([alice], {
+      administrators: ["ops@example.com"],
+      canManageAdministrators: false,
+    });
+    renderAt("/?administrators=1");
+
+    expect(
+      await list().findByRole("button", { name: "Remove ops@example.com" }),
+    ).toBeDisabled();
+  });
+});
+
 describe("inviting from the list", () => {
   it("links to the Invite page, keeping the search", async () => {
     fakeApi([alice]);

@@ -1,7 +1,7 @@
 import type { Browser, FrameLocator } from "@playwright/test";
 
 import { urls } from "../playwright.config";
-import { canView, revokeAdministrator } from "./fga.ts";
+import { canView, grantAdministrator, revokeAdministrator } from "./fga.ts";
 import { appIn, bridged } from "./frames";
 import { expect, signInAtStub, test, user } from "./test";
 
@@ -131,5 +131,67 @@ test.describe("making an Administrator", () => {
       },
     });
     expect(await canView(alice.email, "access")).toBe(true);
+  });
+});
+
+// The Users list's All / Administrators filter, which reads FGA's
+// Administrators and looks each email up in the stub's Management API. An
+// email granted outside Access, with no User, is a throwaway one of this
+// test's own, so no other spec sees it.
+test.describe("the Administrators filter", () => {
+  const userless = `no-user-yet-${Date.now()}@example.com`;
+
+  test.afterAll(async () => {
+    await revokeAdministrator(userless);
+  });
+
+  /** The list of Users, an item per User or email. */
+  function rows(app: FrameLocator) {
+    return app
+      .getByRole("region", { name: "Users", exact: true })
+      .getByRole("listitem");
+  }
+
+  test("shows alice, badged, and an email with no User yet, which alice removes", async ({
+    page,
+  }) => {
+    await grantAdministrator(userless);
+    await page.goto(`${urls.shell}/access`);
+    const app = appIn(page);
+    const filter = app.getByRole("group", { name: "Show" });
+    await expect(filter.getByRole("link", { name: "All" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+
+    await filter.getByRole("link", { name: "Administrators" }).click();
+
+    await expect(page).toHaveURL(`${urls.shell}/access?administrators=1`);
+    const aliceRow = rows(app).filter({ hasText: alice.email });
+    await expect(aliceRow).toContainText(alice.name);
+    await expect(aliceRow).toContainText("Administrator");
+
+    await app.getByRole("searchbox", { name: "Search Users" }).fill(userless);
+    await expect(page).toHaveURL(
+      `${urls.shell}/access?administrators=1&q=${encodeURIComponent(userless)}`,
+    );
+    await expect(rows(app)).toHaveCount(1);
+    await expect(rows(app)).toHaveText(`${userless}No User yetRemove`);
+    await expect(rows(app).getByRole("link")).toHaveCount(0);
+
+    await rows(app)
+      .getByRole("button", { name: `Remove ${userless}` })
+      .click();
+    const removing = app.getByRole("dialog", {
+      name: `Remove ${userless} as an Administrator?`,
+    });
+    await removing.getByRole("button", { name: "Remove" }).click();
+
+    await expect(removing).toBeHidden();
+    await expect(app.getByRole("status")).toHaveText(
+      `${userless} is no longer an Administrator`,
+    );
+    await expect(rows(app)).toHaveCount(0);
+    await expect(app.getByText("No Administrators match")).toBeVisible();
   });
 });
