@@ -1,9 +1,11 @@
-// `@poc/fga/testing`: a fake asker and a fake writer for tests everywhere
-// (ADRs 0034, 0036). The asker answers from a table of grants and never
-// evaluates the model; the writer records the tuples it's given.
+// `@poc/fga/testing`: a fake asker, a fake writer and a fake tuple store for
+// tests everywhere (ADRs 0034, 0036). The asker answers from a table of
+// grants and never evaluates the model; the writer records the tuples it's
+// given; the store holds them, for a reconcile's tests.
 
 import { type Asker, FgaUnavailable, maxChecks } from "./asker.ts";
 import { gatedApps, type Tuple } from "./model.ts";
+import type { TupleReader } from "./server/reconcile.ts";
 import {
   FgaWriteFailed,
   type TupleChanges,
@@ -95,3 +97,42 @@ export function fakeWriter({
   };
   return fake;
 }
+
+/**
+ * A fake store of tuples, as FGA would hold them: `tuples` is what's there
+ * now, `changed` how many tuples its writes have added or removed (a write
+ * that's there already and a delete that isn't change nothing).
+ */
+export interface FakeTupleStore extends TupleWriter, TupleReader {
+  tuples: Tuple[];
+  changed: number;
+}
+
+/** A store holding `tuples`, for a reconcile's tests. */
+export function fakeTupleStore(tuples: Tuple[] = []): FakeTupleStore {
+  const fake: FakeTupleStore = {
+    tuples: [...tuples],
+    changed: 0,
+    async write({ writes, deletes }: TupleChanges) {
+      for (const tuple of writes) {
+        if (fake.tuples.some((each) => same(each, tuple))) continue;
+        fake.tuples.push(tuple);
+        fake.changed += 1;
+      }
+      for (const tuple of deletes) {
+        const left = fake.tuples.filter((each) => !same(each, tuple));
+        fake.changed += fake.tuples.length - left.length;
+        fake.tuples = left;
+      }
+    },
+    async read({ object, relation }) {
+      return fake.tuples.filter(
+        (tuple) => tuple.object === object && tuple.relation === relation,
+      );
+    },
+  };
+  return fake;
+}
+
+const same = (a: Tuple, b: Tuple) =>
+  a.user === b.user && a.relation === b.relation && a.object === b.object;

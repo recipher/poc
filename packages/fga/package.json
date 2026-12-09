@@ -12,6 +12,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./deploy": "./src/deploy/index.ts",
+    "./reconcile": "./src/deploy/reconcile.ts",
     "./keys": "./src/keys.ts",
     "./local": "./src/local/index.ts",
     "./server": "./src/server/index.ts",

@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./seed": "./db/seeded-accounts.ts"
+    "./seed": "./db/seeded-accounts.ts",
+    "./tuples": "./app/data/account-tuples.server.ts"
   },
   "scripts": {
     "dev": "react-router dev",

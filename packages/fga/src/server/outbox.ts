@@ -52,6 +52,11 @@ export interface TupleSource<DB, State> {
    * type, Archived ones included.
    */
   owning(db: Kysely<DB>, emails: string[]): Promise<string[]>;
+  /**
+   * The id of every record of the type, Archived ones included, for the
+   * reconcile to enqueue (`reconcileTuples`).
+   */
+  ids(db: Kysely<DB>): Promise<string[]>;
 }
 
 /**
@@ -141,7 +146,7 @@ export async function drainTupleOutbox<DB, State>(
         }
 
         const touched = [...emails];
-        await lockEmails(outboxTrx, source.type, touched);
+        await lockEmails(trx, source.type, touched);
         const owning = new Set(
           touched.length === 0 ? [] : await source.owning(trx, touched),
         );
@@ -264,8 +269,8 @@ function tuplesOf<DB, State>(source: TupleSource<DB, State>) {
  * until the transaction ends, in the order of the locks' keys, so two
  * drains never wait on each other's.
  */
-async function lockEmails(
-  trx: Kysely<OutboxDatabase>,
+export async function lockEmails<DB>(
+  trx: Kysely<DB>,
   type: string,
   emails: string[],
 ): Promise<void> {

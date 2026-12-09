@@ -41,4 +41,13 @@ export const accountTuples: TupleSource<DB, AccountOwnership> = {
       .execute();
     return rows.map((row) => row.email);
   },
+
+  async ids(db) {
+    const rows = await db
+      .selectFrom("accounts")
+      .select("id")
+      .orderBy("id")
+      .execute();
+    return rows.map((row) => row.id);
+  },
 };
