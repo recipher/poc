@@ -28,12 +28,12 @@ export type { ImpersonationState, LiveAssistant, LiveBell, TopWindowUrl, User };
  * back from an Impersonation returns the top window to `topWindowUrl`, this
  * window's own by default. `bell` is the User's live Notification bell,
  * inert without one, and `assistant` the Shell's Assistant panel, whose
- * button is likewise inert without one. The user menu's Settings item goes where `links`
- * sends Settings' entry, and is inert without one. A `to` link is drawn
- * with `router`'s `NavLink` or `Link`, so it needs `router`; an App whose
- * links are all `href`s leaves it out and ships no router. The sidebar lists the
- * `unmigrated` Applications below the Apps, telling `onLeave` when one is
- * chosen.
+ * button is likewise inert without one. The user menu's Settings item goes
+ * where `links` sends Settings' entry, and is inert without one. A `to`
+ * link is drawn with `router`'s `NavLink` or `Link`, so it needs `router`;
+ * an App whose links are all `href`s leaves it out and ships no router.
+ * The sidebar lists the `unmigrated` Applications below the Apps, telling
+ * `onLeave` when one is chosen.
  */
 export function AppLayout({
   sidebarOpen,

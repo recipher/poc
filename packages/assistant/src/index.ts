@@ -132,4 +132,9 @@ export interface ConversationDetail {
   messages: ConversationMessage[];
   /** Whether the User has a reply in flight for this Conversation. */
   replying: boolean;
+  /**
+   * Whether it's reached the Conversation cap, so a send to it would be
+   * refused as `conversation-full`.
+   */
+  full: boolean;
 }

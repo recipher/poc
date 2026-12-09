@@ -1,5 +1,6 @@
 import type { DailyLimit } from "../index.ts";
-import type { ConversationStore, Usage } from "./store.ts";
+import { assistantDefaults } from "../infra.ts";
+import type { ConversationStore, Message, Usage } from "./store.ts";
 
 /**
  * The Assistant's limits, the same for every User and set per stage
@@ -12,10 +13,13 @@ export interface Limits {
   conversationCap: number;
 }
 
-/** The limits off production: $0.25 a day and 100,000 tokens. */
+/**
+ * The limits off production (`assistantDefaults`): what the Shell falls back
+ * to where its environment sets none.
+ */
 export const defaultLimits: Limits = {
-  dailyLimit: 0.25,
-  conversationCap: 100_000,
+  dailyLimit: assistantDefaults.dailyLimitUsd,
+  conversationCap: assistantDefaults.conversationCapTokens,
 };
 
 /** A model's rates, in US dollars per million tokens. */
@@ -31,11 +35,13 @@ export interface Price {
  * first family its id names (`fake` is priced as Haiku, so local use
  * counts); an id naming none is priced at the dearest rates, so an unknown
  * model never spends more than the Daily limit allows.
+ *
+ * Bedrock's on-demand rates for Claude 5.5, with the 5-minute cache write.
  */
 export const prices = {
-  sonnet: { input: 3, output: 15, cacheWrite: 3.75, cacheRead: 0.3 },
-  haiku: { input: 1, output: 5, cacheWrite: 1.25, cacheRead: 0.1 },
-  fake: { input: 1, output: 5, cacheWrite: 1.25, cacheRead: 0.1 },
+  sonnet: { input: 2.2, output: 11, cacheWrite: 2.75, cacheRead: 0.11 },
+  haiku: { input: 0.11, output: 0.55, cacheWrite: 0.1375, cacheRead: 0.011 },
+  fake: { input: 0.11, output: 0.55, cacheWrite: 0.1375, cacheRead: 0.011 },
 } as const satisfies Record<string, Price>;
 
 /** The rates `modelId` is charged at. */
@@ -66,6 +72,19 @@ export function costOf(modelId: string, usage: Usage): number {
  */
 export const inputTokensOf = (usage: Usage) =>
   usage.input + usage.cacheWrite + usage.cacheRead;
+
+/**
+ * Whether a Conversation, its `messages` oldest first, has reached
+ * `conversationCap`: its last reply used that many input tokens or more.
+ */
+export function isFull(messages: Message[], conversationCap: number): boolean {
+  const lastReply = messages
+    .filter((message) => message.role === "assistant")
+    .at(-1);
+  return (
+    lastReply !== undefined && inputTokensOf(lastReply.usage) >= conversationCap
+  );
+}
 
 /** The UTC day `at` falls on, `YYYY-MM-DD`: the Daily limit's period. */
 export const dayOf = (at: Date) => at.toISOString().slice(0, 10);

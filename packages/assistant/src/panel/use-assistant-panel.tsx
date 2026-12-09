@@ -2,6 +2,7 @@ import type { LiveAssistant } from "@poc/chrome/components/assistant-button";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { AssistantPanel } from "./assistant-panel.tsx";
+import { BridgedShellUrl } from "./bridged-shell-url.ts";
 import { Pill } from "./pill.tsx";
 import {
   forgetAssistant,
@@ -10,7 +11,7 @@ import {
   storePanel,
 } from "./stored-panel.ts";
 import { useConversation } from "./use-conversation.ts";
-import { useDailyLimit } from "./use-daily-limit.ts";
+import { useConversationList } from "./use-conversation-list.ts";
 import { useNarrow } from "./use-narrow.ts";
 import { useWhere } from "./where.ts";
 
@@ -22,20 +23,28 @@ import { useWhere } from "./where.ts";
  * Called in the layout, which stays mounted as the User moves between
  * Apps, so the panel stays open and its reply keeps streaming.
  *
- * Given `userId` (the Session's User's, the Impersonated User's during an
+ * Given `userSub` (the Session's User's, the Impersonated User's during an
  * Impersonation), the panel is kept in `sessionStorage` for a full page
  * load: open, minimised or closed, its Conversation and the unsent draft,
  * given back after hydration. A new tab starts closed. `button.onSignOut`
  * forgets every User's.
+ *
+ * Given `shellUrl`, in a Bridged Shell, a reply's Shell links leave the
+ * Bridge for their Shell URL in the whole window, as the Shell's own App
+ * links do there.
  */
 export function useAssistantPanel(
   current: string | undefined,
-  userId?: string,
+  { userSub, shellUrl }: { userSub?: string; shellUrl?: string } = {},
 ): {
   button: LiveAssistant;
   panel: React.ReactNode;
 } {
-  const [shown, setShown] = useState<Shown>("closed");
+  const [chosen, setShown] = useState<Shown>("closed");
+  const narrow = useNarrow();
+  // Below `sm` there's no pill: a panel minimised on a wider screen, or
+  // restored minimised, shows whole.
+  const shown: Shown = narrow && chosen === "minimised" ? "open" : chosen;
   const [draft, setDraft] = useState("");
   const open = shown === "open";
   const {
@@ -49,28 +58,27 @@ export function useAssistantPanel(
     startNew,
     remove,
   } = useConversation();
-  const dailyLimit = useDailyLimit(open, replying);
+  const { list, drop } = useConversationList(open, replying);
   const { where, read } = useWhere(current, open);
-  const narrow = useNarrow();
 
   // Given back once hydrated, so the server's render (closed) matches. The
-  // panel is stored only once it's been given back to `userId`.
+  // panel is stored only once it's been given back to `userSub`.
   const hydrated = useSyncExternalStore(
     subscribeToNothing,
     () => true,
     () => false,
   );
   const [restored, setRestored] = useState<{
-    userId: string;
+    userSub: string;
     conversationId?: string;
   }>();
-  if (hydrated && userId && restored?.userId !== userId) {
-    const stored = readStoredPanel(userId);
-    setRestored({ userId, conversationId: stored?.conversationId });
+  if (hydrated && userSub && restored?.userSub !== userSub) {
+    const stored = readStoredPanel(userSub);
+    setRestored({ userSub, conversationId: stored?.conversationId });
     setShown(stored?.shown ?? "closed");
     setDraft(stored?.draft ?? "");
   }
-  const restoredFor = restored?.userId;
+  const restoredFor = restored?.userSub;
   const restoredConversation = restored?.conversationId;
   useEffect(() => {
     if (restoredConversation) void openConversation(restoredConversation);
@@ -80,13 +88,13 @@ export function useAssistantPanel(
 
   const conversationId = conversation.id;
   useEffect(() => {
-    if (!userId || restoredFor !== userId || signedOut.current) return;
-    storePanel(userId, {
+    if (!userSub || restoredFor !== userSub || signedOut.current) return;
+    storePanel(userSub, {
       shown,
       ...(conversationId && { conversationId }),
       draft,
     });
-  }, [userId, restoredFor, shown, conversationId, draft]);
+  }, [userSub, restoredFor, shown, conversationId, draft]);
 
   return {
     button: {
@@ -100,12 +108,12 @@ export function useAssistantPanel(
     },
     panel:
       shown === "closed" ? null : (
-        <>
+        <BridgedShellUrl value={shellUrl}>
           <AssistantPanel
             conversation={conversation}
             replying={replying}
             where={where}
-            dailyLimit={dailyLimit}
+            list={list}
             refusal={refusal}
             hidden={!open}
             draft={draft}
@@ -115,7 +123,11 @@ export function useAssistantPanel(
             onTryAgain={(replyKey) => void tryAgain(replyKey)}
             onOpen={({ id, title }) => void openConversation(id, title)}
             onNew={startNew}
-            onDelete={remove}
+            onDelete={async (id) => {
+              const deleted = await remove(id);
+              if (deleted) drop(id);
+              return deleted;
+            }}
             onMinimise={narrow ? undefined : () => setShown("minimised")}
             onClose={() => setShown("closed")}
           />
@@ -126,7 +138,7 @@ export function useAssistantPanel(
               onRestore={() => setShown("open")}
             />
           )}
-        </>
+        </BridgedShellUrl>
       ),
   };
 }

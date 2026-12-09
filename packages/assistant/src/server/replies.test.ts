@@ -8,6 +8,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { type ReplyEvent, parseReplyEvents } from "../sse.ts";
 import { fakeModel, localTable } from "../testing/index.ts";
+import { defaultLimits } from "./limits.ts";
 import { systemPrompt } from "./prompt.ts";
 import { repliesAction } from "./replies.ts";
 import { stopAction } from "./stop.ts";
@@ -58,6 +59,7 @@ function setUp({
   const action = repliesAction({
     store,
     model,
+    limits: defaultLimits,
     now: () => now,
     shellUrl,
     pingEveryMs,
@@ -278,6 +280,56 @@ describe("POST /assistant/replies", () => {
     expect(model.requests).toHaveLength(1);
   });
 
+  it("refuses as missing a Conversation deleted after it was found, saving nothing into it", async () => {
+    const model = fakeModel();
+    const action = repliesAction({
+      store,
+      model,
+      now: () => now,
+      shellUrl,
+      limits: defaultLimits,
+    });
+    const [first] = await eventsOf(
+      await action({
+        request: post({ text: "Mine", ...fromWorker }),
+        context: signedIn(),
+      }),
+    );
+    const conversationId = (first as { id: string }).id;
+    // The delete lands between the reply finding the Conversation and
+    // saving the User's message to it.
+    const racing = repliesAction({
+      store: {
+        ...store,
+        async startReply(...args) {
+          const started = await store.startReply(...args);
+          await store.deleteConversation(bob.id, conversationId);
+          return started;
+        },
+      },
+      model,
+      now: () => now,
+      shellUrl,
+      limits: defaultLimits,
+    });
+
+    const response = await racing({
+      request: post({ conversationId, text: "Still there?", ...fromWorker }),
+      context: signedIn(),
+    });
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "not-found" });
+    expect(model.requests).toHaveLength(1);
+    expect(await store.messages(conversationId)).toEqual([]);
+    const next = await action({
+      request: post({ text: "A new one", ...fromWorker }),
+      context: signedIn(),
+    });
+    expect(next.status).toBe(200);
+    await eventsOf(next);
+  });
+
   it("refuses a message over 8,000 characters without calling the model", async () => {
     const { action, model } = setUp();
 
@@ -435,6 +487,7 @@ describe("how a reply ends", () => {
       shellUrl,
       stopCheckEveryMs: 20,
       timeoutMs,
+      limits: defaultLimits,
     };
     return {
       replies: repliesAction(options),
@@ -699,6 +752,98 @@ describe("how a reply ends", () => {
           '[In Worker at /worker/jobs/42, "Job 42"]\nTwo',
       },
     ]);
+  });
+
+  describe("a reply that ends before its usage arrives", () => {
+    /** A User of the test's own, so nothing else has spent against them. */
+    const aUser = () => ({
+      id: `auth0|${crypto.randomUUID()}`,
+      name: "Carol",
+      email: "carol@example.com",
+    });
+    const today = now.toISOString().slice(0, 10);
+
+    it("counts a stopped reply's estimated use toward the Daily limit and the Conversation cap", async () => {
+      const carol = aUser();
+      const model = fakeModel();
+      model.hold();
+      const replies = repliesAction({
+        store,
+        model,
+        now: () => now,
+        shellUrl,
+        stopCheckEveryMs: 20,
+        limits: { dailyLimit: 1, conversationCap: 100 },
+      });
+      const stop = stopAction({ store, now: () => now, shellUrl });
+
+      const events = await readUntil(
+        await replies({
+          request: post({ text: "Hello", ...fromWorker }),
+          context: signedIn(carol),
+        }),
+        (events) => events.length === 1,
+        () => stop({ request: stopRequest(), context: signedIn(carol) }),
+      );
+      model.release();
+
+      expect(events.at(-1)).toEqual({ type: "end", reason: "stopped" });
+      expect(await store.dailySpend(carol.id, today)).toBeGreaterThan(0);
+      const next = await replies({
+        request: post({
+          conversationId: idOf(events),
+          text: "And another thing",
+          ...fromWorker,
+        }),
+        context: signedIn(carol),
+      });
+      expect(next.status).toBe(409);
+      expect(await next.json()).toEqual({ error: "conversation-full" });
+    });
+
+    it("estimates a failed reply's use from the last known input count and the new text, at about 4 characters a token", async () => {
+      const carol = aUser();
+      const model = fakeModel({
+        reply: "Sure.",
+        usage: { input: 1000, output: 2, cacheWrite: 0, cacheRead: 0 },
+      });
+      const replies = repliesAction({
+        store,
+        model,
+        now: () => now,
+        shellUrl,
+        limits: { ...defaultLimits, dailyLimit: 1 },
+      });
+      const first = await eventsOf(
+        await replies({
+          request: post({ text: "Hello", ...fromWorker }),
+          context: signedIn(carol),
+        }),
+      );
+      model.fail(1);
+
+      const events = await eventsOf(
+        await replies({
+          request: post({
+            conversationId: idOf(first),
+            text: "x".repeat(400),
+            ...fromWorker,
+          }),
+          context: signedIn(carol),
+        }),
+      );
+
+      expect(events.at(-1)).toEqual({ type: "end", reason: "failed" });
+      // 1,000 tokens in last time, then "Sure.", the context line and 400
+      // characters: 446 characters, or 112 tokens.
+      expect((await store.messages(idOf(first))).at(-1)).toMatchObject({
+        role: "assistant",
+        text: "Sure.",
+        endReason: "failed",
+        usage: { input: 1112, output: 2, cacheWrite: 0, cacheRead: 0 },
+        usageEstimated: true,
+      });
+    });
   });
 
   it("lets the User send again once a reply's marker has expired, as when the server died mid-reply", async () => {

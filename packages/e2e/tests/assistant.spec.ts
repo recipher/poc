@@ -1,11 +1,36 @@
+import type { Page } from "@playwright/test";
+
 import { isolatedWorkerUrl, urls } from "../playwright.config";
 import { apps, appIn, open } from "./frames";
 import { expect, test } from "./test";
 
-const large = { width: 1280, height: 800 };
-
 // The Shell's Assistant runs on DynamoDB Local and the fake model, whose
 // canned reply streams a word every 150 ms (`playwright.config.ts`).
+
+/** The header's Assistant button and the panel, on `page`. */
+function assistantOn(page: Page) {
+  const panel = page.getByRole("region", { name: "Assistant" });
+  return {
+    button: page.locator("header").getByRole("button", { name: "Assistant" }),
+    panel,
+    message: panel.getByRole("textbox", { name: "Message" }),
+  };
+}
+
+/**
+ * Opens the Assistant's panel over Worker, on a screen wide enough for the
+ * panel to float rather than fill it.
+ */
+async function openAssistant(page: Page) {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${urls.shell}/worker`);
+  await expect(
+    appIn(page).getByRole("heading", { name: "Workers" }),
+  ).toBeVisible();
+  const assistant = assistantOn(page);
+  await open(assistant.button, assistant.panel);
+  return assistant;
+}
 
 test.describe("the Assistant", () => {
   // One at a time: they're all Alice's, who may have one reply in flight.
@@ -14,25 +39,14 @@ test.describe("the Assistant", () => {
   test("streams a reply, and stays open and streaming while the User moves to another App", async ({
     page,
   }) => {
-    await page.setViewportSize(large);
-    await page.goto(`${urls.shell}/worker`);
-    await expect(
-      appIn(page).getByRole("heading", { name: "Workers" }),
-    ).toBeVisible();
-    const button = page
-      .locator("header")
-      .getByRole("button", { name: "Assistant" });
-    const panel = page.getByRole("region", { name: "Assistant" });
+    const { button, panel, message } = await openAssistant(page);
 
-    await open(button, panel);
     await expect(button).toHaveAttribute("aria-pressed", "true");
     await expect(
       panel.getByTitle("Where the Assistant knows you are"),
     ).toHaveText("Worker · /");
-    await panel
-      .getByRole("textbox", { name: "Message" })
-      .fill("How do I add a Worker?");
-    await panel.getByRole("textbox", { name: "Message" }).press("Enter");
+    await message.fill("How do I add a Worker?");
+    await message.press("Enter");
 
     await expect(
       panel.getByText("How do I add a Worker?").first(),
@@ -55,50 +69,31 @@ test.describe("the Assistant", () => {
     page,
     context,
   }) => {
-    await page.setViewportSize(large);
-    await page.goto(`${urls.shell}/worker`);
-    const button = page
-      .locator("header")
-      .getByRole("button", { name: "Assistant" });
-    const panel = page.getByRole("region", { name: "Assistant" });
-    await open(button, panel);
-    await panel
-      .getByRole("textbox", { name: "Message" })
-      .fill("Half a question");
+    const { button, panel, message } = await openAssistant(page);
+    await message.fill("Half a question");
 
     await page.reload();
 
     await expect(panel).toBeVisible();
     await expect(button).toHaveAttribute("aria-pressed", "true");
-    await expect(panel.getByRole("textbox", { name: "Message" })).toHaveValue(
-      "Half a question",
-    );
+    await expect(message).toHaveValue("Half a question");
 
     const tab = await context.newPage();
     await tab.goto(`${urls.shell}/worker`);
     await expect(
       appIn(tab).getByRole("heading", { name: "Workers" }),
     ).toBeVisible();
-    await expect(
-      tab.locator("header").getByRole("button", { name: "Assistant" }),
-    ).toHaveAttribute("aria-pressed", "false");
-    await expect(tab.getByRole("region", { name: "Assistant" })).toBeHidden();
+    const inTab = assistantOn(tab);
+    await expect(inTab.button).toHaveAttribute("aria-pressed", "false");
+    await expect(inTab.panel).toBeHidden();
   });
 
   test("shows a reply started before a reload once it lands", async ({
     page,
   }) => {
-    await page.setViewportSize(large);
-    await page.goto(`${urls.shell}/worker`);
-    const button = page
-      .locator("header")
-      .getByRole("button", { name: "Assistant" });
-    const panel = page.getByRole("region", { name: "Assistant" });
-    await open(button, panel);
-    await panel
-      .getByRole("textbox", { name: "Message" })
-      .fill("What is a Worker?");
-    await panel.getByRole("textbox", { name: "Message" }).press("Enter");
+    const { panel, message } = await openAssistant(page);
+    await message.fill("What is a Worker?");
+    await message.press("Enter");
     await expect(panel.getByText(/This is the Assistant/)).toBeVisible();
 
     await page.reload();
@@ -116,8 +111,6 @@ test.describe("the Assistant", () => {
     await page.goto(`${isolatedWorkerUrl}/`);
 
     await expect(page.getByRole("heading", { name: "Workers" })).toBeVisible();
-    await expect(
-      page.locator("header").getByRole("button", { name: "Assistant" }),
-    ).toBeDisabled();
+    await expect(assistantOn(page).button).toBeDisabled();
   });
 });

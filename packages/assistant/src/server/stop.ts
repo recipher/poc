@@ -1,7 +1,7 @@
 import { getUser } from "@poc/auth/react-router.server";
 import type { RouterContextProvider } from "react-router";
 
-import { fromShell } from "./origin.ts";
+import { fromOrigin } from "@poc/auth/origin";
 import type { ConversationStore } from "./store.ts";
 
 export interface StopOptions {
@@ -30,7 +30,7 @@ export function stopAction({
   shellUrl = process.env.SHELL_URL,
 }: StopOptions) {
   return async ({ request, context }: ActionArgs): Promise<Response> => {
-    if (!fromShell(request, shellUrl)) {
+    if (!fromOrigin(request, shellUrl)) {
       return new Response(null, { status: 403 });
     }
     await store.stopReply(getUser(context).id, now());

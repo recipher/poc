@@ -4,8 +4,10 @@ import { relativeTime } from "@poc/ui/lib/relative-time";
 import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 
-import type { ConversationSummary } from "../index.ts";
-import { useConversationList } from "./use-conversation-list.ts";
+import type {
+  ConversationList as List,
+  ConversationSummary,
+} from "../index.ts";
 
 /**
  * The Conversations view: the User's Conversations, newest first, each
@@ -13,16 +15,19 @@ import { useConversationList } from "./use-conversation-list.ts";
  * choosing one calls `onChoose`.
  *
  * Each row has a trash icon that asks to confirm, then calls `onDelete`,
- * dropping the row once it's deleted. It's disabled on the Conversation
+ * which takes the row out of `list` once it's deleted. It's disabled on the Conversation
  * replying (`replyingId`, or the server's), and hidden where the list says
  * the Session may not delete, during an Impersonation.
  */
 export function ConversationList({
+  list,
   currentId,
   replyingId,
   onChoose,
   onDelete,
 }: {
+  /** What `useConversationList` fetched: none yet, or `"failed"`. */
+  list: List | "failed" | undefined;
   currentId: string | undefined;
   /** The Conversation this panel is replying to, if any. */
   replyingId?: string;
@@ -30,17 +35,12 @@ export function ConversationList({
   /** Deletes a Conversation: whether it was. */
   onDelete: (conversation: ConversationSummary) => Promise<boolean>;
 }) {
-  const list = useConversationList();
-  const [deleted, setDeleted] = useState<string[]>([]);
   const [confirming, setConfirming] = useState<string>();
   const [failed, setFailed] = useState(false);
   if (list === undefined) {
     return <div aria-busy className="flex-1" />;
   }
-  const conversations =
-    list === "failed"
-      ? []
-      : list.conversations.filter(({ id }) => !deleted.includes(id));
+  const conversations = list === "failed" ? [] : list.conversations;
   if (list === "failed" || conversations.length === 0) {
     return (
       <p
@@ -58,11 +58,7 @@ export function ConversationList({
   async function remove(conversation: ConversationSummary) {
     setConfirming(undefined);
     setFailed(false);
-    if (await onDelete(conversation)) {
-      setDeleted((ids) => [...ids, conversation.id]);
-    } else {
-      setFailed(true);
-    }
+    if (!(await onDelete(conversation))) setFailed(true);
   }
 
   return (

@@ -43,6 +43,7 @@ const holiday: ConversationDetail = {
     },
   ],
   replying: false,
+  full: false,
 };
 
 const dailyLimit = { percentUsed: 0, resetsAt: "2026-12-21T00:00:00.000Z" };
@@ -180,6 +181,22 @@ describe("the Assistant's Conversations", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("fetches the list once for the Daily limit and the Conversations view", async () => {
+    const routes = stubRoutes();
+    const { user, panel } = await openPanel();
+
+    await user.click(
+      within(panel).getByRole("button", { name: "Conversations" }),
+    );
+
+    expect(await within(panel).findAllByRole("listitem")).toHaveLength(2);
+    expect(
+      routes.fetch.mock.calls.filter(
+        ([input]) => String(input) === "/assistant/conversations",
+      ),
+    ).toHaveLength(1);
+  });
+
   it("says when there are no Conversations yet", async () => {
     stubRoutes({
       conversations: { conversations: [], dailyLimit, deletable: true },
@@ -195,7 +212,7 @@ describe("the Assistant's Conversations", () => {
     ).toBeInTheDocument();
   });
 
-  it("goes back to the chat from the list with the back arrow", async () => {
+  it("goes back to the Conversation view from the list with the back arrow", async () => {
     stubRoutes();
     const { user, panel } = await openPanel();
     await user.click(
@@ -210,7 +227,7 @@ describe("the Assistant's Conversations", () => {
     ).toBeInTheDocument();
   });
 
-  it("opens a Conversation from the list in the chat, and carries it on", async () => {
+  it("opens a Conversation from the list in the Conversation view, and carries it on", async () => {
     const routes = stubRoutes();
     const { user, panel } = await openPanel();
     await user.click(
@@ -246,6 +263,36 @@ describe("the Assistant's Conversations", () => {
       await within(panel).findByText("Choose Cancel."),
     ).toBeInTheDocument();
     expect(within(panel).getAllByRole("listitem")).toHaveLength(4);
+  });
+
+  it("says a Conversation that's reached its cap is full as soon as it opens", async () => {
+    stubRoutes({ details: [{ ...holiday, full: true }] });
+    const { user, panel } = await openPanel();
+    await user.click(
+      within(panel).getByRole("button", { name: "Conversations" }),
+    );
+
+    await user.click(
+      await within(panel).findByRole("button", { name: /Booking a holiday/ }),
+    );
+
+    expect(
+      await within(panel).findByText("This Conversation is full."),
+    ).toBeInTheDocument();
+    await user.type(
+      within(panel).getByRole("textbox", { name: "Message" }),
+      "And cancel one?",
+    );
+    expect(within(panel).getByRole("button", { name: "Send" })).toBeDisabled();
+
+    await user.click(
+      within(panel).getByRole("button", { name: "Start a new Conversation" }),
+    );
+
+    expect(
+      within(panel).queryByText("This Conversation is full."),
+    ).not.toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Send" })).toBeEnabled();
   });
 
   it("clears to an empty Conversation on New Conversation, which the next message starts", async () => {
@@ -302,7 +349,7 @@ describe("the Assistant's Conversations", () => {
     expect(routes.posted(1)).not.toHaveProperty("conversationId");
   });
 
-  it("starts a New Conversation from the list, back in the chat", async () => {
+  it("starts a New Conversation from the list, back in the Conversation view", async () => {
     stubRoutes();
     const { user, panel } = await openPanel();
     await user.click(
@@ -360,7 +407,7 @@ describe("deleting a Conversation", () => {
       name: "Delete Conversation",
     });
 
-  /** Goes back to the list from the chat. */
+  /** Goes back to the list from the Conversation view. */
   async function toList(
     user: ReturnType<typeof userEvent.setup>,
     panel: HTMLElement,
@@ -391,6 +438,16 @@ describe("deleting a Conversation", () => {
           .map((item) => item.textContent),
       ).toEqual(["Booking a holiday5 minutes ago"]),
     );
+
+    await user.click(within(panel).getByRole("button", { name: "Back" }));
+    await user.click(
+      within(panel).getByRole("button", { name: "Conversations" }),
+    );
+    expect(
+      within(panel)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Booking a holiday5 minutes ago"]);
   });
 
   it("keeps the Conversation when the confirm step is cancelled", async () => {

@@ -59,7 +59,8 @@ export function useConversation() {
   /**
    * Why the last send was refused, until the next one or another
    * Conversation: `replying` when a reply of the User's is in flight in
-   * another tab.
+   * another tab. A Conversation opened at its cap is `conversation-full`
+   * straight away, as a send to it would be.
    */
   const [refusal, setRefusal] = useState<RefusalError>();
   const id = useRef<string | undefined>(undefined);
@@ -152,10 +153,11 @@ export function useConversation() {
   }, []);
 
   /**
-   * Sends the User's message. A refused one is taken back, and false when
-   * it's refused because a reply is in flight elsewhere, so it can be sent
-   * again once that's done, or because its Conversation is gone (deleted
-   * in another tab), when the panel quietly clears for a new one.
+   * Sends the User's message: false if it's refused, when it's taken back
+   * so the composer can give it back to send again (once a reply in flight
+   * elsewhere is done, the Daily limit resets, or to a new Conversation).
+   * One whose Conversation is gone (deleted in another tab) quietly clears
+   * the panel for a new one.
    */
   const send = useCallback(
     async (text: string, where: Where): Promise<boolean> => {
@@ -190,7 +192,7 @@ export function useConversation() {
           ),
         }));
       }
-      return refused !== "replying";
+      return refused === undefined;
     },
     [reply, startNew],
   );
@@ -255,12 +257,14 @@ export function useConversation() {
     setPolling(undefined);
     let loaded: PanelConversation = empty;
     let inFlight = false;
+    let full = false;
     try {
       const response = await fetch(assistantPaths.conversation(openId));
       if (response.ok) {
         const detail = (await response.json()) as ConversationDetail;
         loaded = fromDetail(detail);
         inFlight = detail.replying;
+        full = detail.full;
       } else if (response.status !== 404) {
         throw new Error(`${response.status}`);
       }
@@ -271,6 +275,7 @@ export function useConversation() {
     id.current = loaded.id;
     setConversation(inFlight ? withReplyInFlight(loaded) : loaded);
     if (inFlight) setPolling(loaded.id);
+    if (full) setRefusal("conversation-full");
   }, []);
 
   // Fetches the Conversation on screen again every 2 s while its reply is
@@ -297,6 +302,7 @@ export function useConversation() {
         if (shown.current !== polled || detail.replying) return;
         setConversation(fromDetail(detail));
         setPolling(undefined);
+        if (detail.full) setRefusal("conversation-full");
       } catch (error) {
         console.warn("The Assistant's Conversation didn't load:", error);
       } finally {

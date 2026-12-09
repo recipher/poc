@@ -16,8 +16,8 @@ import { useAssistantPanel } from "./use-assistant-panel.tsx";
  * The Shell's layout, in a memory router: the header's button, the panel,
  * and the page, which says where the router is.
  */
-function Layout() {
-  const { button, panel } = useAssistantPanel("worker");
+function Layout({ shellUrl }: { shellUrl?: string }) {
+  const { button, panel } = useAssistantPanel("worker", { shellUrl });
   return (
     <>
       <AssistantButton assistant={button} />
@@ -56,12 +56,23 @@ async function ask(
   {
     reason,
     question = "Question",
-  }: { reason?: "complete" | "failed"; question?: string } = {},
+    shellUrl,
+  }: {
+    reason?: "complete" | "failed";
+    question?: string;
+    /** The Shell's URL, in a Bridged Shell. */
+    shellUrl?: string;
+  } = {},
 ) {
   stubReply(reply, reason);
   const user = userEvent.setup();
   const router = createMemoryRouter(
-    [{ element: <Layout />, children: [{ path: "*", element: <Page /> }] }],
+    [
+      {
+        element: <Layout shellUrl={shellUrl} />,
+        children: [{ path: "*", element: <Page /> }],
+      },
+    ],
     { initialEntries: ["/worker/jobs/42"] },
   );
   render(<RouterProvider router={router} />);
@@ -233,6 +244,23 @@ describe("a reply's links", () => {
 
     await user.click(within(reply).getByRole("link", { name: "this Job" }));
     expect(screen.getByTestId("page")).toHaveTextContent("/worker/jobs/42");
+  });
+
+  it("leaves a Bridge for a Shell link's Shell URL, in the whole window", async () => {
+    const { reply } = await ask(
+      "Open [Accounts](/account/accounts) or [this Job](http://localhost:3000/worker/jobs/42?tab=notes).",
+      { shellUrl: "https://poc.example" },
+    );
+
+    const accounts = within(reply).getByRole("link", { name: "Accounts" });
+    expect(accounts).toHaveAttribute(
+      "href",
+      "https://poc.example/account/accounts",
+    );
+    expect(accounts).toHaveAttribute("target", "_top");
+    expect(
+      within(reply).getByRole("link", { name: "this Job" }),
+    ).toHaveAttribute("href", "https://poc.example/worker/jobs/42?tab=notes");
   });
 
   it("leaves a modified click on a Shell link to the browser", async () => {

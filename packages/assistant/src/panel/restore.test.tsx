@@ -8,8 +8,8 @@ import { encodeReplyEvent, type ReplyEvent } from "../sse.ts";
 import { useAssistantPanel } from "./use-assistant-panel.tsx";
 
 /** The header's button and the panel, as the Shell's layout places them. */
-function Shell({ userId }: { userId: string }) {
-  const { button, panel } = useAssistantPanel("worker", userId);
+function Shell({ userSub }: { userSub: string }) {
+  const { button, panel } = useAssistantPanel("worker", { userSub });
   return (
     <>
       <AssistantButton assistant={button} />
@@ -49,6 +49,7 @@ const holiday: ConversationDetail = {
   title: "Booking a holiday",
   messages: [asked, answered],
   replying: false,
+  full: false,
 };
 
 const list: ConversationList = {
@@ -137,16 +138,16 @@ const queryPanel = () =>
   screen.queryByRole("region", { name: "Assistant", hidden: true });
 const message = () => within(panel()).getByRole("textbox", { name: "Message" });
 
-/** A full page load: the page goes, and comes back as `userId`. */
-function reload(userId = "auth0|alice") {
+/** A full page load: the page goes, and comes back as `userSub`. */
+function reload(userSub = "auth0|alice") {
   cleanup();
-  render(<Shell userId={userId} />);
+  render(<Shell userSub={userSub} />);
 }
 
 /** Alice opens the panel and asks, starting Conversation `c2`. */
 async function ask(routes: ReturnType<typeof stubRoutes>) {
   const user = userEvent.setup();
-  render(<Shell userId="auth0|alice" />);
+  render(<Shell userSub="auth0|alice" />);
   await user.click(assistantButton());
   await user.type(message(), "How do I book a holiday?{Enter}");
   routes.send({ type: "conversation", id: "c2", title: "Booking a holiday" });
@@ -179,7 +180,7 @@ describe("keeping the Assistant's panel across a full page load", () => {
   it("restores the panel minimised to its pill", async () => {
     stubRoutes();
     const user = userEvent.setup();
-    render(<Shell userId="auth0|alice" />);
+    render(<Shell userSub="auth0|alice" />);
     await user.click(assistantButton());
     await user.type(message(), "Half a thought");
     await user.click(within(panel()).getByRole("button", { name: "Minimise" }));
@@ -194,10 +195,36 @@ describe("keeping the Assistant's panel across a full page load", () => {
     expect(message()).toHaveValue("Half a thought");
   });
 
+  it("restores a minimised panel open below Tailwind's `sm`, where there's no pill", async () => {
+    stubRoutes();
+    const user = userEvent.setup();
+    render(<Shell userSub="auth0|alice" />);
+    await user.click(assistantButton());
+    await user.type(message(), "Half a thought");
+    await user.click(within(panel()).getByRole("button", { name: "Minimise" }));
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(width < 40rem)",
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+
+    reload();
+
+    expect(
+      await screen.findByRole("region", { name: "Assistant" }),
+    ).toBeVisible();
+    expect(assistantButton()).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.queryByRole("button", { name: /^Show the Assistant/ }),
+    ).not.toBeInTheDocument();
+    expect(message()).toHaveValue("Half a thought");
+  });
+
   it("restores the panel closed, keeping the draft for when it opens", async () => {
     stubRoutes();
     const user = userEvent.setup();
-    render(<Shell userId="auth0|alice" />);
+    render(<Shell userSub="auth0|alice" />);
     await user.click(assistantButton());
     await user.type(message(), "Half a thought");
     await user.click(within(panel()).getByRole("button", { name: "Close" }));
@@ -212,7 +239,7 @@ describe("keeping the Assistant's panel across a full page load", () => {
   it("clears the draft once it's sent", async () => {
     stubRoutes();
     const user = userEvent.setup();
-    render(<Shell userId="auth0|alice" />);
+    render(<Shell userSub="auth0|alice" />);
     await user.click(assistantButton());
     await user.type(message(), "Sent{Enter}");
 
@@ -224,7 +251,7 @@ describe("keeping the Assistant's panel across a full page load", () => {
 
   it("starts closed in a new tab", () => {
     stubRoutes();
-    render(<Shell userId="auth0|alice" />);
+    render(<Shell userSub="auth0|alice" />);
 
     expect(queryPanel()).not.toBeInTheDocument();
     expect(assistantButton()).toHaveAttribute("aria-pressed", "false");
@@ -233,7 +260,7 @@ describe("keeping the Assistant's panel across a full page load", () => {
   it("shows another User signing in, in the same tab, none of the previous User's state", async () => {
     stubRoutes();
     const user = userEvent.setup();
-    render(<Shell userId="auth0|alice" />);
+    render(<Shell userSub="auth0|alice" />);
     await user.click(assistantButton());
     await user.type(message(), "Alice's draft");
 
@@ -247,7 +274,7 @@ describe("keeping the Assistant's panel across a full page load", () => {
   it("forgets every User's state at sign-out", async () => {
     stubRoutes();
     const user = userEvent.setup();
-    render(<Shell userId="auth0|alice" />);
+    render(<Shell userSub="auth0|alice" />);
     await user.click(assistantButton());
     await user.type(message(), "Alice's draft");
 

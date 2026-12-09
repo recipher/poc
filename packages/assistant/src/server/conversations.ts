@@ -7,15 +7,16 @@ import type {
   ConversationMessage,
   Refusal,
 } from "../index.ts";
-import { dailyLimitOf, defaultLimits, type Limits } from "./limits.ts";
-import { fromShell } from "./origin.ts";
+import { dailyLimitOf, isFull, type Limits } from "./limits.ts";
+import { fromOrigin } from "@poc/auth/origin";
 import type { ConversationStore, Message } from "./store.ts";
 
 export interface ConversationsOptions {
   store: ConversationStore;
   /** The server's clock, for the Daily limit's day and the in-flight marker. */
   now?: () => Date;
-  limits?: Partial<Limits>;
+  /** The stage's limits. */
+  limits: Limits;
   /** The Shell's public URL, its `SHELL_URL`: the only origin served a `DELETE`. */
   shellUrl?: string;
 }
@@ -39,7 +40,7 @@ export function conversationsLoader({
   now = () => new Date(),
   limits,
 }: ConversationsOptions) {
-  const { dailyLimit: limit } = { ...defaultLimits, ...limits };
+  const limit = limits.dailyLimit;
   return async ({ context }: LoaderArgs): Promise<Response> => {
     const userSub = getUser(context).id;
     const [conversations, dailyLimit, replying] = await Promise.all([
@@ -65,14 +66,17 @@ export function conversationsLoader({
 
 /**
  * `GET /assistant/conversations/:id`'s loader: the Session's User's
- * Conversation `id`, its messages oldest first, and whether a reply is in
- * flight for it, as a `ConversationDetail`. Another User's Conversation, or a missing one, is
- * a 404.
+ * Conversation `id`, its messages oldest first, whether a reply is in
+ * flight for it, and whether it's reached the Conversation cap, as a
+ * `ConversationDetail`. Another User's Conversation, or a missing one, is a
+ * 404.
  */
 export function conversationLoader({
   store,
   now = () => new Date(),
+  limits,
 }: ConversationsOptions) {
+  const { conversationCap } = limits;
   return async ({ context, params }: LoaderArgs): Promise<Response> => {
     const userSub = getUser(context).id;
     const conversation = params.id
@@ -92,6 +96,7 @@ export function conversationLoader({
       title: conversation.title,
       messages: messages.map(shown),
       replying: replying?.conversationId === conversation.id,
+      full: isFull(messages, conversationCap),
     } satisfies ConversationDetail);
   };
 }
@@ -111,7 +116,7 @@ export function conversationAction({
   store,
   now = () => new Date(),
   shellUrl = process.env.SHELL_URL,
-}: ConversationsOptions) {
+}: Omit<ConversationsOptions, "limits">) {
   return async ({
     request,
     context,
@@ -121,7 +126,7 @@ export function conversationAction({
       return new Response(null, { status: 405, headers: { Allow: "DELETE" } });
     }
     if (
-      !fromShell(request, shellUrl) ||
+      !fromOrigin(request, shellUrl) ||
       getImpersonation(context).impersonator
     ) {
       return new Response(null, { status: 403 });

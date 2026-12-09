@@ -10,8 +10,8 @@ import { Button } from "@poc/ui/components/button";
 import { useState } from "react";
 
 import type {
+  ConversationList as List,
   ConversationSummary,
-  DailyLimit,
   RefusalError,
   Where,
 } from "../index.ts";
@@ -20,7 +20,7 @@ import { ConversationList } from "./conversation-list.tsx";
 import { LimitNotice } from "./limit-notice.tsx";
 import { Transcript } from "./transcript.tsx";
 import type { PanelConversation } from "./use-conversation.ts";
-import { limitReached } from "./use-daily-limit.ts";
+import { limitReached } from "./use-conversation-list.ts";
 import { whereLabel } from "./where.ts";
 
 /**
@@ -31,17 +31,17 @@ import { whereLabel } from "./where.ts";
  * `hidden` keeps it mounted while minimised, so its draft, scroll and view
  * survive.
  *
- * It has two views. The chat, where it always opens, has the transcript,
+ * It has two views. The Conversation view, where it always opens, has the transcript,
  * the location chip, any limit notice and the composer. The Conversations
- * view lists the User's Conversations, with a back arrow to the chat;
- * choosing one opens it in the chat, and each can be deleted there. The chat stays mounted, hidden, behind
+ * view lists the User's Conversations, with a back arrow to the Conversation view;
+ * choosing one opens it in the Conversation view, and each can be deleted there. The Conversation view stays mounted, hidden, behind
  * the list, so the composer keeps its draft.
  */
 export function AssistantPanel({
   conversation,
   replying,
   where,
-  dailyLimit,
+  list,
   refusal,
   hidden = false,
   draft,
@@ -58,7 +58,8 @@ export function AssistantPanel({
   conversation: PanelConversation;
   replying: boolean;
   where: Where | undefined;
-  dailyLimit?: DailyLimit;
+  /** The User's Conversations and Daily limit (`useConversationList`). */
+  list: List | "failed" | undefined;
   /** Why the last send was refused, if it was. */
   refusal?: RefusalError;
   hidden?: boolean;
@@ -75,9 +76,12 @@ export function AssistantPanel({
   onMinimise?: () => void;
   onClose: () => void;
 }) {
-  const [view, setView] = useState<"chat" | "conversations">("chat");
+  const [view, setView] = useState<"conversation" | "conversations">(
+    "conversation",
+  );
   const listing = view === "conversations";
   const full = refusal === "conversation-full";
+  const dailyLimit = list === "failed" ? undefined : list?.dailyLimit;
   return (
     <section
       aria-label="Assistant"
@@ -91,7 +95,7 @@ export function AssistantPanel({
             size="icon-sm"
             className="cursor-pointer"
             aria-label="Back"
-            onClick={() => setView("chat")}
+            onClick={() => setView("conversation")}
           >
             <ChevronLeftIcon className="size-4" />
           </Button>
@@ -119,7 +123,7 @@ export function AssistantPanel({
           aria-label="New Conversation"
           onClick={() => {
             onNew();
-            setView("chat");
+            setView("conversation");
           }}
         >
           <PlusIcon className="size-4" />
@@ -147,12 +151,13 @@ export function AssistantPanel({
       </div>
       {listing && (
         <ConversationList
+          list={list}
           currentId={conversation.id}
           replyingId={replying ? conversation.id : undefined}
           onDelete={({ id }) => onDelete(id)}
           onChoose={(chosen) => {
             if (chosen.id !== conversation.id) onOpen(chosen);
-            setView("chat");
+            setView("conversation");
           }}
         />
       )}

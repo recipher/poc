@@ -1,7 +1,7 @@
 import { Button } from "@poc/ui/components/button";
 
 import type { DailyLimit } from "../index.ts";
-import { limitReached } from "./use-daily-limit.ts";
+import { limitReached } from "./use-conversation-list.ts";
 
 /** The Daily limit's notice shows from this percentage used. */
 const nearFrom = 80;
@@ -17,7 +17,8 @@ const localTime = (at: string) =>
 /**
  * The notice above the composer, if any: the Daily limit spent, with when
  * it resets in local time; the Conversation full, with a way to start
- * another; or 80% of the Daily limit used. Never money.
+ * another; or, from 80%, how much of the Daily limit is used, as a
+ * percentage. Never money.
  */
 export function LimitNotice({
   dailyLimit,
@@ -54,7 +55,7 @@ export function LimitNotice({
   if (dailyLimit && dailyLimit.percentUsed >= nearFrom) {
     return (
       <p className="px-3 pt-2 text-xs text-muted-foreground">
-        You’ve used 80% of today’s limit.
+        You’ve used {dailyLimit.percentUsed}% of today’s limit.
       </p>
     );
   }

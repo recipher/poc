@@ -1,3 +1,4 @@
+import { fromOrigin } from "@poc/auth/origin";
 import { getImpersonation, getUser } from "@poc/auth/react-router.server";
 import { findApp } from "@poc/chrome/apps";
 import type { RouterContextProvider } from "react-router";
@@ -10,6 +11,7 @@ import {
   type RefusalError,
   titleLength,
 } from "../index.ts";
+import { assistantDefaults } from "../infra.ts";
 import {
   type EndReason,
   encodeReplyEvent,
@@ -20,12 +22,11 @@ import type { Model, Turn } from "./model.ts";
 import {
   costOf,
   dayOf,
-  defaultLimits,
   inputTokensOf,
+  isFull,
   type Limits,
   resetOf,
 } from "./limits.ts";
-import { fromShell } from "./origin.ts";
 import { contextLine, systemPrompt } from "./prompt.ts";
 import type {
   Conversation,
@@ -38,7 +39,7 @@ import type {
 export const pingEveryMs = 15_000;
 
 /** The Shell's timeout, in ms, unless it's given another. */
-export const shellTimeoutMs = 120_000;
+export const shellTimeoutMs = assistantDefaults.timeoutMs;
 
 /** How often a reply checks whether it's been stopped, in ms. */
 export const stopCheckEveryMs = 1_000;
@@ -67,8 +68,8 @@ export interface RepliesOptions {
   shellUrl?: string;
   /** How often a keep-alive is sent, in ms: every 15 s by default. */
   pingEveryMs?: number;
-  /** The stage's limits, `defaultLimits` where unset. */
-  limits?: Partial<Limits>;
+  /** The stage's limits. */
+  limits: Limits;
   /**
    * The Shell's server timeout, in ms, from infra (`ASSISTANT_TIMEOUT_MS`):
    * 120 s by default. A reply is cut off as
@@ -108,13 +109,13 @@ export function repliesAction({
   timeoutMs = shellTimeoutMs,
   stopCheckEveryMs: stopCheckEvery = stopCheckEveryMs,
 }: RepliesOptions) {
-  const { dailyLimit, conversationCap } = { ...defaultLimits, ...limits };
+  const { dailyLimit, conversationCap } = limits;
   const cutOffMs = timeoutMs * 0.9;
   const nextId = monotonicFactory();
   const newId = () => nextId(now().getTime());
 
   return async ({ request, context }: ActionArgs): Promise<Response> => {
-    if (!fromShell(request, shellUrl)) {
+    if (!fromOrigin(request, shellUrl)) {
       return new Response(null, { status: 403 });
     }
     const parsed = await parse(request);
@@ -137,10 +138,7 @@ export function repliesAction({
       if (!found) return refuse("not-found", 404);
       conversation = found;
       history = await store.messages(found.id);
-      const lastReply = history
-        .filter((message) => message.role === "assistant")
-        .at(-1);
-      if (lastReply && inputTokensOf(lastReply.usage) >= conversationCap) {
+      if (isFull(history, conversationCap)) {
         return refuse("conversation-full", 409);
       }
       if (parsed.retry && !canTryAgain(history)) return refuse("invalid", 400);
@@ -178,26 +176,35 @@ export function repliesAction({
       pageTitle: parsed.pageTitle,
       ...(impersonatorSub && { impersonatorSub }),
     };
+    // A Conversation deleted since it was found takes nothing more.
+    let saved: boolean;
     try {
       if (parsed.retry) {
-        await store.touchConversation(userSub, conversation.id, created);
-      } else if (parsed.conversationId) {
-        await store.addMessage(conversation.id, message);
-        await store.touchConversation(userSub, conversation.id, created);
+        saved = await store.touchConversation(
+          userSub,
+          conversation.id,
+          created,
+        );
       } else {
-        await store.createConversation(conversation);
-        await store.addMessage(conversation.id, message);
+        if (!parsed.conversationId) {
+          await store.createConversation(conversation);
+        }
+        saved = await store.addMessage(userSub, conversation.id, message);
       }
     } catch (error) {
       await store.endReply(userSub, replyId);
       throw error;
+    }
+    if (!saved) {
+      await store.endReply(userSub, replyId);
+      return refuse("not-found", 404);
     }
 
     const stream = replyStream();
     void reply({
       conversation,
       replyId,
-      turns: turnsOf(parsed.retry ? history : [...history, message]),
+      messages: parsed.retry ? history : [...history, message],
       send: stream.send,
     }).finally(stream.close);
     return new Response(stream.body, {
@@ -215,12 +222,13 @@ export function repliesAction({
   async function reply({
     conversation,
     replyId,
-    turns,
+    messages,
     send,
   }: {
     conversation: Conversation;
     replyId: string;
-    turns: Turn[];
+    /** The Conversation the model replies to, ending with the User's turn. */
+    messages: Message[];
     send: (chunk: string) => void;
   }): Promise<void> {
     const { userSub } = conversation;
@@ -250,12 +258,12 @@ export function repliesAction({
     }, stopCheckEvery);
 
     let text = "";
-    let usage: Usage = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
+    let usage: Usage | undefined;
     let endReason: EndReason = "complete";
     try {
       const events = model.stream({
         system: systemPrompt,
-        turns,
+        turns: turnsOf(messages),
         signal: ending.signal,
       });
       for await (const event of untilAborted(events, ending.signal)) {
@@ -281,22 +289,23 @@ export function repliesAction({
       clearInterval(stopCheck);
     }
 
+    // Bedrock reports usage only at the end, so a reply cut short has none.
+    const usageEstimated = usage === undefined;
+    usage ??= estimatedUsage(messages, text);
+
     const created = now().toISOString();
     try {
-      await store.addMessage(conversation.id, {
+      const saved = await store.addMessage(userSub, conversation.id, {
         id: newId(),
         role: "assistant",
         text,
         created,
         modelId: model.id,
         usage,
+        ...(usageEstimated && { usageEstimated }),
         endReason,
       });
-      await store.touchConversation(
-        conversation.userSub,
-        conversation.id,
-        created,
-      );
+      if (!saved) throw new Error("The Conversation is gone");
     } catch (error) {
       console.error("The Assistant's reply wasn't saved:", error);
       endReason = "failed";
@@ -312,7 +321,7 @@ export function repliesAction({
   }
 
   /**
-   * Adds a reply's actual usage, priced by its model, to the User's Daily
+   * Adds a reply's usage (actual, or estimated if it ended early), priced by its model, to the User's Daily
    * limit, whatever its end reason. Counted after the reply, so a User can
    * go over by at most the one reply already running.
    */
@@ -409,6 +418,43 @@ function turnsOf(messages: Message[]): Turn[] {
     else turns.push({ role: message.role, text });
   }
   return turns;
+}
+
+/** About how many tokens `characters` of text are: one per 4 characters. */
+const tokensIn = (characters: number) => Math.ceil(characters / 4);
+
+/** A message's length as the model sees it, its context line included. */
+const lengthOf = (message: Message) =>
+  message.role === "user"
+    ? contextLine(message).length + 1 + message.text.length
+    : message.text.length;
+
+/**
+ * A guess at the usage of a reply that ended before the model reported it
+ * (Stopped, timed out or failed), so it still counts against the Daily
+ * limit and the Conversation cap. Input is the last reply's input count,
+ * plus the text since (that reply's own included), at about 4 characters a
+ * token; with no reply before, it's the system prompt and every message.
+ * Output is `text`, the same way. Nothing is put down to the cache.
+ */
+function estimatedUsage(messages: Message[], text: string): Usage {
+  const lastReply = messages
+    .filter((message) => message.role === "assistant")
+    .at(-1);
+  const known = lastReply ? inputTokensOf(lastReply.usage) : 0;
+  const since = lastReply
+    ? messages.slice(messages.indexOf(lastReply))
+    : messages;
+  const characters = since.reduce(
+    (total, message) => total + lengthOf(message),
+    lastReply ? 0 : systemPrompt.length,
+  );
+  return {
+    input: known + tokensIn(characters),
+    output: tokensIn(text.length),
+    cacheWrite: 0,
+    cacheRead: 0,
+  };
 }
 
 /**

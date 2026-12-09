@@ -6,7 +6,12 @@
 // missing. Real AWS even under `sst dev`, where it's the personal stage's
 // own table and the developer's credentials.
 
-import { assistantTable } from "@poc/assistant/infra";
+import {
+  assistantDefaults,
+  type AssistantEnvironment,
+  type AssistantModelKind,
+  assistantTable,
+} from "@poc/assistant/infra";
 
 const production = $app.stage === "production";
 
@@ -15,7 +20,7 @@ const production = $app.stage === "production";
  * SST uses it as CloudFront's read timeout too, whose default quota is at
  * most 120 s.
  */
-export const shellTimeoutSeconds = 120;
+export const shellTimeoutSeconds = assistantDefaults.timeoutMs / 1000;
 
 /**
  * The stage's application inference profile, copied from the `eu.` system
@@ -23,14 +28,8 @@ export const shellTimeoutSeconds = 120;
  */
 const profileName = production ? "poc-assistant-sonnet" : "poc-assistant-haiku";
 
-/** The Daily limit, in US dollars of model spend, the same for every User. */
-const dailyLimitUsd = production ? "1.00" : "0.25";
-
-/**
- * The Conversation cap: the input tokens, cached or not, a Conversation's
- * last reply may have used for another to be sent.
- */
-const conversationCapTokens = 100_000;
+/** The Daily limit, in US dollars: $1 on production, the default elsewhere. */
+const dailyLimitUsd = production ? 1 : assistantDefaults.dailyLimitUsd;
 
 /**
  * `AssistantTable`: on-demand, encrypted with an AWS-owned key, and with
@@ -113,15 +112,17 @@ export const assistantLink = new sst.Linkable("Assistant", {
 });
 
 /**
- * The Shell's Assistant environment on a stage, which
- * `packages/shell/app/lib/assistant.server.ts` reads.
+ * The Shell's Assistant environment on a stage (`AssistantEnvironment`, in
+ * `@poc/assistant/infra`, says what each variable holds).
  */
 export const assistantEnvironment = {
   ASSISTANT_TABLE: table.name,
-  ASSISTANT_MODEL: "bedrock",
+  ASSISTANT_MODEL: "bedrock" satisfies AssistantModelKind,
   ASSISTANT_PROFILE_ARN: profile.arn,
   ASSISTANT_MODEL_ID: modelId,
-  ASSISTANT_TIMEOUT_MS: String(shellTimeoutSeconds * 1000),
-  ASSISTANT_DAILY_LIMIT_USD: dailyLimitUsd,
-  ASSISTANT_CONVERSATION_CAP_TOKENS: String(conversationCapTokens),
-};
+  ASSISTANT_TIMEOUT_MS: String(assistantDefaults.timeoutMs),
+  ASSISTANT_DAILY_LIMIT_USD: String(dailyLimitUsd),
+  ASSISTANT_CONVERSATION_CAP_TOKENS: String(
+    assistantDefaults.conversationCapTokens,
+  ),
+} satisfies Partial<Record<keyof AssistantEnvironment, unknown>>;
