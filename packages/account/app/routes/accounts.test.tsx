@@ -1,4 +1,5 @@
 import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
 import {
   fireEvent,
   render,
@@ -36,7 +37,7 @@ function requestContext() {
   const context = new RouterContextProvider();
   context.set(
     accountDataContext,
-    createAccountData(db, user, memoryPublisher()),
+    createAccountData(db, user, memoryPublisher(), fakeWriter()),
   );
   return context;
 }

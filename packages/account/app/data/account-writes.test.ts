@@ -1,4 +1,5 @@
 import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
@@ -14,7 +15,7 @@ const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const user = { ...alice, roles: ["administrator"] };
-const data = createAccountData(db, user, memoryPublisher());
+const data = createAccountData(db, user, memoryPublisher(), fakeWriter());
 
 /** The Accounts on the page `searchAccounts` shows. */
 const listed = async (...args: Parameters<typeof data.searchAccounts>) =>

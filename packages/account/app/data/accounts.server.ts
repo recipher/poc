@@ -23,6 +23,7 @@ import {
   type Announced,
   type Publisher,
 } from "@poc/events/server";
+import { drainTuplesAfterWrite, type TupleWriter } from "@poc/fga/server";
 import {
   readHistory,
   type ChangeKind,
@@ -34,6 +35,7 @@ import { createContext } from "react-router";
 
 import type { Accounts, DB, WorkerCopies } from "../../db/types.ts";
 import type { AccountInput } from "./account-input.server.ts";
+import { accountTuples } from "./account-tuples.server.ts";
 
 /** An Account as the pages show one: no audit columns. */
 export type Account = Pick<
@@ -174,11 +176,16 @@ type WrittenAccount = Pick<
  * drains the outbox to `publisher` (`writeAndAnnounce`). A failed or slow
  * drain is logged and leaves the Event for the sweep: the write still
  * succeeds.
+ *
+ * A write that changes an Account's Owner also leaves a row in the tuple
+ * outbox, through its trigger, which the write then drains to `writer`
+ * (ADR 0034), likewise logging a failure and succeeding.
  */
 export function createAccountData(
   db: Kysely<DB>,
   user: Author,
   publisher: Publisher,
+  writer: TupleWriter,
 ): AccountData {
   // What writes record as the Author: a User from `getUser` also carries
   // roles, which must never be stored.
@@ -188,6 +195,18 @@ export function createAccountData(
   const announcing = <R>(
     write: (trx: Transaction<DB>) => Promise<Announced<R>>,
   ) => writeAndAnnounce(db, publisher, write);
+
+  /**
+   * `announcing`, then draining the tuple outbox, for a write that may
+   * change an Account's Owner.
+   */
+  const owning = async <R>(
+    write: (trx: Transaction<DB>) => Promise<Announced<R>>,
+  ) => {
+    const result = await announcing(write);
+    await drainTuplesAfterWrite(db, writer, accountTuples);
+    return result;
+  };
 
   return {
     async searchAccounts(
@@ -253,7 +272,7 @@ export function createAccountData(
     },
 
     async addAccount(input) {
-      return announcing(async (trx) => {
+      return owning(async (trx) => {
         const account = await trx
           .insertInto("accounts")
           .values({
@@ -273,7 +292,7 @@ export function createAccountData(
     },
 
     async editAccount(id, input) {
-      return announcing(
+      return owning(
         async (
           trx,
         ): Promise<Announced<Result<Account, "notFound" | "archived">>> => {
@@ -365,10 +384,14 @@ export function createAccountData(
  * An Account no longer owned by `from` when its turn comes is left alone,
  * so a duplicate or stale Event changes nothing. Owner emails needn't be
  * unique, so the new email already owning Accounts is no clash.
+ *
+ * Once the moves are done, it drains the tuple outbox their trigger filled
+ * to `writer` (ADR 0034), logging a failure.
  */
 export async function moveOwnerEmail(
   db: Kysely<DB>,
   publisher: Publisher,
+  writer: TupleWriter,
   { from, to }: Pick<EmailChangedDetail, "from" | "to">,
 ): Promise<void> {
   if (from === to) return;
@@ -407,6 +430,9 @@ export async function moveOwnerEmail(
         };
       },
     );
+  }
+  if (owned.length > 0) {
+    await drainTuplesAfterWrite(db, writer, accountTuples);
   }
 }
 
