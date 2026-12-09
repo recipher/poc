@@ -16,6 +16,12 @@ The navigation and header around a page, shared so an Isolated App can draw the 
 - **With `bell`**, `data-connected="true"` marks it live, which e2e waits for. Opening the sheet calls `onOpen`, so the owner can load the latest each time; the owner passes only Notifications that aren't done, with `loadedAt`, which row times are shown as of.
 - **Each row is an `<a>`**, so modified and middle clicks open a new tab as links do. A plain click (`@poc/frame/click`'s `isPlainClick`) closes the sheet, and the handler may `preventDefault` to navigate itself, as the Shell does: in place, or in a Bridged Shell by a Navigation request to its Bridge.
 
+## The Assistant's button
+
+`components/assistant-button`'s `AssistantButton` is the header's speech bubble, between the theme toggle and the bell. `AppHeader` and `AppLayout` take it as `assistant`, a `LiveAssistant`: whether the panel is open (shown as pressed) and how to toggle it. The panel itself is `@poc/assistant`'s, which the Shell places.
+
+- **Without `assistant`** it's drawn but disabled, as the bell is. That's what an Isolated App's header shows, so no App depends on `@poc/assistant`.
+
 ## The user menu and Impersonation
 
 `AppLayout` and `AppHeader` take `impersonation` ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)) as `@poc/auth`'s `getImpersonation` hands it on. An Isolated App passes it through `isolationData(request, user, visibleApps, impersonation)`, so its header offers the same menu, dialog and "Switch back", posting to the App's own routes. While impersonating, the menu's only action is "Switch back", with no sign-out. Settings' entry (`settings`, an `AppLink`) is inert where it has nowhere to go, as in another App's Isolation.
