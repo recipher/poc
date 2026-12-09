@@ -218,7 +218,7 @@ const columns = [
 /**
  * The columns a write returns, for its Event: every column but `created_*`.
  */
-const writtenColumns = [
+export const writtenColumns = [
   ...columns,
   "version",
   "updatedAt",
@@ -628,7 +628,7 @@ function toAccount(account: WrittenAccount): Account {
 }
 
 /** An Account as its Events carry it. */
-function toAccountRecord({
+export function toAccountRecord({
   updatedAt,
   ...account
 }: WrittenAccount): AccountRecord {
