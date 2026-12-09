@@ -31,11 +31,13 @@ export interface Price {
  * first family its id names (`fake` is priced as Haiku, so local use
  * counts); an id naming none is priced at the dearest rates, so an unknown
  * model never spends more than the Daily limit allows.
+ *
+ * Bedrock's on-demand rates for Claude 5.5, with the 5-minute cache write.
  */
 export const prices = {
-  sonnet: { input: 3, output: 15, cacheWrite: 3.75, cacheRead: 0.3 },
-  haiku: { input: 1, output: 5, cacheWrite: 1.25, cacheRead: 0.1 },
-  fake: { input: 1, output: 5, cacheWrite: 1.25, cacheRead: 0.1 },
+  sonnet: { input: 2.2, output: 11, cacheWrite: 2.75, cacheRead: 0.11 },
+  haiku: { input: 0.11, output: 0.55, cacheWrite: 0.1375, cacheRead: 0.011 },
+  fake: { input: 0.11, output: 0.55, cacheWrite: 0.1375, cacheRead: 0.011 },
 } as const satisfies Record<string, Price>;
 
 /** The rates `modelId` is charged at. */

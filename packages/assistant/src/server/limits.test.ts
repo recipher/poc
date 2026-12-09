@@ -47,8 +47,8 @@ function post(body: unknown) {
 }
 
 /**
- * Haiku's rates, per million tokens: $1 in, $5 out, $1.25 to write the
- * cache and $0.10 to read it. The fake is priced as Haiku.
+ * Haiku's rates, per million tokens: $0.11 in, $0.55 out, $0.1375 to write
+ * the cache and $0.011 to read it. The fake is priced as Haiku.
  */
 const tokens = (usage: Partial<Usage>): Usage => ({
   input: 0,
@@ -59,13 +59,13 @@ const tokens = (usage: Partial<Usage>): Usage => ({
 });
 
 /**
- * The routes on a clock the test moves, with a Daily limit of $0.10 and a
+ * The routes on a clock the test moves, with a Daily limit of $0.011 and a
  * Conversation cap of 1,000 tokens unless told otherwise, and a fake that
  * reports `usage` for every reply.
  */
 function setUp({
   usage = tokens({}),
-  dailyLimit = 0.1,
+  dailyLimit = 0.011,
   conversationCap = 1000,
 }: { usage?: Usage; dailyLimit?: number; conversationCap?: number } = {}) {
   const clock = { now: new Date("2026-12-20T10:00:00.000Z") };
@@ -118,7 +118,7 @@ const idOf = (events: ReplyEvent[]) => {
 
 describe("the Daily limit", () => {
   it("refuses a send once it's spent, without calling the model", async () => {
-    // 100,000 tokens in at $1 per million is $0.10: the whole limit.
+    // 100,000 tokens in at $0.11 per million is $0.011: the whole limit.
     const { send, model } = setUp({ usage: tokens({ input: 100_000 }) });
     const bob = aUser();
 
@@ -132,7 +132,8 @@ describe("the Daily limit", () => {
   });
 
   it("counts every kind of token, priced by the reply's model", async () => {
-    // $0.01 in, $0.05 out, $0.0125 cache writes, $0.001 cache reads: $0.0735.
+    // $0.0011 in, $0.0055 out, $0.001375 cache writes and $0.00011 cache
+    // reads: $0.008085, or 73.5% of $0.011.
     const { send, dailyLimit } = setUp({
       usage: tokens({
         input: 10_000,
@@ -152,7 +153,7 @@ describe("the Daily limit", () => {
   });
 
   it("lets a User go over by the reply already sent, which is never cut off", async () => {
-    // $0.09 spent, then a reply of $0.09 more: over the $0.10 limit.
+    // $0.0099 spent, then a reply of $0.0099 more: over the $0.011 limit.
     const { send, dailyLimit } = setUp({ usage: tokens({ input: 90_000 }) });
     const bob = aUser();
 
