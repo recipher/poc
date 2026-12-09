@@ -17,9 +17,15 @@ const author = {
 };
 const data = createWorkerData(db, author, memoryPublisher(), fakeWriter());
 
-/** The Workers on the page `searchWorkers` shows. */
-const listed = async (...args: Parameters<typeof data.searchWorkers>) =>
-  (await data.searchWorkers(...args)).workers;
+/** `searchWorkers` of every Worker, as an Administrator sees them. */
+const searchAll = (
+  query: string,
+  options: Omit<Parameters<typeof data.searchWorkers>[1], "visible"> = {},
+) => data.searchWorkers(query, { visible: "all", ...options });
+
+/** The Workers on the page `searchAll` shows. */
+const listed = async (...args: Parameters<typeof searchAll>) =>
+  (await searchAll(...args)).workers;
 
 const names = (workers: { name: string }[]) =>
   workers.map((worker) => worker.name);
@@ -72,7 +78,7 @@ describe("Worker's data", () => {
   it("lists every Worker by name, 10 to a page, for a blank query", async () => {
     for (const query of ["", "  "]) {
       // 48 Workers in use: 5 pages, the last holding 8.
-      const first = await data.searchWorkers(query);
+      const first = await searchAll(query);
       expect(first.pages).toBe(5);
       expect(names(first.workers).slice(0, 4)).toEqual([
         "Aigerim Seitkali",
@@ -126,7 +132,7 @@ describe("Worker's data", () => {
 // Paging adds Workers, so it runs after the cases that count the seeded ones.
 describe("paging Worker's list", () => {
   it("shows 10 Workers to a page, by name, with the page and how many", async () => {
-    const first = await data.searchWorkers("", { page: 1 });
+    const first = await searchAll("", { page: 1 });
     expect(first.page).toBe(1);
     expect(first.pages).toBe(5);
     expect(names(first.workers)).toEqual([
@@ -142,7 +148,7 @@ describe("paging Worker's list", () => {
       "Esther Maetala",
     ]);
 
-    const last = await data.searchWorkers("", { page: 5 });
+    const last = await searchAll("", { page: 5 });
     expect(last.page).toBe(5);
     expect(names(last.workers).slice(-3)).toEqual([
       "Thomas Dubois",
@@ -153,14 +159,14 @@ describe("paging Worker's list", () => {
   });
 
   it("starts at page 1, and shows the last page for one past the end", async () => {
-    expect((await data.searchWorkers("")).page).toBe(1);
-    const past = await data.searchWorkers("", { page: 9 });
+    expect((await searchAll("")).page).toBe(1);
+    const past = await searchAll("", { page: 9 });
     expect(past.page).toBe(5);
     expect(past.workers).toHaveLength(8);
   });
 
   it("has one page when nothing matches", async () => {
-    expect(await data.searchWorkers("zzz", { page: 3 })).toEqual({
+    expect(await searchAll("zzz", { page: 3 })).toEqual({
       workers: [],
       page: 1,
       pages: 1,
@@ -170,14 +176,14 @@ describe("paging Worker's list", () => {
   it("has one page for exactly 10 matches, and two for 11", async () => {
     for (let i = 0; i < 10; i++) await add("Steeplejack", `Steeple ${i}`);
 
-    const ten = await data.searchWorkers("steeplejack", { page: 2 });
+    const ten = await searchAll("steeplejack", { page: 2 });
     expect(ten.page).toBe(1);
     expect(ten.pages).toBe(1);
     expect(ten.workers).toHaveLength(10);
 
     await add("Steeplejack", "Steeple 10");
 
-    const eleven = await data.searchWorkers("steeplejack", { page: 2 });
+    const eleven = await searchAll("steeplejack", { page: 2 });
     expect(eleven.page).toBe(2);
     expect(eleven.pages).toBe(2);
     expect(names(eleven.workers)).toEqual(["Steeple 9"]);
@@ -188,8 +194,8 @@ describe("paging Worker's list", () => {
     for (let i = 0; i < 11; i++)
       ids.push(await add("Chimney sweep", "Kim Lee"));
 
-    const first = await data.searchWorkers("chimney", { page: 1 });
-    const second = await data.searchWorkers("chimney", { page: 2 });
+    const first = await searchAll("chimney", { page: 1 });
+    const second = await searchAll("chimney", { page: 2 });
     expect([...first.workers, ...second.workers].map(({ id }) => id)).toEqual(
       [...ids].sort(),
     );
@@ -200,7 +206,7 @@ describe("paging Worker's list", () => {
     for (let i = 0; i < 12; i++) ids.push(await add("Thatcher", `Thatch ${i}`));
     for (const id of ids.slice(0, 11)) await data.archiveWorker(id);
 
-    const archived = await data.searchWorkers("thatch", {
+    const archived = await searchAll("thatch", {
       archived: true,
       page: 2,
     });
@@ -208,7 +214,7 @@ describe("paging Worker's list", () => {
     expect(names(archived.workers)).toEqual(["Thatch 9"]);
     expect(archived.workers.every((worker) => worker.archived)).toBe(true);
 
-    const inUse = await data.searchWorkers("thatch", { page: 2 });
+    const inUse = await searchAll("thatch", { page: 2 });
     expect(inUse).toMatchObject({ page: 1, pages: 1 });
     expect(names(inUse.workers)).toEqual(["Thatch 11"]);
   });

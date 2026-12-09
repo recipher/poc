@@ -1,4 +1,5 @@
 import { memoryPublisher } from "@poc/events/server";
+import { fgaContext } from "@poc/fga/react-router.server";
 import { fakeWriter } from "@poc/fga/testing";
 import {
   fireEvent,
@@ -14,6 +15,7 @@ import { describe, expect, it } from "vitest";
 
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
+import { administrator } from "../test/fga";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
 import { TestRoot } from "../test/test-root";
 import { expectNoToast } from "../test/toasts";
@@ -66,6 +68,7 @@ const archiveInCopy = (id: string) =>
 /** A request's context, as the root middleware leaves it. */
 function requestContext() {
   const context = new RouterContextProvider();
+  context.set(fgaContext, administrator());
   context.set(
     workerDataContext,
     createWorkerData(db, user, memoryPublisher(), fakeWriter()),

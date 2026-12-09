@@ -21,9 +21,15 @@ const user = {
 };
 const data = createWorkerData(db, user, memoryPublisher(), fakeWriter());
 
-/** The Workers on the page `searchWorkers` shows. */
-const listed = async (...args: Parameters<typeof data.searchWorkers>) =>
-  (await data.searchWorkers(...args)).workers;
+/** `searchWorkers` of every Worker, as an Administrator sees them. */
+const searchAll = (
+  query: string,
+  options: Omit<Parameters<typeof data.searchWorkers>[1], "visible"> = {},
+) => data.searchWorkers(query, { visible: "all", ...options });
+
+/** The Workers on the page `searchAll` shows. */
+const listed = async (...args: Parameters<typeof searchAll>) =>
+  (await searchAll(...args)).workers;
 
 const accountNamed = (name: string) =>
   accounts.find((account) => account.name === name)!;

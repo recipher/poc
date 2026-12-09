@@ -38,6 +38,7 @@ export interface AccountCopies {
   country: string;
   id: string;
   name: string;
+  ownerEmail: string | null;
   version: number;
 }
 
@@ -52,6 +53,14 @@ export interface History {
   recordId: string;
   recordKind: string;
   version: number;
+}
+
+export interface ListCache {
+  email: string;
+  fetchedAt: Timestamp;
+  ids: string[];
+  relation: string;
+  type: string;
 }
 
 export interface Outbox {
@@ -91,6 +100,7 @@ export interface Workers {
 export interface DB {
   accountCopies: AccountCopies;
   history: History;
+  listCache: ListCache;
   outbox: Outbox;
   tupleOutbox: TupleOutbox;
   workers: Workers;

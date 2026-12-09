@@ -23,7 +23,12 @@ import {
   type Announced,
   type Publisher,
 } from "@poc/events/server";
-import { drainTuplesAfterWrite, type TupleWriter } from "@poc/fga/server";
+import type { Asker, Viewable } from "@poc/fga";
+import {
+  drainTuplesAfterWrite,
+  listCache,
+  type TupleWriter,
+} from "@poc/fga/server";
 import {
   readHistory,
   type ChangeKind,
@@ -98,15 +103,27 @@ export interface WorkersPage {
 /** What Worker's loaders read and its actions write, for one request's User. */
 export interface WorkerData {
   /**
-   * Page `page` (1 by default) of the Workers whose name or role contains
-   * `query`, ignoring case, by name and then id, `size` (`pageSize` by
-   * default) to a page. Everyone for a blank query. Leaves Archived Workers
-   * out, or, with `archived`, lists only them. A page past the end is the
-   * last.
+   * The Workers `asker`'s User may see (ADR 0035): `"all"` for an
+   * Administrator, or else the ids FGA lists for `can_view` on `worker`,
+   * through Worker's list cache. Throws `FgaUnavailable` when FGA doesn't
+   * answer and nothing is cached.
+   */
+  viewableWorkers(asker: Asker): Promise<Viewable>;
+  /**
+   * Page `page` (1 by default) of the `visible` Workers (all, or those with
+   * the ids) whose name or role contains `query`, ignoring case, by name and
+   * then id, `size` (`pageSize` by default) to a page. Everyone visible for
+   * a blank query. Leaves Archived Workers out, or, with `archived`, lists
+   * only them. A page past the end is the last.
    */
   searchWorkers(
     query: string,
-    options?: { archived?: boolean; page?: number; size?: number },
+    options: {
+      visible: Viewable;
+      archived?: boolean;
+      page?: number;
+      size?: number;
+    },
   ): Promise<WorkersPage>;
   /** The Worker with `id`, or `undefined` if there's none. */
   findWorker(id: string | undefined): Promise<WorkerWithAccount | undefined>;
@@ -234,13 +251,20 @@ export function createWorkerData(
     db.selectFrom("workers").select(columns).select(account);
 
   return {
+    async viewableWorkers(asker) {
+      return asker.listViewable("worker", listCache(db));
+    },
+
     async searchWorkers(
       query,
-      { archived = false, page = 1, size = pageSize } = {},
+      { visible, archived = false, page = 1, size = pageSize },
     ) {
       const pattern = contains(query);
       const matching = db
         .selectFrom("workers")
+        .$if(visible !== "all", (qb) =>
+          qb.where("id", "=", sql<string>`any(${visible}::text[])`),
+        )
         .where("archived", "=", archived)
         .$if(pattern !== undefined, (qb) =>
           qb.where((eb) =>

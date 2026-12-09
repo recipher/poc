@@ -1,0 +1,305 @@
+import { accounts } from "@poc/account/seed";
+import { testDb } from "@poc/db/testing";
+import type { AccountEvent } from "@poc/events";
+import { memoryPublisher } from "@poc/events/server";
+import { type Asker, type CheckClient, fgaAsker } from "@poc/fga";
+import { fgaContext } from "@poc/fga/react-router.server";
+import { fakeAsker, fakeWriter, type FakeAsker } from "@poc/fga/testing";
+import { memoryNudger } from "@poc/nudge/server";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { createRoutesStub, RouterContextProvider } from "react-router";
+import { describe, expect, it } from "vitest";
+
+import { workers } from "../../db/seed.ts";
+import type { DB } from "../../db/types.ts";
+import { receive } from "../data/receive.server";
+import { createWorkerData, workerDataContext } from "../data/workers.server";
+import { administrator } from "../test/fga";
+import Worker, { loader as workerLoader } from "./worker";
+import WorkerNotes from "./worker-notes";
+import Workers, { loader as workersLoader } from "./workers";
+import WorkersIndex from "./workers-index";
+
+// Some cases add and Archive Workers, and change Owners, so these get their
+// own database.
+const db = await testDb<DB>();
+
+const user = {
+  id: "auth0|tom",
+  name: "Tom Hughes",
+  email: "tomhughes@recipher.co.uk",
+  roles: [],
+};
+const data = createWorkerData(db, user, memoryPublisher(), fakeWriter());
+
+const account = (name: string) =>
+  accounts.find((account) => account.name === name)!;
+const brightside = account("Brightside Homes");
+const worker = (name: string) =>
+  workers.find((worker) => worker.name === name)!;
+const sanne = worker("Sanne Visser");
+const sione = worker("Sione Taufa");
+/** The seeded Workers of the Account with `id`, by name. */
+const workersOf = (id: string) =>
+  workers
+    .filter((worker) => worker.accountId === id)
+    .map((worker) => worker.name)
+    .sort((a, b) => a.localeCompare(b));
+
+/** A User who may view the Workers with `ids`, and nothing else. */
+const viewerOf = (...ids: string[]) =>
+  fakeAsker(
+    Object.fromEntries(ids.map((id) => [`worker:${id}`, ["can_view"]])),
+  );
+/** An Account Owner of the Account with `id`. */
+const ownerOf = (id: string) =>
+  viewerOf(
+    ...workers.filter((worker) => worker.accountId === id).map(({ id }) => id),
+  );
+
+function renderAt(url: string, asker: Asker) {
+  const context = new RouterContextProvider();
+  context.set(workerDataContext, data);
+  context.set(fgaContext, asker);
+  const Stub = createRoutesStub(
+    [
+      {
+        Component: Workers,
+        loader: workersLoader,
+        children: [
+          { index: true, Component: WorkersIndex },
+          {
+            path: "/workers/:id",
+            Component: Worker,
+            loader: workerLoader,
+            children: [{ index: true, Component: WorkerNotes }],
+          },
+        ],
+      },
+    ] as Parameters<typeof createRoutesStub>[0],
+    context,
+  );
+  render(<Stub initialEntries={[url]} />);
+}
+
+const list = () => within(screen.getByRole("region", { name: "Workers" }));
+/** The list's region, once it shows. */
+const shown = async () =>
+  within(await screen.findByRole("region", { name: "Workers" }));
+/** The listed Workers' names, once they show. */
+const names = async () => {
+  const rows = within(await (await shown()).findByRole("list")).getAllByRole(
+    "link",
+  );
+  return rows.map((row) => row.querySelector(".font-medium")!.textContent);
+};
+
+describe("the Workers list, for an Administrator", () => {
+  it("lists every Worker", async () => {
+    renderAt("/?size=100", administrator());
+
+    expect(await screen.findByText("Select a worker")).toBeInTheDocument();
+    expect(await names()).toHaveLength(workers.length);
+  });
+});
+
+describe("the Workers list, for an Account Owner", () => {
+  it("lists only their Account’s Workers, on one page", async () => {
+    renderAt("/", ownerOf(brightside.id));
+
+    expect(await names()).toEqual(workersOf(brightside.id));
+    expect(list().getByText("Page 1 of 1")).toBeInTheDocument();
+  });
+
+  it("pages and searches only theirs", async () => {
+    renderAt("/?size=1&page=2", ownerOf(brightside.id));
+
+    expect(await names()).toEqual([workersOf(brightside.id)[1]]);
+    expect(
+      list().getByText(`Page 2 of ${workersOf(brightside.id).length}`),
+    ).toBeInTheDocument();
+
+    fireEvent.change(list().getByRole("searchbox"), {
+      target: { value: "sanne" },
+    });
+    fireEvent.submit(list().getByRole("search"));
+
+    expect(
+      await (await shown()).findByText("sanne", { selector: "strong" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows only their Archived ones behind Show archived", async () => {
+    const added = await data.addWorker({
+      name: "Brightside Leaver",
+      role: "Painter",
+      location: "York",
+      status: "Active",
+      country: "GB",
+      email: "leaver@brightside.test",
+      startDate: "2026-02-02",
+      accountId: brightside.id,
+    });
+    if (!added.ok) throw new Error(added.failure);
+    await data.archiveWorker(added.value.id);
+
+    renderAt("/?archived", viewerOf(sanne.id, added.value.id));
+
+    expect(await names()).toEqual(["Brightside Leaver"]);
+  });
+});
+
+describe("the Workers list, for a Worker", () => {
+  it("goes straight to themselves", async () => {
+    renderAt("/", viewerOf(sanne.id));
+
+    expect(
+      await screen.findByRole("heading", { name: "Sanne Visser" }),
+    ).toBeInTheDocument();
+  });
+
+  it("goes straight to themselves when they’re Archived", async () => {
+    const added = await data.addWorker({
+      name: "Lone Archived",
+      role: "Painter",
+      location: "York",
+      status: "Active",
+      country: "GB",
+      email: "lone@archived.test",
+      startDate: "2026-02-02",
+      accountId: null,
+    });
+    if (!added.ok) throw new Error(added.failure);
+    await data.archiveWorker(added.value.id);
+
+    renderAt("/", viewerOf(added.value.id));
+
+    expect(
+      await screen.findByRole("heading", { name: "Lone Archived" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("the Workers list, for a Worker who is also an Account Owner", () => {
+  it("lists themselves and their Account’s Workers", async () => {
+    const both = viewerOf(
+      sione.id,
+      ...workers
+        .filter((worker) => worker.accountId === brightside.id)
+        .map(({ id }) => id),
+    );
+
+    renderAt("/", both);
+
+    expect(await names()).toEqual(
+      [...workersOf(brightside.id), sione.name].sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    );
+  });
+});
+
+describe("the Workers list, when an Account changes Owner", () => {
+  /**
+   * An FGA whose ListObjects answers each email's Workers from `lists`, and
+   * which knows no Administrator.
+   */
+  function fga(lists: Map<string, string[]>) {
+    const client: CheckClient = {
+      check: async () => ({ allowed: false }),
+      batchCheck: async ({ checks }) => ({
+        result: checks.map(({ correlationId }) => ({
+          correlationId,
+          allowed: false,
+        })),
+      }),
+      listObjects: async ({ user }) => ({
+        objects: (lists.get(user.replace(/^user:/, "")) ?? []).map(
+          (id) => `worker:${id}`,
+        ),
+      }),
+    };
+    return (email: string) => fgaAsker({ client, email });
+  }
+
+  const ownerChanged = (ownerEmail: string): AccountEvent => ({
+    source: "poc.account",
+    detailType: "Account changed",
+    detail: {
+      id: "01KH0000000000000000000EO1",
+      by: { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+      account: {
+        ...brightside,
+        ownerEmail,
+        archived: false,
+        version: 2,
+        updatedAt: "2026-12-09T10:00:00.000Z",
+        updatedBy: {
+          id: "auth0|alice",
+          name: "Alice",
+          email: "alice@example.com",
+        },
+      },
+    },
+  });
+
+  it("moves its Workers from the old Owner’s list to the new Owner’s at once", async () => {
+    const brightsiders = workers
+      .filter((worker) => worker.accountId === brightside.id)
+      .map(({ id }) => id);
+    const lists = new Map([["tomhughes@recipher.co.uk", brightsiders]]);
+    const askerFor = fga(lists);
+
+    renderAt("/", askerFor("tomhughes@recipher.co.uk"));
+    expect(await names()).toEqual(workersOf(brightside.id));
+
+    // FGA moves the Account to Lucy, and Account announces it.
+    lists.set("tomhughes@recipher.co.uk", []);
+    lists.set("lucyfraser@recipher.co.uk", brightsiders);
+    await receive(
+      db,
+      ownerChanged("lucyfraser@recipher.co.uk"),
+      memoryNudger(),
+      memoryPublisher(),
+      fakeWriter(),
+    );
+
+    document.body.innerHTML = "";
+    renderAt("/", askerFor("tomhughes@recipher.co.uk"));
+    expect(await (await shown()).findByText("No workers.")).toBeInTheDocument();
+
+    document.body.innerHTML = "";
+    renderAt("/", askerFor("lucyfraser@recipher.co.uk"));
+    expect(await names()).toEqual(workersOf(brightside.id));
+  });
+});
+
+describe("the Workers list, when FGA doesn’t answer", () => {
+  it("lists nothing and offers a retry", async () => {
+    const asker: FakeAsker = ownerOf(brightside.id);
+    asker.unavailable = true;
+    renderAt("/", asker);
+
+    expect(
+      await (
+        await shown()
+      ).findByText(
+        "Worker couldn’t check which Workers you can see. Try again in a moment.",
+      ),
+    ).toBeInTheDocument();
+    expect(list().queryByRole("list")).not.toBeInTheDocument();
+
+    asker.unavailable = false;
+    fireEvent.click(list().getByRole("button", { name: "Try again" }));
+
+    await waitFor(async () =>
+      expect(await names()).toEqual(workersOf(brightside.id)),
+    );
+  });
+});
