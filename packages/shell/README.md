@@ -2,47 +2,44 @@
 
 The Shell: a React Router App (framework mode), rendered on the server, that draws the navigation and header and frames every App at `/<slug>/*` ([ADR 0001](../../docs/adr/0001-compose-apps-with-cross-origin-iframes.md)). It signs in as its own Auth0 client (`@poc/auth`'s `shellAuth`), and talks to each framed App through `@poc/frame`'s contract. `infra/shell.ts` declares it.
 
-This README covers only recording Page views, so far. The framing, sign-in and theme are in `@poc/frame`'s, `@poc/auth`'s and `@poc/chrome`'s READMEs and the ADRs.
+The framing, sign-in and theme are in `@poc/frame`'s, `@poc/auth`'s and `@poc/chrome`'s READMEs and the ADRs. This README covers what lives only in the Shell: recording Page views and announcing Session ends, for Service's Trails ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)).
 
 ## Recording Page views
 
-The Shell records every Page view in every App, keyed by the Session, for Service's Trails ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)). It records them from the Location reports it already receives, so the Shell–App contract doesn't change. Recording is best-effort: losing a Page view is acceptable, and nothing retries.
+The Shell records every Page view in every App, keyed by the Session, from the Location reports it already receives, so the Shell–App contract doesn't change. Recording is best-effort: losing a Page view is acceptable, and nothing retries.
 
 ### The browser side
 
-- **`app/lib/page-views.ts`** holds the Shell document's one recorder, made on the first Location report. `app/routes/app-frame.tsx`'s `useFrameLocation` callback hands it each report, with the App's slug, a key for the frame (`location.key` and the fragment, which each Shell navigation replaces) and how the Shell came to that frame.
-- **Which reports count.** One Page view per change of Location per frame: a report at a new Location (a change of only the query or the hash included) is a new Page view, with a random `id`, `revision` 1 and the browser's `time`. A re-report of the Location showing in the same frame (the one the Shell asks for on each frame's first report, or an App's navigation to the same URL) is dropped.
-- **A new frame load always counts**, even at the same Location: each Shell navigation's new frame (clicking the App already showing included), and a new Shell document (a reload, a return from sign-in), whose recorder starts afresh. A reload inside the frame alone, under the same Shell navigation, isn't told apart from a re-report, and is dropped if it lands at the same Location.
-- **Titles.** A report whose title alone changed resends the same Page view with its `revision` bumped, so the last title wins over the placeholder shown while data loads.
-- **`via`**: the document's first Page view is `open`, or `bridge` in a Bridged Shell. A new frame's first is `history` for Back or Forward (a `POP`), `link` for an App's Navigation request (`navigate` marks its history state), and `navigation` for any other Shell navigation (the sidebar, the header). The rest in the same frame are `app`, Back and Forward inside the App included, since the Shell's router never sees them.
-- **Leaving for an Unmigrated Application** is a Page view too, recorded from the click on its entry in the Shell's navigation (`ShellLayout` hands it to `recordLeaving`): its slug as the App, its address (an absolute URL, outside the Shell) as the Location, its label as the title, and `via` `navigation`. It's sent at once, with the rest waiting, since the page is going. It doesn't end the frame's Page views, should a modified click open it in another tab. Sign-in and sign-out aren't Page views.
-- **An arrival through an Own URL and the Bridge** is the Bridged Shell's first Page view, so `bridge`. Later ones in the Bridged Shell follow the same rules as the Shell's; leaving the Bridge for another App's Shell URL starts a new Shell document, whose first is `open`.
-- **`tab`** is a random id kept in the tab's `sessionStorage`, so it survives a reload and each tab has its own. If storage refuses, the document gets an id of its own.
-- **Sending.** Page views wait in memory, keyed by `id` so a revision replaces the one waiting, and go as one batch to `POST /page-views` on the Shell's own server: 5 s after the first starts waiting, at once whenever 20 are waiting, and on `pagehide` or `visibilitychange` to hidden. Each batch goes by `navigator.sendBeacon`, as text (so no preflight); if that refuses it, by `fetch` with `keepalive`. There's no retry and no `localStorage`: what's lost is lost. A Bridged Shell is the Shell's own code on its own origin, so it does the same.
-- **It never breaks the page.** Everything that can throw (storage, sending, the recorder itself) is caught, and a Page view that fails is lost with a warning in the console.
-- Isolation isn't recorded: an Isolated App has no Shell, and the recorder lives only in the Shell, not in `@poc/frame`'s App side or `@poc/chrome`.
+`app/lib/page-views.ts` holds the Shell document's one recorder, fed by `app/routes/app-frame.tsx`. Its rules, and the `via` it gives each Page view, are documented there; the ones that matter outside it:
+
+- **One Page view per change of Location per frame.** A re-report of the same Location in the same frame is dropped; a new frame load always counts, even at the same Location. A reload inside the frame alone, landing at the same Location, can't be told apart from a re-report, and is dropped.
+- **A changed title resends the same Page view** with its `revision` bumped, so the last title wins over the placeholder shown while data loads.
+- **Leaving for an Unmigrated Application** is a Page view too, recorded from the click in the Shell's navigation and sent at once, since the page is going. Sign-in and sign-out aren't Page views.
+- **A Bridged Shell records as the Shell does**: it's the Shell's own code on the Shell's origin.
+- **`tab`** is kept in `sessionStorage`, so it survives a reload and each tab has its own.
+- **Batches go by `sendBeacon`, as text** (so no preflight), falling back to `fetch` with `keepalive`. There's no retry and no `localStorage`.
+- **It never breaks the page.** Everything that can throw is caught, and a failed Page view is lost with a console warning.
+- **Isolation isn't recorded**: an Isolated App has no Shell, and the recorder lives only in the Shell, not in `@poc/frame` or `@poc/chrome`.
 
 ### The endpoint
 
-`app/routes/page-views.ts`, a resource route at `/page-views`, is `app/lib/page-views.server.ts`'s `pageViewsAction`, publishing with `app/lib/publisher.server.ts`'s `shellPublisher` to the linked `Bus`. It always answers 204, and:
+`POST /page-views` (`app/lib/page-views.server.ts`) puts each Page view on the Bus as `Page viewed` (`@poc/events`). It always answers 204, so there's nothing to probe, and:
 
-- **Takes only the Shell's own origin.** A request's `Origin` must be `SHELL_URL`'s origin, so a cross-site POST carrying a signed-in User's cookies can't add Page views to their Session. That's every sender there is: the Shell's pages, and a Bridged Shell, which an App's Own URL frames from the Shell's origin, so its requests come from there too. No Shell page runs on an App's origin, so the Apps' URLs aren't allowed, and Isolation sends nothing. It's `SHELL_URL`, not the request's URL, because behind CloudFront the server doesn't see the public address; with no `SHELL_URL` (a deployed stage without a domain, which has no sign-in either) nothing is taken. A missing `Origin` is refused too: every browser sends one on a POST, `sendBeacon`'s and `fetch`'s included. `Sec-Fetch-Site: same-origin` would be as sound and needs no config, but browsers too old to send it would lose every Page view, where `Origin` is universal. A refused request is answered as a signed-out one is, 204 with nothing put on the Bus, and only a one-line warning logged, so there's nothing to probe.
-- **Takes the Session from its own.** `sid` (`@poc/auth`'s `getSid`), the User's `sub` (the Impersonated User's, while impersonating) and the Impersonator's, and `received`, the server's clock. Anything the browser sends for them is ignored. A request without a live Session is dropped.
-- **Takes an App's slug or an Unmigrated Application's** (`@poc/chrome/apps`' `findUnmigrated`), whose Location is its address.
-- **Drops malformed entries one by one**: a slug that's neither, a `via` outside the list, a Location over 2 KB (in UTF-8 bytes), a title over 512 characters, anything else that doesn't parse, and everything after the 50th entry. A body that isn't a list drops the lot.
-- **Redacts credentials** in the Location's search and hash: the values of `token`, `code`, `state`, `access_token` and `id_token` (whatever their case) become `redacted`, so no Event or row holds them.
-- **Puts each on the Bus as `Page viewed`** (`@poc/events`), 10 to a `PutEvents`, waiting for them all before it answers. A refused or failed `PutEvents` is only logged: there's no outbox, since the Shell has no database.
+- **Takes only the Shell's own origin.** `Origin` must be `SHELL_URL`'s origin, so a cross-site POST carrying a signed-in User's cookies can't add Page views to their Session. That covers every sender: the Shell's pages and a Bridged Shell, framed from the Shell's origin. It's `SHELL_URL`, not the request's URL, because behind CloudFront the server doesn't see the public address; with no `SHELL_URL` nothing is taken. A missing `Origin` is refused. `Sec-Fetch-Site` would need no config, but browsers too old to send it would lose every Page view, where `Origin` is universal.
+- **Takes the Session from its own**: `sid`, the User's and Impersonator's `sub`s, and `received` come from the server, never the browser. A request without a live Session is dropped.
+- **Validates and caps each entry**, dropping malformed ones one by one, and **redacts credentials** (`token`, `code`, `state` and the like) in the Location's search and hash, so no Event or row holds them.
+- **Has no outbox**, since the Shell has no database: a failed `PutEvents` is only logged.
 
 ### Signed out
 
-The auth middleware sends a signed-out request to sign in, which a beacon can't follow. So `app/root.tsx` wraps it in `passSignedOutAt("/page-views", auth.middleware)`: at that path alone, a request the auth middleware would answer itself (signed out, or the sign-out record unreadable) goes on to the endpoint with no Session in context, and is dropped with a 204. Signed in, and anywhere else, the auth middleware is unchanged.
+The auth middleware sends a signed-out request to sign in, which a beacon can't follow. So `app/root.tsx` wraps it in `passSignedOutAt` for `/page-views` alone: a request the auth middleware would answer itself goes on to the endpoint with no Session, and is dropped with a 204.
 
 ## Session ended at sign-out
 
-When a sign-out (`POST /auth/logout`) records the Session as ended, the Shell's server puts `Session ended` on the Bus for Service, to show the Session as signed out rather than expired (ADR 0037). `app/lib/auth.server.ts` passes `@poc/events`' `announceSessionEnded(shellPublisher)` as `@poc/auth`'s `onSessionEnded`. It's best-effort, as Page views are: a failure is only logged, and the sign-out goes on to Auth0 all the same. `@poc/auth`'s and `@poc/events`' unit tests cover it.
+When a sign-out records the Session as ended, the Shell's server puts `Session ended` on the Bus, so Service shows the Session as signed out rather than expired: `app/lib/auth.server.ts` passes `@poc/events`' `announceSessionEnded` as `@poc/auth`'s `onSessionEnded`. It's best-effort: a failure is only logged, and the sign-out goes on to Auth0.
 
 ## Things the code won't tell you
 
 - **The Shell stays out of the VPC.** It reaches Service only through the Bus, which is public, so linking `bus` is all it needs.
-- **`/page-views` is no App's slug**, and a static route outranks `:app/*` anyway. An App added with that slug would be shadowed.
-- **Tests.** `app/lib/page-views.server.test.ts` covers the endpoint, its origin check and `passSignedOutAt`, `app/lib/page-views.test.ts` the recorder and its batches (with fake timers), `app/routes/app-frame.test.tsx` how the Shell came to each frame, `app/components/shell-layout.test.tsx` leaving for an Unmigrated Application (with one mocked in, as none exists yet, so this stays a unit test), `packages/e2e/tests/trail.spec.ts` Page views, a Bridge arrival and a journey reaching a Trail, and `packages/e2e/tests/isolation.spec.ts` nothing sent in Isolation.
+- **`/page-views` is no App's slug**, and a static route outranks `:app/*` anyway: an App added with that slug would be shadowed.
+- **e2e covers the journey**: `packages/e2e/tests/trail.spec.ts` (Page views, a Bridge arrival, reaching a Trail) and `isolation.spec.ts` (nothing sent in Isolation).
