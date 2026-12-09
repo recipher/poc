@@ -9,6 +9,7 @@ One product made of separately built and deployed web apps, shown to the user in
 - [Records](docs/glossary/records.md): **Workers** and **Accounts**, their **Notes**, the **History** of them and of **Holidays**, and the **Events**, **Copies** and **Nudges** that share them
 - [Notifications](docs/glossary/notifications.md): the **Notifications** a **User** is sent, and reads
 - [Holidays](docs/glossary/holidays.md): the **Holidays** of every **Country** and **Region**, and the **Sync** that brings them in
+- [Entities](docs/glossary/entities.md): the **Legal Entities** that employ and pay **Workers**, ours and our **Accounts'**
 - [Assistant](docs/glossary/assistant.md): the **Assistant** a **User** talks to from the **Shell**, and their **Conversations** with it
 
 ## Relationships
@@ -23,3 +24,5 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Holidays → Notifications**: the **Administrator** who started a **Sync** is told when it finishes
 - **Platform → Assistant**: the **Shell**, not any **App**, offers the **Assistant**, which knows the **App** and **Location** the **User** is at
 - **Identity → Assistant**: every **Conversation** is one **User**'s
+- **Records → Entities**: a **Legal Entity** that isn't an **Internal Legal Entity** belongs to one **Account**, and each **App** keeps a **Copy** of the other's
+- **Identity → Entities**: only **Administrators** see the Entities **App**
