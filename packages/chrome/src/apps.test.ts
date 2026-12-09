@@ -1,4 +1,5 @@
 import {
+  CalculatorIcon,
   CalendarIcon,
   CurrencyDollarIcon,
   UserCircleIcon,
@@ -26,6 +27,7 @@ describe("apps", () => {
       "Worker",
       "Account",
       "Holidays",
+      "Entities",
       "Access",
       "Service",
       "Inbox",
@@ -35,6 +37,17 @@ describe("apps", () => {
 
   it("shows Holidays with the calendar icon", () => {
     expect(findApp("holidays")?.icon).toBe(CalendarIcon);
+  });
+
+  it("shows Entities after Holidays, gated, with the calculator icon and no Inbox folder", () => {
+    const entities = findApp("entities");
+    expect(entities).toEqual({
+      slug: "entities",
+      label: "Entities",
+      icon: CalculatorIcon,
+      gated: true,
+    });
+    expect(notifyingApps).not.toContain(entities);
   });
 
   it("reaches Settings from the header, with the user icon", () => {
@@ -55,6 +68,7 @@ describe("appSlugs", () => {
       "worker",
       "account",
       "holidays",
+      "entities",
       "access",
       "service",
       "inbox",
@@ -143,10 +157,17 @@ describe("unmigratedApplications", () => {
 });
 
 describe("gated Apps", () => {
-  it("are those FGA decides: Worker, Account, Holidays, Access and Service", () => {
+  it("are those FGA decides: Worker, Account, Holidays, Entities, Access and Service", () => {
     expect(
       apps.filter((app) => "gated" in app && app.gated).map((app) => app.slug),
-    ).toEqual(["worker", "account", "holidays", "access", "service"]);
+    ).toEqual([
+      "worker",
+      "account",
+      "holidays",
+      "entities",
+      "access",
+      "service",
+    ]);
   });
 });
 

@@ -4,13 +4,18 @@ import {
   accountDetail,
   accountDetailTypes,
   accountFields,
+  accountAnnouncedDetailType,
   accountSource,
   detailSchemas,
   emailChangedDetail,
+  entitiesSource,
   eventKind,
   holidaysDetailTypes,
   holidaysSource,
   isRecordEvent,
+  legalEntityDetail,
+  legalEntityDetailTypes,
+  legalEntityFields,
   pageViewedDetail,
   pageViewVias,
   sessionEndedDetail,
@@ -162,6 +167,96 @@ const syncFinished = {
   counts: { added: 312, updated: 45, dropped: 12, kept: 8 },
   countries: { done: 230, failed: 0, total: 230 },
 };
+
+const legalEntity = {
+  id: "01KH00000000000000000000F1",
+  legalName: "Acme Construction Ltd",
+  country: "GB",
+  registrationNumber: "01234567",
+  accountId: "01KH00000000000000000000A1",
+  archived: false,
+  version: 1,
+  updatedAt: "2026-12-05T10:00:00.000Z",
+  updatedBy: by,
+};
+
+describe("a Legal Entity Event's detail", () => {
+  const detail = { id: "01KH00000000000000000000E1", by, legalEntity };
+
+  it("accepts the full record with its id and Author", () => {
+    expect(legalEntityDetail.parse(detail)).toEqual(detail);
+  });
+
+  it("accepts an Internal Legal Entity, with no Account, and one with no registration number", () => {
+    const internal = {
+      ...detail,
+      legalEntity: {
+        ...legalEntity,
+        accountId: null,
+        registrationNumber: null,
+      },
+    };
+    expect(legalEntityDetail.parse(internal)).toEqual(internal);
+  });
+
+  it("accepts a detail with or without the changed fields' before", () => {
+    const changed = { ...detail, before: { legalName: "Acme Ltd" } };
+    expect(legalEntityDetail.parse(changed)).toEqual(changed);
+  });
+
+  it("strips fields it doesn't know, so a newer publisher's still parse", () => {
+    expect(
+      legalEntityDetail.parse({
+        ...detail,
+        extra: true,
+        legalEntity: { ...legalEntity, address: "1 High Street" },
+      }),
+    ).toEqual(detail);
+  });
+
+  it("refuses a detail missing part of its record, or with an Account that isn't a ULID", () => {
+    const nameless: Partial<typeof legalEntity> = { ...legalEntity };
+    delete nameless.legalName;
+    expect(
+      legalEntityDetail.safeParse({ ...detail, legalEntity: nameless }).success,
+    ).toBe(false);
+    expect(
+      legalEntityDetail.safeParse({
+        ...detail,
+        legalEntity: { ...legalEntity, accountId: "acme" },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("labels the fields a Change can change, as Entities' form does", () => {
+    expect(Object.entries(legalEntityFields)).toEqual([
+      ["accountId", "Belongs to"],
+      ["legalName", "Legal name"],
+      ["country", "Country"],
+      ["registrationNumber", "Registration number"],
+    ]);
+  });
+});
+
+describe("an Account announced Event", () => {
+  it("carries the whole Account, as Account's other four do", () => {
+    expect(accountAnnouncedDetailType).toBe("Account announced");
+    expect(detailSchemas["Account announced"]).toEqual({
+      source: "poc.account",
+      schema: accountDetail,
+    });
+  });
+
+  it("isn't one of the four record Events every receiver acts on", () => {
+    expect(
+      isRecordEvent({
+        source: accountSource,
+        detailType: accountAnnouncedDetailType,
+        detail: { id: "01KH00000000000000000000E2", by, account },
+      }),
+    ).toBe(false);
+  });
+});
 
 describe("a Sync finished Event's detail", () => {
   it("accepts each outcome", () => {
@@ -439,6 +534,20 @@ describe("the detail-types", () => {
     });
   });
 
+  it("names four from Entities, an External App, each with a Legal Entity's schema", () => {
+    expect(entitiesSource).toBe("poc.entities");
+    expect(Object.values(legalEntityDetailTypes)).toEqual([
+      "Legal Entity added",
+      "Legal Entity changed",
+      "Legal Entity archived",
+      "Legal Entity restored",
+    ]);
+    expect(detailSchemas["Legal Entity archived"]).toEqual({
+      source: "poc.entities",
+      schema: legalEntityDetail,
+    });
+  });
+
   it("names four for each record source, each with its detail's schema", () => {
     expect(accountSource).toBe("poc.account");
     expect(workerSource).toBe("poc.worker");
@@ -462,7 +571,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(14);
+    expect(Object.keys(detailSchemas)).toHaveLength(19);
   });
 });
 

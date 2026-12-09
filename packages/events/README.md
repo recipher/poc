@@ -1,10 +1,10 @@
 # @poc/events
 
-Events: what Worker and Account announce over EventBridge when one of their records changes, so other Apps can keep Copies of them without reading their databases ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0014](../../docs/adr/0014-apps-share-data-by-events-into-copies.md)), what Holidays, an External App, announces when a Sync finishes ([ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), what Settings announces when a User's Email change is confirmed ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)), and what the Shell announces for each Page view and ended Session ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)). The shapes, the outbox that makes a committed write's Event certain to go out, the publishers and the subscriber handlers.
+Events: what Worker and Account announce over EventBridge when one of their records changes, so other Apps can keep Copies of them without reading their databases ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0014](../../docs/adr/0014-apps-share-data-by-events-into-copies.md)), what Holidays, an External App, announces when a Sync finishes ([ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), what Entities, another, announces when a Legal Entity changes ([ADR 0044](../../docs/adr/0044-an-external-app-whose-records-others-copy-announces-them-through-an-outbox.md)), what Settings announces when a User's Email change is confirmed ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)), and what the Shell announces for each Page view and ended Session ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)). The shapes, the outbox that makes a committed write's Event certain to go out, the publishers and the subscriber handlers.
 
 ## Exports
 
-- **`@poc/events`** (`src/index.ts`): shapes only, safe anywhere. Each Event's `source`, `detail-type`s and zod `detail` schema; `BusEvent`, every Event on the Bus; `detailSchemas`, what a receiver validates against; `isRecordEvent`, whether a `BusEvent` is about an Account or a Worker; and `workerFields` / `accountFields` (see [Field labels](#field-labels)).
+- **`@poc/events`** (`src/index.ts`): shapes only, safe anywhere. Each Event's `source`, `detail-type`s and zod `detail` schema; `BusEvent`, every Event on the Bus; `detailSchemas`, what a receiver validates against; `isRecordEvent`, whether a `BusEvent` is about an Account or a Worker; and `workerFields` / `accountFields` / `legalEntityFields` (see [Field labels](#field-labels)).
 - **`@poc/events/server`** (`src/server/index.ts`): the outbox (`addToOutbox`, `drainOutbox`, `drainAfterWrite`, `sweepHandler`), `writeAndAnnounce`, the `Publisher` port with `eventBridgePublisher` and `memoryPublisher`, `reseed` and `seedCopy` for seeds, `applyToCopy`, the subscriber handlers `eventHandler` and `subscriberHandler`, and `announceSessionEnded`. Each is documented where it's defined.
 
 ## What an Event carries
@@ -26,6 +26,16 @@ Columns with a fixed set of values (status, plan, country) are plain strings in 
 Holidays announces `Sync finished` (`poc.holidays`) once a Sync's outcome is committed, on the platform's Bus, which its Sync Lambda links through `platformBus()` from `@poc/auth/platform-links` ([ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)). Its `id` is the Sync's own ULID and `by` the User who started it.
 
 It's part of the Shell–App contract (`@poc/frame`'s README): Holidays vendors `@poc/events` for it, so it changes only by adding fields. Only the Inbox's rule names `poc.holidays`, to tell the Administrator who started the Sync. Holidays has no outbox: it publishes with `eventBridgePublisher` directly, once, and only logs a failure.
+
+## Legal Entity Events
+
+Entities, an External App, announces `Legal Entity added`, `changed`, `archived` and `restored` (`poc.entities`) from its own outbox, in the transaction of the write and its Change ([ADR 0044](../../docs/adr/0044-an-external-app-whose-records-others-copy-announces-them-through-an-outbox.md)). Each `detail` is `{ id, by, legalEntity, before? }`, carrying the whole Legal Entity as a record Event carries its record: `accountId` is null for an Internal Legal Entity, and `registrationNumber` null when it has none.
+
+They're part of the Shell–App contract (`@poc/frame`'s README): Entities vendors `@poc/events` for them, so they change only by adding fields. They're `BusEvent`s, but not yet record `Event`s: `isRecordEvent` says no, so `subscriberHandler` acknowledges them until Account keeps its Copy of an Account's Legal Entities, and nobody is told about them.
+
+## Account announced
+
+Account's fifth `detail-type`, `Account announced` (`poc.account`), carries the whole Account at its current `version`, as `{ id, by, account }`, the other four's `detail`. `npm run announce` publishes one for every Account, so a Copy made after an Account last changed can be filled ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)). Only the Apps that keep a Copy of Accounts act on it, with `applyToCopy`, so it changes nothing a Copy already holds. It isn't a record `Event`: Access makes no Owner a User from it and the Inbox tells nobody, and External Apps hear it as part of the contract.
 
 ## Email changed
 
@@ -59,7 +69,7 @@ It isn't a record `Event`, so `subscriberHandler` acknowledges it without handin
 
 ## Field labels
 
-`workerFields` and `accountFields` name each record kind's changeable fields as its form labels them, in the form's order, so everything that names a changed field (the Changes tabs, the Notifications that say what changed) reads the same as the form. They hold labels only: formatting a value stays in each App.
+`workerFields`, `accountFields` and `legalEntityFields` name each record kind's changeable fields as its form labels them, in the form's order, so everything that names a changed field (the Changes tabs, the Notifications that say what changed) reads the same as the form. They hold labels only: formatting a value stays in each App.
 
 The bookkeeping fields (`id`, `archived`, `version`, `updatedAt`, `updatedBy`) are never among them, nor is Account's legacy `owner`. **A field a form gains is added to its list in the form's place, in the same change as the form.**
 

@@ -71,6 +71,10 @@ declare module "sst" {
       "name": string
       "type": "sst.aws.Bus"
     }
+    "Entities": {
+      "type": "sst.sst.Linkable"
+      "url": string
+    }
     "Fga": {
       "apiUrl": string
       "modelId": string

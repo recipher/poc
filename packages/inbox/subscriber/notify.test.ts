@@ -14,7 +14,7 @@ const jane = {
 };
 const system = { id: "system", name: "System", email: "" };
 
-type Kind = "added" | "changed" | "archived" | "restored";
+type Kind = "added" | "changed" | "archived" | "restored" | "announced";
 type Author = typeof jane;
 
 /** What EventBridge hands `InboxSubscriber`, around an Event's detail. */
@@ -646,6 +646,43 @@ describe("Who InboxSubscriber tells", () => {
     const fake = fakeNovu(novu);
 
     await handler()(envelope("Account merged", "poc.account", {}));
+
+    expect(fake.triggers).toEqual([]);
+  });
+
+  it("tells nobody about an Account announced, which only refills Copies", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(accountEvent("announced"));
+
+    expect(fake.triggers).toEqual([]);
+  });
+
+  it.each([
+    "Legal Entity added",
+    "Legal Entity changed",
+    "Legal Entity archived",
+    "Legal Entity restored",
+  ])("tells nobody about a %s", async (detailType) => {
+    const fake = fakeNovu(novu);
+
+    await handler()(
+      envelope(detailType, "poc.entities", {
+        id: "01KH0000000000000000000EE1",
+        by: jane,
+        legalEntity: {
+          id: "01KH00000000000000000000E1",
+          legalName: "Acme Construction Ltd",
+          country: "GB",
+          registrationNumber: null,
+          accountId,
+          archived: detailType === "Legal Entity archived",
+          version: 1,
+          updatedAt: "2026-12-05T10:00:00.000Z",
+          updatedBy: jane,
+        },
+      }),
+    );
 
     expect(fake.triggers).toEqual([]);
   });
