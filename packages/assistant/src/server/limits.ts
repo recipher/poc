@@ -1,5 +1,5 @@
 import type { DailyLimit } from "../index.ts";
-import type { ConversationStore, Usage } from "./store.ts";
+import type { ConversationStore, Message, Usage } from "./store.ts";
 
 /**
  * The Assistant's limits, the same for every User and set per stage
@@ -66,6 +66,19 @@ export function costOf(modelId: string, usage: Usage): number {
  */
 export const inputTokensOf = (usage: Usage) =>
   usage.input + usage.cacheWrite + usage.cacheRead;
+
+/**
+ * Whether a Conversation, its `messages` oldest first, has reached
+ * `conversationCap`: its last reply used that many input tokens or more.
+ */
+export function isFull(messages: Message[], conversationCap: number): boolean {
+  const lastReply = messages
+    .filter((message) => message.role === "assistant")
+    .at(-1);
+  return (
+    lastReply !== undefined && inputTokensOf(lastReply.usage) >= conversationCap
+  );
+}
 
 /** The UTC day `at` falls on, `YYYY-MM-DD`: the Daily limit's period. */
 export const dayOf = (at: Date) => at.toISOString().slice(0, 10);

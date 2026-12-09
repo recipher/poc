@@ -22,6 +22,7 @@ import {
   dayOf,
   defaultLimits,
   inputTokensOf,
+  isFull,
   type Limits,
   resetOf,
 } from "./limits.ts";
@@ -137,10 +138,7 @@ export function repliesAction({
       if (!found) return refuse("not-found", 404);
       conversation = found;
       history = await store.messages(found.id);
-      const lastReply = history
-        .filter((message) => message.role === "assistant")
-        .at(-1);
-      if (lastReply && inputTokensOf(lastReply.usage) >= conversationCap) {
+      if (isFull(history, conversationCap)) {
         return refuse("conversation-full", 409);
       }
       if (parsed.retry && !canTryAgain(history)) return refuse("invalid", 400);
@@ -435,16 +433,17 @@ const lengthOf = (message: Message) =>
  * Output is `text`, the same way. Nothing is put down to the cache.
  */
 function estimatedUsage(messages: Message[], text: string): Usage {
-  const last = messages.findLastIndex(
-    (message) => message.role === "assistant",
+  const lastReply = messages
+    .filter((message) => message.role === "assistant")
+    .at(-1);
+  const known = lastReply ? inputTokensOf(lastReply.usage) : 0;
+  const since = lastReply
+    ? messages.slice(messages.indexOf(lastReply))
+    : messages;
+  const characters = since.reduce(
+    (total, message) => total + lengthOf(message),
+    lastReply ? 0 : systemPrompt.length,
   );
-  const lastReply = messages[last];
-  const known =
-    lastReply?.role === "assistant" ? inputTokensOf(lastReply.usage) : 0;
-  const since = last === -1 ? systemPrompt.length : 0;
-  const characters = messages
-    .slice(Math.max(last, 0))
-    .reduce((total, message) => total + lengthOf(message), since);
   return {
     input: known + tokensIn(characters),
     output: tokensIn(text.length),

@@ -49,6 +49,7 @@ const holiday: ConversationDetail = {
   title: "Booking a holiday",
   messages: [asked, answered],
   replying: false,
+  full: false,
 };
 
 const list: ConversationList = {

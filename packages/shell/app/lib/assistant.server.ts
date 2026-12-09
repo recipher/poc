@@ -83,7 +83,7 @@ function assistantFromEnvironment() {
     }),
     stop: stopAction({ store }),
     conversations: conversationsLoader({ store, limits }),
-    conversation: conversationLoader({ store }),
+    conversation: conversationLoader({ store, limits }),
     deleteConversation: conversationAction({ store }),
   };
 }

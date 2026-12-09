@@ -218,6 +218,26 @@ describe("GET /assistant/conversations/:id", () => {
         expect.objectContaining({ role: "assistant", text: "Sure." }),
       ],
       replying: false,
+      full: false,
+    });
+  });
+
+  it("says the Conversation is full once its last reply used the cap's input tokens", async () => {
+    const id = await send("A question with a long system prompt before it");
+    const capped = (conversationCap: number) =>
+      conversationLoader({
+        store,
+        now: () => clock,
+        limits: { conversationCap },
+      })({
+        request: get(`/assistant/conversations/${id}`),
+        context: signedIn(),
+        params: { id },
+      });
+
+    expect(await (await capped(10)).json()).toMatchObject({ full: true });
+    expect(await (await capped(1_000_000)).json()).toMatchObject({
+      full: false,
     });
   });
 

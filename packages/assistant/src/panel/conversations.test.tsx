@@ -43,6 +43,7 @@ const holiday: ConversationDetail = {
     },
   ],
   replying: false,
+  full: false,
 };
 
 const dailyLimit = { percentUsed: 0, resetsAt: "2026-12-21T00:00:00.000Z" };
@@ -246,6 +247,36 @@ describe("the Assistant's Conversations", () => {
       await within(panel).findByText("Choose Cancel."),
     ).toBeInTheDocument();
     expect(within(panel).getAllByRole("listitem")).toHaveLength(4);
+  });
+
+  it("says a Conversation that's reached its cap is full as soon as it opens", async () => {
+    stubRoutes({ details: [{ ...holiday, full: true }] });
+    const { user, panel } = await openPanel();
+    await user.click(
+      within(panel).getByRole("button", { name: "Conversations" }),
+    );
+
+    await user.click(
+      await within(panel).findByRole("button", { name: /Booking a holiday/ }),
+    );
+
+    expect(
+      await within(panel).findByText("This Conversation is full."),
+    ).toBeInTheDocument();
+    await user.type(
+      within(panel).getByRole("textbox", { name: "Message" }),
+      "And cancel one?",
+    );
+    expect(within(panel).getByRole("button", { name: "Send" })).toBeDisabled();
+
+    await user.click(
+      within(panel).getByRole("button", { name: "Start a new Conversation" }),
+    );
+
+    expect(
+      within(panel).queryByText("This Conversation is full."),
+    ).not.toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Send" })).toBeEnabled();
   });
 
   it("clears to an empty Conversation on New Conversation, which the next message starts", async () => {

@@ -7,7 +7,7 @@ import type {
   ConversationMessage,
   Refusal,
 } from "../index.ts";
-import { dailyLimitOf, defaultLimits, type Limits } from "./limits.ts";
+import { dailyLimitOf, defaultLimits, isFull, type Limits } from "./limits.ts";
 import { fromShell } from "./origin.ts";
 import type { ConversationStore, Message } from "./store.ts";
 
@@ -65,14 +65,17 @@ export function conversationsLoader({
 
 /**
  * `GET /assistant/conversations/:id`'s loader: the Session's User's
- * Conversation `id`, its messages oldest first, and whether a reply is in
- * flight for it, as a `ConversationDetail`. Another User's Conversation, or a missing one, is
- * a 404.
+ * Conversation `id`, its messages oldest first, whether a reply is in
+ * flight for it, and whether it's reached the Conversation cap, as a
+ * `ConversationDetail`. Another User's Conversation, or a missing one, is a
+ * 404.
  */
 export function conversationLoader({
   store,
   now = () => new Date(),
+  limits,
 }: ConversationsOptions) {
+  const { conversationCap } = { ...defaultLimits, ...limits };
   return async ({ context, params }: LoaderArgs): Promise<Response> => {
     const userSub = getUser(context).id;
     const conversation = params.id
@@ -92,6 +95,7 @@ export function conversationLoader({
       title: conversation.title,
       messages: messages.map(shown),
       replying: replying?.conversationId === conversation.id,
+      full: isFull(messages, conversationCap),
     } satisfies ConversationDetail);
   };
 }
