@@ -10,8 +10,10 @@
     "compose.yaml"
   ],
   "exports": {
+    ".": "./src/index.ts",
     "./keys": "./src/keys.ts",
-    "./local": "./src/local/index.ts"
+    "./local": "./src/local/index.ts",
+    "./testing": "./src/testing.ts"
   },
   "scripts": {
     "fga:up": "node src/local/scripts.ts up",
