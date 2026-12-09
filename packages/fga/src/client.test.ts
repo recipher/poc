@@ -97,6 +97,19 @@ describe("the clients", () => {
     expect(never).toBeTypeOf("function");
   });
 
+  it("the reader knows its store's ListObjects cap: Auth0 FGA's with credentials, the local OpenFGA's without", () => {
+    expect(reader.listObjectsCap).toBe(1000);
+    const credentials = {
+      issuer: "auth.fga.dev",
+      clientId: "id",
+      clientSecret: "secret",
+    };
+    expect(
+      fgaReader(fgaReaderLink({ Fga: { ...link, credentials } })!)
+        .listObjectsCap,
+    ).toBe(10_000);
+  });
+
   it("the writer writes, and doesn't read", () => {
     expectTypeOf(writer).toExtend<WriteClient>();
     expectTypeOf(writer).not.toHaveProperty("check");

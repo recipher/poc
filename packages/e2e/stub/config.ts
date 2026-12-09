@@ -147,11 +147,11 @@ export const serviceManagementClient = {
  * (`emailChangeUsers`): frank starts one, and gina confirms one, which
  * changes her email at the stub until a test puts it back
  * (`/__test/reset-email`). So no other spec signs either in or makes either
- * an Owner. priya is the Owner of the seeded Account Acme Construction
- * (Account's seed), and the one User the suite may impersonate
- * (`impersonation.spec.ts`), so no other spec signs her in or changes her
- * Account. Access's directory (`stub/management.ts`) has only alice, bob
- * and carol.
+ * an Owner. priya is the Owner of the seeded Accounts Acme Construction
+ * and Granite & Co (Account’s seed), and the one User the suite may
+ * impersonate (`impersonation.spec.ts`), so no other spec signs her in or
+ * changes her Accounts. Access's directory (`stub/management.ts`) has only
+ * alice, bob and carol.
  */
 export const users = {
   alice: {

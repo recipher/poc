@@ -28,6 +28,7 @@ vi.mock("@poc/fga", async (importOriginal) => {
           };
         },
         batchCheck: async () => ({ result: [] }),
+        listObjects: async () => ({ objects: [] }),
       };
     },
   };

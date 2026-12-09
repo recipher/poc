@@ -3,6 +3,12 @@
 
 import { ConsistencyPreference } from "@openfga/sdk";
 
+import {
+  type ListCache,
+  listExpiryMs,
+  localListObjectsCap,
+  type Viewable,
+} from "./lists.ts";
 import { type GatedApp, gatedApps, platform, userObject } from "./model.ts";
 
 type Consistency = ConsistencyPreference;
@@ -35,6 +41,15 @@ export interface CheckClient {
   ): Promise<{
     result: { correlationId: string; allowed: boolean; error?: unknown }[];
   }>;
+  listObjects(
+    body: { user: string; relation: string; type: string },
+    options?: { consistency?: Consistency },
+  ): Promise<{ objects: string[] }>;
+  /**
+   * The most objects the store's ListObjects answers with: an answer this
+   * long may have been cut short. The local OpenFGA's 1000 if unsaid.
+   */
+  readonly listObjectsCap?: number;
 }
 
 /**
@@ -87,6 +102,24 @@ export interface Asker {
    * like Home's cards. Refuses more than 50.
    */
   checkEach(questions: readonly Question[]): Promise<boolean[]>;
+  /**
+   * What a list of `type` may show the User (ADR 0035): `"all"` for an
+   * Administrator (one Check of `administrator` on `platform:poc`,
+   * accepting FGA's lag), or else the ids of the records they're
+   * `relation` (`can_view` by default) of. Those come from `cache` while
+   * its answer is under 5 minutes old, and otherwise from ListObjects,
+   * asked with `HIGHER_CONSISTENCY` and cached.
+   *
+   * Fails closed: when FGA doesn't answer, or answers with as many ids as
+   * ListObjects' cap (so perhaps not all of them), it serves the cached
+   * answer however stale, and otherwise throws `FgaUnavailable`. Either
+   * way it's logged without the email.
+   */
+  listViewable(
+    type: string,
+    cache: ListCache,
+    options?: { relation?: string },
+  ): Promise<Viewable>;
 }
 
 /** Why a request got no answer, safe to log: no tuple, so no email. */
@@ -240,14 +273,14 @@ export function fgaAsker({
    * knows and then FGA: a Check for `check`, a BatchCheck otherwise.
    */
   function answer(
-    call: "check" | "can" | "visibleApps" | "checkEach",
+    call: "check" | "can" | "visibleApps" | "checkEach" | "listViewable",
     questions: readonly Question[],
     mode: Mode,
   ): Promise<boolean[]> {
     async function ask(asked: Question[], consistency?: Consistency) {
       if (asked.length === 0) return;
       const answers =
-        call === "check"
+        call === "check" || call === "listViewable"
           ? [await single(asked[0] as Question, consistency)]
           : await batch(asked, consistency);
       asked.forEach((question, i) => {
@@ -272,6 +305,33 @@ export function fgaAsker({
   }
 
   const modeOf = (mutation: boolean): Mode => (mutation ? "mutation" : "read");
+
+  /**
+   * The ids of the records of `type` the User is `relation` of, from one
+   * ListObjects asked with `HIGHER_CONSISTENCY`. An answer as long as the
+   * cap is no answer: it may have been cut short.
+   */
+  function listObjects(type: string, relation: string): Promise<string[]> {
+    const cap = client.listObjectsCap ?? localListObjectsCap;
+    return guard("listViewable", [{ relation, object: type }], async () => {
+      const { objects } = await withRetry(() =>
+        client.listObjects(
+          { user, relation, type },
+          { consistency: ConsistencyPreference.HigherConsistency },
+        ),
+      );
+      if (objects.length >= cap) {
+        throw new NoAnswer(
+          `answered ${objects.length}, ListObjects' cap, so perhaps not all`,
+          false,
+        );
+      }
+      const prefix = `${type}:`;
+      return objects
+        .filter((object) => object.startsWith(prefix))
+        .map((object) => object.slice(prefix.length));
+    });
+  }
 
   return {
     async check(object, relation, { mutation = false } = {}) {
@@ -314,6 +374,33 @@ export function fgaAsker({
       }
       return answer("checkEach", questions, "sidebar");
     },
+    async listViewable(type, cache, { relation = "can_view" } = {}) {
+      const key = { email: user.slice("user:".length), relation, type };
+      let cached;
+      try {
+        const [administrator] = await answer(
+          "listViewable",
+          [{ relation: "administrator", object: platform }],
+          "sidebar",
+        );
+        if (administrator) return "all";
+        cached = await cache.get(key);
+        if (cached && Date.now() - cached.fetchedAt.getTime() < listExpiryMs) {
+          return cached.ids;
+        }
+        const ids = await listObjects(type, relation);
+        await cache.put(key, { ids, fetchedAt: new Date() });
+        return ids;
+      } catch (error) {
+        if (!(error instanceof FgaUnavailable)) throw error;
+        cached ??= await cache.get(key);
+        if (!cached) throw error;
+        log(
+          `FGA listViewable: served ${relation} on ${type} cached at ${cached.fetchedAt.toISOString()}.`,
+        );
+        return cached.ids;
+      }
+    },
   };
 }
 
@@ -333,6 +420,7 @@ export function unavailableAsker(
     can: () => unavailable("can"),
     visibleApps: () => unavailable("visibleApps"),
     checkEach: () => unavailable("checkEach"),
+    listViewable: () => unavailable("listViewable"),
   };
 }
 

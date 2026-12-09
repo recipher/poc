@@ -37,7 +37,7 @@ afterEach(() => {
 describe("Account's migrator", () => {
   it("migrates Account's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026121700_backfill_tuple_outbox",
+      migration: "2026121800_create_list_cache",
     });
   });
 
@@ -88,7 +88,7 @@ describe("Account's migrator", () => {
 
     // No FgaWriter is linked here, so the drain fails.
     expect(await handler()).toEqual({
-      migration: "2026121700_backfill_tuple_outbox",
+      migration: "2026121800_create_list_cache",
     });
 
     expect(logged).toHaveBeenCalledWith(

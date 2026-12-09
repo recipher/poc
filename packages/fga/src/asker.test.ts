@@ -6,22 +6,26 @@ import {
   FgaUnavailable,
   fgaAsker,
 } from "./asker.ts";
+import { type MemoryListCache, memoryListCache } from "./testing.ts";
 
 type Consistency = string | undefined;
 
 interface Call {
-  call: "check" | "batchCheck";
+  call: "check" | "batchCheck" | "listObjects";
+  /** ListObjects' question has the type, as `<type>:`, for its object. */
   checks: { user: string; relation: string; object: string }[];
   consistency: Consistency;
 }
 
 /**
  * An SDK client that answers from a script: each tuple's answer (and,
- * if it differs, its answer under `HIGHER_CONSISTENCY`), and what the next
- * requests do instead (throw, or take a while). It records every request.
+ * if it differs, its answer under `HIGHER_CONSISTENCY`), each ListObjects'
+ * ids, and what the next requests do instead (throw, or take a while). It
+ * records every request.
  */
-function scriptedClient() {
+function scriptedClient({ listObjectsCap }: { listObjectsCap?: number } = {}) {
   const answers = new Map<string, { latest: boolean; consistent: boolean }>();
+  const lists = new Map<string, string[]>();
   const next: (
     { kind: "error"; error: unknown } | { kind: "delay"; ms: number }
   )[] = [];
@@ -72,11 +76,29 @@ function scriptedClient() {
           })),
         }),
       ),
+    listObjects: ({ user, relation, type }, options) =>
+      respond(
+        {
+          call: "listObjects",
+          checks: [{ user, relation, object: `${type}:` }],
+          consistency: options?.consistency,
+        },
+        () => ({
+          objects: (lists.get(key(relation, type)) ?? []).map(
+            (id) => `${type}:${id}`,
+          ),
+        }),
+      ),
+    ...(listObjectsCap !== undefined && { listObjectsCap }),
   };
 
   return {
     client,
     calls,
+    /** ListObjects of `relation` on `type` answers the objects with `ids`. */
+    list(relation: string, type: string, ids: string[]) {
+      lists.set(key(relation, type), ids);
+    },
     /** `relation` on `object` is true, or true only when asked consistently. */
     grant(relation: string, object: string, { onlyConsistent = false } = {}) {
       answers.set(key(relation, object), {
@@ -485,6 +507,226 @@ describe("fgaAsker", () => {
       expect(message).toContain("can_archive");
       expect(message).toContain("account:1");
       expect(JSON.stringify(log.mock.calls)).not.toMatch(/alice/i);
+    });
+  });
+});
+
+describe("listViewable", () => {
+  let fga: ReturnType<typeof scriptedClient>;
+  let cache: MemoryListCache;
+  let log: ReturnType<typeof vi.fn<(message: string) => void>>;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-09T09:00:00Z"));
+    fga = scriptedClient();
+    cache = memoryListCache();
+    log = vi.fn<(message: string) => void>();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const asker = (client: CheckClient = fga.client) =>
+    fgaAsker({ client, email: "Alice@Example.com", log });
+  const minutes = (n: number) =>
+    vi.setSystemTime(new Date(Date.now() + n * 60_000));
+  const calls = () =>
+    fga.calls.map(({ call, checks, consistency }) => ({
+      call,
+      relation: checks[0]?.relation,
+      object: checks[0]?.object,
+      consistency,
+    }));
+
+  it("answers all for an Administrator, from one Check, listing nothing", async () => {
+    fga.grant("administrator", "platform:poc");
+
+    expect(await asker().listViewable("account", cache)).toBe("all");
+    expect(fga.calls).toEqual([
+      {
+        call: "check",
+        checks: [
+          {
+            user: "user:alice@example.com",
+            relation: "administrator",
+            object: "platform:poc",
+          },
+        ],
+        consistency: undefined,
+      },
+    ]);
+    expect(cache.rows).toEqual([]);
+  });
+
+  it("asks ListObjects of can_view on a miss, with HIGHER_CONSISTENCY, and caches the ids", async () => {
+    fga.list("can_view", "account", ["1", "2"]);
+
+    expect(await asker().listViewable("account", cache)).toEqual(["1", "2"]);
+    expect(calls()).toEqual([
+      {
+        call: "check",
+        relation: "administrator",
+        object: "platform:poc",
+        consistency: undefined,
+      },
+      {
+        call: "listObjects",
+        relation: "can_view",
+        object: "account:",
+        consistency: "HIGHER_CONSISTENCY",
+      },
+    ]);
+    expect(fga.calls[1]?.checks[0]?.user).toBe("user:alice@example.com");
+    expect(cache.rows).toEqual([
+      {
+        email: "alice@example.com",
+        relation: "can_view",
+        type: "account",
+        ids: ["1", "2"],
+        fetchedAt: new Date("2026-12-09T09:00:00Z"),
+      },
+    ]);
+  });
+
+  it("asks another relation when told", async () => {
+    fga.list("can_add_worker", "account", ["3"]);
+
+    expect(
+      await asker().listViewable("account", cache, {
+        relation: "can_add_worker",
+      }),
+    ).toEqual(["3"]);
+    expect(cache.rows[0]?.relation).toBe("can_add_worker");
+  });
+
+  it("answers a hit from the cache, asking only whether the User is an Administrator", async () => {
+    fga.list("can_view", "account", ["1", "2"]);
+    await asker().listViewable("account", cache);
+    fga.list("can_view", "account", ["1", "2", "3"]);
+    minutes(4);
+
+    expect(await asker().listViewable("account", cache)).toEqual(["1", "2"]);
+    expect(calls().map((call) => call.call)).toEqual([
+      "check",
+      "listObjects",
+      "check",
+    ]);
+  });
+
+  it("keeps each User's, relation's and type's answer apart", async () => {
+    fga.list("can_view", "account", ["1"]);
+    fga.list("can_view", "worker", ["7"]);
+    await asker().listViewable("account", cache);
+
+    expect(await asker().listViewable("worker", cache)).toEqual(["7"]);
+    expect(
+      await fgaAsker({
+        client: fga.client,
+        email: "bob@example.com",
+        log,
+      }).listViewable("account", cache),
+    ).toEqual(["1"]);
+    expect(calls().filter((call) => call.call === "listObjects")).toHaveLength(
+      3,
+    );
+  });
+
+  it("asks again once the answer is 5 minutes old", async () => {
+    fga.list("can_view", "account", ["1"]);
+    await asker().listViewable("account", cache);
+    fga.list("can_view", "account", ["1", "2"]);
+    minutes(5);
+
+    expect(await asker().listViewable("account", cache)).toEqual(["1", "2"]);
+    expect(cache.rows[0]?.fetchedAt).toEqual(new Date("2026-12-09T09:05:00Z"));
+  });
+
+  it("asks again once the User's answers are cleared", async () => {
+    fga.list("can_view", "account", ["1"]);
+    await asker().listViewable("account", cache);
+    fga.list("can_view", "account", ["1", "2"]);
+
+    await cache.clear(["alice@example.com"]);
+    expect(cache.rows[0]?.fetchedAt).toEqual(new Date(0));
+
+    expect(await asker().listViewable("account", cache)).toEqual(["1", "2"]);
+  });
+
+  describe("when FGA doesn't answer", () => {
+    it("serves the cached answer however stale, and logs it without the email", async () => {
+      fga.list("can_view", "account", ["1"]);
+      await asker().listViewable("account", cache);
+      await cache.clear(["alice@example.com"]);
+      minutes(60);
+      fga.fail(throttle());
+
+      expect(await asker().listViewable("account", cache)).toEqual(["1"]);
+      expect(log).toHaveBeenCalled();
+      expect(JSON.stringify(log.mock.calls)).not.toMatch(/alice/i);
+    });
+
+    it("serves the cached answer when ListObjects fails, asked once again", async () => {
+      fga.list("can_view", "account", ["1"]);
+      await asker().listViewable("account", cache);
+      minutes(6);
+      fga.list("can_view", "account", ["1", "2"]);
+      // The Check answers; ListObjects fails, and fails again.
+      let attempts = 0;
+      const failing: CheckClient = {
+        ...fga.client,
+        listObjects: () => {
+          attempts += 1;
+          return Promise.reject(new Error("socket hang up"));
+        },
+      };
+
+      expect(await asker(failing).listViewable("account", cache)).toEqual([
+        "1",
+      ]);
+      expect(attempts).toBe(2);
+    });
+
+    it("throws FgaUnavailable with nothing cached", async () => {
+      fga.fail(throttle());
+
+      await expect(
+        asker().listViewable("account", cache),
+      ).rejects.toBeInstanceOf(FgaUnavailable);
+    });
+
+    it("treats an answer as long as ListObjects' cap as no answer, logged", async () => {
+      fga = scriptedClient({ listObjectsCap: 3 });
+      fga.list("can_view", "account", ["1", "2", "3"]);
+
+      await expect(
+        asker().listViewable("account", cache),
+      ).rejects.toBeInstanceOf(FgaUnavailable);
+      expect(log).toHaveBeenCalledWith(expect.stringMatching(/cap/));
+      expect(cache.rows).toEqual([]);
+    });
+
+    it("takes the local OpenFGA's cap of 1000 by default", async () => {
+      const ids = Array.from({ length: 1000 }, (_, i) => String(i));
+      fga.list("can_view", "account", ids);
+
+      await expect(
+        asker().listViewable("account", cache),
+      ).rejects.toBeInstanceOf(FgaUnavailable);
+
+      fga.list("can_view", "account", ids.slice(1));
+      expect(await asker().listViewable("account", cache)).toHaveLength(999);
+    });
+
+    it("serves the cached answer for an answer as long as the cap", async () => {
+      fga = scriptedClient({ listObjectsCap: 3 });
+      fga.list("can_view", "account", ["1"]);
+      await asker().listViewable("account", cache);
+      minutes(5);
+      fga.list("can_view", "account", ["1", "2", "3"]);
+
+      expect(await asker().listViewable("account", cache)).toEqual(["1"]);
     });
   });
 });

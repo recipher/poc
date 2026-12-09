@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { FgaUnavailable } from "./asker.ts";
-import { fakeAsker } from "./testing.ts";
+import { fakeAsker, memoryListCache } from "./testing.ts";
 
 describe("fakeAsker", () => {
   const grants = {
@@ -53,8 +53,39 @@ describe("fakeAsker", () => {
     ).toEqual([true, false, true]);
   });
 
+  it("answers listViewable with the ids of the type it grants the relation on", async () => {
+    const fga = fakeAsker({
+      ...grants,
+      "account:2": ["can_view"],
+      "account:3": ["can_add_worker"],
+      "worker:1": ["can_view"],
+    });
+
+    expect(await fga.listViewable("account", memoryListCache())).toEqual([
+      "1",
+      "2",
+    ]);
+    expect(
+      await fga.listViewable("account", memoryListCache(), {
+        relation: "can_add_worker",
+      }),
+    ).toEqual(["3"]);
+  });
+
+  it("answers listViewable with all for an Administrator", async () => {
+    expect(
+      await fakeAsker({
+        ...grants,
+        "platform:poc": ["administrator"],
+      }).listViewable("account", memoryListCache()),
+    ).toBe("all");
+  });
+
   it("can be made unavailable, and available again", async () => {
     const fga = fakeAsker(grants, { unavailable: true });
+    await expect(
+      fga.listViewable("account", memoryListCache()),
+    ).rejects.toBeInstanceOf(FgaUnavailable);
 
     await expect(fga.check("app:worker", "can_view")).rejects.toBeInstanceOf(
       FgaUnavailable,

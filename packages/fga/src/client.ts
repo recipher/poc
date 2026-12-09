@@ -8,6 +8,8 @@
 
 import { CredentialsMethod, OpenFgaClient } from "@openfga/sdk";
 
+import { localListObjectsCap } from "./lists.ts";
+
 /**
  * A link's properties: where the store is, the model the server was built
  * with, and a client's credentials. The local OpenFGA has no credentials,
@@ -75,11 +77,17 @@ function linked(resource: object, name: string): FgaLink | undefined {
     : undefined;
 }
 
-/** What the reader may do: check, list and read. */
+/**
+ * What the reader may do: check, list and read; and the most objects its
+ * store's ListObjects answers with.
+ */
 export type FgaReader = Pick<
   OpenFgaClient,
   "check" | "batchCheck" | "listObjects" | "read"
->;
+> & { readonly listObjectsCap: number };
+
+/** Auth0 FGA's ListObjects cap: the most objects it answers with. */
+export const auth0ListObjectsCap = 10_000;
 
 /** What the writer may do: write and delete tuples. */
 export type FgaWriteClient = Pick<
@@ -96,7 +104,9 @@ export interface ClientOptions {
 /**
  * The reader's client for `link`, pinned to its store and model: only
  * Check, BatchCheck, ListObjects and Read. It doesn't retry unless told
- * `maxRetry`: the asker owns the timeout and the retry.
+ * `maxRetry`: the asker owns the timeout and the retry. A link with
+ * credentials is Auth0 FGA's, its ListObjects capped at 10,000; one without
+ * is the local OpenFGA's, at 1000.
  */
 export function fgaReader(
   link: FgaReaderLink,
@@ -108,6 +118,9 @@ export function fgaReader(
     batchCheck: client.batchCheck.bind(client),
     listObjects: client.listObjects.bind(client),
     read: client.read.bind(client),
+    listObjectsCap: link.credentials
+      ? auth0ListObjectsCap
+      : localListObjectsCap,
   };
 }
 
