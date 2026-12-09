@@ -15,6 +15,7 @@ import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import type { WorkerInput } from "../data/worker-input.server";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
+import { withFga } from "../test/fga";
 import Worker, {
   action as workerAction,
   loader as workerLoader,
@@ -48,7 +49,7 @@ const sanne = workers.find((worker) => worker.name === "Sanne Visser")!;
 function requestContext() {
   const context = new RouterContextProvider();
   context.set(workerDataContext, data);
-  return context;
+  return withFga(context);
 }
 
 function renderAt(url: string) {

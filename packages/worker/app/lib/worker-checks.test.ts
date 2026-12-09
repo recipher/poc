@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { fieldErrors, workerInput } from "../data/worker-input.server";
 import { checkWorker } from "./worker-checks";
+import { accountRequired } from "./worker-form.server";
 
 const valid = {
   name: "Mia Novak",
@@ -68,5 +69,14 @@ describe("the browser's checks on a Worker", () => {
     const values = { ...valid, ...change };
 
     expect(checkWorker(values)).toEqual(serverSays(values));
+  });
+
+  it("require an Account when the action does, for anyone but an Administrator", () => {
+    const required = { accountRequired: true };
+
+    expect(checkWorker({ ...valid, accountId: " " }, required)).toEqual({
+      accountId: accountRequired.accountId,
+    });
+    expect(checkWorker({ ...valid, accountId: "01KH" }, required)).toEqual({});
   });
 });

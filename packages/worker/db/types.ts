@@ -54,6 +54,14 @@ export interface History {
   version: number;
 }
 
+export interface ListCache {
+  email: string;
+  fetchedAt: Timestamp;
+  ids: string[];
+  relation: string;
+  type: string;
+}
+
 export interface Outbox {
   createdAt: Generated<Timestamp>;
   detail: Json;
@@ -91,6 +99,7 @@ export interface Workers {
 export interface DB {
   accountCopies: AccountCopies;
   history: History;
+  listCache: ListCache;
   outbox: Outbox;
   tupleOutbox: TupleOutbox;
   workers: Workers;

@@ -14,6 +14,7 @@ import { describe, expect, it } from "vitest";
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
+import { withFga } from "../test/fga";
 import { TestRoot } from "../test/test-root";
 import { expectNoToast } from "../test/toasts";
 import Worker, { loader as workerLoader } from "./worker";
@@ -60,7 +61,7 @@ function requestContext() {
     workerDataContext,
     createWorkerData(db, user, memoryPublisher(), fakeWriter()),
   );
-  return context;
+  return withFga(context);
 }
 
 /**

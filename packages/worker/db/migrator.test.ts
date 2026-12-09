@@ -37,7 +37,7 @@ afterEach(() => {
 describe("Worker's migrator", () => {
   it("migrates Worker's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026121500_backfill_tuple_outbox",
+      migration: "2026121600_create_list_cache",
     });
   });
 
@@ -88,7 +88,7 @@ describe("Worker's migrator", () => {
 
     // No FgaWriter is linked here, so the drain fails.
     expect(await handler()).toEqual({
-      migration: "2026121500_backfill_tuple_outbox",
+      migration: "2026121600_create_list_cache",
     });
 
     expect(logged).toHaveBeenCalledWith(

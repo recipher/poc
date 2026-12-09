@@ -23,7 +23,12 @@ import {
   type Announced,
   type Publisher,
 } from "@poc/events/server";
-import { drainTuplesAfterWrite, type TupleWriter } from "@poc/fga/server";
+import type { Asker } from "@poc/fga";
+import {
+  drainTuplesAfterWrite,
+  listCache,
+  type TupleWriter,
+} from "@poc/fga/server";
 import {
   readHistory,
   type ChangeKind,
@@ -111,10 +116,13 @@ export interface WorkerData {
   /** The Worker with `id`, or `undefined` if there's none. */
   findWorker(id: string | undefined): Promise<WorkerWithAccount | undefined>;
   /**
-   * The Accounts in Worker's Copy that a Worker may be assigned to: every
-   * one that isn't Archived, by name.
+   * The Accounts in Worker's Copy that `asker`'s User may assign a Worker
+   * to, by name: those FGA's ListObjects of `can_add_worker` gives, through
+   * Worker's list cache, or every one for an Administrator, leaving out the
+   * Archived. Throws `FgaUnavailable` when FGA doesn't answer and nothing is
+   * cached.
    */
-  listAccounts(): Promise<AssignableAccount[]>;
+  listAccounts(asker: Asker): Promise<AssignableAccount[]>;
   /**
    * Adds a Worker with a new id, by the User. `emailTaken` if another Worker
    * has its email, ignoring case. `accountUnavailable` if its Account isn't
@@ -186,6 +194,20 @@ const writtenColumns = [
 
 /** The row a write returns. */
 type WrittenWorker = Pick<Selectable<Workers>, (typeof writtenColumns)[number]>;
+
+/**
+ * Every Account a page of Worker Changes names, before or after, the
+ * Accounts the Copy doesn't know included.
+ */
+export function accountIdsOf({ changes }: Pick<ChangesPage, "changes">) {
+  return [
+    ...new Set(
+      changes
+        .flatMap(({ before, after }) => [before?.accountId, after.accountId])
+        .filter((accountId) => typeof accountId === "string"),
+    ),
+  ];
+}
 
 /**
  * Worker's data, read and written as `user`. Keeps only the User's id,
@@ -272,10 +294,16 @@ export function createWorkerData(
       return withAccount().where("id", "=", id).executeTakeFirst();
     },
 
-    async listAccounts() {
+    async listAccounts(asker) {
+      const addable = await asker.listViewable("account", listCache(db), {
+        relation: "can_add_worker",
+      });
       return db
         .selectFrom("accountCopies")
         .select(["id", "name"])
+        .$if(addable !== "all", (qb) =>
+          qb.where("id", "=", sql<string>`any(${addable}::text[])`),
+        )
         .where("archived", "=", false)
         .orderBy("name")
         .orderBy("id")
@@ -369,16 +397,7 @@ export function createWorkerData(
         page,
         size,
       });
-      const ids = [
-        ...new Set(
-          shown.changes
-            .flatMap(({ before, after }) => [
-              before?.accountId,
-              after.accountId,
-            ])
-            .filter((accountId) => typeof accountId === "string"),
-        ),
-      ];
+      const ids = accountIdsOf(shown);
       const known =
         ids.length === 0
           ? []

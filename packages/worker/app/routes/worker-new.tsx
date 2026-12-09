@@ -1,4 +1,4 @@
-import { useLocation } from "react-router";
+import { data, useLocation } from "react-router";
 
 import { WorkerForm } from "../components/worker-form";
 import { workerDataContext } from "../data/workers.server";
@@ -9,7 +9,13 @@ import {
   useSubmissionToast,
 } from "../lib/submission-toast";
 import {
+  isAdministrator,
+  mayCreateWorkers,
+} from "../lib/worker-actions.server";
+import {
   accountOptions,
+  accountRequired,
+  checkAccountChoice,
   failed,
   invalid,
   readWorker,
@@ -18,13 +24,32 @@ import {
 
 import type { Route } from "./+types/worker-new";
 
+/**
+ * The Accounts the User may add a Worker to, and whether they must choose
+ * one: anyone but an Administrator must. Not found without `can_create` on
+ * `app:worker`.
+ */
 export async function loader({ context }: Route.LoaderArgs) {
-  return { accounts: await accountOptions(context.get(workerDataContext)) };
+  if (!(await mayCreateWorkers(context))) throw data(null, { status: 404 });
+  return {
+    accounts: await accountOptions(context, context.get(workerDataContext)),
+    accountRequired: !(await isAdministrator(context)),
+  };
 }
 
+/**
+ * Adds the Worker if FGA, asked with `HIGHER_CONSISTENCY`, says the User may
+ * add Workers, to the Account chosen, or, only for an Administrator, to
+ * none.
+ */
 export async function action({ request, context }: Route.ActionArgs) {
+  if (!(await mayCreateWorkers(context, { mutation: true })))
+    throw data(null, { status: 404 });
   const submitted = await readWorker(request);
   if (!submitted.ok) return submitted.response;
+  const choice = await checkAccountChoice(context, submitted.input.accountId);
+  if (choice === "accountRequired")
+    return invalid(accountRequired, submitted.values);
 
   const added = await context.get(workerDataContext).addWorker(submitted.input);
   if (!added.ok) return invalid(failed(added.failure), submitted.values);
@@ -55,6 +80,7 @@ export default function WorkerNew({
     <WorkerForm
       title="New worker"
       accounts={loaderData.accounts}
+      accountRequired={loaderData.accountRequired}
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: "/", search }}
     />

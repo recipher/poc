@@ -15,11 +15,13 @@ import { Link, useLocation } from "react-router";
 import { workerStatuses } from "../../db/values.ts";
 import { WorkerAccount } from "../components/worker-account";
 import {
+  accountIdsOf,
   workerDataContext,
   type Worker,
   type WorkerChangesPage,
 } from "../data/workers.server";
 import { changesPageOf, changesSearchFor, listSearchOf } from "../lib/search";
+import { viewableAccounts, viewableWorker } from "../lib/worker-actions.server";
 
 import type { Route } from "./+types/worker-changes";
 
@@ -27,9 +29,12 @@ import type { Route } from "./+types/worker-changes";
  * A Worker's fields, labelled and in order as `@poc/events` gives them,
  * shown as the page's header shows them, then whether it's Archived. Its
  * Account shows by its current name from `accounts`, as `listChanges` gives
- * them.
+ * them, linked if it's one of `viewable`, the Accounts the User may view.
  */
-function fieldsOf(accounts: WorkerChangesPage["accounts"]) {
+function fieldsOf(
+  accounts: WorkerChangesPage["accounts"],
+  viewable: readonly string[],
+) {
   return {
     ...labelled(workerFields),
     accountId: {
@@ -39,6 +44,7 @@ function fieldsOf(accounts: WorkerChangesPage["accounts"]) {
           <WorkerAccount
             accountId={value}
             account={(value && accounts[value]) || null}
+            linked={value !== null && viewable.includes(value)}
           />
         ) : (
           rawValue(value)
@@ -59,9 +65,21 @@ function fieldsOf(accounts: WorkerChangesPage["accounts"]) {
   } satisfies Record<Exclude<keyof Worker, "id">, ChangeField>;
 }
 
+/**
+ * A page of the Worker's History, Authors included, for whoever may view
+ * the Worker, and which of its Accounts they may view. Not found for anyone
+ * else.
+ */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
+  await viewableWorker(context, params.id);
   const page = changesPageOf(new URL(request.url).search);
-  return context.get(workerDataContext).listChanges(params.id, { page });
+  const changes = await context
+    .get(workerDataContext)
+    .listChanges(params.id, { page });
+  return {
+    ...changes,
+    viewable: await viewableAccounts(context, accountIdsOf(changes)),
+  };
 }
 
 /**
@@ -69,7 +87,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * is `changes-page`, which only its own Pager sets.
  */
 export default function WorkerChanges({ loaderData }: Route.ComponentProps) {
-  const { changes, page, pages, accounts } = loaderData;
+  const { changes, page, pages, accounts, viewable } = loaderData;
   const { pathname, search } = useLocation();
 
   return (
@@ -77,7 +95,7 @@ export default function WorkerChanges({ loaderData }: Route.ComponentProps) {
       changes={changes}
       page={page}
       pages={pages}
-      fields={fieldsOf(accounts)}
+      fields={fieldsOf(accounts, viewable)}
       // Previous and Next keep the list's search, so it doesn't reset.
       href={(to) => pathname + changesSearchFor(listSearchOf(search), to)}
       renderLink={({ href, ...props }) => (

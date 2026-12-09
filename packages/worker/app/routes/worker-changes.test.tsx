@@ -25,6 +25,7 @@ import {
   moveWorkerEmail,
   workerDataContext,
 } from "../data/workers.server";
+import { withFga } from "../test/fga";
 import type { WorkerInput } from "../data/worker-input.server";
 import Worker, {
   action as workerAction,
@@ -96,7 +97,7 @@ function Root() {
 function requestContext() {
   const context = new RouterContextProvider();
   context.set(workerDataContext, data);
-  return context;
+  return withFga(context);
 }
 
 /** Worker's routes under a root whose loader gives `shellOrigin`. */

@@ -15,6 +15,7 @@ import { describe, expect, it } from "vitest";
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
+import { withFga } from "../test/fga";
 import Worker, { loader as workerLoader } from "./worker";
 import WorkerNotes from "./worker-notes";
 import Workers, { loader as workersLoader } from "./workers";
@@ -39,7 +40,7 @@ function requestContext() {
     workerDataContext,
     createWorkerData(db, user, memoryPublisher(), fakeWriter()),
   );
-  return context;
+  return withFga(context);
 }
 
 function renderAt(url: string) {
@@ -179,7 +180,7 @@ describe("a worker's loader", () => {
   });
 
   it("finds a known worker", async () => {
-    expect(await load(sanne.id)).toEqual({
+    expect(await load(sanne.id)).toMatchObject({
       worker: {
         ...sanne,
         archived: false,
