@@ -56,6 +56,7 @@ const subscriptions: Record<string, Receiver[]> = {
   "poc.holidays": ["inbox"],
   "poc.settings": ["worker", "account", "inbox", "access"],
   "poc.shell": ["service"],
+  "poc.entities": ["account"],
 };
 
 /**

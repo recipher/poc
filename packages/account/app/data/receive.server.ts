@@ -1,9 +1,15 @@
 // Account's side of receiving Events (`@poc/events`): applies Worker's Events
 // to Account's read-only Copy of Workers, then nudges Account's pages (ADR
-// 0016), and moves Accounts to their Owner's new email on Settings' `Email
+// 0016), applies Entities' to its Copy of each Account's Legal Entities (ADR
+// 0044), and moves Accounts to their Owner's new email on Settings' `Email
 // changed` (ADR 0031). `AccountSubscriber`'s handler (`db/subscriber.ts`)
 // calls it, as `account_app`.
-import { settingsSource, workerSource } from "@poc/events";
+import {
+  entitiesSource,
+  type LegalEntityEvent,
+  settingsSource,
+  workerSource,
+} from "@poc/events";
 import {
   applyToCopy,
   type Publisher,
@@ -20,8 +26,9 @@ import { moveOwnerEmail } from "./accounts.server.ts";
  * Applies a Worker Event to `worker_copies` with `applyToCopy`: a higher
  * `version` wins, so duplicate and out-of-order Events change nothing. All
  * four kinds apply alike, Archived Workers stay as rows, a Worker who moves
- * takes their new `accountId` with them, and it never deletes. Account's own
- * Events are ignored.
+ * takes their new `accountId` with them, and it never deletes. Entities'
+ * Events go to the Copy of Legal Entities (`receiveLegalEntity`). Account's
+ * own Events are ignored.
  *
  * Only when the Copy changed does it send a `worker` Nudge on Account's
  * topic, so a page refetches once its Copy has the change. A failed Nudge is
@@ -42,6 +49,7 @@ export async function receive(
   if (event.source === settingsSource) {
     return moveOwnerEmail(db, publisher, writer, event.detail);
   }
+  if (event.source === entitiesSource) return receiveLegalEntity(db, event);
   if (event.source !== workerSource) return;
   const { id, name, role, status, country, accountId, archived, version } =
     event.detail.worker;
@@ -57,4 +65,36 @@ export async function receive(
   });
   if (changed)
     await bestEffort(nudger).nudge("account", { kind: "worker", id });
+}
+
+/**
+ * Applies a Legal Entity Event to `legal_entity_copies` with `applyToCopy`,
+ * as a Worker's to `worker_copies`: a higher `version` wins, all four kinds
+ * apply alike, and Archived Legal Entities stay as rows. An Internal Legal
+ * Entity, with no `accountId`, is ignored. A write to the Copy is no
+ * Change: nothing goes on the Account's History.
+ */
+async function receiveLegalEntity(
+  db: Kysely<DB>,
+  event: LegalEntityEvent,
+): Promise<void> {
+  const {
+    id,
+    accountId,
+    legalName,
+    country,
+    registrationNumber,
+    archived,
+    version,
+  } = event.detail.legalEntity;
+  if (accountId === null) return;
+  await applyToCopy(db, "legalEntityCopies", {
+    id,
+    accountId,
+    legalName,
+    country,
+    registrationNumber,
+    archived,
+    version,
+  });
 }
