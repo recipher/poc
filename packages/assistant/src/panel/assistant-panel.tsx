@@ -1,9 +1,16 @@
-import { XMarkIcon } from "@heroicons/react/16/solid";
+import {
+  ChevronLeftIcon,
+  ClockIcon,
+  PlusIcon,
+  XMarkIcon,
+} from "@heroicons/react/16/solid";
 import { ChatBubbleOvalLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
+import { useState } from "react";
 
-import type { Where } from "../index.ts";
+import type { ConversationSummary, Where } from "../index.ts";
 import { Composer } from "./composer.tsx";
+import { ConversationList } from "./conversation-list.tsx";
 import { Transcript } from "./transcript.tsx";
 import type { PanelConversation } from "./use-conversation.ts";
 import { whereLabel } from "./where.ts";
@@ -11,32 +18,78 @@ import { whereLabel } from "./where.ts";
 /**
  * The Assistant's floating window: 380px wide and up to 600px tall, 1rem in
  * from the bottom-right corner, over the App but not modal. Its title bar
- * has the Conversation's title and Close; below sit the transcript, the
- * location chip and the composer.
+ * has the Conversation's title, Conversations, New Conversation and Close.
+ *
+ * It has two views. The chat, where it always opens, has the transcript,
+ * the location chip and the composer. The Conversations view lists the
+ * User's Conversations, with a back arrow to the chat; choosing one opens
+ * it in the chat. The chat stays mounted, hidden, behind the list, so the
+ * composer keeps its draft.
  */
 export function AssistantPanel({
   conversation,
   replying,
   where,
   onSend,
+  onOpen,
+  onNew,
   onClose,
 }: {
   conversation: PanelConversation;
   replying: boolean;
   where: Where | undefined;
   onSend: (text: string) => void;
+  onOpen: (conversation: ConversationSummary) => void;
+  onNew: () => void;
   onClose: () => void;
 }) {
+  const [view, setView] = useState<"chat" | "conversations">("chat");
+  const listing = view === "conversations";
   return (
     <section
       aria-label="Assistant"
       className="fixed z-30 flex flex-col overflow-hidden bg-background shadow-2xl max-sm:inset-0 sm:right-4 sm:bottom-4 sm:h-[min(600px,calc(100svh-5rem))] sm:w-[380px] sm:rounded-xl sm:border"
     >
       <div className="flex h-11 shrink-0 items-center gap-1 border-b px-2">
-        <ChatBubbleOvalLeftIcon aria-hidden className="ml-1 size-5" />
+        {listing ? (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="cursor-pointer"
+            aria-label="Back"
+            onClick={() => setView("chat")}
+          >
+            <ChevronLeftIcon className="size-4" />
+          </Button>
+        ) : (
+          <ChatBubbleOvalLeftIcon aria-hidden className="ml-1 size-5" />
+        )}
         <h2 className="min-w-0 flex-1 truncate text-sm font-medium">
-          {conversation.title ?? "Assistant"}
+          {listing ? "Conversations" : (conversation.title ?? "Assistant")}
         </h2>
+        {!listing && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="cursor-pointer"
+            aria-label="Conversations"
+            onClick={() => setView("conversations")}
+          >
+            <ClockIcon className="size-4" />
+          </Button>
+        )}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="cursor-pointer"
+          aria-label="New Conversation"
+          onClick={() => {
+            onNew();
+            setView("chat");
+          }}
+        >
+          <PlusIcon className="size-4" />
+        </Button>
         <Button
           variant="ghost"
           size="icon-sm"
@@ -47,19 +100,36 @@ export function AssistantPanel({
           <XMarkIcon className="size-4" />
         </Button>
       </div>
-      <Transcript messages={conversation.messages} />
-      <div className="shrink-0 border-t">
-        {where && (
-          <div className="flex px-3 pt-2">
-            <span
-              title="Where the Assistant knows you are"
-              className="truncate rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground"
-            >
-              {whereLabel(where)}
-            </span>
-          </div>
-        )}
-        <Composer onSend={onSend} disabled={replying} />
+      {listing && (
+        <ConversationList
+          currentId={conversation.id}
+          onChoose={(chosen) => {
+            if (chosen.id !== conversation.id) onOpen(chosen);
+            setView("chat");
+          }}
+        />
+      )}
+      <div hidden={listing} className="flex min-h-0 flex-1 flex-col">
+        <Transcript
+          messages={conversation.messages}
+          loading={conversation.loading}
+        />
+        <div className="shrink-0 border-t">
+          {where && (
+            <div className="flex px-3 pt-2">
+              <span
+                title="Where the Assistant knows you are"
+                className="truncate rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground"
+              >
+                {whereLabel(where)}
+              </span>
+            </div>
+          )}
+          <Composer
+            onSend={onSend}
+            disabled={replying || conversation.loading === true}
+          />
+        </div>
       </div>
     </section>
   );

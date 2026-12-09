@@ -18,7 +18,13 @@ export function useAssistantPanel(current: string | undefined): {
   panel: React.ReactNode;
 } {
   const [open, setOpen] = useState(false);
-  const { conversation, replying, send } = useConversation();
+  const {
+    conversation,
+    replying,
+    send,
+    open: openConversation,
+    startNew,
+  } = useConversation();
   const { where, read } = useWhere(current, open);
 
   return {
@@ -29,6 +35,8 @@ export function useAssistantPanel(current: string | undefined): {
         replying={replying}
         where={where}
         onSend={(text) => void send(text, read())}
+        onOpen={({ id, title }) => void openConversation(id, title)}
+        onNew={startNew}
         onClose={() => setOpen(false)}
       />
     ) : null,

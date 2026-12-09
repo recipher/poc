@@ -8,9 +8,16 @@ import { whereLabel } from "./where.ts";
  * The Conversation's messages, scrolled to the newest. Each User message is
  * labelled with where it was sent from. A reply shows bouncing dots until
  * its first text, then its text, as plain text with its line breaks, with a
- * cursor while it streams. With no messages it says what the Assistant is.
+ * cursor while it streams. With no messages it says what the Assistant is,
+ * unless they're `loading`.
  */
-export function Transcript({ messages }: { messages: PanelMessage[] }) {
+export function Transcript({
+  messages,
+  loading = false,
+}: {
+  messages: PanelMessage[];
+  loading?: boolean;
+}) {
   const end = useRef<HTMLDivElement>(null);
   const last = messages.at(-1);
   const lastText = last?.text;
@@ -21,6 +28,7 @@ export function Transcript({ messages }: { messages: PanelMessage[] }) {
   }, [messages.length, lastText, lastStatus]);
 
   if (messages.length === 0) {
+    if (loading) return <div aria-busy className="flex-1" />;
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-sm text-muted-foreground">
         <ChatBubbleOvalLeftIcon aria-hidden className="size-5" />
