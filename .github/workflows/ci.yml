@@ -1,0 +1,61 @@
+# The checks CLAUDE.md asks for, on every push to a pull request and to main.
+# The e2e suite still runs on demand only (packages/e2e/README.md).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  platform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # SST's global types (`.sst/platform`), which the root typecheck needs.
+      # Installs providers only: no AWS credentials, nothing deployed.
+      - run: npx sst install --stage ci
+      - name: Lockfile matches package.json
+        # npm 11, as Node 24 bundles: npm 10 rewrites the lockfile's `libc`.
+        run: |
+          npm install --package-lock-only --ignore-scripts
+          git diff --exit-code package-lock.json
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      # Each App's tests start the local Postgres in Docker themselves.
+      - run: npm test
+
+  holidays:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: external/holidays
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: external/holidays/package-lock.json
+      - run: npm ci
+      - run: npx sst install --stage ci
+      - name: Lockfile matches package.json
+        run: |
+          npm install --package-lock-only --ignore-scripts
+          git diff --exit-code package-lock.json
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
