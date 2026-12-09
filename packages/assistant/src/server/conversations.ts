@@ -1,4 +1,4 @@
-import { getUser } from "@poc/auth/react-router.server";
+import { getImpersonation, getUser } from "@poc/auth/react-router.server";
 import type { RouterContextProvider } from "react-router";
 
 import type {
@@ -8,6 +8,7 @@ import type {
   Refusal,
 } from "../index.ts";
 import { dailyLimitOf, defaultLimits, type Limits } from "./limits.ts";
+import { fromShell } from "./origin.ts";
 import type { ConversationStore, Message } from "./store.ts";
 
 export interface ConversationsOptions {
@@ -15,6 +16,8 @@ export interface ConversationsOptions {
   /** The server's clock, for the Daily limit's day and the in-flight marker. */
   now?: () => Date;
   limits?: Partial<Limits>;
+  /** The Shell's public URL, its `SHELL_URL`: the only origin served a `DELETE`. */
+  shellUrl?: string;
 }
 
 type LoaderArgs = {
@@ -27,7 +30,8 @@ type LoaderArgs = {
  * `GET /assistant/conversations`'s loader: the Session's User's
  * Conversations (the Impersonated User's during an Impersonation), newest
  * first, and how much of their Daily limit is used, as a percentage, and
- * when it resets, as a `ConversationList`. An Impersonator's use counts
+ * when it resets, as a `ConversationList`, with whether the Session may
+ * delete them and which one is replying. An Impersonator's use counts
  * against the Impersonated User's Daily limit, so it's theirs too.
  */
 export function conversationsLoader({
@@ -38,9 +42,10 @@ export function conversationsLoader({
   const { dailyLimit: limit } = { ...defaultLimits, ...limits };
   return async ({ context }: LoaderArgs): Promise<Response> => {
     const userSub = getUser(context).id;
-    const [conversations, dailyLimit] = await Promise.all([
+    const [conversations, dailyLimit, replying] = await Promise.all([
       store.listConversations(userSub),
       dailyLimitOf({ store, userSub, now: now(), limit }),
+      store.replying(userSub, now()),
     ]);
     return Response.json(
       {
@@ -50,6 +55,8 @@ export function conversationsLoader({
           updated,
         })),
         dailyLimit,
+        deletable: !getImpersonation(context).impersonator,
+        ...(replying && { replyingId: replying.conversationId }),
       } satisfies ConversationList,
       { headers: { "Cache-Control": "no-store" } },
     );
@@ -86,6 +93,56 @@ export function conversationLoader({
       messages: messages.map(shown),
       replying: replying?.conversationId === conversation.id,
     } satisfies ConversationDetail);
+  };
+}
+
+/**
+ * `DELETE /assistant/conversations/:id`'s action: deletes the Session's
+ * User's Conversation `id` and every message in it, for good: a 204. What
+ * it spent stays counted against the Daily limit.
+ *
+ * It's refused with 403 during an Impersonation, so an Impersonator can't
+ * delete the User's words, and from another origin; with 404 for another
+ * User's Conversation or a missing one; and with 409 `replying` while a
+ * reply is in flight for it, so the reply can't write into a deleted
+ * Conversation.
+ */
+export function conversationAction({
+  store,
+  now = () => new Date(),
+  shellUrl = process.env.SHELL_URL,
+}: ConversationsOptions) {
+  return async ({
+    request,
+    context,
+    params,
+  }: LoaderArgs): Promise<Response> => {
+    if (request.method !== "DELETE") {
+      return new Response(null, { status: 405, headers: { Allow: "DELETE" } });
+    }
+    if (
+      !fromShell(request, shellUrl) ||
+      getImpersonation(context).impersonator
+    ) {
+      return new Response(null, { status: 403 });
+    }
+    const userSub = getUser(context).id;
+    const conversation = params.id
+      ? await store.findConversation(userSub, params.id)
+      : undefined;
+    if (!conversation) {
+      return Response.json({ error: "not-found" } satisfies Refusal, {
+        status: 404,
+      });
+    }
+    const replying = await store.replying(userSub, now());
+    if (replying?.conversationId === conversation.id) {
+      return Response.json({ error: "replying" } satisfies Refusal, {
+        status: 409,
+      });
+    }
+    await store.deleteConversation(userSub, conversation.id);
+    return new Response(null, { status: 204 });
   };
 }
 

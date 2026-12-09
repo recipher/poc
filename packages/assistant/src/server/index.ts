@@ -28,6 +28,7 @@ export {
 } from "./limits.ts";
 export type { Model, ModelEvent, ModelRequest, Turn } from "./model.ts";
 export {
+  conversationAction,
   conversationLoader,
   conversationsLoader,
   type ConversationsOptions,

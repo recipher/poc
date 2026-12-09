@@ -34,7 +34,7 @@ import { whereLabel } from "./where.ts";
  * It has two views. The chat, where it always opens, has the transcript,
  * the location chip, any limit notice and the composer. The Conversations
  * view lists the User's Conversations, with a back arrow to the chat;
- * choosing one opens it in the chat. The chat stays mounted, hidden, behind
+ * choosing one opens it in the chat, and each can be deleted there. The chat stays mounted, hidden, behind
  * the list, so the composer keeps its draft.
  */
 export function AssistantPanel({
@@ -49,6 +49,7 @@ export function AssistantPanel({
   onTryAgain,
   onOpen,
   onNew,
+  onDelete,
   onMinimise,
   onClose,
 }: {
@@ -64,6 +65,8 @@ export function AssistantPanel({
   onTryAgain: (replyKey: string) => void;
   onOpen: (conversation: ConversationSummary) => void;
   onNew: () => void;
+  /** Deletes Conversation `id`: whether it was. */
+  onDelete: (id: string) => Promise<boolean>;
   onMinimise?: () => void;
   onClose: () => void;
 }) {
@@ -140,6 +143,8 @@ export function AssistantPanel({
       {listing && (
         <ConversationList
           currentId={conversation.id}
+          replyingId={replying ? conversation.id : undefined}
+          onDelete={({ id }) => onDelete(id)}
           onChoose={(chosen) => {
             if (chosen.id !== conversation.id) onOpen(chosen);
             setView("chat");

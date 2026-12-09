@@ -53,6 +53,7 @@ const list: ConversationList = {
     { id: "c1", title: "Adding a Worker", updated: minutesAgo(3 * 24 * 60) },
   ],
   dailyLimit,
+  deletable: true,
 };
 
 /**
@@ -63,13 +64,36 @@ const list: ConversationList = {
 function stubRoutes({
   conversations = list,
   details = [holiday],
-}: { conversations?: ConversationList; details?: ConversationDetail[] } = {}) {
+  deleted = 204,
+  replies,
+}: {
+  conversations?: ConversationList;
+  details?: ConversationDetail[];
+  /** How a `DELETE` of a Conversation answers. */
+  deleted?: number;
+  /** A refusal for every reply, rather than a stream. */
+  replies?: { error: string; status: number };
+} = {}) {
   const encoder = new TextEncoder();
   let controller!: ReadableStreamDefaultController<Uint8Array>;
   const fetch = vi.fn<typeof globalThis.fetch>(async (input, init) => {
     const path = String(input);
     if (path === "/assistant/conversations") {
       return Response.json(conversations);
+    }
+    if (
+      path.startsWith("/assistant/conversations/") &&
+      init?.method === "DELETE"
+    ) {
+      return deleted === 409
+        ? Response.json({ error: "replying" }, { status: 409 })
+        : new Response(null, { status: deleted });
+    }
+    if (path === "/assistant/replies" && replies) {
+      return Response.json(
+        { error: replies.error },
+        { status: replies.status },
+      );
     }
     if (path.startsWith("/assistant/conversations/")) {
       const id = decodeURIComponent(path.split("/").at(-1)!);
@@ -101,6 +125,12 @@ function stubRoutes({
         encoder.encode(encodeReplyEvent({ type: "end", reason: "complete" })),
       );
       controller.close();
+    },
+    /** The Conversations the panel asked to delete, by order. */
+    deletes() {
+      return fetch.mock.calls
+        .filter(([, init]) => init?.method === "DELETE")
+        .map(([input]) => String(input));
     },
     /** What the panel posted to the reply route, parsed, by order. */
     posted(n = 0) {
@@ -151,7 +181,9 @@ describe("the Assistant's Conversations", () => {
   });
 
   it("says when there are no Conversations yet", async () => {
-    stubRoutes({ conversations: { conversations: [], dailyLimit } });
+    stubRoutes({
+      conversations: { conversations: [], dailyLimit, deletable: true },
+    });
     const { user, panel } = await openPanel();
 
     await user.click(
@@ -303,5 +335,192 @@ describe("the Assistant's Conversations", () => {
       ),
     ).toBeInTheDocument();
     await vi.waitFor(() => expect(title(panel)).toHaveTextContent("Assistant"));
+  });
+});
+
+describe("deleting a Conversation", () => {
+  async function showList(options?: Parameters<typeof stubRoutes>[0]) {
+    const routes = stubRoutes(options);
+    const { user, panel } = await openPanel();
+    await user.click(
+      within(panel).getByRole("button", { name: "Conversations" }),
+    );
+    await within(panel).findAllByRole("listitem");
+    return { routes, user, panel };
+  }
+
+  /** The list's row for the Conversation titled `title`. */
+  const row = (panel: HTMLElement, title: string) =>
+    within(panel)
+      .getAllByRole("listitem")
+      .find((item) => item.textContent?.startsWith(title))!;
+
+  const trash = (panel: HTMLElement, title: string) =>
+    within(row(panel, title)).getByRole("button", {
+      name: "Delete Conversation",
+    });
+
+  /** Goes back to the list from the chat. */
+  async function toList(
+    user: ReturnType<typeof userEvent.setup>,
+    panel: HTMLElement,
+  ) {
+    await user.click(
+      within(panel).getByRole("button", { name: "Conversations" }),
+    );
+    await within(panel).findAllByRole("listitem");
+  }
+
+  it("deletes a Conversation from the list once confirmed", async () => {
+    const { routes, user, panel } = await showList();
+
+    expect(trash(panel, "Adding a Worker")).toHaveAccessibleDescription(
+      "Adding a Worker",
+    );
+    await user.click(trash(panel, "Adding a Worker"));
+    expect(routes.deletes()).toEqual([]);
+    expect(row(panel, "Delete for good?")).toBeInTheDocument();
+
+    await user.click(within(panel).getByRole("button", { name: "Delete" }));
+
+    expect(routes.deletes()).toEqual(["/assistant/conversations/c1"]);
+    await vi.waitFor(() =>
+      expect(
+        within(panel)
+          .getAllByRole("listitem")
+          .map((item) => item.textContent),
+      ).toEqual(["Booking a holiday5 minutes ago"]),
+    );
+  });
+
+  it("keeps the Conversation when the confirm step is cancelled", async () => {
+    const { routes, user, panel } = await showList();
+
+    await user.click(trash(panel, "Adding a Worker"));
+    await user.click(within(panel).getByRole("button", { name: "Cancel" }));
+
+    expect(routes.deletes()).toEqual([]);
+    expect(trash(panel, "Adding a Worker")).toBeInTheDocument();
+    expect(within(panel).getAllByRole("listitem")).toHaveLength(2);
+  });
+
+  it("clears the panel to an empty new Conversation when the one on screen is deleted", async () => {
+    const { routes, user, panel } = await showList();
+    await user.click(
+      within(panel).getByRole("button", { name: /Booking a holiday/ }),
+    );
+    await within(panel).findByText("How do I book a holiday?");
+    await toList(user, panel);
+
+    await user.click(trash(panel, "Booking a holiday"));
+    await user.click(within(panel).getByRole("button", { name: "Delete" }));
+    await vi.waitFor(() =>
+      expect(within(panel).getAllByRole("listitem")).toHaveLength(1),
+    );
+    await user.click(within(panel).getByRole("button", { name: "Back" }));
+
+    expect(title(panel)).toHaveTextContent("Assistant");
+    expect(panel).toHaveTextContent(
+      "Ask the Assistant anything. It knows which App you’re in.",
+    );
+    await user.type(
+      within(panel).getByRole("textbox", { name: "Message" }),
+      "Something new{Enter}",
+    );
+    expect(routes.posted()).not.toHaveProperty("conversationId");
+  });
+
+  it("keeps the Conversation on screen when another is deleted", async () => {
+    const { user, panel } = await showList();
+    await user.click(
+      within(panel).getByRole("button", { name: /Booking a holiday/ }),
+    );
+    await within(panel).findByText("How do I book a holiday?");
+    await toList(user, panel);
+
+    await user.click(trash(panel, "Adding a Worker"));
+    await user.click(within(panel).getByRole("button", { name: "Delete" }));
+    await vi.waitFor(() =>
+      expect(within(panel).getAllByRole("listitem")).toHaveLength(1),
+    );
+    await user.click(within(panel).getByRole("button", { name: "Back" }));
+
+    expect(title(panel)).toHaveTextContent("Booking a holiday");
+    expect(panel).toHaveTextContent("How do I book a holiday?");
+  });
+
+  it("disables the trash icon on the Conversation whose reply is in flight", async () => {
+    const { panel } = await showList({
+      conversations: { ...list, replyingId: "c1" },
+    });
+
+    expect(trash(panel, "Adding a Worker")).toBeDisabled();
+    expect(trash(panel, "Booking a holiday")).toBeEnabled();
+  });
+
+  it("disables the trash icon on the Conversation this panel is replying to", async () => {
+    const routes = stubRoutes();
+    const { user, panel } = await openPanel();
+    await user.type(
+      within(panel).getByRole("textbox", { name: "Message" }),
+      "How do I book a holiday?{Enter}",
+    );
+    routes.send({ type: "conversation", id: "c2", title: "Booking a holiday" });
+    await vi.waitFor(() =>
+      expect(title(panel)).toHaveTextContent("Booking a holiday"),
+    );
+
+    await toList(user, panel);
+
+    expect(trash(panel, "Booking a holiday")).toBeDisabled();
+    expect(trash(panel, "Adding a Worker")).toBeEnabled();
+  });
+
+  it("hides the trash icon during an Impersonation", async () => {
+    const { panel } = await showList({
+      conversations: { ...list, deletable: false },
+    });
+
+    expect(
+      within(panel).queryByRole("button", { name: "Delete Conversation" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps the Conversation, and says so, when it can't be deleted", async () => {
+    const { user, panel } = await showList({ deleted: 409 });
+
+    await user.click(trash(panel, "Adding a Worker"));
+    await user.click(within(panel).getByRole("button", { name: "Delete" }));
+
+    expect(await within(panel).findByRole("alert")).toHaveTextContent(
+      "The Conversation couldn’t be deleted.",
+    );
+    expect(trash(panel, "Adding a Worker")).toBeInTheDocument();
+  });
+
+  it("lands quietly on the empty state when sending to a Conversation deleted in another tab", async () => {
+    const { routes, user, panel } = await showList({
+      replies: { error: "not-found", status: 404 },
+    });
+    await user.click(
+      within(panel).getByRole("button", { name: /Booking a holiday/ }),
+    );
+    await within(panel).findByText("How do I book a holiday?");
+
+    await user.type(
+      within(panel).getByRole("textbox", { name: "Message" }),
+      "And cancel one?{Enter}",
+    );
+
+    await vi.waitFor(() => expect(title(panel)).toHaveTextContent("Assistant"));
+    expect(panel).toHaveTextContent(
+      "Ask the Assistant anything. It knows which App you’re in.",
+    );
+    expect(within(panel).queryByRole("alert")).not.toBeInTheDocument();
+    // The message comes back to the composer, to start a new one with.
+    expect(within(panel).getByRole("textbox", { name: "Message" })).toHaveValue(
+      "And cancel one?",
+    );
+    expect(routes.posted()).toHaveProperty("conversationId", "c2");
   });
 });
