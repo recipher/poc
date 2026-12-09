@@ -3,6 +3,7 @@ import {
   apps,
   findApp,
   unmigratedApplications,
+  type UnmigratedSlug,
   type VisibleApps,
 } from "@poc/chrome/apps";
 import {
@@ -71,7 +72,7 @@ export function ShellLayout({
   shellUrl?: string;
   appUrls?: Partial<Record<AppSlug, string>>;
   notifications?: NotificationsSettings;
-  unmigratedHrefs?: Record<string, string>;
+  unmigratedHrefs?: Partial<Record<UnmigratedSlug, string>>;
   children: React.ReactNode;
 }) {
   const current = findApp(useMatch("/:app/*")?.params.app)?.slug;

@@ -3,7 +3,7 @@ import {
   CurrencyDollarIcon,
   UserCircleIcon,
 } from "@heroicons/react/20/solid";
-import { describe, expect, it } from "vitest";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import {
   apps,
@@ -15,6 +15,8 @@ import {
   notifyingApps,
   type UnmigratedApplication,
   unmigratedApplications,
+  type UnmigratedSlug,
+  type VisibleApps,
 } from "./apps";
 
 describe("apps", () => {
@@ -114,6 +116,16 @@ describe("unmigratedApplications", () => {
     expect(findUnmigrated("payroll")?.label).toBe("Payroll");
   });
 
+  // The `@ts-expect-error` line is the test: `npm run typecheck` fails if it
+  // compiles.
+  it("knows each by its slug, so the slugs a User sees are checked", () => {
+    expectTypeOf<UnmigratedSlug>().toEqualTypeOf<"payroll">();
+    const seen: VisibleApps = ["worker", "payroll"];
+    // @ts-expect-error: no App or Unmigrated Application is "payrol".
+    const misspelt: VisibleApps = ["payrol"];
+    expect([seen, misspelt]).toHaveLength(2);
+  });
+
   it("takes no App's slug, so each stays reserved until its Admission", () => {
     for (const application of unmigratedApplications) {
       expect(appSlugs).not.toContain(application.slug);
@@ -159,7 +171,7 @@ describe("isVisible", () => {
     const gated = findUnmigrated("payroll")!;
     // A stand-in: Payroll, the only one listed, is gated.
     const ungated: UnmigratedApplication = {
-      slug: "pensions",
+      slug: "pensions" as UnmigratedSlug,
       label: "Pensions",
       icon: () => null,
       after: "account",

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { AppSlug, VisibleApps } from "@poc/chrome/apps";
+import type { AppSlug, UnmigratedSlug, VisibleApps } from "@poc/chrome/apps";
 import type { ImpersonationState } from "@poc/chrome/components/app-layout";
 
 import { ShellLayout } from "./shell-layout";
@@ -35,6 +35,8 @@ vi.mock("@poc/chrome/apps", async (importOriginal) => {
 
 const payrollHref = "https://payroll.example/home";
 const pensionsHref = "https://pensions.example/";
+// The stand-in's slug, which `UnmigratedSlug` doesn't know.
+const pensions = "pensions" as UnmigratedSlug;
 
 function renderLayout({
   path = "/home",
@@ -166,7 +168,7 @@ describe("ShellLayout", () => {
 
   it("shows a gated Unmigrated Application to a User FGA says may view it", () => {
     const nav = renderLayout({
-      visibleApps: ["worker", "account", "pensions"],
+      visibleApps: ["worker", "account", pensions],
     });
 
     expect(

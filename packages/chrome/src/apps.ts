@@ -93,8 +93,8 @@ export const appSlugs: readonly AppSlug[] = apps.map((app) => app.slug);
  * it from the application's link: chrome never holds it, so an External
  * App's vendored copy never carries a stale one.
  */
-export interface UnmigratedApplication {
-  slug: string;
+export interface UnmigratedApplication<Slug extends string = UnmigratedSlug> {
+  slug: Slug;
   label: string;
   /** A Heroicon from the 20px solid set, as an App's. */
   icon: ComponentType<{ className?: string }>;
@@ -116,7 +116,7 @@ export interface UnmigratedApplication {
  *
  * Payroll is shown to Administrators and to whoever owns an Account.
  */
-export const unmigratedApplications: readonly UnmigratedApplication[] = [
+export const unmigratedApplications = [
   {
     slug: "payroll",
     label: "Payroll",
@@ -124,7 +124,10 @@ export const unmigratedApplications: readonly UnmigratedApplication[] = [
     gated: true,
     after: "account",
   },
-];
+] as const satisfies readonly UnmigratedApplication<string>[];
+
+/** An Unmigrated Application's slug. */
+export type UnmigratedSlug = (typeof unmigratedApplications)[number]["slug"];
 
 /** An App Notifications come from. */
 export type NotifyingApp = Extract<App, { notifies: true }>;
@@ -169,8 +172,7 @@ export function findUnmigrated(
  * answer: then the User sees only the entries that aren't gated, such as
  * Home, Inbox and Settings.
  */
-export type VisibleApps =
-  readonly (AppSlug | UnmigratedApplication["slug"])[] | "unavailable";
+export type VisibleApps = readonly (AppSlug | UnmigratedSlug)[] | "unavailable";
 
 /**
  * Whether a User who sees the gated entries `visible` sees `entry`, an App
