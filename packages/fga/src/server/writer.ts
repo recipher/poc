@@ -4,10 +4,9 @@
 import {
   ClientWriteRequestOnDuplicateWrites,
   ClientWriteRequestOnMissingDeletes,
-  OpenFgaClient,
 } from "@openfga/sdk";
 
-import { clientCredentials, type FgaLink } from "../client.ts";
+import { fgaWriteClient, type FgaWriterLink } from "../client.ts";
 import type { Tuple } from "../model.ts";
 
 /** Tuples to write and to delete, in one go. */
@@ -104,24 +103,18 @@ export function tupleWriter(client: WriteClient): TupleWriter {
 /**
  * The writer for the `FgaWriter` link `link` gives, read on the first
  * write, not when it's made, so a process without the link still starts:
- * `fgaWriter(() => Resource.FgaWriter)`. Its client is pinned to the link's
- * store and model, with the SDK's own retries off.
+ * `fgaWriter(() => fgaWriterLink(Resource))`; without it, a write throws.
+ * Its client (`fgaWriteClient`) is pinned to the link's store and model,
+ * with the SDK's own retries off.
  */
-export function fgaWriter(link: () => FgaLink): TupleWriter {
+export function fgaWriter(link: () => FgaWriterLink | undefined): TupleWriter {
   let writer: TupleWriter | undefined;
   return {
-    write(changes) {
+    async write(changes) {
       if (!writer) {
-        const { apiUrl, storeId, modelId, credentials } = link();
-        writer = tupleWriter(
-          new OpenFgaClient({
-            apiUrl,
-            storeId,
-            authorizationModelId: modelId,
-            retryParams: { maxRetry: 0 },
-            credentials: clientCredentials(apiUrl, credentials),
-          }),
-        );
+        const linked = link();
+        if (!linked) throw new Error("FgaWriter isn't linked");
+        writer = tupleWriter(fgaWriteClient(linked));
       }
       return writer.write(changes);
     },

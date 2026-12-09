@@ -1,20 +1,25 @@
-import { fgaClient, type FgaLink, FgaUnavailable } from "@poc/fga";
+import {
+  fgaReader,
+  fgaReaderLink,
+  FgaUnavailable,
+  fgaWriterLink,
+} from "@poc/fga";
 import { nextFga } from "@poc/fga/next.server";
 import { Resource } from "sst";
 
 import { fgaTupleClient, type TupleClient } from "./tuples.server";
+
+const reader = fgaReaderLink(Resource);
 
 /**
  * Access's FGA (ADR 0036), through its `Fga` link: `fga.asker(email)` asks
  * as the request's User. Without the link, on a stage without FGA, every
  * question throws `FgaUnavailable`.
  */
-export const fga = nextFga(
-  "Fga" in Resource ? fgaClient(Resource.Fga) : undefined,
-);
+export const fga = nextFga(reader && fgaReader(reader));
 
-/** The `Fga` and `FgaWriter` links, absent on a stage without FGA. */
-const links = Resource as object as { Fga?: FgaLink; FgaWriter?: FgaLink };
+/** The `FgaWriter` link, absent on a stage without FGA. */
+const writer = fgaWriterLink(Resource);
 
 let client: TupleClient | undefined;
 
@@ -26,14 +31,9 @@ let client: TupleClient | undefined;
  */
 export function tuples(): TupleClient {
   if (client) return client;
-  if (!links.Fga || !links.FgaWriter) {
+  if (!reader || !writer) {
     throw new FgaUnavailable("Access isn't linked to FGA.");
   }
-  const reader = fgaTupleClient(links.Fga, { maxRetry: 1 });
-  const writer = fgaTupleClient(links.FgaWriter, { maxRetry: 1 });
-  client = {
-    read: (tuple, options) => reader.read(tuple, options),
-    write: (body, options) => writer.write(body, options),
-  };
+  client = fgaTupleClient({ reader, writer }, { maxRetry: 1 });
   return client;
 }

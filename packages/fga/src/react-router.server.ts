@@ -22,7 +22,7 @@ import type { GatedApp } from "./model.ts";
 export const fgaContext = createContext<Asker>();
 
 /**
- * Asking FGA from a React Router server, through `client` (`fgaClient` of
+ * Asking FGA from a React Router server, through `client` (`fgaReader` of
  * the App's `Fga` link), or none on a stage without FGA, where every
  * question throws `FgaUnavailable`: FGA's silence is never a "no".
  */

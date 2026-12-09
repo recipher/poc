@@ -13,7 +13,7 @@ import type { TupleClient } from "./tuples.server.ts";
 import { ownersReceiver, type OwnersHandlerOptions } from "./owners.server.ts";
 
 export interface AccessSubscriberOptions extends OwnersHandlerOptions {
-  /** The client to write tuples with, as `FgaWriter`, made when first needed. */
+  /** The tuples' client (Reads as `Fga`, Writes as `FgaWriter`), made when first needed. */
   fga: () => TupleClient;
 }
 

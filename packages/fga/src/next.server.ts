@@ -11,7 +11,7 @@ import {
 } from "./asker.ts";
 
 /**
- * Asking FGA from a Next.js server, through `client` (`fgaClient` of the
+ * Asking FGA from a Next.js server, through `client` (`fgaReader` of the
  * App's `Fga` link), or none on a stage without FGA, where every question
  * throws `FgaUnavailable`: FGA's silence is never a "no".
  */

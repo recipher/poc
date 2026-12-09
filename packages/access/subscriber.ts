@@ -2,7 +2,7 @@
 // the stage's Auth0 tenant (ADR 0017), and moves an Administrator to their
 // new email on `Email changed` (ADR 0034). Access has no database, so it
 // receives through `@poc/events`' database-less handler.
-import type { FgaLink } from "@poc/fga";
+import { fgaReaderLink, fgaWriterLink } from "@poc/fga";
 import { Resource } from "sst";
 
 import { fgaTupleClient, type TupleClient } from "./app/lib/tuples.server.ts";
@@ -21,13 +21,8 @@ export const handler = accessSubscriberHandler({
  * and delete tuples, as the Permissions tab's `tuples()` does.
  */
 function fgaTuples(): TupleClient {
-  const { reader, writer } = fgaLinks();
-  const read = fgaTupleClient(reader);
-  const write = fgaTupleClient(writer);
-  return {
-    read: (tuple, options) => read.read(tuple, options),
-    write: (body, options) => write.write(body, options),
-  };
+  // The SDK's own default: a Lambda has time to wait out a 429.
+  return fgaTupleClient(fgaLinks(), { maxRetry: 3 });
 }
 
 /**
@@ -76,8 +71,9 @@ function ownerDefaultPassword() {
  * changed` without them throws, and lands in `AccessFailedEvents`.
  */
 function fgaLinks() {
-  const links = Resource as object as { Fga?: FgaLink; FgaWriter?: FgaLink };
-  if (!links.Fga) throw new Error("Fga isn't linked");
-  if (!links.FgaWriter) throw new Error("FgaWriter isn't linked");
-  return { reader: links.Fga, writer: links.FgaWriter };
+  const reader = fgaReaderLink(Resource);
+  const writer = fgaWriterLink(Resource);
+  if (!reader) throw new Error("Fga isn't linked");
+  if (!writer) throw new Error("FgaWriter isn't linked");
+  return { reader, writer };
 }

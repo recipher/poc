@@ -8,11 +8,12 @@ import {
   ClientWriteRequestOnDuplicateWrites,
   ClientWriteRequestOnMissingDeletes,
   ConsistencyPreference,
-  OpenFgaClient,
 } from "@openfga/sdk";
 import {
-  clientCredentials,
-  type FgaLink,
+  fgaReader,
+  type FgaReaderLink,
+  fgaWriteClient,
+  type FgaWriterLink,
   platform,
   userObject,
 } from "@poc/fga";
@@ -59,22 +60,21 @@ export interface TupleClient {
 }
 
 /**
- * OpenFGA's SDK client for `link`, `FgaWriter` or `Fga`, pinned to its
- * store and model. It keeps the SDK's own retries unless told `maxRetry`:
- * a Lambda has time to wait out a 429, a request less so.
+ * Access's tuples through two clients: Reads as the reader (`Fga`), which
+ * may read, and Writes as the writer (`FgaWriter`), which may only write
+ * and delete tuples (ADR 0034). Each retries `maxRetry` times: a Lambda has
+ * time to wait out a 429, a request less so.
  */
 export function fgaTupleClient(
-  link: FgaLink,
-  { maxRetry }: { maxRetry?: number } = {},
+  links: { reader: FgaReaderLink; writer: FgaWriterLink },
+  options: { maxRetry: number },
 ): TupleClient {
-  const { apiUrl, storeId, modelId, credentials } = link;
-  return new OpenFgaClient({
-    apiUrl,
-    storeId,
-    authorizationModelId: modelId,
-    ...(maxRetry === undefined ? {} : { retryParams: { maxRetry } }),
-    credentials: clientCredentials(apiUrl, credentials),
-  });
+  const reader = fgaReader(links.reader, options);
+  const writer = fgaWriteClient(links.writer, options);
+  return {
+    read: (tuple, options) => reader.read(tuple, options),
+    write: (body, options) => writer.write(body, options),
+  };
 }
 
 /** A Write's options that make it idempotent (ADR 0034). */

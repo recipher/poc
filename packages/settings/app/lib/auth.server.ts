@@ -1,7 +1,10 @@
 import { appAuth, impersonationOptions } from "@poc/auth/react-router.server";
-import { administratorCheck, fgaClient } from "@poc/fga";
+import { administratorCheck, fgaReader, fgaReaderLink } from "@poc/fga";
 import { currentRuntime, isolated } from "@poc/frame/isolation.server";
 import { Resource } from "sst";
+
+/** The `Fga` link, absent on a stage without FGA. */
+const fga = fgaReaderLink(Resource);
 
 /**
  * This App's sign-in, as its own Auth0 client (ADR 0004). Deployed stages
@@ -22,6 +25,5 @@ export const auth = appAuth("settings", {
     "SignOutRecord" in Resource ? Resource.SignOutRecord : undefined,
   ...impersonationOptions(currentRuntime(), Resource),
   // Who may start an Impersonation: an Administrator, as FGA says (ADR 0036).
-  isAdministrator:
-    "Fga" in Resource ? administratorCheck(fgaClient(Resource.Fga)) : undefined,
+  isAdministrator: fga && administratorCheck(fgaReader(fga)),
 });
