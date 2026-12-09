@@ -54,6 +54,11 @@ export interface AssistantMessage {
   created: string;
   modelId: string;
   usage: Usage;
+  /**
+   * Set when `usage` is the Assistant's estimate: Bedrock reports usage only
+   * at a reply's end, so a reply cut short has none of its own.
+   */
+  usageEstimated?: true;
   endReason: EndReason;
 }
 
@@ -435,6 +440,7 @@ function messageItem(message: Message): Item {
     outputTokens: n(usage.output),
     cacheWriteTokens: n(usage.cacheWrite),
     cacheReadTokens: n(usage.cacheRead),
+    ...(message.usageEstimated && { usageEstimated: { BOOL: true } }),
     endReason: s(message.endReason),
   };
 }
@@ -464,6 +470,7 @@ function messageFrom(item: Item): Message {
       cacheWrite: num(item, "cacheWriteTokens"),
       cacheRead: num(item, "cacheReadTokens"),
     },
+    ...(item.usageEstimated?.BOOL && { usageEstimated: true as const }),
     endReason: str(item, "endReason") as EndReason,
   };
 }

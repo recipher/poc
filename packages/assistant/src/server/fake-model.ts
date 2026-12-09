@@ -21,7 +21,8 @@ export interface FakeModelOptions {
 
 /**
  * A model that streams canned text, a word at a time, and ends with made-up
- * usage: about a token per four characters in and out, and no caching.
+ * usage: about a token per four characters in and out, and no caching. Like
+ * Bedrock, a stream that's aborted or fails ends without usage.
  * Tests can hold it, fail it or slow it, and read what it was asked.
  */
 export interface FakeModel extends Model {

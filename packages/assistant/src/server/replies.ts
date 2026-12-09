@@ -197,7 +197,7 @@ export function repliesAction({
     void reply({
       conversation,
       replyId,
-      turns: turnsOf(parsed.retry ? history : [...history, message]),
+      messages: parsed.retry ? history : [...history, message],
       send: stream.send,
     }).finally(stream.close);
     return new Response(stream.body, {
@@ -215,12 +215,13 @@ export function repliesAction({
   async function reply({
     conversation,
     replyId,
-    turns,
+    messages,
     send,
   }: {
     conversation: Conversation;
     replyId: string;
-    turns: Turn[];
+    /** The Conversation the model replies to, ending with the User's turn. */
+    messages: Message[];
     send: (chunk: string) => void;
   }): Promise<void> {
     const { userSub } = conversation;
@@ -250,12 +251,12 @@ export function repliesAction({
     }, stopCheckEvery);
 
     let text = "";
-    let usage: Usage = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
+    let usage: Usage | undefined;
     let endReason: EndReason = "complete";
     try {
       const events = model.stream({
         system: systemPrompt,
-        turns,
+        turns: turnsOf(messages),
         signal: ending.signal,
       });
       for await (const event of untilAborted(events, ending.signal)) {
@@ -281,6 +282,10 @@ export function repliesAction({
       clearInterval(stopCheck);
     }
 
+    // Bedrock reports usage only at the end, so a reply cut short has none.
+    const usageEstimated = usage === undefined;
+    usage ??= estimatedUsage(messages, text);
+
     const created = now().toISOString();
     try {
       await store.addMessage(conversation.id, {
@@ -290,6 +295,7 @@ export function repliesAction({
         created,
         modelId: model.id,
         usage,
+        ...(usageEstimated && { usageEstimated }),
         endReason,
       });
       await store.touchConversation(
@@ -312,7 +318,7 @@ export function repliesAction({
   }
 
   /**
-   * Adds a reply's actual usage, priced by its model, to the User's Daily
+   * Adds a reply's usage (actual, or estimated if it ended early), priced by its model, to the User's Daily
    * limit, whatever its end reason. Counted after the reply, so a User can
    * go over by at most the one reply already running.
    */
@@ -409,6 +415,42 @@ function turnsOf(messages: Message[]): Turn[] {
     else turns.push({ role: message.role, text });
   }
   return turns;
+}
+
+/** About how many tokens `characters` of text are: one per 4 characters. */
+const tokensIn = (characters: number) => Math.ceil(characters / 4);
+
+/** A message's length as the model sees it, its context line included. */
+const lengthOf = (message: Message) =>
+  message.role === "user"
+    ? contextLine(message).length + 1 + message.text.length
+    : message.text.length;
+
+/**
+ * A guess at the usage of a reply that ended before the model reported it
+ * (Stopped, timed out or failed), so it still counts against the Daily
+ * limit and the Conversation cap. Input is the last reply's input count,
+ * plus the text since (that reply's own included), at about 4 characters a
+ * token; with no reply before, it's the system prompt and every message.
+ * Output is `text`, the same way. Nothing is put down to the cache.
+ */
+function estimatedUsage(messages: Message[], text: string): Usage {
+  const last = messages.findLastIndex(
+    (message) => message.role === "assistant",
+  );
+  const lastReply = messages[last];
+  const known =
+    lastReply?.role === "assistant" ? inputTokensOf(lastReply.usage) : 0;
+  const since = last === -1 ? systemPrompt.length : 0;
+  const characters = messages
+    .slice(Math.max(last, 0))
+    .reduce((total, message) => total + lengthOf(message), since);
+  return {
+    input: known + tokensIn(characters),
+    output: tokensIn(text.length),
+    cacheWrite: 0,
+    cacheRead: 0,
+  };
 }
 
 /**
