@@ -9,6 +9,7 @@ import {
   findUnmigrated,
   notificationWorkflows,
   notifyingApps,
+  unmigratedApplications,
 } from "./apps";
 
 describe("apps", () => {
@@ -91,6 +92,23 @@ describe("findUnmigrated", () => {
     expect(findUnmigrated("worker")).toBeUndefined();
     expect(findUnmigrated("nope")).toBeUndefined();
     expect(findUnmigrated(undefined)).toBeUndefined();
+  });
+});
+
+describe("unmigratedApplications", () => {
+  it("takes no App's slug, so each stays reserved until its Admission", () => {
+    for (const application of unmigratedApplications) {
+      expect(appSlugs).not.toContain(application.slug);
+    }
+  });
+
+  it("each follow an App with an entry in the sidebar", () => {
+    for (const application of unmigratedApplications) {
+      expect(findApp(application.after)).toBeDefined();
+      expect(findApp(application.after)).not.toMatchObject({
+        placement: "header",
+      });
+    }
   });
 });
 

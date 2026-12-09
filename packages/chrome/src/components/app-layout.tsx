@@ -1,6 +1,6 @@
 import { SidebarInset, SidebarProvider } from "@poc/ui/components/sidebar";
 
-import type { AppSlug, UnmigratedApplication, VisibleApps } from "../apps";
+import type { AppSlug, VisibleApps } from "../apps";
 import type { Theme } from "../theme";
 import {
   AppHeader,
@@ -9,10 +9,10 @@ import {
   type TopWindowUrl,
   type User,
 } from "./app-header";
-import { type AppLinks, AppSidebar } from "./app-sidebar";
+import { type AppLinks, AppSidebar, type UnmigratedEntry } from "./app-sidebar";
 import { type RouterLinks, RouterLinksContext } from "./router-links";
 
-export type { AppLink, AppLinks } from "./app-sidebar";
+export type { AppLink, AppLinks, UnmigratedEntry } from "./app-sidebar";
 export type { RouterLinks } from "./router-links";
 export type { ImpersonationState, LiveBell, TopWindowUrl, User };
 
@@ -29,9 +29,9 @@ export type { ImpersonationState, LiveBell, TopWindowUrl, User };
  * inert without one. The user menu's Settings item goes where `links`
  * sends Settings' entry, and is inert without one. A `to` link is drawn
  * with `router`'s `NavLink` or `Link`, so it needs `router`; an App whose
- * links are all `href`s leaves it out and ships no router. The sidebar lists the
- * `unmigrated` Applications below the Apps, telling `onLeave` when one is
- * chosen.
+ * links are all `href`s leaves it out and ships no router. The sidebar lists
+ * each of the `unmigrated` Applications, at its address, right after the App
+ * it follows, telling `onLeave` when one is chosen.
  */
 export function AppLayout({
   sidebarOpen,
@@ -59,8 +59,8 @@ export function AppLayout({
   current?: AppSlug;
   links: AppLinks;
   router?: RouterLinks;
-  unmigrated?: readonly UnmigratedApplication[];
-  onLeave?: (application: UnmigratedApplication) => void;
+  unmigrated?: readonly UnmigratedEntry[];
+  onLeave?: (application: UnmigratedEntry) => void;
   bell?: LiveBell;
   children: React.ReactNode;
 }) {

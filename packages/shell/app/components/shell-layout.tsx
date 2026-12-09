@@ -11,6 +11,7 @@ import {
   AppLayout,
   type RouterLinks,
   type TopWindowUrl,
+  type UnmigratedEntry,
   type User,
 } from "@poc/chrome/components/app-layout";
 import { type Theme, useTheme } from "@poc/chrome/theme";
@@ -44,9 +45,11 @@ const router: RouterLinks = { Link, NavLink };
  * while the Inbox is shown. In a Bridged Shell, opening a Notification asks
  * the Bridge to leave for it, as an App's link to another App does.
  *
- * Below the Apps, the navigation lists the Unmigrated Applications. Each
- * leaves the Shell (and any Bridge) for its address, recorded as a Page
- * view with its slug as the App and its address as the Location.
+ * The navigation lists each Unmigrated Application with an address in
+ * `unmigratedHrefs` (the root loader's, by slug), right after the App it
+ * follows, and leaves out the others. Each leaves the Shell (and any
+ * Bridge) for its address, recorded as a Page view with its slug as the App
+ * and its address as the Location.
  */
 export function ShellLayout({
   sidebarOpen,
@@ -57,6 +60,7 @@ export function ShellLayout({
   shellUrl,
   appUrls,
   notifications,
+  unmigratedHrefs = {},
   children,
 }: {
   sidebarOpen: boolean;
@@ -67,6 +71,7 @@ export function ShellLayout({
   shellUrl?: string;
   appUrls?: Partial<Record<AppSlug, string>>;
   notifications?: NotificationsSettings;
+  unmigratedHrefs?: Record<string, string>;
   children: React.ReactNode;
 }) {
   const current = findApp(useMatch("/:app/*")?.params.app)?.slug;
@@ -91,6 +96,12 @@ export function ShellLayout({
         : { to: `/${slug}` },
     ]),
   );
+  const unmigrated: UnmigratedEntry[] = unmigratedApplications.flatMap(
+    (application) => {
+      const href = unmigratedHrefs[application.slug];
+      return href ? [{ ...application, href }] : [];
+    },
+  );
   const topWindowUrl: TopWindowUrl | undefined =
     current && currentUrl
       ? () => ownHref(currentUrl, current, window.location)
@@ -108,7 +119,7 @@ export function ShellLayout({
       current={current}
       links={links}
       router={router}
-      unmigrated={unmigratedApplications}
+      unmigrated={unmigrated}
       onLeave={({ slug, href, label }) =>
         recordLeaving(
           { bridged: shellUrl !== undefined },

@@ -40,3 +40,30 @@ export function appUrls(): Partial<Record<AppSlug, string>> {
     }),
   );
 }
+
+/** An Unmigrated Application's link: infra's `Linkable`, named after it. */
+type UnmigratedLink = () => { url?: string };
+
+/**
+ * Each Unmigrated Application's link, by its slug. Its `url` is the
+ * application's address on this stage, unset on a stage without one. None
+ * yet: adding one is mapping its slug to its `Resource`, as
+ * `payroll: () => Resource.Payroll`, read when asked, so a stage the link
+ * isn't on never touches it.
+ */
+const unmigratedLinks: Record<string, UnmigratedLink> = {};
+
+/**
+ * The address of each Unmigrated Application that has one on this stage,
+ * by its slug, from its link's `url`: the sidebar lists only these.
+ */
+export function unmigratedHrefs(
+  links: Record<string, UnmigratedLink> = unmigratedLinks,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(links).flatMap(([slug, link]) => {
+      const { url } = link();
+      return url ? [[slug, url]] : [];
+    }),
+  );
+}

@@ -82,24 +82,30 @@ export const appSlugs: readonly AppSlug[] = apps.map((app) => app.slug);
 
 /**
  * An Unmigrated Application: one the navigation lists but the Shell doesn't
- * show, so choosing it leaves the Shell for its address, `href`. It isn't an
- * App, so its `slug` names no App and nothing frames it. Once it moves into
- * the Shell, its Admission makes it an External App, listed in `apps`.
+ * show, so choosing it leaves the Shell for its address. It isn't an App, so
+ * its `slug` names no App and nothing frames it. Once it moves into the
+ * Shell, its Admission makes it an External App, listed in `apps` at the
+ * same position under the same slug.
+ *
+ * Its entry holds only what's the same on every stage. Its address differs
+ * from stage to stage, so infra declares it, and the Shell's server resolves
+ * it from the application's link: chrome never holds it, so an External
+ * App's vendored copy never carries a stale one.
  */
 export interface UnmigratedApplication {
   slug: string;
   label: string;
-  /** Its address, outside the Shell. */
-  href: string;
   /** A Heroicon from the 20px solid set, as an App's. */
   icon: ComponentType<{ className?: string }>;
+  /** The slug of the App it follows in the sidebar. */
+  after: AppSlug;
 }
 
 /**
- * The Unmigrated Applications, in sidebar order, below the Apps (and above
- * the footer's). None yet: there's no application outside the Shell to
+ * The Unmigrated Applications. Each sits in the sidebar right after the App
+ * its `after` names. None yet: there's no application outside the Shell to
  * list. The navigation and Trails handle any all the same, so adding one is
- * adding it here.
+ * adding it here, and its address in infra.
  */
 export const unmigratedApplications: readonly UnmigratedApplication[] = [];
 
