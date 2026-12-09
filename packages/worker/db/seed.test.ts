@@ -525,16 +525,13 @@ describe("Worker's seeded Copy of Accounts", () => {
 });
 
 describe("Worker's seeded Notes", () => {
-  it("gives each Worker with an Account a few Notes by its Owner, newest first", async () => {
-    const data = createWorkerData(
-      owner,
-      SYSTEM,
-      memoryPublisher(),
-      fakeWriter(),
-    );
+  const data = createWorkerData(owner, SYSTEM, memoryPublisher(), fakeWriter());
+  const notesOn = async (id: string) =>
+    (await data.listNotes(id, { size: 100 })).notes;
 
+  it("gives each Worker with an Account a few Notes by its Owner, newest first", async () => {
     for (const { id, accountId } of await everyone()) {
-      const { notes } = await data.listNotes(id);
+      const notes = await notesOn(id);
       const account = accounts.find((account) => account.id === accountId);
       if (!account) {
         expect(notes).toEqual([]);
@@ -550,16 +547,21 @@ describe("Worker's seeded Notes", () => {
     }
   });
 
-  it("adds no more Notes on a reseed", async () => {
-    const count = () =>
-      owner
-        .selectFrom("notes")
-        .select((eb) => eb.fn.countAll<string>().as("count"))
-        .executeTakeFirstOrThrow();
-    const before = await count();
+  it("adds them once: a reseed adds no more, and leaves one added since alone", async () => {
+    const before = await notesOn(sanne.id);
+    await data.addNote(sanne.id, { text: "Since the seed." });
 
     await runSeed(owner, seed);
 
-    expect(await count()).toEqual(before);
+    expect(await notesOn(sanne.id)).toEqual([
+      expect.objectContaining({ text: "Since the seed." }),
+      ...before,
+    ]);
+  });
+
+  it("announces nothing for them", async () => {
+    await runSeed(owner, seed);
+
+    expect(await outbox()).toEqual([]);
   });
 });
