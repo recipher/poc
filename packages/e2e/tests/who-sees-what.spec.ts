@@ -132,6 +132,10 @@ const brightsideId = "01KHA4R700G65WGGBC6TEJW7C0";
 /** priya's seeded Account, Acme Construction. */
 const acmeId = "01KH2DJ200SHCYE5YWRWCEN6CD";
 
+/** The profile split's left pane: the only Account the User sees. */
+const profileOf = (page: Page) =>
+  appIn(page).getByRole("complementary", { name: "Account" });
+
 test.describe("an Account Owner", () => {
   test.use({ user: "tom" });
 
@@ -147,10 +151,32 @@ test.describe("an Account Owner", () => {
     page,
   }) => {
     await page.goto(`${urls.shell}/account`);
+    // The profile split: the Account's profile where the list would be, its
+    // tabs on the right, and no list, search or way back.
+    const app = appIn(page);
     await expect(
-      appIn(page)
-        .getByRole("region", { name: "Selected account" })
-        .getByRole("heading", { name: "Brightside Homes" }),
+      profileOf(page).getByRole("heading", {
+        level: 1,
+        name: "Brightside Homes",
+      }),
+    ).toBeVisible();
+    await expect(
+      app.getByRole("navigation", { name: "Account" }).getByRole("link", {
+        name: "Workers",
+      }),
+    ).toBeVisible();
+    await expect(app.getByRole("region", { name: "Accounts" })).toHaveCount(0);
+    await expect(app.getByRole("searchbox")).toHaveCount(0);
+    await expect(app.getByRole("link", { name: "All accounts" })).toHaveCount(
+      0,
+    );
+
+    await profileOf(page).getByRole("link", { name: "Edit" }).click();
+    await expect(
+      app.getByRole("heading", { name: "Edit Brightside Homes" }),
+    ).toBeVisible();
+    await expect(
+      profileOf(page).getByRole("heading", { name: "Brightside Homes" }),
     ).toBeVisible();
 
     await page.goto(`${urls.shell}/worker`);
@@ -183,7 +209,7 @@ test.describe("an Account Owner", () => {
     page,
   }) => {
     await page.goto(`${urls.shell}/account/accounts/${brightsideId}`);
-    const pane = appIn(page).getByRole("region", { name: "Selected account" });
+    const pane = profileOf(page);
     await expect(
       pane.getByRole("heading", { name: "Brightside Homes" }),
     ).toBeVisible();

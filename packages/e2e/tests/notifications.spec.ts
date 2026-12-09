@@ -295,11 +295,9 @@ test.describe("the Inbox", () => {
 
     // It opens the Account's page in the Shell.
     await expect(page).toHaveURL(`${urls.shell}/account/accounts/${accountId}`);
-    await expect(
-      appIn(page)
-        .getByRole("region", { name: "Selected account" })
-        .getByRole("heading", { name }),
-    ).toBeVisible();
+    // Beside the list, or alone in the profile split while it's bob's only
+    // Account.
+    await expect(appIn(page).getByRole("heading", { name })).toBeVisible();
   });
 
   test("marks a Notification unread and read, done, and moves it back to the Inbox", async ({
