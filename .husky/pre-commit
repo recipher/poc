@@ -1,2 +1,2 @@
+# Fast checks on what is staged. CI runs typecheck, lint, format and tests.
 npx lint-staged
-npm run typecheck
