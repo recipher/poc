@@ -10,21 +10,23 @@ The **Assistant**: the panel a User talks to it from, in the Shell, and the serv
 - **`@poc/assistant/server`** (`src/server/`): for the Shell's server.
 - **`@poc/assistant/panel`** (`src/panel/`): for the Shell's layout.
 - **`@poc/assistant/testing`** (`src/testing/`): for this package's route tests, and any other test that needs a table.
+- **`@poc/assistant/infra`** (`src/infra.ts`): the table's definition, free of dependencies, for `infra/assistant.ts`.
 
 ## Modules
 
 ### Server (`src/server/`)
 
-| Module          | What it holds                                                                                                                                                                                            |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `table.ts`      | `assistantTable`, the table's keys, GSI (`byUpdated`) and TTL in `sst.aws.Dynamo`'s shape, so infra and the local table share one definition; `createLocalTable` makes it in DynamoDB Local.             |
-| `client.ts`     | `dynamoClient(endpoint?)`: DynamoDB Local at `endpoint` with dummy credentials, or DynamoDB with the environment's.                                                                                      |
-| `store.ts`      | The `ConversationStore` interface and its DynamoDB adapter: Conversations, owned by a `userSub`, and their messages, User or Assistant.                                                                  |
-| `model.ts`      | The `Model` interface: given the system prompt and the turns, it streams text deltas and ends with `usage`, or throws. It honours an abort signal.                                                       |
-| `fake-model.ts` | `fakeModel()`, which streams canned text a word at a time with made-up usage. Tests can `hold()`/`release()` it, `fail()` it, `slow()` it and read its `requests`. It's also what `sst dev` and e2e run. |
-| `prompt.ts`     | The fixed `systemPrompt`, and `contextLine`, the `[In Worker at /worker/jobs/42, "Job 42"]` put before each User turn.                                                                                   |
-| `origin.ts`     | `fromShell`, the `Origin` check every non-GET route makes.                                                                                                                                               |
-| `replies.ts`    | `repliesAction`, `POST /assistant/replies`'s handler factory.                                                                                                                                            |
+| Module             | What it holds                                                                                                                                                                                                                                         |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `table.ts`         | `assistantTable`, the table's keys, GSI (`byUpdated`) and TTL in `sst.aws.Dynamo`'s shape, so infra and the local table share one definition; `createLocalTable` makes it in DynamoDB Local.                                                          |
+| `client.ts`        | `dynamoClient(endpoint?)`: DynamoDB Local at `endpoint` with dummy credentials, or DynamoDB with the environment's.                                                                                                                                   |
+| `store.ts`         | The `ConversationStore` interface and its DynamoDB adapter: Conversations, owned by a `userSub`, and their messages, User or Assistant.                                                                                                               |
+| `bedrock-model.ts` | `bedrockModel()`, the `Model` on a stage: Claude through the stage's application inference profile, streamed with ConverseStream, cache points after the system prompt and at the end of the history, no extended thinking, at most 4,096 tokens out. |
+| `model.ts`         | The `Model` interface: given the system prompt and the turns, it streams text deltas and ends with `usage`, or throws. It honours an abort signal.                                                                                                    |
+| `fake-model.ts`    | `fakeModel()`, which streams canned text a word at a time with made-up usage. Tests can `hold()`/`release()` it, `fail()` it, `slow()` it and read its `requests`. It's also what e2e runs.                                                           |
+| `prompt.ts`        | The fixed `systemPrompt`, and `contextLine`, the `[In Worker at /worker/jobs/42, "Job 42"]` put before each User turn.                                                                                                                                |
+| `origin.ts`        | `fromShell`, the `Origin` check every non-GET route makes.                                                                                                                                                                                            |
+| `replies.ts`       | `repliesAction`, `POST /assistant/replies`'s handler factory.                                                                                                                                                                                         |
 
 ### Panel (`src/panel/`)
 
@@ -60,11 +62,46 @@ One table, keyed as ADR 0040 and the spec (#406) set out:
 - **Route tests** (`src/server/*.test.ts`, the `server` Vitest project, under Node) call the factories with a `Request` and a `RouterContextProvider` holding the Session, as the Shell's Page views tests do. Each file calls `localTable()` at the top level for a fresh table in DynamoDB Local (deleted after the file), with `fakeModel()` and a fixed clock. The global setup brings the local containers up (`@poc/db/local`'s `up()`), so `npm test` needs Docker.
 - **Panel tests** (`src/panel/*.test.tsx`, the `panel` project, under jsdom) render `useAssistantPanel` with chrome's `AssistantButton`, with `fetch` stubbed by a stream the test feeds with `encodeReplyEvent`.
 - **e2e** (`packages/e2e/tests/assistant.spec.ts`) runs the Shell on DynamoDB Local and the fake model, slowed to a word every 150 ms.
-- Nothing calls Bedrock.
+- Nothing calls Bedrock. `bedrock-model.ts` has no test beyond the typecheck: it's checked by hand on a personal stage.
 
 ## Running locally
 
-DynamoDB Local is a service in `@poc/db`'s Compose file, on port 8100 (`DYNAMODB_PORT`), started by `npm run db:up` with Postgres. Under `sst dev` and e2e the Shell gets `infra/local-assistant.ts`'s environment: a table name, DynamoDB Local's endpoint and the fake model. The Shell makes the table on first use. Without `ASSISTANT_TABLE`, the Shell's Assistant routes answer 503.
+DynamoDB Local is a service in `@poc/db`'s Compose file, on port 8100 (`DYNAMODB_PORT`), started by `npm run db:up` with Postgres. In e2e the Shell gets `infra/local-assistant.ts`'s environment: a table name, DynamoDB Local's endpoint and the fake model. The Shell makes the table on first use. Without `ASSISTANT_TABLE`, the Shell's Assistant routes answer 503.
+
+Under `sst dev`, as on a deployed stage, the Shell gets `infra/assistant.ts`'s environment: the stage's own `AssistantTable`, and Claude on Bedrock through the stage's profile, called with your credentials. A reply costs real money, within the Daily limit.
+
+## On a stage
+
+`infra/assistant.ts` declares the table (on demand, AWS-owned encryption, the `byUpdated` GSI, the `expiresAt` TTL, point-in-time recovery on `qa` and production only) and the `Assistant` link, which grants the Shell's server what it does with the table, and `bedrock:InvokeModelWithResponseStream` on the stage's profile and the foundation models it routes to, nothing else. It looks the profile up by name: `poc-assistant-sonnet` on production, `poc-assistant-haiku` everywhere else. The Shell's environment:
+
+| Variable                    | Holds                                                                                    |
+| --------------------------- | ---------------------------------------------------------------------------------------- |
+| `ASSISTANT_TABLE`           | The table's name.                                                                        |
+| `ASSISTANT_MODEL`           | `bedrock` (`fake` in e2e).                                                               |
+| `ASSISTANT_PROFILE_ARN`     | The stage's application inference profile, which is called.                              |
+| `ASSISTANT_MODEL_ID`        | Its foundation model's id (`anthropic.claude-…`), saved with each reply and priced by.   |
+| `ASSISTANT_TIMEOUT_MS`      | The Shell's `server.timeout`, 120 s, passed to `repliesAction` as `timeoutMs`.           |
+| `ASSISTANT_DAILY_LIMIT_USD` | The Daily limit in dollars of model spend: `1.00` on production, `0.25` everywhere else. |
+
+## Made by hand
+
+Once per AWS account, before a stage's first deploy with the Assistant (its deploy fails until its profile exists). All in `eu-west-2`.
+
+- [ ] **Model access**: Claude Haiku 5.5 (and, in production's account, Sonnet 5.5) is enabled in Bedrock, with Anthropic's first-use form submitted.
+- [ ] **`poc-assistant-haiku`** (for `qa` and personal stages), copied from the `eu.` system profile:
+  ```sh
+  aws bedrock list-inference-profiles --region eu-west-2 --type-equals SYSTEM_DEFINED \
+    --query "inferenceProfileSummaries[?starts_with(inferenceProfileId, 'eu.anthropic.claude-haiku-5-5')].inferenceProfileArn"
+  aws bedrock create-inference-profile --region eu-west-2 \
+    --inference-profile-name poc-assistant-haiku \
+    --model-source copyFrom=<the eu. Haiku profile's ARN> \
+    --tags key=poc:assistant,value=haiku
+  ```
+- [ ] **`poc-assistant-sonnet`** (for production), the same from the `eu.` Sonnet 5.5 profile, tagged `key=poc:assistant,value=sonnet`.
+- [ ] **The `poc:assistant` cost allocation tag** is activated in Billing (it shows once tagged spend appears, up to a day later), so Budgets can filter on it.
+- [ ] **Two email-only Budgets alerts**, monthly cost budgets on actual spend:
+  - $50 on all Assistant spend: filter on tag `poc:assistant`, values `haiku` and `sonnet`;
+  - $10 on the Haiku profile: filter on tag `poc:assistant`, value `haiku`.
 
 ## Things the code won't tell you
 

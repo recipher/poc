@@ -5,26 +5,13 @@ import {
   UpdateTimeToLiveCommand,
 } from "@aws-sdk/client-dynamodb";
 
-/**
- * The Assistant's one table (ADR 0040), in the shape `sst.aws.Dynamo`
- * takes, so infra and the local table are made from the same definition.
- *
- * - A Conversation is `pk = USER#<sub>`, `sk = CONV#<id>`.
- * - A message is `pk = CONV#<id>`, `sk = MSG#<ulid>`.
- * - `byUpdated` lists a User's Conversations newest first: only Conversation
- *   items have `updated`, so it holds nothing else.
- * - `expiresAt` (epoch seconds) is the TTL, for the items that expire.
- */
-export const assistantTable = {
-  fields: { pk: "string", sk: "string", updated: "string" },
-  primaryIndex: { hashKey: "pk", rangeKey: "sk" },
-  globalIndexes: { byUpdated: { hashKey: "pk", rangeKey: "updated" } },
-  ttl: "expiresAt",
-} as const;
+import { assistantTable } from "../infra.ts";
+
+export { assistantTable };
 
 /**
  * Makes the table in DynamoDB Local, as infra would on AWS, unless it's
- * there already. Only ever for a local endpoint: tests, e2e and `sst dev`.
+ * there already. Only ever for a local endpoint: tests and e2e.
  */
 export async function createLocalTable(
   client: DynamoDBClient,

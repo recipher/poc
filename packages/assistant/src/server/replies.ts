@@ -48,6 +48,11 @@ export interface RepliesOptions {
   shellUrl?: string;
   /** How often a keep-alive is sent, in ms: every 15 s by default. */
   pingEveryMs?: number;
+  /**
+   * The Shell's server timeout, in ms, from infra (`ASSISTANT_TIMEOUT_MS`):
+   * a reply must end and be saved, as `timed out` if need be, within it.
+   */
+  timeoutMs?: number;
 }
 
 type ActionArgs = {

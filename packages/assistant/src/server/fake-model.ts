@@ -6,7 +6,7 @@ export const fakeModelId = "fake";
 /** The fake's canned reply, unless it's given another. */
 export const cannedReply =
   "This is the Assistant's made-up reply, streamed a few words at a time. " +
-  "No model was called: in tests, e2e and sst dev the Assistant runs on a fake.\n\n" +
+  "No model was called: in tests and e2e the Assistant runs on a fake.\n\n" +
   "Ask another question to see another reply like this one.";
 
 export interface FakeModelOptions {
