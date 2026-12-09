@@ -42,13 +42,14 @@ afterEach(() => {
 describe("Worker's migrator", () => {
   it("migrates Worker's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026121700_add_account_copy_owner_email",
+      migration: "2026121800_create_worker_notes",
     });
   });
 
   it("puts back the seed's Workers when SEED is set", async () => {
-    // Their History with them, as the seed adds each one's anew.
+    // Their History and Notes with them, as the seed adds each one's anew.
     await owner.deleteFrom("history").execute();
+    await owner.deleteFrom("notes").execute();
     await owner.deleteFrom("workers").execute();
 
     process.env.SEED = "true";
@@ -93,7 +94,7 @@ describe("Worker's migrator", () => {
 
     // FGA doesn't answer here, so the drain fails.
     expect(await handler()).toEqual({
-      migration: "2026121700_add_account_copy_owner_email",
+      migration: "2026121800_create_worker_notes",
     });
 
     expect(logged).toHaveBeenCalledWith(

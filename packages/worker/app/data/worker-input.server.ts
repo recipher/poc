@@ -49,3 +49,36 @@ export function fieldErrors(error: z.ZodError): WorkerErrors {
   }
   return errors;
 }
+
+/** The most a Note may hold, once trimmed. */
+export const noteMaxLength = 2000;
+
+/** What the Notes form says is wrong with a Note's text. */
+export const noteMessages = {
+  blank: "Enter a note",
+  tooLong: `Keep the note to ${noteMaxLength.toLocaleString("en-GB")} characters or fewer`,
+} as const;
+
+/**
+ * What a User submits to add a Note to a Worker: its text, trimmed, not
+ * blank and at most `noteMaxLength` characters. The action parses with this
+ * and returns its field errors. Server only, so the browser gets no zod.
+ */
+export const noteInput = z.object({
+  text: z
+    .string({ error: noteMessages.blank })
+    .trim()
+    .min(1, noteMessages.blank)
+    .max(noteMaxLength, noteMessages.tooLong),
+});
+
+/** A Note's text, parsed: what `addNote` takes. */
+export type NoteInput = z.output<typeof noteInput>;
+
+/** The Notes form's error, if its text is invalid. */
+export type NoteErrors = Partial<Record<keyof NoteInput, string>>;
+
+/** The Note's first error. */
+export function noteErrors(error: z.ZodError<NoteInput>): NoteErrors {
+  return { text: error.issues[0]?.message ?? noteMessages.blank };
+}
