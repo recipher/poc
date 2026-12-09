@@ -76,8 +76,10 @@ const detailTypesOf: Partial<Record<Receiver, string[]>> = {
  * nothing; Access gets only `Fga` and `FgaWriter`, to the local OpenFGA's
  * e2e store. Settings gets its `SettingsDatabase`, its `SettingsManagement`
  * at the stub's fake Management API (trusting the stub's certificate), the
- * `Novu` link and the Shell's URL, and is told the stage has a tenant of its own, since the stub's
- * throwaway Users are the only ones a request names.
+ * `Novu` link, the stub's Bus, to publish the `Email change refused` it
+ * writes, with a region and dummy credentials, and the Shell's URL, and is
+ * told the stage has a tenant of its own, since the stub's throwaway Users
+ * are the only ones a request names.
  */
 function links(app: Receiver): Record<string, string> {
   if (app === "access") return { ...fgaLink(), ...fgaWriterLink() };
@@ -90,6 +92,10 @@ function links(app: Receiver): Record<string, string> {
         type: "sst.sst.Linkable",
       }),
       ...novuLink(),
+      ...busLinks,
+      AWS_REGION: "eu-west-2",
+      AWS_ACCESS_KEY_ID: "e2e",
+      AWS_SECRET_ACCESS_KEY: "e2e",
       NODE_EXTRA_CA_CERTS: certificateFile,
       SHELL_URL: urls.shell,
       SHARES_DEV_TENANT: "false",

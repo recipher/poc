@@ -293,6 +293,51 @@ describe("setUpNovu", () => {
     ]);
   });
 
+  // Whoever asked is told why Settings couldn't start it (ADR 0042).
+  it("creates email-change-refused, active and critical, in-app showing the subject and body and opening the record, and by email", async () => {
+    const novu = fakeNovu({ apiUrl, secretKey });
+
+    await setUp();
+
+    const workflow = novu.workflows.find(
+      (each) => each.workflowId === "email-change-refused",
+    );
+    expect(workflow).toMatchObject({ active: true });
+    expect(workflow?.preferences).toEqual({
+      user: {
+        all: { enabled: true, readOnly: true },
+        channels: { in_app: { enabled: true }, email: { enabled: true } },
+      },
+    });
+    expect(workflow?.steps).toEqual([
+      {
+        stepId: "in-app",
+        name: "In-app",
+        type: "in_app",
+        controlValues: {
+          subject: "{{payload.subject}}",
+          body: "{{payload.body}}",
+          data: {
+            app: "{{payload.data.app}}",
+            path: "{{payload.data.path}}",
+            reason: "{{payload.data.reason}}",
+          },
+          disableOutputSanitization: true,
+        },
+      },
+      {
+        stepId: "email",
+        name: "Email",
+        type: "email",
+        controlValues: {
+          subject: "{{payload.subject}}",
+          editorType: "html",
+          body: '<p>{{payload.body | escape}}</p><p><a href="{{payload.url | escape}}">Open in Pock</a></p>',
+        },
+      },
+    ]);
+  });
+
   it("makes email-change-confirmation critical: email on, and no preference can turn it off", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
 
@@ -399,6 +444,7 @@ describe("setUpNovu", () => {
     expect(novu.workflows.map(({ workflowId }) => workflowId).sort()).toEqual([
       "account-changed",
       "email-change-confirmation",
+      "email-change-refused",
       "email-change-started",
       "email-changed",
       "holidays-sync-finished",
@@ -432,20 +478,22 @@ describe("setUpNovu", () => {
     expect(novu.workflows.map(({ workflowId }) => workflowId).sort()).toEqual([
       "account-changed",
       "email-change-confirmation",
+      "email-change-refused",
       "email-change-started",
       "email-changed",
       "holidays-sync-finished",
       "worker-changed",
     ]);
-    // The first run makes each of the six (PUT, a 404, then POST), and
+    // The first run makes each of the seven (PUT, a 404, then POST), and
     // finds no record-changed to delete.
     const secondRun = novu.requests
       .filter((request) => request.includes("/v2/workflows"))
-      .slice(13);
+      .slice(15);
     expect(secondRun.sort()).toEqual([
       "DELETE /v2/workflows/record-changed",
       "PUT /v2/workflows/account-changed",
       "PUT /v2/workflows/email-change-confirmation",
+      "PUT /v2/workflows/email-change-refused",
       "PUT /v2/workflows/email-change-started",
       "PUT /v2/workflows/email-changed",
       "PUT /v2/workflows/holidays-sync-finished",
@@ -484,6 +532,7 @@ describe("setUpNovu", () => {
     [400, "PUT", "/v2/workflows/email-change-confirmation"],
     [400, "PUT", "/v2/workflows/email-changed"],
     [400, "PUT", "/v2/workflows/email-change-started"],
+    [400, "PUT", "/v2/workflows/email-change-refused"],
   ])(
     "throws, saying so, when Novu answers %s to %s %s",
     async (status, method, path) => {

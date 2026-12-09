@@ -1,7 +1,12 @@
 import { randomBytes } from "node:crypto";
 
 import { databaseConnection } from "@poc/auth/core/connection";
-import type { Browser, FrameLocator, Page } from "@playwright/test";
+import type {
+  APIRequestContext,
+  Browser,
+  FrameLocator,
+  Page,
+} from "@playwright/test";
 
 import { deleteSubscribers } from "../../inbox/novu/subscribers.ts";
 import { isolatedSettingsUrl, urls } from "../playwright.config";
@@ -726,6 +731,44 @@ async function expectMovedBySystem(
   }).toPass(delivery);
 }
 
+/**
+ * Puts Account's `Email change requested` for the Account at `accountUrl`
+ * on the stub's Bus, asked by alice, as Account would announce it, and
+ * answers with its id.
+ */
+async function askForEmailChange(
+  request: APIRequestContext,
+  accountUrl: string,
+  oldEmail: string,
+  newEmail: string,
+) {
+  const id = ulid();
+  const response = await request.post(stubUrl, {
+    headers: {
+      "X-Amz-Target": "AWSEvents.PutEvents",
+      "Content-Type": "application/x-amz-json-1.1",
+    },
+    data: JSON.stringify({
+      Entries: [
+        {
+          EventBusName: "poc-e2e-Bus",
+          Source: "poc.account",
+          DetailType: "Email change requested",
+          Detail: JSON.stringify({
+            id,
+            record: { kind: "account", id: accountUrl.split("/").at(-1) },
+            oldEmail,
+            newEmail,
+            by: { id: "alice", name: alice.name, email: alice.email },
+          }),
+        },
+      ],
+    }),
+  });
+  expect(response.ok()).toBe(true);
+  return id;
+}
+
 test.describe("an Email change someone asked for", () => {
   // Ivy, the stub's third throwaway User for it, whom only this test signs
   // in or makes an Owner. Confirming changes her email at the stub for the
@@ -766,29 +809,7 @@ test.describe("an Email change someone asked for", () => {
       );
 
       // Alice asks, from the Account, as Account would announce it.
-      const response = await request.post(stubUrl, {
-        headers: {
-          "X-Amz-Target": "AWSEvents.PutEvents",
-          "Content-Type": "application/x-amz-json-1.1",
-        },
-        data: JSON.stringify({
-          Entries: [
-            {
-              EventBusName: "poc-e2e-Bus",
-              Source: "poc.account",
-              DetailType: "Email change requested",
-              Detail: JSON.stringify({
-                id: ulid(),
-                record: { kind: "account", id: accountUrl.split("/").at(-1) },
-                oldEmail: ivy.email,
-                newEmail,
-                by: { id: "alice", name: alice.name, email: alice.email },
-              }),
-            },
-          ],
-        }),
-      });
-      expect(response.ok()).toBe(true);
+      await askForEmailChange(request, accountUrl, ivy.email, newEmail);
 
       // The link goes to the new address, naming alice; the old one is told.
       const link = await confirmationLink(newEmail);
@@ -831,5 +852,65 @@ test.describe("an Email change someone asked for", () => {
     } finally {
       await deleteSubscribers(e2eNovu(), [newEmail]);
     }
+  });
+
+  test("refuses one to an email another User has: whoever asked gets a Notification saying so, and the record and both Users are as they were", async ({
+    page,
+    browser,
+    request,
+  }) => {
+    const bob = user("bob");
+    const accountUrl = await addAccountFor(
+      browser,
+      unique("Ivy's Refused Ltd"),
+      ivy.email,
+    );
+
+    // Alice asks to move ivy to bob's email.
+    const id = await askForEmailChange(
+      request,
+      accountUrl,
+      ivy.email,
+      bob.email,
+    );
+
+    // Alice is told why, opening the Account she asked from.
+    await expect(async () => {
+      const told = (await notificationsFor(alice.email)).find(
+        (message) => message.transactionId === id,
+      );
+      expect(told?.subject).toBe(`${ivy.email}'s email wasn't changed`);
+      expect(told?.content).toBe(
+        `Another User already has ${bob.email}, so nothing changed. If ${bob.email} is someone else taking over, choose New Owner.`,
+      );
+    }).toPass(delivery);
+
+    // Ivy has no pending change, and her email is her own.
+    await page.goto(`${urls.shell}/settings/info`);
+    const info = appIn(page).getByRole("region", { name: "My Information" });
+    await expect(info.getByText(ivy.email, { exact: true })).toBeVisible();
+    await expect(
+      info.getByRole("group", { name: "Pending email change" }),
+    ).toHaveCount(0);
+
+    // Neither address was emailed about it.
+    expect(
+      (await emailsTo(bob.email)).filter(({ text }) =>
+        text.includes(ivy.email),
+      ),
+    ).toEqual([]);
+    expect(
+      (await emailsTo(ivy.email)).filter(({ text }) =>
+        text.includes(bob.email),
+      ),
+    ).toEqual([]);
+
+    // The Account's Owner is still ivy, with no Change since it was added.
+    await page.goto(`${accountUrl}/changes`);
+    const changes = appIn(page)
+      .getByRole("list", { name: "Changes" })
+      .getByRole("listitem");
+    await expect(changes).toHaveCount(1);
+    await expect(changes.first().locator("header")).toHaveText(/^Added/);
   });
 });

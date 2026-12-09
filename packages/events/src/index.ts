@@ -4,7 +4,8 @@
 // announces when a Sync finishes (ADR 0028), what Entities, another,
 // announces when a Legal Entity changes (ADR 0044), what Worker and Account
 // announce to ask Settings for an Email change (ADR 0042), what Settings
-// announces when a User's Email change is confirmed (ADR 0031), and what the Shell
+// announces when a User's Email change is confirmed (ADR 0031) or when it
+// can't start one it was asked for (ADR 0042), and what the Shell
 // announces for each Page view (ADR 0037). Shapes only, safe to import anywhere;
 // publishing is in `@poc/events/server`.
 //
@@ -242,6 +243,37 @@ export const emailChangeRequestedDetail = z.object({
 });
 
 /**
+ * Why Settings couldn't start an Email change it was asked for (ADR 0042):
+ * the new email is malformed, or another User has it (`inUse`); no User
+ * has the old email (`noUser`), or more than one has (`ambiguous`); or the
+ * User has never signed in, so could never confirm it (`neverSignedIn`).
+ * One added later is a new `detail-type`, since a receiver a deploy behind
+ * would refuse it.
+ */
+export const emailChangeRefusalReasons = [
+  "malformed",
+  "inUse",
+  "noUser",
+  "ambiguous",
+  "neverSignedIn",
+] as const;
+
+/**
+ * An `Email change refused` Event's `detail` (ADR 0042): the id of the
+ * `Email change requested` it answers, which is its own, so a receiver can
+ * tell a duplicate; the record it was asked for from, both emails, as
+ * asked, the asker, `by`, who is told, and why it was refused.
+ */
+export const emailChangeRefusedDetail = z.object({
+  id: ulid,
+  record: z.object({ kind: z.enum(emailChangeRecordKinds), id: ulid }),
+  oldEmail: z.string(),
+  newEmail: z.string(),
+  by: author,
+  reason: z.enum(emailChangeRefusalReasons),
+});
+
+/**
  * How a User got to a Page view (ADR 0037): opening the Shell at it (or
  * reloading it), arriving through an App's Bridge, the Shell's navigation, an
  * App's Navigation request (`link`), the browser's back or forward across
@@ -311,6 +343,9 @@ export type EmailChangedDetail = z.infer<typeof emailChangedDetail>;
 export type EmailChangeRequestedDetail = z.infer<
   typeof emailChangeRequestedDetail
 >;
+export type EmailChangeRefusalReason =
+  (typeof emailChangeRefusalReasons)[number];
+export type EmailChangeRefusedDetail = z.infer<typeof emailChangeRefusedDetail>;
 export type PageViewVia = (typeof pageViewVias)[number];
 export type PageViewedDetail = z.infer<typeof pageViewedDetail>;
 export type SessionEndedDetail = z.infer<typeof sessionEndedDetail>;
@@ -426,6 +461,7 @@ export const emailChangeReason = "Email change";
 /** Settings' Events' `detail-type`s. */
 export const settingsDetailTypes = {
   emailChanged: "Email changed",
+  emailChangeRefused: "Email change refused",
 } as const;
 
 /**
@@ -527,6 +563,16 @@ export type EmailChangeRequestedEvent = {
 };
 
 /**
+ * The Event Settings announces when it can't start an Email change Worker
+ * or Account asked for, for the Inbox to tell the asker why (ADR 0042).
+ */
+export type EmailChangeRefusedEvent = {
+  source: typeof settingsSource;
+  detailType: typeof settingsDetailTypes.emailChangeRefused;
+  detail: EmailChangeRefusedDetail;
+};
+
+/**
  * The Event the Shell's server puts on the Bus for each revision of a Page
  * view, for Service to keep in its Trails (ADR 0037).
  */
@@ -576,6 +622,7 @@ export type BusEvent =
   | HolidaysEvent
   | EmailChangedEvent
   | EmailChangeRequestedEvent
+  | EmailChangeRefusedEvent
   | PageViewedEvent
   | SessionEndedEvent;
 
@@ -653,6 +700,10 @@ export const detailSchemas = {
     source: [workerSource, accountSource] as const,
     schema: emailChangeRequestedDetail,
   },
+  [settingsDetailTypes.emailChangeRefused]: {
+    source: settingsSource,
+    schema: emailChangeRefusedDetail,
+  },
   [shellDetailTypes.pageViewed]: {
     source: shellSource,
     schema: pageViewedDetail,
@@ -700,6 +751,11 @@ export const detailSchemas = {
   [T in typeof emailChangeRequestDetailTypes.emailChangeRequested]: {
     source: readonly [typeof workerSource, typeof accountSource];
     schema: typeof emailChangeRequestedDetail;
+  };
+} & {
+  [T in typeof settingsDetailTypes.emailChangeRefused]: {
+    source: typeof settingsSource;
+    schema: typeof emailChangeRefusedDetail;
   };
 } & {
   [T in typeof holidaysDetailTypes.syncFinished]: {

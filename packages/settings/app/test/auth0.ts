@@ -7,6 +7,9 @@ export interface TenantUser {
   name?: string;
   email_verified: boolean;
   app_metadata?: Record<string, unknown>;
+  /** Absent, as in Auth0, until the User first signs in. */
+  logins_count?: number;
+  last_login?: string;
 }
 
 /** A Change Password email requested of the fake tenant: its request's body. */

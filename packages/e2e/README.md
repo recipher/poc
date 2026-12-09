@@ -76,7 +76,7 @@ The stub fakes EventBridge (`stub/events.ts`), so an Event goes end to end with 
 
 - **Nothing retries, and no sweep runs.** A handler's error is logged in the stub's output and the Event dropped; an Event whose drain fails stays in the outbox.
 - **Holidays doesn't run here**, so a test puts a hand-made Event on the stub's `PutEvents` itself, as `notifications.spec.ts` (`Sync finished`), `email-changed.spec.ts` (`Email changed`) and `settings.spec.ts` (`Email change requested`) do.
-- **A rule that names `detail-type`s** is honoured too: Settings' subscriber hears only `Email change requested`. It's told its stage has a tenant of its own (`SHARES_DEV_TENANT=false`), since only the stub's throwaway Users are ever named in a request.
+- **A rule that names `detail-type`s** is honoured too: Settings' subscriber hears only `Email change requested`, and is linked to the stub's Bus, to announce `Email change refused`. It's told its stage has a tenant of its own (`SHARES_DEV_TENANT=false`), since only the stub's throwaway Users are ever named in a request.
 
 ## Nudges
 

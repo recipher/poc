@@ -49,6 +49,12 @@ Worker and Account each announce `Email change requested` (`poc.worker`, `poc.ac
 
 It's the one `detail-type` with two `source`s: its `detailSchemas` entry's `source` is an array, and a receiver takes it from either. Only Settings' rule names it (by `detail-type` too); `subscriberHandler` acknowledges it without calling `receive`, and the Inbox and Access ignore it.
 
+## Email change refused
+
+Settings announces `Email change refused` (`poc.settings`) from its outbox when it can't start an Email change Worker or Account asked for, so the Inbox tells whoever asked why ([ADR 0042](../../docs/adr/0042-an-owners-email-change-can-be-asked-for-from-their-record-and-settings-starts-it-from-an-event.md)). The `detail` is the request's `{ id, record: { kind, id }, oldEmail, newEmail, by }`, as asked, and a `reason` from `emailChangeRefusalReasons`: `malformed`, `inUse`, `noUser`, `ambiguous` or `neverSignedIn`. Its `id` is the request's, so a refusal of a duplicate is the same Event. A new reason would be refused by a receiver a deploy behind, so it's a new `detail-type`.
+
+Only the Inbox acts on it. Worker's, Account's and Access's rules hear Settings' `source` too, so `subscriberHandler` hands their `receive` only `Email changed`, by `detail-type`, and acknowledges this; Access acts on `Email changed` alone.
+
 ## Note added
 
 Worker announces `Worker note added` (`poc.worker`) and Account `Account note added` (`poc.account`) from their outboxes, in the transaction that adds a Note, so it goes out only once the Note is committed. The `detail` is `{ id, by, worker }` / `{ id, by, account }`: the Note's ULID, its Author, and the record's id alone. The Note's text is never on the Bus.

@@ -3,8 +3,8 @@
 // that sends email, SMTP to Mailpit locally), the
 // `holidays-sync-finished`, `worker-changed` and `account-changed`
 // workflows, and the critical `email-changed` and
-// `email-change-confirmation` (ADR 0031) and `email-change-started` (ADR
-// 0042). It deletes `record-changed`,
+// `email-change-confirmation` (ADR 0031) and `email-change-started` and
+// `email-change-refused` (ADR 0042). It deletes `record-changed`,
 // which they replaced (ADR 0032). Idempotent,
 // so `novu:dev` runs it on every start and each deploy of a stage with Novu
 // runs it too: Novu's API can switch HMAC on but, with an API key, can't
@@ -409,6 +409,52 @@ const emailChangeStartedWorkflow = {
 };
 
 /**
+ * The workflow the Inbox triggers, from Settings' `Email change refused`,
+ * for whoever asked for an Email change from a Worker or Account (ADR
+ * 0042): the subject and body `InboxSubscriber` composes, saying why, and
+ * the record it was asked from, `payload.data`'s `app` and `path`.
+ */
+export const emailChangeRefused = "email-change-refused";
+
+/**
+ * `email-change-refused`: an in-app step, mapping the payload's `data`
+ * scalars through as a record Event's does, and the email step, linking to
+ * the record. Critical, so in-app and email both: the asker hears what
+ * became of what they asked for, whatever they chose for the App's own
+ * Notifications.
+ */
+const emailChangeRefusedWorkflow = {
+  workflowId: emailChangeRefused,
+  name: "Email change refused",
+  active: true,
+  validatePayload: false,
+  preferences: {
+    user: {
+      all: { enabled: true, readOnly: true },
+      channels: { in_app: { enabled: true }, email: { enabled: true } },
+    },
+  },
+  steps: [
+    {
+      stepId: "in-app",
+      name: "In-app",
+      type: "in_app",
+      controlValues: {
+        subject: "{{payload.subject}}",
+        body: "{{payload.body}}",
+        data: {
+          app: "{{payload.data.app}}",
+          path: "{{payload.data.path}}",
+          reason: "{{payload.data.reason}}",
+        },
+        disableOutputSanitization: true,
+      },
+    },
+    emailStep,
+  ],
+};
+
+/**
  * Updates a workflow to `definition`, or creates it when the environment
  * has none: Novu's own idempotent pattern, keyed by `workflowId`.
  */
@@ -460,5 +506,6 @@ export async function setUpNovu({
   await putWorkflow(environment, emailChangedWorkflow);
   await putWorkflow(environment, emailChangeConfirmationWorkflow);
   await putWorkflow(environment, emailChangeStartedWorkflow);
+  await putWorkflow(environment, emailChangeRefusedWorkflow);
   await deleteWorkflow(environment, recordChanged);
 }

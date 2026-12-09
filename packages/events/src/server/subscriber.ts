@@ -7,7 +7,7 @@ import {
   type EmailChangedEvent,
   type Event,
   isRecordEvent,
-  settingsSource,
+  settingsDetailTypes,
 } from "../index.ts";
 
 /** What EventBridge hands a subscriber's Lambda: the parts it reads. */
@@ -54,7 +54,10 @@ export type ReceivedEvent = Event | EmailChangedEvent;
 
 /** Whether `event` is one `subscriberHandler` hands an App's `receive`. */
 function isReceivedEvent(event: BusEvent): event is ReceivedEvent {
-  return isRecordEvent(event) || event.source === settingsSource;
+  return (
+    isRecordEvent(event) ||
+    event.detailType === settingsDetailTypes.emailChanged
+  );
 }
 
 export interface SubscriberOptions<DB> {
@@ -77,8 +80,9 @@ export interface SubscriberOptions<DB> {
  * keeps, made when the first known Event arrives. It hands `receive` the
  * `ReceivedEvent`s: Events about records, which Copies are kept of, and
  * Settings' `Email changed`. Any other (Holidays' `Sync finished`, which no
- * App with a database needs, or Worker's and Account's `Email change
- * requested`, which only Settings' own handler takes) is logged and
+ * App with a database needs, Worker's and Account's `Email change
+ * requested`, which only Settings' own handler takes, or Settings' `Email
+ * change refused`, which only the Inbox tells anyone of) is logged and
  * acknowledged.
  */
 export function subscriberHandler<DB>({
