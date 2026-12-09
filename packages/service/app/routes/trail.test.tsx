@@ -230,9 +230,9 @@ describe("a Session's Trail", () => {
 
     await screen.findByRole("region", { name: "Session" });
     expect(pageViewRows()).toEqual([
-      ["20 Dec, 10:00:00", "Home", "Opened", "Home", "/"],
+      ["20 Dec 10:00:00", "Home", "Opened", "Home", "/"],
       [
-        "20 Dec, 10:01:00",
+        "20 Dec 10:01:00",
         "Worker",
         "Navigation",
         "Workers",
