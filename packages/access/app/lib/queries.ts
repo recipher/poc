@@ -97,15 +97,6 @@ export function useUser(id: string) {
   return useQuery(useUserOptions(id));
 }
 
-/**
- * The User their page's layout fetched, for the tab inside it, which it
- * shows only once it has them. The tab doesn't fetch them again on
- * mounting, so they're fetched once a visit, not once by each.
- */
-export function useShownUser(id: string) {
-  return useQuery({ ...useUserOptions(id), refetchOnMount: false });
-}
-
 function useUserOptions(id: string) {
   const queryClient = useQueryClient();
   return {

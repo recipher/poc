@@ -1,13 +1,14 @@
 "use client";
 
+import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 
 import { ApiError } from "../../../lib/api";
+import { formatDateTime } from "../../../lib/format";
 import { useUser } from "../../../lib/queries";
 import { useListSearch, useUserId } from "../../../lib/search";
-import { displayName, signInsHref, userHref } from "../../../lib/users";
+import { displayName, type UserDetails, userHref } from "../../../lib/users";
 import { AllUsersLink } from "../../../components/all-users-link";
 import { Block, Unblock } from "../../../components/block";
 import { BlockedBadge } from "../../../components/blocked-badge";
@@ -15,11 +16,12 @@ import { BlockedBadge } from "../../../components/blocked-badge";
 /**
  * One User, beside the list: `/users/<user_id>`, its own address, so it can
  * be shared. Fetches them, starting from what the list already has, and
- * heads their page with their name, a Blocked badge and Block or Unblock,
- * and the tabs, Details at `/users/<id>` and Sign-ins at
- * `/users/<id>/sign-ins`, each keeping the list's search, above the tab
- * inside it. Says so if there's no such User
- * or they couldn't be loaded, in place of that page.
+ * heads their page with their name, a Blocked badge, Block or Unblock and
+ * their details, as a Worker's and an Account's pages are headed, then the
+ * tabs, each keeping the list's search, above the tab inside it. Its one
+ * tab, Sign-ins, is the page at `/users/<id>`, and at its old address,
+ * `/users/<id>/sign-ins`. Says so if there's no such User or they couldn't
+ * be loaded, in place of that page.
  */
 export default function SelectedUserLayout({
   children,
@@ -29,9 +31,6 @@ export default function SelectedUserLayout({
   const id = useUserId();
   const { search } = useListSearch();
   const { data: user, error } = useUser(id);
-  // Next gives the path as the address has it, the id encoded, so the tab
-  // is told by its last segment rather than by the whole path.
-  const onSignIns = usePathname().endsWith("/sign-ins");
 
   return (
     <article className="flex flex-col gap-4">
@@ -56,25 +55,14 @@ export default function SelectedUserLayout({
         </p>
       ) : (
         <>
-          <header className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-              <h2 className="text-xl font-semibold">{displayName(user)}</h2>
-              {user.blocked && <BlockedBadge />}
-            </div>
-            {user.blocked ? <Unblock user={user} /> : <Block user={user} />}
-          </header>
+          <UserHeader user={user} />
           <TabBar
             label="User"
             tabs={[
               {
-                label: "Details",
-                href: userHref(id, search),
-                current: !onSignIns,
-              },
-              {
                 label: "Sign-ins",
-                href: signInsHref(id, search),
-                current: onSignIns,
+                href: userHref(id, search),
+                current: true,
               },
             ]}
             renderLink={({ href, ...props }) => <Link href={href} {...props} />}
@@ -84,4 +72,42 @@ export default function SelectedUserLayout({
       )}
     </article>
   );
+}
+
+/**
+ * The User's header: their name, Blocked badge and Block or Unblock, their
+ * email and whether it's verified, and everything else Access knows of
+ * them.
+ */
+function UserHeader({ user }: { user: UserDetails }) {
+  return (
+    <RecordHeader
+      title={displayName(user)}
+      badges={user.blocked && <BlockedBadge />}
+      actions={user.blocked ? <Unblock user={user} /> : <Block user={user} />}
+      summary={
+        <>
+          <span className="break-all">{user.email}</span>
+          <span>
+            {user.emailVerified ? "Email verified" : "Email not verified"}
+          </span>
+        </>
+      }
+      details={[
+        { label: "Name", value: user.name || <NotSet /> },
+        { label: "Created", value: formatDateTime(user.created, "Unknown") },
+        { label: "Last sign-in", value: formatDateTime(user.lastSignIn) },
+        { label: "Sign-ins", value: String(user.signInCount) },
+        {
+          label: "User id",
+          value: <span className="break-all">{user.id}</span>,
+        },
+      ]}
+    />
+  );
+}
+
+/** In place of a field the User has no value for, such as a name. */
+function NotSet() {
+  return <span className="text-muted-foreground">Not set</span>;
 }
