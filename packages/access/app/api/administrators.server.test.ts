@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { type FakeAsker, fakeAsker } from "@poc/fga/testing";
 import { userHeader } from "@poc/frame/next.server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,13 +19,26 @@ vi.mock("../lib/management.server", () => ({
 }));
 vi.mock("../lib/auth.server", () => ({ auth: { signOutUrl: undefined } }));
 
+/** Each User's FGA, by email. */
+const askers = vi.hoisted(() => new Map<string, FakeAsker>());
+
+vi.mock("../lib/fga.server", () => ({
+  fga: { asker: (email: string) => askers.get(email) },
+}));
+
+// Neither has a role: FGA alone decides who uses Access.
 const alice = {
   id: "alice",
   name: "Alice Chen",
   email: "alice@example.com",
-  roles: ["administrator"],
+  roles: [],
 };
-const bob = { ...alice, id: "bob", name: "Bob Okafor", roles: [] };
+const bob = {
+  ...alice,
+  id: "bob",
+  name: "Bob Okafor",
+  email: "bob@example.com",
+};
 
 /** A request to Access's API as the proxy hands it on, for `user` if any. */
 function request(user?: typeof alice) {
@@ -57,6 +71,8 @@ function refusedWith(status: number) {
 
 beforeEach(() => {
   link.management = {} as ManagementClient;
+  askers.set(alice.email, fakeAsker({ "app:access": ["can_view"] }));
+  askers.set(bob.email, fakeAsker());
 });
 
 describe("forAdministrators", () => {
@@ -79,7 +95,20 @@ describe("forAdministrators", () => {
     expect(response.status).toBe(401);
   });
 
-  it("refuses a User who isn't an Administrator with a 403, whatever they ask", async () => {
+  it("answers 503 when FGA is unavailable, never a 403", async () => {
+    askers.get(alice.email)!.unavailable = true;
+    const handler = vi.fn(async () => Response.json({}));
+
+    const response = await call(handler);
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({
+      error: "FGA is unavailable: try again in a moment",
+    });
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("refuses a User FGA says can't view Access with a 403, whatever they ask", async () => {
     const handler = vi.fn(async () => Response.json({}));
 
     const response = await call(handler, bob);

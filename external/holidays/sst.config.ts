@@ -22,6 +22,7 @@ export default $config({
     const { impersonationEnvironment } = await import("@poc/auth/infra");
     const { platformLinks } = await import("@poc/auth/platform-links");
     const { holidaysAuth } = await import("./infra/auth");
+    const { holidaysFga } = await import("./infra/fga");
     const {
       declareDatabase,
       declareLocalDatabase,
@@ -60,6 +61,8 @@ export default $config({
         database,
         // To invoke it, and nothing else: the key and the Bus are its own.
         sync,
+        // Where it asks FGA who may see it, as its own read-only client.
+        holidaysFga(),
         // `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and
         // `ImpersonationLookup`: the platform's, rebuilt from SSM, reading
         // only. Holidays grants itself nothing else on the platform's tables.

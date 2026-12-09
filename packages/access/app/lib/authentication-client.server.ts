@@ -4,7 +4,7 @@
  * connection. Only on the server.
  */
 
-import { databaseConnection, refusal } from "./management-client.server";
+import { databaseConnection, refusal } from "./management-client.server.ts";
 
 /**
  * A client for the Authentication API at `domain`. Each method throws a

@@ -15,7 +15,8 @@
     "./keys": "./src/keys.ts",
     "./local": "./src/local/index.ts",
     "./server": "./src/server/index.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./next.server": "./src/next.server.ts"
   },
   "scripts": {
     "fga:up": "node src/local/scripts.ts up",
@@ -36,7 +37,12 @@
   },
   "devDependencies": {
     "@types/node": "^24",
+    "@types/react": "^19.3.3",
+    "react": "^19.3.1",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "react": "^19.3.1"
   }
 }

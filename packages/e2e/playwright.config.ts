@@ -33,7 +33,7 @@ import {
   users,
 } from "./stub/config.ts";
 import { databaseLink } from "./stub/databases.ts";
-import { fgaLinks } from "./stub/fga.ts";
+import { fgaLink, fgaWriterLink } from "./stub/fga.ts";
 import { novuLink } from "./stub/novu.ts";
 
 export {
@@ -234,7 +234,7 @@ export default defineConfig({
         ...(app === "service" ? serviceManagementLinks : {}),
         ...(writers.includes(app) ? busLinks : {}),
         // Worker writes its Workers' tuples to the local OpenFGA's e2e store.
-        ...(app === "worker" ? fgaLinks() : {}),
+        ...(app === "worker" ? { ...fgaLink(), ...fgaWriterLink() } : {}),
         // For the Notifications tab, and the Email change's link: the local
         // Novu's e2e organisation.
         ...(app === "settings" ? { ...novuLink(), ...emailChangeLinks } : {}),
@@ -248,6 +248,8 @@ export default defineConfig({
       NEXT_DIST_DIR: ".next-e2e",
       ...authLinks("access"),
       ...managementLinks,
+      // FGA, which decides who may use Access: the local e2e store.
+      ...fgaLink(),
     }),
     // The Inbox likewise, with the local Novu's e2e organisation, as the
     // Shell's bell has.
@@ -270,7 +272,8 @@ export default defineConfig({
         ...databaseLink("worker"),
         ...busLinks,
         ...nudgeLinks.server,
-        ...fgaLinks(),
+        ...fgaLink(),
+        ...fgaWriterLink(),
       },
       { port: isolatedWorkerPort, url: isolatedWorkerReadyUrl },
     ),
@@ -285,6 +288,7 @@ export default defineConfig({
         NEXT_DIST_DIR: ".next-e2e-isolated",
         ...authLinks("access"),
         ...managementLinks,
+        ...fgaLink(),
       },
       { port: isolatedAccessPort, url: isolatedAccessReadyUrl },
     ),

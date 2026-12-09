@@ -1,13 +1,18 @@
 // `AccessSubscriber`'s Lambda handler: makes each Worker's and Account's Owner a User in
-// the stage's Auth0 tenant (ADR 0017). Access has no database, so it
+// the stage's Auth0 tenant (ADR 0017), and moves an Administrator to their
+// new email on `Email changed` (ADR 0034). Access has no database, so it
 // receives through `@poc/events`' database-less handler.
+import type { FgaLink } from "@poc/fga";
 import { Resource } from "sst";
 
-import { ownersHandler, type OwnerTenant } from "./app/lib/owners.server";
+import { fgaTupleClient } from "./app/lib/email-change.server.ts";
+import type { OwnerTenant } from "./app/lib/owners.server.ts";
+import { accessSubscriberHandler } from "./app/lib/subscriber.server.ts";
 
-export const handler = ownersHandler({
+export const handler = accessSubscriberHandler({
   management: () => Resource.AccessManagement,
   tenant: ownerTenant,
+  fga: () => fgaTupleClient(fgaWriter()),
 });
 
 /**
@@ -47,4 +52,16 @@ function ownerDefaultPassword() {
     throw new Error("OwnerDefaultPassword isn't linked");
   }
   return links.OwnerDefaultPassword.value;
+}
+
+/**
+ * The `FgaWriter` link, absent on a stage without FGA, whose generated
+ * `Resource` type lacks it. Email changes are offered only on stages with
+ * their own tenant, which have FGA (ADR 0031), so an `Email changed`
+ * without it throws, and lands in `AccessFailedEvents`.
+ */
+function fgaWriter() {
+  const links = Resource as object as { FgaWriter?: FgaLink };
+  if (!links.FgaWriter) throw new Error("FgaWriter isn't linked");
+  return links.FgaWriter;
 }
