@@ -31,7 +31,7 @@ import Account, {
   loader as accountLoader,
 } from "./account";
 import AccountChanges, { loader as changesLoader } from "./account-changes";
-import AccountNotes from "./account-notes";
+import AccountNotes, { loader as notesLoader } from "./account-notes";
 import AccountWorkers, { loader as workersLoader } from "./account-workers";
 import Accounts, { loader as accountsLoader } from "./accounts";
 import AccountsIndex from "./accounts-index";
@@ -123,7 +123,11 @@ function renderAt(url: string) {
                     Component: AccountWorkers,
                     loader: workersLoader,
                   },
-                  { path: "notes", Component: AccountNotes },
+                  {
+                    path: "notes",
+                    Component: AccountNotes,
+                    loader: notesLoader,
+                  },
                   {
                     path: "changes",
                     Component: AccountChanges,

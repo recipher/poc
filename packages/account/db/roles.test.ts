@@ -105,4 +105,39 @@ describe("account_app", () => {
       /permission denied/,
     );
   });
+
+  it("can add Notes and read them, but never change or remove one, after the role step runs again", async () => {
+    await grantAppRole(owner, "account", "account_app");
+    const id = "01KH00000000000000000000NA";
+    const acme = await app
+      .selectFrom("accounts")
+      .select("id")
+      .where("name", "=", "Acme Construction")
+      .executeTakeFirstOrThrow();
+
+    await app
+      .insertInto("notes")
+      .values({ id, accountId: acme.id, text: "Hello.", author: SYSTEM })
+      .execute();
+    expect(
+      await app
+        .selectFrom("notes")
+        .select(["text", "author"])
+        .where("id", "=", id)
+        .executeTakeFirst(),
+    ).toEqual({ text: "Hello.", author: SYSTEM });
+
+    // Not even the owner, whose role may do anything else.
+    for (const db of [app, owner]) {
+      await expect(
+        db.updateTable("notes").set({ text: "Changed." }).execute(),
+      ).rejects.toThrow(/never be changed or removed/);
+    }
+    await expect(app.deleteFrom("notes").execute()).rejects.toThrow(
+      /permission denied/,
+    );
+    await expect(owner.deleteFrom("notes").execute()).rejects.toThrow(
+      /never be changed or removed/,
+    );
+  });
 });

@@ -35,7 +35,7 @@ import AccountNew, {
   action as newAction,
   loader as newLoader,
 } from "./account-new";
-import AccountNotes from "./account-notes";
+import AccountNotes, { loader as notesLoader } from "./account-notes";
 import AccountWorkers, { loader as workersLoader } from "./account-workers";
 import Accounts, { loader as accountsLoader } from "./accounts";
 import AccountsIndex from "./accounts-index";
@@ -116,7 +116,11 @@ function renderAt(url: string, asking: Asking) {
                     Component: AccountWorkers,
                     loader: workersLoader,
                   },
-                  { path: "notes", Component: AccountNotes },
+                  {
+                    path: "notes",
+                    Component: AccountNotes,
+                    loader: notesLoader,
+                  },
                   {
                     path: "changes",
                     Component: AccountChanges,
@@ -337,6 +341,7 @@ describe("another Account Owner", () => {
     const loaders = [
       accountLoader,
       workersLoader,
+      notesLoader,
       changesLoader,
       editLoader,
     ] as unknown as ((args: unknown) => Promise<unknown>)[];
