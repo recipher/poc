@@ -3,11 +3,11 @@
 // credentials `sst shell` gives as the `FgaDeploy` link. It only grants:
 // removing an Administrator is Access's job.
 
-import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import { userObject } from "../model.ts";
 import { type FgaDeployLink, grantFgaAdministrators } from "./index.ts";
+import { rerunInShell } from "./shell.ts";
 
 const usage = "Usage: npm run fga:administrator -- --stage <stage> <email>...";
 
@@ -64,23 +64,12 @@ export async function administrator(
 ): Promise<void> {
   const { stage, emails } = administratorArgs(args);
   if (!env[inShell]) {
-    const { status } = spawnSync(
-      "npx",
-      [
-        "sst",
-        "shell",
-        "--stage",
-        stage,
-        "--",
-        "env",
-        `${inShell}=1`,
-        process.execPath,
-        fileURLToPath(new URL("./scripts.ts", import.meta.url)),
-        ...args,
-      ],
-      { stdio: "inherit" },
+    rerunInShell(
+      stage,
+      inShell,
+      fileURLToPath(new URL("./scripts.ts", import.meta.url)),
+      args,
     );
-    if (status !== 0) throw new Error(`sst shell exited with ${status}`);
     return;
   }
   await grantFgaAdministrators(deployLink(env, stage), emails);

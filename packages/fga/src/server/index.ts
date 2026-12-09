@@ -1,5 +1,6 @@
-// `@poc/fga/server`: the tuple writer and the tuple outbox's drain, for the
-// Apps that write their records' tuples (ADR 0034). Server-only.
+// `@poc/fga/server`: the tuple writer, the tuple outbox's drain and the
+// hand-run reconcile, for the Apps that write their records' tuples (ADR
+// 0034). Server-only.
 
 export {
   drainTupleOutbox,
@@ -9,6 +10,12 @@ export {
   type TupleSource,
   type TupleSweepOptions,
 } from "./outbox.ts";
+export {
+  reconcileTuples,
+  type Reconciled,
+  type TupleReader,
+  type TupleStore,
+} from "./reconcile.ts";
 export {
   FgaWriteFailed,
   fgaWriter,
