@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeWriter } from "../testing.ts";
 import {
   FgaWriteFailed,
+  fgaWriter,
   tupleWriter,
   writeTimeoutMs,
   type WriteClient,
@@ -108,6 +109,21 @@ describe("tupleWriter", () => {
     await vi.advanceTimersByTimeAsync(writeTimeoutMs);
 
     expect(await writing).toBeInstanceOf(FgaWriteFailed);
+  });
+});
+
+describe("fgaWriter", () => {
+  it("takes every write quietly on a stage without the FgaWriter link, so drains don't pile up", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const writer = fgaWriter(() => undefined);
+
+    await expect(
+      writer.write({ writes: [tuple(1)], deletes: [tuple(2)] }),
+    ).resolves.toBeUndefined();
+    await expect(
+      writer.write({ writes: [tuple(3)], deletes: [] }),
+    ).resolves.toBeUndefined();
+    expect(log).not.toHaveBeenCalled();
   });
 });
 

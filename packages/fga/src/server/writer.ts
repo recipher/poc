@@ -103,9 +103,13 @@ export function tupleWriter(client: WriteClient): TupleWriter {
 /**
  * The writer for the `FgaWriter` link `link` gives, read on the first
  * write, not when it's made, so a process without the link still starts:
- * `fgaWriter(() => fgaWriterLink(Resource))`; without it, a write throws.
- * Its client (`fgaWriteClient`) is pinned to the link's store and model,
- * with the SDK's own retries off.
+ * `fgaWriter(() => fgaWriterLink(Resource))`. Its client (`fgaWriteClient`)
+ * is pinned to the link's store and model, with the SDK's own retries off.
+ *
+ * On a stage without the link, one with no FGA, every write is a quiet
+ * no-op that succeeds, so drains empty their outbox rather than failing
+ * and logging on every save and sweep. If the stage gets FGA later, the
+ * reconcile (`reconcileTuples`) writes every record's tuples.
  */
 export function fgaWriter(link: () => FgaWriterLink | undefined): TupleWriter {
   let writer: TupleWriter | undefined;
@@ -113,13 +117,15 @@ export function fgaWriter(link: () => FgaWriterLink | undefined): TupleWriter {
     async write(changes) {
       if (!writer) {
         const linked = link();
-        if (!linked) throw new Error("FgaWriter isn't linked");
-        writer = tupleWriter(fgaWriteClient(linked));
+        writer = linked ? tupleWriter(fgaWriteClient(linked)) : unlinked;
       }
       return writer.write(changes);
     },
   };
 }
+
+/** The writer of a stage without FGA: it writes nothing, and succeeds. */
+const unlinked: TupleWriter = { write: async () => {} };
 
 /** `request`, as an `FgaWriteFailed` if it fails or takes too long. */
 async function withTimeout(request: () => Promise<unknown>): Promise<void> {
