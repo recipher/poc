@@ -1,0 +1,252 @@
+# Entities
+
+Entities is the second **External App**: a React Router App the Shell frames at `/entities`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)), as [Holidays](../holidays/README.md) is. It keeps the **Legal Entities** that employ and pay Workers: our own (**Internal Legal Entities**) and our Accounts'. Only Administrators use it. It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks, and its own database ([below](#the-database)). So far an Administrator opens it and sees an empty Legal Entities section: the list, the record's page, Add, Edit and Archive come in later slices of [Entities v1](https://github.com/recipher/poc/issues/449).
+
+Where this README is silent, Entities does what Holidays does: its [README](../holidays/README.md) is the reference for anything an External App shares.
+
+## Pages
+
+A sections strip runs across the top at every width: **Legal Entities · Milestones · Schedules · Settings**. Only Legal Entities is live, a link that keeps the page's search; the other three are greyed, unclickable, and have no routes, so their paths are not found until their own maps build them.
+
+| Route       | Shows                                                                                                                                    |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`         | Redirects to `/entities`, keeping the search                                                                                             |
+| `/entities` | The Legal Entities column, beside "Select a legal entity" from `md`; below `md` the list alone, and everything under it without the list |
+| `/auth/*`   | Sign-in, through `@poc/auth`, as Holidays                                                                                                |
+| `*`         | Not found (404)                                                                                                                          |
+
+The Shell prefixes `/entities`, so the list is at `/entities/entities` in the Shell.
+
+It was admitted into the platform's `apps` list by one platform change ([ADR 0023](../../docs/adr/0023-external-apps-are-admitted-into-the-platforms-static-list-of-apps.md), [#461](https://github.com/recipher/poc/pull/461)), so `@poc/chrome` type-checks `slug="entities"`.
+
+**Only Administrators use it.** Its entry is `gated` with no Inbox folder, so the Shell asks FGA (`can_view` on `app:entities`), shows Entities in the navigation only to those it lets view it, Administrators, and answers 404 for `/entities` to anyone else. Entities refuses anyone else itself, by asking FGA, as Holidays does ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)): its root's last middleware, the vendored `appGate("entities", rootData)`, is a live Check of `can_view` on `app:entities`, as the request's User (the Impersonated one, while an Impersonation runs), through Entities' own read-only client ([FGA](#fga)), before any loader or action runs. A User FGA says no to sees `NotPermitted` ("Only Administrators can use Entities.") in place of any page, a missing one included. When FGA doesn't answer, the gate answers 503 and every page shows "Entities couldn't check your access" with Try again: never Not permitted. `/auth/*` goes through without asking. In Isolation its sidebar shows the Apps FGA says the User sees.
+
+## Setup
+
+From a clean checkout, with Node 24 (`.nvmrc`) and AWS credentials for the platform's account:
+
+```sh
+cd external/entities
+npm ci
+# SST's platform types and providers, which `npm run typecheck` needs. It
+# deploys nothing.
+npx sst install
+cp .env.example .env
+```
+
+Then, once per tenant, set the secrets (below), and run the platform's stage first ([Shell mode](#shell-mode)).
+
+Entities has its own SST app, `poc-entities`, in `sst.config.ts` and `infra/`: the platform's AWS account, `eu-west-2`, Auth0 tenants and stage names, with its own pinned `sst` version. It declares Entities' site, `Entities`, its own Auth0 client, linked as `EntitiesAuth`, its database, linked as `EntitiesDatabase` ([The database](#the-database)), and where it asks FGA, linked as `EntitiesFga` ([FGA](#fga)), and it links the platform's `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and `ImpersonationLookup`, which `platformLinks()` rebuilds from what the platform publishes to SSM. The site gets `SHELL_URL` and `APP_URL` from the platform's hostname convention, repeated in `infra/domain.ts` (label `entities`, dev port 5182), and `POC_IMPERSONATE` from `impersonationEnvironment()`.
+
+### The deploy client
+
+Entities' Auth0 client is deployed by its own `poc-entities-deploy` machine-to-machine client on each tenant, which deploys Entities' Auth0 client and nothing else.
+
+| Secret              | Value                                       |
+| ------------------- | ------------------------------------------- |
+| `Auth0Domain`       | the tenant's canonical `*.auth0.com` domain |
+| `Auth0ClientId`     | `poc-entities-deploy`'s client id           |
+| `Auth0ClientSecret` | `poc-entities-deploy`'s client secret       |
+
+Create `poc-entities-deploy` in the tenant's dashboard (Applications → Create Application → Machine to Machine), authorized for the Auth0 Management API with only these scopes, as `poc-holidays-deploy` is:
+
+- `read:clients`, `create:clients`, `update:clients`, `delete:clients`
+- `read:client_keys`, `update:client_keys` (reading the client's secret back, and setting how it authenticates)
+- `read:connections`, `update:connections` (looking `Global` up, and enabling the client on it)
+
+Set the secrets for every personal stage with `--fallback`:
+
+```sh
+npx sst secret set Auth0Domain <tenant>.auth0.com --fallback
+npx sst secret set Auth0ClientId <client id> --fallback
+npx sst secret set Auth0ClientSecret <client secret> --fallback
+```
+
+Entities' client, in `infra/auth.ts`, is declared as the platform declares a Platform App's in its `infra/auth.ts`, and as Holidays declares its own: `regular_web`, named `poc-<stage>-entities`, RS256 pinned, `/auth/callback`, a logout URL back to its own `/` everywhere but `qa` ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)), `initiateLoginUri` on `qa`, `ClientCredentials`, a random cookie secret, and one `ConnectionClient` on the database connection. When the platform changes how it declares its Apps' clients, change Entities' to match.
+
+### FGA
+
+Entities asks FGA itself, with its own `entities` client, read-only on the platform's store, so it can be revoked or rotated without touching the platform's or Holidays' clients. `infra/fga.ts` links it to the site as `EntitiesFga`, in `@poc/fga`'s `FgaLink` shape, and `app/lib/fga.server.ts` builds an asker from it for each request:
+
+- **Under `sst dev`** (Shell mode and Isolation), it asks the local OpenFGA's `dev` store, with no credentials, reading the store's ids from the platform's `.fga-keys.json` at the repo root, which the platform's `npm run dev` writes. Without that file, `npm run dev` stops and says so.
+- **On `qa` and production**, it asks the stage's Auth0 FGA store, reading what the platform publishes under `/poc/<stage>/platform/fga/…`, as the `entities` client, from two secrets:
+
+| Secret                    | Value                          |
+| ------------------------- | ------------------------------ |
+| `FgaEntitiesClientId`     | the `entities` client's id     |
+| `FgaEntitiesClientSecret` | the `entities` client's secret |
+
+Make the `entities` client on each stage's store with FGA in Auth0 FGA's dashboard (Settings → Authorized Clients), with only the "Read and query" permission, beside the platform's `deploy`, `writer` and `reader` and Holidays' `holidays` (the platform's docs/development.md, "A stage's FGA"). Set its secrets for the stage alone:
+
+```sh
+npx sst secret set FgaEntitiesClientId <client id> --stage qa
+npx sst secret set FgaEntitiesClientSecret <client secret> --stage qa
+```
+
+Personal stages need neither.
+
+### Setting them from `.env`
+
+`npm run secrets:set` sets them from `.env` (`scripts/set-secrets.sh`), each from its upper-case variable, listed in `.env.example`: the deploy client's three on every stage, and the `entities` FGA client's two only with `--stage qa` or `--stage production`:
+
+| Variable                     | Secret                    |
+| ---------------------------- | ------------------------- |
+| `AUTH0_DOMAIN`               | `Auth0Domain`             |
+| `AUTH0_CLIENT_ID`            | `Auth0ClientId`           |
+| `AUTH0_CLIENT_SECRET`        | `Auth0ClientSecret`       |
+| `FGA_ENTITIES_CLIENT_ID`     | `FgaEntitiesClientId`     |
+| `FGA_ENTITIES_CLIENT_SECRET` | `FgaEntitiesClientSecret` |
+
+It fails, setting none, if any it needs is missing or empty, and passes its arguments on to `sst secret set`, so `npm run secrets:set -- --fallback` sets every personal stage's. With `--stage <stage>` it reads `.env.<stage>` instead of `.env`, if that exists.
+
+### `.env`
+
+`.env` (gitignored, from `.env.example`) holds the secrets' values for `npm run secrets:set`, and `POC_IMPERSONATE`, the emails an Administrator may impersonate ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)). Who is an Administrator, and so may start one in Isolation, FGA says, through `EntitiesFga` (`entitiesAdministratorCheck` in `app/lib/fga.server.ts`). In Shell mode, list the same emails as the platform's `.env`, so Entities honours the Impersonations the Shell starts.
+
+## Shell mode
+
+Entities framed by the Shell at `http://platform.poc.localhost:5173/entities`, with each on your personal stage. Both default to the same stage name, so they find each other with no configuration.
+
+1. In the platform's checkout, `npm run dev`, as usual. Its first run on a stage publishes the values Entities rebuilds its links from, and it sets the local OpenFGA up and writes `.fga-keys.json`. Who may use Entities is then FGA's `dev` store's Administrators.
+2. In **its own terminal** (a new window or tab, not a pane of the platform's `sst dev` multiplexer), from `external/entities/`:
+
+   ```sh
+   npm run dev
+   ```
+
+   It runs `sst dev`, which deploys Entities' Auth0 client and links, then runs `react-router dev` at `http://entities.poc.localhost:5182`, on a strict port, and a `Database` pane that runs `npm run db:dev` ([The database](#the-database)).
+
+Sign-in, sign-out, the theme, navigation and Impersonation then work as for Holidays. Entities' own URL, opened directly, puts you back in the Shell through its Bridge.
+
+## Isolation
+
+```sh
+npm run dev:isolated
+```
+
+It runs Entities alone, without the Shell and with no platform process running ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)): `sst shell --target Entities` hands it its links, then `react-router dev` runs with `POC_ISOLATED=1`. It draws the navigation and header itself, and signs itself in and out. It uses the same port as `npm run dev`, so it can't run alongside it.
+
+`sst shell` hands out the links your stage had when `npm run dev` last deployed it, so on a new stage, or whenever a change adds a link, run `npm run dev` until it's up, then stop it, before `npm run dev:isolated`. Otherwise it fails on its first request with `"EntitiesFga" is not linked in your sst.config.ts`, naming whichever link is missing. Isolation doesn't start the database: after Docker restarts, run `npm run db:up` first, and run `npm run db:migrate` after pulling new migrations.
+
+## Per stage
+
+Each stage, `qa` included, comes up in this order:
+
+1. **The platform first**, from a commit with Entities' Admission (and, once they're built, Account's side of [Entities v1](https://github.com/recipher/poc/issues/449): its Legal Entity Copy, tab and `npm run announce`). That publishes the values Entities rebuilds its links from, under `/poc/<stage>/platform/…`, its FGA store's and network's included, and gives the Shell Entities' URL, for its navigation and `frame-ancestors`.
+2. **Then Entities**, from `external/entities/`: `npm run dev` on a personal stage, `npm run deploy:qa` on `qa`. Its deploy fails when the platform's stage hasn't published its values, when it has no FGA or network there, or when the vendored Contract level is below the platform's floor ([How stages fail](#how-stages-fail)). Otherwise it publishes its level (2) at `/poc/<stage>/apps/entities/contract`.
+3. **Then `npm run announce`**, Account's, once Entities hears Account's Events, so Entities' Copy of Accounts holds the Accounts that existed before it (see Account's README).
+
+## `qa`
+
+On `qa`, Entities runs at `https://entities.poc.qa.testglobal.net`, framed by the Shell at `https://platform.poc.qa.testglobal.net/entities`. Its site declares that hostname on the `qa` zone (`poc.qa.testglobal.net`), with its own certificate and DNS record, which SST creates and removes with Entities' stage. On `qa` its Auth0 client has no logout URL, since only the Shell signs out there, and has `initiateLoginUri`. It links no Impersonation records: Impersonation is dev-only.
+
+1. **The secrets**: create `poc-entities-deploy` on the `qa` tenant, with the scopes [above](#the-deploy-client), and the `entities` FGA client on `qa`'s store ([FGA](#fga)), then set their five secrets for `qa` alone, by hand or from `.env.qa` with `npm run secrets:set -- --stage qa`:
+
+   ```sh
+   npx sst secret set Auth0Domain <qa tenant>.auth0.com --stage qa
+   npx sst secret set Auth0ClientId <client id> --stage qa
+   npx sst secret set Auth0ClientSecret <client secret> --stage qa
+   npx sst secret set FgaEntitiesClientId <client id> --stage qa
+   npx sst secret set FgaEntitiesClientSecret <client secret> --stage qa
+   ```
+
+2. **Deploy in the [order above](#per-stage)**: the platform (`npm run deploy:qa` in its checkout), then Entities (`npm run deploy:qa` here), then `npm run announce`.
+
+### Checking `qa` by hand
+
+After each deploy that changes how Entities fits with the platform, check on `qa`:
+
+- [ ] As an Administrator, Entities shows in the Shell's sidebar, straight after Holidays, and opens framed at `/entities/entities`, under the sections strip, with only Legal Entities live.
+- [ ] As someone who isn't an Administrator, Entities isn't in the sidebar, and `/entities/entities` isn't found.
+- [ ] Entities' own URL, opened directly, puts you back in the Shell; sign-out from the Shell signs Entities out too, and switching the theme reaches it.
+- [ ] Adding an Account's Legal Entity in Entities shows it on that Account's Legal Entities tab in Account. _(Once built.)_
+- [ ] A new Account added in Account appears in Entities' Belongs to. _(Once built.)_
+- [ ] After the deploy, `npm run announce` backfills Entities' Copy of Accounts, and re-running it changes nothing. _(Once built.)_
+
+## The database
+
+Entities owns a Postgres database, as each App does ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0026](../../docs/adr/0026-an-external-app-owns-an-aurora-cluster-in-the-platforms-private-subnets.md)), reached through Kysely and `pg` with the vendored `@poc/db`, laid out as the platform's per-App pattern ([`@poc/db`'s README](../../packages/db/README.md#the-per-app-pattern)): `db/` holds its migrations (`migrations/index.ts` lists them), its seed, its generated `types.ts`, `local.ts`, `scripts.ts` and `migrator.ts`. It has no tables yet, and its seed holds nothing: the Legal Entities table, its Copy of Accounts, its History and its outbox come with the slices that use them.
+
+### Locally
+
+Entities' database is `entities` in the platform's one local Postgres, the `poc` Docker container, started from the vendored `@poc/db/local`. Its owner role is `entities` (password `entities`), which migrates and seeds, and Entities connects as `entities_app` (password `entities_app`), which reads, inserts and updates, but never deletes or creates a table.
+
+| Script                    | Runs                                                                        |
+| ------------------------- | --------------------------------------------------------------------------- |
+| `npm run db:dev`          | `db:up`, `db:migrate`, then `db:seed`: what `npm run dev`'s `Database` runs |
+| `npm run db:up`           | starts the shared container and provisions Entities' roles and database     |
+| `npm run db:down`         | stops the shared container, every App's (`-- -v` deletes its data too)      |
+| `npm run db:migrate`      | runs the role step, then every pending migration                            |
+| `npm run db:migrate:down` | reverts the latest migration                                                |
+| `npm run db:seed`         | reseeds                                                                     |
+| `npm run db:reset`        | drops `entities`, then creates, migrates and seeds it again                 |
+| `npm run db:types`        | regenerates `db/types.ts` from the migrations, without Docker               |
+
+To add a migration, add a timestamp-prefixed file to `db/migrations/`, list it in `index.ts`, run `npm run db:migrate`, then `npm run db:types`, and commit `db/types.ts`: `npm run typecheck` fails until you do. Each migration stays backwards-compatible with the code one deploy behind, and an applied one is never edited ([ADR 0012](../../docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)).
+
+Tests get their own copies: `vitest.global-setup.ts` builds a migrated, seeded `entities_test_…` template each run, and each test file's `testDb()` copies it. So `npm test` needs Docker running.
+
+### On deployed stages
+
+`infra/database.ts` copies the platform's `declareAppDatabase` and `withRdsCertificates`, which are the reference, as Holidays' does. On a deployed stage it declares:
+
+- **Entities' network**: the platform's two private subnets, from `platformNetwork()`, and `EntitiesSecurityGroup`, Entities' own, which lets in Postgres from itself and from the platform's NAT instance's group, for Session Manager. It never joins the platform's `StageSecurityGroup` nor Holidays'.
+- **`EntitiesCluster`**, an Aurora Serverless v2 cluster (Postgres 17, 0 to 2 ACU, pausing after 30 minutes idle), with production's protections as the platform's.
+- **`EntitiesDatabase`**, the link the site reads, as `entities_app` with a `RandomPassword` (bump its `rotation` keeper to rotate it), over verified TLS.
+- **`EntitiesMigrator`**, run on every deploy by `EntitiesMigration`, before the site updates. As the cluster's master user, it runs the role step, setting `entities_app`'s password, then the migrations, then, off production, the seed, so every non-production stage, `qa` included, starts from it, and production starts empty. A failed migration fails the deploy. It returns the latest migration's name, which the site gets as `ENTITIES_DATABASE_MIGRATION` (`none` until there's one).
+
+To reach the cluster by hand, forward a port through the platform's NAT instance with Session Manager, as for the platform's clusters ([docs/development.md](../../docs/development.md)). Remove Entities' stage before the platform's: the cluster sits in the platform's subnets.
+
+## How stages fail
+
+As Holidays' ([its README](../holidays/README.md#how-stages-fail)): each side removes only its own resources, and both fail closed. Entities' `npm run dev` or deploy fails with "no platform stage `<stage>`" until the platform's has run there, with "re-vendor `@poc/*`" when the vendored Contract level is below the platform's floor, with "no FGA on stage `<stage>`" or "no platform network on stage `<stage>`" on a deployed stage the platform hasn't published them for, and at once on a deployed stage without a domain. With Entities' stage removed, the Shell still lists Entities, but its frame doesn't load.
+
+## Checks
+
+Run these from `external/entities/` before calling work done. The platform's root checks don't cover `external/`; CI runs them in its `entities` job.
+
+| Script                 | Runs                                                           |
+| ---------------------- | -------------------------------------------------------------- |
+| `npm run typecheck`    | `react-router typegen && tsc`, twice, then `db:types --verify` |
+| `npm run lint`         | `eslint .`                                                     |
+| `npm test`             | `vitest run`                                                   |
+| `npm run format`       | `prettier --write .`                                           |
+| `npm run format:check` | `prettier --check .`                                           |
+| `npm run vendor`       | re-vendors `@poc/*`, then runs the rest                        |
+| `npm run e2e`          | the Playwright suite, in Isolation ([e2e](#e2e))               |
+
+- TypeScript and its strictness match the platform's (`~6.0.3`, `strict`, `verbatimModuleSyntax`, `isolatedModules`), because `tsc` type-checks the vendored `@poc/*` source as well as Entities' own. The SST app is type-checked apart, with `tsc -p tsconfig.sst.json`, which needs `npx sst install` first.
+- `vitest.config.ts` is kept separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code, against the template database: `app/root.test.tsx` the root gate (an Administrator sees the page, anyone else Not permitted with no page's loader run, FGA not answering a 503 with Try again, `/auth/*` let through); `app/routes.test.ts` which paths `app/routes.ts` serves, and that Milestones, Schedules and Settings have none; `app/routes/legal-entities.test.tsx` the redirect from `/`, the list layout and the sections strip, rendered with `createRoutesStub` (`app/test/render.tsx`); `app/lib/fga.server.test.ts` the Administrator check; `infra/fga-link.test.ts` the `EntitiesFga` link's properties; `db/migrator.test.ts` the deployed migrator; `db/roles.test.ts` what `entities_app` may do; and `app/routes/not-found.test.ts` that any other path is a 404.
+
+### e2e
+
+A small Playwright suite of Entities' own, in Isolation, against the vendored `@poc/stub` standing in for Auth0 and the sign-out record ([ADR 0029](../../docs/adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)), as Holidays' is. It needs no AWS and no Auth0, but it needs Docker, for the local Postgres and OpenFGA. Run it on demand:
+
+```sh
+npx playwright install chromium   # first time
+npm run e2e
+```
+
+- **Its servers** (`playwright.config.ts`, with ports, URLs, the client and Users in `e2e/config.ts`): the stub at `https://localhost:5383` (`e2e/stub.ts`), with a self-signed certificate `npm run e2e` makes first, and Entities as `dev:isolated` runs it at `http://entities.poc.localhost:5382`. Ports of their own, so it runs alongside `npm run dev`, the platform's e2e and Holidays'.
+- **Its FGA store** is `entities-e2e`, in the local OpenFGA beside the platform's and Holidays'. `npm run e2e` runs `e2e/fga.ts` first, which makes it up to date with the platform's model, empties it and seeds it with alice its only Administrator, then writes its ids to git-ignored `e2e/.fga.json`. Run the suite through `npm run e2e`: Playwright alone fails without that file.
+- **Its database** is `entities_e2e`, which the global setup drops, creates, migrates and seeds on every run.
+- **Its Users**: `alice`, an Administrator, signs in by default; `bob`, who isn't, with `test.use({ user: "bob" })`.
+- **Its specs** (`e2e/tests/`): `sign-in.spec.ts`, alice gets in at the Legal Entities under the strip and signs out back to the stub's sign-in, and bob sees Not permitted.
+
+## The vendored `@poc/*` packages
+
+Entities depends on `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`, `@poc/history`, `@poc/events` and `@poc/fga`, and, as a dev dependency, `@poc/stub`, as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`, all from one platform commit that admits Entities, whose full sha is in their names. They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
+
+- **Never edit `vendor/` by hand**, and never install a `@poc/*` package another way. Re-vendor instead.
+- **Styles:** the root imports `@poc/ui/globals.css`, whose `@source` lines find the classes in the vendored `@poc/ui` and `@poc/chrome` as well as Entities' own.
+- **`@poc/db`'s tools** for `db:types`, `@electric-sql/pglite`, `kysely-codegen` and `prettier`, are its dev dependencies, so Entities lists them as its own.
+
+### Re-vendoring
+
+```sh
+npm run vendor
+```
+
+It runs the platform's `npm run pack:poc` in the platform checkout (`POC_PLATFORM`, by default `../..`), which refuses a dirty tree, so commit there first; replaces the tarballs in `vendor/`; rewrites the `file:vendor/…` specifiers in `package.json`; then runs `npm install`, `typecheck`, `lint`, `test` and `format:check`. Commit `vendor/`, `package.json` and `package-lock.json` together.
+
+Re-vendor when the platform raises the Contract floor above the Contract level you vendored, or when you want a newer `@poc/*`. The Shell–App contract changes only additively or by expand and contract ([ADR 0024](../../docs/adr/0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)), so a snapshot keeps working with the live Shell until then.
