@@ -43,14 +43,14 @@ const count = new Intl.NumberFormat("en-GB");
 
 /**
  * Home's data, read as `author`. Keeps only the Author's id, name and email,
- * never their roles, for when writes record who made them.
+ * for when writes record who made them.
  */
 export function createDashboardData(
   db: Kysely<DB>,
   author: Author,
 ): DashboardData {
-  // What writes will record as the Author: a User from `getUser` also
-  // carries roles, which must never be stored.
+  // What writes will record as the Author: only these three fields,
+  // whatever else the object passed in carries.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- no writes yet
   const by: Author = { id: author.id, name: author.name, email: author.email };
 

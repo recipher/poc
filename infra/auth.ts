@@ -1,6 +1,5 @@
 // Sign-in with Auth0 (ADRs 0004 and 0005): each package's Auth0 client, the
-// tenant's settings, the roles and their claim, the `qa` custom domain and
-// Change Password email, the
+// tenant's settings, the `qa` custom domain and Change Password email, the
 // sign-out record, Impersonation's record and lookup client (ADR 0015, off
 // `qa`), Access's and Settings' Management API clients, and the links that
 // hand them to the packages. Only stages
@@ -73,8 +72,6 @@ function declare() {
     { name: databaseConnection, skipEnabledClients: true },
     opts,
   );
-
-  declareRoles(opts);
 
   const clients = Object.fromEntries(
     packages.map((name) => {
@@ -200,8 +197,8 @@ function recordLinks(name: RecordName, tableName: string) {
  * Auth0's absolute session lifetime (`impersonationRecordTtlSeconds`), and
  * a read-only machine-to-machine client for Auth0's Management API, to look
  * up the Users that may be impersonated. The client is separate from
- * Access's, whose link stays Access's alone, and has only `read:users` and
- * `read:roles`. Its link, `ImpersonationLookup`, has the tenant's canonical
+ * Access's, whose link stays Access's alone, and has only `read:users`. Its
+ * link, `ImpersonationLookup`, has the tenant's canonical
  * domain, as `AccessManagement`'s does.
  */
 function declareImpersonation(
@@ -235,7 +232,7 @@ function declareImpersonation(
       audience: tenantDomain.value.apply(
         (domain) => `https://${domain}/api/v2/`,
       ),
-      scopes: ["read:users", "read:roles"],
+      scopes: ["read:users"],
     },
     opts,
   );
@@ -418,63 +415,6 @@ function declareServiceManagement(
       clientSecret: credentials.clientSecret.apply((secret) => secret!),
     },
   });
-}
-
-/**
- * The ID token claim with the User's roles. Namespaced, since Auth0
- * restricts a bare `roles`; it needn't resolve. Repeats `@poc/auth`'s
- * `rolesClaim`, which reads it.
- */
-const rolesClaim = "https://poc.testglobal.net/roles";
-
-/**
- * Roles (ADR 0004's note): the `administrator` role, whose Users see Access
- * and Service, and a post-login Action that adds the names of the User's roles
- * to every client's ID token. Roles are granted in the dashboard or by a
- * script, not here.
- *
- * Every personal stage shares the dev tenant, where a role's name is unique
- * and a second `administrator` would fail to create. So only `qa` declares
- * the role, on a tenant of its own; personal stages look the dev tenant's up
- * by name, which fails the deploy until it has been made there once (see
- * docs/development.md). The Action is one per stage, named for it, and bound
- * with `TriggerAction`, which adds it to the post-login trigger: the
- * authoritative `TriggerActions` would unbind every other stage's. Several
- * stages' Actions on the dev tenant set the same claim, which is harmless.
- */
-function declareRoles(opts: { provider: auth0.Provider }) {
-  const administrator = "administrator";
-  if ($app.stage === "qa") {
-    new auth0.Role(
-      "AdministratorRole",
-      { name: administrator, description: "Manages Users in Access" },
-      opts,
-    );
-  } else {
-    auth0.getRoleOutput({ name: administrator }, opts);
-  }
-
-  const action = new auth0.Action(
-    "RolesClaimAction",
-    {
-      name: `poc-${$app.stage}-roles-claim`,
-      runtime: "node22",
-      // Deploys each new version, which a bound Action runs at once.
-      deploy: true,
-      supportedTriggers: { id: "post-login", version: "v3" },
-      code: `exports.onExecutePostLogin = async (event, api) => {
-  api.idToken.setCustomClaim(${JSON.stringify(rolesClaim)}, event.authorization?.roles ?? []);
-};
-`,
-    },
-    opts,
-  );
-
-  new auth0.TriggerAction(
-    "RolesClaimBinding",
-    { trigger: "post-login", actionId: action.id },
-    opts,
-  );
 }
 
 /**

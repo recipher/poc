@@ -13,7 +13,6 @@ const author = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: ["administrator"],
 };
 const data = createWorkerData(db, author, memoryPublisher(), fakeWriter());
 

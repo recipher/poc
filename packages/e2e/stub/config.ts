@@ -130,11 +130,9 @@ export const serviceManagementClient = {
 };
 
 /**
- * The stub's Users, who sign in without a password, with their roles: alice
- * is an Administrator, and the rest aren't. Nothing reads the roles any
- * more: FGA is asked instead (ADR 0036), where global setup makes alice the
- * `e2e` store's one Administrator by tuple, and the seeded records' tuples
- * decide the rest. tom (Tom Hughes) Owns the seeded Account Brightside
+ * The stub's Users, who sign in without a password. FGA decides what each
+ * may do (ADR 0036): global setup makes alice the `e2e` store's one
+ * Administrator by tuple, and the seeded records' tuples decide the rest. tom (Tom Hughes) Owns the seeded Account Brightside
  * Homes, so sees Account and Worker; sanne (Sanne Visser) is a seeded
  * Worker, at Acme Construction, so sees Worker; lucy (Lucy Fraser) Owns
  * nothing, and no spec makes her an Owner, so sees neither. bob owns
@@ -157,26 +155,21 @@ export const serviceManagementClient = {
  * hana.
  */
 export const users = {
-  alice: {
-    name: "Alice Martin",
-    email: "alice@example.com",
-    roles: ["administrator"],
-  },
-  bob: { name: "Bob Okafor", email: "bob@example.com", roles: [] },
-  carol: { name: "Carol Diaz", email: "carol@example.com", roles: [] },
-  dana: { name: "Dana Reyes", email: "dana@example.com", roles: [] },
-  erin: { name: "Erin Walsh", email: "erin@example.com", roles: [] },
-  frank: { name: "Frank Moss", email: "frank@example.com", roles: [] },
-  gina: { name: "Gina Ford", email: "gina@example.com", roles: [] },
-  priya: { name: "Priya Shah", email: "priyashah@recipher.co.uk", roles: [] },
-  tom: { name: "Tom Hughes", email: "tomhughes@recipher.co.uk", roles: [] },
+  alice: { name: "Alice Martin", email: "alice@example.com" },
+  bob: { name: "Bob Okafor", email: "bob@example.com" },
+  carol: { name: "Carol Diaz", email: "carol@example.com" },
+  dana: { name: "Dana Reyes", email: "dana@example.com" },
+  erin: { name: "Erin Walsh", email: "erin@example.com" },
+  frank: { name: "Frank Moss", email: "frank@example.com" },
+  gina: { name: "Gina Ford", email: "gina@example.com" },
+  priya: { name: "Priya Shah", email: "priyashah@recipher.co.uk" },
+  tom: { name: "Tom Hughes", email: "tomhughes@recipher.co.uk" },
   sanne: {
     name: "Sanne Visser",
     email: "sannevisser@recipher.co.uk",
-    roles: [],
   },
-  lucy: { name: "Lucy Fraser", email: "lucyfraser@recipher.co.uk", roles: [] },
-  hana: { name: "Hana Sato", email: "hana@example.com", roles: [] },
+  lucy: { name: "Lucy Fraser", email: "lucyfraser@recipher.co.uk" },
+  hana: { name: "Hana Sato", email: "hana@example.com" },
 } as const;
 
 export type UserName = keyof typeof users;

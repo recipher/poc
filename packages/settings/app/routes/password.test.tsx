@@ -17,7 +17,7 @@ import {
  * database.
  */
 function someone(name: string) {
-  return { id: `auth0|${name}`, name, email: `${name}@example.com`, roles: [] };
+  return { id: `auth0|${name}`, name, email: `${name}@example.com` };
 }
 
 const sendLink = () => screen.getByRole("button", { name: "Send link" });

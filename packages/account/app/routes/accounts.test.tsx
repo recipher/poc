@@ -30,7 +30,6 @@ const user = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: [],
 };
 
 /** A request's context, as the root middleware leaves it, for an Administrator. */

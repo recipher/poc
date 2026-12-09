@@ -4,8 +4,6 @@ import { describe, expect, it } from "vitest";
 import {
   apps,
   appSlugs,
-  canSee,
-  canUse,
   findApp,
   isVisible,
   findUnmigrated,
@@ -119,56 +117,5 @@ describe("isVisible", () => {
 
   it("shows no gated App while FGA is unavailable", () => {
     expect(isVisible(findApp("worker")!, "unavailable")).toBe(false);
-  });
-});
-
-describe("canSee", () => {
-  it("lets an Administrator see Access, and no one else", () => {
-    const access = findApp("access")!;
-
-    expect(canSee(access, ["administrator"])).toBe(true);
-    expect(canSee(access, [])).toBe(false);
-    expect(canSee(access, ["something-else"])).toBe(false);
-  });
-
-  it("lets an Administrator see Service, and no one else", () => {
-    const service = findApp("service")!;
-
-    expect(canSee(service, ["administrator"])).toBe(true);
-    expect(canSee(service, [])).toBe(false);
-    expect(canSee(service, ["something-else"])).toBe(false);
-  });
-
-  it("lets everyone see an App with no role", () => {
-    expect(canSee(findApp("worker")!, [])).toBe(true);
-  });
-
-  it("lets every User see the Inbox", () => {
-    expect(canSee(findApp("inbox")!, [])).toBe(true);
-    expect(canUse("inbox", [])).toBe(true);
-  });
-
-  it("lets every User see Settings", () => {
-    expect(canSee(findApp("settings")!, [])).toBe(true);
-    expect(canUse("settings", [])).toBe(true);
-  });
-});
-
-describe("canUse", () => {
-  it("lets an Administrator use Service and Access, and no one else", () => {
-    expect(canUse("service", ["administrator"])).toBe(true);
-    expect(canUse("access", ["administrator"])).toBe(true);
-    expect(canUse("service", [])).toBe(false);
-    expect(canUse("access", ["something-else"])).toBe(false);
-  });
-
-  it("lets everyone use an App with no role", () => {
-    expect(canUse("worker", [])).toBe(true);
-  });
-
-  it("lets an Administrator use Holidays, and no one else", () => {
-    expect(canUse("holidays", ["administrator"])).toBe(true);
-    expect(canUse("holidays", [])).toBe(false);
-    expect(canUse("holidays", ["something-else"])).toBe(false);
   });
 });

@@ -22,7 +22,6 @@ const user = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: [],
 };
 
 /** The page's Impersonation, as the auth middleware leaves it: offered. */

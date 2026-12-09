@@ -34,10 +34,9 @@ const administrator = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: ["administrator"],
 };
 
-const worker = { ...administrator, id: "auth0|bob", name: "Bob", roles: [] };
+const worker = { ...administrator, id: "auth0|bob", name: "Bob" };
 
 type User = typeof administrator;
 
@@ -150,7 +149,7 @@ afterEach(() => {
 });
 
 describe("the root loader", () => {
-  it("gives the Isolated sidebar the Apps FGA says the User sees, not their roles", async () => {
+  it("gives the Isolated sidebar the Apps FGA says the User sees", async () => {
     vi.stubEnv("POC_ISOLATED", "1");
     grantsOf[administrator.id] = {
       "app:holidays": ["can_view"],
@@ -160,7 +159,6 @@ describe("the root loader", () => {
       const { isolation } = await load(administrator);
 
       expect(isolation?.visibleApps).toEqual(["worker", "holidays"]);
-      expect(isolation).not.toHaveProperty("roles");
     } finally {
       grantsOf[administrator.id] = { "app:holidays": ["can_view"] };
       vi.unstubAllEnvs();
@@ -192,13 +190,6 @@ describe("the root route", () => {
     expect(ran).not.toHaveBeenCalled();
   });
 
-  it("ignores the User's Auth0 roles", async () => {
-    renderRoot({ user: { ...worker, roles: ["administrator"] } });
-
-    expect(
-      await screen.findByRole("heading", { name: "Not permitted" }),
-    ).toBeVisible();
-  });
 
   it("shows anyone else the panel for a missing page too", async () => {
     renderRoot({ user: worker, thrown: data(null, { status: 404 }) });

@@ -73,9 +73,8 @@ Tests pass `impersonations`, `userLookup` and a stand-in `isAdministrator` in th
 - **Only the Shell may write the records**, and Settings the sign-out record. Every package's `SignOutRecord` and `ImpersonationRecord` links grant only `GetItem`; the Shell also links `SignOutRecordWriter` and `ImpersonationRecordWriter`, which grant its writes, and Settings `SignOutRecordWriter` (`recordActions`, in [`@poc/auth/infra`](#infra-helpers), ADR 0005). A dev server runs with your own AWS credentials, so an Isolated App still signs out and impersonates, and a missing grant shows up only on a deployed stage.
 - **The middleware answers 503 if it can't read the sign-out record**, rather than trust a cookie it can't check. The same goes for the Impersonation record, when Impersonation is on.
 - **An Impersonation ends with its Session** without anything ending it: the record is keyed by `sid`, read only once the Session is known not to have ended, and the next sign-in has a new `sid`. Its entry expires after Auth0's absolute session lifetime.
-- **The Impersonated User's roles are as they were when it started**, as a Session's are at sign-in.
+- **The record holds the Impersonated User's `id`, `name` and `email` as they were when it started**, as a Session holds its User's from sign-in.
 - **A Session without a `sid` is refused.** The callback won't set one, and `/auth/logout` answers 500 rather than leave for Auth0 having recorded nothing.
 - **A callback whose new `sid` is already recorded** is an abandoned sign-out: it sets no cookie and finishes the sign-out instead.
-- **Roles reach a package at its next sign-in.** The Session cookie keeps the roles claim, so granting or removing a role doesn't change a live Session.
 - **The Next adapter hands the User on in the `x-poc-user` request header**, as percent-encoded JSON, since headers take only Latin-1.
-- **Lifetimes are repeated** in `core/lifetimes` and `infra/lifetimes.ts` (the Impersonation record's TTL too); change both together. So is the roles claim's name, in `core/user`, `infra/auth.ts` and the e2e stub's `config.ts`.
+- **Lifetimes are repeated** in `core/lifetimes` and `infra/lifetimes.ts` (the Impersonation record's TTL too); change both together.

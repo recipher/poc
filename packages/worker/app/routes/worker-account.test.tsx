@@ -40,7 +40,6 @@ const user = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: [],
 };
 
 const worker = (name: string) => workers.find((w) => w.name === name)!;

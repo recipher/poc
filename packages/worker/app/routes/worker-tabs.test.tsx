@@ -28,7 +28,6 @@ const user = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: [],
 };
 const data = createWorkerData(db, user, memoryPublisher(), fakeWriter());
 

@@ -31,7 +31,7 @@ import { sharedNetwork } from "./vpc";
  * deploy refuses to raise it above any External App's published level on
  * the stage.
  */
-const contractFloor = 1;
+const contractFloor = 2;
 
 function publish() {
   const shared = sharedLinkProperties();

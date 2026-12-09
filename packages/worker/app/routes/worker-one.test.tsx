@@ -27,7 +27,6 @@ const alice = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: [],
 };
 /** Alice's writes, as an Administrator's; FGA alone decides what's seen. */
 const data = createWorkerData(db, alice, memoryPublisher(), fakeWriter());

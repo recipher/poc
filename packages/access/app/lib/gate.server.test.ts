@@ -12,19 +12,16 @@ vi.mock("./fga.server", () => ({
   fga: { asker: (email: string) => askers.get(email) },
 }));
 
-// An Administrator by FGA's tuple alone, with no role in the Session.
+// An Administrator by FGA's tuple.
 const alice = {
   id: "alice",
   name: "Alice Chen",
   email: "alice@example.com",
-  roles: [],
 };
-// A role in the Session counts for nothing.
 const bob = {
   id: "bob",
   name: "Bob Okafor",
   email: "bob@example.com",
-  roles: ["administrator"],
 };
 
 beforeEach(() => {
@@ -37,7 +34,7 @@ describe("mayUseAccess", () => {
     expect(await mayUseAccess(alice)).toBe(true);
   });
 
-  it("refuses a User FGA says can't, whatever their roles", async () => {
+  it("refuses a User FGA says can't", async () => {
     expect(await mayUseAccess(bob)).toBe(false);
   });
 

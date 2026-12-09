@@ -14,7 +14,7 @@ const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const user = { ...alice, roles: ["administrator"] };
+const user = { ...alice, nickname: "Al" };
 const data = createAccountData(db, user, memoryPublisher(), fakeWriter());
 
 /** `searchAccounts` of every Account, as an Administrator sees them. */

@@ -30,13 +30,11 @@ const alice = {
   id: "auth0|alice",
   name: "Alice Chen",
   email: "alice@example.com",
-  roles: [],
 };
 const carol = {
   id: "auth0|carol",
   name: "Carol",
   email: "carol@example.com",
-  roles: [],
 };
 
 const administrator = (email: string) => ({

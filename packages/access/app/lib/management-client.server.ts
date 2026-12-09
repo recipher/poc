@@ -360,8 +360,8 @@ export function managementClient(link: ManagementLink) {
     },
 
     /**
-     * A new User in the default database connection, with no roles and no
-     * email sent; a 409 if one with that email exists. Without a
+     * A new User in the default database connection, with no email sent;
+     * a 409 if one with that email exists. Without a
      * `password`, they get a random one nobody is shown; without a `name`,
      * Auth0 uses their email. Unverified unless `emailVerified`, and
      * marked with `appMetadata` if given.

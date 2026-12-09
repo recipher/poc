@@ -178,7 +178,7 @@ function retryWaitMs(response: Response, attempt: number) {
 
 /**
  * The User lookup through Auth0's Management API, as the read-only
- * `ImpersonationLookup` client (`read:users`, `read:roles`), over plain
+ * `ImpersonationLookup` client (`read:users`), over plain
  * `fetch`. A dev tenant's limits are tight (the token endpoint allows few
  * tokens, and the API refuses bursts with 429), so it keeps its token until
  * shortly before it expires, looks Users up one at a time, and retries a 429
@@ -248,16 +248,12 @@ export function managementUserLookup(link: LookupLink): UserLookup {
       { user_id: string; name?: string; email?: string; blocked?: boolean }[]
     >(`users-by-email?${new URLSearchParams({ email })}`);
     if (!found) return { email, user: undefined };
-    const roles = await get<{ name: string }[]>(
-      `users/${encodeURIComponent(found.user_id)}/roles`,
-    );
     return {
       email,
       user: {
         id: found.user_id,
         name: found.name ?? email,
         email: found.email ?? email,
-        roles: roles.map((role) => role.name),
         blocked: found.blocked === true,
       },
     };

@@ -25,7 +25,6 @@ const alice = {
   sub: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: ["administrator"],
 };
 
 const record: SignOutRecord = {
@@ -107,7 +106,6 @@ describe("the sign-in step", () => {
       id: alice.sub,
       name: alice.name,
       email: alice.email,
-      roles: ["administrator"],
     });
   });
 });
@@ -118,7 +116,6 @@ describe("the sign-in step, impersonating", () => {
       id: "auth0|bob",
       name: "Bob",
       email: "bob@example.com",
-      roles: [],
     };
     const { proxy, signIn } = await setUp({
       impersonatable: impersonatable({
@@ -144,7 +141,6 @@ describe("the sign-in step, impersonating", () => {
         id: alice.sub,
         name: alice.name,
         email: alice.email,
-        roles: alice.roles,
       },
     });
   });

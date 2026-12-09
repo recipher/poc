@@ -31,7 +31,6 @@ const alice = {
   id: "alice",
   name: "Alice Chen",
   email: "alice@example.com",
-  roles: [],
 };
 const bob = {
   ...alice,

@@ -106,9 +106,9 @@ const start: Route = async (client, setup, signedIn, request) => {
   const user = choosable(found, session.user);
   if (!user) return cantChoose();
 
-  const { id, name, email: own, roles } = user;
+  const { id, name, email: own } = user;
   try {
-    await setup.record.start(session.sid, { id, name, email: own, roles });
+    await setup.record.start(session.sid, { id, name, email: own });
   } catch (error) {
     return recordUnavailable(error);
   }
@@ -116,8 +116,8 @@ const start: Route = async (client, setup, signedIn, request) => {
 };
 
 /**
- * POST `returnTo`: ends the running Impersonation, whatever the Impersonated
- * User's roles, and goes back to the page it was on.
+ * POST `returnTo`: ends the running Impersonation and goes back to the page
+ * it was on.
  */
 const switchBack: Route = async (client, setup, session, request) => {
   if (!session?.impersonated) {

@@ -21,14 +21,14 @@ import type {
   UserLookup,
 } from "./impersonation";
 import type { SignOutRecord } from "./sign-out-record";
-import { rolesClaim, rolesIn, type User } from "./user";
+import type { User } from "./user";
 
 /** Identity only: no API access, no refresh tokens. */
 const scope = "openid profile email";
 
 /**
  * The Session cookie, keeping only what the packages use: the User's `sub`,
- * `name`, `email`, `sid`, roles claim and `auth_time` (when Auth0 sent it), and the store's own bookkeeping. Left to
+ * `name`, `email`, `sid` and `auth_time` (when Auth0 sent it), and the store's own bookkeeping. Left to
  * itself, the library keeps every ID token claim, the ID token and the
  * access token, each encrypted and base64-encoded again. Real Auth0 tokens
  * took that to four 3 KB cookies, past the 10 KB of request headers the
@@ -44,7 +44,7 @@ class SessionStore extends StatelessStateStore<CookieJar> {
     const { user, internal, sessionExpiresAt } = state;
     const kept = user && {
       sub: user.sub,
-      ...pick(user, ["name", "email", "sid", rolesClaim, "auth_time"]),
+      ...pick(user, ["name", "email", "sid", "auth_time"]),
     };
     return super.set(
       identifier,
@@ -299,7 +299,6 @@ export function createClient(options: ClientOptions) {
         id: claims.sub,
         name: String(claims.name ?? claims.email ?? claims.sub),
         email: String(claims.email ?? ""),
-        roles: rolesIn(claims),
       };
       // Only once the Session is known not to have ended: an Impersonation
       // ends with its Session.

@@ -23,7 +23,6 @@ const ada = {
   id: "auth0|ada",
   name: "Ada Lovelace",
   email: "ada@example.com",
-  roles: ["administrator"],
 };
 
 /**
@@ -31,7 +30,7 @@ const ada = {
  * database.
  */
 function someone(name: string) {
-  return { id: `auth0|${name}`, name, email: `${name}@example.com`, roles: [] };
+  return { id: `auth0|${name}`, name, email: `${name}@example.com` };
 }
 
 const domain = "tenant.auth0.test";

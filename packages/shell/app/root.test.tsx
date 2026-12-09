@@ -68,8 +68,6 @@ const user = {
   id: "auth0|ada",
   name: "Ada Lovelace",
   email: "ada@example.com",
-  // FGA, not the roles, decides which Apps the User sees.
-  roles: [],
 };
 
 /** What FGA says of Ada, an Account Owner: she sees Worker and Account. */
@@ -258,7 +256,6 @@ describe("the root loader", () => {
       id: "auth0|bob",
       name: "Bob Okafor",
       email: "Bob@Example.com",
-      roles: [],
     };
     const context = requestContext(bob);
     context.set(impersonationContext, { offered: false, impersonator: user });

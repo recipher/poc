@@ -28,7 +28,6 @@ const user = {
   id: "auth0|tom",
   name: "Tom Hughes",
   email: "tomhughes@recipher.co.uk",
-  roles: [],
 };
 const data = createAccountData(db, user, memoryPublisher(), fakeWriter());
 

@@ -15,7 +15,7 @@ const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const user = { ...alice, roles: ["administrator"] };
+const user = { ...alice, nickname: "Al" };
 const data = createWorkerData(db, user, memoryPublisher(), fakeWriter());
 
 /** `searchWorkers` of every Worker, as an Administrator sees them. */

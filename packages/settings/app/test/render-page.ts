@@ -40,7 +40,6 @@ export const ada = {
   id: "auth0|ada",
   name: "Ada Lovelace",
   email: "ada@example.com",
-  roles: [],
 };
 
 /** The Auth0 tenant the pages reach, for `fakeAuth0Tenant`. */
