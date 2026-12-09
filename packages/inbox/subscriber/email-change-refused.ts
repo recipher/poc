@@ -38,15 +38,15 @@ function why(
 ): string {
   switch (reason) {
     case "malformed":
-      return `${to} isn't an email address, so nothing changed. Check it and ask again.`;
+      return `${to} isn’t an email address, so nothing changed. Check it and ask again.`;
     case "inUse":
       return `Another User already has ${to}, so nothing changed. If ${to} is someone else taking over, choose New Owner.`;
     case "noUser":
       return `No User has ${from}, so nobody could confirm a change to ${to}, and nothing changed. To make ${to} the Owner, choose New Owner.`;
     case "ambiguous":
-      return `More than one User has ${from}, so Pock couldn't tell whose email to change, and nothing changed.`;
+      return `More than one User has ${from}, so Pock couldn’t tell whose email to change, and nothing changed.`;
     case "neverSignedIn":
-      return `${from} has never signed in, so couldn't confirm a change to ${to}, and nothing changed. If ${from} was never right, choose New Owner.`;
+      return `${from} has never signed in, so couldn’t confirm a change to ${to}, and nothing changed. If ${from} was never right, choose New Owner.`;
   }
 }
 
@@ -68,7 +68,7 @@ export function emailChangeRefusedNotification({
   const [from, asked] = [detail.oldEmail.trim(), detail.newEmail.trim()];
   return {
     to,
-    subject: `${from}'s email wasn't changed`,
+    subject: `${from}’s email wasn’t changed`,
     body: why(detail.reason, from, asked),
     data: {
       app: detail.record.kind,

@@ -893,7 +893,7 @@ test.describe("an Email change Settings refuses", () => {
     // Alice is told why, opening the Account she asked from.
     await expect(async () => {
       const told = (await notificationsFor(alice.email)).find(
-        ({ subject }) => subject === `${lena.email}'s email wasn't changed`,
+        ({ subject }) => subject === `${lena.email}’s email wasn’t changed`,
       );
       expect(told?.content).toBe(
         `Another User already has ${bob.email}, so nothing changed. If ${bob.email} is someone else taking over, choose New Owner.`,

@@ -796,7 +796,7 @@ describe("InboxSubscriber, on Settings' Email change refused (ADR 0042)", () => 
         to: { subscriberId: "jane@example.com", email: "jane@example.com" },
         transactionId: requestId,
         payload: {
-          subject: "priya@old.test's email wasn't changed",
+          subject: "priya@old.test’s email wasn’t changed",
           body: "Another User already has priya@new.test, so nothing changed. If priya@new.test is someone else taking over, choose New Owner.",
           url: `https://platform.example/account/accounts/${accountId}`,
           data: {
@@ -827,7 +827,7 @@ describe("InboxSubscriber, on Settings' Email change refused (ADR 0042)", () => 
   it.each([
     [
       "malformed",
-      "priya@new.test isn't an email address, so nothing changed. Check it and ask again.",
+      "priya@new.test isn’t an email address, so nothing changed. Check it and ask again.",
     ],
     [
       "inUse",
@@ -839,11 +839,11 @@ describe("InboxSubscriber, on Settings' Email change refused (ADR 0042)", () => 
     ],
     [
       "ambiguous",
-      "More than one User has priya@old.test, so Pock couldn't tell whose email to change, and nothing changed.",
+      "More than one User has priya@old.test, so Pock couldn’t tell whose email to change, and nothing changed.",
     ],
     [
       "neverSignedIn",
-      "priya@old.test has never signed in, so couldn't confirm a change to priya@new.test, and nothing changed. If priya@old.test was never right, choose New Owner.",
+      "priya@old.test has never signed in, so couldn’t confirm a change to priya@new.test, and nothing changed. If priya@old.test was never right, choose New Owner.",
     ],
   ])("says why, for %s", async (reason, body) => {
     const fake = fakeNovu(novu);
@@ -852,7 +852,7 @@ describe("InboxSubscriber, on Settings' Email change refused (ADR 0042)", () => 
 
     expect(fake.triggers).toHaveLength(1);
     expect(fake.triggers[0].payload).toMatchObject({
-      subject: "priya@old.test's email wasn't changed",
+      subject: "priya@old.test’s email wasn’t changed",
       body,
     });
   });
