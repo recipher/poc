@@ -9,7 +9,13 @@ import {
   localListObjectsCap,
   type Viewable,
 } from "./lists.ts";
-import { type GatedApp, gatedApps, platform, userObject } from "./model.ts";
+import {
+  type Gated,
+  gatedApps,
+  gatedUnmigratedApplications,
+  platform,
+  userObject,
+} from "./model.ts";
 
 type Consistency = ConsistencyPreference;
 
@@ -93,8 +99,11 @@ export interface Asker {
     relations: readonly R[],
     options?: AskOptions,
   ): Promise<Record<R, boolean>>;
-  /** The gated Apps the User may view (`can_view`), from one BatchCheck. */
-  visibleApps(): Promise<GatedApp[]>;
+  /**
+   * The gated Apps and Unmigrated Applications the User may view
+   * (`can_view`), from one BatchCheck.
+   */
+  visibleApps(): Promise<Gated[]>;
   /**
    * Whether the User is each question's `relation` of its `object`, in
    * order, from one BatchCheck that accepts FGA's lag as `visibleApps`
@@ -359,12 +368,13 @@ export function fgaAsker({
       ) as Record<R, boolean>;
     },
     async visibleApps() {
-      const questions = gatedApps.map((app) => ({
+      const gated: Gated[] = [...gatedApps, ...gatedUnmigratedApplications];
+      const questions = gated.map((slug) => ({
         relation: "can_view",
-        object: `app:${app}`,
+        object: `app:${slug}`,
       }));
       const answers = await answer("visibleApps", questions, "sidebar");
-      return gatedApps.filter((_, i) => answers[i]);
+      return gated.filter((_, i) => answers[i]);
     },
     async checkEach(questions) {
       if (questions.length > maxChecks) {
@@ -425,14 +435,15 @@ export function unavailableAsker(
 }
 
 /**
- * The gated Apps `asker`'s User sees (`visibleApps()`), or `"unavailable"`
- * when FGA didn't answer: what the Shell's or an Isolated App's root hands
- * the chrome (`@poc/chrome`'s `VisibleApps`), which then shows only Home,
- * Inbox and Settings, with a retry. Any other failure is thrown.
+ * The gated Apps and Unmigrated Applications `asker`'s User sees
+ * (`visibleApps()`), or `"unavailable"` when FGA didn't answer: what the
+ * Shell's or an Isolated App's root hands the chrome (`@poc/chrome`'s
+ * `VisibleApps`), which then shows only the entries that aren't gated, with
+ * a retry. Any other failure is thrown.
  */
 export async function appsVisibleTo(
   asker: Asker,
-): Promise<readonly GatedApp[] | "unavailable"> {
+): Promise<readonly Gated[] | "unavailable"> {
   try {
     return await asker.visibleApps();
   } catch (error) {

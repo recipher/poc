@@ -8,6 +8,16 @@ import {
 } from "./asker.ts";
 import { type MemoryListCache, memoryListCache } from "./testing.ts";
 
+// No Unmigrated Application is gated yet: a test lists a stand-in here.
+const gatedUnmigrated = vi.hoisted((): string[] => []);
+vi.mock("./model.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./model.ts")>()),
+  gatedUnmigratedApplications: gatedUnmigrated,
+}));
+afterEach(() => {
+  gatedUnmigrated.length = 0;
+});
+
 type Consistency = string | undefined;
 
 interface Call {
@@ -278,6 +288,23 @@ describe("fgaAsker", () => {
           ),
           consistency: undefined,
         },
+      ]);
+    });
+
+    it("answers for a gated Unmigrated Application too, in the same BatchCheck", async () => {
+      gatedUnmigrated.push("payroll");
+      fga.grant("can_view", "app:account");
+      fga.grant("can_view", "app:payroll");
+
+      expect(await asker().visibleApps()).toEqual(["account", "payroll"]);
+      expect(fga.calls).toHaveLength(1);
+      expect(fga.calls[0]?.checks.map((check) => check.object)).toEqual([
+        "app:worker",
+        "app:account",
+        "app:access",
+        "app:service",
+        "app:holidays",
+        "app:payroll",
       ]);
     });
 

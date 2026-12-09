@@ -8,9 +8,11 @@ import type { ImpersonationState } from "@poc/chrome/components/app-layout";
 
 import { ShellLayout } from "./shell-layout";
 
-// A stand-in Unmigrated Application, since none exists in code yet.
+// Stand-in Unmigrated Applications, since none exists in code yet: Payroll
+// isn't gated, Pensions is.
 vi.mock("@poc/chrome/apps", async (importOriginal) => {
-  const { BanknotesIcon } = await import("@heroicons/react/20/solid");
+  const { BanknotesIcon, BuildingLibraryIcon } =
+    await import("@heroicons/react/20/solid");
   return {
     ...(await importOriginal<typeof import("@poc/chrome/apps")>()),
     unmigratedApplications: [
@@ -20,11 +22,19 @@ vi.mock("@poc/chrome/apps", async (importOriginal) => {
         icon: BanknotesIcon,
         after: "account",
       },
+      {
+        slug: "pensions",
+        label: "Pensions",
+        icon: BuildingLibraryIcon,
+        gated: true,
+        after: "worker",
+      },
     ],
   };
 });
 
 const payrollHref = "https://payroll.example/home";
+const pensionsHref = "https://pensions.example/";
 
 function renderLayout({
   path = "/home",
@@ -32,7 +42,7 @@ function renderLayout({
   appUrls,
   visibleApps = ["worker", "account", "holidays", "access", "service"],
   impersonation,
-  unmigratedHrefs = { payroll: payrollHref },
+  unmigratedHrefs = { payroll: payrollHref, pensions: pensionsHref },
 }: {
   path?: string;
   shellUrl?: string;
@@ -152,6 +162,32 @@ describe("ShellLayout", () => {
         .getAllByRole("link")
         .map((link) => link.textContent),
     ).toEqual(["Home", "Worker", "Account", "Payroll"]);
+  });
+
+  it("shows a gated Unmigrated Application to a User FGA says may view it", () => {
+    const nav = renderLayout({
+      visibleApps: ["worker", "account", "pensions"],
+    });
+
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
+      ["Home", "/home"],
+      ["Worker", "/worker"],
+      ["Pensions", pensionsHref],
+      ["Account", "/account"],
+      ["Payroll", payrollHref],
+    ]);
+  });
+
+  it("leaves out a gated Unmigrated Application for a User FGA doesn't say may view it", () => {
+    const nav = renderLayout({ visibleApps: ["worker", "account"] });
+
+    expect(
+      within(nav).queryByRole("link", { name: "Pensions" }),
+    ).not.toBeInTheDocument();
   });
 
   it("shows only Home and an ungated Unmigrated Application, where the App it follows would be, with a retry, while FGA is unavailable", () => {

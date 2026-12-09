@@ -123,7 +123,8 @@ function AppNavItem({
  * calls `onRetry` (by default, reloading the page).
  *
  * Each of the `unmigrated` Applications sits right after the App its
- * `after` names, where that App is or, left out, would be. Its entry leaves
+ * `after` names, where that App is or, left out, would be, unless it's
+ * gated and not among `visibleApps`, as a gated App is. Its entry leaves
  * the Shell for its address, in the whole window, marked as opening outside
  * the platform, and `onLeave` hears it chosen first, so the Shell can record
  * leaving.
@@ -173,6 +174,7 @@ export function AppSidebar({
       }
       for (const application of unmigrated) {
         if (application.after !== app.slug) continue;
+        if (!isVisible(application, visibleApps)) continue;
         items.push(
           <AppNavItem
             key={application.slug}

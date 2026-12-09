@@ -29,12 +29,30 @@ export const gatedApps = [
 export type GatedApp = (typeof gatedApps)[number];
 
 /**
- * The tuples written with the model, not by any App: each gated App's
- * `platform`, and the Account App as the Worker App's `account_app`, so
- * whoever owns an Account sees the Worker App and may add Workers there.
+ * The Unmigrated Applications FGA gates (`@poc/chrome`'s, with `gated`): an
+ * `app:<slug>` like a gated App's, so the Shell's sidebar lists one only to
+ * the Users who may view it. None yet. Nothing frames one, so no App's gate
+ * names it, and no App writes its tuples: it has only fixed ones.
+ */
+export const gatedUnmigratedApplications = [] as const satisfies string[];
+
+export type GatedUnmigratedApplication =
+  (typeof gatedUnmigratedApplications)[number];
+
+/**
+ * Whatever FGA gates the viewing of, `can_view` on `app:<slug>`: the gated
+ * Apps and Unmigrated Applications. What `visibleApps()` answers with.
+ */
+export type Gated = GatedApp | GatedUnmigratedApplication;
+
+/**
+ * The tuples written with the model, not by any App: each gated App's and
+ * Unmigrated Application's `platform`, and the Account App as the Worker
+ * App's `account_app`, so whoever owns an Account sees the Worker App and
+ * may add Workers there.
  */
 export const fixedTuples: Tuple[] = [
-  ...gatedApps.map((app) => ({
+  ...[...gatedApps, ...gatedUnmigratedApplications].map((app) => ({
     user: platform,
     relation: "platform",
     object: `app:${app}`,

@@ -97,6 +97,12 @@ export interface UnmigratedApplication {
   label: string;
   /** A Heroicon from the 20px solid set, as an App's. */
   icon: ComponentType<{ className?: string }>;
+  /**
+   * Shown only to the Users FGA says may view it (`can_view` on
+   * `app:<slug>`, ADR 0036), and hidden while FGA is unavailable, as a
+   * gated App is. One that isn't gated is shown to every User.
+   */
+  gated?: boolean;
   /** The slug of the App it follows in the sidebar. */
   after: AppSlug;
 }
@@ -147,17 +153,23 @@ export function findUnmigrated(
 }
 
 /**
- * The gated Apps a User sees, as `@poc/fga`'s `visibleApps()` answers
- * (their slugs), or `"unavailable"` when FGA didn't answer: then the User
- * sees only the Apps that aren't gated, Home, Inbox and Settings.
+ * The gated Apps and Unmigrated Applications a User sees, as `@poc/fga`'s
+ * `visibleApps()` answers (their slugs), or `"unavailable"` when FGA didn't
+ * answer: then the User sees only the entries that aren't gated, such as
+ * Home, Inbox and Settings.
  */
-export type VisibleApps = readonly AppSlug[] | "unavailable";
+export type VisibleApps =
+  readonly (AppSlug | UnmigratedApplication["slug"])[] | "unavailable";
 
 /**
- * Whether a User who sees the gated Apps `visible` sees `app`: any App
- * that isn't gated, and a gated one among `visible`.
+ * Whether a User who sees the gated entries `visible` sees `entry`, an App
+ * or an Unmigrated Application: any that isn't gated, and a gated one among
+ * `visible`. The Shell's sidebar and an Isolated App's gate both by it.
  */
-export function isVisible(app: App, visible: VisibleApps): boolean {
-  if (!("gated" in app && app.gated)) return true;
-  return visible !== "unavailable" && visible.includes(app.slug);
+export function isVisible(
+  entry: App | UnmigratedApplication,
+  visible: VisibleApps,
+): boolean {
+  if (!("gated" in entry && entry.gated)) return true;
+  return visible !== "unavailable" && visible.includes(entry.slug);
 }
