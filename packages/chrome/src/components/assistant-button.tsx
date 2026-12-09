@@ -1,21 +1,26 @@
 import { ChatBubbleOvalLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
+import { useId } from "react";
 
 /**
  * The Assistant's panel, as the header's button sees it: whether it's open,
- * and how to open or close it. The Shell owns the panel (`@poc/assistant`).
+ * whether a reply is streaming, and how to open or close it. The Shell owns
+ * the panel (`@poc/assistant`).
  */
 export type LiveAssistant = {
   open: boolean;
+  replying?: boolean;
   onToggle(): void;
 };
 
 /**
  * The header's speech bubble, which opens and closes the Assistant's panel,
- * shown as pressed while it's open. Without `assistant` (as in Isolation)
+ * shown as pressed while it's open, with a pulsing dot while a reply
+ * streams and the panel isn't open. Without `assistant` (as in Isolation)
  * it's drawn but inert, as the bell is.
  */
 export function AssistantButton({ assistant }: { assistant?: LiveAssistant }) {
+  const describedBy = useId();
   if (!assistant) {
     return (
       <Button variant="ghost" size="icon-sm" disabled aria-label="Assistant">
@@ -23,17 +28,31 @@ export function AssistantButton({ assistant }: { assistant?: LiveAssistant }) {
       </Button>
     );
   }
-  const { open, onToggle } = assistant;
+  const { open, replying = false, onToggle } = assistant;
+  const dot = replying && !open;
   return (
     <Button
       variant={open ? "secondary" : "ghost"}
       size="icon-sm"
-      className="cursor-pointer"
+      className="relative cursor-pointer"
       aria-label="Assistant"
       aria-pressed={open}
+      aria-describedby={dot ? describedBy : undefined}
       onClick={onToggle}
     >
       <ChatBubbleOvalLeftIcon className="size-5" />
+      {dot && (
+        <>
+          <span
+            data-testid="assistant-replying"
+            aria-hidden
+            className="absolute -top-0.5 -right-0.5 size-2 animate-pulse rounded-full bg-primary"
+          />
+          <span id={describedBy} className="sr-only">
+            The Assistant is replying
+          </span>
+        </>
+      )}
     </Button>
   );
 }
