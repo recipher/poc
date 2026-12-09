@@ -41,5 +41,5 @@ The **App** where a **User** changes what is theirs alone: their name, their ema
 _Avoid_: Profile, preferences, account settings, Account (an **App**'s business record)
 
 **Email change**:
-A **User** moving to a new email, which happens only once they follow the confirmation link sent to it, while signed in as themselves, within a day of starting it. It is refused for an email another **User** has. Once confirmed, their **Session** ends everywhere, their old address is told, and the **Workers** and **Accounts** they own move to the new email, as **Changes** by **System**. **Notifications** they already had stay with the old email.
+A **User** moving to a new email, which happens only once they follow the confirmation link sent to it, while signed in as themselves, within a day of starting it. The **User** starts one in **Settings**; whoever may change the email on a **Worker** or **Account** they own may start one for them instead, rather than making someone else its **Owner**. It is refused for an email another **User** has. Once confirmed, their **Session** ends everywhere, their old address is told, and the **Workers** and **Accounts** they own move to the new email, as **Changes** by **System**. **Notifications** they already had stay with the old email.
 _Avoid_: Email update, re-verification
