@@ -87,7 +87,7 @@ function emailIntegration(email: EmailIntegration) {
     return {
       providerId: "ses",
       identifier: "poc-email-ses",
-      name: "POC email (SES)",
+      name: "Pock email (SES)",
       credentials: {
         apiKey: email.accessKeyId,
         secretKey: email.secretAccessKey,
@@ -100,7 +100,7 @@ function emailIntegration(email: EmailIntegration) {
   return {
     providerId: "nodemailer",
     identifier: "poc-email-smtp",
-    name: "POC email (SMTP)",
+    name: "Pock email (SMTP)",
     credentials: {
       host: email.host,
       port: String(email.port),
@@ -208,7 +208,7 @@ const emailStep = {
   controlValues: {
     subject: "{{payload.subject}}",
     editorType: "html",
-    body: '<p>{{payload.body | escape}}</p><p><a href="{{payload.url | escape}}">Open in POC</a></p>',
+    body: '<p>{{payload.body | escape}}</p><p><a href="{{payload.url | escape}}">Open in Pock</a></p>',
   },
 };
 
@@ -328,10 +328,10 @@ const emailChangedWorkflow = {
       name: "Email",
       type: "email",
       controlValues: {
-        subject: "Your POC email changed",
+        subject: "Your Pock email changed",
         editorType: "html",
         body:
-          "<p>The email you sign in to POC with changed from {{payload.from | escape}} to {{payload.to | escape}} on {{payload.when | escape}}. POC writes to the new one from now on.</p>" +
+          "<p>The email you sign in to Pock with changed from {{payload.from | escape}} to {{payload.to | escape}} on {{payload.when | escape}}. Pock writes to the new one from now on.</p>" +
           "<p>If you didn't change it, someone else may have signed in as you: tell your Administrator straight away.</p>",
       },
     },
@@ -354,11 +354,11 @@ const emailChangeConfirmationWorkflow = {
       name: "Email",
       type: "email",
       controlValues: {
-        subject: "Confirm your new email for POC",
+        subject: "Confirm your new email for Pock",
         editorType: "html",
         body: [
-          "<p>You asked to sign in to POC with this email address from now on.</p>",
-          "<p>To confirm, open this link while you're signed in to POC. It works until {{payload.expiresAt | escape}}.</p>",
+          "<p>You asked to sign in to Pock with this email address from now on.</p>",
+          "<p>To confirm, open this link while you're signed in to Pock. It works until {{payload.expiresAt | escape}}.</p>",
           '<p><a href="{{payload.link | escape}}">Confirm your new email</a></p>',
           "<p>If it wasn't you, ignore this email: nothing changes unless the link is followed.</p>",
         ].join(""),

@@ -8,6 +8,15 @@ export const PORT = 5433;
 
 export const HOST = "localhost";
 
+/**
+ * DynamoDB Local's host port, in the same Compose file: not 8000, to keep
+ * clear of any other DynamoDB Local.
+ */
+export const DYNAMODB_PORT = 8100;
+
+/** DynamoDB Local's endpoint, for an SDK client's `endpoint`. */
+export const DYNAMODB_ENDPOINT = `http://${HOST}:${DYNAMODB_PORT}`;
+
 /** The container's superuser, as `compose.yaml` sets it. */
 export const SUPERUSER = { user: "postgres", password: "postgres" };
 

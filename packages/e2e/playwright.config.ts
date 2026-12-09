@@ -33,6 +33,7 @@ import {
   users,
 } from "./stub/config.ts";
 import { devPayrollUrl } from "../../infra/unmigrated.ts";
+import { localAssistantEnvironment } from "../../infra/local-assistant.ts";
 import { databaseLink } from "./stub/databases.ts";
 import { fgaLink, fgaWriterLink } from "./stub/fga.ts";
 import { impersonationLinks } from "./stub/impersonation.ts";
@@ -233,6 +234,9 @@ export default defineConfig({
       // The stub's Bus, for its Page views and the `Session ended` a
       // sign-out puts there (ADR 0037).
       ...busLinks,
+      // The Assistant, on the suite's own table in DynamoDB Local, made on
+      // first use, and the fake model, slow enough to watch it stream.
+      ...localAssistantEnvironment("poc-e2e-Assistant", { fakeDelayMs: 150 }),
     }),
     ...apps.map((app) =>
       server(app, {

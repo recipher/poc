@@ -914,7 +914,7 @@ describe("the App frame's title", () => {
 
   it("is the platform's name when the loader failed", () => {
     expect(meta({ loaderData: undefined } as unknown as MetaArgs)).toEqual([
-      { title: "POC" },
+      { title: "Pock" },
     ]);
   });
 });

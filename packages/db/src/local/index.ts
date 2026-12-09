@@ -1,5 +1,7 @@
 export {
   appConnection,
+  DYNAMODB_ENDPOINT,
+  DYNAMODB_PORT,
   HOST,
   ownerConnection,
   roleConnection,

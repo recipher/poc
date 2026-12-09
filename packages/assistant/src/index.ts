@@ -1,0 +1,140 @@
+/**
+ * What the panel and the server share: the routes' paths, the limits both
+ * check, and the shapes they exchange. Browser-safe: it imports nothing
+ * from the server.
+ */
+import type { EndReason } from "./sse.ts";
+
+export {
+  type EndReason,
+  parseReplyEvents,
+  type ReplyEvent,
+  encodeReplyEvent,
+  keepAlive,
+} from "./sse.ts";
+
+/** The Assistant's routes, under the Shell's static `assistant` prefix. */
+export const assistantPaths = {
+  replies: "/assistant/replies",
+  conversations: "/assistant/conversations",
+  stop: "/assistant/replies/stop",
+  conversation: (id: string) =>
+    `/assistant/conversations/${encodeURIComponent(id)}`,
+} as const;
+
+/** The most characters a User's message may have. */
+export const messageLimit = 8000;
+
+/** A Conversation's title is its first message, cut to this many characters. */
+export const titleLength = 48;
+
+/**
+ * Where the User sent a message from: the App's slug, its Location (the
+ * path, search and hash inside the App, such as `/jobs/42`) and the page's
+ * title.
+ */
+export interface Where {
+  app: string;
+  location: string;
+  pageTitle: string;
+}
+
+/** What the panel posts to `POST /assistant/replies`. */
+export interface ReplyRequest extends Where {
+  /** The Conversation to carry on; without one, a new one is made. */
+  conversationId?: string;
+  text: string;
+  /**
+   * Tries the Conversation's failed or timed-out last reply again, to the
+   * User's message `text`, which isn't saved again.
+   */
+  retry?: true;
+}
+
+/** A refusal's body: a machine-readable `error`, for the panel's notice. */
+export interface Refusal {
+  error: RefusalError;
+}
+
+/**
+ * Why `POST /assistant/replies` refused, before calling the model:
+ * `daily-limit` once the User's Daily limit is spent, `conversation-full`
+ * once the Conversation's last reply reached the Conversation cap,
+ * `replying` while the User has a reply in flight already, maybe in another
+ * tab.
+ */
+export type RefusalError =
+  | "invalid"
+  | "message-too-long"
+  | "not-found"
+  | "daily-limit"
+  | "conversation-full"
+  | "replying";
+
+/**
+ * How much of the User's Daily limit is used, as a percentage and never
+ * money, and when it resets (midnight UTC, ISO 8601). `percentUsed` is
+ * rounded down, so it's 100 only once the limit is spent; it never goes
+ * over 100, though spend may, by the reply that crossed it.
+ */
+export interface DailyLimit {
+  percentUsed: number;
+  resetsAt: string;
+}
+
+/** A Conversation as `GET /assistant/conversations` lists it. */
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  /** When it was last used, ISO 8601. */
+  updated: string;
+}
+
+/**
+ * `GET /assistant/conversations`'s body: the Session's User's
+ * Conversations, newest first, and how much of their Daily limit is used.
+ */
+export interface ConversationList {
+  conversations: ConversationSummary[];
+  dailyLimit: DailyLimit;
+  /**
+   * Whether the Session may delete them: not during an Impersonation, so
+   * an Impersonator can't delete the User's words.
+   */
+  deletable: boolean;
+  /** The Conversation the User has a reply in flight for, if any. */
+  replyingId?: string;
+}
+
+/**
+ * A message as `GET /assistant/conversations/:id` returns it: what the
+ * panel shows, and never the Impersonator, the model or the usage.
+ */
+export type ConversationMessage =
+  | ({ id: string; role: "user"; text: string; created: string } & Where)
+  | {
+      id: string;
+      role: "assistant";
+      text: string;
+      created: string;
+      endReason: EndReason;
+    };
+
+/**
+ * `GET /assistant/conversations/:id`'s body: one Conversation and its
+ * messages, oldest first. An object, so it can carry more about the
+ * Conversation beside them. A missing Conversation, or another User's, is
+ * a 404 with the `not-found` refusal.
+ */
+export interface ConversationDetail {
+  id: string;
+  title: string;
+  messages: ConversationMessage[];
+  /** Whether the User has a reply in flight for this Conversation. */
+  replying: boolean;
+  /**
+   * Whether it's reached the Conversation cap, so a send to it would be
+   * refused as `conversation-full`.
+   */
+  full: boolean;
+}

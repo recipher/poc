@@ -952,7 +952,7 @@ async function setUpFake() {
       host: "mailpit",
       port: 1025,
       from: "notifications@poc.localhost",
-      senderName: "POC",
+      senderName: "Pock",
     },
   });
   fake.requests.length = 0;

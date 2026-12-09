@@ -2,6 +2,11 @@ import { impersonationEnvironment } from "@poc/auth/infra";
 
 import { account } from "./account";
 import { access } from "./access";
+import {
+  assistantEnvironment,
+  assistantLink,
+  shellTimeoutSeconds,
+} from "./assistant";
 import { authLinks } from "./auth";
 import { bus } from "./bus";
 import { devUrl, domain, shellUrl } from "./domain";
@@ -24,6 +29,7 @@ export const shell = new sst.aws.React("Shell", {
   // (ADR 0037): the Shell stays out of the VPC, as EventBridge is public.
   // Payroll's, an Unmigrated Application's, for its sidebar entry's address
   // (ADR 0041): only the Shell's.
+  // The Assistant's grants on its table and Bedrock (ADR 0040).
   link: [
     home,
     worker,
@@ -35,6 +41,7 @@ export const shell = new sst.aws.React("Shell", {
     inbox,
     settings,
     bus,
+    assistantLink,
     ...authLinks("shell"),
     ...fgaLinks("shell"),
     ...novuLinks(),
@@ -45,6 +52,12 @@ export const shell = new sst.aws.React("Shell", {
   environment: {
     ...(url && { SHELL_URL: url }),
     ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
+    // The Assistant's table, model and limits: the stage's own, even under
+    // `sst dev`.
+    ...assistantEnvironment,
   },
+  // Long enough for the Assistant's longest reply, which the reply route
+  // ends and saves within it.
+  server: { timeout: `${shellTimeoutSeconds} seconds` },
   dev: { url: devUrl("shell") },
 });

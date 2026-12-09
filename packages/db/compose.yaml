@@ -1,5 +1,7 @@
-# The one local Postgres every App's database lives in. Start it through
-# `npm run db:up`, which passes the host port from `src/local/constants.ts`.
+# The one local Postgres every App's database lives in, and DynamoDB Local,
+# where the Shell keeps the Assistant's Conversations (ADR 0040). Start them
+# through `npm run db:up`, which passes the host ports from
+# `src/local/constants.ts`.
 name: poc
 
 services:
@@ -24,5 +26,24 @@ services:
       timeout: 3s
       retries: 60
 
+  dynamodb:
+    image: amazon/dynamodb-local:3.1.0
+    # One database whatever the credentials and Region, kept in the volume.
+    # The image's user can't write a fresh named volume, so it runs as root.
+    user: root
+    working_dir: /home/dynamodblocal
+    command: ["-jar", "DynamoDBLocal.jar", "-sharedDb", "-dbPath", "./data"]
+    ports:
+      - "${POC_DYNAMODB_PORT:?run this through npm run db:up}:8000"
+    volumes:
+      - dynamodb:/home/dynamodblocal/data
+    healthcheck:
+      # Any answer will do: a GET is refused with a 400.
+      test: ["CMD", "curl", "-s", "-o", "/dev/null", "http://127.0.0.1:8000"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
 volumes:
   data:
+  dynamodb:

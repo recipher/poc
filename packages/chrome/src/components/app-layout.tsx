@@ -5,6 +5,7 @@ import type { Theme } from "../theme";
 import {
   AppHeader,
   type ImpersonationState,
+  type LiveAssistant,
   type LiveBell,
   type TopWindowUrl,
   type User,
@@ -14,7 +15,7 @@ import { type RouterLinks, RouterLinksContext } from "./router-links";
 
 export type { AppLink, AppLinks, UnmigratedEntry } from "./app-sidebar";
 export type { RouterLinks } from "./router-links";
-export type { ImpersonationState, LiveBell, TopWindowUrl, User };
+export type { ImpersonationState, LiveAssistant, LiveBell, TopWindowUrl, User };
 
 /**
  * The navigation and header around a page, from plain props: the User (the
@@ -26,12 +27,14 @@ export type { ImpersonationState, LiveBell, TopWindowUrl, User };
  * (`readTheme`), for the theme toggle's server-rendered icon. Switching
  * back from an Impersonation returns the top window to `topWindowUrl`, this
  * window's own by default. `bell` is the User's live Notification bell,
- * inert without one. The user menu's Settings item goes where `links`
- * sends Settings' entry, and is inert without one. A `to` link is drawn
- * with `router`'s `NavLink` or `Link`, so it needs `router`; an App whose
- * links are all `href`s leaves it out and ships no router. The sidebar lists
- * each of the `unmigrated` Applications right after the App it follows: at
- * its address, telling `onLeave` when one is chosen, or inert without one.
+ * inert without one, and `assistant` the Shell's Assistant panel, whose
+ * button is likewise inert without one. The user menu's Settings item goes
+ * where `links` sends Settings' entry, and is inert without one. A `to`
+ * link is drawn with `router`'s `NavLink` or `Link`, so it needs `router`;
+ * an App whose links are all `href`s leaves it out and ships no router.
+ * The sidebar lists each of the `unmigrated` Applications right after the
+ * App it follows: at its address, telling `onLeave` when one is chosen, or
+ * inert without one.
  */
 export function AppLayout({
   sidebarOpen,
@@ -47,6 +50,7 @@ export function AppLayout({
   unmigrated,
   onLeave,
   bell,
+  assistant,
   children,
 }: {
   sidebarOpen: boolean;
@@ -62,6 +66,7 @@ export function AppLayout({
   unmigrated?: readonly (UnmigratedEntry | UnmigratedApplication)[];
   onLeave?: (application: UnmigratedEntry) => void;
   bell?: LiveBell;
+  assistant?: LiveAssistant;
   children: React.ReactNode;
 }) {
   return (
@@ -86,6 +91,7 @@ export function AppLayout({
             topWindowUrl={topWindowUrl}
             theme={theme}
             bell={bell}
+            assistant={assistant}
             // Settings is reached from the user menu, not the sidebar.
             settings={links.settings}
           />

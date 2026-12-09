@@ -83,7 +83,7 @@ function declareEmail(): $util.Output<EmailIntegration> {
       accessKeyId,
       secretAccessKey,
       from: `notifications@${domain.name}`,
-      senderName: "POC",
+      senderName: "Pock",
     }));
 }
 

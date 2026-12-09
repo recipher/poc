@@ -45,8 +45,15 @@ The auth middleware sends a signed-out request to sign in, which a beacon can't 
 
 When a sign-out records the Session as ended, the Shell's server puts `Session ended` on the Bus, so Service shows the Session as signed out rather than expired: `app/lib/auth.server.ts` passes `@poc/events`' `announceSessionEnded` as `@poc/auth`'s `onSessionEnded`. It's best-effort: a failure is only logged, and the sign-out goes on to Auth0.
 
+## The Assistant
+
+The Assistant lives in the Shell (ADR 0040), in `@poc/assistant`, whose README covers its modules, table and routes. The Shell keeps:
+
+- **The routes**, under the static `assistant` prefix (`app/routes.ts`), as thin modules calling `@poc/assistant`'s factories with the real dependencies from `app/lib/assistant.server.ts`, which reads them from the environment.
+- **The panel**, from `useAssistantPanel` in `ShellLayout`, which stays mounted across Apps, so the panel stays open and keeps streaming. The header's button is `@poc/chrome`'s, inert in Isolation.
+
 ## Things the code won't tell you
 
 - **The Shell stays out of the VPC.** It reaches Service only through the Bus, which is public, so linking `bus` is all it needs.
-- **`/page-views` is no App's slug**, and a static route outranks `:app/*` anyway: an App added with that slug would be shadowed.
+- **`auth`, `page-views` and `assistant` are no App's slugs**: a static route outranks `:app/*`, so an App with one would be shadowed. `app/routes.ts`' `reservedSlugs` lists them, and a test checks `@poc/chrome`'s registry against it.
 - **e2e covers the journey**: `packages/e2e/tests/trail.spec.ts` (Page views, a Bridge arrival, reaching a Trail) and `isolation.spec.ts` (nothing sent in Isolation).

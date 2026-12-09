@@ -64,7 +64,7 @@ export async function loader({ params, request, context }: Route.LoaderArgs) {
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
-  return [{ title: loaderData?.label ?? "POC" }];
+  return [{ title: loaderData?.label ?? "Pock" }];
 }
 
 /**

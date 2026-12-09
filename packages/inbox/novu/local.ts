@@ -26,7 +26,7 @@ const mailpit: EmailIntegration = {
   host: "mailpit",
   port: 1025,
   from: "notifications@poc.localhost",
-  senderName: "POC",
+  senderName: "Pock",
 };
 
 function compose(args: string[]) {
@@ -78,7 +78,7 @@ function account(organisation: Organisation) {
   return {
     email: `poc-${organisation}@example.com`,
     password,
-    firstName: "POC",
+    firstName: "Pock",
     lastName: organisation,
     organizationName: `poc-${organisation}`,
   };

@@ -1,3 +1,4 @@
+import { useAssistantPanel } from "@poc/assistant/panel";
 import {
   type AppSlug,
   apps,
@@ -46,6 +47,10 @@ const router: RouterLinks = { Link, NavLink };
  * while the Inbox is shown. In a Bridged Shell, opening a Notification asks
  * the Bridge to leave for it, as an App's link to another App does.
  *
+ * The header's speech bubble opens the Assistant's panel, which floats
+ * over the page and, living in this layout, stays open as the User moves
+ * between Apps.
+ *
  * The navigation lists the Unmigrated Applications with an address in
  * `unmigratedHrefs` (the root loader's), and records leaving for one as a
  * Page view (ADR 0041).
@@ -86,6 +91,8 @@ export function ShellLayout({
     toasts: current !== "inbox",
   });
   const { shown } = useTheme(theme);
+  // Kept per User: the Impersonated User during an Impersonation.
+  const assistant = useAssistantPanel(current, { userSub: user.id, shellUrl });
   const { revalidate } = useRevalidator();
   const links: AppLinks = Object.fromEntries(
     apps.map(({ slug }) => [
@@ -126,8 +133,10 @@ export function ShellLayout({
         )
       }
       bell={bell}
+      assistant={assistant.button}
     >
       {children}
+      {assistant.panel}
       <Toaster theme={shown} />
     </AppLayout>
   );
