@@ -11,6 +11,11 @@ import {
   stores,
   writeKeys,
 } from "../keys.ts";
+import {
+  type FgaReaderLink,
+  type FgaWriterLink,
+  uncredentialedLinks,
+} from "../client.ts";
 import { fixedTuples, modelDsl } from "../model.ts";
 import { fgaWriter, type TupleWriter } from "../server/writer.ts";
 import { localAdministrators } from "./administrators.ts";
@@ -63,15 +68,25 @@ export async function dev(): Promise<void> {
  * first writes, and says to run `npm run fga:dev` without it.
  */
 export function localWriter(store: StoreName): TupleWriter {
-  return fgaWriter(() => {
-    const keys = readKeys(keysFile);
-    if (!keys) {
-      throw new Error(
-        `There's no ${keysFileName}: run npm run fga:dev first, then try again.`,
-      );
-    }
-    return { apiUrl: keys.apiUrl, ...keys.stores[store] };
-  });
+  return fgaWriter(() => localLinks(store).writer);
+}
+
+/**
+ * The reader's and the writer's links to the local OpenFGA's `store`, from
+ * the keys file: one store, without credentials, so the two are the same
+ * but for their type. Says to run `npm run fga:dev` without the file.
+ */
+export function localLinks(store: StoreName): {
+  reader: FgaReaderLink;
+  writer: FgaWriterLink;
+} {
+  const keys = readKeys(keysFile);
+  if (!keys) {
+    throw new Error(
+      `There's no ${keysFileName}: run npm run fga:dev first, then try again.`,
+    );
+  }
+  return uncredentialedLinks({ apiUrl: keys.apiUrl, ...keys.stores[store] });
 }
 
 /**

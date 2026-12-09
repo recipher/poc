@@ -1,3 +1,4 @@
+import { fgaWriterLink } from "@poc/fga";
 import { fgaWriter } from "@poc/fga/server";
 import { Resource } from "sst";
 
@@ -8,4 +9,4 @@ import { Resource } from "sst";
  * migrator. It reads the link when it first writes, so a server without it
  * still serves; its writes' tuples wait in the tuple outbox.
  */
-export const accountWriter = fgaWriter(() => Resource.FgaWriter);
+export const accountWriter = fgaWriter(() => fgaWriterLink(Resource));

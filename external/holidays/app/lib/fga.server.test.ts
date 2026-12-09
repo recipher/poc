@@ -13,9 +13,9 @@ vi.mock("@poc/fga", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@poc/fga")>();
   return {
     ...actual,
-    // Holidays' own client, as `fgaClient` builds it from `HolidaysFga`,
+    // Holidays' own client, as `fgaReader` builds it from `HolidaysFga`,
     // answering from `fga.administrators`.
-    fgaClient: (link: FgaLink): CheckClient => {
+    fgaReader: (link: FgaLink): CheckClient => {
       fga.links.push(link);
       return {
         check: async (body, options) => {

@@ -1,6 +1,7 @@
 export {
   dev,
   keysFile,
+  localLinks,
   localWriter,
   resetE2eStore,
   resetLocalStore,

@@ -4,7 +4,8 @@ import {
   type CheckClient,
   FgaUnavailable,
   fgaAsker,
-  fgaClient,
+  fgaReader,
+  fgaReaderLink,
 } from "@poc/fga";
 import { createContext, data } from "react-router";
 import { Resource } from "sst";
@@ -18,13 +19,24 @@ export const fgaContext = createContext<Asker>();
 let client: CheckClient | undefined;
 
 /**
- * An asker for the User with `email`, through Holidays' own read-only FGA
- * client, `HolidaysFga` (`infra/fga.ts`): the `holidays` client's on a
- * deployed stage, the local OpenFGA's `dev` store under `sst dev`. Make one
- * per request: it remembers its answers for the request.
+ * Holidays' own read-only FGA client, a reader of `HolidaysFga`
+ * (`infra/fga.ts`): the `holidays` client's on a deployed stage, the local
+ * OpenFGA's `dev` store under `sst dev`. Undefined without the link.
+ */
+function holidaysClient(): CheckClient | undefined {
+  const link = fgaReaderLink(Resource, "HolidaysFga");
+  if (!link) return undefined;
+  client ??= fgaReader(link);
+  return client;
+}
+
+/**
+ * An asker for the User with `email`, through Holidays' own client. Make
+ * one per request: it remembers its answers for the request.
  */
 export function holidaysAsker(email: string): Asker {
-  client ??= fgaClient(Resource.HolidaysFga);
+  const client = holidaysClient();
+  if (!client) throw new Error("HolidaysFga isn't linked");
   return fgaAsker({ client, email });
 }
 
@@ -36,9 +48,8 @@ export function holidaysAsker(email: string): Asker {
  */
 export function holidaysAdministratorCheck():
   ((email: string) => Promise<boolean>) | undefined {
-  if (!("HolidaysFga" in Resource)) return undefined;
-  client ??= fgaClient(Resource.HolidaysFga);
-  return administratorCheck(client);
+  const client = holidaysClient();
+  return client && administratorCheck(client);
 }
 
 /** Why the root answers 503: FGA didn't answer, which is never a "no". */
