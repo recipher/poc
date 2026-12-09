@@ -13,17 +13,7 @@ If any of these files don't exist, **proceed silently**. Don't flag their absenc
 
 This repo has several contexts, each with its own glossary under `docs/glossary/`, listed in the root `GLOSSARY-MAP.md`. Each term is defined in exactly one context. The ADRs are system-wide, in one `docs/adr/`.
 
-```
-/
-├── GLOSSARY-MAP.md
-├── docs/
-│   ├── glossary/
-│   │   ├── platform.md   ← Shell, Apps, addresses, navigation
-│   │   ├── identity.md   ← Users, Sessions, Administrators, Impersonation
-│   │   └── records.md    ← Workers, Accounts, History, Events, Copies, Nudges
-│   └── adr/              ← every decision, system-wide
-└── packages/
-```
+An ADR on `main` is accepted and built, unless a later one marks a part of it _Superseded_. An ADR merged ahead of the work it decides starts with `Status: Proposed` under its title; the PR that builds it removes the line.
 
 ## Use the glossary's vocabulary
 

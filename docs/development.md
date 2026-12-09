@@ -211,23 +211,16 @@ Email is sent as `POC <notifications@<domain>>`. Production has no domain yet, s
 
 ## FGA
 
-FGA decides what a User may see and do ([ADR 0033](adr/0033-fga-knows-a-user-by-email-and-answers-every-permission-as-a-relation.md)). Its model, its scenarios for each kind of User, and the asker every server asks it through are in `@poc/fga` ([README](../packages/fga/README.md)). Servers reach it through two links, in the same shape, built in `infra/fga.ts`: `Fga`, with the `reader` client's credentials, for every server that asks; and `FgaWriter`, with the `writer` client's, which only Worker, Account and Access get (`fgaLinks(app)`). Under `sst dev`, and in Isolation, both point at the local OpenFGA's `dev` store, read from `.fga-keys.json`, with no credentials: without the file, `sst dev` stops and says to run `npm run fga:dev`. `qa` and production use Auth0 FGA ([ADR 0039](adr/0039-qa-and-production-use-auth0-fga-made-by-hand-everything-else-runs-openfga-locally-and-the-deploy-writes-the-model.md)): see [A stage's FGA](#a-stages-fga). Every other deployed stage has no FGA: every question there throws `FgaUnavailable` (gated Apps answer 503), and Worker's and Account's drains write nothing and empty their tuple outboxes quietly, so a stage that gets FGA later needs the reconcile ([Repairing drift](#repairing-drift)).
+FGA decides what a User may see and do ([ADR 0033](adr/0033-fga-knows-a-user-by-email-and-answers-every-permission-as-a-relation.md)). How it's asked and written, its local OpenFGA and its `fga:*` scripts are in [`@poc/fga`'s README](../packages/fga/README.md); which server gets which link is `fgaLinks(app)` in `infra/fga.ts`. `qa` and production use Auth0 FGA ([ADR 0039](adr/0039-qa-and-production-use-auth0-fga-made-by-hand-everything-else-runs-openfga-locally-and-the-deploy-writes-the-model.md), [A stage's FGA](#a-stages-fga)); every other deployed stage has none, so its gated Apps answer 503, and a stage that gets FGA later needs the reconcile ([Repairing drift](#repairing-drift)).
 
 ### The local OpenFGA
 
-`npm run dev`, Isolation and e2e use OpenFGA in Docker, from `packages/fga/compose.yaml`, with its HTTP API on port 8089 ([ADR 0038](adr/0038-local-openfga-keeps-its-tuples-in-the-local-postgres-in-fixed-stores-with-its-check-cache-on.md)). Its data is the `openfga` database in the local Postgres container ([Databases](#databases)), so its tuples outlive a Docker restart, and `npm run db:down -- -v` wipes them with the App databases. Its check cache is on, at 10 s: a check can be up to 10 s stale, unless it asks for `HIGHER_CONSISTENCY`.
+`npm run dev`, Isolation and e2e use OpenFGA in Docker, set up by `npm run fga:dev` (which `npm run dev` and `npm run e2e` run first) and kept in the local Postgres.
 
-- **`npm run dev` sets it up first**: its `predev` runs `fga:dev` after `novu:dev`. That starts Postgres if it isn't running, creates the `openfga` database if there's none, brings its schema up to date (`openfga migrate`) and starts OpenFGA (`openfga run`). Then, for each of the `dev` and `e2e` stores, it finds the store by name or creates it, writes the model if it changed, and writes the fixed tuples (`app:worker#account_app@app:account` and each gated App's `platform`). It makes the emails in `POC_ADMINISTRATORS` the `dev` store's Administrators, removing any no longer listed. Finally it writes each store's id and model id to `.fga-keys.json` at the repo root (gitignored). Running it again changes nothing. The container keeps running after `sst dev` exits, until `npm run fga:down` or `npm run db:down`.
-- **Your Administrators come from `.env`**: list the emails, comma-separated, in `POC_ADMINISTRATORS` (see `.env.example`), and rerun `npm run fga:dev`. A value set on the command line wins over it.
-- **A fresh volume has new stores.** After `npm run db:down -- -v`, `fga:dev` makes the stores again, with new ids, and rewrites the file. Rerun it, then restart `sst dev`.
-- **Worker's and Account's tuples go to the `dev` store as you work**: their writes drain their tuple outboxes to OpenFGA, and so do `db:migrate` and `db:seed` (which fail, saying to run `npm run fga:dev`, without the keys file), so after `db:seed` every seeded Worker's and Account's Owner has their tuples ([ADR 0034](adr/0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md)). e2e's rebuild of `worker_e2e` and `account_e2e` drains to the `e2e` store. `npm test`'s template databases never drain.
-- **`npm test` needs no OpenFGA**, though it runs the model's scenarios with `fga model test` in Docker (`openfga/cli`). `npm run e2e` runs `fga:dev` too, then its global setup empties the `e2e` store (40 tuples at a time) and rewrites its fixed tuples, with `alice` its one Administrator, before it recreates the databases (see `packages/e2e/README.md`).
-
-| Script     | Does                                                                          |
-| ---------- | ----------------------------------------------------------------------------- |
-| `fga:dev`  | `fga:up`, sets the `dev` and `e2e` stores up, and writes `.fga-keys.json`     |
-| `fga:up`   | starts Postgres, migrates the `openfga` database, and starts OpenFGA          |
-| `fga:down` | stops OpenFGA (its data is in Postgres: `npm run db:down -- -v` deletes that) |
+- **Your Administrators come from `.env`**: list the emails, comma-separated, in `POC_ADMINISTRATORS` (see `.env.example`), and rerun `npm run fga:dev`.
+- **`sst dev` stops without `.fga-keys.json`**, and says to run `npm run fga:dev`. So do `db:migrate` and `db:seed`, which drain Worker's and Account's tuples to the `dev` store.
+- **After `npm run db:down -- -v`** the stores come back with new ids: rerun `npm run fga:dev`, then restart `sst dev`.
+- **`npm test` needs no OpenFGA.**
 
 ### A stage's FGA
 
