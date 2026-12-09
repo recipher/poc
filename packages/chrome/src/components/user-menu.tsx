@@ -24,9 +24,9 @@ import {
   SheetTrigger,
 } from "@poc/ui/components/sheet";
 import { forwardRef, useState } from "react";
-import { Link } from "react-router";
 
 import type { AppLink } from "./app-sidebar";
+import { useRouterLinks } from "./router-links";
 import {
   type ImpersonationState,
   rememberPage,
@@ -68,11 +68,17 @@ type Action = {
   onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
 };
 
+function RouterLink(props: React.ComponentProps<"a"> & { to: string }) {
+  const { Link } = useRouterLinks();
+  return <Link {...props} />;
+}
+
 /**
- * Settings' entry: a router `Link` (`to`), or an `href` in the window its
- * `target` names, as an App's entry in the sidebar is. Without a link it's
- * an inert `<a>`, as in another App's Isolation, where Settings isn't
- * running. Radix's `asChild` hands it the item's props and ref.
+ * Settings' entry: a router `Link` (`to`, given `AppLayout`'s `router`), or
+ * an `href` in the window its `target` names, as an App's entry in the
+ * sidebar is. Without a link it's an inert `<a>`, as in another App's
+ * Isolation, where Settings isn't running. Radix's `asChild` hands it the
+ * item's props and ref.
  */
 const SettingsLink = forwardRef<
   HTMLAnchorElement,
@@ -87,9 +93,9 @@ const SettingsLink = forwardRef<
   }
   if ("to" in link) {
     return (
-      <Link ref={ref} to={link.to} {...props}>
+      <RouterLink ref={ref} to={link.to} {...props}>
         {children}
-      </Link>
+      </RouterLink>
     );
   }
   return (

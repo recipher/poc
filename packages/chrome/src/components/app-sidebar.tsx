@@ -12,7 +12,6 @@ import {
 } from "@poc/ui/components/sidebar";
 import { ArrowPathIcon } from "@heroicons/react/20/solid";
 import { Fragment } from "react";
-import { NavLink } from "react-router";
 
 import {
   type App,
@@ -23,15 +22,23 @@ import {
   type VisibleApps,
 } from "../apps";
 import { MenuButton } from "./menu-button";
+import { useRouterLinks } from "./router-links";
 
 /**
- * Where an App's entry goes: a router `NavLink` (`to`), current and `active`
+ * Where an App's entry goes: a router `NavLink` (`to`, given `AppLayout`'s
+ * `router`), current and `active`
  * while the route is at or under it, as the Shell's are; or an `href` in the
  * window its `target` names, current when it's the `current` App. An App with
  * none is an inert entry.
  */
 export type AppLink = { to: string } | { href: string; target?: string };
 export type AppLinks = Partial<Record<AppSlug, AppLink>>;
+
+/** NavLink sets aria-current="page" itself while the route is under it. */
+function RouterNavLink(props: React.ComponentProps<"a"> & { to: string }) {
+  const { NavLink } = useRouterLinks();
+  return <NavLink {...props} />;
+}
 
 function AppNavItem({
   app,
@@ -67,10 +74,9 @@ function AppNavItem({
       {content}
     </a>
   ) : "to" in link ? (
-    // NavLink sets aria-current="page" itself while the route is under it.
-    <NavLink to={link.to} onClick={close}>
+    <RouterNavLink to={link.to} onClick={close}>
       {content}
-    </NavLink>
+    </RouterNavLink>
   ) : (
     <a
       href={link.href}

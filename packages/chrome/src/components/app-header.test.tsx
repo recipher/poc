@@ -2,7 +2,12 @@ import { MoonIcon, SunIcon } from "@heroicons/react/20/solid";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import {
+  createMemoryRouter,
+  Link,
+  NavLink,
+  RouterProvider,
+} from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SidebarProvider } from "@poc/ui/components/sidebar";
@@ -14,6 +19,7 @@ import type {
   ImpersonationState,
   ImpersonationCandidate,
 } from "./impersonation";
+import { RouterLinksContext } from "./router-links";
 
 const ada = { id: "auth0|ada", name: "Ada Lovelace", email: "ada@example.com" };
 
@@ -87,13 +93,15 @@ function renderWithSettings(
   impersonation?: ImpersonationState,
 ) {
   const element = (
-    <SidebarProvider>
-      <AppHeader
-        user={impersonation?.impersonator ? bob : ada}
-        impersonation={impersonation}
-        settings={settings}
-      />
-    </SidebarProvider>
+    <RouterLinksContext value={{ Link, NavLink }}>
+      <SidebarProvider>
+        <AppHeader
+          user={impersonation?.impersonator ? bob : ada}
+          impersonation={impersonation}
+          settings={settings}
+        />
+      </SidebarProvider>
+    </RouterLinksContext>
   );
   const router = createMemoryRouter([{ path: "*", element }], {
     initialEntries: ["/home"],
