@@ -1,5 +1,6 @@
 import {
   bedrockModel,
+  conversationAction,
   conversationLoader,
   conversationsLoader,
   createLocalTable,
@@ -83,6 +84,7 @@ function assistantFromEnvironment() {
     stop: stopAction({ store }),
     conversations: conversationsLoader({ store, limits }),
     conversation: conversationLoader({ store }),
+    deleteConversation: conversationAction({ store }),
   };
 }
 
@@ -145,6 +147,14 @@ export async function assistantConversationLoader(
 ): Promise<Response> {
   const assistant = await readyAssistant();
   return assistant ? assistant.conversation(args) : unconfigured();
+}
+
+/** `DELETE /assistant/conversations/:id`, on the Shell's real dependencies. */
+export async function assistantConversationAction(
+  args: Parameters<Assistant["deleteConversation"]>[0],
+): Promise<Response> {
+  const assistant = await readyAssistant();
+  return assistant ? assistant.deleteConversation(args) : unconfigured();
 }
 
 /** `GET /assistant/conversations`, on the Shell's real dependencies. */

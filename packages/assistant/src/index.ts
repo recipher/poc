@@ -97,6 +97,13 @@ export interface ConversationSummary {
 export interface ConversationList {
   conversations: ConversationSummary[];
   dailyLimit: DailyLimit;
+  /**
+   * Whether the Session may delete them: not during an Impersonation, so
+   * an Impersonator can't delete the User's words.
+   */
+  deletable: boolean;
+  /** The Conversation the User has a reply in flight for, if any. */
+  replyingId?: string;
 }
 
 /**
