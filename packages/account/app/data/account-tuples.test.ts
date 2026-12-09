@@ -59,6 +59,21 @@ const member = (email: string) => ({
 
 const outbox = () => db.selectFrom("tupleOutbox").select("recordId").execute();
 
+/**
+ * A publisher that notes, as it publishes each batch of Events, the tuples
+ * `writer` had written by then.
+ */
+function watchingWriter() {
+  const seen: unknown[][] = [];
+  const publisher = memoryPublisher();
+  const publish = publisher.publish.bind(publisher);
+  publisher.publish = async (events) => {
+    seen.push([...writer.written]);
+    return publish(events);
+  };
+  return { publisher, seen };
+}
+
 beforeEach(async () => {
   // What the seed left, written before each test, so each sees only its own.
   await drainTupleOutbox(db, writer, accountTuples);
@@ -156,6 +171,32 @@ describe("Account's writes write its tuples", () => {
         member(novak.ownerEmail),
       ]),
     );
+  });
+
+  it("writes an Owner change's tuples before announcing it, so Worker clears its lists after FGA has them", async () => {
+    const { id, input: novak } = await added();
+    const { publisher, seen } = watchingWriter();
+    const announcing = createAccountData(db, alice, publisher, writer);
+    writer.clear();
+
+    await announcing.editAccount(id, { ...novak, ownerEmail: "ola@berg.test" });
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toContainEqual(ownerOf(id, "ola@berg.test"));
+  });
+
+  it("writes an Email change's tuples before announcing it", async () => {
+    const { id, input: novak } = await added();
+    const { publisher, seen } = watchingWriter();
+    writer.clear();
+
+    await moveOwnerEmail(db, publisher, writer, {
+      from: novak.ownerEmail,
+      to: "mia@first.test",
+    });
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toContainEqual(ownerOf(id, "mia@first.test"));
   });
 
   it("keeps an Owner's membership until their last Account goes, Archived ones included", async () => {

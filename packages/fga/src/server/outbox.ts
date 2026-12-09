@@ -81,6 +81,12 @@ const BATCH = 10;
  */
 const DRAIN_IDLE_LIMIT = "10s";
 
+/** How a drain goes: see `drainTupleOutbox`. */
+export interface DrainOptions {
+  budgetMs?: number;
+  clearing?: readonly string[];
+}
+
 /**
  * Drains the App's tuple outbox to `writer`, oldest first, a batch at a
  * time, in a transaction per batch:
@@ -98,7 +104,10 @@ const DRAIN_IDLE_LIMIT = "10s";
  *   next drain for the same email sees the latest state.
  *
  * Throws the writer's error, leaving the batch for a later drain. With
- * `budgetMs`, starts no batch after that long, leaving the rest.
+ * `budgetMs`, starts no batch after that long, leaving the rest. With
+ * `clearing`, each batch also clears those emails' cached lists, as for the
+ * User whose write it drains, whose lists the App may not find from the
+ * states (a Worker's Account whose Copy knows no Owner).
  *
  * An Owner email FGA can't know (with `#` or `:`) gives its record no
  * `owner` tuple, and is logged with the record's id.
@@ -107,8 +116,9 @@ export async function drainTupleOutbox<DB, State>(
   db: Kysely<DB>,
   writer: TupleWriter,
   source: TupleSource<DB, State>,
-  { budgetMs }: { budgetMs?: number } = {},
+  { budgetMs, clearing = [] }: DrainOptions = {},
 ): Promise<void> {
+  const also = clearing.flatMap((email) => normalised(email) ?? []);
   const deadline = budgetMs === undefined ? Infinity : Date.now() + budgetMs;
   for (;;) {
     const taken = await (db as unknown as Kysely<OutboxDatabase>)
@@ -177,7 +187,11 @@ export async function drainTupleOutbox<DB, State>(
             ...touched.filter((email) => !owning.has(email)).map(member),
           ],
         });
-        await source.clearLists?.(trx, touched, states);
+        await source.clearLists?.(
+          trx,
+          [...new Set([...touched, ...also])],
+          states,
+        );
 
         await outboxTrx
           .deleteFrom("tupleOutbox")
@@ -203,10 +217,10 @@ export async function drainTuplesAfterWrite<DB, State>(
   db: Kysely<DB>,
   writer: TupleWriter,
   source: TupleSource<DB, State>,
-  { budgetMs = 2000 }: { budgetMs?: number } = {},
+  { budgetMs = 2000, clearing }: DrainOptions = {},
 ): Promise<void> {
   try {
-    await drainTupleOutbox(db, writer, source, { budgetMs });
+    await drainTupleOutbox(db, writer, source, { budgetMs, clearing });
   } catch (error) {
     console.error(
       "Couldn't write the tuple outbox to FGA after a write; the sweep will.",

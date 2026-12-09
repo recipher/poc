@@ -196,7 +196,9 @@ type WrittenAccount = Pick<
  *
  * A write that changes an Account's Owner also leaves a row in the tuple
  * outbox, through its trigger, which the write then drains to `writer`
- * (ADR 0034), likewise logging a failure and succeeding.
+ * (ADR 0034), likewise logging a failure and succeeding. It drains the
+ * tuples before the Event, so a receiver that clears its cached lists on
+ * hearing it (Worker's) asks FGA once FGA has the new Owner.
  */
 export function createAccountData(
   db: Kysely<DB>,
@@ -214,16 +216,15 @@ export function createAccountData(
   ) => writeAndAnnounce(db, publisher, write);
 
   /**
-   * `announcing`, then draining the tuple outbox, for a write that may
-   * change an Account's Owner.
+   * `announcing`, draining the tuple outbox before publishing, for a write
+   * that may change an Account's Owner.
    */
-  const owning = async <R>(
+  const announcingTuples = <R>(
     write: (trx: Transaction<DB>) => Promise<Announced<R>>,
-  ) => {
-    const result = await announcing(write);
-    await drainTuplesAfterWrite(db, writer, accountTuples);
-    return result;
-  };
+  ) =>
+    writeAndAnnounce(db, publisher, write, {
+      beforePublishing: () => drainTuplesAfterWrite(db, writer, accountTuples),
+    });
 
   return {
     async viewableAccounts(asker) {
@@ -296,7 +297,7 @@ export function createAccountData(
     },
 
     async addAccount(input) {
-      return owning(async (trx) => {
+      return announcingTuples(async (trx) => {
         const account = await trx
           .insertInto("accounts")
           .values({
@@ -316,7 +317,7 @@ export function createAccountData(
     },
 
     async editAccount(id, input) {
-      return owning(
+      return announcingTuples(
         async (
           trx,
         ): Promise<Announced<Result<Account, "notFound" | "archived">>> => {
@@ -409,8 +410,8 @@ export function createAccountData(
  * so a duplicate or stale Event changes nothing. Owner emails needn't be
  * unique, so the new email already owning Accounts is no clash.
  *
- * Once the moves are done, it drains the tuple outbox their trigger filled
- * to `writer` (ADR 0034), logging a failure.
+ * Each move drains the tuple outbox its trigger filled to `writer` (ADR
+ * 0034) before publishing its Event, logging a failure.
  */
 export async function moveOwnerEmail(
   db: Kysely<DB>,
@@ -453,10 +454,11 @@ export async function moveOwnerEmail(
           },
         };
       },
+      {
+        beforePublishing: () =>
+          drainTuplesAfterWrite(db, writer, accountTuples),
+      },
     );
-  }
-  if (owned.length > 0) {
-    await drainTuplesAfterWrite(db, writer, accountTuples);
   }
 }
 

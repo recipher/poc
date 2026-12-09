@@ -234,7 +234,10 @@ export function accountIdsOf({ changes }: Pick<ChangesPage, "changes">) {
  *
  * A write that changes a Worker's Owner or Account also leaves a row in the
  * tuple outbox, through its trigger, which the write then drains to
- * `writer` (ADR 0034), likewise logging a failure and succeeding.
+ * `writer` (ADR 0034), before publishing its Event, likewise logging a
+ * failure and succeeding. The drain clears the cached lists of the User
+ * making the write too, so an Account Owner sees a Worker they add at once,
+ * even while the Account Copy doesn't know them as its Owner.
  */
 export function createWorkerData(
   db: Kysely<DB>,
@@ -252,16 +255,18 @@ export function createWorkerData(
   ) => writeAndAnnounce(db, publisher, write);
 
   /**
-   * `announcing`, then draining the tuple outbox, for a write that may
-   * change a Worker's Owner or Account.
+   * `announcing`, draining the tuple outbox before publishing, for a write
+   * that may change a Worker's Owner or Account.
    */
-  const owning = async <R>(
+  const announcingTuples = <R>(
     write: (trx: Transaction<DB>) => Promise<Announced<R>>,
-  ) => {
-    const result = await announcing(write);
-    await drainTuplesAfterWrite(db, writer, workerTuples);
-    return result;
-  };
+  ) =>
+    writeAndAnnounce(db, publisher, write, {
+      beforePublishing: () =>
+        drainTuplesAfterWrite(db, writer, workerTuples, {
+          clearing: [author.email],
+        }),
+    });
 
   /** Workers with their Account from the Copy, if it knows it. */
   const withAccount = () =>
@@ -331,7 +336,7 @@ export function createWorkerData(
 
     async addWorker(input) {
       return emailUnique(() =>
-        owning(
+        announcingTuples(
           async (
             trx,
           ): Promise<Announced<Result<Worker, "accountUnavailable">>> => {
@@ -360,7 +365,7 @@ export function createWorkerData(
 
     async editWorker(id, input) {
       return emailUnique(() =>
-        owning(
+        announcingTuples(
           async (
             trx,
           ): Promise<
@@ -478,8 +483,8 @@ export function createWorkerData(
  * A Worker no longer on `from` when its turn comes is left alone, so a
  * duplicate or stale Event changes nothing.
  *
- * Once the moves are done, it drains the tuple outbox their trigger filled
- * to `writer` (ADR 0034), logging a failure.
+ * Each move drains the tuple outbox its trigger filled to `writer` (ADR
+ * 0034) before publishing its Event, logging a failure.
  *
  * Where another Worker already has `to` (one whose User Access never made,
  * which the User now takes over: ADR 0031's consequences), the Worker stays
@@ -540,10 +545,10 @@ export async function moveWorkerEmail(
           },
         };
       },
+      {
+        beforePublishing: () => drainTuplesAfterWrite(db, writer, workerTuples),
+      },
     );
-  }
-  if (matching.length > 0) {
-    await drainTuplesAfterWrite(db, writer, workerTuples);
   }
 }
 

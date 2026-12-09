@@ -113,6 +113,30 @@ describe("Worker's drain clears the lists of the emails it touches", () => {
     expect(await fetchedAt(brightside.ownerEmail)).toEqual(fetched);
   });
 
+  it("clears the acting User's own, though the Copy knows no Owner of the Account", async () => {
+    const tom = { id: "auth0|tom", name: "Tom", email: " Tom@Lists.TEST " };
+    const asTom = createWorkerData(db, tom, memoryPublisher(), writer);
+    await db
+      .updateTable("accountCopies")
+      .set({ ownerEmail: null })
+      .where("id", "=", brightside.id)
+      .execute();
+    await cached("tom@lists.test");
+
+    try {
+      const result = await asTom.addWorker(input({ accountId: brightside.id }));
+      if (!result.ok) throw new Error(result.failure);
+
+      expect(await fetchedAt("tom@lists.test")).toEqual(cleared);
+    } finally {
+      await db
+        .updateTable("accountCopies")
+        .set({ ownerEmail: brightside.ownerEmail })
+        .where("id", "=", brightside.id)
+        .execute();
+    }
+  });
+
   it("clears the Owners of the Worker's Account before and after when it moves", async () => {
     const worker = await added({ accountId: acme.id });
     await cached(acme.ownerEmail, brightside.ownerEmail);
