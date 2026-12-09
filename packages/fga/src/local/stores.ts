@@ -48,7 +48,6 @@ export interface StoreAdmin {
   ): Promise<void>;
 }
 
-/** A store's id and the id of the model it's on. */
 export interface StoreIds {
   storeId: string;
   modelId: string;

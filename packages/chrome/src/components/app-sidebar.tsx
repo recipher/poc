@@ -252,12 +252,10 @@ function reload() {
   window.location.reload();
 }
 
-/** Whether an App is pinned to the bottom of the sidebar. */
 function inFooter(app: App): boolean {
   return "placement" in app && app.placement === "footer";
 }
 
-/** Whether an App is reached from the header, not the sidebar. */
 function inHeader(app: App): boolean {
   return "placement" in app && app.placement === "header";
 }

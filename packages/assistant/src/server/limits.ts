@@ -3,8 +3,8 @@ import { assistantDefaults } from "../infra.ts";
 import type { ConversationStore, Message, Usage } from "./store.ts";
 
 /**
- * The Assistant's limits, the same for every User and set per stage
- * (#406): `dailyLimit` in US dollars of model spend per UTC day, and
+ * The Assistant's limits, the same for every User and set per stage:
+ * `dailyLimit` in US dollars of model spend per UTC day, and
  * `conversationCap`, the most input tokens a Conversation's last reply may
  * have used for it to carry on.
  */
@@ -44,7 +44,6 @@ export const prices = {
   fake: { input: 0.11, output: 0.55, cacheWrite: 0.1375, cacheRead: 0.011 },
 } as const satisfies Record<string, Price>;
 
-/** The rates `modelId` is charged at. */
 export function priceOf(modelId: string): Price {
   const id = modelId.toLowerCase();
   const family = (Object.keys(prices) as (keyof typeof prices)[]).find((name) =>

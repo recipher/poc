@@ -117,13 +117,10 @@ export const unmigratedApplications = [
   },
 ] as const satisfies readonly UnmigratedApplication<string>[];
 
-/** An Unmigrated Application's slug. */
 export type UnmigratedSlug = (typeof unmigratedApplications)[number]["slug"];
 
-/** An App Notifications come from. */
 export type NotifyingApp = Extract<App, { notifies: true }>;
 
-/** The slug of an App Notifications come from. */
 export type NotifyingAppSlug = NotifyingApp["slug"];
 
 /**
@@ -150,7 +147,6 @@ export function findApp(slug: string | undefined): App | undefined {
   return apps.find((app) => app.slug === slug);
 }
 
-/** The Unmigrated Application with `slug`, if there's one. */
 export function findUnmigrated(
   slug: string | undefined,
 ): UnmigratedApplication | undefined {

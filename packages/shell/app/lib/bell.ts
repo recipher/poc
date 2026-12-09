@@ -166,7 +166,6 @@ export function useBell(
   };
 }
 
-/** The Inbox's first page. */
 const inbox = navigateMessage("inbox", "/");
 
 /**

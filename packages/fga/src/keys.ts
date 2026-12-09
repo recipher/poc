@@ -13,7 +13,6 @@ export const stores = ["dev", "e2e"] as const;
 
 export type StoreName = (typeof stores)[number];
 
-/** The keys file's contents. */
 export interface FgaKeys {
   /** The local OpenFGA's HTTP API. */
   apiUrl: string;

@@ -2,11 +2,11 @@
 
 The navigation and header around a page, shared so an Isolated App can draw the Shell's ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)). Everything takes plain props: chrome never works out the current App from the router. The Shell's `ShellLayout` does that from its route.
 
-`apps.ts` is the registry of Apps (each App's slug, `placement`, whether it's `gated` and whether it `notifies`) and of Unmigrated Applications, with `findApp`, `findUnmigrated` and `isVisible`; the Shell, the Inbox and each App's frame options all read it. An App with `placement: "header"` (the Inbox, Settings) has no sidebar entry: while it's current the sidebar selects nothing. An Unmigrated Application ([ADR 0041](../../docs/adr/0041-unmigrated-applications-are-listed-as-links-that-leave-the-shell.md)) holds no address: the sidebar takes it with one, as an `UnmigratedEntry`, and then `onLeave` hears its entry chosen first, or without one, and then its entry is inert.
+`apps.ts` is the registry of Apps and Unmigrated Applications, which the Shell, the Inbox and each App's frame options all read. An App with `placement: "header"` (the Inbox, Settings) has no sidebar entry: while it's current the sidebar selects nothing. An Unmigrated Application ([ADR 0041](../../docs/adr/0041-unmigrated-applications-are-listed-as-links-that-leave-the-shell.md)) holds no address, since it differs per stage: the Shell passes the sidebar one, and without one its entry is inert.
 
-**FGA decides which Apps a User sees** ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)). A `gated` App or Unmigrated Application is shown only to a User FGA says may view it; Home, the Inbox and Settings aren't gated, and nor is an Unmigrated Application without `gated`. The chrome takes `VisibleApps`: the gated slugs the User sees, Apps' and Unmigrated Applications', or `"unavailable"` when FGA didn't answer (`@poc/fga`'s `appsVisibleTo` and `visibleAppsOf` give it). The sidebar, the Inbox's folders and Settings' Notification rows all filter on `isVisible`. While FGA is unavailable the sidebar shows only the ungated entries, with "Couldn't load your Apps" and Try again (`onRetry`; by default it reloads the page).
+**FGA decides which Apps a User sees** ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)). A `gated` App or Unmigrated Application is shown only to a User FGA says may view it; Home, the Inbox and Settings aren't gated, and nor is an Unmigrated Application without `gated`. The sidebar, the Inbox's folders and Settings' Notification rows all filter on `isVisible`, against the `VisibleApps` `@poc/fga` gives. While FGA is unavailable the sidebar shows only the ungated entries, with "Couldn't load your Apps" and Try again (`onRetry`; by default it reloads the page).
 
-`NotPermitted` is what a gated App shows, in place of any page, to a User FGA says may not view it; its `reason` says why, defaulting to "only Administrators". `FgaUnavailable` is what a gated React Router App's error boundary shows when its gate's FGA didn't answer (`isFgaUnavailable(error)` recognises the gate's 503), never Not permitted; `isNotPermitted(error)` recognises the App gate's 403 (`@poc/fga/react-router.server`'s `appGate`), for which it shows `NotPermitted`. A gated React Router App's error boundary shows both through `GateRefusal` when `isGateRefusal(error)`. `one-record`'s `oneRecordOutlet` and `useOneRecord` tell a list layout's pages that the User sees one record, for the profile split.
+A gated App shows `NotPermitted`, in place of any page, to a User FGA says may not view it, and `FgaUnavailable` when FGA didn't answer, never Not permitted. A React Router App's error boundary shows the right one for its gate's 403 or 503 through `GateRefusal`.
 
 ## The Notification bell
 
@@ -18,9 +18,7 @@ The navigation and header around a page, shared so an Isolated App can draw the 
 
 ## The Assistant's button
 
-`components/assistant-button`'s `AssistantButton` is the header's speech bubble, between the theme toggle and the bell. `AppHeader` and `AppLayout` take it as `assistant`, a `LiveAssistant`: whether the panel is open (shown as pressed) and how to toggle it. The panel itself is `@poc/assistant`'s, which the Shell places.
-
-- **Without `assistant`** it's drawn but disabled, as the bell is. That's what an Isolated App's header shows, so no App depends on `@poc/assistant`.
+`AssistantButton` toggles `@poc/assistant`'s panel, which the Shell places. Without `assistant` it's drawn but disabled, as the bell is: that's what an Isolated App's header shows, so no App depends on `@poc/assistant`.
 
 ## The user menu and Impersonation
 

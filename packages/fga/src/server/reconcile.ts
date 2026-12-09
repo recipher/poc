@@ -21,7 +21,6 @@ export interface TupleReader {
 /** What the reconcile needs of FGA: to Read tuples, and to write them. */
 export type TupleStore = TupleReader & TupleWriter;
 
-/** What a reconcile of one App did. */
 export interface Reconciled {
   /** How many records it enqueued, and so wrote again. */
   records: number;

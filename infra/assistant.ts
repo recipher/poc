@@ -1,4 +1,4 @@
-// The Assistant's AWS resources (ADR 0040, spec #406): the Shell's table of
+// The Assistant's AWS resources (ADR 0040): the Shell's table of
 // Conversations, and its grant to call Claude on Bedrock through the stage's
 // application inference profile. The profiles and the Budgets alerts are
 // made by hand, once per account (`packages/assistant/README.md`): this

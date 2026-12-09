@@ -41,7 +41,7 @@ Page views are kept for 90 days after `received`, and one User's can be erased o
 
 The search (`app/routes/trails.tsx`) tries a pasted Session id, then a pasted `sub`, then a name or email (Auth0's user search), and lists each User's Sessions; a Session with an Impersonation is listed under both the User and the Impersonator. The Trail (`app/routes/trail.tsx`, drawn by `app/components/trail.tsx`) lays a Session's Page views out in a lane per browser tab.
 
-- **A User doesn't see their own Session id** (#332): support finds a Session by User and time, so no page shows a User theirs.
+- **A User doesn't see their own Session id**: support finds a Session by User and time, so no page shows a User theirs.
 - **A Page view whose App isn't a Platform App** is leaving for an Unmigrated Application: it reads as "left the Shell", and its Location is a plain link opening in a new tab rather than a `ShellLink`.
 - **e2e's `trail.spec.ts` reads the Trail by its ARIA table roles and cells**: keep them when changing its markup.
 - Reading a Trail records Page views into the reader's own Session, as any page in the Shell does.
