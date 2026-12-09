@@ -38,8 +38,9 @@ import type { Route } from "./+types/worker-edit";
  * An Archived Worker is read-only, and so is one the User may not edit, so
  * its edit URL shows its detail page. Not found if they may not view it.
  * The email is read-only without `can_change_email`, and the Account
- * without `can_change_account`; anyone but an Administrator must choose
- * one.
+ * without `can_change_account`; anyone but an Administrator who may
+ * change it must choose one. One who may not keeps it as it is, none
+ * included.
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const may = await workerActions(context, params.id, workerPageActions);
@@ -52,7 +53,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     accountViewable: await workerAccountViewable(context, worker),
     emailEditable: may.can_change_email,
     accountEditable: may.can_change_account,
-    accountRequired: !(await isAdministrator(context)),
+    accountRequired:
+      may.can_change_account && !(await isAdministrator(context)),
     accounts: may.can_change_account
       ? await accountOptions(context, workers, worker)
       : currentAccount(worker),

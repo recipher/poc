@@ -419,6 +419,30 @@ describe("the edit form", () => {
     expect((await stored(sanne.id)).accountId).toBe(acme.id);
   });
 
+  it("saves a Worker with no Account, which they may not change", async () => {
+    const added = await asAlice.addWorker({
+      name: "Noor Unplaced",
+      role: "Painter",
+      location: "York",
+      status: "Active",
+      country: "GB",
+      email: "noor@unplaced.test",
+      startDate: "2026-02-02",
+      accountId: null,
+    });
+    if (!added.ok) throw new Error(added.failure);
+    renderAt(`/workers/${added.value.id}/edit`, {
+      grants: workerSelf(added.value.id),
+    });
+    await screen.findByRole("heading", { name: "Edit Noor Unplaced" });
+
+    fireEvent.change(field("Role"), { target: { value: "Site manager" } });
+    fireEvent.click(within(pane()).getByRole("button", { name: /^Save/ }));
+
+    expect(await screen.findByText("Site manager")).toBeInTheDocument();
+    expect(screen.queryByText("Choose an account")).not.toBeInTheDocument();
+  });
+
   it("lets a User who is both change their own email and Account", async () => {
     renderAt(`/workers/${robert.id}/edit`, asBoth);
     await screen.findByRole("heading", { name: `Edit ${robert.name}` });

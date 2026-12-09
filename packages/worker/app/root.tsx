@@ -55,6 +55,7 @@ import { auth } from "./lib/auth.server";
 import { fga } from "./lib/fga.server";
 import { workerDb } from "./lib/db.server";
 import { workerWriter } from "./lib/fga-writer.server";
+import { notPermittedReason } from "./lib/not-permitted";
 import { workerPublisher } from "./lib/publisher.server";
 
 /** This app's slug in the shell, and its own entry in the navigation. */
@@ -153,9 +154,6 @@ export async function loader({
     : undefined;
   return { ...frameLoader(frame), user, isolation };
 }
-
-/** Why a User who can’t view Worker is turned away: they see no Worker. */
-const notPermittedReason = "There are no workers here for you to see.";
 
 export default function App({ loaderData }: Route.ComponentProps) {
   useShellReport();

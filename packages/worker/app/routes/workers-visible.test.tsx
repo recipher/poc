@@ -206,6 +206,29 @@ describe("the Workers list, for a Worker who is also an Account Owner", () => {
   });
 });
 
+describe("the Workers list’s Add", () => {
+  it("shows with can_create on Worker", async () => {
+    renderAt(
+      "/",
+      fakeAsker({
+        "app:worker": ["can_view", "can_create"],
+        [`worker:${sanne.id}`]: ["can_view"],
+        [`worker:${sione.id}`]: ["can_view"],
+      }),
+    );
+
+    await shown();
+    expect(list().getByRole("link", { name: "Add" })).toBeInTheDocument();
+  });
+
+  it("doesn’t show without it", async () => {
+    renderAt("/", viewerOf(sanne.id, sione.id));
+
+    await shown();
+    expect(list().queryByRole("link", { name: "Add" })).not.toBeInTheDocument();
+  });
+});
+
 describe("the Workers list, when an Account changes Owner", () => {
   /**
    * An FGA whose ListObjects answers each email's Workers from `lists`, and

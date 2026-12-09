@@ -205,6 +205,21 @@ describe("an Account Owner whose Accounts have no Workers", () => {
   });
 });
 
+describe("a User who sees no Worker and may not add one", () => {
+  it("is not permitted, and told why", async () => {
+    // Reachable only while FGA still has a member tuple it no longer should.
+    renderAt("/", { "app:worker": ["can_view"] });
+
+    expect(
+      await screen.findByRole("heading", { name: "Not permitted" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("There are no workers here for you to see."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add" })).not.toBeInTheDocument();
+  });
+});
+
 describe("a User who sees two Workers", () => {
   it("gets the list beside the one open", async () => {
     renderAt(`/workers/${sanne.id}`, ownerOf([brightside.id], [sanne.id]));
