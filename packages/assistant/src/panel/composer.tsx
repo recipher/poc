@@ -2,7 +2,6 @@ import { StopIcon } from "@heroicons/react/16/solid";
 import { ArrowUpIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
-import { useState } from "react";
 
 import { messageLimit } from "../index.ts";
 
@@ -18,22 +17,26 @@ const count = (n: number) => n.toLocaleString("en-GB");
  * Send becomes Stop, and writing carries on. `disabled` holds sending back
  * too, but not writing; `locked` holds back both (at the Daily limit). A
  * send `onSend` says was refused puts its text back, unless the User has
- * started another.
+ * started another. Its `text` is held outside it (`onTextChange`), so the
+ * draft outlives the composer.
  */
 export function Composer({
+  text,
+  onTextChange: setText,
   onSend,
   onStop,
   replying,
   disabled = false,
   locked = false,
 }: {
+  text: string;
+  onTextChange: React.Dispatch<React.SetStateAction<string>>;
   onSend: (text: string) => Promise<boolean> | void;
   onStop: () => void;
   replying: boolean;
   disabled?: boolean;
   locked?: boolean;
 }) {
-  const [text, setText] = useState("");
   const over = text.length > messageLimit;
   const canSend =
     !replying && !disabled && !locked && !over && text.trim() !== "";

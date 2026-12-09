@@ -14,7 +14,9 @@ import { whereLabel } from "./where.ts";
  * The Conversation's messages, scrolled to the newest. Each User message is
  * labelled with where it was sent from, and shown as the plain text typed.
  * A reply shows bouncing dots until its first text, then its text as
- * Markdown, with a cursor after its last block while it streams. A stopped
+ * Markdown, with a cursor after its last block while it streams; one in
+ * flight on the server, in a Conversation opened mid-reply, shows the dots
+ * and "Replying…" until it lands. A stopped
  * reply is labelled so; a failed or timed-out one has an alert, and the
  * last one Try again (`onTryAgain`, unless a reply is running). With no
  * messages it says what the Assistant is, unless they're `loading`.
@@ -90,6 +92,15 @@ function Reply({
   onTryAgain: (() => void) | undefined;
 }) {
   if (status === "waiting") return <Thinking />;
+  if (status === "in flight") {
+    // Its text is on the server only once it lands.
+    return (
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Thinking />
+        <span>Replying…</span>
+      </div>
+    );
+  }
   return (
     <>
       {text && <ReplyText text={text} />}
