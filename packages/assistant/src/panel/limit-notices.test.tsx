@@ -196,9 +196,7 @@ describe("the panel's limit notices", () => {
       within(panel).getByRole("button", { name: "Start a new Conversation" }),
     );
 
-    expect(panel).toHaveTextContent(
-      "Ask the Assistant anything. It knows which App you’re in.",
-    );
+    expect(panel).toHaveTextContent("Ask the Assistant anything.");
     expect(
       within(panel).queryByText("This Conversation is full."),
     ).not.toBeInTheDocument();

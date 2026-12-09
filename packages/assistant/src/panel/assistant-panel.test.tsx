@@ -124,9 +124,7 @@ describe("the Assistant's panel", () => {
   it("starts empty, saying what the Assistant knows", async () => {
     const { panel } = await openPanel();
 
-    expect(panel).toHaveTextContent(
-      "Ask the Assistant anything. It knows which App you’re in.",
-    );
+    expect(panel).toHaveTextContent("Ask the Assistant anything.");
   });
 
   it("sends a message on Enter, with where it was sent from, and streams the reply in", async () => {

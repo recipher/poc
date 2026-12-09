@@ -47,7 +47,7 @@ export function Transcript({
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-sm text-muted-foreground">
         <ChatBubbleOvalLeftIcon aria-hidden className="size-5" />
-        <p>Ask the Assistant anything. It knows which App you’re in.</p>
+        <p>Ask the Assistant anything.</p>
       </div>
     );
   }

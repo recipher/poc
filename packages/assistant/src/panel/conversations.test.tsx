@@ -332,9 +332,7 @@ describe("the Assistant's Conversations", () => {
     );
 
     expect(title(panel)).toHaveTextContent("Assistant");
-    expect(panel).toHaveTextContent(
-      "Ask the Assistant anything. It knows which App you’re in.",
-    );
+    expect(panel).toHaveTextContent("Ask the Assistant anything.");
     await user.type(
       within(panel).getByRole("textbox", { name: "Message" }),
       "Something else{Enter}",
@@ -398,9 +396,7 @@ describe("the Assistant's Conversations", () => {
     );
 
     expect(
-      await within(panel).findByText(
-        "Ask the Assistant anything. It knows which App you’re in.",
-      ),
+      await within(panel).findByText("Ask the Assistant anything."),
     ).toBeInTheDocument();
     await vi.waitFor(() => expect(title(panel)).toHaveTextContent("Assistant"));
   });
@@ -498,9 +494,7 @@ describe("deleting a Conversation", () => {
     await user.click(within(panel).getByRole("button", { name: "Back" }));
 
     expect(title(panel)).toHaveTextContent("Assistant");
-    expect(panel).toHaveTextContent(
-      "Ask the Assistant anything. It knows which App you’re in.",
-    );
+    expect(panel).toHaveTextContent("Ask the Assistant anything.");
     await user.type(
       within(panel).getByRole("textbox", { name: "Message" }),
       "Something new{Enter}",
@@ -591,9 +585,7 @@ describe("deleting a Conversation", () => {
     );
 
     await vi.waitFor(() => expect(title(panel)).toHaveTextContent("Assistant"));
-    expect(panel).toHaveTextContent(
-      "Ask the Assistant anything. It knows which App you’re in.",
-    );
+    expect(panel).toHaveTextContent("Ask the Assistant anything.");
     expect(within(panel).queryByRole("alert")).not.toBeInTheDocument();
     // The message comes back to the composer, to start a new one with.
     expect(within(panel).getByRole("textbox", { name: "Message" })).toHaveValue(

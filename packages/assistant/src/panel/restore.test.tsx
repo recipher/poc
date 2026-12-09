@@ -297,7 +297,7 @@ describe("keeping the Assistant's panel across a full page load", () => {
     expect(
       await within(
         await screen.findByRole("region", { name: "Assistant" }),
-      ).findByText("Ask the Assistant anything. It knows which App you’re in."),
+      ).findByText("Ask the Assistant anything."),
     ).toBeInTheDocument();
     await vi.waitFor(() =>
       expect(within(panel()).getByRole("heading")).toHaveTextContent(
@@ -308,7 +308,7 @@ describe("keeping the Assistant's panel across a full page load", () => {
     expect(
       await within(
         await screen.findByRole("region", { name: "Assistant" }),
-      ).findByText("Ask the Assistant anything. It knows which App you’re in."),
+      ).findByText("Ask the Assistant anything."),
     ).toBeInTheDocument();
     expect(routes.fetched("c2")).toBe(1);
   });
