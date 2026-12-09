@@ -35,6 +35,11 @@ type AccountFormProps = {
   account?: Account;
   /** The last submission's errors and input, if it didn't validate. */
   invalid?: AccountFormErrors;
+  /**
+   * Whether the User may change the Owner (`can_change_owner`). If not, the
+   * Owner field is read-only, and still submitted, unchanged.
+   */
+  ownerEditable?: boolean;
   cancelTo: To;
 };
 
@@ -55,6 +60,7 @@ export function AccountForm({
   title,
   account,
   invalid,
+  ownerEditable = true,
   cancelTo,
 }: AccountFormProps) {
   const saving = useNavigation().state === "submitting";
@@ -105,11 +111,12 @@ export function AccountForm({
     field: Field,
     label: string,
     control: (control: FieldControl) => ReactNode,
+    hint = hints[field],
   ) => (
     <FormField
       {...checks.field(field)}
       label={label}
-      hint={hints[field]}
+      hint={hint}
       children={control}
     />
   );
@@ -123,11 +130,18 @@ export function AccountForm({
       <h2 className="text-xl font-semibold">{title}</h2>
       <FormSection title="The business">
         {row("name", "Name", text("name"))}
-        {row(
-          "ownerEmail",
-          "Owner email",
-          text("ownerEmail", { type: "email" }),
-        )}
+        {ownerEditable
+          ? row(
+              "ownerEmail",
+              "Owner email",
+              text("ownerEmail", { type: "email" }),
+            )
+          : row(
+              "ownerEmail",
+              "Owner email",
+              text("ownerEmail", { type: "email", readOnly: true }),
+              "Only an Administrator can change the Owner",
+            )}
         {row("country", "Country", (control) => (
           <CountrySelect
             {...control}

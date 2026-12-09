@@ -1,7 +1,12 @@
+import { toEmailKey } from "@poc/events";
 import { data } from "react-router";
 
 import { AccountForm } from "../components/account-form";
 import { accountDataContext } from "../data/accounts.server";
+import {
+  accountActions,
+  accountPageActions,
+} from "../lib/account-actions.server";
 import { readAccount, toAccount } from "../lib/account-form.server";
 import { accountPath } from "../lib/account-path";
 import { useListSearch } from "../lib/search";
@@ -15,19 +20,43 @@ import {
 
 import type { Route } from "./+types/account-edit";
 
-/** An Archived Account is read-only, so its edit URL shows its detail page. */
+/**
+ * An Archived Account is read-only, and so is one the User may not edit, so
+ * its edit URL shows its detail page. Not found if they may not view it.
+ */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
+  const may = await accountActions(context, params.id, accountPageActions);
   const account = await context.get(accountDataContext).findAccount(params.id);
   if (!account) throw data(null, { status: 404 });
-  if (account.archived) throw toAccount(request, account.id);
-  return { account };
+  if (account.archived || !may.can_edit) throw toAccount(request, account.id);
+  return { account, ownerEditable: may.can_change_owner };
 }
 
+/**
+ * Saves the Account if FGA, asked with `HIGHER_CONSISTENCY`, says the User
+ * may edit it, and may change its Owner if the Owner changed.
+ */
 export async function action({ request, params, context }: Route.ActionArgs) {
+  const may = await accountActions(
+    context,
+    params.id,
+    ["can_edit", "can_change_owner"],
+    { mutation: true },
+  );
+  if (!may.can_edit) throw data(null, { status: 403 });
   const submitted = await readAccount(request);
   if (!submitted.ok) return submitted.response;
 
   const accounts = context.get(accountDataContext);
+  if (!may.can_change_owner) {
+    const current = await accounts.findAccount(params.id);
+    if (!current) throw data(null, { status: 404 });
+    if (
+      toEmailKey(current.ownerEmail) !== toEmailKey(submitted.input.ownerEmail)
+    ) {
+      throw data(null, { status: 403 });
+    }
+  }
   const edited = await accounts.editAccount(params.id, submitted.input);
   if (!edited.ok) {
     if (edited.failure === "notFound") throw data(null, { status: 404 });
@@ -77,7 +106,7 @@ export default function AccountEdit({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { account } = loaderData;
+  const { account, ownerEditable } = loaderData;
   const search = useListSearch();
   useSubmissionToast();
 
@@ -85,6 +114,7 @@ export default function AccountEdit({
     <AccountForm
       title={`Edit ${account.name}`}
       account={account}
+      ownerEditable={ownerEditable}
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: `/accounts/${account.id}`, search }}
     />

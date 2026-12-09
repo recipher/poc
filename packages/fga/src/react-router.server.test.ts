@@ -8,8 +8,10 @@ import { describe, expect, it, vi } from "vitest";
 import { type CheckClient, FgaUnavailable } from "./asker.ts";
 import {
   appGate,
+  askFga,
   fgaContext,
   mayView,
+  recordActions,
   routerFga,
   visibleAppsOf,
 } from "./react-router.server.ts";
@@ -83,6 +85,82 @@ describe("mayView", () => {
     const context = contextWith(fakeAsker({}, { unavailable: true }));
 
     await expect(mayView(context, "worker")).rejects.toMatchObject({
+      init: { status: 503, statusText: "FGA is unavailable" },
+    });
+  });
+});
+
+describe("askFga", () => {
+  it("is the asker's answer for the request's User", async () => {
+    const context = contextWith(fakeAsker({ "app:account": ["can_create"] }));
+
+    expect(
+      await askFga(context, (asker) =>
+        asker.check("app:account", "can_create"),
+      ),
+    ).toBe(true);
+  });
+
+  it("throws a 503 for the error boundary when FGA doesn't answer, never a no", async () => {
+    const context = contextWith(fakeAsker({}, { unavailable: true }));
+
+    await expect(
+      askFga(context, (asker) => asker.check("app:account", "can_create")),
+    ).rejects.toMatchObject({
+      init: { status: 503, statusText: "FGA is unavailable" },
+    });
+  });
+});
+
+describe("recordActions", () => {
+  it("is what the User may do with a record they may view", async () => {
+    const context = contextWith(
+      fakeAsker({ "account:1": ["can_view", "can_edit"] }),
+    );
+
+    expect(
+      await recordActions(context, "account:1", ["can_edit", "can_archive"]),
+    ).toEqual({ can_edit: true, can_archive: false });
+  });
+
+  it("asks can_view and the actions in one BatchCheck", async () => {
+    const asker = fakeAsker({ "account:1": ["can_view"] });
+    const can = vi.spyOn(asker, "can");
+
+    await recordActions(contextWith(asker), "account:1", ["can_edit"]);
+
+    expect(can).toHaveBeenCalledTimes(1);
+    expect(can).toHaveBeenCalledWith("account:1", ["can_view", "can_edit"], {});
+  });
+
+  it("throws Not found for a record the User may not view, whatever else they may do", async () => {
+    const context = contextWith(fakeAsker({ "account:1": ["can_edit"] }));
+
+    await expect(
+      recordActions(context, "account:1", ["can_edit"]),
+    ).rejects.toMatchObject({ init: { status: 404 } });
+  });
+
+  it("asks a mutation's checks with HIGHER_CONSISTENCY", async () => {
+    // The Owner changed: FGA's reads lag, a consistent read doesn't.
+    const context = contextWith(
+      fakeAsker({}, { stale: { "account:1": ["can_view", "can_edit"] } }),
+    );
+
+    expect(await recordActions(context, "account:1", ["can_edit"])).toEqual({
+      can_edit: true,
+    });
+    await expect(
+      recordActions(context, "account:1", ["can_edit"], { mutation: true }),
+    ).rejects.toMatchObject({ init: { status: 404 } });
+  });
+
+  it("throws a 503 when FGA doesn't answer, never Not found", async () => {
+    const context = contextWith(fakeAsker({}, { unavailable: true }));
+
+    await expect(
+      recordActions(context, "account:1", ["can_edit"]),
+    ).rejects.toMatchObject({
       init: { status: 503, statusText: "FGA is unavailable" },
     });
   });

@@ -1,6 +1,5 @@
 import { SYSTEM } from "@poc/db";
 import { memoryPublisher } from "@poc/events/server";
-import { fgaContext } from "@poc/fga/react-router.server";
 import { fakeWriter } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import {
@@ -20,13 +19,13 @@ import { describe, expect, it } from "vitest";
 
 import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
-import { administrator } from "../test/fga";
 import type { AccountInput } from "../data/account-input.server";
 import {
   accountDataContext,
   createAccountData,
   moveOwnerEmail,
 } from "../data/accounts.server";
+import { withFga } from "../test/fga";
 import Account, {
   action as accountAction,
   loader as accountLoader,
@@ -93,12 +92,11 @@ function Root() {
   );
 }
 
-/** A request's context, as the root middleware leaves it. */
+/** A request's context, as the root middleware leaves it, for an Administrator. */
 function requestContext() {
   const context = new RouterContextProvider();
-  context.set(fgaContext, administrator());
   context.set(accountDataContext, data);
-  return context;
+  return withFga(context);
 }
 
 /** Account's routes under a root whose loader gives `shellOrigin`. */

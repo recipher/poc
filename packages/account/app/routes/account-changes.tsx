@@ -14,6 +14,7 @@ import { Link, useLocation } from "react-router";
 import { accountStatuses, plans } from "../../db/values.ts";
 import { PlanBadge, StatusBadge } from "../components/badges";
 import { accountDataContext, type Account } from "../data/accounts.server";
+import { viewableAccount } from "../lib/account-actions.server";
 import { changesPageOf, changesSearchFor, listSearchOf } from "../lib/search";
 
 import type { Route } from "./+types/account-changes";
@@ -44,6 +45,7 @@ const fields = {
 } satisfies Record<Exclude<keyof Account, "id">, ChangeField>;
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
+  await viewableAccount(context, params.id);
   const page = changesPageOf(new URL(request.url).search);
   return context.get(accountDataContext).listChanges(params.id, { page });
 }

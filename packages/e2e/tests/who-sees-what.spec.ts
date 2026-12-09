@@ -126,6 +126,12 @@ test.describe("an Administrator", () => {
   });
 });
 
+/** tom's seeded Account, Brightside Homes. */
+const brightsideId = "01KHA4R700G65WGGBC6TEJW7C0";
+
+/** priya's seeded Account, Acme Construction. */
+const acmeId = "01KH2DJ200SHCYE5YWRWCEN6CD";
+
 test.describe("an Account Owner", () => {
   test.use({ user: "tom" });
 
@@ -158,6 +164,28 @@ test.describe("an Account Owner", () => {
       await expectNotFound(page, path);
     });
   }
+
+  test("may Edit their Account, but not Archive it, nor add one", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/account/accounts/${brightsideId}`);
+    const pane = appIn(page).getByRole("region", { name: "Selected account" });
+    await expect(
+      pane.getByRole("heading", { name: "Brightside Homes" }),
+    ).toBeVisible();
+
+    await expect(pane.getByRole("link", { name: "Edit" })).toBeVisible();
+    await expect(pane.getByRole("button", { name: "Archive" })).toHaveCount(0);
+    await expect(appIn(page).getByRole("link", { name: "Add" })).toHaveCount(0);
+  });
+
+  test("gets Not found for an Account they don't Own", async ({ page }) => {
+    await page.goto(`${urls.shell}/account/accounts/${acmeId}`);
+
+    await expect(
+      appIn(page).getByRole("heading", { name: "404" }),
+    ).toBeVisible();
+  });
 });
 
 /** sanne's seeded Worker, Sanne Visser's. */

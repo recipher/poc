@@ -14,7 +14,7 @@ import { describe, expect, it } from "vitest";
 
 import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
-import { administrator } from "../test/fga";
+import { administrator, ownerOf } from "../test/fga";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
 import Account, { loader as accountLoader } from "./account";
 import AccountWorkers, { loader as workersLoader } from "./account-workers";
@@ -38,11 +38,8 @@ const acme = named("Acme Construction");
 const granite = named("Granite & Co");
 const brightside = named("Brightside Homes");
 
-/** An Account Owner of the Accounts with `ids`. */
-const ownerOf = (...ids: string[]) =>
-  fakeAsker(
-    Object.fromEntries(ids.map((id) => [`account:${id}`, ["can_view"]])),
-  );
+/** An asker for the Account Owner of the Accounts with `ids`. */
+const asOwnerOf = (...ids: string[]) => fakeAsker(ownerOf(...ids));
 
 function renderAt(url: string, asker: FakeAsker) {
   const context = new RouterContextProvider();
@@ -85,7 +82,7 @@ const names = async () => {
 
 describe("the Accounts list, for an Administrator", () => {
   it("lists every Account", async () => {
-    renderAt("/", administrator());
+    renderAt("/", fakeAsker(administrator()));
 
     expect(await screen.findByText("Select an account")).toBeInTheDocument();
     expect(await names()).toHaveLength(accounts.length);
@@ -94,21 +91,21 @@ describe("the Accounts list, for an Administrator", () => {
 
 describe("the Accounts list, for an Account Owner of two Accounts", () => {
   it("lists only theirs, on one page", async () => {
-    renderAt("/", ownerOf(acme.id, granite.id));
+    renderAt("/", asOwnerOf(acme.id, granite.id));
 
     expect(await names()).toEqual(["Acme Construction", "Granite & Co"]);
     expect(list().getByText("Page 1 of 1")).toBeInTheDocument();
   });
 
   it("pages only theirs", async () => {
-    renderAt("/?size=1&page=2", ownerOf(acme.id, granite.id));
+    renderAt("/?size=1&page=2", asOwnerOf(acme.id, granite.id));
 
     expect(await names()).toEqual(["Granite & Co"]);
     expect(list().getByText("Page 2 of 2")).toBeInTheDocument();
   });
 
   it("searches only theirs", async () => {
-    renderAt("/?q=brightside", ownerOf(acme.id, granite.id));
+    renderAt("/?q=brightside", asOwnerOf(acme.id, granite.id));
 
     expect(
       (
@@ -137,13 +134,13 @@ describe("the Accounts list, for an Account Owner of two Accounts", () => {
     if (!added.ok) throw new Error("not added");
     await data.archiveAccount(added.value.id);
 
-    renderAt("/?archived", ownerOf(acme.id, added.value.id));
+    renderAt("/?archived", asOwnerOf(acme.id, added.value.id));
 
     expect(await names()).toEqual(["Priya’s Old Firm"]);
   });
 
   it("still opens one of theirs beside the list", async () => {
-    renderAt(`/accounts/${granite.id}`, ownerOf(acme.id, granite.id));
+    renderAt(`/accounts/${granite.id}`, asOwnerOf(acme.id, granite.id));
 
     expect(
       await screen.findByRole("heading", { name: "Granite & Co" }),
@@ -154,7 +151,7 @@ describe("the Accounts list, for an Account Owner of two Accounts", () => {
 
 describe("the Accounts list, for an Account Owner of one Account", () => {
   it("goes straight to it", async () => {
-    renderAt("/", ownerOf(brightside.id));
+    renderAt("/", asOwnerOf(brightside.id));
 
     expect(
       await screen.findByRole("heading", { name: "Brightside Homes" }),
@@ -174,7 +171,7 @@ describe("the Accounts list, for an Account Owner of one Account", () => {
     if (!added.ok) throw new Error("not added");
     await data.archiveAccount(added.value.id);
 
-    renderAt("/", ownerOf(added.value.id));
+    renderAt("/", asOwnerOf(added.value.id));
 
     expect(
       await screen.findByRole("heading", { name: "Lone Archived Ltd" }),
@@ -184,7 +181,7 @@ describe("the Accounts list, for an Account Owner of one Account", () => {
 
 describe("the Accounts list, when FGA doesn’t answer", () => {
   it("lists nothing and offers a retry", async () => {
-    const asker = ownerOf(acme.id, granite.id);
+    const asker = asOwnerOf(acme.id, granite.id);
     asker.unavailable = true;
     renderAt("/", asker);
 

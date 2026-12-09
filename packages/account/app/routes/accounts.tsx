@@ -19,6 +19,7 @@ import {
 
 import { PlanBadge } from "../components/badges";
 import { accountDataContext } from "../data/accounts.server";
+import { mayCreateAccounts } from "../lib/account-actions.server";
 import {
   listSearchOfRequest,
   searchFor,
@@ -33,7 +34,8 @@ import type { Route } from "./+types/accounts";
  * list is unfiltered, and anyone else's shows only their ids, searched,
  * filtered, counted and paged as before. With exactly one, Archived
  * included, the list goes straight to it. When FGA doesn't answer and
- * nothing is cached, it lists nothing and offers a retry: it fails closed.
+ * nothing is cached, it lists nothing, hides Add and offers a retry: it
+ * fails closed. Add shows only with `can_create` on `app:account`.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { query, archived, page, size } = listSearchOfRequest(request);
@@ -48,6 +50,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       archived,
       size,
       unavailable: true,
+      canCreate: false,
       accounts: [],
       page: 1,
       pages: 1,
@@ -67,6 +70,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     archived,
     size,
     unavailable: false,
+    canCreate: await mayCreateAccounts(context),
     ...(await accounts.searchAccounts(query, {
       visible,
       archived,
@@ -122,8 +126,16 @@ function Unavailable() {
  * `/accounts/…`.
  */
 export default function Accounts({ loaderData }: Route.ComponentProps) {
-  const { query, archived, size, unavailable, accounts, page, pages } =
-    loaderData;
+  const {
+    query,
+    archived,
+    size,
+    unavailable,
+    canCreate,
+    accounts,
+    page,
+    pages,
+  } = loaderData;
   const { pathname } = useLocation();
   const search = useListSearch();
   const selected = pathname !== "/";
@@ -144,12 +156,14 @@ export default function Accounts({ loaderData }: Route.ComponentProps) {
           <h1 id="accounts-heading" className="text-2xl font-semibold">
             Accounts
           </h1>
-          <Button size="sm" asChild>
-            <Link to={{ pathname: "/accounts/new", search }}>
-              <PlusIcon aria-hidden className="size-4" />
-              Add
-            </Link>
-          </Button>
+          {canCreate && (
+            <Button size="sm" asChild>
+              <Link to={{ pathname: "/accounts/new", search }}>
+                <PlusIcon aria-hidden className="size-4" />
+                Add
+              </Link>
+            </Button>
+          )}
         </header>
         <SearchInput
           label="Search accounts"
