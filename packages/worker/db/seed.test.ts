@@ -9,6 +9,7 @@ import type { Selectable } from "kysely";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createWorkerData } from "../app/data/workers.server.ts";
+import { removeNotes } from "../app/test/notes.ts";
 import { seed } from "./seed.ts";
 import type { DB, Workers } from "./types.ts";
 
@@ -102,7 +103,7 @@ const sanneAdded = {
  * outbox.
  */
 afterEach(async () => {
-  await owner.deleteFrom("notes").where("workerId", "=", sanne.id).execute();
+  await removeNotes(owner, sanne.id);
   await owner
     .deleteFrom("history")
     .where("recordKind", "=", "worker")
@@ -342,8 +343,8 @@ describe("Worker's seed", () => {
   });
 
   it("puts back a missing seeded row at version 1, announcing nothing", async () => {
-    // Its Notes first: each needs its Worker.
-    await owner.deleteFrom("notes").where("workerId", "=", sanne.id).execute();
+    // Its Notes first: each needs its Worker, and the table refuses it.
+    await removeNotes(owner, sanne.id);
     await owner.deleteFrom("workers").where("id", "=", sanne.id).execute();
     await owner
       .deleteFrom("history")
@@ -358,8 +359,8 @@ describe("Worker's seed", () => {
   });
 
   it("records putting back a missing seeded row as one `added` Change by System, holding every field", async () => {
-    // Its Notes first: each needs its Worker.
-    await owner.deleteFrom("notes").where("workerId", "=", sanne.id).execute();
+    // Its Notes first: each needs its Worker, and the table refuses it.
+    await removeNotes(owner, sanne.id);
     await owner.deleteFrom("workers").where("id", "=", sanne.id).execute();
     await owner
       .deleteFrom("history")
