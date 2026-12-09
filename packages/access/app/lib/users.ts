@@ -57,6 +57,36 @@ export interface BlockRequest {
  */
 export const selfBlockRefusal = "You can't block yourself.";
 
+/**
+ * What FGA gives a User, as their Permissions tab shows it:
+ * `GET /api/users/<id>/permissions`. Records are ids, unnamed: Access has
+ * no Copies of them (ADR 0017).
+ */
+export interface Permissions {
+  /** Whether they're an Administrator: `platform:poc#administrator`. */
+  administrator: boolean;
+  /**
+   * Whether the signed-in Administrator may make and remove Administrators
+   * (`can_manage_administrators` on `platform:poc`): the switch is enabled
+   * only then.
+   */
+  canManageAdministrators: boolean;
+  /** The ids of the Workers and Accounts they Own. */
+  owns: { workers: string[]; accounts: string[] };
+}
+
+/** `PATCH /api/users/<id>/permissions`'s body: make or remove them. */
+export interface AdministratorRequest {
+  administrator: boolean;
+}
+
+/**
+ * Why an Administrator can't make or remove themselves: the API's 409, and
+ * what their own Permissions tab says beside the disabled switch.
+ */
+export const selfAdministratorRefusal =
+  "You can't remove yourself as an Administrator. Ask another Administrator to.";
+
 /** A refusal from Access's API: `{ error }`, with its status. */
 export interface ApiErrorBody {
   error: string;
@@ -124,4 +154,12 @@ export function listHref(search: string) {
  */
 export function userHref(id: string, search: string) {
   return `/users/${encodeURIComponent(id)}${search}`;
+}
+
+/**
+ * A User's Sign-ins tab, `/users/<id>/sign-ins`, the id encoded, with the
+ * list's query (`?…`, or `""`) beside them.
+ */
+export function signInsHref(id: string, search: string) {
+  return `/users/${encodeURIComponent(id)}/sign-ins${search}`;
 }

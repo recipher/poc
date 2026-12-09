@@ -8,9 +8,22 @@ import {
 import {
   type Invitation,
   pageOf,
+  type Permissions,
   sizeOf,
   type UserDetails,
 } from "../app/lib/users";
+
+/** Permissions as the API gives them, with `overrides`: none, by default. */
+export function somePermissions(
+  overrides: Partial<Permissions> = {},
+): Permissions {
+  return {
+    administrator: false,
+    canManageAdministrators: true,
+    owns: { workers: [], accounts: [] },
+    ...overrides,
+  };
+}
 
 /** A User as the API gives them, with `overrides`. */
 export function aUser(overrides: Partial<UserDetails> = {}): UserDetails {
@@ -60,17 +73,26 @@ function pageIn<T>(items: T[], asked: string | null, size: number) {
  * The list searches names and emails, pages them `?size=` to a page (10
  * unless it says), and gives the last page for one past the end, as the
  * API does, though without Auth0's limit of 1000. A User's Sign-ins are
- * `signIns[id]`, none unless given, paged ten to a page as the list is.
- * `refuse` makes every request (or only
- * those to `pathname`) answer with a refusal instead, `hold` keeps answers
- * (or only those to `pathname`) back until it's released, to see what
- * shows meanwhile, and `requests` records each one.
+ * `signIns[id]`, none unless given, paged ten to a page as the list is. A
+ * User's Permissions are `permissions[id]`, `somePermissions()` unless
+ * given, and a `PATCH` of them makes or removes an Administrator. `refuse`
+ * makes every request (or only those to `pathname`) answer with a refusal
+ * instead, `hold` keeps answers (or only those to `pathname`) back until
+ * it's released, to see what shows meanwhile, and `requests` records each
+ * one.
  */
 export function fakeApi(
   users: UserDetails[],
-  { signIns = {} }: { signIns?: Record<string, SignIn[]> } = {},
+  {
+    signIns = {},
+    permissions = {},
+  }: {
+    signIns?: Record<string, SignIn[]>;
+    permissions?: Record<string, Permissions>;
+  } = {},
 ) {
   const all = [...users];
+  const granted = { ...permissions };
   let refusal: { status: number; error: string; pathname?: string } | undefined;
   let held: { until: Promise<void>; pathname?: string } | undefined;
   const state = {
@@ -140,13 +162,19 @@ export function fakeApi(
       } satisfies Invitation);
     }
 
-    const [, segment, tab] = /^\/api\/users\/([^/]+)(\/sign-ins)?$/.exec(
-      url.pathname,
-    ) ?? [undefined, ""];
+    const [, segment, tab] =
+      /^\/api\/users\/([^/]+)(?:\/(sign-ins|permissions))?$/.exec(
+        url.pathname,
+      ) ?? [undefined, ""];
     const id = decodeURIComponent(segment);
     const index = all.findIndex((user) => user.id === id);
     if (index === -1) {
       return Response.json({ error: "No such User" }, { status: 404 });
+    }
+    if (tab === "permissions") {
+      const now = (granted[id] ??= somePermissions());
+      if (method === "PATCH") now.administrator = body.administrator;
+      return Response.json({ ...now } satisfies Permissions);
     }
     if (tab) {
       const { items, page, pages } = pageIn(

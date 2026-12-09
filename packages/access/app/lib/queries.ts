@@ -9,9 +9,11 @@ import {
 import { api } from "./api";
 import type { SignInPage } from "./sign-ins";
 import {
+  type AdministratorRequest,
   type BlockRequest,
   displayName,
   type ListSearch,
+  type Permissions,
   searchFor,
   type UserDetails,
   type UserPage,
@@ -74,6 +76,58 @@ export function signInsQuery(id: string, page: number) {
   };
 }
 
+/** Access's API for a User's Permissions, by id, and for changing them. */
+export function permissionsPath(id: string) {
+  return `${userPath(id)}/permissions`;
+}
+
+/** A User's Permissions' key, apart from `["user", id]`, as Sign-ins' is. */
+export function permissionsKey(id: string) {
+  return ["permissions", id] as const;
+}
+
+/**
+ * A User's Permissions, by id: whether they're an Administrator, and what
+ * they Own. Their page's header reads it for the badge, and their
+ * Permissions tab for everything.
+ */
+export function permissionsQuery(id: string) {
+  return {
+    queryKey: permissionsKey(id),
+    queryFn: () => api<Permissions>(permissionsPath(id)),
+  };
+}
+
+/**
+ * Makes `user` an Administrator, or removes them, writing their Permissions
+ * as the API answers into the cache. A toast says how it went: "Made Ada
+ * Lovelace an Administrator", "Ada Lovelace is no longer an Administrator",
+ * or why it couldn't.
+ */
+export function useSetAdministrator(user: UserDetails) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: AdministratorRequest) =>
+      api<Permissions>(permissionsPath(user.id), {
+        method: "PATCH",
+        body: request,
+      }),
+    onSuccess: (permissions, { administrator }) => {
+      queryClient.setQueryData(permissionsKey(user.id), permissions);
+      const name = displayName(user);
+      toastSuccess(
+        administrator
+          ? `Made ${name} an Administrator`
+          : `${name} is no longer an Administrator`,
+      );
+    },
+    onError: (error, { administrator }) =>
+      toastError(
+        `Couldn't ${administrator ? "make" : "remove"} ${displayName(user)} ${administrator ? "an" : "as an"} Administrator: ${error.message}`,
+      ),
+  });
+}
+
 /**
  * A User as some page of the list already has them, if any does: what their
  * detail shows while it fetches them afresh, so picking one from the list
@@ -95,6 +149,15 @@ export function listedUser(queryClient: QueryClient, id: string) {
  */
 export function useUser(id: string) {
   return useQuery(useUserOptions(id));
+}
+
+/**
+ * One User, by id, as their page's layout fetched them: for a tab inside
+ * it, which shows only once the layout has them, so doesn't fetch them
+ * again.
+ */
+export function useLoadedUser(id: string) {
+  return useQuery({ ...userQuery(id), refetchOnMount: false });
 }
 
 function useUserOptions(id: string) {

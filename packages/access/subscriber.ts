@@ -5,7 +5,7 @@
 import type { FgaLink } from "@poc/fga";
 import { Resource } from "sst";
 
-import { fgaTupleClient } from "./app/lib/email-change.server.ts";
+import { fgaTupleClient } from "./app/lib/tuples.server.ts";
 import type { OwnerTenant } from "./app/lib/owners.server.ts";
 import { accessSubscriberHandler } from "./app/lib/subscriber.server.ts";
 
