@@ -13,7 +13,7 @@ import Worker, {
   action as workerAction,
   loader as workerLoader,
 } from "./worker";
-import WorkerNotes from "./worker-notes";
+import WorkerNotes, { loader as notesLoader } from "./worker-notes";
 import WorkerEdit, {
   action as editAction,
   loader as editLoader,
@@ -61,7 +61,9 @@ function renderAt(url: string) {
                 Component: Worker,
                 loader: workerLoader,
                 action: workerAction,
-                children: [{ index: true, Component: WorkerNotes }],
+                children: [
+                  { index: true, Component: WorkerNotes, loader: notesLoader },
+                ],
               },
               {
                 path: "/workers/:id/edit",
@@ -107,11 +109,8 @@ describe("a Worker's tabs", () => {
     );
     expect(within(pane()).getByText(sanne.email)).toBeInTheDocument();
     expect(within(pane()).getByText("15 Mar 2021")).toBeInTheDocument();
-    const notes = within(pane()).getByRole("note");
-    expect(notes).toHaveTextContent("No notes yet.");
+    const notes = within(pane()).getByRole("list", { name: "Notes" });
     expect(notes.closest("section")).toHaveAttribute("id", "notes");
-    // An empty tab is nothing to interrupt a screen reader for.
-    expect(within(pane()).queryByRole("alert")).toBeNull();
     // The tab already says Notes, so the section has no heading of its own.
     expect(within(pane()).queryByRole("heading", { name: "Notes" })).toBeNull();
   });

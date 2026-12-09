@@ -63,6 +63,14 @@ export interface ListCache {
   type: string;
 }
 
+export interface Notes {
+  at: Generated<Timestamp>;
+  author: Author;
+  id: string;
+  text: string;
+  workerId: string;
+}
+
 export interface Outbox {
   createdAt: Generated<Timestamp>;
   detail: Json;
@@ -101,6 +109,7 @@ export interface DB {
   accountCopies: AccountCopies;
   history: History;
   listCache: ListCache;
+  notes: Notes;
   outbox: Outbox;
   tupleOutbox: TupleOutbox;
   workers: Workers;

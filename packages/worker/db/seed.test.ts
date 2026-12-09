@@ -2,10 +2,13 @@
 import { accounts } from "@poc/account/seed";
 import { runSeed, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { readHistory } from "@poc/history";
 import type { Selectable } from "kysely";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { createWorkerData } from "../app/data/workers.server.ts";
 import { seed } from "./seed.ts";
 import type { DB, Workers } from "./types.ts";
 
@@ -99,6 +102,7 @@ const sanneAdded = {
  * outbox.
  */
 afterEach(async () => {
+  await owner.deleteFrom("notes").where("workerId", "=", sanne.id).execute();
   await owner
     .deleteFrom("history")
     .where("recordKind", "=", "worker")
@@ -338,6 +342,8 @@ describe("Worker's seed", () => {
   });
 
   it("puts back a missing seeded row at version 1, announcing nothing", async () => {
+    // Its Notes first: each needs its Worker.
+    await owner.deleteFrom("notes").where("workerId", "=", sanne.id).execute();
     await owner.deleteFrom("workers").where("id", "=", sanne.id).execute();
     await owner
       .deleteFrom("history")
@@ -352,6 +358,8 @@ describe("Worker's seed", () => {
   });
 
   it("records putting back a missing seeded row as one `added` Change by System, holding every field", async () => {
+    // Its Notes first: each needs its Worker.
+    await owner.deleteFrom("notes").where("workerId", "=", sanne.id).execute();
     await owner.deleteFrom("workers").where("id", "=", sanne.id).execute();
     await owner
       .deleteFrom("history")
@@ -512,5 +520,40 @@ describe("Worker's seeded Copy of Accounts", () => {
       archived: false,
       version: 1,
     });
+  });
+});
+
+describe("Worker's seeded Notes", () => {
+  it("gives every Worker a few Notes, by a seeded User, newest first", async () => {
+    const data = createWorkerData(
+      owner,
+      SYSTEM,
+      memoryPublisher(),
+      fakeWriter(),
+    );
+
+    for (const { id } of await everyone()) {
+      const { notes } = await data.listNotes(id);
+      expect(notes.length).toBeGreaterThanOrEqual(2);
+      for (const note of notes) {
+        expect(note.text.trim()).not.toBe("");
+        expect(note.by.email).toMatch(/@recipher\.co\.uk$/);
+      }
+      const times = notes.map((note) => note.at.getTime());
+      expect(times).toEqual([...times].sort((a, b) => b - a));
+    }
+  });
+
+  it("adds no more Notes on a reseed", async () => {
+    const count = () =>
+      owner
+        .selectFrom("notes")
+        .select((eb) => eb.fn.countAll<string>().as("count"))
+        .executeTakeFirstOrThrow();
+    const before = await count();
+
+    await runSeed(owner, seed);
+
+    expect(await count()).toEqual(before);
   });
 });

@@ -28,6 +28,16 @@ Worker writes each Worker's tuples to FGA, and its Owners' membership of the Wor
 - **A trigger on `workers` enqueues**: every insert, and every update that changes `email` or `account_id`. So the App's writes, an Email change's moves, the seed and hand-written SQL all enqueue. Archive and restore write no tuples: membership counts Archived Workers.
 - **Who drains**: each write that may change a Worker's Owner or Account, after its commit and before publishing its Event (a failure is logged and the save still succeeds); `WorkerOutboxSweep`, with the Event outbox; the migrator, after the migrations and seed; and locally `db:migrate`, `db:seed` and e2e's rebuild (`db/local.ts`: `worker_e2e` to the `e2e` store, else `dev`).
 
+## Notes
+
+A Worker's Notes tab (`app/routes/worker-notes.tsx`, at the Worker's own address) lists its Notes newest first, paged by `notes-page` as the Changes tab is by `changes-page`, with the add form (`app/components/note-form.tsx`) above them. The Notes are in the `notes` table, which only grows: the data factory has `listNotes` and `addNote`, and nothing changes or removes a Note.
+
+- **Who**: reading needs `can_view` on the Worker, adding `can_edit` (asked as a mutation by the action), so a Worker reads and adds Notes about themself. The form shows only to a User who may add one to a Worker that isn't Archived.
+- **Not a Change**: `addNote` writes no History, and leaves the Worker's `version`, `updatedAt` and `updatedBy` alone. It runs through `writeAndAnnounce`, announcing nothing yet, so the Note's Event can join the outbox in its transaction.
+- **The Author** is a snapshot of the User's id, name and email, which an Email change never moves.
+- **The text** is trimmed, and must be 1 to 2,000 characters (`noteInput`, in `app/data/worker-input.server.ts`, the only check: the browser has no copy). A refusal shows inline and keeps what was typed; an unexpected failure shows an error toast; a Note to a Worker Archived since the form opened shows "Couldn't add the note to Ada Lovelace: it was archived by someone else". Adding one shows no toast: the Note at the top says it was kept, and the form clears.
+- **The seed** adds three Notes to each seeded Worker, by the Worker themself, with ids fixed from the Worker's, so a reseed adds none twice.
+
 ## Form errors
 
 The add and edit form checks inline with `@poc/ui`'s `FormField` and `useInlineChecks` (see its README's Forms). `app/lib/worker-checks.ts` is the browser's copy of the server's schema, which stays the authority: the two share their messages, and `worker-checks.test.ts` checks they agree. Change both together.

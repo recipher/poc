@@ -16,7 +16,7 @@ import Worker, { loader as workerLoader } from "./worker";
 import WorkerChanges, { loader as changesLoader } from "./worker-changes";
 import WorkerEdit, { loader as editLoader } from "./worker-edit";
 import WorkerNew, { loader as newLoader } from "./worker-new";
-import WorkerNotes from "./worker-notes";
+import WorkerNotes, { loader as notesLoader } from "./worker-notes";
 import Workers, { loader as workersLoader } from "./workers";
 import WorkersIndex from "./workers-index";
 
@@ -57,7 +57,7 @@ function renderAt(url: string, grants: Grants) {
             Component: Worker,
             loader: workerLoader,
             children: [
-              { index: true, Component: WorkerNotes },
+              { index: true, Component: WorkerNotes, loader: notesLoader },
               {
                 path: "changes",
                 Component: WorkerChanges,

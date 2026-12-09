@@ -78,6 +78,24 @@ export function changesSearchFor(list: ListSearch, page: number) {
   return searchOf(params);
 }
 
+/** The Notes tab's page's param, which only its own Pager sets. */
+const notesPageParam = "notes-page";
+
+/** The Notes tab's page in a URL's search string, from `notes-page`. */
+export function notesPageOf(search: string) {
+  return pageOf(new URLSearchParams(search).get(notesPageParam));
+}
+
+/**
+ * The Notes tab's search: the list's search, then `notes-page=N` for a page
+ * after the first. Only the Notes tab's own Pager sets it.
+ */
+export function notesSearchFor(list: ListSearch, page: number) {
+  const params = listParams(list);
+  if (page > 1) params.set(notesPageParam, String(page));
+  return searchOf(params);
+}
+
 /** The list's search in a request's URL. */
 export function listSearchOfRequest(request: Request) {
   return listSearchOf(new URL(request.url).search);
