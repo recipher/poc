@@ -2,8 +2,13 @@ import type { LiveAssistant } from "@poc/chrome/components/assistant-button";
 import { useState } from "react";
 
 import { AssistantPanel } from "./assistant-panel.tsx";
+import { Pill } from "./pill.tsx";
 import { useConversation } from "./use-conversation.ts";
+import { useNarrow } from "./use-narrow.ts";
 import { useWhere } from "./where.ts";
+
+/** The panel open, minimised to its pill, or closed. */
+type Shown = "open" | "minimised" | "closed";
 
 /**
  * The Assistant for the Shell's layout: `button` for the header's
@@ -17,24 +22,42 @@ export function useAssistantPanel(current: string | undefined): {
   button: LiveAssistant;
   panel: React.ReactNode;
 } {
-  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState<Shown>("closed");
+  const open = shown === "open";
   const { conversation, replying, notice, send, stop, tryAgain } =
     useConversation();
   const { where, read } = useWhere(current, open);
+  const narrow = useNarrow();
 
   return {
-    button: { open, onToggle: () => setOpen(!open) },
-    panel: open ? (
-      <AssistantPanel
-        conversation={conversation}
-        replying={replying}
-        notice={notice}
-        where={where}
-        onSend={(text) => send(text, read())}
-        onStop={() => void stop()}
-        onTryAgain={(replyKey) => void tryAgain(replyKey)}
-        onClose={() => setOpen(false)}
-      />
-    ) : null,
+    button: {
+      open,
+      replying,
+      onToggle: () => setShown(open ? "closed" : "open"),
+    },
+    panel:
+      shown === "closed" ? null : (
+        <>
+          <AssistantPanel
+            conversation={conversation}
+            replying={replying}
+            notice={notice}
+            where={where}
+            hidden={!open}
+            onSend={(text) => send(text, read())}
+            onStop={() => void stop()}
+            onTryAgain={(replyKey) => void tryAgain(replyKey)}
+            onMinimise={narrow ? undefined : () => setShown("minimised")}
+            onClose={() => setShown("closed")}
+          />
+          {shown === "minimised" && (
+            <Pill
+              title={conversation.title}
+              replying={replying}
+              onRestore={() => setShown("open")}
+            />
+          )}
+        </>
+      ),
   };
 }
