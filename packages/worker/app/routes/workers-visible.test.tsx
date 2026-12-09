@@ -5,6 +5,7 @@ import { memoryPublisher } from "@poc/events/server";
 import { type Asker, type CheckClient, fgaAsker } from "@poc/fga";
 import { fgaContext } from "@poc/fga/react-router.server";
 import { fakeAsker, fakeWriter, type FakeAsker } from "@poc/fga/testing";
+import type { TupleWriter } from "@poc/fga/server";
 import { memoryNudger } from "@poc/nudge/server";
 import {
   fireEvent,
@@ -63,9 +64,9 @@ const ownerOf = (id: string) =>
     ...workers.filter((worker) => worker.accountId === id).map(({ id }) => id),
   );
 
-function renderAt(url: string, asker: Asker) {
+function renderAt(url: string, asker: Asker, workerData = data) {
   const context = new RouterContextProvider();
-  context.set(workerDataContext, data);
+  context.set(workerDataContext, workerData);
   context.set(fgaContext, asker);
   const Stub = createRoutesStub(
     [
@@ -279,6 +280,78 @@ describe("the Workers list, when an Account changes Owner", () => {
     document.body.innerHTML = "";
     renderAt("/", askerFor("lucyfraser@recipher.co.uk"));
     expect(await names()).toEqual(workersOf(brightside.id));
+  });
+});
+
+describe("the Workers list, after an Account Owner adds a Worker", () => {
+  it("shows them the new Worker’s page, and lists it, at once", async () => {
+    const granite = account("Granite & Co");
+    const priya = "priyashah@recipher.co.uk";
+    // What FGA holds, and what its reads without HIGHER_CONSISTENCY still
+    // see: the Workers it had before the add.
+    const stored = new Set(
+      workers
+        .filter((worker) => worker.accountId === granite.id)
+        .map(({ id }) => `worker:${id}`),
+    );
+    const lagging = new Set(stored);
+    const seen = (options?: { consistency?: unknown }) =>
+      String(options?.consistency) === "HIGHER_CONSISTENCY" ? stored : lagging;
+    const client: CheckClient = {
+      check: async ({ object }, options) => ({
+        allowed: seen(options).has(object),
+      }),
+      batchCheck: async ({ checks }, options) => ({
+        result: checks.map(({ correlationId, object }) => ({
+          correlationId,
+          allowed: seen(options).has(object),
+        })),
+      }),
+      listObjects: async ({ type }, options) => ({
+        objects: [...seen(options)].filter((object) =>
+          object.startsWith(`${type}:`),
+        ),
+      }),
+    };
+    const asPriya = () => fgaAsker({ client, email: priya });
+    // The drain's writes reach FGA's store, but not yet its lagging reads.
+    const writer: TupleWriter = {
+      write: async ({ writes }) => {
+        for (const { object } of writes) {
+          if (object.startsWith("worker:")) stored.add(object);
+        }
+      },
+    };
+    const priyas = createWorkerData(
+      db,
+      { ...user, id: "auth0|priya", email: priya },
+      memoryPublisher(),
+      writer,
+    );
+
+    // Her list, cached as she opens it.
+    renderAt("/", asPriya(), priyas);
+    await names();
+
+    const added = await priyas.addWorker({
+      name: "Granite Newcomer",
+      role: "Painter",
+      location: "Leeds",
+      status: "Active",
+      country: "GB",
+      email: "newcomer@granite.test",
+      startDate: "2026-02-02",
+      accountId: granite.id,
+    });
+    if (!added.ok) throw new Error(added.failure);
+
+    document.body.innerHTML = "";
+    renderAt(`/workers/${added.value.id}`, asPriya(), priyas);
+
+    expect(
+      await screen.findByRole("heading", { name: "Granite Newcomer" }),
+    ).toBeInTheDocument();
+    expect(await names()).toContain("Granite Newcomer");
   });
 });
 

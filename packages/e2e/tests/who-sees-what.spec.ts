@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+
 import type { BrowserContext, Page } from "@playwright/test";
 
 import {
@@ -243,6 +245,56 @@ test.describe("an Account Owner", () => {
       "Choose an account",
       "Brightside Homes",
     ]);
+  });
+
+  // An Account Owner can always add a Worker from their Account: its Workers
+  // tab's Add opens Worker's form through the Shell with the Account filled
+  // in, and the new Worker is his to see at once.
+  test("adds a Worker from his Account's Workers tab, and lands on it", async ({
+    page,
+  }) => {
+    // Sorting after the first seeded Worker, so paging.spec's first page
+    // stays the seed's.
+    const tag = randomBytes(4).toString("hex");
+    const name = `Wren Added ${tag}`;
+    await page.goto(`${urls.shell}/account/accounts/${brightsideId}`);
+    const app = appIn(page);
+
+    await app.getByRole("link", { name: "Add worker" }).click();
+
+    await expect(page).toHaveURL(
+      `${urls.shell}/worker/workers/new?account=${brightsideId}`,
+    );
+    await expect(app.getByRole("combobox", { name: "Account" })).toHaveText(
+      "Brightside Homes",
+    );
+    await app.getByRole("textbox", { name: "Name" }).fill(name);
+    await app.getByRole("textbox", { name: "Email" }).fill(`${tag}@added.test`);
+    await app.getByRole("textbox", { name: "Role" }).fill("Joiner");
+    await app.getByRole("textbox", { name: "Location" }).fill("Bristol");
+    await app.getByRole("combobox", { name: "Status" }).click();
+    await app.getByRole("option", { name: "Active", exact: true }).click();
+    await app.getByRole("combobox", { name: "Country" }).click();
+    await app
+      .getByRole("option", { name: "United Kingdom", exact: true })
+      .click();
+    await app.getByLabel("Start date").fill("2026-03-01");
+    await app.getByRole("button", { name: "Save" }).click();
+
+    await expect(
+      app
+        .getByRole("region", { name: "Selected worker" })
+        .getByRole("heading", { name }),
+    ).toBeVisible();
+    await expect(page).toHaveURL(
+      new RegExp(`^${urls.shell}/worker/workers/\\w+$`),
+    );
+    await expect(
+      app
+        .getByRole("region", { name: "Workers" })
+        .getByRole("link")
+        .filter({ hasText: name }),
+    ).toBeVisible();
   });
 
   test("gets Not found for a Worker of an Account he doesn't Own", async ({

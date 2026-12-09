@@ -13,7 +13,8 @@ export const accountPageActions = [
   "can_change_owner",
 ] as const;
 
-type AccountAction = (typeof accountPageActions)[number];
+/** What a User may do with an Account: the page's actions, and adding Workers to it. */
+type AccountAction = (typeof accountPageActions)[number] | "can_add_worker";
 
 /**
  * What the request's User may do with the Account `id`, by relation. Throws
