@@ -1,10 +1,11 @@
 import { type AskOptions, platform } from "@poc/fga";
-import { askFga, recordActions } from "@poc/fga/react-router.server";
+import { askFga } from "@poc/fga/react-router.server";
 import type { RouterContextProvider } from "react-router";
 
 /**
- * What a Worker's page and its edit form offer, asked together, in one
- * BatchCheck with `can_view`: Edit, changing the email, moving it to
+ * What a Worker's page and its edit form offer, asked together with
+ * `can_view` in one BatchCheck (`@poc/fga/react-router.server`'s
+ * `recordActions` on `worker:<id>`): Edit, changing the email, moving it to
  * another Account, and Archive or Restore.
  */
 export const workerPageActions = [
@@ -13,47 +14,6 @@ export const workerPageActions = [
   "can_change_account",
   "can_archive",
 ] as const;
-
-type WorkerAction = (typeof workerPageActions)[number];
-
-/**
- * What the request's User may do with the Worker `id`, by relation. Throws
- * Not found for a Worker they may not view, Archived or not, and a 503 when
- * FGA doesn't answer. An action passes `{ mutation: true }`.
- */
-export function workerActions<R extends WorkerAction>(
-  context: Readonly<RouterContextProvider>,
-  id: string,
-  relations: readonly R[],
-  options?: AskOptions,
-): Promise<Record<R, boolean>> {
-  return recordActions(context, `worker:${id}`, relations, options);
-}
-
-/**
- * Throws Not found unless the request's User may view the Worker `id`: a
- * tab's loader checks the Worker itself, as a tab's data can be asked for
- * without the page's (`?_routes=`).
- */
-export async function viewableWorker(
-  context: Readonly<RouterContextProvider>,
-  id: string,
-): Promise<void> {
-  await workerActions(context, id, []);
-}
-
-/**
- * Whether the request's User may add Workers: `can_create` on `app:worker`.
- * Throws a 503 when FGA doesn't answer.
- */
-export function mayCreateWorkers(
-  context: Readonly<RouterContextProvider>,
-  options?: AskOptions,
-): Promise<boolean> {
-  return askFga(context, (asker) =>
-    asker.check("app:worker", "can_create", options),
-  );
-}
 
 /**
  * Whether the request's User may add a Worker to the Account `id`, or move

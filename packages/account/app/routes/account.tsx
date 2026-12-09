@@ -6,15 +6,13 @@ import { RecordHeader } from "@poc/ui/components/record-header";
 import { RecordProfile } from "@poc/ui/components/record-profile";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { useNudges } from "@poc/nudge/react-router";
+import { recordActions } from "@poc/fga/react-router.server";
 import { data, Form, Link, Outlet, useLocation } from "react-router";
 
 import { accountIdentity } from "../components/account-identity";
 import { ArchiveAccount } from "../components/archive-account";
 import { accountDataContext } from "../data/accounts.server";
-import {
-  accountActions,
-  accountPageActions,
-} from "../lib/account-actions.server";
+import { accountPageActions } from "../lib/account-actions.server";
 import { toAccount } from "../lib/account-form.server";
 import { useOneAccount } from "../lib/one-account";
 import { useListSearch } from "../lib/search";
@@ -41,7 +39,11 @@ const tabs = [
  * found if they may not view it.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
-  const may = await accountActions(context, params.id, accountPageActions);
+  const may = await recordActions(
+    context,
+    `account:${params.id}`,
+    accountPageActions,
+  );
   const account = await context.get(accountDataContext).findAccount(params.id);
   if (!account) throw data(null, { status: 404 });
   return { account, may };
@@ -52,9 +54,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
  * asked with `HIGHER_CONSISTENCY`, says the User may Archive it.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
-  const { can_archive } = await accountActions(
+  const { can_archive } = await recordActions(
     context,
-    params.id,
+    `account:${params.id}`,
     ["can_archive"],
     { mutation: true },
   );

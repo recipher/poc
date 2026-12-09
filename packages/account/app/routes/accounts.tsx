@@ -1,6 +1,6 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
 import { FgaUnavailable } from "@poc/fga";
-import { fgaContext } from "@poc/fga/react-router.server";
+import { fgaContext, mayCreate } from "@poc/fga/react-router.server";
 import { Alert, AlertAction, AlertDescription } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
@@ -19,7 +19,6 @@ import {
 
 import { PlanBadge } from "../components/badges";
 import { accountDataContext } from "../data/accounts.server";
-import { mayCreateAccounts } from "../lib/account-actions.server";
 import type { AccountsOutlet } from "../lib/one-account";
 import {
   listSearchOfRequest,
@@ -74,7 +73,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     archived,
     size,
     unavailable: false,
-    canCreate: await mayCreateAccounts(context),
+    canCreate: await mayCreate(context, "account"),
     ...(await accounts.searchAccounts(query, {
       visible,
       archived,

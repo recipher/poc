@@ -1,5 +1,6 @@
 import { memoryPublisher } from "@poc/events/server";
-import { type Grants, fakeWriter } from "@poc/fga/testing";
+import { withFga } from "@poc/fga/react-router.testing";
+import { administratorGrants, type Grants, fakeWriter } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import { render, screen, within } from "@testing-library/react";
 import { createRoutesStub, Outlet, RouterContextProvider } from "react-router";
@@ -8,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
-import { administrator, ownerOf, withFga } from "../test/fga";
+import { ownerOf } from "../test/fga";
 import Account, { loader as accountLoader } from "./account";
 import AccountWorkers, { loader as workersLoader } from "./account-workers";
 import Accounts, { loader as accountsLoader } from "./accounts";
@@ -113,7 +114,7 @@ describe("the Workers tab's Add", () => {
   });
 
   it("shows for an Administrator", async () => {
-    renderTab(brightside.id, administrator());
+    renderTab(brightside.id, administratorGrants());
 
     expect(await add()).toHaveAttribute("href", newWorkerFor(brightside.id));
   });

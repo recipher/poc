@@ -10,9 +10,11 @@ import {
   appGate,
   askFga,
   fgaContext,
+  mayCreate,
   mayView,
   recordActions,
   routerFga,
+  viewableRecord,
   visibleAppsOf,
 } from "./react-router.server.ts";
 import { fakeAsker } from "./testing.ts";
@@ -108,6 +110,48 @@ describe("askFga", () => {
       askFga(context, (asker) => asker.check("app:account", "can_create")),
     ).rejects.toMatchObject({
       init: { status: 503, statusText: "FGA is unavailable" },
+    });
+  });
+});
+
+describe("viewableRecord", () => {
+  it("passes a record the User may view", async () => {
+    const context = contextWith(fakeAsker({ "worker:1": ["can_view"] }));
+
+    await expect(viewableRecord(context, "worker:1")).resolves.toBeUndefined();
+  });
+
+  it("throws Not found for one they may not", async () => {
+    const context = contextWith(fakeAsker({ "worker:1": ["can_edit"] }));
+
+    await expect(viewableRecord(context, "worker:1")).rejects.toMatchObject({
+      init: { status: 404 },
+    });
+  });
+});
+
+describe("mayCreate", () => {
+  it("is whether the User may add the App's records: can_create on it", async () => {
+    const context = contextWith(fakeAsker({ "app:worker": ["can_create"] }));
+
+    expect(await mayCreate(context, "worker")).toBe(true);
+    expect(await mayCreate(context, "account")).toBe(false);
+  });
+
+  it("asks a mutation's with HIGHER_CONSISTENCY", async () => {
+    const context = contextWith(
+      fakeAsker({}, { stale: { "app:account": ["can_create"] } }),
+    );
+
+    expect(await mayCreate(context, "account")).toBe(true);
+    expect(await mayCreate(context, "account", { mutation: true })).toBe(false);
+  });
+
+  it("throws a 503 when FGA doesn't answer, never a no", async () => {
+    const context = contextWith(fakeAsker({}, { unavailable: true }));
+
+    await expect(mayCreate(context, "worker")).rejects.toMatchObject({
+      init: { status: 503 },
     });
   });
 });

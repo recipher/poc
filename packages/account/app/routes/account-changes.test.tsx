@@ -1,4 +1,5 @@
 import { SYSTEM } from "@poc/db";
+import { withFga } from "@poc/fga/react-router.testing";
 import { memoryPublisher } from "@poc/events/server";
 import { fakeWriter } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
@@ -25,7 +26,6 @@ import {
   createAccountData,
   moveOwnerEmail,
 } from "../data/accounts.server";
-import { withFga } from "../test/fga";
 import Account, {
   action as accountAction,
   loader as accountLoader,

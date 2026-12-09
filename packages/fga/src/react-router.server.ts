@@ -113,6 +113,33 @@ export async function recordActions<R extends string>(
   ) as Record<R, boolean>;
 }
 
+/**
+ * Throws Not found unless the request's User may view the record `object`:
+ * a tab's loader checks its record itself, as a tab's data can be asked for
+ * without the page's (`?_routes=`). A 503 when FGA doesn't answer.
+ */
+export async function viewableRecord(
+  context: Readonly<RouterContextProvider>,
+  object: string,
+): Promise<void> {
+  await recordActions(context, object, []);
+}
+
+/**
+ * Whether the request's User may add the App `app`'s records: `can_create`
+ * on `app:<app>`. Pass `{ mutation: true }` from an action. Throws a 503
+ * when FGA doesn't answer.
+ */
+export function mayCreate(
+  context: Readonly<RouterContextProvider>,
+  app: GatedApp,
+  options?: AskOptions,
+): Promise<boolean> {
+  return askFga(context, (asker) =>
+    asker.check(`app:${app}`, "can_create", options),
+  );
+}
+
 /** The status the App gate refuses a User with who may not view the App. */
 export const notPermittedStatus = 403;
 

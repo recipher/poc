@@ -1,7 +1,12 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { fgaContext } from "@poc/fga/react-router.server";
-import { type FakeAsker, fakeAsker, fakeWriter } from "@poc/fga/testing";
+import {
+  administratorGrants,
+  type FakeAsker,
+  fakeAsker,
+  fakeWriter,
+} from "@poc/fga/testing";
 import {
   fireEvent,
   render,
@@ -14,7 +19,7 @@ import { describe, expect, it } from "vitest";
 
 import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
-import { administrator, ownerOf } from "../test/fga";
+import { ownerOf } from "../test/fga";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
 import Account, { loader as accountLoader } from "./account";
 import AccountWorkers, { loader as workersLoader } from "./account-workers";
@@ -82,7 +87,7 @@ const names = async () => {
 
 describe("the Accounts list, for an Administrator", () => {
   it("lists every Account", async () => {
-    renderAt("/", fakeAsker(administrator()));
+    renderAt("/", fakeAsker(administratorGrants()));
 
     expect(await screen.findByText("Select an account")).toBeInTheDocument();
     expect(await names()).toHaveLength(accounts.length);

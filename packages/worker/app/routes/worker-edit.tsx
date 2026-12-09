@@ -1,6 +1,7 @@
 import { toEmailKey } from "@poc/events";
 import { ProfileSplit } from "@poc/ui/components/profile-split";
 import { RecordProfile } from "@poc/ui/components/record-profile";
+import { recordActions } from "@poc/fga/react-router.server";
 import { data, useLocation } from "react-router";
 
 import { WorkerForm } from "../components/worker-form";
@@ -18,7 +19,6 @@ import { workerPath } from "../lib/worker-path";
 import {
   isAdministrator,
   workerAccountViewable,
-  workerActions,
   workerPageActions,
 } from "../lib/worker-actions.server";
 import {
@@ -43,7 +43,11 @@ import type { Route } from "./+types/worker-edit";
  * included.
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
-  const may = await workerActions(context, params.id, workerPageActions);
+  const may = await recordActions(
+    context,
+    `worker:${params.id}`,
+    workerPageActions,
+  );
   const workers = context.get(workerDataContext);
   const worker = await workers.findWorker(params.id);
   if (!worker) throw data(null, { status: 404 });
@@ -68,9 +72,9 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * Administrator, to none.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
-  const may = await workerActions(
+  const may = await recordActions(
     context,
-    params.id,
+    `worker:${params.id}`,
     ["can_edit", "can_change_email", "can_change_account"],
     { mutation: true },
   );

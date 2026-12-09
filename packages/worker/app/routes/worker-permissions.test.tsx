@@ -1,6 +1,7 @@
 import { accounts } from "@poc/account/seed";
+import { withFga } from "@poc/fga/react-router.testing";
 import { memoryPublisher } from "@poc/events/server";
-import { type Grants, fakeWriter } from "@poc/fga/testing";
+import { administratorGrants, type Grants, fakeWriter } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import {
@@ -14,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
-import { administrator, both, ownerOf, withFga, workerSelf } from "../test/fga";
+import { both, ownerOf, workerSelf } from "../test/fga";
 import { TestRoot } from "../test/test-root";
 import Worker, {
   action as workerAction,
@@ -71,7 +72,7 @@ function requestContext({ grants, stale }: Asking) {
   return withFga(context, grants, { stale });
 }
 
-const asAdministrator: Asking = { grants: administrator() };
+const asAdministrator: Asking = { grants: administratorGrants() };
 // Tom, who owns Brightside.
 const asOwner: Asking = { grants: ownerOf([brightside.id]) };
 // Sanne, a Worker of Acme's.

@@ -1,5 +1,6 @@
 import { memoryPublisher } from "@poc/events/server";
-import { type Grants, fakeWriter } from "@poc/fga/testing";
+import { withFga } from "@poc/fga/react-router.testing";
+import { administratorGrants, type Grants, fakeWriter } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import {
   fireEvent,
@@ -19,7 +20,7 @@ import { describe, expect, it } from "vitest";
 import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
-import { administrator, ownerOf, withFga } from "../test/fga";
+import { ownerOf } from "../test/fga";
 import { TestRoot } from "../test/test-root";
 import Account, {
   action as accountAction,
@@ -72,7 +73,7 @@ function requestContext({ grants, stale }: Asking) {
   return withFga(context, grants, { stale });
 }
 
-const asAdministrator: Asking = { grants: administrator() };
+const asAdministrator: Asking = { grants: administratorGrants() };
 // Priya, who owns Acme and Granite.
 const asOwner: Asking = { grants: ownerOf(acme.id, granite.id) };
 // Tom, who owns only Brightside.

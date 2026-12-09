@@ -1,7 +1,7 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
 import { UsersIcon } from "@heroicons/react/20/solid";
 import { FgaUnavailable } from "@poc/fga";
-import { fgaContext } from "@poc/fga/react-router.server";
+import { fgaContext, mayCreate } from "@poc/fga/react-router.server";
 import { Alert, AlertAction, AlertDescription } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { NotPermitted } from "@poc/chrome/components/not-permitted";
@@ -24,7 +24,6 @@ import {
 import { workerDataContext } from "../data/workers.server";
 import { notPermittedReason } from "../lib/not-permitted";
 import type { WorkersOutlet } from "../lib/one-worker";
-import { mayCreateWorkers } from "../lib/worker-actions.server";
 import { listSearchOfRequest, searchFor, useSearch } from "../lib/search";
 
 import type { Route } from "./+types/workers";
@@ -63,7 +62,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   if (visible !== "all" && visible.length === 0) {
     return {
       view: "none" as const,
-      canCreate: await mayCreateWorkers(context),
+      canCreate: await mayCreate(context, "worker"),
     };
   }
   // Decided from the ids alone. From the list itself it goes to the one
@@ -81,7 +80,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     archived,
     size,
     unavailable: false,
-    canCreate: await mayCreateWorkers(context),
+    canCreate: await mayCreate(context, "worker"),
     ...(await workers.searchWorkers(query, { visible, archived, page, size })),
   };
 }

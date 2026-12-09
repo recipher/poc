@@ -18,7 +18,8 @@
     "./server": "./src/server/index.ts",
     "./testing": "./src/testing.ts",
     "./next.server": "./src/next.server.ts",
-    "./react-router.server": "./src/react-router.server.ts"
+    "./react-router.server": "./src/react-router.server.ts",
+    "./react-router.testing": "./src/react-router.testing.ts"
   },
   "scripts": {
     "fga:up": "node src/local/scripts.ts up",
