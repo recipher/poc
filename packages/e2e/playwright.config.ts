@@ -239,8 +239,11 @@ export default defineConfig({
         ...(app === "settings" || app === "service" ? databaseLink(app) : {}),
         ...(app === "service" ? serviceManagementLinks : {}),
         ...(writers.includes(app) ? busLinks : {}),
-        // Worker writes its Workers' tuples to the local OpenFGA's e2e store.
-        ...(app === "worker" ? { ...fgaLink(), ...fgaWriterLink() } : {}),
+        // Worker and Account write their records' tuples to the local
+        // OpenFGA's e2e store.
+        ...(app === "worker" || app === "account"
+          ? { ...fgaLink(), ...fgaWriterLink() }
+          : {}),
         // For the Notifications tab, and the Email change's link: the local
         // Novu's e2e organisation.
         ...(app === "settings" ? { ...novuLink(), ...emailChangeLinks } : {}),

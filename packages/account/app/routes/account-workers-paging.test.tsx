@@ -1,4 +1,5 @@
 import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import {
   fireEvent,
@@ -40,7 +41,7 @@ const user = {
   email: "alice@example.com",
   roles: [],
 };
-const data = createAccountData(db, user, memoryPublisher());
+const data = createAccountData(db, user, memoryPublisher(), fakeWriter());
 
 /** A request's context, as the root middleware leaves it. */
 function requestContext() {

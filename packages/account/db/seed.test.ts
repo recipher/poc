@@ -126,6 +126,21 @@ describe("Account's seed", () => {
     expect(robert?.accountId).toBe(harbour.id);
   });
 
+  it("has one Owner, Priya Shah, own two Accounts, and every other Owner one", async () => {
+    const owners = new Map<string, string[]>();
+    for (const { ownerEmail, name } of await everyone()) {
+      owners.set(ownerEmail, [...(owners.get(ownerEmail) ?? []), name]);
+    }
+
+    expect(owners.get("priyashah@recipher.co.uk")).toEqual([
+      "Acme Construction",
+      "Granite & Co",
+    ]);
+    for (const [email, owned] of owners) {
+      if (email !== "priyashah@recipher.co.uk") expect(owned).toHaveLength(1);
+    }
+  });
+
   it("puts its 8 Accounts in 8 different countries", async () => {
     const accounts = await everyone();
 
