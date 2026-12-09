@@ -212,7 +212,7 @@ describe("the Assistant's Conversations", () => {
     ).toBeInTheDocument();
   });
 
-  it("goes back to the chat from the list with the back arrow", async () => {
+  it("goes back to the Conversation view from the list with the back arrow", async () => {
     stubRoutes();
     const { user, panel } = await openPanel();
     await user.click(
@@ -227,7 +227,7 @@ describe("the Assistant's Conversations", () => {
     ).toBeInTheDocument();
   });
 
-  it("opens a Conversation from the list in the chat, and carries it on", async () => {
+  it("opens a Conversation from the list in the Conversation view, and carries it on", async () => {
     const routes = stubRoutes();
     const { user, panel } = await openPanel();
     await user.click(
@@ -349,7 +349,7 @@ describe("the Assistant's Conversations", () => {
     expect(routes.posted(1)).not.toHaveProperty("conversationId");
   });
 
-  it("starts a New Conversation from the list, back in the chat", async () => {
+  it("starts a New Conversation from the list, back in the Conversation view", async () => {
     stubRoutes();
     const { user, panel } = await openPanel();
     await user.click(
@@ -407,7 +407,7 @@ describe("deleting a Conversation", () => {
       name: "Delete Conversation",
     });
 
-  /** Goes back to the list from the chat. */
+  /** Goes back to the list from the Conversation view. */
   async function toList(
     user: ReturnType<typeof userEvent.setup>,
     panel: HTMLElement,
