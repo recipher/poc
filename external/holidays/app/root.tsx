@@ -6,7 +6,6 @@ import {
   Scripts,
   ScrollRestoration,
   useRevalidator,
-  useRouteLoaderData,
 } from "react-router";
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
@@ -20,12 +19,18 @@ import {
   ChromeInIsolation,
   isolationData,
 } from "@poc/chrome/components/isolated-layout";
-import { NotPermitted } from "@poc/chrome/components/not-permitted";
+import { isFgaUnavailable } from "@poc/chrome/components/fga-unavailable";
+import {
+  isNotPermitted,
+  NotPermitted,
+} from "@poc/chrome/components/not-permitted";
 import { appsVisibleTo } from "@poc/fga";
+import { appGate } from "@poc/fga/react-router.server";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { chooseTheme } from "@poc/chrome/theme";
 import {
   BridgeFallback,
+  useRootData,
   useShellReport,
   useShellTheme,
 } from "@poc/frame/react-router";
@@ -47,12 +52,7 @@ import {
 } from "./data/holidays.server";
 import { auth } from "./lib/auth.server";
 import { holidaysDb } from "./lib/db.server";
-import {
-  canView,
-  fgaContext,
-  fgaUnavailableStatus,
-  holidaysAsker,
-} from "./lib/fga.server";
+import { fgaContext, holidaysAsker } from "./lib/fga.server";
 import { launchSync } from "./sync/launch.server";
 
 /**
@@ -90,6 +90,14 @@ export const middleware: Route.MiddlewareFunction[] = [
   // it lets only the Shell and its own bridge frame it. In Isolation there's
   // no Shell or bridge.
   frameMiddleware(frame),
+  // Only a User FGA says may view Holidays gets any loader or action run
+  // (ADR 0036), asked live: the Shell hides Holidays from the rest, but a
+  // framed page, its data or its actions can be asked for by its own
+  // address. Anyone else gets Not permitted, and FGA's silence a 503, never
+  // a "no", each carrying the root's data for the error boundary. Last, so
+  // a top-level load still gets the Bridge and every answer the frame's
+  // headers.
+  appGate(slug, rootData),
 ];
 
 // The SVG follows the colour scheme; browsers without SVG favicons fall back to the ICO.
@@ -119,20 +127,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-export async function loader({ request, context }: Route.LoaderArgs) {
+/**
+ * What the root gives its `Layout` and error boundary, which the App gate
+ * also refuses with, so they have it when no loader ran: read it with
+ * `useRootData`.
+ */
+async function rootData({
+  request,
+  context,
+}: Pick<Route.LoaderArgs, "request" | "context">) {
   const user = getUser(context);
-  // Only a User FGA says may view Holidays sees a page (ADR 0036), asked
-  // live: the Shell hides Holidays from the rest, but a framed page can be
-  // opened by its own address. FGA's silence is a 503, never a "no".
-  const permitted = await canView(context.get(fgaContext), slug);
   return {
     ...frameLoader(frame),
     user,
-    permitted,
-    // HolidayAPI stopped the last Sync: shown across the top of every page.
-    licenceError: permitted
-      ? await context.get(holidaysDataContext).licenceError()
-      : undefined,
     // In Isolation, the navigation and header the Shell would draw (ADR
     // 0006), with the Apps FGA says the User sees (ADR 0036), never roles.
     isolation: isolated()
@@ -146,6 +153,14 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   };
 }
 
+export async function loader(args: Route.LoaderArgs) {
+  return {
+    ...(await rootData(args)),
+    // HolidayAPI stopped the last Sync: shown across the top of every page.
+    licenceError: await args.context.get(holidaysDataContext).licenceError(),
+  };
+}
+
 export default function App({ loaderData }: Route.ComponentProps) {
   useShellReport();
   // Framed, show the Shell's theme (ADR 0007).
@@ -155,18 +170,10 @@ export default function App({ loaderData }: Route.ComponentProps) {
   return (
     <>
       <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
-        {/* The rest still get the frame wiring above, so the Shell hears
-            from the frame and its theme still applies. */}
-        {loaderData.permitted ? (
-          <>
-            {loaderData.licenceError && (
-              <LicenceError error={loaderData.licenceError} />
-            )}
-            <Outlet />
-          </>
-        ) : (
-          <NotPermitted app="Holidays" />
+        {loaderData.licenceError && (
+          <LicenceError error={loaderData.licenceError} />
         )}
+        <Outlet />
       </ChromeInIsolation>
       {/* Each page's save shows its own toast here, in Holidays' frame. */}
       <Toasts />
@@ -177,13 +184,14 @@ export default function App({ loaderData }: Route.ComponentProps) {
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   useShellReport();
   useShellTheme(chooseTheme);
-  // Undefined if the root loader itself failed.
-  const root = useRouteLoaderData<typeof loader>("root");
-  const isolation = root?.isolation;
+  // The App gate's refusal carries it too. Undefined if the root loader
+  // itself failed.
+  const isolation = useRootData<typeof rootData>()?.isolation;
 
   // Not permitted, a User sees the panel in place of any page, a path
-  // Holidays has no page for included.
-  if (root?.permitted === false) {
+  // Holidays has no page for included. The rest still get the frame wiring
+  // above, so the Shell hears from the frame and its theme still applies.
+  if (isNotPermitted(error)) {
     return (
       <ChromeInIsolation slug={slug} isolation={isolation}>
         <NotPermitted app="Holidays" />
@@ -196,7 +204,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   let stack: string | undefined;
 
   // FGA didn't answer, so Holidays can't tell whether the User may see it.
-  if (isRouteErrorResponse(error) && error.status === fgaUnavailableStatus) {
+  if (isFgaUnavailable(error)) {
     return (
       <ChromeInIsolation slug={slug} isolation={isolation}>
         <FgaUnavailable />

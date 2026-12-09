@@ -2,18 +2,17 @@ import {
   administratorCheck,
   type Asker,
   type CheckClient,
-  FgaUnavailable,
   fgaAsker,
   fgaClient,
 } from "@poc/fga";
-import { createContext, data } from "react-router";
 import { Resource } from "sst";
 
 /**
  * The request's asker, bound to its User (ADR 0036): the Impersonated User's
- * while an Impersonation runs. The root's middleware sets it.
+ * while an Impersonation runs. The root's middleware sets it, and the
+ * vendored `appGate` asks it.
  */
-export const fgaContext = createContext<Asker>();
+export { fgaContext } from "@poc/fga/react-router.server";
 
 let client: CheckClient | undefined;
 
@@ -39,24 +38,4 @@ export function holidaysAdministratorCheck():
   if (!("HolidaysFga" in Resource)) return undefined;
   client ??= fgaClient(Resource.HolidaysFga);
   return administratorCheck(client);
-}
-
-/** Why the root answers 503: FGA didn't answer, which is never a "no". */
-export const fgaUnavailableStatus = 503;
-
-/**
- * Whether the request's User may view the App `slug`: `can_view` on
- * `app:<slug>`, part of the Shell–App contract. When FGA doesn't answer,
- * throws a 503 for the error boundary, never a "no".
- */
-export async function canView(asker: Asker, slug: string): Promise<boolean> {
-  try {
-    return await asker.check(`app:${slug}`, "can_view");
-  } catch (error) {
-    if (!(error instanceof FgaUnavailable)) throw error;
-    throw data(null, {
-      status: fgaUnavailableStatus,
-      statusText: "FGA is unavailable",
-    });
-  }
 }
