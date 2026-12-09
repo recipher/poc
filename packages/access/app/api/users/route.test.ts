@@ -19,12 +19,15 @@ vi.mock("../../lib/management.server", () => ({
   management: management as unknown as ManagementClient,
 }));
 vi.mock("../../lib/auth.server", () => ({ auth: { signOutUrl: undefined } }));
+vi.mock("../../lib/fga.server", async () =>
+  (await import("../../../testing/fga")).fgaFor(["alice@example.com"]),
+);
 
 const alice = {
   id: "alice",
   name: "Alice Chen",
   email: "alice@example.com",
-  roles: ["administrator"],
+  roles: [],
 };
 
 /** `POST /api/users` from alice, an Administrator, with `body` as it is. */
