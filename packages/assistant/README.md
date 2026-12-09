@@ -35,7 +35,9 @@ The **Assistant**: the panel a User talks to it from, in the Shell, and the serv
 | `use-assistant-panel.tsx` | `useAssistantPanel(current)`, the entry point: the header button's state (`@poc/chrome`'s `LiveAssistant`) and the panel to render over the page. |
 | `use-conversation.ts`     | The Conversation on screen, and `send`, which posts to the reply route and reads the stream in.                                                   |
 | `where.ts`                | Where the User is (App, Location, page title), read from the window, and its label, `Worker · /jobs/42`.                                          |
-| `assistant-panel.tsx`     | The floating window: title bar, transcript, location chip and composer.                                                                           |
+| `assistant-panel.tsx`     | The floating window: title bar, transcript, location chip and composer. Full screen, with no Minimise, below `sm`.                                |
+| `pill.tsx`                | The minimised panel: a pill with the Conversation's title, or "Replying…", that restores it.                                                      |
+| `use-narrow.ts`           | Whether the screen is below Tailwind's `sm`, from `matchMedia`.                                                                                   |
 | `transcript.tsx`          | The messages: the empty state, User messages labelled with where they were sent from, and replies with dots, then the cursor.                     |
 | `composer.tsx`            | The text box, Send, and the counter.                                                                                                              |
 | `use-daily-limit.ts`      | The Daily limit's percentage used and reset time, fetched on opening and after each send.                                                         |
@@ -81,4 +83,5 @@ DynamoDB Local is a service in `@poc/db`'s Compose file, on port 8100 (`DYNAMODB
 
 - **The Assistant's DynamoDB endpoint is its own setting**, `ASSISTANT_DYNAMODB_ENDPOINT`, never `AWS_ENDPOINT_URL_DYNAMODB`: e2e points that at its stub for the sign-out record, which would swallow the Assistant's table.
 - **The panel lives in the Shell's layout**, which stays mounted as the User moves between Apps, so it stays open and its stream keeps reading.
+- **Minimising hides the panel rather than unmounting it**, so its draft and scroll are there when the pill restores it. The header's button counts a minimised panel as not open: it isn't pressed, clicking it restores the panel, and it shows the replying dot.
 - **Where the User is comes from the window**, not the router: the Shell mirrors its App's Location and title with `history.replaceState` and `document.title` behind React Router's back, so the panel rereads it every half second while open, and afresh on each send.

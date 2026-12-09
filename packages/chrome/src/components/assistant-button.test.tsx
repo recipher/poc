@@ -45,6 +45,30 @@ it("toggles the panel, and shows as pressed while it's open", async () => {
   expect(onToggle).toHaveBeenCalledOnce();
 });
 
+it("shows a pulsing dot while a reply streams with the panel not open", () => {
+  renderHeader({ open: false, replying: true, onToggle: () => {} });
+
+  expect(
+    screen.getByRole("button", { name: "Assistant" }),
+  ).toHaveAccessibleDescription("The Assistant is replying");
+  expect(screen.getByTestId("assistant-replying")).toHaveClass("animate-pulse");
+});
+
+it("shows no dot while the panel is open", () => {
+  renderHeader({ open: true, replying: true, onToggle: () => {} });
+
+  expect(screen.queryByTestId("assistant-replying")).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", { name: "Assistant" }),
+  ).not.toHaveAccessibleDescription();
+});
+
+it("shows no dot while nothing is replying", () => {
+  renderHeader({ open: false, replying: false, onToggle: () => {} });
+
+  expect(screen.queryByTestId("assistant-replying")).not.toBeInTheDocument();
+});
+
 it("shows as pressed while the panel is open", () => {
   renderHeader({ open: true, onToggle: () => {} });
 
