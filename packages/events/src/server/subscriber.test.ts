@@ -178,8 +178,19 @@ describe("a subscriber's handler", () => {
     expect(received).toEqual([]);
   });
 
+  it("hands receive Account announced, for an App's Copy of Accounts", async () => {
+    const { received, receive } = recording();
+    const handler = subscriberHandler({ connection, receive });
+    const detail = { id: "01KH00000000000000000000N1", by, account };
+
+    await handler(envelope("Account announced", detail));
+
+    expect(received.map(({ event }) => event)).toEqual([
+      { source: "poc.account", detailType: "Account announced", detail },
+    ]);
+  });
+
   it.each([
-    ["Account announced", "poc.account", { account }],
     [
       "Legal Entity added",
       "poc.entities",
