@@ -179,6 +179,11 @@ export default defineConfig({
   reporter: "list",
   // The stub's certificate is self-signed.
   use: { trace: "retain-on-failure", ignoreHTTPSErrors: true },
+  // The Apps run as dev servers, which serve each page as hundreds of
+  // modules, and a framed page loads a Shell and an App (and a Bridge, at
+  // an Own URL) afresh: on a busy machine a frame can take more than
+  // Playwright's default 5 s to show.
+  expect: { timeout: 10_000 },
   projects: [
     {
       name: "chromium",
