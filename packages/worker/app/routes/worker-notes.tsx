@@ -7,10 +7,12 @@ import { exactTime, relativeTime } from "@poc/ui/lib/relative-time";
 import { data, Link, redirect, useLocation } from "react-router";
 
 import { NoteForm } from "../components/note-form";
-import { noteErrors, noteInput } from "../data/worker-input.server";
+
 import { workerDataContext } from "../data/workers.server";
-import { listSearchOf, notesPageOf, notesSearchFor } from "../lib/search";
+import { listSearchOf, tabPageOf, tabSearchFor } from "../lib/search";
 import { invalidIn, toastUnexpectedFailure } from "../lib/submission-toast";
+import { useNotesAdded } from "../lib/use-notes-added";
+import { readNote } from "../lib/worker-form.server";
 import { workerPath } from "../lib/worker-path";
 
 import type { Route } from "./+types/worker-notes";
@@ -25,7 +27,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const workers = context.get(workerDataContext);
   const worker = await workers.findWorker(params.id);
   if (!worker) throw data(null, { status: 404 });
-  const page = notesPageOf(new URL(request.url).search);
+  const page = tabPageOf(new URL(request.url).search, "notes-page");
   return {
     ...(await workers.listNotes(params.id, { page })),
     name: worker.name,
@@ -47,20 +49,19 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     { mutation: true },
   );
   if (!may.can_edit) throw data(null, { status: 403 });
-  const submitted = await request.formData();
-  const values = { text: String(submitted.get("text") ?? "") };
-  const parsed = noteInput.safeParse(values);
-  if (!parsed.success) {
-    return data({ errors: noteErrors(parsed.error), values }, { status: 400 });
-  }
+
+  const submitted = await readNote(request);
+  if (!submitted.ok) return submitted.response;
+
   const workers = context.get(workerDataContext);
-  const added = await workers.addNote(params.id, parsed.data);
+  const added = await workers.addNote(params.id, submitted.input);
   if (!added.ok) {
     if (added.failure === "notFound") throw data(null, { status: 404 });
-    // Archived since the form opened: the `clientAction` says why, and the
-    // page reloads without the form.
+    // Archived since the form opened: the `clientAction` says so, naming it
+    // as it is now, and the page reloads without the form.
     const worker = await workers.findWorker(params.id);
-    return { archived: worker?.name ?? String(submitted.get("name")) };
+    if (!worker) throw data(null, { status: 404 });
+    return { archived: worker.name };
   }
   return redirect(workerPath(request, params.id));
 }
@@ -74,14 +75,15 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
+  // A clone, as the server action still has to read the body.
   const name = (await request.clone().formData()).get("name");
   const added = await toastUnexpectedFailure(
     serverAction,
-    `Couldn't add the note to ${name}`,
+    `Couldn’t add the note to ${name}`,
   );
   if (added && "archived" in added) {
     toastError(
-      `Couldn't add the note to ${added.archived}: it was archived by someone else`,
+      `Couldn’t add the note to ${added.archived}: it was archived by someone else`,
     );
   }
   return added;
@@ -100,11 +102,15 @@ export default function WorkerNotes({
   actionData,
 }: Route.ComponentProps) {
   const { notes, page, pages, name, mayAdd } = loaderData;
+  // Each Note added starts the form again, empty.
+  const added = useNotesAdded();
   const { pathname, search } = useLocation();
 
   return (
     <section id="notes" className="flex flex-col gap-4">
-      {mayAdd && <NoteForm name={name} invalid={invalidIn(actionData)} />}
+      {mayAdd && (
+        <NoteForm key={added} name={name} invalid={invalidIn(actionData)} />
+      )}
       {notes.length === 0 ? (
         <Alert role="note" className="border-0 bg-transparent px-0">
           <InformationCircleIcon aria-hidden className="size-4" />
@@ -139,7 +145,9 @@ export default function WorkerNotes({
             page={page}
             pages={pages}
             // Previous and Next keep the list's search, so it doesn't reset.
-            href={(to) => pathname + notesSearchFor(listSearchOf(search), to)}
+            href={(to) =>
+              pathname + tabSearchFor(listSearchOf(search), "notes-page", to)
+            }
             renderLink={({ href, ...props }) => (
               <Link to={href} preventScrollReset {...props} />
             )}

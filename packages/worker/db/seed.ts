@@ -576,7 +576,7 @@ const noteTexts = [
  * and the seed has none. Their ids are fixed, from the Worker's, so a reseed
  * adds none twice.
  */
-export const notes = workers.flatMap(({ id, accountId }, index) => {
+const notes = workers.flatMap(({ id, accountId }, index) => {
   const account = accounts.find((account) => account.id === accountId);
   if (!account) return [];
   const author = seededOwner(account.ownerEmail);
@@ -593,9 +593,9 @@ export const notes = workers.flatMap(({ id, accountId }, index) => {
  * Today's Workers, ULIDs included, authored by System. A reseed is a write
  * by System: it inserts a missing Worker, puts back one that differs from
  * the seed or is Archived, bumping its `version` and announcing it, and
- * leaves the others exactly as they are. Then Worker's Copy of
- * Account's seeded Accounts. Then the seeded Notes missing, which, as every
- * Note, are never changed.
+ * leaves the others exactly as they are. Then the seeded Notes missing,
+ * which, as every Note, are never changed. Then Worker's Copy of Account's
+ * seeded Accounts.
  */
 export const seed: Seed<DB> = async (db) => {
   await reseed(db, { table: "workers", rows: workers, seededAt });

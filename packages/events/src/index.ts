@@ -496,8 +496,14 @@ export function isRecordEvent(event: BusEvent): event is Event {
   );
 }
 
-/** Whether `event` is about a Note added to a Worker or an Account. */
-export function isNoteAddedEvent(event: BusEvent): event is NoteAddedEvent {
+/**
+ * Whether `event` is about a Note added to a Worker or an Account, from its
+ * `source` and `detailType` alone: an envelope off the Bus will do.
+ */
+export function isNoteAddedEvent(event: {
+  source: string;
+  detailType: string;
+}): event is NoteAddedEvent {
   return (
     (event.source === workerSource &&
       event.detailType === noteDetailTypes.workerNoteAdded) ||

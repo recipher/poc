@@ -1,7 +1,7 @@
 import {
   accountNoteAddedDetail,
   accountRecord,
-  noteDetailTypes,
+  isNoteAddedEvent,
   workerNoteAddedDetail,
   workerRecord,
 } from "@poc/events";
@@ -44,11 +44,6 @@ const notedRecordIds = {
     .transform(({ worker }) => worker),
 } satisfies Record<NudgeKind, z.ZodType<string, unknown>>;
 
-/** Whether `detailType` is a Note added's, whose record is named by id. */
-function isNoteAdded(detailType: string): boolean {
-  return Object.values<string>(noteDetailTypes).includes(detailType);
-}
-
 /**
  * The Nudge for the owning App's pages about the record an Event announces,
  * or a Note was added to, or `undefined` for an Event from no owning App, or
@@ -61,7 +56,10 @@ export function forwardedNudge({
 }: ForwardedEnvelope): Nudged | undefined {
   if (!Object.hasOwn(kindBySource, source)) return undefined;
   const kind = kindBySource[source as keyof typeof kindBySource];
-  const ids = isNoteAdded(detailType) ? notedRecordIds : recordIds;
+  // A Note added's names its record by id alone.
+  const ids = isNoteAddedEvent({ source, detailType })
+    ? notedRecordIds
+    : recordIds;
   const id = ids[kind].safeParse(detail);
   if (!id.success) return undefined;
   return { app: kind, nudge: { kind, id: id.data } };

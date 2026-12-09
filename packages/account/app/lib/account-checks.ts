@@ -66,13 +66,13 @@ export function checkAccount(
   return errors;
 }
 
-/** The most characters a Note holds. */
+/** The most characters a Note holds, once trimmed. */
 export const mostNoteCharacters = 2_000;
 
 /** What the Note form says is wrong with its text. The server's schema says the same. */
 export const noteMessages = {
-  text: "Write a note",
-  shorterText: "Keep it to 2,000 characters",
+  text: "Enter a note",
+  shorterText: `Keep the note to ${mostNoteCharacters.toLocaleString("en-GB")} characters or fewer`,
 } as const;
 
 /** The fields the Note form submits. */

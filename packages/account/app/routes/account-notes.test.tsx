@@ -137,7 +137,7 @@ async function notes() {
 
 /** A Note's Author, then its text. */
 const shown = (note: HTMLElement) => [
-  note.querySelector("header")!.firstChild!.textContent,
+  note.querySelector("span")!.textContent,
   note.querySelector("p")!.textContent,
 ];
 
@@ -224,8 +224,8 @@ describe("the Notes tab's pages", () => {
 });
 
 // The whole screen: an Owner of one Account sees it without the list's pane.
-const noteForm = () => screen.queryByRole("form", { name: "Add a note" });
-const noteField = () => screen.getByRole("textbox", { name: "Note" });
+const noteForm = () => screen.queryByRole("textbox", { name: "Add a note" });
+const noteField = () => screen.getByRole("textbox", { name: "Add a note" });
 const write = (text: string) =>
   fireEvent.change(noteField(), { target: { value: text } });
 const addIt = () =>
@@ -249,6 +249,31 @@ describe("adding a Note", () => {
     );
     expect(noteField()).toHaveValue("");
     await expectNoToast();
+  });
+
+  it("lands on the first page, the new Note on top, when added from a later one", async () => {
+    const id = await addAccount();
+    for (let n = 1; n <= 11; n++) await addNote(id, `Note ${n}`);
+    renderAt(`/accounts/${id}/notes?q=juniper&notes-page=2`);
+    expect((await notes()).map((note) => shown(note)[1])).toEqual(["Note 1"]);
+
+    write("The newest.");
+    addIt();
+
+    await waitFor(() =>
+      expect(pane().getByText("Page 1 of 2")).toBeInTheDocument(),
+    );
+    expect((await notes()).map((note) => shown(note)[1])).toEqual([
+      "The newest.",
+      ...Array.from({ length: 9 }, (_, n) => `Note ${11 - n}`),
+    ]);
+    expect(noteField()).toHaveValue("");
+    expect(
+      within(pane().getByRole("navigation", { name: "Notes pages" })).getByRole(
+        "link",
+        { name: "Next page" },
+      ),
+    ).toHaveAttribute("href", `/accounts/${id}/notes?q=juniper&notes-page=2`);
   });
 
   it("shows a Note added elsewhere on a Nudge, keeping what the User is typing", async () => {
@@ -311,8 +336,12 @@ describe("adding a Note", () => {
   });
 
   it.each([
-    ["blank", "   ", "Write a note"],
-    ["over 2,000 characters", "x".repeat(2_001), "Keep it to 2,000 characters"],
+    ["blank", "   ", "Enter a note"],
+    [
+      "over 2,000 characters",
+      "x".repeat(2_001),
+      "Keep the note to 2,000 characters or fewer",
+    ],
   ])(
     "refuses a %s Note by the field, keeping what was typed",
     async (_, text, error) => {
@@ -342,7 +371,7 @@ describe("adding a Note", () => {
     addIt();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't add the note to Larch Lane: something went wrong. Try again.",
+      "Couldn’t add the note to Larch Lane: something went wrong. Try again.",
     );
     expect(noteField()).toHaveValue("Call back.");
   });
@@ -359,19 +388,13 @@ const post = (id: string, text: string, grants?: Grants) =>
     context: requestContext(grants),
   } as unknown as Parameters<typeof notesAction>[0]);
 
-/** What the action returned, as `data()` or plain. */
-const answer = (returned: unknown) =>
-  returned && typeof returned === "object" && "data" in returned
-    ? returned
-    : { data: returned };
-
 describe("the Notes tab's action", () => {
   it.each([
-    ["a blank Note", " \n ", "Write a note"],
+    ["a blank Note", " \n ", "Enter a note"],
     [
       "one over 2,000 characters",
       "x".repeat(2_001),
-      "Keep it to 2,000 characters",
+      "Keep the note to 2,000 characters or fewer",
     ],
   ])(
     "refuses %s with a 400, its error and what was typed",
@@ -386,13 +409,13 @@ describe("the Notes tab's action", () => {
     },
   );
 
-  it("keeps a Note of exactly 2,000 characters, trimmed", async () => {
+  it("keeps a Note of exactly 2,000 characters, trimmed, then shows the first page", async () => {
     const id = await addAccount();
     const text = "x".repeat(2_000);
 
-    expect(answer(await post(id, `  ${text}  `))).toMatchObject({
-      data: { added: expect.any(String) },
-    });
+    const added = (await post(id, `  ${text}  `)) as Response;
+    expect(added.status).toBe(302);
+    expect(added.headers.get("Location")).toBe(`/accounts/${id}/notes`);
     expect(
       (await asAlice.listNotes(id)).notes.map((note) => note.text),
     ).toEqual([text]);
@@ -476,7 +499,7 @@ describe("an Archived Account's Notes", () => {
     addIt();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't add the note: Moss Lane was archived by someone else",
+      "Couldn’t add the note to Moss Lane: it was archived by someone else",
     );
     await waitFor(() => expect(noteForm()).toBeNull());
     expect(screen.getByText("No notes yet.")).toBeInTheDocument();

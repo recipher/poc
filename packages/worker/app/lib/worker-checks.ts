@@ -61,3 +61,32 @@ export function checkWorker(
     errors.accountId = messages.accountId;
   return errors;
 }
+
+/** The most characters a Note holds, once trimmed. */
+export const mostNoteCharacters = 2_000;
+
+/** What the Note form says is wrong with its text. The server's schema says the same. */
+export const noteMessages = {
+  text: "Enter a note",
+  shorterText: `Keep the note to ${mostNoteCharacters.toLocaleString("en-GB")} characters or fewer`,
+} as const;
+
+/** The fields the Note form submits. */
+export const noteFields = ["text"] as const;
+export type NoteField = (typeof noteFields)[number];
+
+/**
+ * What's wrong with the Note form's input, in the browser, before it's
+ * sent: the same as the server's `noteInput` says, which stays the
+ * authority.
+ */
+export function checkNote(
+  values: Record<string, string>,
+): FieldErrors<NoteField> {
+  const text = values.text?.trim() ?? "";
+  if (!text) return { text: noteMessages.text };
+  if (text.length > mostNoteCharacters) {
+    return { text: noteMessages.shorterText };
+  }
+  return {};
+}

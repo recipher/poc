@@ -5,7 +5,12 @@ import {
   fieldErrors,
   noteInput,
 } from "../data/account-input.server";
-import { checkAccount, checkNote } from "./account-checks";
+import {
+  accountFields,
+  checkAccount,
+  checkNote,
+  noteFields,
+} from "./account-checks";
 
 const valid = {
   name: "Ada Builders",
@@ -20,7 +25,7 @@ const valid = {
 /** What the server's schema says is wrong with `values`. */
 function serverSays(values: Record<string, string>) {
   const parsed = accountInput.safeParse(values);
-  return parsed.success ? {} : fieldErrors(parsed.error);
+  return parsed.success ? {} : fieldErrors(parsed.error, accountFields);
 }
 
 const each = <K extends keyof typeof valid>(key: K, values: string[]) =>
@@ -79,7 +84,7 @@ describe("the browser's checks on an Account", () => {
 describe("the browser's checks on a Note", () => {
   const noteServerSays = (values: Record<string, string>) => {
     const parsed = noteInput.safeParse(values);
-    return parsed.success ? {} : fieldErrors(parsed.error);
+    return parsed.success ? {} : fieldErrors(parsed.error, noteFields);
   };
 
   it.each([

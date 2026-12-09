@@ -21,7 +21,7 @@ import {
   type Worker,
   type WorkerChangesPage,
 } from "../data/workers.server";
-import { changesPageOf, changesSearchFor, listSearchOf } from "../lib/search";
+import { listSearchOf, tabPageOf, tabSearchFor } from "../lib/search";
 import { viewableAccounts } from "../lib/worker-actions.server";
 
 import type { Route } from "./+types/worker-changes";
@@ -73,7 +73,7 @@ function fieldsOf(
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   await viewableRecord(context, `worker:${params.id}`);
-  const page = changesPageOf(new URL(request.url).search);
+  const page = tabPageOf(new URL(request.url).search, "changes-page");
   const changes = await context
     .get(workerDataContext)
     .listChanges(params.id, { page });
@@ -98,7 +98,9 @@ export default function WorkerChanges({ loaderData }: Route.ComponentProps) {
       pages={pages}
       fields={fieldsOf(accounts, viewable)}
       // Previous and Next keep the list's search, so it doesn't reset.
-      href={(to) => pathname + changesSearchFor(listSearchOf(search), to)}
+      href={(to) =>
+        pathname + tabSearchFor(listSearchOf(search), "changes-page", to)
+      }
       renderLink={({ href, ...props }) => (
         <Link to={href} preventScrollReset {...props} />
       )}

@@ -53,6 +53,17 @@ describe("forwardedNudge", () => {
     ).toEqual({ app: "account", nudge: { kind: "account", id: accountId } });
   });
 
+  it("nudges nobody about a Note added from another App's source", () => {
+    const by = { id: "auth0|jane", name: "Jane", email: "jane@example.com" };
+    expect(
+      forwardedNudge({
+        source: "poc.account",
+        "detail-type": "Worker note added",
+        detail: { id: "01JNOTE000000000000000000D", by, account: accountId },
+      }),
+    ).toBeUndefined();
+  });
+
   it("nudges nobody about a Note added with no record id", () => {
     expect(
       forwardedNudge({

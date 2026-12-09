@@ -3,6 +3,7 @@ import { testDb } from "@poc/db/testing";
 import { sql } from "kysely";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
+import { removeNotes } from "../app/test/notes.ts";
 import { handler } from "./migrator.ts";
 import type { DB } from "./types.ts";
 
@@ -42,14 +43,14 @@ afterEach(() => {
 describe("Worker's migrator", () => {
   it("migrates Worker's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026121800_create_worker_notes",
+      migration: "2026121900_make_worker_notes_add_only",
     });
   });
 
   it("puts back the seed's Workers when SEED is set", async () => {
     // Their History and Notes with them, as the seed adds each one's anew.
     await owner.deleteFrom("history").execute();
-    await owner.deleteFrom("notes").execute();
+    await removeNotes(owner);
     await owner.deleteFrom("workers").execute();
 
     process.env.SEED = "true";
@@ -94,7 +95,7 @@ describe("Worker's migrator", () => {
 
     // FGA doesn't answer here, so the drain fails.
     expect(await handler()).toEqual({
-      migration: "2026121800_create_worker_notes",
+      migration: "2026121900_make_worker_notes_add_only",
     });
 
     expect(logged).toHaveBeenCalledWith(
