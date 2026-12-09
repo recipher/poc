@@ -3,6 +3,9 @@ import {
   sidContext,
   signedInAtContext,
 } from "@poc/auth/react-router.server";
+import type { VisibleApps } from "@poc/chrome/apps";
+import { fgaContext } from "@poc/fga/react-router.server";
+import { type FakeAsker, fakeAsker } from "@poc/fga/testing";
 import type { NotificationsSettings } from "@poc/notifications";
 import { render } from "@testing-library/react";
 import { createElement } from "react";
@@ -67,7 +70,8 @@ export function testDeps(deps: Partial<SettingsDeps> = {}): SettingsDeps {
 /**
  * A request's context, as the auth middleware leaves it, with when the User
  * signed in (unknown by default) and what ends their Session (nothing, by
- * default), and then the root middleware, for `deps`.
+ * default), and then the root middleware, for `deps`, asking FGA through
+ * `fga` (a `fakeAsker` granting nothing, by default).
  */
 export function requestContext(
   deps: Partial<SettingsDeps> = {},
@@ -75,13 +79,16 @@ export function requestContext(
     signedInAt,
     endSession = async () => {},
     sid = null,
+    fga = fakeAsker(),
   }: {
     signedInAt?: Date;
     endSession?: () => Promise<void>;
     sid?: string | null;
+    fga?: FakeAsker;
   } = {},
 ) {
   const context = new RouterContextProvider();
+  context.set(fgaContext, fga);
   context.set(signedInAtContext, signedInAt);
   context.set(sidContext, sid);
   context.set(endSessionContext, endSession);
@@ -90,8 +97,9 @@ export function requestContext(
 }
 
 /**
- * What the root loader gives the pages beside the User: their `roles`
- * (none by default), the settings that open their Notifications (none by
+ * What the root loader gives the pages beside the User: the gated Apps
+ * they see, `visibleApps` (Worker and Account by default, as an Account
+ * Owner sees), the settings that open their Notifications (none by
  * default, as on a stage without Novu), whether the stage sends email
  * (true by default), the Shell's origin (none by default, as in
  * Isolation), and Auth0's sign-out (none by default). And what the auth
@@ -99,7 +107,7 @@ export function requestContext(
  * ends their Session (nothing, by default).
  */
 export type RootData = {
-  roles?: string[];
+  visibleApps?: VisibleApps;
   notifications?: NotificationsSettings;
   sendsEmail?: boolean;
   shellOrigin?: string;
@@ -121,7 +129,7 @@ export function renderPage(
   url: string,
   deps: Partial<SettingsDeps> = {},
   {
-    roles = [],
+    visibleApps = ["worker", "account"],
     notifications,
     sendsEmail = true,
     shellOrigin,
@@ -137,7 +145,8 @@ export function renderPage(
       {
         id: "root",
         loader: () => ({
-          user: { ...user, roles },
+          user,
+          visibleApps,
           notifications,
           sendsEmail,
           shellOrigin,

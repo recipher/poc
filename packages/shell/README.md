@@ -2,7 +2,11 @@
 
 The Shell: a React Router App (framework mode), rendered on the server, that draws the navigation and header and frames every App at `/<slug>/*` ([ADR 0001](../../docs/adr/0001-compose-apps-with-cross-origin-iframes.md)). It signs in as its own Auth0 client (`@poc/auth`'s `shellAuth`), and talks to each framed App through `@poc/frame`'s contract. `infra/shell.ts` declares it.
 
-This README covers only recording Page views, so far. The framing, sign-in and theme are in `@poc/frame`'s, `@poc/auth`'s and `@poc/chrome`'s READMEs and the ADRs.
+## Which Apps a User sees
+
+FGA decides ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)). The root's middleware puts an asker for the request's User (`getUser`'s email, so the Impersonated User's during an Impersonation) on the router context as `@poc/fga/react-router.server`'s `fgaContext` (`app/lib/fga.server.ts`'s `fga`, over the `Fga` link), skipping a beacon of Page views, which may have no User. The root loader gives `visibleApps` (`visibleAppsOf(context)`), which `ShellLayout` hands `@poc/chrome`: the sidebar shows the gated Apps among them, and Home, Inbox and Settings always; while FGA is unavailable (`"unavailable"`), only those three, with a Try again that revalidates the root. `app/routes/app-frame.tsx`'s loader answers 404 for a gated App the User may not view (`mayView`, `can_view` on `app:<slug>`), at its Shell URLs and, through the Bridge, its Own URLs, as for an App that doesn't exist, and a 503 when FGA doesn't answer. Tests put `@poc/fga/testing`'s `fakeAsker` on the context as `fgaContext`.
+
+This README otherwise covers only recording Page views, so far. The framing, sign-in and theme are in `@poc/frame`'s, `@poc/auth`'s and `@poc/chrome`'s READMEs and the ADRs.
 
 ## Recording Page views
 

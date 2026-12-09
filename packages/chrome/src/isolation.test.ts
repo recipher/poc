@@ -6,7 +6,6 @@ const user = {
   id: "1",
   name: "Ada Lovelace",
   email: "ada@example.com",
-  roles: [],
 };
 
 describe("isolationData", () => {
@@ -15,20 +14,23 @@ describe("isolationData", () => {
       headers: { Cookie: "sidebar_state=true; theme=dark" },
     });
 
-    expect(isolationData(request, user)).toEqual({
+    expect(isolationData(request, user, ["worker"])).toEqual({
       user,
-      roles: [],
+      visibleApps: ["worker"],
       sidebarOpen: true,
       theme: "dark",
     });
   });
 
-  it("hands on the User's roles, for leaving out apps", () => {
+  it("hands on the gated Apps the User sees, or that FGA is unavailable, for leaving out apps", () => {
     const request = new Request("https://worker.example/");
 
     expect(
-      isolationData(request, { ...user, roles: ["administrator"] }).roles,
-    ).toEqual(["administrator"]);
+      isolationData(request, user, ["worker", "access"]).visibleApps,
+    ).toEqual(["worker", "access"]);
+    expect(isolationData(request, user, "unavailable").visibleApps).toBe(
+      "unavailable",
+    );
   });
 
   it("hands on the page's Impersonation, for the header", () => {
@@ -38,7 +40,7 @@ describe("isolationData", () => {
       impersonator: { ...user, id: "2", name: "Alice" },
     };
 
-    expect(isolationData(request, user, impersonation).impersonation).toBe(
+    expect(isolationData(request, user, [], impersonation).impersonation).toBe(
       impersonation,
     );
   });
@@ -46,9 +48,9 @@ describe("isolationData", () => {
   it("has no theme when none is chosen", () => {
     const request = new Request("https://worker.example/");
 
-    expect(isolationData(request, user)).toEqual({
+    expect(isolationData(request, user, [])).toEqual({
       user,
-      roles: [],
+      visibleApps: [],
       sidebarOpen: false,
       theme: undefined,
     });

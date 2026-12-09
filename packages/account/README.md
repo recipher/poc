@@ -12,9 +12,17 @@ An Account's `ownerEmail` is its Owner, the User it belongs to (ADR 0017), so wh
 - **No clash**: an Owner may own any number of Accounts, so `to` already owning some is no obstacle: the moved ones join them. (Worker's move can clash, since two Workers can't share an email: see its README.)
 - **Who hears it**: the Inbox tells nobody, since the Author is System, so the Owner isn't told about their own Accounts moving. Access finds the User for the new email and does nothing. Worker's and Home's Copies update from `Account changed` as usual, and `NudgeForwarder` nudges Account's pages from it.
 
+## Who may use it
+
+FGA decides ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)): Account is `gated` in `@poc/chrome`'s registry, so the Shell shows it, and frames it, only to a User who may view it (`can_view` on `app:account`): an Account Owner (`app:account#member`), and Administrators. Anyone else gets a 404 from the Shell.
+
+- **The asker.** The root's middleware puts an asker for the request's User (`getUser`'s email, so the Impersonated User's during an Impersonation) on the router context as `@poc/fga/react-router.server`'s `fgaContext`, from `app/lib/fga.server.ts`'s `fga` over the `Fga` link. Loaders and actions ask FGA with `context.get(fgaContext)`; a stage without the link answers every question with `FgaUnavailable`.
+- **The gate.** The root loader asks `mayView(context, "account")`, as a page can be opened by its address, and the root shows `@poc/chrome`'s `NotPermitted`, with a line saying why, in place of any page for a "no", keeping the frame wiring. FGA's silence is a 503, which the error boundary shows as `@poc/chrome`'s `FgaUnavailable`, with Try again, never Not permitted. In Isolation the root also asks `visibleAppsOf(context)` for the sidebar.
+- **Tests** put `@poc/fga/testing`'s `fakeAsker(grants)` on the router context as `fgaContext` (`app/root.test.tsx`).
+
 ## FGA tuples
 
-Account writes each Account's tuples to FGA, and its Owners' membership of the Account App ([ADR 0034](../../docs/adr/0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md)), as Worker does (see its README). Nothing reads them yet.
+Account writes each Account's tuples to FGA, and its Owners' membership of the Account App ([ADR 0034](../../docs/adr/0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md)), as Worker does (see its README). The App's gate reads the membership.
 
 - **The trigger** (`2026121600_create_tuple_outbox`) adds a `tuple_outbox` row on every insert into `accounts`, and on every update that changes `owner_email`, with the Account's `{ email }` before (none on insert) and after. So the App's writes, an Email change's moves, the seed and hand-written SQL all enqueue. `2026121700_backfill_tuple_outbox` enqueues every Account that existed before it.
 - **What a drain writes** (`app/data/account-tuples.server.ts`'s `accountTuples`, through `@poc/fga/server`'s `drainTupleOutbox`): `platform:poc` as `platform` and `user:<email>` as `owner` of `account:<id>`, as the row is now, deleting an old Owner's `owner`; and, under a lock per email, `app:account#member` for each email the rows touch while it Owns any Account (Archived included), deleting it otherwise. An Owner may Own several Accounts, so handing one on keeps their membership until their last goes.

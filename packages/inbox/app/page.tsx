@@ -63,9 +63,9 @@ const doneFolder = "done";
  * to, rows are disabled links. A page past the end shows the last.
  */
 export default function InboxPage() {
-  const { settings, shellOrigin, roles } = useInboxSetup();
+  const { settings, shellOrigin, visibleApps } = useInboxSetup();
   // Only the Apps the User can see: Holidays' for Administrators alone.
-  const appFolders = appFoldersFor(roles);
+  const appFolders = appFoldersFor(visibleApps);
   const client = useNotifications(settings);
   const connected = useConnected(client);
   const search = useSearchParams();

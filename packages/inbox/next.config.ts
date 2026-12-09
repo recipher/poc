@@ -8,6 +8,7 @@ const config: NextConfig = {
   transpilePackages: [
     "@poc/auth",
     "@poc/chrome",
+    "@poc/fga",
     "@poc/frame",
     "@poc/notifications",
     "@poc/ui",

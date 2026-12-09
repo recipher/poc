@@ -1,5 +1,5 @@
 import {
-  canSee,
+  isVisible,
   type NotifyingApp,
   notificationWorkflows,
   notifyingApps,
@@ -9,6 +9,7 @@ import {
   useNotifications,
   usePreferences,
 } from "@poc/notifications";
+import { Button } from "@poc/ui/components/button";
 import { toastError, toastSuccess } from "@poc/ui/components/sonner";
 import { Switch } from "@poc/ui/components/switch";
 import {
@@ -19,7 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@poc/ui/components/table";
-import { useRouteLoaderData } from "react-router";
+import { useRevalidator, useRouteLoaderData } from "react-router";
 
 import type { loader as rootLoader } from "../root";
 
@@ -32,7 +33,7 @@ const channels: { channel: Channel; label: string }[] = [
 /**
  * The Notifications tab: the User's Notification preferences (the
  * Impersonated User's during an Impersonation), one row for each App they
- * get Notifications from and can see, and a switch for each Channel. Read
+ * get Notifications from and can see (as FGA says: ADR 0036), and a switch for each Channel. Read
  * and saved in the browser, on Novu (ADR 0032), with the settings the root
  * made; each switch saves the moment it's flipped.
  */
@@ -41,8 +42,9 @@ export default function Notifications() {
   const settings = root?.notifications;
   // A stage with Novu may not send email yet (`infra/novu.ts`' `emailStages`).
   const sendsEmail = root?.sendsEmail ?? false;
-  const roles = root?.user.roles ?? [];
-  const apps = notifyingApps.filter((app) => canSee(app, roles));
+  const visibleApps = root?.visibleApps ?? "unavailable";
+  const apps = notifyingApps.filter((app) => isVisible(app, visibleApps));
+  const { revalidate, state } = useRevalidator();
   const client = useNotifications(settings);
   const { preferences, error, updatePreference } = usePreferences(
     client,
@@ -78,6 +80,21 @@ export default function Notifications() {
             <p className="text-sm text-muted-foreground">
               Email isn’t set up here, so Notifications come in the app only.
             </p>
+          )}
+          {visibleApps === "unavailable" && (
+            <div className="flex items-center gap-4">
+              <p className="text-sm text-muted-foreground">
+                Couldn’t check which Apps you see, so none are listed.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={state === "loading"}
+                onClick={() => void revalidate()}
+              >
+                Try again
+              </Button>
+            </div>
           )}
           {error && (
             <p role="alert" className="text-sm text-destructive">

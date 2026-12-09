@@ -2,6 +2,7 @@ import { getImpersonation, getUser } from "@poc/auth/next.server";
 import { ChromeInIsolation } from "@poc/chrome/components/isolated-layout";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { isolationData } from "@poc/chrome/isolation";
+import { appsVisibleTo } from "@poc/fga";
 import { isolated } from "@poc/frame/isolation.server";
 import { BridgeFallback, frameData, nextRuntime } from "@poc/frame/next.server";
 
@@ -13,6 +14,7 @@ import { InboxSetup } from "./components/inbox-setup";
 import { Providers } from "./components/providers";
 import { ShellContract } from "./components/shell-contract";
 import { frame, slug } from "./frame";
+import { fga } from "./lib/fga.server";
 import { notificationsSettingsFor } from "@poc/notifications/server";
 
 /**
@@ -33,12 +35,19 @@ export default async function RootLayout({
   // Past the proxy's sign-in step, which hands it on.
   const requestHeaders = await headers();
   const user = getUser(requestHeaders);
+  // The gated Apps the effective User sees (ADR 0036): their App folders,
+  // and Isolation's sidebar. FGA's silence leaves none, never breaking the
+  // page.
+  const visibleApps = user
+    ? await appsVisibleTo(fga.asker(user.email))
+    : "unavailable";
   // In Isolation (ADR 0006), what the navigation and header need.
   const isolation =
     isolated(nextRuntime()) && user
       ? isolationData(
           { headers: requestHeaders },
           user,
+          visibleApps,
           getImpersonation(requestHeaders),
         )
       : undefined;
@@ -67,7 +76,7 @@ export default async function RootLayout({
             <InboxSetup
               settings={notificationsSettingsFor(user.email)}
               shellOrigin={shellOrigin}
-              roles={user.roles}
+              visibleApps={visibleApps}
             >
               <Providers>{children}</Providers>
             </InboxSetup>

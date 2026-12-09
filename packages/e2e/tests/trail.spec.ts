@@ -2,13 +2,14 @@ import { urls } from "../playwright.config";
 import { users } from "../stub/config.ts";
 import { appIn, apps, bridged } from "./frames";
 import { expect, signInAtStub, test } from "./test";
-import { seededWorker } from "./workers";
 
 // Trails end to end (ADR 0037): the Shell records a Page view from each
 // Location report, beacons them to its own server on `pagehide`, which puts
 // them on the stub's Bus for Service's subscriber to keep. An Administrator
 // reads them on the Session's Trail, from a context of their own, since
-// reading a Trail records Page views into the reader's.
+// reading a Trail records Page views into the reader's. bob, who records,
+// Owns nothing, so FGA lets him see only Home, the Inbox and Settings (ADR
+// 0036): his Page views are Settings'.
 
 /** How long a Page view may take to reach the Trail. */
 const delivery = { timeout: 10_000 };
@@ -20,9 +21,9 @@ test("a Page view in one Session shows on its Trail to an Administrator", async 
   const bobs = await browser.newContext();
   const sid = await signInAtStub(bobs, "bob");
   const bobsPage = await bobs.newPage();
-  await bobsPage.goto(`${urls.shell}/worker/workers/new`);
+  await bobsPage.goto(`${urls.shell}/settings/password`);
   await expect(
-    appIn(bobsPage).getByRole("heading", { name: "New worker" }),
+    appIn(bobsPage).getByRole("heading", { name: "Password" }),
   ).toBeVisible();
   // Leaving fires `pagehide`, which sends the Page views waiting.
   await bobsPage.goto("about:blank");
@@ -30,17 +31,17 @@ test("a Page view in one Session shows on its Trail to an Administrator", async 
 
   // `page` is alice's, an Administrator's.
   const trail = appIn(page);
-  const row = trail.getByRole("row").filter({ hasText: "/workers/new" });
+  const row = trail.getByRole("row").filter({ hasText: "/password" });
   await expect(async () => {
     await page.goto(`${urls.shell}/service/trails/${sid}`);
     await expect(row).toBeVisible({ timeout: 1_000 });
   }).toPass(delivery);
   await expect(row.getByRole("cell")).toHaveText([
     /.+/,
-    "Worker",
+    "Settings",
     "Opened",
-    "New worker",
-    "/workers/new",
+    "Settings",
+    "/password",
   ]);
   // Named through Service's own `ServiceManagement`, which the fake
   // Management API gives a token with only `read:users`, and still live.
@@ -63,28 +64,26 @@ test("an arrival through an Own URL and the Bridge shows on its Trail as bridge"
   const bobs = await browser.newContext();
   const sid = await signInAtStub(bobs, "bob");
   const bobsPage = await bobs.newPage();
-  await bobsPage.goto(`${urls.worker}/workers/${seededWorker.id}`);
+  await bobsPage.goto(`${urls.settings}/password`);
   await expect(
-    bridged(bobsPage).app.getByRole("heading", { name: seededWorker.name }),
+    bridged(bobsPage).app.getByRole("heading", { name: "Password" }),
   ).toBeVisible();
   // Leaving fires `pagehide` in the Bridged Shell too.
   await bobsPage.goto("about:blank");
   await bobs.close();
 
   const trail = appIn(page);
-  const row = trail
-    .getByRole("row")
-    .filter({ hasText: `/workers/${seededWorker.id}` });
+  const row = trail.getByRole("row").filter({ hasText: "/password" });
   await expect(async () => {
     await page.goto(`${urls.shell}/service/trails/${sid}`);
     await expect(row).toBeVisible({ timeout: 1_000 });
   }).toPass(delivery);
   await expect(row.getByRole("cell")).toHaveText([
     /.+/,
-    "Worker",
+    "Settings",
     "Own URL",
-    seededWorker.name,
-    `/workers/${seededWorker.id}`,
+    "Settings",
+    "/password",
   ]);
 });
 
@@ -95,14 +94,22 @@ test("a Session's Page views show on its Trail in order, each Page view with its
   const bobs = await browser.newContext();
   const sid = await signInAtStub(bobs, "bob");
   const bobsPage = await bobs.newPage();
-  // Opened at a typed URL, then a link inside the Worker App, then the
-  // Shell's own navigation to another App.
-  await bobsPage.goto(`${urls.shell}/worker`);
-  await appIn(bobsPage).getByRole("link", { name: seededWorker.name }).click();
-  await expect(bobsPage).toHaveTitle(seededWorker.name);
-  await apps(bobsPage).getByRole("link", { name: "Account" }).click();
+  // Opened at a typed URL, then a link inside Settings, then the Shell's
+  // own navigation to another App.
+  await bobsPage.goto(`${urls.shell}/settings/info`);
   await expect(
-    appIn(bobsPage).getByRole("heading", { name: "Accounts" }),
+    appIn(bobsPage).getByRole("heading", { name: "My Information" }),
+  ).toBeVisible();
+  await appIn(bobsPage)
+    .getByRole("navigation", { name: "Settings" })
+    .getByRole("link", { name: "Password" })
+    .click();
+  await expect(
+    appIn(bobsPage).getByRole("heading", { name: "Password" }),
+  ).toBeVisible();
+  await apps(bobsPage).getByRole("link", { name: "Home" }).click();
+  await expect(
+    appIn(bobsPage).getByRole("heading", { name: "Home" }),
   ).toBeVisible();
   await bobsPage.goto("about:blank");
   await bobs.close();
@@ -114,9 +121,9 @@ test("a Session's Page views show on its Trail in order, each Page view with its
     await expect(rows).toHaveCount(3, { timeout: 1_000 });
   }).toPass(delivery);
   const shown = [
-    ["Worker", "Opened", "Workers", "/"],
-    ["Worker", "In App", seededWorker.name, `/workers/${seededWorker.id}`],
-    ["Account", "Navigation", "Accounts", "/"],
+    ["Settings", "Opened", "Settings", "/info"],
+    ["Settings", "In App", "Settings", "/password"],
+    ["Home", "Navigation", "Home", "/"],
   ];
   for (const [index, cells] of shown.entries()) {
     await expect(rows.nth(index).getByRole("cell")).toHaveText([
@@ -133,9 +140,9 @@ test("an Administrator finds a signed-out Session by searching for its User, and
   const bobs = await browser.newContext();
   const sid = await signInAtStub(bobs, "bob");
   const bobsPage = await bobs.newPage();
-  await bobsPage.goto(`${urls.shell}/worker/workers/new`);
+  await bobsPage.goto(`${urls.shell}/settings/password`);
   await expect(
-    appIn(bobsPage).getByRole("heading", { name: "New worker" }),
+    appIn(bobsPage).getByRole("heading", { name: "Password" }),
   ).toBeVisible();
   await bobsPage.goto("about:blank");
   // Signing out as the User menu does, once the Page view has gone: from
@@ -168,6 +175,6 @@ test("an Administrator finds a signed-out Session by searching for its User, and
   await expect(header.getByText(sid)).toBeVisible();
   await expect(header).toContainText("Signed out");
   await expect(
-    service.getByRole("row").filter({ hasText: "/workers/new" }),
+    service.getByRole("row").filter({ hasText: "/password" }),
   ).toBeVisible();
 });

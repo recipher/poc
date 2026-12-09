@@ -303,6 +303,41 @@ export function fgaAsker({
 }
 
 /**
+ * An asker for a stage without FGA (no `Fga` link): every question throws
+ * {@link FgaUnavailable}, logged without the email, never a "no".
+ */
+export function unavailableAsker(
+  log: (message: string) => void = console.error,
+): Asker {
+  const unavailable = (call: string) => {
+    log(`FGA ${call}: no Fga link, so FGA is unavailable.`);
+    return Promise.reject(new FgaUnavailable("FGA isn't configured."));
+  };
+  return {
+    check: () => unavailable("check"),
+    can: () => unavailable("can"),
+    visibleApps: () => unavailable("visibleApps"),
+  };
+}
+
+/**
+ * The gated Apps `asker`'s User sees (`visibleApps()`), or `"unavailable"`
+ * when FGA didn't answer: what the Shell's or an Isolated App's root hands
+ * the chrome (`@poc/chrome`'s `VisibleApps`), which then shows only Home,
+ * Inbox and Settings, with a retry. Any other failure is thrown.
+ */
+export async function appsVisibleTo(
+  asker: Asker,
+): Promise<readonly GatedApp[] | "unavailable"> {
+  try {
+    return await asker.visibleApps();
+  } catch (error) {
+    if (error instanceof FgaUnavailable) return "unavailable";
+    throw error;
+  }
+}
+
+/**
  * Whether the User with an email is an Administrator (`administrator` on
  * `platform:poc`), asked with `HIGHER_CONSISTENCY`: what `@poc/auth` is
  * given to decide who may start an Impersonation (ADR 0036), which it asks

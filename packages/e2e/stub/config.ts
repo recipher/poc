@@ -131,9 +131,15 @@ export const serviceManagementClient = {
 
 /**
  * The stub's Users, who sign in without a password, with their roles: alice
- * is an Administrator, and bob, carol, dana, erin, frank, gina and priya
- * aren't. FGA is asked instead (ADR 0036), where global setup makes alice
- * the `e2e` store's one Administrator by tuple.
+ * is an Administrator, and the rest aren't. Nothing reads the roles any
+ * more: FGA is asked instead (ADR 0036), where global setup makes alice the
+ * `e2e` store's one Administrator by tuple, and the seeded records' tuples
+ * decide the rest. tom (Tom Hughes) Owns the seeded Account Brightside
+ * Homes, so sees Account and Worker; sanne (Sanne Visser) is a seeded
+ * Worker, at Acme Construction, so sees Worker; lucy (Lucy Fraser) Owns
+ * nothing, and no spec makes her an Owner, so sees neither. bob Owns
+ * nothing either, until `notifications.spec.ts`' Inbox tests make him an
+ * Account's Owner: a spec counting on his seeing nothing should use lucy.
  * carol is the one `block.spec.ts` blocks, so no other spec signs her in.
  * dana and erin are `settings.spec.ts`'s, whose Notification preferences it
  * changes (dana's In-app, erin's Email), so no other spec tells them
@@ -160,6 +166,13 @@ export const users = {
   frank: { name: "Frank Moss", email: "frank@example.com", roles: [] },
   gina: { name: "Gina Ford", email: "gina@example.com", roles: [] },
   priya: { name: "Priya Shah", email: "priyashah@recipher.co.uk", roles: [] },
+  tom: { name: "Tom Hughes", email: "tomhughes@recipher.co.uk", roles: [] },
+  sanne: {
+    name: "Sanne Visser",
+    email: "sannevisser@recipher.co.uk",
+    roles: [],
+  },
+  lucy: { name: "Lucy Fraser", email: "lucyfraser@recipher.co.uk", roles: [] },
 } as const;
 
 export type UserName = keyof typeof users;

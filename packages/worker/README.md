@@ -12,9 +12,17 @@ A Worker's `email` is its Owner, the User it belongs to (ADR 0017), so when a Us
 - **Who hears it**: the Inbox tells nobody, since the Author is System. Access finds the User for the new email and does nothing. Account's and Home's Copies update from `Worker changed` as usual, and `NudgeForwarder` nudges Worker's pages from it.
 - **A clash**: where another Worker already has `to` (`workers_email_key` is on `lower(email)`), the Worker stays on `from`, and a warning naming both Workers is logged, for an Administrator to settle. The Event succeeds, since no retry could move it. Settings refuses an email another User has, so this needs a Worker whose email has no User (an Access failure), which the User then owns by confirming its email (ADR 0031's consequences).
 
+## Who may use it
+
+FGA decides ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)): Worker is `gated` in `@poc/chrome`'s registry, so the Shell shows it, and frames it, only to a User who may view it (`can_view` on `app:worker`): a Worker (`app:worker#member`) or an Account Owner (`account_app`), and Administrators. Anyone else gets a 404 from the Shell.
+
+- **The asker.** The root's middleware puts an asker for the request's User (`getUser`'s email, so the Impersonated User's during an Impersonation) on the router context as `@poc/fga/react-router.server`'s `fgaContext`, from `app/lib/fga.server.ts`'s `fga` over the `Fga` link. Loaders and actions ask FGA with `context.get(fgaContext)`; a stage without the link answers every question with `FgaUnavailable`.
+- **The gate.** The root loader asks `mayView(context, "worker")`, as a page can be opened by its address, and the root shows `@poc/chrome`'s `NotPermitted`, with a line saying why, in place of any page for a "no", keeping the frame wiring. FGA's silence is a 503, which the error boundary shows as `@poc/chrome`'s `FgaUnavailable`, with Try again, never Not permitted. In Isolation the root also asks `visibleAppsOf(context)` for the sidebar.
+- **Tests** put `@poc/fga/testing`'s `fakeAsker(grants)` on the router context as `fgaContext` (`app/root.test.tsx`).
+
 ## FGA tuples
 
-Worker writes each Worker's tuples to FGA, and its Owners' membership of the Worker App ([ADR 0034](../../docs/adr/0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md)). Nothing reads them yet.
+Worker writes each Worker's tuples to FGA, and its Owners' membership of the Worker App ([ADR 0034](../../docs/adr/0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md)). The App's gate reads the membership.
 
 - **The trigger** (`2026121400_create_tuple_outbox`) adds a `tuple_outbox` row on every insert into `workers`, and on every update that changes `email` or `account_id`, with the Worker's `{ email, accountId }` before (none on insert) and after. So the App's writes, an Email change's moves, the seed and hand-written SQL all enqueue. `2026121500_backfill_tuple_outbox` enqueues every Worker that existed before it.
 - **What a drain writes** (`app/data/worker-tuples.server.ts`'s `workerTuples`, through `@poc/fga/server`'s `drainTupleOutbox`): `platform:poc` as `platform`, `user:<email>` as `owner` and `account:<id>` as `account` of `worker:<id>`, as the row is now, deleting an old Owner's `owner` and an Account the Worker no longer has; and, under a lock per email, `app:worker#member` for each email the rows touch while it Owns any Worker (Archived included), deleting it otherwise.

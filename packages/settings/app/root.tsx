@@ -32,6 +32,7 @@ import {
   isolationMiddleware,
 } from "@poc/frame/react-router.server";
 import { isolated } from "@poc/frame/isolation.server";
+import { fgaContext, visibleAppsOf } from "@poc/fga/react-router.server";
 import { notificationsSettingsFor } from "@poc/notifications/server";
 
 import type { Route } from "./+types/root";
@@ -42,6 +43,7 @@ import {
   settingsDataContext,
 } from "./data/settings.server";
 import { auth } from "./lib/auth.server";
+import { fga } from "./lib/fga.server";
 import { settingsAuthentication } from "./lib/authentication.server";
 import { settingsDb } from "./lib/db.server";
 import {
@@ -92,6 +94,9 @@ export const middleware: Route.MiddlewareFunction[] = [
       }),
     ),
   ),
+  // Asks FGA as the request's User: the Impersonated one, while an
+  // Impersonation runs (ADR 0036).
+  withUser((user, context) => context.set(fgaContext, fga.asker(user.email))),
   // Loaded at the top level, the App shows itself inside the Shell; framed,
   // it lets only the Shell and its own Bridge frame it. In Isolation there's
   // no Shell or Bridge.
@@ -132,11 +137,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function loader({ request, context }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   const user = getUser(context);
+  // The gated Apps the User sees (ADR 0036): the Notifications tab's rows,
+  // and Isolation's sidebar. FGA's silence leaves none, never breaking the
+  // page.
+  const visibleApps = await visibleAppsOf(context);
   return {
     ...frameLoader(frame),
     user,
+    visibleApps,
     // What opens the effective User's Notification preferences in the
     // browser, as the Inbox's layout makes it: none without Novu.
     notifications: notificationsSettingsFor(user.email),
@@ -148,7 +158,7 @@ export function loader({ request, context }: Route.LoaderArgs) {
     signOutUrl: auth.signOutUrl,
     // In Isolation, the navigation and header the Shell would draw (ADR 0006).
     isolation: isolated()
-      ? isolationData(request, user, getImpersonation(context))
+      ? isolationData(request, user, visibleApps, getImpersonation(context))
       : undefined,
   };
 }

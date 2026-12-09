@@ -1,3 +1,4 @@
+import type { VisibleApps } from "@poc/chrome/apps";
 import { aNotification, fakeNotifications } from "@poc/notifications/testing";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -6,6 +7,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { navigateTo, router } from "../testing/next";
 import { renderPage, settings, shellOrigin } from "../testing/render";
 import InboxPage from "./page";
+
+/** The gated Apps an Administrator sees: every one. */
+const everyApp: VisibleApps = [
+  "worker",
+  "account",
+  "holidays",
+  "access",
+  "service",
+];
+
+/** The gated Apps an Account Owner sees. */
+const owners: VisibleApps = ["worker", "account"];
 
 vi.mock("next/navigation", () => import("../testing/next"));
 vi.mock("next/link", () => import("../testing/next"));
@@ -141,7 +154,7 @@ describe("choosing an App", () => {
     renderPage(<InboxPage />, {
       settings,
       shellOrigin,
-      roles: ["administrator"],
+      visibleApps: everyApp,
     });
 
     expect(
@@ -156,14 +169,42 @@ describe("choosing an App", () => {
   });
 
   it("offers anyone else no Holidays folder", () => {
-    renderPage(<InboxPage />, { settings, shellOrigin, roles: [] });
+    renderPage(<InboxPage />, { settings, shellOrigin, visibleApps: owners });
 
     expect(rail().queryByRole("link", { name: /^Holidays/ })).toBeNull();
   });
 
+  it("offers a folder only for each App the User sees: a Worker's, Worker", () => {
+    renderPage(<InboxPage />, {
+      settings,
+      shellOrigin,
+      visibleApps: ["worker"],
+    });
+
+    expect(
+      rail()
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["All Apps", "Worker", "Done"]);
+  });
+
+  it("offers no App folders while FGA is unavailable", () => {
+    renderPage(<InboxPage />, {
+      settings,
+      shellOrigin,
+      visibleApps: "unavailable",
+    });
+
+    expect(
+      rail()
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["All Apps", "Done"]);
+  });
+
   it("shows anyone else All Apps for Holidays, and counts none of its", async () => {
     navigateTo("/?app=holidays");
-    renderPage(<InboxPage />, { settings, shellOrigin, roles: [] });
+    renderPage(<InboxPage />, { settings, shellOrigin, visibleApps: owners });
 
     await screen.findByRole("list", { name: "Notifications" });
     expect(novu.fake!.calls.list).toEqual([
@@ -177,7 +218,7 @@ describe("choosing an App", () => {
     renderPage(<InboxPage />, {
       settings,
       shellOrigin,
-      roles: ["administrator"],
+      visibleApps: everyApp,
     });
 
     await waitFor(() =>

@@ -3,6 +3,8 @@ import {
   impersonationContext,
   userContext,
 } from "@poc/auth/react-router.server";
+import { fgaContext } from "@poc/fga/react-router.server";
+import { type FakeAsker, fakeAsker } from "@poc/fga/testing";
 import {
   createRoutesStub,
   data,
@@ -17,30 +19,42 @@ const administrator = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: ["administrator"],
+  // FGA, not the roles, decides who may use Service.
+  roles: [],
 };
 
 const worker = { ...administrator, id: "auth0|bob", name: "Bob", roles: [] };
+
+/** What FGA says of `user`: only the Administrator may view Service. */
+function askerFor(user: { id: string }) {
+  return fakeAsker(
+    user.id === administrator.id ? { "app:service": ["can_view"] } : {},
+  );
+}
 
 type User = typeof administrator;
 
 /** The page's Impersonation, as the auth middleware leaves it: offered. */
 const impersonation = { offered: true };
 
-/** A request's context, as the auth middleware leaves it for `user`. */
-function requestContext(user: User) {
+/**
+ * A request's context, as the root middleware leaves it for `user`, asking
+ * FGA through `fga` (by default, what FGA says of `user`).
+ */
+function requestContext(user: User, fga: FakeAsker = askerFor(user)) {
   const context = new RouterContextProvider();
   context.set(userContext, user);
   context.set(impersonationContext, impersonation);
+  context.set(fgaContext, fga);
   return context;
 }
 
-function load(user: User, cookie?: string) {
+function load(user: User, cookie?: string, fga?: FakeAsker) {
   return loader({
     request: new Request("https://service.test/", {
       headers: cookie ? { Cookie: cookie } : {},
     }),
-    context: requestContext(user),
+    context: requestContext(user, fga),
     params: {},
   } as unknown as Parameters<typeof loader>[0]);
 }
@@ -56,12 +70,20 @@ const meta = () => [{ title: "Page" }];
  * The root route, for `user`, around a page, or a page that throws
  * `thrown`.
  */
-function renderRoot({ user, thrown }: { user: User; thrown?: unknown }) {
+function renderRoot({
+  user,
+  thrown,
+  fga,
+}: {
+  user: User;
+  thrown?: unknown;
+  fga?: FakeAsker;
+}) {
   const Stub = createRoutesStub(
     [
       {
         id: "root",
-        loader: () => load(user),
+        loader: () => load(user, undefined, fga),
         Component: function Root() {
           const loaderData = useLoaderData<typeof loader>();
           return (
@@ -100,22 +122,24 @@ afterEach(() => {
 });
 
 describe("the root loader", () => {
-  it("gives the signed-in User, and no Isolation data when framed", () => {
-    const data = load(administrator);
+  it("gives the signed-in User, and no Isolation data when framed", async () => {
+    const data = await load(administrator);
     expect(data.user).toEqual(administrator);
     expect(data.isolation).toBeUndefined();
   });
 
-  it("permits an Administrator, and no one else", () => {
-    expect(load(administrator).permitted).toBe(true);
-    expect(load(worker).permitted).toBe(false);
+  it("permits a User FGA says may view Service, and no one else", async () => {
+    expect((await load(administrator)).permitted).toBe(true);
+    expect((await load(worker)).permitted).toBe(false);
   });
 
-  it("gives the navigation and header's data in Isolation, with the page's Impersonation", () => {
+  it("gives the navigation and header's data in Isolation, with the Apps the User sees and the page's Impersonation", async () => {
     vi.stubEnv("POC_ISOLATED", "1");
-    expect(load(administrator, "sidebar_state=false").isolation).toMatchObject({
+    expect(
+      (await load(administrator, "sidebar_state=false")).isolation,
+    ).toMatchObject({
       user: administrator,
-      roles: ["administrator"],
+      visibleApps: ["service"],
       sidebarOpen: false,
       impersonation,
     });
@@ -142,6 +166,21 @@ describe("the root route", () => {
     ).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Page" })).toBeNull();
     expect(document.title).toBe("Not permitted");
+  });
+
+  it("shows the error, with Try again, when FGA doesn't answer, never Not permitted", async () => {
+    renderRoot({
+      user: administrator,
+      fga: fakeAsker({ "app:service": ["can_view"] }, { unavailable: true }),
+    });
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Service couldn't check your access",
+      }),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+    expect(screen.queryByText("Not permitted")).toBeNull();
   });
 
   it("says a missing page couldn't be found", async () => {
