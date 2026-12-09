@@ -174,35 +174,40 @@ describe("a User's page", () => {
     renderAt("/users/auth0%7Calice");
 
     await header("Alice Archer");
-    await screen.findByText("No sign-ins in the time Auth0 keeps them");
+    await screen.findByRole("switch", { name: "Administrator" });
     expect(
       api.requests.filter(({ path }) => path === "/api/users/auth0%7Calice"),
     ).toHaveLength(1);
   });
 
-  it("has no Details tab: its first tab, Sign-ins, is the User's own address, keeping the list's search", async () => {
+  it("has no Details tab: its first tab, Permissions, is the User's own address, then Sign-ins, keeping the list's search", async () => {
     fakeApi([alice]);
     renderAt("/users/auth0%7Calice?q=al&page=2");
 
     await screen.findByRole("heading", { name: "Alice Archer" });
     const tabs = within(screen.getByRole("navigation", { name: "User" }));
     expect(tabs.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Permissions",
       "Sign-ins",
     ]);
-    expect(tabs.getByRole("link", { name: "Sign-ins" })).toHaveAttribute(
+    expect(tabs.getByRole("link", { name: "Permissions" })).toHaveAttribute(
       "href",
       "/users/auth0%7Calice?q=al&page=2",
     );
     expect(tabs.getByRole("link", { name: "Sign-ins" })).toHaveAttribute(
+      "href",
+      "/users/auth0%7Calice/sign-ins?q=al&page=2",
+    );
+    expect(tabs.getByRole("link", { name: "Permissions" })).toHaveAttribute(
       "aria-current",
       "page",
     );
     expect(
-      await screen.findByText("No sign-ins in the time Auth0 keeps them"),
+      await screen.findByRole("switch", { name: "Administrator" }),
     ).toBeVisible();
   });
 
-  it("marks Sign-ins current at its old address too", async () => {
+  it("marks Sign-ins current at its address", async () => {
     fakeApi([alice]);
     navigateTo("/users/auth0%7Calice/sign-ins");
     renderPage(

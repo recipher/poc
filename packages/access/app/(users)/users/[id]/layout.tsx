@@ -2,13 +2,21 @@
 
 import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import { ApiError } from "../../../lib/api";
 import { formatDateTime } from "../../../lib/format";
-import { useUser } from "../../../lib/queries";
+import { permissionsQuery, useUser } from "../../../lib/queries";
 import { useListSearch, useUserId } from "../../../lib/search";
-import { displayName, type UserDetails, userHref } from "../../../lib/users";
+import {
+  displayName,
+  signInsHref,
+  type UserDetails,
+  userHref,
+} from "../../../lib/users";
+import { AdministratorBadge } from "../../../components/administrator-badge";
 import { AllUsersLink } from "../../../components/all-users-link";
 import { Block, Unblock } from "../../../components/block";
 import { BlockedBadge } from "../../../components/blocked-badge";
@@ -16,10 +24,10 @@ import { BlockedBadge } from "../../../components/blocked-badge";
 /**
  * One User, beside the list: `/users/<user_id>`, its own address, so it can
  * be shared. Fetches them, starting from what the list already has, and
- * heads their page with their name, a Blocked badge, Block or Unblock and
- * their details, as a Worker's and an Account's pages are headed, then the
- * tabs, each keeping the list's search, above the tab inside it. Its one
- * tab, Sign-ins, is the page at `/users/<id>`, and at its old address,
+ * heads their page with their name, Blocked and Administrator badges,
+ * Block or Unblock and their details, as a Worker's and an Account's pages
+ * are headed, then the tabs, each keeping the list's search, above the tab
+ * inside it: Permissions, the page at `/users/<id>`, and Sign-ins, at
  * `/users/<id>/sign-ins`. Says so if there's no such User or they couldn't
  * be loaded, in place of that page.
  */
@@ -31,6 +39,7 @@ export default function SelectedUserLayout({
   const id = useUserId();
   const { search } = useListSearch();
   const { data: user, error } = useUser(id);
+  const onSignIns = usePathname().endsWith("/sign-ins");
 
   return (
     <article className="flex flex-col gap-4">
@@ -60,9 +69,14 @@ export default function SelectedUserLayout({
             label="User"
             tabs={[
               {
-                label: "Sign-ins",
+                label: "Permissions",
                 href: userHref(id, search),
-                current: true,
+                current: !onSignIns,
+              },
+              {
+                label: "Sign-ins",
+                href: signInsHref(id, search),
+                current: onSignIns,
               },
             ]}
             renderLink={({ href, ...props }) => <Link href={href} {...props} />}
@@ -80,10 +94,20 @@ export default function SelectedUserLayout({
  * them.
  */
 function UserHeader({ user }: { user: UserDetails }) {
+  // Shared with the Permissions tab, which keeps it current as the switch
+  // turns. Until FGA answers, or if it can't, there's no badge.
+  const { data: permissions } = useQuery(permissionsQuery(user.id));
   return (
     <RecordHeader
       title={displayName(user)}
-      badges={user.blocked && <BlockedBadge />}
+      badges={
+        (user.blocked || permissions?.administrator) && (
+          <>
+            {user.blocked && <BlockedBadge />}
+            {permissions?.administrator && <AdministratorBadge />}
+          </>
+        )
+      }
       actions={user.blocked ? <Unblock user={user} /> : <Block user={user} />}
       summary={
         <>

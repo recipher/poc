@@ -25,8 +25,8 @@ import {
 import type { SignIn } from "../../../../lib/sign-ins";
 
 /**
- * A User's Sign-ins tab, at `/users/<user_id>`, their first tab, and at
- * its old address, `/users/<user_id>/sign-ins`, under the header
+ * A User's Sign-ins tab, at `/users/<user_id>/sign-ins`, beside their
+ * Permissions, under the header
  * their page's layout gives them: their Sign-ins, newest first, ten to a
  * page, from Auth0's logs through Access's API. Fetched afresh each time it
  * opens, as every query is once it's been shown (nothing is fresh for
