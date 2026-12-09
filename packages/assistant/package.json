@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./server": "./src/server/index.ts",
     "./testing": "./src/testing/index.ts",
-    "./panel": "./src/panel/index.ts"
+    "./panel": "./src/panel/index.ts",
+    "./infra": "./src/infra.ts"
   },
   "scripts": {
     "typecheck": "tsc",
@@ -16,6 +17,7 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "^3.1187.0",
     "@aws-sdk/client-dynamodb": "^3.1184.0",
     "@heroicons/react": "^2.2.0",
     "@poc/auth": "*",
