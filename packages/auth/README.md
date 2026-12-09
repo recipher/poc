@@ -60,4 +60,4 @@ An Administrator acting as another User in local development ([ADR 0015](../../d
 - **A Session without a `sid` is refused.** The callback won't set one, and `/auth/logout` answers 500 rather than leave for Auth0 having recorded nothing.
 - **A callback whose new `sid` is already recorded** is an abandoned sign-out: it sets no cookie and finishes the sign-out instead.
 - **The Next adapter's `x-poc-user` is percent-encoded JSON**, since headers take only Latin-1.
-- **Lifetimes are repeated** in `src/core/lifetimes.ts` and `infra/lifetimes.ts` (the Impersonation record's TTL too); change both together.
+- **Lifetimes are repeated** in `src/core/lifetimes.ts` and `infra/lifetimes.ts` (the Impersonation record's TTL too), and `infra/lifetimes.test.ts` fails until they agree.
