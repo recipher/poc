@@ -131,9 +131,9 @@ export const serviceManagementClient = {
 
 /**
  * The stub's Users, who sign in without a password, with their roles: alice
- * is an Administrator (by role, and in FGA's `e2e` store, which global
- * setup gives her), and bob, carol, dana, erin, frank, gina and priya
- * aren't.
+ * is an Administrator, and bob, carol, dana, erin, frank, gina and priya
+ * aren't. FGA is asked instead (ADR 0036), where global setup makes alice
+ * the `e2e` store's one Administrator by tuple.
  * carol is the one `block.spec.ts` blocks, so no other spec signs her in.
  * dana and erin are `settings.spec.ts`'s, whose Notification preferences it
  * changes (dana's In-app, erin's Email), so no other spec tells them

@@ -54,9 +54,9 @@ if (management.length > 0) {
  */
 export const access = new sst.aws.Nextjs("Access", {
   path: "packages/access",
-  // Sign-in, Impersonation, and the Management API, which only Access may
-  // call.
-  link: [...authLinks("access"), ...fgaLinks("access"), ...management],
+  // Sign-in, Impersonation, the Management API, which only Access may
+  // call, and FGA, which decides who may use Access (ADR 0036).
+  link: [...authLinks("access"), ...management, ...fgaLinks("access")],
   domain: domain("access"),
   // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's own,
   // for signing in. Unset on deployed stages without a domain, which have

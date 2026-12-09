@@ -77,6 +77,12 @@ declare module "sst" {
       "storeId": string
       "type": "sst.sst.Linkable"
     }
+    "FgaWriter": {
+      "apiUrl": string
+      "modelId": string
+      "storeId": string
+      "type": "sst.sst.Linkable"
+    }
     "Holidays": {
       "type": "sst.sst.Linkable"
       "url": string

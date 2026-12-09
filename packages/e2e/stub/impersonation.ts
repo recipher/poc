@@ -3,26 +3,14 @@
 // which says who may start one (ADR 0036): the local OpenFGA's `e2e` store,
 // where global setup makes alice the one Administrator (ADR 0038).
 
-import { fileURLToPath } from "node:url";
-
 import { lookupClient } from "@poc/stub/stub";
 
-import { localFga } from "../../../infra/local-fga.ts";
 import { stubHost, users } from "./config.ts";
-
-const root = fileURLToPath(new URL("../../../", import.meta.url));
+import { fgaLink } from "./fga.ts";
 
 /** Stands in for an `sst.Linkable`'s link: `Resource.<Name>` reads this. */
 function link(properties: object) {
   return JSON.stringify({ ...properties, type: "sst.sst.Linkable" });
-}
-
-/**
- * Stands in for the `Fga` link, as `sst dev` gives it (the same properties,
- * from infra), but to the `e2e` store: `SST_RESOURCE_Fga`.
- */
-export function fgaLink(): Record<string, string> {
-  return { SST_RESOURCE_Fga: link(localFga(root, "e2e")) };
 }
 
 /**

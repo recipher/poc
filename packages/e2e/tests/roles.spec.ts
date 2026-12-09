@@ -4,8 +4,10 @@ import { isolatedWorkerUrl, urls } from "../playwright.config";
 import { appIn, apps, bridged } from "./frames";
 import { expect, signInAtStub, test } from "./test";
 
-// Only Administrators see Access and Service (ADR 0004): the stub makes alice
-// one, and not bob.
+// Only Administrators see Access and Service. alice is one, and not bob: by
+// FGA's tuple, which global setup writes, for Access's gate (`can_view` on
+// `app:access`, ADR 0036), and by the stub's role for the navigation and
+// Service, until they ask FGA too.
 
 test.describe("an Administrator", () => {
   test("sees Access in the Shell's navigation", async ({ page }) => {
