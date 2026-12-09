@@ -27,6 +27,9 @@ export default defineConfig([
     extends: [js.configs.recommended, tseslint.configs.recommended],
     languageOptions: {
       globals: { ...globals.browser, ...globals.node },
+      // Pinned so two configs sharing one typescript-eslint, as when the root
+      // hook lints `external/` before its install, don't guess the root.
+      parserOptions: { tsconfigRootDir: import.meta.dirname },
     },
   },
   {
