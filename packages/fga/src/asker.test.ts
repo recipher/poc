@@ -268,6 +268,65 @@ describe("fgaAsker", () => {
     });
   });
 
+  describe("checkEach", () => {
+    it("answers each question, in order, from one BatchCheck", async () => {
+      fga.grant("can_view", "app:account");
+
+      expect(
+        await asker().checkEach([
+          { object: "app:worker", relation: "can_view" },
+          { object: "app:account", relation: "can_view" },
+          { object: "platform:poc", relation: "administrator" },
+        ]),
+      ).toEqual([false, true, false]);
+      expect(fga.calls).toEqual([
+        {
+          call: "batchCheck",
+          checks: [
+            ["can_view", "app:worker"],
+            ["can_view", "app:account"],
+            ["administrator", "platform:poc"],
+          ].map(([relation, object]) => ({
+            user: "user:alice@example.com",
+            relation,
+            object,
+          })),
+          consistency: undefined,
+        },
+      ]);
+    });
+
+    // Like the sidebar, a page that only points the way accepts FGA's lag.
+    it("doesn't ask its noes again", async () => {
+      fga.grant("can_view", "app:worker", { onlyConsistent: true });
+
+      expect(
+        await asker().checkEach([
+          { object: "app:worker", relation: "can_view" },
+        ]),
+      ).toEqual([false]);
+      expect(fga.calls).toHaveLength(1);
+    });
+
+    it("refuses more than 50 checks, asking nothing", async () => {
+      const questions = Array.from({ length: 51 }, (_, i) => ({
+        object: `account:${i}`,
+        relation: "can_view",
+      }));
+
+      await expect(asker().checkEach(questions)).rejects.toThrow("50");
+      expect(fga.calls).toHaveLength(0);
+    });
+
+    it("throws FgaUnavailable when FGA doesn't answer", async () => {
+      fga.fail(throttle());
+
+      await expect(
+        asker().checkEach([{ object: "app:worker", relation: "can_view" }]),
+      ).rejects.toBeInstanceOf(FgaUnavailable);
+    });
+  });
+
   // One asker per request; nothing outlives it (ADR 0036).
   describe("within one request", () => {
     it("asks a question it has answered only once", async () => {
