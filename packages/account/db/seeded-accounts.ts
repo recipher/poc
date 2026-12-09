@@ -5,7 +5,7 @@ import type { Accounts } from "./types.ts";
 type Audit = "createdAt" | "createdBy" | "updatedAt" | "updatedBy";
 
 /** Each seeded Owner's name, by email. */
-const ownerNames: Record<string, string> = {
+const ownerNames: Partial<Record<string, string>> = {
   "priyashah@recipher.co.uk": "Priya Shah",
   "tomhughes@recipher.co.uk": "Tom Hughes",
   "saranilsson@recipher.co.uk": "Sara Nilsson",
@@ -17,13 +17,14 @@ const ownerNames: Record<string, string> = {
 
 /**
  * A seeded Owner as the Author of the Notes the seeds give them, in the
- * shape a Note keeps its Author.
+ * shape a Note keeps its Author. Throws for anyone `ownerNames` doesn't
+ * name, so a seeded Owner added without a name can't slip through.
  */
-export const seededOwner = (email: string) => ({
-  id: `seed|${email.split("@")[0]}`,
-  name: ownerNames[email] ?? email,
-  email,
-});
+export function seededOwner(email: string) {
+  const name = ownerNames[email];
+  if (name === undefined) throw new Error(`No seeded Owner has ${email}`);
+  return { id: `seed|${email.split("@")[0]}`, name, email };
+}
 
 /**
  * Today's Accounts, ULIDs included: the only copy. Apart from `seed.ts`,

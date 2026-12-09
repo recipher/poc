@@ -10,6 +10,7 @@ import { fakeWriter } from "@poc/fga/testing";
 
 import { createAccountData } from "../app/data/accounts.server.ts";
 import { seed } from "./seed.ts";
+import { seededOwner } from "./seeded-accounts.ts";
 import type { Accounts, DB } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
@@ -438,6 +439,17 @@ describe("Account's seeded Notes", () => {
       expect.objectContaining({ text: "Since the seed." }),
       ...before,
     ]);
+  });
+
+  it("knows every seeded Owner by name, and no one else", () => {
+    expect(seededOwner("priyashah@recipher.co.uk")).toEqual({
+      id: "seed|priyashah",
+      name: "Priya Shah",
+      email: "priyashah@recipher.co.uk",
+    });
+    expect(() => seededOwner("nobody@recipher.co.uk")).toThrow(
+      /nobody@recipher.co.uk/,
+    );
   });
 
   it("announces nothing for them", async () => {
