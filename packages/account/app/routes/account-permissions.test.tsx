@@ -141,9 +141,11 @@ function renderAt(url: string, asking: Asking) {
 }
 
 const pane = () => screen.getByRole("region", { name: "Selected account" });
-/** The Account's actions in its header, in order. */
-const actionsIn = () =>
-  [...pane().querySelectorAll("a, button")]
+/** The profile split's left pane, for a User with only one Account. */
+const profile = () => screen.getByRole("complementary", { name: "Account" });
+/** The Account's actions in its header (or `container`), in order. */
+const actionsIn = (container = pane()) =>
+  [...container.querySelectorAll("a, button")]
     .map((element) => element.textContent?.trim())
     .filter((name) => ["Edit", "Archive", "Restore"].includes(name ?? ""));
 
@@ -270,8 +272,9 @@ describe("an Account's Owner", () => {
     renderAt(`/accounts/${owned.id}`, { grants: ownerOf(owned.id) });
     await screen.findByRole("heading", { name: owned.name });
 
-    expect(within(pane()).getByText("Archived")).toBeInTheDocument();
-    expect(actionsIn()).toEqual([]);
+    // Their only Account, so it's in the profile split.
+    expect(within(profile()).getByText("Archived")).toBeInTheDocument();
+    expect(actionsIn(profile())).toEqual([]);
   });
 
   it("sees the Changes tab, with its Authors", async () => {

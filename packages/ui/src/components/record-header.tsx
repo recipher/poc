@@ -7,6 +7,20 @@ export interface RecordDetail {
 }
 
 /**
+ * A record's identity, as its page shows it: its name, its `badges` (such as
+ * the Archived badge), the `actions` the User may take, a muted `summary`
+ * line of the facts that matter most, and its other `details`. Each App
+ * picks its own fields; `RecordHeader` and `RecordProfile` lay them out.
+ */
+export interface RecordIdentity {
+  title: React.ReactNode;
+  badges?: React.ReactNode;
+  actions?: React.ReactNode;
+  summary?: React.ReactNode;
+  details: RecordDetail[];
+}
+
+/**
  * The header of a record's page, shown above its tabs so it stays on every
  * tab: the record's name with its `badges` (such as the Archived badge) and
  * its `actions` on the right, a muted `summary` line of the facts that
@@ -19,13 +33,7 @@ function RecordHeader({
   actions,
   summary,
   details,
-}: {
-  title: React.ReactNode;
-  badges?: React.ReactNode;
-  actions?: React.ReactNode;
-  summary?: React.ReactNode;
-  details: RecordDetail[];
-}) {
+}: RecordIdentity) {
   return (
     <header className="flex flex-col gap-2">
       <div className="flex items-start justify-between gap-4">
