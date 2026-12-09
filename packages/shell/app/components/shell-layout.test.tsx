@@ -8,7 +8,7 @@ import type { ImpersonationState } from "@poc/chrome/components/app-layout";
 
 import { ShellLayout } from "./shell-layout";
 
-// One Unmigrated Application, since none exists in code yet.
+// A stand-in Unmigrated Application, since none exists in code yet.
 vi.mock("@poc/chrome/apps", async (importOriginal) => {
   const { BanknotesIcon } = await import("@heroicons/react/20/solid");
   return {
@@ -17,12 +17,14 @@ vi.mock("@poc/chrome/apps", async (importOriginal) => {
       {
         slug: "payroll",
         label: "Payroll",
-        href: "https://payroll.example/home",
         icon: BanknotesIcon,
+        after: "account",
       },
     ],
   };
 });
+
+const payrollHref = "https://payroll.example/home";
 
 function renderLayout({
   path = "/home",
@@ -30,12 +32,14 @@ function renderLayout({
   appUrls,
   visibleApps = ["worker", "account", "holidays", "access", "service"],
   impersonation,
+  unmigratedHrefs = { payroll: payrollHref },
 }: {
   path?: string;
   shellUrl?: string;
   appUrls?: Record<AppSlug, string>;
   visibleApps?: VisibleApps;
   impersonation?: ImpersonationState;
+  unmigratedHrefs?: Record<string, string>;
 } = {}) {
   const layout = (
     <ShellLayout
@@ -49,6 +53,7 @@ function renderLayout({
       impersonation={impersonation}
       shellUrl={shellUrl}
       appUrls={appUrls}
+      unmigratedHrefs={unmigratedHrefs}
     >
       <p>Page content</p>
     </ShellLayout>
@@ -83,11 +88,32 @@ describe("ShellLayout", () => {
       ["Home", "/home", null],
       ["Worker", "/worker", null],
       ["Account", "/account", null],
+      ["Payroll", payrollHref, "_top"],
       ["Holidays", "/holidays", null],
       ["Access", "/access", null],
-      ["Payroll", "https://payroll.example/home", "_top"],
       ["Service", "/service", null],
     ]);
+  });
+
+  it("marks an Unmigrated Application's entry as opening outside the platform", () => {
+    const nav = renderLayout();
+
+    const payroll = within(nav).getByRole("link", { name: "Payroll" });
+    expect(payroll).toHaveAttribute("title", "Opens outside the platform");
+    // Its marker, an icon, follows its label.
+    const marker = payroll.lastElementChild;
+    expect(marker?.tagName).toBe("svg");
+    expect(marker?.previousElementSibling).toHaveTextContent("Payroll");
+  });
+
+  it("leaves out an Unmigrated Application with no address on this stage", () => {
+    const nav = renderLayout({ unmigratedHrefs: {} });
+
+    expect(
+      within(nav)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Home", "Worker", "Account", "Holidays", "Access", "Service"]);
   });
 
   it("records leaving for an Unmigrated Application, with its address, when its entry is clicked", async () => {
@@ -111,7 +137,7 @@ describe("ShellLayout", () => {
     expect(sent).toMatchObject([
       {
         app: "payroll",
-        location: "https://payroll.example/home",
+        location: payrollHref,
         title: "Payroll",
         via: "navigation",
       },
@@ -128,7 +154,7 @@ describe("ShellLayout", () => {
     ).toEqual(["Home", "Worker", "Account", "Payroll"]);
   });
 
-  it("shows only Home and the Unmigrated Applications, with a retry, while FGA is unavailable", () => {
+  it("shows only Home and an ungated Unmigrated Application, where the App it follows would be, with a retry, while FGA is unavailable", () => {
     const nav = renderLayout({ visibleApps: "unavailable" });
 
     expect(
@@ -179,9 +205,9 @@ describe("ShellLayout", () => {
       ["Home", "https://platform.example/home", "_top"],
       ["Worker", "https://platform.example/worker", "_top"],
       ["Account", "https://platform.example/account", "_top"],
+      ["Payroll", payrollHref, "_top"],
       ["Holidays", "https://platform.example/holidays", "_top"],
       ["Access", "https://platform.example/access", "_top"],
-      ["Payroll", "https://payroll.example/home", "_top"],
       ["Service", "https://platform.example/service", "_top"],
     ]);
     expect(within(nav).getByRole("link", { name: "Worker" })).toHaveAttribute(

@@ -13,7 +13,7 @@ vi.mock("@poc/chrome/apps", async (importOriginal) => {
   const payroll = {
     slug: "payroll",
     label: "Payroll",
-    href: "https://payroll.example/home",
+    after: "account" as const,
     icon: () => null,
   };
   return {

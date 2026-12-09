@@ -23,7 +23,7 @@ import { frameAncestors } from "@poc/frame/csp";
 import { isBridged } from "@poc/frame/shell";
 
 import { ShellLayout } from "./components/shell-layout";
-import { appUrls } from "./lib/apps.server";
+import { appUrls, unmigratedHrefs } from "./lib/apps.server";
 import { auth } from "./lib/auth.server";
 import { fga } from "./lib/fga.server";
 import { pageViewsPath } from "./lib/page-views";
@@ -104,6 +104,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     impersonation: getImpersonation(context),
     // The bell's: the effective User's Notifications, or none.
     notifications: notificationsSettingsFor(user.email),
+    // The Unmigrated Applications' addresses on this stage: the sidebar
+    // leaves out any without one.
+    unmigratedHrefs: unmigratedHrefs(),
   };
 }
 

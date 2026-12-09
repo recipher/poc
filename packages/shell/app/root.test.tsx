@@ -215,6 +215,8 @@ describe("the root loader", () => {
         apiUrl: "http://localhost:3000",
         socketUrl: "http://localhost:3002",
       },
+      // No Unmigrated Application has an address yet.
+      unmigratedHrefs: {},
     });
   });
 
