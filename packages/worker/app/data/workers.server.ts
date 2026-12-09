@@ -12,6 +12,7 @@ import {
 } from "@poc/db";
 import {
   emailChangeReason,
+  noteDetailTypes,
   workerDetailTypes,
   workerSource,
   type EmailChangedDetail,
@@ -492,8 +493,8 @@ export function createWorkerData(
     },
 
     async addNote(id, { text }) {
-      // Through `writeAndAnnounce`, though it announces nothing yet, so the
-      // Note's Event can join the outbox in the Note's own transaction.
+      // Its Event joins the outbox in the Note's own transaction, so it goes
+      // out only once the Note is in. It's no Change: no History, no bump.
       return announcing(
         async (
           trx,
@@ -514,7 +515,14 @@ export function createWorkerData(
             .values({ id: newId(), workerId: id, text, author })
             .returning(noteColumns)
             .executeTakeFirstOrThrow();
-          return { result: { ok: true, value: toNote(note) } };
+          return {
+            result: { ok: true, value: toNote(note) },
+            announce: {
+              source: workerSource,
+              detailType: noteDetailTypes.workerNoteAdded,
+              detail: { id: note.id, by: author, worker: id },
+            },
+          };
         },
       );
     },

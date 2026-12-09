@@ -41,7 +41,8 @@ const db = await testDb<DB>();
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const bob = { id: "auth0|bob", name: "Bob", email: "bob@example.com" };
-const asAlice = createWorkerData(db, alice, memoryPublisher(), fakeWriter());
+const publisher = memoryPublisher();
+const asAlice = createWorkerData(db, alice, publisher, fakeWriter());
 const asBob = createWorkerData(db, bob, memoryPublisher(), fakeWriter());
 
 let added = 0;
@@ -366,6 +367,38 @@ describe("a Note, once added", () => {
     await notes();
     expect(await audit()).toEqual(before);
     expect(await asAlice.listChanges(id)).toEqual(changesBefore);
+  });
+
+  it("announces one Worker note added, naming the Note, its Author and the Worker by id, without its text", async () => {
+    const id = await addWorker("Kofi Mensah");
+    renderAt(`/workers/${id}`);
+    await screen.findByRole("heading", { name: "Kofi Mensah" });
+    publisher.published.length = 0;
+
+    submitNote("Needs a new hard hat.");
+
+    const [note] = await notes();
+    expect(note).toHaveTextContent("Needs a new hard hat.");
+    const [added] = (await asAlice.listNotes(id)).notes;
+    expect(publisher.published).toEqual([
+      {
+        source: "poc.worker",
+        detailType: "Worker note added",
+        detail: { id: added.id, by: alice, worker: id },
+      },
+    ]);
+  });
+
+  it("announces nothing for a Note it refuses", async () => {
+    const id = await addWorker("Lena Vogel");
+    publisher.published.length = 0;
+
+    await addAs(id, administratorGrants(), " ");
+    await asAlice.archiveWorker(id);
+    publisher.published.length = 0;
+    await addAs(id, administratorGrants(), "Too late.");
+
+    expect(publisher.published).toEqual([]);
   });
 
   it("keeps its Author's name and email as they were, after their email moves", async () => {
