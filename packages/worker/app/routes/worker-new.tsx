@@ -1,4 +1,4 @@
-import { data, useLocation } from "react-router";
+import { data } from "react-router";
 
 import { WorkerForm } from "../components/worker-form";
 import { workerDataContext } from "../data/workers.server";
@@ -21,19 +21,27 @@ import {
   readWorker,
   toWorker,
 } from "../lib/worker-form.server";
+import { useListSearch } from "../lib/search";
 
 import type { Route } from "./+types/worker-new";
 
 /**
- * The Accounts the User may add a Worker to, and whether they must choose
- * one: anyone but an Administrator must. Not found without `can_create` on
- * `app:worker`.
+ * The Accounts the User may add a Worker to, whether they must choose one
+ * (anyone but an Administrator must), and the one to fill in: `?account=`,
+ * as the Account's Workers tab gives it, if it's one of those choices. Not
+ * found without `can_create` on `app:worker`.
  */
-export async function loader({ context }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   if (!(await mayCreateWorkers(context))) throw data(null, { status: 404 });
+  const accounts = await accountOptions(
+    context,
+    context.get(workerDataContext),
+  );
+  const given = new URL(request.url).searchParams.get("account");
   return {
-    accounts: await accountOptions(context, context.get(workerDataContext)),
+    accounts,
     accountRequired: !(await isAdministrator(context)),
+    accountId: accounts.find((account) => account.value === given)?.value,
   };
 }
 
@@ -68,12 +76,15 @@ export function meta() {
   return [{ title: "New worker" }];
 }
 
-/** A blank Worker to add, beside the list. */
+/**
+ * A blank Worker to add, beside the list, with its Account filled in if
+ * `?account=` gave one. Cancel keeps only the list's search.
+ */
 export default function WorkerNew({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { search } = useLocation();
+  const search = useListSearch();
   useSubmissionToast();
 
   return (
@@ -81,6 +92,7 @@ export default function WorkerNew({
       title="New worker"
       accounts={loaderData.accounts}
       accountRequired={loaderData.accountRequired}
+      accountId={loaderData.accountId}
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: "/", search }}
     />

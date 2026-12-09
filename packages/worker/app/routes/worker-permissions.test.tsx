@@ -533,6 +533,46 @@ describe("adding a Worker", () => {
     ]);
   });
 
+  it("fills in the Account the Account's Workers tab gave, as `?account=`", async () => {
+    renderAt(`/workers/new?account=${brightside.id}`, asOwner);
+    await screen.findByRole("heading", { name: "New worker" });
+
+    expect(
+      within(pane()).getByRole("combobox", { name: "Account" }),
+    ).toHaveTextContent(brightside.name);
+    expect(pane().querySelector('input[name="accountId"]')).toHaveValue(
+      brightside.id,
+    );
+  });
+
+  it("ignores an `?account=` that isn't one of the form's Account choices", async () => {
+    renderAt(`/workers/new?account=${acme.id}`, asOwner);
+    await screen.findByRole("heading", { name: "New worker" });
+
+    expect(
+      within(pane()).getByRole("combobox", { name: "Account" }),
+    ).toHaveTextContent("Choose an account");
+    expect(pane().querySelector('input[name="accountId"]')).toHaveValue("");
+  });
+
+  it("lands on the added Worker's page, leaving `?account=` behind", async () => {
+    const response = (await newAction({
+      request: post(`/workers/new?account=${brightside.id}&size=20`, {
+        ...formOf(luka, { name: "Ana Petrov", email: "ana@add.test" }),
+        accountId: brightside.id,
+      }),
+      params: {},
+      context: requestContext(asOwner),
+    } as unknown as Parameters<typeof newAction>[0])) as Response;
+
+    const { id } = await db
+      .selectFrom("workers")
+      .select("id")
+      .where("email", "=", "ana@add.test")
+      .executeTakeFirstOrThrow();
+    expect(response.headers.get("Location")).toBe(`/workers/${id}?size=20`);
+  });
+
   it("lets an Administrator add a Worker with no Account", async () => {
     await expect(
       addWith({ accountId: "", email: "nobody@add.test" }, asAdministrator),

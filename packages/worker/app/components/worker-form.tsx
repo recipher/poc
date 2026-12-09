@@ -45,6 +45,8 @@ type WorkerFormProps = {
   accountEditable?: boolean;
   /** Whether an Account must be chosen, as for anyone but an Administrator. */
   accountRequired?: boolean;
+  /** The Account a new Worker starts with, one of `accounts`. */
+  accountId?: string;
   /** The last submission's errors and input, if it didn't validate. */
   invalid?: WorkerFormErrors;
   cancelTo: To;
@@ -75,6 +77,7 @@ export function WorkerForm({
   emailEditable = true,
   accountEditable = true,
   accountRequired = false,
+  accountId: newAccountId,
   invalid,
   cancelTo,
 }: WorkerFormProps) {
@@ -86,7 +89,13 @@ export function WorkerForm({
     server: invalid,
   });
   const value = (field: Field) =>
-    invalid ? invalid.values[field] : worker?.[field];
+    invalid
+      ? invalid.values[field]
+      : worker
+        ? worker[field]
+        : field === "accountId"
+          ? newAccountId
+          : undefined;
   const oneOf = <T extends string>(list: readonly T[], field: Field) =>
     list.find((item) => item === value(field));
 
