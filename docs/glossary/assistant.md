@@ -13,3 +13,7 @@ _Avoid_: Bot, agent, AI, Claude, copilot
 **Conversation**:
 One exchange of messages between a **User** and the **Assistant**, kept so the **User** can return to it.
 _Avoid_: Chat, thread, Session (a **User** signed in)
+
+**Daily limit**:
+How much a **User** may use the **Assistant** in a day, reset at midnight UTC. Once it's reached, they can read their **Conversations** but not send.
+_Avoid_: Quota, credits, budget
