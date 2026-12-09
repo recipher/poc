@@ -1029,10 +1029,9 @@ test.describe("an Email change an Account Owner asked for", () => {
         await expect(toast).toHaveText(
           `Saved ${name}. A link was sent to ${newEmail}: their email changes once they confirm it.`,
         );
+        // Otto's one Worker: its page is her profile, not the list's.
         await expect(
-          appIn(ottos)
-            .getByRole("region", { name: "Selected worker" })
-            .getByRole("link", { name: nell.email }),
+          appIn(ottos).getByRole("link", { name: nell.email }),
         ).toBeVisible();
       });
 
