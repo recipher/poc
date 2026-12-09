@@ -5,7 +5,7 @@ import { Button } from "@poc/ui/components/button";
 import type { Where } from "../index.ts";
 import { Composer } from "./composer.tsx";
 import { Transcript } from "./transcript.tsx";
-import type { PanelConversation } from "./use-conversation.ts";
+import type { Notice, PanelConversation } from "./use-conversation.ts";
 import { whereLabel } from "./where.ts";
 
 /**
@@ -17,14 +17,20 @@ import { whereLabel } from "./where.ts";
 export function AssistantPanel({
   conversation,
   replying,
+  notice,
   where,
   onSend,
+  onStop,
+  onTryAgain,
   onClose,
 }: {
   conversation: PanelConversation;
   replying: boolean;
+  notice: Notice | undefined;
   where: Where | undefined;
-  onSend: (text: string) => void;
+  onSend: (text: string) => Promise<boolean> | void;
+  onStop: () => void;
+  onTryAgain: (replyKey: string) => void;
   onClose: () => void;
 }) {
   return (
@@ -47,7 +53,10 @@ export function AssistantPanel({
           <XMarkIcon className="size-4" />
         </Button>
       </div>
-      <Transcript messages={conversation.messages} />
+      <Transcript
+        messages={conversation.messages}
+        onTryAgain={replying ? undefined : onTryAgain}
+      />
       <div className="shrink-0 border-t">
         {where && (
           <div className="flex px-3 pt-2">
@@ -59,7 +68,12 @@ export function AssistantPanel({
             </span>
           </div>
         )}
-        <Composer onSend={onSend} disabled={replying} />
+        {notice === "replying" && (
+          <p className="px-3 pt-2 text-xs text-muted-foreground">
+            The Assistant is replying in another tab.
+          </p>
+        )}
+        <Composer onSend={onSend} onStop={onStop} replying={replying} />
       </div>
     </section>
   );

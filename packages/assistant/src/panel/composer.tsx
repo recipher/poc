@@ -1,3 +1,4 @@
+import { StopIcon } from "@heroicons/react/16/solid";
 import { ArrowUpIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
@@ -13,23 +14,28 @@ const count = (n: number) => n.toLocaleString("en-GB");
 /**
  * Where the User writes. It grows with its text to 10rem; Enter sends and
  * Shift+Enter adds a new line. From 90% of the limit a counter shows, red
- * past it, when Send is disabled. `disabled` holds sending back (while a
- * reply streams), but not writing.
+ * past it, when Send is disabled. While a reply streams (`replying`),
+ * Send becomes Stop, and writing carries on. A send `onSend` says was
+ * refused puts its text back, unless the User has started another.
  */
 export function Composer({
   onSend,
-  disabled,
+  onStop,
+  replying,
 }: {
-  onSend: (text: string) => void;
-  disabled: boolean;
+  onSend: (text: string) => Promise<boolean> | void;
+  onStop: () => void;
+  replying: boolean;
 }) {
   const [text, setText] = useState("");
   const over = text.length > messageLimit;
-  const canSend = !disabled && !over && text.trim() !== "";
-  const submit = () => {
+  const canSend = !replying && !over && text.trim() !== "";
+  const submit = async () => {
     if (!canSend) return;
-    onSend(text);
     setText("");
+    if ((await onSend(text)) === false) {
+      setText((typed) => (typed === "" ? text : typed));
+    }
   };
 
   return (
@@ -37,7 +43,7 @@ export function Composer({
       className="flex items-end gap-2 p-3"
       onSubmit={(event) => {
         event.preventDefault();
-        submit();
+        void submit();
       }}
     >
       <div className="relative flex-1">
@@ -49,7 +55,7 @@ export function Composer({
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
-              submit();
+              void submit();
             }
           }}
           rows={1}
@@ -67,9 +73,21 @@ export function Composer({
           </span>
         )}
       </div>
-      <Button type="submit" size="icon" disabled={!canSend} aria-label="Send">
-        <ArrowUpIcon className="size-5" />
-      </Button>
+      {replying ? (
+        <Button
+          type="button"
+          size="icon"
+          variant="outline"
+          aria-label="Stop"
+          onClick={onStop}
+        >
+          <StopIcon className="size-4" />
+        </Button>
+      ) : (
+        <Button type="submit" size="icon" disabled={!canSend} aria-label="Send">
+          <ArrowUpIcon className="size-5" />
+        </Button>
+      )}
     </form>
   );
 }

@@ -15,27 +15,29 @@ The **Assistant**: the panel a User talks to it from, in the Shell, and the serv
 
 ### Server (`src/server/`)
 
-| Module          | What it holds                                                                                                                                                                                            |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `table.ts`      | `assistantTable`, the table's keys, GSI (`byUpdated`) and TTL in `sst.aws.Dynamo`'s shape, so infra and the local table share one definition; `createLocalTable` makes it in DynamoDB Local.             |
-| `client.ts`     | `dynamoClient(endpoint?)`: DynamoDB Local at `endpoint` with dummy credentials, or DynamoDB with the environment's.                                                                                      |
-| `store.ts`      | The `ConversationStore` interface and its DynamoDB adapter: Conversations, owned by a `userSub`, and their messages, User or Assistant.                                                                  |
-| `model.ts`      | The `Model` interface: given the system prompt and the turns, it streams text deltas and ends with `usage`, or throws. It honours an abort signal.                                                       |
-| `fake-model.ts` | `fakeModel()`, which streams canned text a word at a time with made-up usage. Tests can `hold()`/`release()` it, `fail()` it, `slow()` it and read its `requests`. It's also what `sst dev` and e2e run. |
-| `prompt.ts`     | The fixed `systemPrompt`, and `contextLine`, the `[In Worker at /worker/jobs/42, "Job 42"]` put before each User turn.                                                                                   |
-| `origin.ts`     | `fromShell`, the `Origin` check every non-GET route makes.                                                                                                                                               |
-| `replies.ts`    | `repliesAction`, `POST /assistant/replies`'s handler factory.                                                                                                                                            |
+| Module            | What it holds                                                                                                                                                                                            |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `table.ts`        | `assistantTable`, the table's keys, GSI (`byUpdated`) and TTL in `sst.aws.Dynamo`'s shape, so infra and the local table share one definition; `createLocalTable` makes it in DynamoDB Local.             |
+| `client.ts`       | `dynamoClient(endpoint?)`: DynamoDB Local at `endpoint` with dummy credentials, or DynamoDB with the environment's.                                                                                      |
+| `store.ts`        | The `ConversationStore` interface and its DynamoDB adapter: Conversations, owned by a `userSub`, and their messages, User or Assistant.                                                                  |
+| `model.ts`        | The `Model` interface: given the system prompt and the turns, it streams text deltas and ends with `usage`, or throws. It honours an abort signal.                                                       |
+| `fake-model.ts`   | `fakeModel()`, which streams canned text a word at a time with made-up usage. Tests can `hold()`/`release()` it, `fail()` it, `slow()` it and read its `requests`. It's also what `sst dev` and e2e run. |
+| `prompt.ts`       | The fixed `systemPrompt`, and `contextLine`, the `[In Worker at /worker/jobs/42, "Job 42"]` put before each User turn.                                                                                   |
+| `origin.ts`       | `fromShell`, the `Origin` check every non-GET route makes.                                                                                                                                               |
+| `replies.ts`      | `repliesAction`, `POST /assistant/replies`'s handler factory.                                                                                                                                            |
+| `stop.ts`         | `stopAction`, `POST /assistant/replies/stop`'s: sets the stop flag on the User's in-flight marker.                                                                                                       |
+| `conversation.ts` | `conversationLoader`, `GET /assistant/conversations/:id`'s: one Conversation's messages, and whether a reply is in flight for it.                                                                        |
 
 ### Panel (`src/panel/`)
 
-| Module                    | What it holds                                                                                                                                     |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `use-assistant-panel.tsx` | `useAssistantPanel(current)`, the entry point: the header button's state (`@poc/chrome`'s `LiveAssistant`) and the panel to render over the page. |
-| `use-conversation.ts`     | The Conversation on screen, and `send`, which posts to the reply route and reads the stream in.                                                   |
-| `where.ts`                | Where the User is (App, Location, page title), read from the window, and its label, `Worker · /jobs/42`.                                          |
-| `assistant-panel.tsx`     | The floating window: title bar, transcript, location chip and composer.                                                                           |
-| `transcript.tsx`          | The messages: the empty state, User messages labelled with where they were sent from, and replies with dots, then the cursor.                     |
-| `composer.tsx`            | The text box, Send, and the counter.                                                                                                              |
+| Module                    | What it holds                                                                                                                                                            |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `use-assistant-panel.tsx` | `useAssistantPanel(current)`, the entry point: the header button's state (`@poc/chrome`'s `LiveAssistant`) and the panel to render over the page.                        |
+| `use-conversation.ts`     | The Conversation on screen, `send`, which posts to the reply route and reads the stream in, `stop` and `tryAgain`.                                                       |
+| `where.ts`                | Where the User is (App, Location, page title), read from the window, and its label, `Worker · /jobs/42`.                                                                 |
+| `assistant-panel.tsx`     | The floating window: title bar, transcript, location chip and composer.                                                                                                  |
+| `transcript.tsx`          | The messages: the empty state, User messages labelled with where they were sent from, and replies with dots, then the cursor, then "Stopped" or an alert with Try again. |
+| `composer.tsx`            | The text box, Send (Stop while a reply streams), and the counter.                                                                                                        |
 
 The header's button itself is `@poc/chrome`'s `AssistantButton`, so an Isolated App's header draws it inert without depending on this package.
 
@@ -44,14 +46,18 @@ The header's button itself is `@poc/chrome`'s `AssistantButton`, so an Isolated 
 One table, keyed as ADR 0040 and the spec (#406) set out:
 
 - A **Conversation** is `pk = USER#<sub>`, `sk = CONV#<id>`, with its `title`, `created` and `updated`. Only Conversations have `updated`, so the `byUpdated` GSI on (`pk`, `updated`) lists a User's Conversations and nothing else.
-- A **message** is `pk = CONV#<id>`, `sk = MSG#<ulid>`. Ids are monotonic ULIDs from the route's clock, so a Conversation's messages read back in order even when the clock is fixed.
+- A **message** is `pk = CONV#<id>`, `sk = MSG#<ulid>`. A reply's `endReason` is `complete`, `stopped`, `failed` or `timed out`.
+- The **in-flight marker** is `pk = USER#<sub>`, `sk = REPLYING`: the Conversation replying, the reply's id and a `stop` flag, with `expiresAt` at the Shell's timeout. DynamoDB's TTL deletes an expired marker late, so the store treats one past `expiresAt` as gone. Ids are monotonic ULIDs from the route's clock, so a Conversation's messages read back in order even when the clock is fixed.
 - The owner is always the Session's `sub`, the Impersonated User's during an Impersonation; the Impersonator's `sub` goes on each User message they send, as `impersonatorSub`.
 
 ## The reply route
 
-`repliesAction({ store, model, now, shellUrl, pingEveryMs })` returns a React Router action:
+`repliesAction({ store, model, now, shellUrl, pingEveryMs, timeoutMs, stopCheckEveryMs })` returns a React Router action:
 
-- **Refuses before calling the model**, with a JSON `{ error }` (`RefusalError`): 403 from another origin, 400 `invalid` or `message-too-long`, and 404 `not-found` for a Conversation that isn't the User's.
+- **Refuses before calling the model**, with a JSON `{ error }` (`RefusalError`): 403 from another origin, 400 `invalid` or `message-too-long`, 404 `not-found` for a Conversation that isn't the User's, and 409 `replying` while the User has a reply in flight, in any tab.
+- **One reply in flight per User**: it claims the in-flight marker with a conditional write before saving anything, and clears it once the reply is saved, however it ended.
+- **How a reply ends**: `complete`; `stopped`, when the marker's stop flag is set (checked every `stopCheckEveryMs`, 1 s); `timed out`, at 90% of `timeoutMs` (the Shell's timeout, 120 s), leaving time to save before the server gives up; or `failed`, when the model throws. Each is saved with whatever text streamed, and sent in the stream's `end`. The route stops waiting on the model as soon as it's aborted, even if the model is slow to honour the signal.
+- **Try again**: `retry: true` replies again to the Conversation's last User message, when its last reply failed or timed out, without saving the message again. The model's history leaves out failed, timed-out and empty replies, joining the User turns either side.
 - **Saves the User's message first**, then streams SSE: `conversation` (id and title), `text` deltas, a `: ping` comment every 15 s, and `end` with the end reason. The reply is saved once, at the end, with its model id and usage.
 - **Ignores a client disconnect.** The model runs in a promise the response doesn't own, and writing to a cancelled stream is dropped, so the reply runs on and is saved. SST's Lambda gives the request no abort signal anyway (#406).
 
