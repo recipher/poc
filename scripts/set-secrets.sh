@@ -36,12 +36,19 @@ secrets=(
 if [[ "$stage" != qa ]]; then
   secrets+=(OWNER_DEFAULT_PASSWORD:OwnerDefaultPassword)
 fi
-# Only qa and production use Novu Cloud; sst dev uses the local Novu
-# (infra/novu.ts).
+# Only qa and production use Novu Cloud and Auth0 FGA; sst dev uses the local
+# Novu and the local OpenFGA (infra/novu.ts, infra/fga.ts).
 if [[ "$stage" == qa || "$stage" == production ]]; then
   secrets+=(
     NOVU_SECRET_KEY:NovuSecretKey
     NOVU_APPLICATION_IDENTIFIER:NovuApplicationIdentifier
+    FGA_STORE_ID:FgaStoreId
+    FGA_DEPLOY_CLIENT_ID:FgaDeployClientId
+    FGA_DEPLOY_CLIENT_SECRET:FgaDeployClientSecret
+    FGA_WRITER_CLIENT_ID:FgaWriterClientId
+    FGA_WRITER_CLIENT_SECRET:FgaWriterClientSecret
+    FGA_READER_CLIENT_ID:FgaReaderClientId
+    FGA_READER_CLIENT_SECRET:FgaReaderClientSecret
   )
 fi
 

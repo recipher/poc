@@ -121,6 +121,13 @@ npm run secrets:set -- --stage qa      # qa, from .env.qa
 | `OWNER_DEFAULT_PASSWORD`      | `OwnerDefaultPassword`      | all but `qa` (dev tenant) |
 | `NOVU_SECRET_KEY`             | `NovuSecretKey`             | `qa`, `production`        |
 | `NOVU_APPLICATION_IDENTIFIER` | `NovuApplicationIdentifier` | `qa`, `production`        |
+| `FGA_STORE_ID`                | `FgaStoreId`                | `qa`, `production`        |
+| `FGA_DEPLOY_CLIENT_ID`        | `FgaDeployClientId`         | `qa`, `production`        |
+| `FGA_DEPLOY_CLIENT_SECRET`    | `FgaDeployClientSecret`     | `qa`, `production`        |
+| `FGA_WRITER_CLIENT_ID`        | `FgaWriterClientId`         | `qa`, `production`        |
+| `FGA_WRITER_CLIENT_SECRET`    | `FgaWriterClientSecret`     | `qa`, `production`        |
+| `FGA_READER_CLIENT_ID`        | `FgaReaderClientId`         | `qa`, `production`        |
+| `FGA_READER_CLIENT_SECRET`    | `FgaReaderClientSecret`     | `qa`, `production`        |
 
 With `--stage <stage>`, it reads `.env.<stage>` instead of `.env` if that exists, so a deployed stage's values never mix with the dev tenant's. Without `.env.<stage>`, it reads `.env`. Values go to `sst` on stdin, so they don't show in the process list.
 
@@ -203,7 +210,7 @@ Email is sent as `POC <notifications@<domain>>`. Production has no domain yet, s
 
 ## FGA
 
-FGA decides what a User may see and do ([ADR 0033](adr/0033-fga-knows-a-user-by-email-and-answers-every-permission-as-a-relation.md)). Its model, its scenarios for each kind of User, and the asker every server will ask it through are in `@poc/fga` ([README](../packages/fga/README.md)). No page asks it yet. Under `sst dev`, and in Isolation, the `Fga` link points at the local OpenFGA's `dev` store, read from `.fga-keys.json`: without it, `sst dev` stops and says to run `npm run fga:dev`.
+FGA decides what a User may see and do ([ADR 0033](adr/0033-fga-knows-a-user-by-email-and-answers-every-permission-as-a-relation.md)). Its model, its scenarios for each kind of User, and the asker every server will ask it through are in `@poc/fga` ([README](../packages/fga/README.md)). No page asks it yet. Servers reach it through two links, in the same shape, built in `infra/fga.ts`: `Fga`, with the `reader` client's credentials, for every server that asks; and `FgaWriter`, with the `writer` client's, which only Worker, Account and Access get (`fgaLinks(app)`). Under `sst dev`, and in Isolation, both point at the local OpenFGA's `dev` store, read from `.fga-keys.json`, with no credentials: without the file, `sst dev` stops and says to run `npm run fga:dev`. `qa` and production use Auth0 FGA ([ADR 0039](adr/0039-qa-and-production-use-auth0-fga-made-by-hand-everything-else-runs-openfga-locally-and-the-deploy-writes-the-model.md)): see [A stage's FGA](#a-stages-fga). Every other deployed stage has no FGA.
 
 ### The local OpenFGA
 
@@ -219,6 +226,30 @@ FGA decides what a User may see and do ([ADR 0033](adr/0033-fga-knows-a-user-by-
 | `fga:dev`  | `fga:up`, sets the `dev` and `e2e` stores up, and writes `.fga-keys.json`     |
 | `fga:up`   | starts Postgres, migrates the `openfga` database, and starts OpenFGA          |
 | `fga:down` | stops OpenFGA (its data is in Postgres: `npm run db:down -- -v` deletes that) |
+
+### A stage's FGA
+
+`qa` has its own Auth0 FGA store, on the Free Trial, and production will have one, on Enterprise, once it has a Shell. Each is in the EU jurisdiction (API `https://api.eu1.fga.dev`, token issuer `auth.fga.dev`, constants in `infra/fga.ts`). Neither SST nor any API can make a store or its clients, so whoever sets the stage up makes them by hand, once:
+
+1. **The store.** In Auth0 FGA's dashboard (`https://dashboard.fga.dev`), signed in to the account in the EU jurisdiction, create a store named after the stage (`qa`). Copy its store id from its Settings.
+2. **Four clients**, in the store's Settings, under Authorized Clients, each with the narrowest permissions it needs. Copy each client's id and secret as it's made: the secret is shown once.
+
+   | Client     | Permissions                                                    | Used by                                                           |
+   | ---------- | -------------------------------------------------------------- | ----------------------------------------------------------------- |
+   | `deploy`   | Read and query; write and delete tuples; read and write models | the deploying machine, and the hand-run scripts                   |
+   | `writer`   | write and delete tuples                                        | Worker's, Account's and Access's drains, sweeps and receivers     |
+   | `reader`   | Read and query                                                 | the Shell's and every App's checks and ListObjects                |
+   | `holidays` | Read and query                                                 | Holidays alone: a secret in its own SST app, set by its own setup |
+
+3. **The secrets.** Put the store id and the `deploy`, `writer` and `reader` clients' ids and secrets in `.env.<stage>` (`FGA_STORE_ID`, `FGA_DEPLOY_CLIENT_ID`, …: see `.env.example` and [Secrets](#secrets)), and set them with `npm run secrets:set -- --stage <stage>`. Give the `holidays` client's to Holidays (see `external/holidays/README.md`).
+4. **Deploy.** Every deploy of a stage with FGA sets its store up, on the deploying machine, as the `deploy` client, before anything that links `Fga`: it writes the model (`packages/fga/model/model.fga`) only if its meaning changed, writes the fixed tuples (`app:worker#account_app@app:account` and each gated App's `platform`), and pins the model id in the `Fga` and `FgaWriter` links. If FGA refuses, the deploy fails there; `sst diff` doesn't run it, using the model id the last deploy published. The platform then publishes the store's API URL, issuer, store id and model id under `/poc/<stage>/platform/fga/…` (`api-url`, `issuer`, `store-id`, `model-id`: `platformFgaParameters(stage)` in `@poc/auth/infra`) for Holidays. A model change follows expand and contract ([ADR 0012](adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)): servers one deploy behind still ask under the old model's id.
+5. **The first Administrator.** Straight after the deploy, make the stage's first Administrators, by the email each signs in with:
+
+   ```sh
+   npm run fga:administrator -- --stage qa ada@example.com bob@example.com
+   ```
+
+   It runs itself through `sst shell --stage <stage>`, as the `deploy` client (the `FgaDeploy` link, which no App links), and writes `platform:poc#administrator@user:<email>` for each, lowercasing the email. It refuses them all if any has `#` or `:`, and running it again changes nothing. It only grants: an Administrator removes another in Access. Run it once for each member of the stage's Auth0 `administrator` role when FGA first arrives on a stage. Local stores get their Administrators from `POC_ADMINISTRATORS` instead.
 
 ## Test coverage
 

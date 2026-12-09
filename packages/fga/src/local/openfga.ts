@@ -1,5 +1,5 @@
-// `StoreAdmin` over OpenFGA's SDK, for the local OpenFGA, which needs no
-// credentials.
+// `StoreAdmin` over OpenFGA's SDK: for the local OpenFGA, which needs no
+// credentials, and for a stage's Auth0 FGA store, as its `deploy` client.
 
 import {
   ClientWriteRequestOnDuplicateWrites,
@@ -8,6 +8,7 @@ import {
 } from "@openfga/sdk";
 import { transformer } from "@openfga/syntax-transformer";
 
+import { clientCredentials, type FgaLink } from "../client.ts";
 import type { StoreAdmin, Tuple } from "./stores.ts";
 
 /** Every page of a paginated call, followed by its continuation token. */
@@ -26,11 +27,24 @@ async function allPages<T>(
   return all;
 }
 
-/** A `StoreAdmin` for the OpenFGA at `apiUrl`. */
-export function openFgaAdmin(apiUrl: string): StoreAdmin {
-  const client = new OpenFgaClient({ apiUrl });
+/**
+ * A `StoreAdmin` for the OpenFGA at `apiUrl`, as the client whose
+ * `credentials` are given, if any. Auth0 FGA's clients belong to one store,
+ * so with credentials only that store's calls work, not `listStores` or
+ * `createStore`.
+ */
+export function openFgaAdmin(
+  apiUrl: string,
+  credentials?: FgaLink["credentials"],
+): StoreAdmin {
+  const configuration = {
+    apiUrl,
+    credentials: clientCredentials(apiUrl, credentials),
+  };
+  const client = new OpenFgaClient(configuration);
   // A client for one store, since some calls take no store id of their own.
-  const forStore = (storeId: string) => new OpenFgaClient({ apiUrl, storeId });
+  const forStore = (storeId: string) =>
+    new OpenFgaClient({ ...configuration, storeId });
   return {
     listStores: () =>
       allPages(async (continuationToken) => {

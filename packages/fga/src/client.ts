@@ -34,14 +34,27 @@ export function fgaClient(link: FgaLink): CheckClient {
     storeId,
     authorizationModelId: modelId,
     retryParams: { maxRetry: 0 },
-    credentials: credentials && {
-      method: CredentialsMethod.ClientCredentials,
+    credentials: clientCredentials(apiUrl, credentials),
+  });
+}
+
+/**
+ * The SDK's client-credentials configuration for Auth0 FGA at `apiUrl`, or
+ * undefined for the local OpenFGA, which has none.
+ */
+export function clientCredentials(
+  apiUrl: string,
+  credentials: FgaLink["credentials"],
+) {
+  return (
+    credentials && {
+      method: CredentialsMethod.ClientCredentials as const,
       config: {
         apiTokenIssuer: credentials.issuer,
         apiAudience: `${apiUrl.replace(/\/$/, "")}/`,
         clientId: credentials.clientId,
         clientSecret: credentials.clientSecret,
       },
-    },
-  });
+    }
+  );
 }

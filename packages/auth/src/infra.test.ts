@@ -12,6 +12,8 @@ import {
   platformBusParameters,
   platformBusParameterValues,
   platformBusProperties,
+  platformFgaParameters,
+  platformFgaProperties,
   platformLinkGrants,
   platformLinkProperties,
   platformNetworkParameters,
@@ -476,6 +478,42 @@ describe("platformNetworkParameters", () => {
       privateSubnetIds: "/poc/qa/platform/network/private-subnet-ids",
       natSecurityGroupId: "/poc/qa/platform/network/nat-security-group-id",
     });
+  });
+});
+
+describe("platformFgaParameters", () => {
+  it("names FGA's parameters under the platform's path", () => {
+    expect(platformFgaParameters("qa")).toEqual({
+      apiUrl: "/poc/qa/platform/fga/api-url",
+      issuer: "/poc/qa/platform/fga/issuer",
+      storeId: "/poc/qa/platform/fga/store-id",
+      modelId: "/poc/qa/platform/fga/model-id",
+    });
+  });
+});
+
+describe("platformFgaProperties", () => {
+  const fga = [
+    { name: "/poc/qa/platform/fga/api-url", value: "https://api.eu1.fga.dev" },
+    { name: "/poc/qa/platform/fga/issuer", value: "auth.fga.dev" },
+    { name: "/poc/qa/platform/fga/store-id", value: "01STORE" },
+    { name: "/poc/qa/platform/fga/model-id", value: "01MODEL" },
+    { name: "/poc/qa/platform/contract", value: "2" },
+  ];
+
+  it("reads the store's settings back", () => {
+    expect(platformFgaProperties({ stage: "qa", parameters: fga })).toEqual({
+      apiUrl: "https://api.eu1.fga.dev",
+      issuer: "auth.fga.dev",
+      storeId: "01STORE",
+      modelId: "01MODEL",
+    });
+  });
+
+  it("says the stage has no FGA when one is missing", () => {
+    expect(() =>
+      platformFgaProperties({ stage: "qa", parameters: fga.slice(1) }),
+    ).toThrow("no FGA on stage `qa`");
   });
 });
 
