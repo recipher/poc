@@ -1,7 +1,7 @@
 /**
  * Packs `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`,
- * `@poc/history`, `@poc/events` and `@poc/stub` into tarballs an External App can vendor,
- * as one snapshot of one commit. `@poc/stub`, the e2e stand-in for Auth0, is
+ * `@poc/history`, `@poc/events`, `@poc/fga` (ADR 0036) and `@poc/stub` into
+ * tarballs an External App can vendor, as one snapshot of one commit. `@poc/stub`, the e2e stand-in for Auth0, is
  * a dev dependency (ADR 0029).
  *
  *   npm run pack:poc -- <out-dir>
@@ -28,6 +28,7 @@ const PACKAGES = [
   "db",
   "history",
   "events",
+  "fga",
   "stub",
 ];
 

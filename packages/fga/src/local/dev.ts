@@ -14,7 +14,7 @@ import { fixedTuples, modelDsl } from "../model.ts";
 import { localAdministrators } from "./administrators.ts";
 import { up } from "./docker.ts";
 import { openFgaAdmin } from "./openfga.ts";
-import { resetStore, setUpStore } from "./stores.ts";
+import { resetStore, setUpStore, type StoreIds } from "./stores.ts";
 
 /** The repo's root, where `.env` and the keys file are. */
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
@@ -69,4 +69,26 @@ export async function resetE2eStore(administrators: string[]): Promise<void> {
     fixedTuples,
     administrators,
   });
+}
+
+/**
+ * Makes the local OpenFGA's store named `name` up to date, creating it if
+ * there's none, then empties it and rewrites its fixed tuples, with
+ * `administrators` (emails) its only Administrators. For an External App's
+ * e2e, whose store is its own (`holidays-e2e`), beside the fixed ones in the
+ * same container. Gives the store's API URL, id and model id. Needs the
+ * local OpenFGA running (`up`).
+ */
+export async function resetLocalStore(
+  name: string,
+  administrators: string[],
+): Promise<StoreIds & { apiUrl: string }> {
+  const admin = openFgaAdmin(localApiUrl);
+  const ids = await setUpStore(admin, {
+    name,
+    dsl: modelDsl(),
+    fixedTuples,
+  });
+  await resetStore(admin, ids.storeId, { fixedTuples, administrators });
+  return { apiUrl: localApiUrl, ...ids };
 }
