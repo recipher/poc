@@ -39,8 +39,8 @@ import {
 import { sql, type Kysely, type Selectable, type Transaction } from "kysely";
 import { createContext } from "react-router";
 
-import type { Accounts, DB, WorkerCopies } from "../../db/types.ts";
-import type { AccountInput } from "./account-input.server.ts";
+import type { Accounts, DB, Notes, WorkerCopies } from "../../db/types.ts";
+import type { AccountInput, NoteInput } from "./account-input.server.ts";
 import { accountTuples } from "./account-tuples.server.ts";
 
 /** An Account as the pages show one: no audit columns. */
@@ -84,6 +84,29 @@ export interface AccountWorkersPage {
   /** The page shown: the last, for one past the end. */
   page: number;
   /** How many pages the Workers fill: at least 1, even when there are none. */
+  pages: number;
+}
+
+/**
+ * A Note on an Account: plain text, kept with its Author as they were when
+ * they wrote it, and when.
+ */
+export interface Note {
+  /** The Note's own id, a ULID. */
+  id: string;
+  text: string;
+  by: Author;
+  /** When it was written: its adding transaction's time. */
+  at: Date;
+}
+
+/** A page of an Account's Notes tab. */
+export interface NotesPage {
+  /** At most a page's size of Notes, newest first. */
+  notes: Note[];
+  /** The page shown: the last, for one past the end. */
+  page: number;
+  /** How many pages the Notes fill: at least 1, even when there are none. */
   pages: number;
 }
 
@@ -154,6 +177,25 @@ export interface AccountData {
     id: string,
     options?: { page?: number; size?: number },
   ): Promise<ChangesPage>;
+  /**
+   * Page `page` (1 by default) of the Notes on the Account with `id`, newest
+   * first, `size` (`pageSize` by default) to a page. A page past the end is
+   * the last. Archived Accounts keep theirs.
+   */
+  listNotes(
+    id: string,
+    options?: { page?: number; size?: number },
+  ): Promise<NotesPage>;
+  /**
+   * Adds a Note to the Account with `id`, by the User as its Author. Not a
+   * Change: it writes no History, and leaves the Account's `version`,
+   * `updatedAt` and `updatedBy` as they were. An Archived Account takes no
+   * Notes.
+   */
+  addNote(
+    id: string,
+    input: NoteInput,
+  ): Promise<Result<Note, "notFound" | "archived">>;
 }
 
 const columns = [
@@ -360,6 +402,52 @@ export function createAccountData(
     async listChanges(id, { page, size } = {}) {
       return readHistory(db, { record: "account", id, page, size });
     },
+
+    async listNotes(id, { page = 1, size = pageSize } = {}) {
+      const notes = db.selectFrom("notes").where("accountId", "=", id);
+      // Counted first, so a page past the end can show the last instead.
+      const { count } = await notes
+        .select((eb) => eb.fn.countAll<string>().as("count"))
+        .executeTakeFirstOrThrow();
+      const pages = pagesOf(Number(count), size);
+      const shown = shownPage(page, pages);
+      const rows = await notes
+        .select(noteColumns)
+        .orderBy("at", "desc")
+        .orderBy("id", "desc")
+        .limit(size)
+        .offset(offsetOf(shown, size))
+        .execute();
+      return { notes: rows.map(toNote), page: shown, pages };
+    },
+
+    async addNote(id, { text }) {
+      // Announces nothing yet: the Note's Event joins the outbox here, in
+      // the same transaction as the Note.
+      return announcing(
+        async (
+          trx,
+        ): Promise<Announced<Result<Note, "notFound" | "archived">>> => {
+          // Shared, so an Archive waits for the Note, and the Note for it.
+          const account = await trx
+            .selectFrom("accounts")
+            .select("archived")
+            .where("id", "=", id)
+            .forShare()
+            .executeTakeFirst();
+          if (!account) return { result: { ok: false, failure: "notFound" } };
+          if (account.archived) {
+            return { result: { ok: false, failure: "archived" } };
+          }
+          const note = await trx
+            .insertInto("notes")
+            .values({ id: newId(), accountId: id, text, author })
+            .returning(noteColumns)
+            .executeTakeFirstOrThrow();
+          return { result: { ok: true, value: toNote(note) } };
+        },
+      );
+    },
   };
 
   /** Archives or restores the Account with `id`, writing only a change. */
@@ -459,6 +547,17 @@ export async function moveOwnerEmail(
       },
     );
   }
+}
+
+/** The columns a Note is read from. */
+const noteColumns = ["id", "text", "author", "at"] as const;
+
+/** A Note as its row holds it. */
+function toNote({
+  author,
+  ...note
+}: Pick<Selectable<Notes>, (typeof noteColumns)[number]>): Note {
+  return { ...note, by: authorOf(author) };
 }
 
 /** What every real change by `author` sets besides its fields. */

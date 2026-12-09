@@ -14,7 +14,7 @@ import Account, {
   action as accountAction,
   loader as accountLoader,
 } from "./account";
-import AccountNotes from "./account-notes";
+import AccountNotes, { loader as notesLoader } from "./account-notes";
 import AccountEdit, {
   action as editAction,
   loader as editLoader,
@@ -73,7 +73,11 @@ function renderAt(url: string, { isolated = false } = {}) {
                     Component: AccountWorkers,
                     loader: workersLoader,
                   },
-                  { path: "notes", Component: AccountNotes },
+                  {
+                    path: "notes",
+                    Component: AccountNotes,
+                    loader: notesLoader,
+                  },
                 ],
               },
               {
@@ -147,8 +151,7 @@ describe("an Account's tabs", () => {
   it("opens Notes at the Account's address plus /notes, under the same header, with no heading of its own", async () => {
     renderAt(`/accounts/${acme.id}/notes`);
 
-    const notes = await screen.findByRole("note");
-    expect(notes).toHaveTextContent("No notes yet.");
+    const notes = await screen.findByRole("list", { name: "Notes" });
     expect(notes.closest("section")).toHaveAttribute("id", "notes");
     expect(within(pane()).queryByRole("alert")).toBeNull();
     expect(within(pane()).queryByRole("heading", { name: "Notes" })).toBeNull();
@@ -160,7 +163,7 @@ describe("an Account's tabs", () => {
   it("marks Notes current at /notes with a trailing slash", async () => {
     renderAt(`/accounts/${acme.id}/notes/`);
 
-    await screen.findByText("No notes yet.");
+    await screen.findByRole("list", { name: "Notes" });
     expect(tab("Notes")).toHaveAttribute("aria-current", "page");
     expect(tab("Workers")).not.toHaveAttribute("aria-current");
   });
@@ -170,7 +173,9 @@ describe("an Account's tabs", () => {
     await rows();
 
     fireEvent.click(tab("Notes"));
-    expect(await screen.findByText("No notes yet.")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("list", { name: "Notes" }),
+    ).toBeInTheDocument();
     expect(tab("Notes")).toHaveAttribute("aria-current", "page");
 
     fireEvent.click(tab("Workers"));

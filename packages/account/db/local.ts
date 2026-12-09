@@ -31,6 +31,7 @@ export const account: LocalApp = {
       "accounts.status": "AccountStatus",
       "accounts.created_by": "Author",
       "accounts.updated_by": "Author",
+      "notes.author": "Author",
     },
     imports: {
       AccountStatus: "./values.ts#AccountStatus",

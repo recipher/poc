@@ -42,7 +42,7 @@ afterEach(() => {
 describe("Account's migrator", () => {
   it("migrates Account's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026122000_key_tuple_outbox_by_owner_email",
+      migration: "2026122100_create_account_notes",
     });
   });
 
@@ -93,7 +93,7 @@ describe("Account's migrator", () => {
 
     // FGA doesn't answer here, so the drain fails.
     expect(await handler()).toEqual({
-      migration: "2026122000_key_tuple_outbox_by_owner_email",
+      migration: "2026122100_create_account_notes",
     });
 
     expect(logged).toHaveBeenCalledWith(

@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { accountInput, fieldErrors } from "../data/account-input.server";
-import { checkAccount } from "./account-checks";
+import {
+  accountInput,
+  fieldErrors,
+  noteInput,
+} from "../data/account-input.server";
+import { checkAccount, checkNote } from "./account-checks";
 
 const valid = {
   name: "Ada Builders",
@@ -69,5 +73,27 @@ describe("the browser's checks on an Account", () => {
     const values = { ...valid, ...change };
 
     expect(checkAccount(values)).toEqual(serverSays(values));
+  });
+});
+
+describe("the browser's checks on a Note", () => {
+  const noteServerSays = (values: Record<string, string>) => {
+    const parsed = noteInput.safeParse(values);
+    return parsed.success ? {} : fieldErrors(parsed.error);
+  };
+
+  it.each([
+    ["a Note", "Call back on Tuesday."],
+    ["nothing", ""],
+    ["only spaces and line breaks", " \n\t "],
+    ["2,000 characters", "x".repeat(2_000)],
+    ["2,000 characters between spaces", ` ${"x".repeat(2_000)} `],
+    ["2,001 characters", "x".repeat(2_001)],
+  ])("agree with the server's for %s", (_, text) => {
+    expect(checkNote({ text })).toEqual(noteServerSays({ text }));
+  });
+
+  it("agree with the server's for no text at all", () => {
+    expect(checkNote({})).toEqual(noteServerSays({}));
   });
 });
