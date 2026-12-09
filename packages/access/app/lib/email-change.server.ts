@@ -3,7 +3,7 @@
  * changes (ADRs 0031, 0034): FGA knows a User by their email (ADR 0033), so
  * on Settings' `Email changed`, Access, the one App that writes
  * `platform:poc#administrator`, moves the tuple from the old email to the
- * new one, as its writer (`FgaWriter`).
+ * new one: Read as its reader (`Fga`), Written as its writer (`FgaWriter`).
  */
 
 import type { EmailChangedDetail } from "@poc/events";
