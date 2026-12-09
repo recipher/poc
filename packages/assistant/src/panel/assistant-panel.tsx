@@ -1,6 +1,6 @@
 import {
+  ChatBubbleOvalLeftEllipsisIcon,
   ChevronLeftIcon,
-  ClockIcon,
   MinusIcon,
   PlusIcon,
   XMarkIcon,
@@ -109,7 +109,7 @@ export function AssistantPanel({
             aria-label="Conversations"
             onClick={() => setView("conversations")}
           >
-            <ClockIcon className="size-4" />
+            <ChatBubbleOvalLeftEllipsisIcon className="size-4" />
           </Button>
         )}
         <Button
