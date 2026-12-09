@@ -2,7 +2,6 @@ import {
   conversationLoader,
   conversationsLoader,
   createLocalTable,
-  dailyLimitLoader,
   defaultLimits,
   dynamoClient,
   dynamoConversationStore,
@@ -68,9 +67,8 @@ function assistantFromEnvironment() {
   return {
     ready,
     replies: repliesAction({ store, model, limits }),
-    conversations: conversationsLoader({ store }),
+    conversations: conversationsLoader({ store, limits }),
     conversation: conversationLoader({ store }),
-    dailyLimit: dailyLimitLoader({ store, limits }),
   };
 }
 
@@ -114,14 +112,4 @@ export async function assistantConversationLoader(
   if (!configured) return new Response(null, { status: 503 });
   await configured.ready;
   return configured.conversation(args);
-}
-
-/** `GET /assistant/daily-limit`, on the Shell's real dependencies. */
-export async function assistantDailyLimitLoader(
-  args: LoaderArgs,
-): Promise<Response> {
-  const configured = shellAssistant();
-  if (!configured) return new Response(null, { status: 503 });
-  await configured.ready;
-  return configured.dailyLimit(args);
 }

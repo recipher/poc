@@ -44,11 +44,14 @@ const holiday: ConversationDetail = {
   ],
 };
 
+const dailyLimit = { percentUsed: 0, resetsAt: "2026-12-21T00:00:00.000Z" };
+
 const list: ConversationList = {
   conversations: [
     { id: "c2", title: "Booking a holiday", updated: minutesAgo(5) },
     { id: "c1", title: "Adding a Worker", updated: minutesAgo(3 * 24 * 60) },
   ],
+  dailyLimit,
 };
 
 /**
@@ -147,7 +150,7 @@ describe("the Assistant's Conversations", () => {
   });
 
   it("says when there are no Conversations yet", async () => {
-    stubRoutes({ conversations: { conversations: [] } });
+    stubRoutes({ conversations: { conversations: [], dailyLimit } });
     const { user, panel } = await openPanel();
 
     await user.click(

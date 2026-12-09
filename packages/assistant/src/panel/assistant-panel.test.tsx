@@ -19,15 +19,18 @@ function Shell({ current = "worker" }: { current?: string }) {
 
 /**
  * A reply route stubbed behind `fetch`: each POST gets a stream the test
- * feeds with `send` and ends with `end`. The Daily limit's GET answers
- * nothing used.
+ * feeds with `send` and ends with `end`. The Conversations list's GET,
+ * which carries the Daily limit, answers none, with nothing used.
  */
 function stubReplies() {
   const encoder = new TextEncoder();
   let controller!: ReadableStreamDefaultController<Uint8Array>;
   const fetch = vi.fn<typeof globalThis.fetch>(async (_url, init) => {
     if (init?.method !== "POST") {
-      return Response.json({ percentUsed: 0, resetsAt: "" });
+      return Response.json({
+        conversations: [],
+        dailyLimit: { percentUsed: 0, resetsAt: "" },
+      });
     }
     const body = new ReadableStream<Uint8Array>({
       start(c) {

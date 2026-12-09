@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { DailyLimit, RefusalError } from "../index.ts";
+import type { ConversationList, DailyLimit, RefusalError } from "../index.ts";
 import { encodeReplyEvent } from "../sse.ts";
 import { useAssistantPanel } from "./use-assistant-panel.tsx";
 
@@ -20,8 +20,9 @@ function Shell() {
 const resetsAt = "2026-12-21T00:00:00.000Z";
 
 /**
- * The Assistant's routes behind `fetch`: `GET /assistant/daily-limit`
- * answers `limit` (which the test may change), and each reply either
+ * The Assistant's routes behind `fetch`: `GET /assistant/conversations`
+ * answers no Conversations and `limit` (which the test may change) as its
+ * Daily limit, and each reply either
  * refuses with `refuse` or streams a short reply.
  */
 function stubRoutes(percentUsed = 0) {
@@ -30,7 +31,12 @@ function stubRoutes(percentUsed = 0) {
     refuse: undefined as { error: RefusalError; status: number } | undefined,
   };
   const fetch = vi.fn<typeof globalThis.fetch>(async (url, init) => {
-    if (url === "/assistant/daily-limit") return Response.json(routes.limit);
+    if (url === "/assistant/conversations") {
+      return Response.json({
+        conversations: [],
+        dailyLimit: routes.limit,
+      } satisfies ConversationList);
+    }
     if (routes.refuse) {
       const { error, status } = routes.refuse;
       return Response.json({ error }, { status });
@@ -87,7 +93,7 @@ describe("the panel's limit notices", () => {
 
     await vi.waitFor(() =>
       expect(vi.mocked(fetch)).toHaveBeenCalledWith(
-        "/assistant/daily-limit",
+        "/assistant/conversations",
         expect.anything(),
       ),
     );

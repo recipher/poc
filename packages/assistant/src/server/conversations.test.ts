@@ -41,13 +41,15 @@ const fromWorker = {
 
 /** A clock the test moves on, a minute at a time. */
 let clock = new Date("2026-12-20T10:00:00.000Z");
+/** When the clock's day's Daily limit resets. */
+const tomorrow = "2026-12-21T00:00:00.000Z";
 const tick = () => {
   clock = new Date(clock.getTime() + 60_000);
 };
 
 const model = fakeModel({ reply: "Sure." });
 const replies = repliesAction({ store, model, now: () => clock, shellUrl });
-const list = conversationsLoader({ store });
+const list = conversationsLoader({ store, now: () => clock });
 const open = conversationLoader({ store });
 
 /** Sends `text` as `user`, to `conversationId` or a new Conversation; its id. */
@@ -100,6 +102,7 @@ describe("GET /assistant/conversations", () => {
         { id: second, title: "Second", updated: secondAt },
         { id: first, title: "First", updated: expect.any(String) },
       ],
+      dailyLimit: { percentUsed: expect.any(Number), resetsAt: tomorrow },
     });
 
     await send("Again", { user: carol, conversationId: first });
@@ -131,7 +134,10 @@ describe("GET /assistant/conversations", () => {
   it("lists nothing for a User with no Conversations", async () => {
     expect(
       await listOf({ id: "auth0|new", name: "New", email: "new@example.com" }),
-    ).toEqual({ conversations: [] });
+    ).toEqual({
+      conversations: [],
+      dailyLimit: { percentUsed: 0, resetsAt: tomorrow },
+    });
   });
 });
 

@@ -6,9 +6,10 @@ import {
 import { RouterContextProvider } from "react-router";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import type { ConversationList } from "../index.ts";
 import { type ReplyEvent, parseReplyEvents } from "../sse.ts";
 import { fakeModel, localTable } from "../testing/index.ts";
-import { dailyLimitLoader } from "./daily-limit.ts";
+import { conversationsLoader } from "./conversations.ts";
 import type { Usage } from "./store.ts";
 import { repliesAction } from "./replies.ts";
 
@@ -75,7 +76,7 @@ function setUp({
     limits: { dailyLimit, conversationCap },
   };
   const replies = repliesAction({ ...options, model, shellUrl });
-  const dailyLimitOf = dailyLimitLoader(options);
+  const list = conversationsLoader(options);
   return {
     clock,
     model,
@@ -97,13 +98,14 @@ function setUp({
       }
       return { response, events };
     },
-    /** `GET /assistant/daily-limit` as `user`. */
+    /** The Daily limit, as `GET /assistant/conversations` gives `user` it. */
     async dailyLimit(user: User) {
-      const response = await dailyLimitOf({
-        request: new Request(`${shellUrl}/assistant/daily-limit`),
+      const response = await list({
+        request: new Request(`${shellUrl}/assistant/conversations`),
         context: signedIn(user),
+        params: {},
       });
-      return response.json();
+      return ((await response.json()) as ConversationList).dailyLimit;
     },
   };
 }

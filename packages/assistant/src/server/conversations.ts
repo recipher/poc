@@ -7,10 +7,14 @@ import type {
   ConversationMessage,
   Refusal,
 } from "../index.ts";
+import { dailyLimitOf, defaultLimits, type Limits } from "./limits.ts";
 import type { ConversationStore, Message } from "./store.ts";
 
 export interface ConversationsOptions {
   store: ConversationStore;
+  /** The server's clock, for the Daily limit's day. */
+  now?: () => Date;
+  limits?: Partial<Limits>;
 }
 
 type LoaderArgs = {
@@ -22,18 +26,33 @@ type LoaderArgs = {
 /**
  * `GET /assistant/conversations`'s loader: the Session's User's
  * Conversations (the Impersonated User's during an Impersonation), newest
- * first, as a `ConversationList`.
+ * first, and how much of their Daily limit is used, as a percentage, and
+ * when it resets, as a `ConversationList`. An Impersonator's use counts
+ * against the Impersonated User's Daily limit, so it's theirs too.
  */
-export function conversationsLoader({ store }: ConversationsOptions) {
+export function conversationsLoader({
+  store,
+  now = () => new Date(),
+  limits,
+}: ConversationsOptions) {
+  const { dailyLimit: limit } = { ...defaultLimits, ...limits };
   return async ({ context }: LoaderArgs): Promise<Response> => {
-    const conversations = await store.listConversations(getUser(context).id);
-    return Response.json({
-      conversations: conversations.map(({ id, title, updated }) => ({
-        id,
-        title,
-        updated,
-      })),
-    } satisfies ConversationList);
+    const userSub = getUser(context).id;
+    const [conversations, dailyLimit] = await Promise.all([
+      store.listConversations(userSub),
+      dailyLimitOf({ store, userSub, now: now(), limit }),
+    ]);
+    return Response.json(
+      {
+        conversations: conversations.map(({ id, title, updated }) => ({
+          id,
+          title,
+          updated,
+        })),
+        dailyLimit,
+      } satisfies ConversationList,
+      { headers: { "Cache-Control": "no-store" } },
+    );
   };
 }
 

@@ -89,8 +89,7 @@ export function dailyLimitSummary(
 
 /**
  * `userSub`'s Daily limit today, from the store: what
- * `GET /assistant/daily-limit` answers, and what a list of Conversations
- * can carry as its `dailyLimit`.
+ * `GET /assistant/conversations` carries as its `dailyLimit`.
  */
 export async function dailyLimitOf({
   store,

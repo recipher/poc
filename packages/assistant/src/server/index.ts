@@ -11,7 +11,6 @@ export {
   fakeModelId,
   type FakeModelOptions,
 } from "./fake-model.ts";
-export { dailyLimitLoader, type DailyLimitOptions } from "./daily-limit.ts";
 export {
   costOf,
   dailyLimitOf,

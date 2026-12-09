@@ -19,7 +19,6 @@ export const assistantPaths = {
   conversations: "/assistant/conversations",
   conversation: (id: string) =>
     `/assistant/conversations/${encodeURIComponent(id)}`,
-  dailyLimit: "/assistant/daily-limit",
 } as const;
 
 /** The most characters a User's message may have. */
@@ -84,11 +83,11 @@ export interface ConversationSummary {
 
 /**
  * `GET /assistant/conversations`'s body: the Session's User's
- * Conversations, newest first. An object, so it can carry more about the
- * User's use of the Assistant beside the list.
+ * Conversations, newest first, and how much of their Daily limit is used.
  */
 export interface ConversationList {
   conversations: ConversationSummary[];
+  dailyLimit: DailyLimit;
 }
 
 /**

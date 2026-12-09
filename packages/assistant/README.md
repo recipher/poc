@@ -25,7 +25,6 @@ The **Assistant**: the panel a User talks to it from, in the Shell, and the serv
 | `prompt.ts`        | The fixed `systemPrompt`, and `contextLine`, the `[In Worker at /worker/jobs/42, "Job 42"]` put before each User turn.                                                                                   |
 | `origin.ts`        | `fromShell`, the `Origin` check every non-GET route makes.                                                                                                                                               |
 | `limits.ts`        | The `Limits` (Daily limit and Conversation cap) and their defaults, the per-model price table (`prices`, `costOf`), and `dailyLimitOf`, the Daily limit's percentage used and reset time for a User.     |
-| `daily-limit.ts`   | `dailyLimitLoader`, `GET /assistant/daily-limit`'s handler factory.                                                                                                                                      |
 | `replies.ts`       | `repliesAction`, `POST /assistant/replies`'s handler factory.                                                                                                                                            |
 | `conversations.ts` | `conversationsLoader` and `conversationLoader`, the handler factories for `GET /assistant/conversations` and `GET /assistant/conversations/:id`.                                                         |
 
@@ -43,7 +42,7 @@ The **Assistant**: the panel a User talks to it from, in the Shell, and the serv
 | `use-narrow.ts`            | Whether the screen is below Tailwind's `sm`, from `matchMedia`.                                                                                                                          |
 | `transcript.tsx`           | The messages: the empty state, User messages labelled with where they were sent from, and replies with dots, then their Markdown and the cursor.                                         |
 | `composer.tsx`             | The text box, Send, and the counter; `locked` disables both once the Daily limit is spent.                                                                                               |
-| `use-daily-limit.ts`       | The Daily limit's percentage used and reset time, fetched on opening and after each send.                                                                                                |
+| `use-daily-limit.ts`       | The Daily limit's percentage used and reset time, read from the Conversations list, fetched on opening and after each send.                                                              |
 | `limit-notice.tsx`         | The notice above the composer: 80% of the Daily limit used, the Daily limit spent (with its reset in local time), or the Conversation full.                                              |
 | `reply-text.tsx`           | `ReplyText`, a reply's text, re-rendered at most once an animation frame; and `loadMarkdown`, which the panel's first opening calls.                                                     |
 | `markdown.tsx`             | The Markdown renderer, lazy-loaded: the safe subset a reply renders, its code blocks with Copy, and its links, in place on the Shell or in a new tab.                                    |
@@ -69,16 +68,16 @@ One table, keyed as ADR 0040 and the spec (#406) set out:
 
 ## The Conversations routes
 
-`conversationsLoader({ store })` and `conversationLoader({ store })` return React Router loaders, for the Session's User (the Impersonated User's during an Impersonation):
+`conversationsLoader({ store, now, limits })` and `conversationLoader({ store })` return React Router loaders, for the Session's User (the Impersonated User's during an Impersonation):
 
-- **`GET /assistant/conversations`** lists their Conversations, newest first, through the `byUpdated` GSI, as a `ConversationList`: `{ conversations: [{ id, title, updated }] }`.
+- **`GET /assistant/conversations`** lists their Conversations, newest first, through the `byUpdated` GSI, with how much of their Daily limit is used, as a `ConversationList`: `{ conversations: [{ id, title, updated }], dailyLimit: { percentUsed, resetsAt } }`. The panel reads its Daily limit from here, so it has no route of its own.
 - **`GET /assistant/conversations/:id`** returns one Conversation and its messages, oldest first, as a `ConversationDetail`: `{ id, title, messages }`. Messages carry only what the panel shows: never the Impersonator, the model or the usage. Another User's Conversation, or a missing one, is a 404 with `{ error: "not-found" }`.
 - Both bodies are objects, not bare lists, so more about the User's use of the Assistant, or the Conversation, can sit beside them.
 - They're GETs, so they make no `Origin` check: a cross-origin page can't read the response.
 
 ## Limits
 
-The same for every User, set per stage: the Shell reads `ASSISTANT_DAILY_LIMIT_USD` (the Daily limit, in dollars a day) and `ASSISTANT_CONVERSATION_CAP_TOKENS`, and falls back to `defaultLimits`, $0.25 and 100,000, where they're unset. The panel only ever sees the percentage used, from `GET /assistant/daily-limit`, and its reset time; never money.
+The same for every User, set per stage: the Shell reads `ASSISTANT_DAILY_LIMIT_USD` (the Daily limit, in dollars a day) and `ASSISTANT_CONVERSATION_CAP_TOKENS`, and falls back to `defaultLimits`, $0.25 and 100,000, where they're unset. The panel only ever sees the percentage used and its reset time, from `GET /assistant/conversations`'s `dailyLimit`; never money.
 
 A model is priced by the family its id names (`sonnet`, `haiku`, or `fake`, priced as Haiku). An id naming none is priced as Sonnet, the dearest.
 
