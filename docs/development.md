@@ -253,6 +253,19 @@ FGA decides what a User may see and do ([ADR 0033](adr/0033-fga-knows-a-user-by-
 
    It runs itself through `sst shell --stage <stage>`, as the `deploy` client (the `FgaDeploy` link, which no App links), and writes `platform:poc#administrator@user:<email>` for each, lowercasing the email. It refuses them all if any has `#` or `:`, and running it again changes nothing. It only grants: an Administrator removes another in Access. Run it once for each member of the stage's Auth0 `administrator` role when FGA first arrives on a stage. Local stores get their Administrators from `POC_ADMINISTRATORS` instead.
 
+#### Repairing drift
+
+Worker and Account keep their records' tuples in line as they write ([ADR 0034](adr/0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md)), so FGA drifts from their databases only through a hand edit or a bug. When it has, run the reconcile against the stage. Nothing schedules it.
+
+1. Open a tunnel to each of Worker's and Account's clusters, on two local ports, as in [Reaching a deployed cluster](#reaching-a-deployed-cluster) (steps 1 to 4, with `SST_RESOURCE_WorkerDatabase` and `SST_RESOURCE_AccountDatabase`), and leave them running.
+2. Run it, giving each tunnel's local port:
+
+   ```sh
+   npm run fga:reconcile -- --stage qa --worker-port 15432 --account-port 15433
+   ```
+
+It runs itself through `sst shell --stage <stage>`, as the `deploy` client (the `FgaDeploy` link), and connects to each database as `<app>_app` through its tunnel (TLS, unverified, as `sslmode=require`). For each of Worker and Account it enqueues every record again, Archived ones included, in the App's tuple outbox and drains it, so every record's tuples and its Owner's `app:<type>#member` are written as its row says now. Then it Reads the `app:worker` and `app:account` member tuples and deletes those of Users who Own nothing of that type, as the owning App's database says, under the same lock per email as the drains. It prints how many records it wrote and memberships it removed. Running it again changes nothing. It doesn't touch Administrators, or the tuples of a record deleted from the database.
+
 ## Test coverage
 
 `npm run test:coverage` runs `npm test`'s suites with coverage, on demand: it's not one of the checks, and it reports without failing on low numbers. Like `npm test`, it needs Docker. `npm run test:coverage -w @poc/<name>` runs one package's.

@@ -33,6 +33,9 @@ export function roleConnection(role: string, database: string): Connection {
   return { host: HOST, port: PORT, database, user: role, password: role };
 }
 
-export function superuserConnection(database = "postgres"): Connection {
+/** The container has no TLS, so `pg` takes this as it is. */
+export function superuserConnection(
+  database = "postgres",
+): Omit<Connection, "ssl"> {
   return { host: HOST, port: PORT, database, ...SUPERUSER };
 }

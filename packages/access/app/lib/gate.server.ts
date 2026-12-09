@@ -1,4 +1,5 @@
 import type { User } from "@poc/auth/next.server";
+import { platform } from "@poc/fga";
 
 import { slug } from "../frame";
 import { fga } from "./fga.server";
@@ -12,4 +13,15 @@ import { fga } from "./fga.server";
 export async function mayUseAccess(user: User | undefined): Promise<boolean> {
   if (!user) return false;
   return fga.asker(user.email).check(`app:${slug}`, "can_view");
+}
+
+/**
+ * Whether the signed-in `email` may make and remove Administrators:
+ * `can_manage_administrators` on `platform:poc`, asked as a mutation, with
+ * higher consistency. Throws `FgaUnavailable` when FGA doesn't answer.
+ */
+export function mayManageAdministrators(email: string): Promise<boolean> {
+  return fga
+    .asker(email)
+    .check(platform, "can_manage_administrators", { mutation: true });
 }

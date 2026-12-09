@@ -51,4 +51,13 @@ export const workerTuples: TupleSource<DB, WorkerOwnership> = {
       .execute();
     return rows.map((row) => row.email);
   },
+
+  async ids(db) {
+    const rows = await db
+      .selectFrom("workers")
+      .select("id")
+      .orderBy("id")
+      .execute();
+    return rows.map((row) => row.id);
+  },
 };
