@@ -1,6 +1,5 @@
-import { platform } from "@poc/fga";
-
-import { fga, tuples } from "../../../../lib/fga.server";
+import { tuples } from "../../../../lib/fga.server";
+import { mayManageAdministrators as mayManage } from "../../../../lib/gate.server";
 import type { ManagementClient } from "../../../../lib/management-client.server";
 import { readHeld, setAdministrator } from "../../../../lib/permissions.server";
 import {
@@ -17,13 +16,6 @@ import { forAdministrators, refuse } from "../../../administrators.server";
  */
 async function emailOf(management: ManagementClient, id: string) {
   return (await management.getUser(id)).email || undefined;
-}
-
-/** Whether the signed-in `email` may make and remove Administrators. */
-function mayManage(email: string) {
-  return fga
-    .asker(email)
-    .check(platform, "can_manage_administrators", { mutation: true });
 }
 
 const noEmail = "This User has no email, which FGA knows them by.";

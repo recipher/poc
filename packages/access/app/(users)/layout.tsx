@@ -9,23 +9,28 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 
+import { AdministratorBadge } from "../components/administrator-badge";
 import { BlockedBadge } from "../components/blocked-badge";
+import { RemoveAdministratorEmail } from "../components/remove-administrator-email";
 import { usersQuery } from "../lib/queries";
 import { useListSearch, useSelectedId } from "../lib/search";
 import {
   displayName,
+  type ListedUser,
   searchFor,
   userHref,
-  type UserDetails,
 } from "../lib/users";
 
 /**
  * The list of Users beside the one selected, if any, or the Invite page, as
  * in the other Apps. Narrow, it shows only one of them: the list at `/`,
  * the pane beside it anywhere else (`/users/<id>`, `/users/new`). The
- * search, page and size (`?q=&page=&size=`, 10 to a page unless it says)
- * live in the address, so in the Shell URL too, follow the selection, and
- * survive a reload, Back and Forward. A page past the end shows the last.
+ * filter, All or Administrators, search, page and size
+ * (`?administrators=1&q=&page=&size=`, 10 to a page unless it says) live in
+ * the address, so in the Shell URL too, follow the selection, and survive a
+ * reload, Back and Forward. A page past the end shows the last.
+ * Administrators carry a badge; the Administrators view ends with their
+ * emails that have no User yet, each with only Remove.
  */
 export default function UsersLayout({
   children,
@@ -33,7 +38,7 @@ export default function UsersLayout({
   children: React.ReactNode;
 }) {
   const { search, ...listSearch } = useListSearch();
-  const { q } = listSearch;
+  const { administrators, q } = listSearch;
   const selected = useSelectedId();
   const pathname = usePathname();
   const router = useRouter();
@@ -60,6 +65,35 @@ export default function UsersLayout({
             </Link>
           </Button>
         </header>
+        {/* Each view starts at its first page, keeping the search, size and
+            the User selected open. */}
+        <div
+          role="group"
+          aria-label="Show"
+          className="flex gap-1 rounded-md bg-muted p-1 text-sm"
+        >
+          {[
+            { label: "All", value: false },
+            { label: "Administrators", value: true },
+          ].map(({ label, value }) => (
+            <Link
+              key={label}
+              href={
+                pathname +
+                searchFor({ ...listSearch, administrators: value, page: 1 })
+              }
+              scroll={false}
+              aria-current={administrators === value ? "page" : undefined}
+              className={cn(
+                "flex-1 rounded px-2 py-1 text-center text-muted-foreground hover:text-foreground",
+                administrators === value &&
+                  "bg-background text-foreground shadow-sm",
+              )}
+            >
+              {label}
+            </Link>
+          ))}
+        </div>
         <SearchInput
           label="Search Users"
           placeholder="Name or email"
@@ -82,11 +116,15 @@ export default function UsersLayout({
           <p role="status" className="text-sm text-muted-foreground">
             Loading Users…
           </p>
-        ) : data.users.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No Users match{" "}
-            <strong className="font-semibold text-foreground">{q}</strong>.
-          </p>
+        ) : data.users.length === 0 && data.emails.length === 0 ? (
+          administrators && !q ? (
+            <p className="text-sm text-muted-foreground">No Administrators.</p>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              No {administrators ? "Administrators" : "Users"} match{" "}
+              <strong className="font-semibold text-foreground">{q}</strong>.
+            </p>
+          )
         ) : (
           <>
             <ul className="flex flex-col gap-1">
@@ -96,6 +134,24 @@ export default function UsersLayout({
                     user={user}
                     search={search}
                     active={user.id === selected}
+                  />
+                </li>
+              ))}
+              {/* FGA holds these, Auth0 doesn't: no User's page to link to. */}
+              {data.emails.map((email) => (
+                <li
+                  key={email}
+                  className="flex items-center justify-between gap-3 px-3 py-2"
+                >
+                  <span className="flex min-w-0 flex-col">
+                    <span className="truncate font-medium">{email}</span>
+                    <span className="text-sm text-muted-foreground">
+                      No User yet
+                    </span>
+                  </span>
+                  <RemoveAdministratorEmail
+                    email={email}
+                    canManage={data.canManageAdministrators ?? false}
                   />
                 </li>
               ))}
@@ -126,7 +182,7 @@ function UserLink({
   search,
   active,
 }: {
-  user: UserDetails;
+  user: ListedUser;
   search: string;
   active: boolean;
 }) {
@@ -148,7 +204,10 @@ function UserLink({
           </span>
         )}
       </span>
-      {user.blocked && <BlockedBadge />}
+      <span className="flex shrink-0 gap-1">
+        {user.administrator && <AdministratorBadge />}
+        {user.blocked && <BlockedBadge />}
+      </span>
     </Link>
   );
 }

@@ -6,11 +6,14 @@ import {
   signInPageSize,
 } from "../app/lib/sign-ins";
 import {
+  administratorsOf,
   type Invitation,
+  type ListedUser,
   pageOf,
   type Permissions,
   sizeOf,
   type UserDetails,
+  type UserPage,
 } from "../app/lib/users";
 
 /** Permissions as the API gives them, with `overrides`: none, by default. */
@@ -75,7 +78,11 @@ function pageIn<T>(items: T[], asked: string | null, size: number) {
  * API does, though without Auth0's limit of 1000. A User's Sign-ins are
  * `signIns[id]`, none unless given, paged ten to a page as the list is. A
  * User's Permissions are `permissions[id]`, `somePermissions()` unless
- * given, and a `PATCH` of them makes or removes an Administrator. `refuse`
+ * given, and a `PATCH` of them makes or removes an Administrator. The
+ * list badges `administrators` (emails), and with `?administrators=1` shows
+ * only them, then their emails with no User, which
+ * `DELETE /api/administrators/<email>` removes; `canManageAdministrators`
+ * (true unless given) says whether the signed-in Administrator may. `refuse`
  * makes every request (or only those to `pathname`) answer with a refusal
  * instead, `hold` keeps answers (or only those to `pathname`) back until
  * it's released, to see what shows meanwhile, and `requests` records each
@@ -86,13 +93,19 @@ export function fakeApi(
   {
     signIns = {},
     permissions = {},
+    administrators = [],
+    canManageAdministrators = true,
   }: {
     signIns?: Record<string, SignIn[]>;
     permissions?: Record<string, Permissions>;
+    administrators?: string[];
+    canManageAdministrators?: boolean;
   } = {},
 ) {
   const all = [...users];
   const granted = { ...permissions };
+  const admins = new Set(administrators.map((email) => email.toLowerCase()));
+  const isAdministrator = (email: string) => admins.has(email.toLowerCase());
   let refusal: { status: number; error: string; pathname?: string } | undefined;
   let held: { until: Promise<void>; pathname?: string } | undefined;
   const state = {
@@ -137,15 +150,43 @@ export function fakeApi(
     if (url.pathname === "/api/users" && method === "GET") {
       const q = (url.searchParams.get("q") ?? "").toLowerCase();
       const size = sizeOf(url.searchParams.get("size"));
-      const found = all.filter((user) =>
-        `${user.name} ${user.email}`.toLowerCase().includes(q),
+      const onlyAdministrators = administratorsOf(
+        url.searchParams.get("administrators"),
       );
+      const listed: ListedUser[] = all
+        .map((user) => ({
+          ...user,
+          administrator: isAdministrator(user.email),
+        }))
+        .filter((user) => !onlyAdministrators || user.administrator);
+      const userless = onlyAdministrators
+        ? [...admins].filter(
+            (email) => !all.some((user) => user.email.toLowerCase() === email),
+          )
+        : [];
+      const found = [
+        ...listed.filter((user) =>
+          `${user.name} ${user.email}`.toLowerCase().includes(q),
+        ),
+        ...userless.filter((email) => email.includes(q)),
+      ];
       const { items, page, pages } = pageIn(
         found,
         url.searchParams.get("page"),
         size,
       );
-      return Response.json({ users: items, page, pages });
+      return Response.json({
+        users: items.filter((item) => typeof item !== "string"),
+        emails: items.filter((item) => typeof item === "string"),
+        page,
+        pages,
+        ...(onlyAdministrators ? { canManageAdministrators } : {}),
+      } satisfies UserPage);
+    }
+    const removing = /^\/api\/administrators\/([^/]+)$/.exec(url.pathname);
+    if (removing && method === "DELETE") {
+      admins.delete(decodeURIComponent(removing[1]!).toLowerCase());
+      return new Response(null, { status: 204 });
     }
     if (url.pathname === "/api/users" && method === "POST") {
       const user = aUser({
