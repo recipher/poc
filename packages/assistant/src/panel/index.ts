@@ -4,6 +4,7 @@
  */
 export { AssistantPanel } from "./assistant-panel.tsx";
 export { Composer } from "./composer.tsx";
+export { ConversationList } from "./conversation-list.tsx";
 export { Transcript } from "./transcript.tsx";
 export { useAssistantPanel } from "./use-assistant-panel.tsx";
 export {
@@ -12,4 +13,5 @@ export {
   type ReplyStatus,
   useConversation,
 } from "./use-conversation.ts";
+export { useConversationList } from "./use-conversation-list.ts";
 export { readWhere, useWhere, whereLabel } from "./where.ts";

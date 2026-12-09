@@ -67,6 +67,8 @@ export interface ConversationStore {
     userSub: string,
     id: string,
   ): Promise<Conversation | undefined>;
+  /** `userSub`'s Conversations, newest first by `updated`. */
+  listConversations(userSub: string): Promise<Conversation[]>;
   /** Marks `userSub`'s Conversation `id` as used at `updated`. */
   touchConversation(
     userSub: string,
@@ -128,6 +130,34 @@ export function dynamoConversationStore(
         created: str(Item, "created"),
         updated: str(Item, "updated"),
       };
+    },
+
+    async listConversations(userSub) {
+      const conversations: Conversation[] = [];
+      let start: Item | undefined;
+      do {
+        const { Items = [], LastEvaluatedKey } = await client.send(
+          new QueryCommand({
+            TableName: tableName,
+            IndexName: "byUpdated",
+            KeyConditionExpression: "pk = :pk",
+            ExpressionAttributeValues: { ":pk": s(userKey(userSub)) },
+            ScanIndexForward: false,
+            ExclusiveStartKey: start,
+          }),
+        );
+        conversations.push(
+          ...Items.map((item) => ({
+            id: str(item, "sk").slice("CONV#".length),
+            userSub,
+            title: str(item, "title"),
+            created: str(item, "created"),
+            updated: str(item, "updated"),
+          })),
+        );
+        start = LastEvaluatedKey;
+      } while (start);
+      return conversations;
     },
 
     async touchConversation(userSub, id, updated) {
