@@ -5,13 +5,14 @@ import {
   type TopWindowUrl,
 } from "./impersonation";
 import type { AppLink } from "./app-sidebar";
+import { AssistantButton, type LiveAssistant } from "./assistant-button";
 import { Logo } from "./logo";
 import { MenuButton } from "./menu-button";
 import { type LiveBell, NotificationBell } from "./notification-bell";
 import { ThemeToggle } from "./theme-toggle";
 import { SignOutForm, type User, UserMenu } from "./user-menu";
 
-export type { ImpersonationState, LiveBell, TopWindowUrl, User };
+export type { ImpersonationState, LiveAssistant, LiveBell, TopWindowUrl, User };
 
 /**
  * The header bar. `theme` is the chosen theme the server read (`readTheme`),
@@ -20,7 +21,9 @@ export type { ImpersonationState, LiveBell, TopWindowUrl, User };
  * while one is running, `user` is the Impersonated User, and switching back
  * returns the top window to `topWindowUrl` (this window's own by default).
  * `bell` is the User's live Notification bell; without one (as in
- * Isolation) the bell is drawn but inert. `settings` is where the user
+ * Isolation) the bell is drawn but inert. `assistant` is the Shell's
+ * Assistant panel, which its button opens and closes; without one (as in
+ * Isolation) the button is drawn but inert. `settings` is where the user
  * menu's Settings item goes; without it the item is inert.
  */
 export function AppHeader({
@@ -29,6 +32,7 @@ export function AppHeader({
   topWindowUrl,
   theme,
   bell,
+  assistant,
   settings,
 }: {
   user: User;
@@ -36,6 +40,7 @@ export function AppHeader({
   topWindowUrl?: TopWindowUrl;
   theme?: Theme;
   bell?: LiveBell;
+  assistant?: LiveAssistant;
   settings?: AppLink;
 }) {
   return (
@@ -43,10 +48,14 @@ export function AppHeader({
       {/* On desktop the menu button lives in the sidebar; on mobile the sidebar is hidden. */}
       <MenuButton className="md:hidden" />
       <Logo />
-      <span className="font-semibold">POC</span>
-      <SignOutForm impersonation={impersonation} />
+      <span className="font-semibold">Pock</span>
+      <SignOutForm
+        impersonation={impersonation}
+        onSubmit={assistant?.onSignOut}
+      />
       <ImpersonationForms impersonation={impersonation} />
       <ThemeToggle theme={theme} />
+      <AssistantButton assistant={assistant} />
       <NotificationBell bell={bell} />
       <UserMenu
         user={user}

@@ -157,7 +157,7 @@ test.describe("Settings' Email changed", () => {
       }).toPass(delivery);
       await expect(async () => {
         const [email] = await emailsTo(from);
-        expect(email?.subject).toBe("Your POC email changed");
+        expect(email?.subject).toBe("Your Pock email changed");
         expect(email?.text).toContain(`from ${from} to ${to}`);
         expect(email?.text).toContain("tell your Administrator");
       }).toPass(delivery);

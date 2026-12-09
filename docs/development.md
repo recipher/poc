@@ -46,6 +46,7 @@ Worker, Account, Home, Settings and Service each have their own Postgres databas
 - **Docker is a prerequisite** for `npm run dev`, `npm test` and `npm run e2e` (and, for `npm run dev` and e2e, runs the local Novu and the local OpenFGA too: [Notifications](#notifications), [FGA](#fga)). Packages without data (the Shell, UI, chrome, frame, Access) test without it.
 - **`npm run dev` brings it up**: a `Databases` pane in `sst dev` runs `db:dev`, which runs `db:up`, `db:migrate` and `db:seed`. If it fails, its pane says why; `npm run db:dev` runs the same steps by hand. The container keeps running after `sst dev` exits, for tests, Isolation and e2e, until `npm run db:down`. `npm run db:down -- -v` deletes its data too.
 - **When the container is down**, an App's page says to run `npm run db:up`. That's the fix.
+- **DynamoDB Local runs beside it**, from the same Compose file, on port 8100: the Shell keeps the Assistant's Conversations there in e2e, with the fake model ([ADR 0040](adr/0040-the-shell-keeps-conversations-in-dynamodb-keyed-by-the-auth0-user-id.md), [`@poc/assistant`'s README](../packages/assistant/README.md)). `db:up` starts both, and `@poc/assistant`'s tests need it, as `npm test` does Postgres. Under `sst dev` the Assistant is real: your personal stage's own table, and Claude Haiku on Bedrock through `poc-assistant-haiku`, with your credentials. The stage's deploy fails until that profile exists in the account ([the checklist](../packages/assistant/README.md#made-by-hand)).
 
 ### Scripts
 
@@ -201,7 +202,7 @@ To turn email on for a stage, add it to `emailStages` (for `qa`: `const emailSta
 - an SES sending identity for its domain (`sst.aws.Email` `NotificationsEmail`; on `qa`, `poc.qa.testglobal.net`), whose DKIM records, and a DMARC record of `v=DMARC1; p=none;`, go in the stage's own zone, so SES verifies the domain by itself, a few minutes after the deploy;
 - an IAM user, `NovuSesUser`, allowed only `ses:SendEmail` and `ses:SendRawEmail` on that identity (and its configuration set), and an access key for it, which the setup step hands Novu's SES integration. Novu Cloud keeps the key; it never goes in an SST secret.
 
-Email is sent as `POC <notifications@<domain>>`. Production has no domain yet, so it needs one, as for its Shell, before it sends email.
+Email is sent as `Pock <notifications@<domain>>`. Production has no domain yet, so it needs one, as for its Shell, before it sends email.
 
 **SES's sandbox.** A new AWS account's SES sends only to addresses verified in SES, until AWS grants production access (SES console, Account dashboard, "Request production access", in `eu-west-2`). Until then, verify a tester's address in SES to email them, and expect Novu to log other emails as failed. Bounces and complaints aren't handled yet.
 

@@ -80,6 +80,35 @@ describe("the User menu", () => {
     expect(signOut).toHaveAttribute("type", "submit");
     expect((signOut as HTMLButtonElement).form).toBe(form);
   });
+
+  it("tells the Assistant the User is signing out, so it forgets its panel", async () => {
+    const user = userEvent.setup();
+    const onSignOut = vi.fn();
+    const router = createMemoryRouter([
+      {
+        path: "*",
+        element: (
+          <SidebarProvider>
+            <AppHeader
+              user={ada}
+              assistant={{ open: false, onToggle: () => {}, onSignOut }}
+            />
+          </SidebarProvider>
+        ),
+      },
+    ]);
+    render(<RouterProvider router={router} />);
+    const form = screen
+      .getByRole("banner")
+      .querySelector<HTMLFormElement>("form")!;
+    // jsdom can't navigate: keep the submit in the page.
+    form.addEventListener("submit", (event) => event.preventDefault());
+
+    await user.click(screen.getByRole("button", { name: "Ada Lovelace" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+
+    expect(onSignOut).toHaveBeenCalledOnce();
+  });
 });
 
 const bob = { id: "auth0|bob", name: "Bob Dylan", email: "bob@example.com" };

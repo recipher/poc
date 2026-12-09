@@ -20,7 +20,7 @@ const mailpit: EmailIntegration = {
   host: "mailpit",
   port: 1025,
   from: "notifications@poc.localhost",
-  senderName: "POC",
+  senderName: "Pock",
 };
 
 /** A stage's email: SES in eu-west-2. */
@@ -30,7 +30,7 @@ const ses: EmailIntegration = {
   accessKeyId: "AKIAEXAMPLE",
   secretAccessKey: "ses-secret",
   from: "notifications@poc.qa.testglobal.net",
-  senderName: "POC",
+  senderName: "Pock",
 };
 
 /** Sets the fake environment up, its email by Mailpit unless given. */
@@ -72,7 +72,7 @@ const emailStep = {
   controlValues: {
     subject: "{{payload.subject}}",
     editorType: "html",
-    body: '<p>{{payload.body | escape}}</p><p><a href="{{payload.url | escape}}">Open in POC</a></p>',
+    body: '<p>{{payload.body | escape}}</p><p><a href="{{payload.url | escape}}">Open in Pock</a></p>',
   },
 };
 
@@ -202,10 +202,10 @@ describe("setUpNovu", () => {
         name: "Email",
         type: "email",
         controlValues: {
-          subject: "Your POC email changed",
+          subject: "Your Pock email changed",
           editorType: "html",
           body:
-            "<p>The email you sign in to POC with changed from {{payload.from | escape}} to {{payload.to | escape}} on {{payload.when | escape}}. POC writes to the new one from now on.</p>" +
+            "<p>The email you sign in to Pock with changed from {{payload.from | escape}} to {{payload.to | escape}} on {{payload.when | escape}}. Pock writes to the new one from now on.</p>" +
             "<p>If you didn't change it, someone else may have signed in as you: tell your Administrator straight away.</p>",
         },
       },
@@ -229,7 +229,7 @@ describe("setUpNovu", () => {
         name: "Email",
         type: "email",
         controlValues: {
-          subject: "Confirm your new email for POC",
+          subject: "Confirm your new email for Pock",
           editorType: "html",
           body: expect.stringContaining(
             '<a href="{{payload.link | escape}}">Confirm your new email</a>',
@@ -293,7 +293,7 @@ describe("setUpNovu", () => {
         providerId: "nodemailer",
         channel: "email",
         identifier: "poc-email-smtp",
-        name: "POC email (SMTP)",
+        name: "Pock email (SMTP)",
         active: true,
         primary: true,
         credentials: {
@@ -301,7 +301,7 @@ describe("setUpNovu", () => {
           port: "1025",
           secure: false,
           from: "notifications@poc.localhost",
-          senderName: "POC",
+          senderName: "Pock",
         },
       },
     ]);
@@ -320,7 +320,7 @@ describe("setUpNovu", () => {
         providerId: "ses",
         channel: "email",
         identifier: "poc-email-ses",
-        name: "POC email (SES)",
+        name: "Pock email (SES)",
         active: true,
         primary: true,
         credentials: {
@@ -328,7 +328,7 @@ describe("setUpNovu", () => {
           secretKey: "ses-secret",
           region: "eu-west-2",
           from: "notifications@poc.qa.testglobal.net",
-          senderName: "POC",
+          senderName: "Pock",
         },
       },
     ]);
