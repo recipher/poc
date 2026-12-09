@@ -331,7 +331,7 @@ npm run e2e
 
 ## The vendored `@poc/*` packages
 
-Holidays depends on `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`, `@poc/history`, `@poc/events` (for the `Sync finished` Event's shape, [ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)) and `@poc/fga` (to ask FGA, [FGA](#fga)), and, as a dev dependency, `@poc/stub` (for the [e2e](#e2e)), as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`. All nine come from one platform commit, whose full sha is in their names. They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
+Holidays depends on `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`, `@poc/history`, `@poc/events` (for the `Sync finished` Event's shape, [ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)) and `@poc/fga` (to ask FGA, [FGA](#fga)), and, as a dev dependency, `@poc/stub` (for the [e2e](#e2e)), as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`. All of them come from one platform commit (`PACKAGES` in `scripts/pack-poc.ts` lists them), whose full sha is in their names. They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
 
 - **Never edit `vendor/` by hand**, and never install a `@poc/*` package another way. Re-vendor instead.
 - **Styles:** the root imports `@poc/ui/globals.css`. Its `@source` lines are relative, so Tailwind finds the classes in the vendored `@poc/ui` and `@poc/chrome` under `node_modules/@poc/`, as well as Holidays' own.

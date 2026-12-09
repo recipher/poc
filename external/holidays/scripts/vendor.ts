@@ -1,8 +1,8 @@
 /**
- * Re-vendors `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`,
- * `@poc/history`, `@poc/events` and `@poc/fga` (ADR 0036) from the platform, and `@poc/stub`, the
- * e2e's stand-in for Auth0, as a dev dependency (ADR 0029), as one snapshot
- * of one platform commit.
+ * Re-vendors every `@poc/*` package the platform's `pack:poc` packs (its
+ * `PACKAGES` list is the one to change), as one snapshot of one platform
+ * commit. `@poc/stub`, the e2e's stand-in for Auth0, is a dev dependency
+ * (ADR 0029).
  *
  *   npm run vendor
  *   POC_PLATFORM=/path/to/poc npm run vendor
@@ -27,18 +27,8 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** The packages Holidays vendors, by their names under `@poc/`. */
-const PACKAGES = [
-  "frame",
-  "chrome",
-  "auth",
-  "ui",
-  "db",
-  "history",
-  "events",
-  "fga",
-  "stub",
-];
+/** A packed tarball's name: `poc-<name>-0.1.0-<sha>.tgz`. */
+const TARBALL = /^poc-([a-z-]+)-0\.1\.0-[0-9a-f]+\.tgz$/;
 
 /** The vendored packages only the e2e needs, so dev dependencies. */
 const DEV_PACKAGES = ["stub"];
@@ -66,15 +56,13 @@ try {
     fail(`the platform's pack:poc failed in ${platform}`);
   }
 
+  // Whatever pack:poc packed, so its PACKAGES is the one list to keep.
   const tarballs = new Map<string, string>();
   for (const file of await readdir(packed)) {
-    const name = PACKAGES.find((name) => file.startsWith(`poc-${name}-`));
-    if (name && file.endsWith(".tgz")) tarballs.set(name, file);
+    const name = TARBALL.exec(file)?.[1];
+    if (name) tarballs.set(name, file);
   }
-  const missing = PACKAGES.filter((name) => !tarballs.has(name));
-  if (missing.length > 0) {
-    fail(`pack:poc didn't pack ${missing.map((n) => `@poc/${n}`).join(", ")}`);
-  }
+  if (tarballs.size === 0) fail(`pack:poc packed nothing into ${packed}`);
 
   await rm(VENDOR, { recursive: true, force: true });
   await mkdir(VENDOR);
