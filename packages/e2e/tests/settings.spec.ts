@@ -551,6 +551,10 @@ async function startEmailChange(page: Page, who: UserName, newEmail: string) {
   const form = info.getByRole("form", { name: "Change email" });
   await form.getByRole("textbox", { name: "New email" }).fill(newEmail);
   await form.getByRole("button", { name: "Send link" }).click();
+  // At the stub's form: till then, the name is the Shell's user menu's.
+  await expect(
+    page.getByRole("heading", { name: "Sign in as…" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: user(who).name }).click();
   await expect(form.getByRole("textbox", { name: "New email" })).toHaveValue(
     newEmail,
