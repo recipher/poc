@@ -5,6 +5,7 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useRevalidator,
   useRouteLoaderData,
 } from "react-router";
 
@@ -14,7 +15,7 @@ import {
   getUser,
   withUser,
 } from "@poc/auth/react-router.server";
-import { appSlugs, canUse } from "@poc/chrome/apps";
+import { appSlugs } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
   isolationData,
@@ -35,6 +36,7 @@ import {
 import { isolated } from "@poc/frame/isolation.server";
 
 import type { Route } from "./+types/root";
+import { Button } from "@poc/ui/components/button";
 import "@poc/ui/globals.css";
 import { LicenceError } from "./components/licence-error";
 import { Toasts } from "./components/toasts";
@@ -44,6 +46,12 @@ import {
 } from "./data/holidays.server";
 import { auth } from "./lib/auth.server";
 import { holidaysDb } from "./lib/db.server";
+import {
+  canView,
+  fgaContext,
+  fgaUnavailableStatus,
+  holidaysAsker,
+} from "./lib/fga.server";
 import { launchSync } from "./sync/launch.server";
 
 /**
@@ -71,6 +79,11 @@ export const middleware: Route.MiddlewareFunction[] = [
       holidaysDataContext,
       createHolidaysData(holidaysDb(), user, { launch: launchSync }),
     ),
+  ),
+  // Asks FGA as the request's User: the Impersonated one, while an
+  // Impersonation runs (ADR 0036).
+  withUser((user, context) =>
+    context.set(fgaContext, holidaysAsker(user.email)),
   ),
   // Loaded at the top level, Holidays shows itself inside the Shell; framed,
   // it lets only the Shell and its own bridge frame it. In Isolation there's
@@ -107,9 +120,10 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 export async function loader({ request, context }: Route.LoaderArgs) {
   const user = getUser(context);
-  // Only an Administrator sees a page (ADR 0004): the Shell hides Holidays
-  // from the rest, but their Session for it and the Shell's can disagree.
-  const permitted = canUse(slug, user.roles);
+  // Only a User FGA says may view Holidays sees a page (ADR 0036), asked
+  // live: the Shell hides Holidays from the rest, but a framed page can be
+  // opened by its own address. FGA's silence is a 503, never a "no".
+  const permitted = await canView(context.get(fgaContext), slug);
   return {
     ...frameLoader(frame),
     user,
@@ -174,6 +188,15 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   let details = "An unexpected error occurred.";
   let stack: string | undefined;
 
+  // FGA didn't answer, so Holidays can't tell whether the User may see it.
+  if (isRouteErrorResponse(error) && error.status === fgaUnavailableStatus) {
+    return (
+      <ChromeInIsolation slug={slug} isolation={isolation}>
+        <FgaUnavailable />
+      </ChromeInIsolation>
+    );
+  }
+
   if (isRouteErrorResponse(error)) {
     message = error.status === 404 ? "404" : "Error";
     details =
@@ -197,5 +220,27 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
         )}
       </main>
     </ChromeInIsolation>
+  );
+}
+
+/** In place of any page while FGA doesn't answer: never Not permitted. */
+function FgaUnavailable() {
+  const { revalidate, state } = useRevalidator();
+  return (
+    <main className="container mx-auto p-4 pt-16">
+      <title>Holidays couldn't check your access</title>
+      <h1>Holidays couldn't check your access</h1>
+      <p>
+        FGA, which decides who can use Holidays, didn't answer. Try again in a
+        moment.
+      </p>
+      <Button
+        className="mt-4"
+        disabled={state === "loading"}
+        onClick={() => void revalidate()}
+      >
+        Try again
+      </Button>
+    </main>
   );
 }

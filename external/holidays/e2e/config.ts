@@ -41,7 +41,9 @@ export const shellClientId = "poc-e2e-shell";
 
 /**
  * The stub's Users, who sign in without a password: alice is an
- * Administrator, and bob isn't. Keyed by id, their ID tokens' `sub`.
+ * Administrator, in the suite's FGA store, and bob isn't. Keyed by id, their
+ * ID tokens' `sub`. Their Auth0 roles are only for the stub's ID tokens and
+ * the Isolated navigation: FGA alone decides who may use Holidays.
  */
 export const users = {
   alice: {
@@ -81,3 +83,17 @@ export const certificateDir = fileURLToPath(
 );
 export const certificateFile = join(certificateDir, "cert.pem");
 export const keyFile = join(certificateDir, "key.pem");
+
+/**
+ * The suite's own store in the local OpenFGA, beside the platform's `dev`
+ * and `e2e` stores in the same container. `e2e/fga.ts` sets it up, empties
+ * it and seeds it on every run, with alice its only Administrator.
+ */
+export const fgaStore = "holidays-e2e";
+
+/**
+ * Where `e2e/fga.ts` writes the store's `HolidaysFga` link properties (its
+ * API URL, store id and model id), for Playwright's config to hand Holidays.
+ * Git-ignored: a fresh Postgres volume gives the store a new id.
+ */
+export const fgaFile = fileURLToPath(new URL("./.fga.json", import.meta.url));
