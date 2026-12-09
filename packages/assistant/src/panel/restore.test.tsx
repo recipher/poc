@@ -9,7 +9,7 @@ import { useAssistantPanel } from "./use-assistant-panel.tsx";
 
 /** The header's button and the panel, as the Shell's layout places them. */
 function Shell({ userId }: { userId: string }) {
-  const { button, panel } = useAssistantPanel("worker", userId);
+  const { button, panel } = useAssistantPanel("worker", { userId });
   return (
     <>
       <AssistantButton assistant={button} />

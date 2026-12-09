@@ -6,10 +6,12 @@ import {
 import { Button } from "@poc/ui/components/button";
 import type { Element, Text } from "hast";
 import type { Paragraph, PhrasingContent, Root, RootContent } from "mdast";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { Link } from "react-router";
 import remarkGfm from "remark-gfm";
+
+import { BridgedShellUrl } from "./bridged-shell-url.ts";
 
 /**
  * A reply's Markdown, rendered as a safe, fixed subset: paragraphs, bold,
@@ -26,8 +28,9 @@ import remarkGfm from "remark-gfm";
  *   written as. Math and diagrams were never supported.
  *
  * A link on the Shell (its origin, or a root-relative path) navigates in
- * place with React Router, so the panel stays open; any other opens in a
- * new tab. The components are styled by hand to follow the theme (ADR 0007).
+ * place with React Router, so the panel stays open; in a Bridged Shell
+ * (`BridgedShellUrl`) it leaves the Bridge for its Shell URL instead. Any
+ * other link opens in a new tab. The components are styled by hand to follow the theme (ADR 0007).
  */
 export default function Markdown({ text }: { text: string }) {
   return (
@@ -66,9 +69,23 @@ function ReplyLink({
   href: string | undefined;
   children: React.ReactNode;
 }) {
+  const bridgedShellUrl = useContext(BridgedShellUrl);
   const className = "font-medium text-primary underline underline-offset-2";
   if (!href) return <span>{children}</span>;
   const path = shellPath(href);
+  if (path !== undefined && bridgedShellUrl) {
+    // In a Bridge, leave its frame for the Shell URL, as ShellLayout's App
+    // links do.
+    return (
+      <a
+        href={new URL(path, bridgedShellUrl).href}
+        target="_top"
+        className={className}
+      >
+        {children}
+      </a>
+    );
+  }
   if (path !== undefined) {
     // Link leaves modified clicks to the browser.
     return (

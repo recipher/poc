@@ -2,6 +2,7 @@ import type { LiveAssistant } from "@poc/chrome/components/assistant-button";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { AssistantPanel } from "./assistant-panel.tsx";
+import { BridgedShellUrl } from "./bridged-shell-url.ts";
 import { Pill } from "./pill.tsx";
 import {
   forgetAssistant,
@@ -27,10 +28,14 @@ import { useWhere } from "./where.ts";
  * load: open, minimised or closed, its Conversation and the unsent draft,
  * given back after hydration. A new tab starts closed. `button.onSignOut`
  * forgets every User's.
+ *
+ * Given `shellUrl`, in a Bridged Shell, a reply's Shell links leave the
+ * Bridge for their Shell URL in the whole window, as the Shell's own App
+ * links do there.
  */
 export function useAssistantPanel(
   current: string | undefined,
-  userId?: string,
+  { userId, shellUrl }: { userId?: string; shellUrl?: string } = {},
 ): {
   button: LiveAssistant;
   panel: React.ReactNode;
@@ -103,7 +108,7 @@ export function useAssistantPanel(
     },
     panel:
       shown === "closed" ? null : (
-        <>
+        <BridgedShellUrl value={shellUrl}>
           <AssistantPanel
             conversation={conversation}
             replying={replying}
@@ -129,7 +134,7 @@ export function useAssistantPanel(
               onRestore={() => setShown("open")}
             />
           )}
-        </>
+        </BridgedShellUrl>
       ),
   };
 }
