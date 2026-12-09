@@ -12,6 +12,18 @@ export default $config({
       providers: {
         aws: {
           region: "eu-west-2",
+          // On every AWS resource the app creates.
+          defaultTags: {
+            tags: {
+              "platform:application": "poc",
+              "platform:environment": input?.stage,
+              "platform:team": "Manage and Pay",
+              "platform:owner": "Johnny Hall",
+              "platform:cost-center": "global-employment",
+              "platform:security": "yes",
+              "platform:compliance-classification": "yes",
+            },
+          },
         },
         auth0: "3.57.0",
         random: "4.21.6",
