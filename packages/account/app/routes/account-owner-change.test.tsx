@@ -295,7 +295,7 @@ describe("the edit form, where Email change is offered", () => {
       `New Owner: fairway.new@x.test becomes the Owner. ${fairway.ownerEmail} keeps their sign-in.`,
     );
     expect(dialog).toHaveTextContent(
-      `Same person: ${fairway.ownerEmail}’s email changes to fairway.new@x.test everywhere, once they confirm it from fairway.new@x.test. If ${fairway.ownerEmail} was never right, choose New Owner.`,
+      `Same person: ${fairway.ownerEmail}’s email changes to fairway.new@x.test everywhere, once they confirm it from fairway.new@x.test. Every Worker and Account they own moves to it, including ones you can’t see. If ${fairway.ownerEmail} was never right, choose New Owner.`,
     );
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));

@@ -82,7 +82,8 @@ export function OwnerChangeDialog({
             <p>
               <strong>Same person</strong>: {emails.old}’s email changes to{" "}
               {emails.new} everywhere, once they confirm it from {emails.new}.
-              If {emails.old} was never right, choose New Owner.
+              Every Worker and Account they own moves to it, including ones you
+              can’t see. If {emails.old} was never right, choose New Owner.
             </p>
           </div>
           <DialogFooter>
