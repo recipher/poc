@@ -50,21 +50,6 @@ export function storePanel(userId: string, panel: StoredPanel): void {
   }
 }
 
-/**
- * Drops Conversation `conversationId` from User `userId`'s stored panel, so
- * the next page load opens on the empty state instead: for a Conversation
- * deleted while the panel isn't showing it. (The panel stores the
- * Conversation it shows, so clearing the panel is enough for that one.)
- */
-export function forgetConversation(
-  userId: string,
-  conversationId: string,
-): void {
-  const stored = readStoredPanel(userId);
-  if (stored?.conversationId !== conversationId) return;
-  storePanel(userId, { shown: stored.shown, draft: stored.draft });
-}
-
 /** Forgets every User's stored panel in this tab: at sign-out. */
 export function forgetAssistant(): void {
   try {
