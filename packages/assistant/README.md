@@ -39,8 +39,10 @@ The **Assistant**: the panel a User talks to it from, in the Shell, and the serv
 | `assistant-panel.tsx`      | The floating window: title bar, and its two views, the chat (transcript, location chip and composer) and the Conversations. Full screen, with no Minimise, below `sm`. |
 | `pill.tsx`                 | The minimised panel: a pill with the Conversation's title, or "Replying…", that restores it.                                                                           |
 | `use-narrow.ts`            | Whether the screen is below Tailwind's `sm`, from `matchMedia`.                                                                                                        |
-| `transcript.tsx`           | The messages: the empty state, User messages labelled with where they were sent from, and replies with dots, then the cursor.                                          |
+| `transcript.tsx`           | The messages: the empty state, User messages labelled with where they were sent from, and replies with dots, then their Markdown and the cursor.                       |
 | `composer.tsx`             | The text box, Send, and the counter.                                                                                                                                   |
+| `reply-text.tsx`           | `ReplyText`, a reply's text, re-rendered at most once an animation frame; and `loadMarkdown`, which the panel's first opening calls.                                   |
+| `markdown.tsx`             | The Markdown renderer, lazy-loaded: the safe subset a reply renders, its code blocks with Copy, and its links, in place on the Shell or in a new tab.                  |
 
 The header's button itself is `@poc/chrome`'s `AssistantButton`, so an Isolated App's header draws it inert without depending on this package.
 

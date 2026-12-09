@@ -1,15 +1,16 @@
 import { ChatBubbleOvalLeftIcon } from "@heroicons/react/20/solid";
 import { useEffect, useRef } from "react";
 
+import { loadMarkdown, ReplyText } from "./reply-text.tsx";
 import type { PanelMessage } from "./use-conversation.ts";
 import { whereLabel } from "./where.ts";
 
 /**
  * The Conversation's messages, scrolled to the newest. Each User message is
- * labelled with where it was sent from. A reply shows bouncing dots until
- * its first text, then its text, as plain text with its line breaks, with a
- * cursor while it streams. With no messages it says what the Assistant is,
- * unless they're `loading`.
+ * labelled with where it was sent from, and shown as the plain text typed.
+ * A reply shows bouncing dots until its first text, then its text as
+ * Markdown, with a cursor after its last block while it streams. With no
+ * messages it says what the Assistant is, unless they're `loading`.
  */
 export function Transcript({
   messages,
@@ -19,6 +20,10 @@ export function Transcript({
   loading?: boolean;
 }) {
   const end = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The panel's first opening loads the Markdown renderer.
+    void loadMarkdown();
+  }, []);
   const last = messages.at(-1);
   const lastText = last?.text;
   const lastStatus = last?.role === "assistant" ? last.status : undefined;
@@ -69,17 +74,13 @@ function Reply({
   if (status === "waiting") return <Thinking />;
   return (
     <>
-      {(text || status === "streaming") && (
-        <div className="wrap-break-word whitespace-pre-wrap">
-          {text}
-          {status === "streaming" && (
-            <span
-              data-testid="cursor"
-              aria-hidden
-              className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-foreground align-text-bottom"
-            />
-          )}
-        </div>
+      {text && <ReplyText text={text} />}
+      {status === "streaming" && (
+        <span
+          data-testid="cursor"
+          aria-hidden
+          className="inline-block h-4 w-1.5 animate-pulse bg-foreground"
+        />
       )}
       {(status === "failed" || status === "timed out") && (
         <p role="alert" className="text-xs text-destructive">
