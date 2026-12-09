@@ -14,18 +14,18 @@ export interface StoredPanel {
 /** Every Assistant entry's key starts with this. */
 const prefix = "poc:assistant:";
 
-const keyOf = (userId: string) => `${prefix}${userId}`;
+const keyOf = (userSub: string) => `${prefix}${userSub}`;
 
 const shownValues: readonly Shown[] = ["open", "minimised", "closed"];
 
 /**
- * The panel as User `userId` (the Impersonated User's, during an
+ * The panel as User `userSub` (the Impersonated User's, during an
  * Impersonation) left it in this tab, if they did. Storage that's blocked
  * (as it may be in a Bridge's frame) or holds something else reads as none.
  */
-export function readStoredPanel(userId: string): StoredPanel | undefined {
+export function readStoredPanel(userSub: string): StoredPanel | undefined {
   try {
-    const raw = sessionStorage.getItem(keyOf(userId));
+    const raw = sessionStorage.getItem(keyOf(userSub));
     if (!raw) return undefined;
     const { shown, conversationId, draft } = JSON.parse(raw) as Partial<
       Record<keyof StoredPanel, unknown>
@@ -41,10 +41,10 @@ export function readStoredPanel(userId: string): StoredPanel | undefined {
   }
 }
 
-/** Keeps the panel as User `userId` has it, for the next page load. */
-export function storePanel(userId: string, panel: StoredPanel): void {
+/** Keeps the panel as User `userSub` has it, for the next page load. */
+export function storePanel(userSub: string, panel: StoredPanel): void {
   try {
-    sessionStorage.setItem(keyOf(userId), JSON.stringify(panel));
+    sessionStorage.setItem(keyOf(userSub), JSON.stringify(panel));
   } catch {
     // Storage is blocked or full: the next page load starts closed.
   }

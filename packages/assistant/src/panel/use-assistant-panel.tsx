@@ -23,7 +23,7 @@ import { useWhere } from "./where.ts";
  * Called in the layout, which stays mounted as the User moves between
  * Apps, so the panel stays open and its reply keeps streaming.
  *
- * Given `userId` (the Session's User's, the Impersonated User's during an
+ * Given `userSub` (the Session's User's, the Impersonated User's during an
  * Impersonation), the panel is kept in `sessionStorage` for a full page
  * load: open, minimised or closed, its Conversation and the unsent draft,
  * given back after hydration. A new tab starts closed. `button.onSignOut`
@@ -35,7 +35,7 @@ import { useWhere } from "./where.ts";
  */
 export function useAssistantPanel(
   current: string | undefined,
-  { userId, shellUrl }: { userId?: string; shellUrl?: string } = {},
+  { userSub, shellUrl }: { userSub?: string; shellUrl?: string } = {},
 ): {
   button: LiveAssistant;
   panel: React.ReactNode;
@@ -62,23 +62,23 @@ export function useAssistantPanel(
   const { where, read } = useWhere(current, open);
 
   // Given back once hydrated, so the server's render (closed) matches. The
-  // panel is stored only once it's been given back to `userId`.
+  // panel is stored only once it's been given back to `userSub`.
   const hydrated = useSyncExternalStore(
     subscribeToNothing,
     () => true,
     () => false,
   );
   const [restored, setRestored] = useState<{
-    userId: string;
+    userSub: string;
     conversationId?: string;
   }>();
-  if (hydrated && userId && restored?.userId !== userId) {
-    const stored = readStoredPanel(userId);
-    setRestored({ userId, conversationId: stored?.conversationId });
+  if (hydrated && userSub && restored?.userSub !== userSub) {
+    const stored = readStoredPanel(userSub);
+    setRestored({ userSub, conversationId: stored?.conversationId });
     setShown(stored?.shown ?? "closed");
     setDraft(stored?.draft ?? "");
   }
-  const restoredFor = restored?.userId;
+  const restoredFor = restored?.userSub;
   const restoredConversation = restored?.conversationId;
   useEffect(() => {
     if (restoredConversation) void openConversation(restoredConversation);
@@ -88,13 +88,13 @@ export function useAssistantPanel(
 
   const conversationId = conversation.id;
   useEffect(() => {
-    if (!userId || restoredFor !== userId || signedOut.current) return;
-    storePanel(userId, {
+    if (!userSub || restoredFor !== userSub || signedOut.current) return;
+    storePanel(userSub, {
       shown,
       ...(conversationId && { conversationId }),
       draft,
     });
-  }, [userId, restoredFor, shown, conversationId, draft]);
+  }, [userSub, restoredFor, shown, conversationId, draft]);
 
   return {
     button: {

@@ -88,7 +88,7 @@ export function ShellLayout({
   });
   const { shown } = useTheme(theme);
   // Kept per User: the Impersonated User during an Impersonation.
-  const assistant = useAssistantPanel(current, { userId: user.id, shellUrl });
+  const assistant = useAssistantPanel(current, { userSub: user.id, shellUrl });
   const { revalidate } = useRevalidator();
   const links: AppLinks = Object.fromEntries(
     apps.map(({ slug }) => [
