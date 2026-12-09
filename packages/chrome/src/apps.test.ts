@@ -1,5 +1,9 @@
-import { CalendarIcon, UserCircleIcon } from "@heroicons/react/20/solid";
-import { describe, expect, it } from "vitest";
+import {
+  CalendarIcon,
+  CurrencyDollarIcon,
+  UserCircleIcon,
+} from "@heroicons/react/20/solid";
+import { describe, expect, expectTypeOf, it } from "vitest";
 
 import {
   apps,
@@ -9,6 +13,10 @@ import {
   findUnmigrated,
   notificationWorkflows,
   notifyingApps,
+  type UnmigratedApplication,
+  unmigratedApplications,
+  type UnmigratedSlug,
+  type VisibleApps,
 } from "./apps";
 
 describe("apps", () => {
@@ -94,6 +102,46 @@ describe("findUnmigrated", () => {
   });
 });
 
+describe("unmigratedApplications", () => {
+  it("lists Payroll, gated, right after Account", () => {
+    expect(unmigratedApplications).toEqual([
+      {
+        slug: "payroll",
+        label: "Payroll",
+        icon: CurrencyDollarIcon,
+        gated: true,
+        after: "account",
+      },
+    ]);
+    expect(findUnmigrated("payroll")?.label).toBe("Payroll");
+  });
+
+  // The `@ts-expect-error` line is the test: `npm run typecheck` fails if it
+  // compiles.
+  it("knows each by its slug, so the slugs a User sees are checked", () => {
+    expectTypeOf<UnmigratedSlug>().toEqualTypeOf<"payroll">();
+    const seen: VisibleApps = ["worker", "payroll"];
+    // @ts-expect-error: no App or Unmigrated Application is "payrol".
+    const misspelt: VisibleApps = ["payrol"];
+    expect([seen, misspelt]).toHaveLength(2);
+  });
+
+  it("takes no App's slug, so each stays reserved until its Admission", () => {
+    for (const application of unmigratedApplications) {
+      expect(appSlugs).not.toContain(application.slug);
+    }
+  });
+
+  it("each follow an App with an entry in the sidebar", () => {
+    for (const application of unmigratedApplications) {
+      expect(findApp(application.after)).toBeDefined();
+      expect(findApp(application.after)).not.toMatchObject({
+        placement: "header",
+      });
+    }
+  });
+});
+
 describe("gated Apps", () => {
   it("are those FGA decides: Worker, Account, Holidays, Access and Service", () => {
     expect(
@@ -117,5 +165,27 @@ describe("isVisible", () => {
 
   it("shows no gated App while FGA is unavailable", () => {
     expect(isVisible(findApp("worker")!, "unavailable")).toBe(false);
+  });
+
+  describe("for an Unmigrated Application", () => {
+    const gated = findUnmigrated("payroll")!;
+    // A stand-in: Payroll, the only one listed, is gated.
+    const ungated: UnmigratedApplication = {
+      slug: "pensions" as UnmigratedSlug,
+      label: "Pensions",
+      icon: () => null,
+      after: "account",
+    };
+
+    it("shows a gated one only when it's among those the User sees", () => {
+      expect(isVisible(gated, ["worker", "payroll"])).toBe(true);
+      expect(isVisible(gated, ["worker", "account"])).toBe(false);
+      expect(isVisible(gated, "unavailable")).toBe(false);
+    });
+
+    it("always shows one that isn't gated", () => {
+      expect(isVisible(ungated, [])).toBe(true);
+      expect(isVisible(ungated, "unavailable")).toBe(true);
+    });
   });
 });

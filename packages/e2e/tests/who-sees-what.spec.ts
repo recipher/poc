@@ -7,6 +7,7 @@ import {
   isolatedWorkerUrl,
   urls,
 } from "../playwright.config";
+import { devPayrollUrl } from "../../../infra/unmigrated.ts";
 import { chooseCountry } from "./forms";
 import { appIn, apps, bridged } from "./frames";
 import { expect, signInAtStub, test } from "./test";
@@ -51,6 +52,7 @@ test.describe("an Administrator", () => {
       "Home",
       "Worker",
       "Account",
+      "Payroll",
       "Holidays",
       "Access",
       "Service",
@@ -142,12 +144,33 @@ const profileOf = (page: Page) =>
 test.describe("an Account Owner", () => {
   test.use({ user: "tom" });
 
-  test("sees Account and Worker, and not Holidays, Access or Service", async ({
+  test("sees Account, Worker and Payroll, and not Holidays, Access or Service", async ({
     page,
   }) => {
     await page.goto(`${urls.shell}/home`);
 
-    expect(await sidebarOf(page)).toEqual(["Home", "Worker", "Account"]);
+    expect(await sidebarOf(page)).toEqual([
+      "Home",
+      "Worker",
+      "Account",
+      "Payroll",
+    ]);
+  });
+
+  // Payroll, an Unmigrated Application (ADR 0041), right after Account: it
+  // leaves the Shell, in the same tab, for its address on this stage.
+  test("sees Payroll right after Account, leaving the Shell for it", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/home`);
+    const payroll = apps(page).getByRole("link", { name: "Payroll" });
+
+    await expect(payroll).toHaveAttribute("href", devPayrollUrl);
+    await expect(payroll).toHaveAttribute("target", "_top");
+    await expect(payroll).toHaveAttribute(
+      "title",
+      "Opens outside the platform",
+    );
   });
 
   test("opens Account, going straight to his one Account, and Worker", async ({
@@ -436,6 +459,7 @@ test.describe("a User who owns nothing", () => {
   }) => {
     await page.goto(`${urls.shell}/home`);
 
+    // Not Payroll either: only Account Owners and Administrators see it.
     expect(await sidebarOf(page)).toEqual(["Home"]);
     await expect(
       appIn(page).getByText("You don’t own any Workers or Accounts yet."),

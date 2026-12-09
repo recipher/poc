@@ -36,8 +36,12 @@ export {
 } from "./lists.ts";
 export {
   administratorTuple,
+  type Gated,
+  gated,
   type GatedApp,
   gatedApps,
+  type GatedUnmigratedApplication,
+  gatedUnmigratedApplications,
   platform,
   type Tuple,
   userObject,

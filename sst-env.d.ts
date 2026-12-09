@@ -161,6 +161,10 @@ declare module "sst" {
       "type": "sst.sst.Secret"
       "value": string
     }
+    "Payroll": {
+      "type": "sst.sst.Linkable"
+      "url": string
+    }
     "Realtime": {
       "authorizer": string
       "endpoint": string

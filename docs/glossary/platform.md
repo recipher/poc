@@ -27,7 +27,7 @@ The one change to the platform that makes an **External App** one of the **Apps*
 _Avoid_: Registration, onboarding
 
 **Unmigrated Application**:
-An application the navigation lists but the **Shell** doesn't show: choosing it leaves the **Shell**. Not an **App**. Once it moves into the **Shell**, its **Admission** makes it an **External App**.
+An application the navigation lists among the **Apps** but the **Shell** doesn't show: choosing it leaves the **Shell**, for the address the **Shell** has for it on that stage. Not an **App**, and inert in **Isolation**. Once it moves into the **Shell**, its **Admission** makes it an **External App**.
 _Avoid_: Unframed app, linked app, legacy app
 
 **Contract level**:

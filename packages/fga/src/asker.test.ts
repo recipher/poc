@@ -269,15 +269,36 @@ describe("fgaAsker", () => {
       expect(fga.calls).toEqual([
         {
           call: "batchCheck",
-          checks: ["worker", "account", "access", "service", "holidays"].map(
-            (app) => ({
-              user: "user:alice@example.com",
-              relation: "can_view",
-              object: `app:${app}`,
-            }),
-          ),
+          checks: [
+            "worker",
+            "account",
+            "access",
+            "service",
+            "holidays",
+            "payroll",
+          ].map((app) => ({
+            user: "user:alice@example.com",
+            relation: "can_view",
+            object: `app:${app}`,
+          })),
           consistency: undefined,
         },
+      ]);
+    });
+
+    it("answers for a gated Unmigrated Application too, in the same BatchCheck", async () => {
+      fga.grant("can_view", "app:account");
+      fga.grant("can_view", "app:payroll");
+
+      expect(await asker().visibleApps()).toEqual(["account", "payroll"]);
+      expect(fga.calls).toHaveLength(1);
+      expect(fga.calls[0]?.checks.map((check) => check.object)).toEqual([
+        "app:worker",
+        "app:account",
+        "app:access",
+        "app:service",
+        "app:holidays",
+        "app:payroll",
       ]);
     });
 
@@ -365,6 +386,7 @@ describe("fgaAsker", () => {
         "app:access",
         "app:service",
         "app:holidays",
+        "app:payroll",
       ]);
     });
 

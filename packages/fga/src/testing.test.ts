@@ -43,6 +43,12 @@ describe("fakeAsker", () => {
     ).toEqual(["worker", "holidays"]);
   });
 
+  it("answers visibleApps for a gated Unmigrated Application too", async () => {
+    expect(
+      await fakeAsker({ ...grants, "app:payroll": ["can_view"] }).visibleApps(),
+    ).toEqual(["worker", "payroll"]);
+  });
+
   it("answers checkEach in order from its grants", async () => {
     expect(
       await fakeAsker(grants).checkEach([

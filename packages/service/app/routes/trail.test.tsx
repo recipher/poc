@@ -1,23 +1,7 @@
 import { userContext } from "@poc/auth/react-router.server";
 import { render, screen, within } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
-import { describe, expect, it, vi } from "vitest";
-
-// The list is empty until the first Unmigrated Application is added.
-vi.mock("@poc/chrome/apps", async (importOriginal) => {
-  const payroll = {
-    slug: "payroll",
-    label: "Payroll",
-    href: "https://payroll.example.com/",
-    icon: () => null,
-  };
-  return {
-    ...(await importOriginal<typeof import("@poc/chrome/apps")>()),
-    unmigratedApplications: [payroll],
-    findUnmigrated: (slug: string | undefined) =>
-      slug === payroll.slug ? payroll : undefined,
-  };
-});
+import { describe, expect, it } from "vitest";
 
 import {
   type PageView,

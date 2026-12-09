@@ -32,6 +32,7 @@ import {
   urls,
   users,
 } from "./stub/config.ts";
+import { devPayrollUrl } from "../../infra/unmigrated.ts";
 import { localAssistantEnvironment } from "../../infra/local-assistant.ts";
 import { databaseLink } from "./stub/databases.ts";
 import { fgaLink, fgaWriterLink } from "./stub/fga.ts";
@@ -224,6 +225,9 @@ export default defineConfig({
       SST_RESOURCE_Service: resource(urls.service),
       SST_RESOURCE_Inbox: resource(urls.inbox),
       SST_RESOURCE_Settings: resource(urls.settings),
+      // Payroll, an Unmigrated Application, at its address under `sst dev`.
+      // The suite never follows it, so Payroll needn't be running.
+      SST_RESOURCE_Payroll: link({ url: devPayrollUrl }),
       ...authLinks("shell"),
       // For the bell: the local Novu's e2e organisation.
       ...novuLink(),

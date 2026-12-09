@@ -1,4 +1,9 @@
-import { type AppSlug, apps } from "@poc/chrome/apps";
+import {
+  type AppSlug,
+  apps,
+  unmigratedApplications,
+  type UnmigratedSlug,
+} from "@poc/chrome/apps";
 import { Resource } from "sst";
 
 /**
@@ -33,10 +38,39 @@ export function appUrl(slug: AppSlug): string | undefined {
  * frame the shell, and sign-in's `returnTo`s.
  */
 export function appUrls(): Partial<Record<AppSlug, string>> {
-  return Object.fromEntries(
-    apps.flatMap((app) => {
-      const url = appUrl(app.slug);
-      return url ? [[app.slug, url]] : [];
-    }),
+  return withUrls(apps.map(({ slug }) => [slug, appUrl(slug)]));
+}
+
+/** An Unmigrated Application's link: infra's `Linkable`, named after it. */
+type UnmigratedLink = () => { url?: string };
+
+/**
+ * Each Unmigrated Application's link, by its slug. Its `url` is the
+ * application's address on this stage, unset on a stage without one.
+ * `Resource` is read only when `unmigratedHrefs` asks, not when this
+ * module loads.
+ */
+const unmigratedLinks: Record<UnmigratedSlug, UnmigratedLink> = {
+  payroll: () => Resource.Payroll,
+};
+
+/**
+ * The address of each Unmigrated Application that has one on this stage,
+ * by its slug, from its link's `url`: the sidebar lists only these.
+ */
+export function unmigratedHrefs(
+  links: Record<UnmigratedSlug, UnmigratedLink> = unmigratedLinks,
+): Partial<Record<UnmigratedSlug, string>> {
+  return withUrls(
+    unmigratedApplications.map(({ slug }) => [slug, links[slug]().url]),
   );
+}
+
+/** Each slug's URL, leaving out those with none. */
+function withUrls<Slug extends string>(
+  urls: readonly (readonly [Slug, string | undefined])[],
+): Partial<Record<Slug, string>> {
+  return Object.fromEntries(urls.filter(([, url]) => url)) as Partial<
+    Record<Slug, string>
+  >;
 }

@@ -2,7 +2,7 @@
 
 The business records the **Apps** keep, **Workers** and **Accounts**, the **Notes** written about them, and how their changes are kept and shared between **Apps**. The **History** of a **Holiday** and of a **Legal Entity** is kept the same way, and **Legal Entities** are shared the same way.
 
-Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session** and **Administrator** from [Identity](identity.md), **Holiday** and **Sync** from [Holidays](holidays.md), and **Legal Entity** from [Entities](entities.md).
+Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session**, **Administrator**, **Settings** and **Email change** from [Identity](identity.md), **Holiday** and **Sync** from [Holidays](holidays.md), and **Legal Entity** from [Entities](entities.md).
 
 ## Language
 
@@ -46,7 +46,7 @@ An **App**'s read-only record of another **App**'s **Worker**, **Account** or **
 _Avoid_: Replica, cache, mirror, projection
 
 **Event**:
-What an **App** announces so that other **Apps**, or its own open pages, can act on it: one of its **Workers**, **Accounts** or **Legal Entities** added, changed, **Archived** or restored, so that they can keep their **Copies** up to date; one of its **Accounts** announced again, so that a **Copy** can be filled; a **Note** added to one of its **Workers** or **Accounts**, so that its own open pages are nudged; a **Sync** finished, so that the **Administrator** who started it is told; or a **Page view** or the end of a **Session**, so that **Trails** can be kept.
+What an **App** announces so that other **Apps**, or its own open pages, can act on it: one of its **Workers**, **Accounts** or **Legal Entities** added, changed, **Archived** or restored, so that they can keep their **Copies** up to date; one of its **Accounts** announced again, so that a **Copy** can be filled; a **Note** added to one of its **Workers** or **Accounts**, so that its own open pages are nudged; a **Sync** finished, so that the **Administrator** who started it is told; an **Email change** asked for from a **Worker** or **Account**, so that **Settings** starts it, or refused, so that whoever asked is told; or a **Page view** or the end of a **Session**, so that **Trails** can be kept.
 _Avoid_: Message, notification
 
 **Nudge**:

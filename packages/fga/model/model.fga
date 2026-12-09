@@ -8,7 +8,8 @@ type platform
     define administrator: [user]
     define can_manage_administrators: administrator
 
-# Account, Worker, Access, Service and Holidays only.
+# The gated Apps (Account, Worker, Access, Service and Holidays) and the gated
+# Unmigrated Applications (Payroll) only.
 type app
   relations
     define platform: [platform]
