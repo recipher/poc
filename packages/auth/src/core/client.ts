@@ -13,6 +13,7 @@ import {
 } from "./cookies";
 import { sessionCookieSeconds } from "./lifetimes";
 import { createLoopGuard } from "./loop-guard";
+import { errorName } from "./pages";
 import { type AuthRole, capabilities } from "./role";
 import type {
   AdministratorCheck,
@@ -242,7 +243,10 @@ export function createClient(options: ClientOptions) {
       try {
         return await startsImpersonation.isAdministrator(session.user.email);
       } catch (error) {
-        console.error("Couldn't ask whether to offer Impersonation", error);
+        // Only its name: an SDK's error may hold the request, and the email.
+        console.error(
+          `Couldn't ask whether to offer Impersonation: ${errorName(error)}`,
+        );
         return false;
       }
     },

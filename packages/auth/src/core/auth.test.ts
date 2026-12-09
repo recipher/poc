@@ -1623,7 +1623,8 @@ const dave = { sub: "auth0|dave", name: "Dave", email: "dave@example.com" };
 /**
  * FGA's `administrator` on `platform:poc`, standing in for `@poc/fga`'s
  * `administratorCheck`: answers from a set of emails, recording each one
- * asked about, and rejects while `unavailable`.
+ * asked about, and rejects while `unavailable`, with an error naming the
+ * email, as an SDK error holding the request would.
  */
 function fgaAdministrators(emails: string[]) {
   const fga = {
@@ -1632,11 +1633,18 @@ function fgaAdministrators(emails: string[]) {
     unavailable: false,
     async isAdministrator(email: string) {
       fga.asked.push(email);
-      if (fga.unavailable) throw new Error("FGA didn't answer");
+      if (fga.unavailable) throw new Error(`FGA didn't answer for ${email}`);
       return fga.emails.has(email);
     },
   };
   return fga;
+}
+
+/** For `JSON.stringify`: an Error's name, message and stack, which it skips. */
+function errorFields(_key: string, value: unknown) {
+  return value instanceof Error
+    ? { name: value.name, message: value.message, stack: value.stack }
+    : value;
 }
 
 /** An Impersonation record in memory, standing in for the DynamoDB table. */
@@ -1796,16 +1804,22 @@ describe("Impersonation", () => {
   });
 
   describe("when FGA is unavailable", () => {
-    it("refuses to start, with an error, and starts nothing", async () => {
+    it("refuses to start, with an error, logging no email, and starts nothing", async () => {
       const { cookieFor, page, start, fga, impersonations } =
         await setUpImpersonation();
       const cookie = await cookieFor();
       fga.unavailable = true;
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
       const started = await start(cookie);
 
       expect(started.status).toBe(503);
       expect(await started.text()).toMatch(/try again/i);
+      expect(log).toHaveBeenCalled();
+      expect(JSON.stringify(log.mock.calls, errorFields)).not.toContain(
+        alice.email,
+      );
+      log.mockRestore();
       expect(impersonations.running.size).toBe(0);
       fga.unavailable = false;
       expect((await page(cookie)).user).toEqual(aliceAsUser);
@@ -1819,15 +1833,21 @@ describe("Impersonation", () => {
       expect((await list(cookie)).status).toBe(503);
     });
 
-    it("doesn't offer it, but lets the page through", async () => {
+    it("doesn't offer it, but lets the page through, logging no email", async () => {
       const { cookieFor, page, fga } = await setUpImpersonation();
       const cookie = await cookieFor();
       fga.unavailable = true;
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
 
       const { passed, impersonation } = await page(cookie);
 
       expect(passed).toBe(true);
       expect(impersonation).toEqual({ offered: false });
+      expect(log).toHaveBeenCalled();
+      expect(JSON.stringify(log.mock.calls, errorFields)).not.toContain(
+        alice.email,
+      );
+      log.mockRestore();
     });
   });
 

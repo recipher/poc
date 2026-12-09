@@ -29,4 +29,12 @@ describe("userObject", () => {
       expect(() => userObject(email)).toThrow();
     },
   );
+
+  it("says why without the email, which mustn't reach a log", () => {
+    expect(() => userObject("ada#lovelace@example.com")).toThrow(
+      expect.objectContaining({
+        message: expect.not.stringContaining("lovelace"),
+      }),
+    );
+  });
 });

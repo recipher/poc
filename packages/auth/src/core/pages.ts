@@ -50,12 +50,20 @@ export function impersonationRefused(status: number, reason: string) {
   return messagePage("Couldn't sign in as someone else", reason, status);
 }
 
+/** `error`'s name, all that's logged of an error that may hold an email. */
+export function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : typeof error;
+}
+
 /**
  * FGA couldn't say whether the Session's own User is an Administrator, so
- * no Impersonation starts: never taken as a "no".
+ * no Impersonation starts: never taken as a "no". Logs only the error's
+ * name: an SDK's error may hold the request, and so the email.
  */
 export function administratorUnknown(error: unknown) {
-  console.error("Couldn't ask whether the User is an Administrator", error);
+  console.error(
+    `Couldn't ask whether the User is an Administrator: ${errorName(error)}`,
+  );
   return messagePage(
     "Couldn't sign in as someone else",
     "We couldn't check you're an Administrator just now. Try again in a moment.",
