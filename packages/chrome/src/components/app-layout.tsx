@@ -10,8 +10,10 @@ import {
   type User,
 } from "./app-header";
 import { type AppLinks, AppSidebar } from "./app-sidebar";
+import { type RouterLinks, RouterLinksContext } from "./router-links";
 
 export type { AppLink, AppLinks } from "./app-sidebar";
+export type { RouterLinks } from "./router-links";
 export type { ImpersonationState, LiveBell, TopWindowUrl, User };
 
 /**
@@ -25,7 +27,9 @@ export type { ImpersonationState, LiveBell, TopWindowUrl, User };
  * back from an Impersonation returns the top window to `topWindowUrl`, this
  * window's own by default. `bell` is the User's live Notification bell,
  * inert without one. The user menu's Settings item goes where `links`
- * sends Settings' entry, and is inert without one. The sidebar lists the
+ * sends Settings' entry, and is inert without one. A `to` link is drawn
+ * with `router`'s `NavLink` or `Link`, so it needs `router`; an App whose
+ * links are all `href`s leaves it out and ships no router. The sidebar lists the
  * `unmigrated` Applications below the Apps, telling `onLeave` when one is
  * chosen.
  */
@@ -39,6 +43,7 @@ export function AppLayout({
   theme,
   current,
   links,
+  router,
   unmigrated,
   onLeave,
   bell,
@@ -53,37 +58,40 @@ export function AppLayout({
   theme?: Theme;
   current?: AppSlug;
   links: AppLinks;
+  router?: RouterLinks;
   unmigrated?: readonly UnmigratedApplication[];
   onLeave?: (application: UnmigratedApplication) => void;
   bell?: LiveBell;
   children: React.ReactNode;
 }) {
   return (
-    <SidebarProvider
-      defaultOpen={sidebarOpen}
-      // Wide enough for the 40px nav buttons and the group's 8px padding.
-      style={{ "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}
-    >
-      <AppSidebar
-        current={current}
-        links={links}
-        visibleApps={visibleApps}
-        onRetry={onRetry}
-        unmigrated={unmigrated}
-        onLeave={onLeave}
-      />
-      <SidebarInset>
-        <AppHeader
-          user={user}
-          impersonation={impersonation}
-          topWindowUrl={topWindowUrl}
-          theme={theme}
-          bell={bell}
-          // Settings is reached from the user menu, not the sidebar.
-          settings={links.settings}
+    <RouterLinksContext value={router}>
+      <SidebarProvider
+        defaultOpen={sidebarOpen}
+        // Wide enough for the 40px nav buttons and the group's 8px padding.
+        style={{ "--sidebar-width-icon": "3.5rem" } as React.CSSProperties}
+      >
+        <AppSidebar
+          current={current}
+          links={links}
+          visibleApps={visibleApps}
+          onRetry={onRetry}
+          unmigrated={unmigrated}
+          onLeave={onLeave}
         />
-        {children}
-      </SidebarInset>
-    </SidebarProvider>
+        <SidebarInset>
+          <AppHeader
+            user={user}
+            impersonation={impersonation}
+            topWindowUrl={topWindowUrl}
+            theme={theme}
+            bell={bell}
+            // Settings is reached from the user menu, not the sidebar.
+            settings={links.settings}
+          />
+          {children}
+        </SidebarInset>
+      </SidebarProvider>
+    </RouterLinksContext>
   );
 }

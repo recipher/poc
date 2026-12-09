@@ -9,6 +9,7 @@ import {
   type AppLinks,
   type ImpersonationState,
   AppLayout,
+  type RouterLinks,
   type TopWindowUrl,
   type User,
 } from "@poc/chrome/components/app-layout";
@@ -16,10 +17,13 @@ import { type Theme, useTheme } from "@poc/chrome/theme";
 import { ownHref } from "@poc/frame/shell";
 import type { NotificationsSettings } from "@poc/notifications";
 import { Toaster } from "@poc/ui/components/sonner";
-import { useMatch, useRevalidator } from "react-router";
+import { Link, NavLink, useMatch, useRevalidator } from "react-router";
 
 import { useBell } from "../lib/bell";
 import { recordLeaving } from "../lib/page-views";
+
+/** The chrome draws the Shell's own `to` links with these. */
+const router: RouterLinks = { Link, NavLink };
 
 /**
  * The Shell's navigation and header around a page. The App shown is the one
@@ -103,6 +107,7 @@ export function ShellLayout({
       theme={theme}
       current={current}
       links={links}
+      router={router}
       unmigrated={unmigratedApplications}
       onLeave={({ slug, href, label }) =>
         recordLeaving(

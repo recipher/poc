@@ -38,5 +38,6 @@ The script sets `<html>`'s `dark` class and `color-scheme` before anything paint
 - **`not-permitted` uses no hooks and isn't `"use client"`**, so Access's server root layout can render it.
 - **`isolation` holds no components**, so a server component can call `isolationData`. `components/isolated-layout` is `"use client"`, so a server layout can render `ChromeInIsolation`.
 - **An Isolated App's own entry is `{ href: "/" }`, not a `NavLink`**, because a `NavLink` to `/` is current only at `/`.
+- **`AppLayout`'s chain imports nothing from `react-router` at runtime**: a `to` link is drawn with the `Link` and `NavLink` its caller passes as `router` (the Shell does). So the Next.js Apps, whose links are all `href`s, don't ship the router (about 11 KB gzipped). A `to` link without `router` throws.
 - **`ThemeToggle` has its own `TooltipProvider`**, so the Shell needs none.
 - **`@poc/ui`'s `globals.css` scans this package's source** for Tailwind classes.
