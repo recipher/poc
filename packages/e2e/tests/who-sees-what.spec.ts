@@ -156,6 +156,9 @@ test.describe("an Account Owner", () => {
   }
 });
 
+/** sanne's seeded Worker, Sanne Visser's. */
+const sanneWorkerId = "01KE5Q8600QHD3G5NVDNREMKPT";
+
 test.describe("a Worker", () => {
   test.use({ user: "sanne" });
 
@@ -170,6 +173,30 @@ test.describe("a Worker", () => {
 
     await expect(
       appIn(page).getByRole("heading", { name: "Workers" }),
+    ).toBeVisible();
+  });
+
+  // Home shows a non-Administrator a card for each of Worker and Account
+  // they see, linking to the App's `/`; the Worker list takes a User with
+  // one Worker, their own, straight to it (ADR 0035).
+  test("sees only a Workers card on Home, which takes them to their profile", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/home`);
+    const home = appIn(page);
+    const cards = home.getByRole("region", { name: "Your Apps" });
+    await expect(cards.getByRole("link")).toHaveCount(1);
+    await expect(home.getByRole("region", { name: "Key figures" })).toHaveCount(
+      0,
+    );
+
+    await cards.getByRole("link", { name: /^Workers/ }).click();
+
+    await expect(page).toHaveURL(
+      `${urls.shell}/worker/workers/${sanneWorkerId}`,
+    );
+    await expect(
+      appIn(page).getByRole("heading", { name: "Sanne Visser" }),
     ).toBeVisible();
   });
 
@@ -200,6 +227,9 @@ test.describe("a User who Owns nothing", () => {
     await page.goto(`${urls.shell}/home`);
 
     expect(await sidebarOf(page)).toEqual(["Home"]);
+    await expect(
+      appIn(page).getByText("You don't own any Workers or Accounts yet."),
+    ).toBeVisible();
 
     await page.goto(`${urls.shell}/inbox`);
     await expect(

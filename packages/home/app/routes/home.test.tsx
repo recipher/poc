@@ -1,7 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { userContext } from "@poc/auth/react-router.server";
 import { testDb } from "@poc/db/testing";
+import { fgaContext } from "@poc/fga/react-router.server";
+import { type FakeAsker, fakeAsker, type Grants } from "@poc/fga/testing";
 import { createRoutesStub, Outlet, RouterContextProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import {
@@ -10,24 +13,56 @@ import {
 } from "../data/dashboard.server";
 import Home, { loader, meta } from "./home";
 
+// Nudges reach the page from the Shell's broker: what matters here is which
+// kinds the page listens for, if any.
+const nudges = vi.hoisted(() => ({ useNudges: vi.fn() }));
+vi.mock("@poc/nudge/react-router", () => nudges);
+
+beforeEach(() => {
+  nudges.useNudges.mockClear();
+});
+
 const db = await testDb<DB>();
 
 const user = {
-  id: "auth0|alice",
-  name: "Alice",
-  email: "alice@example.com",
+  id: "auth0|lucy",
+  name: "Lucy Fraser",
+  email: "lucy@example.com",
   roles: [],
 };
 
-/** A request's context, as the root middleware leaves it. */
-function requestContext() {
+/** Each kind of User's grants, as FGA would answer Home's questions. */
+const administrator: Grants = {
+  "platform:poc": ["administrator"],
+  "app:worker": ["can_view"],
+  "app:account": ["can_view"],
+};
+const accountOwner: Grants = {
+  "app:worker": ["can_view"],
+  "app:account": ["can_view"],
+};
+const worker: Grants = { "app:worker": ["can_view"] };
+const ownsNothing: Grants = {};
+
+/** A request's context, as the root middleware leaves it, asking `fga`. */
+function requestContext(fga: FakeAsker) {
   const context = new RouterContextProvider();
+  context.set(userContext, user);
+  context.set(fgaContext, fga);
   context.set(dashboardDataContext, createDashboardData(db, user));
   return context;
 }
 
-/** Home under a root whose loader gives `shellOrigin`, as the App's does. */
-async function renderHome({ isolated = false } = {}) {
+/**
+ * Home, for a User FGA answers with `grants` (or doesn't answer), under a
+ * root whose loader gives `shellOrigin`, as the App's does.
+ */
+async function renderHome({
+  grants = administrator,
+  unavailable = false,
+  isolated = false,
+}: { grants?: Grants; unavailable?: boolean; isolated?: boolean } = {}) {
+  const fga = fakeAsker(grants, { unavailable });
   const shellOrigin = isolated ? undefined : "https://shell.example";
   const Stub = createRoutesStub(
     [
@@ -39,13 +74,14 @@ async function renderHome({ isolated = false } = {}) {
         children: [{ index: true, Component: Home, loader }],
       },
     ] as Parameters<typeof createRoutesStub>[0],
-    requestContext(),
+    requestContext(fga),
   );
   render(<Stub />);
   await screen.findByRole("heading", { name: "Home" });
+  return fga;
 }
 
-describe("Home", () => {
+describe("Home, for an Administrator", () => {
   it("shows the seeded Workers and Accounts counted first, then the seeded figures", async () => {
     await renderHome();
 
@@ -112,6 +148,134 @@ describe("Home", () => {
     expect(
       wednesday.querySelector<HTMLElement>("[aria-hidden]")!.style.height,
     ).toBe("100%");
+  });
+
+  it("refreshes on worker and account Nudges", async () => {
+    await renderHome();
+
+    expect(nudges.useNudges).toHaveBeenCalledWith({
+      kinds: ["worker", "account"],
+    });
+  });
+
+  it("shows no Apps' cards", async () => {
+    await renderHome();
+
+    expect(
+      screen.queryByRole("region", { name: "Your Apps" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("Home, for everyone else", () => {
+  it("asks FGA once, in one BatchCheck, whether the User sees Worker and Account and is an Administrator", async () => {
+    const fga = fakeAsker(accountOwner);
+    const asked = vi.spyOn(fga, "checkEach");
+    const others = [
+      vi.spyOn(fga, "check"),
+      vi.spyOn(fga, "can"),
+      vi.spyOn(fga, "visibleApps"),
+    ];
+
+    await loader({
+      context: requestContext(fga),
+    } as unknown as Parameters<typeof loader>[0]);
+
+    expect(asked).toHaveBeenCalledOnce();
+    expect(asked).toHaveBeenCalledWith([
+      { object: "app:worker", relation: "can_view" },
+      { object: "app:account", relation: "can_view" },
+      { object: "platform:poc", relation: "administrator" },
+    ]);
+    for (const other of others) expect(other).not.toHaveBeenCalled();
+  });
+
+  it("shows an Account Owner a Workers and an Accounts card, with no figures and no chart", async () => {
+    await renderHome({ grants: accountOwner });
+
+    const apps = screen.getByRole("region", { name: "Your Apps" });
+    const cards = within(apps).getAllByRole("link");
+    expect(cards.map((card) => card.getAttribute("href"))).toEqual([
+      "https://shell.example/worker",
+      "https://shell.example/account",
+    ]);
+    expect(cards[0]).toHaveTextContent(/^Workers.+/);
+    expect(cards[1]).toHaveTextContent(/^Accounts.+/);
+    expect(apps).not.toHaveTextContent(/\d/);
+    expect(
+      screen.queryByRole("region", { name: "Key figures" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "This week" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows a Worker only the Workers card, linking to the Worker App", async () => {
+    await renderHome({ grants: worker });
+
+    const apps = screen.getByRole("region", { name: "Your Apps" });
+    const cards = within(apps).getAllByRole("link");
+    expect(cards).toHaveLength(1);
+    expect(cards[0]).toHaveAttribute("href", "https://shell.example/worker");
+    expect(cards[0]).toHaveTextContent(/^Workers/);
+  });
+
+  it("listens for no Nudges", async () => {
+    await renderHome({ grants: accountOwner });
+
+    expect(nudges.useNudges).not.toHaveBeenCalled();
+  });
+
+  it("greets a User who Owns nothing and says they don't own any Workers or Accounts yet", async () => {
+    await renderHome({ grants: ownsNothing });
+
+    expect(screen.getByText("Hello, Lucy Fraser.")).toBeInTheDocument();
+    expect(
+      screen.getByText("You don't own any Workers or Accounts yet."),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Your Apps" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Key figures" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+});
+
+describe("Home, while FGA is unavailable", () => {
+  it("shows no figures or cards, but a notice and a retry", async () => {
+    await renderHome({ unavailable: true });
+
+    expect(
+      screen.getByText(
+        "Home couldn't check which Apps you can use. Try again in a moment.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Key figures" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Your Apps" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("You don't own any Workers or Accounts yet."),
+    ).not.toBeInTheDocument();
+    expect(nudges.useNudges).not.toHaveBeenCalled();
+  });
+
+  it("shows the User's Apps once FGA answers a retry", async () => {
+    const fga = await renderHome({ grants: worker, unavailable: true });
+
+    fga.unavailable = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    const apps = await screen.findByRole("region", { name: "Your Apps" });
+    expect(within(apps).getByRole("link")).toHaveAttribute(
+      "href",
+      "https://shell.example/worker",
+    );
+    expect(screen.queryByText(/Home couldn't check/)).not.toBeInTheDocument();
   });
 });
 

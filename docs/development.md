@@ -332,7 +332,7 @@ An External App is an App the Shell frames that deploys from its own SST app, in
 
 One reviewed platform change admits an External App ([ADR 0023](adr/0023-external-apps-are-admitted-into-the-platforms-static-list-of-apps.md)). It has to merge and deploy before the External App first vendors `@poc/*`, so its slug type-checks there:
 
-1. **The list**: add its entry to `apps` in `packages/chrome/src/apps.ts` (slug, label, a Heroicon, and any `role` or `placement`), and cover it in `apps.test.ts`. Nothing marks it as External, and `AppSlug` stays strict.
+1. **The list**: add its entry to `apps` in `packages/chrome/src/apps.ts` (slug, label, a Heroicon, `gated` if FGA decides who sees it, and any `placement`), and cover it in `apps.test.ts`. Nothing marks it as External, and `AppSlug` stays strict.
 2. **The hostname**: add its slug to `ExternalApp` in `infra/domain.ts`, and its label and dev port (the next free one) to the hostname table there.
 3. **The link**: declare an `sst.Linkable` named after it, with `url: hostUrl("<slug>")`, in `infra/<slug>.ts` (see `infra/holidays.ts`), and link it to the Shell in `infra/shell.ts`. Add its case to `appUrl` in `packages/shell/app/lib/apps.server.ts`, and its link to `sst-env.d.ts`.
 4. **Safari**: add `<slug>.poc.localhost` to `names` in `scripts/dev-hosts.sh`.

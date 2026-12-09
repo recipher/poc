@@ -1,5 +1,10 @@
+import { getUser } from "@poc/auth/react-router.server";
+import { FgaUnavailable } from "@poc/fga";
+import { fgaContext } from "@poc/fga/react-router.server";
 import { ShellLink } from "@poc/frame/react-router";
 import { useNudges } from "@poc/nudge/react-router";
+import { Alert, AlertAction, AlertDescription } from "@poc/ui/components/alert";
+import { Button } from "@poc/ui/components/button";
 import {
   Card,
   CardContent,
@@ -8,17 +13,141 @@ import {
   CardTitle,
 } from "@poc/ui/components/card";
 import { Fragment } from "react";
+import { useRevalidator } from "react-router";
 
 import { dashboardDataContext } from "../data/dashboard.server";
 
 import type { Route } from "./+types/home";
 
-export function loader({ context }: Route.LoaderArgs) {
-  return context.get(dashboardDataContext).getDashboard();
+/**
+ * The Apps that get a card on a non-Administrator's Home, in order. Holidays,
+ * Access and Service get none: the sidebar covers them.
+ */
+const cardApps = ["worker", "account"] as const;
+type CardApp = (typeof cardApps)[number];
+
+/**
+ * What Home shows the request's User: an Administrator, today's dashboard;
+ * anyone else, a card for each of Worker and Account they can see, from one
+ * BatchCheck that accepts FGA's lag (a newly gained card shows on the next
+ * visit). When FGA doesn't answer, no cards and a retry, never the error
+ * boundary. No ListObjects, no cache.
+ */
+export async function loader({ context }: Route.LoaderArgs) {
+  let answers: boolean[];
+  try {
+    answers = await context.get(fgaContext).checkEach([
+      ...cardApps.map((app) => ({
+        object: `app:${app}`,
+        relation: "can_view",
+      })),
+      { object: "platform:poc", relation: "administrator" },
+    ]);
+  } catch (error) {
+    if (!(error instanceof FgaUnavailable)) throw error;
+    return { view: "apps" as const, apps: [], unavailable: true };
+  }
+  if (answers[cardApps.length]) {
+    return {
+      view: "dashboard" as const,
+      ...(await context.get(dashboardDataContext).getDashboard()),
+    };
+  }
+  return {
+    view: "apps" as const,
+    apps: cardApps.filter((_, i) => answers[i]),
+    unavailable: false,
+    name: getUser(context).name,
+  };
 }
 
 export function meta() {
   return [{ title: "Home" }];
+}
+
+export default function Home({ loaderData }: Route.ComponentProps) {
+  return (
+    <main className="flex min-h-svh flex-col gap-6 p-6">
+      <h1 className="text-2xl font-semibold">Home</h1>
+      {loaderData.view === "dashboard" ? (
+        <Dashboard stats={loaderData.stats} week={loaderData.week} />
+      ) : loaderData.unavailable ? (
+        <Unavailable />
+      ) : loaderData.apps.length > 0 ? (
+        <AppCards apps={loaderData.apps} />
+      ) : (
+        <OwnsNothing name={loaderData.name} />
+      )}
+    </main>
+  );
+}
+
+/** What each App's card on a non-Administrator's Home says. */
+const cards: Record<CardApp, { title: string; description: string }> = {
+  worker: { title: "Workers", description: "See the Workers you can view." },
+  account: {
+    title: "Accounts",
+    description: "See the Accounts you can view.",
+  },
+};
+
+/** A card for each App the User can see, the whole card linking to its `/`. */
+function AppCards({ apps }: { apps: readonly CardApp[] }) {
+  return (
+    <section aria-label="Your Apps" className="grid gap-4 sm:grid-cols-2">
+      {apps.map((app) => (
+        <ShellLink
+          key={app}
+          app={app}
+          to="/"
+          className="group/link rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <Card className="h-full transition-colors group-hover/link:bg-muted/50">
+            <CardHeader>
+              <CardTitle>
+                <h2>{cards[app].title}</h2>
+              </CardTitle>
+              <CardDescription>{cards[app].description}</CardDescription>
+            </CardHeader>
+          </Card>
+        </ShellLink>
+      ))}
+    </section>
+  );
+}
+
+/** For a User who Owns nothing: there's nothing they can create. */
+function OwnsNothing({ name }: { name: string | undefined }) {
+  return (
+    <section className="flex flex-col gap-1">
+      <p className="text-lg">{name ? `Hello, ${name}.` : "Hello."}</p>
+      <p className="text-muted-foreground">
+        You don't own any Workers or Accounts yet.
+      </p>
+    </section>
+  );
+}
+
+/** While FGA doesn't answer: no cards, which fails closed, and a retry. */
+function Unavailable() {
+  const revalidator = useRevalidator();
+  return (
+    <Alert>
+      <AlertDescription>
+        Home couldn't check which Apps you can use. Try again in a moment.
+      </AlertDescription>
+      <AlertAction>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={revalidator.state === "loading"}
+          onClick={() => void revalidator.revalidate()}
+        >
+          Try again
+        </Button>
+      </AlertAction>
+    </Alert>
+  );
 }
 
 /**
@@ -30,17 +159,21 @@ const lists: Partial<Record<string, string>> = {
   "Open accounts": "account",
 };
 
-export default function Home({ loaderData }: Route.ComponentProps) {
-  const { stats, week } = loaderData;
+/** An Administrator's Home: the business-wide figures and the week's chart. */
+function Dashboard({
+  stats,
+  week,
+}: Pick<
+  Extract<Route.ComponentProps["loaderData"], { view: "dashboard" }>,
+  "stats" | "week"
+>) {
   const busiest = Math.max(...week.map((day) => day.jobs));
   // Active workers and Open accounts change without a reload, once Home's
   // Copies have the change.
   useNudges({ kinds: ["worker", "account"] });
 
   return (
-    <main className="flex min-h-svh flex-col gap-6 p-6">
-      <h1 className="text-2xl font-semibold">Home</h1>
-
+    <>
       <section
         aria-label="Key figures"
         className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
@@ -104,6 +237,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
           </ul>
         </CardContent>
       </Card>
-    </main>
+    </>
   );
 }

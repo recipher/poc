@@ -43,6 +43,16 @@ describe("fakeAsker", () => {
     ).toEqual(["worker", "holidays"]);
   });
 
+  it("answers checkEach in order from its grants", async () => {
+    expect(
+      await fakeAsker(grants).checkEach([
+        { object: "account:1", relation: "can_edit" },
+        { object: "app:account", relation: "can_view" },
+        { object: "app:worker", relation: "can_view" },
+      ]),
+    ).toEqual([true, false, true]);
+  });
+
   it("can be made unavailable, and available again", async () => {
     const fga = fakeAsker(grants, { unavailable: true });
 
@@ -53,6 +63,9 @@ describe("fakeAsker", () => {
       FgaUnavailable,
     );
     await expect(fga.visibleApps()).rejects.toBeInstanceOf(FgaUnavailable);
+    await expect(
+      fga.checkEach([{ object: "app:worker", relation: "can_view" }]),
+    ).rejects.toBeInstanceOf(FgaUnavailable);
 
     fga.unavailable = false;
     expect(await fga.visibleApps()).toEqual(["worker"]);
