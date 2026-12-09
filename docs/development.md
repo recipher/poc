@@ -159,7 +159,7 @@ When a Worker or Account changes, each App sends its open pages a Nudge, and a p
 
 Novu makes, stores and delivers Notifications ([ADR 0020](adr/0020-notifications-go-through-novu-cloud-in-the-eu.md)). Deployed stages with Novu use Novu Cloud in the EU; `npm run dev` and e2e use a Novu running in Docker on your machine ([ADR 0022](adr/0022-local-dev-and-e2e-run-novu-in-docker.md)). The Shell's server, the Inbox's, Settings' and `InboxSubscriber` reach it through the `Novu` link: an environment's secret key, its application identifier, its API and socket URLs, and `email`, whether it sends email (`infra/novu.ts`).
 
-Notifications reach a User in the app and, where their Notification preferences turn Email on, by email ([ADR 0032](adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)). Novu sends the email too: to Mailpit, on your machine, locally and in e2e, and through Amazon SES in `eu-west-2` on a stage that has [turned email on](#a-stages-novu). Email is opt-in per stage, and off on `qa` for now. Stages without Novu send no email.
+Notifications reach a User in the app and, where their Notification preferences turn Email on, by email ([ADR 0032](adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)). Novu sends the email too: to Mailpit, on your machine, locally and in e2e, and, on a stage that has [turned email on](#a-stages-novu), through Novu Cloud's demo email integration (`qa`, [ADR 0046](adr/0046-qa-sends-email-by-novu-clouds-demo-email-integration.md)) or Amazon SES in `eu-west-2`. Email is opt-in per stage. Stages without Novu send no email.
 
 ### The local Novu
 
@@ -189,24 +189,31 @@ npx sst secret set NovuApplicationIdentifier '<application identifier>' --stage 
 
 Every other deployed stage gets no `Novu` link, and so no Notifications. `sst dev` never reads these secrets: it uses the local Novu.
 
-**Email is opt-in per stage**, and off on `qa` and production for now. A stage with Novu sends email only once `infra/novu.ts`' `emailStages` lists it. Until then it has no SES resources, the deploy leaves its Novu environment's email integrations alone, and its `Novu` link's `email` is `false`, so:
+**Email is opt-in per stage**: on `qa`, by Novu's demo integration, and off on production for now. A stage with Novu sends email only once `infra/novu.ts`' `emailStages` lists it, as `"novu-demo"` or `"ses"`. Until then it has no SES resources, the deploy leaves its Novu environment's email integrations alone, and its `Novu` link's `email` is `false`, so:
 
 - Settings' Notifications tab shows the Email column off and disabled, saying email isn't set up here;
-- Settings' Email change is disabled, saying why, since its confirmation email can't be sent (so spec #290's Email change on `qa` waits until `qa` sends email);
+- Settings' Email change is disabled, saying why, since its confirmation email can't be sent;
 - `InboxSubscriber` still moves a User's subscriber on `Email changed`, but doesn't email the old address.
 
-To turn email on for a stage, add it to `emailStages` (for `qa`: `const emailStages: string[] = ["qa"];`) and deploy. The stage needs a domain of its own to send from (only `qa` has one; a stage listed without one stops the deploy, saying so), and see SES's sandbox below before anyone expects their email. The deploy then creates what follows, and makes SES Novu's primary email integration.
+To turn email on for a stage, add it to `emailStages` (`{ qa: "novu-demo" }`, or `"ses"`) and deploy.
 
-**Email by SES.** A stage that sends email also gets, from `infra/novu.ts`:
+**Email by Novu's demo integration** (`"novu-demo"`, [ADR 0046](adr/0046-qa-sends-email-by-novu-clouds-demo-email-integration.md)). Every Novu Cloud environment starts with a demo email integration (`novu-email`). The deploy makes it active and the email Channel's primary one, and fails if the environment has none. It creates no AWS resources and needs no domain. It has two limits, so treat it as a smoke test of email, not email testers can read:
+
+- **It emails only the Novu account's own address**, the one that owns the environment in Novu's dashboard. Novu logs email to anyone else as failed. To see an email on `qa`, sign in as a User with that email, turn Email on for an App in Settings, and make a Change that tells you. An Email change's confirmation arrives only if the new address is that one.
+- **At most 300 emails a month.** Past that, Novu fails the email steps. In-app Notifications carry on.
+
+Email comes from Novu's demo sender. Switching the stage to `"ses"` later makes our SES integration primary on its next deploy, and the demo one is left, unused.
+
+**Email by SES** (`"ses"`). The stage needs a domain of its own to send from (only `qa` has one; a stage listed without one stops the deploy, saying so). The deploy makes SES Novu's primary email integration, and the stage also gets, from `infra/novu.ts`:
 
 - an SES sending identity for its domain (`sst.aws.Email` `NotificationsEmail`; on `qa`, `poc.qa.testglobal.net`), whose DKIM records, and a DMARC record of `v=DMARC1; p=none;`, go in the stage's own zone, so SES verifies the domain by itself, a few minutes after the deploy;
 - an IAM user, `NovuSesUser`, allowed only `ses:SendEmail` and `ses:SendRawEmail` on that identity (and its configuration set), and an access key for it, which the setup step hands Novu's SES integration. Novu Cloud keeps the key; it never goes in an SST secret.
 
 Email is sent as `Pock <notifications@<domain>>`. Production has no domain yet, so it needs one, as for its Shell, before it sends email.
 
-**SES's sandbox.** A new AWS account's SES sends only to addresses verified in SES, until AWS grants production access (SES console, Account dashboard, "Request production access", in `eu-west-2`). Until then, verify a tester's address in SES to email them, and expect Novu to log other emails as failed. Bounces and complaints aren't handled yet.
+**SES's production access.** The account's SES in `eu-west-2` has production access, out of SES's sandbox, so it sends to any address without verifying it first. Bounces and complaints aren't handled yet.
 
-**Every deploy of a stage with Novu sets its environment up**, on the deploying machine, before anything that links `Novu`: HMAC on for its in-app integration, on a stage that sends email its SES email integration created or updated with the IAM user's key and made the email Channel's primary one, every workflow (`holidays-sync-finished`, `worker-changed`, `account-changed`, `email-changed` and `email-change-confirmation`) created or updated, and the retired `record-changed` deleted (`setUpNovu`, `packages/inbox/novu/setup.ts`). Novu's API can switch HMAC on but can't report it to an API key, so setting it on every deploy is the only guarantee. If Novu refuses, the deploy fails there. `sst diff` doesn't run it.
+**Every deploy of a stage with Novu sets its environment up**, on the deploying machine, before anything that links `Novu`: HMAC on for its in-app integration; on a stage that sends email, its email integration made active and the email Channel's primary one (the demo integration, or our SES integration created or updated with the IAM user's key); every workflow (`holidays-sync-finished`, `worker-changed`, `account-changed`, `email-changed` and `email-change-confirmation`) created or updated, and the retired `record-changed` deleted (`setUpNovu`, `packages/inbox/novu/setup.ts`). Novu's API can switch HMAC on but can't report it to an API key, so setting it on every deploy is the only guarantee. If Novu refuses, the deploy fails there. `sst diff` doesn't run it.
 
 **Prod, unchecked.** Novu's docs say a Production environment is view-only for workflows: they're made in Development and published to Production. Novu's open-source API has no such guard on `/v2/workflows`, but Novu Cloud may. Whether Cloud lets the setup step create the workflows directly with Prod's key is untested until production gets a Shell. If it refuses, the production deploy fails at the setup step, and the fix is to publish from Dev instead: with Dev's secret key, `PUT /v2/workflows/<workflow>/sync` (for each workflow) with `{ "targetEnvironmentId": "<Prod's _id>" }` (Prod's `_id` is in `GET /v1/environments`). HMAC can be set directly with Prod's key either way, since integrations belong to each environment.
 

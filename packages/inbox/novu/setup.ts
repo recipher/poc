@@ -24,11 +24,15 @@ interface Integration {
 }
 
 /**
- * Where a Novu environment's email goes (ADR 0032): Amazon SES, on a stage,
- * by the access key infra makes for Novu; or an SMTP server, Mailpit for the
- * local Novu. `from` is the sending address, and `senderName` its name.
+ * Where a Novu environment's email goes (ADRs 0032, 0046): Amazon SES, on a
+ * stage, by the access key infra makes for Novu; Novu Cloud's demo email
+ * integration, on a stage that sends email without SES (`qa`), from Novu's
+ * own sender and only to the Novu account's address; or an SMTP server,
+ * Mailpit for the local Novu. `from` is the sending address, and
+ * `senderName` its name.
  */
 export type EmailIntegration =
+  | { provider: "novu-demo" }
   | {
       provider: "ses";
       region: string;
@@ -44,6 +48,12 @@ export type EmailIntegration =
       from: string;
       senderName: string;
     };
+
+/**
+ * Novu Cloud's demo email integration's provider, which every Novu Cloud
+ * environment starts with, active and primary (ADR 0046).
+ */
+const demoEmailProvider = "novu-email";
 
 /**
  * What `setUpNovu` sets up: the environment, and where its email goes.
@@ -82,7 +92,9 @@ async function turnHmacOn(environment: NovuEnvironment): Promise<void> {
  * credentials as Novu names them. SES's access key goes in as `apiKey` and
  * `secretKey`; Novu stores SMTP's port as a string.
  */
-function emailIntegration(email: EmailIntegration) {
+function emailIntegration(
+  email: Exclude<EmailIntegration, { provider: "novu-demo" }>,
+) {
   if (email.provider === "ses") {
     return {
       providerId: "ses",
@@ -116,18 +128,41 @@ function emailIntegration(email: EmailIntegration) {
  * updated (credentials, name, active) or created, then made the email
  * Channel's primary one, which Novu sends every email step through. Any
  * other email integration (Novu Cloud's demo one) is left, no longer
+ * primary. For `novu-demo`, Novu Cloud's demo integration is the one made
+ * active and primary instead, and ours, if any, are left, no longer
  * primary.
  */
 async function setUpEmail(
   environment: NovuEnvironment,
   email: EmailIntegration,
 ): Promise<void> {
-  const { providerId, identifier, name, credentials } = emailIntegration(email);
   const integrations = await call<Integration[]>(
     environment,
     "GET",
     "/v1/integrations",
   );
+  if (email.provider === "novu-demo") {
+    const demo = integrations.find(
+      ({ providerId, channel }) =>
+        providerId === demoEmailProvider && channel === "email",
+    );
+    if (!demo) {
+      throw new Error(
+        `The Novu environment has no demo email integration (${demoEmailProvider}).`,
+      );
+    }
+    await call(environment, "PUT", `/v1/integrations/${demo._id}`, {
+      active: true,
+    });
+    await call(
+      environment,
+      "POST",
+      `/v1/integrations/${demo._id}/set-primary`,
+      {},
+    );
+    return;
+  }
+  const { providerId, identifier, name, credentials } = emailIntegration(email);
   const existing = integrations.find(
     (integration) => integration.identifier === identifier,
   );
