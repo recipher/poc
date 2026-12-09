@@ -1,4 +1,5 @@
 import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { testDb } from "@poc/db/testing";
 import { createRoutesStub, Outlet, RouterContextProvider } from "react-router";
@@ -28,7 +29,7 @@ const user = {
   email: "alice@example.com",
   roles: [],
 };
-const data = createWorkerData(db, user, memoryPublisher());
+const data = createWorkerData(db, user, memoryPublisher(), fakeWriter());
 
 const seeded = (name: string) =>
   workers.find((worker) => worker.name === name)!;

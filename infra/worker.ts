@@ -10,6 +10,7 @@ import {
   withRdsCertificates,
 } from "./database";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
+import { fgaLinks } from "./fga";
 import { nudgeLinks } from "./realtime";
 import { network } from "./vpc";
 
@@ -17,20 +18,30 @@ const shell = shellUrl();
 const url = hostUrl("worker");
 
 /**
+ * Worker's FGA links: `Fga`, and `FgaWriter`, which its writes, subscriber,
+ * sweep and migrator write its Workers' tuples through (ADR 0034). None on a
+ * stage without FGA.
+ */
+const fga = fgaLinks("worker");
+
+/**
  * Worker's database: under `sst dev` only `WorkerDatabase`, to the local
  * container; on deployed stages `WorkerCluster`, `WorkerDatabase` as
  * `worker_app`, and `WorkerMigrator`, run on every deploy, linked to the
- * Bus to publish what a reseed announces.
+ * Bus to publish what a reseed announces and to FGA to write what the tuple
+ * outbox holds.
  */
 const { database, migration } = declareAppDatabase("worker", network, {
   bus,
+  links: fga,
 });
 
 /**
  * `WorkerSubscriber`: applies Account's Events to Worker's Copy of Accounts,
  * after Worker's migrations, with failures kept in `WorkerFailedEvents`, and
  * nudges Worker's pages when the Copy changed. On Settings' `Email changed`
- * it moves Workers to the new email, publishing their Events to the Bus.
+ * it moves Workers to the new email, publishing their Events to the Bus and
+ * writing their tuples to FGA.
  */
 declareSubscriber("worker", {
   database,
@@ -40,19 +51,21 @@ declareSubscriber("worker", {
   nudgeLinks: nudgeLinks.publisher,
   sources: [accountSource, settingsSource],
   publishes: true,
+  links: fga,
 });
 
 /**
  * `WorkerOutboxSweep`: publishes the Events Worker's writes left in its
- * outbox, daily while its cluster can pause.
+ * outbox, and writes the tuples left in its tuple outbox, daily while its
+ * cluster can pause.
  */
-declareOutboxSweep("worker", { database, bus, network });
+declareOutboxSweep("worker", { database, bus, network, links: fga });
 
 export const worker = new sst.aws.React("Worker", {
   path: "packages/worker",
   // The Bus, for its writes to publish their Events; the Nudge links,
-  // for its pages to hear its Nudges.
-  link: [...authLinks("worker"), database, bus, ...nudgeLinks.server],
+  // for its pages to hear its Nudges; FGA, for its writes' tuples.
+  link: [...authLinks("worker"), database, bus, ...nudgeLinks.server, ...fga],
   domain: domain("worker"),
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.

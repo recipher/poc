@@ -13,6 +13,12 @@ export type Generated<T> =
     ? ColumnType<S, I | undefined, U>
     : ColumnType<T, T | undefined, T>;
 
+export type Int8 = ColumnType<
+  string,
+  bigint | number | string,
+  bigint | number | string
+>;
+
 export type Json = JsonValue;
 
 export type JsonArray = JsonValue[];
@@ -56,6 +62,14 @@ export interface Outbox {
   source: string;
 }
 
+export interface TupleOutbox {
+  after: Json;
+  before: Json | null;
+  createdAt: Generated<Timestamp>;
+  id: Generated<Int8>;
+  recordId: string;
+}
+
 export interface Workers {
   accountId: string | null;
   archived: Generated<boolean>;
@@ -78,5 +92,6 @@ export interface DB {
   accountCopies: AccountCopies;
   history: History;
   outbox: Outbox;
+  tupleOutbox: TupleOutbox;
   workers: Workers;
 }

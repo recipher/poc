@@ -25,7 +25,8 @@ const localApps: Record<DatabaseApp, LocalApp> = {
  * (40 tuples at a time) and rewrites its fixed tuples, with `alice` its one
  * Administrator (ADR 0038). Only then makes each App's e2e database afresh:
  * dropped (closing a reused server's connections), created, migrated and
- * seeded, so every run starts from the seed. Then deletes the stub's Users'
+ * seeded, so every run starts from the seed, with Worker's seeded tuples
+ * drained to the `e2e` store (ADR 0034). Then deletes the stub's Users'
  * subscribers from the local Novu's e2e organisation, so every run starts
  * with no Notifications. (`npm run e2e` set the local Novu and the local
  * OpenFGA up before Playwright started, since the servers need their keys.)

@@ -9,6 +9,7 @@ import {
   type Publisher,
   type ReceivedEvent,
 } from "@poc/events/server";
+import type { TupleWriter } from "@poc/fga/server";
 import { bestEffort, type Nudger } from "@poc/nudge/server";
 import type { Kysely } from "kysely";
 
@@ -27,17 +28,18 @@ import { moveWorkerEmail } from "./workers.server.ts";
  *
  * On `Email changed` it moves the Workers on the old email to the new one,
  * by System (`moveWorkerEmail`), publishing each `Worker changed` to
- * `publisher`. It nudges nobody for those: `NudgeForwarder` does, from the
- * Events.
+ * `publisher` and writing their tuples to `writer`. It nudges nobody for
+ * those: `NudgeForwarder` does, from the Events.
  */
 export async function receive(
   db: Kysely<DB>,
   event: ReceivedEvent,
   nudger: Nudger,
   publisher: Publisher,
+  writer: TupleWriter,
 ): Promise<void> {
   if (event.source === settingsSource) {
-    return moveWorkerEmail(db, publisher, event.detail);
+    return moveWorkerEmail(db, publisher, writer, event.detail);
   }
   if (event.source !== accountSource) return;
   const { id, name, country, archived, version } = event.detail.account;

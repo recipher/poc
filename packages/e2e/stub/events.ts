@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 
 import { busLinks, nudgeLinks, urls } from "./config.ts";
 import { databaseLink } from "./databases.ts";
-import { fgaWriterLink } from "./fga.ts";
+import { fgaLink, fgaWriterLink } from "./fga.ts";
 import { novuLink } from "./novu.ts";
 import { forward } from "./nudges.ts";
 
@@ -49,7 +49,8 @@ const subscriptions: Record<string, Receiver[]> = {
  * A receiver's links, as `infra/` links its subscriber: an App with a
  * database gets its `<App>Database`, to its e2e database, and the stub's
  * Realtime, to nudge its pages; Worker and Account get the stub's Bus too,
- * to publish what they write on `Email changed`; the Inbox gets the `Novu`
+ * to publish what they write on `Email changed`, and Worker the e2e FGA
+ * store's links, to write its tuples; the Inbox gets the `Novu`
  * link to the local Novu's e2e organisation, read when its first Event
  * comes, after global setup has written the keys, and the suite's Shell
  * URL, which its emails link into, as `infra/inbox.ts` gives it; Service
@@ -64,6 +65,7 @@ function links(app: Receiver): Record<string, string> {
     ...databaseLink(app),
     ...nudgeLinks.publisher,
     ...(app === "home" ? {} : busLinks),
+    ...(app === "worker" ? { ...fgaLink(), ...fgaWriterLink() } : {}),
   };
 }
 

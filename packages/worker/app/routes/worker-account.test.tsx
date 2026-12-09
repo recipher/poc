@@ -1,4 +1,5 @@
 import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
 import {
   fireEvent,
   render,
@@ -65,7 +66,10 @@ const archiveInCopy = (id: string) =>
 /** A request's context, as the root middleware leaves it. */
 function requestContext() {
   const context = new RouterContextProvider();
-  context.set(workerDataContext, createWorkerData(db, user, memoryPublisher()));
+  context.set(
+    workerDataContext,
+    createWorkerData(db, user, memoryPublisher(), fakeWriter()),
+  );
   return context;
 }
 
