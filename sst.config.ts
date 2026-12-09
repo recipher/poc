@@ -16,7 +16,7 @@ export default $config({
               "platform:application": "poc",
               "platform:environment": input?.stage,
               "platform:team": "Manage and Pay",
-              "platform:owner": "johnnyhall@safeguardglobal.com",
+              "platform:owner": "Johnny Hall",
               "platform:cost-center": "global-employment",
               "platform:security": "yes",
               "platform:compliance-classification": "yes",
