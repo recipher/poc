@@ -159,6 +159,20 @@ test.describe("an Account Owner", () => {
     ).toBeVisible();
   });
 
+  // The Worker list shows a non-Administrator only the Workers FGA says
+  // they may see (ADR 0035): an Account Owner, their Accounts' Workers.
+  test("sees only his Account's Workers in Worker's list", async ({ page }) => {
+    await page.goto(`${urls.shell}/worker?size=100`);
+    const list = appIn(page).getByRole("region", { name: "Workers" });
+    const rows = list.getByRole("list").getByRole("link");
+    await expect(rows.filter({ hasText: "Luka Kovačević" })).toBeVisible();
+
+    await expect(rows.filter({ hasText: "Sanne Visser" })).toHaveCount(0);
+    for (const row of await rows.all()) {
+      await expect(row).toContainText("Brightside Homes");
+    }
+  });
+
   for (const path of ["/access", "/service", "/holidays"]) {
     test(`gets not found at the Shell URL ${path}`, async ({ page }) => {
       await expectNotFound(page, path);
@@ -200,11 +214,16 @@ test.describe("a Worker", () => {
     expect(await sidebarOf(page)).toEqual(["Home", "Worker"]);
   });
 
-  test("opens Worker", async ({ page }) => {
+  // With exactly one Worker to see, their own, the Worker list goes
+  // straight to it (ADR 0035).
+  test("opens Worker, landing on themselves", async ({ page }) => {
     await page.goto(`${urls.shell}/worker`);
 
+    await expect(page).toHaveURL(
+      `${urls.shell}/worker/workers/${sanneWorkerId}`,
+    );
     await expect(
-      appIn(page).getByRole("heading", { name: "Workers" }),
+      appIn(page).getByRole("heading", { name: "Sanne Visser" }),
     ).toBeVisible();
   });
 

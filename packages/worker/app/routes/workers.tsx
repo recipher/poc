@@ -1,4 +1,7 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
+import { FgaUnavailable } from "@poc/fga";
+import { fgaContext } from "@poc/fga/react-router.server";
+import { Alert, AlertAction, AlertDescription } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
 import { Flag } from "@poc/ui/components/flag";
@@ -6,22 +9,60 @@ import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
 import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
 import { useNudges } from "@poc/nudge/react-router";
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  redirect,
+  useLocation,
+  useRevalidator,
+} from "react-router";
 
 import { workerDataContext } from "../data/workers.server";
 import { listSearchOfRequest, searchFor, useSearch } from "../lib/search";
 
 import type { Route } from "./+types/workers";
 
+/**
+ * The Workers FGA says the User may see (ADR 0035): an Administrator's list
+ * is unfiltered, and anyone else's shows only their ids, searched, filtered,
+ * counted and paged as before. With exactly one, Archived included, the list
+ * goes straight to it. When FGA doesn't answer and nothing is cached, it
+ * lists nothing and offers a retry: it fails closed.
+ */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { query, archived, page, size } = listSearchOfRequest(request);
+  const workers = context.get(workerDataContext);
+  let visible;
+  try {
+    visible = await workers.viewableWorkers(context.get(fgaContext));
+  } catch (error) {
+    if (!(error instanceof FgaUnavailable)) throw error;
+    return {
+      query,
+      archived,
+      size,
+      unavailable: true,
+      workers: [],
+      page: 1,
+      pages: 1,
+    };
+  }
+  // Decided from the ids alone: from the list itself, not a Worker's page.
+  const [only, ...others] = visible === "all" ? [] : visible;
+  if (
+    only !== undefined &&
+    others.length === 0 &&
+    new URL(request.url).pathname === "/"
+  ) {
+    throw redirect(`/workers/${only}`);
+  }
   return {
     query,
     archived,
     size,
-    ...(await context
-      .get(workerDataContext)
-      .searchWorkers(query, { archived, page, size })),
+    unavailable: false,
+    ...(await workers.searchWorkers(query, { visible, archived, page, size })),
   };
 }
 
@@ -42,13 +83,36 @@ export function meta() {
   return [{ title: "Workers" }];
 }
 
+/** In place of the list while FGA doesn’t answer: no rows, and a retry. */
+function Unavailable() {
+  const revalidator = useRevalidator();
+  return (
+    <Alert>
+      <AlertDescription>
+        Worker couldn’t check which Workers you can see. Try again in a moment.
+      </AlertDescription>
+      <AlertAction>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={revalidator.state === "loading"}
+          onClick={() => void revalidator.revalidate()}
+        >
+          Try again
+        </Button>
+      </AlertAction>
+    </Alert>
+  );
+}
+
 /**
  * The list of workers beside the one selected or the form open, if any.
  * Narrow, it shows only one of them: the list at `/`, the rest at
  * `/workers/…`.
  */
 export default function Workers({ loaderData }: Route.ComponentProps) {
-  const { query, archived, size, workers, page, pages } = loaderData;
+  const { query, archived, size, unavailable, workers, page, pages } =
+    loaderData;
   const { pathname, search } = useLocation();
   const selected = pathname !== "/";
   const onSearch = useSearch();
@@ -82,7 +146,9 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
           value={query}
           onSearch={onSearch}
         />
-        {workers.length > 0 ? (
+        {unavailable ? (
+          <Unavailable />
+        ) : workers.length > 0 ? (
           <ul className="flex flex-col gap-1">
             {workers.map((worker) => (
               <li key={worker.id}>

@@ -11,6 +11,8 @@ import * as createWorkerHistory from "./2026121200_create_worker_history.ts";
 import * as addWorkerHistoryReason from "./2026121300_add_worker_history_reason.ts";
 import * as createTupleOutbox from "./2026121400_create_tuple_outbox.ts";
 import * as backfillTupleOutbox from "./2026121500_backfill_tuple_outbox.ts";
+import * as createListCache from "./2026121600_create_list_cache.ts";
+import * as addAccountCopyOwnerEmail from "./2026121700_add_account_copy_owner_email.ts";
 
 /** Every migration, in order. A test checks this matches the folder. */
 export const migrations: Migrations = {
@@ -25,4 +27,6 @@ export const migrations: Migrations = {
   "2026121300_add_worker_history_reason": addWorkerHistoryReason,
   "2026121400_create_tuple_outbox": createTupleOutbox,
   "2026121500_backfill_tuple_outbox": backfillTupleOutbox,
+  "2026121600_create_list_cache": createListCache,
+  "2026121700_add_account_copy_owner_email": addAccountCopyOwnerEmail,
 };

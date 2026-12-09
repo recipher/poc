@@ -1,8 +1,9 @@
 // What Worker's tuple outbox drains to FGA (ADR 0034): each Worker's
 // `platform`, `owner` and `account` tuples, and its Owners' membership of
-// the Worker App, `app:worker#member`.
-import type { TupleSource } from "@poc/fga/server";
-import { sql } from "kysely";
+// the Worker App, `app:worker#member`. It also clears the cached Worker
+// lists the change touches (ADR 0035).
+import { listCache, type TupleSource } from "@poc/fga/server";
+import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 
@@ -60,4 +61,35 @@ export const workerTuples: TupleSource<DB, WorkerOwnership> = {
       .execute();
     return rows.map((row) => row.id);
   },
+
+  // A Worker's own lists, and those of the Owners of its Account before and
+  // after, as the Account Copy knows them, are the ones it changes.
+  async clearLists(db, emails, states) {
+    const accountIds = [
+      ...new Set(states.flatMap(({ accountId }) => accountId ?? [])),
+    ];
+    const owners = await accountOwners(db, accountIds);
+    await listCache(db).clear([...new Set([...emails, ...owners])]);
+  },
 };
+
+/**
+ * The Owners of the Accounts with `ids`, as the Account Copy knows them,
+ * lowercased and trimmed as FGA knows them. An Account the Copy lacks, or
+ * knows no Owner of, has none.
+ */
+export async function accountOwners(
+  db: Kysely<DB>,
+  ids: readonly string[],
+): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const owner = sql<string>`lower(trim(owner_email))`;
+  const rows = await db
+    .selectFrom("accountCopies")
+    .select(owner.as("email"))
+    .distinct()
+    .where("id", "in", ids)
+    .where("ownerEmail", "is not", null)
+    .execute();
+  return rows.map((row) => row.email);
+}

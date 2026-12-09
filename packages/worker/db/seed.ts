@@ -572,6 +572,11 @@ export const seed: Seed<DB> = async (db) => {
   await seedCopy(
     db,
     "accountCopies",
-    accounts.map(({ id, name, country }) => ({ id, name, country })),
+    accounts.map(({ id, name, country, ownerEmail }) => ({
+      id,
+      name,
+      country,
+      ownerEmail,
+    })),
   );
 };
