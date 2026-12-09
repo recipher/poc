@@ -4,8 +4,11 @@ import { migrate, SYSTEM } from "@poc/db";
 import { appConnection } from "@poc/db/local/constants";
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
+import { drainTupleOutbox } from "@poc/fga/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { describe, expect, it } from "vitest";
 
+import { accountTuples } from "../app/data/account-tuples.server.ts";
 import { createAccountData } from "../app/data/accounts.server.ts";
 import { migrations } from "./migrations/index.ts";
 import { accounts as seeded } from "./seeded-accounts.ts";
@@ -29,15 +32,25 @@ const options = {
   migrations,
 };
 
+/** Migrates down until `name` is the latest migration applied. */
+async function downTo(name: string): Promise<void> {
+  for (;;) {
+    const { migration } = await migrate(owner, {
+      ...options,
+      direction: "down",
+    });
+    if (migration === name || migration === undefined) return;
+  }
+}
+
 describe("dropping the old owner name", () => {
   it("gives an Account without an Owner email one made from its owner name, then drops the name", async () => {
     const brightside = seeded.find(
       (account) => account.name === "Brightside Homes",
     )!;
-    // Back to the expand half, past the History's reason: an Account a
-    // deploy behind wrote, with only the old owner name.
-    await migrate(owner, { ...options, direction: "down" });
-    await migrate(owner, { ...options, direction: "down" });
+    // Back to the expand half: an Account a deploy behind wrote, with only
+    // the old owner name.
+    await downTo("2026121300_create_account_history");
     await owner
       .updateTable("accounts")
       // eslint-disable-next-line @typescript-eslint/no-explicit-any -- a column the types no longer have
@@ -47,7 +60,12 @@ describe("dropping the old owner name", () => {
 
     await migrate(owner, options);
 
-    const data = createAccountData(app, SYSTEM, memoryPublisher());
+    const data = createAccountData(
+      app,
+      SYSTEM,
+      memoryPublisher(),
+      fakeWriter(),
+    );
     expect(await data.findAccount(brightside.id)).toMatchObject({
       ownerEmail: "meilingobrien@recipher.co.uk",
     });
@@ -67,11 +85,9 @@ describe("creating the History", () => {
     const acme = seeded.find(
       (account) => account.name === "Acme Construction",
     )!;
-    // Back to before the History, past its reason and dropping the old owner
-    // name, with an Account moved on since it was seeded.
-    await migrate(owner, { ...options, direction: "down" });
-    await migrate(owner, { ...options, direction: "down" });
-    await migrate(owner, { ...options, direction: "down" });
+    // Back to before the History, with an Account moved on since it was
+    // seeded.
+    await downTo("2026121200_add_account_owner_email");
     await owner
       .updateTable("accounts")
       .set({ archived: true, seats: 150, version: 4 })
@@ -80,7 +96,12 @@ describe("creating the History", () => {
 
     await migrate(owner, options);
 
-    const data = createAccountData(app, SYSTEM, memoryPublisher());
+    const data = createAccountData(
+      app,
+      SYSTEM,
+      memoryPublisher(),
+      fakeWriter(),
+    );
     const { id, ...fields } = acme;
     expect((await data.listChanges(id)).changes).toEqual([
       {
@@ -103,5 +124,61 @@ describe("creating the History", () => {
         }),
       ]);
     }
+  });
+});
+
+describe("the tuple backfill", () => {
+  it("enqueues every existing Account, Archived ones too, for a drain to write its tuples", async () => {
+    const acme = seeded.find(
+      (account) => account.name === "Acme Construction",
+    )!;
+    // Back to before the tuple outbox, with an Account Archived since.
+    await downTo("2026121500_add_account_history_reason");
+    await owner
+      .updateTable("accounts")
+      .set({ archived: true })
+      .where("id", "=", acme.id)
+      .execute();
+
+    await migrate(owner, options);
+
+    const queued = await app
+      .selectFrom("tupleOutbox")
+      .select("recordId")
+      .orderBy("id")
+      .execute();
+    const everyone = await app
+      .selectFrom("accounts")
+      .select("id")
+      .orderBy("id")
+      .execute();
+    expect(queued.map((row) => row.recordId)).toEqual(
+      everyone.map((row) => row.id),
+    );
+
+    const writer = fakeWriter();
+    await drainTupleOutbox(app, writer, accountTuples);
+    // As they are now: an earlier test here moved one to another Owner.
+    const accounts = await app
+      .selectFrom("accounts")
+      .select(["id", "ownerEmail"])
+      .execute();
+    expect(accounts).toHaveLength(seeded.length);
+    for (const account of accounts) {
+      expect(writer.written).toContainEqual({
+        user: `user:${account.ownerEmail}`,
+        relation: "owner",
+        object: `account:${account.id}`,
+      });
+      expect(writer.written).toContainEqual({
+        user: `user:${account.ownerEmail}`,
+        relation: "member",
+        object: "app:account",
+      });
+    }
+    expect(writer.deleted).toEqual([]);
+    expect(await app.selectFrom("tupleOutbox").select("id").execute()).toEqual(
+      [],
+    );
   });
 });

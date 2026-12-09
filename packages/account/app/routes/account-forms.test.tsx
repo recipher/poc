@@ -1,4 +1,5 @@
 import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { testDb } from "@poc/db/testing";
 import { createRoutesStub, data, RouterContextProvider } from "react-router";
@@ -51,7 +52,7 @@ function requestContext() {
   const context = new RouterContextProvider();
   context.set(
     accountDataContext,
-    createAccountData(db, user, memoryPublisher()),
+    createAccountData(db, user, memoryPublisher(), fakeWriter()),
   );
   return context;
 }

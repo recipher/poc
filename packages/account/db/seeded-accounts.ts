@@ -76,7 +76,8 @@ export const accounts = [
     country: "AU",
     plan: "Free",
     status: "Trial",
-    ownerEmail: "lucyfraser@recipher.co.uk",
+    // Acme's Owner's second Account, so one seeded User Owns two (ADR 0034).
+    ownerEmail: "priyashah@recipher.co.uk",
     customerSince: "2026-11-27",
     seats: 2,
   },

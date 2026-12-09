@@ -1,4 +1,5 @@
 import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { dismissToasts } from "@poc/ui/components/sonner";
 import {
   fireEvent,
@@ -46,7 +47,7 @@ const user = {
   email: "alice@example.com",
   roles: [],
 };
-const data = createAccountData(db, user, memoryPublisher());
+const data = createAccountData(db, user, memoryPublisher(), fakeWriter());
 
 const seeded = (name: string) =>
   accounts.find((account) => account.name === name)!;
