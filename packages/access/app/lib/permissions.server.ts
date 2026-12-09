@@ -5,7 +5,7 @@
  * so a change just made shows.
  */
 
-import { FgaUnavailable, userObject } from "@poc/fga";
+import { FgaUnavailable, platform, userObject } from "@poc/fga";
 
 import type { Permissions } from "./users";
 import {
@@ -59,6 +59,25 @@ export function readHeld(client: TupleClient, email: string): Promise<Held> {
     };
   });
 }
+
+/**
+ * Every Administrator's email: each `platform:poc#administrator` tuple's,
+ * every page, read with higher consistency, so one just made or removed
+ * shows. Lowercased, as FGA holds them. Throws `FgaUnavailable` if FGA
+ * doesn't answer.
+ */
+export function readAdministrators(client: TupleClient): Promise<string[]> {
+  return againstFga(async () => {
+    const keys = await readAll(client, {
+      relation: "administrator",
+      object: platform,
+    });
+    return keys.map(({ user }) => user.slice(userPrefix.length));
+  });
+}
+
+/** How FGA names a User: `user:<email>`. */
+const userPrefix = "user:";
 
 /**
  * Makes the User with `email` an Administrator, or removes them: writes or
