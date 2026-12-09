@@ -13,6 +13,8 @@ const descriptions: Partial<Record<string, string>> = {
   account: "the Accounts, each with its Owners, Notes and History.",
   holidays:
     "the Holidays of every Country and Region, brought in by a Sync. Administrators only.",
+  entities:
+    "the Legal Entities, ours and our Accounts', each with its History. Administrators only.",
   access:
     "the Users, who may sign in and who are Administrators. Administrators only.",
   service:

@@ -345,6 +345,8 @@ One reviewed platform change admits an External App ([ADR 0023](adr/0023-externa
 2. **The hostname**: add its slug to `ExternalApp` in `infra/domain.ts`, and its label and dev port (the next free one) to the hostname table there.
 3. **The link**: declare an `sst.Linkable` named after it, with `url: hostUrl("<slug>")`, in `infra/<slug>.ts` (see `infra/holidays.ts`), and link it to the Shell in `infra/shell.ts`. Add its case to `appUrl` in `packages/shell/app/lib/apps.server.ts`, and its link to `sst-env.d.ts`.
 4. **Safari**: add `<slug>.poc.localhost` to `names` in `scripts/dev-hosts.sh`.
+5. **FGA**, if it's `gated`: add its slug to `gatedApps` in `packages/fga/src/model.ts`, which gives it the fixed tuple `platform:poc` as `platform` on `app:<slug>`, so an Administrator may view it, and add that tuple and its assertions (who may view it, and who may not) to `packages/fga/model/model.fga.yaml`. The model doesn't change. Each stage with FGA needs a client of the External App's own, made by hand (see [A stage's FGA](#a-stages-fga)).
+6. **The e2e Shell**: give it the External App's link with no URL in `packages/e2e/playwright.config.ts`, as on a stage without a domain, since the suite doesn't run it, and list it in the navigation specs (`isolation.spec.ts`, `who-sees-what.spec.ts`).
 
 On a deployed stage without a domain it has no URL, so the Shell leaves it out of `frame-ancestors` and answers its Shell URLs with a 404 ([ADR 0003](adr/0003-framing-is-allow-listed-and-fails-closed.md)). Until the External App itself is deployed, its frame fails to load.
 

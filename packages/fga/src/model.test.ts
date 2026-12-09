@@ -10,6 +10,7 @@ describe("gated", () => {
       "access",
       "service",
       "holidays",
+      "entities",
       "payroll",
     ]);
   });
@@ -24,12 +25,13 @@ describe("fixedTuples", () => {
         { user: "platform:poc", relation: "platform", object: "app:access" },
         { user: "platform:poc", relation: "platform", object: "app:service" },
         { user: "platform:poc", relation: "platform", object: "app:holidays" },
+        { user: "platform:poc", relation: "platform", object: "app:entities" },
         { user: "platform:poc", relation: "platform", object: "app:payroll" },
         { user: "app:account", relation: "account_app", object: "app:worker" },
         { user: "app:account", relation: "account_app", object: "app:payroll" },
       ]),
     );
-    expect(fixedTuples).toHaveLength(8);
+    expect(fixedTuples).toHaveLength(9);
   });
 });
 

@@ -20,6 +20,7 @@ tuples:
   - { user: platform:poc, relation: platform, object: app:access }
   - { user: platform:poc, relation: platform, object: app:service }
   - { user: platform:poc, relation: platform, object: app:holidays }
+  - { user: platform:poc, relation: platform, object: app:entities }
   - { user: platform:poc, relation: platform, object: app:payroll }
   - { user: app:account, relation: account_app, object: app:worker }
   - { user: app:account, relation: account_app, object: app:payroll }
@@ -85,6 +86,9 @@ tests:
         object: app:holidays
         assertions: { can_view: true, can_create: true }
       - user: user:ada@example.com
+        object: app:entities
+        assertions: { can_view: true, can_create: true }
+      - user: user:ada@example.com
         object: app:payroll
         assertions: { can_view: true }
       - user: user:ada@example.com
@@ -142,6 +146,9 @@ tests:
         assertions: { can_view: false }
       - user: user:owen@example.com
         object: app:holidays
+        assertions: { can_view: false }
+      - user: user:owen@example.com
+        object: app:entities
         assertions: { can_view: false }
       - user: user:owen@example.com
         object: app:payroll
@@ -342,6 +349,9 @@ tests:
         assertions: { can_view: false }
       - user: user:nora@example.com
         object: app:holidays
+        assertions: { can_view: false }
+      - user: user:nora@example.com
+        object: app:entities
         assertions: { can_view: false }
       - user: user:nora@example.com
         object: app:payroll

@@ -1,6 +1,6 @@
 # @poc/events
 
-Events: what Worker and Account announce over EventBridge when one of their records changes, so other Apps can keep Copies of them without reading their databases ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0014](../../docs/adr/0014-apps-share-data-by-events-into-copies.md)), what Holidays, an External App, announces when a Sync finishes ([ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), what Settings announces when a User's Email change is confirmed ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)), and what the Shell announces for each Page view and ended Session ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)). The shapes, the outbox that makes a committed write's Event certain to go out, the publishers and the subscriber handlers.
+Events: what Worker and Account announce over EventBridge when one of their records changes, so other Apps can keep Copies of them without reading their databases ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0014](../../docs/adr/0014-apps-share-data-by-events-into-copies.md)), what Holidays, an External App, announces when a Sync finishes ([ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), what Entities, another, announces when a Legal Entity changes ([ADR 0044](../../docs/adr/0044-an-external-app-whose-records-others-copy-announces-them-through-an-outbox.md)), what Settings announces when a User's Email change is confirmed ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)), and what the Shell announces for each Page view and ended Session ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)). The shapes, the outbox that makes a committed write's Event certain to go out, the publishers and the subscriber handlers.
 
 ## Exports
 
@@ -26,6 +26,16 @@ Columns with a fixed set of values (status, plan, country) are plain strings in 
 Holidays announces `Sync finished` (`poc.holidays`) once a Sync's outcome is committed, on the platform's Bus, which its Sync Lambda links through `platformBus()` from `@poc/auth/platform-links` ([ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)). Its `id` is the Sync's own ULID and `by` the User who started it.
 
 It's part of the Shell–App contract (`@poc/frame`'s README): Holidays vendors `@poc/events` for it, so it changes only by adding fields. Only the Inbox's rule names `poc.holidays`, to tell the Administrator who started the Sync. Holidays has no outbox: it publishes with `eventBridgePublisher` directly, once, and only logs a failure.
+
+## Legal Entity Events
+
+Entities, an External App, announces `Legal Entity added`, `changed`, `archived` and `restored` (`poc.entities`) from its own outbox, in the transaction of the write and its Change ([ADR 0044](../../docs/adr/0044-an-external-app-whose-records-others-copy-announces-them-through-an-outbox.md)). Each `detail` is `{ id, by, legalEntity, before? }`, carrying the whole Legal Entity as a record Event carries its record: `accountId` is null for an Internal Legal Entity, and `registrationNumber` null when it has none.
+
+They're part of the Shell–App contract (`@poc/frame`'s README): Entities vendors `@poc/events` for them, so they change only by adding fields. They're `BusEvent`s, but not record `Event`s: `isRecordEvent` says no, so `subscriberHandler` acknowledges them without handing them to `receive`, and the Inbox tells nobody about them.
+
+## Account announced
+
+`Account announced` (`poc.account`) carries the whole Account at its current `version`, in the same `{ id, by, account }` `detail` as Account's record Events. `npm run announce` publishes one for every Account, so a Copy made after an Account last changed can be filled ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)). Only the Apps that keep a Copy of Accounts act on it, with `applyToCopy`, so it changes nothing a Copy already holds. It isn't a record `Event`: Access makes no Owner a User from it and the Inbox tells nobody, and External Apps hear it as part of the contract.
 
 ## Email changed
 

@@ -13,6 +13,7 @@
 import {
   accountSource,
   type Event,
+  holidaysSource,
   type HolidaysEvent,
   emailChangeRequestDetailTypes,
   isNoteAddedEvent,
@@ -144,6 +145,9 @@ export function notificationsHandler({
         }
         return;
       }
+      // Nobody is told about an Account announced again, which only refills
+      // Copies (ADR 0045), nor about a Legal Entity's Events.
+      if (!isRecordEvent(event) && event.source !== holidaysSource) return;
       for (const each of notificationTriggers(event, shellUrl)) {
         await trigger(novu(), each);
       }
