@@ -146,6 +146,14 @@ describe("useSignInRequired", () => {
     expect(onSignIn).toHaveBeenCalledWith(request);
   });
 
+  it("passes on a frame's request only once, though the page asks again when the Shell asks it to report", () => {
+    const { onSignIn, frameWindow } = renderSignInShell();
+    post({ data: request, origin: app, source: frameWindow });
+    post({ data: request, origin: app, source: frameWindow });
+
+    expect(onSignIn).toHaveBeenCalledOnce();
+  });
+
   it("ignores other origins, other windows, other messages, and a claim to be the shell", () => {
     const { onSignIn, frameWindow } = renderSignInShell();
     post({
@@ -184,6 +192,14 @@ describe("useSignOutRequired", () => {
     post({ data: signOutRequired, origin: app, source: frameWindow });
 
     expect(onSignOut).toHaveBeenCalledWith(signOutRequired);
+  });
+
+  it("passes on a frame's request only once, though the page asks again when the Shell asks it to report", () => {
+    const { onSignOut, frameWindow } = renderSignOutShell();
+    post({ data: signOutRequired, origin: app, source: frameWindow });
+    post({ data: signOutRequired, origin: app, source: frameWindow });
+
+    expect(onSignOut).toHaveBeenCalledOnce();
   });
 
   it("ignores other origins, other windows and other messages", () => {

@@ -108,6 +108,30 @@ export function useFrameReady(
   });
 }
 
+/**
+ * Like {@link useFrameMessage}, but calls `onMessage` only for the first
+ * message `accept` lets through from each frame, as for a request the Shell
+ * carries out by leaving the page. The page asking (`askParentPage` in
+ * `@poc/auth`) asks again when the Shell asks it to report, in case the Shell
+ * wasn't listening yet, so a slow Shell can hear it twice before the window
+ * leaves: a second `location.assign` would start a second top-level sign-in,
+ * whose transaction cookie the first's callback can't then find.
+ */
+function useFrameMessageOnce<T>(
+  frame: RefObject<HTMLIFrameElement | null>,
+  origin: string,
+  accept: (data: unknown) => data is T,
+  onMessage: (message: T) => void,
+) {
+  const handled = useRef<HTMLIFrameElement | null>(null);
+
+  useFrameMessage(frame, origin, accept, (message) => {
+    if (handled.current === frame.current) return;
+    handled.current = frame.current;
+    onMessage(message);
+  });
+}
+
 /** An app can only ask for its own sign-in, never the shell's. */
 function isAppSignInRequired(data: unknown): data is SignInRequired {
   return isSignInRequired(data) && data.client === "app";
@@ -116,27 +140,28 @@ function isAppSignInRequired(data: unknown): data is SignInRequired {
 /**
  * For the shell: calls `onSignInRequired` when the app in `frame` couldn't
  * sign in silently and asks for a top-level sign-in instead (ADR 0004).
- * Guarded like location messages.
+ * Guarded like location messages, and once per frame.
  */
 export function useSignInRequired(
   frame: RefObject<HTMLIFrameElement | null>,
   origin: string,
   onSignInRequired: (message: SignInRequired) => void,
 ) {
-  useFrameMessage(frame, origin, isAppSignInRequired, onSignInRequired);
+  useFrameMessageOnce(frame, origin, isAppSignInRequired, onSignInRequired);
 }
 
 /**
  * For the shell: calls `onSignOutRequired` when the app in `frame` was signed
  * in to a Session that was signed out, and asks for the sign-out to be
- * finished at Auth0 (ADR 0005). Guarded like location messages.
+ * finished at Auth0 (ADR 0005). Guarded like location messages, and once per
+ * frame.
  */
 export function useSignOutRequired(
   frame: RefObject<HTMLIFrameElement | null>,
   origin: string,
   onSignOutRequired: (message: SignOutRequired) => void,
 ) {
-  useFrameMessage(frame, origin, isSignOutRequired, onSignOutRequired);
+  useFrameMessageOnce(frame, origin, isSignOutRequired, onSignOutRequired);
 }
 
 /**
