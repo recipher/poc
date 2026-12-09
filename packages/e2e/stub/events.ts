@@ -43,9 +43,9 @@ export function isReceiver(app: unknown): app is Receiver {
  * Who receives each `source`, as `infra/` subscribes them: Worker takes
  * Account's Events, Account takes Worker's, Home and the Inbox take both,
  * the Inbox alone takes Holidays' (`Sync finished`), Worker, Account and
- * the Inbox take Settings' (`Email changed`), and Service alone takes the
- * Shell's (ADR 0037). Access takes Settings' too, to move an Administrator
- * (ADR 0034), but not Worker's and Account's here: on a stage it makes their
+ * the Inbox take Settings' (`Email changed`), Service alone takes the
+ * Shell's (ADR 0037), and Account alone takes Entities' (ADR 0044). Access
+ * takes Settings' too, to move an Administrator (ADR 0034), but not Worker's and Account's here: on a stage it makes their
  * Owners Users, which the stub's fake Management API doesn't keep. Settings
  * takes Worker's and Account's `Email change requested` alone ({@link
  * detailTypesOf}).
