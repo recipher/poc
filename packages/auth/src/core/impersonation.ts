@@ -13,7 +13,6 @@ import {
 
 import type { ImpersonationCandidate } from "@poc/frame/impersonation";
 
-import type { SignedIn } from "./client";
 import { impersonationRecordTtlSeconds } from "./lifetimes";
 import type { User } from "./user";
 
@@ -75,15 +74,14 @@ export function choosable(
     : undefined;
 }
 
-/** The role whose Users may start an Impersonation. */
-export const impersonatorRole = "administrator";
-
-/** Whether a Session's own User (from its cookie) may start an Impersonation. */
-export function isImpersonator(
-  session: SignedIn | undefined,
-): session is SignedIn {
-  return session?.user.roles.includes(impersonatorRole) === true;
-}
+/**
+ * Whether the User with an email is an Administrator, as FGA says (ADR
+ * 0036): who may start an Impersonation, asked of the Session's own User
+ * (from its cookie), never the Impersonated User. A package passes
+ * `@poc/fga`'s `administratorCheck`, so that this package doesn't depend on
+ * FGA. Rejects when FGA can't say, which is never a "no".
+ */
+export type AdministratorCheck = (email: string) => Promise<boolean>;
 
 /**
  * The email addresses that may be impersonated: `POC_IMPERSONATE`, comma

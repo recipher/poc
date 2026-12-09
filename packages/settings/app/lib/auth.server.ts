@@ -1,4 +1,5 @@
 import { appAuth, impersonationOptions } from "@poc/auth/react-router.server";
+import { administratorCheck, fgaClient } from "@poc/fga";
 import { currentRuntime, isolated } from "@poc/frame/isolation.server";
 import { Resource } from "sst";
 
@@ -20,4 +21,7 @@ export const auth = appAuth("settings", {
   signOutRecord:
     "SignOutRecord" in Resource ? Resource.SignOutRecord : undefined,
   ...impersonationOptions(currentRuntime(), Resource),
+  // Who may start an Impersonation: an Administrator, as FGA says (ADR 0036).
+  isAdministrator:
+    "Fga" in Resource ? administratorCheck(fgaClient(Resource.Fga)) : undefined,
 });

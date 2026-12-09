@@ -24,6 +24,7 @@
     "@poc/chrome": "*",
     "@poc/db": "*",
     "@poc/events": "*",
+    "@poc/fga": "*",
     "@poc/frame": "*",
     "@poc/inbox": "*",
     "@poc/notifications": "*",

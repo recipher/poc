@@ -129,7 +129,7 @@ export async function requireSignIn(
       sid,
       user: impersonated ?? user,
       impersonation: {
-        offered: client.offersImpersonation(session),
+        offered: await client.offersImpersonation(session),
         ...(impersonated && { impersonator: user }),
       },
       end: () => client.record.end(sid),
