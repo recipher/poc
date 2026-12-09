@@ -270,39 +270,44 @@ test.describe("a User, beside the list", () => {
     await expect(page).toHaveTitle("Users");
   });
 
-  // The stub keeps no logs: Auth0's log search lags a few seconds behind a
-  // Sign-in, so real entries would make this flaky.
-  test("opens on their Sign-ins tab, with no Details tab, keeping the search", async ({
+  test("opens on their Permissions tab, with no Details tab, keeping the search", async ({
     page,
   }) => {
     await page.goto(`${urls.shell}/access/users/bob?q=okafor`);
     const app = appIn(page);
     const tabs = selected(app).getByRole("navigation", { name: "User" });
 
-    await expect(tabs.getByRole("link")).toHaveText(["Sign-ins"]);
-    await expect(tabs.getByRole("link", { name: "Sign-ins" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    await expect(tabs.getByRole("link")).toHaveText([
+      "Permissions",
+      "Sign-ins",
+    ]);
+    await expect(
+      tabs.getByRole("link", { name: "Permissions" }),
+    ).toHaveAttribute("aria-current", "page");
     await expect(tabs.getByRole("link", { name: "Sign-ins" })).toHaveAttribute(
       "href",
-      /\/users\/bob\?q=okafor$/,
+      /\/users\/bob\/sign-ins\?q=okafor$/,
     );
     await expect(
-      selected(app).getByText("No sign-ins in the time Auth0 keeps them"),
+      selected(app).getByRole("switch", { name: "Administrator" }),
     ).toBeVisible();
     await expect(page).toHaveTitle(bob.name);
   });
 
-  test("still shows their Sign-ins at the tab's old address", async ({
-    page,
-  }) => {
+  // The stub keeps no logs: Auth0's log search lags a few seconds behind a
+  // Sign-in, so real entries would make this flaky.
+  test("shows their Sign-ins on the Sign-ins tab", async ({ page }) => {
     await page.goto(`${urls.shell}/access/users/bob/sign-ins`);
     const app = appIn(page);
 
     await expect(
       selected(app).getByRole("heading", { name: bob.name }),
     ).toBeVisible();
+    await expect(
+      selected(app)
+        .getByRole("navigation", { name: "User" })
+        .getByRole("link", { name: "Sign-ins" }),
+    ).toHaveAttribute("aria-current", "page");
     await expect(
       selected(app).getByText("No sign-ins in the time Auth0 keeps them"),
     ).toBeVisible();

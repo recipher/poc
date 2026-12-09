@@ -218,7 +218,7 @@ describe("a User's Sign-ins", () => {
     );
     expect(tabs.getByRole("link", { name: "Sign-ins" })).toHaveAttribute(
       "href",
-      "/users/auth0%7Calice?q=al",
+      "/users/auth0%7Calice/sign-ins?q=al",
     );
   });
 });
@@ -301,7 +301,7 @@ describe("paging a User's Sign-ins", () => {
     const tabs = within(screen.getByRole("navigation", { name: "User" }));
     expect(tabs.getByRole("link", { name: "Sign-ins" })).toHaveAttribute(
       "href",
-      "/users/auth0%7Calice?q=al&page=2&size=5",
+      "/users/auth0%7Calice/sign-ins?q=al&page=2&size=5",
     );
   });
 });

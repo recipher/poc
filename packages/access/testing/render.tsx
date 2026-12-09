@@ -11,10 +11,14 @@ export function testQueryClient() {
   });
 }
 
+/** The Shell's origin pages are given in tests. */
+export const testShellOrigin = "https://shell.test";
+
 /**
  * Renders `ui` as the root layout gives a page to an Administrator, beside
- * its Toaster, signed in as `signedInId`, with `queryClient` (a fresh one
- * unless given). Gives back the client, to look at what's cached.
+ * its Toaster, signed in as `signedInId`, framed by the Shell at
+ * `testShellOrigin`, with `queryClient` (a fresh one unless given). Gives
+ * back the client, to look at what's cached.
  */
 export function renderPage(
   ui: React.ReactNode,
@@ -24,7 +28,7 @@ export function renderPage(
   }: { signedInId?: string; queryClient?: QueryClient } = {},
 ) {
   render(
-    <SignedIn id={signedInId}>
+    <SignedIn id={signedInId} shellOrigin={testShellOrigin}>
       <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
       <Toasts />
     </SignedIn>,

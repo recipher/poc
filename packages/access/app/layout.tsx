@@ -69,7 +69,7 @@ export default async function RootLayout({
               still get the App's side of the contract (`ShellLink`), so the
               Shell hears from the frame. */}
           {user && permitted ? (
-            <SignedIn id={user.id}>
+            <SignedIn id={user.id} shellOrigin={shellOrigin}>
               <Providers>{children}</Providers>
             </SignedIn>
           ) : (

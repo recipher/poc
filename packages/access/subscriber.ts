@@ -5,15 +5,30 @@
 import type { FgaLink } from "@poc/fga";
 import { Resource } from "sst";
 
-import { fgaTupleClient } from "./app/lib/email-change.server.ts";
+import { fgaTupleClient, type TupleClient } from "./app/lib/tuples.server.ts";
 import type { OwnerTenant } from "./app/lib/owners.server.ts";
 import { accessSubscriberHandler } from "./app/lib/subscriber.server.ts";
 
 export const handler = accessSubscriberHandler({
   management: () => Resource.AccessManagement,
   tenant: ownerTenant,
-  fga: () => fgaTupleClient(fgaWriter()),
+  fga: fgaTuples,
 });
+
+/**
+ * Access's tuples for `Email changed`: Reads as the reader (`Fga`), which
+ * may read, and Writes as the writer (`FgaWriter`), which may only write
+ * and delete tuples, as the Permissions tab's `tuples()` does.
+ */
+function fgaTuples(): TupleClient {
+  const { reader, writer } = fgaLinks();
+  const read = fgaTupleClient(reader);
+  const write = fgaTupleClient(writer);
+  return {
+    read: (tuple, options) => read.read(tuple, options),
+    write: (body, options) => write.write(body, options),
+  };
+}
 
 /**
  * The stage's tenant, from the environment `infra/access.ts` sets:
@@ -55,13 +70,14 @@ function ownerDefaultPassword() {
 }
 
 /**
- * The `FgaWriter` link, absent on a stage without FGA, whose generated
- * `Resource` type lacks it. Email changes are offered only on stages with
- * their own tenant, which have FGA (ADR 0031), so an `Email changed`
- * without it throws, and lands in `AccessFailedEvents`.
+ * The `Fga` and `FgaWriter` links, absent on a stage without FGA, whose
+ * generated `Resource` type lacks them. Email changes are offered only on
+ * stages with their own tenant, which have FGA (ADR 0031), so an `Email
+ * changed` without them throws, and lands in `AccessFailedEvents`.
  */
-function fgaWriter() {
-  const links = Resource as object as { FgaWriter?: FgaLink };
+function fgaLinks() {
+  const links = Resource as object as { Fga?: FgaLink; FgaWriter?: FgaLink };
+  if (!links.Fga) throw new Error("Fga isn't linked");
   if (!links.FgaWriter) throw new Error("FgaWriter isn't linked");
-  return links.FgaWriter;
+  return { reader: links.Fga, writer: links.FgaWriter };
 }

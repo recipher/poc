@@ -8,7 +8,8 @@
 import { settingsDetailTypes } from "@poc/events";
 import { eventHandler, type EventBridgeEnvelope } from "@poc/events/server";
 
-import { moveAdministrator, type TupleClient } from "./email-change.server.ts";
+import { moveAdministrator } from "./email-change.server.ts";
+import type { TupleClient } from "./tuples.server.ts";
 import { ownersReceiver, type OwnersHandlerOptions } from "./owners.server.ts";
 
 export interface AccessSubscriberOptions extends OwnersHandlerOptions {

@@ -55,10 +55,11 @@ const subscriptions: Record<string, Receiver[]> = {
  * comes, after global setup has written the keys, and the suite's Shell
  * URL, which its emails link into, as `infra/inbox.ts` gives it; Service
  * gets only its `ServiceDatabase`, as it nudges nothing and publishes
- * nothing; Access gets only `FgaWriter`, to the local OpenFGA's e2e store.
+ * nothing; Access gets only `Fga` and `FgaWriter`, to the local OpenFGA's
+ * e2e store.
  */
 function links(app: Receiver): Record<string, string> {
-  if (app === "access") return fgaWriterLink();
+  if (app === "access") return { ...fgaLink(), ...fgaWriterLink() };
   if (app === "inbox") return { ...novuLink(), SHELL_URL: urls.shell };
   if (app === "service") return databaseLink(app);
   return {
