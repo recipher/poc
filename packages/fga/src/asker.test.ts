@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { type CheckClient, FgaUnavailable, fgaAsker } from "./asker.ts";
+import {
+  administratorCheck,
+  type CheckClient,
+  FgaUnavailable,
+  fgaAsker,
+} from "./asker.ts";
 
 type Consistency = string | undefined;
 
@@ -422,5 +427,57 @@ describe("fgaAsker", () => {
       expect(message).toContain("account:1");
       expect(JSON.stringify(log.mock.calls)).not.toMatch(/alice/i);
     });
+  });
+});
+
+describe("administratorCheck", () => {
+  let fga: ReturnType<typeof scriptedClient>;
+
+  beforeEach(() => {
+    fga = scriptedClient();
+  });
+
+  const isAdministrator = () => administratorCheck(fga.client, () => {});
+
+  it("asks once whether the User is administrator of platform:poc, with HIGHER_CONSISTENCY", async () => {
+    fga.grant("administrator", "platform:poc");
+
+    expect(await isAdministrator()("Alice@Example.com")).toBe(true);
+    expect(fga.calls).toEqual([
+      {
+        call: "check",
+        checks: [
+          {
+            user: "user:alice@example.com",
+            relation: "administrator",
+            object: "platform:poc",
+          },
+        ],
+        consistency: "HIGHER_CONSISTENCY",
+      },
+    ]);
+  });
+
+  it("answers no for a User who isn't one", async () => {
+    expect(await isAdministrator()("bob@example.com")).toBe(false);
+    expect(fga.calls).toHaveLength(1);
+  });
+
+  it("asks afresh each time, remembering nothing between Users", async () => {
+    fga.grant("administrator", "platform:poc");
+    const check = isAdministrator();
+
+    await check("alice@example.com");
+    await check("alice@example.com");
+
+    expect(fga.calls).toHaveLength(2);
+  });
+
+  it("throws FgaUnavailable when FGA doesn't answer", async () => {
+    fga.fail(throttle());
+
+    await expect(isAdministrator()("alice@example.com")).rejects.toBeInstanceOf(
+      FgaUnavailable,
+    );
   });
 });

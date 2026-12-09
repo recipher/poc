@@ -50,6 +50,19 @@ export function impersonationRefused(status: number, reason: string) {
   return messagePage("Couldn't sign in as someone else", reason, status);
 }
 
+/**
+ * FGA couldn't say whether the Session's own User is an Administrator, so
+ * no Impersonation starts: never taken as a "no".
+ */
+export function administratorUnknown(error: unknown) {
+  console.error("Couldn't ask whether the User is an Administrator", error);
+  return messagePage(
+    "Couldn't sign in as someone else",
+    "We couldn't check you're an Administrator just now. Try again in a moment.",
+    503,
+  );
+}
+
 /** The dev tenant's Users couldn't be looked up. */
 export function lookupUnavailable(error: unknown) {
   console.error("The User lookup is unavailable", error);

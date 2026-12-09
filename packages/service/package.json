@@ -29,6 +29,7 @@
     "@poc/chrome": "*",
     "@poc/db": "*",
     "@poc/events": "*",
+    "@poc/fga": "*",
     "@poc/frame": "*",
     "@poc/ui": "*",
     "@react-router/node": "^8.5.3",

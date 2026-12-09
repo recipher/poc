@@ -28,6 +28,7 @@
     "@poc/chrome": "*",
     "@poc/db": "*",
     "@poc/events": "*",
+    "@poc/fga": "*",
     "@poc/frame": "*",
     "@poc/history": "*",
     "@poc/nudge": "*",

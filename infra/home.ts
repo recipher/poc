@@ -9,6 +9,7 @@ import {
   withRdsCertificates,
 } from "./database";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
+import { fgaLinks } from "./fga";
 import { nudgeLinks } from "./realtime";
 import { network } from "./vpc";
 
@@ -39,7 +40,12 @@ declareSubscriber("home", {
 export const home = new sst.aws.React("Home", {
   path: "packages/home",
   // The Nudge links, for its pages to hear its Nudges.
-  link: [...authLinks("home"), database, ...nudgeLinks.server],
+  link: [
+    ...authLinks("home"),
+    ...fgaLinks("home"),
+    database,
+    ...nudgeLinks.server,
+  ],
   domain: domain("home"),
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.

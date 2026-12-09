@@ -1,4 +1,5 @@
 import {
+  administratorCheck,
   type Asker,
   type CheckClient,
   FgaUnavailable,
@@ -25,6 +26,19 @@ let client: CheckClient | undefined;
 export function holidaysAsker(email: string): Asker {
   client ??= fgaClient(Resource.HolidaysFga);
   return fgaAsker({ client, email });
+}
+
+/**
+ * Who may start an Impersonation, for `@poc/auth`'s `isAdministrator`: an
+ * Administrator, as FGA says (ADR 0036), asked through Holidays' own client,
+ * as the platform's Apps ask through theirs. Missing without `HolidaysFga`,
+ * so Holidays then starts none.
+ */
+export function holidaysAdministratorCheck():
+  ((email: string) => Promise<boolean>) | undefined {
+  if (!("HolidaysFga" in Resource)) return undefined;
+  client ??= fgaClient(Resource.HolidaysFga);
+  return administratorCheck(client);
 }
 
 /** Why the root answers 503: FGA didn't answer, which is never a "no". */

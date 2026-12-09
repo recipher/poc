@@ -17,6 +17,7 @@ import {
   withRdsCertificates,
 } from "./database";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
+import { fgaLinks } from "./fga";
 import { network } from "./vpc";
 
 const shell = shellUrl();
@@ -82,7 +83,12 @@ export const service = new sst.aws.React("Service", {
   path: "packages/service",
   // Its own Management API client, `ServiceManagement` (`read:users` only),
   // to name the Users on a Trail.
-  link: [...authLinks("service"), database, ...serviceManagementLinks()],
+  link: [
+    ...authLinks("service"),
+    ...fgaLinks("service"),
+    database,
+    ...serviceManagementLinks(),
+  ],
   domain: domain("service"),
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.

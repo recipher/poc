@@ -64,8 +64,9 @@ declareOutboxSweep("worker", { database, bus, network, links: fga });
 export const worker = new sst.aws.React("Worker", {
   path: "packages/worker",
   // The Bus, for its writes to publish their Events; the Nudge links,
-  // for its pages to hear its Nudges; FGA, for its writes' tuples.
-  link: [...authLinks("worker"), database, bus, ...nudgeLinks.server, ...fga],
+  // for its pages to hear its Nudges; FGA, for starting an Impersonation and
+  // its writes' tuples.
+  link: [...authLinks("worker"), ...fga, database, bus, ...nudgeLinks.server],
   domain: domain("worker"),
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.

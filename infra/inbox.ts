@@ -9,6 +9,7 @@ import {
 import { authLinks } from "./auth";
 import { bus } from "./bus";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
+import { fgaLinks } from "./fga";
 import { novuLinks } from "./novu";
 import { declareBusSubscriber } from "./subscriber";
 
@@ -51,7 +52,7 @@ const url = hostUrl("inbox");
  */
 export const inbox = new sst.aws.Nextjs("Inbox", {
   path: "packages/inbox",
-  link: [...authLinks("inbox"), ...novu],
+  link: [...authLinks("inbox"), ...fgaLinks("inbox"), ...novu],
   domain: domain("inbox"),
   // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's own,
   // for signing in. Unset on deployed stages without a domain, which have

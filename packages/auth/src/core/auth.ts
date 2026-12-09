@@ -7,6 +7,7 @@ import type { Runtime } from "@poc/frame/isolation.server";
 
 import { type Client, type ClientOptions, createClient } from "./client";
 import {
+  type AdministratorCheck,
   dynamoImpersonationRecord,
   impersonatable,
   type ImpersonationRecord,
@@ -23,6 +24,7 @@ export type {
 } from "@poc/frame/impersonation";
 export { handleAuth } from "./handler";
 export {
+  type AdministratorCheck,
   type ImpersonationRecord,
   impersonatable,
   type TenantUser,
@@ -78,6 +80,14 @@ export type AuthOptions = {
   impersonations?: ImpersonationRecord;
   /** Stands in for the Management API's User lookup in unit tests. */
   userLookup?: UserLookup;
+  /**
+   * Whether a User is an Administrator, as FGA says: `@poc/fga`'s
+   * `administratorCheck`, given the `Fga` link's client (ADR 0036). Asked
+   * of the Session's own User before an Impersonation starts, is listed,
+   * or is offered. Without it, the package starts none, but still honours
+   * a running one.
+   */
+  isAdministrator?: AdministratorCheck;
 };
 
 /** Impersonation's links, as a package's `Resource` has them when linked. */
@@ -117,11 +127,13 @@ export function impersonationOptions(
 
 /**
  * Impersonation, when it's on: some emails are listed, and both its links
- * (or their stand-ins) are present.
+ * (or their stand-ins) are present. Starting one needs `isAdministrator`
+ * too.
  */
 function impersonationFrom(
   options: AuthOptions,
 ): ClientOptions["impersonation"] {
+  const { isAdministrator } = options;
   const emails = options.impersonatable ?? [];
   const record =
     options.impersonations ??
@@ -132,7 +144,12 @@ function impersonationFrom(
     (options.impersonationLookup &&
       managementUserLookup(options.impersonationLookup));
   return emails.length > 0 && record && lookup
-    ? { impersonatable: emails, record, lookup }
+    ? {
+        impersonatable: emails,
+        record,
+        lookup,
+        ...(isAdministrator && { isAdministrator }),
+      }
     : undefined;
 }
 
@@ -209,6 +226,7 @@ export type AuthLinks = Pick<
   | "impersonationLookup"
   | "impersonations"
   | "userLookup"
+  | "isAdministrator"
 >;
 
 type Env = Record<string, string | undefined>;

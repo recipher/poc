@@ -1,4 +1,5 @@
 import { appAuth, impersonationOptions } from "@poc/auth/next.server";
+import { administratorCheck, fgaClient } from "@poc/fga";
 import { isolated } from "@poc/frame/isolation.server";
 import { nextRuntime } from "@poc/frame/next.server";
 import { Resource } from "sst";
@@ -19,4 +20,7 @@ export const auth = appAuth("inbox", {
   signOutRecord:
     "SignOutRecord" in Resource ? Resource.SignOutRecord : undefined,
   ...impersonationOptions(runtime, Resource),
+  // Who may start an Impersonation: an Administrator, as FGA says (ADR 0036).
+  isAdministrator:
+    "Fga" in Resource ? administratorCheck(fgaClient(Resource.Fga)) : undefined,
 });
