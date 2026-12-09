@@ -10,7 +10,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "predev": "npm run novu:dev",
+    "predev": "npm run novu:dev && npm run fga:dev",
     "dev": "sst dev",
     "dev:hosts": "sh scripts/dev-hosts.sh",
     "deploy": "sst deploy",
@@ -26,6 +26,9 @@
     "novu:up": "npm run novu:up -w @poc/inbox",
     "novu:down": "npm run novu:down -w @poc/inbox --",
     "novu:dev": "npm run novu:dev -w @poc/inbox",
+    "fga:up": "npm run fga:up -w @poc/fga",
+    "fga:down": "npm run fga:down -w @poc/fga --",
+    "fga:dev": "npm run fga:dev -w @poc/fga",
     "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces",
     "lint": "eslint sst.config.ts infra eslint.config.js vitest.config.ts vitest.coverage.ts scripts && npm run lint --workspaces",
     "test": "vitest run && npm run test --workspaces --if-present",

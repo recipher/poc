@@ -18,9 +18,13 @@ The stub (`stub/server.ts`) is in two parts ([ADR 0029](../../docs/adr/0029-an-e
 
 A change to how sign-in works goes in `@poc/stub`, so External Apps get it when they re-vendor; a fake only the platform's Apps need goes here.
 
+## FGA
+
+FGA is the real local OpenFGA, in Docker, in a store of its own, `e2e` ([ADR 0038](../../docs/adr/0038-local-openfga-keeps-its-tuples-in-the-local-postgres-in-fixed-stores-with-its-check-cache-on.md)). **`npm run e2e` sets it up first**, as `npm run fga:dev` does (starting it, setting the `dev` and `e2e` stores up and writing `.fga-keys.json`), before Playwright reads its config. **Global setup** then empties the `e2e` store, 40 tuples at a time, and rewrites its fixed tuples, with `alice` its one Administrator, before it recreates the databases ([below](#databases)). Its check cache is on, at 10 s, so a spec asserting that a User has lost access waits it out. Nothing in the platform asks FGA yet.
+
 ## Databases
 
-It needs Docker. `global-setup.ts` brings up the local Postgres container (`npm run db:up`'s), then drops each App's own e2e database (`worker_e2e`, `account_e2e`, `home_e2e`, `settings_e2e`, `service_e2e`) `WITH (FORCE)`, and creates, migrates and seeds it again, on every run, so each run starts from the seed and never touches dev data. Playwright starts the servers before the globalSetup runs; a reused server's connections are closed by the drop, and it reconnects on the next page.
+It needs Docker. `global-setup.ts` brings up the local Postgres container (`npm run db:up`'s), resets the `e2e` FGA store ([above](#fga)), then drops each App's own e2e database (`worker_e2e`, `account_e2e`, `home_e2e`, `settings_e2e`, `service_e2e`) `WITH (FORCE)`, and creates, migrates and seeds it again, on every run, so each run starts from the seed and never touches dev data. Playwright starts the servers before the globalSetup runs; a reused server's connections are closed by the drop, and it reconnects on the next page.
 
 Each App server gets an `SST_RESOURCE_<App>Database` link to its e2e database as `<app>_app` (`stub/databases.ts`), built by infra's own `localDatabase` (`infra/local-database.ts`), the same way it gets faked auth links. To add an App's database, add it to `DatabaseApp` in `infra/local-database.ts`, its `LocalApp` to `global-setup.ts`, and its link to its servers in `playwright.config.ts`. Expected Workers come from Worker's seed (`tests/workers.ts`).
 

@@ -1,0 +1,72 @@
+// `npm run fga:dev` and e2e's reset of its store (ADR 0038).
+
+import { fileURLToPath } from "node:url";
+
+import {
+  type FgaKeys,
+  keysFileName,
+  localApiUrl,
+  readKeys,
+  stores,
+  writeKeys,
+} from "../keys.ts";
+import { fixedTuples, modelDsl } from "../model.ts";
+import { localAdministrators } from "./administrators.ts";
+import { up } from "./docker.ts";
+import { openFgaAdmin } from "./openfga.ts";
+import { resetStore, setUpStore } from "./stores.ts";
+
+/** The repo's root, where `.env` and the keys file are. */
+const root = fileURLToPath(new URL("../../../../", import.meta.url));
+
+/** The keys file, at the repo root. */
+export const keysFile = fileURLToPath(
+  new URL(`../../../../${keysFileName}`, import.meta.url),
+);
+
+/**
+ * What `npm run dev` runs first: starts the local OpenFGA, makes each fixed
+ * store up to date (`setUpStore`), with the `dev` store's Administrators
+ * those in `POC_ADMINISTRATORS`, and writes their ids to the keys file.
+ * Running it again changes nothing.
+ */
+export async function dev(): Promise<void> {
+  await up();
+  const admin = openFgaAdmin(localApiUrl);
+  const dsl = modelDsl();
+  const keys: FgaKeys = {
+    apiUrl: localApiUrl,
+    stores: {} as FgaKeys["stores"],
+  };
+  for (const name of stores) {
+    keys.stores[name] = await setUpStore(admin, {
+      name,
+      dsl,
+      fixedTuples,
+      administrators:
+        name === "dev" ? localAdministrators({ root }) : undefined,
+    });
+    console.log(`FGA ${name}: set up`);
+  }
+  console.log(
+    writeKeys(keysFile, keys)
+      ? `FGA: wrote ${keysFile}`
+      : `FGA: ${keysFile} is up to date`,
+  );
+}
+
+/**
+ * Empties the `e2e` store and rewrites its fixed tuples, with
+ * `administrators` (emails) its only Administrators, as e2e's global setup
+ * does before it recreates the databases. Needs `fga:dev` to have run.
+ */
+export async function resetE2eStore(administrators: string[]): Promise<void> {
+  const keys = readKeys(keysFile);
+  if (!keys) {
+    throw new Error(`There's no ${keysFileName}: run npm run fga:dev first.`);
+  }
+  await resetStore(openFgaAdmin(keys.apiUrl), keys.stores.e2e.storeId, {
+    fixedTuples,
+    administrators,
+  });
+}
