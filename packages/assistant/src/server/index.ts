@@ -3,6 +3,11 @@
  * time, infra: the route handler factories, the Conversation store, the
  * model interface and its fake, and the system prompt.
  */
+export {
+  bedrockModel,
+  type BedrockModelOptions,
+  maxReplyTokens,
+} from "./bedrock-model.ts";
 export { dynamoClient } from "./client.ts";
 export {
   cannedReply,

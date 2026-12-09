@@ -1,4 +1,5 @@
 import {
+  bedrockModel,
   conversationLoader,
   conversationsLoader,
   createLocalTable,
@@ -7,6 +8,7 @@ import {
   dynamoConversationStore,
   fakeModel,
   type Limits,
+  type Model,
   repliesAction,
   stopAction,
 } from "@poc/assistant/server";
@@ -45,33 +47,61 @@ export function limitsFromEnvironment(
  *
  * - `ASSISTANT_TABLE`, the Conversations' table. Unset, the Assistant's
  *   routes answer 503.
- * - `ASSISTANT_DYNAMODB_ENDPOINT`, DynamoDB Local's endpoint, under `sst
- *   dev` and e2e: the table is made there if it's missing.
- * - `ASSISTANT_MODEL=fake`, the fake model, with `ASSISTANT_FAKE_DELAY_MS`
- *   between its deltas.
+ * - `ASSISTANT_DYNAMODB_ENDPOINT`, DynamoDB Local's endpoint, in e2e: the
+ *   table is made there if it's missing.
+ * - `ASSISTANT_MODEL`: `bedrock`, Claude through the application inference
+ *   profile `ASSISTANT_PROFILE_ARN`, saving `ASSISTANT_MODEL_ID` with each
+ *   reply; or `fake`, the fake model, with `ASSISTANT_FAKE_DELAY_MS`
+ *   between its deltas. Anything else, the routes answer 503.
+ * - `ASSISTANT_TIMEOUT_MS`, the Shell's server timeout, for the reply route.
  * - The limits, as `limitsFromEnvironment` reads them.
+ *
+ * `infra/assistant.ts` sets them on a stage, `infra/local-assistant.ts` in
+ * e2e.
  */
 function assistantFromEnvironment() {
   const tableName = process.env.ASSISTANT_TABLE;
   if (!tableName) return undefined;
-  if (process.env.ASSISTANT_MODEL !== "fake") return undefined;
+  const model = modelFromEnvironment();
+  if (!model) return undefined;
   const endpoint = process.env.ASSISTANT_DYNAMODB_ENDPOINT;
   const client = dynamoClient(endpoint);
   const ready = endpoint
     ? createLocalTable(client, tableName)
     : Promise.resolve();
   const store = dynamoConversationStore(client, tableName);
-  const model = fakeModel({
-    delayMs: Number(process.env.ASSISTANT_FAKE_DELAY_MS ?? 30),
-  });
   const limits = limitsFromEnvironment();
+  const timeout = Number(process.env.ASSISTANT_TIMEOUT_MS);
   return {
     ready,
-    replies: repliesAction({ store, model, limits }),
+    replies: repliesAction({
+      store,
+      model,
+      limits,
+      ...(timeout > 0 && { timeoutMs: timeout }),
+    }),
     stop: stopAction({ store }),
     conversations: conversationsLoader({ store, limits }),
     conversation: conversationLoader({ store }),
   };
+}
+
+function modelFromEnvironment(): Model | undefined {
+  const { env } = process;
+  if (env.ASSISTANT_MODEL === "fake") {
+    return fakeModel({ delayMs: Number(env.ASSISTANT_FAKE_DELAY_MS ?? 30) });
+  }
+  if (
+    env.ASSISTANT_MODEL === "bedrock" &&
+    env.ASSISTANT_PROFILE_ARN &&
+    env.ASSISTANT_MODEL_ID
+  ) {
+    return bedrockModel({
+      profileArn: env.ASSISTANT_PROFILE_ARN,
+      modelId: env.ASSISTANT_MODEL_ID,
+    });
+  }
+  return undefined;
 }
 
 let assistant: ReturnType<typeof assistantFromEnvironment> | null = null;

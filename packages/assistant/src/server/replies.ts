@@ -70,7 +70,8 @@ export interface RepliesOptions {
   /** The stage's limits, `defaultLimits` where unset. */
   limits?: Partial<Limits>;
   /**
-   * The Shell's timeout, in ms: 120 s by default. A reply is cut off as
+   * The Shell's server timeout, in ms, from infra (`ASSISTANT_TIMEOUT_MS`):
+   * 120 s by default. A reply is cut off as
    * `timed out` at 90% of it, leaving time to save it before the server
    * gives up, and the in-flight marker expires at it.
    */

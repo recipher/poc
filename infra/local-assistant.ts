@@ -1,4 +1,4 @@
-// The Shell's Assistant environment off AWS: under `sst dev` and in e2e.
+// The Shell's Assistant environment off AWS, in e2e.
 // Free of SST's globals, so e2e's stand-in environment can import it.
 
 import { DYNAMODB_ENDPOINT } from "@poc/db/local/constants";

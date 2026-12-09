@@ -23,8 +23,8 @@ export type ModelEvent =
   { type: "text"; text: string } | { type: "usage"; usage: Usage };
 
 /**
- * The Assistant's model: Bedrock on a stage, the fake in tests, e2e and
- * `sst dev`. `id` is what's saved with each reply.
+ * The Assistant's model: Bedrock on a stage and under `sst dev`, the fake
+ * in tests and e2e. `id` is what's saved with each reply.
  */
 export interface Model {
   readonly id: string;
