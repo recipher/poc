@@ -1,7 +1,8 @@
 /**
- * The Assistant's server side, for the Shell's thin route modules and, in
- * time, infra: the route handler factories, the Conversation store, the
- * model interface and its fake, and the system prompt.
+ * The Assistant's server side, for the Shell's thin route modules: the
+ * route handler factories, the Conversation store, the model interface,
+ * its Bedrock adapter and its fake, the limits and prices, and the system
+ * prompt. What `infra/` needs is `../infra.ts`.
  */
 export {
   bedrockModel,
