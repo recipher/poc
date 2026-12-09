@@ -19,7 +19,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "vendor": "node scripts/vendor.ts",
-    "e2e": "tsx e2e/certificate.ts && playwright test",
+    "e2e": "tsx e2e/certificate.ts && tsx e2e/fga.ts && playwright test",
     "db:dev": "npm run db:up && npm run db:migrate && npm run db:seed",
     "db:up": "tsx db/scripts.ts up",
     "db:down": "tsx db/scripts.ts down",

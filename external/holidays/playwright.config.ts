@@ -1,8 +1,12 @@
+import { existsSync, readFileSync } from "node:fs";
+
 import { defineConfig, devices } from "@playwright/test";
 
 import {
   certificateFile,
   e2eConnection,
+  fgaFile,
+  fgaStore,
   holidaysClient,
   holidaysPort,
   holidaysReadyUrl,
@@ -18,11 +22,24 @@ function link(properties: object) {
 }
 
 /**
+ * The suite's FGA store, `holidays-e2e`, as `e2e/fga.ts` left it for this
+ * run: the `HolidaysFga` link's properties.
+ */
+function fgaLink(): object {
+  if (!existsSync(fgaFile)) {
+    throw new Error(
+      `There's no ${fgaFile}: run the suite with \`npm run e2e\`, which sets the ${fgaStore} FGA store up first.`,
+    );
+  }
+  return JSON.parse(readFileSync(fgaFile, "utf8")) as object;
+}
+
+/**
  * Holidays' e2e (ADR 0029): Holidays in Isolation, as `dev:isolated` runs it,
  * with its links at the vendored `@poc/stub` standing in for Auth0 and the
- * sign-out record, and its database the suite's own, with no AWS and no
- * Auth0. Chromium only, on ports of its own (`e2e/config.ts`). `npm run e2e`
- * makes the stub's certificate first.
+ * sign-out record, and its database and FGA store the suite's own, with no
+ * AWS and no Auth0. Chromium only, on ports of its own (`e2e/config.ts`).
+ * `npm run e2e` makes the stub's certificate and resets the FGA store first.
  */
 export default defineConfig({
   testDir: "e2e/tests",
@@ -54,6 +71,8 @@ export default defineConfig({
         SST_RESOURCE_HolidaysAuth: link(holidaysClient),
         SST_RESOURCE_SignOutRecord: link({ name: "poc-e2e-SignOutRecord" }),
         SST_RESOURCE_HolidaysDatabase: link(e2eConnection),
+        // The local OpenFGA's `holidays-e2e` store, with no credentials.
+        SST_RESOURCE_HolidaysFga: link(fgaLink()),
         // The sign-out record's DynamoDB client, at the stub, which ignores
         // the dummy credentials' signature.
         AWS_ENDPOINT_URL_DYNAMODB: stubUrl,

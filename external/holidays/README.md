@@ -28,7 +28,7 @@ Three columns, each a nested route that loads its own data: the Countries, a Cou
 
 It was admitted into the platform's `apps` list by one platform change ([ADR 0023](../../docs/adr/0023-external-apps-are-admitted-into-the-platforms-static-list-of-apps.md)), so `@poc/chrome` type-checks `slug="holidays"`.
 
-**Only Administrators use it.** Its entry has `role: "administrator"`, so only Administrators see Holidays in the Shell's navigation, and the Shell answers 404 for `/holidays` to anyone else. It also has `notifies: true`, so Administrators, and only they, get a Holidays folder in the Inbox. Holidays refuses anyone else itself, as Service and Access do: its root loader's `permitted` is `@poc/chrome`'s `canUse("holidays", roles)`, and a User without the role sees `NotPermitted` ("Only Administrators can use Holidays.") in place of any page, a missing one included, since their Session for Holidays and the Shell's can disagree.
+**Only Administrators use it.** Its entry has `role: "administrator"`, so only Administrators see Holidays in the Shell's navigation, and the Shell answers 404 for `/holidays` to anyone else. It also has `notifies: true`, so Administrators, and only they, get a Holidays folder in the Inbox. Holidays refuses anyone else itself, by asking FGA, as the platform does ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), so making or removing an Administrator in Access reaches it. Its root loader's `permitted` is a live Check of `can_view` on `app:holidays`, as the request's User (the Impersonated one, while an Impersonation runs), through the vendored `@poc/fga` and Holidays' own read-only client ([FGA](#fga)). It never reads the User's Auth0 roles. A User FGA says no to sees `NotPermitted` ("Only Administrators can use Holidays.") in place of any page, a missing one included, since a framed page can be opened by its own address. When FGA doesn't answer (it times out twice or throttles), the root answers 503 and every page shows "Holidays couldn't check your access" with Try again: never Not permitted.
 
 ## Setup
 
@@ -45,7 +45,7 @@ cp .env.example .env
 
 Then, once per tenant, set the secrets (below), and run the platform's stage first ([Shell mode](#shell-mode)).
 
-Holidays has its own SST app, `poc-holidays`, in `sst.config.ts` and `infra/`: the platform's AWS account, `eu-west-2`, Auth0 tenants and stage names, with its own pinned `sst` version, which started at the platform's. It declares Holidays' site, `Holidays`, its own Auth0 client, linked as `HolidaysAuth`, and its database, linked as `HolidaysDatabase` ([The database](#the-database)), and it links the platform's `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and `ImpersonationLookup`, which `platformLinks()` rebuilds from what the platform publishes to SSM ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)). The site gets `SHELL_URL` and `APP_URL` from the platform's hostname convention, repeated in `infra/domain.ts`, and `POC_IMPERSONATE` from `impersonationEnvironment()`.
+Holidays has its own SST app, `poc-holidays`, in `sst.config.ts` and `infra/`: the platform's AWS account, `eu-west-2`, Auth0 tenants and stage names, with its own pinned `sst` version, which started at the platform's. It declares Holidays' site, `Holidays`, its own Auth0 client, linked as `HolidaysAuth`, its database, linked as `HolidaysDatabase` ([The database](#the-database)), and where it asks FGA, linked as `HolidaysFga` ([FGA](#fga)), and it links the platform's `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and `ImpersonationLookup`, which `platformLinks()` rebuilds from what the platform publishes to SSM ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)). The site gets `SHELL_URL` and `APP_URL` from the platform's hostname convention, repeated in `infra/domain.ts`, and `POC_IMPERSONATE` from `impersonationEnvironment()`.
 
 ### The secrets
 
@@ -71,6 +71,27 @@ npx sst secret set Auth0ClientId <client id> --fallback
 npx sst secret set Auth0ClientSecret <client secret> --fallback
 ```
 
+### FGA
+
+Holidays asks FGA itself, with its own `holidays` client, read-only on the platform's store, so it can be revoked or rotated without touching the platform's clients. `infra/fga.ts` links it to the site as `HolidaysFga`, in `@poc/fga`'s `FgaLink` shape, and `app/lib/fga.server.ts` builds an asker from it for each request:
+
+- **Under `sst dev`** (Shell mode and Isolation), it asks the local OpenFGA's `dev` store, the one the platform's servers ask, with no credentials. It reads the store's ids from the platform's `.fga-keys.json` at the repo root, which the platform's `npm run dev` writes (through `npm run fga:dev`). Without that file, `npm run dev` stops and says so.
+- **On `qa` and production**, it asks the stage's Auth0 FGA store, reading the API URL, token issuer, store id and model id the platform publishes under `/poc/<stage>/platform/fga/…` (`api-url`, `issuer`, `store-id`, `model-id`), as the `holidays` client, from two secrets:
+
+| Secret                    | Value                          |
+| ------------------------- | ------------------------------ |
+| `FgaHolidaysClientId`     | the `holidays` client's id     |
+| `FgaHolidaysClientSecret` | the `holidays` client's secret |
+
+Make the `holidays` client on the stage's store in Auth0 FGA's dashboard (Settings → Authorized Clients), with only the "Read and query" permission, beside the platform's `deploy`, `writer` and `reader` (the platform's docs/development.md, "A stage's FGA"). Set its secrets for the stage alone, by hand or from `.env.<stage>` with `npm run secrets:set -- --stage <stage>`:
+
+```sh
+npx sst secret set FgaHolidaysClientId <client id> --stage qa
+npx sst secret set FgaHolidaysClientSecret <client secret> --stage qa
+```
+
+Personal stages need neither.
+
 ### The HolidayAPI key
 
 `HolidayApiKey` is our HolidayAPI key, on the States & Provinces plan. It's linked to Sync's Lambda alone ([Sync](#sync)), so nothing else can call HolidayAPI. Isolation doesn't need it. Set it once with `--fallback`, which every personal stage shares, and once for `qa` ([`qa`](#qa)):
@@ -83,16 +104,18 @@ Production sets its own.
 
 ### Setting them from `.env`
 
-`npm run secrets:set` sets all four from `.env` (`scripts/set-secrets.sh`), each from its upper-case variable, listed in `.env.example`:
+`npm run secrets:set` sets them from `.env` (`scripts/set-secrets.sh`), each from its upper-case variable, listed in `.env.example`: the first four on every stage, and the `holidays` FGA client's two only with `--stage qa` or `--stage production`:
 
-| Variable              | Secret              |
-| --------------------- | ------------------- |
-| `AUTH0_DOMAIN`        | `Auth0Domain`       |
-| `AUTH0_CLIENT_ID`     | `Auth0ClientId`     |
-| `AUTH0_CLIENT_SECRET` | `Auth0ClientSecret` |
-| `HOLIDAY_API_KEY`     | `HolidayApiKey`     |
+| Variable                     | Secret                    |
+| ---------------------------- | ------------------------- |
+| `AUTH0_DOMAIN`               | `Auth0Domain`             |
+| `AUTH0_CLIENT_ID`            | `Auth0ClientId`           |
+| `AUTH0_CLIENT_SECRET`        | `Auth0ClientSecret`       |
+| `HOLIDAY_API_KEY`            | `HolidayApiKey`           |
+| `FGA_HOLIDAYS_CLIENT_ID`     | `FgaHolidaysClientId`     |
+| `FGA_HOLIDAYS_CLIENT_SECRET` | `FgaHolidaysClientSecret` |
 
-It fails, setting none, if any is missing or empty, and passes its arguments on to `sst secret set`, so `npm run secrets:set -- --fallback` sets every personal stage's. With `--stage <stage>` it reads `.env.<stage>` instead of `.env`, if that exists: `npm run secrets:set -- --stage qa` sets `qa`'s from `.env.qa`.
+It fails, setting none, if any it needs is missing or empty, and passes its arguments on to `sst secret set`, so `npm run secrets:set -- --fallback` sets every personal stage's. With `--stage <stage>` it reads `.env.<stage>` instead of `.env`, if that exists: `npm run secrets:set -- --stage qa` sets `qa`'s from `.env.qa`.
 
 ### The platform's Auth0 settings are the reference
 
@@ -106,7 +129,7 @@ Holidays' client, in `infra/auth.ts`, is declared as the platform declares a Pla
 
 Holidays framed by the Shell at `http://platform.poc.localhost:5173/holidays`, with each on your personal stage. Both default to the same stage name, so they find each other with no configuration.
 
-1. In the platform's checkout, `npm run dev`, as usual. Its first run on a stage publishes the values Holidays rebuilds its links from.
+1. In the platform's checkout, `npm run dev`, as usual. Its first run on a stage publishes the values Holidays rebuilds its links from, and it sets the local OpenFGA up and writes `.fga-keys.json`, whose `dev` store Holidays asks ([FGA](#fga)). Who may use Holidays is then FGA's `dev` store's Administrators: the platform's `POC_ADMINISTRATORS`, and whoever Access makes one.
 2. In **its own terminal** (a new window or tab, not a pane of the platform's `sst dev` multiplexer), from `external/holidays/`:
 
    ```sh
@@ -127,7 +150,7 @@ npm run dev:isolated
 
 It runs Holidays alone, without the Shell and with no platform process running ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)): `sst shell --target Holidays` hands it its links, then `react-router dev` runs with `POC_ISOLATED=1`. It draws the navigation and header itself, and signs itself in and out. It uses the same port as `npm run dev`, so it can't run alongside it.
 
-`sst shell` hands out the links your stage had when `npm run dev` last deployed it, so Isolation needs a deploy that has every resource Holidays now links. Whenever a change adds a link (as `HolidaysDatabase` did), or on a new stage, run these in order:
+`sst shell` hands out the links your stage had when `npm run dev` last deployed it, so Isolation needs a deploy that has every resource Holidays now links. Whenever a change adds a link (as `HolidaysDatabase` and `HolidaysFga` did), or on a new stage, run these in order:
 
 1. Set `HolidayApiKey` if your stage has no value for it ([The HolidayAPI key](#the-holidayapi-key)). Sync's Lambda links it, so `npm run dev` won't deploy without it, though Isolation itself never calls HolidayAPI.
 2. Run `npm run dev` until it's up, then stop it. This deploys the new resources, and its `Database` brings the database up and migrates it.
@@ -155,16 +178,23 @@ On `qa`, Holidays runs at `https://holidays.poc.qa.testglobal.net`, framed by th
    npx sst secret set HolidayApiKey <key> --stage qa
    ```
 
-   Or put all four in `.env.qa` and run `npm run secrets:set -- --stage qa` ([Setting them from `.env`](#setting-them-from-env)).
+   And the `holidays` FGA client's, made by hand on `qa`'s store ([FGA](#fga)):
 
-2. **The platform first**: deploy the platform to `qa` (`npm run deploy:qa` in its checkout), from a commit with Holidays' Admission. That publishes the values Holidays rebuilds its links from, under `/poc/qa/platform/…`, and gives the Shell Holidays' URL, for its navigation and `frame-ancestors`.
+   ```sh
+   npx sst secret set FgaHolidaysClientId <client id> --stage qa
+   npx sst secret set FgaHolidaysClientSecret <client secret> --stage qa
+   ```
+
+   Or put all six in `.env.qa` and run `npm run secrets:set -- --stage qa` ([Setting them from `.env`](#setting-them-from-env)).
+
+2. **The platform first**: deploy the platform to `qa` (`npm run deploy:qa` in its checkout), from a commit with Holidays' Admission. That publishes the values Holidays rebuilds its links from, under `/poc/qa/platform/…`, its FGA store's included, and gives the Shell Holidays' URL, for its navigation and `frame-ancestors`.
 3. **Then Holidays**, from `external/holidays/`:
 
    ```sh
    npm run deploy:qa
    ```
 
-   Its deploy fails when the platform's `qa` stage hasn't published its values, or when the vendored Contract level is below the platform's `qa` floor. Otherwise it publishes its level at `/poc/qa/apps/holidays/contract`, which the platform's next `qa` deploy checks a raised floor against.
+   Its deploy fails when the platform's `qa` stage hasn't published its values, or when the vendored Contract level is below the platform's `qa` floor. Otherwise it publishes its level (2, since Holidays asks FGA itself) at `/poc/qa/apps/holidays/contract`, which the platform's next `qa` deploy checks a raised floor against.
 
 4. **After the first deploy**, an Administrator opens the Sync page on `qa` and Syncs the current year, then, once it has finished, the next year. Until then `qa` has no Holidays.
 
@@ -257,6 +287,7 @@ Each side removes only its own resources, and both fail closed, on a personal st
 
 - **No platform stage**: until the platform's `sst dev` has run on the stage (or it's deployed, as on `qa`), Holidays' `npm run dev` or deploy fails with "no platform stage `<stage>`: run the platform's `sst dev` on `<stage>` first". The same happens once the platform's stage is removed. On `qa`, Holidays' site stays deployed until then, but nothing frames it, and its Bridge sends a visitor to a Shell that isn't there.
 - **A stale snapshot**: when the vendored Contract level is below the platform's Contract floor, it fails with "re-vendor `@poc/*`" ([Re-vendoring](#re-vendoring)).
+- **No platform FGA**: on a deployed stage, Holidays' deploy fails with "no FGA on stage `<stage>`" until the platform's deploy has published its FGA store under `/poc/<stage>/platform/fga/…`. Under `sst dev`, it stops when the platform's `.fga-keys.json` is missing: run the platform's `npm run dev` (or `npm run fga:dev`) first.
 - **No platform network**: on a deployed stage, Holidays' deploy fails with "no platform network on stage `<stage>`: deploy the platform to `<stage>` first" until the platform's stage has published its network.
 - **No domain**: Holidays runs only under `sst dev` and on `qa`. A deployed stage without a domain has no URLs, so it fails at once.
 - **Holidays' stage removed**: the Shell still lists Holidays and frames its URL, but the frame doesn't load. On `qa`, Holidays' DNS record and certificate go with its stage, so `holidays.poc.qa.testglobal.net` no longer resolves. Holidays' published Contract level goes too, so it no longer holds the platform's floor down.
@@ -279,7 +310,7 @@ Run these from `external/holidays/` before calling work done. The platform's roo
 - **`@poc/db`'s tools** for `db:types`, `@electric-sql/pglite`, `kysely-codegen` and `prettier`, are its dev dependencies, so Holidays lists them as its own.
 - The SST app is type-checked apart, with `tsc -p tsconfig.sst.json`, as the platform's root `tsconfig.json` checks its own: SST's platform source, which `sst.config.ts` pulls in, isn't written for the App's module options. It needs `npx sst install` first. It also checks the vendored `platformLinks()`, which uses SST's globals.
 - `typecheck` last checks `db/types.ts` matches the migrations, as the platform's Apps do.
-- `vitest.config.ts` is kept separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code, against a test database as Worker's are ([Locally](#locally)): `app/root.test.tsx` that an Administrator sees the Countries and anyone else Not permitted; the route tests, rendered with `createRoutesStub` and the data factory in the router context (`app/test/render.tsx`): `app/routes/countries.test.tsx` the Countries column's search, pages and links and a Country's redirect to its current year, `country-year.test.tsx` the year's list, picker, canonical redirects, not-found and columns, `holiday.test.tsx` a Holiday's tabs, redirects, not-found and columns, and `holiday-new.test.tsx` Add, its validation, toasts and its one Change; `app/sync/sync.test.ts` Sync's core on the fake source, with an in-memory announcer; `app/sync/lambda.test.ts` Sync's Lambda putting `Sync finished` on a fake EventBridge endpoint (`app/test/fake-bus.ts`) once its outcome is committed, for each outcome, and logging a refused put; `app/sync/launch.test.ts` that a Sync launched in Isolation finishes and puts nothing on the Bus; `app/sync/holiday-api.test.ts` the HolidayAPI client against a stubbed `fetch`, with small hand-written bodies in HolidayAPI's shape, never recorded ones; `db/roles.test.ts` what `holidays_app` may do; `db/migrator.test.ts` the deployed migrator; `db/purge.test.ts` what the purge deletes and keeps, History included, that the licence error survives it, and that it refuses as `holidays_app` or while a Sync runs; and `app/routes/not-found.test.ts` that any other path is a 404, which runs the root's middleware (sign-in, framing) on it. A loader's canonical redirects are tested as a client-side navigation runs them (`app/test/loader.ts`), whose request is the page's `.data`: read the page's path from a loader's `url`, never `request.url`.
+- `vitest.config.ts` is kept separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code, against a test database as Worker's are ([Locally](#locally)): `app/root.test.tsx` that a User FGA lets view `app:holidays` sees the Countries, anyone else Not permitted whatever their Auth0 roles, and that FGA not answering is a 503 with Try again, never Not permitted, against `@poc/fga/testing`'s fake asker in the router context; `infra/fga-link.test.ts` the `HolidaysFga` link's properties, from the platform's keys file under `sst dev` and from the published store and the `holidays` client's secrets on a deployed stage; the route tests, rendered with `createRoutesStub` and the data factory in the router context (`app/test/render.tsx`): `app/routes/countries.test.tsx` the Countries column's search, pages and links and a Country's redirect to its current year, `country-year.test.tsx` the year's list, picker, canonical redirects, not-found and columns, `holiday.test.tsx` a Holiday's tabs, redirects, not-found and columns, and `holiday-new.test.tsx` Add, its validation, toasts and its one Change; `app/sync/sync.test.ts` Sync's core on the fake source, with an in-memory announcer; `app/sync/lambda.test.ts` Sync's Lambda putting `Sync finished` on a fake EventBridge endpoint (`app/test/fake-bus.ts`) once its outcome is committed, for each outcome, and logging a refused put; `app/sync/launch.test.ts` that a Sync launched in Isolation finishes and puts nothing on the Bus; `app/sync/holiday-api.test.ts` the HolidayAPI client against a stubbed `fetch`, with small hand-written bodies in HolidayAPI's shape, never recorded ones; `db/roles.test.ts` what `holidays_app` may do; `db/migrator.test.ts` the deployed migrator; `db/purge.test.ts` what the purge deletes and keeps, History included, that the licence error survives it, and that it refuses as `holidays_app` or while a Sync runs; and `app/routes/not-found.test.ts` that any other path is a 404, which runs the root's middleware (sign-in, framing) on it. A loader's canonical redirects are tested as a client-side navigation runs them (`app/test/loader.ts`), whose request is the page's `.data`: read the page's path from a loader's `url`, never `request.url`.
 
 ### e2e
 
@@ -291,15 +322,16 @@ npm run e2e
 ```
 
 - **Its servers** (`playwright.config.ts`, with ports, URLs, the client and Users in `e2e/config.ts`): the stub at `https://localhost:5381` (`e2e/stub.ts`), with a self-signed certificate `npm run e2e` makes first (`e2e/certificate.ts`, into git-ignored `e2e/.certificate/`), and Holidays as `dev:isolated` runs it at `http://holidays.poc.localhost:5380`, with its links at the stub and trusting its certificate through `NODE_EXTRA_CA_CERTS`. Chromium only, on ports of their own, so it runs alongside `npm run dev`, `npm run dev:isolated` and the platform's e2e. It reuses its own servers if they're already up.
+- **Its FGA store** is `holidays-e2e`, in the local OpenFGA's container beside the platform's `dev` and `e2e` stores. Before Playwright starts, `npm run e2e` runs `e2e/fga.ts`, through the vendored `@poc/fga/local`: it starts the local OpenFGA (and Postgres) if they aren't running, makes the store up to date with the platform's model (creating it the first time), empties it and seeds the fixed tuples with alice its only Administrator, then writes the store's ids to git-ignored `e2e/.fga.json`, which Playwright's config hands Holidays as `HolidaysFga`. So the suite asks real OpenFGA, and never the `dev` store. Run the suite through `npm run e2e`: Playwright alone fails without that file.
 - **Its database** is `holidays_e2e`, beside `holidays` in the shared container. The global setup (`e2e/global-setup.ts`, running `e2e/database.ts`) drops, creates, migrates and seeds it on every run, then Syncs 2026 into it in process, on the fake source with no delay, so each run starts with the same Synced Holidays and never touches dev data.
-- **Its Users**: `alice`, an Administrator, signs in by default; `bob` has no role (`test.use({ user: "bob" })`). Import `test`, `expect` and `open` (which waits for the page to hydrate) from `e2e/test.ts`.
-- **Its specs** (`e2e/tests/`): `sign-in.spec.ts`, alice sees the Countries and bob is refused; `sync.spec.ts`, Syncing 2027 from the Sync page and watching it finish with its counts, the only spec that Syncs, since one Sync runs at a time; and `holidays.spec.ts`, adding a Holiday, and editing a Synced one so it's Corrected, seeing it on its Changes tab, then Removing and restoring it. Tests run in parallel, so each changes Holidays no other reads.
-- **`tsx`**: the stub, the certificate and the database setup import the vendored `@poc/stub` and `@poc/db`, so they run through `tsx`, as the `db:*` scripts do. `e2e/config.ts`, which Playwright's config reads, imports none of them: it names the certificate's files and the `HolidaysDatabase` link's properties itself, and `e2e/certificate.ts` and `e2e/database.ts` fail if `@poc/stub` or `@poc/db` disagree.
+- **Its Users**: `alice`, an Administrator in the FGA store, signs in by default; `bob`, who isn't, with `test.use({ user: "bob" })`. Their Auth0 roles in `e2e/config.ts` only shape the stub's ID tokens and the Isolated navigation. Import `test`, `expect` and `open` (which waits for the page to hydrate) from `e2e/test.ts`.
+- **Its specs** (`e2e/tests/`): `sign-in.spec.ts`, alice, an Administrator as FGA says, sees the Countries and bob is refused; `sync.spec.ts`, Syncing 2027 from the Sync page and watching it finish with its counts, the only spec that Syncs, since one Sync runs at a time; and `holidays.spec.ts`, adding a Holiday, and editing a Synced one so it's Corrected, seeing it on its Changes tab, then Removing and restoring it. Tests run in parallel, so each changes Holidays no other reads.
+- **`tsx`**: the stub, the certificate, the FGA store's and the database setup import the vendored `@poc/stub`, `@poc/fga` and `@poc/db`, so they run through `tsx`, as the `db:*` scripts do. `e2e/config.ts`, which Playwright's config reads, imports none of them: it names the certificate's files and the `HolidaysDatabase` link's properties itself, and `e2e/certificate.ts` and `e2e/database.ts` fail if `@poc/stub` or `@poc/db` disagree.
 - It covers only what Isolation can do: Holidays hears no Events and announces none, and framing in the Shell is checked by hand and on `qa`.
 
 ## The vendored `@poc/*` packages
 
-Holidays depends on `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`, `@poc/history` and `@poc/events` (for the `Sync finished` Event's shape, [ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), and, as a dev dependency, `@poc/stub` (for the [e2e](#e2e)), as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`. All eight come from one platform commit, whose full sha is in their names. They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
+Holidays depends on `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`, `@poc/history`, `@poc/events` (for the `Sync finished` Event's shape, [ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)) and `@poc/fga` (to ask FGA, [FGA](#fga)), and, as a dev dependency, `@poc/stub` (for the [e2e](#e2e)), as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`. All nine come from one platform commit, whose full sha is in their names. They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
 
 - **Never edit `vendor/` by hand**, and never install a `@poc/*` package another way. Re-vendor instead.
 - **Styles:** the root imports `@poc/ui/globals.css`. Its `@source` lines are relative, so Tailwind finds the classes in the vendored `@poc/ui` and `@poc/chrome` under `node_modules/@poc/`, as well as Holidays' own.

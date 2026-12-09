@@ -17,7 +17,8 @@ build/
 *.tsbuildinfo
 coverage/
 
-# playwright, and the e2e stub's certificate
+# playwright, the e2e stub's certificate and the e2e FGA store's ids
 test-results/
 playwright-report/
 e2e/.certificate/
+e2e/.fga.json

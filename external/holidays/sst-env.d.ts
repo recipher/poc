@@ -51,6 +51,17 @@ declare module "sst" {
       "type": "sst.sst.Linkable"
       "user": string
     }
+    "HolidaysFga": {
+      "apiUrl": string
+      "credentials"?: {
+        "clientId": string
+        "clientSecret": string
+        "issuer": string
+      }
+      "modelId": string
+      "storeId": string
+      "type": "sst.sst.Linkable"
+    }
     "HolidaysSync": {
       "name": string
       "type": "sst.aws.Function"
