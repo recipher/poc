@@ -22,7 +22,6 @@ import {
   isolatedWorkerUrl,
   managementClient,
   type Package,
-  payrollUrl,
   ports,
   readyUrls,
   nudgeLinks,
@@ -33,6 +32,7 @@ import {
   urls,
   users,
 } from "./stub/config.ts";
+import { devPayrollUrl } from "../../infra/unmigrated.ts";
 import { databaseLink } from "./stub/databases.ts";
 import { fgaLink, fgaWriterLink } from "./stub/fga.ts";
 import { impersonationLinks } from "./stub/impersonation.ts";
@@ -226,7 +226,7 @@ export default defineConfig({
       SST_RESOURCE_Settings: resource(urls.settings),
       // Payroll, an Unmigrated Application, at its address under `sst dev`.
       // The suite never follows it, so Payroll needn't be running.
-      SST_RESOURCE_Payroll: link({ url: payrollUrl }),
+      SST_RESOURCE_Payroll: link({ url: devPayrollUrl }),
       ...authLinks("shell"),
       // For the bell: the local Novu's e2e organisation.
       ...novuLink(),
