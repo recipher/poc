@@ -235,4 +235,138 @@ describe("the Assistant's panel", () => {
       ).toHaveTextContent("Account · /accounts"),
     );
   });
+
+  it("minimises to a pill with the Conversation's title, and restores with its draft intact", async () => {
+    const replies = stubReplies();
+    const { user, panel } = await openPanel();
+    const message = within(panel).getByRole("textbox", { name: "Message" });
+    await user.type(message, "How do I add a Worker?{Enter}");
+    replies.send({
+      type: "conversation",
+      id: "c1",
+      title: "How do I add a Worker?",
+    });
+    replies.send({ type: "text", text: "Open Worker." });
+    replies.end();
+    await vi.waitFor(() =>
+      expect(within(panel).queryByTestId("cursor")).not.toBeInTheDocument(),
+    );
+    await user.type(message, "And a Job");
+
+    await user.click(within(panel).getByRole("button", { name: "Minimise" }));
+
+    expect(
+      screen.queryByRole("region", { name: "Assistant" }),
+    ).not.toBeInTheDocument();
+    const pill = screen.getByRole("button", {
+      name: "Show the Assistant: How do I add a Worker?",
+    });
+    expect(screen.getByRole("button", { name: "Assistant" })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    await user.click(pill);
+
+    const restored = screen.getByRole("region", { name: "Assistant" });
+    expect(
+      within(restored).getByText("How do I add a Worker?", { selector: "div" }),
+    ).toBeInTheDocument();
+    expect(
+      within(restored).getByRole("textbox", { name: "Message" }),
+    ).toHaveValue("And a Job");
+    expect(
+      screen.queryByRole("button", { name: /Show the Assistant/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("restores from the header's button when minimised", async () => {
+    const { user, panel } = await openPanel();
+
+    await user.click(within(panel).getByRole("button", { name: "Minimise" }));
+    await user.click(screen.getByRole("button", { name: "Assistant" }));
+
+    expect(
+      screen.getByRole("region", { name: "Assistant" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Assistant" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("reads “Replying…” on the pill while a reply streams", async () => {
+    const replies = stubReplies();
+    const { user, panel } = await openPanel();
+    await user.type(
+      within(panel).getByRole("textbox", { name: "Message" }),
+      "Hi{Enter}",
+    );
+    replies.send({ type: "conversation", id: "c1", title: "Hi" });
+
+    await user.click(within(panel).getByRole("button", { name: "Minimise" }));
+
+    expect(
+      screen.getByRole("button", { name: "Show the Assistant: Replying…" }),
+    ).toBeInTheDocument();
+    replies.end();
+    expect(
+      await screen.findByRole("button", { name: "Show the Assistant: Hi" }),
+    ).toBeInTheDocument();
+  });
+
+  it("puts a dot on the header's button while a reply streams with the panel minimised or closed", async () => {
+    const replies = stubReplies();
+    const { user, panel } = await openPanel();
+    const button = screen.getByRole("button", { name: "Assistant" });
+    await user.type(
+      within(panel).getByRole("textbox", { name: "Message" }),
+      "Hi{Enter}",
+    );
+    expect(button).not.toHaveAccessibleDescription();
+
+    await user.click(within(panel).getByRole("button", { name: "Minimise" }));
+    expect(button).toHaveAccessibleDescription("The Assistant is replying");
+
+    await user.click(button);
+    expect(button).not.toHaveAccessibleDescription();
+
+    await user.click(
+      within(screen.getByRole("region", { name: "Assistant" })).getByRole(
+        "button",
+        { name: "Close" },
+      ),
+    );
+    expect(button).toHaveAccessibleDescription("The Assistant is replying");
+
+    replies.end();
+    await vi.waitFor(() => expect(button).not.toHaveAccessibleDescription());
+  });
+
+  it("has no Minimise below Tailwind's `sm`, where it fills the screen", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(width < 40rem)",
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    const { panel } = await openPanel();
+
+    expect(
+      within(panel).queryByRole("button", { name: "Minimise" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(panel).getByRole("button", { name: "Close" }),
+    ).toBeInTheDocument();
+  });
+
+  it("names the pill for the Assistant before the Conversation has a title", async () => {
+    const { user, panel } = await openPanel();
+
+    await user.click(within(panel).getByRole("button", { name: "Minimise" }));
+
+    expect(
+      screen.getByRole("button", { name: "Show the Assistant: Assistant" }),
+    ).toBeInTheDocument();
+  });
 });
