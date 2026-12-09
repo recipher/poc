@@ -48,7 +48,14 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: external/holidays/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            external/holidays/package-lock.json
+      # The vendored `@poc/stub` source imports `oidc-provider`, whose types
+      # Holidays doesn't declare: TypeScript finds them in the platform's
+      # node_modules above it, as in any checkout.
+      - run: npm ci
+        working-directory: .
       - run: npm ci
       - run: npx sst install --stage ci
       - name: Lockfile matches package.json
