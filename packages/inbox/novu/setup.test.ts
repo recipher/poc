@@ -334,6 +334,41 @@ describe("setUpNovu", () => {
     ]);
   });
 
+  // On `qa`, Novu's email goes through Novu Cloud's demo email integration
+  // (ADR 0046), which reaches only the Novu account's own address.
+  it("makes Novu Cloud's demo email integration active and primary, making none of its own", async () => {
+    const novu = fakeNovu({ apiUrl, secretKey });
+    await setUp(ses);
+    novu.emailIntegrations()[0].active = false;
+
+    await setUp({ provider: "novu-demo" });
+
+    expect(novu.emailIntegrations()).toEqual([
+      {
+        _id: "integration-email",
+        providerId: "novu-email",
+        channel: "email",
+        identifier: "novu-email",
+        name: "Novu Email",
+        active: true,
+        primary: true,
+        credentials: { apiKey: "email-key" },
+      },
+      expect.objectContaining({ providerId: "ses", primary: false }),
+    ]);
+  });
+
+  it("fails, saying why, when the environment has no demo email integration", async () => {
+    const novu = fakeNovu({ apiUrl, secretKey });
+    novu.integrations = novu.integrations.filter(
+      ({ providerId }) => providerId !== "novu-email",
+    );
+
+    await expect(setUp({ provider: "novu-demo" })).rejects.toThrow(
+      "The Novu environment has no demo email integration (novu-email).",
+    );
+  });
+
   // A stage that doesn't send email yet (infra/novu.ts' `emailStages`).
   it("leaves the email integrations alone without an email, still setting up every workflow", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });

@@ -3,9 +3,11 @@
 // and socket URLs. Under `sst dev` it's the local Novu's dev organisation;
 // on `qa` Novu Cloud's Dev environment (EU), and on production its Prod
 // environment once production has a Shell; other deployed stages get none.
-// A stage with Novu Cloud sends email by Amazon SES, through Novu's SES
-// integration (ADR 0032), only once `emailStages` lists it; the local Novu
-// always sends to Mailpit. The link's `email` says which.
+// A stage with Novu Cloud sends email only once `emailStages` lists it: by
+// Amazon SES, through Novu's SES integration (ADR 0032; by an existing
+// identity, ADR 0047), or by Novu Cloud's demo email integration (ADR
+// 0046); the local Novu always sends to
+// Mailpit. The link's `email` says whether it sends.
 
 import { type EmailIntegration, setUpNovu } from "@poc/inbox/novu/setup";
 
@@ -22,18 +24,36 @@ const cloudUrls = {
 const cloudStages = ["qa", "production"];
 
 /**
- * The stages with Novu Cloud that send email, by SES (ADR 0032): opt-in, so
- * a stage's first deploy with email creates its SES identity, DNS records
- * and `NovuSesUser`. Add `"qa"` here to turn email on for `qa`
- * (docs/development.md, "A stage's Novu"). Off on a stage not listed: no SES
- * resources, Novu's email integrations left alone, Settings' Email column
- * and Email change disabled, and no `email-changed` sent.
+ * The stages with Novu Cloud that send email, and how (docs/development.md,
+ * "A stage's Novu"):
+ *
+ * - `"ses"` (ADR 0032): a stage's first deploy with it creates its SES
+ *   identity, DNS records and `NovuSesUser`, and it needs a domain of its
+ *   own to send from. Never on `qa`, which makes no SES resources of its
+ *   own (ADR 0047).
+ * - `"ses-existing"` (ADR 0047): Amazon SES by an identity and IAM user that
+ *   already exist, made elsewhere. No AWS resources: the access key and the
+ *   sending address come from SST secrets (`NovuSesAccessKeyId`,
+ *   `NovuSesSecretAccessKey`, `NovuSesFrom`), and email goes to anyone.
+ * - `"novu-demo"` (ADR 0046): Novu Cloud's demo email integration, made
+ *   primary on every deploy. No AWS resources and no domain, but it emails
+ *   only the Novu account's own address, at most 300 a month: a smoke test
+ *   of email, not email testers can read.
+ *
+ * Off on a stage not listed: no SES resources, Novu's email integrations
+ * left alone, Settings' Email column and Email change disabled, and no
+ * `email-changed` sent.
  */
-const emailStages: string[] = [];
+const emailStages: Partial<
+  Record<string, "ses" | "ses-existing" | "novu-demo">
+> = {
+  qa: "novu-demo",
+};
 
 /**
- * The domain a stage that sends email sends it from: its own zone. Only
- * `qa` has one, and production will need one before it sends email.
+ * The domain a stage that sends email by `"ses"` sends it from: its own
+ * zone. Only `qa` has one, and never sends by `"ses"` (ADR 0047), so
+ * production will need one before it does.
  */
 function senderDomain() {
   return $app.stage === "qa" ? { name: qaZoneName, zone: qaZone() } : undefined;
@@ -43,11 +63,15 @@ function senderDomain() {
  * Novu's email, by Amazon SES in `eu-west-2` (ADR 0032): the stage's
  * domain as an SES sending identity, its DKIM and DMARC records in the
  * stage's zone, and an IAM user whose access key Novu's SES integration
- * sends with, allowed to send from that identity only. SES keeps a new
- * account in its sandbox, sending only to verified addresses, until AWS
- * grants production access (docs/development.md).
+ * sends with, allowed to send from that identity only. The account's SES
+ * has production access, so it sends to any address (docs/development.md).
  */
-function declareEmail(): $util.Output<EmailIntegration> {
+function declareSesEmail(): $util.Output<EmailIntegration> {
+  if ($app.stage === "qa") {
+    throw new Error(
+      `qa makes no SES resources of its own (ADR 0047): use "ses-existing" or "novu-demo" in emailStages.`,
+    );
+  }
   const domain = senderDomain();
   if (!domain) {
     throw new Error(
@@ -88,8 +112,39 @@ function declareEmail(): $util.Output<EmailIntegration> {
 }
 
 /**
- * The secret key, once `setUpNovu` has run with it (HMAC on, email by SES
- * when `email` is given, and every workflow created or updated) on the
+ * Novu's email, by an SES identity and IAM user that already exist (ADR
+ * 0047): the user's access key, and an address on the identity's domain to
+ * send from, as SST secrets set per stage (docs/development.md, "A stage's
+ * Novu"). Nothing is made in AWS. The identity must be in `eu-west-2`.
+ */
+function existingSesEmail(): $util.Output<EmailIntegration> {
+  const accessKeyId = new sst.Secret("NovuSesAccessKeyId");
+  const secretAccessKey = new sst.Secret("NovuSesSecretAccessKey");
+  const from = new sst.Secret("NovuSesFrom");
+  return $util
+    .all([accessKeyId.value, secretAccessKey.value, from.value])
+    .apply(([accessKeyId, secretAccessKey, from]): EmailIntegration => ({
+      provider: "ses",
+      region: "eu-west-2",
+      accessKeyId,
+      secretAccessKey,
+      from,
+      senderName: "Pock",
+    }));
+}
+
+/** Where the stage's email goes, or `undefined` if it sends none. */
+function declareEmail(): $util.Output<EmailIntegration> | undefined {
+  const provider = emailStages[$app.stage];
+  if (provider === "ses") return declareSesEmail();
+  if (provider === "ses-existing") return existingSesEmail();
+  if (provider === "novu-demo") return $util.output({ provider });
+  return undefined;
+}
+
+/**
+ * The secret key, once `setUpNovu` has run with it (HMAC on, email where
+ * `email` says when it's given, and every workflow created or updated) on the
  * deploying machine. Novu can switch HMAC on but not report it to an API
  * key, so every deploy sets it.
  * Not on `sst diff` or `sst refresh`, which run this program too. As a link
@@ -120,13 +175,13 @@ function declare() {
   // (docs/development.md).
   const secretKey = new sst.Secret("NovuSecretKey");
   const applicationIdentifier = new sst.Secret("NovuApplicationIdentifier");
-  const email = emailStages.includes($app.stage);
+  const email = declareEmail();
   return new sst.Linkable("Novu", {
     properties: {
-      secretKey: setUp(secretKey.value, email ? declareEmail() : undefined),
+      secretKey: setUp(secretKey.value, email),
       applicationIdentifier: applicationIdentifier.value,
       ...cloudUrls,
-      email,
+      email: email !== undefined,
     },
   });
 }
