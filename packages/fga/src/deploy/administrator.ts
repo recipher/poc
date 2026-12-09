@@ -5,12 +5,12 @@
 
 import { fileURLToPath } from "node:url";
 
-import { userObject } from "../model.ts";
 import {
   type FgaDeployLink,
   fgaLinkNames,
   grantFgaAdministrators,
 } from "./index.ts";
+import { namedAdministratorTuple } from "../local/stores.ts";
 import { rerunInShell } from "./shell.ts";
 
 const usage = "Usage: npm run fga:administrator -- --stage <stage> <email>...";
@@ -33,7 +33,7 @@ export function administratorArgs(args: string[]): {
   }
   if (!stage) throw new Error(`No --stage. ${usage}`);
   if (emails.length === 0) throw new Error(`No email given. ${usage}`);
-  for (const email of emails) userObject(email);
+  for (const email of emails) namedAdministratorTuple(email);
   return { stage, emails };
 }
 

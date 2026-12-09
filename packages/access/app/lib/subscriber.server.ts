@@ -7,14 +7,14 @@
 
 import { settingsDetailTypes } from "@poc/events";
 import { eventHandler, type EventBridgeEnvelope } from "@poc/events/server";
+import type { TupleClients } from "@poc/fga";
 
 import { moveAdministrator } from "./email-change.server.ts";
-import type { TupleClient } from "./tuples.server.ts";
 import { ownersReceiver, type OwnersHandlerOptions } from "./owners.server.ts";
 
 export interface AccessSubscriberOptions extends OwnersHandlerOptions {
-  /** The tuples' client (Reads as `Fga`, Writes as `FgaWriter`), made when first needed. */
-  fga: () => TupleClient;
+  /** The tuples' clients (Reads as `Fga`, writes as `FgaWriter`), made when first needed. */
+  fga: () => TupleClients;
 }
 
 /**
@@ -28,13 +28,13 @@ export function accessSubscriberHandler({
 }: AccessSubscriberOptions): (envelope: EventBridgeEnvelope) => Promise<void> {
   const receiveOwner = ownersReceiver(owners);
   // One client per container.
-  let client: TupleClient | undefined;
+  let clients: TupleClients | undefined;
 
   return eventHandler({
     receive: async (event) => {
       if (event.detailType === settingsDetailTypes.emailChanged) {
-        client ??= fga();
-        await moveAdministrator(client, event.detail);
+        clients ??= fga();
+        await moveAdministrator(clients, event.detail);
         return;
       }
       await receiveOwner(event);

@@ -34,4 +34,21 @@ export {
   type ListKey,
   type Viewable,
 } from "./lists.ts";
-export { type GatedApp, gatedApps, platform, userObject } from "./model.ts";
+export {
+  administratorTuple,
+  type GatedApp,
+  gatedApps,
+  platform,
+  type Tuple,
+  userObject,
+} from "./model.ts";
+export {
+  higherConsistency,
+  ignoreConflicts,
+  type ReadFilter,
+  type ReadPage,
+  readEveryTuple,
+  type TupleClients,
+  type TupleReadClient,
+  type TupleWriteClient,
+} from "./tuples.ts";

@@ -29,7 +29,7 @@ vi.mock("../../../../lib/fga.server", async () => {
     ...fgaFor(["alice@example.com", "carol@example.com"], {
       managers: ["alice@example.com"],
     }),
-    tuples: () => (fga.store as FakeFgaStore).client,
+    tuples: () => (fga.store as FakeFgaStore).clients,
   };
 });
 

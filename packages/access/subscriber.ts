@@ -2,10 +2,15 @@
 // the stage's Auth0 tenant (ADR 0017), and moves an Administrator to their
 // new email on `Email changed` (ADR 0034). Access has no database, so it
 // receives through `@poc/events`' database-less handler.
-import { fgaReaderLink, fgaWriterLink } from "@poc/fga";
+import {
+  fgaReader,
+  fgaReaderLink,
+  fgaWriteClient,
+  fgaWriterLink,
+  type TupleClients,
+} from "@poc/fga";
 import { Resource } from "sst";
 
-import { fgaTupleClient, type TupleClient } from "./app/lib/tuples.server.ts";
 import type { OwnerTenant } from "./app/lib/owners.server.ts";
 import { accessSubscriberHandler } from "./app/lib/subscriber.server.ts";
 
@@ -20,9 +25,13 @@ export const handler = accessSubscriberHandler({
  * may read, and Writes as the writer (`FgaWriter`), which may only write
  * and delete tuples, as the Permissions tab's `tuples()` does.
  */
-function fgaTuples(): TupleClient {
+function fgaTuples(): TupleClients {
+  const { reader, writer } = fgaLinks();
   // The SDK's own default: a Lambda has time to wait out a 429.
-  return fgaTupleClient(fgaLinks(), { maxRetry: 3 });
+  return {
+    reader: fgaReader(reader, { maxRetry: 3 }),
+    writer: fgaWriteClient(writer, { maxRetry: 3 }),
+  };
 }
 
 /**

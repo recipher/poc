@@ -7,13 +7,12 @@
  */
 
 import type { EmailChangedDetail } from "@poc/events";
-
 import {
-  administrator,
-  higher,
-  idempotent,
-  type TupleClient,
-} from "./tuples.server.ts";
+  administratorTuple,
+  higherConsistency,
+  ignoreConflicts,
+  type TupleClients,
+} from "@poc/fga";
 
 /**
  * Moves `platform:poc#administrator` from `from` to `to`, if `from` is an
@@ -24,13 +23,16 @@ import {
  * refuses throws, so the Event is retried.
  */
 export async function moveAdministrator(
-  client: TupleClient,
+  { reader, writer }: TupleClients,
   { from, to }: Pick<EmailChangedDetail, "from" | "to">,
 ) {
-  const old = administrator(from);
-  const replacement = administrator(to);
+  const old = administratorTuple(from);
+  const replacement = administratorTuple(to);
   if (old.user === replacement.user) return;
-  const { tuples } = await client.read(old, higher);
+  const { tuples } = await reader.read(old, higherConsistency);
   if (tuples.length === 0) return;
-  await client.write({ writes: [replacement], deletes: [old] }, idempotent);
+  await writer.write(
+    { writes: [replacement], deletes: [old] },
+    ignoreConflicts,
+  );
 }

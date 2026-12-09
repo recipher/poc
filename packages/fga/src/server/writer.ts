@@ -1,13 +1,9 @@
 // The tuple writer the Apps' drains write through (ADR 0034): writes and
 // deletes, ignoring a write that's there already and a delete that isn't.
 
-import {
-  ClientWriteRequestOnDuplicateWrites,
-  ClientWriteRequestOnMissingDeletes,
-} from "@openfga/sdk";
-
 import { fgaWriteClient, type FgaWriterLink } from "../client.ts";
 import type { Tuple } from "../model.ts";
+import { ignoreConflicts, type TupleWriteClient } from "../tuples.ts";
 
 /** Tuples to write and to delete, in one go. */
 export interface TupleChanges {
@@ -26,17 +22,7 @@ export interface TupleWriter {
 }
 
 /** The one call the writer makes of OpenFGA's SDK client: the seam its tests script. */
-export interface WriteClient {
-  write(
-    body: TupleChanges,
-    options: {
-      conflict: {
-        onDuplicateWrites: ClientWriteRequestOnDuplicateWrites;
-        onMissingDeletes: ClientWriteRequestOnMissingDeletes;
-      };
-    },
-  ): Promise<unknown>;
-}
+export type WriteClient = TupleWriteClient;
 
 /**
  * FGA didn't take a write: it failed, was throttled, or took longer than
@@ -87,12 +73,7 @@ export function tupleWriter(client: WriteClient): TupleWriter {
               writes: chunk.filter((c) => c.write).map((c) => c.tuple),
               deletes: chunk.filter((c) => !c.write).map((c) => c.tuple),
             },
-            {
-              conflict: {
-                onDuplicateWrites: ClientWriteRequestOnDuplicateWrites.Ignore,
-                onMissingDeletes: ClientWriteRequestOnMissingDeletes.Ignore,
-              },
-            },
+            ignoreConflicts,
           ),
         );
       }

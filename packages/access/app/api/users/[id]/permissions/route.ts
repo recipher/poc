@@ -30,7 +30,7 @@ export const GET = forAdministrators<{ id: string }>(
     const email = await emailOf(management, params.id);
     if (!email) return refuse(409, noEmail);
     const [held, canManageAdministrators] = await Promise.all([
-      readHeld(tuples(), email),
+      readHeld(tuples().reader, email),
       mayManage(user.email),
     ]);
     return Response.json({
@@ -67,10 +67,10 @@ export const PATCH = forAdministrators<{ id: string }>(
     if (email.toLowerCase() === user.email.toLowerCase()) {
       return refuse(409, selfAdministratorRefusal);
     }
-    const client = tuples();
-    await setAdministrator(client, email, body.administrator);
+    const { reader, writer } = tuples();
+    await setAdministrator(writer, email, body.administrator);
     return Response.json({
-      ...(await readHeld(client, email)),
+      ...(await readHeld(reader, email)),
       canManageAdministrators: true,
     } satisfies Permissions);
   },

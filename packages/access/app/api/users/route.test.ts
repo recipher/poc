@@ -24,7 +24,7 @@ vi.mock("../../lib/management.server", () => ({
 vi.mock("../../lib/auth.server", () => ({ auth: { signOutUrl: undefined } }));
 vi.mock("../../lib/fga.server", async () => ({
   ...(await import("../../../testing/fga")).fgaFor(["alice@example.com"]),
-  tuples: () => (fga.store as FakeFgaStore).client,
+  tuples: () => (fga.store as FakeFgaStore).clients,
 }));
 
 const alice = {
