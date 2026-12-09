@@ -272,7 +272,9 @@ describe("the Workers list, when an Account changes Owner", () => {
 
     document.body.innerHTML = "";
     renderAt("/", askerFor("tomhughes@recipher.co.uk"));
-    expect(await (await shown()).findByText("No workers.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("There are no workers here for you to see."),
+    ).toBeInTheDocument();
 
     document.body.innerHTML = "";
     renderAt("/", askerFor("lucyfraser@recipher.co.uk"));

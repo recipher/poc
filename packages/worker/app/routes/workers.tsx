@@ -1,8 +1,10 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
+import { UsersIcon } from "@heroicons/react/20/solid";
 import { FgaUnavailable } from "@poc/fga";
 import { fgaContext } from "@poc/fga/react-router.server";
 import { Alert, AlertAction, AlertDescription } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
+import { EmptyState } from "@poc/ui/components/empty-state";
 import { cn } from "@poc/ui/lib/utils";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
@@ -19,6 +21,8 @@ import {
 } from "react-router";
 
 import { workerDataContext } from "../data/workers.server";
+import type { WorkersOutlet } from "../lib/one-worker";
+import { mayCreateWorkers } from "../lib/worker-actions.server";
 import { listSearchOfRequest, searchFor, useSearch } from "../lib/search";
 
 import type { Route } from "./+types/workers";
@@ -27,8 +31,11 @@ import type { Route } from "./+types/workers";
  * The Workers FGA says the User may see (ADR 0035): an Administrator's list
  * is unfiltered, and anyone else's shows only their ids, searched, filtered,
  * counted and paged as before. With exactly one, Archived included, the list
- * goes straight to it. When FGA doesn't answer and nothing is cached, it
- * lists nothing and offers a retry: it fails closed.
+ * goes straight to it, and its page and edit form show it in the profile
+ * split, with no list (`useOneWorker`). With none, as for an Account Owner
+ * whose Accounts have no Workers, it's an empty state, offering Add with
+ * `can_create` on `app:worker`. When FGA doesn't answer and nothing is
+ * cached, it lists nothing and offers a retry: it fails closed.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { query, archived, page, size } = listSearchOfRequest(request);
@@ -39,6 +46,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   } catch (error) {
     if (!(error instanceof FgaUnavailable)) throw error;
     return {
+      view: "list" as const,
       query,
       archived,
       size,
@@ -48,16 +56,23 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       pages: 1,
     };
   }
-  // Decided from the ids alone: from the list itself, not a Worker's page.
+  if (visible !== "all" && visible.length === 0) {
+    return {
+      view: "none" as const,
+      canCreate: await mayCreateWorkers(context),
+    };
+  }
+  // Decided from the ids alone. From the list itself it goes to the one
+  // Worker; on its page or edit form, there's no list beside it.
   const [only, ...others] = visible === "all" ? [] : visible;
-  if (
-    only !== undefined &&
-    others.length === 0 &&
-    new URL(request.url).pathname === "/"
-  ) {
-    throw redirect(`/workers/${only}`);
+  if (only !== undefined && others.length === 0) {
+    if (new URL(request.url).pathname === "/") {
+      throw redirect(`/workers/${only}`);
+    }
+    return { view: "one" as const };
   }
   return {
+    view: "list" as const,
     query,
     archived,
     size,
@@ -108,17 +123,70 @@ function Unavailable() {
 /**
  * The list of workers beside the one selected or the form open, if any.
  * Narrow, it shows only one of them: the list at `/`, the rest at
- * `/workers/…`.
+ * `/workers/…`. With one Worker, only it, in the profile split; with none,
+ * an empty state.
  */
 export default function Workers({ loaderData }: Route.ComponentProps) {
-  const { query, archived, size, unavailable, workers, page, pages } =
-    loaderData;
-  const { pathname, search } = useLocation();
-  const selected = pathname !== "/";
-  const onSearch = useSearch();
   // Added, changed, Archived and restored Workers show without a reload, and
   // so do changes to the Accounts they work for, once Worker's Copy has them.
   useNudges({ kinds: ["worker", "account"] });
+  if (loaderData.view === "one") {
+    return <Outlet context={{ oneWorker: true } satisfies WorkersOutlet} />;
+  }
+  if (loaderData.view === "none") {
+    return <NoWorkers canCreate={loaderData.canCreate} />;
+  }
+  return <WorkersList {...loaderData} />;
+}
+
+/**
+ * The App when the User sees no Worker, as an Account Owner whose Accounts
+ * have none: an empty state with Add at `/`, and the form it opens.
+ */
+function NoWorkers({ canCreate }: { canCreate: boolean }) {
+  const { pathname, search } = useLocation();
+  if (pathname !== "/") {
+    return (
+      <main className="flex min-h-svh flex-col p-6">
+        <Outlet />
+      </main>
+    );
+  }
+  return (
+    <main className="flex min-h-svh flex-col gap-4 p-6">
+      <header className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold">Workers</h1>
+        {canCreate && (
+          <Button size="sm" asChild>
+            <Link to={{ pathname: "/workers/new", search }}>
+              <PlusIcon aria-hidden className="size-4" />
+              Add
+            </Link>
+          </Button>
+        )}
+      </header>
+      <EmptyState icon={UsersIcon}>
+        {canCreate
+          ? "No workers on your accounts yet. Add one to see them here."
+          : "There are no workers here for you to see."}
+      </EmptyState>
+    </main>
+  );
+}
+
+/** The list, beside the Worker selected or the form open, if any. */
+function WorkersList({
+  query,
+  archived,
+  size,
+  unavailable,
+  workers,
+  page,
+  pages,
+}: Extract<Route.ComponentProps["loaderData"], { view: "list" }>) {
+  const { pathname, search } = useLocation();
+  const selected = pathname !== "/";
+  const onSearch = useSearch();
 
   return (
     <main className="flex min-h-svh flex-col gap-6 p-6 md:flex-row">

@@ -100,3 +100,16 @@ export async function viewableAccounts(
   );
   return ids.filter((_, i) => answers[i]);
 }
+
+/**
+ * Whether the request's User may view the Account the Worker works for, so
+ * its page links it: false for a Worker with none.
+ */
+export async function workerAccountViewable(
+  context: Readonly<RouterContextProvider>,
+  worker: { accountId: string | null },
+): Promise<boolean> {
+  return worker.accountId
+    ? (await viewableAccounts(context, [worker.accountId])).length > 0
+    : false;
+}

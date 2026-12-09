@@ -154,9 +154,8 @@ export async function loader({
   return { ...frameLoader(frame), user, isolation };
 }
 
-/** Why a User who can't view Worker is turned away. */
-const notPermittedReason =
-  "You aren't a Worker and don't Own an Account, so there's nothing for you here.";
+/** Why a User who can’t view Worker is turned away: they see no Worker. */
+const notPermittedReason = "There are no workers here for you to see.";
 
 export default function App({ loaderData }: Route.ComponentProps) {
   useShellReport();

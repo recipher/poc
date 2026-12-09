@@ -262,6 +262,10 @@ const lukaWorkerId = "01KEDEEB00QN9NMTWKHRHS5RQ9";
 /** sanne's seeded Worker, Sanne Visser's. */
 const sanneWorkerId = "01KE5Q8600QHD3G5NVDNREMKPT";
 
+/** The profile split's left pane: the only Worker the User sees. */
+const workerProfileOf = (page: Page) =>
+  appIn(page).getByRole("complementary", { name: "Worker" });
+
 test.describe("a Worker", () => {
   test.use({ user: "sanne" });
 
@@ -272,16 +276,31 @@ test.describe("a Worker", () => {
   });
 
   // With exactly one Worker to see, their own, the Worker list goes
-  // straight to it (ADR 0035).
-  test("opens Worker, landing on themselves", async ({ page }) => {
+  // straight to it (ADR 0035), in the profile split.
+  test("opens Worker, landing on their own profile", async ({ page }) => {
     await page.goto(`${urls.shell}/worker`);
 
     await expect(page).toHaveURL(
       `${urls.shell}/worker/workers/${sanneWorkerId}`,
     );
+    // Their profile where the list would be, their tabs on the right, and
+    // no list, search, Add or way back.
+    const app = appIn(page);
     await expect(
-      appIn(page).getByRole("heading", { name: "Sanne Visser" }),
+      workerProfileOf(page).getByRole("heading", {
+        level: 1,
+        name: "Sanne Visser",
+      }),
     ).toBeVisible();
+    await expect(
+      app.getByRole("navigation", { name: "Worker" }).getByRole("link", {
+        name: "Changes",
+      }),
+    ).toBeVisible();
+    await expect(app.getByRole("region", { name: "Workers" })).toHaveCount(0);
+    await expect(app.getByRole("searchbox")).toHaveCount(0);
+    await expect(app.getByRole("link", { name: "Add" })).toHaveCount(0);
+    await expect(app.getByRole("link", { name: "All workers" })).toHaveCount(0);
   });
 
   // Home shows a non-Administrator a card for each of Worker and Account
@@ -312,19 +331,29 @@ test.describe("a Worker", () => {
     page,
   }) => {
     await page.goto(`${urls.shell}/worker/workers/${sanneWorkerId}`);
-    const pane = appIn(page).getByRole("region", { name: "Selected worker" });
+    const profile = workerProfileOf(page);
     await expect(
-      pane.getByRole("heading", { name: "Sanne Visser" }),
+      profile.getByRole("heading", { name: "Sanne Visser" }),
     ).toBeVisible();
 
-    await expect(pane.getByText("Acme Construction")).toBeVisible();
+    await expect(profile.getByText("Acme Construction")).toBeVisible();
     await expect(
-      pane.getByRole("link", { name: "Acme Construction" }),
+      profile.getByRole("link", { name: "Acme Construction" }),
     ).toHaveCount(0);
-    await expect(pane.getByRole("button", { name: "Archive" })).toHaveCount(0);
-    await pane.getByRole("link", { name: "Edit" }).click();
-    await expect(pane.getByLabel("Email")).not.toBeEditable();
-    await expect(pane.getByLabel("Account")).not.toBeEditable();
+    await expect(profile.getByRole("button", { name: "Archive" })).toHaveCount(
+      0,
+    );
+    await profile.getByRole("link", { name: "Edit" }).click();
+    // The profile stays on the left, the form on the right.
+    const app = appIn(page);
+    await expect(
+      app.getByRole("heading", { name: "Edit Sanne Visser" }),
+    ).toBeVisible();
+    await expect(
+      profile.getByRole("heading", { name: "Sanne Visser" }),
+    ).toBeVisible();
+    await expect(app.getByLabel("Email")).not.toBeEditable();
+    await expect(app.getByLabel("Account")).not.toBeEditable();
   });
 
   test("gets not found at Account's Shell URL", async ({ page }) => {
@@ -404,9 +433,7 @@ test.describe("a User who Owns nothing", () => {
       page.getByRole("heading", { name: "Not permitted" }),
     ).toBeVisible();
     await expect(
-      page.getByText(
-        "You aren't a Worker and don't Own an Account, so there's nothing for you here.",
-      ),
+      page.getByText("There are no workers here for you to see."),
     ).toBeVisible();
     expect(await apps(page).getByRole("link").allTextContents()).toEqual([
       "Home",

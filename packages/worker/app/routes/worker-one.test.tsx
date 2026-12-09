@@ -1,0 +1,238 @@
+import { accounts } from "@poc/account/seed";
+import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
+import { platform } from "@poc/fga";
+import { type Grants, fakeWriter } from "@poc/fga/testing";
+import { render, screen, within } from "@testing-library/react";
+import { createRoutesStub, RouterContextProvider } from "react-router";
+import { describe, expect, it } from "vitest";
+
+import { workers } from "../../db/seed.ts";
+import type { DB } from "../../db/types.ts";
+import { createWorkerData, workerDataContext } from "../data/workers.server";
+import { administrator, ownerOf, withFga, workerSelf } from "../test/fga";
+import Worker, { loader as workerLoader } from "./worker";
+import WorkerChanges, { loader as changesLoader } from "./worker-changes";
+import WorkerEdit, { loader as editLoader } from "./worker-edit";
+import WorkerNew, { loader as newLoader } from "./worker-new";
+import WorkerNotes from "./worker-notes";
+import Workers, { loader as workersLoader } from "./workers";
+import WorkersIndex from "./workers-index";
+
+// A case adds and Archives a Worker, so these get their own database.
+const db = await testDb<DB>();
+
+const alice = {
+  id: "auth0|alice",
+  name: "Alice",
+  email: "alice@example.com",
+  roles: [],
+};
+/** Alice's writes, as an Administrator's; FGA alone decides what's seen. */
+const data = createWorkerData(db, alice, memoryPublisher(), fakeWriter());
+
+const worker = (name: string) => workers.find((each) => each.name === name)!;
+const account = (name: string) => accounts.find((each) => each.name === name)!;
+const sanne = worker("Sanne Visser"); // Acme's
+const brightside = account("Brightside Homes");
+/** An Account Owner's grants, with no Workers on their Account. */
+const ownerOfNone = (): Grants => ({
+  ...ownerOf([]),
+  "account:01KZZZZZZZZZZZZZZZZZZZZZZZ": ["can_view", "can_add_worker"],
+});
+
+function renderAt(url: string, grants: Grants) {
+  const context = new RouterContextProvider();
+  context.set(workerDataContext, data);
+  const Stub = createRoutesStub(
+    [
+      {
+        Component: Workers,
+        loader: workersLoader,
+        children: [
+          { index: true, Component: WorkersIndex },
+          { path: "/workers/new", Component: WorkerNew, loader: newLoader },
+          {
+            path: "/workers/:id",
+            Component: Worker,
+            loader: workerLoader,
+            children: [
+              { index: true, Component: WorkerNotes },
+              {
+                path: "changes",
+                Component: WorkerChanges,
+                loader: changesLoader,
+              },
+            ],
+          },
+          {
+            path: "/workers/:id/edit",
+            Component: WorkerEdit,
+            loader: editLoader,
+          },
+        ],
+      },
+    ] as Parameters<typeof createRoutesStub>[0],
+    withFga(context, grants),
+  );
+  render(<Stub initialEntries={[url]} />);
+}
+
+/** The left pane: the Worker's profile, where the list would be. */
+const profile = async () =>
+  within(await screen.findByRole("complementary", { name: "Worker" }));
+
+/** Nothing of the list: no list, search, Add or way back to it. */
+function expectNoList() {
+  expect(
+    screen.queryByRole("region", { name: "Workers" }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Add" })).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole("link", { name: "All workers" }),
+  ).not.toBeInTheDocument();
+}
+
+describe("a Worker who sees only themselves", () => {
+  it("gets their profile on the left, with Edit only, and their tabs on the right", async () => {
+    renderAt(`/workers/${sanne.id}`, workerSelf(sanne.id));
+
+    const left = await profile();
+    expect(
+      left.getByRole("heading", { level: 1, name: "Sanne Visser" }),
+    ).toBeInTheDocument();
+    expect(left.getByText(sanne.role)).toBeInTheDocument();
+    expect(left.getByText("Acme Construction")).toBeInTheDocument();
+    expect(left.getByText(sanne.email)).toBeInTheDocument();
+    expect(left.getByRole("link", { name: "Edit" })).toHaveAttribute(
+      "href",
+      `/workers/${sanne.id}/edit`,
+    );
+    expect(
+      left.queryByRole("button", { name: "Archive" }),
+    ).not.toBeInTheDocument();
+
+    const tabs = screen.getByRole("navigation", { name: "Worker" });
+    expect(within(tabs).getByRole("link", { name: "Notes" })).toBeVisible();
+    expect(within(tabs).getByRole("link", { name: "Changes" })).toBeVisible();
+    expectNoList();
+  });
+
+  it("keeps the profile on the left, without Edit, while editing", async () => {
+    renderAt(`/workers/${sanne.id}/edit`, workerSelf(sanne.id));
+
+    const left = await profile();
+    expect(
+      left.getByRole("heading", { level: 1, name: "Sanne Visser" }),
+    ).toBeInTheDocument();
+    expect(left.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Edit Sanne Visser" }),
+    ).toBeInTheDocument();
+    expect(left.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("textbox").length).toBeGreaterThan(0);
+    expectNoList();
+  });
+
+  it("gets no actions once Archived", async () => {
+    const added = await data.addWorker({
+      name: "Lone Archived",
+      role: "Painter",
+      location: "York",
+      status: "Active",
+      country: "GB",
+      email: "lone-one@archived.test",
+      startDate: "2026-02-02",
+      accountId: null,
+    });
+    if (!added.ok) throw new Error(added.failure);
+    await data.archiveWorker(added.value.id);
+
+    renderAt(`/workers/${added.value.id}`, workerSelf(added.value.id));
+
+    const left = await profile();
+    expect(left.getByText("Archived")).toBeInTheDocument();
+    expect(left.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
+    expect(left.queryByRole("button")).not.toBeInTheDocument();
+    expectNoList();
+  });
+});
+
+describe("an Account Owner of one Worker", () => {
+  it("gets its profile with every action FGA allows", async () => {
+    const luka = worker("Luka Kovačević");
+    renderAt(`/workers/${luka.id}`, {
+      ...ownerOf([brightside.id]),
+      // Only Luka: as if Brightside had one Worker.
+      ...Object.fromEntries(
+        workers
+          .filter((each) => each.accountId === brightside.id && each !== luka)
+          .map(({ id }) => [`worker:${id}`, []]),
+      ),
+    });
+
+    const left = await profile();
+    expect(left.getByRole("link", { name: "Edit" })).toBeInTheDocument();
+    expect(left.getByRole("button", { name: "Archive" })).toBeInTheDocument();
+    expectNoList();
+  });
+});
+
+describe("an Account Owner whose Accounts have no Workers", () => {
+  it("gets an empty state with Add", async () => {
+    renderAt("/", ownerOfNone());
+
+    expect(
+      await screen.findByText(
+        "No workers on your accounts yet. Add one to see them here.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add" })).toHaveAttribute(
+      "href",
+      "/workers/new",
+    );
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+  });
+
+  it("adds from it", async () => {
+    renderAt("/workers/new", ownerOfNone());
+
+    expect(
+      await screen.findByRole("heading", { name: "New worker" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+  });
+});
+
+describe("a User who sees two Workers", () => {
+  it("gets the list beside the one open", async () => {
+    renderAt(`/workers/${sanne.id}`, ownerOf([brightside.id], [sanne.id]));
+
+    expect(
+      await screen.findByRole("region", { name: "Workers" }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Sanne Visser" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("complementary", { name: "Worker" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("an Administrator who is a Worker", () => {
+  it("gets the list", async () => {
+    renderAt(`/workers/${sanne.id}`, {
+      ...workerSelf(sanne.id),
+      [platform]: administrator()[platform]!,
+    });
+
+    expect(
+      await screen.findByRole("region", { name: "Workers" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("complementary", { name: "Worker" }),
+    ).not.toBeInTheDocument();
+  });
+});
