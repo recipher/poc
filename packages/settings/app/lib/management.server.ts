@@ -1,6 +1,6 @@
 import { Resource } from "sst";
 
-import { managementClient } from "./management-client.server";
+import { managementClient } from "./management-client.server.ts";
 
 /**
  * Settings' Management API client, from its `SettingsManagement` link,

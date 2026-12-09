@@ -145,7 +145,8 @@ export const serviceManagementClient = {
  * (`emailChangeUsers`): frank starts one, and gina confirms one, which
  * changes her email at the stub until a test puts it back
  * (`/__test/reset-email`). So no other spec signs either in or makes either
- * an Owner. priya is the Owner of the seeded Accounts Acme Construction
+ * an Owner. ivy is its third, for whom alice asks for an Email change from
+ * an Account (ADR 0042), which ivy confirms: likewise hers alone. priya is the Owner of the seeded Accounts Acme Construction
  * and Granite & Co (Account’s seed), and the one User the suite may
  * impersonate (`impersonation.spec.ts`), so no other spec signs her in or
  * changes her Accounts. hana is `administrators.spec.ts`'s, the one User
@@ -162,6 +163,7 @@ export const users = {
   erin: { name: "Erin Walsh", email: "erin@example.com" },
   frank: { name: "Frank Moss", email: "frank@example.com" },
   gina: { name: "Gina Ford", email: "gina@example.com" },
+  ivy: { name: "Ivy Lane", email: "ivy@example.com" },
   priya: { name: "Priya Shah", email: "priyashah@recipher.co.uk" },
   tom: { name: "Tom Hughes", email: "tomhughes@recipher.co.uk" },
   sanne: {
@@ -181,7 +183,7 @@ export type UserName = keyof typeof users;
  * where the Email change is otherwise off. Settings' servers get it as
  * `POC_EMAIL_CHANGE_FOR`, honoured only on a dev server.
  */
-export const emailChangeUsers: readonly UserName[] = ["frank", "gina"];
+export const emailChangeUsers: readonly UserName[] = ["frank", "gina", "ivy"];
 
 /**
  * The stub's self-signed certificate, made before the suite starts, in a

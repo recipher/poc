@@ -243,6 +243,56 @@ describe("setUpNovu", () => {
     expect(body).toContain("{{payload.expiresAt | escape}}");
   });
 
+  // Asked for from a Worker or Account (ADR 0042), the link names who asked.
+  it("has email-change-confirmation name who asked, when someone else did", async () => {
+    const novu = fakeNovu({ apiUrl, secretKey });
+
+    await setUp();
+
+    const workflow = novu.workflows.find(
+      (each) => each.workflowId === "email-change-confirmation",
+    );
+    const { body } = (
+      workflow?.steps as { controlValues: { body: string } }[]
+    )[0].controlValues;
+    expect(body).toContain(
+      "{% if payload.askedBy %}<p>{{payload.askedBy | escape}} asked to change your Pock email to this address.</p>{% else %}",
+    );
+  });
+
+  // The old address is told who asked, when the change is started for them.
+  it("creates email-change-started, active, email only and critical, saying who asked, for which email, until when", async () => {
+    const novu = fakeNovu({ apiUrl, secretKey });
+
+    await setUp();
+
+    const workflow = novu.workflows.find(
+      (each) => each.workflowId === "email-change-started",
+    );
+    expect(workflow).toMatchObject({ active: true });
+    expect(workflow?.preferences).toEqual({
+      user: {
+        all: { enabled: true, readOnly: true },
+        channels: { email: { enabled: true } },
+      },
+    });
+    expect(workflow?.steps).toEqual([
+      {
+        stepId: "email",
+        name: "Email",
+        type: "email",
+        controlValues: {
+          subject: "Someone asked to change your Pock email",
+          editorType: "html",
+          body:
+            "<p>{{payload.askedBy | escape}} asked to change the email you sign in to Pock with to {{payload.newEmail | escape}}.</p>" +
+            "<p>Nothing changes unless you open the link we sent to {{payload.newEmail | escape}} while you’re signed in to Pock, before {{payload.expiresAt | escape}}.</p>" +
+            "<p>If that isn’t your address, ignore the link and tell {{payload.askedBy | escape}} or your Administrator.</p>",
+        },
+      },
+    ]);
+  });
+
   it("makes email-change-confirmation critical: email on, and no preference can turn it off", async () => {
     const novu = fakeNovu({ apiUrl, secretKey });
 
@@ -349,6 +399,7 @@ describe("setUpNovu", () => {
     expect(novu.workflows.map(({ workflowId }) => workflowId).sort()).toEqual([
       "account-changed",
       "email-change-confirmation",
+      "email-change-started",
       "email-changed",
       "holidays-sync-finished",
       "worker-changed",
@@ -381,19 +432,21 @@ describe("setUpNovu", () => {
     expect(novu.workflows.map(({ workflowId }) => workflowId).sort()).toEqual([
       "account-changed",
       "email-change-confirmation",
+      "email-change-started",
       "email-changed",
       "holidays-sync-finished",
       "worker-changed",
     ]);
-    // The first run makes each of the five (PUT, a 404, then POST), and
+    // The first run makes each of the six (PUT, a 404, then POST), and
     // finds no record-changed to delete.
     const secondRun = novu.requests
       .filter((request) => request.includes("/v2/workflows"))
-      .slice(11);
+      .slice(13);
     expect(secondRun.sort()).toEqual([
       "DELETE /v2/workflows/record-changed",
       "PUT /v2/workflows/account-changed",
       "PUT /v2/workflows/email-change-confirmation",
+      "PUT /v2/workflows/email-change-started",
       "PUT /v2/workflows/email-changed",
       "PUT /v2/workflows/holidays-sync-finished",
       "PUT /v2/workflows/worker-changed",
@@ -430,6 +483,7 @@ describe("setUpNovu", () => {
     [400, "PUT", "/v2/workflows/account-changed"],
     [400, "PUT", "/v2/workflows/email-change-confirmation"],
     [400, "PUT", "/v2/workflows/email-changed"],
+    [400, "PUT", "/v2/workflows/email-change-started"],
   ])(
     "throws, saying so, when Novu answers %s to %s %s",
     async (status, method, path) => {

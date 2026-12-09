@@ -33,6 +33,12 @@ Settings announces `Email changed` (`poc.settings`) from its outbox, in the tran
 
 It's a `BusEvent` but not a record `Event`: no Copy is kept of it. `subscriberHandler` hands it to Worker's and Account's `receive`, which move their Owner emails as Changes by System with `emailChangeReason` as the reason. Home's ignores it. An External App's vendored `@poc/events` a deploy behind doesn't know the `detail-type`, and its handler logs and acknowledges it.
 
+## Email change requested
+
+Worker and Account each announce `Email change requested` (`poc.worker`, `poc.account`) from their outboxes, when whoever may change a record's Owner email says the new one is the Same person's, for Settings to start an Email change for them ([ADR 0042](../../docs/adr/0042-an-owners-email-change-can-be-asked-for-from-their-record-and-settings-starts-it-from-an-event.md)). The `detail` is `{ id, record: { kind, id }, oldEmail, newEmail, by }`; `newEmail` is as typed, for Settings to refuse if malformed. It isn't a Change.
+
+It's the one `detail-type` with two `source`s: its `detailSchemas` entry's `source` is an array, and a receiver takes it from either. Only Settings' rule names it (by `detail-type` too); `subscriberHandler` acknowledges it without calling `receive`, and the Inbox and Access ignore it.
+
 ## Note added
 
 Worker announces `Worker note added` (`poc.worker`) and Account `Account note added` (`poc.account`) from their outboxes, in the transaction that adds a Note, so it goes out only once the Note is committed. The `detail` is `{ id, by, worker }` / `{ id, by, account }`: the Note's ULID, its Author, and the record's id alone. The Note's text is never on the Bus.
@@ -74,7 +80,7 @@ An owning App's data factory runs each write through `writeAndAnnounce`: the wri
 
 ## How an App receives Events
 
-Each receiving App has one subscriber filtered on `source` only: `<App>Subscriber` from `declareSubscriber` (`infra/database.ts`) for an App with a database, or `declareBusSubscriber` (`infra/subscriber.ts`) for Access and the Inbox. The `sources` each takes are in its `infra/<app>.ts`.
+Each receiving App has one subscriber filtered on `source` (Settings' on `detail-type` too): `<App>Subscriber` from `declareSubscriber` (`infra/database.ts`) for an App with a database, or `declareBusSubscriber` (`infra/subscriber.ts`) for Access and the Inbox. The `sources` each takes are in its `infra/<app>.ts`.
 
 - **`receive`** is the App's own code (Worker's is `app/data/receive.server.ts`). It writes each Copy with `applyToCopy`, which inserts a record it doesn't know (so `changed` before `added` works), overwrites only on a higher `version`, never deletes, and resolves to whether it changed the Copy. Test it on `testDb()` with duplicate and out-of-order Events.
 - **Nudges** ([ADR 0016](../../docs/adr/0016-pages-hear-nudges-over-realtime-each-app-nudging-its-own.md)): when `applyToCopy` changed a row, `receive` sends one Nudge through `bestEffort(nudger)`, so a page refetches only once its Copy has the change, and a duplicate or stale Event nudges nobody. A failed Nudge is swallowed: a retried Event would find the Copy up to date and nudge nobody anyway. See [`@poc/nudge`](../nudge/README.md).

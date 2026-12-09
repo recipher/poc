@@ -3,7 +3,8 @@
 // that sends email, SMTP to Mailpit locally), the
 // `holidays-sync-finished`, `worker-changed` and `account-changed`
 // workflows, and the critical `email-changed` and
-// `email-change-confirmation` (ADR 0031). It deletes `record-changed`,
+// `email-change-confirmation` (ADR 0031) and `email-change-started` (ADR
+// 0042). It deletes `record-changed`,
 // which they replaced (ADR 0032). Idempotent,
 // so `novu:dev` runs it on every start and each deploy of a stage with Novu
 // runs it too: Novu's API can switch HMAC on but, with an API key, can't
@@ -294,9 +295,18 @@ export const emailChanged = "email-changed";
  * The workflow Settings triggers when a User starts an Email change (ADR
  * 0031), to the new address: the link to confirm it, `payload.link` (the
  * confirmation page's Shell URL), and when it expires, `payload.expiresAt`,
- * in words.
+ * in words. For a change someone else asked for from a Worker or Account
+ * (ADR 0042), `payload.askedBy` names them.
  */
 export const emailChangeConfirmation = "email-change-confirmation";
+
+/**
+ * The workflow Settings triggers to the old address when it starts an
+ * Email change someone else asked for (ADR 0042): who asked,
+ * `payload.askedBy`, the email asked for, `payload.newEmail`, and when the
+ * link expires, `payload.expiresAt`, in words.
+ */
+export const emailChangeStarted = "email-change-started";
 
 /**
  * A workflow no Notification preference can turn off (ADRs 0031, 0032):
@@ -357,11 +367,42 @@ const emailChangeConfirmationWorkflow = {
         subject: "Confirm your new email for Pock",
         editorType: "html",
         body: [
+          // Liquid: `askedBy` is absent from a change the User started.
+          "{% if payload.askedBy %}<p>{{payload.askedBy | escape}} asked to change your Pock email to this address.</p>{% else %}",
           "<p>You asked to sign in to Pock with this email address from now on.</p>",
+          "{% endif %}",
           "<p>To confirm, open this link while you're signed in to Pock. It works until {{payload.expiresAt | escape}}.</p>",
           '<p><a href="{{payload.link | escape}}">Confirm your new email</a></p>',
           "<p>If it wasn't you, ignore this email: nothing changes unless the link is followed.</p>",
         ].join(""),
+      },
+    },
+  ],
+};
+
+/**
+ * `email-change-started`: email only, and critical, to the old address, so
+ * a User hears of a change asked for in their name before anything moves.
+ * The payload is plain text, so escaped into the HTML.
+ */
+const emailChangeStartedWorkflow = {
+  workflowId: emailChangeStarted,
+  name: "Email change started",
+  active: true,
+  validatePayload: false,
+  preferences: criticalPreferences,
+  steps: [
+    {
+      stepId: "email",
+      name: "Email",
+      type: "email",
+      controlValues: {
+        subject: "Someone asked to change your Pock email",
+        editorType: "html",
+        body:
+          "<p>{{payload.askedBy | escape}} asked to change the email you sign in to Pock with to {{payload.newEmail | escape}}.</p>" +
+          "<p>Nothing changes unless you open the link we sent to {{payload.newEmail | escape}} while you’re signed in to Pock, before {{payload.expiresAt | escape}}.</p>" +
+          "<p>If that isn’t your address, ignore the link and tell {{payload.askedBy | escape}} or your Administrator.</p>",
       },
     },
   ],
@@ -418,5 +459,6 @@ export async function setUpNovu({
   await putWorkflow(environment, accountChangedWorkflow);
   await putWorkflow(environment, emailChangedWorkflow);
   await putWorkflow(environment, emailChangeConfirmationWorkflow);
+  await putWorkflow(environment, emailChangeStartedWorkflow);
   await deleteWorkflow(environment, recordChanged);
 }

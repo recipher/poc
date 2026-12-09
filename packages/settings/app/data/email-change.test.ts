@@ -165,3 +165,126 @@ describe("starting an Email change for a given User", () => {
     },
   );
 });
+
+describe("starting an Email change someone else asked for (ADR 0042)", () => {
+  const alice = {
+    id: "auth0|alice",
+    name: "Alice Martin",
+    email: "alice@example.com",
+  };
+
+  it("keeps it pending with who asked, which the User's own Settings then shows", async () => {
+    const quinn = someone("quinn");
+    const { deps } = starting(quinn);
+
+    await startEmailChangeFor(deps, quinn, "quinn.new@example.com", {
+      askedBy: alice,
+    });
+
+    expect((await settingsOf(quinn).me()).emailChange).toEqual({
+      newEmail: "quinn.new@example.com",
+      expiresAt: new Date(Date.UTC(2026, 11, 9, 10, 0, 0)),
+      askedBy: alice,
+    });
+  });
+
+  it("names the asker in the link to the new address, and tells the old one who asked", async () => {
+    const rae = someone("rae");
+    const { novu, deps } = starting(rae);
+
+    await startEmailChangeFor(deps, rae, "rae.new@example.com", {
+      askedBy: alice,
+    });
+
+    expect(novu.triggers).toEqual([
+      {
+        name: "email-change-confirmation",
+        to: {
+          subscriberId: "rae.new@example.com",
+          email: "rae.new@example.com",
+        },
+        transactionId: expect.any(String),
+        payload: {
+          link: expect.any(String),
+          expiresAt: "9 Dec 2026, 10:00 UTC",
+          askedBy: "Alice Martin",
+        },
+      },
+      {
+        name: "email-change-started",
+        to: { subscriberId: "rae@example.com", email: "rae@example.com" },
+        transactionId: expect.any(String),
+        payload: {
+          askedBy: "Alice Martin",
+          newEmail: "rae.new@example.com",
+          expiresAt: "9 Dec 2026, 10:00 UTC",
+        },
+      },
+    ]);
+  });
+
+  it("names an asker without a name by their email", async () => {
+    const sid = someone("sid");
+    const { novu, deps } = starting(sid);
+
+    await startEmailChangeFor(deps, sid, "sid.new@example.com", {
+      askedBy: { ...alice, name: "" },
+    });
+
+    expect(novu.triggers).toMatchObject([
+      { payload: { askedBy: "alice@example.com" } },
+      { payload: { askedBy: "alice@example.com" } },
+    ]);
+  });
+
+  it("replaces a pending change the User started themselves", async () => {
+    const tam = someone("tam");
+    const { deps } = starting(tam);
+    await startEmailChangeFor(deps, tam, "tam.one@example.com");
+
+    await startEmailChangeFor(deps, tam, "tam.two@example.com", {
+      askedBy: alice,
+    });
+
+    expect((await settingsOf(tam).me()).emailChange).toMatchObject({
+      newEmail: "tam.two@example.com",
+      askedBy: alice,
+    });
+  });
+
+  it("doesn't show the User as having asked for their own", async () => {
+    const uma = someone("uma");
+    const { deps } = starting(uma);
+
+    await startEmailChangeFor(deps, uma, "uma.new@example.com", {
+      askedBy: { id: uma.id, name: "Uma", email: uma.email },
+    });
+
+    expect((await settingsOf(uma).me()).emailChange).toEqual({
+      newEmail: "uma.new@example.com",
+      expiresAt: new Date(Date.UTC(2026, 11, 9, 10, 0, 0)),
+    });
+  });
+
+  it("keeps it under the id it's given, and refuses to start that one again", async () => {
+    const vic = someone("vic");
+    const { novu, deps } = starting(vic);
+    const id = "01KH00000000000000000000R7";
+    await startEmailChangeFor(deps, vic, "vic.new@example.com", {
+      id,
+      askedBy: alice,
+    });
+
+    await expect(
+      startEmailChangeFor(deps, vic, "vic.other@example.com", {
+        id,
+        askedBy: alice,
+      }),
+    ).rejects.toThrow();
+
+    expect((await settingsOf(vic).me()).emailChange?.newEmail).toBe(
+      "vic.new@example.com",
+    );
+    expect(novu.triggers).toHaveLength(2);
+  });
+});

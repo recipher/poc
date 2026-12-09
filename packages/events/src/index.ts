@@ -1,7 +1,8 @@
 // The shapes of Events: what Worker and Account announce over EventBridge
 // when one of their records changes or gets a Note, what Holidays, an External App,
-// announces when a Sync finishes (ADR 0028), and what Settings announces
-// when a User's Email change is confirmed (ADR 0031), and what the Shell
+// announces when a Sync finishes (ADR 0028), what Worker and Account
+// announce to ask Settings for an Email change (ADR 0042), and what
+// Settings announces when a User's Email change is confirmed (ADR 0031), and what the Shell
 // announces for each Page view (ADR 0037). Shapes only, safe to import anywhere;
 // publishing is in `@poc/events/server`.
 //
@@ -195,6 +196,23 @@ export const emailChangedDetail = z.object({
   at: z.iso.datetime(),
 });
 
+/** The kinds of record an Email change can be asked for from. */
+export const emailChangeRecordKinds = ["worker", "account"] as const;
+
+/**
+ * An `Email change requested` Event's `detail` (ADR 0042): its own ULID, so
+ * Settings can tell a duplicate; the record it was asked for from, by kind
+ * and id; the Owner's email now, `oldEmail`, and the one asked for,
+ * `newEmail`, as typed, for Settings to check; and the asker, `by`.
+ */
+export const emailChangeRequestedDetail = z.object({
+  id: ulid,
+  record: z.object({ kind: z.enum(emailChangeRecordKinds), id: ulid }),
+  oldEmail: z.string(),
+  newEmail: z.string(),
+  by: author,
+});
+
 /**
  * How a User got to a Page view (ADR 0037): opening the Shell at it (or
  * reloading it), arriving through an App's Bridge, the Shell's navigation, an
@@ -260,6 +278,9 @@ export type SyncOutcome = (typeof syncOutcomes)[number];
 export type SyncFailureReason = (typeof syncFailureReasons)[number];
 export type SyncFinishedDetail = z.infer<typeof syncFinishedDetail>;
 export type EmailChangedDetail = z.infer<typeof emailChangedDetail>;
+export type EmailChangeRequestedDetail = z.infer<
+  typeof emailChangeRequestedDetail
+>;
 export type PageViewVia = (typeof pageViewVias)[number];
 export type PageViewedDetail = z.infer<typeof pageViewedDetail>;
 export type SessionEndedDetail = z.infer<typeof sessionEndedDetail>;
@@ -360,6 +381,15 @@ export const settingsDetailTypes = {
 } as const;
 
 /**
+ * The `detail-type` Worker and Account both announce, from their own
+ * `source`s, to ask Settings to start an Email change for a record's Owner
+ * (ADR 0042).
+ */
+export const emailChangeRequestDetailTypes = {
+  emailChangeRequested: "Email change requested",
+} as const;
+
+/**
  * The Shell's Events' `detail-type`s (ADR 0037). Settings sends `Session
  * ended` too, under the Shell's `source`: see {@link SessionEndedEvent}.
  */
@@ -422,6 +452,17 @@ export type EmailChangedEvent = {
 };
 
 /**
+ * The Event Worker or Account announces, after asking FGA, when whoever
+ * may change a record's Owner email says the new one is the Same person's
+ * (ADR 0042), for Settings to start an Email change for them. Not a Change.
+ */
+export type EmailChangeRequestedEvent = {
+  source: typeof workerSource | typeof accountSource;
+  detailType: typeof emailChangeRequestDetailTypes.emailChangeRequested;
+  detail: EmailChangeRequestedDetail;
+};
+
+/**
  * The Event the Shell's server puts on the Bus for each revision of a Page
  * view, for Service to keep in its Trails (ADR 0037).
  */
@@ -468,6 +509,7 @@ export type BusEvent =
   | NoteAddedEvent
   | HolidaysEvent
   | EmailChangedEvent
+  | EmailChangeRequestedEvent
   | PageViewedEvent
   | SessionEndedEvent;
 
@@ -513,8 +555,9 @@ export function isNoteAddedEvent(event: {
 }
 
 /**
- * Each known `detail-type`'s `source` and the schema its `detail` must
- * pass, for a receiver to validate what arrives.
+ * Each known `detail-type`'s `source`, or `source`s for one more than one
+ * App announces, and the schema its `detail` must pass, for a receiver to
+ * validate what arrives.
  */
 export const detailSchemas = {
   ...forEach(accountDetailTypes, accountSource, accountDetail),
@@ -534,6 +577,10 @@ export const detailSchemas = {
   [settingsDetailTypes.emailChanged]: {
     source: settingsSource,
     schema: emailChangedDetail,
+  },
+  [emailChangeRequestDetailTypes.emailChangeRequested]: {
+    source: [workerSource, accountSource] as const,
+    schema: emailChangeRequestedDetail,
   },
   [shellDetailTypes.pageViewed]: {
     source: shellSource,
@@ -567,6 +614,11 @@ export const detailSchemas = {
   [T in typeof settingsDetailTypes.emailChanged]: {
     source: typeof settingsSource;
     schema: typeof emailChangedDetail;
+  };
+} & {
+  [T in typeof emailChangeRequestDetailTypes.emailChangeRequested]: {
+    source: readonly [typeof workerSource, typeof accountSource];
+    schema: typeof emailChangeRequestedDetail;
   };
 } & {
   [T in typeof holidaysDetailTypes.syncFinished]: {

@@ -1,10 +1,13 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { newId, type Result } from "@poc/db";
+import { type Author, newId, type Result } from "@poc/db";
 import { toEmailKey } from "@poc/events";
 import { shellHref } from "@poc/frame/shell";
 import type { NovuEnvironment } from "@poc/inbox/novu/api";
-import { emailChangeConfirmation } from "@poc/inbox/novu/setup";
+import {
+  emailChangeConfirmation,
+  emailChangeStarted,
+} from "@poc/inbox/novu/setup";
 import { trigger } from "@poc/inbox/novu/trigger";
 import type { Kysely } from "kysely";
 import { z } from "zod";
@@ -16,6 +19,11 @@ import type { ManagementClient } from "../lib/management-client.server";
 export interface PendingEmailChange {
   newEmail: string;
   expiresAt: Date;
+  /**
+   * Who asked for it from a Worker or Account (ADR 0042), when it wasn't
+   * the User themselves.
+   */
+  askedBy?: Author;
 }
 
 /** How long an Email change's link works, in milliseconds. */
@@ -86,6 +94,17 @@ export interface EmailChangeUser {
 export type EmailChangeStartRefusal = "malformed" | "own" | "inUse";
 
 /**
+ * Who asked for an Email change for a User, from a Worker or Account (ADR
+ * 0042), and the change's `id`: the id of the `Email change requested` it
+ * answers, so a second start under it fails on the primary key and starts
+ * nothing.
+ */
+export interface EmailChangeAsked {
+  id?: string;
+  askedBy?: Author;
+}
+
+/**
  * Starts an Email change to `newEmail` for the User with Auth0 `user_id`
  * `user.id`, whose email is now `user.email` (ADR 0031), whoever asks:
  * keeps it pending for 24 hours, replacing any pending one, and emails the
@@ -94,11 +113,18 @@ export type EmailChangeStartRefusal = "malformed" | "own" | "inUse";
  * EmailChangeStartRefusal} says, in its order. Throws if Auth0 or Novu
  * fails, and then nothing changes. Who may start one (Impersonation,
  * a recent sign-in, the stage) is the caller's to check.
+ *
+ * Asked for by someone else (`asked.askedBy`, ADR 0042), it keeps who
+ * asked, the link's email names them, and the old address is told who
+ * asked, by the critical `email-change-started`. Given `asked.id`, the
+ * change is kept under it, and a second start under the same id throws
+ * and starts nothing.
  */
 export async function startEmailChangeFor(
   { db, management, novu, shellUrl, now }: EmailChangeStartDeps,
   user: EmailChangeUser,
   newEmail: string,
+  { id = newId(), askedBy }: EmailChangeAsked = {},
 ): Promise<Result<PendingEmailChange, EmailChangeStartRefusal>> {
   const at = now();
   const refusal = newEmailRefusal(newEmail, user.email);
@@ -109,9 +135,11 @@ export async function startEmailChangeFor(
     return { ok: false, failure: "inUse" };
   }
 
-  const id = newId();
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(at.getTime() + emailChangeLifetimeMs);
+  const expiry = `${expiryFormat.format(expiresAt)} UTC`;
+  /** The asker, as the emails name them: by name, or email without one. */
+  const asker = askedBy && (askedBy.name || askedBy.email);
   const link = shellHref(shellUrl, "settings", {
     path: confirmEmailPath,
     search: `?${new URLSearchParams({ token })}`,
@@ -138,6 +166,7 @@ export async function startEmailChangeFor(
         createdAt: at,
         expiresAt,
         state: "pending",
+        askedBy: askedBy ?? null,
       })
       .execute();
     await trigger(novu, {
@@ -149,8 +178,18 @@ export async function startEmailChangeFor(
       transactionId: `${id}:${to}`,
       payload: {
         link,
-        expiresAt: `${expiryFormat.format(expiresAt)} UTC`,
+        expiresAt: expiry,
+        ...(asker && { askedBy: asker }),
       },
+    });
+    if (!asker) return;
+    const from = toEmailKey(user.email);
+    await trigger(novu, {
+      workflow: emailChangeStarted,
+      to: from,
+      // As the link's, so a repeat is ignored, and apart from it.
+      transactionId: `${id}:${from}`,
+      payload: { askedBy: asker, newEmail: to, expiresAt: expiry },
     });
   });
   return { ok: true, value: { newEmail: to, expiresAt } };

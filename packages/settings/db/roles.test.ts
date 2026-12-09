@@ -68,6 +68,39 @@ describe("settings_app", () => {
     ).rejects.toThrow(/permission denied/);
   });
 
+  it("can record an Email change with who asked for it, and read it back", async () => {
+    await grantAppRole(owner, "settings", "settings_app");
+    const id = "01KH00000000000000000000EA";
+    const askedBy = {
+      id: "auth0|alice",
+      name: "Alice Martin",
+      email: "alice@example.com",
+    };
+
+    await app
+      .insertInto("emailChanges")
+      .values({
+        id,
+        userId: "auth0|roles-asked",
+        oldEmail: "asked@example.com",
+        newEmail: "asked.new@example.com",
+        tokenHash: "hash-roles-asked",
+        createdAt: "2026-12-08T10:00:00Z",
+        expiresAt: "2026-12-09T10:00:00Z",
+        state: "pending",
+        askedBy,
+      })
+      .execute();
+
+    expect(
+      await app
+        .selectFrom("emailChanges")
+        .select("askedBy")
+        .where("id", "=", id)
+        .executeTakeFirst(),
+    ).toEqual({ askedBy });
+  });
+
   it("can add to the outbox and delete from it, once published", async () => {
     await grantAppRole(owner, "settings", "settings_app");
     const id = "01KH00000000000000000000ES";

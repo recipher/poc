@@ -11,7 +11,7 @@ export const settings: LocalApp = {
   seed,
   types: {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
-    columns: {},
-    imports: {},
+    columns: { "email_changes.asked_by": "Author | null" },
+    imports: { Author: "@poc/db#Author" },
   },
 };

@@ -703,6 +703,28 @@ describe("Who InboxSubscriber tells", () => {
       expect(fake.triggers).toEqual([]);
     },
   );
+
+  // Settings' alone (ADR 0042): it emails both addresses itself.
+  it.each(["poc.worker", "poc.account"])(
+    "tells nobody about an Email change requested from %s, and acknowledges it",
+    async (source) => {
+      const fake = fakeNovu(novu);
+
+      await expect(
+        handler()(
+          envelope("Email change requested", source, {
+            id: "01KH00000000000000000000R1",
+            record: { kind: "account", id: "01KH00000000000000000000A1" },
+            oldEmail: "priya@old.test",
+            newEmail: "priya@new.test",
+            by: jane,
+          }),
+        ),
+      ).resolves.toBeUndefined();
+
+      expect(fake.triggers).toEqual([]);
+    },
+  );
 });
 
 const syncId = "01KH0000000000000000000SY1";

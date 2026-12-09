@@ -7,6 +7,8 @@ import {
   accountSource,
   detailSchemas,
   emailChangedDetail,
+  emailChangeRequestDetailTypes,
+  emailChangeRequestedDetail,
   eventKind,
   holidaysDetailTypes,
   holidaysSource,
@@ -462,7 +464,70 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(14);
+    expect(Object.keys(detailSchemas)).toHaveLength(15);
+  });
+});
+
+describe("an Email change requested Event", () => {
+  const requested = {
+    id: "01KH00000000000000000000R1",
+    record: { kind: "account", id: "01KH00000000000000000000A1" },
+    oldEmail: "priya@old.test",
+    newEmail: "priya@new.test",
+    by,
+  };
+
+  it("comes from Worker or Account, asking Settings to start an Email change (ADR 0042)", () => {
+    expect(emailChangeRequestDetailTypes).toEqual({
+      emailChangeRequested: "Email change requested",
+    });
+    expect(detailSchemas["Email change requested"]).toEqual({
+      source: ["poc.worker", "poc.account"],
+      schema: emailChangeRequestedDetail,
+    });
+  });
+
+  it("parses its id, the record, both emails and who asked", () => {
+    expect(emailChangeRequestedDetail.parse(requested)).toEqual(requested);
+    expect(
+      emailChangeRequestedDetail.parse({
+        ...requested,
+        record: { kind: "worker", id: "01KH00000000000000000000W1" },
+      }).record,
+    ).toEqual({ kind: "worker", id: "01KH00000000000000000000W1" });
+  });
+
+  it("keeps a malformed new email for Settings to refuse", () => {
+    expect(
+      emailChangeRequestedDetail.parse({ ...requested, newEmail: "priya@" })
+        .newEmail,
+    ).toBe("priya@");
+  });
+
+  it.each([
+    ["without an asker", { by: undefined }],
+    [
+      "for a kind of record it doesn't know",
+      { record: { kind: "holiday", id: "01KH00000000000000000000A1" } },
+    ],
+    ["without the record's id", { record: { kind: "account" } }],
+    ["with an id that isn't a ULID", { id: "r1" }],
+    ["without the old email", { oldEmail: undefined }],
+    ["without the new email", { newEmail: undefined }],
+  ])("rejects one %s", (_, change) => {
+    expect(
+      emailChangeRequestedDetail.safeParse({ ...requested, ...change }).success,
+    ).toBe(false);
+  });
+
+  it("isn't about a record, so no Copy is kept of it", () => {
+    expect(
+      isRecordEvent({
+        source: accountSource,
+        detailType: "Email change requested",
+        detail: requested,
+      } as never),
+    ).toBe(false);
   });
 });
 

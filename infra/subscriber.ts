@@ -9,7 +9,8 @@ const failedEventRetention = 14 * 24 * 60 * 60;
 
 /**
  * `<Name>Subscriber`: a Lambda on `bus` for Events whose `source` is one of
- * `sources`, made from `fn` (its handler, links, environment, and so on).
+ * `sources`, and, given `detailTypes`, whose `detail-type` is one of those,
+ * made from `fn` (its handler, links, environment, and so on).
  *
  * Events that fail for good go to `<Name>FailedEvents`, a standard queue
  * kept 14 days for inspection: it's both the rule target's DLQ, after
@@ -25,23 +26,30 @@ export function declareBusSubscriber(
   {
     bus,
     sources,
+    detailTypes,
     failedEvents: keepsFailedEvents = true,
     ...fn
   }: {
     bus: sst.aws.Bus;
     sources: string[];
+    detailTypes?: string[];
     failedEvents?: boolean;
   } & Pick<
     sst.aws.FunctionArgs,
     "handler" | "vpc" | "link" | "timeout" | "environment" | "concurrency"
   >,
 ) {
+  const pattern = {
+    source: sources,
+    ...(detailTypes ? { detailType: detailTypes } : {}),
+  };
+
   if (!keepsFailedEvents) {
     const subscriber = bus.subscribe(
       `${name}Subscriber`,
       // Lambda's default, as with a queue.
       { ...fn, retries: 2 },
-      { pattern: { source: sources } },
+      { pattern },
     );
     return { subscriber, failedEvents: undefined };
   }
@@ -73,7 +81,7 @@ export function declareBusSubscriber(
       },
     },
     {
-      pattern: { source: sources },
+      pattern,
       transform: {
         target: (args) => {
           args.deadLetterConfig = { arn: failedEvents.arn };

@@ -311,15 +311,22 @@ export function createSettingsData({
     async me() {
       const pending = await db
         .selectFrom("emailChanges")
-        .select(["newEmail", "expiresAt"])
+        .select(["newEmail", "expiresAt", "askedBy"])
         .where("userId", "=", user.id)
         .where("state", "=", "pending")
         .where("expiresAt", ">", now())
         .executeTakeFirst();
+      if (!pending) return { name: user.name, email: user.email };
+      const { newEmail, expiresAt, askedBy } = pending;
       return {
         name: user.name,
         email: user.email,
-        ...(pending && { emailChange: pending }),
+        emailChange: {
+          newEmail,
+          expiresAt,
+          // Only someone else: the User needn't be told they asked.
+          ...(askedBy && askedBy.id !== user.id && { askedBy }),
+        },
       };
     },
 

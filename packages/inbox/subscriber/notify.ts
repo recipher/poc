@@ -14,6 +14,7 @@ import {
   accountSource,
   type Event,
   type HolidaysEvent,
+  emailChangeRequestDetailTypes,
   isNoteAddedEvent,
   isRecordEvent,
   settingsSource,
@@ -130,6 +131,12 @@ export function notificationsHandler({
       }
       // A Note added only nudges the record's open pages: nobody is told.
       if (isNoteAddedEvent(event)) return;
+      // Settings' to act on, and email about (ADR 0042): it's no Change.
+      if (
+        event.detailType === emailChangeRequestDetailTypes.emailChangeRequested
+      ) {
+        return;
+      }
       if (event.source === settingsSource) {
         await moveSubscriber(novu(), event.detail);
         if (sendsEmail()) {

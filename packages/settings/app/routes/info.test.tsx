@@ -4,8 +4,10 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { startEmailChangeFor } from "../data/email-change.server";
 import { managementClient } from "../lib/management-client.server";
 import { fakeAuth0Tenant } from "../test/auth0";
+import { db } from "../test/db";
 import { ada, renderPage } from "../test/render-page";
 
 const domain = "tenant.test";
@@ -305,6 +307,49 @@ describe("My Information's email", () => {
     expect(within(pending).getByText(/^Expires/)).toBeVisible();
     expect(within(info).queryByRole("form")).not.toBeInTheDocument();
     expect(novu.triggers).toHaveLength(1);
+  });
+
+  // Asked for from a Worker or Account (ADR 0042).
+  it("says who asked for a pending change someone else started", async () => {
+    const fay = someone("fay");
+    const { deps } = changing(fay);
+    await startEmailChangeFor(
+      { ...deps, db, now: () => new Date() },
+      fay,
+      "fay.new@example.com",
+      {
+        askedBy: {
+          id: "auth0|alice",
+          name: "Alice Martin",
+          email: "alice@example.com",
+        },
+      },
+    );
+    renderPage("/info", deps);
+
+    const pending = await screen.findByRole("group", {
+      name: "Pending email change",
+    });
+    expect(pending).toHaveTextContent(
+      "Alice Martin asked to change your email to fay.new@example.com.",
+    );
+    expect(pending).toHaveTextContent(
+      "Waiting for you to follow the link sent to fay.new@example.com",
+    );
+  });
+
+  it("names nobody for a pending change the User started", async () => {
+    const user = userEvent.setup();
+    const gil = someone("gil");
+    const { deps } = changing(gil);
+    renderPage("/info", deps, signedIn());
+
+    await startChange(user, "gil.new@example.com");
+
+    const pending = await screen.findByRole("group", {
+      name: "Pending email change",
+    });
+    expect(pending).not.toHaveTextContent("asked to change");
   });
 
   it("shows when the pending change expires, 24 hours after it was started", async () => {

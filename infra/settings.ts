@@ -7,15 +7,23 @@
 // announces `Email changed` on, and the `Session ended` that ending the
 // User's Session puts there for Service (ADR 0037). Its sign-in links
 // include the sign-out record's writer, to end the Session of a User who
-// confirms an Email change (`recordActions`).
+// confirms an Email change (`recordActions`). And `SettingsSubscriber`,
+// which starts an Email change from Worker's and Account's `Email change
+// requested` (ADR 0042).
 
 import { impersonationEnvironment } from "@poc/auth/infra";
+import {
+  accountSource,
+  emailChangeRequestDetailTypes,
+  workerSource,
+} from "@poc/events";
 
 import { authLinks, settingsManagementLinks, sharesDevTenant } from "./auth";
 import { bus } from "./bus";
 import {
   declareAppDatabase,
   declareOutboxSweep,
+  declareSubscriber,
   withRdsCertificates,
 } from "./database";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
@@ -40,6 +48,32 @@ const { database, migration } = declareAppDatabase("settings", network);
  * outbox, daily while its cluster can pause.
  */
 declareOutboxSweep("settings", { database, bus, network });
+
+/**
+ * `SettingsSubscriber` (ADR 0042): on Worker's and Account's `Email change
+ * requested`, and nothing else of theirs, starts an Email change for the
+ * record's Owner as Settings' own form does, after Settings' migrations,
+ * with failures kept in `SettingsFailedEvents`. Linked to
+ * `SettingsManagement`, to find the User by email, and Novu, to email both
+ * addresses, with the Shell's URL the link goes to; it nudges nobody and
+ * publishes nothing. Off, logging and dropping each request, where Settings'
+ * Email change is off: `SHARES_DEV_TENANT`, or a stage that doesn't send
+ * email.
+ */
+declareSubscriber("settings", {
+  database,
+  bus,
+  network,
+  migration,
+  nudgeLinks: [],
+  sources: [workerSource, accountSource],
+  detailTypes: [emailChangeRequestDetailTypes.emailChangeRequested],
+  links: [...settingsManagementLinks(), ...novuLinks()],
+  environment: {
+    SHARES_DEV_TENANT: sharesDevTenant() ? "true" : "false",
+    ...(shell ? { SHELL_URL: shell } : {}),
+  },
+});
 
 export const settings = new sst.aws.React("Settings", {
   path: "packages/settings",
