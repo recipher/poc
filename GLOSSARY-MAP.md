@@ -6,7 +6,7 @@ One product made of separately built and deployed web apps, shown to the user in
 
 - [Platform](docs/glossary/platform.md): the **Shell**, the **Apps** it shows, and the addresses and navigation between them
 - [Identity](docs/glossary/identity.md): **Users**, their **Sessions**, **Administrators**, **Impersonation** and **Settings**
-- [Records](docs/glossary/records.md): **Workers** and **Accounts**, the **History** of them and of **Holidays**, and the **Events**, **Copies** and **Nudges** that share them
+- [Records](docs/glossary/records.md): **Workers** and **Accounts**, their **Notes**, the **History** of them and of **Holidays**, and the **Events**, **Copies** and **Nudges** that share them
 - [Notifications](docs/glossary/notifications.md): the **Notifications** a **User** is sent, and reads
 - [Holidays](docs/glossary/holidays.md): the **Holidays** of every **Country** and **Region**, and the **Sync** that brings them in
 
