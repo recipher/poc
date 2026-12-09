@@ -6,6 +6,10 @@ services:
   postgres:
     # The clusters' major version.
     image: postgres:17
+    # A test run holds about 55 connections at once (a few per test file,
+    # per Vitest worker), so the default 100 refuses a second run beside it,
+    # such as Holidays' suite or another worktree's, and OpenFGA's.
+    command: ["postgres", "-c", "max_connections=300"]
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres

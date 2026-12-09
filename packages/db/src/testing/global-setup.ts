@@ -1,3 +1,4 @@
+import { sql, type Kysely } from "kysely";
 import type { TestProject } from "vitest/node";
 
 import { createDb } from "../create-db.ts";
@@ -62,6 +63,7 @@ export function databaseSetup({
           deleteRoles: localDeleteRoles(deleteRoles),
         });
         await runSeed(db, seed);
+        await emptyTupleOutbox(db);
       } finally {
         // A template can't be copied while anything is connected to it.
         await db.destroy();
@@ -74,6 +76,23 @@ export function databaseSetup({
     project.provide("pocTestDatabase", { app, runId, template });
     return teardown;
   };
+}
+
+/**
+ * Empties the template's tuple outbox, if it has one. A deployed migrator
+ * drains what the migrations and seed enqueue, such as a tuple backfill of
+ * every seeded record, so a deployed database starts with none; a template
+ * never drains, and without this each test file's first write would drain
+ * the whole backfill in its own request. A test that wants rows there adds
+ * them.
+ */
+async function emptyTupleOutbox(db: Kysely<unknown>): Promise<void> {
+  const {
+    rows: [{ table }],
+  } = await sql<{
+    table: string | null;
+  }>`select to_regclass('public.tuple_outbox')::text as table`.execute(db);
+  if (table !== null) await sql`delete from tuple_outbox`.execute(db);
 }
 
 async function testDatabases(app: string): Promise<string[]> {
