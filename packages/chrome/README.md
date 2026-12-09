@@ -10,7 +10,7 @@ The navigation and header around a page, shared so an Isolated App can draw the 
 
 `time-ago`'s `timeAgo(iso, now)` is how long ago a Notification was ("5 minutes ago", "yesterday"), as the bell's rows and the Inbox's say it.
 
-`components/not-permitted`'s `NotPermitted` is what a gated App shows a User FGA says may not view it, in place of any page, reached by its address (the Shell hides the App from them). It takes the App's label and `reason`, the line saying why; without one it says only Administrators can use the App (Access, Service). `components/fga-unavailable`'s `FgaUnavailable` is what a gated React Router App's error boundary shows when its gate's FGA didn't answer, never Not permitted: "<App> couldn't check your access", with Try again (`onRetry`, disabled while `retrying`). `isFgaUnavailable(error)` recognises the gate's 503 (`@poc/fga/react-router.server`'s `mayView`) in an error boundary.
+`components/not-permitted`'s `NotPermitted` is what a gated App shows a User FGA says may not view it, in place of any page, reached by its address (the Shell hides the App from them). It takes the App's label and `reason`, the line saying why; without one it says only Administrators can use the App (Access, Service). `components/fga-unavailable`'s `FgaUnavailable` is what a gated React Router App's error boundary shows when its gate's FGA didn't answer, never Not permitted: "<App> couldn't check your access", with Try again (`onRetry`, disabled while `retrying`). `isFgaUnavailable(error)` recognises the gate's 503 (`@poc/fga/react-router.server`'s `appGate` or `mayView`) in an error boundary, and `isNotPermitted(error)` the App gate's 403, for which the error boundary shows `NotPermitted`.
 
 ## The Notification bell
 

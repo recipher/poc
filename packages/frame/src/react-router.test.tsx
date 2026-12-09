@@ -1,10 +1,11 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
-import { createRoutesStub, Link } from "react-router";
+import { createRoutesStub, data, Link } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   BridgeFallback,
   ShellLink,
+  useRootData,
   useShellReport,
   useShellTheme,
 } from "./react-router";
@@ -149,5 +150,74 @@ describe("ShellLink", () => {
     const link = await screen.findByRole("link", { name: "Active workers" });
     expect(link).not.toHaveAttribute("href");
     expect(link).toHaveAttribute("aria-disabled", "true");
+  });
+});
+
+describe("useRootData", () => {
+  function Root() {
+    const root = useRootData<{ user: string }>();
+    useShellReport();
+    return (
+      <>
+        <BridgeFallback />
+        <p>{root?.user ?? "no root data"}</p>
+      </>
+    );
+  }
+
+  /**
+   * A root whose loader gives Alice and the Shell's origin, or whose
+   * middleware refuses the request with the same, as the App gate does.
+   */
+  function renderRoot({ refused }: { refused: boolean }) {
+    const rootData = {
+      user: "Alice",
+      shellOrigin: "https://shell.example",
+      bridgeFallback: '"the bridge";',
+    };
+    const Stub = createRoutesStub([
+      {
+        id: "root",
+        path: "/",
+        middleware: [
+          () => {
+            if (refused) {
+              throw data(rootData, {
+                status: 403,
+                statusText: "Not permitted",
+              });
+            }
+          },
+        ],
+        loader: () => rootData,
+        HydrateFallback: () => null,
+        Component: Root,
+        ErrorBoundary: Root,
+        children: [{ index: true, Component: () => null }],
+      },
+    ]);
+    return render(<Stub />);
+  }
+
+  it("is the root loader's data", async () => {
+    renderRoot({ refused: false });
+
+    expect(await screen.findByText("Alice")).toBeInTheDocument();
+  });
+
+  it("is the data a root middleware refused the request with, when no loader ran, for the frame's wiring too", async () => {
+    const parent = framed();
+    const { container } = renderRoot({ refused: true });
+
+    expect(await screen.findByText("Alice")).toBeInTheDocument();
+    expect(container.querySelector("script")?.textContent).toBe(
+      '"the bridge";',
+    );
+    await waitFor(() =>
+      expect(parent.postMessage).toHaveBeenCalledWith(
+        expect.objectContaining({ type: "poc:location", path: "/" }),
+        "https://shell.example",
+      ),
+    );
   });
 });

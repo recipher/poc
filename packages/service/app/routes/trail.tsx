@@ -1,6 +1,6 @@
 import { Trail as TrailView } from "../components/trail";
 import { serviceDataContext } from "../data/service.server";
-import { nameOf, requireServiceViewer } from "../lib/trails.server";
+import { nameOf } from "../lib/trails.server";
 import type { Route } from "./+types/trail";
 
 export function meta() {
@@ -8,7 +8,6 @@ export function meta() {
 }
 
 export async function loader({ params, context }: Route.LoaderArgs) {
-  await requireServiceViewer(context);
   const service = context.get(serviceDataContext);
   const [session, pageViews] = await Promise.all([
     service.session(params.sid),

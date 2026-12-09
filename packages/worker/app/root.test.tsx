@@ -9,12 +9,14 @@ import { type FakeAsker, fakeAsker } from "@poc/fga/testing";
 import {
   createRoutesStub,
   data,
+  Form,
   RouterContextProvider,
   useLoaderData,
+  useRouteError,
 } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import App, { ErrorBoundary, Layout, loader } from "./root";
+import App, { ErrorBoundary, Layout, loader, middleware } from "./root";
 
 const user = {
   id: "auth0|alice",
@@ -51,20 +53,30 @@ function load(cookie?: string, fga?: FakeAsker) {
   } as unknown as Parameters<typeof loader>[0]);
 }
 
-/** The root route, around one page that renders `page` or throws `thrown`. */
+/** The root's App gate: last in its middleware. */
+const gate = middleware.at(-1)!;
+
+/**
+ * The root route, gated as the root's middleware gates it, around one page
+ * that renders `page` or throws `thrown`. `ran` hears each time the page's
+ * loader or action runs.
+ */
 function renderRoot({
   page = () => <p>The page</p>,
   thrown,
-  fga,
+  fga = viewer(),
+  ran = vi.fn(),
 }: {
   page?: () => React.ReactNode;
   thrown?: unknown;
   fga?: FakeAsker;
+  ran?: (what: "loader" | "action") => void;
 }) {
   const Stub = createRoutesStub(
     [
       {
         id: "root",
+        middleware: [gate],
         loader: () => load(undefined, fga),
         Component: function Root() {
           const loaderData = useLoaderData<typeof loader>();
@@ -74,22 +86,45 @@ function renderRoot({
             </Layout>
           );
         },
-        ErrorBoundary,
+        ErrorBoundary: function Boundary() {
+          const error = useRouteError();
+          return (
+            <Layout>
+              <ErrorBoundary
+                {...({ error } as Parameters<typeof ErrorBoundary>[0])}
+              />
+            </Layout>
+          );
+        },
         children: [
           {
             index: true,
             Component: page,
             loader: () => {
+              ran("loader");
               if (thrown !== undefined) throw thrown;
+              return null;
+            },
+            action: () => {
+              ran("action");
               return null;
             },
           },
         ],
       },
     ] as Parameters<typeof createRoutesStub>[0],
-    requestContext(),
+    requestContext(fga),
   );
   render(<Stub />, { container: document });
+}
+
+/** A page with a form that posts to its own action. */
+function PageWithForm() {
+  return (
+    <Form method="post">
+      <button type="submit">Save</button>
+    </Form>
+  );
 }
 
 // ScrollRestoration scrolls, which jsdom doesn't implement.
@@ -107,7 +142,6 @@ describe("the root loader", () => {
   it("gives the signed-in User, and no Isolation data when framed", async () => {
     const data = await load();
     expect(data.user).toEqual(user);
-    expect(data.permitted).toBe(true);
     expect(data.isolation).toBeUndefined();
   });
 
@@ -136,14 +170,33 @@ describe("the root loader", () => {
 });
 
 describe("the root route's gate", () => {
-  it("turns away a User who can't view Worker with Not permitted, saying why", async () => {
-    renderRoot({ fga: fakeAsker() });
+  it("turns away a User who can't view Worker with Not permitted, saying why, and runs no page's loader", async () => {
+    const ran = vi.fn();
+    renderRoot({ fga: fakeAsker(), ran });
 
     expect(
       await screen.findByRole("heading", { name: "Not permitted" }),
     ).toBeInTheDocument();
     expect(screen.getByText(/nothing for you here/)).toBeInTheDocument();
     expect(screen.queryByText("The page")).not.toBeInTheDocument();
+    expect(screen.getByTestId("user")).toHaveTextContent("Alice");
+    expect(ran).not.toHaveBeenCalled();
+  });
+
+  it("refuses a page's action from a User who can no longer view Worker", async () => {
+    const ran = vi.fn();
+    const fga = viewer();
+    renderRoot({ page: PageWithForm, fga, ran });
+    const save = await screen.findByRole("button", { name: "Save" });
+    ran.mockClear();
+
+    fga.check = async () => false;
+    fireEvent.click(save);
+
+    expect(
+      await screen.findByRole("heading", { name: "Not permitted" }),
+    ).toBeInTheDocument();
+    expect(ran).not.toHaveBeenCalled();
   });
 
   it("shows the error, with Try again, when FGA doesn't answer, never Not permitted", async () => {
