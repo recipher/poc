@@ -48,7 +48,7 @@ export function AppHeader({
       {/* On desktop the menu button lives in the sidebar; on mobile the sidebar is hidden. */}
       <MenuButton className="md:hidden" />
       <Logo />
-      <span className="font-semibold">POC</span>
+      <span className="font-semibold">Pock</span>
       <SignOutForm
         impersonation={impersonation}
         onSubmit={assistant?.onSignOut}

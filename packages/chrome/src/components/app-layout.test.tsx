@@ -100,7 +100,7 @@ describe("AppLayout", () => {
     renderLayout();
 
     const header = screen.getByRole("banner");
-    expect(within(header).getByText("POC")).toBeInTheDocument();
+    expect(within(header).getByText("Pock")).toBeInTheDocument();
     expect(within(header).getByText("Ada Lovelace")).toBeInTheDocument();
     expect(screen.getByText("Page content")).toBeInTheDocument();
   });
