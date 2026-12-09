@@ -33,7 +33,7 @@ import {
   users,
 } from "./stub/config.ts";
 import { databaseLink } from "./stub/databases.ts";
-import { fgaLink } from "./stub/fga.ts";
+import { fgaLink, fgaWriterLink } from "./stub/fga.ts";
 import { novuLink } from "./stub/novu.ts";
 
 export {
@@ -246,8 +246,10 @@ export default defineConfig({
       NEXT_DIST_DIR: ".next-e2e",
       ...authLinks("access"),
       ...managementLinks,
-      // FGA, which decides who may use Access: the local e2e store.
+      // FGA, which decides who may use Access, and its writer, for the
+      // Administrator switch: the local e2e store.
       ...fgaLink(),
+      ...fgaWriterLink(),
     }),
     // The Inbox likewise, with the local Novu's e2e organisation, as the
     // Shell's bell has.
@@ -285,6 +287,7 @@ export default defineConfig({
         ...authLinks("access"),
         ...managementLinks,
         ...fgaLink(),
+        ...fgaWriterLink(),
       },
       { port: isolatedAccessPort, url: isolatedAccessReadyUrl },
     ),
