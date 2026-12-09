@@ -15,10 +15,8 @@ import type { ComponentType } from "react";
  * Icons are Heroicons' 20px solid set, drawn for the size the sidebar shows them at.
  * An App that's `gated` is shown only to the Users FGA says may view it
  * (`can_view` on `app:<slug>`, ADR 0036): the others don't see it at all.
- * Home, Inbox and Settings aren't gated, so every User sees them. `role` is
- * the Auth0 role that decided it before FGA, kept until the roles are
- * retired (deploy B), but nothing reads it. An App with `placement: "footer"` is pinned
- * to the bottom of the sidebar, apart from the main list; one with
+ * Home, Inbox and Settings aren't gated, so every User sees them. An App
+ * with `placement: "footer"` is pinned to the bottom of the sidebar, apart from the main list; one with
  * `placement: "header"` has no sidebar entry at all, being reached from the
  * header (the Inbox, from the Notification bell; Settings, from the user
  * menu). An App that's `separated`
@@ -49,7 +47,6 @@ export const apps = [
     icon: CalendarIcon,
     separated: true,
     gated: true,
-    role: "administrator",
     notifies: true,
   },
   {
@@ -57,14 +54,12 @@ export const apps = [
     label: "Access",
     icon: ShieldCheckIcon,
     gated: true,
-    role: "administrator",
   },
   {
     slug: "service",
     label: "Service",
     icon: Cog6ToothIcon,
     gated: true,
-    role: "administrator",
     placement: "footer",
   },
   { slug: "inbox", label: "Inbox", icon: InboxIcon, placement: "header" },
@@ -159,22 +154,4 @@ export type VisibleApps = readonly AppSlug[] | "unavailable";
 export function isVisible(app: App, visible: VisibleApps): boolean {
   if (!("gated" in app && app.gated)) return true;
   return visible !== "unavailable" && visible.includes(app.slug);
-}
-
-/**
- * Before FGA (ADR 0004; deploy B deletes it, and nothing reads it now):
- * whether a User with `roles` (the names of their Auth0 roles) may see an
- * App: any App without a `role`, and one with a `role` they have.
- */
-export function canSee(app: App, roles: readonly string[]): boolean {
-  return !("role" in app) || roles.includes(app.role);
-}
-
-/**
- * Before FGA (deploy B deletes it, and nothing reads it now): whether a
- * User with `roles` may use the App at `slug`: the check an App
- * makes of its own pages, the same one the Shell makes to show it.
- */
-export function canUse(slug: AppSlug, roles: readonly string[]): boolean {
-  return canSee(findApp(slug)!, roles);
 }

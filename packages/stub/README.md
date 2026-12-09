@@ -2,7 +2,7 @@
 
 The e2e stand-in for Auth0 that a suite runs its packages' sign-in against, with no AWS and no Auth0 ([ADR 0029](../../docs/adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)). It's three things a package needs to sign in, and nothing more:
 
-- **The OIDC provider** (`oidc-provider`), set up to behave like Auth0 for `@poc/auth`'s `auth0-server-js`: Auth0's paths, one `sid` per Session for every client, the roles claim in every ID token, no consent asked, and a password-less "Sign in as…" form. A blocked User (`isBlocked`) is refused with `unauthorized`, as Auth0 refuses one.
+- **The OIDC provider** (`oidc-provider`), set up to behave like Auth0 for `@poc/auth`'s `auth0-server-js`: Auth0's paths, one `sid` per Session for every client, no consent asked, and a password-less "Sign in as…" form. A blocked User (`isBlocked`) is refused with `unauthorized`, as Auth0 refuses one.
 - **The records**: DynamoDB's `GetItem`, `PutItem` and `DeleteItem`, in memory for the run, holding the sign-out record ([ADR 0005](../../docs/adr/0005-sign-out-is-recorded-server-side-by-sid.md)) and the Impersonation record ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)) apart. The packages reach it through `@poc/auth`'s own adapters, at `AWS_ENDPOINT_URL_DYNAMODB`.
 - **The Impersonation lookup**: as much of the Management API as `@poc/auth`'s `managementUserLookup` reads, over the stub's own Users.
 

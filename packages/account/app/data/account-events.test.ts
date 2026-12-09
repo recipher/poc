@@ -12,7 +12,7 @@ import { createAccountData } from "./accounts.server.ts";
 const db = await testDb<DB>();
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const user = { ...alice, roles: ["administrator"] };
+const user = { ...alice, nickname: "Al" };
 
 /** The factory as the User, publishing to memory. */
 function writer() {

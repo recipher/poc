@@ -31,7 +31,6 @@ const alice = {
   id: "alice",
   name: "Alice Chen",
   email: "alice@example.com",
-  roles: [],
 };
 
 /** `POST /api/users` from alice, an Administrator, with `body` as it is. */

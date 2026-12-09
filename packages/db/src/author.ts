@@ -1,6 +1,6 @@
 /**
  * Who made or last changed a row, as a snapshot at the time of the write.
- * Only these three fields: never a User's roles.
+ * Only these three fields.
  */
 export interface Author {
   id: string;

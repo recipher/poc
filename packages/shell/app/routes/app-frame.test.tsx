@@ -66,8 +66,6 @@ function signedIn(fga: FakeAsker = administrator()) {
     id: "auth0|ada",
     name: "Ada Lovelace",
     email: "ada@example.com",
-    // FGA, not the roles, decides which Apps the User sees.
-    roles: [],
   });
   context.set(fgaContext, fga);
   return context;

@@ -47,13 +47,9 @@ beforeAll(async () => {
       },
     ],
     users: {
-      alice: {
-        name: "Alice Martin",
-        email: "alice@example.com",
-        roles: ["administrator"],
-      },
-      bob: { name: "Bob Okafor", email: "bob@example.com", roles: [] },
-      carol: { name: "Carol Diaz", email: "carol@example.com", roles: [] },
+      alice: { name: "Alice Martin", email: "alice@example.com" },
+      bob: { name: "Bob Okafor", email: "bob@example.com" },
+      carol: { name: "Carol Diaz", email: "carol@example.com" },
     },
     isBlocked: (id) => id === "carol",
   }).listener;
@@ -83,7 +79,6 @@ describe("the Impersonation record", () => {
     id: "alice",
     name: "Alice Martin",
     email: "alice@example.com",
-    roles: ["administrator"],
   };
 
   it("holds the Impersonated User until it ends", async () => {
@@ -110,7 +105,7 @@ describe("the Impersonation record", () => {
 });
 
 describe("the Impersonation lookup", () => {
-  it("finds the stub's Users by email, with their roles", async () => {
+  it("finds the stub's Users by email", async () => {
     const lookup = managementUserLookup({
       domain: host,
       ...lookupClient,
@@ -125,7 +120,6 @@ describe("the Impersonation lookup", () => {
           id: "alice",
           name: "Alice Martin",
           email: "alice@example.com",
-          roles: ["administrator"],
           blocked: false,
         },
       },
@@ -135,7 +129,6 @@ describe("the Impersonation lookup", () => {
           id: "carol",
           name: "Carol Diaz",
           email: "carol@example.com",
-          roles: [],
           blocked: true,
         },
       },

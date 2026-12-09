@@ -1,7 +1,7 @@
 // The stub's Impersonation lookup (ADR 0015): as much of Auth0's Management
 // API as `@poc/auth`'s `managementUserLookup` reads, as the read-only
-// `ImpersonationLookup` client: a client-credentials token, a User by email
-// and their roles, in Auth0's shapes, over the stub's own Users.
+// `ImpersonationLookup` client: a client-credentials token and a User by
+// email, in Auth0's shapes, over the stub's own Users.
 
 import { randomBytes } from "node:crypto";
 
@@ -39,10 +39,7 @@ interface Lookup {
   /** The stub's URL: the token's audience is its `/api/v2/`. */
   url: string;
   client: LookupClient;
-  users: Record<
-    string,
-    { name: string; email: string; roles: readonly string[] }
-  >;
+  users: Record<string, { name: string; email: string }>;
   isBlocked: (id: string) => boolean;
   tokens: LookupTokens;
 }
@@ -89,7 +86,7 @@ export async function lookup(
       body: {
         access_token: accessToken,
         expires_in: 86400,
-        scope: "read:users read:roles",
+        scope: "read:users",
         token_type: "Bearer",
       },
     };
@@ -113,31 +110,6 @@ export async function lookup(
           email_verified: true,
           ...(isBlocked(id) && { blocked: true }),
         })),
-    };
-  }
-
-  // `GET /api/v2/users/:id/roles`.
-  const roles = /^\/api\/v2\/users\/([^/]+)\/roles$/.exec(path);
-  if (roles) {
-    const id = decodeURIComponent(roles[1]);
-    if (!Object.hasOwn(users, id)) {
-      return {
-        status: 404,
-        body: {
-          statusCode: 404,
-          error: "Not Found",
-          message: "The user does not exist.",
-          errorCode: "inexistent_user",
-        },
-      };
-    }
-    return {
-      status: 200,
-      body: users[id].roles.map((name) => ({
-        id: `rol_${name}`,
-        name,
-        description: name,
-      })),
     };
   }
 

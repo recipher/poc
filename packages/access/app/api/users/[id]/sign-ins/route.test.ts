@@ -29,9 +29,8 @@ const alice = {
   id: "alice",
   name: "Alice Chen",
   email: "alice@example.com",
-  roles: [],
 };
-const bob = { id: "bob", name: "Bob", email: "bob@example.com", roles: [] };
+const bob = { id: "bob", name: "Bob", email: "bob@example.com" };
 
 /**
  * `GET /api/users/<id>/sign-ins`, with `search` (`?page=…`, say), as `as`,

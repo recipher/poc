@@ -33,9 +33,9 @@ POC_IMPERSONATE=bob@example.com,carol@example.com
 
 `npm run dev` reads `.env` in its infra (`sst dev` doesn't load it into the config itself), and each App's `npm run dev:isolated` loads it through `sst shell`. A value set on the command line wins over it: `POC_IMPERSONATE=bob@example.com npm run dev`.
 
-- **Dev only.** It's honoured only on a dev server, so a production build ignores it. Its `ImpersonationTable` table (linked as `ImpersonationRecord`) and `ImpersonationLookup` Auth0 client (read-only, `read:users` and `read:roles` on the Management API) are created on every stage but `qa`, and linked to the Shell and every App, which may only read the record; without them the Shell offers nothing.
+- **Dev only.** It's honoured only on a dev server, so a production build ignores it. Its `ImpersonationTable` table (linked as `ImpersonationRecord`) and `ImpersonationLookup` Auth0 client (read-only, `read:users` on the Management API) are created on every stage but `qa`, and linked to the Shell and every App, which may only read the record; without them the Shell offers nothing.
 - **Only an Administrator, as FGA says**, can start one: `administrator` on `platform:poc` in your local `dev` store, which `POC_ADMINISTRATORS` grants (see [FGA](#fga)), asked of you, never the User you're Impersonating. If FGA can't answer, "Sign in as…" isn't offered, and starting one fails with an error.
-- **Only Users in the dev tenant** can be impersonated, with the roles they had when it started, and not a blocked User: the dialog shows those listed emails disabled, saying why ("not in the dev tenant", "blocked"). It leaves out your own email, if it's listed. Another Administrator can be. The Impersonation ends when you switch back, sign out, or the Session expires.
+- **Only Users in the dev tenant** can be impersonated, and not a blocked User: the dialog shows those listed emails disabled, saying why ("not in the dev tenant", "blocked"). It leaves out your own email, if it's listed. Another Administrator can be. The Impersonation ends when you switch back, sign out, or the Session expires.
 - **Every App treats you as the Impersonated User**: its loaders read their data, FGA is asked as them, so the Shell's navigation and every App's gate show what they see (ADR 0036), and what you write records them as its Author. `sst dev` hands each App `POC_IMPERSONATE` too. An App under the Shell only honours an Impersonation: you start and end it from the Shell's header.
 - **In Isolation**, an App offers it as the Shell does: "Sign in as…" lands on the App's own `/`, and "Switch back" stays on the page. It reads `POC_IMPERSONATE` from the same `.env`, which `sst shell` passes on. It needs the links, so `sst dev` must have deployed the stage since Impersonation arrived. The record is keyed by the Session's `sid`, so any other package on the same Session follows it too.
 
@@ -251,7 +251,7 @@ FGA decides what a User may see and do ([ADR 0033](adr/0033-fga-knows-a-user-by-
    npm run fga:administrator -- --stage qa ada@example.com bob@example.com
    ```
 
-   It runs itself through `sst shell --stage <stage>`, as the `deploy` client (the `FgaDeploy` link, which no App links), and writes `platform:poc#administrator@user:<email>` for each, lowercasing the email. It refuses them all if any has `#` or `:`, and running it again changes nothing. It only grants: an Administrator removes another in Access. Run it once for each member of the stage's Auth0 `administrator` role when FGA first arrives on a stage. Local stores get their Administrators from `POC_ADMINISTRATORS` instead.
+   It runs itself through `sst shell --stage <stage>`, as the `deploy` client (the `FgaDeploy` link, which no App links), and writes `platform:poc#administrator@user:<email>` for each, lowercasing the email. It refuses them all if any has `#` or `:`, and running it again changes nothing. It only grants: an Administrator removes another in Access. Local stores get their Administrators from `POC_ADMINISTRATORS` instead.
 
 #### Repairing drift
 
@@ -276,15 +276,14 @@ It runs itself through `sst shell --stage <stage>`, as the `deploy` client (the 
 
 ## `qa`'s tenant is its own
 
-`qa` signs in with an Auth0 tenant no one else deploys to, and keeps it that way. Its deploy owns tenant-wide settings (the session lifetimes, the post-login Action on the `post-login` trigger) and the tenant's custom domain, `auth.poc.qa.testglobal.net` ([ADR 0004](adr/0004-each-package-signs-in-as-its-own-auth0-client.md)). On a tenant shared with another team, these clashed: their pipeline assumed the tenant's only custom domain was theirs.
+`qa` signs in with an Auth0 tenant no one else deploys to, and keeps it that way. Its deploy owns tenant-wide settings (the session lifetimes) and the tenant's custom domain, `auth.poc.qa.testglobal.net` ([ADR 0004](adr/0004-each-package-signs-in-as-its-own-auth0-client.md)). On a tenant shared with another team, these clashed: their pipeline assumed the tenant's only custom domain was theirs.
 
 ## The dev tenant is shared
 
 Every personal stage signs in with the same Auth0 dev tenant.
 
 - **Access manages everyone's Users there.** Blocking a User on your stage blocks them for every developer.
-- **The `administrator` role is made by hand, once.** Role names are unique on a tenant, so only `qa` creates its role. A personal stage looks the dev tenant's up by name, and its deploy fails until someone has created it in the dashboard (User Management, Roles). No stage owns it, so no stage's `sst remove` deletes it.
-- **Roles are granted outside the code**, in the dashboard or by a script. A change reaches each package at its next sign-in.
+- **Administrators are FGA's, not the tenant's** ([ADR 0036](adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)): your local stores take them from `POC_ADMINISTRATORS` ([FGA](#fga)), so making someone an Administrator on your stage changes no one else's.
 
 ### Owners on the dev tenant
 
@@ -312,13 +311,18 @@ The deploying client is the machine-to-machine application whose id is the `Auth
 - `read:connections`, `update:connections` (looking `Global` up, and enabling each client on it)
 - `read:tenant_settings`, `update:tenant_settings`
 - `read:custom_domains`, `create:custom_domains`, `update:custom_domains`, `delete:custom_domains` (on `qa`)
-- `read:actions`, `create:actions`, `update:actions`, `delete:actions`
-- `read:triggers`, `update:triggers`
-- `read:roles`, `read:role_members` (looking a role up reads its members too, and fails with 403 without this)
-- `create:roles`, `update:roles`, `delete:roles` (on `qa`)
+- `read:actions`, `delete:actions`, `read:triggers`, `update:triggers`, and on `qa` `read:roles`, `delete:roles`: only for each stage's first deploy since the Auth0 roles went, which deletes its post-login Action, its binding and `qa`'s `administrator` role ([After the roles went](#after-the-auth0-roles-went))
 - `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` (for Access's, Settings' and Service's Management API clients, and Impersonation's)
 
 An External App deploys its own Auth0 client with its own deploying client, `poc-<slug>-deploy`, scoped to the clients, client keys and connections scopes above only (see `external/holidays/README.md`).
+
+## After the Auth0 roles went
+
+FGA decides what a User may see and do ([ADR 0036](adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), and nothing reads Auth0 roles. A stage's first deploy since then deletes its post-login Action (`poc-<stage>-roles-claim`) and its binding, and on `qa` the `administrator` role. The dev tenant's `administrator` role belongs to no stage, and a personal stage that never deploys again keeps its Action. So once every live personal stage has deployed, on the dev tenant:
+
+- [ ] Delete the `administrator` role (User Management, Roles).
+- [ ] Delete every `poc-<stage>-roles-claim` Action left (Actions, Library), taking it out of the Login flow first if it's still bound.
+- [ ] Take the Actions, triggers and roles scopes off the deploying client ([its scopes](#the-deploying-clients-scopes)). Do the same on `qa`'s once `qa` has deployed.
 
 ## AWS IAM role names
 

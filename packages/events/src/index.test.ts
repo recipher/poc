@@ -67,7 +67,7 @@ describe("an Account Event's detail", () => {
   it("strips fields it doesn't know, so a newer publisher's still parse", () => {
     const parsed = accountDetail.parse({
       id: "01KH00000000000000000000E1",
-      by: { ...by, roles: ["Administrator"] },
+      by: { ...by, nickname: "Al" },
       account: { ...account, createdBy: by, colour: "red" },
       later: true,
     });

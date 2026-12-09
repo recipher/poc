@@ -351,33 +351,7 @@ describe("signing in", () => {
       id: alice.sub,
       name: alice.name,
       email: alice.email,
-      roles: [],
     });
-  });
-
-  /** The User the package reads back from the Session a sign-in sets. */
-  async function userAfterSigningIn(user: FakeUser) {
-    const { signIn } = await setUp();
-    const callback = await signIn(`${shellUrl}/`, user);
-    const { user: signedIn } = await requireSignInFor(
-      configured,
-      new Request(`${shellUrl}/`, {
-        headers: {
-          "Sec-Fetch-Dest": "document",
-          Cookie: cookieHeader(setCookies(callback)),
-        },
-      }),
-    );
-    return signedIn;
-  }
-
-  it("knows the User's roles from the ID token's roles claim", async () => {
-    const user = await userAfterSigningIn({
-      ...alice,
-      roles: ["administrator"],
-    });
-
-    expect(user?.roles).toEqual(["administrator"]);
   });
 
   /** When the package reads the User last signed in, from a sign-in's Session. */
@@ -405,12 +379,6 @@ describe("signing in", () => {
 
   it("doesn't know when the User signed in when the ID token has no auth_time", async () => {
     expect(await signedInAtAfterSigningIn(alice)).toBeUndefined();
-  });
-
-  it("gives the User no roles when the ID token has no roles claim", async () => {
-    const user = await userAfterSigningIn(alice);
-
-    expect(user?.roles).toEqual([]);
   });
 
   it("comes back to its own origin or an allowed one, and otherwise to /", async () => {
@@ -1616,7 +1584,6 @@ describe("without the links", () => {
 });
 
 const bob = { sub: "auth0|bob", name: "Bob", email: "bob@example.com" };
-const administrator = { ...alice, roles: ["administrator"] };
 /** A User FGA doesn't say is an Administrator. */
 const dave = { sub: "auth0|dave", name: "Dave", email: "dave@example.com" };
 
@@ -1686,7 +1653,6 @@ const bobInTenant: TenantUser = {
   id: bob.sub,
   name: bob.name,
   email: bob.email,
-  roles: ["reader"],
   blocked: false,
 };
 
@@ -1716,7 +1682,7 @@ describe("Impersonation", () => {
     const url = set.settings.url!;
 
     /** Signs in as `user`, answering with the Session's cookie. */
-    async function cookieFor(user: FakeUser = administrator, sid = "sid-1") {
+    async function cookieFor(user: FakeUser = alice, sid = "sid-1") {
       return cookieHeader(setCookies(await set.signIn("/", user, sid)));
     }
 
@@ -1764,13 +1730,11 @@ describe("Impersonation", () => {
     id: bob.sub,
     name: bob.name,
     email: bob.email,
-    roles: ["reader"],
   };
   const aliceAsUser: User = {
     id: alice.sub,
     name: alice.name,
     email: alice.email,
-    roles: ["administrator"],
   };
 
   it("is offered to an Administrator, as FGA says, who is still themselves", async () => {
@@ -1791,12 +1755,12 @@ describe("Impersonation", () => {
     expect(impersonation).toEqual({ offered: false });
   });
 
-  it("goes by FGA, not the Session's roles", async () => {
+  it("goes by FGA alone", async () => {
     const { cookieFor, page, start, list } = await setUpImpersonation(
       {},
       { administrators: [] },
     );
-    const cookie = await cookieFor(administrator);
+    const cookie = await cookieFor();
 
     expect((await page(cookie)).impersonation).toEqual({ offered: false });
     expect((await start(cookie)).status).toBe(403);
@@ -1868,14 +1832,15 @@ describe("Impersonation", () => {
     });
   });
 
-  it("keeps the Impersonated User's roles as they were when it started", async () => {
-    const { cookieFor, page, start, users } = await setUpImpersonation();
-    const cookie = await cookieFor();
-    await start(cookie);
+  it("records only the Impersonated User's id, name and email", async () => {
+    const { cookieFor, start, impersonations } = await setUpImpersonation();
+    await start(await cookieFor());
 
-    users.users = [{ ...bobInTenant, roles: ["administrator"] }];
-
-    expect((await page(cookie)).user?.roles).toEqual(["reader"]);
+    expect(impersonations.running.get("sid-1")).toStrictEqual({
+      id: bob.sub,
+      name: bob.name,
+      email: bob.email,
+    });
   });
 
   it("refuses to start for a User who isn't an Administrator", async () => {
@@ -1919,7 +1884,6 @@ describe("Impersonation", () => {
       id: "auth0|carol",
       name: "Carol",
       email: "carol@example.com",
-      roles: ["administrator"],
     });
     const cookie = await cookieFor();
     await start(cookie);
@@ -1954,21 +1918,18 @@ describe("Impersonation", () => {
       id: "auth0|eve",
       name: "Eve",
       email: "eve@example.com",
-      roles: ["reader"],
       blocked: true,
     };
     const carol: TenantUser = {
       id: "auth0|carol",
       name: "Carol",
       email: "carol@example.com",
-      roles: ["administrator"],
       blocked: false,
     };
     const aliceInTenant: TenantUser = {
       id: alice.sub,
       name: alice.name,
       email: alice.email,
-      roles: ["administrator"],
       blocked: false,
     };
 
@@ -2027,7 +1988,6 @@ describe("Impersonation", () => {
         id: carol.id,
         name: carol.name,
         email: carol.email,
-        roles: ["administrator"],
       });
     });
   });
@@ -2053,7 +2013,7 @@ describe("Impersonation", () => {
     expect(new Set(fga.asked)).toEqual(new Set([dave.email]));
   });
 
-  it("switches back, whatever the Impersonated User's roles, to the page it was on", async () => {
+  it("switches back to the page it was on", async () => {
     const { cookieFor, page, start, switchBack } = await setUpImpersonation();
     const cookie = await cookieFor();
     await start(cookie);
@@ -2087,12 +2047,12 @@ describe("Impersonation", () => {
   it("ends with the Session: the next sign-in is the Impersonator", async () => {
     const record = inMemoryRecord();
     const { cookieFor, page, start } = await setUpImpersonation({ record });
-    const cookie = await cookieFor(administrator, "sid-20");
+    const cookie = await cookieFor(alice, "sid-20");
     await start(cookie);
     await record.end("sid-20");
 
     expect((await page(cookie)).passed).toBe(false);
-    const next = await cookieFor(administrator, "sid-21");
+    const next = await cookieFor(alice, "sid-21");
     expect((await page(next)).user).toEqual(aliceAsUser);
   });
 

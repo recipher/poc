@@ -21,11 +21,9 @@ const administrator = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  // FGA, not the roles, decides who may use Service.
-  roles: [],
 };
 
-const worker = { ...administrator, id: "auth0|bob", name: "Bob", roles: [] };
+const worker = { ...administrator, id: "auth0|bob", name: "Bob" };
 
 /** What FGA says of `user`: only the Administrator may view Service. */
 function askerFor(user: { id: string }) {

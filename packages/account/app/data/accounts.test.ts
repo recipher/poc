@@ -14,7 +14,6 @@ const author = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: ["administrator"],
 };
 const data = createAccountData(db, author, memoryPublisher(), fakeWriter());
 

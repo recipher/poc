@@ -120,7 +120,6 @@ test.describe("a User header the browser forges", () => {
           id: "alice",
           name: alice.name,
           email: alice.email,
-          roles: ["administrator"],
         }),
       ),
     });

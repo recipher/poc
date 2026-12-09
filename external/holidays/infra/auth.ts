@@ -1,7 +1,7 @@
 // Holidays' own Auth0 client (ADR 0004), declared as the platform declares a
 // Platform App's in its `infra/auth.ts`, which is the reference: change them
-// together. Linked to the site as `HolidaysAuth`. The tenant's settings, its
-// roles and the sign-out record are the platform's, not Holidays'.
+// together. Linked to the site as `HolidaysAuth`. The tenant's settings and
+// the sign-out record are the platform's, not Holidays'.
 
 import { databaseConnection } from "@poc/auth/core/connection";
 

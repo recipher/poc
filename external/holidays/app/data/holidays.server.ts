@@ -284,8 +284,8 @@ export function createHolidaysData(
   user: Author,
   { launch = () => {} }: { launch?: LaunchSync } = {},
 ): HolidaysData {
-  // What writes record as the Author: a User from `getUser` also carries
-  // roles, which must never be stored.
+  // What writes record as the Author: only these three fields, whatever
+  // else the object passed in carries.
   const author: Author = { id: user.id, name: user.name, email: user.email };
 
   return {

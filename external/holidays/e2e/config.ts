@@ -42,16 +42,12 @@ export const shellClientId = "poc-e2e-shell";
 /**
  * The stub's Users, who sign in without a password: alice is an
  * Administrator, in the suite's FGA store, and bob isn't. Keyed by id, their
- * ID tokens' `sub`. Their Auth0 roles are only for the stub's ID tokens:
- * FGA alone decides who may use Holidays, and the Isolated navigation.
+ * ID tokens' `sub`. FGA alone decides who may use Holidays, and the
+ * Isolated navigation.
  */
 export const users = {
-  alice: {
-    name: "Alice Martin",
-    email: "alice@example.com",
-    roles: ["administrator"],
-  },
-  bob: { name: "Bob Okafor", email: "bob@example.com", roles: [] },
+  alice: { name: "Alice Martin", email: "alice@example.com" },
+  bob: { name: "Bob Okafor", email: "bob@example.com" },
 } as const;
 
 export type UserName = keyof typeof users;

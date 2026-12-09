@@ -28,7 +28,6 @@ const user = {
   id: "auth0|lucy",
   name: "Lucy Fraser",
   email: "lucy@example.com",
-  roles: [],
 };
 
 /** Each kind of User's grants, as FGA would answer Home's questions. */

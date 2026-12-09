@@ -141,7 +141,7 @@ async function rootData({
     ...frameLoader(frame),
     user,
     // In Isolation, the navigation and header the Shell would draw (ADR
-    // 0006), with the Apps FGA says the User sees (ADR 0036), never roles.
+    // 0006), with the Apps FGA says the User sees (ADR 0036).
     isolation: isolated()
       ? isolationData(
           request,

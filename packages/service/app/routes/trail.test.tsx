@@ -31,8 +31,6 @@ const administrator = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  // FGA, not the roles, decides who may use Service.
-  roles: [],
 };
 
 /** The Users the Management API knows, by `sub`. */

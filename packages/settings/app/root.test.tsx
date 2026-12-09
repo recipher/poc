@@ -102,14 +102,12 @@ const ada = {
   id: "auth0|ada",
   name: "Ada Lovelace",
   email: "ada@example.com",
-  roles: ["administrator"],
 };
 
 const bob = {
   id: "auth0|bob",
   name: "Bob Okafor",
   email: "bob@example.com",
-  roles: [],
 };
 
 type User = typeof ada;
