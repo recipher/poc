@@ -20,7 +20,7 @@ import Account, {
   action as accountAction,
   loader as accountLoader,
 } from "./account";
-import AccountNotes from "./account-notes";
+import AccountNotes, { loader as notesLoader } from "./account-notes";
 import AccountWorkers, { loader as workersLoader } from "./account-workers";
 import AccountEdit, {
   action as editAction,
@@ -69,7 +69,7 @@ function renderAt(url: string) {
             action: accountAction,
             children: [
               { index: true, Component: AccountWorkers, loader: workersLoader },
-              { path: "notes", Component: AccountNotes },
+              { path: "notes", Component: AccountNotes, loader: notesLoader },
             ],
           },
           {
