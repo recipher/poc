@@ -21,6 +21,7 @@ import {
   isolationData,
 } from "@poc/chrome/components/isolated-layout";
 import { NotPermitted } from "@poc/chrome/components/not-permitted";
+import { appsVisibleTo } from "@poc/fga";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { chooseTheme } from "@poc/chrome/theme";
 import {
@@ -132,9 +133,15 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     licenceError: permitted
       ? await context.get(holidaysDataContext).licenceError()
       : undefined,
-    // In Isolation, the navigation and header the Shell would draw (ADR 0006).
+    // In Isolation, the navigation and header the Shell would draw (ADR
+    // 0006), with the Apps FGA says the User sees (ADR 0036), never roles.
     isolation: isolated()
-      ? isolationData(request, user, getImpersonation(context))
+      ? isolationData(
+          request,
+          user,
+          await appsVisibleTo(context.get(fgaContext)),
+          getImpersonation(context),
+        )
       : undefined,
   };
 }
