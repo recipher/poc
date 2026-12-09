@@ -59,6 +59,32 @@ test.describe("the Assistant", () => {
     });
   });
 
+  test("ends a reply scrolled right to the bottom, padding and all", async ({
+    page,
+  }) => {
+    const { panel, message } = await openAssistant(page);
+    // Short enough that the reply overflows the transcript.
+    await page.setViewportSize({ width: 1280, height: 300 });
+
+    await message.fill("How do I add a Worker?");
+    await message.press("Enter");
+    await expect(panel.getByText(/Ask another question/)).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(panel.getByTestId("cursor")).toHaveCount(0);
+
+    const transcript = panel.getByTestId("transcript");
+    await expect
+      .poll(() =>
+        transcript.evaluate((element) => ({
+          overflows: element.scrollHeight > element.clientHeight,
+          gapBelow:
+            element.scrollHeight - element.scrollTop - element.clientHeight,
+        })),
+      )
+      .toEqual({ overflows: true, gapBelow: 0 });
+  });
+
   test("comes back open, with its draft, after a reload, but starts closed in a new tab", async ({
     page,
     context,

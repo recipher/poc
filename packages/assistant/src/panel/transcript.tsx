@@ -4,13 +4,16 @@ import {
 } from "@heroicons/react/16/solid";
 import { ChatBubbleOvalLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { loadMarkdown, ReplyText } from "./reply-text.tsx";
 import type { PanelMessage } from "./use-conversation.ts";
 
 /**
- * The Conversation's messages, scrolled to the newest. Each User message is
+ * The Conversation's messages, scrolled to the newest, padding and all.
+ * While the User is at the bottom it stays there as a reply grows, after
+ * each render as well as each delta, since a reply's text renders a frame
+ * late and its Markdown loads lazily; scrolled up, they're left there. Each User message is
  * shown as the plain text typed.
  * A reply shows bouncing dots until its first text, then its text as
  * Markdown, with a cursor after its last block while it streams; one in
@@ -29,18 +32,29 @@ export function Transcript({
   loading?: boolean;
   onTryAgain?: (replyKey: string) => void;
 }) {
-  const end = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLOListElement>(null);
+  const pinned = useRef(true);
   useEffect(() => {
     // The panel's first opening loads the Markdown renderer.
     void loadMarkdown();
   }, []);
   const last = messages.at(-1);
-  const lastText = last?.text;
-  const lastStatus = last?.role === "assistant" ? last.status : undefined;
+  const empty = messages.length === 0;
+  useLayoutEffect(() => {
+    // A new message, sent or opened: back to the bottom.
+    pinned.current = true;
+    toBottom(scroller.current);
+  }, [messages.length]);
   useEffect(() => {
-    // jsdom has no scrollIntoView.
-    end.current?.scrollIntoView?.({ block: "end" });
-  }, [messages.length, lastText, lastStatus]);
+    const list = content.current;
+    if (!list || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (pinned.current) toBottom(scroller.current);
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [empty]);
 
   if (messages.length === 0) {
     if (loading) return <div aria-busy className="flex-1" />;
@@ -52,8 +66,16 @@ export function Transcript({
     );
   }
   return (
-    <div className="flex flex-1 flex-col overflow-y-auto p-4">
-      <ol className="flex flex-col gap-4">
+    <div
+      ref={scroller}
+      data-testid="transcript"
+      className="flex flex-1 flex-col overflow-y-auto p-4"
+      onScroll={(event) => {
+        const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
+        pinned.current = scrollHeight - scrollTop - clientHeight < 32;
+      }}
+    >
+      <ol ref={content} className="flex flex-col gap-4">
         {messages.map((message) =>
           message.role === "user" ? (
             <li key={message.key} className="flex flex-col items-end gap-1">
@@ -75,9 +97,12 @@ export function Transcript({
           ),
         )}
       </ol>
-      <div ref={end} />
     </div>
   );
+}
+
+function toBottom(scroller: HTMLElement | null) {
+  if (scroller) scroller.scrollTop = scroller.scrollHeight;
 }
 
 function Reply({
