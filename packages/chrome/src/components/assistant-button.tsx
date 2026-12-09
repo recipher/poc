@@ -11,6 +11,8 @@ export type LiveAssistant = {
   open: boolean;
   replying?: boolean;
   onToggle(): void;
+  /** Called as the User signs out, so the panel can forget what it kept. */
+  onSignOut?(): void;
 };
 
 /**
