@@ -38,6 +38,9 @@ async function accessAsHana(browser: Browser) {
 }
 
 test.describe("making an Administrator", () => {
+  // Its own describe: tests run in parallel, and an afterAll runs in each
+  // worker that ran one of its describe's tests, so beside another test it
+  // would remove hana in the middle of this one.
   test.afterAll(async () => {
     await revokeAdministrator(hana.email);
   });
@@ -86,7 +89,9 @@ test.describe("making an Administrator", () => {
     await expect(administratorBadge(app)).toHaveCount(0);
     expect(await canView(hana.email, "access")).toBe(false);
   });
+});
 
+test.describe("removing oneself", () => {
   test("alice can't remove herself", async ({ page }) => {
     await page.goto(`${urls.shell}/access/users/alice`);
     const app = appIn(page);
