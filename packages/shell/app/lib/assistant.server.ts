@@ -1,4 +1,6 @@
 import {
+  conversationLoader,
+  conversationsLoader,
   createLocalTable,
   dynamoClient,
   dynamoConversationStore,
@@ -30,7 +32,12 @@ function assistantFromEnvironment() {
   const model = fakeModel({
     delayMs: Number(process.env.ASSISTANT_FAKE_DELAY_MS ?? 30),
   });
-  return { ready, replies: repliesAction({ store, model }) };
+  return {
+    ready,
+    replies: repliesAction({ store, model }),
+    conversations: conversationsLoader({ store }),
+    conversation: conversationLoader({ store }),
+  };
 }
 
 let assistant: ReturnType<typeof assistantFromEnvironment> | null = null;
@@ -51,4 +58,26 @@ export async function assistantRepliesAction(
   if (!configured) return new Response(null, { status: 503 });
   await configured.ready;
   return configured.replies(args);
+}
+
+type LoaderArgs = Parameters<ReturnType<typeof conversationLoader>>[0];
+
+/** `GET /assistant/conversations`, on the Shell's real dependencies. */
+export async function assistantConversationsLoader(
+  args: LoaderArgs,
+): Promise<Response> {
+  const configured = shellAssistant();
+  if (!configured) return new Response(null, { status: 503 });
+  await configured.ready;
+  return configured.conversations(args);
+}
+
+/** `GET /assistant/conversations/:id`, on the Shell's real dependencies. */
+export async function assistantConversationLoader(
+  args: LoaderArgs,
+): Promise<Response> {
+  const configured = shellAssistant();
+  if (!configured) return new Response(null, { status: 503 });
+  await configured.ready;
+  return configured.conversation(args);
 }

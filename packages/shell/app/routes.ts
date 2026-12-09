@@ -16,6 +16,10 @@ export default [
   route("auth/*", "routes/auth.ts"),
   route("page-views", "routes/page-views.ts"),
   // The Assistant's routes, same-origin, behind the auth middleware.
-  ...prefix("assistant", [route("replies", "routes/assistant-replies.ts")]),
+  ...prefix("assistant", [
+    route("replies", "routes/assistant-replies.ts"),
+    route("conversations", "routes/assistant-conversations.ts"),
+    route("conversations/:id", "routes/assistant-conversation.ts"),
+  ]),
   route(":app/*", "routes/app-frame.tsx"),
 ] satisfies RouteConfig;

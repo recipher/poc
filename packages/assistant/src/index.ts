@@ -3,6 +3,8 @@
  * check, and the shapes they exchange. Browser-safe: it imports nothing
  * from the server.
  */
+import type { EndReason } from "./sse.ts";
+
 export {
   type EndReason,
   parseReplyEvents,
@@ -14,6 +16,9 @@ export {
 /** The Assistant's routes, under the Shell's static `assistant` prefix. */
 export const assistantPaths = {
   replies: "/assistant/replies",
+  conversations: "/assistant/conversations",
+  conversation: (id: string) =>
+    `/assistant/conversations/${encodeURIComponent(id)}`,
 } as const;
 
 /** The most characters a User's message may have. */
@@ -47,3 +52,46 @@ export interface Refusal {
 
 /** Why `POST /assistant/replies` refused, before calling the model. */
 export type RefusalError = "invalid" | "message-too-long" | "not-found";
+
+/** A Conversation as `GET /assistant/conversations` lists it. */
+export interface ConversationSummary {
+  id: string;
+  title: string;
+  /** When it was last used, ISO 8601. */
+  updated: string;
+}
+
+/**
+ * `GET /assistant/conversations`'s body: the Session's User's
+ * Conversations, newest first. An object, so it can carry more about the
+ * User's use of the Assistant beside the list.
+ */
+export interface ConversationList {
+  conversations: ConversationSummary[];
+}
+
+/**
+ * A message as `GET /assistant/conversations/:id` returns it: what the
+ * panel shows, and never the Impersonator, the model or the usage.
+ */
+export type ConversationMessage =
+  | ({ id: string; role: "user"; text: string; created: string } & Where)
+  | {
+      id: string;
+      role: "assistant";
+      text: string;
+      created: string;
+      endReason: EndReason;
+    };
+
+/**
+ * `GET /assistant/conversations/:id`'s body: one Conversation and its
+ * messages, oldest first. An object, so it can carry more about the
+ * Conversation beside them. A missing Conversation, or another User's, is
+ * a 404 with the `not-found` refusal.
+ */
+export interface ConversationDetail {
+  id: string;
+  title: string;
+  messages: ConversationMessage[];
+}
