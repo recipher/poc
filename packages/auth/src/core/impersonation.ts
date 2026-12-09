@@ -14,7 +14,7 @@ import {
 import type { ImpersonationCandidate } from "@poc/frame/impersonation";
 
 import { impersonationRecordTtlSeconds } from "./lifetimes";
-import type { User } from "./user";
+import { type User, userOf } from "./user";
 
 /**
  * The running Impersonations, by the Session's `sid`, each with the
@@ -129,7 +129,7 @@ export function dynamoImpersonationRecord(table: {
         }),
       );
       const user = Item?.user?.S;
-      return user ? (JSON.parse(user) as User) : undefined;
+      return user ? userOf(JSON.parse(user) as User) : undefined;
     },
     async start(sid, user) {
       const now = Math.floor(Date.now() / 1000);

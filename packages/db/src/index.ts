@@ -1,4 +1,4 @@
-export { SYSTEM, type Author } from "./author.ts";
+export { SYSTEM, authorOf, type Author } from "./author.ts";
 export { contains } from "./contains.ts";
 export {
   maxPageSize,

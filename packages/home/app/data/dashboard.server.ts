@@ -1,4 +1,4 @@
-import type { Author } from "@poc/db";
+import { type Author, authorOf } from "@poc/db";
 import type { Kysely, Selectable } from "kysely";
 import { createContext } from "react-router";
 
@@ -42,17 +42,15 @@ const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const count = new Intl.NumberFormat("en-GB");
 
 /**
- * Home's data, read as `author`. Keeps only the Author's id, name and email,
- * for when writes record who made them.
+ * Home's data, read as `author`, whom any write would record as its Author
+ * (`authorOf`).
  */
 export function createDashboardData(
   db: Kysely<DB>,
   author: Author,
 ): DashboardData {
-  // What writes will record as the Author: only these three fields,
-  // whatever else the object passed in carries.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- no writes yet
-  const by: Author = { id: author.id, name: author.name, email: author.email };
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Home makes no writes
+  const by = authorOf(author);
 
   /**
    * Of a Copy's records that aren't Archived, how many have one of

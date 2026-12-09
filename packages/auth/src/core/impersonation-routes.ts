@@ -22,6 +22,7 @@ import {
   recordUnavailable,
   redirect,
 } from "./pages";
+import { userOf } from "./user";
 
 /** What each route answers with, given the Session the request is in. */
 type Route = (
@@ -106,9 +107,8 @@ const start: Route = async (client, setup, signedIn, request) => {
   const user = choosable(found, session.user);
   if (!user) return cantChoose();
 
-  const { id, name, email: own } = user;
   try {
-    await setup.record.start(session.sid, { id, name, email: own });
+    await setup.record.start(session.sid, userOf(user));
   } catch (error) {
     return recordUnavailable(error);
   }

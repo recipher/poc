@@ -7,6 +7,7 @@ import {
   shownPage,
   SYSTEM,
   type Author,
+  authorOf,
   type Result,
 } from "@poc/db";
 import {
@@ -184,8 +185,8 @@ type WrittenAccount = Pick<
 >;
 
 /**
- * Account's data, read and written as `user`. Keeps only the User's id,
- * name and email, for when writes record who made them.
+ * Account's data, read and written as `user`, whom writes record as their
+ * Author (`authorOf`).
  *
  * A write that changes something bumps the Account's `version`, and adds its
  * Change to the History and its Event, carrying the Change's `before`, to
@@ -206,9 +207,7 @@ export function createAccountData(
   publisher: Publisher,
   writer: TupleWriter,
 ): AccountData {
-  // What writes record as the Author: only these three fields, whatever
-  // else the object passed in carries.
-  const author: Author = { id: user.id, name: user.name, email: user.email };
+  const author = authorOf(user);
 
   /** Runs `write` in one transaction, announcing what it changed. */
   const announcing = <R>(

@@ -245,7 +245,7 @@ FGA decides what a User may see and do ([ADR 0033](adr/0033-fga-knows-a-user-by-
 
 3. **The secrets.** Put the store id and the `deploy`, `writer` and `reader` clients' ids and secrets in `.env.<stage>` (`FGA_STORE_ID`, `FGA_DEPLOY_CLIENT_ID`, …: see `.env.example` and [Secrets](#secrets)), and set them with `npm run secrets:set -- --stage <stage>`. Give the `holidays` client's to Holidays, as its `FgaHolidaysClientId` and `FgaHolidaysClientSecret` secrets (see `external/holidays/README.md`, "FGA").
 4. **Deploy.** Every deploy of a stage with FGA sets its store up, on the deploying machine, as the `deploy` client, before anything that links `Fga`: it writes the model (`packages/fga/model/model.fga`) only if its meaning changed, writes the fixed tuples (`app:worker#account_app@app:account` and each gated App's `platform`), and pins the model id in the `Fga` and `FgaWriter` links. If FGA refuses, the deploy fails there; `sst diff` doesn't run it, using the model id the last deploy published. The platform then publishes the store's API URL, issuer, store id and model id under `/poc/<stage>/platform/fga/…` (`api-url`, `issuer`, `store-id`, `model-id`: `platformFgaParameters(stage)` in `@poc/auth/infra`) for Holidays. A model change follows expand and contract ([ADR 0012](adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)): servers one deploy behind still ask under the old model's id.
-5. **The first Administrator.** Straight after the deploy, make the stage's first Administrators, by the email each signs in with:
+5. **The first Administrators.** Straight after the stage's first deploy with FGA, make its first Administrators, by the email each signs in with:
 
    ```sh
    npm run fga:administrator -- --stage qa ada@example.com bob@example.com
@@ -311,18 +311,17 @@ The deploying client is the machine-to-machine application whose id is the `Auth
 - `read:connections`, `update:connections` (looking `Global` up, and enabling each client on it)
 - `read:tenant_settings`, `update:tenant_settings`
 - `read:custom_domains`, `create:custom_domains`, `update:custom_domains`, `delete:custom_domains` (on `qa`)
-- `read:actions`, `delete:actions`, `read:triggers`, `update:triggers`, and on `qa` `read:roles`, `delete:roles`: only for each stage's first deploy since the Auth0 roles went, which deletes its post-login Action, its binding and `qa`'s `administrator` role ([After the roles went](#after-the-auth0-roles-went))
+- `read:actions`, `delete:actions`, `read:triggers`, `update:triggers`, and on `qa` `read:roles`, `delete:roles`: only while a stage on the tenant still has its post-login Action, which its deploy deletes, with its binding and `qa`'s `administrator` role ([The Auth0 roles' leftovers](#the-auth0-roles-leftovers))
 - `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` (for Access's, Settings' and Service's Management API clients, and Impersonation's)
 
 An External App deploys its own Auth0 client with its own deploying client, `poc-<slug>-deploy`, scoped to the clients, client keys and connections scopes above only (see `external/holidays/README.md`).
 
-## After the Auth0 roles went
+## The Auth0 roles' leftovers
 
-FGA decides what a User may see and do ([ADR 0036](adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), and nothing reads Auth0 roles. A stage's first deploy since then deletes its post-login Action (`poc-<stage>-roles-claim`) and its binding, and on `qa` the `administrator` role. The dev tenant's `administrator` role belongs to no stage, and a personal stage that never deploys again keeps its Action. So once every live personal stage has deployed, on the dev tenant:
+FGA decides what a User may see and do ([ADR 0036](adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), and nothing reads Auth0 roles. A stage's deploy deletes its post-login Action (`poc-<stage>-roles-claim`) and its binding, if it still has them, and on `qa` the `administrator` role. The dev tenant's `administrator` role belongs to no stage, and a personal stage that doesn't deploy keeps its Action. So:
 
-- [ ] Delete the `administrator` role (User Management, Roles).
-- [ ] Delete every `poc-<stage>-roles-claim` Action left (Actions, Library), taking it out of the Login flow first if it's still bound.
-- [ ] Take the Actions, triggers and roles scopes off the deploying client ([its scopes](#the-deploying-clients-scopes)). Do the same on `qa`'s once `qa` has deployed.
+- [ ] On `qa`, when its Action is gone: take the Actions, triggers and roles scopes off its deploying client ([its scopes](#the-deploying-clients-scopes)).
+- [ ] On the dev tenant, when no live personal stage still has its Action (Actions, Library): delete the `administrator` role (User Management, Roles); delete every `poc-<stage>-roles-claim` Action left, taking it out of the Login flow first if it's still bound; and take the same scopes off its deploying client.
 
 ## AWS IAM role names
 
