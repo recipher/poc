@@ -9,6 +9,7 @@ import { fgaLinks } from "./fga";
 import { holidays } from "./holidays";
 import { home } from "./home";
 import { inbox } from "./inbox";
+import { localAssistantEnvironment } from "./local-assistant";
 import { novuLinks } from "./novu";
 import { service } from "./service";
 import { settings } from "./settings";
@@ -41,6 +42,10 @@ export const shell = new sst.aws.React("Shell", {
   environment: {
     ...(url && { SHELL_URL: url }),
     ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
+    // Under `sst dev`, the Assistant keeps Conversations in DynamoDB Local
+    // (which `db:up` starts) and replies with the fake model.
+    ...($dev &&
+      localAssistantEnvironment(`${$app.name}-${$app.stage}-Assistant`)),
   },
   dev: { url: devUrl("shell") },
 });

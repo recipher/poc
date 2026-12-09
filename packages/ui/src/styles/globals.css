@@ -6,11 +6,12 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
-  Scan the shared components and @poc/chrome's navigation and header; each
-  app scans its own files automatically.
+  Scan the shared components, @poc/chrome's navigation and header and
+  @poc/assistant's panel; each app scans its own files automatically.
 */
 @source "../**/*.{ts,tsx}";
 @source "../../../chrome/src/**/*.{ts,tsx}";
+@source "../../../assistant/src/**/*.{ts,tsx}";
 
 :root {
   --background: oklch(1 0 0);
