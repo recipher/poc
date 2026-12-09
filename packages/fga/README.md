@@ -4,7 +4,7 @@ Fine-grained authorization: what a User may see and do, which FGA alone decides 
 
 ## The model
 
-`model/model.fga` is the model; `model/model.fga.yaml` holds its scenarios, one for each kind of User. `npm test` runs them with `fga model test` in Docker (`openfga/cli`), and they're the only tests that evaluate the model. A User is `user:<lowercased email>` (`userObject` refuses one with `#` or `:`); every record and gated App links to `platform:poc`, which holds the Administrators. `src/model.ts` names the gated Apps and the fixed tuples written with the model.
+`model/model.fga` is the model; `model/model.fga.yaml` holds its scenarios, one for each kind of User. `npm test` runs them with `fga model test` in Docker (`openfga/cli`), and they're the only tests that evaluate the model. A User is `user:<lowercased email>` (`userObject` refuses one with `#` or `:`); every record and gated App links to `platform:poc`, which holds the Administrators. `src/model.ts` names the gated Apps, the gated Unmigrated Applications (each an `app:<slug>` with only fixed tuples, which `visibleApps()` answers for as it does a gated App, and no App gate names), and the fixed tuples written with the model.
 
 - **Change both files**, and keep the model backwards-compatible with the code one deploy behind, which still asks under the old model's id: expand, then contract ([ADR 0012](../../docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)).
 - **A model is written again only when its meaning changed**: OpenFGA gives a type's relations back sorted, so the two are compared as sorted JSON, not as text.

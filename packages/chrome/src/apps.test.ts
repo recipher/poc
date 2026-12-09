@@ -9,6 +9,7 @@ import {
   findUnmigrated,
   notificationWorkflows,
   notifyingApps,
+  type UnmigratedApplication,
   unmigratedApplications,
 } from "./apps";
 
@@ -135,5 +136,33 @@ describe("isVisible", () => {
 
   it("shows no gated App while FGA is unavailable", () => {
     expect(isVisible(findApp("worker")!, "unavailable")).toBe(false);
+  });
+
+  describe("for an Unmigrated Application", () => {
+    // Stand-ins: no real one is listed yet.
+    const gated: UnmigratedApplication = {
+      slug: "payroll",
+      label: "Payroll",
+      icon: () => null,
+      gated: true,
+      after: "account",
+    };
+    const ungated: UnmigratedApplication = {
+      slug: "pensions",
+      label: "Pensions",
+      icon: () => null,
+      after: "account",
+    };
+
+    it("shows a gated one only when it's among those the User sees", () => {
+      expect(isVisible(gated, ["worker", "payroll"])).toBe(true);
+      expect(isVisible(gated, ["worker", "account"])).toBe(false);
+      expect(isVisible(gated, "unavailable")).toBe(false);
+    });
+
+    it("always shows one that isn't gated", () => {
+      expect(isVisible(ungated, [])).toBe(true);
+      expect(isVisible(ungated, "unavailable")).toBe(true);
+    });
   });
 });
