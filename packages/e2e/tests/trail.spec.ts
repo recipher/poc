@@ -1,6 +1,6 @@
 import { urls } from "../playwright.config";
 import { users } from "../stub/config.ts";
-import { appIn, apps, bridged } from "./frames";
+import { appIn, apps } from "./frames";
 import { expect, signInAtStub, test } from "./test";
 
 // Trails end to end (ADR 0037): the Shell records a Page view from each
@@ -21,17 +21,17 @@ test("a Page view in one Session shows on its Trail to an Administrator", async 
   const bobs = await browser.newContext();
   const sid = await signInAtStub(bobs, "bob");
   const bobsPage = await bobs.newPage();
-  await bobsPage.goto(`${urls.shell}/settings/password`);
-  await expect(
-    appIn(bobsPage).getByRole("heading", { name: "Password" }),
-  ).toBeVisible();
+  // Settings' `/` opens on `/info`, which the Shell's address shows only
+  // once the Shell has heard the App's Location report, and so recorded its
+  // Page view: the App's heading can show before either has hydrated.
+  await bobsPage.goto(`${urls.shell}/settings`);
+  await expect(bobsPage).toHaveURL(`${urls.shell}/settings/info`);
   // Leaving fires `pagehide`, which sends the Page views waiting.
   await bobsPage.goto("about:blank");
-  await bobs.close();
 
   // `page` is alice's, an Administrator's.
   const trail = appIn(page);
-  const row = trail.getByRole("row").filter({ hasText: "/password" });
+  const row = trail.getByRole("row").filter({ hasText: "/info" });
   await expect(async () => {
     await page.goto(`${urls.shell}/service/trails/${sid}`);
     await expect(row).toBeVisible({ timeout: 1_000 });
@@ -41,7 +41,7 @@ test("a Page view in one Session shows on its Trail to an Administrator", async 
     "Settings",
     "Opened",
     "Settings",
-    "/password",
+    "/info",
   ]);
   // Named through Service's own `ServiceManagement`, which the fake
   // Management API gives a token with only `read:users`, and still live.
@@ -55,6 +55,8 @@ test("a Page view in one Session shows on its Trail to an Administrator", async 
     "Time (UTC)",
     "Tab 1",
   ]);
+  // Closed only now: closing at once could cancel the beacon in flight.
+  await bobs.close();
 });
 
 test("an arrival through an Own URL and the Bridge shows on its Trail as bridge", async ({
@@ -64,16 +66,15 @@ test("an arrival through an Own URL and the Bridge shows on its Trail as bridge"
   const bobs = await browser.newContext();
   const sid = await signInAtStub(bobs, "bob");
   const bobsPage = await bobs.newPage();
-  await bobsPage.goto(`${urls.settings}/password`);
-  await expect(
-    bridged(bobsPage).app.getByRole("heading", { name: "Password" }),
-  ).toBeVisible();
+  // The Own URL shows `/info` only once the Bridged Shell has heard the
+  // App's Location report, recorded it, and passed it on to the Bridge.
+  await bobsPage.goto(`${urls.settings}/`);
+  await expect(bobsPage).toHaveURL(`${urls.settings}/info`);
   // Leaving fires `pagehide` in the Bridged Shell too.
   await bobsPage.goto("about:blank");
-  await bobs.close();
 
   const trail = appIn(page);
-  const row = trail.getByRole("row").filter({ hasText: "/password" });
+  const row = trail.getByRole("row").filter({ hasText: "/info" });
   await expect(async () => {
     await page.goto(`${urls.shell}/service/trails/${sid}`);
     await expect(row).toBeVisible({ timeout: 1_000 });
@@ -83,8 +84,10 @@ test("an arrival through an Own URL and the Bridge shows on its Trail as bridge"
     "Settings",
     "Own URL",
     "Settings",
-    "/password",
+    "/info",
   ]);
+  // Closed only now: closing at once could cancel the beacon in flight.
+  await bobs.close();
 });
 
 test("a Session's Page views show on its Trail in order, each Page view with its App, how the User got there and its final title", async ({
@@ -112,7 +115,6 @@ test("a Session's Page views show on its Trail in order, each Page view with its
     appIn(bobsPage).getByRole("heading", { name: "Home" }),
   ).toBeVisible();
   await bobsPage.goto("about:blank");
-  await bobs.close();
 
   const trail = appIn(page);
   const rows = trail.getByRole("row").filter({ has: trail.getByRole("cell") });
@@ -131,6 +133,8 @@ test("a Session's Page views show on its Trail in order, each Page view with its
       ...cells,
     ]);
   }
+  // Closed only now: closing at once could cancel the beacon in flight.
+  await bobs.close();
 });
 
 test("an Administrator finds a signed-out Session by searching for its User, and opens its Trail", async ({

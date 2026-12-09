@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import type { Frame, FrameLocator, Locator, Page } from "@playwright/test";
 
 import { isolatedWorkerUrl, urls } from "../playwright.config";
+import { chooseCountry } from "./forms";
 import { appIn } from "./frames";
 import { expect, test } from "./test";
 
@@ -55,7 +56,7 @@ async function fillAccount(app: AppScope, name: string) {
     .fill("nina.nudge@example.com");
   await choose(app, "Plan", "Team");
   await choose(app, "Status", "Active");
-  await choose(app, "Country", "Portugal");
+  await chooseCountry(app, "Portugal");
   await app.getByLabel("Customer since").fill("2026-01-15");
   await app.getByRole("spinbutton", { name: "Seats" }).fill("12");
 }
@@ -66,7 +67,7 @@ async function fillWorker(app: AppScope, name: string) {
   await app.getByRole("textbox", { name: "Role" }).fill("Site supervisor");
   await app.getByRole("textbox", { name: "Location" }).fill("Porto");
   await choose(app, "Status", "Active");
-  await choose(app, "Country", "Portugal");
+  await chooseCountry(app, "Portugal");
   await app
     .getByRole("textbox", { name: "Email" })
     .fill(`${name.replaceAll(" ", ".").toLowerCase()}@example.com`);

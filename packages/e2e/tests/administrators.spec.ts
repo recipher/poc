@@ -7,12 +7,13 @@ import { expect, signInAtStub, test, user } from "./test";
 
 // An Administrator makes another User an Administrator on their Permissions
 // tab, and removes them, through Access's `/api/*`, which writes the tuple
-// in the local OpenFGA's e2e store (ADR 0034). alice makes bob one, bob
-// sees Access, and she removes him. Other specs count on bob not being one,
-// so the window is kept short, and bob is removed even if a step fails.
+// in the local OpenFGA's e2e store (ADR 0034). alice makes hana one, hana
+// sees Access, and she removes her. hana is this spec's alone: other specs
+// run alongside, and FGA's check cache may say she's an Administrator for
+// 10 s after she's removed. She's removed even if a step fails.
 
 const alice = user("alice");
-const bob = user("bob");
+const hana = user("hana");
 
 /** The Administrator switch on the User's Permissions tab. */
 function administratorSwitch(app: FrameLocator) {
@@ -27,75 +28,70 @@ function administratorBadge(app: FrameLocator) {
     .getByText("Administrator", { exact: true });
 }
 
-/**
- * Opens Access in the Shell as bob, in a browser context of his own. The
- * Shell signs in as alice, since its navigation still reads the stub's
- * roles, and then the stub's session becomes bob's, so Access, which asks
- * FGA, signs in as bob.
- */
-async function accessAsBob(browser: Browser) {
+/** Opens Access in the Shell as hana, in a browser context of her own. */
+async function accessAsHana(browser: Browser) {
   const context = await browser.newContext();
-  await signInAtStub(context, "alice");
+  await signInAtStub(context, "hana");
   const page = await context.newPage();
-  await page.goto(`${urls.shell}/home`);
-  await expect(
-    appIn(page).getByRole("heading", { name: "Home" }),
-  ).toBeVisible();
-  await signInAtStub(context, "bob");
   await page.goto(`${urls.shell}/access`);
   return { context, app: appIn(page) };
 }
 
 test.describe("making an Administrator", () => {
+  // Its own describe: tests run in parallel, and an afterAll runs in each
+  // worker that ran one of its describe's tests, so beside another test it
+  // would remove hana in the middle of this one.
   test.afterAll(async () => {
-    await revokeAdministrator(bob.email);
+    await revokeAdministrator(hana.email);
   });
 
-  test("alice makes bob an Administrator, bob sees Access, and she removes him", async ({
+  test("alice makes hana an Administrator, hana sees Access, and she removes her", async ({
     page,
     browser,
   }) => {
-    await page.goto(`${urls.shell}/access/users/bob`);
+    await page.goto(`${urls.shell}/access/users/hana`);
     const app = appIn(page);
     await expect(administratorSwitch(app)).not.toBeChecked();
     await expect(administratorBadge(app)).toHaveCount(0);
 
     await administratorSwitch(app).click();
     const making = app.getByRole("dialog", {
-      name: `Make ${bob.name} an Administrator?`,
+      name: `Make ${hana.name} an Administrator?`,
     });
     await making.getByRole("button", { name: "Make Administrator" }).click();
 
     await expect(making).toBeHidden();
     await expect(app.getByRole("status")).toHaveText(
-      `Made ${bob.name} an Administrator`,
+      `Made ${hana.name} an Administrator`,
     );
     await expect(administratorSwitch(app)).toBeChecked();
     await expect(administratorBadge(app)).toBeVisible();
-    expect(await canView(bob.email, "access")).toBe(true);
+    expect(await canView(hana.email, "access")).toBe(true);
 
-    const bobs = await accessAsBob(browser);
-    await expect(bobs.app.getByTestId("user")).toHaveText(bob.name);
+    const hanas = await accessAsHana(browser);
+    await expect(hanas.app.getByTestId("user")).toHaveText(hana.name);
     await expect(
-      bobs.app.getByRole("heading", { name: "Users" }),
+      hanas.app.getByRole("heading", { name: "Users" }),
     ).toBeVisible();
-    await bobs.context.close();
+    await hanas.context.close();
 
     await administratorSwitch(app).click();
     const removing = app.getByRole("dialog", {
-      name: `Remove ${bob.name} as an Administrator?`,
+      name: `Remove ${hana.name} as an Administrator?`,
     });
     await removing.getByRole("button", { name: "Remove" }).click();
 
     await expect(removing).toBeHidden();
     await expect(
-      app.getByText(`${bob.name} is no longer an Administrator`),
+      app.getByText(`${hana.name} is no longer an Administrator`),
     ).toBeVisible();
     await expect(administratorSwitch(app)).not.toBeChecked();
     await expect(administratorBadge(app)).toHaveCount(0);
-    expect(await canView(bob.email, "access")).toBe(false);
+    expect(await canView(hana.email, "access")).toBe(false);
   });
+});
 
+test.describe("removing oneself", () => {
   test("alice can't remove herself", async ({ page }) => {
     await page.goto(`${urls.shell}/access/users/alice`);
     const app = appIn(page);
