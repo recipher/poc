@@ -31,7 +31,7 @@ export type GatedApp = (typeof gatedApps)[number];
 /**
  * The tuples written with the model, not by any App: each gated App's
  * `platform`, and the Account App as the Worker App's `account_app`, so
- * whoever Owns an Account sees the Worker App and may add Workers there.
+ * whoever owns an Account sees the Worker App and may add Workers there.
  */
 export const fixedTuples: Tuple[] = [
   ...gatedApps.map((app) => ({

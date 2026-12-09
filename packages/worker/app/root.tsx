@@ -90,7 +90,7 @@ export const middleware: Route.MiddlewareFunction[] = [
   // no shell or bridge.
   frameMiddleware(frame),
   // Only a User FGA says may view Worker gets any loader or action run (ADR
-  // 0036): one who is a Worker, or Owns an Account. The Shell hides it from
+  // 0036): one who is a Worker, or owns an Account. The Shell hides it from
   // the rest, but a page, its data or its actions can be asked for by
   // address. Anyone else gets Not permitted, and FGA's silence a 503, never
   // a "no", each carrying the root's data for the error boundary. Last, so

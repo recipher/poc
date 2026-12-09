@@ -116,13 +116,13 @@ function AppCards({ apps }: { apps: readonly CardApp[] }) {
   );
 }
 
-/** For a User who Owns nothing: there's nothing they can create. */
+/** For a User who owns nothing: there's nothing they can create. */
 function OwnsNothing({ name }: { name: string | undefined }) {
   return (
     <section className="flex flex-col gap-1">
       <p className="text-lg">{name ? `Hello, ${name}.` : "Hello."}</p>
       <p className="text-muted-foreground">
-        You don't own any Workers or Accounts yet.
+        You don’t own any Workers or Accounts yet.
       </p>
     </section>
   );
@@ -134,7 +134,7 @@ function Unavailable() {
   return (
     <Alert>
       <AlertDescription>
-        Home couldn't check which Apps you can use. Try again in a moment.
+        Home couldn’t check which Apps you can use. Try again in a moment.
       </AlertDescription>
       <AlertAction>
         <Button

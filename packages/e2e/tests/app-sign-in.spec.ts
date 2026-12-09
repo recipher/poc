@@ -139,7 +139,7 @@ for (const name of ["alice", "bob"] as const) {
   test.describe(`signed in as ${name}`, () => {
     test.use({ user: name });
 
-    // FGA lets alice, an Administrator, see every App, and bob, who Owns
+    // FGA lets alice, an Administrator, see every App, and bob, who owns
     // nothing, only Home (who-sees-what.spec.ts).
     const shown = apps.filter(([slug]) => name === "alice" || slug === "home");
     for (const [slug, title] of shown) {

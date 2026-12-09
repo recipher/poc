@@ -22,7 +22,7 @@ const noEmail = "This User has no email, which FGA knows them by.";
 
 /**
  * `GET /api/users/<id>/permissions`: whether the User is an Administrator,
- * what they Own, and whether the signed-in Administrator may change the
+ * what they own, and whether the signed-in Administrator may change the
  * first. 404 for no such User; 503 when FGA is unavailable.
  */
 export const GET = forAdministrators<{ id: string }>(

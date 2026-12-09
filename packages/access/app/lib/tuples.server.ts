@@ -1,7 +1,7 @@
 /**
  * How Access reads and writes FGA's tuples, beside asking it (`fga.server`):
  * the one App that writes `platform:poc#administrator` (ADR 0034), and a
- * reader of what a User Owns for their Permissions tab.
+ * reader of what a User owns for their Permissions tab.
  */
 
 import {

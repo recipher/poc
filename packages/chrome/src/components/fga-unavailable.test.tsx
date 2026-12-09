@@ -12,7 +12,7 @@ describe("FgaUnavailable", () => {
 
     expect(
       screen.getByRole("heading", {
-        name: "Worker couldn't check your access",
+        name: "Worker couldn’t check your access",
       }),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));

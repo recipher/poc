@@ -53,7 +53,7 @@ function administrator() {
   );
 }
 
-/** What FGA says of a User who Owns nothing: they may view no gated App. */
+/** What FGA says of a User who owns nothing: they may view no gated App. */
 const ownsNothing = () => fakeAsker();
 
 /**

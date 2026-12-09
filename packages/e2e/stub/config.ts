@@ -137,7 +137,7 @@ export const serviceManagementClient = {
  * decide the rest. tom (Tom Hughes) Owns the seeded Account Brightside
  * Homes, so sees Account and Worker; sanne (Sanne Visser) is a seeded
  * Worker, at Acme Construction, so sees Worker; lucy (Lucy Fraser) Owns
- * nothing, and no spec makes her an Owner, so sees neither. bob Owns
+ * nothing, and no spec makes her an Owner, so sees neither. bob owns
  * nothing either, until `notifications.spec.ts`' Inbox tests make him an
  * Account's Owner: a spec counting on his seeing nothing should use lucy.
  * carol is the one `block.spec.ts` blocks, so no other spec signs her in.

@@ -38,7 +38,7 @@ const db = await testDb<DB>();
 
 const worker = (name: string) => workers.find((each) => each.name === name)!;
 const account = (name: string) => accounts.find((each) => each.name === name)!;
-// Tom Owns Brightside, Priya Acme and Granite; Robert Owns Harbour and works
+// Tom owns Brightside, Priya Acme and Granite; Robert owns Harbour and works
 // for it.
 const brightside = account("Brightside Homes");
 const acme = account("Acme Construction");
@@ -72,11 +72,11 @@ function requestContext({ grants, stale }: Asking) {
 }
 
 const asAdministrator: Asking = { grants: administrator() };
-// Tom, who Owns Brightside.
+// Tom, who owns Brightside.
 const asOwner: Asking = { grants: ownerOf([brightside.id]) };
 // Sanne, a Worker of Acme's.
 const asWorker: Asking = { grants: workerSelf(sanne.id) };
-// Robert, who Owns Harbour and works for it.
+// Robert, who owns Harbour and works for it.
 const asBoth: Asking = {
   grants: both(ownerOf([harbour.id]), workerSelf(robert.id)),
 };
@@ -274,7 +274,7 @@ describe("Archiving", () => {
   });
 
   it("is refused a former Owner while FGA's reads lag", async () => {
-    // Tom handed Brightside on: FGA's reads still say he Owns it.
+    // Tom handed Brightside on: FGA's reads still say he owns it.
     const former: Asking = { grants: {}, stale: ownerOf([brightside.id]) };
     await expect(
       archiveAction(rosa.id, "archive", former),
@@ -488,7 +488,7 @@ describe("saving a Worker", () => {
     expect((await stored(luka.id)).accountId).toBe(brightside.id);
   });
 
-  it("lets a User who is both move a Worker between Accounts they Own", async () => {
+  it("lets a User who is both move a Worker between Accounts they own", async () => {
     const theirs = worker("Grace Nakato");
     const asTwoOwner: Asking = {
       grants: ownerOf([theirs.accountId!, harbour.id]),

@@ -144,7 +144,7 @@ describe("an Account Owner of two Accounts", () => {
   });
 });
 
-describe("an Administrator who Owns one Account", () => {
+describe("an Administrator who owns one Account", () => {
   it("gets the list", async () => {
     const grants = administrator();
     renderAt(

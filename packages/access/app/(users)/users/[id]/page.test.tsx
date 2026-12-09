@@ -213,8 +213,8 @@ describe("a User's Permissions tab", () => {
   });
 });
 
-describe("what a User Owns", () => {
-  it("counts what they Own, each linking to its page in its App", async () => {
+describe("what a User owns", () => {
+  it("counts what they own, each linking to its page in its App", async () => {
     fakeApi([bob], {
       permissions: {
         "auth0|bob": somePermissions({
@@ -252,7 +252,7 @@ describe("what a User Owns", () => {
     expect(owns.queryByText(/Accounts’ Workers/)).toBeNull();
   });
 
-  it("says a User who Owns nothing sees nothing", async () => {
+  it("says a User who owns nothing sees nothing", async () => {
     fakeApi([bob]);
     renderAt("/users/auth0%7Cbob");
 
@@ -262,7 +262,7 @@ describe("what a User Owns", () => {
     ).toBeVisible();
   });
 
-  it("says an Administrator sees every Worker and Account, still listing what they Own", async () => {
+  it("says an Administrator sees every Worker and Account, still listing what they own", async () => {
     fakeApi([bob], {
       permissions: {
         "auth0|bob": somePermissions({

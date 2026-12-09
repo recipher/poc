@@ -201,7 +201,7 @@ describe("Worker's writes write its tuples", () => {
     );
   });
 
-  it("keeps an Owner's membership while they still Own a Worker, Archived included", async () => {
+  it("keeps an Owner's membership while they still own a Worker, Archived included", async () => {
     const { id, input: mia } = await added();
     await data.archiveWorker(id);
     writer.failing = true;

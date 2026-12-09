@@ -1,6 +1,6 @@
 /**
  * A User's Permissions, from FGA's tuples (ADR 0033): whether they're an
- * Administrator, and what they Own. And making them one, or removing them,
+ * Administrator, and what they own. And making them one, or removing them,
  * which Access alone writes (ADR 0034). All read with higher consistency,
  * so a change just made shows.
  */
@@ -43,7 +43,7 @@ async function owned(client: TupleClient, email: string, type: string) {
 
 /**
  * Whether the User with `email` is an Administrator, and the Workers and
- * Accounts they Own: three Reads at once. Throws `FgaUnavailable` if FGA
+ * Accounts they own: three Reads at once. Throws `FgaUnavailable` if FGA
  * doesn't answer.
  */
 export function readHeld(client: TupleClient, email: string): Promise<Held> {

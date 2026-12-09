@@ -97,7 +97,7 @@ export interface DrainOptions {
  *   that it no longer has, such as the old Owner's `owner`;
  * - for each email the batch touches, in the order of their locks, it takes
  *   a Postgres advisory lock, held until the transaction ends, asks the
- *   database whether the email still Owns a record (`owning`), and writes
+ *   database whether the email still owns a record (`owning`), and writes
  *   or deletes its `app:<type>#member`;
  * - once FGA has taken them all, it clears those emails' cached lists
  *   (`clearLists`), deletes the rows and commits, so the

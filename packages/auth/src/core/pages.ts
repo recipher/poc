@@ -47,7 +47,7 @@ export function recordUnavailable(error: unknown) {
 
 /** An Impersonation route refusing a request, saying why. */
 export function impersonationRefused(status: number, reason: string) {
-  return messagePage("Couldn't sign in as someone else", reason, status);
+  return messagePage("Couldn’t sign in as someone else", reason, status);
 }
 
 /** `error`'s name, all that's logged of an error that may hold an email. */
@@ -65,8 +65,8 @@ export function administratorUnknown(error: unknown) {
     `Couldn't ask whether the User is an Administrator: ${errorName(error)}`,
   );
   return messagePage(
-    "Couldn't sign in as someone else",
-    "We couldn't check you're an Administrator just now. Try again in a moment.",
+    "Couldn’t sign in as someone else",
+    "We couldn’t check you’re an Administrator just now. Try again in a moment.",
     503,
   );
 }
