@@ -152,10 +152,11 @@ export function useConversation() {
   }, []);
 
   /**
-   * Sends the User's message. A refused one is taken back, and false when
-   * it's refused because a reply is in flight elsewhere, so it can be sent
-   * again once that's done, or because its Conversation is gone (deleted
-   * in another tab), when the panel quietly clears for a new one.
+   * Sends the User's message: false if it's refused, when it's taken back
+   * so the composer can give it back to send again (once a reply in flight
+   * elsewhere is done, the Daily limit resets, or to a new Conversation).
+   * One whose Conversation is gone (deleted in another tab) quietly clears
+   * the panel for a new one.
    */
   const send = useCallback(
     async (text: string, where: Where): Promise<boolean> => {
@@ -190,7 +191,7 @@ export function useConversation() {
           ),
         }));
       }
-      return refused !== "replying";
+      return refused === undefined;
     },
     [reply, startNew],
   );

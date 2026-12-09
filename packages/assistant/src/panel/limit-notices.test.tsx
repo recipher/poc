@@ -147,7 +147,7 @@ describe("the panel's limit notices", () => {
     ).toBeInTheDocument();
   });
 
-  it("disables the composer when a send is refused at the Daily limit, keeping the Conversation readable", async () => {
+  it("disables the composer when a send is refused at the Daily limit, keeping the Conversation readable and the message unsent", async () => {
     const routes = stubRoutes(95);
     const { user, panel, message } = await openPanel();
     await user.type(message, "Hi{Enter}");
@@ -163,11 +163,14 @@ describe("the panel's limit notices", () => {
 
     expect(await within(panel).findByText(atLimit)).toBeInTheDocument();
     expect(message).toBeDisabled();
+    expect(message).toHaveValue("And again");
     expect(within(panel).getByText("Hello.")).toBeInTheDocument();
-    expect(within(panel).queryByText("And again")).not.toBeInTheDocument();
+    expect(
+      within(panel).queryByText("And again", { ignore: "textarea" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("says a full Conversation is full, and starts a new one", async () => {
+  it("says a full Conversation is full, keeping the message to send to a new one", async () => {
     const routes = stubRoutes();
     const { user, panel, message } = await openPanel();
     await user.type(message, "Hi{Enter}");
@@ -183,7 +186,10 @@ describe("the panel's limit notices", () => {
     expect(
       await within(panel).findByText("This Conversation is full."),
     ).toBeInTheDocument();
-    expect(within(panel).queryByText("And again")).not.toBeInTheDocument();
+    expect(
+      within(panel).queryByText("And again", { ignore: "textarea" }),
+    ).not.toBeInTheDocument();
+    expect(message).toHaveValue("And again");
     expect(within(panel).getByRole("button", { name: "Send" })).toBeDisabled();
 
     await user.click(
@@ -197,12 +203,12 @@ describe("the panel's limit notices", () => {
       within(panel).queryByText("This Conversation is full."),
     ).not.toBeInTheDocument();
     routes.refuse = undefined;
-    await user.type(message, "Fresh start{Enter}");
+    await user.type(message, "{Enter}");
     const posts = vi
       .mocked(fetch)
       .mock.calls.filter(([, init]) => init?.method === "POST");
-    expect(JSON.parse(String(posts.at(-1)?.[1]?.body))).not.toHaveProperty(
-      "conversationId",
-    );
+    const sent = JSON.parse(String(posts.at(-1)?.[1]?.body)) as unknown;
+    expect(sent).toMatchObject({ text: "And again" });
+    expect(sent).not.toHaveProperty("conversationId");
   });
 });
