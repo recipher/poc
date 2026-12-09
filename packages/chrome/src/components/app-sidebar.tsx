@@ -176,24 +176,18 @@ export function AppSidebar({
       for (const application of unmigrated) {
         if (application.after !== app.slug) continue;
         if (!isVisible(application, visibleApps)) continue;
+        const leaves = "href" in application;
         items.push(
-          "href" in application ? (
-            <AppNavItem
-              key={application.slug}
-              app={application}
-              link={{ href: application.href, target: "_top" }}
-              current={false}
-              onChoose={() => onLeave?.(application)}
-              leaves
-            />
-          ) : (
-            <AppNavItem
-              key={application.slug}
-              app={application}
-              link={undefined}
-              current={false}
-            />
-          ),
+          <AppNavItem
+            key={application.slug}
+            app={application}
+            link={
+              leaves ? { href: application.href, target: "_top" } : undefined
+            }
+            current={false}
+            onChoose={leaves ? () => onLeave?.(application) : undefined}
+            leaves={leaves}
+          />,
         );
       }
     }
