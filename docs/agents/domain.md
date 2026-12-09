@@ -15,7 +15,6 @@ This repo has several contexts, each with its own glossary under `docs/glossary/
 
 An ADR on `main` is accepted and built, unless a later one marks a part of it _Superseded_. An ADR merged ahead of the work it decides starts with `Status: Proposed` under its title; the PR that builds it removes the line.
 
-
 ## Use the glossary's vocabulary
 
 When your output names a domain concept (in an issue title, a refactor proposal, a hypothesis, a test name), use the term as defined in its context's glossary. Don't drift to synonyms the glossary explicitly avoids.
