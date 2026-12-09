@@ -46,6 +46,12 @@ export type GatedUnmigratedApplication =
  */
 export type Gated = GatedApp | GatedUnmigratedApplication;
 
+/** Every slug FGA gates the viewing of, in the order `visibleApps()` answers. */
+export const gated: readonly Gated[] = [
+  ...gatedApps,
+  ...gatedUnmigratedApplications,
+];
+
 /**
  * The tuples written with the model, not by any App: each gated App's and
  * Unmigrated Application's `platform`, and the Account App as the Worker
@@ -55,7 +61,7 @@ export type Gated = GatedApp | GatedUnmigratedApplication;
  * `can_create` its `account_app` incidentally grants.
  */
 export const fixedTuples: Tuple[] = [
-  ...[...gatedApps, ...gatedUnmigratedApplications].map((app) => ({
+  ...gated.map((app) => ({
     user: platform,
     relation: "platform",
     object: `app:${app}`,
