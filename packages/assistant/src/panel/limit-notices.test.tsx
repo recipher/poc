@@ -35,6 +35,7 @@ function stubRoutes(percentUsed = 0) {
       return Response.json({
         conversations: [],
         dailyLimit: routes.limit,
+        deletable: true,
       } satisfies ConversationList);
     }
     if (routes.refuse) {

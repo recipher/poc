@@ -1,5 +1,6 @@
 import {
   type AttributeValue,
+  BatchWriteItemCommand,
   ConditionalCheckFailedException,
   DeleteItemCommand,
   type DynamoDBClient,
@@ -91,6 +92,11 @@ export interface ConversationStore {
     id: string,
     updated: string,
   ): Promise<void>;
+  /**
+   * Deletes `userSub`'s Conversation `id` and every message in it, for
+   * good: its messages first, so a delete cut short can be made again.
+   */
+  deleteConversation(userSub: string, id: string): Promise<void>;
   addMessage(conversationId: string, message: Message): Promise<void>;
   /** A Conversation's messages, oldest first. */
   messages(conversationId: string): Promise<Message[]>;
@@ -216,6 +222,46 @@ export function dynamoConversationStore(
           UpdateExpression: "SET updated = :updated",
           ConditionExpression: "attribute_exists(pk)",
           ExpressionAttributeValues: { ":updated": s(updated) },
+        }),
+      );
+    },
+
+    async deleteConversation(userSub, id) {
+      // A page at a time, since BatchWriteItem takes at most 25 deletes.
+      for (;;) {
+        const { Items = [] } = await client.send(
+          new QueryCommand({
+            TableName: tableName,
+            KeyConditionExpression: "pk = :pk AND begins_with(sk, :msg)",
+            ExpressionAttributeValues: {
+              ":pk": s(conversationKey(id)),
+              ":msg": s("MSG#"),
+            },
+            ProjectionExpression: "pk, sk",
+            ConsistentRead: true,
+            Limit: 25,
+          }),
+        );
+        if (Items.length === 0) break;
+        let deletes = Items.map((key) => ({ DeleteRequest: { Key: key } }));
+        while (deletes.length > 0) {
+          const { UnprocessedItems } = await client.send(
+            new BatchWriteItemCommand({
+              RequestItems: { [tableName]: deletes },
+            }),
+          );
+          deletes = (UnprocessedItems?.[tableName] ?? []).flatMap(
+            ({ DeleteRequest }) =>
+              DeleteRequest?.Key
+                ? [{ DeleteRequest: { Key: DeleteRequest.Key } }]
+                : [],
+          );
+        }
+      }
+      await client.send(
+        new DeleteItemCommand({
+          TableName: tableName,
+          Key: { pk: s(userKey(userSub)), sk: s(conversationKey(id)) },
         }),
       );
     },

@@ -42,7 +42,8 @@ const empty: PanelConversation = { messages: [] };
  * sends carry it on. `stop` asks the server to stop the reply, which then
  * ends as `stopped`; `tryAgain` replies afresh, in place, to the message
  * before a failed or timed-out reply. `open` shows an earlier Conversation
- * to carry on, and `startNew` clears the panel for a new one.
+ * to carry on, and `startNew` clears the panel for a new one. `remove`
+ * deletes a Conversation.
  *
  * A Conversation opened while its reply is in flight (after a full page
  * load, say) shows "Replying…", and is fetched again every 2 s until the
@@ -141,10 +142,20 @@ export function useConversation() {
     [],
   );
 
+  /** Clears the panel, so the next message starts a new Conversation. */
+  const startNew = useCallback(() => {
+    shown.current++;
+    id.current = undefined;
+    setConversation(empty);
+    setRefusal(undefined);
+    setPolling(undefined);
+  }, []);
+
   /**
    * Sends the User's message. A refused one is taken back, and false when
    * it's refused because a reply is in flight elsewhere, so it can be sent
-   * again once that's done.
+   * again once that's done, or because its Conversation is gone (deleted
+   * in another tab), when the panel quietly clears for a new one.
    */
   const send = useCallback(
     async (text: string, where: Where): Promise<boolean> => {
@@ -158,11 +169,18 @@ export function useConversation() {
           { key: replyKey, role: "assistant", text: "", status: "waiting" },
         ],
       }));
+      const sentTo = id.current;
       const refused = await reply(replyKey, {
-        ...(id.current && { conversationId: id.current }),
+        ...(sentTo && { conversationId: sentTo }),
         text,
         ...where,
       });
+      if (refused === "not-found" && sentTo && id.current === sentTo) {
+        // Deleted, maybe in another tab: quietly start a new one, and
+        // give the message back to send to it.
+        startNew();
+        return false;
+      }
       if (refused) {
         // Nothing was saved: take back the message and its reply.
         setConversation((shown) => ({
@@ -174,7 +192,7 @@ export function useConversation() {
       }
       return refused !== "replying";
     },
-    [reply],
+    [reply, startNew],
   );
 
   /** Tries the failed or timed-out reply `replyKey` again, in place. */
@@ -193,12 +211,17 @@ export function useConversation() {
             : message,
         ),
       }));
+      const sentTo = id.current;
       const refused = await reply(replyKey, {
-        conversationId: id.current,
+        conversationId: sentTo,
         retry: true,
         text: asked.text,
         ...asked.where,
       });
+      if (refused === "not-found" && id.current === sentTo) {
+        startNew();
+        return;
+      }
       if (refused) {
         setConversation((shown) => ({
           ...shown,
@@ -208,7 +231,7 @@ export function useConversation() {
         }));
       }
     },
-    [conversation, reply],
+    [conversation, reply, startNew],
   );
 
   const stop = useCallback(async () => {
@@ -217,15 +240,6 @@ export function useConversation() {
     } catch (error) {
       console.warn("The Assistant's reply couldn't be stopped:", error);
     }
-  }, []);
-
-  /** Clears the panel, so the next message starts a new Conversation. */
-  const startNew = useCallback(() => {
-    shown.current++;
-    id.current = undefined;
-    setConversation(empty);
-    setRefusal(undefined);
-    setPolling(undefined);
   }, []);
 
   /**
@@ -292,6 +306,27 @@ export function useConversation() {
     return () => clearInterval(timer);
   }, [polling]);
 
+  /**
+   * Deletes the User's Conversation `deleteId`, for good: whether it was.
+   * Deleting the one on screen clears the panel, as `startNew` does.
+   */
+  const remove = useCallback(
+    async (deleteId: string): Promise<boolean> => {
+      try {
+        const response = await fetch(assistantPaths.conversation(deleteId), {
+          method: "DELETE",
+        });
+        if (!response.ok) throw new Error(`${response.status}`);
+      } catch (error) {
+        console.warn("The Assistant's Conversation wasn't deleted:", error);
+        return false;
+      }
+      if (id.current === deleteId) startNew();
+      return true;
+    },
+    [startNew],
+  );
+
   return {
     conversation,
     replying,
@@ -301,6 +336,7 @@ export function useConversation() {
     tryAgain,
     open,
     startNew,
+    remove,
   };
 }
 

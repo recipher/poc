@@ -47,6 +47,7 @@ export function useAssistantPanel(
     tryAgain,
     open: openConversation,
     startNew,
+    remove,
   } = useConversation();
   const dailyLimit = useDailyLimit(open, replying);
   const { where, read } = useWhere(current, open);
@@ -114,6 +115,7 @@ export function useAssistantPanel(
             onTryAgain={(replyKey) => void tryAgain(replyKey)}
             onOpen={({ id, title }) => void openConversation(id, title)}
             onNew={startNew}
+            onDelete={remove}
             onMinimise={narrow ? undefined : () => setShown("minimised")}
             onClose={() => setShown("closed")}
           />
