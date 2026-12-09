@@ -1,7 +1,7 @@
 import { Button } from "@poc/ui/components/button";
 
 import type { DailyLimit } from "../index.ts";
-import { limitReached } from "./use-daily-limit.ts";
+import { limitReached } from "./use-conversation-list.ts";
 
 /** The Daily limit's notice shows from this percentage used. */
 const nearFrom = 80;

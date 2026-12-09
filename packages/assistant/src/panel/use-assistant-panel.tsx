@@ -11,7 +11,7 @@ import {
   storePanel,
 } from "./stored-panel.ts";
 import { useConversation } from "./use-conversation.ts";
-import { useDailyLimit } from "./use-daily-limit.ts";
+import { useConversationList } from "./use-conversation-list.ts";
 import { useNarrow } from "./use-narrow.ts";
 import { useWhere } from "./where.ts";
 
@@ -58,7 +58,7 @@ export function useAssistantPanel(
     startNew,
     remove,
   } = useConversation();
-  const dailyLimit = useDailyLimit(open, replying);
+  const { list, drop } = useConversationList(open, replying);
   const { where, read } = useWhere(current, open);
 
   // Given back once hydrated, so the server's render (closed) matches. The
@@ -113,7 +113,7 @@ export function useAssistantPanel(
             conversation={conversation}
             replying={replying}
             where={where}
-            dailyLimit={dailyLimit}
+            list={list}
             refusal={refusal}
             hidden={!open}
             draft={draft}
@@ -123,7 +123,11 @@ export function useAssistantPanel(
             onTryAgain={(replyKey) => void tryAgain(replyKey)}
             onOpen={({ id, title }) => void openConversation(id, title)}
             onNew={startNew}
-            onDelete={remove}
+            onDelete={async (id) => {
+              const deleted = await remove(id);
+              if (deleted) drop(id);
+              return deleted;
+            }}
             onMinimise={narrow ? undefined : () => setShown("minimised")}
             onClose={() => setShown("closed")}
           />

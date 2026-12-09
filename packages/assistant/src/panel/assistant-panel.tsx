@@ -10,8 +10,8 @@ import { Button } from "@poc/ui/components/button";
 import { useState } from "react";
 
 import type {
+  ConversationList as List,
   ConversationSummary,
-  DailyLimit,
   RefusalError,
   Where,
 } from "../index.ts";
@@ -20,7 +20,7 @@ import { ConversationList } from "./conversation-list.tsx";
 import { LimitNotice } from "./limit-notice.tsx";
 import { Transcript } from "./transcript.tsx";
 import type { PanelConversation } from "./use-conversation.ts";
-import { limitReached } from "./use-daily-limit.ts";
+import { limitReached } from "./use-conversation-list.ts";
 import { whereLabel } from "./where.ts";
 
 /**
@@ -41,7 +41,7 @@ export function AssistantPanel({
   conversation,
   replying,
   where,
-  dailyLimit,
+  list,
   refusal,
   hidden = false,
   draft,
@@ -58,7 +58,8 @@ export function AssistantPanel({
   conversation: PanelConversation;
   replying: boolean;
   where: Where | undefined;
-  dailyLimit?: DailyLimit;
+  /** The User's Conversations and Daily limit (`useConversationList`). */
+  list: List | "failed" | undefined;
   /** Why the last send was refused, if it was. */
   refusal?: RefusalError;
   hidden?: boolean;
@@ -78,6 +79,7 @@ export function AssistantPanel({
   const [view, setView] = useState<"chat" | "conversations">("chat");
   const listing = view === "conversations";
   const full = refusal === "conversation-full";
+  const dailyLimit = list === "failed" ? undefined : list?.dailyLimit;
   return (
     <section
       aria-label="Assistant"
@@ -147,6 +149,7 @@ export function AssistantPanel({
       </div>
       {listing && (
         <ConversationList
+          list={list}
           currentId={conversation.id}
           replyingId={replying ? conversation.id : undefined}
           onDelete={({ id }) => onDelete(id)}

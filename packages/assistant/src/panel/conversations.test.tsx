@@ -181,6 +181,22 @@ describe("the Assistant's Conversations", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("fetches the list once for the Daily limit and the Conversations view", async () => {
+    const routes = stubRoutes();
+    const { user, panel } = await openPanel();
+
+    await user.click(
+      within(panel).getByRole("button", { name: "Conversations" }),
+    );
+
+    expect(await within(panel).findAllByRole("listitem")).toHaveLength(2);
+    expect(
+      routes.fetch.mock.calls.filter(
+        ([input]) => String(input) === "/assistant/conversations",
+      ),
+    ).toHaveLength(1);
+  });
+
   it("says when there are no Conversations yet", async () => {
     stubRoutes({
       conversations: { conversations: [], dailyLimit, deletable: true },
@@ -422,6 +438,16 @@ describe("deleting a Conversation", () => {
           .map((item) => item.textContent),
       ).toEqual(["Booking a holiday5 minutes ago"]),
     );
+
+    await user.click(within(panel).getByRole("button", { name: "Back" }));
+    await user.click(
+      within(panel).getByRole("button", { name: "Conversations" }),
+    );
+    expect(
+      within(panel)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Booking a holiday5 minutes ago"]);
   });
 
   it("keeps the Conversation when the confirm step is cancelled", async () => {
