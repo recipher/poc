@@ -189,7 +189,7 @@ describe("a subscriber's handler", () => {
       },
     ],
   ])(
-    "acknowledges %s without receiving it, until an App's Copy takes it",
+    "acknowledges %s without receiving it, since it isn't a record Event",
     async (detailType, source, record) => {
       vi.spyOn(console, "warn").mockImplementation(() => {});
       const { received, receive } = recording();

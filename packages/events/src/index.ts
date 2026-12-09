@@ -333,21 +333,6 @@ export const accountFields = {
   string
 >;
 
-/**
- * A Legal Entity's changeable fields, labelled as Entities' form labels
- * them, in form order. Each App formats the values itself. `accountId`,
- * fixed when it's added, is Belongs to.
- */
-export const legalEntityFields = {
-  accountId: "Belongs to",
-  legalName: "Legal name",
-  country: "Country",
-  registrationNumber: "Registration number",
-} as const satisfies Record<
-  Exclude<keyof LegalEntityRecord, Bookkeeping>,
-  string
->;
-
 /** Account's Events' `source`. */
 export const accountSource = "poc.account";
 /** Worker's Events' `source`. */
@@ -373,10 +358,10 @@ export const accountDetailTypes = {
 } as const satisfies Record<EventKind, string>;
 
 /**
- * Account's fifth `detail-type`: an Account announced again, whole, at its
- * current `version`, by `npm run announce`, so that a Copy made after it
- * last changed can be filled (ADR 0045). Only the Apps that keep a Copy of
- * Accounts act on it; it's none of the four record Events.
+ * An Account announced again, whole, at its current `version`, by `npm run
+ * announce`, so that a Copy made after it last changed can be filled (ADR
+ * 0045). Only the Apps that keep a Copy of Accounts act on it; it isn't one
+ * of Account's record Events.
  */
 export const accountAnnouncedDetailType = "Account announced";
 

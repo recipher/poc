@@ -114,25 +114,21 @@ describe("app frame loader", () => {
     });
   });
 
-  it("can't show Entities with no URL, on a stage without a domain", async () => {
-    const entities = resource.Entities;
-    resource.Entities = {};
-    try {
-      await expectStatus("/entities", 404);
-    } finally {
-      resource.Entities = entities;
-    }
-  });
-
-  it("can't show an External App with no URL, on a stage without a domain", async () => {
-    const holidays = resource.Holidays;
-    resource.Holidays = {};
-    try {
-      await expectStatus("/holidays", 404);
-    } finally {
-      resource.Holidays = holidays;
-    }
-  });
+  it.each([
+    ["Holidays", "/holidays"],
+    ["Entities", "/entities"],
+  ])(
+    "can't show %s, an External App with no URL, on a stage without a domain",
+    async (name, path) => {
+      const url = resource[name];
+      resource[name] = {};
+      try {
+        await expectStatus(path, 404);
+      } finally {
+        resource[name] = url;
+      }
+    },
+  );
 
   it("passes the deeper path and query through to the app", async () => {
     expect((await load("/worker/jobs/42?x=1")).src).toBe(

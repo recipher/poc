@@ -15,7 +15,6 @@ import {
   isRecordEvent,
   legalEntityDetail,
   legalEntityDetailTypes,
-  legalEntityFields,
   pageViewedDetail,
   pageViewVias,
   sessionEndedDetail,
@@ -226,15 +225,6 @@ describe("a Legal Entity Event's detail", () => {
         legalEntity: { ...legalEntity, accountId: "acme" },
       }).success,
     ).toBe(false);
-  });
-
-  it("labels the fields a Change can change, as Entities' form does", () => {
-    expect(Object.entries(legalEntityFields)).toEqual([
-      ["accountId", "Belongs to"],
-      ["legalName", "Legal name"],
-      ["country", "Country"],
-      ["registrationNumber", "Registration number"],
-    ]);
   });
 });
 

@@ -4,7 +4,7 @@ Events: what Worker and Account announce over EventBridge when one of their reco
 
 ## Exports
 
-- **`@poc/events`** (`src/index.ts`): shapes only, safe anywhere. Each Event's `source`, `detail-type`s and zod `detail` schema; `BusEvent`, every Event on the Bus; `detailSchemas`, what a receiver validates against; `isRecordEvent`, whether a `BusEvent` is about an Account or a Worker; and `workerFields` / `accountFields` / `legalEntityFields` (see [Field labels](#field-labels)).
+- **`@poc/events`** (`src/index.ts`): shapes only, safe anywhere. Each Event's `source`, `detail-type`s and zod `detail` schema; `BusEvent`, every Event on the Bus; `detailSchemas`, what a receiver validates against; `isRecordEvent`, whether a `BusEvent` is about an Account or a Worker; and `workerFields` / `accountFields` (see [Field labels](#field-labels)).
 - **`@poc/events/server`** (`src/server/index.ts`): the outbox (`addToOutbox`, `drainOutbox`, `drainAfterWrite`, `sweepHandler`), `writeAndAnnounce`, the `Publisher` port with `eventBridgePublisher` and `memoryPublisher`, `reseed` and `seedCopy` for seeds, `applyToCopy`, the subscriber handlers `eventHandler` and `subscriberHandler`, and `announceSessionEnded`. Each is documented where it's defined.
 
 ## What an Event carries
@@ -31,11 +31,11 @@ It's part of the Shell–App contract (`@poc/frame`'s README): Holidays vendors 
 
 Entities, an External App, announces `Legal Entity added`, `changed`, `archived` and `restored` (`poc.entities`) from its own outbox, in the transaction of the write and its Change ([ADR 0044](../../docs/adr/0044-an-external-app-whose-records-others-copy-announces-them-through-an-outbox.md)). Each `detail` is `{ id, by, legalEntity, before? }`, carrying the whole Legal Entity as a record Event carries its record: `accountId` is null for an Internal Legal Entity, and `registrationNumber` null when it has none.
 
-They're part of the Shell–App contract (`@poc/frame`'s README): Entities vendors `@poc/events` for them, so they change only by adding fields. They're `BusEvent`s, but not yet record `Event`s: `isRecordEvent` says no, so `subscriberHandler` acknowledges them until Account keeps its Copy of an Account's Legal Entities, and nobody is told about them.
+They're part of the Shell–App contract (`@poc/frame`'s README): Entities vendors `@poc/events` for them, so they change only by adding fields. They're `BusEvent`s, but not record `Event`s: `isRecordEvent` says no, so `subscriberHandler` acknowledges them without handing them to `receive`, and the Inbox tells nobody about them.
 
 ## Account announced
 
-Account's fifth `detail-type`, `Account announced` (`poc.account`), carries the whole Account at its current `version`, as `{ id, by, account }`, the other four's `detail`. `npm run announce` publishes one for every Account, so a Copy made after an Account last changed can be filled ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)). Only the Apps that keep a Copy of Accounts act on it, with `applyToCopy`, so it changes nothing a Copy already holds. It isn't a record `Event`: Access makes no Owner a User from it and the Inbox tells nobody, and External Apps hear it as part of the contract.
+`Account announced` (`poc.account`) carries the whole Account at its current `version`, in the same `{ id, by, account }` `detail` as Account's record Events. `npm run announce` publishes one for every Account, so a Copy made after an Account last changed can be filled ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)). Only the Apps that keep a Copy of Accounts act on it, with `applyToCopy`, so it changes nothing a Copy already holds. It isn't a record `Event`: Access makes no Owner a User from it and the Inbox tells nobody, and External Apps hear it as part of the contract.
 
 ## Email changed
 
@@ -69,7 +69,7 @@ It isn't a record `Event`, so `subscriberHandler` acknowledges it without handin
 
 ## Field labels
 
-`workerFields`, `accountFields` and `legalEntityFields` name each record kind's changeable fields as its form labels them, in the form's order, so everything that names a changed field (the Changes tabs, the Notifications that say what changed) reads the same as the form. They hold labels only: formatting a value stays in each App.
+`workerFields` and `accountFields` name each record kind's changeable fields as its form labels them, in the form's order, so everything that names a changed field (the Changes tabs, the Notifications that say what changed) reads the same as the form. They hold labels only: formatting a value stays in each App.
 
 The bookkeeping fields (`id`, `archived`, `version`, `updatedAt`, `updatedBy`) are never among them, nor is Account's legacy `owner`. **A field a form gains is added to its list in the form's place, in the same change as the form.**
 
