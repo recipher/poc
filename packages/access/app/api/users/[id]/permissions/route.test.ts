@@ -74,7 +74,10 @@ function request(id: string, as: typeof alice, init: RequestInit = {}) {
       `https://access.example/api/users/${encodeURIComponent(id)}/permissions`,
       {
         ...init,
-        headers: { [userHeader]: encodeURIComponent(JSON.stringify(as)) },
+        headers: {
+          Origin: "https://access.example",
+          [userHeader]: encodeURIComponent(JSON.stringify(as)),
+        },
       },
     ),
     { params: Promise.resolve({ id }) },

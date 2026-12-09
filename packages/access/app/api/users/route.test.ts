@@ -40,6 +40,7 @@ function invite(body: string) {
     new Request("https://access.example/api/users", {
       method: "POST",
       headers: {
+        Origin: "https://access.example",
         "Content-Type": "application/json",
         [userHeader]: encodeURIComponent(JSON.stringify(alice)),
       },
