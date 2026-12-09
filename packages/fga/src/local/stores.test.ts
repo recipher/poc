@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   type StoreAdmin,
   type Tuple,
+  grantAdministrators,
   resetStore,
+  setUpModel,
   setUpStore,
 } from "./stores.ts";
 
@@ -329,5 +331,109 @@ describe("resetStore", () => {
     );
     expect(tuples).toHaveLength(fixedTuples.length + 1);
     expect(Math.max(...fga.writeSizes)).toBe(40);
+  });
+});
+
+describe("setUpModel", () => {
+  it("writes the model and the fixed tuples to a store made by hand", async () => {
+    const fga = fakeOpenFga();
+    const storeId = await fga.admin.createStore("qa");
+
+    const modelId = await setUpModel(fga.admin, storeId, { dsl, fixedTuples });
+
+    expect(modelId).toBe(fga.storeNamed("qa")?.models[0]?.id);
+    expect(fga.tuples(storeId)).toEqual(expect.arrayContaining(fixedTuples));
+    expect(fga.tuples(storeId)).toHaveLength(fixedTuples.length);
+  });
+
+  it("keeps the store's latest model, and its id, when the model is unchanged", async () => {
+    const fga = fakeOpenFga();
+    const storeId = await fga.admin.createStore("qa");
+    const first = await setUpModel(fga.admin, storeId, { dsl, fixedTuples });
+    fga.calls.length = 0;
+
+    const second = await setUpModel(fga.admin, storeId, {
+      dsl: `# A comment\n${dsl}`,
+      fixedTuples,
+    });
+
+    expect(second).toBe(first);
+    expect(fga.calls).toEqual([]);
+  });
+
+  it("writes a new model when it changed, giving its id", async () => {
+    const fga = fakeOpenFga();
+    const storeId = await fga.admin.createStore("qa");
+    const first = await setUpModel(fga.admin, storeId, { dsl, fixedTuples });
+
+    const second = await setUpModel(fga.admin, storeId, {
+      dsl: `${dsl}
+type account
+  relations
+    define owner: [user]
+`,
+      fixedTuples,
+    });
+
+    expect(second).not.toBe(first);
+    expect(second).toBe(fga.storeNamed("qa")?.models.at(-1)?.id);
+  });
+
+  it("leaves other tuples alone", async () => {
+    const fga = fakeOpenFga();
+    const storeId = await fga.admin.createStore("qa");
+    await fga.admin.write(storeId, {
+      writes: [administrator("ada@example.com")],
+    });
+
+    await setUpModel(fga.admin, storeId, { dsl, fixedTuples });
+
+    expect(fga.tuples(storeId)).toContainEqual(
+      administrator("ada@example.com"),
+    );
+  });
+});
+
+describe("grantAdministrators", () => {
+  it("makes each email an Administrator, lowercased, keeping the others", async () => {
+    const fga = fakeOpenFga();
+    const storeId = await fga.admin.createStore("qa");
+    await fga.admin.write(storeId, {
+      writes: [administrator("bob@example.com")],
+    });
+
+    await grantAdministrators(fga.admin, storeId, [
+      " Ada@Example.com ",
+      "cat@example.com",
+    ]);
+
+    expect(fga.tuples(storeId)).toEqual([
+      administrator("bob@example.com"),
+      administrator("ada@example.com"),
+      administrator("cat@example.com"),
+    ]);
+  });
+
+  it("changes nothing for an Administrator already made", async () => {
+    const fga = fakeOpenFga();
+    const storeId = await fga.admin.createStore("qa");
+    await grantAdministrators(fga.admin, storeId, ["ada@example.com"]);
+
+    await grantAdministrators(fga.admin, storeId, ["ADA@example.com"]);
+
+    expect(fga.tuples(storeId)).toEqual([administrator("ada@example.com")]);
+  });
+
+  it("refuses every email, writing none, if any has # or :", async () => {
+    const fga = fakeOpenFga();
+    const storeId = await fga.admin.createStore("qa");
+
+    await expect(
+      grantAdministrators(fga.admin, storeId, [
+        "ada@example.com",
+        "a:b@example.com",
+      ]),
+    ).rejects.toThrow("a:b@example.com");
+    expect(fga.tuples(storeId)).toEqual([]);
   });
 });

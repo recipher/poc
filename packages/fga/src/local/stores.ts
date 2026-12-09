@@ -84,14 +84,42 @@ export async function setUpStore(
     (store) => store.name === name,
   );
   const storeId = existing?.id ?? (await admin.createStore(name));
+  const modelId = await setUpModel(admin, storeId, { dsl, fixedTuples });
+  if (wanted) await syncAdministrators(admin, storeId, wanted);
+  return { storeId, modelId };
+}
+
+/**
+ * Makes the store's model and fixed tuples up to date, as every deploy of a
+ * stage with FGA does (ADR 0039): writes `dsl` as the store's model unless
+ * its latest already means the same, then writes the fixed tuples, leaving
+ * every other tuple alone. Gives the id of the model the store is on.
+ */
+export async function setUpModel(
+  admin: StoreAdmin,
+  storeId: string,
+  { dsl, fixedTuples }: { dsl: string; fixedTuples: Tuple[] },
+): Promise<string> {
   const latest = await admin.latestModel(storeId);
   const modelId =
     latest && canonical(latest.dsl) === canonical(dsl)
       ? latest.id
       : await admin.writeModel(storeId, dsl);
   await writeAll(admin, storeId, { writes: fixedTuples });
-  if (wanted) await syncAdministrators(admin, storeId, wanted);
-  return { storeId, modelId };
+  return modelId;
+}
+
+/**
+ * Makes each of `emails` an Administrator, by their lowercased email,
+ * leaving every other Administrator alone. Refuses them all, writing none,
+ * if any has `#` or `:`. Granting one already made changes nothing.
+ */
+export async function grantAdministrators(
+  admin: StoreAdmin,
+  storeId: string,
+  emails: string[],
+): Promise<void> {
+  await writeAll(admin, storeId, { writes: emails.map(administratorTuple) });
 }
 
 async function syncAdministrators(
