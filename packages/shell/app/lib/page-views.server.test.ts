@@ -8,22 +8,6 @@ import { memoryPublisher } from "@poc/events/server";
 import { RouterContextProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// One Unmigrated Application, since none exists in code yet.
-vi.mock("@poc/chrome/apps", async (importOriginal) => {
-  const payroll = {
-    slug: "payroll",
-    label: "Payroll",
-    after: "account" as const,
-    icon: () => null,
-  };
-  return {
-    ...(await importOriginal<typeof import("@poc/chrome/apps")>()),
-    unmigratedApplications: [payroll],
-    findUnmigrated: (slug: string | undefined) =>
-      slug === payroll.slug ? payroll : undefined,
-  };
-});
-
 import {
   pageViewsAction,
   passSignedOutAt,

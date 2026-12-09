@@ -46,12 +46,12 @@ type UnmigratedLink = () => { url?: string };
 
 /**
  * Each Unmigrated Application's link, by its slug. Its `url` is the
- * application's address on this stage, unset on a stage without one. None
- * yet: adding one is mapping its slug to its `Resource`, as
- * `payroll: () => Resource.Payroll`, read when asked, so a stage the link
- * isn't on never touches it.
+ * application's address on this stage, unset on a stage without one. Each
+ * is read when asked, so a stage the link isn't on never touches it.
  */
-const unmigratedLinks: Record<string, UnmigratedLink> = {};
+const unmigratedLinks: Record<string, UnmigratedLink> = {
+  payroll: () => Resource.Payroll,
+};
 
 /**
  * The address of each Unmigrated Application that has one on this stage,

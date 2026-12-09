@@ -1,17 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { FgaUnavailable } from "./asker.ts";
 import { fakeAsker, memoryListCache } from "./testing.ts";
-
-// No Unmigrated Application is gated yet: a test lists a stand-in here.
-const gatedUnmigrated = vi.hoisted((): string[] => []);
-vi.mock("./model.ts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./model.ts")>()),
-  gatedUnmigratedApplications: gatedUnmigrated,
-}));
-afterEach(() => {
-  gatedUnmigrated.length = 0;
-});
 
 describe("fakeAsker", () => {
   const grants = {
@@ -54,8 +44,6 @@ describe("fakeAsker", () => {
   });
 
   it("answers visibleApps for a gated Unmigrated Application too", async () => {
-    gatedUnmigrated.push("payroll");
-
     expect(
       await fakeAsker({ ...grants, "app:payroll": ["can_view"] }).visibleApps(),
     ).toEqual(["worker", "payroll"]);

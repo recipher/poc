@@ -73,6 +73,20 @@ describe("reconcileTuples, for Account", () => {
     expect(store.tuples).toContainEqual(elsewhere);
   });
 
+  // Payroll, an Unmigrated Application, has only fixed tuples: its viewers
+  // are the Account App's members, through its `account_app`.
+  it("leaves Payroll's fixed tuples alone", async () => {
+    const payroll = [
+      { user: "platform:poc", relation: "platform", object: "app:payroll" },
+      { user: "app:account", relation: "account_app", object: "app:payroll" },
+    ];
+    store = fakeTupleStore(payroll);
+
+    await reconcileTuples(db, store, accountTuples);
+
+    expect(store.tuples).toEqual(expect.arrayContaining(payroll));
+  });
+
   it("keeps the membership of an Owner whose only Account is Archived", async () => {
     const data = createAccountData(db, alice, memoryPublisher(), store);
     const added = await data.addAccount({

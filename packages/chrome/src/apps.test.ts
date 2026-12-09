@@ -1,4 +1,8 @@
-import { CalendarIcon, UserCircleIcon } from "@heroicons/react/20/solid";
+import {
+  CalendarIcon,
+  CurrencyDollarIcon,
+  UserCircleIcon,
+} from "@heroicons/react/20/solid";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -97,6 +101,19 @@ describe("findUnmigrated", () => {
 });
 
 describe("unmigratedApplications", () => {
+  it("lists Payroll, gated, right after Account", () => {
+    expect(unmigratedApplications).toEqual([
+      {
+        slug: "payroll",
+        label: "Payroll",
+        icon: CurrencyDollarIcon,
+        gated: true,
+        after: "account",
+      },
+    ]);
+    expect(findUnmigrated("payroll")?.label).toBe("Payroll");
+  });
+
   it("takes no App's slug, so each stays reserved until its Admission", () => {
     for (const application of unmigratedApplications) {
       expect(appSlugs).not.toContain(application.slug);
@@ -139,14 +156,8 @@ describe("isVisible", () => {
   });
 
   describe("for an Unmigrated Application", () => {
-    // Stand-ins: no real one is listed yet.
-    const gated: UnmigratedApplication = {
-      slug: "payroll",
-      label: "Payroll",
-      icon: () => null,
-      gated: true,
-      after: "account",
-    };
+    const gated = findUnmigrated("payroll")!;
+    // A stand-in: Payroll, the only one listed, is gated.
     const ungated: UnmigratedApplication = {
       slug: "pensions",
       label: "Pensions",

@@ -8,8 +8,8 @@ import type { ImpersonationState } from "@poc/chrome/components/app-layout";
 
 import { ShellLayout } from "./shell-layout";
 
-// Stand-in Unmigrated Applications, since none exists in code yet: Payroll
-// isn't gated, Pensions is.
+// Stand-in Unmigrated Applications, to cover one that isn't gated and one
+// that is: Payroll as if it weren't gated, and Pensions.
 vi.mock("@poc/chrome/apps", async (importOriginal) => {
   const { BanknotesIcon, BuildingLibraryIcon } =
     await import("@heroicons/react/20/solid");
