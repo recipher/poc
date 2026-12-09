@@ -53,6 +53,15 @@ export function fakeAsker(
       answerable();
       return gatedApps.filter((app) => granted(`app:${app}`, "can_view"));
     },
+    async checkEach(questions) {
+      if (questions.length > maxChecks) {
+        throw new Error(
+          `checkEach asks at most ${maxChecks} checks at once, not ${questions.length}.`,
+        );
+      }
+      answerable();
+      return questions.map(({ object, relation }) => granted(object, relation));
+    },
   };
 
   function answerable() {
