@@ -1,83 +1,54 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { aUser, fakeApi } from "../../../../testing/api";
+import { aSignIn, aUser, fakeApi } from "../../../../testing/api";
 import { navigateTo } from "../../../../testing/next";
 import { renderPage } from "../../../../testing/render";
 import SelectedUserLayout from "./layout";
-import UserDetailsPage from "./page";
+import UserPage from "./page";
 
 vi.mock("next/navigation", () => import("../../../../testing/next"));
 vi.mock("next/link", () => import("../../../../testing/next"));
 
 const alice = aUser();
-const bob = aUser({
-  id: "auth0|bob",
-  name: "",
-  email: "bob@example.com",
-  emailVerified: false,
-  blocked: true,
-  lastSignIn: null,
-  signInCount: 0,
-});
 
-/** A User's Details at `url`, inside the layout Next gives them. */
+/** The page at a User's own address, inside the layout Next gives it. */
 function renderAt(url: string) {
   navigateTo(url);
   return renderPage(
     <SelectedUserLayout>
-      <UserDetailsPage />
+      <UserPage />
     </SelectedUserLayout>,
   );
-}
-
-/** The value beside `term` in the User's details. */
-function detail(term: string) {
-  return screen.getByText(term, { selector: "dt" }).nextElementSibling;
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("a User's Details", () => {
-  it("shows everything Access knows of them", async () => {
-    fakeApi([alice]);
+describe("a User's own address", () => {
+  it("shows their Sign-ins, the first tab", async () => {
+    fakeApi([alice], {
+      signIns: { "auth0|alice": [aSignIn({ app: "Worker" })] },
+    });
     renderAt("/users/auth0%7Calice");
 
-    expect(
-      await screen.findByRole("heading", { name: "Alice Archer" }),
-    ).toBeVisible();
-    expect(detail("Name")).toHaveTextContent("Alice Archer");
-    expect(detail("Email")).toHaveTextContent("alice@example.com");
-    expect(detail("Email verified")).toHaveTextContent("Yes");
-    expect(detail("Blocked")).toHaveTextContent("No");
-    expect(detail("Created")).toHaveTextContent("2 Jan 2026");
-    expect(detail("Last sign-in")).toHaveTextContent("1 Dec 2026");
-    expect(detail("Sign-ins")).toHaveTextContent("3");
-    expect(detail("User id")).toHaveTextContent("auth0|alice");
+    const table = await screen.findByRole("table");
+    expect(within(table).getByText("Worker")).toBeVisible();
+    expect(screen.queryByText("Email verified", { selector: "dt" })).toBeNull();
   });
 
-  it("says what a User without a name or sign-in doesn't have", async () => {
-    fakeApi([bob]);
-    renderAt("/users/auth0%7Cbob");
+  it("pages their Sign-ins at the User's own address, keeping the list's search", async () => {
+    const many = Array.from({ length: 25 }, () => aSignIn());
+    fakeApi([alice], { signIns: { "auth0|alice": many } });
+    renderAt("/users/auth0%7Calice?q=al");
 
-    expect(
-      await screen.findByRole("heading", { name: "bob@example.com" }),
-    ).toBeVisible();
-    expect(detail("Name")).toHaveTextContent("Not set");
-    expect(detail("Email verified")).toHaveTextContent("No");
-    expect(detail("Blocked")).toHaveTextContent("Yes");
-    expect(detail("Last sign-in")).toHaveTextContent("Never");
-  });
-
-  it("fetches the User once, for the header and the Details both", async () => {
-    const api = fakeApi([alice]);
-    renderAt("/users/auth0%7Calice");
-
-    await screen.findByText("Alice Archer", { selector: "dd" });
-    expect(api.requests).toEqual([
-      { method: "GET", path: "/api/users/auth0%7Calice", body: undefined },
-    ]);
+    const pages = within(
+      await screen.findByRole("navigation", { name: "Sign-ins pages" }),
+    );
+    expect(pages.getByRole("link", { name: "Next page" })).toHaveAttribute(
+      "href",
+      "/users/auth0%7Calice?q=al&sign-ins-page=2",
+    );
   });
 });

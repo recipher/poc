@@ -216,7 +216,7 @@ describe("a User's Sign-ins", () => {
       "aria-current",
       "page",
     );
-    expect(tabs.getByRole("link", { name: "Details" })).toHaveAttribute(
+    expect(tabs.getByRole("link", { name: "Sign-ins" })).toHaveAttribute(
       "href",
       "/users/auth0%7Calice?q=al",
     );
@@ -299,7 +299,7 @@ describe("paging a User's Sign-ins", () => {
       `${signInsPath}?page=2`,
     );
     const tabs = within(screen.getByRole("navigation", { name: "User" }));
-    expect(tabs.getByRole("link", { name: "Details" })).toHaveAttribute(
+    expect(tabs.getByRole("link", { name: "Sign-ins" })).toHaveAttribute(
       "href",
       "/users/auth0%7Calice?q=al&page=2&size=5",
     );
