@@ -2,31 +2,41 @@ import { XMarkIcon } from "@heroicons/react/16/solid";
 import { ChatBubbleOvalLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 
-import type { Where } from "../index.ts";
+import type { DailyLimit, RefusalError, Where } from "../index.ts";
 import { Composer } from "./composer.tsx";
+import { LimitNotice } from "./limit-notice.tsx";
 import { Transcript } from "./transcript.tsx";
 import type { PanelConversation } from "./use-conversation.ts";
+import { limitReached } from "./use-daily-limit.ts";
 import { whereLabel } from "./where.ts";
 
 /**
  * The Assistant's floating window: 380px wide and up to 600px tall, 1rem in
  * from the bottom-right corner, over the App but not modal. Its title bar
  * has the Conversation's title and Close; below sit the transcript, the
- * location chip and the composer.
+ * location chip, any limit notice and the composer.
  */
 export function AssistantPanel({
   conversation,
   replying,
   where,
+  dailyLimit,
+  refusal,
   onSend,
+  onStartNew,
   onClose,
 }: {
   conversation: PanelConversation;
   replying: boolean;
   where: Where | undefined;
+  dailyLimit?: DailyLimit;
+  /** Why the last send was refused, if it was. */
+  refusal?: RefusalError;
   onSend: (text: string) => void;
+  onStartNew?: () => void;
   onClose: () => void;
 }) {
+  const full = refusal === "conversation-full";
   return (
     <section
       aria-label="Assistant"
@@ -59,7 +69,16 @@ export function AssistantPanel({
             </span>
           </div>
         )}
-        <Composer onSend={onSend} disabled={replying} />
+        <LimitNotice
+          dailyLimit={dailyLimit}
+          full={full}
+          onStartNew={() => onStartNew?.()}
+        />
+        <Composer
+          onSend={onSend}
+          disabled={replying || full}
+          locked={limitReached(dailyLimit)}
+        />
       </div>
     </section>
   );

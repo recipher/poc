@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { AssistantPanel } from "./assistant-panel.tsx";
 import { useConversation } from "./use-conversation.ts";
+import { useDailyLimit } from "./use-daily-limit.ts";
 import { useWhere } from "./where.ts";
 
 /**
@@ -18,7 +19,8 @@ export function useAssistantPanel(current: string | undefined): {
   panel: React.ReactNode;
 } {
   const [open, setOpen] = useState(false);
-  const { conversation, replying, send } = useConversation();
+  const { conversation, replying, refusal, send, startNew } = useConversation();
+  const dailyLimit = useDailyLimit(open, replying);
   const { where, read } = useWhere(current, open);
 
   return {
@@ -28,7 +30,10 @@ export function useAssistantPanel(current: string | undefined): {
         conversation={conversation}
         replying={replying}
         where={where}
+        dailyLimit={dailyLimit}
+        refusal={refusal}
         onSend={(text) => void send(text, read())}
+        onStartNew={startNew}
         onClose={() => setOpen(false)}
       />
     ) : null,

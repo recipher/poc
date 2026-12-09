@@ -14,18 +14,21 @@ const count = (n: number) => n.toLocaleString("en-GB");
  * Where the User writes. It grows with its text to 10rem; Enter sends and
  * Shift+Enter adds a new line. From 90% of the limit a counter shows, red
  * past it, when Send is disabled. `disabled` holds sending back (while a
- * reply streams), but not writing.
+ * reply streams), but not writing; `locked` holds back both (at the Daily
+ * limit).
  */
 export function Composer({
   onSend,
   disabled,
+  locked = false,
 }: {
   onSend: (text: string) => void;
   disabled: boolean;
+  locked?: boolean;
 }) {
   const [text, setText] = useState("");
   const over = text.length > messageLimit;
-  const canSend = !disabled && !over && text.trim() !== "";
+  const canSend = !disabled && !locked && !over && text.trim() !== "";
   const submit = () => {
     if (!canSend) return;
     onSend(text);
@@ -44,6 +47,7 @@ export function Composer({
         <textarea
           autoFocus
           aria-label="Message"
+          disabled={locked}
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
@@ -54,7 +58,7 @@ export function Composer({
           }}
           rows={1}
           placeholder="Ask the Assistant…"
-          className="block field-sizing-content max-h-40 min-h-9 w-full resize-none rounded-md border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="block field-sizing-content max-h-40 min-h-9 w-full resize-none rounded-md border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50"
         />
         {text.length >= countFrom && (
           <span

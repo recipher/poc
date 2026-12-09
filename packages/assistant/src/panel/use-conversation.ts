@@ -1,6 +1,12 @@
 import { useCallback, useRef, useState } from "react";
 
-import { assistantPaths, type ReplyRequest, type Where } from "../index.ts";
+import {
+  assistantPaths,
+  type Refusal,
+  type RefusalError,
+  type ReplyRequest,
+  type Where,
+} from "../index.ts";
 import { type EndReason, parseReplyEvents } from "../sse.ts";
 
 /** A reply's state: waiting for its first text, streaming, or ended. */
@@ -28,6 +34,8 @@ const empty: PanelConversation = { messages: [] };
 export function useConversation() {
   const [conversation, setConversation] = useState<PanelConversation>(empty);
   const [replying, setReplying] = useState(false);
+  /** Why the last send was refused, until the next one or a new Conversation. */
+  const [refusal, setRefusal] = useState<RefusalError>();
   const id = useRef<string | undefined>(undefined);
   const keys = useRef(0);
 
@@ -43,6 +51,7 @@ export function useConversation() {
       ],
     }));
     setReplying(true);
+    setRefusal(undefined);
 
     const update = (
       change: (reply: PanelMessage & { role: "assistant" }) => PanelMessage,
@@ -68,6 +77,19 @@ export function useConversation() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
+      const refused = await refusalOf(response);
+      if (refused) {
+        // Nothing was saved: take back the message and its reply.
+        ended = true;
+        setRefusal(refused);
+        setConversation((shown) => ({
+          ...shown,
+          messages: shown.messages.filter(
+            (message) => message.key !== userKey && message.key !== replyKey,
+          ),
+        }));
+        return;
+      }
       if (!response.ok || !response.body) throw new Error(`${response.status}`);
       for await (const event of parseReplyEvents(response.body)) {
         if (event.type === "conversation") {
@@ -96,5 +118,27 @@ export function useConversation() {
     }
   }, []);
 
-  return { conversation, replying, send };
+  /** Clears the panel to an empty Conversation, for the next send to make. */
+  const startNew = useCallback(() => {
+    id.current = undefined;
+    setConversation(empty);
+    setRefusal(undefined);
+  }, []);
+
+  return { conversation, replying, refusal, send, startNew };
+}
+
+/** The reply route's refusal, if it refused with one. */
+async function refusalOf(
+  response: Response,
+): Promise<RefusalError | undefined> {
+  if (response.ok) return undefined;
+  if (!response.headers.get("Content-Type")?.includes("application/json")) {
+    return undefined;
+  }
+  try {
+    return ((await response.json()) as Partial<Refusal>).error;
+  } catch {
+    return undefined;
+  }
 }
