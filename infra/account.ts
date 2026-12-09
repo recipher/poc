@@ -1,7 +1,7 @@
 import { impersonationEnvironment } from "@poc/auth/infra";
 import { settingsSource, workerSource } from "@poc/events";
 
-import { authLinks } from "./auth";
+import { authLinks, sharesDevTenant } from "./auth";
 import { bus } from "./bus";
 import {
   declareAppDatabase,
@@ -11,6 +11,7 @@ import {
 } from "./database";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
 import { fgaLinks } from "./fga";
+import { novuSendsEmail } from "./novu";
 import { nudgeLinks } from "./realtime";
 import { network } from "./vpc";
 
@@ -70,6 +71,12 @@ export const account = new sst.aws.React("Account", {
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.
     ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
+    // Whether saving a changed Owner email asks New Owner or Same person
+    // (ADR 0042): where Settings offers the Email change, by Settings' own
+    // rule, a stage with its own tenant (`SHARES_DEV_TENANT=false`) whose
+    // Novu sends email.
+    EMAIL_CHANGE_OFFERED:
+      !sharesDevTenant() && novuSendsEmail() ? "true" : "false",
     // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's
     // own, for signing in. Unset on deployed stages without a domain, which
     // have neither.

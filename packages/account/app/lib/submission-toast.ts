@@ -1,3 +1,4 @@
+import { ownerChangeField } from "@poc/ui/components/owner-change-dialog";
 import { toastError, toastSuccess } from "@poc/ui/components/sonner";
 import { useEffect, useRef } from "react";
 import {
@@ -92,6 +93,17 @@ export function invalidIn<T>(actionData: T) {
     : undefined;
 }
 
+/**
+ * What a save that asked for the Owner's Email change adds to its toast
+ * (ADR 0042): where the link went, and that the User must confirm it.
+ * Nothing for any other.
+ */
+function asked(submitted: FormData) {
+  if (submitted.get(ownerChangeField) !== "samePerson") return "";
+  const email = String(submitted.get("ownerEmail") ?? "").trim();
+  return `. A link was sent to ${email}: their email changes once they confirm it.`;
+}
+
 /** `url`'s path, whether or not it has an origin. */
 function pathOf(url: string) {
   return new URL(url, "http://pathname.invalid").pathname;
@@ -152,7 +164,7 @@ export function useSubmissionToast() {
       return;
     }
     submitted.current = undefined;
-    toastSuccess(`${verbsFor(form).done} ${form.get("name")}`);
+    toastSuccess(`${verbsFor(form).done} ${form.get("name")}${asked(form)}`);
   }, [navigation, action, pathname, actionData]);
 
   const leave = isUnsaved(actionData) ? actionData.leave : undefined;
