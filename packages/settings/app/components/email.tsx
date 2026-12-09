@@ -14,10 +14,10 @@ import {
   useSearchParams,
 } from "react-router";
 
+import type { PendingEmailChange } from "../data/email-change.server";
 import type {
   EmailChangeOff,
   EmailChangeRefusal,
-  PendingEmailChange,
 } from "../data/settings.server";
 import { checkNewEmail, emailFields, infoMessages } from "../lib/info-checks";
 import { messages } from "../lib/messages";

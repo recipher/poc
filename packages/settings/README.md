@@ -22,15 +22,15 @@ Settings has its own machine-to-machine client, `SettingsManagement` (`infra/aut
 ## My Information
 
 - **Name**: `rename` sets only the Auth0 `name`, not the Worker record's, which stays an Administrator's to change. The new name shows from the User's next sign-in: until then the Session, and so every App, has the old one.
-- **Inline checks**: `app/lib/info-checks.ts`' `checkNewEmail` is the browser's copy of the factory's `newEmailRefusal`, which stays the authority; `info-checks.test.ts` checks they agree, so change both together. `checkName` is shared by both sides.
+- **Inline checks**: `app/lib/info-checks.ts`' `checkNewEmail` is the browser's copy of `app/data/email-change.server.ts`' `newEmailRefusal`, which stays the authority; `info-checks.test.ts` checks they agree, so change both together. `checkName` is shared by both sides.
 - The action answers with each form's `intent`, so each form's fetcher reads only its own answer. The page words each `failure`; the factory doesn't.
 - The form controls have their own ids and `autoComplete` (`rename-name`, `off-email-change-email`) so browsers don't fill in the User's saved details.
 
 ## The Email change
 
-A User's email changes only once they confirm it by a link sent to the new address ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)). Settings starts, cancels and confirms it; Worker, Account and the Inbox move what the old email keyed when `Email changed` reaches them. The refusals, in order, are in the factory's `startEmailChange` and `confirmEmailChange`.
+A User's email changes only once they confirm it by a link sent to the new address ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)). Settings starts, cancels and confirms it; Worker, Account and the Inbox move what the old email keyed when `Email changed` reaches them. The refusals, in order, are in `app/data/email-change.server.ts`' `startEmailChangeFor` and the factory's `startEmailChange` and `confirmEmailChange`.
 
-- **Any start** goes through `app/data/email-change.server.ts`' `startEmailChangeFor`, given a User's Auth0 `user_id` and current email, whoever asks: it checks the new email, replaces a pending change and emails the link. Who may start one (Impersonation, a recent sign-in, the stage) is its caller's to check: the factory's `startEmailChange` checks them for the signed-in User.
+- **Any start** goes through `startEmailChangeFor`, for any User, whoever asks, so that what every start does is done once. Who may start one is the caller's to check: the factory's `startEmailChange` checks it for the signed-in User.
 
 - **Starting** needs a sign-in in the last 5 minutes (`@poc/auth`'s `getSignedInAt`). Auth0 reports when the User signed in only after a fresh sign-in, so the first Email change of a Session usually sends the whole window to `signInAgainUrl` (at the top level, since Auth0's page can't be framed), coming back to `/info?email=<typed>` with the form reopened.
 - **The link** goes by Novu's critical `email-change-confirmation` workflow through `@poc/inbox/novu/trigger`, inside the transaction that stores the change: if Novu or Auth0 fails, it rolls back and the earlier pending change stands. Its `transactionId` is `<change id>:<new email>`, not the bare id, because `Email changed` carries the bare id and the Inbox emails the old address under it, and Novu ignores a `transactionId` it has seen.

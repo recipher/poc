@@ -6,7 +6,10 @@ import type { DB } from "../../db/types";
 import { authenticationClient } from "../lib/authentication.server";
 import { managementClient } from "../lib/management-client.server";
 import { fakeAuth0Tenant } from "../test/auth0";
-import { startEmailChangeFor } from "./email-change.server";
+import {
+  type EmailChangeUser,
+  startEmailChangeFor,
+} from "./email-change.server";
 import { createSettingsData } from "./settings.server";
 
 const db = await testDb<DB>();
@@ -24,7 +27,7 @@ const now = new Date(Date.UTC(2026, 11, 8, 10, 0, 0));
  * database. Only their Auth0 `user_id` and email: whoever starts the change
  * needn't be them.
  */
-function someone(name: string) {
+function someone(name: string): EmailChangeUser {
   return { id: `auth0|${name}`, email: `${name}@example.com` };
 }
 
@@ -32,7 +35,7 @@ function someone(name: string) {
  * A tenant holding `user` and grace (`grace@example.com`), Novu, and the
  * deps an Email change is started with, on that tenant and Novu, at `now`.
  */
-function starting(user: { id: string; email: string }) {
+function starting(user: EmailChangeUser) {
   const novu = fakeNovu({ apiUrl, secretKey });
   fakeAuth0Tenant({
     domain,
@@ -56,7 +59,7 @@ function starting(user: { id: string; email: string }) {
 }
 
 /** What `user`'s own Settings shows of them. */
-function settingsOf(user: { id: string; email: string }) {
+function settingsOf(user: EmailChangeUser) {
   return createSettingsData({
     user: { ...user, name: user.id },
     db,

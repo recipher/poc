@@ -70,6 +70,16 @@ export interface EmailChangeStartDeps {
 }
 
 /**
+ * Whose Email change it is: their Auth0 `user_id` and their email now.
+ * `settings.server.ts`' `SettingsUser` has both, but that module imports
+ * this one.
+ */
+export interface EmailChangeUser {
+  id: string;
+  email: string;
+}
+
+/**
  * Why {@link startEmailChangeFor} didn't start an Email change: a malformed
  * email, the User's own, or one another User has.
  */
@@ -87,7 +97,7 @@ export type EmailChangeStartRefusal = "malformed" | "own" | "inUse";
  */
 export async function startEmailChangeFor(
   { db, management, novu, shellUrl, now }: EmailChangeStartDeps,
-  user: { id: string; email: string },
+  user: EmailChangeUser,
   newEmail: string,
 ): Promise<Result<PendingEmailChange, EmailChangeStartRefusal>> {
   const at = now();

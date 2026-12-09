@@ -27,12 +27,6 @@ import {
   tokenHash,
 } from "./email-change.server";
 
-export {
-  newEmailRefusal,
-  type PendingEmailChange,
-  tokenHash,
-} from "./email-change.server";
-
 /** The User Settings is for, as the Session has them. */
 export interface SettingsUser {
   id: string;
