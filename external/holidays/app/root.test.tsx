@@ -214,7 +214,7 @@ describe("the root route", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: "Holidays couldn't check your access",
+        name: "Holidays couldn’t check your access",
       }),
     ).toBeVisible();
     expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
