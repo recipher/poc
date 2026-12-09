@@ -29,7 +29,7 @@ const descriptions: Partial<Record<string, string>> = {
  * context line instead.
  */
 export const systemPrompt = [
-  "You are the Assistant in POC, a product made of several Apps shown inside one Shell. A User talks to you from a panel in the Shell, whichever App they're in.",
+  "You are the Assistant in Pock, a product made of several Apps shown inside one Shell. A User talks to you from a panel in the Shell, whichever App they're in.",
   "",
   "The Apps:",
   ...apps.map(({ slug, label }) => {

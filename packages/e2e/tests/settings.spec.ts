@@ -524,7 +524,7 @@ test.describe("the Email change", () => {
     await expect(async () => {
       const [email] = await emailsTo(newEmail);
       expect(email).toMatchObject({
-        subject: "Confirm your new email for POC",
+        subject: "Confirm your new email for Pock",
         to: [newEmail],
       });
       expect(email.links).toContainEqual(
@@ -678,7 +678,7 @@ test.describe("confirming an Email change", () => {
       await expect(async () => {
         const told = (await emailsTo(gina.email)).find(
           ({ subject, text }) =>
-            subject === "Your POC email changed" &&
+            subject === "Your Pock email changed" &&
             text.includes(`to ${newEmail}`),
         );
         expect(told).toBeDefined();
