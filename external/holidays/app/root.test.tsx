@@ -190,7 +190,6 @@ describe("the root route", () => {
     expect(ran).not.toHaveBeenCalled();
   });
 
-
   it("shows anyone else the panel for a missing page too", async () => {
     renderRoot({ user: worker, thrown: data(null, { status: 404 }) });
 
