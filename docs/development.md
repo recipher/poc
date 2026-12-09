@@ -115,21 +115,26 @@ npm run secrets:set                    # your personal stage only
 npm run secrets:set -- --stage qa      # qa, from .env.qa
 ```
 
-| Variable                      | Secret                      | Stages                    |
-| ----------------------------- | --------------------------- | ------------------------- |
-| `AUTH0_DOMAIN`                | `Auth0Domain`               | all                       |
-| `AUTH0_CLIENT_ID`             | `Auth0ClientId`             | all                       |
-| `AUTH0_CLIENT_SECRET`         | `Auth0ClientSecret`         | all                       |
-| `OWNER_DEFAULT_PASSWORD`      | `OwnerDefaultPassword`      | all but `qa` (dev tenant) |
-| `NOVU_SECRET_KEY`             | `NovuSecretKey`             | `qa`, `production`        |
-| `NOVU_APPLICATION_IDENTIFIER` | `NovuApplicationIdentifier` | `qa`, `production`        |
-| `FGA_STORE_ID`                | `FgaStoreId`                | `qa`, `production`        |
-| `FGA_DEPLOY_CLIENT_ID`        | `FgaDeployClientId`         | `qa`, `production`        |
-| `FGA_DEPLOY_CLIENT_SECRET`    | `FgaDeployClientSecret`     | `qa`, `production`        |
-| `FGA_WRITER_CLIENT_ID`        | `FgaWriterClientId`         | `qa`, `production`        |
-| `FGA_WRITER_CLIENT_SECRET`    | `FgaWriterClientSecret`     | `qa`, `production`        |
-| `FGA_READER_CLIENT_ID`        | `FgaReaderClientId`         | `qa`, `production`        |
-| `FGA_READER_CLIENT_SECRET`    | `FgaReaderClientSecret`     | `qa`, `production`        |
+| Variable                      | Secret                      | Stages                       |
+| ----------------------------- | --------------------------- | ---------------------------- |
+| `AUTH0_DOMAIN`                | `Auth0Domain`               | all                          |
+| `AUTH0_CLIENT_ID`             | `Auth0ClientId`             | all                          |
+| `AUTH0_CLIENT_SECRET`         | `Auth0ClientSecret`         | all                          |
+| `OWNER_DEFAULT_PASSWORD`      | `OwnerDefaultPassword`      | all but `qa` (dev tenant)    |
+| `NOVU_SECRET_KEY`             | `NovuSecretKey`             | `qa`, `production`           |
+| `NOVU_APPLICATION_IDENTIFIER` | `NovuApplicationIdentifier` | `qa`, `production`           |
+| `FGA_STORE_ID`                | `FgaStoreId`                | `qa`, `production`           |
+| `FGA_DEPLOY_CLIENT_ID`        | `FgaDeployClientId`         | `qa`, `production`           |
+| `FGA_DEPLOY_CLIENT_SECRET`    | `FgaDeployClientSecret`     | `qa`, `production`           |
+| `FGA_WRITER_CLIENT_ID`        | `FgaWriterClientId`         | `qa`, `production`           |
+| `FGA_WRITER_CLIENT_SECRET`    | `FgaWriterClientSecret`     | `qa`, `production`           |
+| `FGA_READER_CLIENT_ID`        | `FgaReaderClientId`         | `qa`, `production`           |
+| `FGA_READER_CLIENT_SECRET`    | `FgaReaderClientSecret`     | `qa`, `production`           |
+| `NOVU_SES_ACCESS_KEY_ID`      | `NovuSesAccessKeyId`        | `qa`, `production`, optional |
+| `NOVU_SES_SECRET_ACCESS_KEY`  | `NovuSesSecretAccessKey`    | `qa`, `production`, optional |
+| `NOVU_SES_FROM`               | `NovuSesFrom`               | `qa`, `production`, optional |
+
+The `NOVU_SES_*` three are for a stage that sends email by an existing SES identity ([A stage's Novu](#a-stages-novu)). They're set together, when any of them is in the file, and then it fails if one is missing.
 
 With `--stage <stage>`, it reads `.env.<stage>` instead of `.env` if that exists, so a deployed stage's values never mix with the dev tenant's. Without `.env.<stage>`, it reads `.env`. Values go to `sst` on stdin, so they don't show in the process list.
 
@@ -189,24 +194,32 @@ npx sst secret set NovuApplicationIdentifier '<application identifier>' --stage 
 
 Every other deployed stage gets no `Novu` link, and so no Notifications. `sst dev` never reads these secrets: it uses the local Novu.
 
-**Email is opt-in per stage**: on `qa`, by Novu's demo integration, and off on production for now. A stage with Novu sends email only once `infra/novu.ts`' `emailStages` lists it, as `"novu-demo"` or `"ses"`. Until then it has no SES resources, the deploy leaves its Novu environment's email integrations alone, and its `Novu` link's `email` is `false`, so:
+**Email is opt-in per stage**: on `qa`, by Novu's demo integration, and off on production for now. A stage with Novu sends email only once `infra/novu.ts`' `emailStages` lists it, as `"novu-demo"`, `"ses-existing"` or `"ses"`. Until then it has no SES resources, the deploy leaves its Novu environment's email integrations alone, and its `Novu` link's `email` is `false`, so:
 
 - Settings' Notifications tab shows the Email column off and disabled, saying email isn't set up here;
 - Settings' Email change is disabled, saying why, since its confirmation email can't be sent;
 - `InboxSubscriber` still moves a User's subscriber on `Email changed`, but doesn't email the old address.
 
-To turn email on for a stage, add it to `emailStages` (`{ qa: "novu-demo" }`, or `"ses"`) and deploy.
+To turn email on for a stage, add it to `emailStages` (`{ qa: "novu-demo" }`, `"ses-existing"` or `"ses"`) and deploy.
 
 **Email by Novu's demo integration** (`"novu-demo"`, [ADR 0046](adr/0046-qa-sends-email-by-novu-clouds-demo-email-integration.md)). Every Novu Cloud environment starts with a demo email integration (`novu-email`). The deploy makes it active and the email Channel's primary one, and fails if the environment has none. It creates no AWS resources and needs no domain. It has two limits, so treat it as a smoke test of email, not email testers can read:
 
 - **It emails only the Novu account's own address**, the one that owns the environment in Novu's dashboard. Novu logs email to anyone else as failed. To see an email on `qa`, sign in as a User with that email, turn Email on for an App in Settings, and make a Change that tells you. An Email change's confirmation arrives only if the new address is that one.
 - **At most 300 emails a month.** Past that, Novu fails the email steps. In-app Notifications carry on.
 
-Email comes from Novu's demo sender. Switching the stage to `"ses"` later makes our SES integration primary on its next deploy, and the demo one is left, unused.
+Email comes from Novu's demo sender. Switching the stage to `"ses-existing"` or `"ses"` later makes our SES integration primary on its next deploy, and the demo one is left, unused.
 
-**Email by SES** (`"ses"`). The stage needs a domain of its own to send from (only `qa` has one; a stage listed without one stops the deploy, saying so). The deploy makes SES Novu's primary email integration, and the stage also gets, from `infra/novu.ts`:
+**Email by an existing SES identity** (`"ses-existing"`, [ADR 0047](adr/0047-qa-never-makes-ses-resources-and-can-send-by-an-existing-ses-identity.md)). How `qa` sends real email, since it never makes SES resources of its own. Nothing is made in AWS: Novu's SES integration gets the access key of an IAM user that already exists, and an address on an SES identity that already exists, both made outside this repo. To switch a stage to it:
 
-- an SES sending identity for its domain (`sst.aws.Email` `NotificationsEmail`; on `qa`, `poc.qa.testglobal.net`), whose DKIM records, and a DMARC record of `v=DMARC1; p=none;`, go in the stage's own zone, so SES verifies the domain by itself, a few minutes after the deploy;
+1. Find an SES identity in `eu-west-2`, in an account whose SES is out of the sandbox, and an IAM user allowed only `ses:SendEmail` and `ses:SendRawEmail` on it, never a person's or an administrator's key. Pick a sending address on its domain that says it's the stage's, e.g. `qa-notifications@<domain>`.
+2. Put them in `.env.<stage>` as `NOVU_SES_ACCESS_KEY_ID`, `NOVU_SES_SECRET_ACCESS_KEY` and `NOVU_SES_FROM`, and run `npm run secrets:set -- --stage <stage>`.
+3. Set the stage to `"ses-existing"` in `emailStages` and deploy. The deploy creates or updates our SES integration (`poc-email-ses`) from the secrets and makes it primary. Email is sent as `Pock <NOVU_SES_FROM>`.
+
+To rotate the key, set the two key secrets again and deploy.
+
+**Email by SES** (`"ses"`). The stage makes its own SES identity and IAM user, so never on `qa` ([ADR 0047](adr/0047-qa-never-makes-ses-resources-and-can-send-by-an-existing-ses-identity.md)): listing `qa` as `"ses"` stops the deploy. The stage needs a domain of its own to send from (a stage listed without one stops the deploy, saying so). The deploy makes SES Novu's primary email integration, and the stage also gets, from `infra/novu.ts`:
+
+- an SES sending identity for its domain (`sst.aws.Email` `NotificationsEmail`), whose DKIM records, and a DMARC record of `v=DMARC1; p=none;`, go in the stage's own zone, so SES verifies the domain by itself, a few minutes after the deploy;
 - an IAM user, `NovuSesUser`, allowed only `ses:SendEmail` and `ses:SendRawEmail` on that identity (and its configuration set), and an access key for it, which the setup step hands Novu's SES integration. Novu Cloud keeps the key; it never goes in an SST secret.
 
 Email is sent as `Pock <notifications@<domain>>`. Production has no domain yet, so it needs one, as for its Shell, before it sends email.

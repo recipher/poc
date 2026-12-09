@@ -4,8 +4,9 @@
 // on `qa` Novu Cloud's Dev environment (EU), and on production its Prod
 // environment once production has a Shell; other deployed stages get none.
 // A stage with Novu Cloud sends email only once `emailStages` lists it: by
-// Amazon SES, through Novu's SES integration (ADR 0032), or by Novu Cloud's
-// demo email integration (ADR 0046); the local Novu always sends to
+// Amazon SES, through Novu's SES integration (ADR 0032; by an existing
+// identity, ADR 0047), or by Novu Cloud's demo email integration (ADR
+// 0046); the local Novu always sends to
 // Mailpit. The link's `email` says whether it sends.
 
 import { type EmailIntegration, setUpNovu } from "@poc/inbox/novu/setup";
@@ -28,7 +29,12 @@ const cloudStages = ["qa", "production"];
  *
  * - `"ses"` (ADR 0032): a stage's first deploy with it creates its SES
  *   identity, DNS records and `NovuSesUser`, and it needs a domain of its
- *   own to send from.
+ *   own to send from. Never on `qa`, which makes no SES resources of its
+ *   own (ADR 0047).
+ * - `"ses-existing"` (ADR 0047): Amazon SES by an identity and IAM user that
+ *   already exist, made elsewhere. No AWS resources: the access key and the
+ *   sending address come from SST secrets (`NovuSesAccessKeyId`,
+ *   `NovuSesSecretAccessKey`, `NovuSesFrom`), and email goes to anyone.
  * - `"novu-demo"` (ADR 0046): Novu Cloud's demo email integration, made
  *   primary on every deploy. No AWS resources and no domain, but it emails
  *   only the Novu account's own address, at most 300 a month: a smoke test
@@ -38,13 +44,16 @@ const cloudStages = ["qa", "production"];
  * left alone, Settings' Email column and Email change disabled, and no
  * `email-changed` sent.
  */
-const emailStages: Partial<Record<string, "ses" | "novu-demo">> = {
+const emailStages: Partial<
+  Record<string, "ses" | "ses-existing" | "novu-demo">
+> = {
   qa: "novu-demo",
 };
 
 /**
- * The domain a stage that sends email sends it from: its own zone. Only
- * `qa` has one, and production will need one before it sends email.
+ * The domain a stage that sends email by `"ses"` sends it from: its own
+ * zone. Only `qa` has one, and never sends by `"ses"` (ADR 0047), so
+ * production will need one before it does.
  */
 function senderDomain() {
   return $app.stage === "qa" ? { name: qaZoneName, zone: qaZone() } : undefined;
@@ -58,6 +67,11 @@ function senderDomain() {
  * has production access, so it sends to any address (docs/development.md).
  */
 function declareSesEmail(): $util.Output<EmailIntegration> {
+  if ($app.stage === "qa") {
+    throw new Error(
+      `qa makes no SES resources of its own (ADR 0047): use "ses-existing" or "novu-demo" in emailStages.`,
+    );
+  }
   const domain = senderDomain();
   if (!domain) {
     throw new Error(
@@ -97,10 +111,33 @@ function declareSesEmail(): $util.Output<EmailIntegration> {
     }));
 }
 
+/**
+ * Novu's email, by an SES identity and IAM user that already exist (ADR
+ * 0047): the user's access key, and an address on the identity's domain to
+ * send from, as SST secrets set per stage (docs/development.md, "A stage's
+ * Novu"). Nothing is made in AWS. The identity must be in `eu-west-2`.
+ */
+function existingSesEmail(): $util.Output<EmailIntegration> {
+  const accessKeyId = new sst.Secret("NovuSesAccessKeyId");
+  const secretAccessKey = new sst.Secret("NovuSesSecretAccessKey");
+  const from = new sst.Secret("NovuSesFrom");
+  return $util
+    .all([accessKeyId.value, secretAccessKey.value, from.value])
+    .apply(([accessKeyId, secretAccessKey, from]): EmailIntegration => ({
+      provider: "ses",
+      region: "eu-west-2",
+      accessKeyId,
+      secretAccessKey,
+      from,
+      senderName: "Pock",
+    }));
+}
+
 /** Where the stage's email goes, or `undefined` if it sends none. */
 function declareEmail(): $util.Output<EmailIntegration> | undefined {
   const provider = emailStages[$app.stage];
   if (provider === "ses") return declareSesEmail();
+  if (provider === "ses-existing") return existingSesEmail();
   if (provider === "novu-demo") return $util.output({ provider });
   return undefined;
 }

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Sets the platform's SST secrets from .env, each from its upper-case variable:
 # AUTH0_DOMAIN becomes the secret Auth0Domain. It sets only the secrets the
-# stage needs, and fails, setting none, if any of them is missing or empty.
+# stage needs, and fails, setting none, if any of them is missing or empty. On
+# qa and production it also sets the NOVU_SES_* group, if any of it is set.
 #
 #   npm run secrets:set -- --fallback       every personal stage
 #   npm run secrets:set                     your personal stage only
@@ -51,6 +52,14 @@ if [[ "$stage" == qa || "$stage" == production ]]; then
     FGA_READER_CLIENT_SECRET:FgaReaderClientSecret
   )
 fi
+# An existing SES identity's sending key and address, for a stage whose email
+# is "ses-existing" (infra/novu.ts, ADR 0047). Optional, as a group: set when
+# any of them is in the file, and then all of them are needed.
+ses_secrets=(
+  NOVU_SES_ACCESS_KEY_ID:NovuSesAccessKeyId
+  NOVU_SES_SECRET_ACCESS_KEY:NovuSesSecretAccessKey
+  NOVU_SES_FROM:NovuSesFrom
+)
 
 file=.env
 if [[ -n "$stage" && -f ".env.$stage" ]]; then
@@ -76,6 +85,15 @@ read_value() {
   fi
   printf '%s' "$value"
 }
+
+if [[ "$stage" == qa || "$stage" == production ]]; then
+  for secret in "${ses_secrets[@]}"; do
+    if [[ -n "$(read_value "${secret%%:*}")" ]]; then
+      secrets+=("${ses_secrets[@]}")
+      break
+    fi
+  done
+fi
 
 values=()
 missing=()
