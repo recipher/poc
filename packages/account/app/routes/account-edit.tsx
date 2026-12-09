@@ -1,7 +1,10 @@
 import { toEmailKey } from "@poc/events";
+import { ProfileSplit } from "@poc/ui/components/profile-split";
+import { RecordProfile } from "@poc/ui/components/record-profile";
 import { data } from "react-router";
 
 import { AccountForm } from "../components/account-form";
+import { accountIdentity } from "../components/account-identity";
 import { accountDataContext } from "../data/accounts.server";
 import {
   accountActions,
@@ -9,6 +12,7 @@ import {
 } from "../lib/account-actions.server";
 import { readAccount, toAccount } from "../lib/account-form.server";
 import { accountPath } from "../lib/account-path";
+import { useOneAccount } from "../lib/one-account";
 import { useListSearch } from "../lib/search";
 import {
   failurePrefixFor,
@@ -108,9 +112,10 @@ export default function AccountEdit({
 }: Route.ComponentProps) {
   const { account, ownerEditable } = loaderData;
   const search = useListSearch();
+  const oneAccount = useOneAccount();
   useSubmissionToast();
 
-  return (
+  const form = (
     <AccountForm
       title={`Edit ${account.name}`}
       account={account}
@@ -118,5 +123,17 @@ export default function AccountEdit({
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: `/accounts/${account.id}`, search }}
     />
+  );
+  // The User's only Account: its profile stays on the left, without the
+  // page's actions, as it's being edited.
+  return oneAccount ? (
+    <ProfileSplit
+      label="Account"
+      profile={<RecordProfile {...accountIdentity(account)} />}
+    >
+      {form}
+    </ProfileSplit>
+  ) : (
+    form
   );
 }
