@@ -21,7 +21,8 @@
     "db:migrate:down": "node db/scripts.ts migrate:down",
     "db:seed": "node db/scripts.ts seed",
     "db:reset": "node db/scripts.ts reset",
-    "db:types": "node db/scripts.ts types"
+    "db:types": "node db/scripts.ts types",
+    "announce": "node db/announce-script.ts"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",

@@ -3,6 +3,7 @@
 // nudges Home's pages (ADR 0016). `HomeSubscriber`'s handler
 // (`db/subscriber.ts`) calls it, as `home_app`.
 import {
+  accountAnnouncedDetailType,
   accountSource,
   type Event,
   isRecordEvent,
@@ -25,8 +26,9 @@ const copies = {
  * Applies a Worker Event to `worker_copies` and an Account Event to
  * `account_copies` with `applyToCopy`: a higher `version` wins, so duplicate
  * and out-of-order Events change nothing. All four kinds apply alike,
- * Archived records stay as rows, and it never deletes. Events about no
- * record (Settings' `Email changed`) are ignored.
+ * Archived records stay as rows, and it never deletes. `Account announced`
+ * applies as they do (ADR 0045). Events about no record (Settings' `Email
+ * changed`) are ignored.
  *
  * Only when a Copy changed does it send a `worker` or `account` Nudge on
  * Home's topic, so a page refetches once its Copy has the change. A failed
@@ -38,7 +40,8 @@ export async function receive(
   event: ReceivedEvent,
   nudger: Nudger,
 ): Promise<void> {
-  if (!isRecordEvent(event)) return;
+  if (!isRecordEvent(event) && event.detailType !== accountAnnouncedDetailType)
+    return;
   const { id, status, archived, version } =
     event.source === workerSource ? event.detail.worker : event.detail.account;
   const table = copies[event.source];
