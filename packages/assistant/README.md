@@ -76,14 +76,15 @@ Under `sst dev`, as on a deployed stage, the Shell gets `infra/assistant.ts`'s e
 
 `infra/assistant.ts` declares the table (on demand, AWS-owned encryption, the `byUpdated` GSI, the `expiresAt` TTL, point-in-time recovery on `qa` and production only) and the `Assistant` link, which grants the Shell's server what it does with the table, and `bedrock:InvokeModelWithResponseStream` on the stage's profile and the foundation models it routes to, nothing else. It looks the profile up by name: `poc-assistant-sonnet` on production, `poc-assistant-haiku` everywhere else. The Shell's environment:
 
-| Variable                    | Holds                                                                                    |
-| --------------------------- | ---------------------------------------------------------------------------------------- |
-| `ASSISTANT_TABLE`           | The table's name.                                                                        |
-| `ASSISTANT_MODEL`           | `bedrock` (`fake` in e2e).                                                               |
-| `ASSISTANT_PROFILE_ARN`     | The stage's application inference profile, which is called.                              |
-| `ASSISTANT_MODEL_ID`        | Its foundation model's id (`anthropic.claude-…`), saved with each reply and priced by.   |
-| `ASSISTANT_TIMEOUT_MS`      | The Shell's `server.timeout`, 120 s, passed to `repliesAction` as `timeoutMs`.           |
-| `ASSISTANT_DAILY_LIMIT_USD` | The Daily limit in dollars of model spend: `1.00` on production, `0.25` everywhere else. |
+| Variable                            | Holds                                                                                                                              |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `ASSISTANT_TABLE`                   | The table's name.                                                                                                                  |
+| `ASSISTANT_MODEL`                   | `bedrock` (`fake` in e2e).                                                                                                         |
+| `ASSISTANT_PROFILE_ARN`             | The stage's application inference profile, which is called.                                                                        |
+| `ASSISTANT_MODEL_ID`                | Its foundation model's id (`anthropic.claude-haiku-…`), saved with each reply. It names the family, which the price table goes by. |
+| `ASSISTANT_TIMEOUT_MS`              | The Shell's `server.timeout`, 120 s, passed to `repliesAction` as `timeoutMs`.                                                     |
+| `ASSISTANT_DAILY_LIMIT_USD`         | The Daily limit in dollars of model spend: `1.00` on production, `0.25` everywhere else.                                           |
+| `ASSISTANT_CONVERSATION_CAP_TOKENS` | The Conversation cap: 100,000 input tokens on every stage.                                                                         |
 
 ## Made by hand
 

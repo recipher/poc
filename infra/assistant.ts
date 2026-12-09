@@ -27,6 +27,12 @@ const profileName = production ? "poc-assistant-sonnet" : "poc-assistant-haiku";
 const dailyLimitUsd = production ? "1.00" : "0.25";
 
 /**
+ * The Conversation cap: the input tokens, cached or not, a Conversation's
+ * last reply may have used for another to be sent.
+ */
+const conversationCapTokens = 100_000;
+
+/**
  * `AssistantTable`: on-demand, encrypted with an AWS-owned key, and with
  * point-in-time recovery on `qa` and production only (SST turns it on
  * everywhere).
@@ -65,7 +71,9 @@ const profile = aws.bedrock
 
 /**
  * The model saved with each reply, and priced by: the profile's underlying
- * foundation model, as `anthropic.claude-haiku-…`.
+ * foundation model, as `anthropic.claude-haiku-…`. The price table picks
+ * its prices by the family the id names, `haiku` or `sonnet`, so it's the
+ * model's id rather than the profile's ARN, which names neither.
  */
 const modelId = profile.modelArns.apply((arns) => arns[0].split("/").at(-1)!);
 
@@ -115,4 +123,5 @@ export const assistantEnvironment = {
   ASSISTANT_MODEL_ID: modelId,
   ASSISTANT_TIMEOUT_MS: String(shellTimeoutSeconds * 1000),
   ASSISTANT_DAILY_LIMIT_USD: dailyLimitUsd,
+  ASSISTANT_CONVERSATION_CAP_TOKENS: String(conversationCapTokens),
 };
