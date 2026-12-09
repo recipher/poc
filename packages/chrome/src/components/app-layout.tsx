@@ -1,6 +1,6 @@
 import { SidebarInset, SidebarProvider } from "@poc/ui/components/sidebar";
 
-import type { AppSlug, VisibleApps } from "../apps";
+import type { AppSlug, UnmigratedApplication, VisibleApps } from "../apps";
 import type { Theme } from "../theme";
 import {
   AppHeader,
@@ -30,8 +30,8 @@ export type { ImpersonationState, LiveBell, TopWindowUrl, User };
  * sends Settings' entry, and is inert without one. A `to` link is drawn
  * with `router`'s `NavLink` or `Link`, so it needs `router`; an App whose
  * links are all `href`s leaves it out and ships no router. The sidebar lists
- * each of the `unmigrated` Applications, at its address, right after the App
- * it follows, telling `onLeave` when one is chosen.
+ * each of the `unmigrated` Applications right after the App it follows: at
+ * its address, telling `onLeave` when one is chosen, or inert without one.
  */
 export function AppLayout({
   sidebarOpen,
@@ -59,7 +59,7 @@ export function AppLayout({
   current?: AppSlug;
   links: AppLinks;
   router?: RouterLinks;
-  unmigrated?: readonly UnmigratedEntry[];
+  unmigrated?: readonly (UnmigratedEntry | UnmigratedApplication)[];
   onLeave?: (application: UnmigratedEntry) => void;
   bell?: LiveBell;
   children: React.ReactNode;
