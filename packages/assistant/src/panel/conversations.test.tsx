@@ -212,6 +212,26 @@ describe("the Assistant's Conversations", () => {
     ).toBeInTheDocument();
   });
 
+  it("mutes the Conversations button while there are none", async () => {
+    stubRoutes({
+      conversations: { conversations: [], dailyLimit, deletable: true },
+    });
+    const { panel } = await openPanel();
+    const button = within(panel).getByRole("button", { name: "Conversations" });
+
+    await vi.waitFor(() => expect(button).toHaveClass("text-muted-foreground"));
+  });
+
+  it("doesn't mute the Conversations button once there are some", async () => {
+    const routes = stubRoutes();
+    const { panel } = await openPanel();
+    await vi.waitFor(() => expect(routes.fetch).toHaveBeenCalled());
+
+    expect(
+      within(panel).getByRole("button", { name: "Conversations" }),
+    ).not.toHaveClass("text-muted-foreground");
+  });
+
   it("goes back to the Conversation view from the list with the back arrow", async () => {
     stubRoutes();
     const { user, panel } = await openPanel();

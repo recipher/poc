@@ -7,6 +7,7 @@ import {
 } from "@heroicons/react/16/solid";
 import { ChatBubbleOvalLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
+import { cn } from "@poc/ui/lib/utils";
 import { useState } from "react";
 
 import type {
@@ -78,6 +79,12 @@ export function AssistantPanel({
   const listing = view === "conversations";
   const full = refusal === "conversation-full";
   const dailyLimit = list === "failed" ? undefined : list?.dailyLimit;
+  // Muted while the User has no Conversations, counting the one on screen
+  // before the list has caught up with it.
+  const noConversations =
+    list !== "failed" &&
+    list?.conversations.length === 0 &&
+    conversation.id === undefined;
   return (
     <section
       aria-label="Assistant"
@@ -105,7 +112,10 @@ export function AssistantPanel({
           <Button
             variant="ghost"
             size="icon-sm"
-            className="cursor-pointer"
+            className={cn(
+              "cursor-pointer",
+              noConversations && "text-muted-foreground",
+            )}
             aria-label="Conversations"
             onClick={() => setView("conversations")}
           >
