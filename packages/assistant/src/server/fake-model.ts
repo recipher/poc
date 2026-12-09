@@ -1,4 +1,5 @@
 import type { Model, ModelEvent, ModelRequest } from "./model.ts";
+import type { Usage } from "./store.ts";
 
 /** The fake's model id, saved with its replies. */
 export const fakeModelId = "fake";
@@ -14,6 +15,8 @@ export interface FakeModelOptions {
   reply?: string | ((request: ModelRequest) => string);
   /** How long it waits before each delta, in ms: none by default. */
   delayMs?: number;
+  /** The usage it reports for every reply, rather than its made-up count. */
+  usage?: Usage;
 }
 
 /**
@@ -36,6 +39,7 @@ export interface FakeModel extends Model {
 export function fakeModel({
   reply = cannedReply,
   delayMs: initialDelay = 0,
+  usage,
 }: FakeModelOptions = {}): FakeModel {
   const requests: ModelRequest[] = [];
   let delayMs = initialDelay;
@@ -62,7 +66,7 @@ export function fakeModel({
     ].join("").length;
     yield {
       type: "usage",
-      usage: {
+      usage: usage ?? {
         input: Math.ceil(input / 4),
         output: Math.ceil(text.length / 4),
         cacheWrite: 0,

@@ -76,11 +76,24 @@ export interface ConversationStore {
   addMessage(conversationId: string, message: Message): Promise<void>;
   /** A Conversation's messages, oldest first. */
   messages(conversationId: string): Promise<Message[]>;
+  /** What `userSub` has spent on UTC `day` (`YYYY-MM-DD`), in dollars. */
+  dailySpend(userSub: string, day: string): Promise<number>;
+  /**
+   * Adds `amount` dollars to `userSub`'s spend on `day`. The counter
+   * expires (by TTL) at `expiresAt`, once the day is over.
+   */
+  addDailySpend(
+    userSub: string,
+    day: string,
+    amount: number,
+    expiresAt: Date,
+  ): Promise<void>;
 }
 
 const userKey = (userSub: string) => `USER#${userSub}`;
 const conversationKey = (id: string) => `CONV#${id}`;
 const messageKey = (id: string) => `MSG#${id}`;
+const dayKey = (day: string) => `DAY#${day}`;
 
 const s = (value: string): AttributeValue => ({ S: value });
 const n = (value: number): AttributeValue => ({ N: String(value) });
@@ -175,6 +188,31 @@ export function dynamoConversationStore(
         start = LastEvaluatedKey;
       } while (start);
       return messages;
+    },
+
+    async dailySpend(userSub, day) {
+      const { Item } = await client.send(
+        new GetItemCommand({
+          TableName: tableName,
+          Key: { pk: s(userKey(userSub)), sk: s(dayKey(day)) },
+          ConsistentRead: true,
+        }),
+      );
+      return Item ? num(Item, "spend") : 0;
+    },
+
+    async addDailySpend(userSub, day, amount, expiresAt) {
+      await client.send(
+        new UpdateItemCommand({
+          TableName: tableName,
+          Key: { pk: s(userKey(userSub)), sk: s(dayKey(day)) },
+          UpdateExpression: "ADD spend :amount SET expiresAt = :expiresAt",
+          ExpressionAttributeValues: {
+            ":amount": n(amount),
+            ":expiresAt": n(Math.floor(expiresAt.getTime() / 1000)),
+          },
+        }),
+      );
     },
   };
 }

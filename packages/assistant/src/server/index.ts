@@ -11,6 +11,17 @@ export {
   fakeModelId,
   type FakeModelOptions,
 } from "./fake-model.ts";
+export { dailyLimitLoader, type DailyLimitOptions } from "./daily-limit.ts";
+export {
+  costOf,
+  dailyLimitOf,
+  dailyLimitSummary,
+  defaultLimits,
+  type Limits,
+  type Price,
+  priceOf,
+  prices,
+} from "./limits.ts";
 export type { Model, ModelEvent, ModelRequest, Turn } from "./model.ts";
 export { contextLine, systemPrompt } from "./prompt.ts";
 export { pingEveryMs, repliesAction, type RepliesOptions } from "./replies.ts";

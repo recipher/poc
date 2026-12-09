@@ -17,6 +17,14 @@ import {
   type ReplyEvent,
 } from "../sse.ts";
 import type { Model, Turn } from "./model.ts";
+import {
+  costOf,
+  dayOf,
+  defaultLimits,
+  inputTokensOf,
+  type Limits,
+  resetOf,
+} from "./limits.ts";
 import { fromShell } from "./origin.ts";
 import { contextLine, systemPrompt } from "./prompt.ts";
 import type {
@@ -48,6 +56,8 @@ export interface RepliesOptions {
   shellUrl?: string;
   /** How often a keep-alive is sent, in ms: every 15 s by default. */
   pingEveryMs?: number;
+  /** The stage's limits, `defaultLimits` where unset. */
+  limits?: Partial<Limits>;
 }
 
 type ActionArgs = {
@@ -74,7 +84,9 @@ export function repliesAction({
   now = () => new Date(),
   shellUrl = process.env.SHELL_URL,
   pingEveryMs: pingEvery = pingEveryMs,
+  limits,
 }: RepliesOptions) {
+  const { dailyLimit, conversationCap } = { ...defaultLimits, ...limits };
   const nextId = monotonicFactory();
   const newId = () => nextId(now().getTime());
 
@@ -89,6 +101,9 @@ export function repliesAction({
     const impersonatorSub = getImpersonation(context).impersonator?.id;
     const created = now().toISOString();
 
+    const spent = await store.dailySpend(userSub, dayOf(now()));
+    if (spent >= dailyLimit) return refuse("daily-limit", 429);
+
     let conversation: Conversation;
     let history: Message[] = [];
     if (parsed.conversationId) {
@@ -99,6 +114,12 @@ export function repliesAction({
       if (!found) return refuse("not-found", 404);
       conversation = found;
       history = await store.messages(found.id);
+      const lastReply = history
+        .filter((message) => message.role === "assistant")
+        .at(-1);
+      if (lastReply && inputTokensOf(lastReply.usage) >= conversationCap) {
+        return refuse("conversation-full", 409);
+      }
     } else {
       conversation = {
         id: newId(),
@@ -204,7 +225,28 @@ export function repliesAction({
       console.error("The Assistant's reply wasn't saved:", error);
       endReason = "failed";
     }
+    await count(conversation.userSub, usage);
     send(encodeReplyEvent({ type: "end", reason: endReason }));
+  }
+
+  /**
+   * Adds a reply's actual usage, priced by its model, to the User's Daily
+   * limit, whatever its end reason. Counted after the reply, so a User can
+   * go over by at most the one reply already running.
+   */
+  async function count(userSub: string, usage: Usage): Promise<void> {
+    const at = now();
+    const expiresAt = new Date(resetOf(at).getTime() + 24 * 60 * 60 * 1000);
+    try {
+      await store.addDailySpend(
+        userSub,
+        dayOf(at),
+        costOf(model.id, usage),
+        expiresAt,
+      );
+    } catch (error) {
+      console.error("The Assistant's use wasn't counted:", error);
+    }
   }
 }
 
