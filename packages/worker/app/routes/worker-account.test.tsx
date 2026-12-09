@@ -19,7 +19,7 @@ import { createWorkerData, workerDataContext } from "../data/workers.server";
 import { TestRoot } from "../test/test-root";
 import { expectNoToast } from "../test/toasts";
 import Worker, { loader as workerLoader } from "./worker";
-import WorkerNotes from "./worker-notes";
+import WorkerNotes, { loader as notesLoader } from "./worker-notes";
 import WorkerEdit, {
   action as editAction,
   loader as editLoader,
@@ -98,7 +98,9 @@ function renderAt(url: string, { isolated = false } = {}) {
                 path: "/workers/:id",
                 Component: Worker,
                 loader: workerLoader,
-                children: [{ index: true, Component: WorkerNotes }],
+                children: [
+                  { index: true, Component: WorkerNotes, loader: notesLoader },
+                ],
               },
               {
                 path: "/workers/:id/edit",

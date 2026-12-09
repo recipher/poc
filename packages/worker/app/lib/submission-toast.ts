@@ -92,9 +92,14 @@ export function invalidIn<T>(actionData: T) {
     : undefined;
 }
 
-/** `url`'s path, whether or not it has an origin. */
-function pathOf(url: string) {
-  return new URL(url, "http://pathname.invalid").pathname;
+/**
+ * The route a form posting to `url` reaches, whether or not it has an
+ * origin: its path, and `?index` for the index route at that path, such as
+ * the Notes tab's form, which isn't the Worker page's.
+ */
+export function actionTargetOf(url: string) {
+  const { pathname, searchParams } = new URL(url, "http://pathname.invalid");
+  return searchParams.has("index") ? `${pathname}?index` : pathname;
 }
 
 function isUnsaved(actionData: unknown): actionData is Unsaved {
@@ -124,7 +129,7 @@ export function useSubmissionToast() {
   const navigation = useNavigation();
   const navigate = useNavigate();
   // Where this route's forms post, as `navigation.formAction` gives it.
-  const action = pathOf(useFormAction());
+  const action = actionTargetOf(useFormAction());
   const { pathname } = useLocation();
   const actionData = useActionData();
   // What this route submitted, until its submission ends.
@@ -134,7 +139,7 @@ export function useSubmissionToast() {
     if (navigation.state === "submitting") {
       const posted =
         navigation.formMethod !== "GET" &&
-        pathOf(navigation.formAction) === action;
+        actionTargetOf(navigation.formAction) === action;
       submitted.current = posted ? navigation.formData : undefined;
       return;
     }

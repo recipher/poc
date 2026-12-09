@@ -27,7 +27,7 @@ import type { DB } from "../../db/types.ts";
 import { receive } from "../data/receive.server";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
 import Worker, { loader as workerLoader } from "./worker";
-import WorkerNotes from "./worker-notes";
+import WorkerNotes, { loader as notesLoader } from "./worker-notes";
 import Workers, { loader as workersLoader } from "./workers";
 import WorkersIndex from "./workers-index";
 
@@ -82,7 +82,9 @@ function renderAt(url: string, asker: Asker, workerData = data) {
             path: "/workers/:id",
             Component: Worker,
             loader: workerLoader,
-            children: [{ index: true, Component: WorkerNotes }],
+            children: [
+              { index: true, Component: WorkerNotes, loader: notesLoader },
+            ],
           },
         ],
       },
