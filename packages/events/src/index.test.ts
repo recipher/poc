@@ -8,7 +8,7 @@ import {
   accountSource,
   detailSchemas,
   emailChangedDetail,
-  emailChangeRequestDetailTypes,
+  owningAppDetailTypes,
   emailChangeRefusalReasons,
   emailChangeRefusedDetail,
   emailChangeRequestedDetail,
@@ -582,7 +582,7 @@ describe("an Email change requested Event", () => {
   };
 
   it("comes from Worker or Account, asking Settings to start an Email change (ADR 0042)", () => {
-    expect(emailChangeRequestDetailTypes).toEqual({
+    expect(owningAppDetailTypes).toEqual({
       emailChangeRequested: "Email change requested",
     });
     expect(detailSchemas["Email change requested"]).toEqual({

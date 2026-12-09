@@ -17,13 +17,11 @@ import {
   type AccountEvent,
   type AccountRecord,
   type EmailChangedDetail,
-  emailChangeRequestDetailTypes,
-  type EmailChangeRequestedEvent,
   type EventKind,
   noteDetailTypes,
-  toEmailKey,
 } from "@poc/events";
 import {
+  ownerEmailSave,
   writeAndAnnounce,
   type Announced,
   type Publisher,
@@ -379,14 +377,14 @@ export function createAccountData(
           if (current.archived) {
             return { result: { ok: false, failure: "archived" } };
           }
-          const input = samePerson
-            ? { ...submitted, ownerEmail: current.ownerEmail }
-            : submitted;
-          const alsoAnnounce =
-            samePerson &&
-            toEmailKey(submitted.ownerEmail) !== toEmailKey(current.ownerEmail)
-              ? [emailChangeRequest(author, current, submitted.ownerEmail)]
-              : [];
+          const { email, requests: alsoAnnounce } = ownerEmailSave({
+            record: { kind: "account", id: current.id },
+            current: current.ownerEmail,
+            submitted: submitted.ownerEmail,
+            samePerson,
+            by: author,
+          });
+          const input = { ...submitted, ownerEmail: email };
           if (sameFields(current, input)) {
             return { result: { ok: true, value: current }, alsoAnnounce };
           }
@@ -605,28 +603,6 @@ function announcementBy(
     source: accountSource,
     detailType: accountDetailTypes[kind],
     detail: { id: newId(), by: author, account: toAccountRecord(account) },
-  };
-}
-
-/**
- * `Email change requested` (ADR 0042), by `author`, for the Owner of
- * `account` to move to `newEmail`.
- */
-function emailChangeRequest(
-  author: Author,
-  account: Account,
-  newEmail: string,
-): EmailChangeRequestedEvent {
-  return {
-    source: accountSource,
-    detailType: emailChangeRequestDetailTypes.emailChangeRequested,
-    detail: {
-      id: newId(),
-      record: { kind: "account", id: account.id },
-      oldEmail: account.ownerEmail,
-      newEmail,
-      by: author,
-    },
   };
 }
 

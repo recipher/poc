@@ -17,7 +17,7 @@ import {
   type Event,
   holidaysSource,
   type HolidaysEvent,
-  emailChangeRequestDetailTypes,
+  owningAppDetailTypes,
   isNoteAddedEvent,
   isRecordEvent,
   settingsDetailTypes,
@@ -138,9 +138,7 @@ export function notificationsHandler({
       // A Note added only nudges the record's open pages: nobody is told.
       if (isNoteAddedEvent(event)) return;
       // Settings' to act on, and email about (ADR 0042): it's no Change.
-      if (
-        event.detailType === emailChangeRequestDetailTypes.emailChangeRequested
-      ) {
+      if (event.detailType === owningAppDetailTypes.emailChangeRequested) {
         return;
       }
       // Told to whoever asked, under the request's id (ADR 0042).

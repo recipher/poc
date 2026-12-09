@@ -12,10 +12,7 @@ import {
 } from "@poc/db";
 import {
   emailChangeReason,
-  emailChangeRequestDetailTypes,
-  type EmailChangeRequestedEvent,
   noteDetailTypes,
-  toEmailKey,
   workerDetailTypes,
   workerSource,
   type EmailChangedDetail,
@@ -24,6 +21,7 @@ import {
   type WorkerRecord,
 } from "@poc/events";
 import {
+  ownerEmailSave,
   writeAndAnnounce,
   type Announced,
   type Publisher,
@@ -432,14 +430,14 @@ export function createWorkerData(
             if (current.archived) {
               return { result: { ok: false, failure: "archived" } };
             }
-            const input = samePerson
-              ? { ...submitted, email: current.email }
-              : submitted;
-            const alsoAnnounce =
-              samePerson &&
-              toEmailKey(submitted.email) !== toEmailKey(current.email)
-                ? [emailChangeRequest(author, current, submitted.email)]
-                : [];
+            const { email, requests: alsoAnnounce } = ownerEmailSave({
+              record: { kind: "worker", id: current.id },
+              current: current.email,
+              submitted: submitted.email,
+              samePerson,
+              by: author,
+            });
+            const input = { ...submitted, email };
             if (sameFields(current, input)) {
               return { result: { ok: true, value: current }, alsoAnnounce };
             }
@@ -693,28 +691,6 @@ function announcementBy(
     source: workerSource,
     detailType: workerDetailTypes[kind],
     detail: { id: newId(), by: author, worker: toWorkerRecord(worker) },
-  };
-}
-
-/**
- * `Email change requested` (ADR 0042), by `author`, for the Owner of
- * `worker` to move to `newEmail`.
- */
-function emailChangeRequest(
-  author: Author,
-  worker: Worker,
-  newEmail: string,
-): EmailChangeRequestedEvent {
-  return {
-    source: workerSource,
-    detailType: emailChangeRequestDetailTypes.emailChangeRequested,
-    detail: {
-      id: newId(),
-      record: { kind: "worker", id: worker.id },
-      oldEmail: worker.email,
-      newEmail,
-      by: author,
-    },
   };
 }
 

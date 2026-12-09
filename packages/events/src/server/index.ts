@@ -24,3 +24,4 @@ export { reseed, type ReseedOptions } from "./reseed.ts";
 export { applyToCopy, seedCopy } from "./copies.ts";
 export { writeAndAnnounce, type Announced } from "./announce.ts";
 export { announceSessionEnded } from "./session-ended.ts";
+export { ownerEmailSave, type OwnerEmailInput } from "./owner-email.ts";

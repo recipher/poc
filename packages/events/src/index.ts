@@ -264,12 +264,7 @@ export const emailChangeRefusalReasons = [
  * tell a duplicate; the record it was asked for from, both emails, as
  * asked, the asker, `by`, who is told, and why it was refused.
  */
-export const emailChangeRefusedDetail = z.object({
-  id: ulid,
-  record: z.object({ kind: z.enum(emailChangeRecordKinds), id: ulid }),
-  oldEmail: z.string(),
-  newEmail: z.string(),
-  by: author,
+export const emailChangeRefusedDetail = emailChangeRequestedDetail.extend({
   reason: z.enum(emailChangeRefusalReasons),
 });
 
@@ -465,11 +460,11 @@ export const settingsDetailTypes = {
 } as const;
 
 /**
- * The `detail-type` Worker and Account both announce, from their own
- * `source`s, to ask Settings to start an Email change for a record's Owner
- * (ADR 0042).
+ * The `detail-type`s both owning Apps, Worker and Account, announce, each
+ * from its own `source`: asking Settings to start an Email change for a
+ * record's Owner (ADR 0042).
  */
-export const emailChangeRequestDetailTypes = {
+export const owningAppDetailTypes = {
   emailChangeRequested: "Email change requested",
 } as const;
 
@@ -558,7 +553,7 @@ export type EmailChangedEvent = {
  */
 export type EmailChangeRequestedEvent = {
   source: typeof workerSource | typeof accountSource;
-  detailType: typeof emailChangeRequestDetailTypes.emailChangeRequested;
+  detailType: typeof owningAppDetailTypes.emailChangeRequested;
   detail: EmailChangeRequestedDetail;
 };
 
@@ -697,7 +692,7 @@ export const detailSchemas = {
     source: settingsSource,
     schema: emailChangedDetail,
   },
-  [emailChangeRequestDetailTypes.emailChangeRequested]: {
+  [owningAppDetailTypes.emailChangeRequested]: {
     source: [workerSource, accountSource] as const,
     schema: emailChangeRequestedDetail,
   },
@@ -749,7 +744,7 @@ export const detailSchemas = {
     schema: typeof emailChangedDetail;
   };
 } & {
-  [T in typeof emailChangeRequestDetailTypes.emailChangeRequested]: {
+  [T in typeof owningAppDetailTypes.emailChangeRequested]: {
     source: readonly [typeof workerSource, typeof accountSource];
     schema: typeof emailChangeRequestedDetail;
   };
