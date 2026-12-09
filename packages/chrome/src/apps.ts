@@ -1,6 +1,7 @@
 import {
   CalendarIcon,
   Cog6ToothIcon,
+  CurrencyDollarIcon,
   HomeIcon,
   IdentificationIcon,
   InboxIcon,
@@ -81,27 +82,43 @@ export type AppSlug = App["slug"];
 export const appSlugs: readonly AppSlug[] = apps.map((app) => app.slug);
 
 /**
- * An Unmigrated Application: one the navigation lists but the Shell doesn't
- * show, so choosing it leaves the Shell for its address, `href`. It isn't an
- * App, so its `slug` names no App and nothing frames it. Once it moves into
- * the Shell, its Admission makes it an External App, listed in `apps`.
+ * An Unmigrated Application (ADR 0041): one the navigation lists but the
+ * Shell doesn't show, so choosing it leaves the Shell for its address. Its
+ * entry holds only what's the same on every stage: infra declares its
+ * address.
  */
-export interface UnmigratedApplication {
-  slug: string;
+export interface UnmigratedApplication<Slug extends string = UnmigratedSlug> {
+  slug: Slug;
   label: string;
-  /** Its address, outside the Shell. */
-  href: string;
   /** A Heroicon from the 20px solid set, as an App's. */
   icon: ComponentType<{ className?: string }>;
+  /**
+   * Shown only to the Users FGA says may view it (`can_view` on
+   * `app:<slug>`, ADR 0036), and hidden while FGA is unavailable, as a
+   * gated App is. One that isn't gated is shown to every User.
+   */
+  gated?: boolean;
+  /** The slug of the App it follows in the sidebar. */
+  after: AppSlug;
 }
 
 /**
- * The Unmigrated Applications, in sidebar order, below the Apps (and above
- * the footer's). None yet: there's no application outside the Shell to
- * list. The navigation and Trails handle any all the same, so adding one is
- * adding it here.
+ * The Unmigrated Applications, each after the App its `after` names. Who
+ * sees a gated one is `@poc/fga`'s to say. Adding one: "Adding an
+ * Unmigrated Application" in `docs/development.md`.
  */
-export const unmigratedApplications: readonly UnmigratedApplication[] = [];
+export const unmigratedApplications = [
+  {
+    slug: "payroll",
+    label: "Payroll",
+    icon: CurrencyDollarIcon,
+    gated: true,
+    after: "account",
+  },
+] as const satisfies readonly UnmigratedApplication<string>[];
+
+/** An Unmigrated Application's slug. */
+export type UnmigratedSlug = (typeof unmigratedApplications)[number]["slug"];
 
 /** An App Notifications come from. */
 export type NotifyingApp = Extract<App, { notifies: true }>;
@@ -141,17 +158,22 @@ export function findUnmigrated(
 }
 
 /**
- * The gated Apps a User sees, as `@poc/fga`'s `visibleApps()` answers
- * (their slugs), or `"unavailable"` when FGA didn't answer: then the User
- * sees only the Apps that aren't gated, Home, Inbox and Settings.
+ * The gated Apps and Unmigrated Applications a User sees, as `@poc/fga`'s
+ * `visibleApps()` answers (their slugs), or `"unavailable"` when FGA didn't
+ * answer: then the User sees only the entries that aren't gated, such as
+ * Home, Inbox and Settings.
  */
-export type VisibleApps = readonly AppSlug[] | "unavailable";
+export type VisibleApps = readonly (AppSlug | UnmigratedSlug)[] | "unavailable";
 
 /**
- * Whether a User who sees the gated Apps `visible` sees `app`: any App
- * that isn't gated, and a gated one among `visible`.
+ * Whether a User who sees the gated entries `visible` sees `entry`, an App
+ * or an Unmigrated Application: any that isn't gated, and a gated one among
+ * `visible`. The Shell's sidebar and an Isolated App's gate both by it.
  */
-export function isVisible(app: App, visible: VisibleApps): boolean {
-  if (!("gated" in app && app.gated)) return true;
-  return visible !== "unavailable" && visible.includes(app.slug);
+export function isVisible(
+  entry: App | UnmigratedApplication,
+  visible: VisibleApps,
+): boolean {
+  if (!("gated" in entry && entry.gated)) return true;
+  return visible !== "unavailable" && visible.includes(entry.slug);
 }

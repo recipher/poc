@@ -29,6 +29,7 @@ const { resource, novu } = vi.hoisted(() => ({
     Service: { url: "https://poc-service.example" },
     Inbox: { url: "https://poc-inbox.example" },
     Settings: { url: "https://poc-settings.example" },
+    Payroll: { url: "https://payroll.example" },
   } as Record<string, unknown>,
   novu: {
     fake: undefined as
@@ -215,6 +216,8 @@ describe("the root loader", () => {
         apiUrl: "http://localhost:3000",
         socketUrl: "http://localhost:3002",
       },
+      // Each Unmigrated Application's address on this stage, from its link.
+      unmigratedHrefs: { payroll: "https://payroll.example" },
     });
   });
 

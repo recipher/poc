@@ -10,10 +10,10 @@ import {
   type TopWindowUrl,
   type User,
 } from "./app-header";
-import { type AppLinks, AppSidebar } from "./app-sidebar";
+import { type AppLinks, AppSidebar, type UnmigratedEntry } from "./app-sidebar";
 import { type RouterLinks, RouterLinksContext } from "./router-links";
 
-export type { AppLink, AppLinks } from "./app-sidebar";
+export type { AppLink, AppLinks, UnmigratedEntry } from "./app-sidebar";
 export type { RouterLinks } from "./router-links";
 export type { ImpersonationState, LiveAssistant, LiveBell, TopWindowUrl, User };
 
@@ -32,8 +32,9 @@ export type { ImpersonationState, LiveAssistant, LiveBell, TopWindowUrl, User };
  * where `links` sends Settings' entry, and is inert without one. A `to`
  * link is drawn with `router`'s `NavLink` or `Link`, so it needs `router`;
  * an App whose links are all `href`s leaves it out and ships no router.
- * The sidebar lists the `unmigrated` Applications below the Apps, telling
- * `onLeave` when one is chosen.
+ * The sidebar lists each of the `unmigrated` Applications right after the
+ * App it follows: at its address, telling `onLeave` when one is chosen, or
+ * inert without one.
  */
 export function AppLayout({
   sidebarOpen,
@@ -62,8 +63,8 @@ export function AppLayout({
   current?: AppSlug;
   links: AppLinks;
   router?: RouterLinks;
-  unmigrated?: readonly UnmigratedApplication[];
-  onLeave?: (application: UnmigratedApplication) => void;
+  unmigrated?: readonly (UnmigratedEntry | UnmigratedApplication)[];
+  onLeave?: (application: UnmigratedEntry) => void;
   bell?: LiveBell;
   assistant?: LiveAssistant;
   children: React.ReactNode;

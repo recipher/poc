@@ -10,8 +10,9 @@ import {
   SidebarSeparator,
   useSidebar,
 } from "@poc/ui/components/sidebar";
+import { ArrowTopRightOnSquareIcon } from "@heroicons/react/16/solid";
 import { ArrowPathIcon } from "@heroicons/react/20/solid";
-import { Fragment } from "react";
+import type { ReactNode } from "react";
 
 import {
   type App,
@@ -34,6 +35,9 @@ import { useRouterLinks } from "./router-links";
 export type AppLink = { to: string } | { href: string; target?: string };
 export type AppLinks = Partial<Record<AppSlug, AppLink>>;
 
+/** An Unmigrated Application the sidebar lists, with its address, `href`. */
+export type UnmigratedEntry = UnmigratedApplication & { href: string };
+
 /** NavLink sets aria-current="page" itself while the route is under it. */
 function RouterNavLink(props: React.ComponentProps<"a"> & { to: string }) {
   const { NavLink } = useRouterLinks();
@@ -45,12 +49,15 @@ function AppNavItem({
   link,
   current,
   onChoose,
+  leaves = false,
 }: {
   app: Pick<App | UnmigratedApplication, "label" | "icon">;
   link: AppLink | undefined;
   current: boolean;
   /** Hears the entry being chosen. */
   onChoose?: () => void;
+  /** Whether it leaves the platform: marked so, after its label. */
+  leaves?: boolean;
 }) {
   // On small screens the sidebar is a drawer over the page: choosing closes it.
   const { setOpenMobile } = useSidebar();
@@ -63,7 +70,14 @@ function AppNavItem({
     <>
       {/* Faded until current. */}
       <app.icon className={current ? undefined : "opacity-60"} />
-      <span>{app.label}</span>
+      {/* Truncated here, not by the button's `span:last-child` rule, which
+          the marker after it would defeat, letting the label show past the
+          icon when the sidebar is collapsed. */}
+      <span className="truncate">{app.label}</span>
+      {leaves && (
+        // 16px, against the button's 20px icons; hidden with the label.
+        <ArrowTopRightOnSquareIcon className="ml-auto size-4! opacity-60 group-data-[collapsible=icon]:hidden" />
+      )}
     </>
   );
 
@@ -81,6 +95,7 @@ function AppNavItem({
     <a
       href={link.href}
       target={link.target}
+      title={leaves ? "Opens outside the platform" : undefined}
       aria-current={ariaCurrent}
       onClick={close}
     >
@@ -110,9 +125,9 @@ function AppNavItem({
  * unavailable it shows only the Apps that aren't gated, with a retry that
  * calls `onRetry` (by default, reloading the page).
  *
- * Below the Apps, after a line, come the `unmigrated` Applications: each
- * entry leaves the Shell for its address, in the whole window, and
- * `onLeave` hears it chosen first, so the Shell can record leaving.
+ * It lists the `unmigrated` Applications as ADR 0041 places and gates
+ * them. Given its address (an `UnmigratedEntry`), one's entry leaves for it
+ * and `onLeave` hears it chosen first; without one, its entry is inert.
  */
 export function AppSidebar({
   current,
@@ -126,29 +141,58 @@ export function AppSidebar({
   links: AppLinks;
   visibleApps: VisibleApps;
   onRetry?: () => void;
-  unmigrated?: readonly UnmigratedApplication[];
-  onLeave?: (application: UnmigratedApplication) => void;
+  unmigrated?: readonly (UnmigratedEntry | UnmigratedApplication)[];
+  onLeave?: (application: UnmigratedEntry) => void;
 }) {
-  const visible = apps.filter(
-    (app) => isVisible(app, visibleApps) && !inHeader(app),
-  );
-  const renderItems = (list: readonly App[]) =>
-    list.map((app, index) => (
-      <Fragment key={app.slug}>
-        {/* A line between a separated App and the entries above it. */}
-        {index > 0 && isSeparated(app) && (
-          <SidebarSeparator asChild decorative={false} className="my-1">
-            <li />
-          </SidebarSeparator>
-        )}
-        <AppNavItem
-          app={app}
-          link={links[app.slug]}
-          current={app.slug === current}
-        />
-      </Fragment>
-    ));
-  const footer = visible.filter(inFooter);
+  const inSidebar = apps.filter((app) => !inHeader(app));
+  /** The entries for `list`'s Apps the User sees, and those that follow them. */
+  const renderItems = (list: readonly App[]) => {
+    const items: ReactNode[] = [];
+    for (const app of list) {
+      if (isVisible(app, visibleApps)) {
+        // A line between a separated App and the entries above it.
+        if (items.length > 0 && isSeparated(app)) {
+          items.push(
+            <SidebarSeparator
+              key={`${app.slug}-line`}
+              asChild
+              decorative={false}
+              className="my-1"
+            >
+              <li />
+            </SidebarSeparator>,
+          );
+        }
+        items.push(
+          <AppNavItem
+            key={app.slug}
+            app={app}
+            link={links[app.slug]}
+            current={app.slug === current}
+          />,
+        );
+      }
+      for (const application of unmigrated) {
+        if (application.after !== app.slug) continue;
+        if (!isVisible(application, visibleApps)) continue;
+        const leaves = "href" in application;
+        items.push(
+          <AppNavItem
+            key={application.slug}
+            app={application}
+            link={
+              leaves ? { href: application.href, target: "_top" } : undefined
+            }
+            current={false}
+            onChoose={leaves ? () => onLeave?.(application) : undefined}
+            leaves={leaves}
+          />,
+        );
+      }
+    }
+    return items;
+  };
+  const footer = renderItems(inSidebar.filter(inFooter));
 
   return (
     <Sidebar collapsible="icon">
@@ -168,28 +212,14 @@ export function AppSidebar({
         <SidebarContent>
           <SidebarGroup>
             <SidebarMenu>
-              {renderItems(visible.filter((app) => !inFooter(app)))}
+              {renderItems(inSidebar.filter((app) => !inFooter(app)))}
               {visibleApps === "unavailable" && <Retry onRetry={onRetry} />}
-              {unmigrated.length > 0 && (
-                <SidebarSeparator asChild decorative={false} className="my-1">
-                  <li />
-                </SidebarSeparator>
-              )}
-              {unmigrated.map((application) => (
-                <AppNavItem
-                  key={application.slug}
-                  app={application}
-                  link={{ href: application.href, target: "_top" }}
-                  current={false}
-                  onChoose={() => onLeave?.(application)}
-                />
-              ))}
             </SidebarMenu>
           </SidebarGroup>
         </SidebarContent>
         {footer.length > 0 && (
           <SidebarFooter>
-            <SidebarMenu>{renderItems(footer)}</SidebarMenu>
+            <SidebarMenu>{footer}</SidebarMenu>
           </SidebarFooter>
         )}
       </nav>

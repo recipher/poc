@@ -12,4 +12,4 @@ An **External App** deploys from its own SST app ([0025](./0025-an-external-app-
 
 - **Admission comes first.** The External App vendors `@poc/chrome` from a commit that already lists it, so its own slug type-checks.
 - **An External App's list is pinned.** It is the list as of the platform commit it vendored. Its Isolation sidebar shows the Apps of then, and its **Bridge** drops a Navigation request to an App admitted since. Each gap fails closed. When framed, the Shell draws the navigation from its own, current list. Re-vendoring catches up.
-- An application not yet in the Shell (an **Unmigrated Application**) could later be listed with a direct link that leaves the Shell. That is a separate decision.
+- An application not yet in the Shell (an **Unmigrated Application**) is listed in the same static list, as a link that leaves the Shell ([0041](./0041-unmigrated-applications-are-listed-as-links-that-leave-the-shell.md)).

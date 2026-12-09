@@ -29,17 +29,45 @@ export const gatedApps = [
 export type GatedApp = (typeof gatedApps)[number];
 
 /**
- * The tuples written with the model, not by any App: each gated App's
- * `platform`, and the Account App as the Worker App's `account_app`, so
- * whoever owns an Account sees the Worker App and may add Workers there.
+ * The Unmigrated Applications FGA gates (`@poc/chrome`'s, with `gated`): an
+ * `app:<slug>` like a gated App's, so the Shell's sidebar lists one only to
+ * the Users who may view it. Nothing frames one, so no App's gate names it,
+ * and no App writes its tuples, nor does the reconcile: it has only fixed
+ * ones.
+ */
+export const gatedUnmigratedApplications = ["payroll"] as const;
+
+export type GatedUnmigratedApplication =
+  (typeof gatedUnmigratedApplications)[number];
+
+/**
+ * Whatever FGA gates the viewing of, `can_view` on `app:<slug>`: the gated
+ * Apps and Unmigrated Applications. What `visibleApps()` answers with.
+ */
+export type Gated = GatedApp | GatedUnmigratedApplication;
+
+/** Every slug FGA gates the viewing of, in the order `visibleApps()` answers. */
+export const gated: readonly Gated[] = [
+  ...gatedApps,
+  ...gatedUnmigratedApplications,
+];
+
+/**
+ * The tuples written with the model, not by any App: each gated App's and
+ * Unmigrated Application's `platform`, and the Account App as the Worker
+ * App's `account_app`, so whoever owns an Account sees the Worker App and
+ * may add Workers there, and as Payroll's, so whoever owns an Account sees
+ * Payroll. Nothing writes Payroll's `member`s directly, and nothing asks the
+ * `can_create` its `account_app` incidentally grants.
  */
 export const fixedTuples: Tuple[] = [
-  ...gatedApps.map((app) => ({
+  ...gated.map((app) => ({
     user: platform,
     relation: "platform",
     object: `app:${app}`,
   })),
   { user: "app:account", relation: "account_app", object: "app:worker" },
+  { user: "app:account", relation: "account_app", object: "app:payroll" },
 ];
 
 /**

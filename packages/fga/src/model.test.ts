@@ -1,9 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { fixedTuples, userObject } from "./model.ts";
+import { fixedTuples, gated, userObject } from "./model.ts";
+
+describe("gated", () => {
+  it("lists every gated App and Unmigrated Application", () => {
+    expect(gated).toEqual([
+      "worker",
+      "account",
+      "access",
+      "service",
+      "holidays",
+      "payroll",
+    ]);
+  });
+});
 
 describe("fixedTuples", () => {
-  it("links each gated App to the platform, and the Account App to the Worker App", () => {
+  it("links each gated App and Unmigrated Application to the platform, and the Account App to the Worker App and Payroll", () => {
     expect(fixedTuples).toEqual(
       expect.arrayContaining([
         { user: "platform:poc", relation: "platform", object: "app:worker" },
@@ -11,10 +24,12 @@ describe("fixedTuples", () => {
         { user: "platform:poc", relation: "platform", object: "app:access" },
         { user: "platform:poc", relation: "platform", object: "app:service" },
         { user: "platform:poc", relation: "platform", object: "app:holidays" },
+        { user: "platform:poc", relation: "platform", object: "app:payroll" },
         { user: "app:account", relation: "account_app", object: "app:worker" },
+        { user: "app:account", relation: "account_app", object: "app:payroll" },
       ]),
     );
-    expect(fixedTuples).toHaveLength(6);
+    expect(fixedTuples).toHaveLength(8);
   });
 });
 

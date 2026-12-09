@@ -10,7 +10,7 @@ import {
   maxChecks,
 } from "./asker.ts";
 import type { CachedList, ListCache, ListKey } from "./lists.ts";
-import { gatedApps, platform, type Tuple } from "./model.ts";
+import { gated, platform, type Tuple } from "./model.ts";
 import type { TupleReader } from "./server/reconcile.ts";
 import {
   FgaWriteFailed,
@@ -81,7 +81,7 @@ export function fakeAsker(
     },
     async visibleApps() {
       answerable();
-      return gatedApps.filter((app) => granted(`app:${app}`, "can_view"));
+      return gated.filter((slug) => granted(`app:${slug}`, "can_view"));
     },
     async checkEach(questions) {
       if (questions.length > maxChecks) {
