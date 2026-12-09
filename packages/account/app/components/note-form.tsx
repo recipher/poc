@@ -4,7 +4,12 @@ import { Textarea } from "@poc/ui/components/textarea";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { Form, useNavigation } from "react-router";
 
-import { checkNote, noteFields, type NoteField } from "../lib/account-checks";
+import {
+  checkNote,
+  mostNoteCharacters,
+  noteFields,
+  type NoteField,
+} from "../lib/account-checks";
 
 /** What the action returns for a Note that didn't validate. */
 export type NoteFormErrors = {
@@ -15,15 +20,14 @@ export type NoteFormErrors = {
 /**
  * The form that adds a Note. The browser checks its text on Add; the server
  * is the authority, and its error shows the same way, with what was typed
- * kept. Keyed by its last added Note, it starts empty again once one is
- * added; anything else, a Nudge included, leaves what was typed alone.
+ * kept. Keyed by `useNotesAdded`, it starts empty again once one is added.
  */
 export function NoteForm({
-  account,
+  name,
   invalid,
 }: {
   /** The Account's name, for an error toast to name. */
-  account: string;
+  name: string;
   /** The last submission's error and input, if it didn't validate. */
   invalid?: NoteFormErrors;
 }) {
@@ -38,14 +42,13 @@ export function NoteForm({
   });
 
   return (
-    <Form
-      method="post"
-      aria-label="Add a note"
-      className="flex flex-col gap-2"
-      {...checks.form}
-    >
-      <input type="hidden" name="name" value={account} />
-      <FormField {...checks.field("text")} label="Note">
+    <Form method="post" className="flex flex-col gap-2" {...checks.form}>
+      <input type="hidden" name="name" value={name} />
+      <FormField
+        {...checks.field("text")}
+        label="Add a note"
+        hint={`Plain text, up to ${mostNoteCharacters.toLocaleString("en-GB")} characters`}
+      >
         {(control) => (
           <Textarea
             {...control}
@@ -55,7 +58,7 @@ export function NoteForm({
           />
         )}
       </FormField>
-      <Button type="submit" size="sm" className="self-end" disabled={adding}>
+      <Button type="submit" size="sm" className="self-start" disabled={adding}>
         Add note
       </Button>
     </Form>

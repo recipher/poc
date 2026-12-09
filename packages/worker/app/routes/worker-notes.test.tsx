@@ -309,7 +309,7 @@ describe("adding a Note", () => {
       submitNote("Call back on Monday.");
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Couldn't add the note to Tomás Silva: something went wrong. Try again.",
+        "Couldn’t add the note to Tomás Silva: something went wrong. Try again.",
       );
       expect(noteBox()).toHaveValue("Call back on Monday.");
       dismissToasts();
@@ -347,6 +347,28 @@ function notesAs(id: string, grants: Grants) {
     context: requestContext(grants),
   } as unknown as Parameters<typeof notesLoader>[0]);
 }
+
+describe("the Notes tab's action", () => {
+  it.each([
+    ["a blank Note", " \t ", "Enter a note"],
+    [
+      "one over 2,000 characters",
+      "x".repeat(2_001),
+      "Keep the note to 2,000 characters or fewer",
+    ],
+  ])(
+    "refuses %s with a 400, its error and what was typed",
+    async (_, text, error) => {
+      const id = await addWorker("Pia Lund");
+
+      expect(await addAs(id, administratorGrants(), text)).toMatchObject({
+        data: { errors: { text: error }, values: { text } },
+        init: { status: 400 },
+      });
+      expect((await asAlice.listNotes(id)).notes).toEqual([]);
+    },
+  );
+});
 
 describe("a Note, once added", () => {
   it("isn't a Change: the Worker's version, last update and History stay as they were", async () => {
@@ -459,7 +481,7 @@ describe("an Archived Worker's Notes", () => {
     submitNote("Too late.");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't add the note to Zofia Wójcik: it was archived by someone else",
+      "Couldn’t add the note to Zofia Wójcik: it was archived by someone else",
     );
     await waitFor(() =>
       expect(
@@ -507,6 +529,12 @@ describe("who may read and add Notes", () => {
 
     const [note] = await notes();
     expect(note).toHaveTextContent("Off on Fridays.");
+  });
+
+  it("answers 404 from the action for an unknown id", async () => {
+    await expect(
+      addAs("01KH00000000000000000000ZZ", administratorGrants(), "Hello."),
+    ).rejects.toMatchObject({ init: { status: 404 } });
   });
 
   it("is Not found for a User who may not view the Worker", async () => {

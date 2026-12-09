@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { fieldErrors, workerInput } from "../data/worker-input.server";
-import { checkWorker } from "./worker-checks";
+import {
+  fieldErrors,
+  noteInput,
+  workerInput,
+} from "../data/worker-input.server";
+import {
+  checkNote,
+  checkWorker,
+  noteFields,
+  workerFields,
+} from "./worker-checks";
 import { accountRequired } from "./worker-form.server";
 
 const valid = {
@@ -18,7 +27,7 @@ const valid = {
 /** What the server's schema says is wrong with `values`. */
 function serverSays(values: Record<string, string>) {
   const parsed = workerInput.safeParse(values);
-  return parsed.success ? {} : fieldErrors(parsed.error);
+  return parsed.success ? {} : fieldErrors(parsed.error, workerFields);
 }
 
 const each = <K extends keyof typeof valid>(key: K, values: string[]) =>
@@ -78,5 +87,27 @@ describe("the browser's checks on a Worker", () => {
       accountId: accountRequired.accountId,
     });
     expect(checkWorker({ ...valid, accountId: "01KH" }, required)).toEqual({});
+  });
+});
+
+describe("the browser's checks on a Note", () => {
+  const noteServerSays = (values: Record<string, string>) => {
+    const parsed = noteInput.safeParse(values);
+    return parsed.success ? {} : fieldErrors(parsed.error, noteFields);
+  };
+
+  it.each([
+    ["a Note", "Call back on Tuesday."],
+    ["nothing", ""],
+    ["only spaces and line breaks", " \n\t "],
+    ["2,000 characters", "x".repeat(2_000)],
+    ["2,000 characters between spaces", ` ${"x".repeat(2_000)} `],
+    ["2,001 characters", "x".repeat(2_001)],
+  ])("agree with the server's for %s", (_, text) => {
+    expect(checkNote({ text })).toEqual(noteServerSays({ text }));
+  });
+
+  it("agree with the server's for no text at all", () => {
+    expect(checkNote({})).toEqual(noteServerSays({}));
   });
 });

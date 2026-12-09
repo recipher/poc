@@ -4,14 +4,15 @@ import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Pager } from "@poc/ui/components/pager";
 import { toastError } from "@poc/ui/components/sonner";
 import { exactTime, relativeTime } from "@poc/ui/lib/relative-time";
-import { useState } from "react";
-import { data, Link, useLocation } from "react-router";
+import { data, Link, redirect, useLocation } from "react-router";
 
 import { NoteForm } from "../components/note-form";
 import { accountDataContext } from "../data/accounts.server";
 import { readNote } from "../lib/account-form.server";
+import { accountPath } from "../lib/account-path";
 import { listSearchOf, tabPageOf, tabSearchFor } from "../lib/search";
 import { invalidIn, toastUnexpectedFailure } from "../lib/submission-toast";
+import { useNotesAdded } from "../lib/use-notes-added";
 
 import type { Route } from "./+types/account-notes";
 
@@ -37,8 +38,9 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 
 /**
  * Adds a Note if FGA, asked with `HIGHER_CONSISTENCY`, says the User may
- * edit the Account. Invalid text is a 400 with its error and what was
- * typed; an Account Archived since the form opened takes no Note.
+ * edit the Account, then shows the first page of its Notes, the new one on
+ * top. Invalid text is a 400 with its error and what was typed; an Account
+ * Archived since the form opened takes no Note.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const { can_edit } = await recordActions(
@@ -52,14 +54,17 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const submitted = await readNote(request);
   if (!submitted.ok) return submitted.response;
 
-  const added = await context
-    .get(accountDataContext)
-    .addNote(params.id, submitted.input);
+  const accounts = context.get(accountDataContext);
+  const added = await accounts.addNote(params.id, submitted.input);
   if (!added.ok) {
     if (added.failure === "notFound") throw data(null, { status: 404 });
-    return { archived: true as const };
+    // Archived since the form opened: the `clientAction` says so, naming it
+    // as it is now, and the page reloads without the form.
+    const account = await accounts.findAccount(params.id);
+    if (!account) throw data(null, { status: 404 });
+    return { archived: account.name };
   }
-  return { added: added.value.id };
+  return redirect(accountPath(request, params.id, "/notes"));
 }
 
 /**
@@ -75,10 +80,12 @@ export async function clientAction({
   const name = (await request.clone().formData()).get("name");
   const added = await toastUnexpectedFailure(
     serverAction,
-    `Couldn't add the note to ${name}`,
+    `Couldn’t add the note to ${name}`,
   );
   if (added && "archived" in added) {
-    toastError(`Couldn't add the note: ${name} was archived by someone else`);
+    toastError(
+      `Couldn’t add the note to ${added.archived}: it was archived by someone else`,
+    );
   }
   return added;
 }
@@ -97,19 +104,12 @@ export default function AccountNotes({
   const { notes, page, pages, name, mayAdd } = loaderData;
   const { pathname, search } = useLocation();
   // Each Note added starts the form again, empty.
-  const added =
-    actionData && "added" in actionData ? actionData.added : undefined;
-  const [formKey, setFormKey] = useState(added);
-  if (added !== undefined && added !== formKey) setFormKey(added);
+  const added = useNotesAdded();
 
   return (
     <section id="notes" className="flex flex-col gap-4">
       {mayAdd && (
-        <NoteForm
-          key={formKey}
-          account={name}
-          invalid={invalidIn(actionData)}
-        />
+        <NoteForm key={added} name={name} invalid={invalidIn(actionData)} />
       )}
       {notes.length === 0 ? (
         // A `note`, not an `alert`: an empty tab is nothing to interrupt a
@@ -123,8 +123,8 @@ export default function AccountNotes({
           <ul aria-label="Notes" className="flex flex-col divide-y">
             {notes.map((note) => (
               <li key={note.id} className="flex flex-col gap-1 py-3">
-                <header className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="font-medium">{note.by.name}</span>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="text-sm font-medium">{note.by.name}</span>
                   <time
                     dateTime={note.at.toISOString()}
                     title={exactTime(note.at)}
@@ -134,7 +134,7 @@ export default function AccountNotes({
                   >
                     {relativeTime(note.at)}
                   </time>
-                </header>
+                </div>
                 {/* Plain text, its line breaks kept. */}
                 <p className="text-sm break-words whitespace-pre-wrap">
                   {note.text}

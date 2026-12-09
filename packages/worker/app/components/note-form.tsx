@@ -1,71 +1,59 @@
 import { Button } from "@poc/ui/components/button";
 import { FormField } from "@poc/ui/components/form-field";
 import { Textarea } from "@poc/ui/components/textarea";
-import { useEffect, useRef } from "react";
+import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
+import { Form, useNavigation } from "react-router";
+
 import {
-  Form,
-  useActionData,
-  useFormAction,
-  useNavigation,
-} from "react-router";
+  checkNote,
+  mostNoteCharacters,
+  noteFields,
+  type NoteField,
+} from "../lib/worker-checks";
 
-import { actionTargetOf } from "../lib/submission-toast";
-
-/** What the Notes action returns for a Note that didn't validate. */
+/** What the action returns for a Note that didn't validate. */
 export type NoteFormErrors = {
-  errors: { text?: string };
-  values: { text?: string };
+  errors: Partial<Record<NoteField, string>>;
+  values: Record<string, string>;
 };
 
 /**
- * The form at the top of a Worker's Notes tab, to add a Note. Its error,
- * the server's, shows under the text in place of its hint, and the text
- * stays as it was typed. Once a Note is added it clears, ready for another.
- * It submits the Worker's `name`, for a failure's toast.
+ * The form that adds a Note. The browser checks its text on Add; the server
+ * is the authority, and its error shows the same way, with what was typed
+ * kept. Keyed by `useNotesAdded`, it starts empty again once one is added.
  */
 export function NoteForm({
   name,
   invalid,
 }: {
+  /** The Worker's name, for an error toast to name. */
   name: string;
+  /** The last submission's error and input, if it didn't validate. */
   invalid?: NoteFormErrors;
 }) {
-  const form = useRef<HTMLFormElement>(null);
   const navigation = useNavigation();
-  const action = actionTargetOf(useFormAction());
-  const actionData = useActionData();
   const adding =
-    navigation.state === "submitting" &&
-    actionTargetOf(navigation.formAction) === action;
-  // Whether this form's submission is under way, until it ends.
-  const submitted = useRef(false);
-
-  useEffect(() => {
-    if (adding) {
-      submitted.current = true;
-      return;
-    }
-    if (!submitted.current || navigation.state !== "idle") return;
-    submitted.current = false;
-    // Added, and redirected back here: nothing came back to show.
-    if (actionData == null) form.current?.reset();
-  }, [adding, navigation.state, actionData]);
+    navigation.state === "submitting" && navigation.formData?.has("text");
+  const checks = useInlineChecks({
+    fields: noteFields,
+    check: checkNote,
+    idPrefix: "note",
+    server: invalid,
+  });
 
   return (
-    <Form method="post" ref={form} className="flex flex-col gap-2">
+    <Form method="post" className="flex flex-col gap-2" {...checks.form}>
       <input type="hidden" name="name" value={name} />
       <FormField
-        name="text"
-        id="note-text"
+        {...checks.field("text")}
         label="Add a note"
-        hint="Plain text, up to 2,000 characters"
-        error={invalid?.errors.text}
+        hint={`Plain text, up to ${mostNoteCharacters.toLocaleString("en-GB")} characters`}
       >
         {(control) => (
           <Textarea
             {...control}
             name="text"
-            defaultValue={invalid?.values.text}
+            defaultValue={invalid?.values.text ?? ""}
             rows={3}
           />
         )}

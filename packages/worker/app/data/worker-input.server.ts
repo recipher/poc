@@ -1,8 +1,13 @@
+import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
 import { countries } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
 import { workerStatuses } from "../../db/values.ts";
-import { workerMessages as messages } from "../lib/worker-checks";
+import {
+  workerMessages as messages,
+  mostNoteCharacters,
+  noteMessages,
+} from "../lib/worker-checks";
 
 const required = (message: string) =>
   z.string({ error: message }).trim().min(1, message);
@@ -40,45 +45,34 @@ export type WorkerInput = z.output<typeof workerInput>;
 /** Each invalid field's first error, by field. */
 export type WorkerErrors = Partial<Record<keyof WorkerInput, string>>;
 
-/** The first error for each invalid field. */
-export function fieldErrors(error: z.ZodError): WorkerErrors {
-  const errors: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const field = String(issue.path[0]);
-    errors[field] ??= issue.message;
-  }
-  return errors;
-}
-
-/** The most a Note may hold, once trimmed. */
-export const noteMaxLength = 2000;
-
-/** What the Notes form says is wrong with a Note's text. */
-export const noteMessages = {
-  blank: "Enter a note",
-  tooLong: `Keep the note to ${noteMaxLength.toLocaleString("en-GB")} characters or fewer`,
-} as const;
-
 /**
- * What a User submits to add a Note to a Worker: its text, trimmed, not
- * blank and at most `noteMaxLength` characters. The action parses with this
- * and returns its field errors. Server only, so the browser gets no zod.
+ * What a User submits to add a Note, as the form sends it: its text,
+ * trimmed, not empty and at most `mostNoteCharacters` characters. Server
+ * only, so the browser gets no zod.
  */
 export const noteInput = z.object({
   text: z
-    .string({ error: noteMessages.blank })
+    .string({ error: noteMessages.text })
     .trim()
-    .min(1, noteMessages.blank)
-    .max(noteMaxLength, noteMessages.tooLong),
+    .min(1, noteMessages.text)
+    .max(mostNoteCharacters, noteMessages.shorterText),
 });
 
 /** A Note's text, parsed: what `addNote` takes. */
 export type NoteInput = z.output<typeof noteInput>;
 
-/** The Notes form's error, if its text is invalid. */
-export type NoteErrors = Partial<Record<keyof NoteInput, string>>;
-
-/** The Note's first error. */
-export function noteErrors(error: z.ZodError<NoteInput>): NoteErrors {
-  return { text: error.issues[0]?.message ?? noteMessages.blank };
+/**
+ * The first error for each invalid field among `fields`, the fields of the
+ * schema `error` came from.
+ */
+export function fieldErrors<F extends string>(
+  error: z.ZodError,
+  fields: readonly F[],
+): FieldErrors<F> {
+  const errors: FieldErrors<F> = {};
+  for (const issue of error.issues) {
+    const field = fields.find((field) => field === issue.path[0]);
+    if (field) errors[field] ??= issue.message;
+  }
+  return errors;
 }

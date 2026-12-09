@@ -1,16 +1,23 @@
 import { askFga } from "@poc/fga/react-router.server";
 import type { ComboboxOption } from "@poc/ui/components/combobox";
+import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
 import { data, redirect, type RouterContextProvider } from "react-router";
+import type { z } from "zod";
 
 import {
   fieldErrors,
+  noteInput,
   workerInput,
   type WorkerErrors,
-  type WorkerInput,
 } from "../data/worker-input.server";
 import type { WorkerData, WorkerWithAccount } from "../data/workers.server";
 import { isAdministrator, mayAddWorkerTo } from "./worker-actions.server";
-import { workerMessages } from "./worker-checks";
+import {
+  noteFields,
+  workerFields,
+  workerMessages,
+  type WorkerField,
+} from "./worker-checks";
 import { workerPath } from "./worker-path";
 
 /** What the form shows when another Worker has the email. */
@@ -96,24 +103,48 @@ export const accountRequired: WorkerErrors = {
  * The Worker a form submitted, parsed, with the input as it came, or a 400
  * with each invalid field's error and that input, for the form to show again.
  */
-export async function readWorker(
+export function readWorker(request: Request) {
+  return read(request, workerInput, workerFields);
+}
+
+/**
+ * The Note a form submitted, parsed, with the input as it came, or a 400
+ * with its text's error and that input, for the form to show again.
+ */
+export function readNote(request: Request) {
+  return read(request, noteInput, noteFields);
+}
+
+/**
+ * What `request`'s form submitted, parsed with `schema`, whose fields are
+ * `fields`, with the input as it came, or a 400.
+ */
+async function read<T, F extends string>(
   request: Request,
+  schema: z.ZodType<T>,
+  fields: readonly F[],
 ): Promise<
-  | { ok: true; input: WorkerInput; values: Record<string, string> }
-  | { ok: false; response: ReturnType<typeof invalid> }
+  | { ok: true; input: T; values: Record<string, string> }
+  | { ok: false; response: ReturnType<typeof invalid<F>> }
 > {
   const values: Record<string, string> = {};
   for (const [field, value] of await request.formData()) {
     if (typeof value === "string") values[field] = value;
   }
-  const parsed = workerInput.safeParse(values);
+  const parsed = schema.safeParse(values);
   return parsed.success
     ? { ok: true, input: parsed.data, values }
-    : { ok: false, response: invalid(fieldErrors(parsed.error), values) };
+    : {
+        ok: false,
+        response: invalid(fieldErrors(parsed.error, fields), values),
+      };
 }
 
 /** A 400 with each invalid field's error and the input, to show again. */
-export function invalid(errors: WorkerErrors, values: Record<string, string>) {
+export function invalid<F extends string = WorkerField>(
+  errors: FieldErrors<F>,
+  values: Record<string, string>,
+) {
   return data({ errors, values }, { status: 400 });
 }
 

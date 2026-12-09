@@ -1,3 +1,4 @@
+import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
 import { countries } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
@@ -43,7 +44,8 @@ export type AccountInput = z.output<typeof accountInput>;
 
 /**
  * What a User submits to add a Note, as the form sends it: its text,
- * trimmed, not empty and at most 2,000 characters.
+ * trimmed, not empty and at most `mostNoteCharacters` characters. Server
+ * only, so the browser gets no zod.
  */
 export const noteInput = z.object({
   text: z
@@ -59,20 +61,18 @@ export type NoteInput = z.output<typeof noteInput>;
 /** Each invalid field's first error, by field. */
 export type AccountErrors = Partial<Record<keyof AccountInput, string>>;
 
-/** Each invalid Note field's first error, by field. */
-export type NoteErrors = Partial<Record<keyof NoteInput, string>>;
-
 /**
- * The first error for each invalid field: an Account's, or, given `T`, the
- * fields of the schema `error` came from.
+ * The first error for each invalid field among `fields`, the fields of the
+ * schema `error` came from.
  */
-export function fieldErrors<
-  T extends Partial<Record<string, string>> = AccountErrors,
->(error: z.ZodError): T {
-  const errors: Record<string, string> = {};
+export function fieldErrors<F extends string>(
+  error: z.ZodError,
+  fields: readonly F[],
+): FieldErrors<F> {
+  const errors: FieldErrors<F> = {};
   for (const issue of error.issues) {
-    const field = String(issue.path[0]);
-    errors[field] ??= issue.message;
+    const field = fields.find((field) => field === issue.path[0]);
+    if (field) errors[field] ??= issue.message;
   }
-  return errors as T;
+  return errors;
 }
