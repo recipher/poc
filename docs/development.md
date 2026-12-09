@@ -42,7 +42,7 @@ POC_IMPERSONATE=bob@example.com,carol@example.com
 
 Worker, Account, Home, Settings and Service each have their own Postgres database ([ADR 0010](adr/0010-each-app-owns-its-database.md)). On deployed stages, each is its own Aurora cluster ([below](#deployed-stages)). Locally every App's database lives in one Docker container, `postgres:17` on port 5433, defined by `@poc/db` ([README](../packages/db/README.md)).
 
-- **Docker is a prerequisite** for `npm run dev`, `npm test` and `npm run e2e` (and, for `npm run dev`, runs the local Novu too: [Notifications](#notifications)). Packages without data (the Shell, UI, chrome, frame, Access) test without it.
+- **Docker is a prerequisite** for `npm run dev`, `npm test` and `npm run e2e` (and, for `npm run dev` and e2e, runs the local Novu and the local OpenFGA too: [Notifications](#notifications), [FGA](#fga)). Packages without data (the Shell, UI, chrome, frame, Access) test without it.
 - **`npm run dev` brings it up**: a `Databases` pane in `sst dev` runs `db:dev`, which runs `db:up`, `db:migrate` and `db:seed`. If it fails, its pane says why; `npm run db:dev` runs the same steps by hand. The container keeps running after `sst dev` exits, for tests, Isolation and e2e, until `npm run db:down`. `npm run db:down -- -v` deletes its data too.
 - **When the container is down**, an App's page says to run `npm run db:up`. That's the fix.
 
@@ -54,7 +54,7 @@ Each runs against the local container with the committed credentials, not `sst s
 | ----------------- | ----------------------------------------------------------------------- |
 | `db:dev`          | `db:up`, `db:migrate`, then `db:seed`: what `sst dev` runs (root only)  |
 | `db:up`           | starts the container and provisions each App's roles and database       |
-| `db:down`         | stops the container (`-- -v` deletes its data)                          |
+| `db:down`         | stops the container and OpenFGA (`-- -v` deletes their data)            |
 | `db:migrate`      | runs the role step, then every pending migration                        |
 | `db:seed`         | reseeds: puts back the seed's rows, changing only those that differ     |
 | `db:reset`        | drops the database, then creates, migrates and seeds it again           |
@@ -200,6 +200,25 @@ Email is sent as `POC <notifications@<domain>>`. Production has no domain yet, s
 **Every deploy of a stage with Novu sets its environment up**, on the deploying machine, before anything that links `Novu`: HMAC on for its in-app integration, on a stage that sends email its SES email integration created or updated with the IAM user's key and made the email Channel's primary one, every workflow (`holidays-sync-finished`, `worker-changed`, `account-changed`, `email-changed` and `email-change-confirmation`) created or updated, and the retired `record-changed` deleted (`setUpNovu`, `packages/inbox/novu/setup.ts`). Novu's API can switch HMAC on but can't report it to an API key, so setting it on every deploy is the only guarantee. If Novu refuses, the deploy fails there. `sst diff` doesn't run it.
 
 **Prod, unchecked.** Novu's docs say a Production environment is view-only for workflows: they're made in Development and published to Production. Novu's open-source API has no such guard on `/v2/workflows`, but Novu Cloud may. Whether Cloud lets the setup step create the workflows directly with Prod's key is untested until production gets a Shell. If it refuses, the production deploy fails at the setup step, and the fix is to publish from Dev instead: with Dev's secret key, `PUT /v2/workflows/<workflow>/sync` (for each workflow) with `{ "targetEnvironmentId": "<Prod's _id>" }` (Prod's `_id` is in `GET /v1/environments`). HMAC can be set directly with Prod's key either way, since integrations belong to each environment.
+
+## FGA
+
+FGA decides what a User may see and do ([ADR 0033](adr/0033-fga-knows-a-user-by-email-and-answers-every-permission-as-a-relation.md)). Its model, and its scenarios for each kind of User, are in `@poc/fga` ([README](../packages/fga/README.md)). Nothing in the platform asks it yet.
+
+### The local OpenFGA
+
+`npm run dev`, Isolation and e2e use OpenFGA in Docker, from `packages/fga/compose.yaml`, with its HTTP API on port 8089 ([ADR 0038](adr/0038-local-openfga-keeps-its-tuples-in-the-local-postgres-in-fixed-stores-with-its-check-cache-on.md)). Its data is the `openfga` database in the local Postgres container ([Databases](#databases)), so its tuples outlive a Docker restart, and `npm run db:down -- -v` wipes them with the App databases. Its check cache is on, at 10 s: a check can be up to 10 s stale, unless it asks for `HIGHER_CONSISTENCY`.
+
+- **`npm run dev` sets it up first**: its `predev` runs `fga:dev` after `novu:dev`. That starts Postgres if it isn't running, creates the `openfga` database if there's none, brings its schema up to date (`openfga migrate`) and starts OpenFGA (`openfga run`). Then, for each of the `dev` and `e2e` stores, it finds the store by name or creates it, writes the model if it changed, and writes the fixed tuples (`app:worker#account_app@app:account` and each gated App's `platform`). It makes the emails in `POC_ADMINISTRATORS` the `dev` store's Administrators, removing any no longer listed. Finally it writes each store's id and model id to `.fga-keys.json` at the repo root (gitignored). Running it again changes nothing. The container keeps running after `sst dev` exits, until `npm run fga:down` or `npm run db:down`.
+- **Your Administrators come from `.env`**: list the emails, comma-separated, in `POC_ADMINISTRATORS` (see `.env.example`), and rerun `npm run fga:dev`. A value set on the command line wins over it.
+- **A fresh volume has new stores.** After `npm run db:down -- -v`, `fga:dev` makes the stores again, with new ids, and rewrites the file. Rerun it, then restart `sst dev`.
+- **`npm test` needs no OpenFGA**, though it runs the model's scenarios with `fga model test` in Docker (`openfga/cli`). `npm run e2e` runs `fga:dev` too, then its global setup empties the `e2e` store (40 tuples at a time) and rewrites its fixed tuples, with `alice` its one Administrator, before it recreates the databases (see `packages/e2e/README.md`).
+
+| Script     | Does                                                                          |
+| ---------- | ----------------------------------------------------------------------------- |
+| `fga:dev`  | `fga:up`, sets the `dev` and `e2e` stores up, and writes `.fga-keys.json`     |
+| `fga:up`   | starts Postgres, migrates the `openfga` database, and starts OpenFGA          |
+| `fga:down` | stops OpenFGA (its data is in Postgres: `npm run db:down -- -v` deletes that) |
 
 ## Test coverage
 

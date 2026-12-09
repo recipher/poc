@@ -1,0 +1,40 @@
+model
+  schema 1.1
+
+type user
+
+type platform
+  relations
+    define administrator: [user]
+    define can_manage_administrators: administrator
+
+# Account, Worker, Access, Service and Holidays only.
+type app
+  relations
+    define platform: [platform]
+    define account_app: [app]
+    define member: [user] or member from account_app
+    define creator: member from account_app
+    define can_view: member or administrator from platform
+    define can_create: creator or administrator from platform
+
+type account
+  relations
+    define platform: [platform]
+    define owner: [user]
+    define can_view: owner or administrator from platform
+    define can_edit: owner or administrator from platform
+    define can_change_owner: administrator from platform
+    define can_archive: administrator from platform
+    define can_add_worker: owner or administrator from platform
+
+type worker
+  relations
+    define platform: [platform]
+    define account: [account]
+    define owner: [user]
+    define can_view: owner or owner from account or administrator from platform
+    define can_edit: can_view
+    define can_change_email: owner from account or administrator from platform
+    define can_change_account: owner from account or administrator from platform
+    define can_archive: owner from account or administrator from platform

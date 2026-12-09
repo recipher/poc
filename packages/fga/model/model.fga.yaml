@@ -1,0 +1,420 @@
+# The model's scenarios, one for each kind of User (ADR 0033), run by
+# `fga model test` in `npm test` (this package's `test:model`).
+#
+# The business they share:
+# - Ada is an Administrator.
+# - Owen Owns Acme, which has two Workers: Will and Bea.
+# - Olive Owns Globex, which has no Workers.
+# - Will is a Worker on Acme, and Owns nothing else.
+# - Bea is both: a Worker on Acme, and the Owner of Initech, whose one
+#   Worker is Carl.
+# - Nora Owns nothing.
+# - Zed is a Worker with no Account.
+name: poc
+model_file: ./model.fga
+
+tuples:
+  # The fixed tuples, written with the model.
+  - { user: platform:poc, relation: platform, object: app:worker }
+  - { user: platform:poc, relation: platform, object: app:account }
+  - { user: platform:poc, relation: platform, object: app:access }
+  - { user: platform:poc, relation: platform, object: app:service }
+  - { user: platform:poc, relation: platform, object: app:holidays }
+  - { user: app:account, relation: account_app, object: app:worker }
+
+  - {
+      user: user:ada@example.com,
+      relation: administrator,
+      object: platform:poc,
+    }
+
+  # Accounts.
+  - { user: platform:poc, relation: platform, object: account:acme }
+  - { user: user:owen@example.com, relation: owner, object: account:acme }
+  - { user: platform:poc, relation: platform, object: account:globex }
+  - { user: user:olive@example.com, relation: owner, object: account:globex }
+  - { user: platform:poc, relation: platform, object: account:initech }
+  - { user: user:bea@example.com, relation: owner, object: account:initech }
+
+  # Workers.
+  - { user: platform:poc, relation: platform, object: worker:will }
+  - { user: account:acme, relation: account, object: worker:will }
+  - { user: user:will@example.com, relation: owner, object: worker:will }
+  - { user: platform:poc, relation: platform, object: worker:bea }
+  - { user: account:acme, relation: account, object: worker:bea }
+  - { user: user:bea@example.com, relation: owner, object: worker:bea }
+  - { user: platform:poc, relation: platform, object: worker:carl }
+  - { user: account:initech, relation: account, object: worker:carl }
+  - { user: user:carl@example.com, relation: owner, object: worker:carl }
+  - { user: platform:poc, relation: platform, object: worker:zed }
+  - { user: user:zed@example.com, relation: owner, object: worker:zed }
+
+  # App membership, kept by the tuple writer while each User Owns any record
+  # of the type.
+  - { user: user:owen@example.com, relation: member, object: app:account }
+  - { user: user:olive@example.com, relation: member, object: app:account }
+  - { user: user:bea@example.com, relation: member, object: app:account }
+  - { user: user:will@example.com, relation: member, object: app:worker }
+  - { user: user:bea@example.com, relation: member, object: app:worker }
+  - { user: user:carl@example.com, relation: member, object: app:worker }
+  - { user: user:zed@example.com, relation: member, object: app:worker }
+
+tests:
+  - name: An Administrator sees and does everything
+    check:
+      - user: user:ada@example.com
+        object: platform:poc
+        assertions:
+          administrator: true
+          can_manage_administrators: true
+      - user: user:ada@example.com
+        object: app:worker
+        assertions: { can_view: true, can_create: true }
+      - user: user:ada@example.com
+        object: app:account
+        assertions: { can_view: true, can_create: true }
+      - user: user:ada@example.com
+        object: app:access
+        assertions: { can_view: true, can_create: true }
+      - user: user:ada@example.com
+        object: app:service
+        assertions: { can_view: true, can_create: true }
+      - user: user:ada@example.com
+        object: app:holidays
+        assertions: { can_view: true, can_create: true }
+      - user: user:ada@example.com
+        object: account:acme
+        assertions:
+          can_view: true
+          can_edit: true
+          can_change_owner: true
+          can_archive: true
+          can_add_worker: true
+      - user: user:ada@example.com
+        object: worker:will
+        assertions:
+          can_view: true
+          can_edit: true
+          can_change_email: true
+          can_change_account: true
+          can_archive: true
+      - user: user:ada@example.com
+        object: worker:zed
+        assertions:
+          can_view: true
+          can_edit: true
+          can_change_email: true
+          can_change_account: true
+          can_archive: true
+    list_objects:
+      - user: user:ada@example.com
+        type: account
+        assertions:
+          can_view: [account:acme, account:globex, account:initech]
+      - user: user:ada@example.com
+        type: worker
+        assertions:
+          can_view: [worker:will, worker:bea, worker:carl, worker:zed]
+
+  - name: An Account Owner with Workers sees and works on their Account and its Workers
+    check:
+      - user: user:owen@example.com
+        object: platform:poc
+        assertions:
+          administrator: false
+          can_manage_administrators: false
+      - user: user:owen@example.com
+        object: app:account
+        assertions: { can_view: true, can_create: false }
+      - user: user:owen@example.com
+        object: app:worker
+        assertions: { can_view: true, can_create: true }
+      - user: user:owen@example.com
+        object: app:access
+        assertions: { can_view: false }
+      - user: user:owen@example.com
+        object: app:service
+        assertions: { can_view: false }
+      - user: user:owen@example.com
+        object: app:holidays
+        assertions: { can_view: false }
+      - user: user:owen@example.com
+        object: account:acme
+        assertions:
+          can_view: true
+          can_edit: true
+          can_change_owner: false
+          can_archive: false
+          can_add_worker: true
+      - user: user:owen@example.com
+        object: account:globex
+        assertions:
+          can_view: false
+          can_edit: false
+          can_add_worker: false
+      - user: user:owen@example.com
+        object: worker:will
+        assertions:
+          can_view: true
+          can_edit: true
+          can_change_email: true
+          can_change_account: true
+          can_archive: true
+      - user: user:owen@example.com
+        object: worker:carl
+        assertions:
+          can_view: false
+          can_edit: false
+          can_change_email: false
+          can_change_account: false
+          can_archive: false
+    list_objects:
+      - user: user:owen@example.com
+        type: account
+        assertions:
+          can_view: [account:acme]
+      - user: user:owen@example.com
+        type: worker
+        assertions:
+          can_view: [worker:will, worker:bea]
+
+  - name: An Account Owner with no Workers sees the Worker App, to add the first
+    check:
+      - user: user:olive@example.com
+        object: app:account
+        assertions: { can_view: true, can_create: false }
+      - user: user:olive@example.com
+        object: app:worker
+        assertions: { can_view: true, can_create: true }
+      - user: user:olive@example.com
+        object: account:globex
+        assertions:
+          can_view: true
+          can_edit: true
+          can_change_owner: false
+          can_archive: false
+          can_add_worker: true
+      - user: user:olive@example.com
+        object: account:acme
+        assertions: { can_view: false, can_add_worker: false }
+      - user: user:olive@example.com
+        object: worker:will
+        assertions: { can_view: false }
+    list_objects:
+      - user: user:olive@example.com
+        type: account
+        assertions:
+          can_view: [account:globex]
+      - user: user:olive@example.com
+        type: worker
+        assertions:
+          can_view: []
+
+  - name: A Worker sees and edits only their own profile
+    check:
+      - user: user:will@example.com
+        object: platform:poc
+        assertions: { administrator: false }
+      - user: user:will@example.com
+        object: app:worker
+        assertions: { can_view: true, can_create: false }
+      - user: user:will@example.com
+        object: app:account
+        assertions: { can_view: false, can_create: false }
+      - user: user:will@example.com
+        object: worker:will
+        assertions:
+          can_view: true
+          can_edit: true
+          can_change_email: false
+          can_change_account: false
+          can_archive: false
+      - user: user:will@example.com
+        object: worker:bea
+        assertions: { can_view: false, can_edit: false }
+      - user: user:will@example.com
+        object: account:acme
+        assertions: { can_view: false, can_add_worker: false }
+    list_objects:
+      - user: user:will@example.com
+        type: worker
+        assertions:
+          can_view: [worker:will]
+      - user: user:will@example.com
+        type: account
+        assertions:
+          can_view: []
+
+  - name: A Worker with no Account still sees their own profile
+    check:
+      - user: user:zed@example.com
+        object: app:worker
+        assertions: { can_view: true, can_create: false }
+      - user: user:zed@example.com
+        object: worker:zed
+        assertions:
+          can_view: true
+          can_edit: true
+          can_change_email: false
+          can_change_account: false
+          can_archive: false
+
+  - name: A User who is both works on their Account's Workers and only edits their own profile
+    check:
+      - user: user:bea@example.com
+        object: app:account
+        assertions: { can_view: true, can_create: false }
+      - user: user:bea@example.com
+        object: app:worker
+        assertions: { can_view: true, can_create: true }
+      - user: user:bea@example.com
+        object: account:initech
+        assertions:
+          can_view: true
+          can_edit: true
+          can_change_owner: false
+          can_archive: false
+          can_add_worker: true
+      - user: user:bea@example.com
+        object: account:acme
+        assertions: { can_view: false, can_add_worker: false }
+      - user: user:bea@example.com
+        object: worker:carl
+        assertions:
+          can_view: true
+          can_edit: true
+          can_change_email: true
+          can_change_account: true
+          can_archive: true
+      - user: user:bea@example.com
+        object: worker:bea
+        assertions:
+          can_view: true
+          can_edit: true
+          can_change_email: false
+          can_change_account: false
+          can_archive: false
+      - user: user:bea@example.com
+        object: worker:will
+        assertions: { can_view: false }
+    list_objects:
+      - user: user:bea@example.com
+        type: account
+        assertions:
+          can_view: [account:initech]
+      - user: user:bea@example.com
+        type: worker
+        assertions:
+          can_view: [worker:bea, worker:carl]
+
+  - name: A User who Owns nothing sees no App and no record
+    check:
+      - user: user:nora@example.com
+        object: platform:poc
+        assertions:
+          administrator: false
+          can_manage_administrators: false
+      - user: user:nora@example.com
+        object: app:worker
+        assertions: { can_view: false, can_create: false }
+      - user: user:nora@example.com
+        object: app:account
+        assertions: { can_view: false, can_create: false }
+      - user: user:nora@example.com
+        object: app:access
+        assertions: { can_view: false }
+      - user: user:nora@example.com
+        object: app:service
+        assertions: { can_view: false }
+      - user: user:nora@example.com
+        object: app:holidays
+        assertions: { can_view: false }
+      - user: user:nora@example.com
+        object: account:acme
+        assertions: { can_view: false, can_edit: false }
+      - user: user:nora@example.com
+        object: worker:will
+        assertions: { can_view: false, can_edit: false }
+    list_objects:
+      - user: user:nora@example.com
+        type: account
+        assertions:
+          can_view: []
+      - user: user:nora@example.com
+        type: worker
+        assertions:
+          can_view: []
+
+  - name: Whoever may view an Account may view every one of its Workers
+    check:
+      # Acme's viewers: Ada, as Administrator, and Owen, its Owner.
+      - user: user:ada@example.com
+        object: account:acme
+        assertions: { can_view: true }
+      - user: user:ada@example.com
+        object: worker:will
+        assertions: { can_view: true }
+      - user: user:ada@example.com
+        object: worker:bea
+        assertions: { can_view: true }
+      - user: user:owen@example.com
+        object: account:acme
+        assertions: { can_view: true }
+      - user: user:owen@example.com
+        object: worker:will
+        assertions: { can_view: true }
+      - user: user:owen@example.com
+        object: worker:bea
+        assertions: { can_view: true }
+      # Initech's: Ada, and Bea, its Owner.
+      - user: user:bea@example.com
+        object: account:initech
+        assertions: { can_view: true }
+      - user: user:bea@example.com
+        object: worker:carl
+        assertions: { can_view: true }
+      - user: user:ada@example.com
+        object: worker:carl
+        assertions: { can_view: true }
+    # Each Account's viewers, and each of its Workers' viewers beyond the
+    # Worker themselves, are the same Users.
+    list_users:
+      - object: account:acme
+        user_filter:
+          - type: user
+        assertions:
+          can_view:
+            users: [user:ada@example.com, user:owen@example.com]
+      - object: worker:will
+        user_filter:
+          - type: user
+        assertions:
+          can_view:
+            users:
+              [
+                user:ada@example.com,
+                user:owen@example.com,
+                user:will@example.com,
+              ]
+      - object: worker:bea
+        user_filter:
+          - type: user
+        assertions:
+          can_view:
+            users:
+              [
+                user:ada@example.com,
+                user:owen@example.com,
+                user:bea@example.com,
+              ]
+      - object: worker:carl
+        user_filter:
+          - type: user
+        assertions:
+          can_view:
+            users:
+              [
+                user:ada@example.com,
+                user:bea@example.com,
+                user:carl@example.com,
+              ]

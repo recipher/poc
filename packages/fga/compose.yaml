@@ -1,0 +1,44 @@
+# The local OpenFGA that `npm run dev`, Isolation and e2e ask (ADR 0038).
+# Its data is the `openfga` database in `@poc/db`'s Postgres container, which
+# it reaches through the host's port, so `db:down -- -v` wipes it with the
+# App databases. Start it through `npm run fga:dev`, which creates that
+# database, runs `migrate` and then `run`, and sets the stores up.
+name: poc-fga
+
+x-datastore: &datastore
+  OPENFGA_DATASTORE_ENGINE: postgres
+  OPENFGA_DATASTORE_URI: postgres://postgres:postgres@host.docker.internal:${POC_DB_PORT:?run this through npm run fga:dev}/openfga?sslmode=disable
+
+services:
+  # Brings the `openfga` database's schema up to date, then exits. Run on its
+  # own (`docker compose run --rm migrate`) before `openfga` starts.
+  migrate:
+    image: openfga/openfga:v1.23.0
+    command: migrate
+    environment:
+      <<: *datastore
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    profiles: [migrate]
+
+  openfga:
+    image: openfga/openfga:v1.23.0
+    command: run
+    environment:
+      <<: *datastore
+      # On, at OpenFGA's default 10 s, so a read that needed
+      # HIGHER_CONSISTENCY but didn't ask for it fails locally, as on qa.
+      OPENFGA_CHECK_QUERY_CACHE_ENABLED: "true"
+      OPENFGA_CHECK_QUERY_CACHE_TTL: 10s
+      # Its port, 3000, is the local Novu's.
+      OPENFGA_PLAYGROUND_ENABLED: "false"
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    ports:
+      # The HTTP API, at `localApiUrl` in `src/keys.ts`.
+      - "8089:8080"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/grpc_health_probe", "-addr=localhost:8081"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
