@@ -12,7 +12,7 @@ import { data, Form, Link, Outlet, useLocation } from "react-router";
 import { ArchiveWorker } from "../components/archive-worker";
 import { workerIdentity } from "../components/worker-identity";
 import { workerDataContext } from "../data/workers.server";
-import { useOneWorker } from "../lib/one-worker";
+import { useOneRecord } from "@poc/chrome/one-record";
 import { useListSearch } from "../lib/search";
 import {
   workerAccountViewable,
@@ -106,7 +106,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
-  const oneWorker = useOneWorker();
+  const oneWorker = useOneRecord();
   const base = `/workers/${worker.id}`;
   // Changes to this Worker show without a reload; other Workers' don't
   // refetch it.

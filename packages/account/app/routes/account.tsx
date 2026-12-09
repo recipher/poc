@@ -14,7 +14,7 @@ import { ArchiveAccount } from "../components/archive-account";
 import { accountDataContext } from "../data/accounts.server";
 import { accountPageActions } from "../lib/account-actions.server";
 import { toAccount } from "../lib/account-form.server";
-import { useOneAccount } from "../lib/one-account";
+import { useOneRecord } from "@poc/chrome/one-record";
 import { useListSearch } from "../lib/search";
 import {
   failurePrefixFor,
@@ -101,7 +101,7 @@ export default function Account({ loaderData }: Route.ComponentProps) {
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
-  const oneAccount = useOneAccount();
+  const oneAccount = useOneRecord();
   const base = `/accounts/${account.id}`;
   // Changes to this Account show without a reload; other Accounts' don't
   // refetch it.

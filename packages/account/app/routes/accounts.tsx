@@ -1,4 +1,5 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
+import { oneRecordOutlet } from "@poc/chrome/one-record";
 import { FgaUnavailable } from "@poc/fga";
 import { fgaContext, mayCreate } from "@poc/fga/react-router.server";
 import { Alert, AlertAction, AlertDescription } from "@poc/ui/components/alert";
@@ -19,7 +20,6 @@ import {
 
 import { PlanBadge } from "../components/badges";
 import { accountDataContext } from "../data/accounts.server";
-import type { AccountsOutlet } from "../lib/one-account";
 import {
   listSearchOfRequest,
   searchFor,
@@ -34,7 +34,7 @@ import type { Route } from "./+types/accounts";
  * list is unfiltered, and anyone else's shows only their ids, searched,
  * filtered, counted and paged as before. With exactly one, Archived
  * included, the list goes straight to it, and its page and edit form show
- * it in the profile split, with no list (`useOneAccount`). When FGA doesn't answer and
+ * it in the profile split, with no list (`@poc/chrome`'s `useOneRecord`). When FGA doesn't answer and
  * nothing is cached, it lists nothing, hides Add and offers a retry: it
  * fails closed. Add shows only with `can_create` on `app:account`.
  */
@@ -132,7 +132,7 @@ export default function Accounts({ loaderData }: Route.ComponentProps) {
   // Added, changed, Archived and restored Accounts show without a reload.
   useNudges({ kinds: ["account"] });
   if (loaderData.view === "one") {
-    return <Outlet context={{ oneAccount: true } satisfies AccountsOutlet} />;
+    return <Outlet context={oneRecordOutlet} />;
   }
   return <AccountsList {...loaderData} />;
 }

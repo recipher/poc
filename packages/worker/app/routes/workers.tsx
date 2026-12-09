@@ -5,6 +5,7 @@ import { fgaContext, mayCreate } from "@poc/fga/react-router.server";
 import { Alert, AlertAction, AlertDescription } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { NotPermitted } from "@poc/chrome/components/not-permitted";
+import { oneRecordOutlet } from "@poc/chrome/one-record";
 import { EmptyState } from "@poc/ui/components/empty-state";
 import { cn } from "@poc/ui/lib/utils";
 import { Flag } from "@poc/ui/components/flag";
@@ -23,7 +24,6 @@ import {
 
 import { workerDataContext } from "../data/workers.server";
 import { notPermittedReason } from "../lib/not-permitted";
-import type { WorkersOutlet } from "../lib/one-worker";
 import { listSearchOfRequest, searchFor, useSearch } from "../lib/search";
 
 import type { Route } from "./+types/workers";
@@ -33,7 +33,7 @@ import type { Route } from "./+types/workers";
  * is unfiltered, and anyone else's shows only their ids, searched, filtered,
  * counted and paged as before. With exactly one, Archived included, the list
  * goes straight to it, and its page and edit form show it in the profile
- * split, with no list (`useOneWorker`). With none, as for an Account Owner
+ * split, with no list (`@poc/chrome`'s `useOneRecord`). With none, as for an Account Owner
  * whose Accounts have no Workers, it's an empty state, offering Add with
  * `can_create` on `app:worker`, or Not permitted without it. The list, too,
  * offers Add only with `can_create`. When FGA doesn't answer and nothing is
@@ -135,7 +135,7 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
   // so do changes to the Accounts they work for, once Worker's Copy has them.
   useNudges({ kinds: ["worker", "account"] });
   if (loaderData.view === "one") {
-    return <Outlet context={{ oneWorker: true } satisfies WorkersOutlet} />;
+    return <Outlet context={oneRecordOutlet} />;
   }
   if (loaderData.view === "none") {
     return <NoWorkers canCreate={loaderData.canCreate} />;

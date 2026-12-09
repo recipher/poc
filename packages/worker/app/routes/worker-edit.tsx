@@ -7,7 +7,7 @@ import { data, useLocation } from "react-router";
 import { WorkerForm } from "../components/worker-form";
 import { workerIdentity } from "../components/worker-identity";
 import { workerDataContext } from "../data/workers.server";
-import { useOneWorker } from "../lib/one-worker";
+import { useOneRecord } from "@poc/chrome/one-record";
 import {
   failurePrefixFor,
   invalidIn,
@@ -155,7 +155,7 @@ export default function WorkerEdit({
     accountRequired,
   } = loaderData;
   const { search } = useLocation();
-  const oneWorker = useOneWorker();
+  const oneWorker = useOneRecord();
   useSubmissionToast();
 
   const form = (

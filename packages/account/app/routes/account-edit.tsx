@@ -10,7 +10,7 @@ import { accountDataContext } from "../data/accounts.server";
 import { accountPageActions } from "../lib/account-actions.server";
 import { readAccount, toAccount } from "../lib/account-form.server";
 import { accountPath } from "../lib/account-path";
-import { useOneAccount } from "../lib/one-account";
+import { useOneRecord } from "@poc/chrome/one-record";
 import { useListSearch } from "../lib/search";
 import {
   failurePrefixFor,
@@ -114,7 +114,7 @@ export default function AccountEdit({
 }: Route.ComponentProps) {
   const { account, ownerEditable } = loaderData;
   const search = useListSearch();
-  const oneAccount = useOneAccount();
+  const oneAccount = useOneRecord();
   useSubmissionToast();
 
   const form = (
