@@ -8,6 +8,7 @@ import type {
 
 import { isolatedInboxUrl, urls } from "../playwright.config";
 import { stubUrl, type UserName } from "../stub/config.ts";
+import { chooseCountry } from "./forms";
 import { appIn, apps } from "./frames";
 import {
   deleteRecordChanged,
@@ -63,7 +64,7 @@ test.describe("a Change to another User's Worker", () => {
     await app.getByRole("textbox", { name: "Role" }).fill("Site supervisor");
     await app.getByRole("textbox", { name: "Location" }).fill("Porto");
     await choose(app, "Status", "Active");
-    await choose(app, "Country", "Portugal");
+    await chooseCountry(app, "Portugal");
     await app
       .getByRole("textbox", { name: "Email" })
       .fill(`${name.replaceAll(" ", ".").toLowerCase()}@example.com`);
@@ -124,7 +125,7 @@ test.describe("the bell", () => {
     await app.getByRole("textbox", { name: "Role" }).fill("Analyst");
     await app.getByRole("textbox", { name: "Location" }).fill("Porto");
     await choose(app, "Status", "Active");
-    await choose(app, "Country", "Portugal");
+    await chooseCountry(app, "Portugal");
     await app.getByRole("textbox", { name: "Email" }).fill(user("alice").email);
     await app.getByRole("combobox", { name: "Account" }).click();
     await app
@@ -206,7 +207,7 @@ async function addAccountFor(
   await app.getByRole("textbox", { name: "Owner email" }).fill(owner);
   await choose(app, "Plan", "Team");
   await choose(app, "Status", "Active");
-  await choose(app, "Country", "Portugal");
+  await chooseCountry(app, "Portugal");
   await app.getByLabel("Customer since").fill("2026-01-15");
   await app.getByRole("spinbutton", { name: "Seats" }).fill("12");
   await app.getByRole("button", { name: "Save" }).click();

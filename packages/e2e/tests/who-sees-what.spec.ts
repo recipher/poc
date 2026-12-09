@@ -7,6 +7,7 @@ import {
   isolatedWorkerUrl,
   urls,
 } from "../playwright.config";
+import { chooseCountry } from "./forms";
 import { appIn, apps, bridged } from "./frames";
 import { expect, signInAtStub, test } from "./test";
 
@@ -278,10 +279,7 @@ test.describe("an Account Owner", () => {
     await app.getByRole("textbox", { name: "Location" }).fill("Bristol");
     await app.getByRole("combobox", { name: "Status" }).click();
     await app.getByRole("option", { name: "Active", exact: true }).click();
-    await app.getByRole("combobox", { name: "Country" }).click();
-    await app
-      .getByRole("option", { name: "United Kingdom", exact: true })
-      .click();
+    await chooseCountry(app, "Portugal");
     await app.getByLabel("Start date").fill("2026-03-01");
     await app.getByRole("button", { name: "Save" }).click();
 
