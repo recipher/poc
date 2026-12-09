@@ -4,7 +4,8 @@
 // given; the store holds them, for a reconcile's tests.
 
 import { type Asker, FgaUnavailable, maxChecks } from "./asker.ts";
-import { gatedApps, type Tuple } from "./model.ts";
+import type { CachedList, ListCache, ListKey } from "./lists.ts";
+import { gatedApps, platform, type Tuple } from "./model.ts";
 import type { TupleReader } from "./server/reconcile.ts";
 import {
   FgaWriteFailed,
@@ -22,8 +23,10 @@ export interface FakeAsker extends Asker {
 
 /**
  * An asker that answers from `grants`, the request's User's, whatever the
- * consistency asked for. With `unavailable`, every question throws
- * `FgaUnavailable`, as when FGA times out or throttles.
+ * consistency asked for. `listViewable` answers `"all"` with `administrator`
+ * on `platform:poc`, or else the ids of the type's objects granted the
+ * relation, and leaves the cache alone. With `unavailable`, every question
+ * throws `FgaUnavailable`, as when FGA times out or throttles.
  */
 export function fakeAsker(
   grants: Grants = {},
@@ -61,6 +64,16 @@ export function fakeAsker(
       }
       answerable();
       return questions.map(({ object, relation }) => granted(object, relation));
+    },
+    async listViewable(type, _cache, { relation = "can_view" } = {}) {
+      answerable();
+      if (granted(platform, "administrator")) return "all";
+      const prefix = `${type}:`;
+      return Object.keys(grants)
+        .filter(
+          (object) => object.startsWith(prefix) && granted(object, relation),
+        )
+        .map((object) => object.slice(prefix.length));
     },
   };
 
@@ -141,6 +154,38 @@ export function fakeTupleStore(tuples: Tuple[] = []): FakeTupleStore {
     },
   };
   return fake;
+}
+
+/** A list cache in memory. `rows` is what it holds, one per key. */
+export interface MemoryListCache extends ListCache {
+  rows: (ListKey & CachedList)[];
+}
+
+/** A list cache in memory, for the asker's tests. */
+export function memoryListCache(): MemoryListCache {
+  const same = (row: ListKey, key: ListKey) =>
+    row.email === key.email &&
+    row.relation === key.relation &&
+    row.type === key.type;
+  const cache: MemoryListCache = {
+    rows: [],
+    async get(key) {
+      const row = cache.rows.find((each) => same(each, key));
+      return row && { ids: [...row.ids], fetchedAt: row.fetchedAt };
+    },
+    async put(key, { ids, fetchedAt }) {
+      cache.rows = [
+        ...cache.rows.filter((each) => !same(each, key)),
+        { ...key, ids: [...ids], fetchedAt },
+      ];
+    },
+    async clear(emails) {
+      for (const row of cache.rows) {
+        if (emails.includes(row.email)) row.fetchedAt = new Date(0);
+      }
+    },
+  };
+  return cache;
 }
 
 const same = (a: Tuple, b: Tuple) =>

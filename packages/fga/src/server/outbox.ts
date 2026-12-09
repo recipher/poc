@@ -57,6 +57,15 @@ export interface TupleSource<DB, State> {
    * reconcile to enqueue (`reconcileTuples`).
    */
   ids(db: Kysely<DB>): Promise<string[]>;
+  /**
+   * Clears the list cache (ADR 0035, `listCache`) of the Users whose lists
+   * a batch's changes touch: `emails`, every Owner email the batch named
+   * (trimmed and lowercased), and any the App finds from `states`, each
+   * state the batch named or read, such as a Worker's Account's Owners.
+   * The drain calls it in its transaction, once FGA has taken the batch's
+   * tuples. Nothing by default, for an App without a list cache.
+   */
+  clearLists?(db: Kysely<DB>, emails: string[], states: State[]): Promise<void>;
 }
 
 /**
@@ -84,7 +93,8 @@ const DRAIN_IDLE_LIMIT = "10s";
  *   a Postgres advisory lock, held until the transaction ends, asks the
  *   database whether the email still Owns a record (`owning`), and writes
  *   or deletes its `app:<type>#member`;
- * - once FGA has taken them all, it deletes the rows and commits, so the
+ * - once FGA has taken them all, it clears those emails' cached lists
+ *   (`clearLists`), deletes the rows and commits, so the
  *   next drain for the same email sees the latest state.
  *
  * Throws the writer's error, leaving the batch for a later drain. With
@@ -125,6 +135,7 @@ export async function drainTupleOutbox<DB, State>(
         const writes: Tuple[] = [];
         const stale: Tuple[] = [];
         const emails = new Set<string>();
+        const states: State[] = [];
         for (const id of ids) {
           const now = current.get(id);
           const wanted = now ? tuples(id, now) : [];
@@ -134,6 +145,7 @@ export async function drainTupleOutbox<DB, State>(
             .flatMap((row) => [row.before, row.after])
             .filter((state): state is State => state != null);
           for (const state of [...named, ...(now ? [now] : [])]) {
+            states.push(state);
             const email = normalised(source.owner(state));
             if (email) emails.add(email);
           }
@@ -165,6 +177,7 @@ export async function drainTupleOutbox<DB, State>(
             ...touched.filter((email) => !owning.has(email)).map(member),
           ],
         });
+        await source.clearLists?.(trx, touched, states);
 
         await outboxTrx
           .deleteFrom("tupleOutbox")

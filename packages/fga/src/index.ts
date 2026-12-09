@@ -26,4 +26,11 @@ export {
   type FgaWriterLink,
   fgaWriterLink,
 } from "./client.ts";
+export {
+  type CachedList,
+  type ListCache,
+  listExpiryMs,
+  type ListKey,
+  type Viewable,
+} from "./lists.ts";
 export { type GatedApp, gatedApps, platform, userObject } from "./model.ts";

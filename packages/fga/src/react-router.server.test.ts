@@ -34,6 +34,9 @@ function client(): CheckClient {
         })),
       };
     },
+    async listObjects() {
+      return { objects: [] };
+    },
   };
 }
 

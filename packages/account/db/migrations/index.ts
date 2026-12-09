@@ -13,6 +13,7 @@ import * as dropAccountOwner from "./2026121400_drop_account_owner.ts";
 import * as addAccountHistoryReason from "./2026121500_add_account_history_reason.ts";
 import * as createTupleOutbox from "./2026121600_create_tuple_outbox.ts";
 import * as backfillTupleOutbox from "./2026121700_backfill_tuple_outbox.ts";
+import * as createListCache from "./2026121800_create_list_cache.ts";
 
 /** Every migration, in order. A test checks this matches the folder. */
 export const migrations: Migrations = {
@@ -29,4 +30,5 @@ export const migrations: Migrations = {
   "2026121500_add_account_history_reason": addAccountHistoryReason,
   "2026121600_create_tuple_outbox": createTupleOutbox,
   "2026121700_backfill_tuple_outbox": backfillTupleOutbox,
+  "2026121800_create_list_cache": createListCache,
 };

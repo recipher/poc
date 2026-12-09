@@ -4,12 +4,13 @@ import { expect, test, user } from "./test";
 
 // Impersonation (ADR 0015), which only an Administrator, as FGA says, may
 // start (ADR 0036): alice is the `e2e` store's one Administrator, and priya,
-// the Owner of the seeded Account Acme Construction, the one User listed.
+// the Owner of the seeded Accounts Acme Construction and Granite & Co, the
+// one User listed.
 
 const alice = user("alice");
 const priya = user("priya");
 
-/** The seeded Account priya Owns (Account's seed). */
+/** One of the two seeded Accounts priya Owns (Account’s seed). */
 const acme = {
   id: "01KH2DJ200SHCYE5YWRWCEN6CD",
   name: "Acme Construction",
@@ -41,6 +42,17 @@ test.describe("an Administrator", () => {
     await expect(nav.getByRole("link", { name: "Account" })).toBeVisible();
     await expect(nav.getByRole("link", { name: "Access" })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: "Service" })).toHaveCount(0);
+
+    // Her two Accounts, and no others, in Account’s list (ADR 0035).
+    await page.goto(`${urls.shell}/account`);
+    const accounts = appIn(page)
+      .getByRole("region", { name: "Accounts" })
+      .getByRole("list");
+    await expect(accounts.getByRole("link")).toHaveCount(2);
+    await expect(accounts.getByRole("link").nth(0)).toContainText(acme.name);
+    await expect(accounts.getByRole("link").nth(1)).toContainText(
+      "Granite & Co",
+    );
 
     // Her Account, framed, as priya.
     await page.goto(`${urls.shell}/account/accounts/${acme.id}`);

@@ -137,10 +137,14 @@ test.describe("an Account Owner", () => {
     expect(await sidebarOf(page)).toEqual(["Home", "Worker", "Account"]);
   });
 
-  test("opens Account and Worker", async ({ page }) => {
+  test("opens Account, going straight to his one Account, and Worker", async ({
+    page,
+  }) => {
     await page.goto(`${urls.shell}/account`);
     await expect(
-      appIn(page).getByRole("heading", { name: "Accounts" }),
+      appIn(page)
+        .getByRole("region", { name: "Selected account" })
+        .getByRole("heading", { name: "Brightside Homes" }),
     ).toBeVisible();
 
     await page.goto(`${urls.shell}/worker`);

@@ -17,9 +17,15 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const user = { ...alice, roles: ["administrator"] };
 const data = createAccountData(db, user, memoryPublisher(), fakeWriter());
 
-/** The Accounts on the page `searchAccounts` shows. */
-const listed = async (...args: Parameters<typeof data.searchAccounts>) =>
-  (await data.searchAccounts(...args)).accounts;
+/** `searchAccounts` of every Account, as an Administrator sees them. */
+const searchAll = (
+  query: string,
+  options: Omit<Parameters<typeof data.searchAccounts>[1], "visible"> = {},
+) => data.searchAccounts(query, { visible: "all", ...options });
+
+/** The Accounts on the page `searchAll` shows. */
+const listed = async (...args: Parameters<typeof searchAll>) =>
+  (await searchAll(...args)).accounts;
 
 const juniper: AccountInput = {
   name: "Juniper Builds",

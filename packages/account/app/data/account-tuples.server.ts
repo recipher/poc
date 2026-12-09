@@ -1,7 +1,8 @@
 // What Account's tuple outbox drains to FGA (ADR 0034): each Account's
 // `platform` and `owner` tuples, and its Owners' membership of the Account
-// App, `app:account#member`.
-import type { TupleSource } from "@poc/fga/server";
+// App, `app:account#member`. It also clears its Owners' cached Account
+// lists (ADR 0035).
+import { listCache, type TupleSource } from "@poc/fga/server";
 import { sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -50,4 +51,8 @@ export const accountTuples: TupleSource<DB, AccountOwnership> = {
       .execute();
     return rows.map((row) => row.id);
   },
+
+  // An Account's Owners before and after are the only Users whose Account
+  // lists it changes.
+  clearLists: (db, emails) => listCache(db).clear(emails),
 };

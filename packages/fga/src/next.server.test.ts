@@ -20,6 +20,9 @@ function client(): CheckClient & { users: string[] } {
     async batchCheck() {
       return { result: [] };
     },
+    async listObjects() {
+      return { objects: [] };
+    },
   };
 }
 

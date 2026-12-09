@@ -1,11 +1,21 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
+import { FgaUnavailable } from "@poc/fga";
+import { fgaContext } from "@poc/fga/react-router.server";
+import { Alert, AlertAction, AlertDescription } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
 import { useNudges } from "@poc/nudge/react-router";
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import {
+  Link,
+  NavLink,
+  Outlet,
+  redirect,
+  useLocation,
+  useRevalidator,
+} from "react-router";
 
 import { PlanBadge } from "../components/badges";
 import { accountDataContext } from "../data/accounts.server";
@@ -18,15 +28,51 @@ import {
 
 import type { Route } from "./+types/accounts";
 
+/**
+ * The Accounts FGA says the User may see (ADR 0035): an Administrator's
+ * list is unfiltered, and anyone else's shows only their ids, searched,
+ * filtered, counted and paged as before. With exactly one, Archived
+ * included, the list goes straight to it. When FGA doesn't answer and
+ * nothing is cached, it lists nothing and offers a retry: it fails closed.
+ */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { query, archived, page, size } = listSearchOfRequest(request);
+  const accounts = context.get(accountDataContext);
+  let visible;
+  try {
+    visible = await accounts.viewableAccounts(context.get(fgaContext));
+  } catch (error) {
+    if (!(error instanceof FgaUnavailable)) throw error;
+    return {
+      query,
+      archived,
+      size,
+      unavailable: true,
+      accounts: [],
+      page: 1,
+      pages: 1,
+    };
+  }
+  // Decided from the ids alone: from the list itself, not an Account's page.
+  const [only, ...others] = visible === "all" ? [] : visible;
+  if (
+    only !== undefined &&
+    others.length === 0 &&
+    new URL(request.url).pathname === "/"
+  ) {
+    throw redirect(`/accounts/${only}`);
+  }
   return {
     query,
     archived,
     size,
-    ...(await context
-      .get(accountDataContext)
-      .searchAccounts(query, { archived, page, size })),
+    unavailable: false,
+    ...(await accounts.searchAccounts(query, {
+      visible,
+      archived,
+      page,
+      size,
+    })),
   };
 }
 
@@ -47,13 +93,37 @@ export function meta() {
   return [{ title: "Accounts" }];
 }
 
+/** In place of the list while FGA doesn’t answer: no rows, and a retry. */
+function Unavailable() {
+  const revalidator = useRevalidator();
+  return (
+    <Alert>
+      <AlertDescription>
+        Account couldn’t check which Accounts you can see. Try again in a
+        moment.
+      </AlertDescription>
+      <AlertAction>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={revalidator.state === "loading"}
+          onClick={() => void revalidator.revalidate()}
+        >
+          Try again
+        </Button>
+      </AlertAction>
+    </Alert>
+  );
+}
+
 /**
  * The list of accounts beside the one selected or the form open, if any.
  * Narrow, it shows only one of them: the list at `/`, the rest at
  * `/accounts/…`.
  */
 export default function Accounts({ loaderData }: Route.ComponentProps) {
-  const { query, archived, size, accounts, page, pages } = loaderData;
+  const { query, archived, size, unavailable, accounts, page, pages } =
+    loaderData;
   const { pathname } = useLocation();
   const search = useListSearch();
   const selected = pathname !== "/";
@@ -87,7 +157,9 @@ export default function Accounts({ loaderData }: Route.ComponentProps) {
           value={query}
           onSearch={onSearch}
         />
-        {accounts.length > 0 ? (
+        {unavailable ? (
+          <Unavailable />
+        ) : accounts.length > 0 ? (
           <ul className="flex flex-col gap-1">
             {accounts.map((account) => (
               <li key={account.id}>
