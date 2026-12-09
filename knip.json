@@ -1,0 +1,30 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "ignoreUnresolved": ["^\\./\\+types/"],
+  "ignore": ["packages/*/testing/next.tsx"],
+  "ignoreDependencies": ["tailwindcss"],
+  "ignoreExportsUsedInFile": true,
+  "workspaces": {
+    ".": {
+      "entry": ["scripts/*.ts", "infra/**/*.test.ts"],
+      "project": ["infra/**/*.ts", "scripts/**/*.ts"]
+    },
+    "packages/*": {
+      "entry": ["db/sweep.ts", "db/migrations/*.ts"]
+    },
+    "packages/nudge": {
+      "entry": ["handlers/*.ts"]
+    },
+    "packages/e2e": {
+      "playwright": false,
+      "entry": [
+        "playwright.config.ts",
+        "global-setup.ts",
+        "stub/server.ts",
+        "stub/certificate.ts",
+        "scripts/*.ts",
+        "tests/**/*.ts"
+      ]
+    }
+  }
+}

@@ -1,5 +1,5 @@
-// Repeated from `infra/lifetimes.ts`, which this package can't import: keep
-// the two in step.
+// Repeated from `infra/lifetimes.ts`, which this package can't import;
+// `infra/lifetimes.test.ts` checks the two agree.
 
 /** Each package's Session cookie, in seconds: absolute from issue, never sliding. */
 export const sessionCookieSeconds = 60 * 60;

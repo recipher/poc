@@ -10,7 +10,7 @@ SST v4 monorepo on AWS (`eu-west-2`): the Shell and the Apps it frames, plus sha
 
 ## Checks
 
-Run from the root before calling work done: `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check`; CI runs them on every pull request (`.github/workflows/ci.yml`). Run the e2e suite on demand with `npm run e2e`, one run per machine (see `packages/e2e/README.md`), and coverage with `npm run test:coverage` (see `docs/development.md`). `npm test` and `npm run e2e` need Docker running, for the local Postgres.
+Run from the root before calling work done: `npm run typecheck`, `npm run lint`, `npm run knip`, `npm test`, `npm run format:check`; CI runs them on every pull request (`.github/workflows/ci.yml`). Run the e2e suite on demand with `npm run e2e`, one run per machine (see `packages/e2e/README.md`), and coverage with `npm run test:coverage` (see `docs/development.md`). `npm test` and `npm run e2e` need Docker running, for the local Postgres.
 
 The root checks don't cover `external/`: run an External App's own checks from its directory (see its `README.md`).
 
@@ -24,7 +24,7 @@ The root checks don't cover `external/`: run an External App's own checks from i
 
 - TypeScript is pinned to `~6.0.3` because typescript-eslint supports only `<6.1.0`. Upgrade both together.
 - Deploying (`npm run dev` runs `sst dev`, `npm run deploy` runs `sst deploy`) creates real AWS resources: leave it to the user (`.claude/settings.json` denies it). Adding an AWS resource or IAM principal in `infra/` needs the user's go-ahead before it's built. An `infra/` change that creates neither (an `sst.Linkable`, a link, a computed URL or environment variable) doesn't: go ahead.
-- The root typecheck needs SST's generated `.sst/platform`, which a fresh clone or worktree lacks: run `npx sst install --stage <your stage>` once. The `sst-env.d.ts` files are generated too: never edit them by hand, and restore them with `git checkout` if a check rewrote them and they block a branch switch.
+- The root typecheck needs SST's generated `.sst/platform`, which a fresh clone or worktree lacks: run `npx sst install --stage <your stage>` once. The `sst-env.d.ts` files are generated too, for whichever stage last ran: commit only the links `docs/development.md` adds to them by hand, and restore the rest with `git checkout`. The pre-commit hook and CI reject a change that takes lines out of one (`scripts/check-sst-env.ts`).
 - Migrations run automatically on every deploy, before the App's new server, so each must stay backwards-compatible with the code one deploy behind: expand now, contract in a later deploy ([ADR 0012](docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)). Never edit an applied migration: add another.
 - External Apps run vendored `@poc/*` snapshots against the live Shell, so change `@poc/frame`'s contract list additively or by expand and contract ([ADR 0024](docs/adr/0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)). Never edit `external/*/vendor/` by hand: re-vendor with the External App's `npm run vendor`.
 
