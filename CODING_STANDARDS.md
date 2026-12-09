@@ -1,0 +1,30 @@
+# Coding standards
+
+Judgement calls for review. ESLint, TypeScript and Prettier enforce the mechanical rules: they're not repeated here.
+
+## Reuse
+
+- **Find the sibling first.** A new lookup or guard has a neighbour: `findApp` beside a new `find…`, one loader's `require…` beside another's. Reuse it, or extend it for the new case. The second copy of a guard or lookup moves into `app/lib/*.server.ts` or the owning package.
+- **The owner exports the name.** Role names, table names, Event `detail-type`s and link names come from the package that owns them, imported by `infra/` and every other user, never written out again as a string.
+
+## Names
+
+- **An identifier keeps its column's name.** A field holding a `sub` is `userSub`, not `user`; a Kysely select keeps the column's name rather than aliasing an identifier to an entity.
+- **Glossary terms, as the glossary writes them.** Code, copy and docs use the terms in the glossaries `GLOSSARY-MAP.md` lists, capitalised as there, never an `_Avoid_` word. A spec's wording doesn't override the glossary.
+- **Copy uses typographic quotes**: `’` and `“ ”`, not `'` and `"`.
+
+## Behaviour
+
+- **A shared option fires everywhere it's passed.** An option added to `@poc/auth`, `@poc/frame` or another shared package runs in every App that passes it, on every path that reaches it (framed, top-level and Isolated). Check each path against the spec.
+- **A cookie-authenticated endpoint that isn't a GET checks its `Origin`** against the Shell's, so a cross-site form can't act for a signed-in User.
+- **A client gets only what its credentials may do.** Where a service splits read and write credentials, the code path that writes holds a writer and the one that reads a reader, even where local development doesn't enforce the split.
+- **Tests ask what browsers answer.** jsdom gives roles that browsers don't (a `<header>` inside `<main>` is a `banner` in jsdom only): query by a role the e2e suite could also find, or by a named region.
+
+## Infrastructure
+
+- **A new AWS resource or IAM principal has the user's go-ahead**, recorded in the spec or the PR, before it's built: it costs money and access on real stages.
+
+## Docs
+
+- **One home per fact.** A rule, list or wiring lives in one doc, and the others link to it. A README says what the code can't (behaviour, reasons, gotchas) and points at the code for what it can (routes, columns, exports, which link each server gets).
+- **Docs describe what's there.** No "yet", "will" or "for now" about another ticket's work: the next ticket makes it stale.

@@ -9,12 +9,12 @@ type Consistency = ConsistencyPreference;
 
 /**
  * Who's asking: a read (a gate, a record, a page's buttons), a mutation,
- * or the sidebar.
+ * or the sidebar (and anything else that accepts FGA's lag).
  */
 type Mode = "read" | "mutation" | "sidebar";
 
 /** A question for FGA about the asker's User. */
-interface Question {
+export interface Question {
   relation: string;
   object: string;
 }
@@ -80,6 +80,13 @@ export interface Asker {
   ): Promise<Record<R, boolean>>;
   /** The gated Apps the User may view (`can_view`), from one BatchCheck. */
   visibleApps(): Promise<GatedApp[]>;
+  /**
+   * Whether the User is each question's `relation` of its `object`, in
+   * order, from one BatchCheck that accepts FGA's lag as `visibleApps`
+   * does: a "no" isn't asked again. For a page that only points the way,
+   * like Home's cards. Refuses more than 50.
+   */
+  checkEach(questions: readonly Question[]): Promise<boolean[]>;
 }
 
 /** Why a request got no answer, safe to log: no tuple, so no email. */
@@ -233,7 +240,7 @@ export function fgaAsker({
    * knows and then FGA: a Check for `check`, a BatchCheck otherwise.
    */
   function answer(
-    call: "check" | "can" | "visibleApps",
+    call: "check" | "can" | "visibleApps" | "checkEach",
     questions: readonly Question[],
     mode: Mode,
   ): Promise<boolean[]> {
@@ -299,6 +306,14 @@ export function fgaAsker({
       const answers = await answer("visibleApps", questions, "sidebar");
       return gatedApps.filter((_, i) => answers[i]);
     },
+    async checkEach(questions) {
+      if (questions.length > maxChecks) {
+        throw new Error(
+          `checkEach asks at most ${maxChecks} checks at once, not ${questions.length}.`,
+        );
+      }
+      return answer("checkEach", questions, "sidebar");
+    },
   };
 }
 
@@ -317,6 +332,7 @@ export function unavailableAsker(
     check: () => unavailable("check"),
     can: () => unavailable("can"),
     visibleApps: () => unavailable("visibleApps"),
+    checkEach: () => unavailable("checkEach"),
   };
 }
 

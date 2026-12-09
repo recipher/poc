@@ -9,6 +9,7 @@ export {
   FgaUnavailable,
   fgaAsker,
   maxChecks,
+  type Question,
   timeoutMs,
   unavailableAsker,
 } from "./asker.ts";
