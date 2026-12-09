@@ -46,7 +46,7 @@ An **App**'s read-only record of another **App**'s **Worker** or **Account**, ho
 _Avoid_: Replica, cache, mirror, projection
 
 **Event**:
-What an **App** announces so that other **Apps**, or its own open pages, can act on it: one of its **Workers** or **Accounts** added, changed, **Archived** or restored, so that they can keep their **Copies** up to date; a **Note** added to one of its **Workers** or **Accounts**, so that its own open pages are nudged; a **Sync** finished, so that the **Administrator** who started it is told; or a **Page view** or the end of a **Session**, so that **Trails** can be kept.
+What an **App** announces so that other **Apps**, or its own open pages, can act on it: one of its **Workers** or **Accounts** added, changed, **Archived** or restored, so that they can keep their **Copies** up to date; one of its **Accounts** announced again, so that a **Copy** can be filled; a **Note** added to one of its **Workers** or **Accounts**, so that its own open pages are nudged; a **Sync** finished, so that the **Administrator** who started it is told; or a **Page view** or the end of a **Session**, so that **Trails** can be kept.
 _Avoid_: Message, notification
 
 **Nudge**:
