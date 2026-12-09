@@ -280,6 +280,22 @@ describe("a subscriber's handler", () => {
     expect(received).toEqual([]);
   });
 
+  it("acknowledges Settings' Email change refused without receiving it, since only the Inbox tells anyone of it", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { received, receive } = recording();
+    const handler = subscriberHandler({ connection, receive });
+
+    await handler(
+      envelope(
+        "Email change refused",
+        { ...emailChangeRequested, reason: "inUse" },
+        "poc.settings",
+      ),
+    );
+
+    expect(received).toEqual([]);
+  });
+
   it("throws on a known detail-type whose detail doesn't validate, so it's retried", async () => {
     const { received, receive } = recording();
     const handler = subscriberHandler({ connection, receive });

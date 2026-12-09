@@ -20,6 +20,10 @@ export interface ManagementUser {
   email?: string;
   email_verified?: boolean;
   name?: string;
+  /** How often they've signed in: absent, as in Auth0, until they first do. */
+  logins_count?: number;
+  /** When they last signed in: absent until they first do. */
+  last_login?: string;
 }
 
 /**

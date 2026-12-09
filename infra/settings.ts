@@ -9,7 +9,7 @@
 // include the sign-out record's writer, to end the Session of a User who
 // confirms an Email change (`recordActions`). And `SettingsSubscriber`,
 // which starts an Email change from Worker's and Account's `Email change
-// requested` (ADR 0042).
+// requested`, or announces `Email change refused` (ADR 0042).
 
 import { impersonationEnvironment } from "@poc/auth/infra";
 import {
@@ -52,13 +52,14 @@ declareOutboxSweep("settings", { database, bus, network });
 /**
  * `SettingsSubscriber` (ADR 0042): on Worker's and Account's `Email change
  * requested`, and nothing else of theirs, starts an Email change for the
- * record's Owner as Settings' own form does, after Settings' migrations,
- * with failures kept in `SettingsFailedEvents`. Linked to
- * `SettingsManagement`, to find the User by email, and Novu, to email both
- * addresses, with the Shell's URL the link goes to; it nudges nobody and
- * publishes nothing. Off, logging and dropping each request, where Settings'
- * Email change is off: `SHARES_DEV_TENANT`, or a stage that doesn't send
- * email.
+ * record's Owner as Settings' own form does, or refuses it, after
+ * Settings' migrations, with failures kept in `SettingsFailedEvents`.
+ * Linked to `SettingsManagement`, to find the User by email, Novu, to email
+ * both addresses, with the Shell's URL the link goes to, and the Bus, to
+ * publish the `Email change refused` its outbox holds for a request it
+ * can't start; it nudges nobody. Off, logging and dropping each request,
+ * where Settings' Email change is off: `SHARES_DEV_TENANT`, or a stage
+ * that doesn't send email.
  */
 declareSubscriber("settings", {
   database,
@@ -66,6 +67,7 @@ declareSubscriber("settings", {
   network,
   migration,
   nudgeLinks: [],
+  publishes: true,
   sources: [workerSource, accountSource],
   detailTypes: [emailChangeRequestDetailTypes.emailChangeRequested],
   links: [...settingsManagementLinks(), ...novuLinks()],

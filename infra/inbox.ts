@@ -22,7 +22,8 @@ const shell = shellUrl();
  * Account's Events, and the Administrator who started a Holidays Sync that
  * it finished, from Holidays' `Sync finished` (ADR 0028); and, from
  * Settings' `Email changed` (ADR 0031), moves a User's Novu subscriber to
- * their new email and tells the old one. Failures are kept in
+ * their new email and tells the old one, and from Settings' `Email change
+ * refused`, tells whoever asked for it why (ADR 0042). Failures are kept in
  * `InboxFailedEvents` after Lambda's 2 retries. Only on stages with the `Novu` link. One at a time,
  * so every stage sharing a Novu environment stays far below its 60
  * triggers a second, even when a reseed announces dozens of Changes.

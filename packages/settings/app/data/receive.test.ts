@@ -1,5 +1,10 @@
 import { testDb } from "@poc/db/testing";
-import type { EmailChangeRequestedEvent } from "@poc/events";
+import {
+  type EmailChangeRefusedEvent,
+  type EmailChangeRequestedEvent,
+  emailChangeRefusedDetail,
+} from "@poc/events";
+import { memoryPublisher } from "@poc/events/server";
 import { fakeNovu } from "@poc/inbox/testing/novu";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -7,8 +12,7 @@ import type { DB } from "../../db/types";
 import { authenticationClient } from "../lib/authentication.server";
 import { managementClient } from "../lib/management-client.server";
 import { fakeAuth0Tenant, type TenantUser } from "../test/auth0";
-import type { EmailChangeStartDeps } from "./email-change.server";
-import { receive } from "./receive.server";
+import { receive, type ReceiveDeps } from "./receive.server";
 import { createSettingsData } from "./settings.server";
 
 const db = await testDb<DB>();
@@ -27,14 +31,25 @@ const alice = {
   email: "alice@example.com",
 };
 
-/** A User of the tenant's, verified, with an email of their own. */
+/**
+ * A User of the tenant's, verified, with an email of their own, who has
+ * signed in.
+ */
 function tenantUser(name: string, email = `${name}@example.com`): TenantUser {
-  return { user_id: `auth0|${name}`, email, name, email_verified: true };
+  return {
+    user_id: `auth0|${name}`,
+    email,
+    name,
+    email_verified: true,
+    logins_count: 3,
+    last_login: "2026-12-01T09:00:00.000Z",
+  };
 }
 
 /**
- * A tenant holding `users` and grace, Novu, and `receive`'s deps on them,
- * on a stage that offers the Email change unless `offered` is false.
+ * A tenant holding `users` and grace, Novu, the Bus, and `receive`'s deps
+ * on them, on a stage that offers the Email change unless `offered` is
+ * false.
  */
 function receiving(users: TenantUser[], { offered = true } = {}) {
   const novu = fakeNovu({ apiUrl, secretKey });
@@ -42,7 +57,8 @@ function receiving(users: TenantUser[], { offered = true } = {}) {
     domain,
     users: [...users, tenantUser("grace")],
   });
-  const deps: EmailChangeStartDeps = {
+  const publisher = memoryPublisher<EmailChangeRefusedEvent>();
+  const deps: ReceiveDeps = {
     db,
     management: managementClient({
       domain,
@@ -52,8 +68,9 @@ function receiving(users: TenantUser[], { offered = true } = {}) {
     novu: { apiUrl, secretKey },
     shellUrl,
     now: () => now,
+    publisher,
   };
-  return { novu, deps: offered ? deps : undefined };
+  return { novu, publisher, deps: offered ? deps : undefined };
 }
 
 /**
@@ -174,38 +191,128 @@ describe("Settings receiving Email change requested", () => {
   it.each([
     [
       "a new email another User has",
+      "inUse",
       [tenantUser("zed")],
       "zed@example.com",
       "grace@example.com",
     ],
-    ["a malformed new email", [tenantUser("zed")], "zed@example.com", "zed@"],
-    ["an old email no User has", [], "nobody@example.com", "new@example.com"],
+    [
+      "a malformed new email",
+      "malformed",
+      [tenantUser("zed")],
+      "zed@example.com",
+      "zed@",
+    ],
+    [
+      "an old email no User has",
+      "noUser",
+      [],
+      "nobody@example.com",
+      "new@example.com",
+    ],
     [
       "an old email more than one User has",
+      "ambiguous",
       [tenantUser("zed"), tenantUser("zed2", "zed@example.com")],
       "zed@example.com",
       "zed.new@example.com",
     ],
-  ])(
-    "logs and drops a request for %s, starting nothing",
-    async (_, users, oldEmail, newEmail) => {
-      const log = vi.spyOn(console, "warn").mockImplementation(() => {});
-      const { novu, deps } = receiving(users);
+    [
+      "a User who has never signed in",
+      "neverSignedIn",
+      [{ ...tenantUser("zed"), logins_count: 0, last_login: undefined }],
+      "zed@example.com",
+      "zed.new@example.com",
+    ],
+    [
+      "a User Auth0 keeps no sign-ins for",
+      "neverSignedIn",
+      [
+        {
+          user_id: "auth0|zed",
+          email: "zed@example.com",
+          email_verified: false,
+        },
+      ],
+      "zed@example.com",
+      "zed.new@example.com",
+    ],
+  ] as const)(
+    "refuses a request for %s, announcing Email change refused to whoever asked, and starting nothing",
+    async (_, reason, users, oldEmail, newEmail) => {
+      const { novu, publisher, deps } = receiving([...users]);
 
-      await expect(
-        receive(
-          deps,
-          requested("01KH00000000000000000000R5", oldEmail, newEmail),
-        ),
-      ).resolves.toBeUndefined();
+      await receive(
+        deps,
+        requested("01KH00000000000000000000R5", oldEmail, newEmail),
+      );
 
+      expect(publisher.published).toEqual([
+        {
+          source: "poc.settings",
+          detailType: "Email change refused",
+          detail: {
+            id: "01KH00000000000000000000R5",
+            record: { kind: "account", id: "01KH00000000000000000000A1" },
+            oldEmail,
+            newEmail,
+            by: alice,
+            reason,
+          },
+        },
+      ]);
+      expect(
+        emailChangeRefusedDetail.safeParse(publisher.published[0].detail)
+          .success,
+      ).toBe(true);
       expect(novu.triggers).toEqual([]);
       expect(await pendingOf("auth0|zed", "zed@example.com")).toBeUndefined();
-      expect(log).toHaveBeenCalledWith(
-        expect.stringContaining("01KH00000000000000000000R5"),
-      );
     },
   );
+
+  it("starts the change for a User who has signed in, though Auth0 keeps no count", async () => {
+    const { publisher, deps } = receiving([
+      { ...tenantUser("ada"), logins_count: undefined },
+    ]);
+
+    await receive(
+      deps,
+      requested(
+        "01KH00000000000000000000R7",
+        "ada@example.com",
+        "ada.new@example.com",
+      ),
+    );
+
+    expect(publisher.published).toEqual([]);
+    expect((await pendingOf("auth0|ada", "ada@example.com"))?.newEmail).toBe(
+      "ada.new@example.com",
+    );
+  });
+
+  it("announces a refusal once when the same Event is delivered while it waits in the outbox", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { novu, deps } = receiving([]);
+    const event = requested(
+      "01KH00000000000000000000R8",
+      "nobody@example.com",
+      "new@example.com",
+    );
+    // The Bus is down: the refusal waits in the outbox for the sweep.
+    await receive(
+      { ...deps!, publisher: memoryPublisher({ throws: new Error("down") }) },
+      event,
+    );
+    const publisher = memoryPublisher<EmailChangeRefusedEvent>();
+
+    await receive({ ...deps!, publisher }, event);
+
+    expect(publisher.published.map(({ detail }) => detail.id)).toEqual([
+      "01KH00000000000000000000R8",
+    ]);
+    expect(novu.triggers).toEqual([]);
+    expect(log).toHaveBeenCalled();
+  });
 
   it("logs and drops a request on a stage where the Email change is off", async () => {
     const log = vi.spyOn(console, "warn").mockImplementation(() => {});

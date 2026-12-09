@@ -868,6 +868,72 @@ test.describe("an Email change someone asked for", () => {
   });
 });
 
+test.describe("an Email change Settings refuses", () => {
+  // Lena, the stub's fifth throwaway User for the Email change, whom only
+  // this test signs in or makes an Owner.
+  test.use({ user: "lena" });
+  const lena = user("lena");
+
+  test("refuses one to an email another User has: whoever asked gets a Notification saying so, and the record and both Users are as they were", async ({
+    page,
+    browser,
+  }) => {
+    const bob = user("bob");
+    const accountUrl = await addAccountFor(
+      browser,
+      unique("Lena's Ltd"),
+      lena.email,
+    );
+
+    // Alice says Lena, the Account's Owner, is now at bob's email.
+    await asAuthor(browser, "alice", async (alices) => {
+      await changeOwnerEmail(alices, accountUrl, bob.email, "Same person");
+    });
+
+    // Alice is told why, opening the Account she asked from.
+    await expect(async () => {
+      const told = (await notificationsFor(alice.email)).find(
+        ({ subject }) => subject === `${lena.email}'s email wasn't changed`,
+      );
+      expect(told?.content).toBe(
+        `Another User already has ${bob.email}, so nothing changed. If ${bob.email} is someone else taking over, choose New Owner.`,
+      );
+      expect(told?.data).toMatchObject({
+        app: "account",
+        path: `/accounts/${accountUrl.split("/").at(-1)}`,
+      });
+    }).toPass(delivery);
+
+    // Lena has no pending change, and her email is her own.
+    await page.goto(`${urls.shell}/settings/info`);
+    const info = appIn(page).getByRole("region", { name: "My Information" });
+    await expect(info.getByText(lena.email, { exact: true })).toBeVisible();
+    await expect(
+      info.getByRole("group", { name: "Pending email change" }),
+    ).toHaveCount(0);
+
+    // Neither address was emailed about it.
+    expect(
+      (await emailsTo(bob.email)).filter(({ text }) =>
+        text.includes(lena.email),
+      ),
+    ).toEqual([]);
+    expect(
+      (await emailsTo(lena.email)).filter(({ text }) =>
+        text.includes(bob.email),
+      ),
+    ).toEqual([]);
+
+    // The Account's Owner is still Lena, with no Change since it was added.
+    await page.goto(`${accountUrl}/changes`);
+    const changes = appIn(page)
+      .getByRole("list", { name: "Changes" })
+      .getByRole("listitem");
+    await expect(changes).toHaveCount(1);
+    await expect(changes.first().locator("header")).toHaveText(/^Added/);
+  });
+});
+
 test.describe("a New Owner", () => {
   // Kit, the stub's fourth throwaway User for the Email change, whom only
   // this test signs in or makes an Owner.
@@ -917,7 +983,7 @@ test.describe("a New Owner", () => {
 });
 
 test.describe("an Email change an Account Owner asked for", () => {
-  // Nell, the stub's fifth throwaway User for the Email change, a Worker of
+  // Nell, the stub's sixth throwaway User for the Email change, a Worker of
   // otto's Account, whom only this test signs in or makes an Owner.
   // Confirming changes her email at the stub for the run, so the test puts
   // it back, before and after.
