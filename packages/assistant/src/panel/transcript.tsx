@@ -1,4 +1,9 @@
+import {
+  ArrowPathIcon,
+  ExclamationTriangleIcon,
+} from "@heroicons/react/16/solid";
 import { ChatBubbleOvalLeftIcon } from "@heroicons/react/20/solid";
+import { Button } from "@poc/ui/components/button";
 import { useEffect, useRef } from "react";
 
 import { loadMarkdown, ReplyText } from "./reply-text.tsx";
@@ -9,15 +14,19 @@ import { whereLabel } from "./where.ts";
  * The Conversation's messages, scrolled to the newest. Each User message is
  * labelled with where it was sent from, and shown as the plain text typed.
  * A reply shows bouncing dots until its first text, then its text as
- * Markdown, with a cursor after its last block while it streams. With no
+ * Markdown, with a cursor after its last block while it streams. A stopped
+ * reply is labelled so; a failed or timed-out one has an alert, and the
+ * last one Try again (`onTryAgain`, unless a reply is running). With no
  * messages it says what the Assistant is, unless they're `loading`.
  */
 export function Transcript({
   messages,
   loading = false,
+  onTryAgain,
 }: {
   messages: PanelMessage[];
   loading?: boolean;
+  onTryAgain?: (replyKey: string) => void;
 }) {
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -56,7 +65,14 @@ export function Transcript({
             </li>
           ) : (
             <li key={message.key} className="flex flex-col gap-1 text-sm">
-              <Reply message={message} />
+              <Reply
+                message={message}
+                onTryAgain={
+                  onTryAgain && message === last
+                    ? () => onTryAgain(message.key)
+                    : undefined
+                }
+              />
             </li>
           ),
         )}
@@ -68,8 +84,10 @@ export function Transcript({
 
 function Reply({
   message: { text, status },
+  onTryAgain,
 }: {
   message: PanelMessage & { role: "assistant" };
+  onTryAgain: (() => void) | undefined;
 }) {
   if (status === "waiting") return <Thinking />;
   return (
@@ -82,12 +100,31 @@ function Reply({
           className="inline-block h-4 w-1.5 animate-pulse bg-foreground"
         />
       )}
+      {status === "stopped" && (
+        <span className="text-xs text-muted-foreground">Stopped</span>
+      )}
       {(status === "failed" || status === "timed out") && (
-        <p role="alert" className="text-xs text-destructive">
-          {text
-            ? "The reply stopped part-way."
-            : "The Assistant couldn’t reply."}
-        </p>
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1.5 text-xs text-destructive"
+        >
+          <ExclamationTriangleIcon aria-hidden className="size-4 shrink-0" />
+          <span className="flex-1">
+            {text
+              ? "The reply stopped part-way."
+              : "The Assistant couldn’t reply."}
+          </span>
+          {onTryAgain && (
+            <Button
+              size="xs"
+              variant="outline"
+              className="cursor-pointer"
+              onClick={onTryAgain}
+            >
+              <ArrowPathIcon className="size-4" /> Try again
+            </Button>
+          )}
+        </div>
       )}
     </>
   );

@@ -28,13 +28,21 @@ export {
   type ConversationsOptions,
 } from "./conversations.ts";
 export { contextLine, systemPrompt } from "./prompt.ts";
-export { pingEveryMs, repliesAction, type RepliesOptions } from "./replies.ts";
+export {
+  pingEveryMs,
+  repliesAction,
+  type RepliesOptions,
+  shellTimeoutMs,
+  stopCheckEveryMs,
+} from "./replies.ts";
+export { stopAction, type StopOptions } from "./stop.ts";
 export {
   type AssistantMessage,
   type Conversation,
   type ConversationStore,
   dynamoConversationStore,
   type Message,
+  type Replying,
   type Usage,
   type UserMessage,
 } from "./store.ts";

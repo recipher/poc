@@ -45,6 +45,8 @@ export function AssistantPanel({
   refusal,
   hidden = false,
   onSend,
+  onStop,
+  onTryAgain,
   onOpen,
   onNew,
   onMinimise,
@@ -57,7 +59,9 @@ export function AssistantPanel({
   /** Why the last send was refused, if it was. */
   refusal?: RefusalError;
   hidden?: boolean;
-  onSend: (text: string) => void;
+  onSend: (text: string) => Promise<boolean> | void;
+  onStop: () => void;
+  onTryAgain: (replyKey: string) => void;
   onOpen: (conversation: ConversationSummary) => void;
   onNew: () => void;
   onMinimise?: () => void;
@@ -146,6 +150,7 @@ export function AssistantPanel({
         <Transcript
           messages={conversation.messages}
           loading={conversation.loading}
+          onTryAgain={replying ? undefined : onTryAgain}
         />
         <div className="shrink-0 border-t">
           {where && (
@@ -158,10 +163,17 @@ export function AssistantPanel({
               </span>
             </div>
           )}
+          {refusal === "replying" && (
+            <p className="px-3 pt-2 text-xs text-muted-foreground">
+              The Assistant is replying in another tab.
+            </p>
+          )}
           <LimitNotice dailyLimit={dailyLimit} full={full} onStartNew={onNew} />
           <Composer
             onSend={onSend}
-            disabled={replying || full || conversation.loading === true}
+            onStop={onStop}
+            replying={replying}
+            disabled={full || conversation.loading === true}
             locked={limitReached(dailyLimit)}
           />
         </div>

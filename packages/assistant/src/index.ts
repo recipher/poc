@@ -17,6 +17,7 @@ export {
 export const assistantPaths = {
   replies: "/assistant/replies",
   conversations: "/assistant/conversations",
+  stop: "/assistant/replies/stop",
   conversation: (id: string) =>
     `/assistant/conversations/${encodeURIComponent(id)}`,
 } as const;
@@ -43,6 +44,11 @@ export interface ReplyRequest extends Where {
   /** The Conversation to carry on; without one, a new one is made. */
   conversationId?: string;
   text: string;
+  /**
+   * Tries the Conversation's failed or timed-out last reply again, to the
+   * User's message `text`, which isn't saved again.
+   */
+  retry?: true;
 }
 
 /** A refusal's body: a machine-readable `error`, for the panel's notice. */
@@ -53,14 +59,17 @@ export interface Refusal {
 /**
  * Why `POST /assistant/replies` refused, before calling the model:
  * `daily-limit` once the User's Daily limit is spent, `conversation-full`
- * once the Conversation's last reply reached the Conversation cap.
+ * once the Conversation's last reply reached the Conversation cap,
+ * `replying` while the User has a reply in flight already, maybe in another
+ * tab.
  */
 export type RefusalError =
   | "invalid"
   | "message-too-long"
   | "not-found"
   | "daily-limit"
-  | "conversation-full";
+  | "conversation-full"
+  | "replying";
 
 /**
  * How much of the User's Daily limit is used, as a percentage and never
@@ -114,4 +123,6 @@ export interface ConversationDetail {
   id: string;
   title: string;
   messages: ConversationMessage[];
+  /** Whether the User has a reply in flight for this Conversation. */
+  replying: boolean;
 }

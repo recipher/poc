@@ -19,6 +19,7 @@ export default [
   ...prefix("assistant", [
     route("replies", "routes/assistant-replies.ts"),
     route("conversations", "routes/assistant-conversations.ts"),
+    route("replies/stop", "routes/assistant-replies-stop.ts"),
     route("conversations/:id", "routes/assistant-conversation.ts"),
   ]),
   route(":app/*", "routes/app-frame.tsx"),

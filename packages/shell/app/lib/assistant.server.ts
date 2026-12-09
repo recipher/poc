@@ -8,6 +8,7 @@ import {
   fakeModel,
   type Limits,
   repliesAction,
+  stopAction,
 } from "@poc/assistant/server";
 
 /**
@@ -67,6 +68,7 @@ function assistantFromEnvironment() {
   return {
     ready,
     replies: repliesAction({ store, model, limits }),
+    stop: stopAction({ store }),
     conversations: conversationsLoader({ store, limits }),
     conversation: conversationLoader({ store }),
   };
@@ -80,36 +82,45 @@ function shellAssistant() {
   return assistant;
 }
 
-type ActionArgs = Parameters<ReturnType<typeof repliesAction>>[0];
+type Assistant = NonNullable<ReturnType<typeof assistantFromEnvironment>>;
+
+/** The process's Assistant once it's ready, or none where it isn't configured. */
+async function readyAssistant(): Promise<Assistant | undefined> {
+  const configured = shellAssistant();
+  await configured?.ready;
+  return configured;
+}
+
+const unconfigured = () => new Response(null, { status: 503 });
 
 /** `POST /assistant/replies`, on the Shell's real dependencies. */
 export async function assistantRepliesAction(
-  args: ActionArgs,
+  args: Parameters<Assistant["replies"]>[0],
 ): Promise<Response> {
-  const configured = shellAssistant();
-  if (!configured) return new Response(null, { status: 503 });
-  await configured.ready;
-  return configured.replies(args);
+  const assistant = await readyAssistant();
+  return assistant ? assistant.replies(args) : unconfigured();
 }
 
-type LoaderArgs = Parameters<ReturnType<typeof conversationLoader>>[0];
-
-/** `GET /assistant/conversations`, on the Shell's real dependencies. */
-export async function assistantConversationsLoader(
-  args: LoaderArgs,
+/** `POST /assistant/replies/stop`, on the Shell's real dependencies. */
+export async function assistantStopAction(
+  args: Parameters<Assistant["stop"]>[0],
 ): Promise<Response> {
-  const configured = shellAssistant();
-  if (!configured) return new Response(null, { status: 503 });
-  await configured.ready;
-  return configured.conversations(args);
+  const assistant = await readyAssistant();
+  return assistant ? assistant.stop(args) : unconfigured();
 }
 
 /** `GET /assistant/conversations/:id`, on the Shell's real dependencies. */
 export async function assistantConversationLoader(
-  args: LoaderArgs,
+  args: Parameters<Assistant["conversation"]>[0],
 ): Promise<Response> {
-  const configured = shellAssistant();
-  if (!configured) return new Response(null, { status: 503 });
-  await configured.ready;
-  return configured.conversation(args);
+  const assistant = await readyAssistant();
+  return assistant ? assistant.conversation(args) : unconfigured();
+}
+
+/** `GET /assistant/conversations`, on the Shell's real dependencies. */
+export async function assistantConversationsLoader(
+  args: Parameters<Assistant["conversations"]>[0],
+): Promise<Response> {
+  const assistant = await readyAssistant();
+  return assistant ? assistant.conversations(args) : unconfigured();
 }

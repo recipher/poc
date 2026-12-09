@@ -30,6 +30,8 @@ export function useAssistantPanel(current: string | undefined): {
     replying,
     refusal,
     send,
+    stop,
+    tryAgain,
     open: openConversation,
     startNew,
   } = useConversation();
@@ -53,7 +55,9 @@ export function useAssistantPanel(current: string | undefined): {
             dailyLimit={dailyLimit}
             refusal={refusal}
             hidden={!open}
-            onSend={(text) => void send(text, read())}
+            onSend={(text) => send(text, read())}
+            onStop={() => void stop()}
+            onTryAgain={(replyKey) => void tryAgain(replyKey)}
             onOpen={({ id, title }) => void openConversation(id, title)}
             onNew={startNew}
             onMinimise={narrow ? undefined : () => setShown("minimised")}

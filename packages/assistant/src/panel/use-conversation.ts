@@ -32,99 +32,175 @@ const empty: PanelConversation = { messages: [] };
  * The Conversation on screen, and sending to it: `send` posts the User's
  * message to the reply route and streams the reply in, read with `fetch`
  * and a body reader. The first reply names the Conversation, and later
- * sends carry it on. `open` shows an earlier Conversation to carry on, and
- * `startNew` clears the panel for a new one.
+ * sends carry it on. `stop` asks the server to stop the reply, which then
+ * ends as `stopped`; `tryAgain` replies afresh, in place, to the message
+ * before a failed or timed-out reply. `open` shows an earlier Conversation
+ * to carry on, and `startNew` clears the panel for a new one.
  */
 export function useConversation() {
   const [conversation, setConversation] = useState<PanelConversation>(empty);
   const [replying, setReplying] = useState(false);
-  /** Why the last send was refused, until the next one or a new Conversation. */
+  /**
+   * Why the last send was refused, until the next one or another
+   * Conversation: `replying` when a reply of the User's is in flight in
+   * another tab.
+   */
   const [refusal, setRefusal] = useState<RefusalError>();
   const id = useRef<string | undefined>(undefined);
   const keys = useRef(0);
   /** Counts the Conversations shown, so a stale reply or load is ignored. */
   const shown = useRef(0);
 
-  const send = useCallback(async (text: string, where: Where) => {
-    const sentTo = shown.current;
-    const userKey = `m${++keys.current}`;
-    const replyKey = `m${++keys.current}`;
-    setConversation((shown) => ({
-      ...shown,
-      messages: [
-        ...shown.messages,
-        { key: userKey, role: "user", text, where },
-        { key: replyKey, role: "assistant", text: "", status: "waiting" },
-      ],
-    }));
-    setReplying(true);
-    setRefusal(undefined);
+  /**
+   * Posts `body` and streams the reply into message `replyKey`: the
+   * refusal, if the send was refused, when nothing was saved.
+   */
+  const reply = useCallback(
+    async (
+      replyKey: string,
+      body: ReplyRequest,
+    ): Promise<RefusalError | undefined> => {
+      const sentTo = shown.current;
+      setReplying(true);
+      setRefusal(undefined);
+      const update = (
+        change: (reply: PanelMessage & { role: "assistant" }) => PanelMessage,
+      ) =>
+        setConversation((shown) => ({
+          ...shown,
+          messages: shown.messages.map((message) =>
+            message.key === replyKey && message.role === "assistant"
+              ? change(message)
+              : message,
+          ),
+        }));
 
-    const update = (
-      change: (reply: PanelMessage & { role: "assistant" }) => PanelMessage,
-    ) =>
+      let ended = false;
+      let refused: RefusalError | undefined;
+      try {
+        const response = await fetch(assistantPaths.replies, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        refused = await refusalOf(response);
+        if (refused) {
+          // Another Conversation is on screen now: the refusal isn't its.
+          if (shown.current === sentTo) setRefusal(refused);
+          return refused;
+        }
+        if (!response.ok || !response.body) {
+          throw new Error(`${response.status}`);
+        }
+        for await (const event of parseReplyEvents(response.body)) {
+          if (event.type === "conversation") {
+            // Another Conversation is on screen now: it isn't this one.
+            if (shown.current !== sentTo) continue;
+            id.current = event.id;
+            setConversation((shown) => ({
+              ...shown,
+              id: event.id,
+              title: event.title,
+            }));
+          } else if (event.type === "text") {
+            update((reply) => ({
+              ...reply,
+              text: reply.text + event.text,
+              status: "streaming",
+            }));
+          } else {
+            ended = true;
+            update((reply) => ({ ...reply, status: event.reason }));
+          }
+        }
+      } catch (error) {
+        console.warn("The Assistant's reply failed:", error);
+      } finally {
+        if (!ended && !refused) {
+          update((reply) => ({ ...reply, status: "failed" }));
+        }
+        setReplying(false);
+      }
+      return undefined;
+    },
+    [],
+  );
+
+  /**
+   * Sends the User's message. A refused one is taken back, and false when
+   * it's refused because a reply is in flight elsewhere, so it can be sent
+   * again once that's done.
+   */
+  const send = useCallback(
+    async (text: string, where: Where): Promise<boolean> => {
+      const userKey = `m${++keys.current}`;
+      const replyKey = `m${++keys.current}`;
       setConversation((shown) => ({
         ...shown,
-        messages: shown.messages.map((message) =>
-          message.key === replyKey && message.role === "assistant"
-            ? change(message)
-            : message,
-        ),
+        messages: [
+          ...shown.messages,
+          { key: userKey, role: "user", text, where },
+          { key: replyKey, role: "assistant", text: "", status: "waiting" },
+        ],
       }));
-
-    let ended = false;
-    try {
-      const body: ReplyRequest = {
+      const refused = await reply(replyKey, {
         ...(id.current && { conversationId: id.current }),
         text,
         ...where,
-      };
-      const response = await fetch(assistantPaths.replies, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
       });
-      const refused = await refusalOf(response);
       if (refused) {
         // Nothing was saved: take back the message and its reply.
-        ended = true;
-        // Another Conversation is on screen now: the refusal isn't its.
-        if (shown.current === sentTo) setRefusal(refused);
         setConversation((shown) => ({
           ...shown,
           messages: shown.messages.filter(
             (message) => message.key !== userKey && message.key !== replyKey,
           ),
         }));
-        return;
       }
-      if (!response.ok || !response.body) throw new Error(`${response.status}`);
-      for await (const event of parseReplyEvents(response.body)) {
-        if (event.type === "conversation") {
-          // Another Conversation is on screen now: it isn't this one.
-          if (shown.current !== sentTo) continue;
-          id.current = event.id;
-          setConversation((shown) => ({
-            ...shown,
-            id: event.id,
-            title: event.title,
-          }));
-        } else if (event.type === "text") {
-          update((reply) => ({
-            ...reply,
-            text: reply.text + event.text,
-            status: "streaming",
-          }));
-        } else {
-          ended = true;
-          update((reply) => ({ ...reply, status: event.reason }));
-        }
+      return refused !== "replying";
+    },
+    [reply],
+  );
+
+  /** Tries the failed or timed-out reply `replyKey` again, in place. */
+  const tryAgain = useCallback(
+    async (replyKey: string) => {
+      const { messages } = conversation;
+      const index = messages.findIndex((message) => message.key === replyKey);
+      const asked = messages[index - 1];
+      if (!id.current || asked?.role !== "user") return;
+      const failed = messages[index];
+      setConversation((shown) => ({
+        ...shown,
+        messages: shown.messages.map((message) =>
+          message.key === replyKey
+            ? { ...message, text: "", status: "waiting" }
+            : message,
+        ),
+      }));
+      const refused = await reply(replyKey, {
+        conversationId: id.current,
+        retry: true,
+        text: asked.text,
+        ...asked.where,
+      });
+      if (refused) {
+        setConversation((shown) => ({
+          ...shown,
+          messages: shown.messages.map((message) =>
+            message.key === replyKey ? failed : message,
+          ),
+        }));
       }
+    },
+    [conversation, reply],
+  );
+
+  const stop = useCallback(async () => {
+    try {
+      await fetch(assistantPaths.stop, { method: "POST" });
     } catch (error) {
-      console.warn("The Assistant's reply failed:", error);
-    } finally {
-      if (!ended) update((reply) => ({ ...reply, status: "failed" }));
-      setReplying(false);
+      console.warn("The Assistant's reply couldn't be stopped:", error);
     }
   }, []);
 
@@ -161,7 +237,16 @@ export function useConversation() {
     setConversation(loaded);
   }, []);
 
-  return { conversation, replying, refusal, send, open, startNew };
+  return {
+    conversation,
+    replying,
+    refusal,
+    send,
+    stop,
+    tryAgain,
+    open,
+    startNew,
+  };
 }
 
 /** A Conversation from the server, as the panel shows it. */

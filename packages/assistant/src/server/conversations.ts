@@ -12,7 +12,7 @@ import type { ConversationStore, Message } from "./store.ts";
 
 export interface ConversationsOptions {
   store: ConversationStore;
-  /** The server's clock, for the Daily limit's day. */
+  /** The server's clock, for the Daily limit's day and the in-flight marker. */
   now?: () => Date;
   limits?: Partial<Limits>;
 }
@@ -58,25 +58,33 @@ export function conversationsLoader({
 
 /**
  * `GET /assistant/conversations/:id`'s loader: the Session's User's
- * Conversation `id` and its messages, oldest first, as a
- * `ConversationDetail`. Another User's Conversation, or a missing one, is
+ * Conversation `id`, its messages oldest first, and whether a reply is in
+ * flight for it, as a `ConversationDetail`. Another User's Conversation, or a missing one, is
  * a 404.
  */
-export function conversationLoader({ store }: ConversationsOptions) {
+export function conversationLoader({
+  store,
+  now = () => new Date(),
+}: ConversationsOptions) {
   return async ({ context, params }: LoaderArgs): Promise<Response> => {
+    const userSub = getUser(context).id;
     const conversation = params.id
-      ? await store.findConversation(getUser(context).id, params.id)
+      ? await store.findConversation(userSub, params.id)
       : undefined;
     if (!conversation) {
       return Response.json({ error: "not-found" } satisfies Refusal, {
         status: 404,
       });
     }
-    const messages = await store.messages(conversation.id);
+    const [messages, replying] = await Promise.all([
+      store.messages(conversation.id),
+      store.replying(userSub, now()),
+    ]);
     return Response.json({
       id: conversation.id,
       title: conversation.title,
       messages: messages.map(shown),
+      replying: replying?.conversationId === conversation.id,
     } satisfies ConversationDetail);
   };
 }

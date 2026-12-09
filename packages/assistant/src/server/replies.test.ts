@@ -10,6 +10,7 @@ import { type ReplyEvent, parseReplyEvents } from "../sse.ts";
 import { fakeModel, localTable } from "../testing/index.ts";
 import { systemPrompt } from "./prompt.ts";
 import { repliesAction } from "./replies.ts";
+import { stopAction } from "./stop.ts";
 
 const { store, ready } = localTable();
 beforeAll(() => ready);
@@ -369,6 +370,360 @@ describe("POST /assistant/replies", () => {
         text: "A reply nobody waits for.",
         endReason: "complete",
       });
+      expect(await store.replying(bob.id, now)).toBeUndefined();
     });
+  });
+
+  it("refuses a second send while the User's reply is in flight, from any tab", async () => {
+    const model = fakeModel({ reply: "First." });
+    model.hold();
+    const { action } = setUp({ model });
+    const first = await action({
+      request: post({ text: "One", ...fromWorker }),
+      context: signedIn(),
+    });
+
+    const second = await action({
+      request: post({ text: "Two", ...fromWorker }),
+      context: signedIn(),
+    });
+
+    expect(second.status).toBe(409);
+    expect(await second.json()).toEqual({ error: "replying" });
+    expect(model.requests).toHaveLength(1);
+
+    model.release();
+    await eventsOf(first);
+  });
+
+  it("lets the User send again once their reply has ended", async () => {
+    const { action, model } = setUp({ model: fakeModel({ reply: "Ok." }) });
+
+    await eventsOf(
+      await action({
+        request: post({ text: "One", ...fromWorker }),
+        context: signedIn(),
+      }),
+    );
+    const events = await eventsOf(
+      await action({
+        request: post({ text: "Two", ...fromWorker }),
+        context: signedIn(),
+      }),
+    );
+
+    expect(events.at(-1)).toEqual({ type: "end", reason: "complete" });
+    expect(model.requests).toHaveLength(2);
+  });
+});
+
+describe("how a reply ends", () => {
+  /** The reply route and Stop, checking for Stop every 20 ms. */
+  function setUpEnding({
+    model = fakeModel(),
+    timeoutMs,
+    clock = () => now,
+  }: {
+    model?: ReturnType<typeof fakeModel>;
+    timeoutMs?: number;
+    clock?: () => Date;
+  } = {}) {
+    const options = {
+      store,
+      model,
+      now: clock,
+      shellUrl,
+      stopCheckEveryMs: 20,
+      timeoutMs,
+    };
+    return {
+      replies: repliesAction(options),
+      stop: stopAction(options),
+      model,
+    };
+  }
+
+  const stopRequest = (origin = shellUrl) =>
+    new Request(`${shellUrl}/assistant/replies/stop`, {
+      method: "POST",
+      headers: { Origin: origin },
+    });
+
+  /** A reply's events to its end, calling `then` once `until` holds. */
+  async function readUntil(
+    response: Response,
+    until: (events: ReplyEvent[]) => boolean,
+    then: () => Promise<unknown> | void,
+  ): Promise<ReplyEvent[]> {
+    const events: ReplyEvent[] = [];
+    let called = false;
+    for await (const event of parseReplyEvents(response.body!)) {
+      events.push(event);
+      if (!called && until(events)) {
+        called = true;
+        await then();
+      }
+    }
+    return events;
+  }
+
+  const idOf = (events: ReplyEvent[]) => (events[0] as { id: string }).id;
+
+  it("ends at the User's Stop within about a second, saving the text so far as stopped", async () => {
+    const reply = "One two three four five six seven eight nine ten.";
+    const { replies, stop } = setUpEnding({
+      model: fakeModel({ reply, delayMs: 30 }),
+    });
+
+    const response = await replies({
+      request: post({ text: "Count", ...fromWorker }),
+      context: signedIn(),
+    });
+    let stoppedAt = 0;
+    const events = await readUntil(
+      response,
+      (events) => textOf(events).length > 0,
+      async () => {
+        const stopped = await stop({
+          request: stopRequest(),
+          context: signedIn(),
+        });
+        expect(stopped.status).toBe(204);
+        stoppedAt = Date.now();
+      },
+    );
+
+    expect(Date.now() - stoppedAt).toBeLessThan(1000);
+    expect(events.at(-1)).toEqual({ type: "end", reason: "stopped" });
+    const text = textOf(events);
+    expect(text).not.toBe("");
+    expect(text).not.toBe(reply);
+    expect((await store.messages(idOf(events))).at(-1)).toMatchObject({
+      role: "assistant",
+      text,
+      endReason: "stopped",
+    });
+  });
+
+  it("ends a held reply at Stop, before its first words, saving it empty", async () => {
+    const model = fakeModel();
+    model.hold();
+    const { replies, stop } = setUpEnding({ model });
+
+    const response = await replies({
+      request: post({ text: "Hello", ...fromWorker }),
+      context: signedIn(),
+    });
+    const events = await readUntil(
+      response,
+      (events) => events.length === 1,
+      () => stop({ request: stopRequest(), context: signedIn() }),
+    );
+    model.release();
+
+    expect(events.at(-1)).toEqual({ type: "end", reason: "stopped" });
+    expect((await store.messages(idOf(events))).at(-1)).toMatchObject({
+      role: "assistant",
+      text: "",
+      endReason: "stopped",
+    });
+  });
+
+  it("stops only the User's own reply", async () => {
+    const model = fakeModel({ reply: "Still going." });
+    model.hold();
+    const { replies, stop } = setUpEnding({ model });
+
+    const response = await replies({
+      request: post({ text: "Hello", ...fromWorker }),
+      context: signedIn(),
+    });
+    const events = await readUntil(
+      response,
+      (events) => events.length === 1,
+      async () => {
+        await stop({ request: stopRequest(), context: signedIn(alice) });
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        model.release();
+      },
+    );
+
+    expect(events.at(-1)).toEqual({ type: "end", reason: "complete" });
+  });
+
+  it("refuses a Stop from another origin", async () => {
+    const { stop } = setUpEnding();
+
+    const response = await stop({
+      request: stopRequest("https://evil.example"),
+      context: signedIn(),
+    });
+
+    expect(response.status).toBe(403);
+  });
+
+  it("saves a model failure as failed, with the text that arrived", async () => {
+    const model = fakeModel({ reply: "Part of a reply." });
+    model.fail(2);
+    const { replies } = setUpEnding({ model });
+
+    const events = await eventsOf(
+      await replies({
+        request: post({ text: "Hello", ...fromWorker }),
+        context: signedIn(),
+      }),
+    );
+
+    expect(textOf(events)).toBe("Part of ");
+    expect(events.at(-1)).toEqual({ type: "end", reason: "failed" });
+    expect((await store.messages(idOf(events))).at(-1)).toMatchObject({
+      role: "assistant",
+      text: "Part of ",
+      endReason: "failed",
+    });
+  });
+
+  it("cuts a reply off at 90% of the timeout, saving the text so far as timed out", async () => {
+    const { replies } = setUpEnding({
+      model: fakeModel({ reply: "Slowly, slowly, slowly.", delayMs: 300 }),
+      timeoutMs: 500,
+    });
+
+    const events = await eventsOf(
+      await replies({
+        request: post({ text: "Hello", ...fromWorker }),
+        context: signedIn(),
+      }),
+    );
+
+    expect(textOf(events)).toBe("Slowly, ");
+    expect(events.at(-1)).toEqual({ type: "end", reason: "timed out" });
+    expect((await store.messages(idOf(events))).at(-1)).toMatchObject({
+      role: "assistant",
+      text: "Slowly, ",
+      endReason: "timed out",
+    });
+  });
+
+  it("tries a failed reply again, replying to the same message without saving it again", async () => {
+    const model = fakeModel({ reply: "Part of a reply." });
+    model.fail(2);
+    const { replies } = setUpEnding({ model });
+    const failed = await eventsOf(
+      await replies({
+        request: post({ text: "Hello", ...fromWorker }),
+        context: signedIn(),
+      }),
+    );
+    const conversationId = idOf(failed);
+
+    const events = await eventsOf(
+      await replies({
+        request: post({
+          conversationId,
+          retry: true,
+          ...fromWorker,
+          text: "Hello",
+        }),
+        context: signedIn(),
+      }),
+    );
+
+    expect(events.at(-1)).toEqual({ type: "end", reason: "complete" });
+    expect(model.requests[1].turns).toEqual([
+      { role: "user", text: '[In Worker at /worker/jobs/42, "Job 42"]\nHello' },
+    ]);
+    expect(
+      (await store.messages(conversationId)).map((message) => [
+        message.role,
+        message.text,
+      ]),
+    ).toEqual([
+      ["user", "Hello"],
+      ["assistant", "Part of "],
+      ["assistant", "Part of a reply."],
+    ]);
+  });
+
+  it("refuses to try again a Conversation whose last reply didn't fail", async () => {
+    const { replies, model } = setUpEnding();
+    const [first] = await eventsOf(
+      await replies({
+        request: post({ text: "Hello", ...fromWorker }),
+        context: signedIn(),
+      }),
+    );
+
+    const response = await replies({
+      request: post({
+        conversationId: (first as { id: string }).id,
+        retry: true,
+        text: "Hello",
+        ...fromWorker,
+      }),
+      context: signedIn(),
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid" });
+    expect(model.requests).toHaveLength(1);
+  });
+
+  it("leaves failed replies, and empty ones, out of what the model is given next", async () => {
+    const model = fakeModel({ reply: "Part of a reply." });
+    model.fail(0);
+    const { replies } = setUpEnding({ model });
+    const failed = await eventsOf(
+      await replies({
+        request: post({ text: "One", ...fromWorker }),
+        context: signedIn(),
+      }),
+    );
+
+    await eventsOf(
+      await replies({
+        request: post({
+          conversationId: idOf(failed),
+          text: "Two",
+          ...fromWorker,
+        }),
+        context: signedIn(),
+      }),
+    );
+
+    expect(model.requests[1].turns).toEqual([
+      {
+        role: "user",
+        text:
+          '[In Worker at /worker/jobs/42, "Job 42"]\nOne\n\n' +
+          '[In Worker at /worker/jobs/42, "Job 42"]\nTwo',
+      },
+    ]);
+  });
+
+  it("lets the User send again once a reply's marker has expired, as when the server died mid-reply", async () => {
+    let clock = now;
+    const model = fakeModel({ reply: "Hi." });
+    model.hold();
+    const { replies } = setUpEnding({
+      model,
+      clock: () => clock,
+      timeoutMs: 120_000,
+    });
+    const orphaned = await replies({
+      request: post({ text: "One", ...fromWorker }),
+      context: signedIn(),
+    });
+
+    clock = new Date(now.getTime() + 120_000);
+    const response = await replies({
+      request: post({ text: "Two", ...fromWorker }),
+      context: signedIn(),
+    });
+
+    expect(response.status).toBe(200);
+    model.release();
+    await eventsOf(response);
+    await eventsOf(orphaned);
   });
 });

@@ -50,7 +50,7 @@ const tick = () => {
 const model = fakeModel({ reply: "Sure." });
 const replies = repliesAction({ store, model, now: () => clock, shellUrl });
 const list = conversationsLoader({ store, now: () => clock });
-const open = conversationLoader({ store });
+const open = conversationLoader({ store, now: () => clock });
 
 /** Sends `text` as `user`, to `conversationId` or a new Conversation; its id. */
 async function send(
@@ -177,6 +177,51 @@ describe("GET /assistant/conversations/:id", () => {
         },
         expect.objectContaining({ role: "user", text: "And remove one?" }),
         expect.objectContaining({ role: "assistant", text: "Sure." }),
+      ],
+      replying: false,
+    });
+  });
+
+  it("says whether a reply is in flight for the Conversation", async () => {
+    const dave = { id: "auth0|dave", name: "Dave", email: "dave@example.com" };
+    const held = fakeModel({ reply: "Done." });
+    held.hold();
+    const holding = repliesAction({
+      store,
+      model: held,
+      now: () => clock,
+      shellUrl,
+    });
+    tick();
+    const response = await holding({
+      request: new Request(`${shellUrl}/assistant/replies`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: shellUrl },
+        body: JSON.stringify({ text: "Hello", ...fromWorker }),
+      }),
+      context: signedIn(dave),
+    });
+    const events = parseReplyEvents(response.body!);
+    const { value: first } = await events.next();
+    if (first?.type !== "conversation") throw new Error("No Conversation");
+    const { id } = first;
+
+    const during = await openAs(id, dave);
+    expect(during.status).toBe(200);
+    expect(await during.json()).toMatchObject({
+      id,
+      replying: true,
+      messages: [{ role: "user", text: "Hello" }],
+    });
+
+    held.release();
+    for await (const event of events) void event;
+    const after = await openAs(id, dave);
+    expect(await after.json()).toMatchObject({
+      replying: false,
+      messages: [
+        { role: "user", text: "Hello" },
+        { role: "assistant", text: "Done.", endReason: "complete" },
       ],
     });
   });
