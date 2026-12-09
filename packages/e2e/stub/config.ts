@@ -150,8 +150,11 @@ export const serviceManagementClient = {
  * an Owner. priya is the Owner of the seeded Accounts Acme Construction
  * and Granite & Co (Account’s seed), and the one User the suite may
  * impersonate (`impersonation.spec.ts`), so no other spec signs her in or
- * changes her Accounts. Access's directory (`stub/management.ts`) has only
- * alice, bob and carol.
+ * changes her Accounts. hana is `administrators.spec.ts`'s, the one User
+ * a spec makes an Administrator, for a few seconds (and FGA's check cache
+ * may say so for 10 s more), so no other spec signs her in. Of these,
+ * Access's directory (`stub/management.ts`) has only alice, bob, carol and
+ * hana.
  */
 export const users = {
   alice: {
@@ -173,6 +176,7 @@ export const users = {
     roles: [],
   },
   lucy: { name: "Lucy Fraser", email: "lucyfraser@recipher.co.uk", roles: [] },
+  hana: { name: "Hana Sato", email: "hana@example.com", roles: [] },
 } as const;
 
 export type UserName = keyof typeof users;
