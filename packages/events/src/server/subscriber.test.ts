@@ -169,6 +169,37 @@ describe("a subscriber's handler", () => {
     expect(received).toEqual([]);
   });
 
+  it.each([
+    [
+      "Worker note added",
+      "poc.worker",
+      { worker: "01KH00000000000000000000W1" },
+    ],
+    ["Account note added", "poc.account", { account: account.id }],
+  ])(
+    "acknowledges %s without receiving it, since no Copy is kept of a Note",
+    async (detailType, source, record) => {
+      const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { received, receive } = recording();
+      const handler = subscriberHandler({ connection, receive });
+
+      await expect(
+        handler(
+          envelope(
+            detailType,
+            { id: "01KH00000000000000000000N1", by, ...record },
+            source,
+          ),
+        ),
+      ).resolves.toBeUndefined();
+
+      expect(received).toEqual([]);
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining("no Copy is kept of it"),
+      );
+    },
+  );
+
   it("hands receive Settings' Email changed, for the App to move what it keys by email", async () => {
     const { received, receive } = recording();
     const handler = subscriberHandler({ connection, receive });
@@ -256,6 +287,24 @@ describe("a database-less subscriber's handler", () => {
         detailType: "Account changed",
         detail: { id: "01KH00000000000000000000E6", by, account },
       },
+    ]);
+  });
+
+  it("hands receive a Worker note added, with the Note's text never kept", async () => {
+    const { received, receive } = receiving();
+    const handler = eventHandler({ receive });
+    const note = {
+      id: "01KH00000000000000000000N2",
+      by,
+      worker: "01KH00000000000000000000W1",
+    };
+
+    await handler(
+      envelope("Worker note added", { ...note, text: "Secret" }, "poc.worker"),
+    );
+
+    expect(received).toEqual([
+      { source: "poc.worker", detailType: "Worker note added", detail: note },
     ]);
   });
 

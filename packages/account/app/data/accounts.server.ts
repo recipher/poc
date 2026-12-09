@@ -18,6 +18,7 @@ import {
   type AccountRecord,
   type EmailChangedDetail,
   type EventKind,
+  noteDetailTypes,
 } from "@poc/events";
 import {
   writeAndAnnounce,
@@ -422,8 +423,8 @@ export function createAccountData(
     },
 
     async addNote(id, { text }) {
-      // Announces nothing yet: the Note's Event joins the outbox here, in
-      // the same transaction as the Note.
+      // Its Event joins the outbox in the Note's own transaction, so it goes
+      // out only once the Note is in. It's no Change: no History, no bump.
       return announcing(
         async (
           trx,
@@ -444,7 +445,14 @@ export function createAccountData(
             .values({ id: newId(), accountId: id, text, author })
             .returning(noteColumns)
             .executeTakeFirstOrThrow();
-          return { result: { ok: true, value: toNote(note) } };
+          return {
+            result: { ok: true, value: toNote(note) },
+            announce: {
+              source: accountSource,
+              detailType: noteDetailTypes.accountNoteAdded,
+              detail: { id: note.id, by: author, account: id },
+            },
+          };
         },
       );
     },

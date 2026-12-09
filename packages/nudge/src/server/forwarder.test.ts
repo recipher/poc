@@ -35,6 +35,34 @@ describe("forwardedNudge", () => {
     });
   });
 
+  it("nudges the owning App's pages about the record a Note was added to", () => {
+    const by = { id: "auth0|jane", name: "Jane", email: "jane@example.com" };
+    expect(
+      forwardedNudge({
+        source: "poc.worker",
+        "detail-type": "Worker note added",
+        detail: { id: "01JNOTE000000000000000000A", by, worker: workerId },
+      }),
+    ).toEqual({ app: "worker", nudge: { kind: "worker", id: workerId } });
+    expect(
+      forwardedNudge({
+        source: "poc.account",
+        "detail-type": "Account note added",
+        detail: { id: "01JNOTE000000000000000000B", by, account: accountId },
+      }),
+    ).toEqual({ app: "account", nudge: { kind: "account", id: accountId } });
+  });
+
+  it("nudges nobody about a Note added with no record id", () => {
+    expect(
+      forwardedNudge({
+        source: "poc.worker",
+        "detail-type": "Worker note added",
+        detail: { id: "01JNOTE000000000000000000C" },
+      }),
+    ).toBeUndefined();
+  });
+
   it("nudges nobody about an Event from elsewhere", () => {
     expect(
       forwardedNudge({ source: "poc.other", "detail-type": "x", detail: {} }),

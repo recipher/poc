@@ -45,7 +45,7 @@ An Account's Notes tab (`app/routes/account-notes.tsx`) lists its **Notes** newe
 
 - **Reading** needs `can_view` on the Account, as every tab does. **Adding** needs `can_edit`, asked again with `HIGHER_CONSISTENCY` by the action, and an Account that isn't Archived: there's no form on an Archived one, and a Note from a form opened before it was Archived is refused with an error toast.
 - **A Note is add-only**: the factory (`listNotes`, `addNote`) has no update or delete, and the `notes` table refuses both, even to its owner. Its Author is a snapshot, so an Email change leaves it as written.
-- **Adding one is not a Change**: it writes no History and leaves the Account's `version`, `updatedAt` and `updatedBy` alone. `addNote` runs in `writeAndAnnounce`'s transaction, which locks the Account `for share` so an Archive can't slip in between its check and its insert.
+- **Adding one is not a Change**: it writes no History and leaves the Account's `version`, `updatedAt` and `updatedBy` alone. `addNote` runs in `writeAndAnnounce`'s transaction, which locks the Account `for share` so an Archive can't slip in between its check and its insert. In that transaction it adds an `Account note added` Event (ids only, never the text) to the outbox. `NudgeForwarder` turns it into an `account` Nudge, which the Account's page (`account.tsx`) hears for its own id, revalidating the Notes tab on other open pages.
 - **The text** is trimmed, then 1 to 2,000 characters: `noteInput` (`app/data/account-input.server.ts`) is the authority, and `checkNote` (`app/lib/account-checks.ts`) its browser copy.
 
 ## Tests

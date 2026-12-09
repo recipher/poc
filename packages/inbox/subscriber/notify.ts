@@ -14,6 +14,7 @@ import {
   accountSource,
   type Event,
   type HolidaysEvent,
+  isNoteAddedEvent,
   isRecordEvent,
   settingsSource,
   shellSource,
@@ -127,6 +128,8 @@ export function notificationsHandler({
         );
         return;
       }
+      // A Note added only nudges the record's open pages: nobody is told.
+      if (isNoteAddedEvent(event)) return;
       if (event.source === settingsSource) {
         await moveSubscriber(novu(), event.detail);
         if (sendsEmail()) {

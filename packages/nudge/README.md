@@ -20,7 +20,7 @@ Nudges: what an App tells its open pages when a Worker or Account changes, so a 
 
 ## Who nudges
 
-- **Owning Apps' pages**: `NudgeForwarder`, a Lambda on the Bus filtered on `poc.worker` and `poc.account`, publishes each Event as a Nudge on the owning App's topic. An Event goes out only after its write commits, so the page refetches committed data, and writes don't publish Nudges themselves, so their latency is unchanged.
+- **Owning Apps' pages**: `NudgeForwarder`, a Lambda on the Bus filtered on `poc.worker` and `poc.account`, publishes each Event as a Nudge on the owning App's topic: a record's Events, and its Notes' (`Worker note added`, `Account note added`), for the record they name by id. An Event goes out only after its write commits, so the page refetches committed data, and writes don't publish Nudges themselves, so their latency is unchanged.
 - **Receivers' pages** (Copies in Worker, Account and Home): the App's `<App>Subscriber` nudges its own topic once `applyToCopy` has changed a row, so a page never refetches before its Copy has the change (see [`@poc/events`](../events/README.md#how-an-app-receives-events)). A page that lists records whose membership depends on another kind (an Account's Workers tab) hears every Nudge of that kind, not just its own record's.
 - **The authoriser and the forwarder are `dev: false`**: they run in AWS even on a personal stage under `sst dev`, so changing them means redeploying it.
 

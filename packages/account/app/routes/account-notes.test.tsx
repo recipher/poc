@@ -38,7 +38,8 @@ const db = await testDb<DB>();
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const bob = { id: "auth0|bob", name: "Bob", email: "bob@example.com" };
 
-const asAlice = createAccountData(db, alice, memoryPublisher(), fakeWriter());
+const publisher = memoryPublisher();
+const asAlice = createAccountData(db, alice, publisher, fakeWriter());
 const asBob = createAccountData(db, bob, memoryPublisher(), fakeWriter());
 
 const juniper: AccountInput = {
@@ -261,6 +262,40 @@ describe("adding a Note", () => {
 
     expect((await notes()).map(shown)).toEqual([["Bob", "From another tab."]]);
     expect(noteField()).toHaveValue("Half written");
+  });
+
+  it("announces one Account note added, naming the Note, its Author and the Account by id, without its text", async () => {
+    const id = await addAccount();
+    renderAt(`/accounts/${id}/notes`);
+    await screen.findByText("No notes yet.");
+    publisher.published.length = 0;
+
+    write("Renewal call booked.");
+    addIt();
+
+    expect((await notes()).map(shown)).toEqual([
+      ["Alice", "Renewal call booked."],
+    ]);
+    const [added] = (await asAlice.listNotes(id)).notes;
+    expect(publisher.published).toEqual([
+      {
+        source: "poc.account",
+        detailType: "Account note added",
+        detail: { id: added.id, by: alice, account: id },
+      },
+    ]);
+  });
+
+  it("announces nothing for a Note it refuses", async () => {
+    const id = await addAccount();
+    publisher.published.length = 0;
+
+    await post(id, " ");
+    await asAlice.archiveAccount(id);
+    publisher.published.length = 0;
+    await post(id, "Too late.");
+
+    expect(publisher.published).toEqual([]);
   });
 
   it("adds the first Note to an empty tab", async () => {
