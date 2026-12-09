@@ -278,6 +278,49 @@ describe("POST /assistant/replies", () => {
     expect(model.requests).toHaveLength(1);
   });
 
+  it("refuses as missing a Conversation deleted after it was found, saving nothing into it", async () => {
+    const model = fakeModel();
+    const action = repliesAction({ store, model, now: () => now, shellUrl });
+    const [first] = await eventsOf(
+      await action({
+        request: post({ text: "Mine", ...fromWorker }),
+        context: signedIn(),
+      }),
+    );
+    const conversationId = (first as { id: string }).id;
+    // The delete lands between the reply finding the Conversation and
+    // saving the User's message to it.
+    const racing = repliesAction({
+      store: {
+        ...store,
+        async startReply(...args) {
+          const started = await store.startReply(...args);
+          await store.deleteConversation(bob.id, conversationId);
+          return started;
+        },
+      },
+      model,
+      now: () => now,
+      shellUrl,
+    });
+
+    const response = await racing({
+      request: post({ conversationId, text: "Still there?", ...fromWorker }),
+      context: signedIn(),
+    });
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({ error: "not-found" });
+    expect(model.requests).toHaveLength(1);
+    expect(await store.messages(conversationId)).toEqual([]);
+    const next = await action({
+      request: post({ text: "A new one", ...fromWorker }),
+      context: signedIn(),
+    });
+    expect(next.status).toBe(200);
+    await eventsOf(next);
+  });
+
   it("refuses a message over 8,000 characters without calling the model", async () => {
     const { action, model } = setUp();
 

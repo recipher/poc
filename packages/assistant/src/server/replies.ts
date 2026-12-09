@@ -176,19 +176,28 @@ export function repliesAction({
       pageTitle: parsed.pageTitle,
       ...(impersonatorSub && { impersonatorSub }),
     };
+    // A Conversation deleted since it was found takes nothing more.
+    let saved: boolean;
     try {
       if (parsed.retry) {
-        await store.touchConversation(userSub, conversation.id, created);
-      } else if (parsed.conversationId) {
-        await store.addMessage(conversation.id, message);
-        await store.touchConversation(userSub, conversation.id, created);
+        saved = await store.touchConversation(
+          userSub,
+          conversation.id,
+          created,
+        );
       } else {
-        await store.createConversation(conversation);
-        await store.addMessage(conversation.id, message);
+        if (!parsed.conversationId) {
+          await store.createConversation(conversation);
+        }
+        saved = await store.addMessage(userSub, conversation.id, message);
       }
     } catch (error) {
       await store.endReply(userSub, replyId);
       throw error;
+    }
+    if (!saved) {
+      await store.endReply(userSub, replyId);
+      return refuse("not-found", 404);
     }
 
     const stream = replyStream();
@@ -286,7 +295,7 @@ export function repliesAction({
 
     const created = now().toISOString();
     try {
-      await store.addMessage(conversation.id, {
+      const saved = await store.addMessage(userSub, conversation.id, {
         id: newId(),
         role: "assistant",
         text,
@@ -296,11 +305,7 @@ export function repliesAction({
         ...(usageEstimated && { usageEstimated }),
         endReason,
       });
-      await store.touchConversation(
-        conversation.userSub,
-        conversation.id,
-        created,
-      );
+      if (!saved) throw new Error("The Conversation is gone");
     } catch (error) {
       console.error("The Assistant's reply wasn't saved:", error);
       endReason = "failed";

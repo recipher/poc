@@ -7,6 +7,8 @@ import {
   GetItemCommand,
   PutItemCommand,
   QueryCommand,
+  TransactionCanceledException,
+  TransactWriteItemsCommand,
   UpdateItemCommand,
 } from "@aws-sdk/client-dynamodb";
 
@@ -91,18 +93,32 @@ export interface ConversationStore {
   ): Promise<Conversation | undefined>;
   /** `userSub`'s Conversations, newest first by `updated`. */
   listConversations(userSub: string): Promise<Conversation[]>;
-  /** Marks `userSub`'s Conversation `id` as used at `updated`. */
+  /**
+   * Marks `userSub`'s Conversation `id` as used at `updated`: false if it's
+   * gone.
+   */
   touchConversation(
     userSub: string,
     id: string,
     updated: string,
-  ): Promise<void>;
+  ): Promise<boolean>;
   /**
    * Deletes `userSub`'s Conversation `id` and every message in it, for
-   * good: its messages first, so a delete cut short can be made again.
+   * good. The Conversation goes first, so nothing can be added to it once
+   * the delete has begun.
    */
   deleteConversation(userSub: string, id: string): Promise<void>;
-  addMessage(conversationId: string, message: Message): Promise<void>;
+  /**
+   * Adds `message` to `userSub`'s Conversation `conversationId`, marking it
+   * used at the message's `created`, in one transaction that's made only
+   * if the Conversation still exists: false if it's gone (deleted while a
+   * reply was on its way).
+   */
+  addMessage(
+    userSub: string,
+    conversationId: string,
+    message: Message,
+  ): Promise<boolean>;
   /** A Conversation's messages, oldest first. */
   messages(conversationId: string): Promise<Message[]>;
   /** What `userSub` has spent on UTC `day` (`YYYY-MM-DD`), in dollars. */
@@ -156,6 +172,15 @@ export function dynamoConversationStore(
   client: DynamoDBClient,
   tableName: string,
 ): ConversationStore {
+  /** Marks `userSub`'s Conversation `id` used at `updated`, if it exists. */
+  const touch = (userSub: string, id: string, updated: string) => ({
+    TableName: tableName,
+    Key: { pk: s(userKey(userSub)), sk: s(conversationKey(id)) },
+    UpdateExpression: "SET updated = :updated",
+    ConditionExpression: "attribute_exists(pk)",
+    ExpressionAttributeValues: { ":updated": s(updated) },
+  });
+
   return {
     async createConversation({ id, userSub, title, created, updated }) {
       await client.send(
@@ -220,18 +245,20 @@ export function dynamoConversationStore(
     },
 
     async touchConversation(userSub, id, updated) {
-      await client.send(
-        new UpdateItemCommand({
-          TableName: tableName,
-          Key: { pk: s(userKey(userSub)), sk: s(conversationKey(id)) },
-          UpdateExpression: "SET updated = :updated",
-          ConditionExpression: "attribute_exists(pk)",
-          ExpressionAttributeValues: { ":updated": s(updated) },
-        }),
+      return unlessConditionFails(
+        client.send(new UpdateItemCommand(touch(userSub, id, updated))),
       );
     },
 
     async deleteConversation(userSub, id) {
+      // The Conversation first, so a reply racing the delete can't save a
+      // message into it (see `addMessage`).
+      await client.send(
+        new DeleteItemCommand({
+          TableName: tableName,
+          Key: { pk: s(userKey(userSub)), sk: s(conversationKey(id)) },
+        }),
+      );
       // A page at a time, since BatchWriteItem takes at most 25 deletes.
       for (;;) {
         const { Items = [] } = await client.send(
@@ -263,25 +290,35 @@ export function dynamoConversationStore(
           );
         }
       }
-      await client.send(
-        new DeleteItemCommand({
-          TableName: tableName,
-          Key: { pk: s(userKey(userSub)), sk: s(conversationKey(id)) },
-        }),
-      );
     },
 
-    async addMessage(conversationId, message) {
-      await client.send(
-        new PutItemCommand({
-          TableName: tableName,
-          Item: {
-            pk: s(conversationKey(conversationId)),
-            sk: s(messageKey(message.id)),
-            ...messageItem(message),
-          },
-        }),
-      );
+    async addMessage(userSub, conversationId, message) {
+      try {
+        await client.send(
+          new TransactWriteItemsCommand({
+            TransactItems: [
+              { Update: touch(userSub, conversationId, message.created) },
+              {
+                Put: {
+                  TableName: tableName,
+                  Item: {
+                    pk: s(conversationKey(conversationId)),
+                    sk: s(messageKey(message.id)),
+                    ...messageItem(message),
+                  },
+                },
+              },
+            ],
+          }),
+        );
+        return true;
+      } catch (error) {
+        const conversationGone =
+          error instanceof TransactionCanceledException &&
+          error.CancellationReasons?.[0]?.Code === "ConditionalCheckFailed";
+        if (conversationGone) return false;
+        throw error;
+      }
     },
 
     async messages(conversationId) {
