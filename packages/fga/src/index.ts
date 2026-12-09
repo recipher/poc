@@ -37,6 +37,7 @@ export {
 export {
   administratorTuple,
   type Gated,
+  gated,
   type GatedApp,
   gatedApps,
   type GatedUnmigratedApplication,

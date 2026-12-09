@@ -196,10 +196,9 @@ export function appGate(
 
 /**
  * The gated Apps and Unmigrated Applications the request's User sees, for
- * the chrome's sidebar (and the
- * Inbox's folders and Settings' Notification rows), or `"unavailable"` when
- * FGA didn't answer. The sidebar accepts FGA's lag, so a "no" isn't asked
- * again.
+ * the chrome's sidebar (and the Inbox's folders and Settings' Notification
+ * rows), or `"unavailable"` when FGA didn't answer. The sidebar accepts
+ * FGA's lag, so a "no" isn't asked again.
  */
 export function visibleAppsOf(
   context: Readonly<RouterContextProvider>,

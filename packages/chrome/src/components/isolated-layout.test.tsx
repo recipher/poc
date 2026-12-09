@@ -3,6 +3,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { UnmigratedSlug } from "../apps";
 import { ChromeInIsolation, IsolatedLayout } from "./isolated-layout";
 
 // Stand-in Unmigrated Applications: Payroll isn't gated, Pensions is.
@@ -110,7 +111,8 @@ describe("IsolatedLayout", () => {
         slug="worker"
         sidebarOpen={false}
         user={user}
-        visibleApps={["worker", "account", "pensions"]}
+        // A stand-in's slug, which `UnmigratedSlug` doesn't know.
+        visibleApps={["worker", "account", "pensions" as UnmigratedSlug]}
       >
         <p>Page content</p>
       </IsolatedLayout>,

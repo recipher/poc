@@ -3,6 +3,7 @@ import {
   apps,
   findApp,
   unmigratedApplications,
+  type UnmigratedSlug,
   type VisibleApps,
 } from "@poc/chrome/apps";
 import {
@@ -45,11 +46,9 @@ const router: RouterLinks = { Link, NavLink };
  * while the Inbox is shown. In a Bridged Shell, opening a Notification asks
  * the Bridge to leave for it, as an App's link to another App does.
  *
- * The navigation lists each Unmigrated Application with an address in
- * `unmigratedHrefs` (the root loader's, by slug), right after the App it
- * follows, and leaves out the others. Each leaves the Shell (and any
- * Bridge) for its address, recorded as a Page view with its slug as the App
- * and its address as the Location.
+ * The navigation lists the Unmigrated Applications with an address in
+ * `unmigratedHrefs` (the root loader's), and records leaving for one as a
+ * Page view (ADR 0041).
  */
 export function ShellLayout({
   sidebarOpen,
@@ -71,7 +70,7 @@ export function ShellLayout({
   shellUrl?: string;
   appUrls?: Partial<Record<AppSlug, string>>;
   notifications?: NotificationsSettings;
-  unmigratedHrefs?: Record<string, string>;
+  unmigratedHrefs?: Partial<Record<UnmigratedSlug, string>>;
   children: React.ReactNode;
 }) {
   const current = findApp(useMatch("/:app/*")?.params.app)?.slug;

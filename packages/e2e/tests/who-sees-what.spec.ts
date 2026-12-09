@@ -7,7 +7,7 @@ import {
   isolatedWorkerUrl,
   urls,
 } from "../playwright.config";
-import { payrollUrl } from "../stub/config.ts";
+import { devPayrollUrl } from "../../../infra/unmigrated.ts";
 import { chooseCountry } from "./forms";
 import { appIn, apps, bridged } from "./frames";
 import { expect, signInAtStub, test } from "./test";
@@ -165,7 +165,7 @@ test.describe("an Account Owner", () => {
     await page.goto(`${urls.shell}/home`);
     const payroll = apps(page).getByRole("link", { name: "Payroll" });
 
-    await expect(payroll).toHaveAttribute("href", payrollUrl);
+    await expect(payroll).toHaveAttribute("href", devPayrollUrl);
     await expect(payroll).toHaveAttribute("target", "_top");
     await expect(payroll).toHaveAttribute(
       "title",

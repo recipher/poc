@@ -6,8 +6,6 @@ import { fileURLToPath } from "node:url";
 
 import { certificateFiles } from "@poc/stub/certificate";
 
-import { devPayrollUrl } from "../../../infra/unmigrated.ts";
-
 /**
  * Each package's port for the suite: its own, 100 above the ports `infra/`
  * fixes for `sst dev`, so the suite can run while `npm run dev` is up.
@@ -42,12 +40,6 @@ export const urls = Object.fromEntries(
     `http://${name === "shell" ? "platform" : name}.poc.localhost:${ports[name]}`,
   ]),
 ) as Record<Package, string>;
-
-/**
- * Payroll's address, as `sst dev` gives the Shell's `Payroll` link: the
- * locally running Payroll's, which the suite never runs nor follows.
- */
-export const payrollUrl = devPayrollUrl;
 
 /** Where the suite waits for each package's server to come up. */
 export const readyUrls = Object.fromEntries(

@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { fixedTuples, userObject } from "./model.ts";
+import { fixedTuples, gated, userObject } from "./model.ts";
+
+describe("gated", () => {
+  it("lists every gated App and Unmigrated Application", () => {
+    expect(gated).toEqual([
+      "worker",
+      "account",
+      "access",
+      "service",
+      "holidays",
+      "payroll",
+    ]);
+  });
+});
 
 describe("fixedTuples", () => {
   it("links each gated App and Unmigrated Application to the platform, and the Account App to the Worker App and Payroll", () => {

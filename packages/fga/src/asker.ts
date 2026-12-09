@@ -9,13 +9,7 @@ import {
   localListObjectsCap,
   type Viewable,
 } from "./lists.ts";
-import {
-  type Gated,
-  gatedApps,
-  gatedUnmigratedApplications,
-  platform,
-  userObject,
-} from "./model.ts";
+import { type Gated, gated, platform, userObject } from "./model.ts";
 
 type Consistency = ConsistencyPreference;
 
@@ -368,7 +362,6 @@ export function fgaAsker({
       ) as Record<R, boolean>;
     },
     async visibleApps() {
-      const gated: Gated[] = [...gatedApps, ...gatedUnmigratedApplications];
       const questions = gated.map((slug) => ({
         relation: "can_view",
         object: `app:${slug}`,

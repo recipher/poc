@@ -1,5 +1,6 @@
 import { urls } from "../playwright.config";
-import { payrollUrl, users } from "../stub/config.ts";
+import { devPayrollUrl } from "../../../infra/unmigrated.ts";
+import { users } from "../stub/config.ts";
 import { appIn, apps } from "./frames";
 import { expect, signInAtStub, test } from "./test";
 
@@ -185,8 +186,8 @@ test("an Administrator finds a signed-out Session by searching for its User, and
 
 // Leaving the Shell for Payroll, an Unmigrated Application (ADR 0041), is a
 // Page view with Payroll's slug and address. tom owns an Account, so he sees
-// Payroll. Payroll doesn't run in the suite: its address answers with a
-// blank page of the test's own, so nothing is fetched from it.
+// Payroll. The suite doesn't follow the link, and Payroll needn't be
+// running: the navigation to it is aborted, so tom stays in the Shell.
 test("leaving the Shell for Payroll shows on the Trail as leaving the Shell, with Payroll's address", async ({
   page,
   browser,
@@ -194,20 +195,25 @@ test("leaving the Shell for Payroll shows on the Trail as leaving the Shell, wit
   const toms = await browser.newContext();
   const sid = await signInAtStub(toms, "tom");
   const tomsPage = await toms.newPage();
-  await tomsPage.route(`${payrollUrl}/**`, (route) =>
-    route.fulfill({ contentType: "text/html", body: "<title>Payroll</title>" }),
+  await tomsPage.route(`${devPayrollUrl}/**`, (route) =>
+    route.abort("aborted"),
   );
   await tomsPage.goto(`${urls.shell}/home`);
   await expect(
     appIn(tomsPage).getByRole("heading", { name: "Home" }),
   ).toBeVisible();
 
+  const leaving = tomsPage.waitForRequest((request) =>
+    request.url().startsWith(devPayrollUrl),
+  );
   await apps(tomsPage).getByRole("link", { name: "Payroll" }).click();
-  await expect(tomsPage).toHaveURL(`${payrollUrl}/`);
+  await leaving;
+  // Leaving fires `pagehide`, which sends the Page views waiting.
+  await tomsPage.goto("about:blank");
 
   // `page` is alice's, an Administrator's.
   const trail = appIn(page);
-  const row = trail.getByRole("row").filter({ hasText: payrollUrl });
+  const row = trail.getByRole("row").filter({ hasText: devPayrollUrl });
   await expect(async () => {
     await page.goto(`${urls.shell}/service/trails/${sid}`);
     await expect(row).toBeVisible({ timeout: 1_000 });
@@ -217,7 +223,7 @@ test("leaving the Shell for Payroll shows on the Trail as leaving the Shell, wit
     "Payroll left the Shell",
     "Navigation",
     "Payroll",
-    payrollUrl,
+    devPayrollUrl,
   ]);
   await toms.close();
 });

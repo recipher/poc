@@ -122,13 +122,9 @@ function AppNavItem({
  * unavailable it shows only the Apps that aren't gated, with a retry that
  * calls `onRetry` (by default, reloading the page).
  *
- * Each of the `unmigrated` Applications sits right after the App its
- * `after` names, where that App is or, left out, would be, unless it's
- * gated and not among `visibleApps`, as a gated App is. Given its address
- * (an `UnmigratedEntry`), its entry leaves the Shell for it, in the whole
- * window, marked as opening outside the platform, and `onLeave` hears it
- * chosen first, so the Shell can record leaving. Without one, as in
- * Isolation, its entry is inert, as an App's with no link is.
+ * It lists the `unmigrated` Applications as ADR 0041 places and gates
+ * them. Given its address (an `UnmigratedEntry`), one's entry leaves for it
+ * and `onLeave` hears it chosen first; without one, its entry is inert.
  */
 export function AppSidebar({
   current,
@@ -176,24 +172,18 @@ export function AppSidebar({
       for (const application of unmigrated) {
         if (application.after !== app.slug) continue;
         if (!isVisible(application, visibleApps)) continue;
+        const leaves = "href" in application;
         items.push(
-          "href" in application ? (
-            <AppNavItem
-              key={application.slug}
-              app={application}
-              link={{ href: application.href, target: "_top" }}
-              current={false}
-              onChoose={() => onLeave?.(application)}
-              leaves
-            />
-          ) : (
-            <AppNavItem
-              key={application.slug}
-              app={application}
-              link={undefined}
-              current={false}
-            />
-          ),
+          <AppNavItem
+            key={application.slug}
+            app={application}
+            link={
+              leaves ? { href: application.href, target: "_top" } : undefined
+            }
+            current={false}
+            onChoose={leaves ? () => onLeave?.(application) : undefined}
+            leaves={leaves}
+          />,
         );
       }
     }
