@@ -15,6 +15,11 @@ import { runSync, startSync, sync } from "./sync.server.ts";
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
+// Most tests run a whole Sync: one transaction per Country, about 250 of
+// them, around a second alone and several times that while other suites
+// share the machine and its Postgres.
+vi.setConfig({ testTimeout: 20_000 });
+
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 
 let announced: HolidaysEvent[];

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { testDb } from "@poc/db/testing";
 import { sql } from "kysely";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createHolidaysData } from "../app/data/holidays.server.ts";
 import { fakeHolidays, fakeSource } from "../app/sync/fake-source.ts";
@@ -11,6 +11,11 @@ import type { DB } from "./types.ts";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
+
+// Most tests run a whole Sync: one transaction per Country, about 250 of
+// them, around a second alone and several times that while other suites
+// share the machine and its Postgres.
+vi.setConfig({ testTimeout: 20_000 });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createHolidaysData(db, alice);

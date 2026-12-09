@@ -681,9 +681,9 @@ describe("the Years table", () => {
       dropped: 12,
       kept: 8,
     });
+    await addHoliday(2026);
     renderAt("/sync?year=2026", data);
 
-    await addHoliday(2026);
     await table();
     const open = latest(2026);
     expect(open).toHaveTextContent(
