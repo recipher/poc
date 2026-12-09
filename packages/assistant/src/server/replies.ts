@@ -1,3 +1,4 @@
+import { fromOrigin } from "@poc/auth/origin";
 import { getImpersonation, getUser } from "@poc/auth/react-router.server";
 import { findApp } from "@poc/chrome/apps";
 import type { RouterContextProvider } from "react-router";
@@ -10,6 +11,7 @@ import {
   type RefusalError,
   titleLength,
 } from "../index.ts";
+import { assistantDefaults } from "../infra.ts";
 import {
   type EndReason,
   encodeReplyEvent,
@@ -20,13 +22,11 @@ import type { Model, Turn } from "./model.ts";
 import {
   costOf,
   dayOf,
-  defaultLimits,
   inputTokensOf,
   isFull,
   type Limits,
   resetOf,
 } from "./limits.ts";
-import { fromOrigin } from "@poc/auth/origin";
 import { contextLine, systemPrompt } from "./prompt.ts";
 import type {
   Conversation,
@@ -39,7 +39,7 @@ import type {
 export const pingEveryMs = 15_000;
 
 /** The Shell's timeout, in ms, unless it's given another. */
-export const shellTimeoutMs = 120_000;
+export const shellTimeoutMs = assistantDefaults.timeoutMs;
 
 /** How often a reply checks whether it's been stopped, in ms. */
 export const stopCheckEveryMs = 1_000;
@@ -68,8 +68,8 @@ export interface RepliesOptions {
   shellUrl?: string;
   /** How often a keep-alive is sent, in ms: every 15 s by default. */
   pingEveryMs?: number;
-  /** The stage's limits, `defaultLimits` where unset. */
-  limits?: Partial<Limits>;
+  /** The stage's limits. */
+  limits: Limits;
   /**
    * The Shell's server timeout, in ms, from infra (`ASSISTANT_TIMEOUT_MS`):
    * 120 s by default. A reply is cut off as
@@ -109,7 +109,7 @@ export function repliesAction({
   timeoutMs = shellTimeoutMs,
   stopCheckEveryMs: stopCheckEvery = stopCheckEveryMs,
 }: RepliesOptions) {
-  const { dailyLimit, conversationCap } = { ...defaultLimits, ...limits };
+  const { dailyLimit, conversationCap } = limits;
   const cutOffMs = timeoutMs * 0.9;
   const nextId = monotonicFactory();
   const newId = () => nextId(now().getTime());

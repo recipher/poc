@@ -14,6 +14,7 @@ import {
   conversationLoader,
   conversationsLoader,
 } from "./conversations.ts";
+import { defaultLimits } from "./limits.ts";
 import { repliesAction } from "./replies.ts";
 
 const { store, ready } = localTable();
@@ -52,9 +53,23 @@ const tick = () => {
 };
 
 const model = fakeModel({ reply: "Sure." });
-const replies = repliesAction({ store, model, now: () => clock, shellUrl });
-const list = conversationsLoader({ store, now: () => clock });
-const open = conversationLoader({ store, now: () => clock });
+const replies = repliesAction({
+  store,
+  model,
+  now: () => clock,
+  shellUrl,
+  limits: defaultLimits,
+});
+const list = conversationsLoader({
+  store,
+  now: () => clock,
+  limits: defaultLimits,
+});
+const open = conversationLoader({
+  store,
+  now: () => clock,
+  limits: defaultLimits,
+});
 const remove = conversationAction({ store, now: () => clock, shellUrl });
 
 /** Sends `text` as `user`, to `conversationId` or a new Conversation; its id. */
@@ -155,6 +170,7 @@ describe("GET /assistant/conversations", () => {
     held.hold();
     const holding = repliesAction({
       store,
+      limits: defaultLimits,
       model: held,
       now: () => clock,
       shellUrl,
@@ -228,7 +244,7 @@ describe("GET /assistant/conversations/:id", () => {
       conversationLoader({
         store,
         now: () => clock,
-        limits: { conversationCap },
+        limits: { ...defaultLimits, conversationCap },
       })({
         request: get(`/assistant/conversations/${id}`),
         context: signedIn(),
@@ -247,6 +263,7 @@ describe("GET /assistant/conversations/:id", () => {
     held.hold();
     const holding = repliesAction({
       store,
+      limits: defaultLimits,
       model: held,
       now: () => clock,
       shellUrl,
@@ -398,6 +415,7 @@ describe("DELETE /assistant/conversations/:id", () => {
     held.hold();
     const holding = repliesAction({
       store,
+      limits: defaultLimits,
       model: held,
       now: () => clock,
       shellUrl,

@@ -7,7 +7,7 @@ import type {
   ConversationMessage,
   Refusal,
 } from "../index.ts";
-import { dailyLimitOf, defaultLimits, isFull, type Limits } from "./limits.ts";
+import { dailyLimitOf, isFull, type Limits } from "./limits.ts";
 import { fromOrigin } from "@poc/auth/origin";
 import type { ConversationStore, Message } from "./store.ts";
 
@@ -15,7 +15,8 @@ export interface ConversationsOptions {
   store: ConversationStore;
   /** The server's clock, for the Daily limit's day and the in-flight marker. */
   now?: () => Date;
-  limits?: Partial<Limits>;
+  /** The stage's limits. */
+  limits: Limits;
   /** The Shell's public URL, its `SHELL_URL`: the only origin served a `DELETE`. */
   shellUrl?: string;
 }
@@ -39,7 +40,7 @@ export function conversationsLoader({
   now = () => new Date(),
   limits,
 }: ConversationsOptions) {
-  const { dailyLimit: limit } = { ...defaultLimits, ...limits };
+  const limit = limits.dailyLimit;
   return async ({ context }: LoaderArgs): Promise<Response> => {
     const userSub = getUser(context).id;
     const [conversations, dailyLimit, replying] = await Promise.all([
@@ -75,7 +76,7 @@ export function conversationLoader({
   now = () => new Date(),
   limits,
 }: ConversationsOptions) {
-  const { conversationCap } = { ...defaultLimits, ...limits };
+  const { conversationCap } = limits;
   return async ({ context, params }: LoaderArgs): Promise<Response> => {
     const userSub = getUser(context).id;
     const conversation = params.id
@@ -115,7 +116,7 @@ export function conversationAction({
   store,
   now = () => new Date(),
   shellUrl = process.env.SHELL_URL,
-}: ConversationsOptions) {
+}: Omit<ConversationsOptions, "limits">) {
   return async ({
     request,
     context,

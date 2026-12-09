@@ -1,4 +1,5 @@
 import type { DailyLimit } from "../index.ts";
+import { assistantDefaults } from "../infra.ts";
 import type { ConversationStore, Message, Usage } from "./store.ts";
 
 /**
@@ -12,10 +13,13 @@ export interface Limits {
   conversationCap: number;
 }
 
-/** The limits off production: $0.25 a day and 100,000 tokens. */
+/**
+ * The limits off production (`assistantDefaults`): what the Shell falls back
+ * to where its environment sets none.
+ */
 export const defaultLimits: Limits = {
-  dailyLimit: 0.25,
-  conversationCap: 100_000,
+  dailyLimit: assistantDefaults.dailyLimitUsd,
+  conversationCap: assistantDefaults.conversationCapTokens,
 };
 
 /** A model's rates, in US dollars per million tokens. */

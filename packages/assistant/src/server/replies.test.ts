@@ -8,6 +8,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { type ReplyEvent, parseReplyEvents } from "../sse.ts";
 import { fakeModel, localTable } from "../testing/index.ts";
+import { defaultLimits } from "./limits.ts";
 import { systemPrompt } from "./prompt.ts";
 import { repliesAction } from "./replies.ts";
 import { stopAction } from "./stop.ts";
@@ -58,6 +59,7 @@ function setUp({
   const action = repliesAction({
     store,
     model,
+    limits: defaultLimits,
     now: () => now,
     shellUrl,
     pingEveryMs,
@@ -280,7 +282,13 @@ describe("POST /assistant/replies", () => {
 
   it("refuses as missing a Conversation deleted after it was found, saving nothing into it", async () => {
     const model = fakeModel();
-    const action = repliesAction({ store, model, now: () => now, shellUrl });
+    const action = repliesAction({
+      store,
+      model,
+      now: () => now,
+      shellUrl,
+      limits: defaultLimits,
+    });
     const [first] = await eventsOf(
       await action({
         request: post({ text: "Mine", ...fromWorker }),
@@ -302,6 +310,7 @@ describe("POST /assistant/replies", () => {
       model,
       now: () => now,
       shellUrl,
+      limits: defaultLimits,
     });
 
     const response = await racing({
@@ -478,6 +487,7 @@ describe("how a reply ends", () => {
       shellUrl,
       stopCheckEveryMs: 20,
       timeoutMs,
+      limits: defaultLimits,
     };
     return {
       replies: repliesAction(options),
@@ -802,7 +812,7 @@ describe("how a reply ends", () => {
         model,
         now: () => now,
         shellUrl,
-        limits: { dailyLimit: 1 },
+        limits: { ...defaultLimits, dailyLimit: 1 },
       });
       const first = await eventsOf(
         await replies({
