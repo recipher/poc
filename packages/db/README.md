@@ -63,6 +63,7 @@ A seed's fixture rows are authored by `SYSTEM` at `2026-01-01T00:00:00Z`, and ex
 
 ## Things the code won't tell you
 
+- **DynamoDB Local shares the Compose file** (ADR 0040), on port 8100 (`DYNAMODB_PORT`, `DYNAMODB_ENDPOINT`), so `up()` starts it and waits for it too. It's `@poc/assistant`'s, not an App's database: nothing here provisions or migrates it.
 - **One container for every checkout.** The Compose project is named `poc`, so every worktree shares one container and volume.
 - **An idle connection the server closes is dropped, not fatal.** `createDb` handles the pool's `error` event, since e2e drops its databases `WITH (FORCE)` under running servers.
 - **Role steps on different databases at once can collide** in the shared catalogs ("tuple concurrently updated"), so `grantAppRole` retries.
