@@ -30,6 +30,7 @@ import type { Route } from "./+types/account";
  */
 const tabs = [
   { label: "Workers", path: "" },
+  { label: "Legal Entities", path: "/legal-entities" },
   { label: "Notes", path: "/notes" },
   { label: "Changes", path: "/changes" },
 ];

@@ -1,6 +1,6 @@
 # @poc/account
 
-The Account App: a React Router App, framed by the Shell at `/account/*`, that owns Accounts and their database, and keeps a Copy of Workers for each Account's Workers tab. Its data goes through `app/data` (see `@poc/db`'s README), its Events through `@poc/events`, and its pages hear Nudges through `@poc/nudge`.
+The Account App: a React Router App, framed by the Shell at `/account/*`, that owns Accounts and their database, and keeps a Copy of Workers for each Account's Workers tab and a Copy of Entities' Legal Entities for its Legal Entities tab. Its data goes through `app/data` (see `@poc/db`'s README), its Events through `@poc/events`, and its pages hear Nudges through `@poc/nudge`.
 
 ## When a User's email changes
 
@@ -47,6 +47,14 @@ Account writes each Account's tuples to FGA, and its Owners' membership of the A
 - **A network failure or a 5xx** on a save shows an error toast and leaves the page and what was typed as they were: each saving route's `clientAction` gives the page `{ unsaved: true }`, so nothing reloads from a server that may be down. That's why forms read invalid fields with `invalidIn(actionData)`.
 - **An edit to an Account Archived since the form opened** leaves for its read-only page with an error toast; what was typed is lost, as an Archived Account is read-only.
 - **The Archive dialog closes as it submits**, so a failure's toast isn't hidden behind it.
+
+## Legal Entities
+
+An Account's Legal Entities tab (`app/routes/account-legal-entities.tsx`) lists the Legal Entities that belong to it, read-only, from Account's Copy of the Legal Entities that Entities announces (ADR 0044).
+
+- **The Copy** is `legal_entity_copies`. `AccountSubscriber` hears `poc.entities`, and `receive` applies each `Legal Entity added`, `changed`, `archived` and `restored` with `applyToCopy`, so an older version or a repeat changes nothing. It ignores Internal Legal Entities, which belong to no Account. Writing the Copy is no Change: nothing goes on the Account's History.
+- **The tab** shows anyone who can view the Account its Legal Entities, those in use by legal name, then the Archived, badged, paged by `legal-entities-page`. An Administrator's rows link into Entities with its list filtered to the Account (`?owner=`), and below them "Add legal entity" opens Entities' Add for it, except on an Archived Account.
+- **The seed** writes a hand-kept Copy of Entities' 10 seeded Legal Entities that belong to Accounts (`db/seeded-legal-entities.ts`), which must match Entities' own seed.
 
 ## Notes
 

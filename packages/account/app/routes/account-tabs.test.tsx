@@ -117,7 +117,7 @@ describe("an Account's tabs", () => {
       within(tabs())
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Workers", "Notes", "Changes"]);
+    ).toEqual(["Workers", "Legal Entities", "Notes", "Changes"]);
     expect(tab("Workers")).toHaveAttribute("aria-current", "page");
     expect(tab("Notes")).not.toHaveAttribute("aria-current");
     expect(tab("Workers")).toHaveAttribute(
