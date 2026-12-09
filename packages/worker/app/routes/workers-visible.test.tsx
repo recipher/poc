@@ -4,7 +4,12 @@ import type { AccountEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { type Asker, type CheckClient, fgaAsker } from "@poc/fga";
 import { fgaContext } from "@poc/fga/react-router.server";
-import { fakeAsker, fakeWriter, type FakeAsker } from "@poc/fga/testing";
+import {
+  administratorGrants,
+  fakeAsker,
+  fakeWriter,
+  type FakeAsker,
+} from "@poc/fga/testing";
 import type { TupleWriter } from "@poc/fga/server";
 import { memoryNudger } from "@poc/nudge/server";
 import {
@@ -21,7 +26,6 @@ import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { receive } from "../data/receive.server";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
-import { administrator } from "../test/fga";
 import Worker, { loader as workerLoader } from "./worker";
 import WorkerNotes from "./worker-notes";
 import Workers, { loader as workersLoader } from "./workers";
@@ -103,7 +107,7 @@ const names = async () => {
 
 describe("the Workers list, for an Administrator", () => {
   it("lists every Worker", async () => {
-    renderAt("/?size=100", fakeAsker(administrator()));
+    renderAt("/?size=100", fakeAsker(administratorGrants()));
 
     expect(await screen.findByText("Select a worker")).toBeInTheDocument();
     expect(await names()).toHaveLength(workers.length);
@@ -203,6 +207,29 @@ describe("the Workers list, for a Worker who is also an Account Owner", () => {
         a.localeCompare(b),
       ),
     );
+  });
+});
+
+describe("the Workers list’s Add", () => {
+  it("shows with can_create on Worker", async () => {
+    renderAt(
+      "/",
+      fakeAsker({
+        "app:worker": ["can_view", "can_create"],
+        [`worker:${sanne.id}`]: ["can_view"],
+        [`worker:${sione.id}`]: ["can_view"],
+      }),
+    );
+
+    await shown();
+    expect(list().getByRole("link", { name: "Add" })).toBeInTheDocument();
+  });
+
+  it("doesn’t show without it", async () => {
+    renderAt("/", viewerOf(sanne.id, sione.id));
+
+    await shown();
+    expect(list().queryByRole("link", { name: "Add" })).not.toBeInTheDocument();
   });
 });
 

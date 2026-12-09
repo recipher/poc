@@ -49,7 +49,7 @@ async function save(app: FrameLocator, name: string) {
 }
 
 test.describe("a Change to another User's Worker", () => {
-  // Alice, an Administrator, who may use Worker (ADR 0036): bob Owns nothing
+  // Alice, an Administrator, who may use Worker (ADR 0036): bob owns nothing
   // that would let him.
 
   test("makes a Notification for its Owner in Novu", async ({ page }) => {
@@ -264,7 +264,7 @@ test.describe("the Inbox", () => {
       `Alice Martin added ${name}, and you own it.`,
     );
 
-    // Now he Owns an Account, FGA lets him see Account and Worker, and so
+    // Now he owns an Account, FGA lets him see Account and Worker, and so
     // their folders (ADR 0036), once a reload asks again: FGA's check cache
     // (10 s) may still hold that he sees neither.
     const rail = inbox.getByRole("navigation", { name: "Inbox folders" });
@@ -385,7 +385,7 @@ test.describe("the Inbox", () => {
   }) => {
     const name = unique("Before Split Ltd");
     const bob = user("bob").email;
-    // Bob Owns an Account, so FGA lets him see Account and Worker, and so
+    // Bob owns an Account, so FGA lets him see Account and Worker, and so
     // their folders (ADR 0036).
     await addAccountFor(browser, "alice", unique("Folders Ltd"), bob);
     await makeRecordChanged();

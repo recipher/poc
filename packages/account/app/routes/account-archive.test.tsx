@@ -1,4 +1,5 @@
 import { memoryPublisher } from "@poc/events/server";
+import { withFga } from "@poc/fga/react-router.testing";
 import { fakeWriter } from "@poc/fga/testing";
 import { dismissToasts } from "@poc/ui/components/sonner";
 import {
@@ -15,7 +16,6 @@ import { describe, expect, it } from "vitest";
 import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
-import { withFga } from "../test/fga";
 import {
   networkFailure,
   overTheNetwork,

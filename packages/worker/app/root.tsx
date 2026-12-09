@@ -5,7 +5,6 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
-  useRevalidator,
 } from "react-router";
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
@@ -20,13 +19,9 @@ import {
   isolationData,
 } from "@poc/chrome/components/isolated-layout";
 import {
-  FgaUnavailable,
-  isFgaUnavailable,
-} from "@poc/chrome/components/fga-unavailable";
-import {
-  isNotPermitted,
-  NotPermitted,
-} from "@poc/chrome/components/not-permitted";
+  GateRefusal,
+  isGateRefusal,
+} from "@poc/chrome/components/gate-refusal";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { chooseTheme } from "@poc/chrome/theme";
 import {
@@ -55,6 +50,7 @@ import { auth } from "./lib/auth.server";
 import { fga } from "./lib/fga.server";
 import { workerDb } from "./lib/db.server";
 import { workerWriter } from "./lib/fga-writer.server";
+import { notPermittedReason } from "./lib/not-permitted";
 import { workerPublisher } from "./lib/publisher.server";
 
 /** This app's slug in the shell, and its own entry in the navigation. */
@@ -89,7 +85,7 @@ export const middleware: Route.MiddlewareFunction[] = [
   // no shell or bridge.
   frameMiddleware(frame),
   // Only a User FGA says may view Worker gets any loader or action run (ADR
-  // 0036): one who is a Worker, or Owns an Account. The Shell hides it from
+  // 0036): one who is a Worker, or owns an Account. The Shell hides it from
   // the rest, but a page, its data or its actions can be asked for by
   // address. Anyone else gets Not permitted, and FGA's silence a 503, never
   // a "no", each carrying the root's data for the error boundary. Last, so
@@ -154,9 +150,6 @@ export async function loader({
   return { ...frameLoader(frame), user, isolation };
 }
 
-/** Why a User who can’t view Worker is turned away: they see no Worker. */
-const notPermittedReason = "There are no workers here for you to see.";
-
 export default function App({ loaderData }: Route.ComponentProps) {
   useShellReport();
   // Framed, show the Shell's theme (ADR 0007).
@@ -177,31 +170,18 @@ export default function App({ loaderData }: Route.ComponentProps) {
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   useShellReport();
   useShellTheme(chooseTheme);
-  const { revalidate, state } = useRevalidator();
   // The App gate's refusal carries it too. Undefined if the root loader
   // itself failed.
   const isolation = useRootData<typeof loader>()?.isolation;
 
-  // Not permitted, a User sees the panel in place of any page, a path Worker
-  // has no page for included. The rest still get the frame wiring above, so
-  // the Shell hears from the frame and its theme still applies.
-  if (isNotPermitted(error)) {
+  // Not permitted, or FGA's silence, a User sees the panel in place of any
+  // page, a path Worker has no page for included. The rest still get the
+  // frame wiring above, so the Shell hears from the frame and its theme
+  // still applies.
+  if (isGateRefusal(error)) {
     return (
       <ChromeInIsolation slug={slug} isolation={isolation}>
-        <NotPermitted app="Worker" reason={notPermittedReason} />
-      </ChromeInIsolation>
-    );
-  }
-
-  // FGA didn't answer, so Worker can't tell whether the User may see it.
-  if (isFgaUnavailable(error)) {
-    return (
-      <ChromeInIsolation slug={slug} isolation={isolation}>
-        <FgaUnavailable
-          app="Worker"
-          onRetry={() => void revalidate()}
-          retrying={state === "loading"}
-        />
+        <GateRefusal error={error} app="Worker" reason={notPermittedReason} />
       </ChromeInIsolation>
     );
   }

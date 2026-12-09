@@ -35,13 +35,13 @@ export function FgaUnavailable({
   onRetry: () => void;
   retrying?: boolean;
 }) {
-  const heading = `${app} couldn't check your access`;
+  const heading = `${app} couldn’t check your access`;
   return (
     <main className="container mx-auto p-4 pt-16">
       <title>{heading}</title>
       <h1>{heading}</h1>
       <p>
-        {`FGA, which decides who can use ${app}, didn't answer. Try again in a moment.`}
+        {`FGA, which decides who can use ${app}, didn’t answer. Try again in a moment.`}
       </p>
       <Button className="mt-4" disabled={retrying} onClick={onRetry}>
         Try again

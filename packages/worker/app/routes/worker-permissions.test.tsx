@@ -1,6 +1,7 @@
 import { accounts } from "@poc/account/seed";
+import { withFga } from "@poc/fga/react-router.testing";
 import { memoryPublisher } from "@poc/events/server";
-import { type Grants, fakeWriter } from "@poc/fga/testing";
+import { administratorGrants, type Grants, fakeWriter } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import {
@@ -14,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
-import { administrator, both, ownerOf, withFga, workerSelf } from "../test/fga";
+import { both, ownerOf, workerSelf } from "../test/fga";
 import { TestRoot } from "../test/test-root";
 import Worker, {
   action as workerAction,
@@ -38,7 +39,7 @@ const db = await testDb<DB>();
 
 const worker = (name: string) => workers.find((each) => each.name === name)!;
 const account = (name: string) => accounts.find((each) => each.name === name)!;
-// Tom Owns Brightside, Priya Acme and Granite; Robert Owns Harbour and works
+// Tom owns Brightside, Priya Acme and Granite; Robert owns Harbour and works
 // for it.
 const brightside = account("Brightside Homes");
 const acme = account("Acme Construction");
@@ -71,12 +72,12 @@ function requestContext({ grants, stale }: Asking) {
   return withFga(context, grants, { stale });
 }
 
-const asAdministrator: Asking = { grants: administrator() };
-// Tom, who Owns Brightside.
+const asAdministrator: Asking = { grants: administratorGrants() };
+// Tom, who owns Brightside.
 const asOwner: Asking = { grants: ownerOf([brightside.id]) };
 // Sanne, a Worker of Acme's.
 const asWorker: Asking = { grants: workerSelf(sanne.id) };
-// Robert, who Owns Harbour and works for it.
+// Robert, who owns Harbour and works for it.
 const asBoth: Asking = {
   grants: both(ownerOf([harbour.id]), workerSelf(robert.id)),
 };
@@ -274,7 +275,7 @@ describe("Archiving", () => {
   });
 
   it("is refused a former Owner while FGA's reads lag", async () => {
-    // Tom handed Brightside on: FGA's reads still say he Owns it.
+    // Tom handed Brightside on: FGA's reads still say he owns it.
     const former: Asking = { grants: {}, stale: ownerOf([brightside.id]) };
     await expect(
       archiveAction(rosa.id, "archive", former),
@@ -419,6 +420,30 @@ describe("the edit form", () => {
     expect((await stored(sanne.id)).accountId).toBe(acme.id);
   });
 
+  it("saves a Worker with no Account, which they may not change", async () => {
+    const added = await asAlice.addWorker({
+      name: "Noor Unplaced",
+      role: "Painter",
+      location: "York",
+      status: "Active",
+      country: "GB",
+      email: "noor@unplaced.test",
+      startDate: "2026-02-02",
+      accountId: null,
+    });
+    if (!added.ok) throw new Error(added.failure);
+    renderAt(`/workers/${added.value.id}/edit`, {
+      grants: workerSelf(added.value.id),
+    });
+    await screen.findByRole("heading", { name: "Edit Noor Unplaced" });
+
+    fireEvent.change(field("Role"), { target: { value: "Site manager" } });
+    fireEvent.click(within(pane()).getByRole("button", { name: /^Save/ }));
+
+    expect(await screen.findByText("Site manager")).toBeInTheDocument();
+    expect(screen.queryByText("Choose an account")).not.toBeInTheDocument();
+  });
+
   it("lets a User who is both change their own email and Account", async () => {
     renderAt(`/workers/${robert.id}/edit`, asBoth);
     await screen.findByRole("heading", { name: `Edit ${robert.name}` });
@@ -464,7 +489,7 @@ describe("saving a Worker", () => {
     expect((await stored(luka.id)).accountId).toBe(brightside.id);
   });
 
-  it("lets a User who is both move a Worker between Accounts they Own", async () => {
+  it("lets a User who is both move a Worker between Accounts they own", async () => {
     const theirs = worker("Grace Nakato");
     const asTwoOwner: Asking = {
       grants: ownerOf([theirs.accountId!, harbour.id]),

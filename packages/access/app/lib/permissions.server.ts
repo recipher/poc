@@ -1,20 +1,23 @@
 /**
  * A User's Permissions, from FGA's tuples (ADR 0033): whether they're an
- * Administrator, and what they Own. And making them one, or removing them,
+ * Administrator, and what they own. And making them one, or removing them,
  * which Access alone writes (ADR 0034). All read with higher consistency,
  * so a change just made shows.
  */
 
-import { FgaUnavailable, platform, userObject } from "@poc/fga";
+import {
+  administratorTuple,
+  FgaUnavailable,
+  higherConsistency,
+  ignoreConflicts,
+  platform,
+  readEveryTuple,
+  type TupleReadClient,
+  type TupleWriteClient,
+  userObject,
+} from "@poc/fga";
 
 import type { Permissions } from "./users";
-import {
-  administrator,
-  higher,
-  idempotent,
-  readAll,
-  type TupleClient,
-} from "./tuples.server";
 
 /** What FGA's tuples say of a User: their Permissions, but for the asker's. */
 export type Held = Omit<Permissions, "canManageAdministrators">;
@@ -31,27 +34,30 @@ async function againstFga<T>(work: () => Promise<T>): Promise<T> {
   }
 }
 
-/** The ids of the records of `type` the User with `email` Owns. */
-async function owned(client: TupleClient, email: string, type: string) {
-  const keys = await readAll(client, {
+/** The ids of the records of `type` the User with `email` owns. */
+async function owned(reader: TupleReadClient, email: string, type: string) {
+  const tuples = await readEveryTuple(reader, {
     user: userObject(email),
     relation: "owner",
     object: `${type}:`,
   });
-  return keys.map(({ object }) => object.slice(type.length + 1));
+  return tuples.map(({ object }) => object.slice(type.length + 1));
 }
 
 /**
  * Whether the User with `email` is an Administrator, and the Workers and
- * Accounts they Own: three Reads at once. Throws `FgaUnavailable` if FGA
+ * Accounts they own: three Reads at once. Throws `FgaUnavailable` if FGA
  * doesn't answer.
  */
-export function readHeld(client: TupleClient, email: string): Promise<Held> {
+export function readHeld(
+  reader: TupleReadClient,
+  email: string,
+): Promise<Held> {
   return againstFga(async () => {
     const [{ tuples }, workers, accounts] = await Promise.all([
-      client.read(administrator(email), higher),
-      owned(client, email, "worker"),
-      owned(client, email, "account"),
+      reader.read(administratorTuple(email), higherConsistency),
+      owned(reader, email, "worker"),
+      owned(reader, email, "account"),
     ]);
     return {
       administrator: tuples.length > 0,
@@ -66,13 +72,13 @@ export function readHeld(client: TupleClient, email: string): Promise<Held> {
  * shows. Lowercased, as FGA holds them. Throws `FgaUnavailable` if FGA
  * doesn't answer.
  */
-export function readAdministrators(client: TupleClient): Promise<string[]> {
+export function readAdministrators(reader: TupleReadClient): Promise<string[]> {
   return againstFga(async () => {
-    const keys = await readAll(client, {
+    const tuples = await readEveryTuple(reader, {
       relation: "administrator",
       object: platform,
     });
-    return keys.map(({ user }) => user.slice(userPrefix.length));
+    return tuples.map(({ user }) => user.slice(userPrefix.length));
   });
 }
 
@@ -85,12 +91,15 @@ const userPrefix = "user:";
  * idempotent. Throws `FgaUnavailable` if FGA refuses.
  */
 export function setAdministrator(
-  client: TupleClient,
+  writer: TupleWriteClient,
   email: string,
   on: boolean,
 ): Promise<unknown> {
-  const tuple = administrator(email);
+  const tuple = administratorTuple(email);
   return againstFga(() =>
-    client.write(on ? { writes: [tuple] } : { deletes: [tuple] }, idempotent),
+    writer.write(
+      on ? { writes: [tuple] } : { deletes: [tuple] },
+      ignoreConflicts,
+    ),
   );
 }

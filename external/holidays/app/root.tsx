@@ -243,10 +243,10 @@ function FgaUnavailable() {
   const { revalidate, state } = useRevalidator();
   return (
     <main className="container mx-auto p-4 pt-16">
-      <title>Holidays couldn't check your access</title>
-      <h1>Holidays couldn't check your access</h1>
+      <title>Holidays couldn’t check your access</title>
+      <h1>Holidays couldn’t check your access</h1>
       <p>
-        FGA, which decides who can use Holidays, didn't answer. Try again in a
+        FGA, which decides who can use Holidays, didn’t answer. Try again in a
         moment.
       </p>
       <Button

@@ -1,4 +1,5 @@
 import { accounts } from "@poc/account/seed";
+import { withFga } from "@poc/fga/react-router.testing";
 import { SYSTEM } from "@poc/db";
 import { memoryPublisher } from "@poc/events/server";
 import { fakeWriter } from "@poc/fga/testing";
@@ -25,7 +26,6 @@ import {
   moveWorkerEmail,
   workerDataContext,
 } from "../data/workers.server";
-import { withFga } from "../test/fga";
 import type { WorkerInput } from "../data/worker-input.server";
 import Worker, {
   action as workerAction,

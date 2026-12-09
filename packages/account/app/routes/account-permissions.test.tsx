@@ -1,5 +1,6 @@
 import { memoryPublisher } from "@poc/events/server";
-import { type Grants, fakeWriter } from "@poc/fga/testing";
+import { withFga } from "@poc/fga/react-router.testing";
+import { administratorGrants, type Grants, fakeWriter } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import {
   fireEvent,
@@ -19,7 +20,7 @@ import { describe, expect, it } from "vitest";
 import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
-import { administrator, ownerOf, withFga } from "../test/fga";
+import { ownerOf } from "../test/fga";
 import { TestRoot } from "../test/test-root";
 import Account, {
   action as accountAction,
@@ -44,7 +45,7 @@ const db = await testDb<DB>();
 
 const seeded = (name: string) =>
   accounts.find((account) => account.name === name)!;
-// Priya Owns Acme and Granite; Tom Owns Brightside.
+// Priya owns Acme and Granite; Tom owns Brightside.
 const acme = seeded("Acme Construction");
 const granite = seeded("Granite & Co");
 const brightside = seeded("Brightside Homes");
@@ -72,10 +73,10 @@ function requestContext({ grants, stale }: Asking) {
   return withFga(context, grants, { stale });
 }
 
-const asAdministrator: Asking = { grants: administrator() };
-// Priya, who Owns Acme and Granite.
+const asAdministrator: Asking = { grants: administratorGrants() };
+// Priya, who owns Acme and Granite.
 const asOwner: Asking = { grants: ownerOf(acme.id, granite.id) };
-// Tom, who Owns only Brightside.
+// Tom, who owns only Brightside.
 const asAnotherOwner: Asking = { grants: ownerOf(brightside.id) };
 
 /** The error page, saying the status it was given. */
@@ -318,7 +319,7 @@ describe("another Account Owner", () => {
     ).toBeInTheDocument();
   });
 
-  it("gets Not found for an Archived Account they don't Own", async () => {
+  it("gets Not found for an Archived Account they don't own", async () => {
     const other = seeded("Dunmore Estates");
     await asAlice.archiveAccount(other.id);
     renderAt(`/accounts/${other.id}`, asAnotherOwner);
@@ -363,7 +364,7 @@ describe("another Account Owner", () => {
 });
 
 describe("after the Owner changed, while FGA's reads lag", () => {
-  // Priya handed Granite on: FGA's reads still say she Owns it.
+  // Priya handed Granite on: FGA's reads still say she owns it.
   const former: Asking = { grants: {}, stale: ownerOf(granite.id) };
 
   it("refuses the former Owner's edit, asking FGA with HIGHER_CONSISTENCY", async () => {

@@ -91,7 +91,7 @@ export interface Permissions {
    * only then.
    */
   canManageAdministrators: boolean;
-  /** The ids of the Workers and Accounts they Own. */
+  /** The ids of the Workers and Accounts they own. */
   owns: { workers: string[]; accounts: string[] };
 }
 

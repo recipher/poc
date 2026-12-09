@@ -1,7 +1,12 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { fgaContext } from "@poc/fga/react-router.server";
-import { type FakeAsker, fakeAsker, fakeWriter } from "@poc/fga/testing";
+import {
+  administratorGrants,
+  type FakeAsker,
+  fakeAsker,
+  fakeWriter,
+} from "@poc/fga/testing";
 import { platform } from "@poc/fga";
 import { render, screen, within } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
@@ -9,7 +14,7 @@ import { describe, expect, it } from "vitest";
 
 import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
-import { administrator, ownerOf } from "../test/fga";
+import { ownerOf } from "../test/fga";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
 import Account, { loader as accountLoader } from "./account";
 import AccountEdit, { loader as editLoader } from "./account-edit";
@@ -144,9 +149,9 @@ describe("an Account Owner of two Accounts", () => {
   });
 });
 
-describe("an Administrator who Owns one Account", () => {
+describe("an Administrator who owns one Account", () => {
   it("gets the list", async () => {
-    const grants = administrator();
+    const grants = administratorGrants();
     renderAt(
       `/accounts/${brightside.id}`,
       fakeAsker({ ...ownerOf(brightside.id), [platform]: grants[platform]! }),

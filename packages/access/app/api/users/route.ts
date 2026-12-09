@@ -35,7 +35,7 @@ export const GET = forAdministrators(async (request, { user, management }) => {
   const asked = query.get("page");
   if (administratorsOf(query.get("administrators"))) {
     const [emails, canManageAdministrators] = await Promise.all([
-      readAdministrators(tuples()),
+      readAdministrators(tuples().reader),
       mayManageAdministrators(user.email),
     ]);
     return Response.json({
@@ -51,7 +51,7 @@ export const GET = forAdministrators(async (request, { user, management }) => {
     searchPage(asked, size, (page) =>
       management.searchUsers({ search, page, perPage: size }),
     ),
-    readAdministrators(tuples()),
+    readAdministrators(tuples().reader),
   ]);
   const isAdministrator = new Set(administrators);
   return Response.json({

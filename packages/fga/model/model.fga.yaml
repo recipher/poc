@@ -3,12 +3,12 @@
 #
 # The business they share:
 # - Ada is an Administrator.
-# - Owen Owns Acme, which has two Workers: Will and Bea.
-# - Olive Owns Globex, which has no Workers.
-# - Will is a Worker on Acme, and Owns nothing else.
+# - Owen owns Acme, which has two Workers: Will and Bea.
+# - Olive owns Globex, which has no Workers.
+# - Will is a Worker on Acme, and owns nothing else.
 # - Bea is both: a Worker on Acme, and the Owner of Initech, whose one
 #   Worker is Carl.
-# - Nora Owns nothing.
+# - Nora owns nothing.
 # - Zed is a Worker with no Account.
 name: poc
 model_file: ./model.fga
@@ -49,7 +49,7 @@ tuples:
   - { user: platform:poc, relation: platform, object: worker:zed }
   - { user: user:zed@example.com, relation: owner, object: worker:zed }
 
-  # App membership, kept by the tuple writer while each User Owns any record
+  # App membership, kept by the tuple writer while each User owns any record
   # of the type.
   - { user: user:owen@example.com, relation: member, object: app:account }
   - { user: user:olive@example.com, relation: member, object: app:account }
@@ -307,7 +307,7 @@ tests:
         assertions:
           can_view: [worker:bea, worker:carl]
 
-  - name: A User who Owns nothing sees no App and no record
+  - name: A User who owns nothing sees no App and no record
     check:
       - user: user:nora@example.com
         object: platform:poc

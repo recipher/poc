@@ -27,6 +27,11 @@ beforeAll(async () => {
   process.env.SST_RESOURCE_WorkerDatabase = JSON.stringify({
     ...appConnection("worker", database),
     ssl: false,
+  }); // An FgaWriter to a store nothing answers at, so every drain fails.
+  process.env.SST_RESOURCE_FgaWriter = JSON.stringify({
+    apiUrl: "http://127.0.0.1:9",
+    storeId: "01ARZ3NDEKTSV4RRFFQ69G5FAX",
+    modelId: "01ARZ3NDEKTSV4RRFFQ69G5FAX",
   });
 });
 
@@ -86,7 +91,7 @@ describe("Worker's migrator", () => {
       .execute();
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    // No FgaWriter is linked here, so the drain fails.
+    // FGA doesn't answer here, so the drain fails.
     expect(await handler()).toEqual({
       migration: "2026121700_add_account_copy_owner_email",
     });

@@ -13,7 +13,7 @@ import type { Permissions } from "../../../lib/users";
  * A User's Permissions tab, the page at their own address, `/users/<id>`,
  * under the header their page's layout gives them: what FGA gives them,
  * read afresh each time it opens. Whether they're an Administrator, as a
- * switch, and what they Own. Every Administrator can read it, on every
+ * switch, and what they own. Every Administrator can read it, on every
  * User.
  */
 export default function PermissionsPage() {
@@ -49,7 +49,7 @@ function count(n: number, noun: string) {
 }
 
 /**
- * What the User Owns, from FGA's `owner` tuples: counts, and each record an
+ * What the User owns, from FGA's `owner` tuples: counts, and each record an
  * unnamed link to its page in its App, since Access has no Copies of them
  * (ADR 0017). An Account's Owner sees their Accounts' Workers too, and an
  * Administrator everything.

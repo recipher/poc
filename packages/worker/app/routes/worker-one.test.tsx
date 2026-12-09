@@ -1,8 +1,9 @@
 import { accounts } from "@poc/account/seed";
+import { withFga } from "@poc/fga/react-router.testing";
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { platform } from "@poc/fga";
-import { type Grants, fakeWriter } from "@poc/fga/testing";
+import { administratorGrants, type Grants, fakeWriter } from "@poc/fga/testing";
 import { render, screen, within } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
@@ -10,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
-import { administrator, ownerOf, withFga, workerSelf } from "../test/fga";
+import { ownerOf, workerSelf } from "../test/fga";
 import Worker, { loader as workerLoader } from "./worker";
 import WorkerChanges, { loader as changesLoader } from "./worker-changes";
 import WorkerEdit, { loader as editLoader } from "./worker-edit";
@@ -205,6 +206,21 @@ describe("an Account Owner whose Accounts have no Workers", () => {
   });
 });
 
+describe("a User who sees no Worker and may not add one", () => {
+  it("is not permitted, and told why", async () => {
+    // Reachable only while FGA still has a member tuple it no longer should.
+    renderAt("/", { "app:worker": ["can_view"] });
+
+    expect(
+      await screen.findByRole("heading", { name: "Not permitted" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("There are no workers here for you to see."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add" })).not.toBeInTheDocument();
+  });
+});
+
 describe("a User who sees two Workers", () => {
   it("gets the list beside the one open", async () => {
     renderAt(`/workers/${sanne.id}`, ownerOf([brightside.id], [sanne.id]));
@@ -225,7 +241,7 @@ describe("an Administrator who is a Worker", () => {
   it("gets the list", async () => {
     renderAt(`/workers/${sanne.id}`, {
       ...workerSelf(sanne.id),
-      [platform]: administrator()[platform]!,
+      [platform]: administratorGrants()[platform]!,
     });
 
     expect(

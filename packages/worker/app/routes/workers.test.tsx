@@ -1,4 +1,5 @@
 import { memoryPublisher } from "@poc/events/server";
+import { withFga } from "@poc/fga/react-router.testing";
 import { fakeWriter } from "@poc/fga/testing";
 import {
   fireEvent,
@@ -15,7 +16,6 @@ import { describe, expect, it } from "vitest";
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
-import { withFga } from "../test/fga";
 import Worker, { loader as workerLoader } from "./worker";
 import WorkerNotes from "./worker-notes";
 import Workers, { loader as workersLoader } from "./workers";

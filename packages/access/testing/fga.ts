@@ -4,7 +4,13 @@
 
 import { fakeAsker } from "@poc/fga/testing";
 
-import type { ReadKey, TupleClient, TupleKey } from "../app/lib/tuples.server";
+import type {
+  ReadFilter,
+  Tuple,
+  TupleClients,
+  TupleReadClient,
+  TupleWriteClient,
+} from "@poc/fga";
 
 /**
  * Access's FGA, where only `administrators` (their emails) may view Access,
@@ -33,26 +39,28 @@ export function fgaFor(
 
 /** A Read asked of the fake store: its tuple and consistency. */
 export interface FgaRead {
-  tuple: ReadKey;
+  tuple: ReadFilter;
   consistency?: string;
 }
 
 /** A Write asked of the fake store: what it wrote and deleted. */
 export interface FgaWrite {
-  writes: TupleKey[];
-  deletes: TupleKey[];
+  writes: Tuple[];
+  deletes: Tuple[];
 }
 
-const same = (a: TupleKey) => (b: TupleKey) =>
+const same = (a: Tuple) => (b: Tuple) =>
   a.user === b.user && a.relation === b.relation && a.object === b.object;
 
 /** A fake FGA store: what it holds, what it was asked, and its client. */
 export interface FakeFgaStore {
-  tuples: TupleKey[];
+  tuples: Tuple[];
   reads: FgaRead[];
   writes: FgaWrite[];
   refuse: boolean;
-  client: TupleClient;
+  client: TupleReadClient & TupleWriteClient;
+  /** The client as both the reader and the writer, as `tuples()` gives them. */
+  clients: TupleClients;
 }
 
 /**
@@ -60,7 +68,7 @@ export interface FakeFgaStore {
  * type, as `worker:`, for every object of it, and whose user may be left
  * out, for every User's.
  */
-const matches = (asked: ReadKey) => (key: TupleKey) =>
+const matches = (asked: ReadFilter) => (key: Tuple) =>
   (asked.user === undefined || key.user === asked.user) &&
   key.relation === asked.relation &&
   (asked.object.endsWith(":")
@@ -71,14 +79,14 @@ const matches = (asked: ReadKey) => (key: TupleKey) =>
 export const readPageSize = 50;
 
 /**
- * A fake FGA store holding `tuples`, behind a {@link TupleClient}, as
- * OpenFGA's: a Read finds the tuple asked for, or every tuple of a type
+ * A fake FGA store holding `tuples`, behind a client that both Reads and
+ * writes, as OpenFGA's: a Read finds the tuple asked for, or every tuple of a type
  * (`worker:`), `readPageSize` at a time with a continuation token, and a
  * Write is atomic, refusing a duplicate write or a missing delete unless
  * told to ignore it. Set `refuse` to make every Read and Write fail, as when
  * FGA is down.
  */
-export function fakeFgaStore(tuples: TupleKey[] = []): FakeFgaStore {
+export function fakeFgaStore(tuples: Tuple[] = []): FakeFgaStore {
   const store: FakeFgaStore = {
     tuples: [...tuples],
     reads: [],
@@ -120,6 +128,9 @@ export function fakeFgaStore(tuples: TupleKey[] = []): FakeFgaStore {
         }
         return {};
       },
+    },
+    get clients() {
+      return { reader: store.client, writer: store.client };
     },
   };
   return store;

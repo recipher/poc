@@ -1,3 +1,4 @@
+import { mayCreate } from "@poc/fga/react-router.server";
 import { data } from "react-router";
 
 import { WorkerForm } from "../components/worker-form";
@@ -8,10 +9,7 @@ import {
   toastUnexpectedFailure,
   useSubmissionToast,
 } from "../lib/submission-toast";
-import {
-  isAdministrator,
-  mayCreateWorkers,
-} from "../lib/worker-actions.server";
+import { isAdministrator } from "../lib/worker-actions.server";
 import {
   accountOptions,
   accountRequired,
@@ -32,7 +30,7 @@ import type { Route } from "./+types/worker-new";
  * found without `can_create` on `app:worker`.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
-  if (!(await mayCreateWorkers(context))) throw data(null, { status: 404 });
+  if (!(await mayCreate(context, "worker"))) throw data(null, { status: 404 });
   const accounts = await accountOptions(
     context,
     context.get(workerDataContext),
@@ -51,7 +49,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
  * none.
  */
 export async function action({ request, context }: Route.ActionArgs) {
-  if (!(await mayCreateWorkers(context, { mutation: true })))
+  if (!(await mayCreate(context, "worker", { mutation: true })))
     throw data(null, { status: 404 });
   const submitted = await readWorker(request);
   if (!submitted.ok) return submitted.response;

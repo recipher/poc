@@ -22,7 +22,7 @@ const noEmail = "This User has no email, which FGA knows them by.";
 
 /**
  * `GET /api/users/<id>/permissions`: whether the User is an Administrator,
- * what they Own, and whether the signed-in Administrator may change the
+ * what they own, and whether the signed-in Administrator may change the
  * first. 404 for no such User; 503 when FGA is unavailable.
  */
 export const GET = forAdministrators<{ id: string }>(
@@ -30,7 +30,7 @@ export const GET = forAdministrators<{ id: string }>(
     const email = await emailOf(management, params.id);
     if (!email) return refuse(409, noEmail);
     const [held, canManageAdministrators] = await Promise.all([
-      readHeld(tuples(), email),
+      readHeld(tuples().reader, email),
       mayManage(user.email),
     ]);
     return Response.json({
@@ -67,10 +67,10 @@ export const PATCH = forAdministrators<{ id: string }>(
     if (email.toLowerCase() === user.email.toLowerCase()) {
       return refuse(409, selfAdministratorRefusal);
     }
-    const client = tuples();
-    await setAdministrator(client, email, body.administrator);
+    const { reader, writer } = tuples();
+    await setAdministrator(writer, email, body.administrator);
     return Response.json({
-      ...(await readHeld(client, email)),
+      ...(await readHeld(reader, email)),
       canManageAdministrators: true,
     } satisfies Permissions);
   },

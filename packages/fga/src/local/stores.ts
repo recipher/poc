@@ -7,6 +7,21 @@ import { administratorTuple, platform, type Tuple } from "../model.ts";
 
 export type { Tuple };
 
+/**
+ * The tuple making `email` an Administrator, for the hand-run scripts: an
+ * email FGA can't know is refused naming it, as the one running the script
+ * typed it, unlike `administratorTuple`, whose error may reach a log.
+ */
+export function namedAdministratorTuple(email: string): Tuple {
+  try {
+    return administratorTuple(email);
+  } catch {
+    throw new Error(
+      `FGA can't know a User by "${email}": an email can't be empty or contain # or :.`,
+    );
+  }
+}
+
 /** What setting up a store needs of OpenFGA. */
 export interface StoreAdmin {
   listStores(): Promise<{ id: string; name: string }[]>;
@@ -79,7 +94,7 @@ export async function setUpStore(
     administrators?: string[];
   },
 ): Promise<StoreIds> {
-  const wanted = administrators?.map(administratorTuple);
+  const wanted = administrators?.map(namedAdministratorTuple);
   const existing = (await admin.listStores()).find(
     (store) => store.name === name,
   );
@@ -119,7 +134,9 @@ export async function grantAdministrators(
   storeId: string,
   emails: string[],
 ): Promise<void> {
-  await writeAll(admin, storeId, { writes: emails.map(administratorTuple) });
+  await writeAll(admin, storeId, {
+    writes: emails.map(namedAdministratorTuple),
+  });
 }
 
 async function syncAdministrators(
@@ -171,6 +188,6 @@ export async function resetStore(
 ): Promise<void> {
   await writeAll(admin, storeId, { deletes: await admin.read(storeId) });
   await writeAll(admin, storeId, {
-    writes: [...fixedTuples, ...administrators.map(administratorTuple)],
+    writes: [...fixedTuples, ...administrators.map(namedAdministratorTuple)],
   });
 }

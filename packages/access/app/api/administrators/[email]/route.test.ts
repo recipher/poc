@@ -22,7 +22,7 @@ vi.mock("../../../lib/fga.server", async () => {
     ...fgaFor(["alice@example.com", "carol@example.com"], {
       managers: ["alice@example.com"],
     }),
-    tuples: () => (fga.store as FakeFgaStore).client,
+    tuples: () => (fga.store as FakeFgaStore).clients,
   };
 });
 
@@ -62,7 +62,10 @@ function remove(email: string, as: typeof alice = alice) {
       `https://access.example/api/administrators/${encodeURIComponent(email)}`,
       {
         method: "DELETE",
-        headers: { [userHeader]: encodeURIComponent(JSON.stringify(as)) },
+        headers: {
+          Origin: "https://access.example",
+          [userHeader]: encodeURIComponent(JSON.stringify(as)),
+        },
       },
     ),
     { params: Promise.resolve({ email }) },

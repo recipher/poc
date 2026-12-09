@@ -1,4 +1,5 @@
 import { memoryPublisher } from "@poc/events/server";
+import { withFga } from "@poc/fga/react-router.testing";
 import { fakeWriter } from "@poc/fga/testing";
 import {
   fireEvent,
@@ -14,7 +15,6 @@ import { describe, expect, it } from "vitest";
 import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
-import { withFga } from "../test/fga";
 import Account, { loader as accountLoader } from "./account";
 import AccountNotes from "./account-notes";
 import AccountWorkers, { loader as workersLoader } from "./account-workers";

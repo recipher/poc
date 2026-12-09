@@ -16,8 +16,8 @@ import { expect, signInAtStub, test } from "./test";
 // view (`can_view` on `app:<slug>`), and Home, Inbox and Settings always.
 // Each gated App checks the same in its root: "Not permitted" on a no, and
 // the Shell answers 404 for it. alice is an Administrator, by the tuple
-// global setup writes; tom Owns the seeded Account Brightside Homes; sanne
-// is a seeded Worker; lucy Owns nothing. Their records' tuples come from
+// global setup writes; tom owns the seeded Account Brightside Homes; sanne
+// is a seeded Worker; lucy owns nothing. Their records' tuples come from
 // the e2e databases' rebuild, which drains them to the `e2e` store.
 
 /** The sidebar's entries, as their names, in order. */
@@ -226,7 +226,7 @@ test.describe("an Account Owner", () => {
     ).toHaveCount(0);
   });
 
-  test("gets Not found for an Account they don't Own", async ({ page }) => {
+  test("gets Not found for an Account they don't own", async ({ page }) => {
     await page.goto(`${urls.shell}/account/accounts/${acmeId}`);
 
     await expect(
@@ -299,7 +299,7 @@ test.describe("an Account Owner", () => {
     ).toBeVisible();
   });
 
-  test("gets Not found for a Worker of an Account he doesn't Own", async ({
+  test("gets Not found for a Worker of an Account he doesn't own", async ({
     page,
   }) => {
     await page.goto(`${urls.shell}/worker/workers/${sanneWorkerId}`);
@@ -428,7 +428,7 @@ test.describe("a Worker", () => {
   });
 });
 
-test.describe("a User who Owns nothing", () => {
+test.describe("a User who owns nothing", () => {
   test.use({ user: "lucy" });
 
   test("sees only Home in the Shell's sidebar, and still reaches the Inbox and Settings", async ({
@@ -438,7 +438,7 @@ test.describe("a User who Owns nothing", () => {
 
     expect(await sidebarOf(page)).toEqual(["Home"]);
     await expect(
-      appIn(page).getByText("You don't own any Workers or Accounts yet."),
+      appIn(page).getByText("You don’t own any Workers or Accounts yet."),
     ).toBeVisible();
 
     await page.goto(`${urls.shell}/inbox`);

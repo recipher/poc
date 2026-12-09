@@ -219,3 +219,43 @@ export function memoryListCache(): MemoryListCache {
 
 const same = (a: Tuple, b: Tuple) =>
   a.user === b.user && a.relation === b.relation && a.object === b.object;
+
+/** Every relation the model gives on each kind of record, by type. */
+export const recordRelations = {
+  worker: [
+    "can_view",
+    "can_edit",
+    "can_change_email",
+    "can_change_account",
+    "can_archive",
+  ],
+  account: [
+    "can_view",
+    "can_edit",
+    "can_archive",
+    "can_change_owner",
+    "can_add_worker",
+  ],
+} as const satisfies Record<string, readonly string[]>;
+
+/**
+ * An Administrator's grants, as the model gives them: `administrator` on
+ * the platform (so lists are unfiltered), every relation on every Worker
+ * and Account, added ones included, and viewing and creating in every App.
+ */
+export function administratorGrants(): Grants {
+  const types = Object.keys(
+    recordRelations,
+  ) as (keyof typeof recordRelations)[];
+  return new Proxy<Grants>(
+    { [platform]: ["administrator"] },
+    {
+      get: (grants, object) => {
+        if (typeof object !== "string") return undefined;
+        if (object.startsWith("app:")) return ["can_view", "can_create"];
+        const type = types.find((each) => object.startsWith(`${each}:`));
+        return type ? recordRelations[type] : grants[object];
+      },
+    },
+  );
+}

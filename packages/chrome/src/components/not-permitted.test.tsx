@@ -16,9 +16,9 @@ describe("NotPermitted", () => {
   });
 
   it("says why the User can't use the App, given a reason", () => {
-    render(<NotPermitted app="Account" reason="You don't Own any Accounts." />);
+    render(<NotPermitted app="Account" reason="You don't own any Accounts." />);
 
-    expect(screen.getByText("You don't Own any Accounts.")).toBeInTheDocument();
+    expect(screen.getByText("You don't own any Accounts.")).toBeInTheDocument();
     expect(
       screen.queryByText("Only Administrators can use Account."),
     ).not.toBeInTheDocument();

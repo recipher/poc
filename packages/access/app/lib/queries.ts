@@ -126,7 +126,7 @@ export function permissionsKey(id: string) {
 
 /**
  * A User's Permissions, by id: whether they're an Administrator, and what
- * they Own. Their page's header reads it for the badge, and their
+ * they own. Their page's header reads it for the badge, and their
  * Permissions tab for everything.
  */
 export function permissionsQuery(id: string) {

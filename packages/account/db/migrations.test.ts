@@ -3,6 +3,7 @@ import { readdir } from "node:fs/promises";
 import { migrate, SYSTEM } from "@poc/db";
 import { appConnection } from "@poc/db/local/constants";
 import { testDb } from "@poc/db/testing";
+import { accountDetail, accountDetailTypes, accountSource } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { drainTupleOutbox } from "@poc/fga/server";
 import { fakeWriter } from "@poc/fga/testing";
@@ -93,6 +94,13 @@ describe("creating the History", () => {
       .set({ archived: true, seats: 150, version: 4 })
       .where("id", "=", acme.id)
       .execute();
+    // As they are now: an earlier test here took them up past the
+    // announcement, which bumps each one's version.
+    const versions = new Map(
+      (
+        await owner.selectFrom("accounts").select(["id", "version"]).execute()
+      ).map(({ id, version }) => [id, version]),
+    );
 
     await migrate(owner, options);
 
@@ -120,7 +128,7 @@ describe("creating the History", () => {
         expect.objectContaining({
           kind: "started",
           by: SYSTEM,
-          version: account.id === id ? 4 : 1,
+          version: versions.get(account.id),
         }),
       ]);
     }
@@ -180,5 +188,70 @@ describe("the tuple backfill", () => {
     expect(await app.selectFrom("tupleOutbox").select("id").execute()).toEqual(
       [],
     );
+  });
+});
+
+describe("announcing every Account's Owner", () => {
+  it("bumps each Account's version and announces it changed, by System, with its Owner email", async () => {
+    const acme = seeded.find(
+      (account) => account.name === "Acme Construction",
+    )!;
+    // Back to before the announcement, with an Account Archived since it
+    // was seeded, and nothing waiting in the outbox.
+    await downTo("2026121800_create_list_cache");
+    await owner
+      .updateTable("accounts")
+      .set({ archived: true, version: 4 })
+      .where("id", "=", acme.id)
+      .execute();
+    await owner.deleteFrom("outbox").execute();
+    const before = await app
+      .selectFrom("accounts")
+      .select(["id", "version", "ownerEmail", "updatedAt"])
+      .orderBy("id")
+      .execute();
+
+    await migrate(owner, options);
+
+    const events = await app
+      .selectFrom("outbox")
+      .select(["id", "source", "detailType", "detail"])
+      .orderBy("id")
+      .execute();
+    expect(events).toHaveLength(before.length);
+    const versions = new Map(
+      (
+        await app.selectFrom("accounts").select(["id", "version"]).execute()
+      ).map(({ id, version }) => [id, version]),
+    );
+    for (const account of before) {
+      const event = events.find(
+        (each) =>
+          (each.detail as { account: { id: string } }).account.id ===
+          account.id,
+      )!;
+      expect(event).toMatchObject({
+        source: accountSource,
+        detailType: accountDetailTypes.changed,
+      });
+      const detail = accountDetail.parse(event.detail);
+      expect(detail.id).toBe(event.id);
+      expect(detail.by).toEqual(SYSTEM);
+      expect(detail.before).toBeUndefined();
+      expect(detail.account).toMatchObject({
+        ownerEmail: account.ownerEmail,
+        version: account.version + 1,
+        updatedAt: account.updatedAt.toISOString(),
+      });
+      expect(versions.get(account.id)).toBe(account.version + 1);
+    }
+    expect(
+      events.find(
+        (each) =>
+          (each.detail as { account: { id: string } }).account.id === acme.id,
+      )?.detail,
+    ).toMatchObject({ account: { archived: true, version: 5 } });
+
+    await owner.deleteFrom("outbox").execute();
   });
 });
