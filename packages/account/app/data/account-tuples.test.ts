@@ -256,7 +256,7 @@ describe("Account's writes write its tuples", () => {
       .values({
         recordId: id,
         before: null,
-        after: JSON.stringify({ email: novak.ownerEmail }),
+        after: JSON.stringify({ ownerEmail: novak.ownerEmail }),
       })
       .execute();
 

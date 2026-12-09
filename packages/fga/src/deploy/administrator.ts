@@ -6,7 +6,11 @@
 import { fileURLToPath } from "node:url";
 
 import { userObject } from "../model.ts";
-import { type FgaDeployLink, grantFgaAdministrators } from "./index.ts";
+import {
+  type FgaDeployLink,
+  fgaLinkNames,
+  grantFgaAdministrators,
+} from "./index.ts";
 import { rerunInShell } from "./shell.ts";
 
 const usage = "Usage: npm run fga:administrator -- --stage <stage> <email>...";
@@ -41,7 +45,7 @@ export function deployLink(
   env: Record<string, string | undefined>,
   stage: string,
 ): FgaDeployLink {
-  const value = env.SST_RESOURCE_FgaDeploy;
+  const value = env[`SST_RESOURCE_${fgaLinkNames.deploy}`];
   if (!value) {
     throw new Error(
       `The ${stage} stage has no FgaDeploy link: only stages with Auth0 FGA (qa, production) have one, once deployed with their FGA secrets set. Local stores get their Administrators from POC_ADMINISTRATORS.`,

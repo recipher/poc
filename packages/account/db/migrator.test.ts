@@ -27,6 +27,11 @@ beforeAll(async () => {
   process.env.SST_RESOURCE_AccountDatabase = JSON.stringify({
     ...appConnection("account", database),
     ssl: false,
+  }); // An FgaWriter to a store nothing answers at, so every drain fails.
+  process.env.SST_RESOURCE_FgaWriter = JSON.stringify({
+    apiUrl: "http://127.0.0.1:9",
+    storeId: "01ARZ3NDEKTSV4RRFFQ69G5FAX",
+    modelId: "01ARZ3NDEKTSV4RRFFQ69G5FAX",
   });
 });
 
@@ -37,7 +42,7 @@ afterEach(() => {
 describe("Account's migrator", () => {
   it("migrates Account's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026121900_announce_account_owners",
+      migration: "2026122000_key_tuple_outbox_by_owner_email",
     });
   });
 
@@ -86,9 +91,9 @@ describe("Account's migrator", () => {
       .execute();
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    // No FgaWriter is linked here, so the drain fails.
+    // FGA doesn't answer here, so the drain fails.
     expect(await handler()).toEqual({
-      migration: "2026121900_announce_account_owners",
+      migration: "2026122000_key_tuple_outbox_by_owner_email",
     });
 
     expect(logged).toHaveBeenCalledWith(

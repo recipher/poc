@@ -17,6 +17,7 @@ export {
   type ClientOptions,
   clientCredentials,
   type FgaLink,
+  fgaLinkNames,
   type FgaReader,
   fgaReader,
   type FgaReaderLink,

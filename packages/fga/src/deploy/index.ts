@@ -2,6 +2,8 @@
 // and making its Administrators by hand, as its `deploy` client (ADR 0039).
 
 import type { FgaLink } from "../client.ts";
+
+export { fgaLinkNames } from "../client.ts";
 import { fixedTuples, modelDsl } from "../model.ts";
 import { openFgaAdmin } from "../local/openfga.ts";
 import { grantAdministrators, setUpModel } from "../local/stores.ts";

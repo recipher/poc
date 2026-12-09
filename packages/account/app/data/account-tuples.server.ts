@@ -9,10 +9,11 @@ import type { DB } from "../../db/types.ts";
 
 /**
  * The part of an Account its tuples are made from, as the trigger puts it
- * in the tuple outbox (`2026121600_create_tuple_outbox`): its Owner's email.
+ * in the tuple outbox (`2026122000_key_tuple_outbox_by_owner_email`): its
+ * Owner's email.
  */
 export interface AccountOwnership {
-  email: string;
+  ownerEmail: string;
 }
 
 /** The Account App's tuple source, for its drains, sweep and migrator. */
@@ -25,12 +26,10 @@ export const accountTuples: TupleSource<DB, AccountOwnership> = {
       .select(["id", "ownerEmail"])
       .where("id", "in", ids)
       .execute();
-    return new Map(
-      rows.map(({ id, ownerEmail }) => [id, { email: ownerEmail }]),
-    );
+    return new Map(rows.map(({ id, ...state }) => [id, state]));
   },
 
-  owner: ({ email }) => email,
+  owner: ({ ownerEmail }) => ownerEmail,
 
   async owning(db, emails) {
     const owned = sql<string>`lower(trim(owner_email))`;
