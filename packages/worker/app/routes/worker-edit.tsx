@@ -1,8 +1,12 @@
 import { toEmailKey } from "@poc/events";
+import { ProfileSplit } from "@poc/ui/components/profile-split";
+import { RecordProfile } from "@poc/ui/components/record-profile";
 import { data, useLocation } from "react-router";
 
 import { WorkerForm } from "../components/worker-form";
+import { workerIdentity } from "../components/worker-identity";
 import { workerDataContext } from "../data/workers.server";
+import { useOneWorker } from "../lib/one-worker";
 import {
   failurePrefixFor,
   invalidIn,
@@ -13,6 +17,7 @@ import {
 import { workerPath } from "../lib/worker-path";
 import {
   isAdministrator,
+  workerAccountViewable,
   workerActions,
   workerPageActions,
 } from "../lib/worker-actions.server";
@@ -44,6 +49,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   if (worker.archived || !may.can_edit) throw toWorker(request, worker.id);
   return {
     worker,
+    accountViewable: await workerAccountViewable(context, worker),
     emailEditable: may.can_change_email,
     accountEditable: may.can_change_account,
     accountRequired: !(await isAdministrator(context)),
@@ -134,12 +140,19 @@ export default function WorkerEdit({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { worker, accounts, emailEditable, accountEditable, accountRequired } =
-    loaderData;
+  const {
+    worker,
+    accountViewable,
+    accounts,
+    emailEditable,
+    accountEditable,
+    accountRequired,
+  } = loaderData;
   const { search } = useLocation();
+  const oneWorker = useOneWorker();
   useSubmissionToast();
 
-  return (
+  const form = (
     <WorkerForm
       title={`Edit ${worker.name}`}
       worker={worker}
@@ -150,5 +163,17 @@ export default function WorkerEdit({
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: `/workers/${worker.id}`, search }}
     />
+  );
+  // The User's only Worker: its profile stays on the left, without the
+  // page's actions, as it's being edited.
+  return oneWorker ? (
+    <ProfileSplit
+      label="Worker"
+      profile={<RecordProfile {...workerIdentity(worker, accountViewable)} />}
+    >
+      {form}
+    </ProfileSplit>
+  ) : (
+    form
   );
 }

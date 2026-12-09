@@ -1,21 +1,20 @@
 import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
-import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
+import { ProfileSplit } from "@poc/ui/components/profile-split";
 import { RecordHeader } from "@poc/ui/components/record-header";
+import { RecordProfile } from "@poc/ui/components/record-profile";
 import { TabBar } from "@poc/ui/components/tab-bar";
-import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
-import { formatDate } from "@poc/ui/lib/date";
 import { useNudges } from "@poc/nudge/react-router";
 import { data, Form, Link, Outlet, useLocation } from "react-router";
 
 import { ArchiveWorker } from "../components/archive-worker";
-import { WorkerAccount } from "../components/worker-account";
+import { workerIdentity } from "../components/worker-identity";
 import { workerDataContext } from "../data/workers.server";
+import { useOneWorker } from "../lib/one-worker";
 import { useListSearch } from "../lib/search";
 import {
-  viewableAccounts,
+  workerAccountViewable,
   workerActions,
   workerPageActions,
 } from "../lib/worker-actions.server";
@@ -45,9 +44,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const may = await workerActions(context, params.id, workerPageActions);
   const worker = await context.get(workerDataContext).findWorker(params.id);
   if (!worker) throw data(null, { status: 404 });
-  const accountViewable = worker.accountId
-    ? (await viewableAccounts(context, [worker.accountId])).length > 0
-    : false;
+  const accountViewable = await workerAccountViewable(context, worker);
   return { worker, may, accountViewable };
 }
 
@@ -91,19 +88,76 @@ export function meta({ loaderData }: Route.MetaArgs) {
 /**
  * A Worker's page: its header, with the Edit, Archive or Restore the User
  * may use and the Worker's details, above its tabs, so the details show on
- * every tab, and the current tab below them.
+ * every tab, and the current tab below them. When it's the only Worker the
+ * User sees, its profile is the profile split's left pane and its tabs the
+ * right, with no way back to a list.
  */
 export default function Worker({ loaderData }: Route.ComponentProps) {
   const { worker, may, accountViewable } = loaderData;
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
+  const oneWorker = useOneWorker();
   const base = `/workers/${worker.id}`;
   // Changes to this Worker show without a reload; other Workers' don't
   // refetch it.
   useNudges({ kinds: ["worker"], id: worker.id });
   useSubmissionToast();
 
+  const identity = {
+    ...workerIdentity(worker, accountViewable),
+    actions: worker.archived
+      ? // Restoring is quick to undo, so it doesn't ask.
+        may.can_archive && (
+          <Form method="post">
+            <input type="hidden" name="name" value={worker.name} />
+            <Button
+              type="submit"
+              name="intent"
+              value="restore"
+              variant="outline"
+              size="sm"
+            >
+              <ArrowUturnLeftIcon aria-hidden className="size-4" />
+              Restore
+            </Button>
+          </Form>
+        )
+      : (may.can_edit || may.can_archive) && (
+          <div className="flex gap-2">
+            {may.can_edit && (
+              <Button variant="outline" size="sm" asChild>
+                <Link to={{ pathname: `/workers/${worker.id}/edit`, search }}>
+                  <PencilIcon aria-hidden className="size-4" />
+                  Edit
+                </Link>
+              </Button>
+            )}
+            {may.can_archive && <ArchiveWorker name={worker.name} />}
+          </div>
+        ),
+  };
+  const tabBar = (
+    <TabBar
+      label="Worker"
+      tabs={tabs.map((tab) => ({
+        label: tab.label,
+        href: `${base}${tab.path}${search}`,
+        current: path === `${base}${tab.path}`,
+      }))}
+      renderLink={({ href, ...props }) => <Link to={href} {...props} />}
+    />
+  );
+
+  if (oneWorker) {
+    return (
+      <ProfileSplit label="Worker" profile={<RecordProfile {...identity} />}>
+        {worker.accountId && <HearsAccount id={worker.accountId} />}
+        {tabBar}
+        <Outlet />
+      </ProfileSplit>
+    );
+  }
   return (
     <article className="flex flex-col gap-4">
       {worker.accountId && <HearsAccount id={worker.accountId} />}
@@ -114,85 +168,8 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
       >
         <ArrowLeftIcon aria-hidden className="size-5" />
       </Link>
-      <RecordHeader
-        title={worker.name}
-        badges={worker.archived && <ArchivedBadge />}
-        actions={
-          worker.archived ? (
-            // Restoring is quick to undo, so it doesn't ask.
-            may.can_archive && (
-              <Form method="post">
-                <input type="hidden" name="name" value={worker.name} />
-                <Button
-                  type="submit"
-                  name="intent"
-                  value="restore"
-                  variant="outline"
-                  size="sm"
-                >
-                  <ArrowUturnLeftIcon aria-hidden className="size-4" />
-                  Restore
-                </Button>
-              </Form>
-            )
-          ) : (
-            <div className="flex gap-2">
-              {may.can_edit && (
-                <Button variant="outline" size="sm" asChild>
-                  <Link to={{ pathname: `/workers/${worker.id}/edit`, search }}>
-                    <PencilIcon aria-hidden className="size-4" />
-                    Edit
-                  </Link>
-                </Button>
-              )}
-              {may.can_archive && <ArchiveWorker name={worker.name} />}
-            </div>
-          )
-        }
-        summary={
-          <>
-            <span>{worker.role}</span>
-            <WorkerStatusBadge status={worker.status} />
-            {worker.accountId ? (
-              <span className="text-foreground">
-                <WorkerAccount
-                  accountId={worker.accountId}
-                  account={worker.account}
-                  linked={accountViewable}
-                />
-              </span>
-            ) : (
-              // Only here: elsewhere, such as the Changes tab, it's "None".
-              <span>Not allocated</span>
-            )}
-          </>
-        }
-        details={[
-          { label: "Location", value: worker.location },
-          {
-            label: "Country",
-            value: <CountryWithFlag country={worker.country} />,
-          },
-          {
-            label: "Email",
-            value: (
-              <a href={`mailto:${worker.email}`} className="underline">
-                {worker.email}
-              </a>
-            ),
-          },
-          { label: "Started", value: formatDate(worker.startDate) },
-        ]}
-      />
-      <TabBar
-        label="Worker"
-        tabs={tabs.map((tab) => ({
-          label: tab.label,
-          href: `${base}${tab.path}${search}`,
-          current: path === `${base}${tab.path}`,
-        }))}
-        renderLink={({ href, ...props }) => <Link to={href} {...props} />}
-      />
+      <RecordHeader {...identity} />
+      {tabBar}
       <Outlet />
     </article>
   );

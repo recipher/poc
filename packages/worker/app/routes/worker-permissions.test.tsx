@@ -138,7 +138,13 @@ function renderAt(url: string, asking: Asking) {
   render(<Stub initialEntries={[url]} />);
 }
 
-const pane = () => screen.getByRole("region", { name: "Selected worker" });
+/**
+ * The Worker's pane beside the list, or, for a User who sees only this
+ * Worker, the whole page: its profile split has no list.
+ */
+const pane = () =>
+  screen.queryByRole("region", { name: "Selected worker" }) ??
+  screen.getByRole("main");
 /** The Worker's actions in its header, in order. */
 const actionsIn = () =>
   [...pane().querySelectorAll("a, button")]
@@ -405,8 +411,11 @@ describe("the edit form", () => {
     fireEvent.change(field("Role"), { target: { value: "Site manager" } });
     fireEvent.click(within(pane()).getByRole("button", { name: /^Save/ }));
 
-    await screen.findByRole("heading", { name: sanne.name });
-    expect(within(pane()).getByText("Site manager")).toBeInTheDocument();
+    // Her profile stays beside the form, so wait for the page, not her name.
+    expect(await screen.findByText("Site manager")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: `Edit ${sanne.name}` }),
+    ).not.toBeInTheDocument();
     expect((await stored(sanne.id)).accountId).toBe(acme.id);
   });
 
