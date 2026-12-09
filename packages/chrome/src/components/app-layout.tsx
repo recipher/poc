@@ -47,6 +47,8 @@ export function AppLayout({
   unmigrated,
   onLeave,
   bell,
+  assistant,
+  assistantBar,
   children,
 }: {
   sidebarOpen: boolean;
@@ -62,6 +64,10 @@ export function AppLayout({
   unmigrated?: readonly UnmigratedApplication[];
   onLeave?: (application: UnmigratedApplication) => void;
   bell?: LiveBell;
+  /** PROTOTYPE (#398) */
+  assistant?: React.ReactNode;
+  /** PROTOTYPE (#398) */
+  assistantBar?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -86,6 +92,8 @@ export function AppLayout({
             topWindowUrl={topWindowUrl}
             theme={theme}
             bell={bell}
+            assistant={assistant}
+            assistantBar={assistantBar}
             // Settings is reached from the user menu, not the sidebar.
             settings={links.settings}
           />

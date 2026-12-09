@@ -1,3 +1,6 @@
+import { ChatBubbleOvalLeftIcon } from "@heroicons/react/20/solid";
+import { Button } from "@poc/ui/components/button";
+
 import type { Theme } from "../theme";
 import {
   type ImpersonationState,
@@ -30,6 +33,8 @@ export function AppHeader({
   theme,
   bell,
   settings,
+  assistant,
+  assistantBar,
 }: {
   user: User;
   impersonation?: ImpersonationState;
@@ -37,6 +42,10 @@ export function AppHeader({
   theme?: Theme;
   bell?: LiveBell;
   settings?: AppLink;
+  /** PROTOTYPE (#398): the Assistant's button; inert without one, as in Isolation. */
+  assistant?: React.ReactNode;
+  /** PROTOTYPE (#398): an Assistant bar for the middle of the header. */
+  assistantBar?: React.ReactNode;
 }) {
   return (
     <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4">
@@ -46,7 +55,15 @@ export function AppHeader({
       <span className="font-semibold">POC</span>
       <SignOutForm impersonation={impersonation} />
       <ImpersonationForms impersonation={impersonation} />
+      {assistantBar}
       <ThemeToggle theme={theme} />
+      {assistant === undefined && !assistantBar ? (
+        <Button variant="ghost" size="icon-sm" disabled aria-label="Assistant">
+          <ChatBubbleOvalLeftIcon className="size-5" />
+        </Button>
+      ) : (
+        assistant
+      )}
       <NotificationBell bell={bell} />
       <UserMenu
         user={user}

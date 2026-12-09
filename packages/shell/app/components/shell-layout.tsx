@@ -20,6 +20,7 @@ import { Toaster } from "@poc/ui/components/sonner";
 import { Link, NavLink, useMatch, useRevalidator } from "react-router";
 
 import { useBell } from "../lib/bell";
+import { useAssistantPrototype } from "./assistant-prototype";
 import { recordLeaving } from "../lib/page-views";
 
 /** The chrome draws the Shell's own `to` links with these. */
@@ -82,6 +83,8 @@ export function ShellLayout({
     toasts: current !== "inbox",
   });
   const { shown } = useTheme(theme);
+  // PROTOTYPE (#398): the Assistant panel variants.
+  const assistant = useAssistantPrototype(current);
   const { revalidate } = useRevalidator();
   const links: AppLinks = Object.fromEntries(
     apps.map(({ slug }) => [
@@ -116,8 +119,14 @@ export function ShellLayout({
         )
       }
       bell={bell}
+      assistant={assistant.header}
+      assistantBar={assistant.bar}
     >
-      {children}
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col">{children}</div>
+        {assistant.beside}
+      </div>
+      {assistant.overlay}
       <Toaster theme={shown} />
     </AppLayout>
   );
