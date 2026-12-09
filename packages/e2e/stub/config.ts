@@ -148,7 +148,9 @@ export const serviceManagementClient = {
  * an Owner. ivy is its third, for whom alice asks for an Email change from
  * an Account (ADR 0042), which ivy confirms: likewise hers alone. kit is
  * its fourth, whose Account alice gives a New Owner instead, so it's asked
- * who: likewise hers alone. priya is the Owner of the seeded Accounts Acme Construction
+ * who: likewise hers alone. lena is its fifth, for whom alice asks for an
+ * Email change to bob's email, which Settings refuses: likewise hers alone.
+ * priya is the Owner of the seeded Accounts Acme Construction
  * and Granite & Co (Account’s seed), and the one User the suite may
  * impersonate (`impersonation.spec.ts`), so no other spec signs her in or
  * changes her Accounts. hana is `administrators.spec.ts`'s, the one User
@@ -167,6 +169,7 @@ export const users = {
   gina: { name: "Gina Ford", email: "gina@example.com" },
   ivy: { name: "Ivy Lane", email: "ivy@example.com" },
   kit: { name: "Kit Moreno", email: "kit@example.com" },
+  lena: { name: "Lena Brooks", email: "lena@example.com" },
   priya: { name: "Priya Shah", email: "priyashah@recipher.co.uk" },
   tom: { name: "Tom Hughes", email: "tomhughes@recipher.co.uk" },
   sanne: {
@@ -193,6 +196,7 @@ export const emailChangeUsers: readonly UserName[] = [
   "gina",
   "ivy",
   "kit",
+  "lena",
 ];
 
 /**
