@@ -49,13 +49,6 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
-    "git-guardrails-claude-code": {
-      "commit": "793bb190af8077b579b3d0e1b6dcfc5f41c21f6f",
-      "computedHash": "7aa92e9d469c6cd0b24ed8accb2e4be681c44c1524d71604c06b4055b7b56482",
-      "skillPath": "skills/misc/git-guardrails-claude-code/SKILL.md",
-      "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
     "grill-me": {
       "commit": "793bb190af8077b579b3d0e1b6dcfc5f41c21f6f",
       "computedHash": "ab1acb9fbd9eaee03da254abb8a8de228d1e7a07475fe959da4a5eefa34ea4b9",
@@ -112,13 +105,6 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
-    "migrate-to-shoehorn": {
-      "commit": "793bb190af8077b579b3d0e1b6dcfc5f41c21f6f",
-      "computedHash": "a63549df6d5b5c6595029f8c504ccf31a12f01312f03db70da4b45cb10ba5ca8",
-      "skillPath": "skills/misc/migrate-to-shoehorn/SKILL.md",
-      "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
     "perfect-docs": {
       "commit": "793bb190af8077b579b3d0e1b6dcfc5f41c21f6f",
       "computedHash": "6221bc87297bacbee693f46d6bb081b5e385ede64017c66a6b40dddddf4ffddf",
@@ -154,24 +140,10 @@
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
-    "scaffold-exercises": {
-      "commit": "793bb190af8077b579b3d0e1b6dcfc5f41c21f6f",
-      "computedHash": "019bbcc250992c776244aa1c818aed4015364f65bb9d1dbfd3bef9bae196b065",
-      "skillPath": "skills/misc/scaffold-exercises/SKILL.md",
-      "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
     "setup-matt-pocock-skills": {
       "commit": "793bb190af8077b579b3d0e1b6dcfc5f41c21f6f",
       "computedHash": "63bd734d2420b913c6b8c429bdb6ab16d550cdbc43aea57a1706453097829296",
       "skillPath": "skills/engineering/setup-matt-pocock-skills/SKILL.md",
-      "source": "mattpocock/skills",
-      "sourceType": "github"
-    },
-    "setup-pre-commit": {
-      "commit": "793bb190af8077b579b3d0e1b6dcfc5f41c21f6f",
-      "computedHash": "98523a8db5977c41a095834df8697123bb845ff6ddbb9500733b161f11441a37",
-      "skillPath": "skills/misc/setup-pre-commit/SKILL.md",
       "source": "mattpocock/skills",
       "sourceType": "github"
     },
