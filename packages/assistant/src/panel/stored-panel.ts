@@ -1,4 +1,3 @@
-/** The panel open, minimised to its pill, or closed. */
 export type Shown = "open" | "minimised" | "closed";
 
 /**

@@ -19,7 +19,7 @@ FGA decides, asked live as the request's User ([ADR 0036](../../docs/adr/0036-th
 - **Loaders and actions still check the record.** An Account the User can't view is Not found (404) from every loader, each tab's included, never the gate's 403. Its page asks every action's relation in one BatchCheck (`app/lib/account-actions.server.ts`) and shows only what FGA allows: an Owner may Edit, an Administrator may also Archive, Restore and change the Owner.
 - **Every change asks its relation again with `HIGHER_CONSISTENCY`**, so a former Owner can't act while FGA's reads lag. Refused, an Account the User can't view is a 404, an action they can't take a 403.
 - **The list shows only the Accounts FGA says the User may see**, from ListObjects cached per User in `list_cache` ([ADR 0035](../../docs/adr/0035-lists-filter-by-fgas-listobjects-answer-cached-per-user-in-the-apps-database.md)); an Administrator's is unfiltered. When FGA doesn't answer and nothing is cached, the list fails closed: no rows, no Add, an error and Try again.
-- **A User who may see exactly one Account** (Archived included) goes straight to it, shown in `@poc/ui`'s `ProfileSplit` with no list, search, Add or way back (#318). An Administrator always gets the list.
+- **A User who may see exactly one Account** (Archived included) goes straight to it, shown in `@poc/ui`'s `ProfileSplit` with no list, search, Add or way back. An Administrator always gets the list.
 - **The Workers tab's Add** is a `ShellLink` to Worker's `/workers/new?account=<id>`, shown with `can_add_worker` on the Account, so an Owner can always add a Worker from their Account.
 
 ## FGA tuples

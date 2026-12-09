@@ -4,7 +4,6 @@
  * environment, its names and its defaults.
  */
 
-/** Which model the Shell's Assistant runs on. */
 export type AssistantModelKind = "fake" | "bedrock";
 
 /**

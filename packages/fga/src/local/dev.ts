@@ -26,7 +26,6 @@ import { resetStore, setUpStore, type StoreIds } from "./stores.ts";
 /** The repo's root, where `.env` and the keys file are. */
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 
-/** The keys file, at the repo root. */
 export const keysFile = fileURLToPath(
   new URL(`../../../../${keysFileName}`, import.meta.url),
 );

@@ -151,7 +151,6 @@ export function conversationAction({
   };
 }
 
-/** A message as the panel shows it. */
 function shown(message: Message): ConversationMessage {
   const { id, text, created } = message;
   if (message.role === "user") {

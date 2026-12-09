@@ -26,5 +26,7 @@ Judgement calls for review. ESLint, TypeScript and Prettier enforce the mechanic
 
 ## Docs
 
-- **One home per fact.** A rule, list or wiring lives in one doc, and the others link to it. A README says what the code can't (behaviour, reasons, gotchas) and points at the code for what it can (routes, columns, exports, which link each server gets).
+- **One home per fact.** A rule, list or wiring lives in one doc, and the others link to it. A README says what the code can't (behaviour, reasons, gotchas) and points at the code for what it can (routes, columns, exports, which link each server gets). The test: a sentence that renaming a prop, field or export would make wrong belongs in the code.
+- **A comment says what the name and type can't**: units, reasons, gotchas, what it relates to. `/** The keys file's contents. */` on `FgaKeys` says nothing; `/** in US dollars */` on a cost does.
+- **Cite the ADR, not the ticket.** A ticket or spec number goes in a doc or comment only when the ticket holds discussion recorded nowhere else.
 - **Docs describe what's there.** No "yet", "will" or "for now" about another ticket's work: the next ticket makes it stale.

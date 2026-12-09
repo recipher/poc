@@ -47,10 +47,7 @@ When a sign-out records the Session as ended, the Shell's server puts `Session e
 
 ## The Assistant
 
-The Assistant lives in the Shell (ADR 0040), in `@poc/assistant`, whose README covers its modules, table and routes. The Shell keeps:
-
-- **The routes**, under the static `assistant` prefix (`app/routes.ts`), as thin modules calling `@poc/assistant`'s factories with the real dependencies from `app/lib/assistant.server.ts`, which reads them from the environment.
-- **The panel**, from `useAssistantPanel` in `ShellLayout`, which stays mounted across Apps, so the panel stays open and keeps streaming. The header's button is `@poc/chrome`'s, inert in Isolation.
+The Assistant lives in the Shell ([ADR 0040](../../docs/adr/0040-the-shell-keeps-conversations-in-dynamodb-keyed-by-the-auth0-user-id.md)), in `@poc/assistant`, whose README covers it, the Shell's part included.
 
 ## Things the code won't tell you
 

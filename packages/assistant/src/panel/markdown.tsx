@@ -46,7 +46,6 @@ export default function Markdown({ text }: { text: string }) {
 
 const linkable = /^(https?|mailto):/i;
 
-/** The URL itself if it may link, or nothing. */
 function safeUrl(url: string): string | undefined {
   if (url.startsWith("/") && !url.startsWith("//")) return url;
   return linkable.test(url) ? url : undefined;

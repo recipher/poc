@@ -35,7 +35,6 @@ packages/e2e/.certificate/
 next-env.d.ts
 .open-next/
 *.tsbuildinfo
-*.tsbuildinfo
 
 # vitest coverage reports
 coverage/
