@@ -209,6 +209,14 @@ describe("the Assistant's panel", () => {
     expect(replies.posts()).toEqual([]);
   });
 
+  it("has no Send button: Enter sends", async () => {
+    await openPanel();
+
+    expect(
+      screen.queryByRole("button", { name: "Send" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("counts characters from 90% of 8,000, and past it turns red and won't send", async () => {
     const { user, panel } = await openPanel();
     const message = within(panel).getByRole("textbox", { name: "Message" });
@@ -221,13 +229,13 @@ describe("the Assistant's panel", () => {
     expect(within(panel).getByText("7,200/8,000")).not.toHaveClass(
       "text-destructive",
     );
-    expect(within(panel).getByRole("button", { name: "Send" })).toBeEnabled();
 
     await user.paste("a".repeat(801));
     expect(within(panel).getByText("8,001/8,000")).toHaveClass(
       "text-destructive",
     );
-    expect(within(panel).getByRole("button", { name: "Send" })).toBeDisabled();
+    await user.keyboard("{Enter}");
+    expect(message).toHaveValue("a".repeat(8001));
   });
 
   it("stays open, and keeps its Conversation, as the User moves between Apps", async () => {
@@ -252,7 +260,7 @@ describe("the Assistant's panel", () => {
     expect(await within(panel).findByText("Hello again.")).toBeInTheDocument();
   });
 
-  it("turns Send into Stop while a reply streams, and keeps a stopped reply's text, labelled Stopped", async () => {
+  it("shows Stop in the message box while a reply streams, and keeps a stopped reply's text, labelled Stopped", async () => {
     const replies = stubReplies();
     const { user, panel } = await openPanel();
 
@@ -263,9 +271,6 @@ describe("the Assistant's panel", () => {
     replies.send({ type: "conversation", id: "c1", title: "Count to ten" });
     replies.send({ type: "text", text: "One, two," });
     await within(panel).findByText(/One, two,/);
-    expect(
-      within(panel).queryByRole("button", { name: "Send" }),
-    ).not.toBeInTheDocument();
     await user.click(within(panel).getByRole("button", { name: "Stop" }));
 
     expect(replies.stopped()).toBe(true);
@@ -274,8 +279,8 @@ describe("the Assistant's panel", () => {
     expect(within(panel).getByText("One, two,")).toBeInTheDocument();
     expect(within(panel).queryByRole("alert")).not.toBeInTheDocument();
     expect(
-      within(panel).getByRole("button", { name: "Send" }),
-    ).toBeInTheDocument();
+      within(panel).queryByRole("button", { name: "Stop" }),
+    ).not.toBeInTheDocument();
   });
 
   it.each(["failed", "timed out"] as const)(

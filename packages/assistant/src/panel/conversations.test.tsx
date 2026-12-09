@@ -300,11 +300,9 @@ describe("the Assistant's Conversations", () => {
     expect(
       await within(panel).findByText("This Conversation is full."),
     ).toBeInTheDocument();
-    await user.type(
-      within(panel).getByRole("textbox", { name: "Message" }),
-      "And cancel one?",
-    );
-    expect(within(panel).getByRole("button", { name: "Send" })).toBeDisabled();
+    const message = within(panel).getByRole("textbox", { name: "Message" });
+    await user.type(message, "And cancel one?{Enter}");
+    expect(message).toHaveValue("And cancel one?");
 
     await user.click(
       within(panel).getByRole("button", { name: "Start a new Conversation" }),
@@ -313,7 +311,8 @@ describe("the Assistant's Conversations", () => {
     expect(
       within(panel).queryByText("This Conversation is full."),
     ).not.toBeInTheDocument();
-    expect(within(panel).getByRole("button", { name: "Send" })).toBeEnabled();
+    await user.type(message, "{Enter}");
+    expect(message).toHaveValue("");
   });
 
   it("clears to an empty Conversation on New Conversation, which the next message starts", async () => {
@@ -360,7 +359,9 @@ describe("the Assistant's Conversations", () => {
       "Second",
     );
     await vi.waitFor(() =>
-      expect(within(panel).getByRole("button", { name: "Send" })).toBeEnabled(),
+      expect(
+        within(panel).queryByRole("button", { name: "Stop" }),
+      ).not.toBeInTheDocument(),
     );
     expect(title(panel)).toHaveTextContent("Assistant");
     expect(panel).not.toHaveTextContent("Late words.");

@@ -365,8 +365,8 @@ describe("reopening a Conversation mid-reply", () => {
     ).toBeInTheDocument();
     expect(within(panel()).queryByText("Replying…")).not.toBeInTheDocument();
     expect(
-      within(panel()).getByRole("button", { name: "Send" }),
-    ).toBeInTheDocument();
+      within(panel()).queryByRole("button", { name: "Stop" }),
+    ).not.toBeInTheDocument();
 
     await vi.advanceTimersByTimeAsync(4000);
     expect(routes.fetched("c2")).toBe(fetched + 2);

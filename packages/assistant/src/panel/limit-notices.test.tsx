@@ -125,7 +125,6 @@ describe("the panel's limit notices", () => {
 
     expect(await within(panel).findByText(atLimit)).toBeInTheDocument();
     expect(message).toBeDisabled();
-    expect(within(panel).getByRole("button", { name: "Send" })).toBeDisabled();
     expect(within(panel).queryByText(nearLimit)).not.toBeInTheDocument();
     expect(panel).not.toHaveTextContent("$");
   });
@@ -190,7 +189,8 @@ describe("the panel's limit notices", () => {
       within(panel).queryByText("And again", { ignore: "textarea" }),
     ).not.toBeInTheDocument();
     expect(message).toHaveValue("And again");
-    expect(within(panel).getByRole("button", { name: "Send" })).toBeDisabled();
+    await user.type(message, "{Enter}");
+    expect(message).toHaveValue("And again");
 
     await user.click(
       within(panel).getByRole("button", { name: "Start a new Conversation" }),
