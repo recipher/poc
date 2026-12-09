@@ -1,5 +1,5 @@
 import { urls } from "../playwright.config";
-import { users } from "../stub/config.ts";
+import { payrollUrl, users } from "../stub/config.ts";
 import { appIn, apps } from "./frames";
 import { expect, signInAtStub, test } from "./test";
 
@@ -181,4 +181,43 @@ test("an Administrator finds a signed-out Session by searching for its User, and
   await expect(
     service.getByRole("row").filter({ hasText: "/password" }),
   ).toBeVisible();
+});
+
+// Leaving the Shell for Payroll, an Unmigrated Application (ADR 0041), is a
+// Page view with Payroll's slug and address. tom owns an Account, so he sees
+// Payroll. Payroll doesn't run in the suite: its address answers with a
+// blank page of the test's own, so nothing is fetched from it.
+test("leaving the Shell for Payroll shows on the Trail as leaving the Shell, with Payroll's address", async ({
+  page,
+  browser,
+}) => {
+  const toms = await browser.newContext();
+  const sid = await signInAtStub(toms, "tom");
+  const tomsPage = await toms.newPage();
+  await tomsPage.route(`${payrollUrl}/**`, (route) =>
+    route.fulfill({ contentType: "text/html", body: "<title>Payroll</title>" }),
+  );
+  await tomsPage.goto(`${urls.shell}/home`);
+  await expect(
+    appIn(tomsPage).getByRole("heading", { name: "Home" }),
+  ).toBeVisible();
+
+  await apps(tomsPage).getByRole("link", { name: "Payroll" }).click();
+  await expect(tomsPage).toHaveURL(`${payrollUrl}/`);
+
+  // `page` is alice's, an Administrator's.
+  const trail = appIn(page);
+  const row = trail.getByRole("row").filter({ hasText: payrollUrl });
+  await expect(async () => {
+    await page.goto(`${urls.shell}/service/trails/${sid}`);
+    await expect(row).toBeVisible({ timeout: 1_000 });
+  }).toPass(delivery);
+  await expect(row.getByRole("cell")).toHaveText([
+    /.+/,
+    "Payroll left the Shell",
+    "Navigation",
+    "Payroll",
+    payrollUrl,
+  ]);
+  await toms.close();
 });

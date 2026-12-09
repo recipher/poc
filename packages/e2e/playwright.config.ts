@@ -22,6 +22,7 @@ import {
   isolatedWorkerUrl,
   managementClient,
   type Package,
+  payrollUrl,
   ports,
   readyUrls,
   nudgeLinks,
@@ -223,6 +224,9 @@ export default defineConfig({
       SST_RESOURCE_Service: resource(urls.service),
       SST_RESOURCE_Inbox: resource(urls.inbox),
       SST_RESOURCE_Settings: resource(urls.settings),
+      // Payroll, an Unmigrated Application, at its address under `sst dev`.
+      // The suite never follows it, so Payroll needn't be running.
+      SST_RESOURCE_Payroll: link({ url: payrollUrl }),
       ...authLinks("shell"),
       // For the bell: the local Novu's e2e organisation.
       ...novuLink(),

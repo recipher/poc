@@ -1,6 +1,7 @@
 import {
   CalendarIcon,
   Cog6ToothIcon,
+  CurrencyDollarIcon,
   HomeIcon,
   IdentificationIcon,
   InboxIcon,
@@ -109,11 +110,21 @@ export interface UnmigratedApplication {
 
 /**
  * The Unmigrated Applications. Each sits in the sidebar right after the App
- * its `after` names. None yet: there's no application outside the Shell to
- * list. The navigation and Trails handle any all the same, so adding one is
- * adding it here, and its address in infra.
+ * its `after` names. The navigation and Trails handle any all the same, so
+ * adding one is adding it here, its address in infra and, if it's gated,
+ * its FGA tuples in `@poc/fga`'s model.
+ *
+ * Payroll is shown to Administrators and to whoever owns an Account.
  */
-export const unmigratedApplications: readonly UnmigratedApplication[] = [];
+export const unmigratedApplications: readonly UnmigratedApplication[] = [
+  {
+    slug: "payroll",
+    label: "Payroll",
+    icon: CurrencyDollarIcon,
+    gated: true,
+    after: "account",
+  },
+];
 
 /** An App Notifications come from. */
 export type NotifyingApp = Extract<App, { notifies: true }>;
