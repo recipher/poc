@@ -10,7 +10,7 @@ import { data, Link, useLocation } from "react-router";
 import { NoteForm } from "../components/note-form";
 import { accountDataContext } from "../data/accounts.server";
 import { readNote } from "../lib/account-form.server";
-import { listSearchOf, notesPageOf, notesSearchFor } from "../lib/search";
+import { listSearchOf, tabPageOf, tabSearchFor } from "../lib/search";
 import { invalidIn, toastUnexpectedFailure } from "../lib/submission-toast";
 
 import type { Route } from "./+types/account-notes";
@@ -27,7 +27,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const accounts = context.get(accountDataContext);
   const account = await accounts.findAccount(params.id);
   if (!account) throw data(null, { status: 404 });
-  const page = notesPageOf(new URL(request.url).search);
+  const page = tabPageOf(new URL(request.url).search, "notes-page");
   return {
     ...(await accounts.listNotes(params.id, { page })),
     name: account.name,
@@ -147,7 +147,9 @@ export default function AccountNotes({
             page={page}
             pages={pages}
             // Previous and Next keep the list's search, so it doesn't reset.
-            href={(to) => pathname + notesSearchFor(listSearchOf(search), to)}
+            href={(to) =>
+              pathname + tabSearchFor(listSearchOf(search), "notes-page", to)
+            }
             renderLink={({ href, ...props }) => (
               <Link to={href} preventScrollReset {...props} />
             )}

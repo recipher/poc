@@ -9,7 +9,7 @@ import { data, Link, redirect, useLocation } from "react-router";
 import { NoteForm } from "../components/note-form";
 import { noteErrors, noteInput } from "../data/worker-input.server";
 import { workerDataContext } from "../data/workers.server";
-import { listSearchOf, notesPageOf, notesSearchFor } from "../lib/search";
+import { listSearchOf, tabPageOf, tabSearchFor } from "../lib/search";
 import { invalidIn, toastUnexpectedFailure } from "../lib/submission-toast";
 import { workerPath } from "../lib/worker-path";
 
@@ -25,7 +25,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const workers = context.get(workerDataContext);
   const worker = await workers.findWorker(params.id);
   if (!worker) throw data(null, { status: 404 });
-  const page = notesPageOf(new URL(request.url).search);
+  const page = tabPageOf(new URL(request.url).search, "notes-page");
   return {
     ...(await workers.listNotes(params.id, { page })),
     name: worker.name,
@@ -139,7 +139,9 @@ export default function WorkerNotes({
             page={page}
             pages={pages}
             // Previous and Next keep the list's search, so it doesn't reset.
-            href={(to) => pathname + notesSearchFor(listSearchOf(search), to)}
+            href={(to) =>
+              pathname + tabSearchFor(listSearchOf(search), "notes-page", to)
+            }
             renderLink={({ href, ...props }) => (
               <Link to={href} preventScrollReset {...props} />
             )}

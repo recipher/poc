@@ -15,7 +15,7 @@ import { Link, useLocation } from "react-router";
 import { accountStatuses, plans } from "../../db/values.ts";
 import { PlanBadge, StatusBadge } from "../components/badges";
 import { accountDataContext, type Account } from "../data/accounts.server";
-import { changesPageOf, changesSearchFor, listSearchOf } from "../lib/search";
+import { listSearchOf, tabPageOf, tabSearchFor } from "../lib/search";
 
 import type { Route } from "./+types/account-changes";
 
@@ -46,7 +46,7 @@ const fields = {
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   await viewableRecord(context, `account:${params.id}`);
-  const page = changesPageOf(new URL(request.url).search);
+  const page = tabPageOf(new URL(request.url).search, "changes-page");
   return context.get(accountDataContext).listChanges(params.id, { page });
 }
 
@@ -65,7 +65,9 @@ export default function AccountChanges({ loaderData }: Route.ComponentProps) {
       pages={pages}
       fields={fields}
       // Previous and Next keep the list's search, so it doesn't reset.
-      href={(to) => pathname + changesSearchFor(listSearchOf(search), to)}
+      href={(to) =>
+        pathname + tabSearchFor(listSearchOf(search), "changes-page", to)
+      }
       renderLink={({ href, ...props }) => (
         <Link to={href} preventScrollReset {...props} />
       )}
