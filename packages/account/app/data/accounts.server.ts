@@ -89,22 +89,17 @@ export interface AccountWorkersPage {
 }
 
 /**
- * A Note on an Account: plain text, kept with its Author as they were when
- * they wrote it, and when.
+ * A Note about an Account: its text, its Author as they were when they
+ * wrote it, and when that was.
  */
-export interface Note {
-  /** The Note's own id, a ULID. */
-  id: string;
-  text: string;
+export type AccountNote = Pick<Selectable<Notes>, "id" | "text" | "at"> & {
   by: Author;
-  /** When it was written: its adding transaction's time. */
-  at: Date;
-}
+};
 
-/** A page of an Account's Notes tab. */
-export interface NotesPage {
+/** A page of an Account's Notes, in the paging shape of its Changes. */
+export interface AccountNotesPage {
   /** At most a page's size of Notes, newest first. */
-  notes: Note[];
+  notes: AccountNote[];
   /** The page shown: the last, for one past the end. */
   page: number;
   /** How many pages the Notes fill: at least 1, even when there are none. */
@@ -186,7 +181,7 @@ export interface AccountData {
   listNotes(
     id: string,
     options?: { page?: number; size?: number },
-  ): Promise<NotesPage>;
+  ): Promise<AccountNotesPage>;
   /**
    * Adds a Note to the Account with `id`, by the User as its Author. Not a
    * Change: it writes no History, and leaves the Account's `version`,
@@ -196,7 +191,7 @@ export interface AccountData {
   addNote(
     id: string,
     input: NoteInput,
-  ): Promise<Result<Note, "notFound" | "archived">>;
+  ): Promise<Result<AccountNote, "notFound" | "archived">>;
 }
 
 const columns = [
@@ -428,7 +423,7 @@ export function createAccountData(
       return announcing(
         async (
           trx,
-        ): Promise<Announced<Result<Note, "notFound" | "archived">>> => {
+        ): Promise<Announced<Result<AccountNote, "notFound" | "archived">>> => {
           // Shared, so an Archive waits for the Note, and the Note for it.
           const account = await trx
             .selectFrom("accounts")
@@ -557,14 +552,14 @@ export async function moveOwnerEmail(
   }
 }
 
-/** The columns a Note is read from. */
+/** The columns a Note is read with. */
 const noteColumns = ["id", "text", "author", "at"] as const;
 
-/** A Note as its row holds it. */
+/** A Note as the pages show it, from its row. */
 function toNote({
   author,
   ...note
-}: Pick<Selectable<Notes>, (typeof noteColumns)[number]>): Note {
+}: Pick<Selectable<Notes>, (typeof noteColumns)[number]>): AccountNote {
   return { ...note, by: authorOf(author) };
 }
 
