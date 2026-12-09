@@ -53,6 +53,7 @@ const holiday: ConversationDetail = {
 
 const list: ConversationList = {
   conversations: [],
+  deletable: true,
   dailyLimit: { percentUsed: 0, resetsAt: "2026-12-10T00:00:00.000Z" },
 };
 
