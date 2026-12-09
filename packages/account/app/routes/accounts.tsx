@@ -20,6 +20,7 @@ import {
 import { PlanBadge } from "../components/badges";
 import { accountDataContext } from "../data/accounts.server";
 import { mayCreateAccounts } from "../lib/account-actions.server";
+import type { AccountsOutlet } from "../lib/one-account";
 import {
   listSearchOfRequest,
   searchFor,
@@ -33,7 +34,8 @@ import type { Route } from "./+types/accounts";
  * The Accounts FGA says the User may see (ADR 0035): an Administrator's
  * list is unfiltered, and anyone else's shows only their ids, searched,
  * filtered, counted and paged as before. With exactly one, Archived
- * included, the list goes straight to it. When FGA doesn't answer and
+ * included, the list goes straight to it, and its page and edit form show
+ * it in the profile split, with no list (`useOneAccount`). When FGA doesn't answer and
  * nothing is cached, it lists nothing, hides Add and offers a retry: it
  * fails closed. Add shows only with `can_create` on `app:account`.
  */
@@ -46,6 +48,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   } catch (error) {
     if (!(error instanceof FgaUnavailable)) throw error;
     return {
+      view: "list" as const,
       query,
       archived,
       size,
@@ -56,16 +59,17 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       pages: 1,
     };
   }
-  // Decided from the ids alone: from the list itself, not an Account's page.
+  // Decided from the ids alone. From the list itself it goes to the one
+  // Account; on its page or edit form, there's no list beside it.
   const [only, ...others] = visible === "all" ? [] : visible;
-  if (
-    only !== undefined &&
-    others.length === 0 &&
-    new URL(request.url).pathname === "/"
-  ) {
-    throw redirect(`/accounts/${only}`);
+  if (only !== undefined && others.length === 0) {
+    if (new URL(request.url).pathname === "/") {
+      throw redirect(`/accounts/${only}`);
+    }
+    return { view: "one" as const };
   }
   return {
+    view: "list" as const,
     query,
     archived,
     size,
@@ -126,22 +130,29 @@ function Unavailable() {
  * `/accounts/…`.
  */
 export default function Accounts({ loaderData }: Route.ComponentProps) {
-  const {
-    query,
-    archived,
-    size,
-    unavailable,
-    canCreate,
-    accounts,
-    page,
-    pages,
-  } = loaderData;
+  // Added, changed, Archived and restored Accounts show without a reload.
+  useNudges({ kinds: ["account"] });
+  if (loaderData.view === "one") {
+    return <Outlet context={{ oneAccount: true } satisfies AccountsOutlet} />;
+  }
+  return <AccountsList {...loaderData} />;
+}
+
+/** The list, beside the Account selected or the form open, if any. */
+function AccountsList({
+  query,
+  archived,
+  size,
+  unavailable,
+  canCreate,
+  accounts,
+  page,
+  pages,
+}: Extract<Route.ComponentProps["loaderData"], { view: "list" }>) {
   const { pathname } = useLocation();
   const search = useListSearch();
   const selected = pathname !== "/";
   const onSearch = useSearch();
-  // Added, changed, Archived and restored Accounts show without a reload.
-  useNudges({ kinds: ["account"] });
 
   return (
     <main className="flex min-h-svh flex-col gap-6 p-6 md:flex-row">
