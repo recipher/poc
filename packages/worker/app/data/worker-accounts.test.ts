@@ -1,4 +1,5 @@
 import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { accounts } from "@poc/account/seed";
 import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
@@ -18,7 +19,7 @@ const user = {
   email: "alice@example.com",
   roles: [],
 };
-const data = createWorkerData(db, user, memoryPublisher());
+const data = createWorkerData(db, user, memoryPublisher(), fakeWriter());
 
 /** The Workers on the page `searchWorkers` shows. */
 const listed = async (...args: Parameters<typeof data.searchWorkers>) =>

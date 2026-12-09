@@ -47,6 +47,15 @@ export interface MigratorOptions<DB> {
    * since the App's outbox sweep publishes what it leaves.
    */
   publish?: (db: Kysely<DB>) => Promise<void>;
+  /**
+   * Drains what the migrations and any seed left for others, once they've
+   * committed, seeding or not: for an App that writes FGA tuples, its tuple
+   * outbox, `(db) => drainTupleOutbox(db, writer, source)` from
+   * `@poc/fga/server`, which a backfill migration fills (ADR 0034). A
+   * failure is logged and doesn't fail the deploy, since the App's sweep
+   * drains what it leaves.
+   */
+  drain?: (db: Kysely<DB>) => Promise<void>;
 }
 
 /**
@@ -55,8 +64,9 @@ export interface MigratorOptions<DB> {
  * `<app>_app`'s password from `<App>Database`, then the App's migrations,
  * then each delete role's step, setting its password from its link, then,
  * only if `SEED` is set, the seed in one transaction and, once it commits,
- * `publish`. A failed migration or seed throws, which fails the
- * deploy; a failed migration seeds nothing. A failed `publish` is logged. Returns the latest migration's name, which the App's
+ * `publish`, then, seeding or not, `drain`. A failed migration or seed
+ * throws, which fails the deploy; a failed migration seeds nothing. A
+ * failed `publish` or `drain` is logged. Returns the latest migration's name, which the App's
  * server takes, so it updates only when the schema changes.
  */
 export function migratorHandler<DB>({
@@ -65,6 +75,7 @@ export function migratorHandler<DB>({
   seed,
   connection,
   publish,
+  drain,
   deleteRoles = [],
 }: MigratorOptions<DB>): () => Promise<{ migration: string | undefined }> {
   return async () => {
@@ -103,6 +114,12 @@ export function migratorHandler<DB>({
           );
         });
       }
+      await drain?.(db).catch((error: unknown) => {
+        console.error(
+          "Couldn't drain what the migrations and seed left; the sweep will.",
+          error,
+        );
+      });
       return result;
     } finally {
       await db.destroy();

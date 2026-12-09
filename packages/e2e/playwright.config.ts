@@ -239,6 +239,8 @@ export default defineConfig({
         ...(app === "settings" || app === "service" ? databaseLink(app) : {}),
         ...(app === "service" ? serviceManagementLinks : {}),
         ...(writers.includes(app) ? busLinks : {}),
+        // Worker writes its Workers' tuples to the local OpenFGA's e2e store.
+        ...(app === "worker" ? { ...fgaLink(), ...fgaWriterLink() } : {}),
         // For the Notifications tab, and the Email change's link: the local
         // Novu's e2e organisation.
         ...(app === "settings" ? { ...novuLink(), ...emailChangeLinks } : {}),
@@ -278,6 +280,8 @@ export default defineConfig({
         ...databaseLink("worker"),
         ...busLinks,
         ...nudgeLinks.server,
+        ...fgaLink(),
+        ...fgaWriterLink(),
       },
       { port: isolatedWorkerPort, url: isolatedWorkerReadyUrl },
     ),

@@ -1,6 +1,7 @@
 import { accounts } from "@poc/account/seed";
 import { SYSTEM } from "@poc/db";
 import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
@@ -15,7 +16,7 @@ const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const data = createWorkerData(db, alice, memoryPublisher());
+const data = createWorkerData(db, alice, memoryPublisher(), fakeWriter());
 
 const mia: WorkerInput = {
   name: "Mia Novak",

@@ -37,7 +37,7 @@ afterEach(() => {
 describe("Worker's migrator", () => {
   it("migrates Worker's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026121300_add_worker_history_reason",
+      migration: "2026121500_backfill_tuple_outbox",
     });
   });
 
@@ -62,15 +62,45 @@ describe("Worker's migrator", () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
 
     process.env.SEED = "true";
-    // No Bus is linked here, so publishing fails.
+    // No Bus is linked here, so publishing fails (and no FgaWriter, so
+    // draining the tuple outbox does too).
     await handler();
 
-    expect(logged).toHaveBeenCalledOnce();
+    expect(logged).toHaveBeenCalledWith(
+      expect.stringContaining("publish"),
+      expect.anything(),
+    );
     logged.mockRestore();
     const events = await owner
       .selectFrom("outbox")
       .select("detailType")
       .execute();
     expect(events).toEqual([{ detailType: "Worker restored" }]);
+  });
+
+  it("keeps the tuple outbox, and succeeds, when it can't write to FGA", async () => {
+    await owner
+      .updateTable("workers")
+      .set({ email: "sanne@visser.test" })
+      .where("id", "=", "01KE5Q8600QHD3G5NVDNREMKPT")
+      .execute();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    // No FgaWriter is linked here, so the drain fails.
+    expect(await handler()).toEqual({
+      migration: "2026121500_backfill_tuple_outbox",
+    });
+
+    expect(logged).toHaveBeenCalledWith(
+      expect.stringContaining("drain"),
+      expect.anything(),
+    );
+    logged.mockRestore();
+    const queued = await owner
+      .selectFrom("tupleOutbox")
+      .select("recordId")
+      .where("recordId", "=", "01KE5Q8600QHD3G5NVDNREMKPT")
+      .execute();
+    expect(queued.length).toBeGreaterThan(0);
   });
 });

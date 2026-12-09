@@ -79,7 +79,9 @@ const migratorEnvironment = {
  * `<App>Migrator`, run on every deploy by `<App>Migration`.
  *
  * Given `bus` (Account and Worker, which publish Events), the migrator links
- * it, to publish what a reseed announces once the seed commits.
+ * it, to publish what a reseed announces once the seed commits. Given
+ * `links` (Worker's FGA links), the migrator links those too, for its
+ * `drain` (ADR 0034).
  *
  * Given `deleteRoles` (Service's `service_retention`), each gets its own
  * link, `<Role>Database` (`ServiceRetentionDatabase`), returned in
@@ -95,7 +97,11 @@ const migratorEnvironment = {
 export function declareAppDatabase(
   app: DatabaseApp,
   network?: Network,
-  { bus, deleteRoles = [] }: { bus?: sst.aws.Bus; deleteRoles?: string[] } = {},
+  {
+    bus,
+    deleteRoles = [],
+    links = [],
+  }: { bus?: sst.aws.Bus; deleteRoles?: string[]; links?: unknown[] } = {},
 ) {
   const name = titleCase(app);
 
@@ -160,8 +166,9 @@ export function declareAppDatabase(
     timeout: "5 minutes",
     // The master user (the cluster), and the passwords `<app>_app` and any
     // delete roles get; for an App that publishes Events, the Bus its reseed
-    // announces to.
-    link: [cluster, database, ...roles, ...(bus ? [bus] : [])],
+    // announces to; and any `links`, such as the FGA links its drain of the
+    // tuple outbox writes through.
+    link: [cluster, database, ...roles, ...(bus ? [bus] : []), ...links],
     environment: migratorEnvironment,
   });
 
@@ -183,9 +190,10 @@ export function declareAppDatabase(
 /**
  * An App's `<App>OutboxSweep`: a `CronV2` on `outboxSweepSchedule` that
  * publishes whatever the App's writes left in its outbox, as `<app>_app`,
- * to `bus` (`handler`, `packages/<app>/db/sweep.handler`). In the stage's
- * private network on deployed stages; under `sst dev` it runs on the laptop
- * against the local container.
+ * to `bus` (`handler`, `packages/<app>/db/sweep.handler`), and, linked to
+ * `links` (the FGA links), whatever its tuple outbox holds to FGA. In the
+ * stage's private network on deployed stages; under `sst dev` it runs on
+ * the laptop against the local container.
  */
 export function declareOutboxSweep(
   app: DatabaseApp,
@@ -193,7 +201,13 @@ export function declareOutboxSweep(
     database,
     bus,
     network,
-  }: { database: sst.Linkable<object>; bus: sst.aws.Bus; network?: Network },
+    links = [],
+  }: {
+    database: sst.Linkable<object>;
+    bus: sst.aws.Bus;
+    network?: Network;
+    links?: unknown[];
+  },
 ) {
   const name = titleCase(app);
   return new sst.aws.CronV2(`${name}OutboxSweep`, {
@@ -201,7 +215,7 @@ export function declareOutboxSweep(
     function: {
       handler: `packages/${app}/db/sweep.handler`,
       vpc: network,
-      link: [database, bus],
+      link: [database, bus, ...links],
       // A paused cluster takes about 15 s to resume.
       timeout: "30 seconds",
       environment: network ? rdsCertificates : {},
@@ -227,6 +241,9 @@ export function declareOutboxSweep(
  * `Email changed`, ADR 0031) to publish their Events, as the App's server
  * does, out through the NAT instance.
  *
+ * Given `links` (Worker's FGA links), it's linked to those too, for the
+ * tuples those writes leave in the tuple outbox (ADR 0034).
+ *
  * With `failedEvents: false`, it has no `<App>FailedEvents`: an Event that
  * fails for good is dropped (Service's, ADR 0037).
  *
@@ -243,6 +260,7 @@ export function declareSubscriber(
     nudgeLinks,
     publishes = false,
     failedEvents,
+    links = [],
   }: {
     database: sst.Linkable<object>;
     bus: sst.aws.Bus;
@@ -252,6 +270,7 @@ export function declareSubscriber(
     sources: string[];
     publishes?: boolean;
     failedEvents?: boolean;
+    links?: unknown[];
   },
 ) {
   return declareBusSubscriber(titleCase(app), {
@@ -260,7 +279,7 @@ export function declareSubscriber(
     failedEvents,
     handler: `packages/${app}/db/subscriber.handler`,
     vpc: network,
-    link: [database, ...nudgeLinks, ...(publishes ? [bus] : [])],
+    link: [database, ...nudgeLinks, ...(publishes ? [bus] : []), ...links],
     // A paused cluster takes about 15 s to resume.
     timeout: "30 seconds",
     environment: {

@@ -47,7 +47,7 @@ describe("migrate", () => {
     ).toEqual({ migration: "2026120500_create_things" });
   });
 
-  it("lets <app>_app delete from an outbox a migration creates", async () => {
+  it("lets <app>_app delete from an outbox and a tuple outbox a migration creates", async () => {
     await migrate(owner, {
       ...options,
       migrations: {
@@ -55,14 +55,18 @@ describe("migrate", () => {
         "2026120501_create_outbox": {
           async up(db: Kysely<unknown>) {
             await sql`create table outbox (id text primary key)`.execute(db);
+            await sql`create table tuple_outbox (id bigint primary key)`.execute(
+              db,
+            );
           },
         },
       },
     });
 
-    const { rows } = await sql<{ allowed: boolean }>`
-      select has_table_privilege('fixture_app', 'outbox', 'delete') as allowed
+    const { rows } = await sql<{ outbox: boolean; tuples: boolean }>`
+      select has_table_privilege('fixture_app', 'outbox', 'delete') as outbox,
+        has_table_privilege('fixture_app', 'tuple_outbox', 'delete') as tuples
     `.execute(owner);
-    expect(rows).toEqual([{ allowed: true }]);
+    expect(rows).toEqual([{ outbox: true, tuples: true }]);
   });
 });

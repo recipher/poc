@@ -12,6 +12,15 @@ A Worker's `email` is its Owner, the User it belongs to (ADR 0017), so when a Us
 - **Who hears it**: the Inbox tells nobody, since the Author is System. Access finds the User for the new email and does nothing. Account's and Home's Copies update from `Worker changed` as usual, and `NudgeForwarder` nudges Worker's pages from it.
 - **A clash**: where another Worker already has `to` (`workers_email_key` is on `lower(email)`), the Worker stays on `from`, and a warning naming both Workers is logged, for an Administrator to settle. The Event succeeds, since no retry could move it. Settings refuses an email another User has, so this needs a Worker whose email has no User (an Access failure), which the User then owns by confirming its email (ADR 0031's consequences).
 
+## FGA tuples
+
+Worker writes each Worker's tuples to FGA, and its Owners' membership of the Worker App ([ADR 0034](../../docs/adr/0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md)). Nothing reads them yet.
+
+- **The trigger** (`2026121400_create_tuple_outbox`) adds a `tuple_outbox` row on every insert into `workers`, and on every update that changes `email` or `account_id`, with the Worker's `{ email, accountId }` before (none on insert) and after. So the App's writes, an Email change's moves, the seed and hand-written SQL all enqueue. `2026121500_backfill_tuple_outbox` enqueues every Worker that existed before it.
+- **What a drain writes** (`app/data/worker-tuples.server.ts`'s `workerTuples`, through `@poc/fga/server`'s `drainTupleOutbox`): `platform:poc` as `platform`, `user:<email>` as `owner` and `account:<id>` as `account` of `worker:<id>`, as the row is now, deleting an old Owner's `owner` and an Account the Worker no longer has; and, under a lock per email, `app:worker#member` for each email the rows touch while it Owns any Worker (Archived included), deleting it otherwise.
+- **Who drains**: `addWorker` and `editWorker`, after their commit, and `moveWorkerEmail` once its moves are done (each a failure logged, the save still succeeding); `WorkerOutboxSweep` (`db/sweep.ts`, with the Event outbox); the migrator after the migrations and seed; and locally `db:migrate`, `db:seed` and e2e's rebuild (`db/local.ts`: `worker_e2e` to the `e2e` store, else `dev`). Archive and restore write no tuples.
+- **The writer** is `app/lib/fga-writer.server.ts`'s `workerWriter`, from the `FgaWriter` link. Tests give `createWorkerData` and `moveWorkerEmail` `@poc/fga/testing`'s `fakeWriter()`; `app/data/worker-tuples.test.ts` covers the cases.
+
 ## Form errors
 
 The add and edit form (`app/components/worker-form.tsx`) shows what's wrong inline, with `@poc/ui`'s `FormField` and `useInlineChecks` (see its README's Forms): each field as the User leaves it, and every field on Save, which sends nothing while one is wrong. `app/lib/worker-checks.ts` is the browser's copy of the server's schema, which stays the authority: the two share their messages, and `app/lib/worker-checks.test.ts` checks they agree. Change both together.
