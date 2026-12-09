@@ -36,6 +36,17 @@ declare module "sst" {
       "cookieSecret": string
       "type": "sst.sst.Linkable"
     }
+    "AccountCluster": {
+      "clusterArn": string
+      "database": string
+      "host": string
+      "password": string
+      "port": number
+      "reader": string
+      "secretArn": string
+      "type": "sst.aws.Aurora"
+      "username": string
+    }
     "AccountDatabase": {
       "database": string
       "host": string
@@ -48,6 +59,10 @@ declare module "sst" {
     "AccountFailedEvents": {
       "type": "sst.aws.Queue"
       "url": string
+    }
+    "AccountMigrator": {
+      "name": string
+      "type": "sst.aws.Function"
     }
     "Auth0": {
       "domain": string
@@ -73,15 +88,62 @@ declare module "sst" {
     }
     "Fga": {
       "apiUrl": string
+      "credentials": {
+        "clientId": string
+        "clientSecret": string
+        "issuer": string
+      }
       "modelId": string
       "storeId": string
       "type": "sst.sst.Linkable"
     }
+    "FgaDeploy": {
+      "apiUrl": string
+      "credentials": {
+        "clientId": string
+        "clientSecret": string
+        "issuer": string
+      }
+      "storeId": string
+    }
+    "FgaDeployClientId": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
+    "FgaDeployClientSecret": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
+    "FgaReaderClientId": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
+    "FgaReaderClientSecret": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
+    "FgaStoreId": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
     "FgaWriter": {
       "apiUrl": string
+      "credentials": {
+        "clientId": string
+        "clientSecret": string
+        "issuer": string
+      }
       "modelId": string
       "storeId": string
       "type": "sst.sst.Linkable"
+    }
+    "FgaWriterClientId": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
+    "FgaWriterClientSecret": {
+      "type": "sst.sst.Secret"
+      "value": string
     }
     "Holidays": {
       "type": "sst.sst.Linkable"
@@ -97,6 +159,17 @@ declare module "sst" {
       "cookieSecret": string
       "type": "sst.sst.Linkable"
     }
+    "HomeCluster": {
+      "clusterArn": string
+      "database": string
+      "host": string
+      "password": string
+      "port": number
+      "reader": string
+      "secretArn": string
+      "type": "sst.aws.Aurora"
+      "username": string
+    }
     "HomeDatabase": {
       "database": string
       "host": string
@@ -110,22 +183,9 @@ declare module "sst" {
       "type": "sst.aws.Queue"
       "url": string
     }
-    "ImpersonationLookup": {
-      "clientId": string
-      "clientSecret": string
-      "domain": string
-      "type": "sst.sst.Linkable"
-    }
-    "ImpersonationRecord": {
+    "HomeMigrator": {
       "name": string
-      "type": "sst.sst.Linkable"
-    }
-    "ImpersonationRecordWriter": {
-      "type": "sst.sst.Linkable"
-    }
-    "ImpersonationTable": {
-      "name": string
-      "type": "sst.aws.Dynamo"
+      "type": "sst.aws.Function"
     }
     "Inbox": {
       "type": "sst.aws.Nextjs"
@@ -149,6 +209,14 @@ declare module "sst" {
       "socketUrl": string
       "type": "sst.sst.Linkable"
     }
+    "NovuApplicationIdentifier": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
+    "NovuSecretKey": {
+      "type": "sst.sst.Secret"
+      "value": string
+    }
     "Nudges": {
       "topicPrefix": string
       "type": "sst.sst.Linkable"
@@ -156,10 +224,6 @@ declare module "sst" {
     "NudgesSecret": {
       "secret": string
       "type": "sst.sst.Linkable"
-    }
-    "OwnerDefaultPassword": {
-      "type": "sst.sst.Secret"
-      "value": string
     }
     "Realtime": {
       "authorizer": string
@@ -176,6 +240,17 @@ declare module "sst" {
       "cookieSecret": string
       "type": "sst.sst.Linkable"
     }
+    "ServiceCluster": {
+      "clusterArn": string
+      "database": string
+      "host": string
+      "password": string
+      "port": number
+      "reader": string
+      "secretArn": string
+      "type": "sst.aws.Aurora"
+      "username": string
+    }
     "ServiceDatabase": {
       "database": string
       "host": string
@@ -190,6 +265,10 @@ declare module "sst" {
       "clientSecret": string
       "domain": string
       "type": "sst.sst.Linkable"
+    }
+    "ServiceMigrator": {
+      "name": string
+      "type": "sst.aws.Function"
     }
     "ServiceRetentionDatabase": {
       "database": string
@@ -210,6 +289,17 @@ declare module "sst" {
       "cookieSecret": string
       "type": "sst.sst.Linkable"
     }
+    "SettingsCluster": {
+      "clusterArn": string
+      "database": string
+      "host": string
+      "password": string
+      "port": number
+      "reader": string
+      "secretArn": string
+      "type": "sst.aws.Aurora"
+      "username": string
+    }
     "SettingsDatabase": {
       "database": string
       "host": string
@@ -224,6 +314,10 @@ declare module "sst" {
       "clientSecret": string
       "domain": string
       "type": "sst.sst.Linkable"
+    }
+    "SettingsMigrator": {
+      "name": string
+      "type": "sst.aws.Function"
     }
     "Shell": {
       "type": "sst.aws.React"
@@ -256,6 +350,17 @@ declare module "sst" {
       "cookieSecret": string
       "type": "sst.sst.Linkable"
     }
+    "WorkerCluster": {
+      "clusterArn": string
+      "database": string
+      "host": string
+      "password": string
+      "port": number
+      "reader": string
+      "secretArn": string
+      "type": "sst.aws.Aurora"
+      "username": string
+    }
     "WorkerDatabase": {
       "database": string
       "host": string
@@ -268,6 +373,10 @@ declare module "sst" {
     "WorkerFailedEvents": {
       "type": "sst.aws.Queue"
       "url": string
+    }
+    "WorkerMigrator": {
+      "name": string
+      "type": "sst.aws.Function"
     }
   }
 }
