@@ -70,10 +70,13 @@ function AppNavItem({
     <>
       {/* Faded until current. */}
       <app.icon className={current ? undefined : "opacity-60"} />
-      <span>{app.label}</span>
+      {/* Truncated here, not by the button's `span:last-child` rule, which
+          the marker after it would defeat, letting the label show past the
+          icon when the sidebar is collapsed. */}
+      <span className="truncate">{app.label}</span>
       {leaves && (
-        // 16px, against the button's 20px icons.
-        <ArrowTopRightOnSquareIcon className="ml-auto size-4! opacity-60" />
+        // 16px, against the button's 20px icons; hidden with the label.
+        <ArrowTopRightOnSquareIcon className="ml-auto size-4! opacity-60 group-data-[collapsible=icon]:hidden" />
       )}
     </>
   );
