@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+
+import { FgaUnavailable } from "./asker.ts";
+import { fakeAsker } from "./testing.ts";
+
+describe("fakeAsker", () => {
+  const grants = {
+    "app:worker": ["can_view"],
+    "account:1": ["can_view", "can_edit"],
+  };
+
+  it("answers check from its grants", async () => {
+    const fga = fakeAsker(grants);
+
+    expect(await fga.check("account:1", "can_edit")).toBe(true);
+    expect(await fga.check("account:1", "can_archive")).toBe(false);
+    expect(await fga.check("account:2", "can_edit", { mutation: true })).toBe(
+      false,
+    );
+  });
+
+  it("answers can by name", async () => {
+    expect(
+      await fakeAsker(grants).can("account:1", ["can_edit", "can_archive"]),
+    ).toEqual({ can_edit: true, can_archive: false });
+  });
+
+  it("refuses more than 50 checks in can, as the asker does", async () => {
+    const relations = Array.from({ length: 51 }, (_, i) => `r${i}`);
+
+    await expect(fakeAsker(grants).can("account:1", relations)).rejects.toThrow(
+      "50",
+    );
+  });
+
+  it("answers visibleApps from the gated Apps' can_view", async () => {
+    expect(
+      await fakeAsker({
+        ...grants,
+        "app:holidays": ["can_view"],
+        "app:access": ["can_edit"],
+      }).visibleApps(),
+    ).toEqual(["worker", "holidays"]);
+  });
+
+  it("can be made unavailable, and available again", async () => {
+    const fga = fakeAsker(grants, { unavailable: true });
+
+    await expect(fga.check("app:worker", "can_view")).rejects.toBeInstanceOf(
+      FgaUnavailable,
+    );
+    await expect(fga.can("account:1", ["can_view"])).rejects.toBeInstanceOf(
+      FgaUnavailable,
+    );
+    await expect(fga.visibleApps()).rejects.toBeInstanceOf(FgaUnavailable);
+
+    fga.unavailable = false;
+    expect(await fga.visibleApps()).toEqual(["worker"]);
+  });
+
+  it("answers no for an object it has no grants on", async () => {
+    expect(await fakeAsker().check("app:worker", "can_view")).toBe(false);
+  });
+});

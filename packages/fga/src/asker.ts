@@ -1,0 +1,303 @@
+// The asker (ADR 0036): the one place that asks FGA, bound to the request's
+// User. Server-only.
+
+import { ConsistencyPreference } from "@openfga/sdk";
+
+import { type GatedApp, gatedApps, userObject } from "./model.ts";
+
+type Consistency = ConsistencyPreference;
+
+/**
+ * Who's asking: a read (a gate, a record, a page's buttons), a mutation,
+ * or the sidebar.
+ */
+type Mode = "read" | "mutation" | "sidebar";
+
+/** A question for FGA about the asker's User. */
+interface Question {
+  relation: string;
+  object: string;
+}
+
+interface TupleKey extends Question {
+  user: string;
+}
+
+/** The calls the asker makes of OpenFGA's SDK client. */
+export interface CheckClient {
+  check(
+    body: TupleKey,
+    options?: { consistency?: Consistency },
+  ): Promise<{ allowed?: boolean }>;
+  batchCheck(
+    body: { checks: (TupleKey & { correlationId: string })[] },
+    options?: { consistency?: Consistency },
+  ): Promise<{
+    result: { correlationId: string; allowed: boolean; error?: unknown }[];
+  }>;
+}
+
+/**
+ * FGA didn't answer, within 2 s and one retry, or throttled the request.
+ * Never a "no": the sidebar falls back to the Apps outside FGA, and gates
+ * and pages show the error boundary.
+ */
+export class FgaUnavailable extends Error {
+  override name = "FgaUnavailable";
+}
+
+/** How a question is asked: `mutation` for one guarding a change. */
+export interface AskOptions {
+  /**
+   * The check guards a mutation, so it's asked with `HIGHER_CONSISTENCY`:
+   * a former Owner can't edit while FGA's reads lag.
+   */
+  mutation?: boolean;
+}
+
+/** The most checks `can` asks at once: one BatchCheck's limit. */
+export const maxChecks = 50;
+
+/** How long one request may take before it's asked again, once. */
+export const timeoutMs = 2000;
+
+/** Asks FGA about one User, the request's. */
+export interface Asker {
+  /** Whether the User is `relation` of `object`. */
+  check(
+    object: string,
+    relation: string,
+    options?: AskOptions,
+  ): Promise<boolean>;
+  /**
+   * Whether the User is each of `relations` of `object`, by name, from one
+   * BatchCheck: a page's buttons. Refuses more than 50.
+   */
+  can<R extends string>(
+    object: string,
+    relations: readonly R[],
+    options?: AskOptions,
+  ): Promise<Record<R, boolean>>;
+  /** The gated Apps the User may view (`can_view`), from one BatchCheck. */
+  visibleApps(): Promise<GatedApp[]>;
+}
+
+/** Why a request got no answer, safe to log: no tuple, so no email. */
+class NoAnswer extends Error {
+  readonly retry: boolean;
+  constructor(reason: string, retry: boolean) {
+    super(reason);
+    this.retry = retry;
+  }
+}
+
+/** A request's failure as a `NoAnswer`, retried unless FGA throttled it. */
+function noAnswer(error: unknown): NoAnswer {
+  if (error instanceof NoAnswer) return error;
+  const status = (error as { statusCode?: unknown } | null)?.statusCode;
+  if (status === 429) return new NoAnswer("throttled", false);
+  const name = error instanceof Error ? error.name : "error";
+  return new NoAnswer(
+    typeof status === "number" ? `${name} (${status})` : name,
+    true,
+  );
+}
+
+/** `request`, abandoned as unanswered after `timeoutMs`. */
+async function withTimeout<T>(request: () => Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new NoAnswer(`timed out after ${timeoutMs} ms`, true)),
+      timeoutMs,
+    );
+  });
+  try {
+    return await Promise.race([request(), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** `request`, asked again once if it fails or times out, unless throttled. */
+async function withRetry<T>(request: () => Promise<T>): Promise<T> {
+  try {
+    return await withTimeout(request);
+  } catch (error) {
+    const failure = noAnswer(error);
+    if (!failure.retry) throw failure;
+  }
+  try {
+    return await withTimeout(request);
+  } catch (error) {
+    throw noAnswer(error);
+  }
+}
+
+/**
+ * The asker for the User with `email`, through `client`. Make one per
+ * request: it remembers its answers for its lifetime, and nothing else is
+ * cached. `log` gets a line for each question FGA didn't answer, with the
+ * call, relations and objects, never the email.
+ */
+export function fgaAsker({
+  client,
+  email,
+  log = console.error,
+}: {
+  client: CheckClient;
+  email: string;
+  log?: (message: string) => void;
+}): Asker {
+  const user = userObject(email);
+
+  /** `ask`'s answer, or `FgaUnavailable`, logged, if FGA gave none. */
+  async function guard<T>(
+    call: string,
+    questions: readonly Question[],
+    ask: () => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await ask();
+    } catch (error) {
+      if (!(error instanceof NoAnswer)) throw error;
+      const relations = [...new Set(questions.map((q) => q.relation))];
+      const objects = [...new Set(questions.map((q) => q.object))];
+      const message = `FGA didn't answer ${call} (${error.message}): ${relations.join(", ")} on ${objects.join(", ")}`;
+      log(message);
+      throw new FgaUnavailable(message);
+    }
+  }
+
+  /** The question's answer, from one Check. */
+  async function single(
+    { relation, object }: Question,
+    consistency?: Consistency,
+  ): Promise<boolean> {
+    const { allowed } = await withRetry(() =>
+      client.check({ user, relation, object }, consistency && { consistency }),
+    );
+    return allowed === true;
+  }
+
+  /** Each question's answer, from one BatchCheck. */
+  async function batch(
+    questions: readonly Question[],
+    consistency?: Consistency,
+  ): Promise<boolean[]> {
+    const { result } = await withRetry(() =>
+      client.batchCheck(
+        {
+          checks: questions.map(({ relation, object }, i) => ({
+            user,
+            relation,
+            object,
+            correlationId: String(i),
+          })),
+        },
+        consistency && { consistency },
+      ),
+    );
+    const byId = new Map(result.map((r) => [r.correlationId, r]));
+    return questions.map((_, i) => {
+      const answer = byId.get(String(i));
+      if (!answer || answer.error) {
+        throw new NoAnswer("a check in the batch failed", false);
+      }
+      return answer.allowed;
+    });
+  }
+
+  /**
+   * This request's answers so far, by question, each with whether it was
+   * asked with `HIGHER_CONSISTENCY`.
+   */
+  const memo = new Map<string, { allowed: boolean; consistent: boolean }>();
+  const key = ({ relation, object }: Question) => `${relation} ${object}`;
+
+  /**
+   * Whether a remembered answer stands for a question asked as `mode`: for
+   * a mutation only a consistent answer; for a read a "yes", or a
+   * consistent "no"; for the sidebar, which accepts FGA's lag, any.
+   */
+  function stands(question: Question, mode: Mode): boolean {
+    const answer = memo.get(key(question));
+    if (!answer) return false;
+    if (mode === "mutation") return answer.consistent;
+    if (mode === "read") return answer.allowed || answer.consistent;
+    return true;
+  }
+
+  /**
+   * Each question's answer, asked as `mode`, from what this request already
+   * knows and then FGA: a Check for `check`, a BatchCheck otherwise.
+   */
+  function answer(
+    call: "check" | "can" | "visibleApps",
+    questions: readonly Question[],
+    mode: Mode,
+  ): Promise<boolean[]> {
+    async function ask(asked: Question[], consistency?: Consistency) {
+      if (asked.length === 0) return;
+      const answers =
+        call === "check"
+          ? [await single(asked[0] as Question, consistency)]
+          : await batch(asked, consistency);
+      asked.forEach((question, i) => {
+        memo.set(key(question), {
+          allowed: answers[i] === true,
+          consistent: consistency === ConsistencyPreference.HigherConsistency,
+        });
+      });
+    }
+    const unsettled = () => questions.filter((q) => !stands(q, mode));
+    return guard(call, questions, async () => {
+      if (mode === "mutation") {
+        await ask(unsettled(), ConsistencyPreference.HigherConsistency);
+      } else {
+        await ask(questions.filter((q) => !memo.has(key(q))));
+        // A fresh write only ever turns a "no" into a "yes".
+        if (mode === "read")
+          await ask(unsettled(), ConsistencyPreference.HigherConsistency);
+      }
+      return questions.map((q) => memo.get(key(q))?.allowed === true);
+    });
+  }
+
+  const modeOf = (mutation: boolean): Mode => (mutation ? "mutation" : "read");
+
+  return {
+    async check(object, relation, { mutation = false } = {}) {
+      const [allowed] = await answer(
+        "check",
+        [{ relation, object }],
+        modeOf(mutation),
+      );
+      return allowed === true;
+    },
+    async can<R extends string>(
+      object: string,
+      relations: readonly R[],
+      { mutation = false }: AskOptions = {},
+    ) {
+      if (relations.length > maxChecks) {
+        throw new Error(
+          `can asks at most ${maxChecks} checks at once, not ${relations.length}.`,
+        );
+      }
+      const questions = relations.map((relation) => ({ relation, object }));
+      const answers = await answer("can", questions, modeOf(mutation));
+      return Object.fromEntries(
+        relations.map((relation, i) => [relation, answers[i]]),
+      ) as Record<R, boolean>;
+    },
+    async visibleApps() {
+      const questions = gatedApps.map((app) => ({
+        relation: "can_view",
+        object: `app:${app}`,
+      }));
+      const answers = await answer("visibleApps", questions, "sidebar");
+      return gatedApps.filter((_, i) => answers[i]);
+    },
+  };
+}

@@ -203,7 +203,7 @@ Email is sent as `POC <notifications@<domain>>`. Production has no domain yet, s
 
 ## FGA
 
-FGA decides what a User may see and do ([ADR 0033](adr/0033-fga-knows-a-user-by-email-and-answers-every-permission-as-a-relation.md)). Its model, and its scenarios for each kind of User, are in `@poc/fga` ([README](../packages/fga/README.md)). Nothing in the platform asks it yet.
+FGA decides what a User may see and do ([ADR 0033](adr/0033-fga-knows-a-user-by-email-and-answers-every-permission-as-a-relation.md)). Its model, its scenarios for each kind of User, and the asker every server will ask it through are in `@poc/fga` ([README](../packages/fga/README.md)). No page asks it yet. Under `sst dev`, and in Isolation, the `Fga` link points at the local OpenFGA's `dev` store, read from `.fga-keys.json`: without it, `sst dev` stops and says to run `npm run fga:dev`.
 
 ### The local OpenFGA
 

@@ -1,6 +1,6 @@
 # @poc/fga
 
-Fine-grained authorization: what a User may see and do, which FGA alone decides ([ADR 0033](../../docs/adr/0033-fga-knows-a-user-by-email-and-answers-every-permission-as-a-relation.md)). Auth0 FGA on `qa` and production, OpenFGA in Docker locally ([ADR 0038](../../docs/adr/0038-local-openfga-keeps-its-tuples-in-the-local-postgres-in-fixed-stores-with-its-check-cache-on.md)). For now it holds the model and runs the local OpenFGA: nothing in the platform asks FGA yet.
+Fine-grained authorization: what a User may see and do, which FGA alone decides ([ADR 0033](../../docs/adr/0033-fga-knows-a-user-by-email-and-answers-every-permission-as-a-relation.md)). Auth0 FGA on `qa` and production, OpenFGA in Docker locally ([ADR 0038](../../docs/adr/0038-local-openfga-keeps-its-tuples-in-the-local-postgres-in-fixed-stores-with-its-check-cache-on.md)). It holds the model, runs the local OpenFGA, and is the one place that asks FGA ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), though no page asks yet.
 
 ## The model
 
@@ -12,6 +12,16 @@ To change the model, change both, and keep the change backwards-compatible with 
 
 ## Exports
 
+- **`@poc/fga`**, server-only: the asker.
+  - `fgaAsker({ client, email, log? })` is an `Asker` bound to one User, the request's. Make one per request: it remembers its answers for the request, and nothing else is cached. It offers:
+    - `check(object, relation, options?)`, one Check;
+    - `can(object, relations, options?)`, one BatchCheck answering each relation by name (`{ can_view: true, can_edit: false }`), for a page's buttons; it refuses more than `maxChecks` (50) relations;
+    - `visibleApps()`, one BatchCheck of `can_view` on `app:<slug>` for each gated App, answering the slugs the User may view.
+  - **Consistency.** On a read, a "no" is asked again once with `HIGHER_CONSISTENCY` (a fresh write only turns a "no" into a "yes"). Pass `{ mutation: true }` for a check guarding a change: it's asked with `HIGHER_CONSISTENCY` from the start. `visibleApps()` never asks again: the sidebar accepts FGA's lag. A remembered answer is reused only where it stands: a mutation reuses only a consistent one.
+  - **`FgaUnavailable`** is thrown when a request takes longer than `timeoutMs` (2 s) twice, fails twice, is throttled (no retry), or a BatchCheck answers one of its checks with an error. It's never a "no". Each is logged (`log`, `console.error` by default) with the call, the relations and the objects, never the email.
+  - `fgaClient(link)` is OpenFGA's SDK client for an `FgaLink` (`{ apiUrl, storeId, modelId, credentials? }`, the `Fga` link's properties), pinned to its store and model, with the SDK's own retries off. `CheckClient` is the two calls the asker makes of it (`check`, `batchCheck`), the seam its tests script.
+  - It re-exports `gatedApps`, `GatedApp`, `platform` and `userObject` from `src/model.ts`.
+- **`@poc/fga/testing`**: `fakeAsker(grants?, { unavailable? })`, an `Asker` for tests that answers from a table of the User's grants (`{ "app:worker": ["can_view"], "account:1": ["can_view", "can_edit"] }`), whatever the consistency. Set its `unavailable` to make every question throw `FgaUnavailable`. It refuses more than 50 relations in `can`, as the asker does. Unit tests never evaluate the model: `fga model test` covers it, and e2e runs real OpenFGA.
 - **`@poc/fga/keys`**: the local keys file, `.fga-keys.json` at the repo root, which `fga:dev` writes: `keysFileName`, `FgaKeys` (`{ apiUrl, stores: { dev, e2e } }`, each store's `storeId` and `modelId`), `readKeys(file)`, `writeKeys(file, keys)`, `stores` and `localApiUrl` (`http://localhost:8089`). It imports nothing but `node:fs`.
 - **`@poc/fga/local`**, for the `fga:*` scripts and e2e: the container (`up`, `down`), `dev()`, what `fga:dev` runs, `keysFile`, and `resetE2eStore(administrators)`, which e2e's global setup calls.
 
@@ -20,6 +30,8 @@ To change the model, change both, and keep the change backwards-compatible with 
 ## The local OpenFGA
 
 `compose.yaml` runs `openfga/openfga`, with its HTTP API on port 8089 and its check cache on at 10 s. Its data is the `openfga` database in `@poc/db`'s Postgres container, which it reaches through the host's port 5433, so `npm run db:down -- -v` wipes its tuples with the App databases. Running it, and what `fga:dev` does, is in [docs/development.md](../../docs/development.md#fga).
+
+Under `sst dev`, and so in Isolation, the `Fga` link (`infra/fga.ts`) points at the `dev` store, from `.fga-keys.json` (infra's `localFga(root, store)`), with no credentials. Without the file, `sst dev` stops and says to run `npm run fga:dev`. No App links it yet.
 
 | Script     | Does                                                                      |
 | ---------- | ------------------------------------------------------------------------- |
