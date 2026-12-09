@@ -67,6 +67,34 @@ An Account's Notes tab (`app/routes/account-notes.tsx`) lists its **Notes** newe
 - **The text** is trimmed, then 1 to 2,000 characters: `noteInput` (`app/data/account-input.server.ts`) is the authority, and `checkNote` (`app/lib/account-checks.ts`) its browser copy.
 - **The seed** adds three Notes to each seeded Account, by its Owner, with ids fixed from the Account's, so a reseed adds none twice.
 
+## Refilling Copies of Accounts
+
+A **Copy** of Accounts fills only from the Events announced after its subscriber exists, so an App that starts keeping one on a stage where Accounts already exist (Entities), or a Copy left stale by an Event in a failure queue, needs every Account announced again. `npm run announce` does that ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)): `announceAccounts` (`app/data/announce.server.ts`) reads every Account as `account_app`, Archived ones included, and puts one `Account announced` on the stage's Bus for each, whole, at its current `version`, by System, 10 at a time. It writes nothing: no `version`, Change or outbox row.
+
+- **Who acts on it**: Entities, Worker and Home apply it to their Copies with `applyToCopy`, as any Account Event, so an older `version` than the Copy's is ignored and a repeat changes nothing. Every other receiver acknowledges it and changes nothing: Access looks up no Owner, the Inbox tells nobody, and `NudgeForwarder` nudges no page.
+- **It's safe to run again.** If PutEvents refuses some, it carries on, then says how many it couldn't announce and exits non-zero: run it again.
+- **When to run it**: once on each stage after Entities first deploys there, and whenever a Copy of Accounts is stale (an `Account` Event in `<App>FailedEvents`).
+- **The order on each stage**: the platform deploys Account's side first (Account's subscriber hearing `poc.entities`, its Copy of Legal Entities and its tab), then Entities deploys and creates its rule on the platform's Bus ([ADR 0043](../../docs/adr/0043-an-external-app-hears-the-platforms-bus-by-a-rule-in-its-own-sst-app.md)), then someone runs `npm run announce`. Run before Entities' rule exists, the Events reach Worker and Home but not Entities.
+
+It runs under `sst shell`, which gives it the stage's `AccountDatabase` and `Bus` links and AWS credentials. Run it from the repository's root:
+
+1. **Locally**, on your own stage, once the platform's `npm run dev` has run there: it reads your local `account` database and announces onto your stage's Bus.
+
+   ```sh
+   npx sst shell --stage <stage> -- npm run announce -w @poc/account
+   ```
+
+2. **On `qa` and production**, through Session Manager, since the cluster is private ([Reaching a deployed cluster](../../docs/development.md#reaching-a-deployed-cluster)):
+   1. Read Account's connection: `npx sst shell --stage <stage> -- printenv SST_RESOURCE_AccountDatabase` (its `host`; it connects as `account_app`, which may read Accounts).
+   2. Forward a local port to that host through the stage's NAT instance, as `docs/development.md` shows, and leave it running.
+   3. Announce through it. `PGHOST` and `PGPORT` point it at the forward, keeping the link's user and password; the certificate names the cluster's host, not `localhost`, so TLS isn't verified:
+
+      ```sh
+      npx sst shell --stage <stage> -- env PGHOST=localhost PGPORT=15432 npm run announce -w @poc/account
+      ```
+
+It ends by saying how many Accounts it announced, and on which Bus.
+
 ## Tests
 
 Route tests drive the real route modules with `createRoutesStub` against the test database, stubbing the root with `app/test/test-root.tsx`, which has a "Nudge" button that revalidates as a Nudge does. FGA comes from `@poc/fga/react-router.testing`'s `withFga`, an Administrator's unless given (`app/test/fga.ts` for an Owner's). `app/test/server-action.ts` stands a network failure or server error in for a route's server action.

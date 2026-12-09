@@ -2,6 +2,7 @@
 import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import type {
+  AccountAnnouncedEvent,
   AccountDetailType,
   AccountEvent,
   AccountRecord,
@@ -58,9 +59,9 @@ const acme: AccountRecord = {
 
 let events = 0;
 function event(
-  detailType: AccountDetailType,
+  detailType: AccountDetailType | AccountAnnouncedEvent["detailType"],
   account: Partial<AccountRecord> = {},
-): AccountEvent {
+): AccountEvent | AccountAnnouncedEvent {
   events += 1;
   return {
     source: "poc.account",
@@ -179,6 +180,55 @@ describe("receiving Account's Events into Worker's Copy", () => {
       event("Account restored", { id, archived: false, version: 3 }),
     );
     expect(await copyOf(id)).toMatchObject({ archived: false, version: 3 });
+  });
+
+  it("adds an Account announced that it hasn't seen, as npm run announce fills a Copy", async () => {
+    const id = "01KH00000000000000000000A8";
+
+    await receive(
+      db,
+      event("Account announced", { id, archived: true, version: 4 }),
+    );
+
+    expect(await copyOf(id)).toEqual({
+      id,
+      name: "Acme Construction",
+      country: "GB",
+      ownerEmail: "priyashah@recipher.co.uk",
+      archived: true,
+      version: 4,
+    });
+  });
+
+  it("changes nothing for an Account announced at an older version than the Copy's", async () => {
+    const id = "01KH00000000000000000000A9";
+    await receive(
+      db,
+      event("Account changed", { id, name: "Acme Two", version: 3 }),
+    );
+
+    await receive(
+      db,
+      event("Account announced", { id, name: "Acme One", version: 2 }),
+    );
+
+    expect(await copyOf(id)).toMatchObject({ name: "Acme Two", version: 3 });
+  });
+
+  it("changes nothing, and nudges nobody, for an Account announced again", async () => {
+    const id = "01KH0000000000000000000A10";
+    await receive(db, event("Account announced", { id, version: 2 }));
+    const before = await copyOf(id);
+    const nudged = memoryNudger();
+
+    await receiveNudging(
+      db,
+      event("Account announced", { id, version: 2 }),
+      nudged,
+    );
+
+    expect(await copyOf(id)).toEqual(before);
+    expect(nudged.nudged).toEqual([]);
   });
 
   it("ignores Worker's own Events", async () => {

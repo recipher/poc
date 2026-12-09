@@ -178,22 +178,16 @@ describe("a subscriber's handler", () => {
     expect(received).toEqual([]);
   });
 
-  it("acknowledges Account announced without receiving it, since it isn't a record Event", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
+  it("hands receive Account announced, for an App's Copy of Accounts", async () => {
     const { received, receive } = recording();
     const handler = subscriberHandler({ connection, receive });
+    const detail = { id: "01KH00000000000000000000N1", by, account };
 
-    await expect(
-      handler(
-        envelope("Account announced", {
-          id: "01KH00000000000000000000N2",
-          by,
-          account,
-        }),
-      ),
-    ).resolves.toBeUndefined();
+    await handler(envelope("Account announced", detail));
 
-    expect(received).toEqual([]);
+    expect(received.map(({ event }) => event)).toEqual([
+      { source: "poc.account", detailType: "Account announced", detail },
+    ]);
   });
 
   it("hands receive Entities' Legal Entity Events, for Account's Copy", async () => {

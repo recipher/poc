@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { testDb } from "@poc/db/testing";
 import type {
-  Event,
+  AccountAnnouncedEvent,
   AccountDetailType,
   AccountEvent,
   AccountRecord,
@@ -9,6 +9,7 @@ import type {
   WorkerEvent,
   WorkerRecord,
 } from "@poc/events";
+import type { ReceivedEvent } from "@poc/events/server";
 import { memoryNudger } from "@poc/nudge/server";
 import type { Kysely } from "kysely";
 import { describe, expect, it, vi } from "vitest";
@@ -19,7 +20,7 @@ import { receive as receiveNudging } from "./receive.server.ts";
 const db = await testDb<DB>();
 
 /** `receive`, for the tests that don't look at its Nudges. */
-const receive = (db: Kysely<DB>, event: Event) =>
+const receive = (db: Kysely<DB>, event: ReceivedEvent) =>
   receiveNudging(db, event, memoryNudger());
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
@@ -73,9 +74,9 @@ function workerEvent(
 }
 
 function accountEvent(
-  detailType: AccountDetailType,
+  detailType: AccountDetailType | AccountAnnouncedEvent["detailType"],
   account: Partial<AccountRecord> = {},
-): AccountEvent {
+): AccountEvent | AccountAnnouncedEvent {
   return {
     source: "poc.account",
     detailType,
@@ -263,6 +264,58 @@ describe("receiving Account's Events into Home's Copy of Accounts", () => {
       archived: false,
       version: 3,
     });
+  });
+});
+
+describe("receiving Account announced into Home's Copy of Accounts", () => {
+  it("adds an Account it hasn't seen, as npm run announce fills a Copy", async () => {
+    const id = "01KH00000000000000000000A6";
+
+    await receive(
+      db,
+      accountEvent("Account announced", { id, archived: true, version: 4 }),
+    );
+
+    expect(await accountCopy(id)).toEqual({
+      id,
+      status: "Trial",
+      archived: true,
+      version: 4,
+    });
+  });
+
+  it("changes nothing for an older version than the Copy's", async () => {
+    const id = "01KH00000000000000000000A7";
+    await receive(
+      db,
+      accountEvent("Account changed", { id, status: "Churned", version: 3 }),
+    );
+
+    await receive(
+      db,
+      accountEvent("Account announced", { id, status: "Active", version: 2 }),
+    );
+
+    expect(await accountCopy(id)).toMatchObject({
+      status: "Churned",
+      version: 3,
+    });
+  });
+
+  it("changes nothing, and nudges nobody, when announced again", async () => {
+    const id = "01KH00000000000000000000A8";
+    await receive(db, accountEvent("Account announced", { id, version: 2 }));
+    const before = await accountCopy(id);
+    const nudged = memoryNudger();
+
+    await receiveNudging(
+      db,
+      accountEvent("Account announced", { id, version: 2 }),
+      nudged,
+    );
+
+    expect(await accountCopy(id)).toEqual(before);
+    expect(nudged.nudged).toEqual([]);
   });
 });
 

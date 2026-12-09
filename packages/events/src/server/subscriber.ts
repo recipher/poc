@@ -2,6 +2,8 @@ import { createDb, type Connection } from "@poc/db";
 import type { Kysely } from "kysely";
 
 import {
+  accountAnnouncedDetailType,
+  type AccountAnnouncedEvent,
   type BusEvent,
   detailSchemas,
   type EmailChangedEvent,
@@ -48,15 +50,19 @@ export function eventHandler({
 /**
  * What `subscriberHandler` hands an App with a database: Events about
  * records, an owning App's or Entities' Legal Entities, which it keeps
- * Copies of, and Settings' `Email changed`, for it to move the records it
- * keys by the old email (ADR 0031).
+ * Copies of; `Account announced`, for an App that keeps a Copy of Accounts
+ * to apply as it applies any Account Event, and any other to ignore (ADR
+ * 0045); and Settings' `Email changed`, for it to move the records it keys
+ * by the old email (ADR 0031).
  */
-export type ReceivedEvent = RecordEvent | EmailChangedEvent;
+export type ReceivedEvent =
+  RecordEvent | AccountAnnouncedEvent | EmailChangedEvent;
 
 /** Whether `event` is one `subscriberHandler` hands an App's `receive`. */
 function isReceivedEvent(event: BusEvent): event is ReceivedEvent {
   return (
     isRecordEvent(event) ||
+    event.detailType === accountAnnouncedDetailType ||
     event.detailType === settingsDetailTypes.emailChanged
   );
 }
@@ -79,12 +85,12 @@ export interface SubscriberOptions<DB> {
  * An `<App>Subscriber`'s Lambda handler for an App with a database:
  * `eventHandler`, with `receive` also given one `Kysely` the container
  * keeps, made when the first known Event arrives. It hands `receive` the
- * `ReceivedEvent`s: Events about records, Legal Entities' included, which Copies are kept of, and
- * Settings' `Email changed`. Any other (Holidays' `Sync finished`, which no
- * App with a database needs, Worker's and Account's `Email change
- * requested`, which only Settings' own handler takes, or Settings' `Email
- * change refused`, which only the Inbox tells anyone of) is logged and
- * acknowledged.
+ * `ReceivedEvent`s: Events about records, Legal Entities' included, which
+ * Copies are kept of, `Account announced`, and Settings' `Email changed`.
+ * Any other (Holidays' `Sync finished`, which no App with a database needs,
+ * Worker's and Account's `Email change requested`, which only Settings' own
+ * handler takes, or Settings' `Email change refused`, which only the Inbox
+ * tells anyone of) is logged and acknowledged.
  */
 export function subscriberHandler<DB>({
   connection,

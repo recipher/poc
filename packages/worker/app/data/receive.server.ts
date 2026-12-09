@@ -20,8 +20,9 @@ import { moveWorkerEmail } from "./workers.server.ts";
 /**
  * Applies an Account Event to `account_copies` with `applyToCopy`: a higher
  * `version` wins, so duplicate and out-of-order Events change nothing. All
- * four kinds apply alike, Archived Accounts stay as rows, and it never
- * deletes. Other Apps' Events are ignored.
+ * four kinds, and `Account announced` (ADR 0045), apply alike, Archived
+ * Accounts stay as rows, and it never deletes. Other Apps' Events are
+ * ignored.
  *
  * When the Copy changes, in the same transaction, it clears the cached
  * Worker lists of the Account's Owners before and after (ADR 0035), as an
