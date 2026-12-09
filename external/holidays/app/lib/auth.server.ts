@@ -2,6 +2,8 @@ import { appAuth, impersonationOptions } from "@poc/auth/react-router.server";
 import { currentRuntime, isolated } from "@poc/frame/isolation.server";
 import { Resource } from "sst";
 
+import { holidaysAdministratorCheck } from "./fga.server";
+
 /**
  * Holidays' sign-in, as its own Auth0 client, `HolidaysAuth`, declared in its
  * own SST app (ADRs 0004 and 0025). `Auth0`, `SignOutRecord` and the
@@ -19,4 +21,6 @@ export const auth = appAuth("holidays", {
   signOutRecord:
     "SignOutRecord" in Resource ? Resource.SignOutRecord : undefined,
   ...impersonationOptions(currentRuntime(), Resource),
+  // Who may start an Impersonation: an Administrator, as FGA says (ADR 0036).
+  isAdministrator: holidaysAdministratorCheck(),
 });

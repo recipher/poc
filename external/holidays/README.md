@@ -123,7 +123,7 @@ Holidays' client, in `infra/auth.ts`, is declared as the platform declares a Pla
 
 ### `.env`
 
-`.env` (gitignored, from `.env.example`) holds the secrets' values for [`npm run secrets:set`](#setting-them-from-env), and `POC_IMPERSONATE`, the emails an Administrator may impersonate ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)). It's Holidays' own, apart from the platform's: `npm run dev` reads it in `sst.config.ts`, and `npm run dev:isolated` loads it through `sst shell`. A value on the command line wins. In Shell mode, list the same emails as the platform's `.env`, so Holidays honours the Impersonations the Shell starts.
+`.env` (gitignored, from `.env.example`) holds the secrets' values for [`npm run secrets:set`](#setting-them-from-env), and `POC_IMPERSONATE`, the emails an Administrator may impersonate ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)). Who is an Administrator, and so may start one in Isolation, FGA says: `app/lib/auth.server.ts` passes `@poc/auth` an `isAdministrator` that asks `administrator` on `platform:poc` through `HolidaysFga` (`holidaysAdministratorCheck` in `app/lib/fga.server.ts`). It's Holidays' own, apart from the platform's: `npm run dev` reads it in `sst.config.ts`, and `npm run dev:isolated` loads it through `sst shell`. A value on the command line wins. In Shell mode, list the same emails as the platform's `.env`, so Holidays honours the Impersonations the Shell starts.
 
 ## Shell mode
 
