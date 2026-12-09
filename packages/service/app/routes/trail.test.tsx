@@ -1,6 +1,4 @@
 import { userContext } from "@poc/auth/react-router.server";
-import { fgaContext } from "@poc/fga/react-router.server";
-import { fakeAsker } from "@poc/fga/testing";
 import { render, screen, within } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -36,15 +34,6 @@ const administrator = {
   // FGA, not the roles, decides who may use Service.
   roles: [],
 };
-
-const worker = { ...administrator, id: "auth0|bob", name: "Bob", roles: [] };
-
-/** What FGA says of `user`: only the Administrator may view Service. */
-function askerFor(user: { id: string }) {
-  return fakeAsker(
-    user.id === administrator.id ? { "app:service": ["can_view"] } : {},
-  );
-}
 
 /** The Users the Management API knows, by `sub`. */
 const directory: Record<string, { name: string; email: string }> = {
@@ -114,17 +103,8 @@ function requestContext(
 ) {
   const context = new RouterContextProvider();
   context.set(userContext, user);
-  context.set(fgaContext, askerFor(user));
   context.set(serviceDataContext, serviceData(sessions));
   return context;
-}
-
-function load(user: typeof administrator, sid: string) {
-  return loader({
-    request: new Request(`https://service.test/trails/${sid}`),
-    params: { sid },
-    context: requestContext(user, {}),
-  } as unknown as Parameters<typeof loader>[0]);
 }
 
 function renderTrail(sid: string, sessions: Record<string, Stored>) {
@@ -419,15 +399,5 @@ describe("a Session's Trail", () => {
       await screen.findByText("No Page views in this Session."),
     ).toBeVisible();
     expect(screen.getByText("sid-none")).toBeVisible();
-  });
-
-  it("is missing for anyone but an Administrator, even as data", async () => {
-    await expect(load(worker, "sid-1")).rejects.toMatchObject({
-      init: { status: 404 },
-    });
-    await expect(load(administrator, "sid-1")).resolves.toMatchObject({
-      sid: "sid-1",
-      session: undefined,
-    });
   });
 });

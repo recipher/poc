@@ -11,6 +11,7 @@ import {
   data,
   RouterContextProvider,
   useLoaderData,
+  useRouteError,
 } from "react-router";
 import type { Insertable } from "kysely";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,7 +22,7 @@ import {
   holidaysDataContext,
 } from "./data/holidays.server";
 import { fgaContext } from "./lib/fga.server";
-import App, { ErrorBoundary, Layout, loader } from "./root";
+import App, { ErrorBoundary, Layout, loader, middleware } from "./root";
 import Countries, { loader as countriesLoader, meta } from "./routes/countries";
 import CountriesIndex from "./routes/countries-index";
 import Sync, { loader as syncLoader } from "./routes/sync";
@@ -72,25 +73,32 @@ function load(user: User, options?: { unavailable?: boolean }) {
   } as unknown as Parameters<typeof loader>[0]);
 }
 
+/** The root's App gate: last in its middleware. */
+const gate = middleware.at(-1)!;
+
 /**
- * The root route at `url` (`/` by default), for `user`, around Holidays'
- * page, or a page that throws `thrown`.
+ * The root route at `url` (`/` by default), for `user`, gated as the root's
+ * middleware gates it, around Holidays' page, or a page that throws
+ * `thrown`. `ran` hears each time the page's loader runs.
  */
 function renderRoot({
   user,
   thrown,
   url = "/",
   unavailable,
+  ran = vi.fn(),
 }: {
   user: User;
   thrown?: unknown;
   url?: string;
   unavailable?: boolean;
+  ran?: () => void;
 }) {
   const Stub = createRoutesStub(
     [
       {
         id: "root",
+        middleware: [gate],
         loader: () => load(user, { unavailable }),
         Component: function Root() {
           const loaderData = useLoaderData<typeof loader>();
@@ -100,12 +108,22 @@ function renderRoot({
             </Layout>
           );
         },
-        ErrorBoundary,
+        ErrorBoundary: function Boundary() {
+          const error = useRouteError();
+          return (
+            <Layout>
+              <ErrorBoundary
+                {...({ error } as Parameters<typeof ErrorBoundary>[0])}
+              />
+            </Layout>
+          );
+        },
         children: [
           {
             Component: Countries,
             meta,
             loader: (args: Parameters<typeof countriesLoader>[0]) => {
+              ran();
               if (thrown !== undefined) throw thrown;
               return countriesLoader(args);
             },
@@ -132,17 +150,6 @@ afterEach(() => {
 });
 
 describe("the root loader", () => {
-  it("permits a User FGA says may view Holidays, and no one else", async () => {
-    expect((await load(administrator)).permitted).toBe(true);
-    expect((await load(worker)).permitted).toBe(false);
-  });
-
-  it("ignores the User's Auth0 roles", async () => {
-    const roleOnly = { ...worker, roles: ["administrator"] };
-
-    expect((await load(roleOnly)).permitted).toBe(false);
-  });
-
   it("gives the Isolated sidebar the Apps FGA says the User sees, not their roles", async () => {
     vi.stubEnv("POC_ISOLATED", "1");
     grantsOf[administrator.id] = {
@@ -159,12 +166,6 @@ describe("the root loader", () => {
       vi.unstubAllEnvs();
     }
   });
-
-  it("answers 503, never Not permitted, when FGA is unavailable", async () => {
-    await expect(
-      load(administrator, { unavailable: true }),
-    ).rejects.toMatchObject({ init: { status: 503 } });
-  });
 });
 
 describe("the root route", () => {
@@ -177,8 +178,9 @@ describe("the root route", () => {
     expect(screen.queryByRole("heading", { name: "Not permitted" })).toBeNull();
   });
 
-  it("shows anyone else the Not permitted panel, not the page", async () => {
-    renderRoot({ user: worker });
+  it("shows anyone else the Not permitted panel, not the page, and runs no page's loader", async () => {
+    const ran = vi.fn();
+    renderRoot({ user: worker, ran });
 
     expect(
       await screen.findByRole("heading", { name: "Not permitted" }),
@@ -187,6 +189,15 @@ describe("the root route", () => {
       screen.getByText("Only Administrators can use Holidays."),
     ).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Holidays" })).toBeNull();
+    expect(ran).not.toHaveBeenCalled();
+  });
+
+  it("ignores the User's Auth0 roles", async () => {
+    renderRoot({ user: { ...worker, roles: ["administrator"] } });
+
+    expect(
+      await screen.findByRole("heading", { name: "Not permitted" }),
+    ).toBeVisible();
   });
 
   it("shows anyone else the panel for a missing page too", async () => {

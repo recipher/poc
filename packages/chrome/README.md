@@ -6,7 +6,7 @@ The navigation and header around a page, shared so an Isolated App can draw the 
 
 **FGA decides which Apps a User sees** ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), and the chrome never sees roles. A `gated` App is shown only to a User FGA says may view it; Home, the Inbox and Settings aren't gated. The chrome takes `VisibleApps`: the gated slugs the User sees, or `"unavailable"` when FGA didn't answer (`@poc/fga`'s `appsVisibleTo` and `visibleAppsOf` give it). The sidebar, the Inbox's folders and Settings' Notification rows all filter on `isVisible`. While FGA is unavailable the sidebar shows only the ungated Apps, with "Couldn't load your Apps" and Try again (`onRetry`; by default it reloads the page). The Apps' `role`, `canSee` and `canUse` remain, but nothing reads them.
 
-`NotPermitted` is what a gated App shows, in place of any page, to a User FGA says may not view it; its `reason` says why, defaulting to "only Administrators". `FgaUnavailable` is what a gated React Router App's error boundary shows when its gate's FGA didn't answer (`isFgaUnavailable(error)` recognises the gate's 503), never Not permitted.
+`NotPermitted` is what a gated App shows, in place of any page, to a User FGA says may not view it; its `reason` says why, defaulting to "only Administrators". `FgaUnavailable` is what a gated React Router App's error boundary shows when its gate's FGA didn't answer (`isFgaUnavailable(error)` recognises the gate's 503), never Not permitted; `isNotPermitted(error)` recognises the App gate's 403 (`@poc/fga/react-router.server`'s `appGate`), for which it shows `NotPermitted`.
 
 ## The Notification bell
 

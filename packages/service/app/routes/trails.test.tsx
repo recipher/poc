@@ -1,6 +1,4 @@
 import { userContext } from "@poc/auth/react-router.server";
-import { fgaContext } from "@poc/fga/react-router.server";
-import { fakeAsker } from "@poc/fga/testing";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import {
   createRoutesStub,
@@ -20,15 +18,6 @@ const administrator = {
   // FGA, not the roles, decides who may use Service.
   roles: [],
 };
-
-const worker = { ...administrator, id: "auth0|bob", name: "Bob", roles: [] };
-
-/** What FGA says of `user`: only the Administrator may view Service. */
-function askerFor(user: { id: string }) {
-  return fakeAsker(
-    user.id === administrator.id ? { "app:service": ["can_view"] } : {},
-  );
-}
 
 /** The Users the Management API knows. */
 const directory: ServiceUser[] = [
@@ -94,7 +83,6 @@ const serviceData: ServiceData = {
 function requestContext(user: typeof administrator) {
   const context = new RouterContextProvider();
   context.set(userContext, user);
-  context.set(fgaContext, askerFor(user));
   context.set(serviceDataContext, serviceData);
   return context;
 }
@@ -216,19 +204,5 @@ describe("finding a User's Sessions", () => {
       await screen.findByRole("search", { name: "Search Users" }),
     ).toBeVisible();
     expect(screen.queryAllByRole("region")).toEqual([]);
-  });
-
-  it("is missing for anyone but an Administrator, even as data", async () => {
-    const load = (user: typeof administrator) =>
-      loader({
-        request: new Request("https://service.test/trails?q=bob"),
-        params: {},
-        context: requestContext(user),
-      } as unknown as Parameters<typeof loader>[0]);
-
-    await expect(load(worker)).rejects.toMatchObject({
-      init: { status: 404 },
-    });
-    await expect(load(administrator)).resolves.toMatchObject({ q: "bob" });
   });
 });
