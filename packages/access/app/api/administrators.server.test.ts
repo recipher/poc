@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { type FakeAsker, fakeAsker } from "@poc/fga/testing";
 import { userHeader } from "@poc/frame/next.server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ManagementClient } from "../lib/management-client.server";
 import { ManagementError } from "../lib/management-client.server";
@@ -148,6 +148,67 @@ describe("forAdministrators", () => {
       expect(response.status).toBe(502);
     },
   );
+
+  describe("a request that changes something", () => {
+    /** A PATCH as alice, from `origin` (none if null). */
+    function patch(origin: string | null, appUrl?: string) {
+      if (appUrl) vi.stubEnv("APP_URL", appUrl);
+      const handler = vi.fn(async () => Response.json({}));
+      const headers = new Headers(request(alice).headers);
+      if (origin) headers.set("Origin", origin);
+      return {
+        handler,
+        response: forAdministrators<{ id: string }>(handler)(
+          new Request("https://access.example/api/users/bob", {
+            method: "PATCH",
+            headers,
+          }),
+          { params: Promise.resolve({ id: "auth0|bob" }) },
+        ),
+      };
+    }
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("goes through from Access's own origin", async () => {
+      const { handler, response } = patch("https://access.example");
+
+      expect((await response).status).toBe(200);
+      expect(handler).toHaveBeenCalled();
+    });
+
+    it("goes through from Access's public origin, `APP_URL`'s", async () => {
+      const { handler, response } = patch(
+        "https://access.poc.test",
+        "https://access.poc.test/",
+      );
+
+      expect((await response).status).toBe(200);
+      expect(handler).toHaveBeenCalled();
+    });
+
+    it.each([
+      ["another site", "https://evil.test"],
+      ["no origin", null],
+    ])("is refused from %s, with a 403", async (_, origin) => {
+      const { handler, response } = patch(origin);
+
+      expect((await response).status).toBe(403);
+      expect(handler).not.toHaveBeenCalled();
+    });
+
+    it("is refused from the request's own origin when `APP_URL` says another", async () => {
+      const { handler, response } = patch(
+        "https://access.example",
+        "https://access.poc.test",
+      );
+
+      expect((await response).status).toBe(403);
+      expect(handler).not.toHaveBeenCalled();
+    });
+  });
 
   it("lets any other error through", async () => {
     await expect(

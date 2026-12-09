@@ -1,31 +1,12 @@
 // `StoreAdmin` over OpenFGA's SDK: for the local OpenFGA, which needs no
 // credentials, and for a stage's Auth0 FGA store, as its `deploy` client.
 
-import {
-  ClientWriteRequestOnDuplicateWrites,
-  ClientWriteRequestOnMissingDeletes,
-  OpenFgaClient,
-} from "@openfga/sdk";
+import { OpenFgaClient } from "@openfga/sdk";
 import { transformer } from "@openfga/syntax-transformer";
 
 import { clientCredentials, type FgaLink } from "../client.ts";
+import { allPages, ignoreConflicts } from "../tuples.ts";
 import type { StoreAdmin, Tuple } from "./stores.ts";
-
-/** Every page of a paginated call, followed by its continuation token. */
-async function allPages<T>(
-  page: (
-    continuationToken: string | undefined,
-  ) => Promise<{ items: T[]; continuationToken?: string }>,
-): Promise<T[]> {
-  const all: T[] = [];
-  let token: string | undefined;
-  do {
-    const { items, continuationToken } = await page(token);
-    all.push(...items);
-    token = continuationToken || undefined;
-  } while (token);
-  return all;
-}
 
 /**
  * A `StoreAdmin` for the OpenFGA at `apiUrl`, as the client whose
@@ -94,10 +75,7 @@ export function openFgaAdmin(
         { writes, deletes },
         {
           storeId,
-          conflict: {
-            onDuplicateWrites: ClientWriteRequestOnDuplicateWrites.Ignore,
-            onMissingDeletes: ClientWriteRequestOnMissingDeletes.Ignore,
-          },
+          ...ignoreConflicts,
         },
       );
     },

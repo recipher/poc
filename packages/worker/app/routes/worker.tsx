@@ -6,16 +6,16 @@ import { RecordHeader } from "@poc/ui/components/record-header";
 import { RecordProfile } from "@poc/ui/components/record-profile";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { useNudges } from "@poc/nudge/react-router";
+import { recordActions } from "@poc/fga/react-router.server";
 import { data, Form, Link, Outlet, useLocation } from "react-router";
 
 import { ArchiveWorker } from "../components/archive-worker";
 import { workerIdentity } from "../components/worker-identity";
 import { workerDataContext } from "../data/workers.server";
-import { useOneWorker } from "../lib/one-worker";
+import { useOneRecord } from "@poc/chrome/one-record";
 import { useListSearch } from "../lib/search";
 import {
   workerAccountViewable,
-  workerActions,
   workerPageActions,
 } from "../lib/worker-actions.server";
 import {
@@ -41,7 +41,11 @@ const tabs = [
  * its Account. Not found if they may not view the Worker.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
-  const may = await workerActions(context, params.id, workerPageActions);
+  const may = await recordActions(
+    context,
+    `worker:${params.id}`,
+    workerPageActions,
+  );
   const worker = await context.get(workerDataContext).findWorker(params.id);
   if (!worker) throw data(null, { status: 404 });
   const accountViewable = await workerAccountViewable(context, worker);
@@ -53,9 +57,14 @@ export async function loader({ params, context }: Route.LoaderArgs) {
  * asked with `HIGHER_CONSISTENCY`, says the User may.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
-  const may = await workerActions(context, params.id, ["can_archive"], {
-    mutation: true,
-  });
+  const may = await recordActions(
+    context,
+    `worker:${params.id}`,
+    ["can_archive"],
+    {
+      mutation: true,
+    },
+  );
   if (!may.can_archive) throw data(null, { status: 403 });
   const intent = (await request.formData()).get("intent");
   const workers = context.get(workerDataContext);
@@ -97,7 +106,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
-  const oneWorker = useOneWorker();
+  const oneWorker = useOneRecord();
   const base = `/workers/${worker.id}`;
   // Changes to this Worker show without a reload; other Workers' don't
   // refetch it.

@@ -61,7 +61,7 @@ export function RemoveAdministratorEmail({
             <DialogTitle>Remove {email} as an Administrator?</DialogTitle>
             <DialogDescription>
               No User has this email yet. Once removed, whoever signs up with it
-              sees only what they Own.
+              sees only what they own.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

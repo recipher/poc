@@ -26,11 +26,16 @@ export interface Announced<R> {
  * `added` Change (ADR 0019). A write that announces nothing doesn't drain,
  * and one that fails or rolls back records and announces nothing. Resolves
  * to the write's `result`.
+ *
+ * `beforePublishing` runs once the write is in, before the drain, for what
+ * the Event's receivers count on being done when they hear it, such as the
+ * write's tuples reaching FGA. It mustn't throw.
  */
 export async function writeAndAnnounce<DB, R>(
   db: Kysely<DB>,
   publisher: Publisher,
   write: (trx: Transaction<DB>) => Promise<Announced<R>>,
+  { beforePublishing }: { beforePublishing?: () => Promise<void> } = {},
 ): Promise<R> {
   const { result, announce } = await db.transaction().execute(async (trx) => {
     const outcome = await write(trx);
@@ -43,6 +48,7 @@ export async function writeAndAnnounce<DB, R>(
     }
     return outcome;
   });
+  await beforePublishing?.();
   if (announce) await drainAfterWrite(db, publisher);
   return result;
 }

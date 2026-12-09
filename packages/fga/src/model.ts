@@ -31,7 +31,7 @@ export type GatedApp = (typeof gatedApps)[number];
 /**
  * The tuples written with the model, not by any App: each gated App's
  * `platform`, and the Account App as the Worker App's `account_app`, so
- * whoever Owns an Account sees the Worker App and may add Workers there.
+ * whoever owns an Account sees the Worker App and may add Workers there.
  */
 export const fixedTuples: Tuple[] = [
   ...gatedApps.map((app) => ({
@@ -44,13 +44,14 @@ export const fixedTuples: Tuple[] = [
 
 /**
  * A User's object: `user:<lowercased email>`. Throws on an email containing
- * `#` or `:`, which clash with FGA's syntax.
+ * `#` or `:`, which clash with FGA's syntax. The error doesn't name the
+ * email, so a log of it holds none.
  */
 export function userObject(email: string): string {
   const normalised = email.trim().toLowerCase();
   if (!normalised || /[#:]/.test(normalised)) {
     throw new Error(
-      `FGA can't know a User by "${email}": an email can't be empty or contain # or :.`,
+      "FGA can't know a User by that email: an email can't be empty or contain # or :.",
     );
   }
   return `user:${normalised}`;

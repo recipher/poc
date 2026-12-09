@@ -29,7 +29,7 @@ vi.mock("../../../../lib/fga.server", async () => {
     ...fgaFor(["alice@example.com", "carol@example.com"], {
       managers: ["alice@example.com"],
     }),
-    tuples: () => (fga.store as FakeFgaStore).client,
+    tuples: () => (fga.store as FakeFgaStore).clients,
   };
 });
 
@@ -74,7 +74,10 @@ function request(id: string, as: typeof alice, init: RequestInit = {}) {
       `https://access.example/api/users/${encodeURIComponent(id)}/permissions`,
       {
         ...init,
-        headers: { [userHeader]: encodeURIComponent(JSON.stringify(as)) },
+        headers: {
+          Origin: "https://access.example",
+          [userHeader]: encodeURIComponent(JSON.stringify(as)),
+        },
       },
     ),
     { params: Promise.resolve({ id }) },
@@ -105,7 +108,7 @@ beforeEach(() => {
 });
 
 describe("GET /api/users/<id>/permissions", () => {
-  it("says what a User Owns, and that they're no Administrator", async () => {
+  it("says what a User owns, and that they're no Administrator", async () => {
     store.tuples.push(
       owner("bob@example.com", "worker:w1"),
       owner("bob@example.com", "account:a1"),
@@ -144,7 +147,7 @@ describe("GET /api/users/<id>/permissions", () => {
     );
   });
 
-  it("reads every page of what they Own", async () => {
+  it("reads every page of what they own", async () => {
     const accounts = Array.from({ length: 120 }, (_, index) => `a${index}`);
     store.tuples.push(
       ...accounts.map((id) => owner("bob@example.com", `account:${id}`)),

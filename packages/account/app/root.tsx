@@ -5,7 +5,6 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
-  useRevalidator,
 } from "react-router";
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
@@ -20,13 +19,9 @@ import {
   isolationData,
 } from "@poc/chrome/components/isolated-layout";
 import {
-  FgaUnavailable,
-  isFgaUnavailable,
-} from "@poc/chrome/components/fga-unavailable";
-import {
-  isNotPermitted,
-  NotPermitted,
-} from "@poc/chrome/components/not-permitted";
+  GateRefusal,
+  isGateRefusal,
+} from "@poc/chrome/components/gate-refusal";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { chooseTheme } from "@poc/chrome/theme";
 import {
@@ -89,7 +84,7 @@ export const middleware: Route.MiddlewareFunction[] = [
   // no shell or bridge.
   frameMiddleware(frame),
   // Only a User FGA says may view Account gets any loader or action run (ADR
-  // 0036): one who Owns an Account. The Shell hides it from
+  // 0036): one who owns an Account. The Shell hides it from
   // the rest, but a page, its data or its actions can be asked for by
   // address. Anyone else gets Not permitted, and FGA's silence a 503, never
   // a "no", each carrying the root's data for the error boundary. Last, so
@@ -156,7 +151,7 @@ export async function loader({
 
 /** Why a User who can't view Account is turned away. */
 const notPermittedReason =
-  "You don't Own an Account, so there's nothing for you here.";
+  "You don’t own an Account, so there’s nothing for you here.";
 
 export default function App({ loaderData }: Route.ComponentProps) {
   useShellReport();
@@ -178,31 +173,18 @@ export default function App({ loaderData }: Route.ComponentProps) {
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   useShellReport();
   useShellTheme(chooseTheme);
-  const { revalidate, state } = useRevalidator();
   // The App gate's refusal carries it too. Undefined if the root loader
   // itself failed.
   const isolation = useRootData<typeof loader>()?.isolation;
 
-  // Not permitted, a User sees the panel in place of any page, a path Account
-  // has no page for included. The rest still get the frame wiring above, so
-  // the Shell hears from the frame and its theme still applies.
-  if (isNotPermitted(error)) {
+  // Not permitted, or FGA's silence, a User sees the panel in place of any
+  // page, a path Account has no page for included. The rest still get the
+  // frame wiring above, so the Shell hears from the frame and its theme
+  // still applies.
+  if (isGateRefusal(error)) {
     return (
       <ChromeInIsolation slug={slug} isolation={isolation}>
-        <NotPermitted app="Account" reason={notPermittedReason} />
-      </ChromeInIsolation>
-    );
-  }
-
-  // FGA didn't answer, so Account can't tell whether the User may see it.
-  if (isFgaUnavailable(error)) {
-    return (
-      <ChromeInIsolation slug={slug} isolation={isolation}>
-        <FgaUnavailable
-          app="Account"
-          onRetry={() => void revalidate()}
-          retrying={state === "loading"}
-        />
+        <GateRefusal error={error} app="Account" reason={notPermittedReason} />
       </ChromeInIsolation>
     );
   }

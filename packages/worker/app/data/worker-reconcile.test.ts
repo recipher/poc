@@ -61,7 +61,7 @@ describe("reconcileTuples, for Worker", () => {
     );
   });
 
-  it("deletes the membership of a User who Owns no Worker, and leaves other tuples alone", async () => {
+  it("deletes the membership of a User who owns no Worker, and leaves other tuples alone", async () => {
     const elsewhere = {
       user: "user:nobody@example.com",
       relation: "member",

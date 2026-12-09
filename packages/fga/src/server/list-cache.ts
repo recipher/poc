@@ -2,14 +2,18 @@
 // database, one row per User, relation and type. A copy of FGA's answer,
 // never a rule.
 
-import { sql, type Kysely } from "kysely";
+import type { Kysely } from "kysely";
 
 import type { ListCache } from "../lists.ts";
 
-/** The table's name, as `createListCacheTable` makes it. */
-export const listCacheTable = "list_cache";
-
-/** An App's `list_cache` table, as `createListCacheTable` makes it. */
+/**
+ * An App's `list_cache` table, which each App's migration creates with its
+ * own copy of the DDL, as migrations use no package code that may change
+ * (ADR 0012): email (lowercased), relation and type, its
+ * primary key, then `ids text[]` and `fetched_at timestamptz`. The App's
+ * role needs no `DELETE` on it: clearing an answer sets its `fetched_at` to
+ * the epoch.
+ */
 export interface ListCacheTable {
   email: string;
   relation: string;
@@ -20,32 +24,6 @@ export interface ListCacheTable {
 
 interface ListCacheDatabase {
   listCache: ListCacheTable;
-}
-
-/**
- * Creates the list cache's table, for an App's migration. The App's role
- * needs no `DELETE` on it: clearing an answer sets its `fetched_at` to the
- * epoch.
- */
-// Migrations use `Kysely<any>`.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function createListCacheTable(db: Kysely<any>): Promise<void> {
-  await db.schema
-    .createTable(listCacheTable)
-    // Lowercased, as FGA knows the User.
-    .addColumn("email", "text", (col) => col.notNull())
-    .addColumn("relation", "text", (col) => col.notNull())
-    .addColumn("type", "text", (col) => col.notNull())
-    .addColumn("ids", sql`text[]`, (col) => col.notNull())
-    .addColumn("fetched_at", "timestamptz", (col) => col.notNull())
-    .addPrimaryKeyConstraint("list_cache_pkey", ["email", "relation", "type"])
-    .execute();
-}
-
-/** Drops the list cache's table, for the migration's `down`. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function dropListCacheTable(db: Kysely<any>): Promise<void> {
-  await db.schema.dropTable(listCacheTable).execute();
 }
 
 /**

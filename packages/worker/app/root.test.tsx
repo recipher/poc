@@ -210,7 +210,7 @@ describe("the root route's gate", () => {
 
     expect(
       await screen.findByRole("heading", {
-        name: "Worker couldn't check your access",
+        name: "Worker couldn’t check your access",
       }),
     ).toBeInTheDocument();
     expect(screen.queryByText("Not permitted")).not.toBeInTheDocument();

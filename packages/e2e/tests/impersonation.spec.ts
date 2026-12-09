@@ -10,7 +10,7 @@ import { expect, test, user } from "./test";
 const alice = user("alice");
 const priya = user("priya");
 
-/** One of the two seeded Accounts priya Owns (Account’s seed). */
+/** One of the two seeded Accounts priya owns (Account’s seed). */
 const acme = {
   id: "01KH2DJ200SHCYE5YWRWCEN6CD",
   name: "Acme Construction",

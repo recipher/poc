@@ -14,7 +14,7 @@ import path from "node:path";
 
 import { platformFgaParameters, type PlatformFga } from "@poc/auth/infra";
 import type { FgaLink } from "@poc/fga";
-import { type FgaDeployLink, setUpFga } from "@poc/fga/deploy";
+import { type FgaDeployLink, fgaLinkNames, setUpFga } from "@poc/fga/deploy";
 
 import { shellUrl } from "./domain";
 import { localFga } from "./local-fga";
@@ -74,8 +74,8 @@ function declare() {
     // local OpenFGA up. Stops `sst dev`, saying so, without it.
     const properties = localFga($cli.paths.root);
     return {
-      reader: new sst.Linkable("Fga", { properties }),
-      writer: new sst.Linkable("FgaWriter", { properties }),
+      reader: new sst.Linkable(fgaLinkNames.reader, { properties }),
+      writer: new sst.Linkable(fgaLinkNames.writer, { properties }),
       published: undefined,
     };
   }
@@ -90,7 +90,7 @@ function declare() {
       storeId,
       credentials,
     }));
-  new sst.Linkable("FgaDeploy", { properties: deploy });
+  new sst.Linkable(fgaLinkNames.deploy, { properties: deploy });
   const pinned = modelId(deploy);
   const link = (
     credentials: $util.Output<NonNullable<FgaLink["credentials"]>>,
@@ -101,10 +101,10 @@ function declare() {
     credentials,
   });
   return {
-    reader: new sst.Linkable("Fga", {
+    reader: new sst.Linkable(fgaLinkNames.reader, {
       properties: link(credentials("Reader")),
     }),
-    writer: new sst.Linkable("FgaWriter", {
+    writer: new sst.Linkable(fgaLinkNames.writer, {
       properties: link(credentials("Writer")),
     }),
     published: {

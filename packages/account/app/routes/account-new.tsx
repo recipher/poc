@@ -1,8 +1,8 @@
+import { mayCreate } from "@poc/fga/react-router.server";
 import { data } from "react-router";
 
 import { AccountForm } from "../components/account-form";
 import { accountDataContext } from "../data/accounts.server";
-import { mayCreateAccounts } from "../lib/account-actions.server";
 import { readAccount, toAccount } from "../lib/account-form.server";
 import { useListSearch } from "../lib/search";
 import {
@@ -16,7 +16,7 @@ import type { Route } from "./+types/account-new";
 
 /** Not found for a User who may not create Accounts. */
 export async function loader({ context }: Route.LoaderArgs) {
-  if (!(await mayCreateAccounts(context))) throw data(null, { status: 404 });
+  if (!(await mayCreate(context, "account"))) throw data(null, { status: 404 });
   return null;
 }
 
@@ -25,7 +25,7 @@ export async function loader({ context }: Route.LoaderArgs) {
  * may create Accounts.
  */
 export async function action({ request, context }: Route.ActionArgs) {
-  if (!(await mayCreateAccounts(context, { mutation: true }))) {
+  if (!(await mayCreate(context, "account", { mutation: true }))) {
     throw data(null, { status: 404 });
   }
   const submitted = await readAccount(request);

@@ -89,7 +89,7 @@ export function AdministratorSwitch({
               <>
                 <DialogTitle>Remove {name} as an Administrator?</DialogTitle>
                 <DialogDescription>
-                  From their next page, they see only what they Own.
+                  From their next page, they see only what they own.
                 </DialogDescription>
               </>
             ) : (

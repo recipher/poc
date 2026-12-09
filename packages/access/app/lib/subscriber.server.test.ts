@@ -50,7 +50,7 @@ function handler(fga: FakeFgaStore) {
   return accessSubscriberHandler({
     management: () => link,
     tenant: () => ({ kind: "dev", defaultPassword: "Default-Passw0rd!" }),
-    fga: () => fga.client,
+    fga: () => fga.clients,
   });
 }
 

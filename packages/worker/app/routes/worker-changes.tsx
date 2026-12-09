@@ -10,6 +10,7 @@ import {
   type ChangeField,
 } from "@poc/ui/components/changes-tab";
 import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
+import { viewableRecord } from "@poc/fga/react-router.server";
 import { Link, useLocation } from "react-router";
 
 import { workerStatuses } from "../../db/values.ts";
@@ -21,7 +22,7 @@ import {
   type WorkerChangesPage,
 } from "../data/workers.server";
 import { changesPageOf, changesSearchFor, listSearchOf } from "../lib/search";
-import { viewableAccounts, viewableWorker } from "../lib/worker-actions.server";
+import { viewableAccounts } from "../lib/worker-actions.server";
 
 import type { Route } from "./+types/worker-changes";
 
@@ -71,7 +72,7 @@ function fieldsOf(
  * else.
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
-  await viewableWorker(context, params.id);
+  await viewableRecord(context, `worker:${params.id}`);
   const page = changesPageOf(new URL(request.url).search);
   const changes = await context
     .get(workerDataContext)

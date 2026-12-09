@@ -1,18 +1,16 @@
 import { toEmailKey } from "@poc/events";
 import { ProfileSplit } from "@poc/ui/components/profile-split";
 import { RecordProfile } from "@poc/ui/components/record-profile";
+import { recordActions } from "@poc/fga/react-router.server";
 import { data } from "react-router";
 
 import { AccountForm } from "../components/account-form";
 import { accountIdentity } from "../components/account-identity";
 import { accountDataContext } from "../data/accounts.server";
-import {
-  accountActions,
-  accountPageActions,
-} from "../lib/account-actions.server";
+import { accountPageActions } from "../lib/account-actions.server";
 import { readAccount, toAccount } from "../lib/account-form.server";
 import { accountPath } from "../lib/account-path";
-import { useOneAccount } from "../lib/one-account";
+import { useOneRecord } from "@poc/chrome/one-record";
 import { useListSearch } from "../lib/search";
 import {
   failurePrefixFor,
@@ -29,7 +27,11 @@ import type { Route } from "./+types/account-edit";
  * its edit URL shows its detail page. Not found if they may not view it.
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
-  const may = await accountActions(context, params.id, accountPageActions);
+  const may = await recordActions(
+    context,
+    `account:${params.id}`,
+    accountPageActions,
+  );
   const account = await context.get(accountDataContext).findAccount(params.id);
   if (!account) throw data(null, { status: 404 });
   if (account.archived || !may.can_edit) throw toAccount(request, account.id);
@@ -41,9 +43,9 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * may edit it, and may change its Owner if the Owner changed.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
-  const may = await accountActions(
+  const may = await recordActions(
     context,
-    params.id,
+    `account:${params.id}`,
     ["can_edit", "can_change_owner"],
     { mutation: true },
   );
@@ -112,7 +114,7 @@ export default function AccountEdit({
 }: Route.ComponentProps) {
   const { account, ownerEditable } = loaderData;
   const search = useListSearch();
-  const oneAccount = useOneAccount();
+  const oneAccount = useOneRecord();
   useSubmissionToast();
 
   const form = (

@@ -7,16 +7,18 @@ import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
 import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
 import { isCountry } from "@poc/ui/lib/countries";
+import { recordActions } from "@poc/fga/react-router.server";
 import { Link, useLocation, useParams } from "react-router";
 
 import { accountDataContext } from "../data/accounts.server";
-import { accountActions } from "../lib/account-actions.server";
 import { listSearchOf, workersPageOf, workersSearchFor } from "../lib/search";
 
 import type { Route } from "./+types/account-workers";
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
-  const may = await accountActions(context, params.id, ["can_add_worker"]);
+  const may = await recordActions(context, `account:${params.id}`, [
+    "can_add_worker",
+  ]);
   const page = workersPageOf(new URL(request.url).search);
   const workers = await context
     .get(accountDataContext)

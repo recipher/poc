@@ -226,12 +226,12 @@ describe("Home, for everyone else", () => {
     expect(nudges.useNudges).not.toHaveBeenCalled();
   });
 
-  it("greets a User who Owns nothing and says they don't own any Workers or Accounts yet", async () => {
+  it("greets a User who owns nothing and says they don't own any Workers or Accounts yet", async () => {
     await renderHome({ grants: ownsNothing });
 
     expect(screen.getByText("Hello, Lucy Fraser.")).toBeInTheDocument();
     expect(
-      screen.getByText("You don't own any Workers or Accounts yet."),
+      screen.getByText("You don’t own any Workers or Accounts yet."),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("region", { name: "Your Apps" }),
@@ -249,7 +249,7 @@ describe("Home, while FGA is unavailable", () => {
 
     expect(
       screen.getByText(
-        "Home couldn't check which Apps you can use. Try again in a moment.",
+        "Home couldn’t check which Apps you can use. Try again in a moment.",
       ),
     ).toBeInTheDocument();
     expect(
@@ -259,7 +259,7 @@ describe("Home, while FGA is unavailable", () => {
       screen.queryByRole("region", { name: "Your Apps" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByText("You don't own any Workers or Accounts yet."),
+      screen.queryByText("You don’t own any Workers or Accounts yet."),
     ).not.toBeInTheDocument();
     expect(nudges.useNudges).not.toHaveBeenCalled();
   });
@@ -275,7 +275,7 @@ describe("Home, while FGA is unavailable", () => {
       "href",
       "https://shell.example/worker",
     );
-    expect(screen.queryByText(/Home couldn't check/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Home couldn’t check/)).not.toBeInTheDocument();
   });
 });
 

@@ -2,12 +2,12 @@ import {
   fgaReader,
   fgaReaderLink,
   FgaUnavailable,
+  fgaWriteClient,
   fgaWriterLink,
+  type TupleClients,
 } from "@poc/fga";
 import { nextFga } from "@poc/fga/next.server";
 import { Resource } from "sst";
-
-import { fgaTupleClient, type TupleClient } from "./tuples.server";
 
 const reader = fgaReaderLink(Resource);
 
@@ -21,19 +21,23 @@ export const fga = nextFga(reader && fgaReader(reader));
 /** The `FgaWriter` link, absent on a stage without FGA. */
 const writer = fgaWriterLink(Resource);
 
-let client: TupleClient | undefined;
+let clients: TupleClients | undefined;
 
 /**
- * Access's tuples, for the Permissions tab: Reads as the reader (`Fga`),
- * which may read, and Writes as the writer (`FgaWriter`), which may only
- * write (ADR 0034). Each retries once at most: a page waits on it. Throws
- * `FgaUnavailable` on a stage without FGA.
+ * Access's tuples, for the Permissions tab and the Administrators view:
+ * Reads through the reader (`Fga`), which may read, and writes through the
+ * writer (`FgaWriter`), which may only write (ADR 0034). A path that only
+ * reads takes only `reader`. Each retries once at most: a page waits on
+ * it. Throws `FgaUnavailable` on a stage without FGA.
  */
-export function tuples(): TupleClient {
-  if (client) return client;
+export function tuples(): TupleClients {
+  if (clients) return clients;
   if (!reader || !writer) {
     throw new FgaUnavailable("Access isn't linked to FGA.");
   }
-  client = fgaTupleClient({ reader, writer }, { maxRetry: 1 });
-  return client;
+  clients = {
+    reader: fgaReader(reader, { maxRetry: 1 }),
+    writer: fgaWriteClient(writer, { maxRetry: 1 }),
+  };
+  return clients;
 }

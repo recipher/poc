@@ -44,7 +44,7 @@ test.describe("the Shell's header", () => {
     test.use({ user: "bob" });
 
     test("shows Bob's name", async ({ page }) => {
-      // Home: FGA lets bob, who Owns nothing, see no gated App.
+      // Home: FGA lets bob, who owns nothing, see no gated App.
       await page.goto(`${urls.shell}/home`);
 
       await expect(page.locator("header")).toContainText(user("bob").name);

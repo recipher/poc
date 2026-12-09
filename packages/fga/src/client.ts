@@ -28,6 +28,16 @@ export interface FgaLink {
   };
 }
 
+/**
+ * The links' names, as `infra/fga.ts` declares them and SST's `Resource`
+ * holds them: the reader's, the writer's and the deploy client's.
+ */
+export const fgaLinkNames = {
+  reader: "Fga",
+  writer: "FgaWriter",
+  deploy: "FgaDeploy",
+} as const;
+
 declare const role: unique symbol;
 
 /** The `Fga` link, with the `reader` client's credentials: read and query. */
@@ -43,14 +53,14 @@ export type FgaWriterLink = FgaLink & { readonly [role]: "writer" };
  */
 export function fgaReaderLink(
   resource: object,
-  name: "Fga" | `${string}Fga` = "Fga",
+  name: typeof fgaLinkNames.reader | `${string}Fga` = fgaLinkNames.reader,
 ): FgaReaderLink | undefined {
   return linked(resource, name) as FgaReaderLink | undefined;
 }
 
 /** The writer's link (`FgaWriter`) from `resource`, or undefined without it. */
 export function fgaWriterLink(resource: object): FgaWriterLink | undefined {
-  return linked(resource, "FgaWriter") as FgaWriterLink | undefined;
+  return linked(resource, fgaLinkNames.writer) as FgaWriterLink | undefined;
 }
 
 /**

@@ -22,7 +22,7 @@ export const DELETE = forAdministrators<{ email: string }>(
     if (!(await mayManageAdministrators(user.email))) {
       return refuse(403, "only those who can manage Administrators can");
     }
-    await setAdministrator(tuples(), email, false);
+    await setAdministrator(tuples().writer, email, false);
     return new Response(null, { status: 204 });
   },
 );
