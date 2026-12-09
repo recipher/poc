@@ -28,9 +28,20 @@ Worker writes each Worker's tuples to FGA, and its Owners' membership of the Wor
 - **A trigger on `workers` enqueues**: every insert, and every update that changes `email` or `account_id`. So the App's writes, an Email change's moves, the seed and hand-written SQL all enqueue. Archive and restore write no tuples: membership counts Archived Workers.
 - **Who drains**: each write that may change a Worker's Owner or Account, after its commit and before publishing its Event (a failure is logged and the save still succeeds); `WorkerOutboxSweep`, with the Event outbox; the migrator, after the migrations and seed; and locally `db:migrate`, `db:seed` and e2e's rebuild (`db/local.ts`: `worker_e2e` to the `e2e` store, else `dev`).
 
+## Notes
+
+A Worker's Notes tab (`app/routes/worker-notes.tsx`, at the Worker's own address) lists its **Notes** newest first, paged by `notes-page` as the Changes tab is by `changes-page`, with a form above them for a User who may add one.
+
+- **Reading** needs `can_view` on the Worker, as every tab does. **Adding** needs `can_edit`, asked again with `HIGHER_CONSISTENCY` by the action, and a Worker that isn't Archived: there's no form on an Archived one, and a Note from a form opened before it was Archived is refused with an error toast. So a Worker reads and adds Notes about themself.
+- **A Note is add-only**: the factory (`listNotes`, `addNote`) has no update or delete, and the `notes` table refuses both, even to its owner. Its Author is a snapshot, so an Email change leaves it as written.
+- **Adding one is not a Change**: it writes no History and leaves the Worker's `version`, `updatedAt` and `updatedBy` alone. `addNote` runs in `writeAndAnnounce`'s transaction, which locks the Worker `for share` so an Archive can't slip in between its check and its insert. In that transaction it adds a `Worker note added` Event (ids only, never the text) to the outbox. `NudgeForwarder` turns it into a `worker` Nudge, which the Worker's page (`worker.tsx`) hears for its own id, revalidating the Notes tab on other open pages.
+- **Once added**, the page shows the first page of Notes, the new one on top, and the form starts again, empty. There's no toast: the Note at the top says it was kept.
+- **The text** is trimmed, then 1 to 2,000 characters: `noteInput` (`app/data/worker-input.server.ts`) is the authority, and `checkNote` (`app/lib/worker-checks.ts`) its browser copy, as [Form errors](#form-errors) has it.
+- **The seed** adds three Notes to each seeded Worker who works for an Account, by that Account's Owner (a Worker with no Account gets none), with ids fixed from the Worker's, so a reseed adds none twice.
+
 ## Form errors
 
-The add and edit form checks inline with `@poc/ui`'s `FormField` and `useInlineChecks` (see its README's Forms). `app/lib/worker-checks.ts` is the browser's copy of the server's schema, which stays the authority: the two share their messages, and `worker-checks.test.ts` checks they agree. Change both together.
+The add and edit form and the Notes form check inline with `@poc/ui`'s `FormField` and `useInlineChecks` (see its README's Forms). `app/lib/worker-checks.ts` is the browser's copy of the server's schemas, which stay the authority: the two share their messages, and `worker-checks.test.ts` checks they agree. Change both together.
 
 ## Toasts
 

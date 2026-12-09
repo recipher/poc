@@ -60,21 +60,28 @@ export function useListSearch() {
   return keepListSearch(useLocation().search);
 }
 
-/** The Changes tab's page's param, which only its own Pager sets. */
-const changesPageParam = "changes-page";
+/**
+ * The params a tab's page goes in, after the list's search, each set only by
+ * that tab's own Pager.
+ */
+export type TabPageParam = "changes-page" | "notes-page";
 
-/** The Changes tab's page in a URL's search string, from `changes-page`. */
-export function changesPageOf(search: string) {
-  return pageOf(new URLSearchParams(search).get(changesPageParam));
+/** A tab's page in a URL's search string, from its `param`. */
+export function tabPageOf(search: string, param: TabPageParam) {
+  return pageOf(new URLSearchParams(search).get(param));
 }
 
 /**
- * The Changes tab's search: the list's search, then `changes-page=N` for a
- * page after the first. Only the Changes tab's own Pager sets it.
+ * A tab's search: the list's search, then its `param=N` for a page after
+ * the first.
  */
-export function changesSearchFor(list: ListSearch, page: number) {
+export function tabSearchFor(
+  list: ListSearch,
+  param: TabPageParam,
+  page: number,
+) {
   const params = listParams(list);
-  if (page > 1) params.set(changesPageParam, String(page));
+  if (page > 1) params.set(param, String(page));
   return searchOf(params);
 }
 

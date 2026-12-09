@@ -1,9 +1,9 @@
-import { accounts } from "@poc/account/seed";
+import { accounts, seededOwner } from "@poc/account/seed";
 import type { Seed } from "@poc/db";
 import { reseed, seedCopy } from "@poc/events/server";
 import type { Insertable } from "kysely";
 
-import type { DB, Workers } from "./types.ts";
+import type { DB, Notes, Workers } from "./types.ts";
 
 type Audit = "createdAt" | "createdBy" | "updatedAt" | "updatedBy";
 
@@ -559,15 +559,51 @@ export const workers = [
 
 const seededAt = new Date("2026-01-01T00:00:00Z");
 
+/** What the seeded Notes say, a few to each Worker, in turn. */
+const noteTexts = [
+  "Prefers early starts, and is usually on site by 7.",
+  "Has their own van and tools.\nAsk before booking hire equipment.",
+  "Completed the working-at-height refresher.",
+  "Happy to mentor the newer starters on site.",
+  "Away for two weeks in the summer: check before rostering.",
+  "Asked about moving to a site nearer home.",
+];
+
+/**
+ * Three Notes about each seeded Worker who works for an Account, each
+ * written by that Account's Owner, a day apart from the seed's date. A
+ * Worker with no Account gets none: only an Administrator could write them,
+ * and the seed has none. Their ids are fixed, from the Worker's, so a reseed
+ * adds none twice.
+ */
+const notes = workers.flatMap(({ id, accountId }, index) => {
+  const account = accounts.find((account) => account.id === accountId);
+  if (!account) return [];
+  const author = seededOwner(account.ownerEmail);
+  return [0, 1, 2].map((n) => ({
+    id: `${id.slice(0, 24)}N${n + 1}`,
+    workerId: id,
+    text: noteTexts[(index + n) % noteTexts.length],
+    author,
+    at: new Date(seededAt.getTime() + (n + 1) * 24 * 60 * 60 * 1000),
+  }));
+}) satisfies Insertable<Notes>[];
+
 /**
  * Today's Workers, ULIDs included, authored by System. A reseed is a write
  * by System: it inserts a missing Worker, puts back one that differs from
  * the seed or is Archived, bumping its `version` and announcing it, and
- * leaves the others exactly as they are. Then Worker's Copy of
- * Account's seeded Accounts.
+ * leaves the others exactly as they are. Then the seeded Notes missing,
+ * which, as every Note, are never changed. Then Worker's Copy of Account's
+ * seeded Accounts.
  */
 export const seed: Seed<DB> = async (db) => {
   await reseed(db, { table: "workers", rows: workers, seededAt });
+  await db
+    .insertInto("notes")
+    .values(notes)
+    .onConflict((oc) => oc.column("id").doNothing())
+    .execute();
   // Worker's Copy of the Accounts Account seeds.
   await seedCopy(
     db,

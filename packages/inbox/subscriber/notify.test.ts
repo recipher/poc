@@ -673,6 +673,36 @@ describe("Who InboxSubscriber tells", () => {
 
     expect(fake.triggers).toEqual([]);
   });
+
+  it.each([
+    [
+      "Worker note added",
+      "poc.worker",
+      { worker: "01KH00000000000000000000W1" },
+    ],
+    [
+      "Account note added",
+      "poc.account",
+      { account: "01KH00000000000000000000A1" },
+    ],
+  ])(
+    "tells nobody about a %s, and acknowledges it",
+    async (detailType, source, record) => {
+      const fake = fakeNovu(novu);
+
+      await expect(
+        handler()(
+          envelope(detailType, source, {
+            id: "01KH00000000000000000000N1",
+            by: jane,
+            ...record,
+          }),
+        ),
+      ).resolves.toBeUndefined();
+
+      expect(fake.triggers).toEqual([]);
+    },
+  );
 });
 
 const syncId = "01KH0000000000000000000SY1";

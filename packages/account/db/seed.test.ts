@@ -5,7 +5,12 @@ import { workers } from "@poc/worker/seed";
 import type { Selectable } from "kysely";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
+
+import { createAccountData } from "../app/data/accounts.server.ts";
 import { seed } from "./seed.ts";
+import { seededOwner } from "./seeded-accounts.ts";
 import type { Accounts, DB } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
@@ -394,6 +399,63 @@ describe("Account's seed", () => {
       name: "Acme Demolition",
       version: 3,
     });
+  });
+});
+
+describe("Account's seeded Notes", () => {
+  const data = createAccountData(
+    owner,
+    SYSTEM,
+    memoryPublisher(),
+    fakeWriter(),
+  );
+  const notesOn = async (id: string) =>
+    (await data.listNotes(id, { size: 100 })).notes;
+
+  it("gives every Account a few Notes, by its Owner, newest first", async () => {
+    for (const { id, ownerEmail } of await everyone()) {
+      const notes = await notesOn(id);
+      expect(notes.length, id).toBeGreaterThanOrEqual(2);
+      for (const note of notes) {
+        expect(note.by.email).toBe(ownerEmail);
+        expect(note.by.name).toMatch(/^[A-Z][a-z]+(-[A-Z][a-z]+)? [A-Z]/);
+        expect(note.text.trim()).toBe(note.text);
+      }
+    }
+    expect((await notesOn(acme.id)).map((note) => note.at)).toEqual(
+      [...(await notesOn(acme.id))]
+        .map((note) => note.at)
+        .sort((a, b) => b.getTime() - a.getTime()),
+    );
+  });
+
+  it("adds them once: a reseed adds no more, and leaves one added since alone", async () => {
+    const before = await notesOn(acme.id);
+    await data.addNote(acme.id, { text: "Since the seed." });
+
+    await runSeed(owner, seed);
+
+    expect(await notesOn(acme.id)).toEqual([
+      expect.objectContaining({ text: "Since the seed." }),
+      ...before,
+    ]);
+  });
+
+  it("knows every seeded Owner by name, and no one else", () => {
+    expect(seededOwner("priyashah@recipher.co.uk")).toEqual({
+      id: "seed|priyashah",
+      name: "Priya Shah",
+      email: "priyashah@recipher.co.uk",
+    });
+    expect(() => seededOwner("nobody@recipher.co.uk")).toThrow(
+      /nobody@recipher.co.uk/,
+    );
+  });
+
+  it("announces nothing for them", async () => {
+    await runSeed(owner, seed);
+
+    expect(await outbox()).toEqual([]);
   });
 });
 

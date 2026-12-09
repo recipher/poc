@@ -11,7 +11,7 @@ import { recordActions } from "@poc/fga/react-router.server";
 import { Link, useLocation, useParams } from "react-router";
 
 import { accountDataContext } from "../data/accounts.server";
-import { listSearchOf, workersPageOf, workersSearchFor } from "../lib/search";
+import { listSearchOf, tabPageOf, tabSearchFor } from "../lib/search";
 
 import type { Route } from "./+types/account-workers";
 
@@ -19,7 +19,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const may = await recordActions(context, `account:${params.id}`, [
     "can_add_worker",
   ]);
-  const page = workersPageOf(new URL(request.url).search);
+  const page = tabPageOf(new URL(request.url).search, "workers-page");
   const workers = await context
     .get(accountDataContext)
     .listAccountWorkers(params.id, { page });
@@ -93,7 +93,9 @@ export default function AccountWorkers({ loaderData }: Route.ComponentProps) {
         label="Workers pages"
         page={page}
         pages={pages}
-        href={(to) => pathname + workersSearchFor(listSearchOf(search), to)}
+        href={(to) =>
+          pathname + tabSearchFor(listSearchOf(search), "workers-page", to)
+        }
         renderLink={({ href, ...props }) => (
           <Link to={href} preventScrollReset {...props} />
         )}

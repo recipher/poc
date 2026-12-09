@@ -17,7 +17,7 @@ import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
 import Worker, { loader as workerLoader } from "./worker";
-import WorkerNotes from "./worker-notes";
+import WorkerNotes, { loader as notesLoader } from "./worker-notes";
 import Workers, { loader as workersLoader } from "./workers";
 import WorkersIndex from "./workers-index";
 import { loader as redirectLoader } from "./workers-redirect";
@@ -25,6 +25,10 @@ import { loader as redirectLoader } from "./workers-redirect";
 const db = await testDb<DB>();
 
 const sanne = workers.find((worker) => worker.name === "Sanne Visser")!;
+
+/** The list of Workers, not the open Worker's Notes. */
+const workerList = () =>
+  within(screen.getByRole("region", { name: "Workers" })).getByRole("list");
 
 const user = {
   id: "auth0|alice",
@@ -54,7 +58,9 @@ function renderAt(url: string) {
             path: "/workers/:id",
             Component: Worker,
             loader: workerLoader,
-            children: [{ index: true, Component: WorkerNotes }],
+            children: [
+              { index: true, Component: WorkerNotes, loader: notesLoader },
+            ],
           },
         ],
       },
@@ -122,7 +128,7 @@ describe("Workers", () => {
     expect(screen.getByText(sanne.email)).toBeInTheDocument();
     expect(screen.getByText("15 Mar 2021")).toBeInTheDocument();
 
-    const links = within(screen.getByRole("list")).getAllByRole("link");
+    const links = within(workerList()).getAllByRole("link");
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveAttribute("href", `/workers/${sanne.id}?q=visser`);
     expect(links[0]).toHaveAttribute("aria-current", "page");
@@ -152,11 +158,9 @@ describe("Workers", () => {
 
     // The list holds all 48 Workers before the search, 8 Plumbers after.
     await waitFor(() =>
-      expect(
-        within(screen.getByRole("list")).getAllByRole("link"),
-      ).toHaveLength(8),
+      expect(within(workerList()).getAllByRole("link")).toHaveLength(8),
     );
-    const list = within(screen.getByRole("list"));
+    const list = within(workerList());
     expect(list.getByText("Lotte Peeters")).toBeInTheDocument();
     expect(list.getByText("Íñigo Fernández")).toBeInTheDocument();
     expect(

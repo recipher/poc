@@ -30,6 +30,7 @@ export const worker: LocalApp = {
       "workers.country": "Country",
       "workers.created_by": "Author",
       "workers.updated_by": "Author",
+      "notes.author": "Author",
     },
     imports: {
       Author: "@poc/db#Author",

@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
+import { workerFields } from "../lib/worker-checks.ts";
 import { fieldErrors, workerInput } from "./worker-input.server.ts";
 
 const valid = {
@@ -15,7 +16,7 @@ const valid = {
 
 const errorsFor = (input: Record<string, unknown>) => {
   const result = workerInput.safeParse(input);
-  return result.success ? {} : fieldErrors(result.error);
+  return result.success ? {} : fieldErrors(result.error, workerFields);
 };
 
 describe("a Worker's input", () => {

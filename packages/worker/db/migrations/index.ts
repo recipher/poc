@@ -13,6 +13,8 @@ import * as createTupleOutbox from "./2026121400_create_tuple_outbox.ts";
 import * as backfillTupleOutbox from "./2026121500_backfill_tuple_outbox.ts";
 import * as createListCache from "./2026121600_create_list_cache.ts";
 import * as addAccountCopyOwnerEmail from "./2026121700_add_account_copy_owner_email.ts";
+import * as createWorkerNotes from "./2026121800_create_worker_notes.ts";
+import * as makeWorkerNotesAddOnly from "./2026121900_make_worker_notes_add_only.ts";
 
 /** Every migration, in order. A test checks this matches the folder. */
 export const migrations: Migrations = {
@@ -29,4 +31,6 @@ export const migrations: Migrations = {
   "2026121500_backfill_tuple_outbox": backfillTupleOutbox,
   "2026121600_create_list_cache": createListCache,
   "2026121700_add_account_copy_owner_email": addAccountCopyOwnerEmail,
+  "2026121800_create_worker_notes": createWorkerNotes,
+  "2026121900_make_worker_notes_add_only": makeWorkerNotesAddOnly,
 };

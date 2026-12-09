@@ -1,7 +1,7 @@
 import { addChange, type NewChange } from "@poc/history";
 import type { Kysely, Transaction } from "kysely";
 
-import type { Event } from "../index.ts";
+import type { OwningAppEvent } from "../index.ts";
 import { addToOutbox, drainAfterWrite } from "./outbox.ts";
 import type { Publisher } from "./publisher.ts";
 
@@ -12,7 +12,7 @@ import type { Publisher } from "./publisher.ts";
  */
 export interface Announced<R> {
   result: R;
-  announce?: Event;
+  announce?: OwningAppEvent;
   /** The Change, as `addChange` takes it. */
   change?: NewChange;
 }
@@ -54,6 +54,9 @@ export async function writeAndAnnounce<DB, R>(
 }
 
 /** `event`, carrying the changed fields' `before`. */
-function withBefore(event: Event, before: Record<string, unknown>): Event {
-  return { ...event, detail: { ...event.detail, before } } as Event;
+function withBefore(
+  event: OwningAppEvent,
+  before: Record<string, unknown>,
+): OwningAppEvent {
+  return { ...event, detail: { ...event.detail, before } } as OwningAppEvent;
 }

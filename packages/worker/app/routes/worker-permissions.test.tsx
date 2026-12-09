@@ -30,7 +30,7 @@ import WorkerNew, {
   action as newAction,
   loader as newLoader,
 } from "./worker-new";
-import WorkerNotes from "./worker-notes";
+import WorkerNotes, { loader as notesLoader } from "./worker-notes";
 import Workers, { loader as workersLoader } from "./workers";
 import WorkersIndex from "./workers-index";
 
@@ -114,7 +114,7 @@ function renderAt(url: string, asking: Asking) {
                 loader: workerLoader,
                 action: workerAction,
                 children: [
-                  { index: true, Component: WorkerNotes },
+                  { index: true, Component: WorkerNotes, loader: notesLoader },
                   {
                     path: "changes",
                     Component: WorkerChanges,

@@ -1,11 +1,11 @@
 import { createDb, type Connection } from "@poc/db";
 
-import type { BusEvent, Event } from "../index.ts";
+import type { BusEvent, OwningAppEvent } from "../index.ts";
 import { drainOutbox } from "./outbox.ts";
 import type { Publisher } from "./publisher.ts";
 
 /** `E` is the Events the App's outbox holds: see `Publisher`. */
-export interface SweepOptions<E extends BusEvent = Event> {
+export interface SweepOptions<E extends BusEvent = OwningAppEvent> {
   /**
    * The App's `<App>Database` link, read on each run, not when the handler
    * is made: `() => Resource.AccountDatabase`.
@@ -20,7 +20,7 @@ export interface SweepOptions<E extends BusEvent = Event> {
  * fails throws, so the run shows as failed; what it couldn't publish stays
  * for the next drain or sweep.
  */
-export function sweepHandler<E extends BusEvent = Event>({
+export function sweepHandler<E extends BusEvent = OwningAppEvent>({
   connection,
   publisher,
 }: SweepOptions<E>): () => Promise<void> {

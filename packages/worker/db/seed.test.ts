@@ -2,10 +2,14 @@
 import { accounts } from "@poc/account/seed";
 import { runSeed, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { readHistory } from "@poc/history";
 import type { Selectable } from "kysely";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { createWorkerData } from "../app/data/workers.server.ts";
+import { removeNotes } from "../app/test/notes.ts";
 import { seed } from "./seed.ts";
 import type { DB, Workers } from "./types.ts";
 
@@ -99,6 +103,7 @@ const sanneAdded = {
  * outbox.
  */
 afterEach(async () => {
+  await removeNotes(owner, sanne.id);
   await owner
     .deleteFrom("history")
     .where("recordKind", "=", "worker")
@@ -338,6 +343,8 @@ describe("Worker's seed", () => {
   });
 
   it("puts back a missing seeded row at version 1, announcing nothing", async () => {
+    // Its Notes first: each needs its Worker, and the table refuses it.
+    await removeNotes(owner, sanne.id);
     await owner.deleteFrom("workers").where("id", "=", sanne.id).execute();
     await owner
       .deleteFrom("history")
@@ -352,6 +359,8 @@ describe("Worker's seed", () => {
   });
 
   it("records putting back a missing seeded row as one `added` Change by System, holding every field", async () => {
+    // Its Notes first: each needs its Worker, and the table refuses it.
+    await removeNotes(owner, sanne.id);
     await owner.deleteFrom("workers").where("id", "=", sanne.id).execute();
     await owner
       .deleteFrom("history")
@@ -512,5 +521,47 @@ describe("Worker's seeded Copy of Accounts", () => {
       archived: false,
       version: 1,
     });
+  });
+});
+
+describe("Worker's seeded Notes", () => {
+  const data = createWorkerData(owner, SYSTEM, memoryPublisher(), fakeWriter());
+  const notesOn = async (id: string) =>
+    (await data.listNotes(id, { size: 100 })).notes;
+
+  it("gives each Worker with an Account a few Notes by its Owner, newest first", async () => {
+    for (const { id, accountId } of await everyone()) {
+      const notes = await notesOn(id);
+      const account = accounts.find((account) => account.id === accountId);
+      if (!account) {
+        expect(notes).toEqual([]);
+        continue;
+      }
+      expect(notes.length).toBeGreaterThanOrEqual(2);
+      for (const note of notes) {
+        expect(note.text.trim()).not.toBe("");
+        expect(note.by.email).toBe(account.ownerEmail);
+      }
+      const times = notes.map((note) => note.at.getTime());
+      expect(times).toEqual([...times].sort((a, b) => b - a));
+    }
+  });
+
+  it("adds them once: a reseed adds no more, and leaves one added since alone", async () => {
+    const before = await notesOn(sanne.id);
+    await data.addNote(sanne.id, { text: "Since the seed." });
+
+    await runSeed(owner, seed);
+
+    expect(await notesOn(sanne.id)).toEqual([
+      expect.objectContaining({ text: "Since the seed." }),
+      ...before,
+    ]);
+  });
+
+  it("announces nothing for them", async () => {
+    await runSeed(owner, seed);
+
+    expect(await outbox()).toEqual([]);
   });
 });

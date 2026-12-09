@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
+import { accountFields } from "../lib/account-checks.ts";
 import { accountInput, fieldErrors } from "./account-input.server.ts";
 
 const valid = {
@@ -15,7 +16,7 @@ const valid = {
 
 const errorsFor = (input: Record<string, unknown>) => {
   const result = accountInput.safeParse(input);
-  return result.success ? {} : fieldErrors(result.error);
+  return result.success ? {} : fieldErrors(result.error, accountFields);
 };
 
 describe("an Account's input", () => {

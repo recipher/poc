@@ -12,6 +12,7 @@ import {
 } from "@poc/db";
 import {
   emailChangeReason,
+  noteDetailTypes,
   workerDetailTypes,
   workerSource,
   type EmailChangedDetail,
@@ -46,8 +47,8 @@ import {
 import { jsonObjectFrom } from "kysely/helpers/postgres";
 import { createContext } from "react-router";
 
-import type { AccountCopies, DB, Workers } from "../../db/types.ts";
-import type { WorkerInput } from "./worker-input.server.ts";
+import type { AccountCopies, DB, Notes, Workers } from "../../db/types.ts";
+import type { NoteInput, WorkerInput } from "./worker-input.server.ts";
 import { workerTuples } from "./worker-tuples.server.ts";
 
 /** A Worker as the pages show one: no audit columns. */
@@ -86,6 +87,24 @@ export type WorkerWithAccount = Worker & { account: WorkerAccount | null };
  */
 export interface WorkerChangesPage extends ChangesPage {
   accounts: Record<string, WorkerAccount>;
+}
+
+/**
+ * A Note about a Worker: its text, its Author as they were when they wrote
+ * it, and when that was.
+ */
+export type WorkerNote = Pick<Selectable<Notes>, "id" | "text" | "at"> & {
+  by: Author;
+};
+
+/** A page of a Worker's Notes, in the paging shape of its Changes. */
+export interface WorkerNotesPage {
+  /** At most a page's size of Notes, newest first. */
+  notes: WorkerNote[];
+  /** The page shown: the last, for one past the end. */
+  page: number;
+  /** How many pages the Notes fill: at least 1, even when there are none. */
+  pages: number;
 }
 
 /** An Account a Worker may be assigned to. */
@@ -180,6 +199,26 @@ export interface WorkerData {
     id: string,
     options?: { page?: number; size?: number },
   ): Promise<WorkerChangesPage>;
+  /**
+   * Page `page` (1 by default) of the Notes about the Worker with `id`,
+   * newest first, `size` (`pageSize` by default) to a page. A page past the
+   * end is the last. Archived Workers keep theirs.
+   */
+  listNotes(
+    id: string,
+    options?: { page?: number; size?: number },
+  ): Promise<WorkerNotesPage>;
+  /**
+   * Adds a Note about the Worker with `id`, by the User, its Author. In one
+   * transaction it checks the Worker is there and isn't Archived, and adds
+   * the Note. It's not a Change: it writes no History, and leaves the
+   * Worker's `version`, `updatedAt` and `updatedBy` as they were. A Note is
+   * never changed or removed, so there's no write that would.
+   */
+  addNote(
+    id: string,
+    input: NoteInput,
+  ): Promise<Result<WorkerNote, "notFound" | "archived">>;
 }
 
 const columns = [
@@ -434,6 +473,59 @@ export function createWorkerData(
         accounts: Object.fromEntries(known.map((a) => [a.id, a])),
       };
     },
+
+    async listNotes(id, { page = 1, size = pageSize } = {}) {
+      const about = db.selectFrom("notes").where("workerId", "=", id);
+      // Counted first, so a page past the end can show the last instead.
+      const { count } = await about
+        .select((eb) => eb.fn.countAll<string>().as("count"))
+        .executeTakeFirstOrThrow();
+      const pages = pagesOf(Number(count), size);
+      const shown = shownPage(page, pages);
+      const notes = await about
+        .select(noteColumns)
+        .orderBy("at", "desc")
+        .orderBy("id", "desc")
+        .limit(size)
+        .offset(offsetOf(shown, size))
+        .execute();
+      return { notes: notes.map(toNote), page: shown, pages };
+    },
+
+    async addNote(id, { text }) {
+      // Its Event joins the outbox in the Note's own transaction, so it goes
+      // out only once the Note is in. It's no Change: no History, no bump.
+      return announcing(
+        async (
+          trx,
+        ): Promise<Announced<Result<WorkerNote, "notFound" | "archived">>> => {
+          // Shared, so an Archive waits for the Note, and the Note for it.
+          const worker = await trx
+            .selectFrom("workers")
+            .select("archived")
+            .where("id", "=", id)
+            .forShare()
+            .executeTakeFirst();
+          if (!worker) return { result: { ok: false, failure: "notFound" } };
+          if (worker.archived) {
+            return { result: { ok: false, failure: "archived" } };
+          }
+          const note = await trx
+            .insertInto("notes")
+            .values({ id: newId(), workerId: id, text, author })
+            .returning(noteColumns)
+            .executeTakeFirstOrThrow();
+          return {
+            result: { ok: true, value: toNote(note) },
+            announce: {
+              source: workerSource,
+              detailType: noteDetailTypes.workerNoteAdded,
+              detail: { id: note.id, by: author, worker: id },
+            },
+          };
+        },
+      );
+    },
   };
 
   /** Archives or restores the Worker with `id`, writing only a change. */
@@ -549,6 +641,17 @@ export async function moveWorkerEmail(
       },
     );
   }
+}
+
+/** The columns a Note is read with. */
+const noteColumns = ["id", "text", "author", "at"] as const;
+
+/** A Note as the pages show it, from its row. */
+function toNote({
+  author,
+  ...note
+}: Pick<Selectable<Notes>, (typeof noteColumns)[number]>): WorkerNote {
+  return { ...note, by: authorOf(author) };
 }
 
 /** What every real change by `author` sets besides its fields. */

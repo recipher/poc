@@ -33,6 +33,12 @@ Settings announces `Email changed` (`poc.settings`) from its outbox, in the tran
 
 It's a `BusEvent` but not a record `Event`: no Copy is kept of it. `subscriberHandler` hands it to Worker's and Account's `receive`, which move their Owner emails as Changes by System with `emailChangeReason` as the reason. Home's ignores it. An External App's vendored `@poc/events` a deploy behind doesn't know the `detail-type`, and its handler logs and acknowledges it.
 
+## Note added
+
+Worker announces `Worker note added` (`poc.worker`) and Account `Account note added` (`poc.account`) from their outboxes, in the transaction that adds a Note, so it goes out only once the Note is committed. The `detail` is `{ id, by, worker }` / `{ id, by, account }`: the Note's ULID, its Author, and the record's id alone. The Note's text is never on the Bus.
+
+They're `NoteAddedEvent`s, not record `Event`s (`isRecordEvent` is false; `isNoteAddedEvent` tells them apart): nothing keeps a Copy of a Note. `subscriberHandler` acknowledges them without calling `receive`, the Inbox tells nobody, and Access ignores them. Their one use is `NudgeForwarder`, which turns each into a Nudge for the record's open pages ([`@poc/nudge`](../nudge/README.md#who-nudges)). An owning App's `Publisher` and `writeAndAnnounce` take an `OwningAppEvent`: a record `Event` or a `NoteAddedEvent`.
+
 ## Page viewed
 
 The Shell's server announces `Page viewed` (`poc.shell`) for each revision of a Page view its browser side sends it, best-effort and without an outbox, for Service's Trails ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)).

@@ -108,7 +108,10 @@ describe("Worker's writes announce Events", () => {
       },
     ]);
     const { changes } = await data.listChanges(id);
-    expect(publisher.published[0]!.detail.before).toEqual(changes[0]!.before);
+    expect(publisher.published[0]!.detail).toHaveProperty(
+      "before",
+      changes[0]!.before,
+    );
     expect(await outbox()).toEqual([]);
   });
 

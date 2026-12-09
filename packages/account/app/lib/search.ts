@@ -61,39 +61,28 @@ export function useListSearch() {
   return keepListSearch(useLocation().search);
 }
 
-/** The Workers tab's page's param, which only its own Pager sets. */
-const workersPageParam = "workers-page";
+/**
+ * The params a tab's page goes in, after the list's search, each set only by
+ * that tab's own Pager.
+ */
+export type TabPageParam = "workers-page" | "changes-page" | "notes-page";
 
-/** The Workers tab's page in a URL's search string, from `workers-page`. */
-export function workersPageOf(search: string) {
-  return pageOf(new URLSearchParams(search).get(workersPageParam));
+/** A tab's page in a URL's search string, from its `param`. */
+export function tabPageOf(search: string, param: TabPageParam) {
+  return pageOf(new URLSearchParams(search).get(param));
 }
 
 /**
- * The Workers tab's search: the list's search, then `workers-page=N` for a
- * page after the first. Only the Workers tab's own Pager sets it.
+ * A tab's search: the list's search, then its `param=N` for a page after
+ * the first.
  */
-export function workersSearchFor(list: ListSearch, page: number) {
+export function tabSearchFor(
+  list: ListSearch,
+  param: TabPageParam,
+  page: number,
+) {
   const params = listParams(list);
-  if (page > 1) params.set(workersPageParam, String(page));
-  return searchOf(params);
-}
-
-/** The Changes tab's page's param, which only its own Pager sets. */
-const changesPageParam = "changes-page";
-
-/** The Changes tab's page in a URL's search string, from `changes-page`. */
-export function changesPageOf(search: string) {
-  return pageOf(new URLSearchParams(search).get(changesPageParam));
-}
-
-/**
- * The Changes tab's search: the list's search, then `changes-page=N` for a
- * page after the first. Only the Changes tab's own Pager sets it.
- */
-export function changesSearchFor(list: ListSearch, page: number) {
-  const params = listParams(list);
-  if (page > 1) params.set(changesPageParam, String(page));
+  if (page > 1) params.set(param, String(page));
   return searchOf(params);
 }
 
