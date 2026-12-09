@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AssistantPanel } from "./assistant-panel.tsx";
 import { Pill } from "./pill.tsx";
 import { useConversation } from "./use-conversation.ts";
+import { useDailyLimit } from "./use-daily-limit.ts";
 import { useNarrow } from "./use-narrow.ts";
 import { useWhere } from "./where.ts";
 
@@ -27,10 +28,12 @@ export function useAssistantPanel(current: string | undefined): {
   const {
     conversation,
     replying,
+    refusal,
     send,
     open: openConversation,
     startNew,
   } = useConversation();
+  const dailyLimit = useDailyLimit(open, replying);
   const { where, read } = useWhere(current, open);
   const narrow = useNarrow();
 
@@ -47,6 +50,8 @@ export function useAssistantPanel(current: string | undefined): {
             conversation={conversation}
             replying={replying}
             where={where}
+            dailyLimit={dailyLimit}
+            refusal={refusal}
             hidden={!open}
             onSend={(text) => void send(text, read())}
             onOpen={({ id, title }) => void openConversation(id, title)}

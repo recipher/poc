@@ -20,6 +20,7 @@ export default [
     route("replies", "routes/assistant-replies.ts"),
     route("conversations", "routes/assistant-conversations.ts"),
     route("conversations/:id", "routes/assistant-conversation.ts"),
+    route("daily-limit", "routes/assistant-daily-limit.ts"),
   ]),
   route(":app/*", "routes/app-frame.tsx"),
 ] satisfies RouteConfig;

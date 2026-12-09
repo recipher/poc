@@ -19,6 +19,7 @@ export const assistantPaths = {
   conversations: "/assistant/conversations",
   conversation: (id: string) =>
     `/assistant/conversations/${encodeURIComponent(id)}`,
+  dailyLimit: "/assistant/daily-limit",
 } as const;
 
 /** The most characters a User's message may have. */
@@ -50,8 +51,28 @@ export interface Refusal {
   error: RefusalError;
 }
 
-/** Why `POST /assistant/replies` refused, before calling the model. */
-export type RefusalError = "invalid" | "message-too-long" | "not-found";
+/**
+ * Why `POST /assistant/replies` refused, before calling the model:
+ * `daily-limit` once the User's Daily limit is spent, `conversation-full`
+ * once the Conversation's last reply reached the Conversation cap.
+ */
+export type RefusalError =
+  | "invalid"
+  | "message-too-long"
+  | "not-found"
+  | "daily-limit"
+  | "conversation-full";
+
+/**
+ * How much of the User's Daily limit is used, as a percentage and never
+ * money, and when it resets (midnight UTC, ISO 8601). `percentUsed` is
+ * rounded down, so it's 100 only once the limit is spent; it never goes
+ * over 100, though spend may, by the reply that crossed it.
+ */
+export interface DailyLimit {
+  percentUsed: number;
+  resetsAt: string;
+}
 
 /** A Conversation as `GET /assistant/conversations` lists it. */
 export interface ConversationSummary {

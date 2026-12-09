@@ -19,12 +19,16 @@ function Shell({ current = "worker" }: { current?: string }) {
 
 /**
  * A reply route stubbed behind `fetch`: each POST gets a stream the test
- * feeds with `send` and ends with `end`.
+ * feeds with `send` and ends with `end`. The Daily limit's GET answers
+ * nothing used.
  */
 function stubReplies() {
   const encoder = new TextEncoder();
   let controller!: ReadableStreamDefaultController<Uint8Array>;
-  const fetch = vi.fn<typeof globalThis.fetch>(async () => {
+  const fetch = vi.fn<typeof globalThis.fetch>(async (_url, init) => {
+    if (init?.method !== "POST") {
+      return Response.json({ percentUsed: 0, resetsAt: "" });
+    }
     const body = new ReadableStream<Uint8Array>({
       start(c) {
         controller = c;
@@ -46,9 +50,13 @@ function stubReplies() {
       );
       controller.close();
     },
+    /** The panel's POSTs, oldest first. */
+    posts() {
+      return fetch.mock.calls.filter(([, init]) => init?.method === "POST");
+    },
     /** What the panel posted, parsed. */
     posted(call = 0) {
-      return JSON.parse(String(fetch.mock.calls[call][1]?.body));
+      return JSON.parse(String(this.posts()[call][1]?.body));
     },
   };
 }
@@ -185,7 +193,7 @@ describe("the Assistant's panel", () => {
     await user.type(message, "One{Shift>}{Enter}{/Shift}Two");
 
     expect(message).toHaveValue("One\nTwo");
-    expect(replies.fetch).not.toHaveBeenCalled();
+    expect(replies.posts()).toEqual([]);
   });
 
   it("counts characters from 90% of 8,000, and past it turns red and won't send", async () => {

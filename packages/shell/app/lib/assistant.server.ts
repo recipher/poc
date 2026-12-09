@@ -2,11 +2,42 @@ import {
   conversationLoader,
   conversationsLoader,
   createLocalTable,
+  dailyLimitLoader,
+  defaultLimits,
   dynamoClient,
   dynamoConversationStore,
   fakeModel,
+  type Limits,
   repliesAction,
 } from "@poc/assistant/server";
+
+/**
+ * The stage's limits, the same for every User: `ASSISTANT_DAILY_LIMIT_USD`
+ * (the Daily limit, in dollars a day) and
+ * `ASSISTANT_CONVERSATION_CAP_TOKENS` (the Conversation cap, in input
+ * tokens). Unset or not a positive number, each falls back to the default
+ * for every stage but production: $0.25 and 100,000.
+ */
+export function limitsFromEnvironment(
+  env: Record<string, string | undefined> = process.env,
+): Limits {
+  const positive = (value: string | undefined, fallback: number) => {
+    const number = Number(value);
+    return value?.trim() && Number.isFinite(number) && number > 0
+      ? number
+      : fallback;
+  };
+  return {
+    dailyLimit: positive(
+      env.ASSISTANT_DAILY_LIMIT_USD,
+      defaultLimits.dailyLimit,
+    ),
+    conversationCap: positive(
+      env.ASSISTANT_CONVERSATION_CAP_TOKENS,
+      defaultLimits.conversationCap,
+    ),
+  };
+}
 
 /**
  * The Assistant's real dependencies, from the environment, made on first
@@ -18,6 +49,7 @@ import {
  *   dev` and e2e: the table is made there if it's missing.
  * - `ASSISTANT_MODEL=fake`, the fake model, with `ASSISTANT_FAKE_DELAY_MS`
  *   between its deltas.
+ * - The limits, as `limitsFromEnvironment` reads them.
  */
 function assistantFromEnvironment() {
   const tableName = process.env.ASSISTANT_TABLE;
@@ -32,11 +64,13 @@ function assistantFromEnvironment() {
   const model = fakeModel({
     delayMs: Number(process.env.ASSISTANT_FAKE_DELAY_MS ?? 30),
   });
+  const limits = limitsFromEnvironment();
   return {
     ready,
-    replies: repliesAction({ store, model }),
+    replies: repliesAction({ store, model, limits }),
     conversations: conversationsLoader({ store }),
     conversation: conversationLoader({ store }),
+    dailyLimit: dailyLimitLoader({ store, limits }),
   };
 }
 
@@ -80,4 +114,14 @@ export async function assistantConversationLoader(
   if (!configured) return new Response(null, { status: 503 });
   await configured.ready;
   return configured.conversation(args);
+}
+
+/** `GET /assistant/daily-limit`, on the Shell's real dependencies. */
+export async function assistantDailyLimitLoader(
+  args: LoaderArgs,
+): Promise<Response> {
+  const configured = shellAssistant();
+  if (!configured) return new Response(null, { status: 503 });
+  await configured.ready;
+  return configured.dailyLimit(args);
 }

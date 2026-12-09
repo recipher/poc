@@ -9,11 +9,18 @@ import { ChatBubbleOvalLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { useState } from "react";
 
-import type { ConversationSummary, Where } from "../index.ts";
+import type {
+  ConversationSummary,
+  DailyLimit,
+  RefusalError,
+  Where,
+} from "../index.ts";
 import { Composer } from "./composer.tsx";
 import { ConversationList } from "./conversation-list.tsx";
+import { LimitNotice } from "./limit-notice.tsx";
 import { Transcript } from "./transcript.tsx";
 import type { PanelConversation } from "./use-conversation.ts";
+import { limitReached } from "./use-daily-limit.ts";
 import { whereLabel } from "./where.ts";
 
 /**
@@ -25,15 +32,17 @@ import { whereLabel } from "./where.ts";
  * survive.
  *
  * It has two views. The chat, where it always opens, has the transcript,
- * the location chip and the composer. The Conversations view lists the
- * User's Conversations, with a back arrow to the chat; choosing one opens
- * it in the chat. The chat stays mounted, hidden, behind the list, so the
- * composer keeps its draft.
+ * the location chip, any limit notice and the composer. The Conversations
+ * view lists the User's Conversations, with a back arrow to the chat;
+ * choosing one opens it in the chat. The chat stays mounted, hidden, behind
+ * the list, so the composer keeps its draft.
  */
 export function AssistantPanel({
   conversation,
   replying,
   where,
+  dailyLimit,
+  refusal,
   hidden = false,
   onSend,
   onOpen,
@@ -44,6 +53,9 @@ export function AssistantPanel({
   conversation: PanelConversation;
   replying: boolean;
   where: Where | undefined;
+  dailyLimit?: DailyLimit;
+  /** Why the last send was refused, if it was. */
+  refusal?: RefusalError;
   hidden?: boolean;
   onSend: (text: string) => void;
   onOpen: (conversation: ConversationSummary) => void;
@@ -53,6 +65,7 @@ export function AssistantPanel({
 }) {
   const [view, setView] = useState<"chat" | "conversations">("chat");
   const listing = view === "conversations";
+  const full = refusal === "conversation-full";
   return (
     <section
       aria-label="Assistant"
@@ -145,9 +158,11 @@ export function AssistantPanel({
               </span>
             </div>
           )}
+          <LimitNotice dailyLimit={dailyLimit} full={full} onStartNew={onNew} />
           <Composer
             onSend={onSend}
-            disabled={replying || conversation.loading === true}
+            disabled={replying || full || conversation.loading === true}
+            locked={limitReached(dailyLimit)}
           />
         </div>
       </div>

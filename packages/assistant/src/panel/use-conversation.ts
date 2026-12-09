@@ -3,6 +3,8 @@ import { useCallback, useRef, useState } from "react";
 import {
   assistantPaths,
   type ConversationDetail,
+  type Refusal,
+  type RefusalError,
   type ReplyRequest,
   type Where,
 } from "../index.ts";
@@ -36,6 +38,8 @@ const empty: PanelConversation = { messages: [] };
 export function useConversation() {
   const [conversation, setConversation] = useState<PanelConversation>(empty);
   const [replying, setReplying] = useState(false);
+  /** Why the last send was refused, until the next one or a new Conversation. */
+  const [refusal, setRefusal] = useState<RefusalError>();
   const id = useRef<string | undefined>(undefined);
   const keys = useRef(0);
   /** Counts the Conversations shown, so a stale reply or load is ignored. */
@@ -54,6 +58,7 @@ export function useConversation() {
       ],
     }));
     setReplying(true);
+    setRefusal(undefined);
 
     const update = (
       change: (reply: PanelMessage & { role: "assistant" }) => PanelMessage,
@@ -79,6 +84,20 @@ export function useConversation() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
+      const refused = await refusalOf(response);
+      if (refused) {
+        // Nothing was saved: take back the message and its reply.
+        ended = true;
+        // Another Conversation is on screen now: the refusal isn't its.
+        if (shown.current === sentTo) setRefusal(refused);
+        setConversation((shown) => ({
+          ...shown,
+          messages: shown.messages.filter(
+            (message) => message.key !== userKey && message.key !== replyKey,
+          ),
+        }));
+        return;
+      }
       if (!response.ok || !response.body) throw new Error(`${response.status}`);
       for await (const event of parseReplyEvents(response.body)) {
         if (event.type === "conversation") {
@@ -114,6 +133,7 @@ export function useConversation() {
     shown.current++;
     id.current = undefined;
     setConversation(empty);
+    setRefusal(undefined);
   }, []);
 
   /**
@@ -124,6 +144,7 @@ export function useConversation() {
     const opening = ++shown.current;
     id.current = openId;
     setConversation({ id: openId, title, messages: [], loading: true });
+    setRefusal(undefined);
     let loaded: PanelConversation = empty;
     try {
       const response = await fetch(assistantPaths.conversation(openId));
@@ -140,7 +161,7 @@ export function useConversation() {
     setConversation(loaded);
   }, []);
 
-  return { conversation, replying, send, open, startNew };
+  return { conversation, replying, refusal, send, open, startNew };
 }
 
 /** A Conversation from the server, as the panel shows it. */
@@ -168,4 +189,19 @@ function fromDetail({ id, title, messages }: ConversationDetail) {
           },
     ),
   } satisfies PanelConversation;
+}
+
+/** The reply route's refusal, if it refused with one. */
+async function refusalOf(
+  response: Response,
+): Promise<RefusalError | undefined> {
+  if (response.ok) return undefined;
+  if (!response.headers.get("Content-Type")?.includes("application/json")) {
+    return undefined;
+  }
+  try {
+    return ((await response.json()) as Partial<Refusal>).error;
+  } catch {
+    return undefined;
+  }
 }

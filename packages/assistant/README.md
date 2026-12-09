@@ -24,25 +24,29 @@ The **Assistant**: the panel a User talks to it from, in the Shell, and the serv
 | `fake-model.ts`    | `fakeModel()`, which streams canned text a word at a time with made-up usage. Tests can `hold()`/`release()` it, `fail()` it, `slow()` it and read its `requests`. It's also what `sst dev` and e2e run. |
 | `prompt.ts`        | The fixed `systemPrompt`, and `contextLine`, the `[In Worker at /worker/jobs/42, "Job 42"]` put before each User turn.                                                                                   |
 | `origin.ts`        | `fromShell`, the `Origin` check every non-GET route makes.                                                                                                                                               |
+| `limits.ts`        | The `Limits` (Daily limit and Conversation cap) and their defaults, the per-model price table (`prices`, `costOf`), and `dailyLimitOf`, the Daily limit's percentage used and reset time for a User.     |
+| `daily-limit.ts`   | `dailyLimitLoader`, `GET /assistant/daily-limit`'s handler factory.                                                                                                                                      |
 | `replies.ts`       | `repliesAction`, `POST /assistant/replies`'s handler factory.                                                                                                                                            |
 | `conversations.ts` | `conversationsLoader` and `conversationLoader`, the handler factories for `GET /assistant/conversations` and `GET /assistant/conversations/:id`.                                                         |
 
 ### Panel (`src/panel/`)
 
-| Module                     | What it holds                                                                                                                                                          |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `use-assistant-panel.tsx`  | `useAssistantPanel(current)`, the entry point: the header button's state (`@poc/chrome`'s `LiveAssistant`) and the panel to render over the page.                      |
-| `use-conversation.ts`      | The Conversation on screen; `send`, which posts to the reply route and reads the stream in; `open`, which loads an earlier one; and `startNew`.                        |
-| `use-conversation-list.ts` | `useConversationList()`, the User's Conversations, fetched when the Conversations view opens.                                                                          |
-| `conversation-list.tsx`    | The Conversations view: newest first, with how long ago each was used.                                                                                                 |
-| `where.ts`                 | Where the User is (App, Location, page title), read from the window, and its label, `Worker · /jobs/42`.                                                               |
-| `assistant-panel.tsx`      | The floating window: title bar, and its two views, the chat (transcript, location chip and composer) and the Conversations. Full screen, with no Minimise, below `sm`. |
-| `pill.tsx`                 | The minimised panel: a pill with the Conversation's title, or "Replying…", that restores it.                                                                           |
-| `use-narrow.ts`            | Whether the screen is below Tailwind's `sm`, from `matchMedia`.                                                                                                        |
-| `transcript.tsx`           | The messages: the empty state, User messages labelled with where they were sent from, and replies with dots, then their Markdown and the cursor.                       |
-| `composer.tsx`             | The text box, Send, and the counter.                                                                                                                                   |
-| `reply-text.tsx`           | `ReplyText`, a reply's text, re-rendered at most once an animation frame; and `loadMarkdown`, which the panel's first opening calls.                                   |
-| `markdown.tsx`             | The Markdown renderer, lazy-loaded: the safe subset a reply renders, its code blocks with Copy, and its links, in place on the Shell or in a new tab.                  |
+| Module                     | What it holds                                                                                                                                                                            |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `use-assistant-panel.tsx`  | `useAssistantPanel(current)`, the entry point: the header button's state (`@poc/chrome`'s `LiveAssistant`) and the panel to render over the page.                                        |
+| `use-conversation.ts`      | The Conversation on screen; `send`, which posts to the reply route and reads the stream in, and keeps any refusal; `open`, which loads an earlier one; and `startNew`.                   |
+| `use-conversation-list.ts` | `useConversationList()`, the User's Conversations, fetched when the Conversations view opens.                                                                                            |
+| `conversation-list.tsx`    | The Conversations view: newest first, with how long ago each was used.                                                                                                                   |
+| `where.ts`                 | Where the User is (App, Location, page title), read from the window, and its label, `Worker · /jobs/42`.                                                                                 |
+| `assistant-panel.tsx`      | The floating window: title bar, and its two views, the chat (transcript, location chip, any limit notice and composer) and the Conversations. Full screen, with no Minimise, below `sm`. |
+| `pill.tsx`                 | The minimised panel: a pill with the Conversation's title, or "Replying…", that restores it.                                                                                             |
+| `use-narrow.ts`            | Whether the screen is below Tailwind's `sm`, from `matchMedia`.                                                                                                                          |
+| `transcript.tsx`           | The messages: the empty state, User messages labelled with where they were sent from, and replies with dots, then their Markdown and the cursor.                                         |
+| `composer.tsx`             | The text box, Send, and the counter; `locked` disables both once the Daily limit is spent.                                                                                               |
+| `use-daily-limit.ts`       | The Daily limit's percentage used and reset time, fetched on opening and after each send.                                                                                                |
+| `limit-notice.tsx`         | The notice above the composer: 80% of the Daily limit used, the Daily limit spent (with its reset in local time), or the Conversation full.                                              |
+| `reply-text.tsx`           | `ReplyText`, a reply's text, re-rendered at most once an animation frame; and `loadMarkdown`, which the panel's first opening calls.                                                     |
+| `markdown.tsx`             | The Markdown renderer, lazy-loaded: the safe subset a reply renders, its code blocks with Copy, and its links, in place on the Shell or in a new tab.                                    |
 
 The header's button itself is `@poc/chrome`'s `AssistantButton`, so an Isolated App's header draws it inert without depending on this package.
 
@@ -52,14 +56,15 @@ One table, keyed as ADR 0040 and the spec (#406) set out:
 
 - A **Conversation** is `pk = USER#<sub>`, `sk = CONV#<id>`, with its `title`, `created` and `updated`. Only Conversations have `updated`, so the `byUpdated` GSI on (`pk`, `updated`) lists a User's Conversations and nothing else.
 - A **message** is `pk = CONV#<id>`, `sk = MSG#<ulid>`. Ids are monotonic ULIDs from the route's clock, so a Conversation's messages read back in order even when the clock is fixed.
+- A **Daily limit counter** is `pk = USER#<sub>`, `sk = DAY#<YYYY-MM-DD>` (the UTC day), with its `spend` in dollars, expiring by TTL a day after the day ends.
 - The owner is always the Session's `sub`, the Impersonated User's during an Impersonation; the Impersonator's `sub` goes on each User message they send, as `impersonatorSub`.
 
 ## The reply route
 
 `repliesAction({ store, model, now, shellUrl, pingEveryMs })` returns a React Router action:
 
-- **Refuses before calling the model**, with a JSON `{ error }` (`RefusalError`): 403 from another origin, 400 `invalid` or `message-too-long`, and 404 `not-found` for a Conversation that isn't the User's.
-- **Saves the User's message first**, then streams SSE: `conversation` (id and title), `text` deltas, a `: ping` comment every 15 s, and `end` with the end reason. The reply is saved once, at the end, with its model id and usage.
+- **Refuses before calling the model**, with a JSON `{ error }` (`RefusalError`): 403 from another origin, 400 `invalid` or `message-too-long`, 429 `daily-limit` once the User's Daily limit is spent, 404 `not-found` for a Conversation that isn't the User's, and 409 `conversation-full` once the Conversation's last reply used the Conversation cap's input tokens (cached ones included) or more.
+- **Saves the User's message first**, then streams SSE: `conversation` (id and title), `text` deltas, a `: ping` comment every 15 s, and `end` with the end reason. The reply is saved once, at the end, with its model id and usage, and its usage, priced by its model, is then added to the User's Daily limit, whatever the end reason. So a User can go over by at most the one reply already running.
 - **Ignores a client disconnect.** The model runs in a promise the response doesn't own, and writing to a cancelled stream is dropped, so the reply runs on and is saved. SST's Lambda gives the request no abort signal anyway (#406).
 
 ## The Conversations routes
@@ -70,6 +75,12 @@ One table, keyed as ADR 0040 and the spec (#406) set out:
 - **`GET /assistant/conversations/:id`** returns one Conversation and its messages, oldest first, as a `ConversationDetail`: `{ id, title, messages }`. Messages carry only what the panel shows: never the Impersonator, the model or the usage. Another User's Conversation, or a missing one, is a 404 with `{ error: "not-found" }`.
 - Both bodies are objects, not bare lists, so more about the User's use of the Assistant, or the Conversation, can sit beside them.
 - They're GETs, so they make no `Origin` check: a cross-origin page can't read the response.
+
+## Limits
+
+The same for every User, set per stage: the Shell reads `ASSISTANT_DAILY_LIMIT_USD` (the Daily limit, in dollars a day) and `ASSISTANT_CONVERSATION_CAP_TOKENS`, and falls back to `defaultLimits`, $0.25 and 100,000, where they're unset. The panel only ever sees the percentage used, from `GET /assistant/daily-limit`, and its reset time; never money.
+
+A model is priced by the family its id names (`sonnet`, `haiku`, or `fake`, priced as Haiku). An id naming none is priced as Sonnet, the dearest.
 
 ## Testing
 
