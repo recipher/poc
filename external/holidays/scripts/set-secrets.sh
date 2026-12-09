@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Sets Holidays' SST secrets from .env, each from its upper-case variable:
-# AUTH0_DOMAIN becomes the secret Auth0Domain. Every stage needs all of them:
+# AUTH0_DOMAIN becomes the secret Auth0Domain. Every stage needs
 # poc-holidays-deploy's (infra/auth.ts) and our HolidayAPI key, which Sync's
-# Lambda links (infra/sync.ts). It fails, setting none, if any of them is
+# Lambda links (infra/sync.ts); qa and production need the holidays FGA
+# client's too (infra/fga.ts). It fails, setting none, if any of them is
 # missing or empty.
 #
 #   npm run secrets:set -- --fallback       every personal stage
@@ -33,6 +34,14 @@ secrets=(
   AUTH0_CLIENT_SECRET:Auth0ClientSecret
   HOLIDAY_API_KEY:HolidayApiKey
 )
+# Only qa and production ask Auth0 FGA, as Holidays' own `holidays` client;
+# sst dev asks the local OpenFGA, with no credentials (infra/fga.ts).
+if [[ "$stage" == qa || "$stage" == production ]]; then
+  secrets+=(
+    FGA_HOLIDAYS_CLIENT_ID:FgaHolidaysClientId
+    FGA_HOLIDAYS_CLIENT_SECRET:FgaHolidaysClientSecret
+  )
+fi
 
 file=.env
 if [[ -n "$stage" && -f ".env.$stage" ]]; then

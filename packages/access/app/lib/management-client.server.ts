@@ -154,13 +154,16 @@ const logsPerPage = 100;
  * `errorCode` from the body, when it had them.
  */
 export class ManagementError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-    readonly errorCode?: string,
-  ) {
+  // Plain fields, not parameter properties, so Node can strip the types when
+  // the e2e stub runs `AccessSubscriber`'s handler.
+  readonly status: number;
+  readonly errorCode?: string;
+
+  constructor(status: number, message: string, errorCode?: string) {
     super(message);
     this.name = "ManagementError";
+    this.status = status;
+    this.errorCode = errorCode;
   }
 }
 

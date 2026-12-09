@@ -1,4 +1,5 @@
 import { newId } from "@poc/db";
+import { type Grants, fakeAsker } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import { render, screen, within } from "@testing-library/react";
 import {
@@ -19,6 +20,7 @@ import {
   createHolidaysData,
   holidaysDataContext,
 } from "./data/holidays.server";
+import { fgaContext } from "./lib/fga.server";
 import App, { ErrorBoundary, Layout, loader } from "./root";
 import Countries, { loader as countriesLoader, meta } from "./routes/countries";
 import CountriesIndex from "./routes/countries-index";
@@ -38,22 +40,34 @@ const worker = { ...administrator, id: "auth0|bob", name: "Bob", roles: [] };
 
 type User = typeof administrator;
 
+/** What FGA grants each User: alice may view Holidays, and Bob nothing. */
+const grantsOf: Record<string, Grants> = {
+  [administrator.id]: { "app:holidays": ["can_view"] },
+};
+
 /** The page's Impersonation, as the auth middleware leaves it: offered. */
 const impersonation = { offered: true };
 
-/** A request's context, as the root middleware leaves it for `user`. */
-function requestContext(user: User) {
+/**
+ * A request's context, as the root middleware leaves it for `user`, with
+ * FGA answering from the User's grants, or unavailable.
+ */
+function requestContext(
+  user: User,
+  { unavailable = false }: { unavailable?: boolean } = {},
+) {
   const context = new RouterContextProvider();
   context.set(userContext, user);
   context.set(impersonationContext, impersonation);
   context.set(holidaysDataContext, createHolidaysData(db, user));
+  context.set(fgaContext, fakeAsker(grantsOf[user.id] ?? {}, { unavailable }));
   return context;
 }
 
-function load(user: User) {
+function load(user: User, options?: { unavailable?: boolean }) {
   return loader({
     request: new Request("https://holidays.test/"),
-    context: requestContext(user),
+    context: requestContext(user, options),
     params: {},
   } as unknown as Parameters<typeof loader>[0]);
 }
@@ -66,16 +80,18 @@ function renderRoot({
   user,
   thrown,
   url = "/",
+  unavailable,
 }: {
   user: User;
   thrown?: unknown;
   url?: string;
+  unavailable?: boolean;
 }) {
   const Stub = createRoutesStub(
     [
       {
         id: "root",
-        loader: () => load(user),
+        loader: () => load(user, { unavailable }),
         Component: function Root() {
           const loaderData = useLoaderData<typeof loader>();
           return (
@@ -101,7 +117,7 @@ function renderRoot({
         ],
       },
     ] as Parameters<typeof createRoutesStub>[0],
-    requestContext(user),
+    requestContext(user, { unavailable }),
   );
   render(<Stub initialEntries={[url]} />, { container: document });
 }
@@ -116,9 +132,21 @@ afterEach(() => {
 });
 
 describe("the root loader", () => {
-  it("permits an Administrator, and no one else", async () => {
+  it("permits a User FGA says may view Holidays, and no one else", async () => {
     expect((await load(administrator)).permitted).toBe(true);
     expect((await load(worker)).permitted).toBe(false);
+  });
+
+  it("ignores the User's Auth0 roles", async () => {
+    const roleOnly = { ...worker, roles: ["administrator"] };
+
+    expect((await load(roleOnly)).permitted).toBe(false);
+  });
+
+  it("answers 503, never Not permitted, when FGA is unavailable", async () => {
+    await expect(
+      load(administrator, { unavailable: true }),
+    ).rejects.toMatchObject({ init: { status: 503 } });
   });
 });
 
@@ -151,6 +179,18 @@ describe("the root route", () => {
       await screen.findByRole("heading", { name: "Not permitted" }),
     ).toBeVisible();
     expect(screen.queryByRole("heading", { name: "404" })).toBeNull();
+  });
+
+  it("says Holidays couldn't check access, with a retry, when FGA is unavailable", async () => {
+    renderRoot({ user: administrator, unavailable: true });
+
+    expect(
+      await screen.findByRole("heading", {
+        name: "Holidays couldn't check your access",
+      }),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Not permitted" })).toBeNull();
   });
 
   it("says a missing page couldn't be found, to an Administrator", async () => {
