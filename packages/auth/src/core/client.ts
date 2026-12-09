@@ -3,6 +3,7 @@ import {
   ServerClient,
   type StateData,
   StatelessStateStore,
+  type TransactionStore,
 } from "@auth0/auth0-server-js";
 
 import {
@@ -132,6 +133,40 @@ export class RecordError extends Error {
 }
 
 /**
+ * `store`, keeping each sign-in's transaction in its own cookie, named for
+ * the `state` it carries to Auth0 and back (the jar's `transaction`). One
+ * cookie for every sign-in would let a frame's silent sign-in, started while
+ * the window's top-level one was at Auth0, replace it, and the top-level
+ * callback couldn't finish. A callback without a `state`, for a sign-in
+ * started before each had its own, reads the one `name` they shared.
+ */
+function perSignIn(
+  name: string,
+  store: TransactionStore<CookieJar>,
+): TransactionStore<CookieJar> {
+  const nameFor = (jar?: CookieJar) =>
+    jar?.transaction ? `${name}_${jar.transaction}` : name;
+  return {
+    set: (_, data, removeIfExists, jar) =>
+      store.set(nameFor(jar), data, removeIfExists, jar),
+    get: (_, jar) => store.get(nameFor(jar), jar),
+    delete: (_, jar) => store.delete(nameFor(jar), jar),
+  };
+}
+
+/** A new sign-in's `state`: 16 random bytes, base64url. */
+function newTransaction() {
+  return Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString(
+    "base64url",
+  );
+}
+
+/** Whether a callback's `state` is one `newTransaction` made. */
+function isTransaction(state: string) {
+  return /^[A-Za-z0-9_-]{22}$/.test(state);
+}
+
+/**
  * One package's sign-in, wired up: its Auth0 client, its Session and
  * transaction cookies, and the sign-out record. What the middleware and the
  * `/auth/*` handler work through.
@@ -160,13 +195,15 @@ export function createClient(options: ClientOptions) {
   )}`;
   const loopGuardCookie = `poc_${options.name}_top_sign_in`;
   // What a framed callback reads, arriving from Auth0 (`withFramedCopies`).
-  const callbackCookies = withFramedCopies([
+  const callbackCookies = withFramedCopies(
+    (name) =>
+      name === loopGuardCookie ||
+      name === transactionCookie ||
+      name.startsWith(`${transactionCookie}_`),
+  );
+  const transactionStore = perSignIn(
     transactionCookie,
-    loopGuardCookie,
-  ]);
-  const transactionStore = new CookieTransactionStore(
-    { secret: cookieSecret },
-    callbackCookies,
+    new CookieTransactionStore({ secret: cookieSecret }, callbackCookies),
   );
 
   // A stateless, encrypted cookie, chunked by the library as
@@ -344,8 +381,15 @@ export function createClient(options: ClientOptions) {
         : appState.silent
           ? { prompt: "none" }
           : undefined;
+      jar.transaction = newTransaction();
       return auth0.startInteractiveLogin(
-        { appState, ...(authorizationParams && { authorizationParams }) },
+        {
+          appState,
+          authorizationParams: {
+            ...authorizationParams,
+            state: jar.transaction,
+          },
+        },
         jar,
       );
     },
@@ -361,7 +405,12 @@ export function createClient(options: ClientOptions) {
           ([name]) => !isSessionCookie(name),
         ),
       );
-      return { cookies, setCookies: [] };
+      const state = new URL(request.url).searchParams.get("state");
+      return {
+        cookies,
+        setCookies: [],
+        ...(state && isTransaction(state) && { transaction: state }),
+      };
     },
 
     /** How the sign-in the callback finishes started, if it can tell. */
@@ -383,8 +432,12 @@ export function createClient(options: ClientOptions) {
      * Session's `sid`. Throws if Auth0 refuses.
      */
     async finishSignIn(search: string, jar: CookieJar) {
+      // The `state` named this sign-in's transaction (`callbackJar`); the
+      // library expects none, so would refuse the callback for it.
+      const params = new URLSearchParams(search);
+      params.delete("state");
       const { appState } = await auth0.completeInteractiveLogin<SignInState>(
-        new URL(`/auth/callback${search}`, own),
+        new URL(`/auth/callback?${params}`, own),
         jar,
       );
       // The Session it's about to set, read back from its `Set-Cookie`s.

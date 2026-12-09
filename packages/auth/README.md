@@ -52,6 +52,7 @@ An Administrator acting as another User in local development ([ADR 0015](../../d
 ## Things the code won't tell you
 
 - **A framed callback needs `SameSite=None` copies of its cookies.** In dev, Auth0's redirect into the frame is cross-site, and Firefox withholds `SameSite=Lax` cookies for the rest of that redirect chain. So the transaction and loop-guard cookies each have a `<cookie>_framed` copy, read when the original is missing. WebKit drops a `Secure` cookie over http, so neither copy works alone.
+- **Each sign-in has its own transaction cookie**, `poc_<name>_tx_<state>`, named for the `state` it sends Auth0. A frame's silent sign-in can start while the window's top-level one is at Auth0, and with one shared cookie it replaced the other's, so that callback failed with `MissingTransactionError`. A callback without `state` reads the old shared `poc_<name>_tx`.
 - **A successful framed silent sign-in continues from a page, not a redirect** (`continuePage`). A redirect would reach the page without the new Session's `SameSite=Lax` cookie, and sign in silently again for ever.
 - **A missing record grant shows up only on a deployed stage.** A dev server runs with your own AWS credentials, so an Isolated App still signs out and impersonates there.
 - **The middleware answers 503 if it can't read the sign-out record**, rather than trust a cookie it can't check. The same goes for the Impersonation record, when Impersonation is on.

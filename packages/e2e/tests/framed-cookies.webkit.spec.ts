@@ -24,11 +24,14 @@ test("a framed package's sign-in cookie is stored", async ({
   await page.goto(`${urls.worker}/`);
   await shellSignIn;
 
+  // Each sign-in's transaction cookie is named for its `state`.
   await expect
     .poll(
       async () =>
-        (await context.cookies(urls.shell)).map((cookie) => cookie.name),
+        (await context.cookies(urls.shell)).some((cookie) =>
+          cookie.name.startsWith("poc_shell_tx_"),
+        ),
       { timeout: 3000 },
     )
-    .toContain("poc_shell_tx");
+    .toBe(true);
 });

@@ -10,6 +10,11 @@ import type {
 export type CookieJar = {
   cookies: Record<string, string>;
   setCookies: string[];
+  /**
+   * The sign-in this request starts or finishes, by the `state` it carries
+   * to Auth0 and back: which transaction cookie is its own.
+   */
+  transaction?: string;
 };
 
 export function readCookies(request: Request): Record<string, string> {
@@ -58,8 +63,8 @@ export function framedCopyOf(name: string) {
 }
 
 /**
- * `cookieHandler`, keeping a `SameSite=None; Secure` copy of each cookie in
- * `names` beside the original, and reading the copy when a request carries
+ * `cookieHandler`, keeping a `SameSite=None; Secure` copy of each cookie
+ * `isCopied` picks beside the original, and reading the copy when a request carries
  * only that. They're the cookies a framed callback reads, which arrives on a
  * redirect from Auth0. Where Auth0 is cross-site (dev's `<tenant>.auth0.com`),
  * Firefox withholds the original's `SameSite=Lax` from that redirect even
@@ -67,8 +72,9 @@ export function framedCopyOf(name: string) {
  * cookie over http, so neither works alone in every browser. Chrome and
  * Firefox keep `Secure` cookies over http on `*.localhost`.
  */
-export function withFramedCopies(names: string[]): CookieHandler<CookieJar> {
-  const copied = new Set(names);
+export function withFramedCopies(
+  isCopied: (name: string) => boolean,
+): CookieHandler<CookieJar> {
   const framed = (options: CookieSerializeOptions = {}) => ({
     ...options,
     sameSite: "none" as const,
@@ -77,13 +83,13 @@ export function withFramedCopies(names: string[]): CookieHandler<CookieJar> {
   return {
     getCookie: (name, jar) =>
       cookieHandler.getCookie(name, jar) ??
-      (copied.has(name)
+      (isCopied(name)
         ? cookieHandler.getCookie(framedCopyOf(name), jar)
         : undefined),
     getCookies: cookieHandler.getCookies,
     setCookie(name, value, options, jar) {
       cookieHandler.setCookie(name, value, options, jar);
-      if (copied.has(name)) {
+      if (isCopied(name)) {
         cookieHandler.setCookie(
           framedCopyOf(name),
           value,
@@ -94,7 +100,7 @@ export function withFramedCopies(names: string[]): CookieHandler<CookieJar> {
     },
     deleteCookie(name, jar, options) {
       cookieHandler.deleteCookie(name, jar, options);
-      if (copied.has(name)) {
+      if (isCopied(name)) {
         cookieHandler.deleteCookie(framedCopyOf(name), jar, framed(options));
       }
     },

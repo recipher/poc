@@ -1,4 +1,7 @@
-import { StatelessStateStore } from "@auth0/auth0-server-js";
+import {
+  CookieTransactionStore,
+  StatelessStateStore,
+} from "@auth0/auth0-server-js";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -183,6 +186,18 @@ function cookieHeader(cookies: Map<string, { value: string }>) {
 }
 
 /**
+ * The transaction cookie a sign-in started with `login` sets, and its
+ * framed copy: each sign-in's own, named for the `state` it sends to Auth0.
+ */
+function transactionCookies(name: string, login: Response) {
+  const state = new URL(login.headers.get("Location")!).searchParams.get(
+    "state",
+  );
+  expect(state).toMatch(/^[A-Za-z0-9_-]{22}$/);
+  return [`poc_${name}_tx_${state}`, `poc_${name}_tx_${state}_framed`];
+}
+
+/**
  * A package's Session cookie for Alice with no `sid` (the Shell's unless
  * told otherwise), which Auth0 never issues (the callback refuses one) but a
  * cookie could still hold.
@@ -268,6 +283,55 @@ describe("signing in", () => {
     expect(authorize.searchParams.get("redirect_uri")).toBe(
       `${shellUrl}/auth/callback`,
     );
+  });
+
+  // A frame's silent sign-in can start while the window's own top-level
+  // sign-in is on its way to Auth0: each keeps its own transaction.
+  it("finishes a sign-in though another started in the same browser since", async () => {
+    const { auth, auth0, startSignIn } = await setUp();
+
+    const top = await startSignIn(`${shellUrl}/top`);
+    const framed = await startSignIn(`${shellUrl}/framed`, { silent: true });
+    const browser = new Map([...setCookies(top), ...setCookies(framed)]);
+    const callback = await auth.handler(
+      new Request(auth0.authorize(top.headers.get("Location")!, alice), {
+        headers: { Cookie: cookieHeader(browser) },
+      }),
+    );
+
+    expect(callback.status).toBe(302);
+    expect(callback.headers.get("Location")).toBe(`${shellUrl}/top`);
+  });
+
+  // Started one deploy behind (ADR 0012), with the one transaction cookie
+  // every sign-in shared, and no `state`.
+  it("finishes a sign-in started before each had its own transaction", async () => {
+    const { auth, auth0, startSignIn } = await setUp();
+    const jar: CookieJar = { cookies: {}, setCookies: [] };
+    await new CookieTransactionStore(
+      { secret: configured.client!.cookieSecret },
+      cookieHandler,
+    ).set(
+      "poc_shell_tx",
+      { codeVerifier: "verifier", appState: { returnTo: `${shellUrl}/old` } },
+      false,
+      jar,
+    );
+    const authorize = new URL(
+      (await startSignIn(`${shellUrl}/new`)).headers.get("Location")!,
+    );
+    authorize.searchParams.delete("state");
+
+    const callback = await auth.handler(
+      new Request(auth0.authorize(authorize.href, alice), {
+        headers: {
+          Cookie: jar.setCookies.map((c) => c.split(";")[0]).join("; "),
+        },
+      }),
+    );
+
+    expect(callback.status).toBe(302);
+    expect(callback.headers.get("Location")).toBe(`${shellUrl}/old`);
   });
 
   it("signs in silently at Auth0 when asked to, and interactively otherwise", async () => {
@@ -400,20 +464,15 @@ describe("signing in", () => {
   it("names its cookies after the package, and keeps the Session for an hour", async () => {
     const { startSignIn, signIn } = await setUp();
 
-    const started = setCookies(await startSignIn("/"));
-    expect([...started.keys()]).toEqual([
-      "poc_shell_tx",
-      "poc_shell_tx_framed",
-    ]);
+    const login = await startSignIn("/");
+    const started = setCookies(login);
+    const [transaction, framed] = transactionCookies("shell", login);
+    expect([...started.keys()]).toEqual([transaction, framed]);
     // The framed callback's copy, for a browser that withholds the original
     // on a cross-site redirect into a frame.
-    expect(started.get("poc_shell_tx")?.header).toMatch(/SameSite=Lax/);
-    expect(started.get("poc_shell_tx_framed")?.header).toMatch(
-      /Secure; SameSite=None/,
-    );
-    expect(started.get("poc_shell_tx_framed")?.value).toBe(
-      started.get("poc_shell_tx")?.value,
-    );
+    expect(started.get(transaction)?.header).toMatch(/SameSite=Lax/);
+    expect(started.get(framed)?.header).toMatch(/Secure; SameSite=None/);
+    expect(started.get(framed)?.value).toBe(started.get(transaction)?.value);
 
     const session = [...setCookies(await signIn("/"))].filter(([name]) =>
       name.startsWith("poc_shell_session"),
@@ -679,10 +738,9 @@ describe("a silent sign-in Auth0 refuses", () => {
 
     const cookies = setCookies(await refused(page, "login_required"));
 
-    expect([...cookies.keys()]).toEqual([
-      "poc_worker_tx",
-      "poc_worker_tx_framed",
-    ]);
+    const [transaction, framed] = [...cookies.keys()];
+    expect(transaction).toMatch(/^poc_worker_tx_[A-Za-z0-9_-]{22}$/);
+    expect(framed).toBe(`${transaction}_framed`);
     for (const { header } of cookies.values()) {
       expect(header).toMatch(/Max-Age=0/);
     }
@@ -1474,10 +1532,9 @@ describe("a package's sign-in, from its name and links", () => {
       `${shellUrl}/worker`,
     );
 
-    expect([...setCookies(login).keys()]).toEqual([
-      "poc_worker_tx",
-      "poc_worker_tx_framed",
-    ]);
+    expect([...setCookies(login).keys()]).toEqual(
+      transactionCookies("worker", login),
+    );
     const authorize = new URL(login.headers.get("Location")!);
     expect(authorize.searchParams.get("redirect_uri")).toBe(
       `${workerUrl}/auth/callback`,
@@ -1531,10 +1588,9 @@ describe("a package's sign-in, from its name and links", () => {
       `${workerUrl}/jobs`,
     );
 
-    expect([...setCookies(login).keys()]).toEqual([
-      "poc_shell_tx",
-      "poc_shell_tx_framed",
-    ]);
+    expect([...setCookies(login).keys()]).toEqual(
+      transactionCookies("shell", login),
+    );
     const authorize = new URL(login.headers.get("Location")!);
     expect(authorize.searchParams.get("redirect_uri")).toBe(
       `${shellUrl}/auth/callback`,
