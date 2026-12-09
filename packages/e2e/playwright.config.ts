@@ -112,8 +112,8 @@ const emailChangeLinks = {
 
 /**
  * The stub's flag that turns the Email change on for its throwaway Users:
- * in Settings, and in Account, which asks New Owner or Same person (ADR
- * 0042) for an Account one of them owns.
+ * in Settings, and in Worker and Account, which ask New Owner or Same
+ * person (ADR 0042) for a record one of them owns.
  */
 function emailChangeFlag() {
   return {
@@ -273,7 +273,7 @@ export default defineConfig({
         // For the Notifications tab, and the Email change's link: the local
         // Novu's e2e organisation.
         ...(app === "settings" ? { ...novuLink(), ...emailChangeLinks } : {}),
-        ...(app === "account" ? emailChangeFlag() : {}),
+        ...(app === "account" || app === "worker" ? emailChangeFlag() : {}),
       }),
     ),
     // Access gets its own `distDir`, since a `next dev` locks the one it

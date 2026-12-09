@@ -13,7 +13,8 @@ import {
 } from "@poc/ui/components/select";
 import { countries, type Country } from "@poc/ui/lib/countries";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
-import type { ReactNode } from "react";
+import { useOwnerChange } from "@poc/ui/components/owner-change-dialog";
+import type { FormEvent, ReactNode } from "react";
 import { Form, Link, useNavigation, type To } from "react-router";
 
 import { workerStatuses } from "../../db/values.ts";
@@ -41,6 +42,11 @@ type WorkerFormProps = {
   accounts: ComboboxOption[];
   /** Whether the User may change the email: read-only, still submitted, if not. */
   emailEditable?: boolean;
+  /**
+   * Whether saving a changed email asks New Owner or Same person first
+   * (ADR 0042), sending the choice in `ownerChangeField`.
+   */
+  asksOwnerChange?: boolean;
   /** Whether the User may move it: its Account read-only, still submitted, if not. */
   accountEditable?: boolean;
   /** Whether an Account must be chosen, as for anyone but an Administrator. */
@@ -75,12 +81,18 @@ export function WorkerForm({
   worker,
   accounts,
   emailEditable = true,
+  asksOwnerChange = false,
   accountEditable = true,
   accountRequired = false,
   accountId: newAccountId,
   invalid,
   cancelTo,
 }: WorkerFormProps) {
+  const ownerChange = useOwnerChange({
+    asks: asksOwnerChange,
+    current: worker?.email,
+    field: "email",
+  });
   const saving = useNavigation().state === "submitting";
   const checks = useInlineChecks({
     fields: workerFields,
@@ -130,99 +142,110 @@ export function WorkerForm({
   );
   const accountId = value("accountId") ?? undefined;
 
+  /** Checks the form, then asks for an Owner change if it needs one. */
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    checks.form.onSubmit(event);
+    ownerChange.onSubmit(event);
+  };
+
   return (
-    <Form
-      method="post"
-      className="flex max-w-2xl flex-col gap-6"
-      {...checks.form}
-    >
-      <h2 className="text-xl font-semibold">{title}</h2>
-      <FormSection title="Who they are">
-        {row("name", "Name", text("name"))}
-        {emailEditable
-          ? row("email", "Email", text("email", { type: "email" }))
-          : row(
-              "email",
-              "Email",
-              text("email", { type: "email", readOnly: true }),
-              notYours,
-            )}
-        {row("country", "Country", (control) => (
-          <CountrySelect
-            {...control}
-            name="country"
-            defaultValue={oneOf(countries, "country") as Country | undefined}
-            required
-            className="w-full"
-          />
-        ))}
-        {row("location", "Location", text("location"))}
-      </FormSection>
-      <FormSection title="Their work">
-        {row("role", "Role", text("role"))}
-        {row("status", "Status", (control) => (
-          <Select
-            name="status"
-            defaultValue={oneOf(workerStatuses, "status")}
-            required
-          >
-            <SelectTrigger {...control} className="w-full">
-              <SelectValue placeholder="Choose a status" />
-            </SelectTrigger>
-            <SelectContent>
-              {workerStatuses.map((status) => (
-                <SelectItem key={status} value={status}>
-                  {status}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        ))}
-        {accountEditable
-          ? row(
-              "accountId",
-              "Account",
-              (control) => (
-                <Combobox
-                  {...control}
-                  name="accountId"
-                  options={accounts}
-                  none={accountRequired ? "Choose an account" : "No account"}
-                  searchPlaceholder="Search accounts"
-                  defaultValue={accountId}
-                  className="w-full"
-                />
-              ),
-              accountRequired ? "Who they work for" : hints.accountId,
-            )
-          : row(
-              "accountId",
-              "Account",
-              (control) => (
-                <>
-                  <input type="hidden" name="accountId" value={accountId} />
-                  <Input
+    <>
+      <Form
+        method="post"
+        className="flex max-w-2xl flex-col gap-6"
+        {...checks.form}
+        onSubmit={onSubmit}
+      >
+        <h2 className="text-xl font-semibold">{title}</h2>
+        <FormSection title="Who they are">
+          {row("name", "Name", text("name"))}
+          {emailEditable
+            ? row("email", "Email", text("email", { type: "email" }))
+            : row(
+                "email",
+                "Email",
+                text("email", { type: "email", readOnly: true }),
+                notYours,
+              )}
+          {row("country", "Country", (control) => (
+            <CountrySelect
+              {...control}
+              name="country"
+              defaultValue={oneOf(countries, "country") as Country | undefined}
+              required
+              className="w-full"
+            />
+          ))}
+          {row("location", "Location", text("location"))}
+        </FormSection>
+        <FormSection title="Their work">
+          {row("role", "Role", text("role"))}
+          {row("status", "Status", (control) => (
+            <Select
+              name="status"
+              defaultValue={oneOf(workerStatuses, "status")}
+              required
+            >
+              <SelectTrigger {...control} className="w-full">
+                <SelectValue placeholder="Choose a status" />
+              </SelectTrigger>
+              <SelectContent>
+                {workerStatuses.map((status) => (
+                  <SelectItem key={status} value={status}>
+                    {status}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ))}
+          {accountEditable
+            ? row(
+                "accountId",
+                "Account",
+                (control) => (
+                  <Combobox
                     {...control}
-                    value={
-                      accounts.find((account) => account.value === accountId)
-                        ?.label ?? "No account"
-                    }
-                    readOnly
+                    name="accountId"
+                    options={accounts}
+                    none={accountRequired ? "Choose an account" : "No account"}
+                    searchPlaceholder="Search accounts"
+                    defaultValue={accountId}
+                    className="w-full"
                   />
-                </>
-              ),
-              notYours,
-            )}
-        {row("startDate", "Start date", text("startDate", { type: "date" }))}
-      </FormSection>
-      <div className="flex gap-2">
-        <Button type="submit" disabled={saving}>
-          {checks.toFix ? `Save (${checks.toFix} to fix)` : "Save"}
-        </Button>
-        <Button variant="outline" asChild>
-          <Link to={cancelTo}>Cancel</Link>
-        </Button>
-      </div>
-    </Form>
+                ),
+                accountRequired ? "Who they work for" : hints.accountId,
+              )
+            : row(
+                "accountId",
+                "Account",
+                (control) => (
+                  <>
+                    <input type="hidden" name="accountId" value={accountId} />
+                    <Input
+                      {...control}
+                      value={
+                        accounts.find((account) => account.value === accountId)
+                          ?.label ?? "No account"
+                      }
+                      readOnly
+                    />
+                  </>
+                ),
+                notYours,
+              )}
+          {row("startDate", "Start date", text("startDate", { type: "date" }))}
+        </FormSection>
+        <div className="flex gap-2">
+          <Button type="submit" disabled={saving}>
+            {checks.toFix ? `Save (${checks.toFix} to fix)` : "Save"}
+          </Button>
+          <Button variant="outline" asChild>
+            <Link to={cancelTo}>Cancel</Link>
+          </Button>
+        </div>
+      </Form>
+      {/* Outside the form, so its events don't reach the form's checks. */}
+      {ownerChange.dialog}
+    </>
   );
 }

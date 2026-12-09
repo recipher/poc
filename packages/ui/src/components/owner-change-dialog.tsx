@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@poc/ui/components/dialog";
+import { useRef, useState, type FormEvent } from "react";
 
 /**
  * The form field a record's edit form sends its Owner change in (ADR 0042),
@@ -103,4 +104,81 @@ export function OwnerChangeDialog({
       )}
     </Dialog>
   );
+}
+
+type OwnerChangeOptions = {
+  /** Whether saving a changed Owner email asks first (ADR 0042). */
+  asks: boolean;
+  /** The Owner email as saved, or nothing for a new record, never asked. */
+  current: string | undefined;
+  /** The name of the form's Owner email field. */
+  field: string;
+};
+
+/**
+ * What a record's edit form needs to ask New Owner or Same person as it
+ * saves a changed Owner email (ADR 0042): call `onSubmit` from the form's
+ * own, after its checks, and render `dialog` outside the form, so the
+ * dialog's events don't reach the form's checks. Choosing submits the form
+ * again with the choice in `ownerChangeField`, a hidden input there only
+ * while it submits, so the next save asks again.
+ */
+export function useOwnerChange({ asks, current, field }: OwnerChangeOptions) {
+  // The form that asked, and the choice while it submits again.
+  const formRef = useRef<HTMLFormElement>(null);
+  const chosenRef = useRef<OwnerChange>(undefined);
+  // The Owner email as it is and as typed, while the dialog asks.
+  const [asking, setAsking] = useState<{ old: string; new: string }>();
+
+  /**
+   * If the Owner email changed and no Owner change has been chosen, asks
+   * for one instead of saving.
+   */
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    if (event.defaultPrevented || !asks || current === undefined) return;
+    if (chosenRef.current) return;
+    const typed = String(new FormData(event.currentTarget).get(field) ?? "");
+    if (!ownerEmailChanged(current, typed)) return;
+    event.preventDefault();
+    formRef.current = event.currentTarget;
+    setAsking({ old: current, new: typed.trim() });
+  };
+  /** Saves with the chosen Owner change. */
+  const choose = (change: OwnerChange) => {
+    setAsking(undefined);
+    const form = formRef.current;
+    if (!form) return;
+    const choice = document.createElement("input");
+    choice.type = "hidden";
+    choice.name = ownerChangeField;
+    choice.value = change;
+    form.append(choice);
+    chosenRef.current = change;
+    // The submission reads the form's data as it starts.
+    form.requestSubmit();
+    choice.remove();
+    chosenRef.current = undefined;
+  };
+
+  return {
+    onSubmit,
+    dialog: (
+      <OwnerChangeDialog
+        emails={asking}
+        onChoose={choose}
+        onCancel={() => setAsking(undefined)}
+      />
+    ),
+  };
+}
+
+/**
+ * What a save that asked for the Owner's Email change adds to its toast
+ * (ADR 0042): where the link went, and that the User must confirm it.
+ * Nothing for any other. `field` is the form's Owner email field.
+ */
+export function ownerChangeToast(submitted: FormData, field: string): string {
+  if (submitted.get(ownerChangeField) !== "samePerson") return "";
+  const email = String(submitted.get(field) ?? "").trim();
+  return `. A link was sent to ${email}: their email changes once they confirm it.`;
 }

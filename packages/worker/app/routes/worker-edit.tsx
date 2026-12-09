@@ -1,4 +1,9 @@
+import { emailChangeOffered } from "@poc/auth/email-change.server";
 import { toEmailKey } from "@poc/events";
+import {
+  ownerChangeField,
+  toOwnerChange,
+} from "@poc/ui/components/owner-change-dialog";
 import { ProfileSplit } from "@poc/ui/components/profile-split";
 import { RecordProfile } from "@poc/ui/components/record-profile";
 import { recordActions } from "@poc/fga/react-router.server";
@@ -56,6 +61,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     worker,
     accountViewable: await workerAccountViewable(context, worker),
     emailEditable: may.can_change_email,
+    asksOwnerChange:
+      may.can_change_email === true && emailChangeOffered(worker.email),
     accountEditable: may.can_change_account,
     accountRequired:
       may.can_change_account && !(await isAdministrator(context)),
@@ -69,7 +76,10 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * Saves the Worker if FGA, asked with `HIGHER_CONSISTENCY`, says the User
  * may edit it, may change its email if that changed, and may move it if its
  * Account changed: to an Account they may add a Worker to, or, only for an
- * Administrator, to none.
+ * Administrator, to none. Where the Email change is offered, a changed
+ * email needs the User's Owner change (ADR 0042): a New Owner saves it;
+ * the Same person keeps it, asking Settings to change the Owner's email.
+ * Elsewhere, it makes a New Owner, whatever was chosen.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const may = await recordActions(
@@ -79,6 +89,9 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     { mutation: true },
   );
   if (!may.can_edit) throw data(null, { status: 403 });
+  const choice = toOwnerChange(
+    (await request.clone().formData()).get(ownerChangeField),
+  );
   const submitted = await readWorker(request);
   if (!submitted.ok) return submitted.response;
 
@@ -86,14 +99,18 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const current = await workers.findWorker(params.id);
   if (!current) throw data(null, { status: 404 });
   const { email, accountId } = submitted.input;
-  if (toEmailKey(email) !== toEmailKey(current.email) && !may.can_change_email)
-    throw data(null, { status: 403 });
+  const emailChanged = toEmailKey(email) !== toEmailKey(current.email);
+  if (emailChanged && !may.can_change_email) throw data(null, { status: 403 });
+  const asking = emailChanged && emailChangeOffered(current.email);
+  if (asking && !choice) throw data(null, { status: 400 });
   if (accountId !== current.accountId) {
     if (!may.can_change_account) throw data(null, { status: 403 });
     if ((await checkAccountChoice(context, accountId)) === "accountRequired")
       return invalid(accountRequired, submitted.values);
   }
-  const edited = await workers.editWorker(params.id, submitted.input);
+  const edited = await workers.editWorker(params.id, submitted.input, {
+    samePerson: asking && choice === "samePerson",
+  });
   if (!edited.ok) {
     if (
       edited.failure === "emailTaken" ||
@@ -151,6 +168,7 @@ export default function WorkerEdit({
     accountViewable,
     accounts,
     emailEditable,
+    asksOwnerChange,
     accountEditable,
     accountRequired,
   } = loaderData;
@@ -164,6 +182,7 @@ export default function WorkerEdit({
       worker={worker}
       accounts={accounts}
       emailEditable={emailEditable}
+      asksOwnerChange={asksOwnerChange}
       accountEditable={accountEditable}
       accountRequired={accountRequired}
       invalid={invalidIn(actionData)}

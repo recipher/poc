@@ -14,7 +14,7 @@ import { accountDataContext } from "../data/accounts.server";
 import { accountPageActions } from "../lib/account-actions.server";
 import { readAccount, toAccount } from "../lib/account-form.server";
 import { accountPath } from "../lib/account-path";
-import { emailChangeOffered } from "../lib/email-change.server";
+import { emailChangeOffered } from "@poc/auth/email-change.server";
 import { useOneRecord } from "@poc/chrome/one-record";
 import { useListSearch } from "../lib/search";
 import {

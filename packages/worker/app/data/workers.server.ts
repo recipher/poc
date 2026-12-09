@@ -12,7 +12,10 @@ import {
 } from "@poc/db";
 import {
   emailChangeReason,
+  emailChangeRequestDetailTypes,
+  type EmailChangeRequestedEvent,
   noteDetailTypes,
+  toEmailKey,
   workerDetailTypes,
   workerSource,
   type EmailChangedDetail,
@@ -169,10 +172,18 @@ export interface WorkerData {
    * `emailTaken` if another Worker has its email, ignoring case. An
    * Archived Worker is read-only. `accountUnavailable` if its Account isn't
    * in the Copy or is Archived, unless it's the one the Worker has already.
+   *
+   * With `samePerson` (ADR 0042), the email stays as it was, and if
+   * `input`'s, trimmed and lowercased, differs, the same transaction adds
+   * `Email change requested` from it, by the User, to the outbox, for
+   * Settings to start an Email change for the Worker's Owner. Asking is no
+   * Change: if only the email differs, the Worker and its History stay as
+   * they were.
    */
   editWorker(
     id: string,
     input: WorkerInput,
+    options?: { samePerson?: boolean },
   ): Promise<
     Result<
       Worker,
@@ -401,7 +412,7 @@ export function createWorkerData(
       );
     },
 
-    async editWorker(id, input) {
+    async editWorker(id, submitted, { samePerson = false } = {}) {
       return emailUnique(() =>
         announcingTuples(
           async (
@@ -421,8 +432,16 @@ export function createWorkerData(
             if (current.archived) {
               return { result: { ok: false, failure: "archived" } };
             }
+            const input = samePerson
+              ? { ...submitted, email: current.email }
+              : submitted;
+            const alsoAnnounce =
+              samePerson &&
+              toEmailKey(submitted.email) !== toEmailKey(current.email)
+                ? [emailChangeRequest(author, current, submitted.email)]
+                : [];
             if (sameFields(current, input)) {
-              return { result: { ok: true, value: current } };
+              return { result: { ok: true, value: current }, alsoAnnounce };
             }
             if (!(await mayWorkFor(trx, input.accountId, current))) {
               return { result: { ok: false, failure: "accountUnavailable" } };
@@ -438,6 +457,7 @@ export function createWorkerData(
               result: { ok: true, value: toWorker(worker) },
               announce: announcementBy(author, "changed", worker),
               change: newChange(author, "edited", current, worker),
+              alsoAnnounce,
             };
           },
         ),
@@ -673,6 +693,28 @@ function announcementBy(
     source: workerSource,
     detailType: workerDetailTypes[kind],
     detail: { id: newId(), by: author, worker: toWorkerRecord(worker) },
+  };
+}
+
+/**
+ * `Email change requested` (ADR 0042), by `author`, for the Owner of
+ * `worker` to move to `newEmail`.
+ */
+function emailChangeRequest(
+  author: Author,
+  worker: Worker,
+  newEmail: string,
+): EmailChangeRequestedEvent {
+  return {
+    source: workerSource,
+    detailType: emailChangeRequestDetailTypes.emailChangeRequested,
+    detail: {
+      id: newId(),
+      record: { kind: "worker", id: worker.id },
+      oldEmail: worker.email,
+      newEmail,
+      by: author,
+    },
   };
 }
 

@@ -10,7 +10,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
-import { emailChangeOffered } from "../lib/email-change.server";
 import { ownerOf } from "../test/fga";
 import { overTheNetwork, withServer } from "../test/server-action";
 import { TestRoot } from "../test/test-root";
@@ -234,32 +233,6 @@ describe("on a stage that doesn't offer Email change", () => {
       ownerEmail: "new.owner@x.test",
     });
     expect(detailTypes()).toEqual(["Account changed"]);
-  });
-});
-
-describe("emailChangeOffered", () => {
-  it("is on where infra says so, and on a dev server for the Owners e2e lists", () => {
-    const listed = { POC_EMAIL_CHANGE_FOR: "ivy@example.com, Kit@Example.com" };
-
-    expect(
-      emailChangeOffered("a@x.test", {
-        env: { EMAIL_CHANGE_OFFERED: "true" },
-        dev: false,
-      }),
-    ).toBe(true);
-    expect(emailChangeOffered("a@x.test", { env: {}, dev: true })).toBe(false);
-    expect(
-      emailChangeOffered(" KIT@example.com", { env: listed, dev: true }),
-    ).toBe(true);
-    expect(
-      emailChangeOffered("kit@example.com", { env: listed, dev: false }),
-    ).toBe(false);
-    expect(
-      emailChangeOffered("a@x.test", {
-        env: { EMAIL_CHANGE_OFFERED: "false" },
-        dev: false,
-      }),
-    ).toBe(false);
   });
 });
 

@@ -12,13 +12,8 @@ import {
 } from "@poc/ui/components/select";
 import { countries, type Country } from "@poc/ui/lib/countries";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
-import {
-  OwnerChangeDialog,
-  ownerChangeField,
-  ownerEmailChanged,
-  type OwnerChange,
-} from "@poc/ui/components/owner-change-dialog";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useOwnerChange } from "@poc/ui/components/owner-change-dialog";
+import type { FormEvent, ReactNode } from "react";
 import { Form, Link, useNavigation, type To } from "react-router";
 
 import { accountStatuses, plans } from "../../db/values.ts";
@@ -75,10 +70,11 @@ export function AccountForm({
   asksOwnerChange = false,
   cancelTo,
 }: AccountFormProps) {
-  const formRef = useRef<HTMLFormElement>(null);
-  const choiceRef = useRef<HTMLInputElement>(null);
-  // The Owner email as it is and as typed, while the dialog asks.
-  const [asking, setAsking] = useState<{ old: string; new: string }>();
+  const ownerChange = useOwnerChange({
+    asks: asksOwnerChange,
+    current: account?.ownerEmail,
+    field: "ownerEmail",
+  });
   const saving = useNavigation().state === "submitting";
   const checks = useInlineChecks({
     fields: accountFields,
@@ -137,48 +133,20 @@ export function AccountForm({
     />
   );
 
-  /**
-   * Checks the form, then, if the Owner email changed and no Owner change
-   * has been chosen, asks for one instead of saving.
-   */
+  /** Checks the form, then asks for an Owner change if it needs one. */
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     checks.form.onSubmit(event);
-    if (event.defaultPrevented || !asksOwnerChange || !account) return;
-    if (choiceRef.current?.value) return;
-    const typed = String(
-      new FormData(event.currentTarget).get("ownerEmail") ?? "",
-    );
-    if (!ownerEmailChanged(account.ownerEmail, typed)) return;
-    event.preventDefault();
-    setAsking({ old: account.ownerEmail, new: typed.trim() });
-  };
-  /** Saves with the chosen Owner change. */
-  const choose = (change: OwnerChange) => {
-    setAsking(undefined);
-    choiceRef.current!.value = change;
-    formRef.current?.requestSubmit();
-    // Asks again if the User changes the email after this save.
-    choiceRef.current!.value = "";
+    ownerChange.onSubmit(event);
   };
 
   return (
     <>
       <Form
-        ref={formRef}
         method="post"
         className="flex max-w-2xl flex-col gap-6"
         {...checks.form}
         onSubmit={onSubmit}
       >
-        {asksOwnerChange && (
-          <input
-            ref={choiceRef}
-            type="hidden"
-            name={ownerChangeField}
-            defaultValue=""
-          />
-        )}
-
         <h2 className="text-xl font-semibold">{title}</h2>
         <FormSection title="The business">
           {row("name", "Name", text("name"))}
@@ -237,11 +205,7 @@ export function AccountForm({
         </div>
       </Form>
       {/* Outside the form, so its events don't reach the form's checks. */}
-      <OwnerChangeDialog
-        emails={asking}
-        onChoose={choose}
-        onCancel={() => setAsking(undefined)}
-      />
+      {ownerChange.dialog}
     </>
   );
 }

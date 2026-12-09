@@ -36,6 +36,8 @@ The stub's Users are in `stub/config.ts`'s `users`. **A User's key is their `sub
 | `gina`  | Gina Ford    | Home, Inbox, Settings                                  | `settings.spec.ts`: confirms an Email change                                                      |
 | `ivy`   | Ivy Lane     | Made a Worker's and an Account's Owner                 | `settings.spec.ts`: confirms an Email change alice asked for                                      |
 | `kit`   | Kit Moreno   | Made an Account's Owner                                | `settings.spec.ts`: alice gives her Account a New Owner                                           |
+| `nell`  | Nell Hart    | Made a Worker's Owner, at otto's Account               | `settings.spec.ts`: confirms an Email change otto asked for                                       |
+| `otto`  | Otto Berg    | Made an Account's Owner                                | `settings.spec.ts`: asks for nell's Email change from her Worker                                  |
 | `priya` | Priya Shah   | Owns Acme Construction and Granite & Co                | `impersonation.spec.ts`: the one User in `POC_IMPERSONATE`                                        |
 | `hana`  | Hana Sato    | Made an Administrator for a few seconds                | `administrators.spec.ts`                                                                          |
 
@@ -69,7 +71,7 @@ To add an App's database: add it to `DatabaseApp` in `infra/local-database.ts`, 
 - **[`@poc/stub`](../stub/README.md)** is what any package needs to sign in: Auth0's OIDC provider with its "Sign in as…" form, the sign-out record, Impersonation, and the certificate. External Apps vendor it, so a change to how sign-in works goes there.
 - **This package** passes it the suite's clients and Users, and adds the fakes only the platform's Apps need: Auth0's Management API (`stub/management.ts`, each client limited to its grant's scopes), its Change Password email (`stub/authentication.ts`), EventBridge (`stub/events.ts`) and Realtime (`stub/nudges.ts`). The `/__test/*` endpoints are in those files.
 
-The stub stands for the shared dev tenant, where Settings' Email change is off; `emailChangeUsers` (frank, gina, ivy and kit) turns it on for them, in Settings and in Account, which asks New Owner or Same person when one of them owns the Account. Confirming one changes gina's or ivy's email at the stub for the rest of its run, so their tests put it back with `POST /__test/reset-email`, before and after.
+The stub stands for the shared dev tenant, where Settings' Email change is off; `emailChangeUsers` (frank, gina, ivy, kit and nell) turns it on for them, in Settings and in Worker and Account, which ask New Owner or Same person when one of them owns the record. Confirming one changes gina's, ivy's or nell's email at the stub for the rest of its run, so their tests put it back with `POST /__test/reset-email`, before and after.
 
 ## Events
 
