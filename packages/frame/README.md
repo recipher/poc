@@ -13,6 +13,7 @@ An App's root:
 3. Puts `<BridgeFallback />` in its `<head>`.
 4. Calls `useShellReport()` and `useShellTheme(chooseTheme)` in its component and error boundary. `chooseTheme` comes from `@poc/chrome/theme`; passing it in keeps `@poc/frame` from depending on `@poc/chrome`.
 5. Keeps its catch-all `*` route, which throws a 404, so the middleware and root loader run for every path.
+6. Reads its root's data in `Layout`, component and error boundary with `useRootData<typeof loader>()`, not `useRouteLoaderData("root")`: it is the loader's data or, when a root middleware refused the request before any loader ran (`@poc/fga`'s App gate), the data that thrown response carries. The frame's hooks read the Shell's origin and the fallback script through it, so a refused page still reports its Location and follows the Shell's theme.
 
 Access wires the same steps through Next: see [its README](../access/README.md).
 

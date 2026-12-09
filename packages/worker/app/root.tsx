@@ -6,7 +6,6 @@ import {
   Scripts,
   ScrollRestoration,
   useRevalidator,
-  useRouteLoaderData,
 } from "react-router";
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
@@ -24,11 +23,15 @@ import {
   FgaUnavailable,
   isFgaUnavailable,
 } from "@poc/chrome/components/fga-unavailable";
-import { NotPermitted } from "@poc/chrome/components/not-permitted";
+import {
+  isNotPermitted,
+  NotPermitted,
+} from "@poc/chrome/components/not-permitted";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { chooseTheme } from "@poc/chrome/theme";
 import {
   BridgeFallback,
+  useRootData,
   useShellReport,
   useShellTheme,
 } from "@poc/frame/react-router";
@@ -39,8 +42,8 @@ import {
 } from "@poc/frame/react-router.server";
 import { isolated } from "@poc/frame/isolation.server";
 import {
+  appGate,
   fgaContext,
-  mayView,
   visibleAppsOf,
 } from "@poc/fga/react-router.server";
 
@@ -85,6 +88,14 @@ export const middleware: Route.MiddlewareFunction[] = [
   // it lets only the shell and its own bridge frame it. In Isolation there's
   // no shell or bridge.
   frameMiddleware(frame),
+  // Only a User FGA says may view Worker gets any loader or action run (ADR
+  // 0036): one who is a Worker, or Owns an Account. The Shell hides it from
+  // the rest, but a page, its data or its actions can be asked for by
+  // address. Anyone else gets Not permitted, and FGA's silence a 503, never
+  // a "no", each carrying the root's data for the error boundary. Last, so
+  // a top-level load still gets the Bridge and every answer the frame's
+  // headers.
+  appGate(slug, loader),
 ];
 
 // The SVG follows the colour scheme; browsers without SVG favicons fall back to the ICO.
@@ -94,7 +105,7 @@ export const links: Route.LinksFunction = () => [
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {
-  const user = useRouteLoaderData<typeof loader>("root")?.user.name;
+  const user = useRootData<typeof loader>()?.user.name;
   return (
     // The theme script sets its class and color-scheme before hydration.
     <html lang="en" suppressHydrationWarning>
@@ -121,23 +132,26 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-export async function loader({ request, context }: Route.LoaderArgs) {
+/**
+ * The root's data, which the App gate also refuses with, so the error
+ * boundary has it when no loader ran: read it with `useRootData`.
+ */
+export async function loader({
+  request,
+  context,
+}: Pick<Route.LoaderArgs, "request" | "context">) {
   const user = getUser(context);
-  const [permitted, isolation] = await Promise.all([
-    // Only a User FGA says may view Worker sees a page (ADR 0036): one who
-    // is a Worker, or Owns an Account. The Shell hides it from the rest,
-    // but a page can be opened by its address. FGA's silence is a 503,
-    // never a "no".
-    mayView(context, slug),
-    // In Isolation, the navigation and header the shell would draw (ADR
-    // 0006), with the Apps the User sees.
-    isolated()
-      ? visibleAppsOf(context).then((visibleApps) =>
-          isolationData(request, user, visibleApps, getImpersonation(context)),
-        )
-      : undefined,
-  ]);
-  return { ...frameLoader(frame), user, permitted, isolation };
+  // In Isolation, the navigation and header the shell would draw (ADR
+  // 0006), with the Apps the User sees.
+  const isolation = isolated()
+    ? isolationData(
+        request,
+        user,
+        await visibleAppsOf(context),
+        getImpersonation(context),
+      )
+    : undefined;
+  return { ...frameLoader(frame), user, isolation };
 }
 
 /** Why a User who can't view Worker is turned away. */
@@ -153,13 +167,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
   return (
     <>
       <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
-        {/* The rest still get the frame wiring above, so the Shell hears
-            from the frame and its theme still applies. */}
-        {loaderData.permitted ? (
-          <Outlet />
-        ) : (
-          <NotPermitted app="Worker" reason={notPermittedReason} />
-        )}
+        <Outlet />
       </ChromeInIsolation>
       {/* Each page's save shows its own toast here, in this App's frame. */}
       <Toasts />
@@ -171,13 +179,14 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   useShellReport();
   useShellTheme(chooseTheme);
   const { revalidate, state } = useRevalidator();
-  // Undefined if the root loader itself failed.
-  const root = useRouteLoaderData<typeof loader>("root");
-  const isolation = root?.isolation;
+  // The App gate's refusal carries it too. Undefined if the root loader
+  // itself failed.
+  const isolation = useRootData<typeof loader>()?.isolation;
 
   // Not permitted, a User sees the panel in place of any page, a path Worker
-  // has no page for included.
-  if (root?.permitted === false) {
+  // has no page for included. The rest still get the frame wiring above, so
+  // the Shell hears from the frame and its theme still applies.
+  if (isNotPermitted(error)) {
     return (
       <ChromeInIsolation slug={slug} isolation={isolation}>
         <NotPermitted app="Worker" reason={notPermittedReason} />

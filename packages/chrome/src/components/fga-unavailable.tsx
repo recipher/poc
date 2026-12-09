@@ -3,7 +3,7 @@ import { isRouteErrorResponse } from "react-router";
 
 /**
  * The status text of a gate's 503 when FGA didn't answer: `@poc/fga/react-router.server`'s
- * `mayView` throws it, and an App's error boundary recognises it with
+ * `appGate` and `mayView` throw it, and an App's error boundary recognises it with
  * {@link isFgaUnavailable}.
  */
 const fgaUnavailableStatusText = "FGA is unavailable";

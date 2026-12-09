@@ -1,8 +1,13 @@
-import { RouterContextProvider } from "react-router";
+import {
+  createStaticHandler,
+  type MiddlewareFunction,
+  RouterContextProvider,
+} from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
 import { type CheckClient, FgaUnavailable } from "./asker.ts";
 import {
+  appGate,
   fgaContext,
   mayView,
   routerFga,
@@ -100,5 +105,137 @@ describe("visibleAppsOf", () => {
     asker.visibleApps = () => Promise.reject(new Error("bug"));
 
     await expect(visibleAppsOf(contextWith(asker))).rejects.toThrow("bug");
+  });
+});
+
+/**
+ * What an App's root and one of its pages, `/things/:id`, did with a
+ * request, run through React Router's server handler as a document or
+ * single-fetch request is: whether each loader and the page's action ran,
+ * the status, and the root's error. `routes`, as `?_routes=` does, loads
+ * only those routes.
+ */
+async function handle(
+  middleware: MiddlewareFunction<Response>,
+  asker: ReturnType<typeof fakeAsker>,
+  {
+    path = "/things/1",
+    method = "GET",
+    routes,
+  }: { path?: string; method?: string; routes?: string[] } = {},
+) {
+  const ran: string[] = [];
+  const handler = createStaticHandler([
+    {
+      id: "root",
+      path: "/",
+      middleware: [middleware as MiddlewareFunction],
+      loader: () => (ran.push("root loader"), { root: true }),
+      children: [
+        {
+          id: "thing",
+          path: "things/:id",
+          loader: () => (ran.push("thing loader"), { secret: "the thing" }),
+          action: () => (ran.push("thing action"), { saved: true }),
+        },
+        { id: "auth", path: "auth/*", loader: () => (ran.push("auth"), null) },
+      ],
+    },
+  ]);
+  let result: { status: number; error: unknown } | undefined;
+  await handler.query(
+    new Request(`https://app.test${path}`, {
+      method,
+      ...(method === "POST" && { body: new FormData() }),
+    }),
+    {
+      requestContext: contextWith(asker),
+      ...(routes && {
+        filterMatchesToLoad: (match) => routes.includes(match.route.id),
+      }),
+      generateMiddlewareResponse: async (query) => {
+        const context = await query(
+          new Request(`https://app.test${path}`, {
+            method,
+            ...(method === "POST" && { body: new FormData() }),
+          }),
+        );
+        if (context instanceof Response) throw context;
+        result = {
+          status: context.statusCode,
+          error: context.errors?.root ?? context.errors?.thing,
+        };
+        return new Response();
+      },
+    },
+  );
+  return { ran, ...result };
+}
+
+describe("appGate", () => {
+  /** What the root loader gives, so the error boundary has it too. */
+  const rootData = () => ({ user: "Alice", isolation: undefined });
+  const gate = appGate("worker", rootData);
+
+  it("lets a User who may view the App through to every loader and action", async () => {
+    const viewer = fakeAsker({ "app:worker": ["can_view"] });
+
+    expect(await handle(gate, viewer)).toMatchObject({
+      status: 200,
+      ran: ["root loader", "thing loader"],
+    });
+    expect((await handle(gate, viewer, { method: "POST" })).ran).toContain(
+      "thing action",
+    );
+  });
+
+  it("refuses anyone else with a 403 carrying the root's data, before any loader runs", async () => {
+    const { ran, status, error } = await handle(gate, fakeAsker());
+
+    expect(ran).toEqual([]);
+    expect(status).toBe(403);
+    expect(error).toMatchObject({
+      status: 403,
+      statusText: "Not permitted",
+      data: { user: "Alice" },
+    });
+  });
+
+  it("refuses a page's own data, asked for without the root's, as `?_routes=` does", async () => {
+    const { ran, status } = await handle(gate, fakeAsker(), {
+      routes: ["thing"],
+    });
+
+    expect(ran).toEqual([]);
+    expect(status).toBe(403);
+  });
+
+  it("refuses an action", async () => {
+    const { ran, status } = await handle(gate, fakeAsker(), {
+      method: "POST",
+    });
+
+    expect(ran).toEqual([]);
+    expect(status).toBe(403);
+  });
+
+  it("answers 503 carrying the root's data when FGA doesn't answer, never Not permitted", async () => {
+    const { ran, error } = await handle(
+      gate,
+      fakeAsker({}, { unavailable: true }),
+    );
+
+    expect(ran).toEqual([]);
+    expect(error).toMatchObject({
+      status: 503,
+      statusText: "FGA is unavailable",
+      data: { user: "Alice" },
+    });
+  });
+
+  it("lets sign-in's `/auth/*` through, which has no User to ask about", async () => {
+    const { ran } = await handle(gate, fakeAsker(), { path: "/auth/callback" });
+
+    expect(ran).toContain("auth");
   });
 });

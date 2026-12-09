@@ -1,7 +1,12 @@
 // `@poc/fga/react-router.server`: the asker for a React Router App, on its
 // router context (ADR 0036). Server-only.
 
-import { createContext, data, type RouterContextProvider } from "react-router";
+import {
+  createContext,
+  data,
+  type MiddlewareFunction,
+  type RouterContextProvider,
+} from "react-router";
 
 import {
   appsVisibleTo,
@@ -70,6 +75,60 @@ export async function mayView(
       statusText: fgaUnavailableStatusText,
     });
   }
+}
+
+/** The status the App gate refuses a User with who may not view the App. */
+export const notPermittedStatus = 403;
+
+/**
+ * The status text the App gate refuses with, which `@poc/chrome`'s
+ * `isNotPermitted` recognises in an error boundary.
+ */
+export const notPermittedStatusText = "Not permitted";
+
+/**
+ * The App gate (ADR 0036), in a gated App's root middleware after the one
+ * that sets {@link fgaContext}: only a User who may view the App `slug`
+ * (`can_view` on `app:<slug>`, a "no" asked again with `HIGHER_CONSISTENCY`)
+ * gets any loader or action run, a single-fetch request for one page's data
+ * (`?_routes=`) and every action included.
+ *
+ * Anyone else gets a 403 ({@link notPermittedStatus}), and FGA's silence a
+ * 503 ({@link fgaUnavailableStatus}), never a "no". Both are thrown before
+ * any loader runs, so each carries `rootData(args)`, what the root loader
+ * would have given (the frame's data, the User, Isolation's chrome), for the
+ * root's `Layout` and error boundary to read through `@poc/frame`'s
+ * `useRootData`. `/auth/*`, which has no User, goes through.
+ */
+export function appGate(
+  slug: GatedApp,
+  rootData: (args: {
+    request: Request;
+    context: Readonly<RouterContextProvider>;
+  }) => unknown,
+): MiddlewareFunction<Response> {
+  return async (args, next) => {
+    if (args.url.pathname.startsWith("/auth/")) return next();
+    let permitted: boolean;
+    try {
+      permitted = await args.context
+        .get(fgaContext)
+        .check(`app:${slug}`, "can_view");
+    } catch (error) {
+      if (!(error instanceof FgaUnavailable)) throw error;
+      throw data(await rootData(args), {
+        status: fgaUnavailableStatus,
+        statusText: fgaUnavailableStatusText,
+      });
+    }
+    if (!permitted) {
+      throw data(await rootData(args), {
+        status: notPermittedStatus,
+        statusText: notPermittedStatusText,
+      });
+    }
+    return next();
+  };
 }
 
 /**
