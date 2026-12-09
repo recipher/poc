@@ -11,13 +11,7 @@ export {
   type TupleSource,
   type TupleSweepOptions,
 } from "./outbox.ts";
-export {
-  createListCacheTable,
-  dropListCacheTable,
-  listCache,
-  listCacheTable,
-  type ListCacheTable,
-} from "./list-cache.ts";
+export { listCache, type ListCacheTable } from "./list-cache.ts";
 export {
   reconcileTuples,
   type Reconciled,
