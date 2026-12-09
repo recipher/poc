@@ -29,6 +29,6 @@ An **App** never reads another App's database ([0010](./0010-each-app-owns-its-d
 ## Consequences
 
 - A Copy lags its owning App by about a second, and longer when a drain fails. A User who adds an Account waits that long to see it in Worker's picker.
-- An Event that fails for good is visible only in its failure queue, and its Copy stays stale until the record changes again. There are no alarms yet, and no way to resync a Copy.
+- An Event that fails for good is visible only in its failure queue, and its Copy stays stale until the record changes again. There are no alarms yet. A Copy of Accounts can be refilled by `Account announced` ([0045](./0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)); other Copies have no way to resync.
 - Under `npm run dev`, Events go through the personal stage's real Bus to subscribers running on the laptop. With `sst dev` off they're dropped, so local Copies drift until a reseed's Events bring their seeded rows back ([development](../development.md#events)).
 - Every stage creates a Bus, against a quota of 100 Classic buses per account per Region.

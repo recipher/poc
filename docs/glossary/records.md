@@ -1,8 +1,8 @@
 # Records
 
-The business records the **Apps** keep, **Workers** and **Accounts**, the **Notes** written about them, and how their changes are kept and shared between **Apps**. The **History** of a **Holiday** is kept the same way.
+The business records the **Apps** keep, **Workers** and **Accounts**, the **Notes** written about them, and how their changes are kept and shared between **Apps**. The **History** of a **Holiday** and of a **Legal Entity** is kept the same way, and **Legal Entities** are shared the same way.
 
-Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session**, **Administrator**, **Settings** and **Email change** from [Identity](identity.md), and **Holiday** and **Sync** from [Holidays](holidays.md).
+Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session**, **Administrator**, **Settings** and **Email change** from [Identity](identity.md), **Holiday** and **Sync** from [Holidays](holidays.md), and **Legal Entity** from [Entities](entities.md).
 
 ## Language
 
@@ -30,25 +30,25 @@ _Avoid_: Comment, memo, annotation, remark
 The **Author** of a **Change** no **User** made, such as one by **Sync**, or one that starts a **History**.
 
 **Archived**:
-A **Worker** or **Account** taken out of everyday use without being deleted: left out of lists, still found by its address, and able to be restored. Separate from its status.
+A **Worker**, **Account** or **Legal Entity** taken out of everyday use without being deleted: left out of lists, still found by its address, and able to be restored. Separate from its status.
 _Avoid_: Deleted, removed, inactive
 
 **Change**:
-One write to a **Worker**, **Account** or **Holiday** that altered it, as kept by the **App** that owns it: by an **Author**, at a moment, from what it was before to what it was after. Writes to a **Copy** are not **Changes**.
+One write to a **Worker**, **Account**, **Holiday** or **Legal Entity** that altered it, as kept by the **App** that owns it: by an **Author**, at a moment, from what it was before to what it was after. Writes to a **Copy** are not **Changes**.
 _Avoid_: Audit entry, audit log, revision, version, Event
 
 **History**:
-Every **Change** to one **Worker**, **Account** or **Holiday**, which can never be altered or removed. A record that existed before **History** was kept starts with a **Change** by **System** that holds its state at that moment.
+Every **Change** to one **Worker**, **Account**, **Holiday** or **Legal Entity**, which can never be altered or removed. A record that existed before **History** was kept starts with a **Change** by **System** that holds its state at that moment.
 _Avoid_: Audit log, audit trail, changelog
 
 **Copy**:
-An **App**'s read-only record of another **App**'s **Worker** or **Account**, holding only what that **App** needs and kept up to date by the owning **App**'s **Events**.
+An **App**'s read-only record of another **App**'s **Worker**, **Account** or **Legal Entity**, holding only what that **App** needs and kept up to date by the owning **App**'s **Events**.
 _Avoid_: Replica, cache, mirror, projection
 
 **Event**:
-What an **App** announces so that other **Apps**, or its own open pages, can act on it: one of its **Workers** or **Accounts** added, changed, **Archived** or restored, so that they can keep their **Copies** up to date; a **Note** added to one of its **Workers** or **Accounts**, so that its own open pages are nudged; a **Sync** finished, so that the **Administrator** who started it is told; an **Email change** asked for from a **Worker** or **Account**, so that **Settings** starts it, or refused, so that whoever asked is told; or a **Page view** or the end of a **Session**, so that **Trails** can be kept.
+What an **App** announces so that other **Apps**, or its own open pages, can act on it: one of its **Workers**, **Accounts** or **Legal Entities** added, changed, **Archived** or restored, so that they can keep their **Copies** up to date; one of its **Accounts** announced again, so that a **Copy** can be filled; a **Note** added to one of its **Workers** or **Accounts**, so that its own open pages are nudged; a **Sync** finished, so that the **Administrator** who started it is told; an **Email change** asked for from a **Worker** or **Account**, so that **Settings** starts it, or refused, so that whoever asked is told; or a **Page view** or the end of a **Session**, so that **Trails** can be kept.
 _Avoid_: Message, notification
 
 **Nudge**:
-An **App** telling its open pages that a **Worker** or **Account** they may show has changed, so that they fetch it again. It carries no data. Unlike an **Event**, it goes from an **App** to its own pages, not between **Apps**, and one can be lost.
+An **App** telling its open pages that a **Worker**, **Account** or **Legal Entity** they may show has changed, so that they fetch it again. It carries no data. Unlike an **Event**, it goes from an **App** to its own pages, not between **Apps**, and one can be lost.
 _Avoid_: Notification, push, live update, message
