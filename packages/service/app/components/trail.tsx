@@ -2,6 +2,7 @@ import { ArrowTopRightOnSquareIcon } from "@heroicons/react/16/solid";
 import { findApp, findUnmigrated } from "@poc/chrome/apps";
 import { ShellLink } from "@poc/frame/react-router";
 import { Badge } from "@poc/ui/components/badge";
+import { cn } from "@poc/ui/lib/utils";
 
 import type { NamedUser, PageView, Session } from "../data/service.server";
 import { Fragment } from "react";
@@ -32,16 +33,26 @@ const dateTime = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-/** When a Page view happened, by the browser's clock, in UTC. */
-const rowTime = new Intl.DateTimeFormat("en-GB", {
+/** The day a Page view happened, by the browser's clock, in UTC. */
+const rowDay = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
+  timeZone: "UTC",
+});
+
+/** The time of day a Page view happened, by the browser's clock, in UTC. */
+const rowClock = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   minute: "2-digit",
   second: "2-digit",
   hourCycle: "h23",
   timeZone: "UTC",
 });
+
+/** When a Page view happened, as "20 Dec 10:00:00", with no comma. */
+function rowTime(time: Date) {
+  return `${rowDay.format(time)} ${rowClock.format(time)}`;
+}
 
 /**
  * When the Session ended: at its `Session ended` once signed out, at its
@@ -76,7 +87,13 @@ export function Trail({
             <span>
               {dateTime.format(session.started)} to {end(session)}
             </span>
-            <Badge variant={session.status === "live" ? "default" : "outline"}>
+            <Badge
+              variant={session.status === "live" ? "default" : "outline"}
+              className={cn(
+                session.status === "live" &&
+                  "bg-green-600 text-white dark:bg-green-500",
+              )}
+            >
               {statusLabels[session.status]}
             </Badge>
             {impersonatedBy && (
@@ -104,6 +121,13 @@ export function Trail({
  */
 function TabLanes({ pageViews }: { pageViews: PageView[] }) {
   const lanes = lanesOf(pageViews);
+  // Each lane's last Page view, which has no line below it.
+  const lastInLane = new Map(pageViews.map((view) => [view.tab, view.id]));
+  // Each lane's first Page view, which has a line above it unless it's the
+  // Session's first.
+  const firstInLane = new Map(
+    [...pageViews].reverse().map((view) => [view.tab, view.id]),
+  );
   return (
     <div
       role="table"
@@ -113,16 +137,12 @@ function TabLanes({ pageViews }: { pageViews: PageView[] }) {
         gridTemplateColumns: `auto repeat(${lanes.length}, minmax(14rem, 1fr))`,
       }}
     >
-      <div role="row" className="col-span-full grid grid-cols-subgrid">
-        <span role="columnheader" className="border-b pb-1 font-semibold">
+      <div role="row" className="col-span-full grid grid-cols-subgrid border-b">
+        <span role="columnheader" className="pb-1 font-semibold">
           Time (UTC)
         </span>
         {lanes.map(({ tab, label }) => (
-          <span
-            key={tab}
-            role="columnheader"
-            className="border-b pb-1 font-semibold"
-          >
+          <span key={tab} role="columnheader" className="pb-1 font-semibold">
             {label}
           </span>
         ))}
@@ -148,12 +168,17 @@ function TabLanes({ pageViews }: { pageViews: PageView[] }) {
                 role="cell"
                 className="py-2 font-mono text-xs text-muted-foreground"
               >
-                {rowTime.format(view.time)}
+                {rowTime(view.time)}
               </span>
               {lanes.map(({ tab, label }) => (
-                <div key={tab} className="min-w-0 border-l py-1 pl-2">
+                <div key={tab} className="min-w-0 border-l pl-2">
                   {tab === view.tab && (
-                    <PageViewCard view={view} lane={label} />
+                    <PageViewCard
+                      view={view}
+                      lane={label}
+                      lineAbove={index > 0 && firstInLane.get(tab) === view.id}
+                      last={lastInLane.get(tab) === view.id}
+                    />
                   )}
                 </div>
               ))}
@@ -170,13 +195,29 @@ function TabLanes({ pageViews }: { pageViews: PageView[] }) {
  * Platform App is leaving the Shell for an Unmigrated Application: its
  * Location is the Unmigrated Application's address, a plain link.
  */
-function PageViewCard({ view, lane }: { view: PageView; lane: string }) {
+function PageViewCard({
+  view,
+  lane,
+  lineAbove,
+  last,
+}: {
+  view: PageView;
+  lane: string;
+  /** Whether it's its lane's first but not the Session's, with a line above it. */
+  lineAbove: boolean;
+  /** Whether it's its lane's last, with no line below it. */
+  last: boolean;
+}) {
   const app = findApp(view.app);
   return (
     <div
       role="group"
       aria-label={lane}
-      className="flex min-w-0 flex-col gap-0.5 rounded-md border p-2"
+      className={cn(
+        "flex min-w-0 flex-col gap-0.5 py-2",
+        lineAbove && "border-t pt-2.5",
+        !last && "border-b pb-2.5",
+      )}
     >
       <div className="flex items-center justify-between gap-2">
         <span role="cell" className="flex items-center gap-1 font-medium">

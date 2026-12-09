@@ -12,7 +12,6 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App, { ErrorBoundary, Layout, loader } from "./root";
-import Service, { meta } from "./routes/service";
 
 const administrator = {
   id: "auth0|alice",
@@ -46,8 +45,15 @@ function load(user: User, cookie?: string) {
   } as unknown as Parameters<typeof loader>[0]);
 }
 
+/** A page, standing in for Service's, with its own heading and title. */
+function Page() {
+  return <h1>Page</h1>;
+}
+
+const meta = () => [{ title: "Page" }];
+
 /**
- * The root route, for `user`, around Service's page, or a page that throws
+ * The root route, for `user`, around a page, or a page that throws
  * `thrown`.
  */
 function renderRoot({ user, thrown }: { user: User; thrown?: unknown }) {
@@ -68,7 +74,7 @@ function renderRoot({ user, thrown }: { user: User; thrown?: unknown }) {
         children: [
           {
             index: true,
-            Component: Service,
+            Component: Page,
             meta,
             loader: () => {
               if (thrown !== undefined) throw thrown;
@@ -120,11 +126,9 @@ describe("the root route", () => {
   it("shows an Administrator the page, with the User for e2e", async () => {
     renderRoot({ user: administrator });
 
-    expect(
-      await screen.findByRole("heading", { name: "Service" }),
-    ).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Page" })).toBeVisible();
     expect(screen.getByTestId("user")).toHaveTextContent("Alice");
-    expect(document.title).toBe("Service");
+    expect(document.title).toBe("Page");
   });
 
   it("shows anyone else the Not permitted panel, titled as it is", async () => {
@@ -136,7 +140,7 @@ describe("the root route", () => {
     expect(
       screen.getByText("Only Administrators can use Service."),
     ).toBeVisible();
-    expect(screen.queryByRole("heading", { name: "Service" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Page" })).toBeNull();
     expect(document.title).toBe("Not permitted");
   });
 

@@ -1,11 +1,11 @@
 # @poc/service
 
-Service, where an Administrator keeps the platform and its Apps running: a React Router App (framework mode) rendered on the server, set up like Worker. It runs the same contract as every App, through `@poc/frame`'s and `@poc/auth`'s React Router adapters ([ADR 0009](../../docs/adr/0009-the-shell-app-contract-has-a-framework-neutral-core.md)). Its index shows a "Service" heading and a link to the Trails, where an Administrator finds a User's Session and reads its Trail.
+Service, where an Administrator keeps the platform and its Apps running: a React Router App (framework mode) rendered on the server, set up like Worker. It runs the same contract as every App, through `@poc/frame`'s and `@poc/auth`'s React Router adapters ([ADR 0009](../../docs/adr/0009-the-shell-app-contract-has-a-framework-neutral-core.md)). Its default page is the Trails, where an Administrator finds a User's Session and reads its Trail.
 
 ## Wiring
 
 - `app/root.tsx`'s middleware is `isolationMiddleware()`, `auth.middleware`, `withUser`, then `frameMiddleware(frame)`: Isolation, then sign-in, then Service's data on the context, then framing, as in the other Apps.
-- `app/routes.ts` has the index, `/`, and the Trails, `/trails`, a layout route with the search on the left and, on the right, either "Pick a Session." (`trails-index.tsx`) or a Session's Trail, `/trails/:sid`, beside sign-in's `/auth/*` and a catch-all not-found route. The catch-all makes React Router run the root middleware and loader for unknown paths, so they get the Bridge or `frame-ancestors` like any page.
+- `app/routes.ts` has the Trails, its default page at both `/` and `/trails`, a layout route with the search on the left and, on the right, either "Pick a Session." (`trails-index.tsx`) or a Session's Trail, `/trails/:sid`, beside sign-in's `/auth/*` and a catch-all not-found route. The catch-all makes React Router run the root middleware and loader for unknown paths, so they get the Bridge or `frame-ancestors` like any page.
 - It signs in as its own Auth0 client, linked as `ServiceAuth` (`infra/auth.ts`). Its hostname label is `service` and its dev port 5178 (`infra/domain.ts`). `npm run dev:isolated -w @poc/service` runs it in Isolation ([docs/development.md](../../docs/development.md)).
 
 ## Database
@@ -54,7 +54,7 @@ Page views are kept for 90 days after `received`, and one User's can be erased o
 
 ## Finding a Session
 
-`app/routes/trails.tsx`, at `/trails` (in the Shell, `/service/trails`), is the left-hand side of Variant B: an 18rem column beside the Trail. The search is `?q=`, kept on every Session's link, so the list stays beside the Trail picked. Its loader, like the Trail's, answers 404 to anyone but an Administrator. It tries what was typed, in turn:
+`app/routes/trails.tsx`, Service's default page at `/` and `/trails` (in the Shell, `/service` and `/service/trails`), is the left-hand side of Variant B: an 18rem column beside the Trail. The search is `?q=`, kept on every Session's link, so the list stays beside the Trail picked. Its loader, like the Trail's, answers 404 to anyone but an Administrator. It tries what was typed, in turn:
 
 1. **A pasted Session id**, if Service has Page views with that `sid`: it redirects to `/trails/<sid>`, keeping `?q=`, and lists the Session's User's Sessions.
 2. **A pasted `sub`**, if Service has Page views by that User or Impersonator: that User's Sessions, without asking Auth0.
