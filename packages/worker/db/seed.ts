@@ -1,4 +1,4 @@
-import { accounts } from "@poc/account/seed";
+import { accounts, seededOwner } from "@poc/account/seed";
 import type { Seed } from "@poc/db";
 import { reseed, seedCopy } from "@poc/events/server";
 import type { Insertable } from "kysely";
@@ -570,19 +570,24 @@ const noteTexts = [
 ];
 
 /**
- * Three Notes about each seeded Worker, each written by the Worker
- * themself, their Owner, a day apart from the seed's date. Their ids are
- * fixed, from the Worker's, so a reseed adds none twice.
+ * Three Notes about each seeded Worker who works for an Account, each
+ * written by that Account's Owner, a day apart from the seed's date. A
+ * Worker with no Account gets none: only an Administrator could write them,
+ * and the seed has none. Their ids are fixed, from the Worker's, so a reseed
+ * adds none twice.
  */
-export const notes = workers.flatMap(({ id, name, email }, index) =>
-  [0, 1, 2].map((n) => ({
+export const notes = workers.flatMap(({ id, accountId }, index) => {
+  const account = accounts.find((account) => account.id === accountId);
+  if (!account) return [];
+  const author = seededOwner(account.ownerEmail);
+  return [0, 1, 2].map((n) => ({
     id: `${id.slice(0, 24)}N${n + 1}`,
     workerId: id,
     text: noteTexts[(index + n) % noteTexts.length],
-    author: { id: `seeded|${email}`, name, email },
+    author,
     at: new Date(seededAt.getTime() + (n + 1) * 24 * 60 * 60 * 1000),
-  })),
-) satisfies Insertable<Notes>[];
+  }));
+}) satisfies Insertable<Notes>[];
 
 /**
  * Today's Workers, ULIDs included, authored by System. A reseed is a write

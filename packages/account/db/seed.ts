@@ -2,21 +2,10 @@ import type { Seed } from "@poc/db";
 import { reseed, seedCopy } from "@poc/events/server";
 import { workers } from "@poc/worker/seed";
 
-import { accounts } from "./seeded-accounts.ts";
+import { accounts, seededOwner } from "./seeded-accounts.ts";
 import type { DB } from "./types.ts";
 
 const seededAt = new Date("2026-01-01T00:00:00Z");
-
-/** Each seeded Owner's name, by email, for the Notes they wrote. */
-const ownerNames: Record<string, string> = {
-  "priyashah@recipher.co.uk": "Priya Shah",
-  "tomhughes@recipher.co.uk": "Tom Hughes",
-  "saranilsson@recipher.co.uk": "Sara Nilsson",
-  "owenprice@recipher.co.uk": "Owen Price",
-  "meitanaka@recipher.co.uk": "Mei Tanaka",
-  "ravikumar@recipher.co.uk": "Ravi Kumar",
-  "robertfugui@recipher.co.uk": "Robert Fugui",
-};
 
 /** What each seeded Account's Owner wrote about it, oldest first. */
 const noteTexts = [
@@ -31,11 +20,7 @@ const noteTexts = [
  * any Note added since alone; Notes are never changed, so none is put back.
  */
 const notes = accounts.flatMap(({ id, ownerEmail }) => {
-  const author = {
-    id: `seed|${ownerEmail.split("@")[0]}`,
-    name: ownerNames[ownerEmail] ?? ownerEmail,
-    email: ownerEmail,
-  };
+  const author = seededOwner(ownerEmail);
   return noteTexts.map((text, n) => ({
     // The Account's ULID, its last two characters the Note's.
     id: `${id.slice(0, 24)}N${n}`,

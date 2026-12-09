@@ -524,7 +524,7 @@ describe("Worker's seeded Copy of Accounts", () => {
 });
 
 describe("Worker's seeded Notes", () => {
-  it("gives every Worker a few Notes, by a seeded User, newest first", async () => {
+  it("gives each Worker with an Account a few Notes by its Owner, newest first", async () => {
     const data = createWorkerData(
       owner,
       SYSTEM,
@@ -532,12 +532,17 @@ describe("Worker's seeded Notes", () => {
       fakeWriter(),
     );
 
-    for (const { id } of await everyone()) {
+    for (const { id, accountId } of await everyone()) {
       const { notes } = await data.listNotes(id);
+      const account = accounts.find((account) => account.id === accountId);
+      if (!account) {
+        expect(notes).toEqual([]);
+        continue;
+      }
       expect(notes.length).toBeGreaterThanOrEqual(2);
       for (const note of notes) {
         expect(note.text.trim()).not.toBe("");
-        expect(note.by.email).toMatch(/@recipher\.co\.uk$/);
+        expect(note.by.email).toBe(account.ownerEmail);
       }
       const times = notes.map((note) => note.at.getTime());
       expect(times).toEqual([...times].sort((a, b) => b - a));

@@ -4,6 +4,27 @@ import type { Accounts } from "./types.ts";
 
 type Audit = "createdAt" | "createdBy" | "updatedAt" | "updatedBy";
 
+/** Each seeded Owner's name, by email. */
+const ownerNames: Record<string, string> = {
+  "priyashah@recipher.co.uk": "Priya Shah",
+  "tomhughes@recipher.co.uk": "Tom Hughes",
+  "saranilsson@recipher.co.uk": "Sara Nilsson",
+  "owenprice@recipher.co.uk": "Owen Price",
+  "meitanaka@recipher.co.uk": "Mei Tanaka",
+  "ravikumar@recipher.co.uk": "Ravi Kumar",
+  "robertfugui@recipher.co.uk": "Robert Fugui",
+};
+
+/**
+ * A seeded Owner as the Author of the Notes the seeds give them, in the
+ * shape a Note keeps its Author.
+ */
+export const seededOwner = (email: string) => ({
+  id: `seed|${email.split("@")[0]}`,
+  name: ownerNames[email] ?? email,
+  email,
+});
+
 /**
  * Today's Accounts, ULIDs included: the only copy. Apart from `seed.ts`,
  * which reads Worker's seed, so that Worker and Home import it as

@@ -36,7 +36,7 @@ A Worker's Notes tab (`app/routes/worker-notes.tsx`, at the Worker's own address
 - **Not a Change**: `addNote` writes no History, and leaves the Worker's `version`, `updatedAt` and `updatedBy` alone. It runs through `writeAndAnnounce`, adding a `Worker note added` Event (ids only, never the text) to the outbox in the Note's transaction. `NudgeForwarder` turns it into a `worker` Nudge, which the Worker's page (`worker.tsx`) hears for its own id, revalidating the Notes tab on other open pages.
 - **The Author** is a snapshot of the User's id, name and email, which an Email change never moves.
 - **The text** is trimmed, and must be 1 to 2,000 characters (`noteInput`, in `app/data/worker-input.server.ts`, the only check: the browser has no copy). A refusal shows inline and keeps what was typed; an unexpected failure shows an error toast; a Note to a Worker Archived since the form opened shows "Couldn't add the note to Ada Lovelace: it was archived by someone else". Adding one shows no toast: the Note at the top says it was kept, and the form clears.
-- **The seed** adds three Notes to each seeded Worker, by the Worker themself, with ids fixed from the Worker's, so a reseed adds none twice.
+- **The seed** adds three Notes to each seeded Worker who works for an Account, by that Account's Owner (a Worker with no Account gets none), with ids fixed from the Worker's, so a reseed adds none twice.
 
 ## Form errors
 
