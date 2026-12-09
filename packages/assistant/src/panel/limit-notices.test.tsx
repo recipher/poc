@@ -110,6 +110,15 @@ describe("the panel's limit notices", () => {
     expect(panel).not.toHaveTextContent("$");
   });
 
+  it("shows the real percentage used past 80%", async () => {
+    stubRoutes(93);
+    const { panel } = await openPanel();
+
+    expect(
+      await within(panel).findByText("You’ve used 93% of today’s limit."),
+    ).toBeInTheDocument();
+  });
+
   it("disables the composer at the Daily limit, with its reset in local time", async () => {
     stubRoutes(100);
     const { panel, message } = await openPanel();
@@ -133,7 +142,9 @@ describe("the panel's limit notices", () => {
     await vi.waitFor(() =>
       expect(within(panel).getByText("Hello.")).toBeInTheDocument(),
     );
-    expect(await within(panel).findByText(nearLimit)).toBeInTheDocument();
+    expect(
+      await within(panel).findByText("You’ve used 85% of today’s limit."),
+    ).toBeInTheDocument();
   });
 
   it("disables the composer when a send is refused at the Daily limit, keeping the Conversation readable", async () => {
