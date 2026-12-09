@@ -15,6 +15,11 @@ import { WorkerAccount } from "../components/worker-account";
 import { workerDataContext } from "../data/workers.server";
 import { useListSearch } from "../lib/search";
 import {
+  viewableAccounts,
+  workerActions,
+  workerPageActions,
+} from "../lib/worker-actions.server";
+import {
   failurePrefixFor,
   toastUnexpectedFailure,
   useSubmissionToast,
@@ -32,14 +37,29 @@ const tabs = [
   { label: "Changes", path: "/changes" },
 ];
 
+/**
+ * The Worker, with what the User may do with it, and whether they may view
+ * its Account. Not found if they may not view the Worker.
+ */
 export async function loader({ params, context }: Route.LoaderArgs) {
+  const may = await workerActions(context, params.id, workerPageActions);
   const worker = await context.get(workerDataContext).findWorker(params.id);
   if (!worker) throw data(null, { status: 404 });
-  return { worker };
+  const accountViewable = worker.accountId
+    ? (await viewableAccounts(context, [worker.accountId])).length > 0
+    : false;
+  return { worker, may, accountViewable };
 }
 
-/** Archives or restores the Worker, as the form's `intent` says. */
+/**
+ * Archives or restores the Worker, as the form's `intent` says, if FGA,
+ * asked with `HIGHER_CONSISTENCY`, says the User may.
+ */
 export async function action({ request, params, context }: Route.ActionArgs) {
+  const may = await workerActions(context, params.id, ["can_archive"], {
+    mutation: true,
+  });
+  if (!may.can_archive) throw data(null, { status: 403 });
   const intent = (await request.formData()).get("intent");
   const workers = context.get(workerDataContext);
   const written =
@@ -69,12 +89,12 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 /**
- * A Worker's page: its header, with Edit, Archive or Restore and the
- * Worker's details, above its tabs, so the details show on every tab, and
- * the current tab below them.
+ * A Worker's page: its header, with the Edit, Archive or Restore the User
+ * may use and the Worker's details, above its tabs, so the details show on
+ * every tab, and the current tab below them.
  */
 export default function Worker({ loaderData }: Route.ComponentProps) {
-  const { worker } = loaderData;
+  const { worker, may, accountViewable } = loaderData;
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
@@ -100,28 +120,32 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
         actions={
           worker.archived ? (
             // Restoring is quick to undo, so it doesn't ask.
-            <Form method="post">
-              <input type="hidden" name="name" value={worker.name} />
-              <Button
-                type="submit"
-                name="intent"
-                value="restore"
-                variant="outline"
-                size="sm"
-              >
-                <ArrowUturnLeftIcon aria-hidden className="size-4" />
-                Restore
-              </Button>
-            </Form>
+            may.can_archive && (
+              <Form method="post">
+                <input type="hidden" name="name" value={worker.name} />
+                <Button
+                  type="submit"
+                  name="intent"
+                  value="restore"
+                  variant="outline"
+                  size="sm"
+                >
+                  <ArrowUturnLeftIcon aria-hidden className="size-4" />
+                  Restore
+                </Button>
+              </Form>
+            )
           ) : (
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" asChild>
-                <Link to={{ pathname: `/workers/${worker.id}/edit`, search }}>
-                  <PencilIcon aria-hidden className="size-4" />
-                  Edit
-                </Link>
-              </Button>
-              <ArchiveWorker name={worker.name} />
+              {may.can_edit && (
+                <Button variant="outline" size="sm" asChild>
+                  <Link to={{ pathname: `/workers/${worker.id}/edit`, search }}>
+                    <PencilIcon aria-hidden className="size-4" />
+                    Edit
+                  </Link>
+                </Button>
+              )}
+              {may.can_archive && <ArchiveWorker name={worker.name} />}
             </div>
           )
         }
@@ -134,6 +158,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
                 <WorkerAccount
                   accountId={worker.accountId}
                   account={worker.account}
+                  linked={accountViewable}
                 />
               </span>
             ) : (

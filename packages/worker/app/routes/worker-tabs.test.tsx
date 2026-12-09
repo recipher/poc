@@ -1,5 +1,4 @@
 import { memoryPublisher } from "@poc/events/server";
-import { fgaContext } from "@poc/fga/react-router.server";
 import { fakeWriter } from "@poc/fga/testing";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import { testDb } from "@poc/db/testing";
@@ -8,8 +7,8 @@ import { describe, expect, it } from "vitest";
 
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
-import { administrator } from "../test/fga";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
+import { withFga } from "../test/fga";
 import Worker, {
   action as workerAction,
   loader as workerLoader,
@@ -40,9 +39,8 @@ const sanne = seeded("Sanne Visser");
 /** A request's context, as the root middleware leaves it. */
 function requestContext() {
   const context = new RouterContextProvider();
-  context.set(fgaContext, administrator());
   context.set(workerDataContext, data);
-  return context;
+  return withFga(context);
 }
 
 /** Worker's routes under a root whose loader gives `shellOrigin`. */

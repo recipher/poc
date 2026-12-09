@@ -226,7 +226,38 @@ test.describe("an Account Owner", () => {
       appIn(page).getByRole("heading", { name: "404" }),
     ).toBeVisible();
   });
+
+  test("may Edit and Archive his Account's Worker, moving it only to his Account", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/worker/workers/${lukaWorkerId}`);
+    const pane = appIn(page).getByRole("region", { name: "Selected worker" });
+    await expect(
+      pane.getByRole("heading", { name: "Luka Kovačević" }),
+    ).toBeVisible();
+
+    await expect(pane.getByRole("button", { name: "Archive" })).toBeVisible();
+    await pane.getByRole("link", { name: "Edit" }).click();
+    await pane.getByRole("combobox", { name: "Account" }).click();
+    await expect(appIn(page).getByRole("option")).toHaveText([
+      "Choose an account",
+      "Brightside Homes",
+    ]);
+  });
+
+  test("gets Not found for a Worker of an Account he doesn't Own", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/worker/workers/${sanneWorkerId}`);
+
+    await expect(
+      appIn(page).getByRole("heading", { name: "404" }),
+    ).toBeVisible();
+  });
 });
+
+/** A seeded Worker of Brightside Homes, Luka Kovačević. */
+const lukaWorkerId = "01KEDEEB00QN9NMTWKHRHS5RQ9";
 
 /** sanne's seeded Worker, Sanne Visser's. */
 const sanneWorkerId = "01KE5Q8600QHD3G5NVDNREMKPT";
@@ -275,6 +306,25 @@ test.describe("a Worker", () => {
     await expect(
       appIn(page).getByRole("heading", { name: "Sanne Visser" }),
     ).toBeVisible();
+  });
+
+  test("may only Edit their profile, which names their Account unlinked", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/worker/workers/${sanneWorkerId}`);
+    const pane = appIn(page).getByRole("region", { name: "Selected worker" });
+    await expect(
+      pane.getByRole("heading", { name: "Sanne Visser" }),
+    ).toBeVisible();
+
+    await expect(pane.getByText("Acme Construction")).toBeVisible();
+    await expect(
+      pane.getByRole("link", { name: "Acme Construction" }),
+    ).toHaveCount(0);
+    await expect(pane.getByRole("button", { name: "Archive" })).toHaveCount(0);
+    await pane.getByRole("link", { name: "Edit" }).click();
+    await expect(pane.getByLabel("Email")).not.toBeEditable();
+    await expect(pane.getByLabel("Account")).not.toBeEditable();
   });
 
   test("gets not found at Account's Shell URL", async ({ page }) => {

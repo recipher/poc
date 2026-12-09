@@ -102,7 +102,7 @@ const names = async () => {
 
 describe("the Workers list, for an Administrator", () => {
   it("lists every Worker", async () => {
-    renderAt("/?size=100", administrator());
+    renderAt("/?size=100", fakeAsker(administrator()));
 
     expect(await screen.findByText("Select a worker")).toBeInTheDocument();
     expect(await names()).toHaveLength(workers.length);

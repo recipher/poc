@@ -25,9 +25,10 @@ export const workerInput = z.object({
     .pipe(z.email({ error: messages.email })),
   startDate: z.iso.date({ error: messages.startDate }),
   // The Account's id, or "" or nothing for none. Whether the Worker may work
-  // for it is the data's to say.
+  // for it is the data's to say, and whether the User may choose it, or
+  // none, FGA's.
   accountId: z
-    .string({ error: "Choose an account" })
+    .string({ error: messages.accountId })
     .trim()
     .optional()
     .transform((id) => id || null),
