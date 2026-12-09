@@ -48,10 +48,13 @@ function tenantUser(name: string, email = `${name}@example.com`): TenantUser {
 
 /**
  * A tenant holding `users` and grace, Novu, the Bus, and `receive`'s deps
- * on them, on a stage that offers the Email change unless `offered` is
- * false.
+ * on them, on a stage that offers the Email change to every User, to none
+ * (`offered: false`) or to those `offered` says.
  */
-function receiving(users: TenantUser[], { offered = true } = {}) {
+function receiving(
+  users: TenantUser[],
+  { offered = true }: { offered?: boolean | ((email: string) => boolean) } = {},
+) {
   const novu = fakeNovu({ apiUrl, secretKey });
   fakeAuth0Tenant({
     domain,
@@ -69,8 +72,9 @@ function receiving(users: TenantUser[], { offered = true } = {}) {
     shellUrl,
     now: () => now,
     publisher,
+    emailChangeOffered: typeof offered === "function" ? offered : () => offered,
   };
-  return { novu, publisher, deps: offered ? deps : undefined };
+  return { novu, publisher, deps };
 }
 
 /**
@@ -188,6 +192,7 @@ describe("Settings receiving Email change requested", () => {
     );
   });
 
+  let refusals = 0;
   it.each([
     [
       "a new email another User has",
@@ -241,18 +246,17 @@ describe("Settings receiving Email change requested", () => {
     "refuses a request for %s, announcing Email change refused to whoever asked, and starting nothing",
     async (_, reason, users, oldEmail, newEmail) => {
       const { novu, publisher, deps } = receiving([...users]);
+      // Each request its own, as a refused one is never refused again.
+      const id = `01KH00000000000000000000F${refusals++}`;
 
-      await receive(
-        deps,
-        requested("01KH00000000000000000000R5", oldEmail, newEmail),
-      );
+      await receive(deps, requested(id, oldEmail, newEmail));
 
       expect(publisher.published).toEqual([
         {
           source: "poc.settings",
           detailType: "Email change refused",
           detail: {
-            id: "01KH00000000000000000000R5",
+            id,
             record: { kind: "account", id: "01KH00000000000000000000A1" },
             oldEmail,
             newEmail,
@@ -314,6 +318,29 @@ describe("Settings receiving Email change requested", () => {
     expect(log).toHaveBeenCalled();
   });
 
+  it("starts nothing and refuses no more when a refused request comes again after its refusal was published", async () => {
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const event = requested(
+      "01KH00000000000000000000R9",
+      "cy@example.com",
+      "cy.new@example.com",
+    );
+    const before = receiving([]);
+    await receive(before.deps, event);
+    expect(before.publisher.published).toHaveLength(1);
+    // Since the refusal was published, a User with the old email has come.
+    const { novu, publisher, deps } = receiving([tenantUser("cy")]);
+
+    await receive(deps, event);
+
+    expect(publisher.published).toEqual([]);
+    expect(novu.triggers).toEqual([]);
+    expect(await pendingOf("auth0|cy", "cy@example.com")).toBeUndefined();
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining("01KH00000000000000000000R9"),
+    );
+  });
+
   it("logs and drops a request on a stage where the Email change is off", async () => {
     const log = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { novu, deps } = receiving([tenantUser("abe")], { offered: false });
@@ -330,6 +357,63 @@ describe("Settings receiving Email change requested", () => {
     expect(novu.triggers).toEqual([]);
     expect(await pendingOf("auth0|abe", "abe@example.com")).toBeUndefined();
     expect(log).toHaveBeenCalled();
+  });
+
+  it("starts a change for a User the stage offers it to, by their old email, and drops one for any other, refusing neither", async () => {
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { novu, publisher, deps } = receiving(
+      [tenantUser("kai"), tenantUser("lou")],
+      { offered: (email) => email === "kai@example.com" },
+    );
+
+    await receive(
+      deps,
+      requested(
+        "01KH00000000000000000000RA",
+        "kai@example.com",
+        "kai.new@example.com",
+      ),
+    );
+    await receive(
+      deps,
+      requested(
+        "01KH00000000000000000000RB",
+        "lou@example.com",
+        "lou.new@example.com",
+      ),
+    );
+
+    expect((await pendingOf("auth0|kai", "kai@example.com"))?.newEmail).toBe(
+      "kai.new@example.com",
+    );
+    expect(await pendingOf("auth0|lou", "lou@example.com")).toBeUndefined();
+    expect(novu.triggers).toMatchObject([
+      { to: { email: "kai.new@example.com" } },
+      { to: { email: "kai@example.com" } },
+    ]);
+    expect(publisher.published).toEqual([]);
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining("01KH00000000000000000000RB"),
+    );
+  });
+
+  it("logs and drops a request where Settings lacks what starting one needs", async () => {
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { novu } = receiving([tenantUser("bea")]);
+
+    await receive(
+      undefined,
+      requested(
+        "01KH00000000000000000000RC",
+        "bea@example.com",
+        "bea.new@example.com",
+      ),
+    );
+
+    expect(novu.triggers).toEqual([]);
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining("01KH00000000000000000000RC"),
+    );
   });
 
   it("acknowledges any other Event, starting nothing", async () => {

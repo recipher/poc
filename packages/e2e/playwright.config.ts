@@ -4,7 +4,7 @@ import {
   busLinks,
   certificateFile,
   clients,
-  emailChangeUsers,
+  emailChangeFlag,
   isolatedAccessPort,
   isolatedAccessReadyUrl,
   isolatedAccessUrl,
@@ -30,7 +30,6 @@ import {
   stubHost,
   stubUrl,
   urls,
-  users,
 } from "./stub/config.ts";
 import { devPayrollUrl } from "../../infra/unmigrated.ts";
 import { localAssistantEnvironment } from "../../infra/local-assistant.ts";
@@ -109,19 +108,6 @@ const emailChangeLinks = {
   }),
   ...emailChangeFlag(),
 };
-
-/**
- * The stub's flag that turns the Email change on for its throwaway Users:
- * in Settings, and in Worker and Account, which ask New Owner or Same
- * person (ADR 0042) for a record one of them owns.
- */
-function emailChangeFlag() {
-  return {
-    POC_EMAIL_CHANGE_FOR: emailChangeUsers
-      .map((name) => users[name].email)
-      .join(","),
-  };
-}
 
 /**
  * Service's link to the Management API, `ServiceManagement`, at the stub's

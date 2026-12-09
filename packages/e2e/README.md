@@ -79,7 +79,7 @@ The stub fakes EventBridge (`stub/events.ts`), so an Event goes end to end with 
 
 - **Nothing retries, and no sweep runs.** A handler's error is logged in the stub's output and the Event dropped; an Event whose drain fails stays in the outbox.
 - **Holidays doesn't run here**, so a test puts a hand-made Event on the stub's `PutEvents` itself, as `notifications.spec.ts` (`Sync finished`) and `email-changed.spec.ts` (`Email changed`) do.
-- **A rule that names `detail-type`s** is honoured too: Settings' subscriber hears only `Email change requested`, and is linked to the stub's Bus, to announce `Email change refused`. It's told its stage has a tenant of its own (`SHARES_DEV_TENANT=false`), since only the stub's throwaway Users are ever named in a request.
+- **A rule that names `detail-type`s** is honoured too: Settings' subscriber hears only `Email change requested`, and is linked to the stub's Bus, to announce `Email change refused`. It gets `POC_EMAIL_CHANGE_FOR`, as Worker's and Account's servers do, and runs outside Lambda, where it honours it, so it starts the Email changes they ask for.
 
 ## Nudges
 

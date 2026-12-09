@@ -3,7 +3,7 @@ import {
   type EmailChangeRefusalReason,
   type EmailChangeRefusedEvent,
   type EmailChangeRequestedEvent,
-  emailChangeRequestDetailTypes,
+  owningAppDetailTypes,
   settingsDetailTypes,
   settingsSource,
   toEmailKey,
@@ -28,6 +28,12 @@ import {
  */
 export interface ReceiveDeps extends EmailChangeStartDeps {
   publisher?: Publisher<SettingsOutboxEvent>;
+  /**
+   * Whether the stage offers the Email change for the User with this
+   * email, by the rule Worker and Account ask by before they request one:
+   * `@poc/auth`'s `emailChangeOffered`.
+   */
+  emailChangeOffered: (email: string) => boolean;
 }
 
 /**
@@ -41,11 +47,9 @@ function hasSignedIn({ logins_count, last_login }: ManagementUser): boolean {
 
 /**
  * Applies an Event from the Bus to Settings, as `settings_app`, with what
- * any start of an Email change needs: `undefined` where the stage doesn't
- * offer the Email change (as Settings' own form, `settings.server.ts`'
- * `emailChangeOff`) or lacks the links to start one. Settings'
- * rule names only `Email change requested` (ADR 0042), so anything else is
- * logged and acknowledged.
+ * any start of an Email change needs: `undefined` where Settings lacks the
+ * links to start one. Settings' rule names only `Email change requested`
+ * (ADR 0042), so anything else is logged and acknowledged.
  *
  * It starts an Email change for the one User with the old email, on behalf
  * of whoever asked, replacing any pending one (`startEmailChangeFor`). It
@@ -60,20 +64,24 @@ function hasSignedIn({ logins_count, last_login }: ManagementUser): boolean {
  * request's id, goes to Settings' outbox, for the Inbox to tell whoever
  * asked why (ADR 0042). It's refused if no User or more than one has the
  * old email, if that User has never signed in, or if the new email is
- * malformed or another User's. A duplicate refused again announces the
- * same Event, which the Inbox tells under the same id, so Novu ignores it;
- * one still waiting in the outbox isn't added twice.
+ * malformed or another User's. The refusal is kept under the request's id
+ * (`email_change_refusals`), in the transaction that adds it to the outbox,
+ * so a duplicate, however late and whatever has changed since, starts
+ * nothing and is refused no more: it only publishes a refusal still
+ * waiting in the outbox. Two delivered at the same moment record one.
  *
- * On a stage that doesn't offer the Email change, a request is logged and
- * dropped, never refused: Worker and Account ask for none there, so only a
- * mistake gets here, and no refusal reason would tell the asker what to do.
+ * For an Owner the stage doesn't offer the Email change to, by the rule
+ * Worker and Account ask by (`emailChangeOffered`), or without the links to
+ * start one, a request is logged and dropped, never refused: Worker and
+ * Account ask for none there, so only a mistake gets here, and no refusal
+ * reason would tell the asker what to do.
  * What Auth0, Novu or the database throw is retried.
  */
 export async function receive(
   deps: ReceiveDeps | undefined,
   event: BusEvent,
 ): Promise<void> {
-  if (event.detailType !== emailChangeRequestDetailTypes.emailChangeRequested) {
+  if (event.detailType !== owningAppDetailTypes.emailChangeRequested) {
     console.warn(
       `Acknowledged "${event.detailType}" from ${event.source}: Settings keeps nothing of it`,
     );
@@ -83,13 +91,26 @@ export async function receive(
   const drop = (why: string) =>
     console.warn(`Dropped Email change requested ${id}: ${why}`);
 
-  if (!deps) return drop("the Email change is off on this stage");
+  if (!deps) return drop("Settings lacks what starting one needs");
+  if (!deps.emailChangeOffered(oldEmail)) {
+    return drop("the Email change is off for its Owner on this stage");
+  }
   const started = await deps.db
     .selectFrom("emailChanges")
     .select("id")
     .where("id", "=", id)
     .executeTakeFirst();
   if (started) return drop("it was started already");
+  const refusedAlready = await deps.db
+    .selectFrom("emailChangeRefusals")
+    .select("id")
+    .where("id", "=", id)
+    .executeTakeFirst();
+  if (refusedAlready) {
+    // Its refusal may still be waiting in the outbox.
+    if (deps.publisher) await drainAfterWrite(deps.db, deps.publisher);
+    return drop("it was refused already");
+  }
 
   const refuse = (reason: EmailChangeRefusalReason) =>
     refused(deps, event, reason);
@@ -112,21 +133,23 @@ export async function receive(
 }
 
 /**
- * Writes `Email change refused` for `event` to the outbox, unless it's
- * waiting there already, and publishes what's there once it commits.
+ * Keeps `event`'s refusal in `email_change_refusals` and writes `Email
+ * change refused` for it to the outbox in the same transaction, unless it
+ * was refused already, then publishes what's there once it commits.
  */
 async function refused(
-  { db, publisher }: ReceiveDeps,
+  { db, publisher, now }: ReceiveDeps,
   { detail: { id, record, oldEmail, newEmail, by } }: EmailChangeRequestedEvent,
   reason: EmailChangeRefusalReason,
 ): Promise<void> {
   await db.transaction().execute(async (trx) => {
-    const waiting = await trx
-      .selectFrom("outbox")
-      .select("id")
-      .where("id", "=", id)
+    const kept = await trx
+      .insertInto("emailChangeRefusals")
+      .values({ id, reason, refusedAt: now() })
+      .onConflict((oc) => oc.column("id").doNothing())
+      .returning("id")
       .executeTakeFirst();
-    if (waiting) return;
+    if (!kept) return;
     await addToOutbox(trx, {
       source: settingsSource,
       detailType: settingsDetailTypes.emailChangeRefused,

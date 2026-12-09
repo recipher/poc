@@ -25,6 +25,12 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface EmailChangeRefusals {
+  id: string;
+  reason: string;
+  refusedAt: Timestamp;
+}
+
 export interface EmailChanges {
   askedBy: Author | null;
   createdAt: Timestamp;
@@ -51,6 +57,7 @@ export interface PasswordLinks {
 }
 
 export interface DB {
+  emailChangeRefusals: EmailChangeRefusals;
   emailChanges: EmailChanges;
   outbox: Outbox;
   passwordLinks: PasswordLinks;

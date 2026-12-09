@@ -1,3 +1,4 @@
+import { toEmailKey } from "@poc/events";
 import { currentRuntime, type Runtime } from "@poc/frame/isolation.server";
 
 /**
@@ -6,7 +7,8 @@ import { currentRuntime, type Runtime } from "@poc/frame/isolation.server";
  * Settings offers the Email change, which `infra/` says with
  * `EMAIL_CHANGE_OFFERED=true` by Settings' own rule (a stage with its own
  * Auth0 tenant whose Novu sends email). Elsewhere, saving makes a New Owner.
- * Worker and Account ask it.
+ * Worker and Account ask it, and Settings' subscriber asks it again of each
+ * request, so it starts what they asked for and drops nothing they did.
  *
  * On a dev server only, `POC_EMAIL_CHANGE_FOR` (comma-separated emails)
  * turns it on for the Owners it lists, as it does Settings' Email change:
@@ -18,11 +20,9 @@ export function emailChangeOffered(
 ): boolean {
   if (env.EMAIL_CHANGE_OFFERED === "true") return true;
   if (!dev) return false;
-  // Trimmed and lowercased, as `@poc/events`' `toEmailKey` compares them.
-  const key = (email: string) => email.trim().toLowerCase();
   const allowed = (env.POC_EMAIL_CHANGE_FOR ?? "")
     .split(",")
-    .map(key)
+    .map(toEmailKey)
     .filter(Boolean);
-  return allowed.includes(key(ownerEmail));
+  return allowed.includes(toEmailKey(ownerEmail));
 }

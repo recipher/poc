@@ -7,9 +7,12 @@
 import { type ChildProcess, fork } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
+import { owningAppDetailTypes } from "@poc/events";
+
 import {
   busLinks,
   certificateFile,
+  emailChangeFlag,
   nudgeLinks,
   settingsManagementClient,
   stubHost,
@@ -60,7 +63,7 @@ const subscriptions: Record<string, Receiver[]> = {
  * some, as `infra/settings.ts`' does.
  */
 const detailTypesOf: Partial<Record<Receiver, string[]>> = {
-  settings: ["Email change requested"],
+  settings: [owningAppDetailTypes.emailChangeRequested],
 };
 
 /**
@@ -77,9 +80,9 @@ const detailTypesOf: Partial<Record<Receiver, string[]>> = {
  * e2e store. Settings gets its `SettingsDatabase`, its `SettingsManagement`
  * at the stub's fake Management API (trusting the stub's certificate), the
  * `Novu` link, the stub's Bus, to publish the `Email change refused` it
- * writes, with a region and dummy credentials, and the Shell's URL, and is
- * told the stage has a tenant of its own, since the stub's throwaway Users
- * are the only ones a request names.
+ * writes, with a region and dummy credentials, the Shell's URL, and the
+ * flag that turns the Email change on for the stub's throwaway Users, as
+ * Worker's and Account's servers get it, so it starts what they ask for.
  */
 function links(app: Receiver): Record<string, string> {
   if (app === "access") return { ...fgaLink(), ...fgaWriterLink() };
@@ -98,7 +101,7 @@ function links(app: Receiver): Record<string, string> {
       AWS_SECRET_ACCESS_KEY: "e2e",
       NODE_EXTRA_CA_CERTS: certificateFile,
       SHELL_URL: urls.shell,
-      SHARES_DEV_TENANT: "false",
+      ...emailChangeFlag(),
     };
   }
   if (app === "inbox") return { ...novuLink(), SHELL_URL: urls.shell };

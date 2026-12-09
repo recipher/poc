@@ -12,11 +12,7 @@
 // requested`, or announces `Email change refused` (ADR 0042).
 
 import { impersonationEnvironment } from "@poc/auth/infra";
-import {
-  accountSource,
-  emailChangeRequestDetailTypes,
-  workerSource,
-} from "@poc/events";
+import { accountSource, owningAppDetailTypes, workerSource } from "@poc/events";
 
 import { authLinks, settingsManagementLinks, sharesDevTenant } from "./auth";
 import { bus } from "./bus";
@@ -27,6 +23,7 @@ import {
   withRdsCertificates,
 } from "./database";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
+import { emailChangeEnvironment } from "./email-change";
 import { fgaLinks } from "./fga";
 import { novuLinks } from "./novu";
 import { network } from "./vpc";
@@ -58,8 +55,8 @@ declareOutboxSweep("settings", { database, bus, network });
  * both addresses, with the Shell's URL the link goes to, and the Bus, to
  * publish the `Email change refused` its outbox holds for a request it
  * can't start; it nudges nobody. Off, logging and dropping each request,
- * where Settings' Email change is off: `SHARES_DEV_TENANT`, or a stage
- * that doesn't send email.
+ * where Worker and Account ask for none: it's given their
+ * `EMAIL_CHANGE_OFFERED` (`email-change.ts`) and asks by their rule.
  */
 declareSubscriber("settings", {
   database,
@@ -69,10 +66,10 @@ declareSubscriber("settings", {
   nudgeLinks: [],
   publishes: true,
   sources: [workerSource, accountSource],
-  detailTypes: [emailChangeRequestDetailTypes.emailChangeRequested],
+  detailTypes: [owningAppDetailTypes.emailChangeRequested],
   links: [...settingsManagementLinks(), ...novuLinks()],
   environment: {
-    SHARES_DEV_TENANT: sharesDevTenant() ? "true" : "false",
+    ...emailChangeEnvironment(),
     ...(shell ? { SHELL_URL: shell } : {}),
   },
 });

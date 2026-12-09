@@ -191,9 +191,11 @@ export type UserName = keyof typeof users;
  * (ADR 0031), whom no stage has records for: the suite signs in at the
  * stub, which, like a personal stage, stands for the shared dev tenant,
  * where the Email change is otherwise off. Settings', Worker's and
- * Account's servers get it as `POC_EMAIL_CHANGE_FOR`, honoured only on a
- * dev server: Worker and Account ask New Owner or Same person (ADR 0042)
- * when one of them owns the record.
+ * Account's servers, and Settings' subscriber, get it as
+ * `POC_EMAIL_CHANGE_FOR` ({@link emailChangeFlag}), honoured only on a dev
+ * server or outside Lambda: Worker and Account ask New Owner or Same person
+ * (ADR 0042) when one of them owns the record, and Settings starts the
+ * change they ask for.
  */
 export const emailChangeUsers: readonly UserName[] = [
   "frank",
@@ -203,6 +205,15 @@ export const emailChangeUsers: readonly UserName[] = [
   "lena",
   "nell",
 ];
+
+/** {@link emailChangeUsers}, as `POC_EMAIL_CHANGE_FOR`. */
+export function emailChangeFlag() {
+  return {
+    POC_EMAIL_CHANGE_FOR: emailChangeUsers
+      .map((name) => users[name].email)
+      .join(","),
+  };
+}
 
 /**
  * The stub's self-signed certificate, made before the suite starts, in a
