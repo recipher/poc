@@ -10,7 +10,7 @@ SST v4 monorepo on AWS (`eu-west-2`): the Shell and the Apps it frames, plus sha
 
 ## Checks
 
-Run from the root before calling work done: `npm run typecheck`, `npm run lint`, `npm test`, `npm run format:check`; CI runs them on every pull request (`.github/workflows/ci.yml`). Run the e2e suite on demand with `npm run e2e`, one run per machine (see `packages/e2e/README.md`), and coverage with `npm run test:coverage` (see `docs/development.md`). `npm test` and `npm run e2e` need Docker running, for the local Postgres.
+Run from the root before calling work done: `npm run typecheck`, `npm run lint`, `npm run knip`, `npm test`, `npm run format:check`; CI runs them on every pull request (`.github/workflows/ci.yml`). Run the e2e suite on demand with `npm run e2e`, one run per machine (see `packages/e2e/README.md`), and coverage with `npm run test:coverage` (see `docs/development.md`). `npm test` and `npm run e2e` need Docker running, for the local Postgres.
 
 The root checks don't cover `external/`: run an External App's own checks from its directory (see its `README.md`).
 

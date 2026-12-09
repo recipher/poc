@@ -58,9 +58,6 @@ export const noteInput = z.object({
 /** A Note's text, parsed: what `addNote` takes. */
 export type NoteInput = z.output<typeof noteInput>;
 
-/** Each invalid field's first error, by field. */
-export type AccountErrors = Partial<Record<keyof AccountInput, string>>;
-
 /**
  * The first error for each invalid field among `fields`, the fields of the
  * schema `error` came from.
