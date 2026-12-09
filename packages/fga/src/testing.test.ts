@@ -71,6 +71,22 @@ describe("fakeAsker", () => {
     expect(await fga.visibleApps()).toEqual(["worker"]);
   });
 
+  it("answers a read from FGA's stale grants too, and a mutation only from the current ones", async () => {
+    // The Owner changed: FGA's reads still say yes, a consistent read no.
+    const fga = fakeAsker({}, { stale: { "account:1": ["can_edit"] } });
+
+    expect(await fga.check("account:1", "can_edit")).toBe(true);
+    expect(await fga.can("account:1", ["can_edit"])).toEqual({
+      can_edit: true,
+    });
+    expect(await fga.check("account:1", "can_edit", { mutation: true })).toBe(
+      false,
+    );
+    expect(
+      await fga.can("account:1", ["can_edit"], { mutation: true }),
+    ).toEqual({ can_edit: false });
+  });
+
   it("answers no for an object it has no grants on", async () => {
     expect(await fakeAsker().check("app:worker", "can_view")).toBe(false);
   });

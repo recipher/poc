@@ -113,7 +113,8 @@ test.describe("the bell", () => {
     await expect(bell).toHaveAccessibleName("Notifications, 0 unread");
 
     // Tom, an Account Owner, whom FGA lets use Worker and Account (ADR
-    // 0036), adds a Worker with Alice's email, so she owns it.
+    // 0036), adds a Worker to his Account with Alice's email, so she owns
+    // it, and he still may edit it.
     const toms = await browser.newContext();
     await signInAtStub(toms, "tom");
     const tomsPage = await toms.newPage();
@@ -125,10 +126,13 @@ test.describe("the bell", () => {
     await choose(app, "Status", "Active");
     await choose(app, "Country", "Portugal");
     await app.getByRole("textbox", { name: "Email" }).fill(user("alice").email);
+    await app.getByRole("combobox", { name: "Account" }).click();
+    await app
+      .getByRole("option", { name: "Brightside Homes", exact: true })
+      .click();
     await app.getByLabel("Start date").fill("2026-03-01");
     await save(app, name);
     const workerId = new URL(tomsPage.url()).pathname.split("/").at(-1);
-    await toms.close();
 
     // Alice's count rises without a reload, and a toast tells her.
     await expect(bell).toHaveAccessibleName(
@@ -168,12 +172,12 @@ test.describe("the bell", () => {
       appIn(page).getByRole("heading", { name: "Inbox" }),
     ).toBeVisible();
     await expect(bell).toHaveAttribute("data-connected", "true", delivery);
-    await addAccountFor(
-      browser,
-      "tom",
-      unique("Quiet Ltd"),
-      user("alice").email,
-    );
+    // Tom, who may edit the Worker but create no Account (ADR 0036),
+    // changes its Role.
+    await app.getByRole("link", { name: "Edit" }).click();
+    await app.getByRole("textbox", { name: "Role" }).fill("Senior analyst");
+    await save(app, name);
+    await toms.close();
     await expect(bell).toHaveAccessibleName(
       "Notifications, 1 unread",
       delivery,

@@ -9,6 +9,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router";
 
 import { PlanBadge } from "../components/badges";
 import { accountDataContext } from "../data/accounts.server";
+import { mayCreateAccounts } from "../lib/account-actions.server";
 import {
   listSearchOfRequest,
   searchFor,
@@ -24,6 +25,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     query,
     archived,
     size,
+    canCreate: await mayCreateAccounts(context),
     ...(await context
       .get(accountDataContext)
       .searchAccounts(query, { archived, page, size })),
@@ -53,7 +55,8 @@ export function meta() {
  * `/accounts/…`.
  */
 export default function Accounts({ loaderData }: Route.ComponentProps) {
-  const { query, archived, size, accounts, page, pages } = loaderData;
+  const { query, archived, size, canCreate, accounts, page, pages } =
+    loaderData;
   const { pathname } = useLocation();
   const search = useListSearch();
   const selected = pathname !== "/";
@@ -74,12 +77,14 @@ export default function Accounts({ loaderData }: Route.ComponentProps) {
           <h1 id="accounts-heading" className="text-2xl font-semibold">
             Accounts
           </h1>
-          <Button size="sm" asChild>
-            <Link to={{ pathname: "/accounts/new", search }}>
-              <PlusIcon aria-hidden className="size-4" />
-              Add
-            </Link>
-          </Button>
+          {canCreate && (
+            <Button size="sm" asChild>
+              <Link to={{ pathname: "/accounts/new", search }}>
+                <PlusIcon aria-hidden className="size-4" />
+                Add
+              </Link>
+            </Button>
+          )}
         </header>
         <SearchInput
           label="Search accounts"
