@@ -14,6 +14,7 @@
 
 import {
   accountSource,
+  entitiesSource,
   type Event,
   holidaysSource,
   type HolidaysEvent,
@@ -163,6 +164,7 @@ export function notificationsHandler({
       }
       // Nobody is told about an Account announced again, which only refills
       // Copies (ADR 0045), nor about a Legal Entity's Events.
+      if (event.source === entitiesSource) return;
       if (!isRecordEvent(event) && event.source !== holidaysSource) return;
       for (const each of notificationTriggers(event, shellUrl)) {
         await trigger(novu(), each);

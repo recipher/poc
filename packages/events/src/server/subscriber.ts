@@ -5,8 +5,8 @@ import {
   type BusEvent,
   detailSchemas,
   type EmailChangedEvent,
-  type Event,
   isRecordEvent,
+  type RecordEvent,
   settingsDetailTypes,
 } from "../index.ts";
 
@@ -47,10 +47,11 @@ export function eventHandler({
 
 /**
  * What `subscriberHandler` hands an App with a database: Events about
- * records, which it keeps Copies of, and Settings' `Email changed`, for it
- * to move the records it keys by the old email (ADR 0031).
+ * records, an owning App's or Entities' Legal Entities, which it keeps
+ * Copies of, and Settings' `Email changed`, for it to move the records it
+ * keys by the old email (ADR 0031).
  */
-export type ReceivedEvent = Event | EmailChangedEvent;
+export type ReceivedEvent = RecordEvent | EmailChangedEvent;
 
 /** Whether `event` is one `subscriberHandler` hands an App's `receive`. */
 function isReceivedEvent(event: BusEvent): event is ReceivedEvent {
@@ -78,7 +79,7 @@ export interface SubscriberOptions<DB> {
  * An `<App>Subscriber`'s Lambda handler for an App with a database:
  * `eventHandler`, with `receive` also given one `Kysely` the container
  * keeps, made when the first known Event arrives. It hands `receive` the
- * `ReceivedEvent`s: Events about records, which Copies are kept of, and
+ * `ReceivedEvent`s: Events about records, Legal Entities' included, which Copies are kept of, and
  * Settings' `Email changed`. Any other (Holidays' `Sync finished`, which no
  * App with a database needs, Worker's and Account's `Email change
  * requested`, which only Settings' own handler takes, or Settings' `Email

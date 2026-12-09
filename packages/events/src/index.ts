@@ -595,12 +595,20 @@ export type SessionEndedEvent = {
 };
 
 /**
- * Every Event about a record, told apart by `source`, then `detailType`.
- * Holidays' and Settings' are apart, as `HolidaysEvent` and
+ * Every Event about an owning App's record, an Account or a Worker, told
+ * apart by `source`, then `detailType`: those that make Changes Owners are
+ * told of. Holidays' and Settings' are apart, as `HolidaysEvent` and
  * `EmailChangedEvent`: no Copy is kept of a Sync or an Email change. So
  * are a record's Notes', as `NoteAddedEvent`: no Copy is kept of a Note.
  */
 export type Event = AccountEvent | WorkerEvent;
+
+/**
+ * Every Event about a record that a Copy is kept of: an owning App's, and
+ * Entities' about a Legal Entity, which Account keeps a Copy of (ADR 0044)
+ * but which tells nobody.
+ */
+export type RecordEvent = Event | LegalEntityEvent;
 
 /**
  * Every Event an owning App, Worker or Account, announces: about its
@@ -630,17 +638,28 @@ export function eventKind(event: Event): EventKind {
   return kinds.find((kind) => detailTypes[kind] === event.detailType)!;
 }
 
+/** Each record `source`'s four `detail-type`s. */
+const recordDetailTypes: Record<
+  RecordEvent["source"],
+  Record<EventKind, string>
+> = {
+  [accountSource]: accountDetailTypes,
+  [workerSource]: workerDetailTypes,
+  [entitiesSource]: legalEntityDetailTypes,
+};
+
 /**
- * Whether `event` is about a record, an Account or a Worker: not Holidays'
- * or Settings', nor about a record's Note.
+ * Whether `event` is about a record, an Account, a Worker or a Legal
+ * Entity: not Holidays' or Settings', nor about a record's Note, nor an
+ * Account announced again.
  */
-export function isRecordEvent(event: BusEvent): event is Event {
-  const detailTypes: Record<EventKind, string> | undefined =
-    event.source === accountSource
-      ? accountDetailTypes
-      : event.source === workerSource
-        ? workerDetailTypes
-        : undefined;
+export function isRecordEvent(event: BusEvent): event is RecordEvent {
+  const detailTypes: Record<EventKind, string> | undefined = Object.hasOwn(
+    recordDetailTypes,
+    event.source,
+  )
+    ? recordDetailTypes[event.source as RecordEvent["source"]]
+    : undefined;
   return (
     detailTypes !== undefined &&
     Object.values(detailTypes).includes(event.detailType)
