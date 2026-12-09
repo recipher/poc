@@ -218,7 +218,11 @@ test.describe("an Account Owner", () => {
 
     await expect(pane.getByRole("link", { name: "Edit" })).toBeVisible();
     await expect(pane.getByRole("button", { name: "Archive" })).toHaveCount(0);
-    await expect(appIn(page).getByRole("link", { name: "Add" })).toHaveCount(0);
+    // The list's Add, for a new Account; the Workers tab's "Add worker"
+    // is his to use.
+    await expect(
+      appIn(page).getByRole("link", { name: "Add", exact: true }),
+    ).toHaveCount(0);
   });
 
   test("gets Not found for an Account they don't Own", async ({ page }) => {

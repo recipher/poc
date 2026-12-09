@@ -37,6 +37,7 @@ test.describe("an Administrator", () => {
     await expect(
       header.getByRole("button", {
         name: `${alice.name} signed in as ${priya.name}`,
+        exact: true,
       }),
     ).toBeVisible();
     await expect(nav.getByRole("link", { name: "Account" })).toBeVisible();
@@ -70,6 +71,7 @@ test.describe("an Administrator", () => {
     await open(
       header.getByRole("button", {
         name: `${alice.name} signed in as ${priya.name}`,
+        exact: true,
       }),
       menu,
     );
