@@ -15,6 +15,7 @@
     "@poc/auth": "*",
     "@poc/chrome": "*",
     "@poc/events": "*",
+    "@poc/fga": "*",
     "@poc/frame": "*",
     "@poc/notifications": "*",
     "@poc/ui": "*",

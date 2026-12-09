@@ -10,6 +10,7 @@ import {
   withRdsCertificates,
 } from "./database";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
+import { fgaLinks } from "./fga";
 import { nudgeLinks } from "./realtime";
 import { network } from "./vpc";
 
@@ -52,7 +53,13 @@ export const worker = new sst.aws.React("Worker", {
   path: "packages/worker",
   // The Bus, for its writes to publish their Events; the Nudge links,
   // for its pages to hear its Nudges.
-  link: [...authLinks("worker"), database, bus, ...nudgeLinks.server],
+  link: [
+    ...authLinks("worker"),
+    ...fgaLinks("worker"),
+    database,
+    bus,
+    ...nudgeLinks.server,
+  ],
   domain: domain("worker"),
   environment: {
     // Impersonation (ADR 0015), honoured under `sst dev` only.

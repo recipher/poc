@@ -3,7 +3,7 @@
 
 import { ConsistencyPreference } from "@openfga/sdk";
 
-import { type GatedApp, gatedApps, userObject } from "./model.ts";
+import { type GatedApp, gatedApps, platform, userObject } from "./model.ts";
 
 type Consistency = ConsistencyPreference;
 
@@ -300,4 +300,23 @@ export function fgaAsker({
       return gatedApps.filter((_, i) => answers[i]);
     },
   };
+}
+
+/**
+ * Whether the User with an email is an Administrator (`administrator` on
+ * `platform:poc`), asked with `HIGHER_CONSISTENCY`: what `@poc/auth` is
+ * given to decide who may start an Impersonation (ADR 0036), which it asks
+ * of the Session's own User. Each call asks afresh, with an asker of its
+ * own. Rejects with {@link FgaUnavailable} when FGA doesn't answer.
+ */
+export function administratorCheck(
+  client: CheckClient,
+  log?: (message: string) => void,
+): (email: string) => Promise<boolean> {
+  return (email) =>
+    fgaAsker({ client, email, ...(log && { log }) }).check(
+      platform,
+      "administrator",
+      { mutation: true },
+    );
 }

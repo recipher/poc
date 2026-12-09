@@ -33,6 +33,7 @@ import {
   users,
 } from "./stub/config.ts";
 import { databaseLink } from "./stub/databases.ts";
+import { impersonationLinks } from "./stub/impersonation.ts";
 import { novuLink } from "./stub/novu.ts";
 
 export {
@@ -151,8 +152,13 @@ function server(
     url,
     // Only ever the suite's own servers, left up by an earlier run.
     reuseExistingServer: true,
-    // Trusts the stub's self-signed certificate.
-    env: { NODE_EXTRA_CA_CERTS: certificateFile, ...env },
+    // Trusts the stub's self-signed certificate. Impersonation is on in
+    // every server, as under `sst dev` with `POC_IMPERSONATE` set.
+    env: {
+      NODE_EXTRA_CA_CERTS: certificateFile,
+      ...impersonationLinks(),
+      ...env,
+    },
   };
 }
 

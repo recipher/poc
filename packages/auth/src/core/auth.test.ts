@@ -1617,6 +1617,27 @@ describe("without the links", () => {
 
 const bob = { sub: "auth0|bob", name: "Bob", email: "bob@example.com" };
 const administrator = { ...alice, roles: ["administrator"] };
+/** A User FGA doesn't say is an Administrator. */
+const dave = { sub: "auth0|dave", name: "Dave", email: "dave@example.com" };
+
+/**
+ * FGA's `administrator` on `platform:poc`, standing in for `@poc/fga`'s
+ * `administratorCheck`: answers from a set of emails, recording each one
+ * asked about, and rejects while `unavailable`.
+ */
+function fgaAdministrators(emails: string[]) {
+  const fga = {
+    emails: new Set(emails),
+    asked: [] as string[],
+    unavailable: false,
+    async isAdministrator(email: string) {
+      fga.asked.push(email);
+      if (fga.unavailable) throw new Error("FGA didn't answer");
+      return fga.emails.has(email);
+    },
+  };
+  return fga;
+}
 
 /** An Impersonation record in memory, standing in for the DynamoDB table. */
 function inMemoryImpersonations(): ImpersonationRecord & {
@@ -1664,9 +1685,13 @@ const bobInTenant: TenantUser = {
 describe("Impersonation", () => {
   const listed = [bob.email, "nobody@example.com"];
 
-  async function setUpImpersonation(options: Partial<AuthOptions> = {}) {
+  async function setUpImpersonation(
+    options: Partial<AuthOptions> = {},
+    { administrators = [alice.email] } = {},
+  ) {
     const impersonations = inMemoryImpersonations();
     const users = inMemoryUsers([bobInTenant]);
+    const fga = fgaAdministrators(administrators);
     const set = await setUp({
       impersonatable: listed,
       impersonationRecord: { name: "impersonation-record" },
@@ -1677,6 +1702,7 @@ describe("Impersonation", () => {
       },
       impersonations,
       userLookup: users,
+      isAdministrator: fga.isAdministrator,
       ...options,
     });
     const url = set.settings.url!;
@@ -1709,6 +1735,8 @@ describe("Impersonation", () => {
     return {
       ...set,
       users,
+      fga,
+      impersonations,
       cookieFor,
       page,
       start: (cookie: string, email = bob.email) =>
@@ -1737,21 +1765,70 @@ describe("Impersonation", () => {
     roles: ["administrator"],
   };
 
-  it("is offered to an Administrator, who is still themselves", async () => {
-    const { cookieFor, page } = await setUpImpersonation();
+  it("is offered to an Administrator, as FGA says, who is still themselves", async () => {
+    const { cookieFor, page, fga } = await setUpImpersonation();
 
     const { user, impersonation } = await page(await cookieFor());
 
     expect(user).toEqual(aliceAsUser);
     expect(impersonation).toEqual({ offered: true });
+    expect(fga.asked).toEqual([alice.email]);
   });
 
   it("isn't offered to a User who isn't an Administrator", async () => {
     const { cookieFor, page } = await setUpImpersonation();
 
-    const { impersonation } = await page(await cookieFor(alice));
+    const { impersonation } = await page(await cookieFor(dave));
 
     expect(impersonation).toEqual({ offered: false });
+  });
+
+  it("goes by FGA, not the Session's roles", async () => {
+    const { cookieFor, page, start, list } = await setUpImpersonation(
+      {},
+      { administrators: [] },
+    );
+    const cookie = await cookieFor(administrator);
+
+    expect((await page(cookie)).impersonation).toEqual({ offered: false });
+    expect((await start(cookie)).status).toBe(403);
+    expect((await list(cookie)).status).toBe(403);
+  });
+
+  describe("when FGA is unavailable", () => {
+    it("refuses to start, with an error, and starts nothing", async () => {
+      const { cookieFor, page, start, fga, impersonations } =
+        await setUpImpersonation();
+      const cookie = await cookieFor();
+      fga.unavailable = true;
+
+      const started = await start(cookie);
+
+      expect(started.status).toBe(503);
+      expect(await started.text()).toMatch(/try again/i);
+      expect(impersonations.running.size).toBe(0);
+      fga.unavailable = false;
+      expect((await page(cookie)).user).toEqual(aliceAsUser);
+    });
+
+    it("refuses the list, with an error", async () => {
+      const { cookieFor, list, fga } = await setUpImpersonation();
+      const cookie = await cookieFor();
+      fga.unavailable = true;
+
+      expect((await list(cookie)).status).toBe(503);
+    });
+
+    it("doesn't offer it, but lets the page through", async () => {
+      const { cookieFor, page, fga } = await setUpImpersonation();
+      const cookie = await cookieFor();
+      fga.unavailable = true;
+
+      const { passed, impersonation } = await page(cookie);
+
+      expect(passed).toBe(true);
+      expect(impersonation).toEqual({ offered: false });
+    });
   });
 
   it("hands on the Impersonated User, and the Impersonator, once started, from the Shell's /", async () => {
@@ -1783,12 +1860,12 @@ describe("Impersonation", () => {
 
   it("refuses to start for a User who isn't an Administrator", async () => {
     const { cookieFor, page, start } = await setUpImpersonation();
-    const cookie = await cookieFor(alice);
+    const cookie = await cookieFor(dave);
 
     const started = await start(cookie);
 
     expect(started.status).toBe(403);
-    expect((await page(cookie)).user?.id).toBe(alice.sub);
+    expect((await page(cookie)).user?.id).toBe(dave.sub);
   });
 
   it("refuses to start for no one signed in", async () => {
@@ -1938,23 +2015,22 @@ describe("Impersonation", () => {
   it("lists no one for a User who isn't an Administrator, or no one signed in", async () => {
     const { cookieFor, list } = await setUpImpersonation();
 
-    expect((await list(await cookieFor(alice))).status).toBe(403);
+    expect((await list(await cookieFor(dave))).status).toBe(403);
     expect((await list("")).status).toBe(403);
   });
 
   it("judges an Administrator by the Session's own User, not the Impersonated one", async () => {
     const impersonations = inMemoryImpersonations();
-    impersonations.running.set("sid-1", {
-      ...bobAsUser,
-      roles: ["administrator"],
-    });
-    const { cookieFor, list, start } = await setUpImpersonation({
-      impersonations,
-    });
-    const cookie = await cookieFor(alice);
+    impersonations.running.set("sid-1", bobAsUser);
+    const { cookieFor, list, start, fga } = await setUpImpersonation(
+      { impersonations },
+      { administrators: [bob.email] },
+    );
+    const cookie = await cookieFor(dave);
 
     expect((await start(cookie)).status).toBe(403);
     expect((await list(cookie)).status).toBe(403);
+    expect(new Set(fga.asked)).toEqual(new Set([dave.email]));
   });
 
   it("switches back, whatever the Impersonated User's roles, to the page it was on", async () => {
@@ -2050,10 +2126,10 @@ describe("Impersonation", () => {
     );
   });
 
-  it("is honoured, but not offered, by an App under the Shell", async () => {
+  it("is honoured, but not offered, by an App under the Shell, which asks FGA nothing", async () => {
     const impersonations = inMemoryImpersonations();
     impersonations.running.set("sid-1", bobAsUser);
-    const { cookieFor, page, start, list, switchBack } =
+    const { cookieFor, page, start, list, switchBack, fga } =
       await setUpImpersonation({ ...worker, impersonations });
     const cookie = await cookieFor();
 
@@ -2067,6 +2143,21 @@ describe("Impersonation", () => {
     expect((await list(cookie)).status).toBe(404);
     expect((await start(cookie)).status).toBe(404);
     expect((await switchBack(cookie)).status).toBe(404);
+    expect(fga.asked).toEqual([]);
+  });
+
+  it("isn't started without a way to ask FGA, but a running one is honoured", async () => {
+    const impersonations = inMemoryImpersonations();
+    impersonations.running.set("sid-1", bobAsUser);
+    const { cookieFor, page, start, list } = await setUpImpersonation({
+      impersonations,
+      isAdministrator: undefined,
+    });
+    const cookie = await cookieFor();
+
+    expect((await page(cookie)).user).toEqual(bobAsUser);
+    expect((await list(cookie)).status).toBe(404);
+    expect((await start(cookie)).status).toBe(404);
   });
 
   it("is offered by an Isolated App, which starts it on its own / and switches back to the page", async () => {
@@ -2097,7 +2188,7 @@ describe("Impersonation", () => {
 
   it("isn't offered by an Isolated App to a User who isn't an Administrator", async () => {
     const { cookieFor, page, start } = await setUpImpersonation(isolatedWorker);
-    const cookie = await cookieFor(alice);
+    const cookie = await cookieFor(dave);
 
     expect((await page(cookie)).impersonation).toEqual({ offered: false });
     expect((await start(cookie)).status).toBe(403);

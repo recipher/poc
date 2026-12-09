@@ -71,6 +71,12 @@ declare module "sst" {
       "name": string
       "type": "sst.aws.Bus"
     }
+    "Fga": {
+      "apiUrl": string
+      "modelId": string
+      "storeId": string
+      "type": "sst.sst.Linkable"
+    }
     "Holidays": {
       "type": "sst.sst.Linkable"
       "url": string

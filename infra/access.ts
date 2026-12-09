@@ -9,6 +9,7 @@ import {
 } from "./auth";
 import { bus } from "./bus";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
+import { fgaLinks } from "./fga";
 import { declareBusSubscriber } from "./subscriber";
 
 const shell = shellUrl();
@@ -55,7 +56,7 @@ export const access = new sst.aws.Nextjs("Access", {
   path: "packages/access",
   // Sign-in, Impersonation, and the Management API, which only Access may
   // call.
-  link: [...authLinks("access"), ...management],
+  link: [...authLinks("access"), ...fgaLinks("access"), ...management],
   domain: domain("access"),
   // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's own,
   // for signing in. Unset on deployed stages without a domain, which have

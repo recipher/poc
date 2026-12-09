@@ -14,10 +14,10 @@ import {
 import { sessionCookieSeconds } from "./lifetimes";
 import { createLoopGuard } from "./loop-guard";
 import { type AuthRole, capabilities } from "./role";
-import {
-  type ImpersonationRecord,
-  isImpersonator,
-  type UserLookup,
+import type {
+  AdministratorCheck,
+  ImpersonationRecord,
+  UserLookup,
 } from "./impersonation";
 import type { SignOutRecord } from "./sign-out-record";
 import { rolesClaim, rolesIn, type User } from "./user";
@@ -93,13 +93,20 @@ export type ClientOptions = {
 
 /**
  * What Impersonation needs, when it's on: the emails that may be
- * impersonated, the record of running ones, and the lookup of the dev
- * tenant's Users.
+ * impersonated, the record of running ones, the lookup of the dev tenant's
+ * Users, and, to start one, whether a User is an Administrator. Without
+ * `isAdministrator`, a package honours a running one but starts none.
  */
 export type ImpersonationSetup = {
   impersonatable: string[];
   record: ImpersonationRecord;
   lookup: UserLookup;
+  isAdministrator?: AdministratorCheck;
+};
+
+/** What a package that starts Impersonations works with. */
+export type StartingSetup = ImpersonationSetup & {
+  isAdministrator: AdministratorCheck;
 };
 
 /**
@@ -207,8 +214,11 @@ export function createClient(options: ClientOptions) {
     return name.startsWith(sessionCookie);
   }
 
-  const startsImpersonation =
-    can.impersonation === "starts" ? options.impersonation : undefined;
+  const setup = options.impersonation;
+  const startsImpersonation: StartingSetup | undefined =
+    can.impersonation === "starts" && setup?.isAdministrator
+      ? { ...setup, isAdministrator: setup.isAdministrator }
+      : undefined;
 
   return {
     /** What this package's sign-in does, given its role. */
@@ -224,14 +234,17 @@ export function createClient(options: ClientOptions) {
     /**
      * Whether a signed-in Session is offered "Sign in as…": this package
      * starts Impersonations, none is running, and the Session's own User is
-     * an Administrator.
+     * an Administrator, as FGA says. Not offered when FGA can't say: the
+     * page goes on without it, and the failure is logged.
      */
-    offersImpersonation(session: SignedIn) {
-      return (
-        startsImpersonation !== undefined &&
-        !session.impersonated &&
-        isImpersonator(session)
-      );
+    async offersImpersonation(session: SignedIn) {
+      if (!startsImpersonation || session.impersonated) return false;
+      try {
+        return await startsImpersonation.isAdministrator(session.user.email);
+      } catch (error) {
+        console.error("Couldn't ask whether to offer Impersonation", error);
+        return false;
+      }
     },
     loopGuard: createLoopGuard(
       loopGuardCookie,
