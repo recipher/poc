@@ -51,7 +51,7 @@ export function fakeModel({
     for (const [index, delta] of deltas.entries()) {
       if (failing === index) throw new Error("The fake model failed");
       if (delayMs > 0) await sleep(delayMs, request.signal);
-      if (gate) await gate.promise;
+      if (gate) await untilAborted(gate.promise, request.signal);
       if (request.signal.aborted) return;
       yield { type: "text", text: delta };
     }
@@ -92,6 +92,17 @@ export function fakeModel({
       delayMs = ms;
     },
   };
+}
+
+/** Waits for `promise`, or for `signal` to abort, whichever comes first. */
+function untilAborted(promise: Promise<void>, signal: AbortSignal) {
+  return Promise.race([
+    promise,
+    new Promise<void>((resolve) => {
+      if (signal.aborted) resolve();
+      signal.addEventListener("abort", () => resolve(), { once: true });
+    }),
+  ]);
 }
 
 function sleep(ms: number, signal: AbortSignal): Promise<void> {

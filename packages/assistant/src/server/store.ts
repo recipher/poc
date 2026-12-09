@@ -1,5 +1,7 @@
 import {
   type AttributeValue,
+  ConditionalCheckFailedException,
+  DeleteItemCommand,
   type DynamoDBClient,
   GetItemCommand,
   PutItemCommand,
@@ -57,6 +59,20 @@ export interface AssistantMessage {
 export type Message = UserMessage | AssistantMessage;
 
 /**
+ * The in-flight marker: the one reply a User has running, across all their
+ * tabs. `replyId` tells this reply's marker from a later one's, and `stop`
+ * is set by `POST /assistant/replies/stop`. It expires at `expires`, the
+ * Shell's timeout after the reply started, so a server that dies mid-reply
+ * frees the User; DynamoDB's TTL then deletes it, in its own time.
+ */
+export interface Replying {
+  conversationId: string;
+  replyId: string;
+  stop: boolean;
+  expires: Date;
+}
+
+/**
  * Where Conversations and their messages are kept. A message's `id` is a
  * ULID, so a Conversation's messages read back in the order they were made.
  */
@@ -76,11 +92,30 @@ export interface ConversationStore {
   addMessage(conversationId: string, message: Message): Promise<void>;
   /** A Conversation's messages, oldest first. */
   messages(conversationId: string): Promise<Message[]>;
+  /**
+   * Marks `userSub` as replying, unless a reply of theirs is still in
+   * flight at `now`, when it's false.
+   */
+  startReply(
+    userSub: string,
+    replying: Omit<Replying, "stop">,
+    now: Date,
+  ): Promise<boolean>;
+  /** The reply `userSub` has in flight at `now`, if any. */
+  replying(userSub: string, now: Date): Promise<Replying | undefined>;
+  /** Asks `userSub`'s reply in flight at `now`, if any, to stop. */
+  stopReply(userSub: string, now: Date): Promise<void>;
+  /** Clears `userSub`'s marker, if it's still reply `replyId`'s. */
+  endReply(userSub: string, replyId: string): Promise<void>;
 }
 
 const userKey = (userSub: string) => `USER#${userSub}`;
 const conversationKey = (id: string) => `CONV#${id}`;
 const messageKey = (id: string) => `MSG#${id}`;
+const replyingKey = "REPLYING";
+
+/** A time as DynamoDB's TTL keeps it: whole seconds since the epoch. */
+const epochSeconds = (time: Date) => Math.floor(time.getTime() / 1000);
 
 const s = (value: string): AttributeValue => ({ S: value });
 const n = (value: number): AttributeValue => ({ N: String(value) });
@@ -176,7 +211,89 @@ export function dynamoConversationStore(
       } while (start);
       return messages;
     },
+
+    async startReply(userSub, { conversationId, replyId, expires }, now) {
+      return unlessConditionFails(
+        client.send(
+          new PutItemCommand({
+            TableName: tableName,
+            Item: {
+              pk: s(userKey(userSub)),
+              sk: s(replyingKey),
+              conversationId: s(conversationId),
+              replyId: s(replyId),
+              stop: { BOOL: false },
+              expiresAt: n(epochSeconds(expires)),
+            },
+            ConditionExpression:
+              "attribute_not_exists(pk) OR expiresAt <= :now",
+            ExpressionAttributeValues: { ":now": n(epochSeconds(now)) },
+          }),
+        ),
+      );
+    },
+
+    async replying(userSub, now) {
+      const { Item } = await client.send(
+        new GetItemCommand({
+          TableName: tableName,
+          Key: { pk: s(userKey(userSub)), sk: s(replyingKey) },
+          ConsistentRead: true,
+        }),
+      );
+      if (!Item || num(Item, "expiresAt") <= epochSeconds(now)) {
+        return undefined;
+      }
+      return {
+        conversationId: str(Item, "conversationId"),
+        replyId: str(Item, "replyId"),
+        stop: Item.stop?.BOOL ?? false,
+        expires: new Date(num(Item, "expiresAt") * 1000),
+      };
+    },
+
+    async stopReply(userSub, now) {
+      await unlessConditionFails(
+        client.send(
+          new UpdateItemCommand({
+            TableName: tableName,
+            Key: { pk: s(userKey(userSub)), sk: s(replyingKey) },
+            UpdateExpression: "SET #stop = :true",
+            ConditionExpression: "attribute_exists(pk) AND expiresAt > :now",
+            ExpressionAttributeNames: { "#stop": "stop" },
+            ExpressionAttributeValues: {
+              ":true": { BOOL: true },
+              ":now": n(epochSeconds(now)),
+            },
+          }),
+        ),
+      );
+    },
+
+    async endReply(userSub, replyId) {
+      await unlessConditionFails(
+        client.send(
+          new DeleteItemCommand({
+            TableName: tableName,
+            Key: { pk: s(userKey(userSub)), sk: s(replyingKey) },
+            ConditionExpression: "replyId = :replyId",
+            ExpressionAttributeValues: { ":replyId": s(replyId) },
+          }),
+        ),
+      );
+    },
   };
+}
+
+/** Whether a conditional write was made: false if its condition failed. */
+async function unlessConditionFails(write: Promise<unknown>): Promise<boolean> {
+  try {
+    await write;
+    return true;
+  } catch (error) {
+    if (error instanceof ConditionalCheckFailedException) return false;
+    throw error;
+  }
 }
 
 function messageItem(message: Message): Item {

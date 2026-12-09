@@ -29,12 +29,23 @@ import type {
 /** How often a keep-alive goes down the stream, in ms. */
 export const pingEveryMs = 15_000;
 
+/** The Shell's timeout, in ms, unless it's given another. */
+export const shellTimeoutMs = 120_000;
+
+/** How often a reply checks whether it's been stopped, in ms. */
+export const stopCheckEveryMs = 1_000;
+
 const replyRequest = z.object({
   conversationId: z.string().min(1).max(64).optional(),
   text: z.string().refine((text) => text.trim() !== ""),
   app: z.string().refine((slug) => findApp(slug) !== undefined),
   location: z.string().min(1).max(2048),
   pageTitle: z.string().max(512),
+  /**
+   * Tries the Conversation's failed or timed-out last reply again: the
+   * User's message, `text`, isn't saved again.
+   */
+  retry: z.literal(true).optional(),
 });
 
 type ReplyRequest = z.infer<typeof replyRequest>;
@@ -48,6 +59,14 @@ export interface RepliesOptions {
   shellUrl?: string;
   /** How often a keep-alive is sent, in ms: every 15 s by default. */
   pingEveryMs?: number;
+  /**
+   * The Shell's timeout, in ms: 120 s by default. A reply is cut off as
+   * `timed out` at 90% of it, leaving time to save it before the server
+   * gives up, and the in-flight marker expires at it.
+   */
+  timeoutMs?: number;
+  /** How often a reply checks whether it's been stopped, in ms: every 1 s. */
+  stopCheckEveryMs?: number;
 }
 
 type ActionArgs = {
@@ -74,7 +93,10 @@ export function repliesAction({
   now = () => new Date(),
   shellUrl = process.env.SHELL_URL,
   pingEveryMs: pingEvery = pingEveryMs,
+  timeoutMs = shellTimeoutMs,
+  stopCheckEveryMs: stopCheckEvery = stopCheckEveryMs,
 }: RepliesOptions) {
+  const cutOffMs = timeoutMs * 0.9;
   const nextId = monotonicFactory();
   const newId = () => nextId(now().getTime());
 
@@ -99,6 +121,9 @@ export function repliesAction({
       if (!found) return refuse("not-found", 404);
       conversation = found;
       history = await store.messages(found.id);
+      if (parsed.retry && !canTryAgain(history)) return refuse("invalid", 400);
+    } else if (parsed.retry) {
+      return refuse("invalid", 400);
     } else {
       conversation = {
         id: newId(),
@@ -107,8 +132,19 @@ export function repliesAction({
         created,
         updated: created,
       };
-      await store.createConversation(conversation);
     }
+
+    const replyId = newId();
+    const started = await store.startReply(
+      userSub,
+      {
+        conversationId: conversation.id,
+        replyId,
+        expires: new Date(now().getTime() + timeoutMs),
+      },
+      now(),
+    );
+    if (!started) return refuse("replying", 409);
 
     const message: Message = {
       id: newId(),
@@ -120,15 +156,26 @@ export function repliesAction({
       pageTitle: parsed.pageTitle,
       ...(impersonatorSub && { impersonatorSub }),
     };
-    await store.addMessage(conversation.id, message);
-    if (parsed.conversationId) {
-      await store.touchConversation(userSub, conversation.id, created);
+    try {
+      if (parsed.retry) {
+        await store.touchConversation(userSub, conversation.id, created);
+      } else if (parsed.conversationId) {
+        await store.addMessage(conversation.id, message);
+        await store.touchConversation(userSub, conversation.id, created);
+      } else {
+        await store.createConversation(conversation);
+        await store.addMessage(conversation.id, message);
+      }
+    } catch (error) {
+      await store.endReply(userSub, replyId);
+      throw error;
     }
 
     const stream = replyStream();
     void reply({
       conversation,
-      turns: [...history, message].map(turnOf),
+      replyId,
+      turns: turnsOf(parsed.retry ? history : [...history, message]),
       send: stream.send,
     }).finally(stream.close);
     return new Response(stream.body, {
@@ -145,13 +192,16 @@ export function repliesAction({
    */
   async function reply({
     conversation,
+    replyId,
     turns,
     send,
   }: {
     conversation: Conversation;
+    replyId: string;
     turns: Turn[];
     send: (chunk: string) => void;
   }): Promise<void> {
+    const { userSub } = conversation;
     send(
       encodeReplyEvent({
         type: "conversation",
@@ -160,6 +210,23 @@ export function repliesAction({
       }),
     );
     const ping = setInterval(() => send(keepAlive), pingEvery);
+
+    // The reply ends early when the User stops it, or at the timeout.
+    const ending = new AbortController();
+    const end = (reason: EndReason) => {
+      if (!ending.signal.aborted) ending.abort(reason);
+    };
+    const timeout = setTimeout(() => end("timed out"), cutOffMs);
+    const stopCheck = setInterval(() => {
+      store.replying(userSub, now()).then(
+        (replying) => {
+          if (replying?.replyId === replyId && replying.stop) end("stopped");
+        },
+        (error) =>
+          console.error("The Assistant couldn't check for Stop:", error),
+      );
+    }, stopCheckEvery);
+
     let text = "";
     let usage: Usage = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
     let endReason: EndReason = "complete";
@@ -167,9 +234,9 @@ export function repliesAction({
       const events = model.stream({
         system: systemPrompt,
         turns,
-        signal: new AbortController().signal,
+        signal: ending.signal,
       });
-      for await (const event of events) {
+      for await (const event of untilAborted(events, ending.signal)) {
         if (event.type === "text") {
           text += event.text;
           send(encodeReplyEvent(event satisfies ReplyEvent));
@@ -177,11 +244,19 @@ export function repliesAction({
           usage = event.usage;
         }
       }
+      if (ending.signal.aborted) endReason = ending.signal.reason;
     } catch (error) {
-      console.error("The Assistant's model failed:", error);
-      endReason = "failed";
+      // A model may throw when it's aborted: that's still a Stop or timeout.
+      if (ending.signal.aborted) {
+        endReason = ending.signal.reason;
+      } else {
+        console.error("The Assistant's model failed:", error);
+        endReason = "failed";
+      }
     } finally {
       clearInterval(ping);
+      clearTimeout(timeout);
+      clearInterval(stopCheck);
     }
 
     const created = now().toISOString();
@@ -204,7 +279,38 @@ export function repliesAction({
       console.error("The Assistant's reply wasn't saved:", error);
       endReason = "failed";
     }
+    try {
+      await store.endReply(userSub, replyId);
+    } catch (error) {
+      // The marker expires by itself at the timeout.
+      console.error("The Assistant's in-flight marker wasn't cleared:", error);
+    }
     send(encodeReplyEvent({ type: "end", reason: endReason }));
+  }
+}
+
+/**
+ * `events`, until `signal` aborts: then it stops waiting for the next and
+ * returns, even if the model is slow to honour the abort itself.
+ */
+async function* untilAborted<T>(
+  events: AsyncIterable<T>,
+  signal: AbortSignal,
+): AsyncGenerator<T> {
+  const iterator = events[Symbol.asyncIterator]();
+  const aborted = new Promise<"aborted">((resolve) => {
+    if (signal.aborted) resolve("aborted");
+    signal.addEventListener("abort", () => resolve("aborted"), { once: true });
+  });
+  try {
+    for (;;) {
+      const next = await Promise.race([iterator.next(), aborted]);
+      if (next === "aborted" || next.done) return;
+      yield next.value;
+    }
+  } finally {
+    // Not awaited: a model stuck mid-call would hold the reply up.
+    void iterator.return?.()?.catch(() => {});
   }
 }
 
@@ -226,11 +332,40 @@ function refuse(error: RefusalError, status: number): Response {
   return Response.json({ error } satisfies Refusal, { status });
 }
 
-/** A User message as the model sees it: after its context line. */
-function turnOf(message: Message): Turn {
-  return message.role === "user"
-    ? { role: "user", text: `${contextLine(message)}\n${message.text}` }
-    : { role: "assistant", text: message.text };
+/** Whether the Conversation's last reply failed or timed out. */
+function canTryAgain(history: Message[]): boolean {
+  const last = history.at(-1);
+  return (
+    last?.role === "assistant" &&
+    (last.endReason === "failed" || last.endReason === "timed out")
+  );
+}
+
+/**
+ * A Conversation's messages as the model sees them: each User message after
+ * its context line. A reply that failed or timed out is left out, as is an
+ * empty one, so the User's messages either side of it join into one turn.
+ */
+function turnsOf(messages: Message[]): Turn[] {
+  const turns: Turn[] = [];
+  for (const message of messages) {
+    if (
+      message.role === "assistant" &&
+      (message.text === "" ||
+        message.endReason === "failed" ||
+        message.endReason === "timed out")
+    ) {
+      continue;
+    }
+    const text =
+      message.role === "user"
+        ? `${contextLine(message)}\n${message.text}`
+        : message.text;
+    const last = turns.at(-1);
+    if (last?.role === message.role) last.text += `\n\n${text}`;
+    else turns.push({ role: message.role, text });
+  }
+  return turns;
 }
 
 /**

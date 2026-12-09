@@ -5,6 +5,10 @@
  */
 export { dynamoClient } from "./client.ts";
 export {
+  conversationLoader,
+  type ConversationOptions,
+} from "./conversation.ts";
+export {
   cannedReply,
   fakeModel,
   type FakeModel,
@@ -13,13 +17,21 @@ export {
 } from "./fake-model.ts";
 export type { Model, ModelEvent, ModelRequest, Turn } from "./model.ts";
 export { contextLine, systemPrompt } from "./prompt.ts";
-export { pingEveryMs, repliesAction, type RepliesOptions } from "./replies.ts";
+export {
+  pingEveryMs,
+  repliesAction,
+  type RepliesOptions,
+  shellTimeoutMs,
+  stopCheckEveryMs,
+} from "./replies.ts";
+export { stopAction, type StopOptions } from "./stop.ts";
 export {
   type AssistantMessage,
   type Conversation,
   type ConversationStore,
   dynamoConversationStore,
   type Message,
+  type Replying,
   type Usage,
   type UserMessage,
 } from "./store.ts";

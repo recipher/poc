@@ -14,6 +14,9 @@ export {
 /** The Assistant's routes, under the Shell's static `assistant` prefix. */
 export const assistantPaths = {
   replies: "/assistant/replies",
+  stop: "/assistant/replies/stop",
+  conversation: (id: string) =>
+    `/assistant/conversations/${encodeURIComponent(id)}`,
 } as const;
 
 /** The most characters a User's message may have. */
@@ -38,6 +41,11 @@ export interface ReplyRequest extends Where {
   /** The Conversation to carry on; without one, a new one is made. */
   conversationId?: string;
   text: string;
+  /**
+   * Tries the Conversation's failed or timed-out last reply again, to the
+   * User's message `text`, which isn't saved again.
+   */
+  retry?: true;
 }
 
 /** A refusal's body: a machine-readable `error`, for the panel's notice. */
@@ -45,5 +53,9 @@ export interface Refusal {
   error: RefusalError;
 }
 
-/** Why `POST /assistant/replies` refused, before calling the model. */
-export type RefusalError = "invalid" | "message-too-long" | "not-found";
+/**
+ * Why `POST /assistant/replies` refused, before calling the model.
+ * `replying`: the User has a reply in flight already, maybe in another tab.
+ */
+export type RefusalError =
+  "invalid" | "message-too-long" | "not-found" | "replying";
