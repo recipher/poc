@@ -9,11 +9,19 @@ import { randomUUID } from "node:crypto";
 
 import { busLinks, nudgeLinks, urls } from "./config.ts";
 import { databaseLink } from "./databases.ts";
+import { fgaWriterLink } from "./fga.ts";
 import { novuLink } from "./novu.ts";
 import { forward } from "./nudges.ts";
 
 /** The Apps that receive Events, each with its subscriber. */
-const receivers = ["worker", "account", "home", "inbox", "service"] as const;
+const receivers = [
+  "worker",
+  "account",
+  "home",
+  "inbox",
+  "service",
+  "access",
+] as const;
 type Receiver = (typeof receivers)[number];
 
 export function isReceiver(app: unknown): app is Receiver {
@@ -25,13 +33,15 @@ export function isReceiver(app: unknown): app is Receiver {
  * Account's Events, Account takes Worker's, Home and the Inbox take both,
  * the Inbox alone takes Holidays' (`Sync finished`), Worker, Account and
  * the Inbox take Settings' (`Email changed`), and Service alone takes the
- * Shell's (ADR 0037).
+ * Shell's (ADR 0037). Access takes Settings' too, to move an Administrator
+ * (ADR 0034), but not Worker's and Account's here: on a stage it makes their
+ * Owners Users, which the stub's fake Management API doesn't keep.
  */
 const subscriptions: Record<string, Receiver[]> = {
   "poc.account": ["worker", "home", "inbox"],
   "poc.worker": ["account", "home", "inbox"],
   "poc.holidays": ["inbox"],
-  "poc.settings": ["worker", "account", "inbox"],
+  "poc.settings": ["worker", "account", "inbox", "access"],
   "poc.shell": ["service"],
 };
 
@@ -44,9 +54,10 @@ const subscriptions: Record<string, Receiver[]> = {
  * comes, after global setup has written the keys, and the suite's Shell
  * URL, which its emails link into, as `infra/inbox.ts` gives it; Service
  * gets only its `ServiceDatabase`, as it nudges nothing and publishes
- * nothing.
+ * nothing; Access gets only `FgaWriter`, to the local OpenFGA's e2e store.
  */
 function links(app: Receiver): Record<string, string> {
+  if (app === "access") return fgaWriterLink();
   if (app === "inbox") return { ...novuLink(), SHELL_URL: urls.shell };
   if (app === "service") return databaseLink(app);
   return {

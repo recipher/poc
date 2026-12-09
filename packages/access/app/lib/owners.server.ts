@@ -12,7 +12,7 @@ import type { BusEvent } from "@poc/events";
 import {
   authenticationClient,
   type AuthenticationClient,
-} from "./authentication-client.server";
+} from "./authentication-client.server.ts";
 import {
   managementClient,
   ManagementError,
@@ -20,7 +20,7 @@ import {
   type ManagementLink,
   type ManagementUser,
   type NewUser,
-} from "./management-client.server";
+} from "./management-client.server.ts";
 
 /**
  * Which Auth0 tenant the stage signs in with, decided in `infra/` with
@@ -59,25 +59,34 @@ interface Clients {
  * What it throws (Auth0 rate-limiting, or failing) is retried, then lands in
  * `AccessFailedEvents`.
  */
-export function ownersHandler({
+export function ownersHandler(
+  options: OwnersHandlerOptions,
+): (envelope: EventBridgeEnvelope) => Promise<void> {
+  return eventHandler({ receive: ownersReceiver(options) });
+}
+
+/**
+ * What {@link ownersHandler} does with each Event, once validated: upserts
+ * the Owner of a Worker or Account `added` or `changed`, and ignores the
+ * rest, for a handler that does more.
+ */
+export function ownersReceiver({
   management,
   tenant,
-}: OwnersHandlerOptions): (envelope: EventBridgeEnvelope) => Promise<void> {
+}: OwnersHandlerOptions): (event: BusEvent) => Promise<void> {
   // One pair of clients per container, so the token is kept between Events.
   let clients: Clients | undefined;
 
-  return eventHandler({
-    receive: async (event) => {
-      const owner = ownerOf(event);
-      if (!owner) return;
-      clients ??= clientsFor(management());
-      await upsertOwner(
-        clients.management,
-        owner,
-        ownerPolicy(tenant(), clients),
-      );
-    },
-  });
+  return async (event) => {
+    const owner = ownerOf(event);
+    if (!owner) return;
+    clients ??= clientsFor(management());
+    await upsertOwner(
+      clients.management,
+      owner,
+      ownerPolicy(tenant(), clients),
+    );
+  };
 }
 
 function clientsFor(link: ManagementLink): Clients {

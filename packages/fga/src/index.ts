@@ -9,5 +9,5 @@ export {
   maxChecks,
   timeoutMs,
 } from "./asker.ts";
-export { type FgaLink, fgaClient } from "./client.ts";
+export { clientCredentials, type FgaLink, fgaClient } from "./client.ts";
 export { type GatedApp, gatedApps, platform, userObject } from "./model.ts";

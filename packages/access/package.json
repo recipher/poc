@@ -14,9 +14,11 @@
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
+    "@openfga/sdk": "^0.9.8",
     "@poc/auth": "*",
     "@poc/chrome": "*",
     "@poc/events": "*",
+    "@poc/fga": "*",
     "@poc/frame": "*",
     "@poc/ui": "*",
     "@tanstack/react-query": "^5.108.4",
