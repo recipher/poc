@@ -108,6 +108,8 @@ export async function fakeAuth0(domain: string, { padding = 0 } = {}) {
       });
       const callback = new URL(url.searchParams.get("redirect_uri")!);
       callback.searchParams.set("code", code);
+      const state = url.searchParams.get("state");
+      if (state) callback.searchParams.set("state", state);
       return callback.href;
     },
     /**
