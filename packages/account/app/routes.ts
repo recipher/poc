@@ -17,6 +17,8 @@ export default [
     ]),
     route("accounts/:id/edit", "routes/account-edit.tsx"),
   ]),
+  // PROTOTYPE, throwaway: recipher/poc#428.
+  route("prototype/entities", "routes/prototype-entities.tsx"),
   route("accounts", "routes/accounts-redirect.tsx"),
   route("nudges/token", "routes/nudge-token.ts"),
   route("auth/*", "routes/auth.ts"),
