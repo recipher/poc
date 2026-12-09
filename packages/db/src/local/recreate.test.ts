@@ -29,6 +29,27 @@ describe("recreateDatabase", () => {
     ]);
   });
 
+  it("drains once the seed has committed, given the database's name", async () => {
+    const drained: { database: string; names: unknown }[] = [];
+
+    await recreateDatabase(
+      {
+        ...fixture,
+        drain: async (_, name) => {
+          drained.push({ database: name, names: await names() });
+        },
+      },
+      database,
+    );
+
+    expect(drained).toEqual([
+      {
+        database,
+        names: [{ name: "Spanner" }, { name: "50% off_cuts\\" }],
+      },
+    ]);
+  });
+
   it("starts again from the seed, though something is connected", async () => {
     const owner = createDb<FixtureDatabase>(
       ownerConnection("fixture", database),

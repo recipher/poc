@@ -23,6 +23,7 @@ import {
   type Announced,
   type Publisher,
 } from "@poc/events/server";
+import { drainTuplesAfterWrite, type TupleWriter } from "@poc/fga/server";
 import {
   readHistory,
   type ChangeKind,
@@ -41,6 +42,7 @@ import { createContext } from "react-router";
 
 import type { AccountCopies, DB, Workers } from "../../db/types.ts";
 import type { WorkerInput } from "./worker-input.server.ts";
+import { workerTuples } from "./worker-tuples.server.ts";
 
 /** A Worker as the pages show one: no audit columns. */
 export type Worker = Pick<
@@ -195,11 +197,16 @@ type WrittenWorker = Pick<Selectable<Workers>, (typeof writtenColumns)[number]>;
  * drains the outbox to `publisher` (`writeAndAnnounce`). A failed or slow
  * drain is logged and leaves the Event for the sweep: the write still
  * succeeds.
+ *
+ * A write that changes a Worker's Owner or Account also leaves a row in the
+ * tuple outbox, through its trigger, which the write then drains to
+ * `writer` (ADR 0034), likewise logging a failure and succeeding.
  */
 export function createWorkerData(
   db: Kysely<DB>,
   user: Author,
   publisher: Publisher,
+  writer: TupleWriter,
 ): WorkerData {
   // What writes record as the Author: a User from `getUser` also carries
   // roles, which must never be stored.
@@ -209,6 +216,18 @@ export function createWorkerData(
   const announcing = <R>(
     write: (trx: Transaction<DB>) => Promise<Announced<R>>,
   ) => writeAndAnnounce(db, publisher, write);
+
+  /**
+   * `announcing`, then draining the tuple outbox, for a write that may
+   * change a Worker's Owner or Account.
+   */
+  const owning = async <R>(
+    write: (trx: Transaction<DB>) => Promise<Announced<R>>,
+  ) => {
+    const result = await announcing(write);
+    await drainTuplesAfterWrite(db, writer, workerTuples);
+    return result;
+  };
 
   /** Workers with their Account from the Copy, if it knows it. */
   const withAccount = () =>
@@ -265,7 +284,7 @@ export function createWorkerData(
 
     async addWorker(input) {
       return emailUnique(() =>
-        announcing(
+        owning(
           async (
             trx,
           ): Promise<Announced<Result<Worker, "accountUnavailable">>> => {
@@ -294,7 +313,7 @@ export function createWorkerData(
 
     async editWorker(id, input) {
       return emailUnique(() =>
-        announcing(
+        owning(
           async (
             trx,
           ): Promise<
@@ -421,6 +440,9 @@ export function createWorkerData(
  * A Worker no longer on `from` when its turn comes is left alone, so a
  * duplicate or stale Event changes nothing.
  *
+ * Once the moves are done, it drains the tuple outbox their trigger filled
+ * to `writer` (ADR 0034), logging a failure.
+ *
  * Where another Worker already has `to` (one whose User Access never made,
  * which the User now takes over: ADR 0031's consequences), the Worker stays
  * on `from`, since two Workers can't share an email (`workers_email_key`)
@@ -430,6 +452,7 @@ export function createWorkerData(
 export async function moveWorkerEmail(
   db: Kysely<DB>,
   publisher: Publisher,
+  writer: TupleWriter,
   { from, to }: Pick<EmailChangedDetail, "from" | "to">,
 ): Promise<void> {
   if (from === to) return;
@@ -480,6 +503,9 @@ export async function moveWorkerEmail(
         };
       },
     );
+  }
+  if (matching.length > 0) {
+    await drainTuplesAfterWrite(db, writer, workerTuples);
   }
 }
 

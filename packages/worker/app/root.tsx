@@ -39,6 +39,7 @@ import { Toasts } from "./components/toasts";
 import { createWorkerData, workerDataContext } from "./data/workers.server";
 import { auth } from "./lib/auth.server";
 import { workerDb } from "./lib/db.server";
+import { workerWriter } from "./lib/fga-writer.server";
 import { workerPublisher } from "./lib/publisher.server";
 
 /** This app's slug in the shell, and its own entry in the navigation. */
@@ -58,11 +59,11 @@ export const middleware: Route.MiddlewareFunction[] = [
   // before the bridge is served, silently when framed.
   auth.middleware,
   // Worker's data for the request, read and written as its User, publishing
-  // its writes' Events to the Bus.
+  // its writes' Events to the Bus and their tuples to FGA.
   withUser((user, context) =>
     context.set(
       workerDataContext,
-      createWorkerData(workerDb(), user, workerPublisher),
+      createWorkerData(workerDb(), user, workerPublisher, workerWriter),
     ),
   ),
   // Loaded at the top level, the app shows itself inside the shell; framed,

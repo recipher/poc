@@ -7,10 +7,12 @@ import {
   keysFileName,
   localApiUrl,
   readKeys,
+  type StoreName,
   stores,
   writeKeys,
 } from "../keys.ts";
 import { fixedTuples, modelDsl } from "../model.ts";
+import { fgaWriter, type TupleWriter } from "../server/writer.ts";
 import { localAdministrators } from "./administrators.ts";
 import { up } from "./docker.ts";
 import { openFgaAdmin } from "./openfga.ts";
@@ -53,6 +55,23 @@ export async function dev(): Promise<void> {
       ? `FGA: wrote ${keysFile}`
       : `FGA: ${keysFile} is up to date`,
   );
+}
+
+/**
+ * A writer to the local OpenFGA's `store`, for the local `db:*` scripts'
+ * and e2e's drains of the tuple outboxes. It reads the keys file when it
+ * first writes, and says to run `npm run fga:dev` without it.
+ */
+export function localWriter(store: StoreName): TupleWriter {
+  return fgaWriter(() => {
+    const keys = readKeys(keysFile);
+    if (!keys) {
+      throw new Error(
+        `There's no ${keysFileName}: run npm run fga:dev first, then try again.`,
+      );
+    }
+    return { apiUrl: keys.apiUrl, ...keys.stores[store] };
+  });
 }
 
 /**

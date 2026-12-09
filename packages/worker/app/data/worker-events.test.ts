@@ -1,5 +1,6 @@
 import { accounts } from "@poc/account/seed";
 import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
 import { testDb } from "@poc/db/testing";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -17,7 +18,10 @@ const user = { ...alice, roles: ["administrator"] };
 /** The factory as the User, publishing to memory. */
 function writer() {
   const publisher = memoryPublisher();
-  return { data: createWorkerData(db, user, publisher), publisher };
+  return {
+    data: createWorkerData(db, user, publisher, fakeWriter()),
+    publisher,
+  };
 }
 
 const outbox = () => db.selectFrom("outbox").select("id").execute();
@@ -194,6 +198,7 @@ describe("Worker's writes announce Events", () => {
       db,
       user,
       memoryPublisher({ throws: new Error("no network") }),
+      fakeWriter(),
     );
     const { id, input } = byName("Íñigo Fernández");
     const edited = { ...input, role: "Foreman" };

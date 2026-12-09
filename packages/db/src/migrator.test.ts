@@ -147,4 +147,51 @@ describe("migratorHandler", () => {
     expect(logged).toHaveBeenCalledWith(expect.any(String), failure);
     logged.mockRestore();
   });
+
+  it("drains after the migrations, seeding or not", async () => {
+    let drained = 0;
+    const draining = migratorHandler({
+      ...options,
+      drain: async () => {
+        drained += 1;
+      },
+    });
+
+    await draining();
+    process.env.SEED = "true";
+    await draining();
+
+    expect(drained).toBe(2);
+  });
+
+  it("drains after the seed commits, once it can see the seeded rows", async () => {
+    await owner.deleteFrom("things").execute();
+    process.env.SEED = "true";
+    const seen: string[][] = [];
+
+    await migratorHandler({
+      ...options,
+      drain: async () => {
+        seen.push(await names());
+      },
+    })();
+
+    expect(seen).toEqual([["50% off_cuts\\", "Spanner"]]);
+  });
+
+  it("logs a failure to drain, and still succeeds", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failure = new Error("No FGA");
+
+    const failing = migratorHandler({
+      ...options,
+      drain: async () => {
+        throw failure;
+      },
+    });
+
+    expect(await failing()).toEqual({ migration: "2026120500_create_things" });
+    expect(logged).toHaveBeenCalledWith(expect.any(String), failure);
+    logged.mockRestore();
+  });
 });

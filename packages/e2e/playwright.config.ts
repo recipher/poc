@@ -33,6 +33,7 @@ import {
   users,
 } from "./stub/config.ts";
 import { databaseLink } from "./stub/databases.ts";
+import { fgaLinks } from "./stub/fga.ts";
 import { novuLink } from "./stub/novu.ts";
 
 export {
@@ -232,6 +233,8 @@ export default defineConfig({
         ...(app === "settings" || app === "service" ? databaseLink(app) : {}),
         ...(app === "service" ? serviceManagementLinks : {}),
         ...(writers.includes(app) ? busLinks : {}),
+        // Worker writes its Workers' tuples to the local OpenFGA's e2e store.
+        ...(app === "worker" ? fgaLinks() : {}),
         // For the Notifications tab, and the Email change's link: the local
         // Novu's e2e organisation.
         ...(app === "settings" ? { ...novuLink(), ...emailChangeLinks } : {}),
@@ -267,6 +270,7 @@ export default defineConfig({
         ...databaseLink("worker"),
         ...busLinks,
         ...nudgeLinks.server,
+        ...fgaLinks(),
       },
       { port: isolatedWorkerPort, url: isolatedWorkerReadyUrl },
     ),
