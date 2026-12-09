@@ -1,12 +1,17 @@
-import { type App, canSee, notifyingApps } from "@poc/chrome/apps";
+import {
+  type App,
+  isVisible,
+  notifyingApps,
+  type VisibleApps,
+} from "@poc/chrome/apps";
 
 /**
- * The Apps whose folders a User with `roles` has, in sidebar order: those
- * Notifications come from that they can see, so only an Administrator has
- * Holidays'.
+ * The Apps whose folders a User who sees the gated Apps `visibleApps` has,
+ * in sidebar order: those Notifications come from that they see, so only
+ * an Administrator has Holidays', and none while FGA is unavailable.
  */
-export function appFoldersFor(roles: readonly string[]): readonly App[] {
-  return notifyingApps.filter((app) => canSee(app, roles));
+export function appFoldersFor(visibleApps: VisibleApps): readonly App[] {
+  return notifyingApps.filter((app) => isVisible(app, visibleApps));
 }
 
 /**

@@ -3,8 +3,20 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import type { AppSlug } from "../apps";
+import type { AppSlug, VisibleApps } from "../apps";
 import { type AppLinks, AppLayout } from "./app-layout";
+
+/** Every gated App, as an Administrator sees them. */
+const everyApp: VisibleApps = [
+  "worker",
+  "account",
+  "holidays",
+  "access",
+  "service",
+];
+
+/** What an Account Owner sees. */
+const ownersApps: VisibleApps = ["worker", "account"];
 
 const routerLinks: AppLinks = {
   home: { to: "/home" },
@@ -21,19 +33,22 @@ function renderLayout({
   sidebarOpen = false,
   current,
   links = routerLinks,
-  roles = ["administrator"],
+  visibleApps = everyApp,
+  onRetry,
 }: {
   path?: string;
   sidebarOpen?: boolean;
   current?: AppSlug;
   links?: AppLinks;
-  roles?: string[];
+  visibleApps?: VisibleApps;
+  onRetry?: () => void;
 } = {}) {
   const layout = (
     <AppLayout
       sidebarOpen={sidebarOpen}
       user={{ id: "1", name: "Ada Lovelace", email: "ada@example.com" }}
-      roles={roles}
+      visibleApps={visibleApps}
+      onRetry={onRetry}
       current={current}
       links={links}
     >
@@ -146,8 +161,8 @@ describe("AppLayout", () => {
     expect(worker).toHaveAttribute("target", "_top");
   });
 
-  it("leaves out an app whose role the User doesn't have", () => {
-    renderLayout({ roles: [] });
+  it("leaves out a gated app the User doesn't see", () => {
+    renderLayout({ visibleApps: ownersApps });
 
     expect(
       within(appsNav())
@@ -156,12 +171,44 @@ describe("AppLayout", () => {
     ).toEqual(["Home", "Worker", "Account"]);
   });
 
-  it("keeps an app whose role the User has", () => {
-    renderLayout({ roles: ["administrator"] });
+  it("keeps a gated app the User sees", () => {
+    renderLayout({ visibleApps: everyApp });
 
     expect(
       within(appsNav()).getByRole("link", { name: "Access" }),
     ).toHaveAttribute("href", "/access");
+  });
+
+  it("shows only Home, with a retry, while FGA is unavailable", async () => {
+    let retried = 0;
+    renderLayout({ visibleApps: "unavailable", onRetry: () => retried++ });
+
+    expect(
+      within(appsNav())
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Home"]);
+    expect(
+      within(appsNav()).getByText("Couldn't load your Apps"),
+    ).toBeInTheDocument();
+
+    await userEvent.click(
+      within(appsNav()).getByRole("button", { name: /Try again/ }),
+    );
+    expect(retried).toBe(1);
+  });
+
+  it("offers no retry while FGA answers", () => {
+    renderLayout({ visibleApps: [] });
+
+    expect(
+      within(appsNav())
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Home"]);
+    expect(
+      within(appsNav()).queryByRole("button", { name: /Try again/ }),
+    ).not.toBeInTheDocument();
   });
 
   it("draws a line between Holidays and the apps above it", () => {
@@ -178,7 +225,7 @@ describe("AppLayout", () => {
   });
 
   it("lists Access below the line, after Holidays", () => {
-    const { sidebar } = renderLayout({ roles: ["administrator"] });
+    const { sidebar } = renderLayout({ visibleApps: everyApp });
     if (!sidebar) throw new Error("sidebar not rendered");
 
     const separators = within(mainListOf(sidebar)).getAllByRole("separator");
@@ -191,7 +238,7 @@ describe("AppLayout", () => {
   });
 
   it("draws no line when Holidays and Access are left out", () => {
-    const { sidebar } = renderLayout({ roles: [] });
+    const { sidebar } = renderLayout({ visibleApps: ownersApps });
     if (!sidebar) throw new Error("sidebar not rendered");
 
     expect(
@@ -235,8 +282,8 @@ describe("AppLayout", () => {
     expect(service.className).toBe(home.className);
   });
 
-  it("leaves out a footer app whose role the User doesn't have", () => {
-    const { sidebar } = renderLayout({ roles: [] });
+  it("leaves out a footer app the User doesn't see", () => {
+    const { sidebar } = renderLayout({ visibleApps: ownersApps });
     if (!sidebar) throw new Error("sidebar not rendered");
 
     expect(
@@ -333,7 +380,7 @@ describe("AppLayout", () => {
   });
 
   it("leaves the Inbox, reached from the header, out of the sidebar", () => {
-    renderLayout({ roles: [] });
+    renderLayout({ visibleApps: ownersApps });
 
     expect(
       within(appsNav()).queryByRole("link", { name: "Inbox" }),

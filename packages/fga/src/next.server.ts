@@ -6,8 +6,8 @@ import { cache } from "react";
 import {
   type Asker,
   type CheckClient,
-  FgaUnavailable,
   fgaAsker,
+  unavailableAsker,
 } from "./asker.ts";
 
 /**
@@ -31,18 +31,5 @@ export function nextFga(
       if (client) return fgaAsker({ client, email, log });
       return unavailableAsker(log);
     }),
-  };
-}
-
-/** An asker for a stage without FGA: every question throws. */
-function unavailableAsker(log: (message: string) => void): Asker {
-  const unavailable = (call: string) => {
-    log(`FGA ${call}: no Fga link, so FGA is unavailable.`);
-    return Promise.reject(new FgaUnavailable("FGA isn't configured."));
-  };
-  return {
-    check: () => unavailable("check"),
-    can: () => unavailable("can"),
-    visibleApps: () => unavailable("visibleApps"),
   };
 }

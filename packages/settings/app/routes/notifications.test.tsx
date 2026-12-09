@@ -3,6 +3,8 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { VisibleApps } from "@poc/chrome/apps";
+
 import { renderPage } from "../test/render-page";
 
 const novu = vi.hoisted(() => ({
@@ -61,9 +63,13 @@ function columns() {
     .map((header) => header.textContent);
 }
 
-/** The Notifications tab, once the User's preferences have loaded. */
-async function renderLoaded(roles: string[] = []) {
-  renderPage("/notifications", {}, { notifications, roles });
+/**
+ * The Notifications tab, once the User's preferences have loaded, for a
+ * User who sees the gated Apps `visibleApps` (an Account Owner's by
+ * default).
+ */
+async function renderLoaded(visibleApps: VisibleApps = ["worker", "account"]) {
+  renderPage("/notifications", {}, { notifications, visibleApps });
   await waitFor(() => expect(inApp("Worker")).toBeEnabled());
 }
 
@@ -77,7 +83,7 @@ describe("the Notifications tab", () => {
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
   });
 
-  it("has a row for Worker and Account, each with an In-app and an Email switch, for a User without a role", async () => {
+  it("has a row for Worker and Account, each with an In-app and an Email switch, for an Account Owner", async () => {
     await renderLoaded();
 
     expect(columns()).toEqual(["App", "In-app", "Email"]);
@@ -88,10 +94,32 @@ describe("the Notifications tab", () => {
   });
 
   it("adds Holidays for an Administrator", async () => {
-    await renderLoaded(["administrator"]);
+    await renderLoaded(["worker", "account", "holidays", "access", "service"]);
 
     expect(rows()).toEqual(["Worker", "Account", "Holidays"]);
     expect(inApp("Holidays")).toBeChecked();
+  });
+
+  it("has a row only for each App the User sees: a Worker's, Worker", async () => {
+    await renderLoaded(["worker"]);
+
+    expect(rows()).toEqual(["Worker"]);
+  });
+
+  it("has no rows while FGA is unavailable, saying so, with a retry", async () => {
+    renderPage(
+      "/notifications",
+      {},
+      { notifications, visibleApps: "unavailable" },
+    );
+
+    expect(
+      await screen.findByText(
+        "Couldn’t check which Apps you see, so none are listed.",
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
   });
 
   it("disables the switches until the User's preferences have loaded", async () => {

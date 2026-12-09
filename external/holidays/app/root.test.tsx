@@ -143,6 +143,23 @@ describe("the root loader", () => {
     expect((await load(roleOnly)).permitted).toBe(false);
   });
 
+  it("gives the Isolated sidebar the Apps FGA says the User sees, not their roles", async () => {
+    vi.stubEnv("POC_ISOLATED", "1");
+    grantsOf[administrator.id] = {
+      "app:holidays": ["can_view"],
+      "app:worker": ["can_view"],
+    };
+    try {
+      const { isolation } = await load(administrator);
+
+      expect(isolation?.visibleApps).toEqual(["worker", "holidays"]);
+      expect(isolation).not.toHaveProperty("roles");
+    } finally {
+      grantsOf[administrator.id] = { "app:holidays": ["can_view"] };
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("answers 503, never Not permitted, when FGA is unavailable", async () => {
     await expect(
       load(administrator, { unavailable: true }),

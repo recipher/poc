@@ -1,5 +1,5 @@
-import { getUser } from "@poc/auth/react-router.server";
-import { canSee, findApp } from "@poc/chrome/apps";
+import { findApp } from "@poc/chrome/apps";
+import { mayView } from "@poc/fga/react-router.server";
 import { useTheme } from "@poc/chrome/theme";
 import { signInUrl } from "@poc/frame/message";
 import {
@@ -35,11 +35,13 @@ import { auth } from "../lib/auth.server";
 
 import type { Route } from "./+types/app-frame";
 
-export function loader({ params, request, context }: Route.LoaderArgs) {
+export async function loader({ params, request, context }: Route.LoaderArgs) {
   const app = findApp(params.app);
-  // An App the User has no role for is as missing as one that doesn't exist
-  // (ADR 0004), at its Shell URLs and, through the Bridge, its Own URLs.
-  if (!app || !canSee(app, getUser(context).roles)) {
+  if (!app) throw data(null, { status: 404 });
+  // A gated App FGA says the User may not view (ADR 0036) is as missing as
+  // one that doesn't exist, at its Shell URLs and, through the Bridge, its
+  // Own URLs. FGA's silence is a 503, never a 404.
+  if ("gated" in app && app.gated && !(await mayView(context, app.slug))) {
     throw data(null, { status: 404 });
   }
 

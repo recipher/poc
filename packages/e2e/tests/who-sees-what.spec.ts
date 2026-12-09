@@ -1,15 +1,71 @@
 import type { BrowserContext, Page } from "@playwright/test";
 
-import { isolatedWorkerUrl, urls } from "../playwright.config";
+import {
+  isolatedServiceUrl,
+  isolatedWorkerUrl,
+  urls,
+} from "../playwright.config";
 import { appIn, apps, bridged } from "./frames";
 import { expect, signInAtStub, test } from "./test";
 
-// Only Administrators see Access and Service. alice is one, and not bob: by
-// FGA's tuple, which global setup writes, for Access's gate (`can_view` on
-// `app:access`, ADR 0036), and by the stub's role for the navigation and
-// Service, until they ask FGA too.
+// FGA decides which Apps a User sees (ADR 0036): the Shell's sidebar shows
+// the gated Apps (Worker, Account, Holidays, Access and Service) a User may
+// view (`can_view` on `app:<slug>`), and Home, Inbox and Settings always.
+// Each gated App checks the same in its root: "Not permitted" on a no, and
+// the Shell answers 404 for it. alice is an Administrator, by the tuple
+// global setup writes; tom Owns the seeded Account Brightside Homes; sanne
+// is a seeded Worker; lucy Owns nothing. Their records' tuples come from
+// the e2e databases' rebuild, which drains them to the `e2e` store.
+
+/** The sidebar's entries, as their names, in order. */
+async function sidebarOf(page: Page) {
+  const nav = apps(page);
+  await expect(nav.getByRole("link", { name: "Home" })).toBeVisible();
+  return nav.getByRole("link").allTextContents();
+}
+
+/**
+ * That the Shell answers 404 at `path`, with no frame: as if the App didn't
+ * exist. Signed in to the Shell first, so the load gets the Shell's answer,
+ * not its sign-in page.
+ */
+async function expectNotFound(page: Page, path: string) {
+  await page.goto(`${urls.shell}/home`);
+  await expect(apps(page)).toBeVisible();
+
+  const response = await page.goto(`${urls.shell}${path}`);
+
+  expect(response?.status(), path).toBe(404);
+  await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+  await expect(page.locator("iframe")).toHaveCount(0);
+}
 
 test.describe("an Administrator", () => {
+  test("sees every App in the Shell's navigation", async ({ page }) => {
+    await page.goto(`${urls.shell}/home`);
+
+    expect(await sidebarOf(page)).toEqual([
+      "Home",
+      "Worker",
+      "Account",
+      "Holidays",
+      "Access",
+      "Service",
+    ]);
+  });
+
+  test("opens Worker and Account", async ({ page }) => {
+    await page.goto(`${urls.shell}/worker`);
+    await expect(
+      appIn(page).getByRole("heading", { name: "Workers" }),
+    ).toBeVisible();
+
+    await page.goto(`${urls.shell}/account`);
+    await expect(
+      appIn(page).getByRole("heading", { name: "Accounts" }),
+    ).toBeVisible();
+  });
+
   test("sees Access in the Shell's navigation", async ({ page }) => {
     await page.goto(`${urls.shell}/home`);
 
@@ -70,36 +126,95 @@ test.describe("an Administrator", () => {
   });
 });
 
-test.describe("a User who isn't an Administrator", () => {
-  test.use({ user: "bob" });
+test.describe("an Account Owner", () => {
+  test.use({ user: "tom" });
 
-  test("doesn't see Access in the Shell's navigation", async ({ page }) => {
+  test("sees Account and Worker, and not Holidays, Access or Service", async ({
+    page,
+  }) => {
     await page.goto(`${urls.shell}/home`);
 
-    const nav = apps(page);
-    await expect(nav.getByRole("link", { name: "Account" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Access" })).toHaveCount(0);
+    expect(await sidebarOf(page)).toEqual(["Home", "Worker", "Account"]);
   });
 
-  test("doesn't see Service in the Shell's navigation", async ({ page }) => {
+  test("opens Account and Worker", async ({ page }) => {
+    await page.goto(`${urls.shell}/account`);
+    await expect(
+      appIn(page).getByRole("heading", { name: "Accounts" }),
+    ).toBeVisible();
+
+    await page.goto(`${urls.shell}/worker`);
+    await expect(
+      appIn(page).getByRole("heading", { name: "Workers" }),
+    ).toBeVisible();
+  });
+
+  for (const path of ["/access", "/service", "/holidays"]) {
+    test(`gets not found at the Shell URL ${path}`, async ({ page }) => {
+      await expectNotFound(page, path);
+    });
+  }
+});
+
+test.describe("a Worker", () => {
+  test.use({ user: "sanne" });
+
+  test("sees Worker, and no other gated App", async ({ page }) => {
     await page.goto(`${urls.shell}/home`);
 
-    const nav = apps(page);
-    await expect(nav.getByRole("link", { name: "Account" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Service" })).toHaveCount(0);
+    expect(await sidebarOf(page)).toEqual(["Home", "Worker"]);
   });
 
-  test("doesn't see Access in an Isolated App's navigation", async ({
+  test("opens Worker", async ({ page }) => {
+    await page.goto(`${urls.shell}/worker`);
+
+    await expect(
+      appIn(page).getByRole("heading", { name: "Workers" }),
+    ).toBeVisible();
+  });
+
+  test("gets not found at Account's Shell URL", async ({ page }) => {
+    await expectNotFound(page, "/account");
+  });
+
+  test("sees only Home and Worker in an Isolated App's navigation", async ({
     page,
   }) => {
     await page.goto(`${isolatedWorkerUrl}/`);
 
     const nav = apps(page);
-    await expect(nav.getByRole("link", { name: "Account" })).toBeVisible();
-    await expect(nav.getByRole("link", { name: "Access" })).toHaveCount(0);
+    await expect(nav.getByRole("link", { name: "Worker" })).toBeVisible();
+    expect(await nav.getByRole("link").allTextContents()).toEqual([
+      "Home",
+      "Worker",
+    ]);
+  });
+});
+
+test.describe("a User who Owns nothing", () => {
+  test.use({ user: "lucy" });
+
+  test("sees only Home in the Shell's sidebar, and still reaches the Inbox and Settings", async ({
+    page,
+  }) => {
+    await page.goto(`${urls.shell}/home`);
+
+    expect(await sidebarOf(page)).toEqual(["Home"]);
+
+    await page.goto(`${urls.shell}/inbox`);
+    await expect(
+      appIn(page).getByRole("heading", { name: "Inbox" }),
+    ).toBeVisible();
+    await page.goto(`${urls.shell}/settings`);
+    await expect(
+      appIn(page).getByRole("heading", { name: "My Information" }),
+    ).toBeVisible();
   });
 
   for (const path of [
+    "/worker",
+    "/worker/workers",
+    "/account",
     "/access",
     "/access/anything",
     "/service",
@@ -108,16 +223,7 @@ test.describe("a User who isn't an Administrator", () => {
     test(`gets not found at the Shell URL ${path}, with no frame`, async ({
       page,
     }) => {
-      // Signed in to the Shell first, so the load gets the Shell's answer,
-      // not its sign-in page.
-      await page.goto(`${urls.shell}/home`);
-      await expect(apps(page)).toBeVisible();
-
-      const response = await page.goto(`${urls.shell}${path}`);
-
-      expect(response?.status()).toBe(404);
-      await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
-      await expect(page.locator("iframe")).toHaveCount(0);
+      await expectNotFound(page, path);
     });
   }
 
@@ -130,6 +236,35 @@ test.describe("a User who isn't an Administrator", () => {
     await expect(core.getByRole("heading", { name: "404" })).toBeVisible();
     await expect(core.locator("iframe")).toHaveCount(0);
     await expect(page).toHaveURL(`${urls.access}/anything`);
+  });
+
+  test("sees Not permitted, saying why, in the Isolated Worker", async ({
+    page,
+  }) => {
+    await page.goto(`${isolatedWorkerUrl}/`);
+
+    await expect(
+      page.getByRole("heading", { name: "Not permitted" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        "You aren't a Worker and don't Own an Account, so there's nothing for you here.",
+      ),
+    ).toBeVisible();
+    expect(await apps(page).getByRole("link").allTextContents()).toEqual([
+      "Home",
+    ]);
+  });
+
+  test("sees Not permitted in the Isolated Service", async ({ page }) => {
+    await page.goto(`${isolatedServiceUrl}/`);
+
+    await expect(
+      page.getByRole("heading", { name: "Not permitted" }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Only Administrators can use Service."),
+    ).toBeVisible();
   });
 });
 

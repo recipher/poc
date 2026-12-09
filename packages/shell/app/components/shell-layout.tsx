@@ -3,6 +3,7 @@ import {
   apps,
   findApp,
   unmigratedApplications,
+  type VisibleApps,
 } from "@poc/chrome/apps";
 import {
   type AppLinks,
@@ -15,7 +16,7 @@ import { type Theme, useTheme } from "@poc/chrome/theme";
 import { ownHref } from "@poc/frame/shell";
 import type { NotificationsSettings } from "@poc/notifications";
 import { Toaster } from "@poc/ui/components/sonner";
-import { useMatch } from "react-router";
+import { useMatch, useRevalidator } from "react-router";
 
 import { useBell } from "../lib/bell";
 import { recordLeaving } from "../lib/page-views";
@@ -24,9 +25,11 @@ import { recordLeaving } from "../lib/page-views";
  * The Shell's navigation and header around a page. The App shown is the one
  * the route is in (any path under `/<slug>`). Each App's entry switches to it
  * in place or, given `shellUrl` (in a Bridged Shell), leaves the Bridge for
- * its Shell URL in the whole window (ADR 0002). It leaves out the Apps the
- * User has no role for (ADR 0004): while impersonating, the Impersonated
- * User (ADR 0015), whose Impersonator `impersonation` names.
+ * its Shell URL in the whole window (ADR 0002). It leaves out the gated
+ * Apps the User doesn't see, `visibleApps` (ADR 0036): while impersonating,
+ * the Impersonated User (ADR 0015), whose Impersonator `impersonation`
+ * names. While FGA is unavailable it shows only the Apps outside FGA, with
+ * a retry that loads the root again.
  *
  * Switching back returns the top window to the page it's on: in a Bridged
  * Shell, given `appUrls`, the Own URL its Bridge shows, since this window's
@@ -44,6 +47,7 @@ import { recordLeaving } from "../lib/page-views";
 export function ShellLayout({
   sidebarOpen,
   user,
+  visibleApps,
   impersonation,
   theme,
   shellUrl,
@@ -52,7 +56,8 @@ export function ShellLayout({
   children,
 }: {
   sidebarOpen: boolean;
-  user: User & { roles: readonly string[] };
+  user: User;
+  visibleApps: VisibleApps;
   impersonation?: ImpersonationState;
   theme?: Theme;
   shellUrl?: string;
@@ -73,6 +78,7 @@ export function ShellLayout({
     toasts: current !== "inbox",
   });
   const { shown } = useTheme(theme);
+  const { revalidate } = useRevalidator();
   const links: AppLinks = Object.fromEntries(
     apps.map(({ slug }) => [
       slug,
@@ -92,7 +98,8 @@ export function ShellLayout({
       user={user}
       impersonation={impersonation}
       topWindowUrl={topWindowUrl}
-      roles={user.roles}
+      visibleApps={visibleApps}
+      onRetry={() => void revalidate()}
       theme={theme}
       current={current}
       links={links}

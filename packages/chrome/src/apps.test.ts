@@ -7,6 +7,7 @@ import {
   canSee,
   canUse,
   findApp,
+  isVisible,
   findUnmigrated,
   notificationWorkflows,
   notifyingApps,
@@ -92,6 +93,32 @@ describe("findUnmigrated", () => {
     expect(findUnmigrated("worker")).toBeUndefined();
     expect(findUnmigrated("nope")).toBeUndefined();
     expect(findUnmigrated(undefined)).toBeUndefined();
+  });
+});
+
+describe("gated Apps", () => {
+  it("are those FGA decides: Worker, Account, Holidays, Access and Service", () => {
+    expect(
+      apps.filter((app) => "gated" in app && app.gated).map((app) => app.slug),
+    ).toEqual(["worker", "account", "holidays", "access", "service"]);
+  });
+});
+
+describe("isVisible", () => {
+  it("shows a gated App only when it's among the Apps the User sees", () => {
+    expect(isVisible(findApp("worker")!, ["worker", "account"])).toBe(true);
+    expect(isVisible(findApp("access")!, ["worker", "account"])).toBe(false);
+  });
+
+  it("always shows Home, Inbox and Settings", () => {
+    for (const slug of ["home", "inbox", "settings"]) {
+      expect(isVisible(findApp(slug)!, [])).toBe(true);
+      expect(isVisible(findApp(slug)!, "unavailable")).toBe(true);
+    }
+  });
+
+  it("shows no gated App while FGA is unavailable", () => {
+    expect(isVisible(findApp("worker")!, "unavailable")).toBe(false);
   });
 });
 

@@ -1,4 +1,6 @@
 import { userContext } from "@poc/auth/react-router.server";
+import { fgaContext } from "@poc/fga/react-router.server";
+import { fakeAsker } from "@poc/fga/testing";
 import { render, screen, within } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
@@ -31,10 +33,18 @@ const administrator = {
   id: "auth0|alice",
   name: "Alice",
   email: "alice@example.com",
-  roles: ["administrator"],
+  // FGA, not the roles, decides who may use Service.
+  roles: [],
 };
 
 const worker = { ...administrator, id: "auth0|bob", name: "Bob", roles: [] };
+
+/** What FGA says of `user`: only the Administrator may view Service. */
+function askerFor(user: { id: string }) {
+  return fakeAsker(
+    user.id === administrator.id ? { "app:service": ["can_view"] } : {},
+  );
+}
 
 /** The Users the Management API knows, by `sub`. */
 const directory: Record<string, { name: string; email: string }> = {
@@ -104,6 +114,7 @@ function requestContext(
 ) {
   const context = new RouterContextProvider();
   context.set(userContext, user);
+  context.set(fgaContext, askerFor(user));
   context.set(serviceDataContext, serviceData(sessions));
   return context;
 }

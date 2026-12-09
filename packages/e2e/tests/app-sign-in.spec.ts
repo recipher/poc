@@ -139,10 +139,9 @@ for (const name of ["alice", "bob"] as const) {
   test.describe(`signed in as ${name}`, () => {
     test.use({ user: name });
 
-    // Access is only for Administrators, which bob isn't (roles.spec.ts).
-    const shown = apps.filter(
-      ([slug]) => slug !== "access" || user(name).roles.length > 0,
-    );
+    // FGA lets alice, an Administrator, see every App, and bob, who Owns
+    // nothing, only Home (who-sees-what.spec.ts).
+    const shown = apps.filter(([slug]) => name === "alice" || slug === "home");
     for (const [slug, title] of shown) {
       test(`the ${slug} App knows the User, framed in the Shell`, async ({
         page,

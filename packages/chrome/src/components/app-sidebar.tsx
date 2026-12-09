@@ -10,6 +10,7 @@ import {
   SidebarSeparator,
   useSidebar,
 } from "@poc/ui/components/sidebar";
+import { ArrowPathIcon } from "@heroicons/react/20/solid";
 import { Fragment } from "react";
 import { NavLink } from "react-router";
 
@@ -17,8 +18,9 @@ import {
   type App,
   type AppSlug,
   apps,
-  canSee,
+  isVisible,
   type UnmigratedApplication,
+  type VisibleApps,
 } from "../apps";
 import { MenuButton } from "./menu-button";
 
@@ -96,9 +98,11 @@ function AppNavItem({
 
 /**
  * The Apps' navigation: `current` is the App being shown, if any, and `links`
- * says where each App's entry goes. It leaves out each App whose role isn't
- * among the User's `roles`, and the header Apps (reached from the header), and
- * pins the footer Apps to the bottom.
+ * says where each App's entry goes. It leaves out each gated App that isn't
+ * among the User's `visibleApps` (ADR 0036), and the header Apps (reached
+ * from the header), and pins the footer Apps to the bottom. While FGA is
+ * unavailable it shows only the Apps that aren't gated, with a retry that
+ * calls `onRetry` (by default, reloading the page).
  *
  * Below the Apps, after a line, come the `unmigrated` Applications: each
  * entry leaves the Shell for its address, in the whole window, and
@@ -107,17 +111,21 @@ function AppNavItem({
 export function AppSidebar({
   current,
   links,
-  roles,
+  visibleApps,
+  onRetry = reload,
   unmigrated = [],
   onLeave,
 }: {
   current?: AppSlug;
   links: AppLinks;
-  roles: readonly string[];
+  visibleApps: VisibleApps;
+  onRetry?: () => void;
   unmigrated?: readonly UnmigratedApplication[];
   onLeave?: (application: UnmigratedApplication) => void;
 }) {
-  const visible = apps.filter((app) => canSee(app, roles) && !inHeader(app));
+  const visible = apps.filter(
+    (app) => isVisible(app, visibleApps) && !inHeader(app),
+  );
   const renderItems = (list: readonly App[]) =>
     list.map((app, index) => (
       <Fragment key={app.slug}>
@@ -155,6 +163,7 @@ export function AppSidebar({
           <SidebarGroup>
             <SidebarMenu>
               {renderItems(visible.filter((app) => !inFooter(app)))}
+              {visibleApps === "unavailable" && <Retry onRetry={onRetry} />}
               {unmigrated.length > 0 && (
                 <SidebarSeparator asChild decorative={false} className="my-1">
                   <li />
@@ -180,6 +189,31 @@ export function AppSidebar({
       </nav>
     </Sidebar>
   );
+}
+
+/**
+ * In place of the gated Apps while FGA is unavailable: says so (in full
+ * mode) and offers to ask again.
+ */
+function Retry({ onRetry }: { onRetry: () => void }) {
+  return (
+    <SidebarMenuItem>
+      <p className="px-2.5 pt-2 pb-1 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
+        Couldn't load your Apps
+      </p>
+      <SidebarMenuButton
+        onClick={onRetry}
+        className="h-10 p-2.5 group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:p-2.5! [&_svg]:size-5"
+      >
+        <ArrowPathIcon className="opacity-60" />
+        <span>Try again</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
+function reload() {
+  window.location.reload();
 }
 
 /** Whether an App is pinned to the bottom of the sidebar. */

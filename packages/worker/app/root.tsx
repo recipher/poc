@@ -5,6 +5,7 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useRevalidator,
   useRouteLoaderData,
 } from "react-router";
 
@@ -19,6 +20,11 @@ import {
   ChromeInIsolation,
   isolationData,
 } from "@poc/chrome/components/isolated-layout";
+import {
+  FgaUnavailable,
+  isFgaUnavailable,
+} from "@poc/chrome/components/fga-unavailable";
+import { NotPermitted } from "@poc/chrome/components/not-permitted";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { chooseTheme } from "@poc/chrome/theme";
 import {
@@ -32,12 +38,18 @@ import {
   isolationMiddleware,
 } from "@poc/frame/react-router.server";
 import { isolated } from "@poc/frame/isolation.server";
+import {
+  fgaContext,
+  mayView,
+  visibleAppsOf,
+} from "@poc/fga/react-router.server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
 import { Toasts } from "./components/toasts";
 import { createWorkerData, workerDataContext } from "./data/workers.server";
 import { auth } from "./lib/auth.server";
+import { fga } from "./lib/fga.server";
 import { workerDb } from "./lib/db.server";
 import { workerWriter } from "./lib/fga-writer.server";
 import { workerPublisher } from "./lib/publisher.server";
@@ -58,6 +70,9 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Every page requires sign-in, before anything else runs: at the top level
   // before the bridge is served, silently when framed.
   auth.middleware,
+  // Asks FGA as the request's User: the Impersonated one, while an
+  // Impersonation runs (ADR 0036).
+  withUser((user, context) => context.set(fgaContext, fga.asker(user.email))),
   // Worker's data for the request, read and written as its User, publishing
   // its writes' Events to the Bus and their tuples to FGA.
   withUser((user, context) =>
@@ -106,17 +121,28 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function loader({ request, context }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   const user = getUser(context);
-  return {
-    ...frameLoader(frame),
-    user,
-    // In Isolation, the navigation and header the shell would draw (ADR 0006).
-    isolation: isolated()
-      ? isolationData(request, user, getImpersonation(context))
+  const [permitted, isolation] = await Promise.all([
+    // Only a User FGA says may view Worker sees a page (ADR 0036): one who
+    // is a Worker, or Owns an Account. The Shell hides it from the rest,
+    // but a page can be opened by its address. FGA's silence is a 503,
+    // never a "no".
+    mayView(context, slug),
+    // In Isolation, the navigation and header the shell would draw (ADR
+    // 0006), with the Apps the User sees.
+    isolated()
+      ? visibleAppsOf(context).then((visibleApps) =>
+          isolationData(request, user, visibleApps, getImpersonation(context)),
+        )
       : undefined,
-  };
+  ]);
+  return { ...frameLoader(frame), user, permitted, isolation };
 }
+
+/** Why a User who can't view Worker is turned away. */
+const notPermittedReason =
+  "You aren't a Worker and don't Own an Account, so there's nothing for you here.";
 
 export default function App({ loaderData }: Route.ComponentProps) {
   useShellReport();
@@ -127,7 +153,13 @@ export default function App({ loaderData }: Route.ComponentProps) {
   return (
     <>
       <ChromeInIsolation slug={slug} isolation={loaderData.isolation}>
-        <Outlet />
+        {/* The rest still get the frame wiring above, so the Shell hears
+            from the frame and its theme still applies. */}
+        {loaderData.permitted ? (
+          <Outlet />
+        ) : (
+          <NotPermitted app="Worker" reason={notPermittedReason} />
+        )}
       </ChromeInIsolation>
       {/* Each page's save shows its own toast here, in this App's frame. */}
       <Toasts />
@@ -138,8 +170,33 @@ export default function App({ loaderData }: Route.ComponentProps) {
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   useShellReport();
   useShellTheme(chooseTheme);
+  const { revalidate, state } = useRevalidator();
   // Undefined if the root loader itself failed.
-  const isolation = useRouteLoaderData<typeof loader>("root")?.isolation;
+  const root = useRouteLoaderData<typeof loader>("root");
+  const isolation = root?.isolation;
+
+  // Not permitted, a User sees the panel in place of any page, a path Worker
+  // has no page for included.
+  if (root?.permitted === false) {
+    return (
+      <ChromeInIsolation slug={slug} isolation={isolation}>
+        <NotPermitted app="Worker" reason={notPermittedReason} />
+      </ChromeInIsolation>
+    );
+  }
+
+  // FGA didn't answer, so Worker can't tell whether the User may see it.
+  if (isFgaUnavailable(error)) {
+    return (
+      <ChromeInIsolation slug={slug} isolation={isolation}>
+        <FgaUnavailable
+          app="Worker"
+          onRetry={() => void revalidate()}
+          retrying={state === "loading"}
+        />
+      </ChromeInIsolation>
+    );
+  }
 
   let message = "Oops!";
   let details = "An unexpected error occurred.";

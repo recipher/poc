@@ -5,6 +5,7 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useRevalidator,
   useRouteLoaderData,
 } from "react-router";
 
@@ -14,11 +15,15 @@ import {
   getUser,
   withUser,
 } from "@poc/auth/react-router.server";
-import { appSlugs, canUse } from "@poc/chrome/apps";
+import { appSlugs } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
   isolationData,
 } from "@poc/chrome/components/isolated-layout";
+import {
+  FgaUnavailable,
+  isFgaUnavailable,
+} from "@poc/chrome/components/fga-unavailable";
 import { NotPermitted } from "@poc/chrome/components/not-permitted";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { chooseTheme } from "@poc/chrome/theme";
@@ -33,11 +38,17 @@ import {
   isolationMiddleware,
 } from "@poc/frame/react-router.server";
 import { isolated } from "@poc/frame/isolation.server";
+import {
+  fgaContext,
+  mayView,
+  visibleAppsOf,
+} from "@poc/fga/react-router.server";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
 import { createServiceData, serviceDataContext } from "./data/service.server";
 import { auth } from "./lib/auth.server";
+import { fga } from "./lib/fga.server";
 import { serviceDb } from "./lib/db.server";
 import { management } from "./lib/management.server";
 
@@ -57,6 +68,9 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Every page requires sign-in, before anything else runs: at the top level
   // before the Bridge is served, silently when framed.
   auth.middleware,
+  // Asks FGA as the request's User: the Impersonated one, while an
+  // Impersonation runs (ADR 0036).
+  withUser((user, context) => context.set(fgaContext, fga.asker(user.email))),
   // Service's data for the request, from its own database (ADR 0037), with
   // Users looked up through its own Management API client.
   withUser((_user, context) =>
@@ -107,19 +121,22 @@ export function Layout({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function loader({ request, context }: Route.LoaderArgs) {
+export async function loader({ request, context }: Route.LoaderArgs) {
   const user = getUser(context);
-  return {
-    ...frameLoader(frame),
-    user,
-    // Only an Administrator sees a page (ADR 0004): the Shell hides Service
-    // from the rest, but their Session for it and the Shell's can disagree.
-    permitted: canUse(slug, user.roles),
-    // In Isolation, the navigation and header the Shell would draw (ADR 0006).
-    isolation: isolated()
-      ? isolationData(request, user, getImpersonation(context))
+  const [permitted, isolation] = await Promise.all([
+    // Only a User FGA says may view Service, an Administrator, sees a page
+    // (ADR 0036): the Shell hides Service from the rest, but a page can be
+    // opened by its address. FGA's silence is a 503, never a "no".
+    mayView(context, slug),
+    // In Isolation, the navigation and header the Shell would draw (ADR
+    // 0006), with the Apps the User sees.
+    isolated()
+      ? visibleAppsOf(context).then((visibleApps) =>
+          isolationData(request, user, visibleApps, getImpersonation(context)),
+        )
       : undefined,
-  };
+  ]);
+  return { ...frameLoader(frame), user, permitted, isolation };
 }
 
 export default function App({ loaderData }: Route.ComponentProps) {
@@ -140,6 +157,7 @@ export default function App({ loaderData }: Route.ComponentProps) {
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   useShellReport();
   useShellTheme(chooseTheme);
+  const { revalidate, state } = useRevalidator();
   // Undefined if the root loader itself failed.
   const root = useRouteLoaderData<typeof loader>("root");
   const isolation = root?.isolation;
@@ -150,6 +168,19 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     return (
       <ChromeInIsolation slug={slug} isolation={isolation}>
         <NotPermitted app="Service" />
+      </ChromeInIsolation>
+    );
+  }
+
+  // FGA didn't answer, so Service can't tell whether the User may see it.
+  if (isFgaUnavailable(error)) {
+    return (
+      <ChromeInIsolation slug={slug} isolation={isolation}>
+        <FgaUnavailable
+          app="Service"
+          onRetry={() => void revalidate()}
+          retrying={state === "loading"}
+        />
       </ChromeInIsolation>
     );
   }

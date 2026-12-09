@@ -9,7 +9,7 @@ import {
   serviceDataContext,
 } from "../data/service.server";
 import { statusLabels } from "../lib/trail";
-import { nameOf, requireAdministrator } from "../lib/trails.server";
+import { nameOf, requireServiceViewer } from "../lib/trails.server";
 import type { Route } from "./+types/trails";
 
 export function meta() {
@@ -30,7 +30,7 @@ interface FoundUser extends NamedUser {
 }
 
 export async function loader({ request, params, context }: Route.LoaderArgs) {
-  requireAdministrator(context);
+  await requireServiceViewer(context);
   const url = new URL(request.url);
   const q = url.searchParams.get("q")?.trim() ?? "";
   if (!q) return { q, users: [] as FoundUser[] };

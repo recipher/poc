@@ -1,6 +1,6 @@
 import { SidebarInset, SidebarProvider } from "@poc/ui/components/sidebar";
 
-import type { AppSlug, UnmigratedApplication } from "../apps";
+import type { AppSlug, UnmigratedApplication, VisibleApps } from "../apps";
 import type { Theme } from "../theme";
 import {
   AppHeader,
@@ -15,9 +15,10 @@ export type { AppLink, AppLinks } from "./app-sidebar";
 export type { ImpersonationState, LiveBell, TopWindowUrl, User };
 
 /**
- * The navigation and header around a page, from plain props: the User and
- * the names of their roles (leaving out the Apps they have no role for; the
- * Impersonated User's, while `impersonation` has an Impersonator), the
+ * The navigation and header around a page, from plain props: the User (the
+ * Impersonated User, while `impersonation` has an Impersonator) and the
+ * gated Apps they see, `visibleApps` (`@poc/fga`'s `visibleApps()`, or
+ * `"unavailable"`, when the sidebar offers `onRetry`), the
  * App being shown (if any), where each App's entry goes, whether the
  * sidebar starts in full mode (`readSidebarOpen`), and the chosen theme
  * (`readTheme`), for the theme toggle's server-rendered icon. Switching
@@ -33,7 +34,8 @@ export function AppLayout({
   user,
   impersonation,
   topWindowUrl,
-  roles,
+  visibleApps,
+  onRetry,
   theme,
   current,
   links,
@@ -46,7 +48,8 @@ export function AppLayout({
   user: User;
   impersonation?: ImpersonationState;
   topWindowUrl?: TopWindowUrl;
-  roles: readonly string[];
+  visibleApps: VisibleApps;
+  onRetry?: () => void;
   theme?: Theme;
   current?: AppSlug;
   links: AppLinks;
@@ -64,7 +67,8 @@ export function AppLayout({
       <AppSidebar
         current={current}
         links={links}
-        roles={roles}
+        visibleApps={visibleApps}
+        onRetry={onRetry}
         unmigrated={unmigrated}
         onLeave={onLeave}
       />
