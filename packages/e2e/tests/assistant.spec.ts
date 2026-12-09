@@ -42,9 +42,6 @@ test.describe("the Assistant", () => {
     const { button, panel, message } = await openAssistant(page);
 
     await expect(button).toHaveAttribute("aria-pressed", "true");
-    await expect(
-      panel.getByTitle("Where the Assistant knows you are"),
-    ).toHaveText("Worker · /");
     await message.fill("How do I add a Worker?");
     await message.press("Enter");
 
@@ -60,9 +57,6 @@ test.describe("the Assistant", () => {
     await expect(panel.getByText(/Ask another question/)).toBeVisible({
       timeout: 20_000,
     });
-    await expect(
-      panel.getByTitle("Where the Assistant knows you are"),
-    ).toHaveText(/^Account · /);
   });
 
   test("comes back open, with its draft, after a reload, but starts closed in a new tab", async ({

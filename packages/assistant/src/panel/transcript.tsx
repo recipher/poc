@@ -8,11 +8,10 @@ import { useEffect, useRef } from "react";
 
 import { loadMarkdown, ReplyText } from "./reply-text.tsx";
 import type { PanelMessage } from "./use-conversation.ts";
-import { whereLabel } from "./where.ts";
 
 /**
  * The Conversation's messages, scrolled to the newest. Each User message is
- * labelled with where it was sent from, and shown as the plain text typed.
+ * shown as the plain text typed.
  * A reply shows bouncing dots until its first text, then its text as
  * Markdown, with a cursor after its last block while it streams; one in
  * flight on the server, in a Conversation opened mid-reply, shows the dots
@@ -61,9 +60,6 @@ export function Transcript({
               <div className="max-w-[85%] rounded-lg bg-primary px-3 py-2 text-sm wrap-break-word whitespace-pre-wrap text-primary-foreground">
                 {message.text}
               </div>
-              <span className="text-[11px] text-muted-foreground">
-                {whereLabel(message.where)}
-              </span>
             </li>
           ) : (
             <li key={message.key} className="flex flex-col gap-1 text-sm">

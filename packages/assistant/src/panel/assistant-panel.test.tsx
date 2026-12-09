@@ -129,14 +129,6 @@ describe("the Assistant's panel", () => {
     );
   });
 
-  it("shows the App and Location the Assistant knows about", async () => {
-    const { panel } = await openPanel();
-
-    expect(
-      within(panel).getByTitle("Where the Assistant knows you are"),
-    ).toHaveTextContent("Worker · /jobs/42");
-  });
-
   it("sends a message on Enter, with where it was sent from, and streams the reply in", async () => {
     const replies = stubReplies();
     const { user, panel } = await openPanel();
@@ -159,8 +151,6 @@ describe("the Assistant's panel", () => {
     expect(within(panel).getByRole("textbox", { name: "Message" })).toHaveValue(
       "",
     );
-    const sent = within(panel).getByText("How do I add a Worker?");
-    expect(sent.closest("li")).toHaveTextContent("Worker · /jobs/42");
     expect(
       await within(panel).findByLabelText("The Assistant is replying"),
     ).toBeInTheDocument();
@@ -262,11 +252,6 @@ describe("the Assistant's panel", () => {
 
     const panel = screen.getByRole("region", { name: "Assistant" });
     expect(await within(panel).findByText("Hello again.")).toBeInTheDocument();
-    await vi.waitFor(() =>
-      expect(
-        within(panel).getByTitle("Where the Assistant knows you are"),
-      ).toHaveTextContent("Account · /accounts"),
-    );
   });
 
   it("turns Send into Stop while a reply streams, and keeps a stopped reply's text, labelled Stopped", async () => {

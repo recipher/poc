@@ -14,4 +14,4 @@ export {
   useConversation,
 } from "./use-conversation.ts";
 export { useConversationList } from "./use-conversation-list.ts";
-export { readWhere, useWhere, whereLabel } from "./where.ts";
+export { readWhere } from "./where.ts";

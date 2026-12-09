@@ -239,8 +239,9 @@ describe("the Assistant's Conversations", () => {
     );
 
     expect(title(panel)).toHaveTextContent("Booking a holiday");
-    const sent = await within(panel).findByText("How do I book a holiday?");
-    expect(sent.closest("li")).toHaveTextContent("Account · /accounts");
+    expect(
+      await within(panel).findByText("How do I book a holiday?"),
+    ).toBeInTheDocument();
     expect(
       within(panel).getByText("Open Holidays and choose Book."),
     ).toBeInTheDocument();

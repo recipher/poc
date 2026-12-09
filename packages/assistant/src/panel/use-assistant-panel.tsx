@@ -1,5 +1,11 @@
 import type { LiveAssistant } from "@poc/chrome/components/assistant-button";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { AssistantPanel } from "./assistant-panel.tsx";
 import { BridgedShellUrl } from "./bridged-shell-url.ts";
@@ -13,7 +19,7 @@ import {
 import { useConversation } from "./use-conversation.ts";
 import { useConversationList } from "./use-conversation-list.ts";
 import { useNarrow } from "./use-narrow.ts";
-import { useWhere } from "./where.ts";
+import { readWhere } from "./where.ts";
 
 /**
  * The Assistant for the Shell's layout: `button` for the header's
@@ -59,7 +65,7 @@ export function useAssistantPanel(
     remove,
   } = useConversation();
   const { list, drop } = useConversationList(open, replying);
-  const { where, read } = useWhere(current, open);
+  const read = useCallback(() => readWhere(current), [current]);
 
   // Given back once hydrated, so the server's render (closed) matches. The
   // panel is stored only once it's been given back to `userSub`.
@@ -112,7 +118,6 @@ export function useAssistantPanel(
           <AssistantPanel
             conversation={conversation}
             replying={replying}
-            where={where}
             list={list}
             refusal={refusal}
             hidden={!open}

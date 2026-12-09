@@ -13,7 +13,6 @@ import type {
   ConversationList as List,
   ConversationSummary,
   RefusalError,
-  Where,
 } from "../index.ts";
 import { Composer } from "./composer.tsx";
 import { ConversationList } from "./conversation-list.tsx";
@@ -21,7 +20,6 @@ import { LimitNotice } from "./limit-notice.tsx";
 import { Transcript } from "./transcript.tsx";
 import type { PanelConversation } from "./use-conversation.ts";
 import { limitReached } from "./use-conversation-list.ts";
-import { whereLabel } from "./where.ts";
 
 /**
  * The Assistant's floating window: 380px wide and up to 600px tall, 1rem in
@@ -32,7 +30,7 @@ import { whereLabel } from "./where.ts";
  * survive.
  *
  * It has two views. The Conversation view, where it always opens, has the transcript,
- * the location chip, any limit notice and the composer. The Conversations
+ * any limit notice and the composer. The Conversations
  * view lists the User's Conversations, with a back arrow to the Conversation view;
  * choosing one opens it in the Conversation view, and each can be deleted there. The Conversation view stays mounted, hidden, behind
  * the list, so the composer keeps its draft.
@@ -40,7 +38,6 @@ import { whereLabel } from "./where.ts";
 export function AssistantPanel({
   conversation,
   replying,
-  where,
   list,
   refusal,
   hidden = false,
@@ -57,7 +54,6 @@ export function AssistantPanel({
 }: {
   conversation: PanelConversation;
   replying: boolean;
-  where: Where | undefined;
   /** The User's Conversations and Daily limit (`useConversationList`). */
   list: List | "failed" | undefined;
   /** Why the last send was refused, if it was. */
@@ -168,16 +164,6 @@ export function AssistantPanel({
           onTryAgain={replying ? undefined : onTryAgain}
         />
         <div className="shrink-0 border-t">
-          {where && (
-            <div className="flex px-3 pt-2">
-              <span
-                title="Where the Assistant knows you are"
-                className="truncate rounded-full border px-2 py-0.5 text-[11px] text-muted-foreground"
-              >
-                {whereLabel(where)}
-              </span>
-            </div>
-          )}
           {refusal === "replying" && (
             <p className="px-3 pt-2 text-xs text-muted-foreground">
               The Assistant is replying in another tab.
