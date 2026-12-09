@@ -8,7 +8,7 @@ import type {
   Refusal,
 } from "../index.ts";
 import { dailyLimitOf, defaultLimits, isFull, type Limits } from "./limits.ts";
-import { fromShell } from "./origin.ts";
+import { fromOrigin } from "@poc/auth/origin";
 import type { ConversationStore, Message } from "./store.ts";
 
 export interface ConversationsOptions {
@@ -125,7 +125,7 @@ export function conversationAction({
       return new Response(null, { status: 405, headers: { Allow: "DELETE" } });
     }
     if (
-      !fromShell(request, shellUrl) ||
+      !fromOrigin(request, shellUrl) ||
       getImpersonation(context).impersonator
     ) {
       return new Response(null, { status: 403 });

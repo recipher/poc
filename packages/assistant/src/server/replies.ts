@@ -26,7 +26,7 @@ import {
   type Limits,
   resetOf,
 } from "./limits.ts";
-import { fromShell } from "./origin.ts";
+import { fromOrigin } from "@poc/auth/origin";
 import { contextLine, systemPrompt } from "./prompt.ts";
 import type {
   Conversation,
@@ -115,7 +115,7 @@ export function repliesAction({
   const newId = () => nextId(now().getTime());
 
   return async ({ request, context }: ActionArgs): Promise<Response> => {
-    if (!fromShell(request, shellUrl)) {
+    if (!fromOrigin(request, shellUrl)) {
       return new Response(null, { status: 403 });
     }
     const parsed = await parse(request);
