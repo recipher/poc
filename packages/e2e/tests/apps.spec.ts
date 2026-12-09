@@ -10,7 +10,7 @@ for (const [slug, title] of [
   ["worker", "Workers"],
   ["account", "Accounts"],
   ["access", "Users"],
-  ["service", "Service"],
+  ["service", "Trails"],
   ["inbox", "Inbox"],
 ] as const) {
   test.describe(`the ${slug} app`, () => {
