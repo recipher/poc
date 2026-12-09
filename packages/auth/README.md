@@ -30,6 +30,10 @@ Before a change to the User's own sign-in, such as their email ([ADR 0031](../..
 - **`signInAgainUrl(returnTo)`** asks Auth0 for the password however recent its Session (`prompt=login`, `max_age=0`). Auth0's page can't be framed, so a framed App sends the whole window there (`window.open(url, "_top")`, with a `target="_top"` link in case the browser stops it).
 - **`endSession(context)`** records the request's `sid` as signed out once such a change is made, since its claims no longer fit; the page then sends the top window to Auth0's sign-out (framed, by posting `poc:sign-out-required` to the Shell). Only a package granted writes on the sign-out record may: the Shell and Settings.
 
+## Asking for someone's Email change
+
+**`emailChangeOffered`** (`email-change.server`) says whether Worker's and Account's edit forms ask New Owner or Same person for a changed Owner email ([ADR 0042](../../docs/adr/0042-an-owners-email-change-can-be-asked-for-from-their-record-and-settings-starts-it-from-an-event.md)): where `infra/email-change.ts` sets `EMAIL_CHANGE_OFFERED`, by Settings' rule for offering the Email change. Like `POC_IMPERSONATE`, e2e's `POC_EMAIL_CHANGE_FOR` is honoured only on a dev server.
+
 ## Impersonation
 
 An Administrator acting as another User in local development ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)). `impersonationOptions(runtime, Resource)` gives its three options: `impersonatable` (`POC_IMPERSONATE`, honoured only on a dev server), the `ImpersonationRecord` link and the `ImpersonationLookup` link. It's on only when all three are there.

@@ -11,6 +11,15 @@ A Worker's `email` is its Owner, the User it belongs to ([ADR 0017](../../docs/a
 - **Repeats**: a Worker no longer on `from` is left alone, so a duplicate or stale Event changes nothing.
 - **A clash**: where another Worker already has `to` (`workers_email_key` is on `lower(email)`), the Worker stays on `from` and a warning naming both is logged, for an Administrator to settle. The Event succeeds, since no retry could move it. Settings refuses an email another User has, so this needs a Worker whose email has no User (an Access failure).
 
+## New Owner or Same person
+
+A Worker's email is its Owner, so saving a changed one (trimmed and lowercased) asks, in `@poc/ui`'s `OwnerChangeDialog`, whether it's a New Owner or the Same person at a new address ([ADR 0042](../../docs/adr/0042-an-owners-email-change-can-be-asked-for-from-their-record-and-settings-starts-it-from-an-event.md)), as Account does for its Owner email. The choice goes with the form as `ownerChange`.
+
+- **Asked only where Settings offers the Email change**, and only of a User with `can_change_email` (an Administrator, or the Owner of the Worker's Account): `@poc/auth`'s `emailChangeOffered` says where, from what `infra/email-change.ts` sets. Elsewhere there's no dialog, any choice is ignored, and saving makes a New Owner.
+- **New Owner** is the save it always was: the email changes and `Worker changed` goes out.
+- **Same person** saves the other fields with the email as it was, and adds `Email change requested`, by the User, to the outbox in the same transaction (`editWorker`'s `samePerson`). Asking is no Change: with only the email changed, the Worker, its `version` and its History stay as they were. The toast says where the link was sent.
+- **Where it's offered, a changed email with no choice is a 400**, and without `can_change_email` a 403, whatever was chosen.
+
 ## Who may use it
 
 FGA decides ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), through `@poc/fga`'s asker and App gate ([its README](../fga/README.md#asking)): a User may view Worker (`can_view` on `app:worker`) as a Worker (`app:worker#member`), an Account Owner (`account_app`) or an Administrator. The model's scenarios say exactly who may do what.

@@ -247,6 +247,10 @@ export function declareOutboxSweep(
  * With `failedEvents: false`, it has no `<App>FailedEvents`: an Event that
  * fails for good is dropped (Service's, ADR 0037).
  *
+ * Given `detailTypes`, its rule takes only those of `sources`' Events
+ * (Settings', which hears only `Email change requested`), and given
+ * `environment`, it has that too.
+ *
  * Under `sst dev` the handler runs on the laptop against the local container.
  */
 export function declareSubscriber(
@@ -257,10 +261,12 @@ export function declareSubscriber(
     network,
     migration,
     sources,
+    detailTypes,
     nudgeLinks,
     publishes = false,
     failedEvents,
     links = [],
+    environment = {},
   }: {
     database: sst.Linkable<object>;
     bus: sst.aws.Bus;
@@ -268,14 +274,17 @@ export function declareSubscriber(
     network?: Network;
     migration?: $util.Input<string>;
     sources: string[];
+    detailTypes?: string[];
     publishes?: boolean;
     failedEvents?: boolean;
     links?: unknown[];
+    environment?: Record<string, string>;
   },
 ) {
   return declareBusSubscriber(titleCase(app), {
     bus,
     sources,
+    detailTypes,
     failedEvents,
     handler: `packages/${app}/db/subscriber.handler`,
     vpc: network,
@@ -283,6 +292,7 @@ export function declareSubscriber(
     // A paused cluster takes about 15 s to resume.
     timeout: "30 seconds",
     environment: {
+      ...environment,
       ...(network ? rdsCertificates : {}),
       ...(migration
         ? { [`${app.toUpperCase()}_DATABASE_MIGRATION`]: migration }

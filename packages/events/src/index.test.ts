@@ -8,6 +8,10 @@ import {
   accountSource,
   detailSchemas,
   emailChangedDetail,
+  owningAppDetailTypes,
+  emailChangeRefusalReasons,
+  emailChangeRefusedDetail,
+  emailChangeRequestedDetail,
   entitiesSource,
   eventKind,
   holidaysDetailTypes,
@@ -508,7 +512,10 @@ describe("the detail-types", () => {
 
   it("names Email changed, from Settings", () => {
     expect(settingsSource).toBe("poc.settings");
-    expect(settingsDetailTypes).toEqual({ emailChanged: "Email changed" });
+    expect(settingsDetailTypes).toEqual({
+      emailChanged: "Email changed",
+      emailChangeRefused: "Email change refused",
+    });
     expect(detailSchemas["Email changed"]).toEqual({
       source: "poc.settings",
       schema: emailChangedDetail,
@@ -561,7 +568,140 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(19);
+    expect(Object.keys(detailSchemas)).toHaveLength(21);
+  });
+});
+
+describe("an Email change requested Event", () => {
+  const requested = {
+    id: "01KH00000000000000000000R1",
+    record: { kind: "account", id: "01KH00000000000000000000A1" },
+    oldEmail: "priya@old.test",
+    newEmail: "priya@new.test",
+    by,
+  };
+
+  it("comes from Worker or Account, asking Settings to start an Email change (ADR 0042)", () => {
+    expect(owningAppDetailTypes).toEqual({
+      emailChangeRequested: "Email change requested",
+    });
+    expect(detailSchemas["Email change requested"]).toEqual({
+      source: ["poc.worker", "poc.account"],
+      schema: emailChangeRequestedDetail,
+    });
+  });
+
+  it("parses its id, the record, both emails and who asked", () => {
+    expect(emailChangeRequestedDetail.parse(requested)).toEqual(requested);
+    expect(
+      emailChangeRequestedDetail.parse({
+        ...requested,
+        record: { kind: "worker", id: "01KH00000000000000000000W1" },
+      }).record,
+    ).toEqual({ kind: "worker", id: "01KH00000000000000000000W1" });
+  });
+
+  it("keeps a malformed new email for Settings to refuse", () => {
+    expect(
+      emailChangeRequestedDetail.parse({ ...requested, newEmail: "priya@" })
+        .newEmail,
+    ).toBe("priya@");
+  });
+
+  it.each([
+    ["without an asker", { by: undefined }],
+    [
+      "for a kind of record it doesn't know",
+      { record: { kind: "holiday", id: "01KH00000000000000000000A1" } },
+    ],
+    ["without the record's id", { record: { kind: "account" } }],
+    ["with an id that isn't a ULID", { id: "r1" }],
+    ["without the old email", { oldEmail: undefined }],
+    ["without the new email", { newEmail: undefined }],
+  ])("rejects one %s", (_, change) => {
+    expect(
+      emailChangeRequestedDetail.safeParse({ ...requested, ...change }).success,
+    ).toBe(false);
+  });
+
+  it("isn't about a record, so no Copy is kept of it", () => {
+    expect(
+      isRecordEvent({
+        source: accountSource,
+        detailType: "Email change requested",
+        detail: requested,
+      } as never),
+    ).toBe(false);
+  });
+});
+
+describe("an Email change refused Event", () => {
+  const refused = {
+    id: "01KH00000000000000000000R1",
+    record: { kind: "account", id: "01KH00000000000000000000A1" },
+    oldEmail: "priya@old.test",
+    newEmail: "grace@new.test",
+    by,
+    reason: "inUse",
+  };
+
+  it("comes from Settings, answering an Email change requested it couldn't start (ADR 0042)", () => {
+    expect(settingsDetailTypes.emailChangeRefused).toBe("Email change refused");
+    expect(detailSchemas["Email change refused"]).toEqual({
+      source: settingsSource,
+      schema: emailChangeRefusedDetail,
+    });
+    expect(emailChangeRefusalReasons).toEqual([
+      "malformed",
+      "inUse",
+      "noUser",
+      "ambiguous",
+      "neverSignedIn",
+    ]);
+  });
+
+  it.each(["malformed", "inUse", "noUser", "ambiguous", "neverSignedIn"])(
+    "parses the request's id, the record, both emails, who asked, and why: %s",
+    (reason) => {
+      expect(emailChangeRefusedDetail.parse({ ...refused, reason })).toEqual({
+        ...refused,
+        reason,
+      });
+    },
+  );
+
+  it("keeps the malformed new email it refused, as asked", () => {
+    expect(
+      emailChangeRefusedDetail.parse({
+        ...refused,
+        newEmail: "priya@",
+        reason: "malformed",
+      }).newEmail,
+    ).toBe("priya@");
+  });
+
+  it.each([
+    ["without a reason", { reason: undefined }],
+    ["for a reason it doesn't know", { reason: "busy" }],
+    ["without an asker", { by: undefined }],
+    ["without the record", { record: undefined }],
+    ["with an id that isn't a ULID", { id: "r1" }],
+    ["without the old email", { oldEmail: undefined }],
+    ["without the new email", { newEmail: undefined }],
+  ])("rejects one %s", (_, change) => {
+    expect(
+      emailChangeRefusedDetail.safeParse({ ...refused, ...change }).success,
+    ).toBe(false);
+  });
+
+  it("isn't about a record, so no Copy is kept of it", () => {
+    expect(
+      isRecordEvent({
+        source: settingsSource,
+        detailType: "Email change refused",
+        detail: refused,
+      } as never),
+    ).toBe(false);
   });
 });
 

@@ -14,10 +14,10 @@ import {
   useSearchParams,
 } from "react-router";
 
+import type { PendingEmailChange } from "../data/email-change.server";
 import type {
   EmailChangeOff,
   EmailChangeRefusal,
-  PendingEmailChange,
 } from "../data/settings.server";
 import { checkNewEmail, emailFields, infoMessages } from "../lib/info-checks";
 import { messages } from "../lib/messages";
@@ -297,8 +297,9 @@ function locationOf(pathAndSearch: string) {
 }
 
 /**
- * A pending Email change: the new address, when its link expires (in the
- * reader's time zone), and Cancel, with a toast.
+ * A pending Email change: who asked for it, when someone else did (ADR
+ * 0042), the new address, when its link expires (in the reader's time
+ * zone), and Cancel, with a toast.
  */
 function PendingChange({
   pending,
@@ -310,7 +311,7 @@ function PendingChange({
   const fetcher = useFetcher<typeof action>();
   const answer =
     fetcher.data?.intent === "cancelEmailChange" ? fetcher.data : undefined;
-  const { newEmail, expiresAt } = pending;
+  const { newEmail, expiresAt, askedBy } = pending;
 
   useEffect(() => {
     if (!answer) return;
@@ -328,6 +329,12 @@ function PendingChange({
       aria-label="Pending email change"
       className="flex max-w-xl flex-col gap-1 rounded-md border p-3 text-xs"
     >
+      {askedBy && (
+        <p>
+          {askedBy.name || askedBy.email} asked to change your email to{" "}
+          {newEmail}.
+        </p>
+      )}
       <p>
         Waiting for you to follow the link sent to {newEmail}, to change your
         email to it.

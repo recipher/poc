@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { newEmailRefusal } from "../data/settings.server";
+import { newEmailRefusal } from "../data/email-change.server";
 import { checkNewEmail, infoMessages } from "./info-checks";
 
 const own = "eve@example.com";

@@ -12,7 +12,8 @@ import {
 } from "@poc/ui/components/select";
 import { countries, type Country } from "@poc/ui/lib/countries";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
-import type { ReactNode } from "react";
+import { useOwnerChange } from "@poc/ui/components/owner-change-dialog";
+import type { FormEvent, ReactNode } from "react";
 import { Form, Link, useNavigation, type To } from "react-router";
 
 import { accountStatuses, plans } from "../../db/values.ts";
@@ -40,6 +41,11 @@ type AccountFormProps = {
    * Owner field is read-only, and still submitted, unchanged.
    */
   ownerEditable?: boolean;
+  /**
+   * Whether saving a changed Owner email asks New Owner or Same person
+   * first (ADR 0042), sending the choice in `ownerChangeField`.
+   */
+  asksOwnerChange?: boolean;
   cancelTo: To;
 };
 
@@ -61,8 +67,14 @@ export function AccountForm({
   account,
   invalid,
   ownerEditable = true,
+  asksOwnerChange = false,
   cancelTo,
 }: AccountFormProps) {
+  const ownerChange = useOwnerChange({
+    asks: asksOwnerChange,
+    current: account?.ownerEmail,
+    field: "ownerEmail",
+  });
   const saving = useNavigation().state === "submitting";
   const checks = useInlineChecks({
     fields: accountFields,
@@ -121,68 +133,79 @@ export function AccountForm({
     />
   );
 
+  /** Checks the form, then asks for an Owner change if it needs one. */
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    checks.form.onSubmit(event);
+    ownerChange.onSubmit(event);
+  };
+
   return (
-    <Form
-      method="post"
-      className="flex max-w-2xl flex-col gap-6"
-      {...checks.form}
-    >
-      <h2 className="text-xl font-semibold">{title}</h2>
-      <FormSection title="The business">
-        {row("name", "Name", text("name"))}
-        {ownerEditable
-          ? row(
-              "ownerEmail",
-              "Owner email",
-              text("ownerEmail", { type: "email" }),
-            )
-          : row(
-              "ownerEmail",
-              "Owner email",
-              text("ownerEmail", { type: "email", readOnly: true }),
-              "Only an Administrator can change the Owner",
-            )}
-        {row("country", "Country", (control) => (
-          <CountrySelect
-            {...control}
-            name="country"
-            defaultValue={oneOf(countries, "country") as Country | undefined}
-            required
-            className="w-full"
-          />
-        ))}
-        {row(
-          "customerSince",
-          "Customer since",
-          text("customerSince", { type: "date" }),
-        )}
-      </FormSection>
-      <FormSection title="Their plan">
-        {row("plan", "Plan", choice("plan", plans, "Choose a plan"))}
-        {row(
-          "status",
-          "Status",
-          choice("status", accountStatuses, "Choose a status"),
-        )}
-        {row(
-          "seats",
-          "Seats",
-          text("seats", {
-            type: "number",
-            min: 0,
-            step: 1,
-            inputMode: "numeric",
-          }),
-        )}
-      </FormSection>
-      <div className="flex gap-2">
-        <Button type="submit" disabled={saving}>
-          {checks.toFix ? `Save (${checks.toFix} to fix)` : "Save"}
-        </Button>
-        <Button variant="outline" asChild>
-          <Link to={cancelTo}>Cancel</Link>
-        </Button>
-      </div>
-    </Form>
+    <>
+      <Form
+        method="post"
+        className="flex max-w-2xl flex-col gap-6"
+        {...checks.form}
+        onSubmit={onSubmit}
+      >
+        <h2 className="text-xl font-semibold">{title}</h2>
+        <FormSection title="The business">
+          {row("name", "Name", text("name"))}
+          {ownerEditable
+            ? row(
+                "ownerEmail",
+                "Owner email",
+                text("ownerEmail", { type: "email" }),
+              )
+            : row(
+                "ownerEmail",
+                "Owner email",
+                text("ownerEmail", { type: "email", readOnly: true }),
+                "Only an Administrator can change the Owner",
+              )}
+          {row("country", "Country", (control) => (
+            <CountrySelect
+              {...control}
+              name="country"
+              defaultValue={oneOf(countries, "country") as Country | undefined}
+              required
+              className="w-full"
+            />
+          ))}
+          {row(
+            "customerSince",
+            "Customer since",
+            text("customerSince", { type: "date" }),
+          )}
+        </FormSection>
+        <FormSection title="Their plan">
+          {row("plan", "Plan", choice("plan", plans, "Choose a plan"))}
+          {row(
+            "status",
+            "Status",
+            choice("status", accountStatuses, "Choose a status"),
+          )}
+          {row(
+            "seats",
+            "Seats",
+            text("seats", {
+              type: "number",
+              min: 0,
+              step: 1,
+              inputMode: "numeric",
+            }),
+          )}
+        </FormSection>
+        <div className="flex gap-2">
+          <Button type="submit" disabled={saving}>
+            {checks.toFix ? `Save (${checks.toFix} to fix)` : "Save"}
+          </Button>
+          <Button variant="outline" asChild>
+            <Link to={cancelTo}>Cancel</Link>
+          </Button>
+        </div>
+      </Form>
+      {/* Outside the form, so its events don't reach the form's checks. */}
+      {ownerChange.dialog}
+    </>
   );
 }

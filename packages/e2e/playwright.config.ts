@@ -4,7 +4,7 @@ import {
   busLinks,
   certificateFile,
   clients,
-  emailChangeUsers,
+  emailChangeFlag,
   isolatedAccessPort,
   isolatedAccessReadyUrl,
   isolatedAccessUrl,
@@ -30,7 +30,6 @@ import {
   stubHost,
   stubUrl,
   urls,
-  users,
 } from "./stub/config.ts";
 import { devPayrollUrl } from "../../infra/unmigrated.ts";
 import { localAssistantEnvironment } from "../../infra/local-assistant.ts";
@@ -107,9 +106,7 @@ const emailChangeLinks = {
     domain: stubHost,
     ...settingsManagementClient,
   }),
-  POC_EMAIL_CHANGE_FOR: emailChangeUsers
-    .map((name) => users[name].email)
-    .join(","),
+  ...emailChangeFlag(),
 };
 
 /**
@@ -262,6 +259,7 @@ export default defineConfig({
         // For the Notifications tab, and the Email change's link: the local
         // Novu's e2e organisation.
         ...(app === "settings" ? { ...novuLink(), ...emailChangeLinks } : {}),
+        ...(app === "account" || app === "worker" ? emailChangeFlag() : {}),
       }),
     ),
     // Access gets its own `distDir`, since a `next dev` locks the one it

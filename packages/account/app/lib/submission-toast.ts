@@ -1,3 +1,4 @@
+import { ownerChangeToast } from "@poc/ui/components/owner-change-dialog";
 import { toastError, toastSuccess } from "@poc/ui/components/sonner";
 import { useEffect, useRef } from "react";
 import {
@@ -152,7 +153,9 @@ export function useSubmissionToast() {
       return;
     }
     submitted.current = undefined;
-    toastSuccess(`${verbsFor(form).done} ${form.get("name")}`);
+    toastSuccess(
+      `${verbsFor(form).done} ${form.get("name")}${ownerChangeToast(form, "ownerEmail")}`,
+    );
   }, [navigation, action, pathname, actionData]);
 
   const leave = isUnsaved(actionData) ? actionData.leave : undefined;

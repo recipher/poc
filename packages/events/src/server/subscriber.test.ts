@@ -71,6 +71,15 @@ const emailChanged = {
   at: "2026-12-08T10:00:00.000Z",
 };
 
+/** Account's `Email change requested`, for Settings to start the change. */
+const emailChangeRequested = {
+  id: "01KH00000000000000000000R1",
+  record: { kind: "account", id: "01KH00000000000000000000A1" },
+  oldEmail: "priya@old.test",
+  newEmail: "priya@new.test",
+  by,
+};
+
 /** A `receive` that records what it's given, and the database it's given. */
 function recording() {
   const received: { db: Kysely<FixtureDatabase>; event: ReceivedEvent }[] = [];
@@ -261,6 +270,32 @@ describe("a subscriber's handler", () => {
     ]);
   });
 
+  it("acknowledges Email change requested without receiving it, since it's Settings' alone", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { received, receive } = recording();
+    const handler = subscriberHandler({ connection, receive });
+
+    await handler(envelope("Email change requested", emailChangeRequested));
+
+    expect(received).toEqual([]);
+  });
+
+  it("acknowledges Settings' Email change refused without receiving it, since only the Inbox tells anyone of it", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { received, receive } = recording();
+    const handler = subscriberHandler({ connection, receive });
+
+    await handler(
+      envelope(
+        "Email change refused",
+        { ...emailChangeRequested, reason: "inUse" },
+        "poc.settings",
+      ),
+    );
+
+    expect(received).toEqual([]);
+  });
+
   it("throws on a known detail-type whose detail doesn't validate, so it's retried", async () => {
     const { received, receive } = recording();
     const handler = subscriberHandler({ connection, receive });
@@ -370,6 +405,43 @@ describe("a database-less subscriber's handler", () => {
     await expect(
       handler(envelope("Sync finished", syncFinished, "poc.account")),
     ).rejects.toThrow(/poc\.account/);
+
+    expect(received).toEqual([]);
+  });
+
+  it.each(["poc.worker", "poc.account"])(
+    "hands receive an Email change requested from %s, with that source",
+    async (source) => {
+      const { received, receive } = receiving();
+      const handler = eventHandler({ receive });
+
+      await handler(
+        envelope("Email change requested", emailChangeRequested, source),
+      );
+
+      expect(received).toEqual([
+        {
+          source,
+          detailType: "Email change requested",
+          detail: emailChangeRequested,
+        },
+      ]);
+    },
+  );
+
+  it("throws on an Email change requested from a source other than Worker's or Account's", async () => {
+    const { received, receive } = receiving();
+    const handler = eventHandler({ receive });
+
+    await expect(
+      handler(
+        envelope(
+          "Email change requested",
+          emailChangeRequested,
+          "poc.settings",
+        ),
+      ),
+    ).rejects.toThrow(/poc\.settings/);
 
     expect(received).toEqual([]);
   });

@@ -7,7 +7,7 @@ import {
   type EmailChangedEvent,
   type Event,
   isRecordEvent,
-  settingsSource,
+  settingsDetailTypes,
 } from "../index.ts";
 
 /** What EventBridge hands a subscriber's Lambda: the parts it reads. */
@@ -54,7 +54,10 @@ export type ReceivedEvent = Event | EmailChangedEvent;
 
 /** Whether `event` is one `subscriberHandler` hands an App's `receive`. */
 function isReceivedEvent(event: BusEvent): event is ReceivedEvent {
-  return isRecordEvent(event) || event.source === settingsSource;
+  return (
+    isRecordEvent(event) ||
+    event.detailType === settingsDetailTypes.emailChanged
+  );
 }
 
 export interface SubscriberOptions<DB> {
@@ -77,7 +80,10 @@ export interface SubscriberOptions<DB> {
  * keeps, made when the first known Event arrives. It hands `receive` the
  * `ReceivedEvent`s: Events about records, which Copies are kept of, and
  * Settings' `Email changed`. Any other (Holidays' `Sync finished`, which no
- * App with a database needs) is logged and acknowledged.
+ * App with a database needs, Worker's and Account's `Email change
+ * requested`, which only Settings' own handler takes, or Settings' `Email
+ * change refused`, which only the Inbox tells anyone of) is logged and
+ * acknowledged.
  */
 export function subscriberHandler<DB>({
   connection,
@@ -118,13 +124,14 @@ function parse({
     return undefined;
   }
   const known = detailSchemas[detailType as keyof typeof detailSchemas];
-  if (source !== known.source) {
+  const sources: readonly string[] = [known.source].flat();
+  if (!sources.includes(source)) {
     throw new Error(
-      `"${detailType}" comes from ${known.source}, not ${source}`,
+      `"${detailType}" comes from ${sources.join(" or ")}, not ${source}`,
     );
   }
   return {
-    source: known.source,
+    source,
     detailType,
     detail: known.schema.parse(detail),
   } as BusEvent;

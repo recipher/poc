@@ -2,8 +2,10 @@
 // when one of their records changes or gets a Note, or Account announces
 // again to refill a Copy (ADR 0045), what Holidays, an External App,
 // announces when a Sync finishes (ADR 0028), what Entities, another,
-// announces when a Legal Entity changes (ADR 0044), and what Settings announces
-// when a User's Email change is confirmed (ADR 0031), and what the Shell
+// announces when a Legal Entity changes (ADR 0044), what Worker and Account
+// announce to ask Settings for an Email change (ADR 0042), what Settings
+// announces when a User's Email change is confirmed (ADR 0031) or when it
+// can't start one it was asked for (ADR 0042), and what the Shell
 // announces for each Page view (ADR 0037). Shapes only, safe to import anywhere;
 // publishing is in `@poc/events/server`.
 //
@@ -223,6 +225,49 @@ export const emailChangedDetail = z.object({
   at: z.iso.datetime(),
 });
 
+/** The kinds of record an Email change can be asked for from. */
+export const emailChangeRecordKinds = ["worker", "account"] as const;
+
+/**
+ * An `Email change requested` Event's `detail` (ADR 0042): its own ULID, so
+ * Settings can tell a duplicate; the record it was asked for from, by kind
+ * and id; the Owner's email now, `oldEmail`, and the one asked for,
+ * `newEmail`, as typed, for Settings to check; and the asker, `by`.
+ */
+export const emailChangeRequestedDetail = z.object({
+  id: ulid,
+  record: z.object({ kind: z.enum(emailChangeRecordKinds), id: ulid }),
+  oldEmail: z.string(),
+  newEmail: z.string(),
+  by: author,
+});
+
+/**
+ * Why Settings couldn't start an Email change it was asked for (ADR 0042):
+ * the new email is malformed, or another User has it (`inUse`); no User
+ * has the old email (`noUser`), or more than one has (`ambiguous`); or the
+ * User has never signed in, so could never confirm it (`neverSignedIn`).
+ * One added later is a new `detail-type`, since a receiver a deploy behind
+ * would refuse it.
+ */
+export const emailChangeRefusalReasons = [
+  "malformed",
+  "inUse",
+  "noUser",
+  "ambiguous",
+  "neverSignedIn",
+] as const;
+
+/**
+ * An `Email change refused` Event's `detail` (ADR 0042): the id of the
+ * `Email change requested` it answers, which is its own, so a receiver can
+ * tell a duplicate; the record it was asked for from, both emails, as
+ * asked, the asker, `by`, who is told, and why it was refused.
+ */
+export const emailChangeRefusedDetail = emailChangeRequestedDetail.extend({
+  reason: z.enum(emailChangeRefusalReasons),
+});
+
 /**
  * How a User got to a Page view (ADR 0037): opening the Shell at it (or
  * reloading it), arriving through an App's Bridge, the Shell's navigation, an
@@ -290,6 +335,12 @@ export type SyncOutcome = (typeof syncOutcomes)[number];
 export type SyncFailureReason = (typeof syncFailureReasons)[number];
 export type SyncFinishedDetail = z.infer<typeof syncFinishedDetail>;
 export type EmailChangedDetail = z.infer<typeof emailChangedDetail>;
+export type EmailChangeRequestedDetail = z.infer<
+  typeof emailChangeRequestedDetail
+>;
+export type EmailChangeRefusalReason =
+  (typeof emailChangeRefusalReasons)[number];
+export type EmailChangeRefusedDetail = z.infer<typeof emailChangeRefusedDetail>;
 export type PageViewVia = (typeof pageViewVias)[number];
 export type PageViewedDetail = z.infer<typeof pageViewedDetail>;
 export type SessionEndedDetail = z.infer<typeof sessionEndedDetail>;
@@ -405,6 +456,16 @@ export const emailChangeReason = "Email change";
 /** Settings' Events' `detail-type`s. */
 export const settingsDetailTypes = {
   emailChanged: "Email changed",
+  emailChangeRefused: "Email change refused",
+} as const;
+
+/**
+ * The `detail-type`s both owning Apps, Worker and Account, announce, each
+ * from its own `source`: asking Settings to start an Email change for a
+ * record's Owner (ADR 0042).
+ */
+export const owningAppDetailTypes = {
+  emailChangeRequested: "Email change requested",
 } as const;
 
 /**
@@ -486,6 +547,27 @@ export type EmailChangedEvent = {
 };
 
 /**
+ * The Event Worker or Account announces, after asking FGA, when whoever
+ * may change a record's Owner email says the new one is the Same person's
+ * (ADR 0042), for Settings to start an Email change for them. Not a Change.
+ */
+export type EmailChangeRequestedEvent = {
+  source: typeof workerSource | typeof accountSource;
+  detailType: typeof owningAppDetailTypes.emailChangeRequested;
+  detail: EmailChangeRequestedDetail;
+};
+
+/**
+ * The Event Settings announces when it can't start an Email change Worker
+ * or Account asked for, for the Inbox to tell the asker why (ADR 0042).
+ */
+export type EmailChangeRefusedEvent = {
+  source: typeof settingsSource;
+  detailType: typeof settingsDetailTypes.emailChangeRefused;
+  detail: EmailChangeRefusedDetail;
+};
+
+/**
  * The Event the Shell's server puts on the Bus for each revision of a Page
  * view, for Service to keep in its Trails (ADR 0037).
  */
@@ -522,9 +604,10 @@ export type Event = AccountEvent | WorkerEvent;
 
 /**
  * Every Event an owning App, Worker or Account, announces: about its
- * records, or about their Notes.
+ * records, about their Notes, or asking Settings for an Owner's Email
+ * change.
  */
-export type OwningAppEvent = Event | NoteAddedEvent;
+export type OwningAppEvent = Event | NoteAddedEvent | EmailChangeRequestedEvent;
 
 /** Every Event anything puts on the platform's Bus. */
 export type BusEvent =
@@ -534,6 +617,8 @@ export type BusEvent =
   | NoteAddedEvent
   | HolidaysEvent
   | EmailChangedEvent
+  | EmailChangeRequestedEvent
+  | EmailChangeRefusedEvent
   | PageViewedEvent
   | SessionEndedEvent;
 
@@ -579,8 +664,9 @@ export function isNoteAddedEvent(event: {
 }
 
 /**
- * Each known `detail-type`'s `source` and the schema its `detail` must
- * pass, for a receiver to validate what arrives.
+ * Each known `detail-type`'s `source`, or `source`s for one more than one
+ * App announces, and the schema its `detail` must pass, for a receiver to
+ * validate what arrives.
  */
 export const detailSchemas = {
   ...forEach(accountDetailTypes, accountSource, accountDetail),
@@ -605,6 +691,14 @@ export const detailSchemas = {
   [settingsDetailTypes.emailChanged]: {
     source: settingsSource,
     schema: emailChangedDetail,
+  },
+  [owningAppDetailTypes.emailChangeRequested]: {
+    source: [workerSource, accountSource] as const,
+    schema: emailChangeRequestedDetail,
+  },
+  [settingsDetailTypes.emailChangeRefused]: {
+    source: settingsSource,
+    schema: emailChangeRefusedDetail,
   },
   [shellDetailTypes.pageViewed]: {
     source: shellSource,
@@ -648,6 +742,16 @@ export const detailSchemas = {
   [T in typeof settingsDetailTypes.emailChanged]: {
     source: typeof settingsSource;
     schema: typeof emailChangedDetail;
+  };
+} & {
+  [T in typeof owningAppDetailTypes.emailChangeRequested]: {
+    source: readonly [typeof workerSource, typeof accountSource];
+    schema: typeof emailChangeRequestedDetail;
+  };
+} & {
+  [T in typeof settingsDetailTypes.emailChangeRefused]: {
+    source: typeof settingsSource;
+    schema: typeof emailChangeRefusedDetail;
   };
 } & {
   [T in typeof holidaysDetailTypes.syncFinished]: {

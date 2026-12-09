@@ -21,6 +21,7 @@ import {
   type WorkerRecord,
 } from "@poc/events";
 import {
+  ownerEmailSave,
   writeAndAnnounce,
   type Announced,
   type Publisher,
@@ -169,10 +170,18 @@ export interface WorkerData {
    * `emailTaken` if another Worker has its email, ignoring case. An
    * Archived Worker is read-only. `accountUnavailable` if its Account isn't
    * in the Copy or is Archived, unless it's the one the Worker has already.
+   *
+   * With `samePerson` (ADR 0042), the email stays as it was, and if
+   * `input`'s, trimmed and lowercased, differs, the same transaction adds
+   * `Email change requested` from it, by the User, to the outbox, for
+   * Settings to start an Email change for the Worker's Owner. Asking is no
+   * Change: if only the email differs, the Worker and its History stay as
+   * they were.
    */
   editWorker(
     id: string,
     input: WorkerInput,
+    options?: { samePerson?: boolean },
   ): Promise<
     Result<
       Worker,
@@ -401,7 +410,7 @@ export function createWorkerData(
       );
     },
 
-    async editWorker(id, input) {
+    async editWorker(id, submitted, { samePerson = false } = {}) {
       return emailUnique(() =>
         announcingTuples(
           async (
@@ -421,8 +430,16 @@ export function createWorkerData(
             if (current.archived) {
               return { result: { ok: false, failure: "archived" } };
             }
+            const { email, requests: alsoAnnounce } = ownerEmailSave({
+              record: { kind: "worker", id: current.id },
+              current: current.email,
+              submitted: submitted.email,
+              samePerson,
+              by: author,
+            });
+            const input = { ...submitted, email };
             if (sameFields(current, input)) {
-              return { result: { ok: true, value: current } };
+              return { result: { ok: true, value: current }, alsoAnnounce };
             }
             if (!(await mayWorkFor(trx, input.accountId, current))) {
               return { result: { ok: false, failure: "accountUnavailable" } };
@@ -438,6 +455,7 @@ export function createWorkerData(
               result: { ok: true, value: toWorker(worker) },
               announce: announcementBy(author, "changed", worker),
               change: newChange(author, "edited", current, worker),
+              alsoAnnounce,
             };
           },
         ),

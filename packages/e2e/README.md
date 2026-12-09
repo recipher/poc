@@ -34,6 +34,10 @@ The stub's Users are in `stub/config.ts`'s `users`. **A User's key is their `sub
 | `erin`  | Erin Walsh   | Made an Account's then a Worker's Owner                | `settings.spec.ts`: her Email preference                                                          |
 | `frank` | Frank Moss   | Home, Inbox, Settings                                  | `settings.spec.ts`: starts an Email change                                                        |
 | `gina`  | Gina Ford    | Home, Inbox, Settings                                  | `settings.spec.ts`: confirms an Email change                                                      |
+| `ivy`   | Ivy Lane     | Made a Worker's and an Account's Owner                 | `settings.spec.ts`: confirms an Email change alice asked for                                      |
+| `kit`   | Kit Moreno   | Made an Account's Owner                                | `settings.spec.ts`: alice gives her Account a New Owner                                           |
+| `nell`  | Nell Hart    | Made a Worker's Owner, at otto's Account               | `settings.spec.ts`: confirms an Email change otto asked for                                       |
+| `otto`  | Otto Berg    | Made an Account's Owner                                | `settings.spec.ts`: asks for nell's Email change from her Worker                                  |
 | `priya` | Priya Shah   | Owns Acme Construction and Granite & Co                | `impersonation.spec.ts`: the one User in `POC_IMPERSONATE`                                        |
 | `hana`  | Hana Sato    | Made an Administrator for a few seconds                | `administrators.spec.ts`                                                                          |
 
@@ -67,7 +71,7 @@ To add an App's database: add it to `DatabaseApp` in `infra/local-database.ts`, 
 - **[`@poc/stub`](../stub/README.md)** is what any package needs to sign in: Auth0's OIDC provider with its "Sign in as…" form, the sign-out record, Impersonation, and the certificate. External Apps vendor it, so a change to how sign-in works goes there.
 - **This package** passes it the suite's clients and Users, and adds the fakes only the platform's Apps need: Auth0's Management API (`stub/management.ts`, each client limited to its grant's scopes), its Change Password email (`stub/authentication.ts`), EventBridge (`stub/events.ts`) and Realtime (`stub/nudges.ts`). The `/__test/*` endpoints are in those files.
 
-The stub stands for the shared dev tenant, where Settings' Email change is off; `emailChangeUsers` (frank and gina) turns it on for them. Confirming one changes gina's email at the stub for the rest of its run, so her test puts it back with `POST /__test/reset-email`, before and after.
+The stub stands for the shared dev tenant, where Settings' Email change is off; `emailChangeUsers` (frank, gina, ivy, kit, lena and nell) turns it on for them, in Settings and in Worker and Account, which ask New Owner or Same person when one of them owns the record. Confirming one changes gina's, ivy's or nell's email at the stub for the rest of its run, so their tests put it back with `POST /__test/reset-email`, before and after.
 
 ## Events
 
@@ -75,6 +79,7 @@ The stub fakes EventBridge (`stub/events.ts`), so an Event goes end to end with 
 
 - **Nothing retries, and no sweep runs.** A handler's error is logged in the stub's output and the Event dropped; an Event whose drain fails stays in the outbox.
 - **Holidays doesn't run here**, so a test puts a hand-made Event on the stub's `PutEvents` itself, as `notifications.spec.ts` (`Sync finished`) and `email-changed.spec.ts` (`Email changed`) do.
+- **A rule that names `detail-type`s** is honoured too: Settings' subscriber hears only `Email change requested`, and is linked to the stub's Bus, to announce `Email change refused`. It gets `POC_EMAIL_CHANGE_FOR`, as Worker's and Account's servers do, and runs outside Lambda, where it honours it, so it starts the Email changes they ask for.
 
 ## Nudges
 

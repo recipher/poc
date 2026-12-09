@@ -5,9 +5,11 @@
  * `account-changed`, ADR 0032) once per Owner to tell, worded by
  * `wording.ts`; Holidays' `Sync finished`, for which it triggers
  * `holidays-sync-finished` for the Administrator who started the Sync,
- * worded by `sync.ts`; and Settings' `Email changed`, for which it moves
+ * worded by `sync.ts`; Settings' `Email changed`, for which it moves
  * the User's subscriber and tells their old email (ADR 0031,
- * `email-change.ts`).
+ * `email-change.ts`); and Settings' `Email change refused`, for which it
+ * triggers `email-change-refused` for whoever asked (ADR 0042, worded by
+ * `email-change-refused.ts`).
  */
 
 import {
@@ -15,8 +17,10 @@ import {
   type Event,
   holidaysSource,
   type HolidaysEvent,
+  owningAppDetailTypes,
   isNoteAddedEvent,
   isRecordEvent,
+  settingsDetailTypes,
   settingsSource,
   shellSource,
 } from "@poc/events";
@@ -26,11 +30,13 @@ import { shellHref } from "@poc/frame/shell";
 import type { NovuEnvironment } from "../novu/api.ts";
 import {
   accountChanged,
+  emailChangeRefused,
   holidaysSyncFinished,
   workerChanged,
 } from "../novu/setup.ts";
 import { type Trigger, trigger } from "../novu/trigger.ts";
 import { emailChangedTrigger, moveSubscriber } from "./email-change.ts";
+import { emailChangeRefusedNotification } from "./email-change-refused.ts";
 import { syncNotification } from "./sync.ts";
 import { notificationsAbout } from "./wording.ts";
 
@@ -131,6 +137,23 @@ export function notificationsHandler({
       }
       // A Note added only nudges the record's open pages: nobody is told.
       if (isNoteAddedEvent(event)) return;
+      // Settings' to act on, and email about (ADR 0042): it's no Change.
+      if (event.detailType === owningAppDetailTypes.emailChangeRequested) {
+        return;
+      }
+      // Told to whoever asked, under the request's id (ADR 0042).
+      if (event.detailType === settingsDetailTypes.emailChangeRefused) {
+        const notification = emailChangeRefusedNotification(event);
+        if (!notification) return;
+        const { to, ...told } = notification;
+        await trigger(novu(), {
+          workflow: emailChangeRefused,
+          to,
+          transactionId: event.detail.id,
+          payload: notificationPayload(shellUrl(), told),
+        });
+        return;
+      }
       if (event.source === settingsSource) {
         await moveSubscriber(novu(), event.detail);
         if (sendsEmail()) {

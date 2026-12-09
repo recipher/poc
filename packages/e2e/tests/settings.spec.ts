@@ -242,12 +242,31 @@ async function asAuthor(
   await context.close();
 }
 
-/** Makes `owner` a new Worker's Owner, as alice, returning its Shell URL. */
-async function addWorkerFor(browser: Browser, name: string, owner: string) {
+/**
+ * Makes `owner` a new Worker's Owner, as alice, returning its Shell URL. If
+ * `account` is given, the Worker works for the Account of that name, once
+ * Worker's Copy has it.
+ */
+async function addWorkerFor(
+  browser: Browser,
+  name: string,
+  owner: string,
+  account?: string,
+) {
   let workerUrl = "";
   await asAuthor(browser, "alice", async (alices) => {
     const form = appIn(alices);
-    await alices.goto(`${urls.shell}/worker/workers/new`);
+    if (account) {
+      const option = form.getByRole("option", { name: account, exact: true });
+      await expect(async () => {
+        await alices.goto(`${urls.shell}/worker/workers/new`);
+        await form.getByRole("combobox", { name: "Account" }).click();
+        await expect(option).toBeVisible({ timeout: 1000 });
+      }).toPass(delivery);
+      await option.click();
+    } else {
+      await alices.goto(`${urls.shell}/worker/workers/new`);
+    }
     await form.getByRole("textbox", { name: "Name" }).fill(name);
     await form.getByRole("textbox", { name: "Role" }).fill("Site supervisor");
     await form.getByRole("textbox", { name: "Location" }).fill("Porto");
@@ -263,9 +282,11 @@ async function addWorkerFor(browser: Browser, name: string, owner: string) {
 
 /**
  * Makes `owner` a new Account's Owner, as alice, so FGA lets them see
- * Account and Worker (ADR 0036), and so their Notification rows.
+ * Account and Worker (ADR 0036), and so their Notification rows, returning
+ * its Shell URL.
  */
 async function addAccountFor(browser: Browser, name: string, owner: string) {
+  let accountUrl = "";
   await asAuthor(browser, "alice", async (alices) => {
     const form = appIn(alices);
     await alices.goto(`${urls.shell}/account/accounts/new`);
@@ -282,7 +303,9 @@ async function addAccountFor(browser: Browser, name: string, owner: string) {
         .getByRole("region", { name: "Selected account" })
         .getByRole("heading", { name }),
     ).toBeVisible();
+    accountUrl = alices.url();
   });
+  return accountUrl;
 }
 
 /**
@@ -684,6 +707,354 @@ test.describe("confirming an Email change", () => {
         expect(told).toBeDefined();
       }).toPass(delivery);
       await context.close();
+    } finally {
+      await deleteSubscribers(e2eNovu(), [newEmail]);
+    }
+  });
+});
+
+/**
+ * Reloads the Changes tab of the record at `url` in `page` until its newest
+ * Change is the Email change by System, from `from` to `to`.
+ */
+async function expectMovedBySystem(
+  page: Page,
+  url: string,
+  from: string,
+  to: string,
+) {
+  const app = appIn(page);
+  await expect(async () => {
+    await page.goto(`${url}/changes`);
+    const change = app
+      .getByRole("list", { name: "Changes" })
+      .getByRole("listitem")
+      .first();
+    await expect(change.locator("header")).toHaveText(
+      /^Edited\s*System\s*Email change$/,
+      { timeout: 1000 },
+    );
+    await expect(change.getByRole("definition")).toHaveText(`${from} → ${to}`);
+  }).toPass(delivery);
+}
+
+/**
+ * Changes the Owner email of the record at `url` to `email` in `page`,
+ * choosing `change` when asked who it is, and returns the toast the save
+ * shows. `field` is the form's Owner email: an Account's "Owner email", a
+ * Worker's "Email". Reloads until the form shows, since FGA's check cache
+ * (10 s) may still hold that the User may not edit the record.
+ */
+async function changeOwnerEmail(
+  page: Page,
+  url: string,
+  email: string,
+  change: "New Owner" | "Same person",
+  field = "Owner email",
+) {
+  const app = appIn(page);
+  const textbox = app.getByRole("textbox", { name: field, exact: true });
+  await expect(async () => {
+    await page.goto(`${url}/edit`);
+    await expect(textbox).toBeEditable({ timeout: 1000 });
+  }).toPass(delivery);
+  await textbox.fill(email);
+  await app.getByRole("button", { name: "Save" }).click();
+  await app
+    .getByRole("dialog", { name: "New Owner or the same person?" })
+    .getByRole("button", { name: change })
+    .click();
+  const toast = app.getByRole("status");
+  await expect(toast).toContainText("Saved");
+  return toast;
+}
+
+test.describe("an Email change someone asked for", () => {
+  // Ivy, the stub's third throwaway User for it, whom only this test signs
+  // in or makes an Owner. Confirming changes her email at the stub for the
+  // run, so the test puts it back, before and after.
+  test.use({ user: "ivy" });
+  const ivy = user("ivy");
+
+  test.beforeEach(async ({ request }) => {
+    await request.post(`${stubUrl}/__test/reset-email`, {
+      data: { user: "ivy" },
+    });
+  });
+
+  test.afterEach(async ({ request }) => {
+    await request.post(`${stubUrl}/__test/reset-email`, {
+      data: { user: "ivy" },
+    });
+  });
+
+  test("an Administrator asks from the Owner's Account: the link and the notice name who asked, and once the User confirms, their Worker and Account move", async ({
+    page,
+    browser,
+  }) => {
+    // Mailpit keeps email across runs: a new address each run.
+    const newEmail = `ivy.${randomBytes(4).toString("hex")}@example.com`;
+    try {
+      // Ivy owns a Worker and an Account.
+      const workerUrl = await addWorkerFor(
+        browser,
+        unique("Ivy Lane"),
+        ivy.email,
+      );
+      const accountUrl = await addAccountFor(
+        browser,
+        unique("Ivy's Ltd"),
+        ivy.email,
+      );
+
+      // Alice changes the Account's Owner email, and says it's the Same
+      // person: the Account keeps Ivy's email until she confirms.
+      await asAuthor(browser, "alice", async (alices) => {
+        const toast = await changeOwnerEmail(
+          alices,
+          accountUrl,
+          newEmail,
+          "Same person",
+        );
+        await expect(toast).toContainText(
+          `A link was sent to ${newEmail}: their email changes once they confirm it.`,
+        );
+        await expect(
+          appIn(alices).getByText(`Owned by ${ivy.email}`),
+        ).toBeVisible();
+      });
+
+      // The link goes to the new address, naming alice; the old one is told.
+      const link = await confirmationLink(newEmail);
+      const [confirmation] = await emailsTo(newEmail);
+      expect(confirmation.text).toContain(
+        `${alice.name} asked to change your Pock email to this address.`,
+      );
+      await expect(async () => {
+        const told = (await emailsTo(ivy.email)).find(
+          ({ subject, text }) =>
+            subject === "Someone asked to change your Pock email" &&
+            text.includes(newEmail),
+        );
+        expect(told?.text).toContain(`${alice.name} asked to change`);
+      }).toPass(delivery);
+
+      // Ivy's Settings shows the pending change, and who asked.
+      await page.goto(`${urls.shell}/settings/info`);
+      const pending = appIn(page)
+        .getByRole("region", { name: "My Information" })
+        .getByRole("group", { name: "Pending email change" });
+      await expect(pending).toContainText(
+        `${alice.name} asked to change your email to ${newEmail}.`,
+      );
+
+      // Signed in as herself, she confirms, and is signed out.
+      await page.goto(link);
+      await appIn(page)
+        .getByRole("region", { name: "Confirm your new email" })
+        .getByRole("button", { name: "Confirm new email" })
+        .click();
+      await expect(
+        page.getByRole("heading", { name: "Sign in as…" }),
+      ).toBeVisible();
+      await page.getByRole("button", { name: ivy.name }).click();
+
+      // Her Worker and Account moved to the new email, as Changes by System.
+      await expectMovedBySystem(page, workerUrl, ivy.email, newEmail);
+      await expectMovedBySystem(page, accountUrl, ivy.email, newEmail);
+    } finally {
+      await deleteSubscribers(e2eNovu(), [newEmail]);
+    }
+  });
+});
+
+test.describe("an Email change Settings refuses", () => {
+  // Lena, the stub's fifth throwaway User for the Email change, whom only
+  // this test signs in or makes an Owner.
+  test.use({ user: "lena" });
+  const lena = user("lena");
+
+  test("refuses one to an email another User has: whoever asked gets a Notification saying so, and the record and both Users are as they were", async ({
+    page,
+    browser,
+  }) => {
+    const bob = user("bob");
+    const accountUrl = await addAccountFor(
+      browser,
+      unique("Lena's Ltd"),
+      lena.email,
+    );
+
+    // Alice says Lena, the Account's Owner, is now at bob's email.
+    await asAuthor(browser, "alice", async (alices) => {
+      await changeOwnerEmail(alices, accountUrl, bob.email, "Same person");
+    });
+
+    // Alice is told why, opening the Account she asked from.
+    await expect(async () => {
+      const told = (await notificationsFor(alice.email)).find(
+        ({ subject }) => subject === `${lena.email}’s email wasn’t changed`,
+      );
+      expect(told?.content).toBe(
+        `Another User already has ${bob.email}, so nothing changed. If ${bob.email} is someone else taking over, choose New Owner.`,
+      );
+      expect(told?.data).toMatchObject({
+        app: "account",
+        path: `/accounts/${accountUrl.split("/").at(-1)}`,
+      });
+    }).toPass(delivery);
+
+    // Lena has no pending change, and her email is her own.
+    await page.goto(`${urls.shell}/settings/info`);
+    const info = appIn(page).getByRole("region", { name: "My Information" });
+    await expect(info.getByText(lena.email, { exact: true })).toBeVisible();
+    await expect(
+      info.getByRole("group", { name: "Pending email change" }),
+    ).toHaveCount(0);
+
+    // Neither address was emailed about it.
+    expect(
+      (await emailsTo(bob.email)).filter(({ text }) =>
+        text.includes(lena.email),
+      ),
+    ).toEqual([]);
+    expect(
+      (await emailsTo(lena.email)).filter(({ text }) =>
+        text.includes(bob.email),
+      ),
+    ).toEqual([]);
+
+    // The Account's Owner is still Lena, with no Change since it was added.
+    await page.goto(`${accountUrl}/changes`);
+    const changes = appIn(page)
+      .getByRole("list", { name: "Changes" })
+      .getByRole("listitem");
+    await expect(changes).toHaveCount(1);
+    await expect(changes.first().locator("header")).toHaveText(/^Added/);
+  });
+});
+
+test.describe("a New Owner", () => {
+  // Kit, the stub's fourth throwaway User for the Email change, whom only
+  // this test signs in or makes an Owner.
+  test.use({ user: "kit" });
+  const kit = user("kit");
+
+  test("makes the new email the Account's Owner, and leaves the old User alone", async ({
+    page,
+    browser,
+  }) => {
+    // Mailpit keeps email across runs: a new address each run.
+    const newEmail = `kit.${randomBytes(4).toString("hex")}@example.com`;
+    const name = unique("Kit's Ltd");
+    try {
+      const accountUrl = await addAccountFor(browser, name, kit.email);
+
+      await asAuthor(browser, "alice", async (alices) => {
+        const toast = await changeOwnerEmail(
+          alices,
+          accountUrl,
+          newEmail,
+          "New Owner",
+        );
+        await expect(toast).toHaveText(`Saved ${name}`);
+        await expect(
+          appIn(alices).getByText(`Owned by ${newEmail}`),
+        ).toBeVisible();
+      });
+
+      // Kit keeps her email, with no change pending, and no link was sent.
+      await page.goto(`${urls.shell}/settings/info`);
+      const info = appIn(page).getByRole("region", { name: "My Information" });
+      await expect(info.getByText(kit.email, { exact: true })).toBeVisible();
+      await expect(
+        info.getByRole("group", { name: "Pending email change" }),
+      ).toHaveCount(0);
+      const sent = await emailsTo(newEmail);
+      expect(
+        sent
+          .flatMap(({ links }) => links)
+          .filter((link) => link.includes("/settings/info/confirm-email")),
+      ).toEqual([]);
+    } finally {
+      await deleteSubscribers(e2eNovu(), [newEmail]);
+    }
+  });
+});
+
+test.describe("an Email change an Account Owner asked for", () => {
+  // Nell, the stub's sixth throwaway User for the Email change, a Worker of
+  // otto's Account, whom only this test signs in or makes an Owner.
+  // Confirming changes her email at the stub for the run, so the test puts
+  // it back, before and after.
+  test.use({ user: "nell" });
+  const nell = user("nell");
+  const otto = user("otto");
+
+  test.beforeEach(async ({ request }) => {
+    await request.post(`${stubUrl}/__test/reset-email`, {
+      data: { user: "nell" },
+    });
+  });
+
+  test.afterEach(async ({ request }) => {
+    await request.post(`${stubUrl}/__test/reset-email`, {
+      data: { user: "nell" },
+    });
+  });
+
+  test("the Owner of a Worker's Account asks from the Worker, and once the Worker confirms, the Worker moves", async ({
+    page,
+    browser,
+  }) => {
+    // Mailpit keeps email across runs: a new address each run.
+    const newEmail = `nell.${randomBytes(4).toString("hex")}@example.com`;
+    const name = unique("Nell Hart");
+    try {
+      // Otto owns an Account, and Nell works for it.
+      const account = unique("Otto's Ltd");
+      await addAccountFor(browser, account, otto.email);
+      const workerUrl = await addWorkerFor(browser, name, nell.email, account);
+
+      // Otto changes Nell's email, and says it's the Same person: the
+      // Worker keeps her email until she confirms.
+      await asAuthor(browser, "otto", async (ottos) => {
+        const toast = await changeOwnerEmail(
+          ottos,
+          workerUrl,
+          newEmail,
+          "Same person",
+          "Email",
+        );
+        await expect(toast).toHaveText(
+          `Saved ${name}. A link was sent to ${newEmail}: their email changes once they confirm it.`,
+        );
+        // Otto's one Worker: its page is her profile, not the list's.
+        await expect(
+          appIn(ottos).getByRole("link", { name: nell.email }),
+        ).toBeVisible();
+      });
+
+      // The link goes to the new address, naming otto.
+      const link = await confirmationLink(newEmail);
+      const [confirmation] = await emailsTo(newEmail);
+      expect(confirmation.text).toContain(
+        `${otto.name} asked to change your Pock email to this address.`,
+      );
+
+      // Signed in as herself, she confirms, and is signed out.
+      await page.goto(link);
+      await appIn(page)
+        .getByRole("region", { name: "Confirm your new email" })
+        .getByRole("button", { name: "Confirm new email" })
+        .click();
+      await expect(
+        page.getByRole("heading", { name: "Sign in as…" }),
+      ).toBeVisible();
+      await page.getByRole("button", { name: nell.name }).click();
+
+      // Her Worker moved to the new email, as a Change by System.
+      await expectMovedBySystem(page, workerUrl, nell.email, newEmail);
     } finally {
       await deleteSubscribers(e2eNovu(), [newEmail]);
     }

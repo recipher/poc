@@ -11,11 +11,8 @@ import type { DB } from "../../db/types";
 import { authenticationClient } from "../lib/authentication.server";
 import { managementClient } from "../lib/management-client.server";
 import { fakeAuth0Tenant } from "../test/auth0";
-import {
-  createSettingsData,
-  type SettingsDeps,
-  tokenHash,
-} from "./settings.server";
+import { tokenHash } from "./email-change.server";
+import { createSettingsData, type SettingsDeps } from "./settings.server";
 
 const db = await testDb<DB>();
 

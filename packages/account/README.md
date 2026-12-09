@@ -11,6 +11,15 @@ An Account's `ownerEmail` is its **Owner**, the User it belongs to ([ADR 0017](.
 - **No clash**: an Owner may own any number of Accounts, so `to` already owning some is no obstacle. (Worker's move can clash: see its README.)
 - **Nobody is told**: the Inbox tells nobody of a write by System, and Access finds the User for the new email already there.
 
+## New Owner or Same person
+
+Saving a changed Owner email (trimmed and lowercased) asks, in `@poc/ui`'s `OwnerChangeDialog`, whether it's a New Owner or the Same person at a new address ([ADR 0042](../../docs/adr/0042-an-owners-email-change-can-be-asked-for-from-their-record-and-settings-starts-it-from-an-event.md)). The choice goes with the form as `ownerChange`.
+
+- **Asked only where Settings offers the Email change**, and only of a User with `can_change_owner`: `@poc/auth`'s `emailChangeOffered` says where, from what `infra/email-change.ts` sets, as it does for Worker. Elsewhere there's no dialog, any choice is ignored, and saving makes a New Owner.
+- **New Owner** is the save it always was: the email changes and `Account changed` goes out.
+- **Same person** saves the other fields with the email as it was, and adds `Email change requested`, by the User, to the outbox in the same transaction (`editAccount`'s `samePerson`). Asking is no Change: with only the email changed, the Account, its `version` and its History stay as they were. The toast says where the link was sent; whether Settings starts the change, and when the Owner confirms, the Account doesn't hear.
+- **Where it's offered, a changed email with no choice is a 400**, and without `can_change_owner` a 403, whatever was chosen.
+
 ## Who may use it
 
 FGA decides, asked live as the request's User ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)): `can_view` on `app:account`, which an Account Owner (`app:account#member`) and Administrators have. Account is `gated` in `@poc/chrome`'s registry, so the Shell shows and frames it only to them, and a 404 to anyone else.

@@ -7,7 +7,17 @@
 import { type ChildProcess, fork } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
-import { busLinks, nudgeLinks, urls } from "./config.ts";
+import { owningAppDetailTypes } from "@poc/events";
+
+import {
+  busLinks,
+  certificateFile,
+  emailChangeFlag,
+  nudgeLinks,
+  settingsManagementClient,
+  stubHost,
+  urls,
+} from "./config.ts";
 import { databaseLink } from "./databases.ts";
 import { fgaLink, fgaWriterLink } from "./fga.ts";
 import { novuLink } from "./novu.ts";
@@ -21,6 +31,7 @@ const receivers = [
   "inbox",
   "service",
   "access",
+  "settings",
 ] as const;
 type Receiver = (typeof receivers)[number];
 
@@ -35,14 +46,24 @@ export function isReceiver(app: unknown): app is Receiver {
  * the Inbox take Settings' (`Email changed`), and Service alone takes the
  * Shell's (ADR 0037). Access takes Settings' too, to move an Administrator
  * (ADR 0034), but not Worker's and Account's here: on a stage it makes their
- * Owners Users, which the stub's fake Management API doesn't keep.
+ * Owners Users, which the stub's fake Management API doesn't keep. Settings
+ * takes Worker's and Account's `Email change requested` alone ({@link
+ * detailTypesOf}).
  */
 const subscriptions: Record<string, Receiver[]> = {
-  "poc.account": ["worker", "home", "inbox"],
-  "poc.worker": ["account", "home", "inbox"],
+  "poc.account": ["worker", "home", "inbox", "settings"],
+  "poc.worker": ["account", "home", "inbox", "settings"],
   "poc.holidays": ["inbox"],
   "poc.settings": ["worker", "account", "inbox", "access"],
   "poc.shell": ["service"],
+};
+
+/**
+ * The only `detail-type`s a receiver's rule takes, for one whose rule names
+ * some, as `infra/settings.ts`' does.
+ */
+const detailTypesOf: Partial<Record<Receiver, string[]>> = {
+  settings: [owningAppDetailTypes.emailChangeRequested],
 };
 
 /**
@@ -56,10 +77,33 @@ const subscriptions: Record<string, Receiver[]> = {
  * URL, which its emails link into, as `infra/inbox.ts` gives it; Service
  * gets only its `ServiceDatabase`, as it nudges nothing and publishes
  * nothing; Access gets only `Fga` and `FgaWriter`, to the local OpenFGA's
- * e2e store.
+ * e2e store. Settings gets its `SettingsDatabase`, its `SettingsManagement`
+ * at the stub's fake Management API (trusting the stub's certificate), the
+ * `Novu` link, the stub's Bus, to publish the `Email change refused` it
+ * writes, with a region and dummy credentials, the Shell's URL, and the
+ * flag that turns the Email change on for the stub's throwaway Users, as
+ * Worker's and Account's servers get it, so it starts what they ask for.
  */
 function links(app: Receiver): Record<string, string> {
   if (app === "access") return { ...fgaLink(), ...fgaWriterLink() };
+  if (app === "settings") {
+    return {
+      ...databaseLink(app),
+      SST_RESOURCE_SettingsManagement: JSON.stringify({
+        domain: stubHost,
+        ...settingsManagementClient,
+        type: "sst.sst.Linkable",
+      }),
+      ...novuLink(),
+      ...busLinks,
+      AWS_REGION: "eu-west-2",
+      AWS_ACCESS_KEY_ID: "e2e",
+      AWS_SECRET_ACCESS_KEY: "e2e",
+      NODE_EXTRA_CA_CERTS: certificateFile,
+      SHELL_URL: urls.shell,
+      ...emailChangeFlag(),
+    };
+  }
   if (app === "inbox") return { ...novuLink(), SHELL_URL: urls.shell };
   if (app === "service") return databaseLink(app);
   return {
@@ -123,6 +167,8 @@ function deliver(entry: Entry, id: string) {
     detail: JSON.parse(entry.Detail ?? "{}"),
   };
   for (const app of subscriptions[envelope.source] ?? []) {
+    const detailTypes = detailTypesOf[app];
+    if (detailTypes && !detailTypes.includes(envelope["detail-type"])) continue;
     subscriber(app).send({ envelope } satisfies Delivery);
   }
   // As `NudgeForwarder`, beside the subscribers.

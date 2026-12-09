@@ -740,6 +740,149 @@ describe("Who InboxSubscriber tells", () => {
       expect(fake.triggers).toEqual([]);
     },
   );
+
+  // Settings' alone (ADR 0042): it emails both addresses itself.
+  it.each(["poc.worker", "poc.account"])(
+    "tells nobody about an Email change requested from %s, and acknowledges it",
+    async (source) => {
+      const fake = fakeNovu(novu);
+
+      await expect(
+        handler()(
+          envelope("Email change requested", source, {
+            id: "01KH00000000000000000000R1",
+            record: { kind: "account", id: "01KH00000000000000000000A1" },
+            oldEmail: "priya@old.test",
+            newEmail: "priya@new.test",
+            by: jane,
+          }),
+        ),
+      ).resolves.toBeUndefined();
+
+      expect(fake.triggers).toEqual([]);
+    },
+  );
+});
+
+const requestId = "01KH00000000000000000000R1";
+
+/**
+ * Settings' `Email change refused` for `reason`, answering Jane's request
+ * from Account `01KH…A1` to change priya@old.test to priya@new.test.
+ */
+function emailChangeRefused(
+  reason: string,
+  { by = jane, record = { kind: "account", id: accountId } } = {},
+) {
+  return envelope("Email change refused", "poc.settings", {
+    id: requestId,
+    record,
+    oldEmail: "priya@old.test",
+    newEmail: "priya@new.test",
+    by,
+    reason,
+  });
+}
+
+describe("InboxSubscriber, on Settings' Email change refused (ADR 0042)", () => {
+  it("tells whoever asked, by email-change-refused under the request's id, opening the record", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(emailChangeRefused("inUse"));
+
+    expect(fake.triggers).toEqual([
+      {
+        name: "email-change-refused",
+        to: { subscriberId: "jane@example.com", email: "jane@example.com" },
+        transactionId: requestId,
+        payload: {
+          subject: "priya@old.test’s email wasn’t changed",
+          body: "Another User already has priya@new.test, so nothing changed. If priya@new.test is someone else taking over, choose New Owner.",
+          url: `https://platform.example/account/accounts/${accountId}`,
+          data: {
+            app: "account",
+            path: `/accounts/${accountId}`,
+            reason: "inUse",
+          },
+        },
+      },
+    ]);
+  });
+
+  it("opens a Worker it was asked from", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(
+      emailChangeRefused("inUse", {
+        record: { kind: "worker", id: workerId },
+      }),
+    );
+
+    expect(fake.triggers[0].payload).toMatchObject({
+      url: `https://platform.example/worker/workers/${workerId}`,
+      data: { app: "worker", path: `/workers/${workerId}` },
+    });
+  });
+
+  it.each([
+    [
+      "malformed",
+      "priya@new.test isn’t an email address, so nothing changed. Check it and ask again.",
+    ],
+    [
+      "inUse",
+      "Another User already has priya@new.test, so nothing changed. If priya@new.test is someone else taking over, choose New Owner.",
+    ],
+    [
+      "noUser",
+      "No User has priya@old.test, so nobody could confirm a change to priya@new.test, and nothing changed. To make priya@new.test the Owner, choose New Owner.",
+    ],
+    [
+      "ambiguous",
+      "More than one User has priya@old.test, so Pock couldn’t tell whose email to change, and nothing changed.",
+    ],
+    [
+      "neverSignedIn",
+      "priya@old.test has never signed in, so couldn’t confirm a change to priya@new.test, and nothing changed. If priya@old.test was never right, choose New Owner.",
+    ],
+  ])("says why, for %s", async (reason, body) => {
+    const fake = fakeNovu(novu);
+
+    await handler()(emailChangeRefused(reason));
+
+    expect(fake.triggers).toHaveLength(1);
+    expect(fake.triggers[0].payload).toMatchObject({
+      subject: "priya@old.test’s email wasn’t changed",
+      body,
+    });
+  });
+
+  it("sends a repeat under the same transactionId, the request's id, so Novu ignores it", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(emailChangeRefused("noUser"));
+    await handler()(emailChangeRefused("noUser"));
+
+    expect(fake.triggers.map(({ transactionId }) => transactionId)).toEqual([
+      requestId,
+      requestId,
+    ]);
+  });
+
+  it("tells whoever asked by email whatever its case, and moves no subscriber", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(
+      emailChangeRefused("ambiguous", {
+        by: { ...jane, email: " Jane@Example.com " },
+      }),
+    );
+
+    expect(fake.triggers.map(({ to }) => to)).toEqual([
+      { subscriberId: "jane@example.com", email: "jane@example.com" },
+    ]);
+    expect(fake.subscribers).toEqual(new Set(["jane@example.com"]));
+  });
 });
 
 const syncId = "01KH0000000000000000000SY1";

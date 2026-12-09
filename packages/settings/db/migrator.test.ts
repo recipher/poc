@@ -34,7 +34,7 @@ beforeAll(async () => {
 describe("Settings' migrator", () => {
   it("migrates Settings' database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026121800_create_email_changes",
+      migration: "2026122000_create_email_change_refusals",
     });
   });
 

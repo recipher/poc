@@ -1,6 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
-
-import { newId, type Result } from "@poc/db";
+import type { Result } from "@poc/db";
 import {
   type EmailChangedEvent,
   type SessionEndedEvent,
@@ -14,18 +12,20 @@ import {
   drainAfterWrite,
   type Publisher,
 } from "@poc/events/server";
-import { shellHref } from "@poc/frame/shell";
 import type { NovuEnvironment } from "@poc/inbox/novu/api";
-import { emailChangeConfirmation } from "@poc/inbox/novu/setup";
-import { trigger } from "@poc/inbox/novu/trigger";
 import type { Kysely } from "kysely";
 import { createContext } from "react-router";
-import { z } from "zod";
 
 import type { DB } from "../../db/types";
 import type { Authentication } from "../lib/authentication.server";
 import { checkName } from "../lib/info-checks";
 import type { ManagementClient } from "../lib/management-client.server";
+import {
+  newEmailRefusal,
+  type PendingEmailChange,
+  startEmailChangeFor,
+  tokenHash,
+} from "./email-change.server";
 
 /** The User Settings is for, as the Session has them. */
 export interface SettingsUser {
@@ -81,12 +81,6 @@ export interface Me {
   email: string;
   /** The User's pending Email change, until it expires. */
   emailChange?: PendingEmailChange;
-}
-
-/** An Email change waiting for its link to be followed. */
-export interface PendingEmailChange {
-  newEmail: string;
-  expiresAt: Date;
 }
 
 /**
@@ -153,43 +147,6 @@ export interface EmailChangeToConfirm {
 
 /** How recent a sign-in an Email change needs, in milliseconds. */
 export const emailChangeSignInMs = 5 * 60 * 1000;
-
-/** How long an Email change's link works, in milliseconds. */
-export const emailChangeLifetimeMs = 24 * 60 * 60 * 1000;
-
-/** Where the Email change's link goes: Settings' confirmation page. */
-export const confirmEmailPath = "/info/confirm-email";
-
-/** An email, as `Email changed` will carry it (`@poc/events`). */
-const email = z.email();
-
-/**
- * What's wrong with `newEmail` as the User's new email, if anything: it
- * isn't an email (`zod`'s, taken trimmed and lowercased, as `Email
- * changed` will carry it), or it's `ownEmail`. The browser's copy is
- * `app/lib/info-checks.ts`' `checkNewEmail`.
- */
-export function newEmailRefusal(
-  newEmail: string,
-  ownEmail: string,
-): "malformed" | "own" | undefined {
-  const to = toEmailKey(newEmail);
-  if (!email.safeParse(to).success) return "malformed";
-  if (to === toEmailKey(ownEmail)) return "own";
-  return undefined;
-}
-
-/** An expiry as the email says it: in UTC, which it names. */
-const expiryFormat = new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "UTC",
-});
-
-/** The SHA-256 of a link's token, hex: all the database keeps of it. */
-export function tokenHash(token: string): string {
-  return createHash("sha256").update(token).digest("hex");
-}
 
 /**
  * Why a name wasn't saved: during an Impersonation; for an empty or
@@ -354,15 +311,22 @@ export function createSettingsData({
     async me() {
       const pending = await db
         .selectFrom("emailChanges")
-        .select(["newEmail", "expiresAt"])
+        .select(["newEmail", "expiresAt", "askedBy"])
         .where("userId", "=", user.id)
         .where("state", "=", "pending")
         .where("expiresAt", ">", now())
         .executeTakeFirst();
+      if (!pending) return { name: user.name, email: user.email };
+      const { newEmail, expiresAt, askedBy } = pending;
       return {
         name: user.name,
         email: user.email,
-        ...(pending && { emailChange: pending }),
+        emailChange: {
+          newEmail,
+          expiresAt,
+          // Only someone else: the User needn't be told they asked.
+          ...(askedBy && askedBy.id !== user.id && { askedBy }),
+        },
       };
     },
 
@@ -376,62 +340,19 @@ export function createSettingsData({
       ) {
         return { ok: false, failure: "signInAgain" };
       }
+      // A malformed email and the User's own are refused before notSetUp,
+      // and checked again by the shared part, which every start goes
+      // through.
       const refusal = newEmailRefusal(newEmail, user.email);
       if (refusal) return { ok: false, failure: refusal };
-      const to = toEmailKey(newEmail);
       if (!management || !novu || !shellUrl) {
         return { ok: false, failure: "notSetUp" };
       }
-      const others = await management.findUsersByEmail(to);
-      if (others.some(({ user_id }) => user_id !== user.id)) {
-        return { ok: false, failure: "inUse" };
-      }
-
-      const id = newId();
-      const token = randomBytes(32).toString("base64url");
-      const expiresAt = new Date(at.getTime() + emailChangeLifetimeMs);
-      const link = shellHref(shellUrl, "settings", {
-        path: confirmEmailPath,
-        search: `?${new URLSearchParams({ token })}`,
-        hash: "",
-      });
-      // The link goes out inside the transaction, so a failed email leaves
-      // the pending change as it was. Two at once can't both be pending:
-      // the second fails on the database's one-pending index.
-      await db.transaction().execute(async (trx) => {
-        await trx
-          .updateTable("emailChanges")
-          .set({ state: "replaced" })
-          .where("userId", "=", user.id)
-          .where("state", "=", "pending")
-          .execute();
-        await trx
-          .insertInto("emailChanges")
-          .values({
-            id,
-            userId: user.id,
-            oldEmail: user.email,
-            newEmail: to,
-            tokenHash: tokenHash(token),
-            createdAt: at,
-            expiresAt,
-            state: "pending",
-          })
-          .execute();
-        await trigger(novu, {
-          workflow: emailChangeConfirmation,
-          to,
-          // Not the change's bare id: `Email changed` carries that, and the
-          // Inbox emails the old address under it, which Novu would ignore
-          // as a repeat of this.
-          transactionId: `${id}:${to}`,
-          payload: {
-            link,
-            expiresAt: `${expiryFormat.format(expiresAt)} UTC`,
-          },
-        });
-      });
-      return { ok: true, value: { newEmail: to, expiresAt } };
+      return startEmailChangeFor(
+        { db, management, novu, shellUrl, now: () => at },
+        user,
+        newEmail,
+      );
     },
 
     async cancelEmailChange() {
