@@ -22,6 +22,8 @@ export function appUrl(slug: AppSlug): string | undefined {
       return Resource.Account.url;
     case "holidays":
       return Resource.Holidays.url || undefined;
+    case "entities":
+      return Resource.Entities.url || undefined;
     case "access":
       return Resource.Access.url;
     case "service":

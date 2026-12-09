@@ -15,7 +15,7 @@ hosts_file=/etc/hosts
 marker="# poc dev hostnames"
 # Keep in step with the labels in infra/domain.ts: the Shell's, the
 # Platform Apps' and the admitted External Apps'.
-names="platform.poc.localhost home.poc.localhost worker.poc.localhost account.poc.localhost access.poc.localhost service.poc.localhost inbox.poc.localhost settings.poc.localhost holidays.poc.localhost"
+names="platform.poc.localhost home.poc.localhost worker.poc.localhost account.poc.localhost access.poc.localhost service.poc.localhost inbox.poc.localhost settings.poc.localhost holidays.poc.localhost entities.poc.localhost"
 
 # /etc/hosts without our entries: each marker line and the two lines after
 # it, which this script wrote, whatever hostnames they map. So changing the

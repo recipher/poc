@@ -13,7 +13,7 @@ import { appIn, apps, bridged } from "./frames";
 import { expect, signInAtStub, test } from "./test";
 
 // FGA decides which Apps a User sees (ADR 0036): the Shell's sidebar shows
-// the gated Apps (Worker, Account, Holidays, Access and Service) a User may
+// the gated Apps (Worker, Account, Holidays, Entities, Access and Service) a User may
 // view (`can_view` on `app:<slug>`), and Home, Inbox and Settings always.
 // Each gated App checks the same in its root: "Not permitted" on a no, and
 // the Shell answers 404 for it. alice is an Administrator, by the tuple
@@ -54,6 +54,7 @@ test.describe("an Administrator", () => {
       "Account",
       "Payroll",
       "Holidays",
+      "Entities",
       "Access",
       "Service",
     ]);
@@ -144,7 +145,7 @@ const profileOf = (page: Page) =>
 test.describe("an Account Owner", () => {
   test.use({ user: "tom" });
 
-  test("sees Account, Worker and Payroll, and not Holidays, Access or Service", async ({
+  test("sees Account, Worker and Payroll, and not Holidays, Entities, Access or Service", async ({
     page,
   }) => {
     await page.goto(`${urls.shell}/home`);
@@ -225,7 +226,7 @@ test.describe("an Account Owner", () => {
     }
   });
 
-  for (const path of ["/access", "/service", "/holidays"]) {
+  for (const path of ["/access", "/service", "/holidays", "/entities"]) {
     test(`gets not found at the Shell URL ${path}`, async ({ page }) => {
       await expectNotFound(page, path);
     });

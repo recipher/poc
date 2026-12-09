@@ -170,6 +170,46 @@ describe("a subscriber's handler", () => {
   });
 
   it.each([
+    ["Account announced", "poc.account", { account }],
+    [
+      "Legal Entity added",
+      "poc.entities",
+      {
+        legalEntity: {
+          id: "01KH00000000000000000000E1",
+          legalName: "Acme Construction Ltd",
+          country: "GB",
+          registrationNumber: "01234567",
+          accountId: account.id,
+          archived: false,
+          version: 1,
+          updatedAt: "2026-12-05T10:00:00.000Z",
+          updatedBy: by,
+        },
+      },
+    ],
+  ])(
+    "acknowledges %s without receiving it, since it isn't a record Event",
+    async (detailType, source, record) => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const { received, receive } = recording();
+      const handler = subscriberHandler({ connection, receive });
+
+      await expect(
+        handler(
+          envelope(
+            detailType,
+            { id: "01KH00000000000000000000N2", by, ...record },
+            source,
+          ),
+        ),
+      ).resolves.toBeUndefined();
+
+      expect(received).toEqual([]);
+    },
+  );
+
+  it.each([
     [
       "Worker note added",
       "poc.worker",

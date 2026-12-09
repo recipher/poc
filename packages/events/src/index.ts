@@ -1,6 +1,8 @@
 // The shapes of Events: what Worker and Account announce over EventBridge
-// when one of their records changes or gets a Note, what Holidays, an External App,
-// announces when a Sync finishes (ADR 0028), and what Settings announces
+// when one of their records changes or gets a Note, or Account announces
+// again to refill a Copy (ADR 0045), what Holidays, an External App,
+// announces when a Sync finishes (ADR 0028), what Entities, another,
+// announces when a Legal Entity changes (ADR 0044), and what Settings announces
 // when a User's Email change is confirmed (ADR 0031), and what the Shell
 // announces for each Page view (ADR 0037). Shapes only, safe to import anywhere;
 // publishing is in `@poc/events/server`.
@@ -75,6 +77,21 @@ export const workerRecord = z.object({
 });
 
 /**
+ * A Legal Entity after the write: every column but `created_*`. An Internal
+ * Legal Entity belongs to no Account, and one without a registration number
+ * has none.
+ */
+export const legalEntityRecord = z.object({
+  id: ulid,
+  legalName: z.string(),
+  country: z.string(),
+  registrationNumber: z.string().nullable(),
+  /** The Account it belongs to, fixed when it's added; null when Internal. */
+  accountId: ulid.nullable(),
+  ...audited,
+});
+
+/**
  * The fields a write changed, with their values before it, keyed as the
  * record's fields, exactly as its Change's `before` holds them (ADR 0019).
  * An `added` Event has none, nor has one from a publisher a deploy behind
@@ -102,6 +119,17 @@ export const workerDetail = z.object({
   id: ulid,
   by: author,
   worker: workerRecord,
+  before: before.optional(),
+});
+
+/**
+ * A Legal Entity Event's `detail`: its own id, its Author, the Legal
+ * Entity, and, for a change to one, the changed fields' `before`.
+ */
+export const legalEntityDetail = z.object({
+  id: ulid,
+  by: author,
+  legalEntity: legalEntityRecord,
   before: before.optional(),
 });
 
@@ -252,8 +280,10 @@ export type Author = z.infer<typeof author>;
 export type Before = z.infer<typeof before>;
 export type AccountRecord = z.infer<typeof accountRecord>;
 export type WorkerRecord = z.infer<typeof workerRecord>;
+export type LegalEntityRecord = z.infer<typeof legalEntityRecord>;
 export type AccountDetail = z.infer<typeof accountDetail>;
 export type WorkerDetail = z.infer<typeof workerDetail>;
+export type LegalEntityDetail = z.infer<typeof legalEntityDetail>;
 export type WorkerNoteAddedDetail = z.infer<typeof workerNoteAddedDetail>;
 export type AccountNoteAddedDetail = z.infer<typeof accountNoteAddedDetail>;
 export type SyncOutcome = (typeof syncOutcomes)[number];
@@ -309,6 +339,8 @@ export const accountSource = "poc.account";
 export const workerSource = "poc.worker";
 /** Holidays' Events' `source`. */
 export const holidaysSource = "poc.holidays";
+/** Entities' Events' `source` (ADR 0044). */
+export const entitiesSource = "poc.entities";
 /** Settings' Events' `source`. */
 export const settingsSource = "poc.settings";
 /** The Shell's Events' `source`, which Service's subscriber hears (ADR 0037). */
@@ -323,6 +355,22 @@ export const accountDetailTypes = {
   changed: "Account changed",
   archived: "Account archived",
   restored: "Account restored",
+} as const satisfies Record<EventKind, string>;
+
+/**
+ * An Account announced again, whole, at its current `version`, by `npm run
+ * announce`, so that a Copy made after it last changed can be filled (ADR
+ * 0045). Only the Apps that keep a Copy of Accounts act on it; it isn't one
+ * of Account's record Events.
+ */
+export const accountAnnouncedDetailType = "Account announced";
+
+/** Entities' Events' `detail-type`s, by kind of Event. */
+export const legalEntityDetailTypes = {
+  added: "Legal Entity added",
+  changed: "Legal Entity changed",
+  archived: "Legal Entity archived",
+  restored: "Legal Entity restored",
 } as const satisfies Record<EventKind, string>;
 
 /** Worker's Events' `detail-type`s, by kind of Event. */
@@ -372,12 +420,28 @@ export type AccountDetailType =
   (typeof accountDetailTypes)[keyof typeof accountDetailTypes];
 export type WorkerDetailType =
   (typeof workerDetailTypes)[keyof typeof workerDetailTypes];
+export type LegalEntityDetailType =
+  (typeof legalEntityDetailTypes)[keyof typeof legalEntityDetailTypes];
 
 /** An Event Account announces. */
 export type AccountEvent = {
   source: typeof accountSource;
   detailType: AccountDetailType;
   detail: AccountDetail;
+};
+
+/** The Event `npm run announce` publishes for each Account (ADR 0045). */
+export type AccountAnnouncedEvent = {
+  source: typeof accountSource;
+  detailType: typeof accountAnnouncedDetailType;
+  detail: AccountDetail;
+};
+
+/** An Event Entities announces about a Legal Entity (ADR 0044). */
+export type LegalEntityEvent = {
+  source: typeof entitiesSource;
+  detailType: LegalEntityDetailType;
+  detail: LegalEntityDetail;
 };
 
 /** An Event Worker announces. */
@@ -465,6 +529,8 @@ export type OwningAppEvent = Event | NoteAddedEvent;
 /** Every Event anything puts on the platform's Bus. */
 export type BusEvent =
   | Event
+  | AccountAnnouncedEvent
+  | LegalEntityEvent
   | NoteAddedEvent
   | HolidaysEvent
   | EmailChangedEvent
@@ -519,6 +585,11 @@ export function isNoteAddedEvent(event: {
 export const detailSchemas = {
   ...forEach(accountDetailTypes, accountSource, accountDetail),
   ...forEach(workerDetailTypes, workerSource, workerDetail),
+  ...forEach(legalEntityDetailTypes, entitiesSource, legalEntityDetail),
+  [accountAnnouncedDetailType]: {
+    source: accountSource,
+    schema: accountDetail,
+  },
   [noteDetailTypes.workerNoteAdded]: {
     source: workerSource,
     schema: workerNoteAddedDetail,
@@ -544,6 +615,16 @@ export const detailSchemas = {
     schema: sessionEndedDetail,
   },
 } as {
+  [T in typeof accountAnnouncedDetailType]: {
+    source: typeof accountSource;
+    schema: typeof accountDetail;
+  };
+} & {
+  [T in LegalEntityDetailType]: {
+    source: typeof entitiesSource;
+    schema: typeof legalEntityDetail;
+  };
+} & {
   [T in typeof noteDetailTypes.workerNoteAdded]: {
     source: typeof workerSource;
     schema: typeof workerNoteAddedDetail;

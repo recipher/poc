@@ -1,5 +1,6 @@
-// `platformLinks()`, `platformNetwork()` and `platformBus()`, for an External
-// App's `sst.config.ts` (ADRs 0025, 0026 and 0028): the thin wrappers around `./infra` that read and
+// `platformLinks()`, `platformNetwork()`, `platformBus()` and
+// `platformBusArn()`, for an External App's `sst.config.ts` (ADRs 0025, 0026,
+// 0028 and 0043): the thin wrappers around `./infra` that read and
 // write SSM through SST's globals (`aws`, `sst`), as the config sees them. So
 // they aren't in this package's own typecheck, but the root one, beside
 // `sst.config.ts`, and they're untested: what they decide is `./infra`'s, and
@@ -144,11 +145,40 @@ export function platformBus({
 }: {
   stage: string;
 }): sst.Linkable<{ name: $util.Output<string>; arn: $util.Output<string> }> {
+  const bus = publishedBus(stage);
+  const arn = bus.apply(({ arn }) => arn);
+  return new sst.Linkable("Bus", {
+    properties: { name: bus.apply(({ name }) => name), arn },
+    include: [
+      sst.aws.permission({ actions: busPublishActions, resources: [arn] }),
+    ],
+  });
+}
+
+/**
+ * The platform's Bus's ARN on `stage`, from what the platform publishes
+ * under `/poc/<stage>/platform/bus/…`, for an External App to subscribe to
+ * it with `sst.aws.Bus.subscribe(name, arn, …)`, a rule in its own SST app
+ * (ADR 0043). It grants nothing: subscribing never confers the right to
+ * announce, which only `platformBus()` grants.
+ *
+ * The deploy fails when the platform's stage hasn't published its Bus.
+ */
+export function platformBusArn({
+  stage,
+}: {
+  stage: string;
+}): $util.Output<string> {
+  return publishedBus(stage).apply(({ arn }) => arn);
+}
+
+/** The platform's Bus's name and ARN on `stage`, as it publishes them. */
+function publishedBus(stage: string) {
   const published = aws.ssm.getParametersByPathOutput({
     path: platformParameterPath(stage),
     recursive: true,
   });
-  const bus = published.apply(({ names, values }) => {
+  return published.apply(({ names, values }) => {
     try {
       return platformBusProperties({
         stage,
@@ -158,12 +188,5 @@ export function platformBus({
       $util.log.error((error as Error).message);
       throw error;
     }
-  });
-  const arn = bus.apply(({ arn }) => arn);
-  return new sst.Linkable("Bus", {
-    properties: { name: bus.apply(({ name }) => name), arn },
-    include: [
-      sst.aws.permission({ actions: busPublishActions, resources: [arn] }),
-    ],
   });
 }
