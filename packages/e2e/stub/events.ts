@@ -9,6 +9,7 @@ import { randomUUID } from "node:crypto";
 
 import {
   busLinks,
+  certificateFile,
   nudgeLinks,
   settingsManagementClient,
   stubHost,
@@ -74,8 +75,8 @@ const detailTypesOf: Partial<Record<Receiver, string[]>> = {
  * gets only its `ServiceDatabase`, as it nudges nothing and publishes
  * nothing; Access gets only `Fga` and `FgaWriter`, to the local OpenFGA's
  * e2e store. Settings gets its `SettingsDatabase`, its `SettingsManagement`
- * at the stub's fake Management API, the `Novu` link and the Shell's URL,
- * and is told the stage has a tenant of its own, since the stub's
+ * at the stub's fake Management API (trusting the stub's certificate), the
+ * `Novu` link and the Shell's URL, and is told the stage has a tenant of its own, since the stub's
  * throwaway Users are the only ones a request names.
  */
 function links(app: Receiver): Record<string, string> {
@@ -89,6 +90,7 @@ function links(app: Receiver): Record<string, string> {
         type: "sst.sst.Linkable",
       }),
       ...novuLink(),
+      NODE_EXTRA_CA_CERTS: certificateFile,
       SHELL_URL: urls.shell,
       SHARES_DEV_TENANT: "false",
     };
