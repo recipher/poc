@@ -28,14 +28,16 @@ The **Assistant**: the panel a User talks to it from, in the Shell, and the serv
 
 ### Panel (`src/panel/`)
 
-| Module                    | What it holds                                                                                                                                     |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `use-assistant-panel.tsx` | `useAssistantPanel(current)`, the entry point: the header button's state (`@poc/chrome`'s `LiveAssistant`) and the panel to render over the page. |
-| `use-conversation.ts`     | The Conversation on screen, and `send`, which posts to the reply route and reads the stream in.                                                   |
-| `where.ts`                | Where the User is (App, Location, page title), read from the window, and its label, `Worker · /jobs/42`.                                          |
-| `assistant-panel.tsx`     | The floating window: title bar, transcript, location chip and composer.                                                                           |
-| `transcript.tsx`          | The messages: the empty state, User messages labelled with where they were sent from, and replies with dots, then the cursor.                     |
-| `composer.tsx`            | The text box, Send, and the counter.                                                                                                              |
+| Module                    | What it holds                                                                                                                                         |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `use-assistant-panel.tsx` | `useAssistantPanel(current)`, the entry point: the header button's state (`@poc/chrome`'s `LiveAssistant`) and the panel to render over the page.     |
+| `use-conversation.ts`     | The Conversation on screen, and `send`, which posts to the reply route and reads the stream in.                                                       |
+| `where.ts`                | Where the User is (App, Location, page title), read from the window, and its label, `Worker · /jobs/42`.                                              |
+| `assistant-panel.tsx`     | The floating window: title bar, transcript, location chip and composer.                                                                               |
+| `transcript.tsx`          | The messages: the empty state, User messages labelled with where they were sent from, and replies with dots, then the cursor.                         |
+| `composer.tsx`            | The text box, Send, and the counter.                                                                                                                  |
+| `reply-text.tsx`          | `ReplyText`, a reply's text, re-rendered at most once an animation frame; and `loadMarkdown`, which the panel's first opening calls.                  |
+| `markdown.tsx`            | The Markdown renderer, lazy-loaded: the safe subset a reply renders, its code blocks with Copy, and its links, in place on the Shell or in a new tab. |
 
 The header's button itself is `@poc/chrome`'s `AssistantButton`, so an Isolated App's header draws it inert without depending on this package.
 
