@@ -195,6 +195,32 @@ describe("keeping the Assistant's panel across a full page load", () => {
     expect(message()).toHaveValue("Half a thought");
   });
 
+  it("restores a minimised panel open below Tailwind's `sm`, where there's no pill", async () => {
+    stubRoutes();
+    const user = userEvent.setup();
+    render(<Shell userId="auth0|alice" />);
+    await user.click(assistantButton());
+    await user.type(message(), "Half a thought");
+    await user.click(within(panel()).getByRole("button", { name: "Minimise" }));
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(width < 40rem)",
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+
+    reload();
+
+    expect(
+      await screen.findByRole("region", { name: "Assistant" }),
+    ).toBeVisible();
+    expect(assistantButton()).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.queryByRole("button", { name: /^Show the Assistant/ }),
+    ).not.toBeInTheDocument();
+    expect(message()).toHaveValue("Half a thought");
+  });
+
   it("restores the panel closed, keeping the draft for when it opens", async () => {
     stubRoutes();
     const user = userEvent.setup();

@@ -35,7 +35,11 @@ export function useAssistantPanel(
   button: LiveAssistant;
   panel: React.ReactNode;
 } {
-  const [shown, setShown] = useState<Shown>("closed");
+  const [chosen, setShown] = useState<Shown>("closed");
+  const narrow = useNarrow();
+  // Below `sm` there's no pill: a panel minimised on a wider screen, or
+  // restored minimised, shows whole.
+  const shown: Shown = narrow && chosen === "minimised" ? "open" : chosen;
   const [draft, setDraft] = useState("");
   const open = shown === "open";
   const {
@@ -51,7 +55,6 @@ export function useAssistantPanel(
   } = useConversation();
   const dailyLimit = useDailyLimit(open, replying);
   const { where, read } = useWhere(current, open);
-  const narrow = useNarrow();
 
   // Given back once hydrated, so the server's render (closed) matches. The
   // panel is stored only once it's been given back to `userId`.
