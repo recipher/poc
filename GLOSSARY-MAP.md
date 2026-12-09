@@ -9,6 +9,7 @@ One product made of separately built and deployed web apps, shown to the user in
 - [Records](docs/glossary/records.md): **Workers** and **Accounts**, their **Notes**, the **History** of them and of **Holidays**, and the **Events**, **Copies** and **Nudges** that share them
 - [Notifications](docs/glossary/notifications.md): the **Notifications** a **User** is sent, and reads
 - [Holidays](docs/glossary/holidays.md): the **Holidays** of every **Country** and **Region**, and the **Sync** that brings them in
+- [Assistant](docs/glossary/assistant.md): the **Assistant** a **User** talks to from the **Shell**, and their **Conversations** with it
 
 ## Relationships
 
@@ -20,3 +21,5 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Identity → Holidays**: only **Administrators** see the Holidays **App**
 - **Holidays → Records**: every **Holiday** has a **History**, whose **Changes** are by an **Administrator** or, for **Sync**'s, by **System**
 - **Holidays → Notifications**: the **Administrator** who started a **Sync** is told when it finishes
+- **Platform → Assistant**: the **Shell**, not any **App**, offers the **Assistant**, which knows the **App** and **Location** the **User** is at
+- **Identity → Assistant**: every **Conversation** is one **User**'s
