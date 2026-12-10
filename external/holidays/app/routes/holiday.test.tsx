@@ -193,7 +193,7 @@ describe("a Holiday's URL", () => {
 });
 
 describe("a Holiday's columns", () => {
-  it("shows the Holidays beside it from md and the Countries from lg, each ← while the column above is hidden", async () => {
+  it("shows the Holidays beside it from md and the Countries from lg, the Holidays' ← while the Countries are hidden", async () => {
     renderAt(`/countries/gb/2026/holidays/${christmas.id}?q=uni`, data);
     await screen.findByRole("article", { name: "Christmas Day" });
 
@@ -218,12 +218,30 @@ describe("a Holiday's columns", () => {
     });
     expect(toCountries).toHaveAttribute("href", "/?q=uni");
     expect(shownAt(toCountries)).toEqual({ sm: true, md: true, lg: false });
+  });
 
-    const toYear = within(holidayColumn()).getByRole("link", {
+  it("has one ← to the year, in its heading row before the name, at every width", async () => {
+    renderAt(
+      `/countries/gb/2026/holidays/${christmas.id}?q=uni&region=gb-sct&removed=1`,
+      data,
+    );
+    await screen.findByRole("article", { name: "Christmas Day" });
+
+    const [toYear, ...others] = within(holidayColumn()).getAllByRole("link", {
       name: "United Kingdom 2026",
     });
-    expect(toYear).toHaveAttribute("href", "/countries/gb/2026?q=uni");
-    expect(shownAt(toYear)).toEqual({ sm: true, md: false, lg: false });
+    expect(others).toHaveLength(0);
+    expect(toYear).toHaveAttribute(
+      "href",
+      "/countries/gb/2026?q=uni&region=gb-sct&removed=1",
+    );
+    expect(shownAt(toYear!)).toEqual({ sm: true, md: true, lg: true });
+
+    const name = within(holidayColumn()).getByRole("heading", {
+      name: "Christmas Day",
+    });
+    expect(toYear!.parentElement).toBe(name.parentElement);
+    expect(toYear!.nextElementSibling).toBe(name);
   });
 
   it("highlights the open Holiday in the list", async () => {
