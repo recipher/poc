@@ -5,28 +5,42 @@ import type { Kysely } from "kysely";
 import {
   accountDetailTypes,
   accountSource,
+  entitiesSource,
+  legalEntityDetailTypes,
   workerDetailTypes,
   workerSource,
-  type Event,
+  type BusEvent,
 } from "../index.ts";
 import { addToOutbox } from "./outbox.ts";
 
-/** The record a reseed writes: Account's accounts or Worker's workers. */
+/**
+ * The record a reseed writes: Account's accounts, Worker's workers or
+ * Entities' Legal Entities. `record` is its kind in the History, `key`
+ * where its Events' `detail` carries it.
+ */
 const records = {
   accounts: {
     source: accountSource,
     detailTypes: accountDetailTypes,
+    record: "account",
     key: "account",
   },
   workers: {
     source: workerSource,
     detailTypes: workerDetailTypes,
+    record: "worker",
     key: "worker",
+  },
+  legalEntities: {
+    source: entitiesSource,
+    detailTypes: legalEntityDetailTypes,
+    record: "legal-entity",
+    key: "legalEntity",
   },
 } as const;
 
 export interface ReseedOptions<Row extends { id: string }> {
-  /** The owning App's table: `accounts` or `workers`. */
+  /** The owning App's table: `accounts`, `workers` or `legalEntities`. */
   table: keyof typeof records;
   /** The seed's rows: its seeded fields, `id` included, and nothing else. */
   rows: readonly Row[];
@@ -56,7 +70,7 @@ export async function reseed<Row extends { id: string }>(
   trx: Kysely<any>,
   { table, rows, seededAt }: ReseedOptions<Row>,
 ): Promise<void> {
-  const { source, detailTypes, key } = records[table];
+  const { source, detailTypes, record: kind, key } = records[table];
   const created = { createdAt: seededAt, createdBy: SYSTEM };
 
   const held = new Map<string, Record<string, unknown>>(
@@ -90,7 +104,7 @@ export async function reseed<Row extends { id: string }>(
       .execute();
     for (const row of inserted) {
       await addChange(trx, {
-        record: key,
+        record: kind,
         kind: "added",
         by: SYSTEM,
         before: null,
@@ -122,7 +136,7 @@ export async function reseed<Row extends { id: string }>(
       .executeTakeFirstOrThrow();
 
     const before = await addChange(trx, {
-      record: key,
+      record: kind,
       kind: fieldsDiffer ? "edited" : "restored",
       by: SYSTEM,
       before: current,
@@ -137,7 +151,7 @@ export async function reseed<Row extends { id: string }>(
         [key]: record(written),
         ...(before && { before }),
       },
-    } as Event);
+    } as BusEvent);
   }
 }
 

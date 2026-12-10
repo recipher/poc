@@ -29,6 +29,18 @@ const worker = { ...administrator, id: "auth0|bob", name: "Bob" };
 
 type User = typeof administrator;
 
+/** The list's data, with no Legal Entities and no Accounts. */
+const emptyList = {
+  query: "",
+  archived: false,
+  page: 1,
+  pages: 1,
+  size: 10,
+  owner: undefined,
+  accounts: [],
+  legalEntities: [],
+};
+
 /** What FGA grants each User: alice may view Entities, and Bob nothing. */
 const grantsOf: Record<string, Grants> = {
   [administrator.id]: { "app:entities": ["can_view"] },
@@ -116,7 +128,7 @@ function renderRoot({
                 loader: () => {
                   ran();
                   if (thrown !== undefined) throw thrown;
-                  return null;
+                  return emptyList;
                 },
                 children: [{ index: true, Component: LegalEntitiesIndex }],
               },

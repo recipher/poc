@@ -3,4 +3,72 @@
  * Please do not edit it manually.
  */
 
-export interface DB {}
+import type { ColumnType } from "kysely";
+
+export type Generated<T> =
+  T extends ColumnType<infer S, infer I, infer U>
+    ? ColumnType<S, I | undefined, U>
+    : ColumnType<T, T | undefined, T>;
+
+export type Json = JsonValue;
+
+export type JsonArray = JsonValue[];
+
+export type JsonObject = {
+  [x: string]: JsonValue | undefined;
+};
+
+export type JsonPrimitive = boolean | number | string | null;
+
+export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
+
+export type Timestamp = ColumnType<Date, Date | string, Date | string>;
+
+export interface AccountCopies {
+  archived: boolean;
+  country: string;
+  id: string;
+  name: string;
+  version: number;
+}
+
+export interface History {
+  after: Json;
+  at: Generated<Timestamp>;
+  author: Json;
+  before: Json | null;
+  id: string;
+  kind: string;
+  recordId: string;
+  recordKind: string;
+  version: number;
+}
+
+export interface LegalEntities {
+  accountId: string | null;
+  archived: Generated<boolean>;
+  country: string;
+  createdAt: Generated<Timestamp>;
+  createdBy: Json;
+  id: string;
+  legalName: string;
+  registrationNumber: string | null;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Json;
+  version: Generated<number>;
+}
+
+export interface Outbox {
+  createdAt: Generated<Timestamp>;
+  detail: Json;
+  detailType: string;
+  id: string;
+  source: string;
+}
+
+export interface DB {
+  accountCopies: AccountCopies;
+  history: History;
+  legalEntities: LegalEntities;
+  outbox: Outbox;
+}

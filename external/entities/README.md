@@ -1,6 +1,6 @@
 # Entities
 
-Entities is the second **External App**: a React Router App the Shell frames at `/entities`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)), as [Holidays](../holidays/README.md) is. It keeps the **Legal Entities** that employ and pay Workers: our own (**Internal Legal Entities**) and our Accounts'. Only Administrators use it. It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks, and its own database ([below](#the-database)). So far an Administrator opens it and sees an empty Legal Entities section: the list, the record's page, Add, Edit and Archive come in later slices of [Entities v1](https://github.com/recipher/poc/issues/449).
+Entities is the second **External App**: a React Router App the Shell frames at `/entities`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)), as [Holidays](../holidays/README.md) is. It keeps the **Legal Entities** that employ and pay Workers: our own (**Internal Legal Entities**) and our Accounts'. Only Administrators use it. It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks, and its own database ([below](#the-database)). So far an Administrator lists, searches and filters the Legal Entities and opens one: Add, Edit, Archive and the Changes tab come in later slices of [Entities v1](https://github.com/recipher/poc/issues/449).
 
 Where this README is silent, Entities does what Holidays does: its [README](../holidays/README.md) is the reference for anything an External App shares.
 
@@ -8,14 +8,21 @@ Where this README is silent, Entities does what Holidays does: its [README](../h
 
 A sections strip runs across the top at every width: **Legal Entities · Milestones · Schedules · Settings**. Only Legal Entities is live, a link that keeps the page's search; the other three are greyed, unclickable, and have no routes, so their paths are not found until their own maps build them.
 
-| Route       | Shows                                                                                                                                    |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `/`         | Redirects to `/entities`, keeping the search                                                                                             |
-| `/entities` | The Legal Entities column, beside "Select a legal entity" from `md`; below `md` the list alone, and everything under it without the list |
-| `/auth/*`   | Sign-in, through `@poc/auth`, as Holidays                                                                                                |
-| `*`         | Not found (404)                                                                                                                          |
+| Route           | Shows                                                                                                                                    |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `/`             | Redirects to `/entities`, keeping the search                                                                                             |
+| `/entities`     | The Legal Entities column, beside "Select a legal entity" from `md`; below `md` the list alone, and everything under it without the list |
+| `/entities/:id` | A Legal Entity's page beside the list, Archived or not: its Details tab. Not found for an unknown or malformed id                        |
+| `/auth/*`       | Sign-in, through `@poc/auth`, as Holidays                                                                                                |
+| `*`             | Not found (404)                                                                                                                          |
 
 The Shell prefixes `/entities`, so the list is at `/entities/entities` in the Shell.
+
+**The list column** has the "Legal Entities" heading with Add (inert until adding is built), a search of legal names and registration numbers (ignoring case, and spaces in a number), a **Belongs to** dropdown (All, Internal, then each Account in Entities' Copy by name, an Archived one marked "(archived)"), the rows (flag, legal name, and whom it belongs to: the Account's name, or "Internal"), a pager and Show archived, which lists only the Archived ones, as Account's does. Filtered to an Archived Account, the list still shows its Legal Entities. The screens never say "owner": they say Belongs to.
+
+**The query** is Account's, plus `owner`: `q`, `archived` (bare), `page` and `size`, each left out at its default, and `owner`, `internal` or an Account's id, left out for All (`app/lib/search.ts`). Every link keeps it, the sections strip's included, and drops anything else. A malformed `page` or `owner` reads as the default, an `owner` that's no Account Entities knows goes to the same page without it, and a page past the end shows the last.
+
+**A Legal Entity's page** (`/entities/:id`) has `RecordHeader` with its legal name, its Belongs-to badge and Archived badge, and a summary line of its Country and registration number, above its tabs: only Details, the index, so far. It opens by its link even when Archived with Show archived off, with no row highlighted. Below `md`, it shows alone with a link back to the list, as Account's does.
 
 It was admitted into the platform's `apps` list by one platform change ([ADR 0023](../../docs/adr/0023-external-apps-are-admitted-into-the-platforms-static-list-of-apps.md), [#461](https://github.com/recipher/poc/pull/461)), so `@poc/chrome` type-checks `slug="entities"`.
 
@@ -165,7 +172,11 @@ After each deploy that changes how Entities fits with the platform, check on `qa
 
 ## The database
 
-Entities owns a Postgres database, as each App does ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0026](../../docs/adr/0026-an-external-app-owns-an-aurora-cluster-in-the-platforms-private-subnets.md)), reached through Kysely and `pg` with the vendored `@poc/db`, laid out as the platform's per-App pattern ([`@poc/db`'s README](../../packages/db/README.md#the-per-app-pattern)): `db/` holds its migrations (`migrations/index.ts` lists them), its seed, its generated `types.ts`, `local.ts`, `scripts.ts` and `migrator.ts`. It has no tables yet, and its seed holds nothing: the Legal Entities table, its Copy of Accounts, its History and its outbox come with the slices that use them.
+Entities owns a Postgres database, as each App does ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0026](../../docs/adr/0026-an-external-app-owns-an-aurora-cluster-in-the-platforms-private-subnets.md)), reached through Kysely and `pg` with the vendored `@poc/db`, laid out as the platform's per-App pattern ([`@poc/db`'s README](../../packages/db/README.md#the-per-app-pattern)): `db/` holds its migrations (`migrations/index.ts` lists them), its seed, its generated `types.ts`, `local.ts`, `scripts.ts` and `migrator.ts`. Its migrations create `legal_entities`, with a unique index on the Country and the registration number ignoring case and spaces (Archived ones included, none never clashing), Entities' Copy of Accounts (`account_copies`), its History (`@poc/history`'s, record kind `legal-entity`) and its outbox, which the seed's `reseed` writes to.
+
+Loaders and actions reach it only through the data factory, `createEntitiesData(db, user, publisher)` in `app/data/legal-entities.server.ts`, which the root's middleware puts on the router context for the request's User. Its `publisher` refuses everything until Entities announces its Events on the platform's Bus, so any Event stays in the outbox.
+
+Its seed (`db/seed.ts`) is a write by System, through `@poc/events`' `reseed`: 12 Legal Entities with fixed ULIDs, none Archived, in `db/seeded-legal-entities.ts`, 2 Internal (Recipher Ltd, GB; Recipher B.V., NL) and 10 matching Account's seeded Copy of them exactly (`packages/account/db/seeded-legal-entities.ts`). Then `seedCopy` writes Entities' hand-kept Copy of the platform's 8 seeded Accounts, `db/seeded-accounts.ts`. Neither App imports the other's list: change one, change the other.
 
 ### Locally
 
@@ -216,7 +227,7 @@ Run these from `external/entities/` before calling work done. The platform's roo
 | `npm run e2e`          | the Playwright suite, in Isolation ([e2e](#e2e))               |
 
 - TypeScript and its strictness match the platform's (`~6.0.3`, `strict`, `verbatimModuleSyntax`, `isolatedModules`), because `tsc` type-checks the vendored `@poc/*` source as well as Entities' own. The SST app is type-checked apart, with `tsc -p tsconfig.sst.json`, which needs `npx sst install` first.
-- `vitest.config.ts` is kept separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code, against the template database: `app/root.test.tsx` the root gate (an Administrator sees the page, anyone else Not permitted with no page's loader run, FGA not answering a 503 with Try again, `/auth/*` let through); `app/routes.test.ts` which paths `app/routes.ts` serves, and that Milestones, Schedules and Settings have none; `app/routes/legal-entities.test.tsx` the redirect from `/`, the list layout and the sections strip, rendered with `createRoutesStub` (`app/test/render.tsx`); `app/lib/fga.server.test.ts` the Administrator check; `infra/fga-link.test.ts` the `EntitiesFga` link's properties; `db/migrator.test.ts` the deployed migrator; `db/roles.test.ts` what `entities_app` may do; and `app/routes/not-found.test.ts` that any other path is a 404.
+- `vitest.config.ts` is kept separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code, against the template database: `app/root.test.tsx` the root gate (an Administrator sees the page, anyone else Not permitted with no page's loader run, FGA not answering a 503 with Try again, `/auth/*` let through); `app/routes.test.ts` which paths `app/routes.ts` serves, and that Milestones, Schedules and Settings have none; `app/routes/legal-entities.test.tsx` the redirect from `/`, the list and its query handling, a Legal Entity's page, its 404s and the sections strip, rendered with `createRoutesStub` (`app/test/render.tsx`) with the data factory on the router context; `app/data/legal-entities-list.test.ts` the data factory's listing, search, filter, paging and Show archived; `db/seed.test.ts` the seed; `db/schema.test.ts` the registration-number index; `app/lib/fga.server.test.ts` the Administrator check; `infra/fga-link.test.ts` the `EntitiesFga` link's properties; `db/migrator.test.ts` the deployed migrator; `db/roles.test.ts` what `entities_app` may do; and `app/routes/not-found.test.ts` that any other path is a 404.
 
 ### e2e
 
@@ -231,7 +242,7 @@ npm run e2e
 - **Its FGA store** is `entities-e2e`, in the local OpenFGA beside the platform's and Holidays'. `npm run e2e` runs `e2e/fga.ts` first, which makes it up to date with the platform's model, empties it and seeds it with alice its only Administrator, then writes its ids to git-ignored `e2e/.fga.json`. Run the suite through `npm run e2e`: Playwright alone fails without that file.
 - **Its database** is `entities_e2e`, which the global setup drops, creates, migrates and seeds on every run.
 - **Its Users**: `alice`, an Administrator, signs in by default; `bob`, who isn't, with `test.use({ user: "bob" })`.
-- **Its specs** (`e2e/tests/`): `sign-in.spec.ts`, alice gets in at the Legal Entities under the strip and signs out back to the stub's sign-in, and bob sees Not permitted.
+- **Its specs** (`e2e/tests/`): `sign-in.spec.ts`, alice gets in at the Legal Entities under the strip and signs out back to the stub's sign-in, and bob sees Not permitted; `legal-entities.spec.ts`, filtering by Belongs to and searching, with every link keeping the query, and opening a Legal Entity by its address.
 
 ## The vendored `@poc/*` packages
 

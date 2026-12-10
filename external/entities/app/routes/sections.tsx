@@ -1,5 +1,7 @@
 import { cn } from "@poc/ui/lib/utils";
-import { NavLink, Outlet, useLocation } from "react-router";
+import { NavLink, Outlet } from "react-router";
+
+import { useListSearch } from "../lib/search";
 
 /** The sections still to come: greyed, unclickable, with no routes. */
 const later = ["Milestones", "Schedules", "Settings"];
@@ -7,10 +9,10 @@ const later = ["Milestones", "Schedules", "Settings"];
 /**
  * Entities' sections, in a strip across the top at every width, above the
  * section's own pages. Only Legal Entities is live, and its link keeps the
- * list's search.
+ * list's query.
  */
 export default function Sections() {
-  const { search } = useLocation();
+  const search = useListSearch();
   return (
     <div className="flex min-h-svh flex-col">
       <nav aria-label="Sections" className="border-b px-6 pt-4">
