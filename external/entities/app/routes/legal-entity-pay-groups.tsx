@@ -1,21 +1,12 @@
-import {
-  ArrowUturnLeftIcon,
-  InformationCircleIcon,
-  PencilIcon,
-  PlusIcon,
-} from "@heroicons/react/16/solid";
+import { InformationCircleIcon, PlusIcon } from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
-import { data, Form, Link, redirect } from "react-router";
+import { data, Link, redirect } from "react-router";
 
-import { ArchivePayGroup } from "../components/archive-pay-group";
+import { PayGroupActions } from "../components/pay-group-actions";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import {
-  payGroupAnchor,
-  payDateStructureInWords,
-  type PayGroup,
-} from "../lib/pay-groups";
+import { payGroupAnchor, payDateStructureInWords } from "../lib/pay-groups";
 import { legalEntityPageOf, useListSearch } from "../lib/search";
 import {
   leaveUnsaved,
@@ -161,38 +152,18 @@ export async function clientAction({
   return written;
 }
 
-/** A Pay group's Restore button: restoring is quick to undo, so it doesn't ask. */
-function RestorePayGroup({ payGroup }: { payGroup: PayGroup }) {
-  return (
-    <Form method="post">
-      <input type="hidden" name="payGroupId" value={payGroup.id} />
-      <input type="hidden" name="payGroupName" value={payGroup.name} />
-      <Button
-        type="submit"
-        name="intent"
-        value="restore"
-        variant="outline"
-        size="sm"
-      >
-        <ArrowUturnLeftIcon aria-hidden className="size-4" />
-        Restore
-      </Button>
-    </Form>
-  );
-}
-
 /**
  * The Legal Entity's Pay groups tab, its page's first: each Pay group's
  * name, its Pay frequency and rule in words, and "Provider: <name>" for
  * one that names its own Payroll provider, but nothing for one that
  * follows its Legal Entity's (ADR 0050), its Milestone set, "Default" or
  * the name of the one it names, linking to the page of the set it uses,
- * open ones first, then Archived ones with their badge, each with Archive,
- * or Restore once Archived, and Edit, unless the Legal Entity is
- * Archived, with one Add pay group below them. Archive is disabled on the
- * last open one. Each row's id is what the header's links to it go to. A
- * Legal Entity with none, which a server a deploy behind can still add,
- * says so, linking to Add pay group.
+ * open ones first, then Archived ones with their badge, each with an
+ * actions menu, Edit, then Archive, or Restore once Archived, unless the
+ * Legal Entity is Archived, with one Add pay group below them. Archive is
+ * disabled on the last open one. Each row's id is what the header's links
+ * to it go to. A Legal Entity with none, which a server a deploy behind
+ * can still add, says so, linking to Add pay group.
  */
 export default function LegalEntityPayGroups({
   loaderData,
@@ -280,25 +251,15 @@ export default function LegalEntityPayGroups({
                 )}
               </span>
             </span>
-            <span className="flex shrink-0 items-center gap-2">
+            <span className="flex shrink-0 items-center gap-1">
               {payGroup.archived && <ArchivedBadge />}
               {!legalEntityArchived && (
-                <Button variant="outline" size="sm" asChild>
-                  <Link
-                    to={{ pathname: `${base}/${payGroup.id}/edit`, search }}
-                    aria-label={`Edit ${payGroup.name}`}
-                  >
-                    <PencilIcon aria-hidden className="size-4" />
-                    Edit
-                  </Link>
-                </Button>
+                <PayGroupActions
+                  payGroup={payGroup}
+                  editTo={{ pathname: `${base}/${payGroup.id}/edit`, search }}
+                  last={open === 1}
+                />
               )}
-              {!legalEntityArchived &&
-                (payGroup.archived ? (
-                  <RestorePayGroup payGroup={payGroup} />
-                ) : (
-                  <ArchivePayGroup payGroup={payGroup} last={open === 1} />
-                ))}
             </span>
           </li>
         ))}
