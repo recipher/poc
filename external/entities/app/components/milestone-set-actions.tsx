@@ -15,15 +15,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@poc/ui/components/dialog";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@poc/ui/components/tooltip";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Form, Link } from "react-router";
 
+import { DisabledArchiveButton } from "./disabled-archive-button";
 import { useMilestoneSetSearch } from "../lib/milestone-set-search";
 import type { MilestoneSet } from "../lib/milestone-sets";
 
@@ -95,9 +90,6 @@ export function MilestoneSetActions({
   );
 }
 
-/** Why the default can't be Archived. */
-const defaultHint = "Make another set the default first";
-
 /**
  * A Milestone set's Archive button, as a Payroll provider's. It asks to
  * confirm in a dialog, then posts `intent=archive`, closing the dialog, so
@@ -106,33 +98,9 @@ const defaultHint = "Make another set the default first";
  */
 function ArchiveMilestoneSet({ milestoneSet }: { milestoneSet: MilestoneSet }) {
   const [open, setOpen] = useState(false);
-  const hint = useId();
   const { name } = milestoneSet;
   if (milestoneSet.isDefault) {
-    return (
-      <TooltipProvider>
-        <Tooltip>
-          {/* A disabled button gets no pointer events, so its wrapper shows the tooltip. */}
-          <TooltipTrigger asChild>
-            <span tabIndex={0} className="inline-flex rounded-md">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled
-                aria-describedby={hint}
-              >
-                <ArchiveBoxIcon aria-hidden className="size-4" />
-                Archive
-              </Button>
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>{defaultHint}</TooltipContent>
-        </Tooltip>
-        <span id={hint} className="sr-only">
-          {defaultHint}
-        </span>
-      </TooltipProvider>
-    );
+    return <DisabledArchiveButton why="Make another set the default first" />;
   }
   return (
     <Dialog open={open} onOpenChange={setOpen}>

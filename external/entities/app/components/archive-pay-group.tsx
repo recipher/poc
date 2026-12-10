@@ -10,17 +10,18 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@poc/ui/components/dialog";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Form } from "react-router";
 
 import type { PayGroup } from "../lib/pay-groups";
+import { DisabledArchiveButton } from "./disabled-archive-button";
 
 /**
  * A Pay group's Archive button, as a Legal Entity's. It asks to confirm in
  * a dialog, then posts `intent=archive`, the `payGroupId` and the `name` to
  * the Pay groups tab's action, closing the dialog, so a failure's toast
  * shows on the tab. On the Legal Entity's last open Pay group it's
- * disabled, saying why.
+ * disabled, saying why in a tooltip.
  */
 export function ArchivePayGroup({
   payGroup,
@@ -30,18 +31,9 @@ export function ArchivePayGroup({
   last: boolean;
 }) {
   const [open, setOpen] = useState(false);
-  const hint = useId();
   if (last) {
     return (
-      <span className="flex items-center gap-2">
-        <span id={hint} className="text-xs text-muted-foreground">
-          A legal entity needs at least one pay group
-        </span>
-        <Button variant="outline" size="sm" disabled aria-describedby={hint}>
-          <ArchiveBoxIcon aria-hidden className="size-4" />
-          Archive
-        </Button>
-      </span>
+      <DisabledArchiveButton why="A legal entity needs at least one pay group" />
     );
   }
   return (

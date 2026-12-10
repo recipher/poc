@@ -152,6 +152,15 @@ describe("the Pay groups tab's actions", () => {
     expect(archive).toHaveAccessibleDescription(
       "A legal entity needs at least one pay group",
     );
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+
+    fireEvent.focus(archive.parentElement!);
+
+    expect(
+      await screen.findByRole("tooltip", {
+        name: "A legal entity needs at least one pay group",
+      }),
+    ).toBeInTheDocument();
   });
 
   it("has no Archive or Restore on an Archived Legal Entity", async () => {
