@@ -74,6 +74,40 @@ describe("Entities' routes", () => {
         "routes/pay-group-edit.tsx",
       ],
     ],
+    [
+      "/providers",
+      [
+        "routes/sections.tsx",
+        "routes/payroll-providers.tsx",
+        "routes/payroll-providers-index.tsx",
+      ],
+    ],
+    [
+      "/providers/new",
+      [
+        "routes/sections.tsx",
+        "routes/payroll-providers.tsx",
+        "routes/payroll-provider-new.tsx",
+      ],
+    ],
+    [
+      "/providers/01KJ4M8Z2B3W5Q6R7T8V9PP001",
+      [
+        "routes/sections.tsx",
+        "routes/payroll-providers.tsx",
+        "routes/payroll-provider.tsx",
+        "routes/payroll-provider-used-by.tsx",
+      ],
+    ],
+    [
+      "/providers/01KJ4M8Z2B3W5Q6R7T8V9PP001/changes",
+      [
+        "routes/sections.tsx",
+        "routes/payroll-providers.tsx",
+        "routes/payroll-provider.tsx",
+        "routes/payroll-provider-changes.tsx",
+      ],
+    ],
     ["/auth/callback", ["routes/auth.ts"]],
   ])("serve %s", (path, files) => {
     expect(filesAt(path)).toEqual(files);
@@ -87,6 +121,8 @@ describe("Entities' routes", () => {
     "/entities/x/changes/2",
     "/entities/x/pay-groups",
     "/entities/x/pay-groups/y",
+    "/providers/x/used-by",
+    "/providers/x/changes/2",
   ])("have no page for %s, which is not found", (path) => {
     expect(filesAt(path)).toEqual(["routes/not-found.tsx"]);
   });

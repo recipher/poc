@@ -147,9 +147,7 @@ export function createPayrollProvidersData(
       const matching = db
         .selectFrom("payrollProviders")
         .where("archived", "=", archived)
-        .$if(country !== undefined, (qb) =>
-          qb.where("country", "=", country!),
-        )
+        .$if(country !== undefined, (qb) => qb.where("country", "=", country!))
         .$if(kind !== undefined, (qb) => qb.where("kind", "=", kind!))
         .$if(pattern !== undefined, (qb) =>
           qb.where("name", "ilike", pattern!),

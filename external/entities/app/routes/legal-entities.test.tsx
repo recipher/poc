@@ -461,7 +461,7 @@ describe("/entities/:id", () => {
 });
 
 describe("the sections strip", () => {
-  it("reads Legal Entities · Milestones · Schedules · Settings", async () => {
+  it("reads Legal Entities · Payroll Providers · Milestones · Schedules · Settings", async () => {
     renderAt("/entities", data);
 
     const strip = await screen.findByRole("navigation", { name: "Sections" });
@@ -469,7 +469,13 @@ describe("the sections strip", () => {
       within(strip)
         .getAllByRole("listitem")
         .map((item) => item.textContent),
-    ).toEqual(["Legal Entities", "Milestones", "Schedules", "Settings"]);
+    ).toEqual([
+      "Legal Entities",
+      "Payroll Providers",
+      "Milestones",
+      "Schedules",
+      "Settings",
+    ]);
   });
 
   it("links Legal Entities, the current section, keeping the query", async () => {
@@ -491,7 +497,11 @@ describe("the sections strip", () => {
     renderAt("/entities", data);
 
     const strip = await screen.findByRole("navigation", { name: "Sections" });
-    expect(within(strip).getAllByRole("link")).toHaveLength(1);
+    expect(
+      within(strip)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Legal Entities", "Payroll Providers"]);
     for (const name of ["Milestones", "Schedules", "Settings"]) {
       const section = within(strip).getByText(name);
       expect(section).toHaveAttribute("aria-disabled", "true");
