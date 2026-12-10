@@ -4,7 +4,7 @@ Events: what Worker and Account announce over EventBridge when one of their reco
 
 ## Exports
 
-- **`@poc/events`** (`src/index.ts`): shapes only, safe anywhere. Each Event's `source`, `detail-type`s and zod `detail` schema; `BusEvent`, every Event on the Bus; `detailSchemas`, what a receiver validates against; `isRecordEvent`, whether a `BusEvent` is about an Account or a Worker; and `workerFields` / `accountFields` (see [Field labels](#field-labels)).
+- **`@poc/events`** (`src/index.ts`): shapes only, safe anywhere. Each Event's `source`, `detail-type`s and zod `detail` schema; `BusEvent`, every Event on the Bus; `detailSchemas`, what a receiver validates against; `isRecordEvent`, whether a `BusEvent` is about an Account, a Worker or a Legal Entity, and `isOwningAppRecordEvent`, whether it's about an Account or a Worker; and `workerFields` / `accountFields` (see [Field labels](#field-labels)).
 - **`@poc/events/server`** (`src/server/index.ts`): the outbox (`addToOutbox`, `drainOutbox`, `drainAfterWrite`, `sweepHandler`), `writeAndAnnounce`, the `Publisher` port with `eventBridgePublisher` and `memoryPublisher`, `reseed` and `seedCopy` for seeds, `applyToCopy`, the subscriber handlers `eventHandler` and `subscriberHandler`, and `announceSessionEnded`. Each is documented where it's defined.
 
 ## What an Event carries
@@ -31,11 +31,11 @@ It's part of the Shell–App contract (`@poc/frame`'s README): Holidays vendors 
 
 Entities, an External App, announces `Legal Entity added`, `changed`, `archived` and `restored` (`poc.entities`) from its own outbox, in the transaction of the write and its Change ([ADR 0044](../../docs/adr/0044-an-external-app-whose-records-others-copy-announces-them-through-an-outbox.md)). Each `detail` is `{ id, by, legalEntity, before? }`, carrying the whole Legal Entity as a record Event carries its record: `accountId` is null for an Internal Legal Entity, and `registrationNumber` null when it has none.
 
-They're part of the Shell–App contract (`@poc/frame`'s README): Entities vendors `@poc/events` for them, so they change only by adding fields. They're `BusEvent`s, but not record `Event`s: `isRecordEvent` says no, so `subscriberHandler` acknowledges them without handing them to `receive`, and the Inbox tells nobody about them.
+They're part of the Shell–App contract (`@poc/frame`'s README): Entities vendors `@poc/events` for them, so they change only by adding fields. They're record Events (`RecordEvent`) but not an owning App's (`Event`): `isRecordEvent` says yes, so `subscriberHandler` hands them to `receive`, where Account applies them to its Copy of Legal Entities, and `isOwningAppRecordEvent` says no, so Home ignores them and the Inbox tells nobody about them.
 
 ## Account announced
 
-`Account announced` (`poc.account`) carries the whole Account at its current `version`, in the same `{ id, by, account }` `detail` as Account's record Events. `npm run announce` publishes one for every Account, so a Copy made after an Account last changed can be filled ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)). Only the Apps that keep a Copy of Accounts act on it, with `applyToCopy`, so it changes nothing a Copy already holds. It isn't a record `Event`: `subscriberHandler` hands it to `receive` (it's a `ReceivedEvent`), where Worker and Home apply it to their Copies and Account ignores it; Access makes no Owner a User from it, the Inbox tells nobody, and `NudgeForwarder` nudges no page, as no Account changed. External Apps hear it as part of the contract. Account's README has the runbook.
+`Account announced` (`poc.account`) carries the whole Account at its current `version`, in the same `{ id, by, account }` `detail` as Account's record Events. `npm run announce` publishes one for every Account, so a Copy made after an Account last changed can be filled ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)). Only the Apps that keep a Copy of Accounts act on it, with `applyToCopy`, so it changes nothing a Copy already holds. It isn't a record `Event`: `subscriberHandler` hands it to `receive` (it's a `ReceivedEvent`), where Entities, Worker and Home apply it to their Copies and Account ignores it; Access makes no Owner a User from it, the Inbox tells nobody, and `NudgeForwarder` nudges no page, as no Account changed. External Apps hear it as part of the contract. Account's README has the runbook.
 
 ## Email changed
 
