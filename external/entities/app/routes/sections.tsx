@@ -1,6 +1,7 @@
 import { cn } from "@poc/ui/lib/utils";
 import { NavLink, Outlet, useLocation } from "react-router";
 
+import { keepMilestoneSetSearch } from "../lib/milestone-set-search";
 import { keepPayrollProviderSearch } from "../lib/payroll-provider-search";
 import { keepListSearch } from "../lib/search";
 
@@ -15,10 +16,11 @@ const live = [
     path: "/providers",
     keep: keepPayrollProviderSearch,
   },
+  { label: "Milestones", path: "/milestones", keep: keepMilestoneSetSearch },
 ];
 
 /** The sections still to come: greyed, unclickable, with no routes. */
-const later = ["Milestones", "Schedules", "Settings"];
+const later = ["Schedules", "Settings"];
 
 /** Whether `pathname` is in the section at `path`. */
 const isIn = (pathname: string, path: string) =>
@@ -26,9 +28,9 @@ const isIn = (pathname: string, path: string) =>
 
 /**
  * Entities' sections, in a strip across the top at every width, above the
- * section's own pages. Legal Entities and Payroll Providers are live: the
- * current section's link keeps its list's query, and the other's has none,
- * as each section keeps only its own.
+ * section's own pages. Legal Entities, Payroll Providers and Milestones are
+ * live: the current section's link keeps its list's query, and the others'
+ * have none, as each section keeps only its own.
  */
 export default function Sections() {
   const { pathname, search } = useLocation();

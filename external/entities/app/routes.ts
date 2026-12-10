@@ -8,7 +8,7 @@ import {
 export default [
   index("routes/home.tsx"),
   // The sections strip across the top of every section's pages. Legal
-  // Entities and Payroll Providers are live: Milestones, Schedules and
+  // Entities, Payroll Providers and Milestones are live: Schedules and
   // Settings have no routes.
   layout("routes/sections.tsx", [
     // The list, beside a Legal Entity or Add.
@@ -39,6 +39,15 @@ export default [
       ]),
       // Edit replaces the Payroll provider's page, its header and tab.
       route(":id/edit", "routes/payroll-provider-edit.tsx"),
+    ]),
+    // The Milestone sets list, beside a Milestone set.
+    route("milestones", "routes/milestone-sets.tsx", [
+      index("routes/milestone-sets-index.tsx"),
+      // The Milestone set's page, its latest version's Milestones, and its
+      // tabs: Changes so far.
+      route(":id", "routes/milestone-set.tsx", [
+        route("changes", "routes/milestone-set-changes.tsx"),
+      ]),
     ]),
   ]),
   route("auth/*", "routes/auth.ts"),

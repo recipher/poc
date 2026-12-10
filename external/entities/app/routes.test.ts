@@ -116,13 +116,37 @@ describe("Entities' routes", () => {
         "routes/payroll-provider-edit.tsx",
       ],
     ],
+    [
+      "/milestones",
+      [
+        "routes/sections.tsx",
+        "routes/milestone-sets.tsx",
+        "routes/milestone-sets-index.tsx",
+      ],
+    ],
+    [
+      "/milestones/01KJ4M8Z2B3W5Q6R7T8V9MS001",
+      [
+        "routes/sections.tsx",
+        "routes/milestone-sets.tsx",
+        "routes/milestone-set.tsx",
+      ],
+    ],
+    [
+      "/milestones/01KJ4M8Z2B3W5Q6R7T8V9MS001/changes",
+      [
+        "routes/sections.tsx",
+        "routes/milestone-sets.tsx",
+        "routes/milestone-set.tsx",
+        "routes/milestone-set-changes.tsx",
+      ],
+    ],
     ["/auth/callback", ["routes/auth.ts"]],
   ])("serve %s", (path, files) => {
     expect(filesAt(path)).toEqual(files);
   });
 
   it.each([
-    "/milestones",
     "/schedules",
     "/settings",
     "/entities/x/details",
@@ -131,6 +155,7 @@ describe("Entities' routes", () => {
     "/entities/x/pay-groups/y",
     "/providers/x/used-by",
     "/providers/x/changes/2",
+    "/milestones/x/changes/2",
   ])("have no page for %s, which is not found", (path) => {
     expect(filesAt(path)).toEqual(["routes/not-found.tsx"]);
   });

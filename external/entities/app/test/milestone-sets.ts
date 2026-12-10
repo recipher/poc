@@ -29,7 +29,7 @@ export async function addMilestoneSet(
     kind?: MilestoneSetKind;
     archived?: boolean;
     versions?: number;
-    milestones?: Milestone[];
+    milestones?: readonly Milestone[];
   },
 ) {
   const id = newId();
