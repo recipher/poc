@@ -5,12 +5,7 @@ import { AccountForm } from "../components/account-form";
 import { accountDataContext } from "../data/accounts.server";
 import { readAccount, toAccount } from "../lib/account-form.server";
 import { useListSearch } from "../lib/search";
-import {
-  failurePrefixFor,
-  invalidIn,
-  toastUnexpectedFailure,
-  useSubmissionToast,
-} from "../lib/submission-toast";
+import { invalidIn, toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/account-new";
 
@@ -37,12 +32,15 @@ export async function action({ request, context }: Route.ActionArgs) {
   return toAccount(request, added.value.id);
 }
 
-/** Keeps the form as it was, with an error toast, if the save fails. */
+/**
+ * Says it saved the Account once it's saved, or keeps the form as it was,
+ * with an error toast, if the save fails.
+ */
 export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastUnexpectedFailure(serverAction, await failurePrefixFor(request));
+  return toastSubmission(serverAction, request);
 }
 
 export function meta() {
@@ -52,7 +50,6 @@ export function meta() {
 /** A blank Account to add, beside the list. */
 export default function AccountNew({ actionData }: Route.ComponentProps) {
   const search = useListSearch();
-  useSubmissionToast();
 
   return (
     <AccountForm

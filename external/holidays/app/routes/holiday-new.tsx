@@ -17,12 +17,7 @@ import {
   yearOfParam,
 } from "../lib/country";
 import { keepListSearch, listSearchOf, useListSearch } from "../lib/search";
-import {
-  failurePrefixFor,
-  invalidIn,
-  toastUnexpectedFailure,
-  useSubmissionToast,
-} from "../lib/submission-toast";
+import { invalidIn, toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/holiday-new";
 
@@ -60,12 +55,15 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   );
 }
 
-/** Keeps the form as it was, with an error toast, if the save fails. */
+/**
+ * Says it added the Holiday once it's saved, or keeps the form as it was,
+ * with an error toast, if the save fails.
+ */
 export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastUnexpectedFailure(serverAction, await failurePrefixFor(request));
+  return toastSubmission(serverAction, request);
 }
 
 export function meta() {
@@ -86,7 +84,6 @@ export default function HolidayNew({
   const search = useListSearch();
   const { region } = listSearchOf(search);
   const back = { pathname: countryYearPath(country, year), search };
-  useSubmissionToast();
 
   return (
     <section
