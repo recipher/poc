@@ -400,14 +400,14 @@ describe("listMilestoneSetUsedBy", () => {
 
     // The seeded Weekly Pay groups, and other cases', follow it too.
     expect(
-      usedBy.followers
+      usedBy.following
         .filter(({ legalEntity }) => legalEntity.legalName.includes(" Uses "))
         .map(({ name, legalEntity }) => [legalEntity.legalName, name]),
     ).toEqual([
       ["Alpha Uses Ltd", "Weekly"],
       ["Zulu Uses Ltd", "Weekly"],
     ]);
-    expect(usedBy.namers).toEqual([
+    expect(usedBy.naming).toEqual([
       {
         id: named.value.id,
         name: "Named",
@@ -422,7 +422,7 @@ describe("listMilestoneSetUsedBy", () => {
     ]);
   });
 
-  it("loses its followers to another set made the default", async () => {
+  it("loses its following to another set made the default", async () => {
     const was = await addMilestoneSet(owner, { name: "Was weekly" });
     await data.makeMilestoneSetDefault(was);
     await addLegalEntity("Was Ltd", "internal", weekly);
@@ -430,8 +430,8 @@ describe("listMilestoneSetUsedBy", () => {
     await data.makeMilestoneSetDefault(await idOf("Weekly (internal)"));
 
     expect(await data.listMilestoneSetUsedBy(was)).toEqual({
-      followers: [],
-      namers: [],
+      following: [],
+      naming: [],
     });
   });
 
@@ -456,10 +456,10 @@ describe("listMilestoneSetUsedBy", () => {
     await archivePayGroup(second.value.id);
 
     expect(
-      (await data.listMilestoneSetUsedBy(set)).namers.map(({ id }) => id),
+      (await data.listMilestoneSetUsedBy(set)).naming.map(({ id }) => id),
     ).toEqual([monthly]);
     expect(
-      (await data.listMilestoneSetUsedBy(set, { archived: true })).namers.map(
+      (await data.listMilestoneSetUsedBy(set, { archived: true })).naming.map(
         ({ name, archived, legalEntity }) => [
           legalEntity.legalName,
           name,
@@ -483,8 +483,8 @@ describe("listMilestoneSetUsedBy", () => {
       undefined,
     ]) {
       expect(await data.listMilestoneSetUsedBy(id)).toEqual({
-        followers: [],
-        namers: [],
+        following: [],
+        naming: [],
       });
     }
   });

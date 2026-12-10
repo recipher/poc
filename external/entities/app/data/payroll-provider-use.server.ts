@@ -6,6 +6,8 @@ import { effectivePayrollProviderId } from "../lib/pay-groups.ts";
 import type { PayrollProviderRefusal } from "../lib/payroll-provider-refusals.ts";
 import { ulid } from "../lib/ulid.ts";
 
+import { refuseNewChoice } from "./writes.server.ts";
+
 /**
  * A record's Payroll provider, as the pages name it: its id, its name, and
  * whether it's Archived, as a Legal Entity's header shows it.
@@ -166,27 +168,25 @@ export function createPayrollProviderUseData(
 
 /**
  * Why a write, in `trx`, can't give a record the Payroll provider `chosen`
- * in place of its `current` one (none for a record it adds), or
- * `undefined` if it may. Keeping the current one is always allowed,
- * Archived or not, as is choosing none, where a record may have none. A
- * newly chosen one is read as it is now and refused if it's Archived
- * (`payrollProviderArchived`) or unknown (`payrollProviderUnavailable`);
- * if it's open, its row is shared-locked, so it can't be Archived until
- * the write commits.
+ * in place of its `current` one, as `refuseNewChoice` says: an unknown one
+ * is `payrollProviderUnavailable`, an Archived one
+ * `payrollProviderArchived`.
  */
-export async function refuseNewPayrollProvider(
+export function refuseNewPayrollProvider(
   trx: Kysely<DB>,
   chosen: string | null,
   current: string | null = null,
 ): Promise<PayrollProviderRefusal | undefined> {
-  if (chosen === null || chosen === current) return undefined;
-  if (!ulid.test(chosen)) return "payrollProviderUnavailable";
-  const payrollProvider = await trx
-    .selectFrom("payrollProviders")
-    .select("archived")
-    .where("id", "=", chosen)
-    .forShare()
-    .executeTakeFirst();
-  if (!payrollProvider) return "payrollProviderUnavailable";
-  return payrollProvider.archived ? "payrollProviderArchived" : undefined;
+  return refuseNewChoice(chosen, current, {
+    read: (id) =>
+      trx
+        .selectFrom("payrollProviders")
+        .select("archived")
+        .where("id", "=", id)
+        .forShare()
+        .executeTakeFirst(),
+    unavailable: "payrollProviderUnavailable",
+    refuse: ({ archived }) =>
+      archived ? "payrollProviderArchived" : undefined,
+  });
 }

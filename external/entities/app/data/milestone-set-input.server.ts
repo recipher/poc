@@ -82,7 +82,11 @@ export const milestoneSetInput = milestoneSetFieldsInput
           : {
               name: milestone.name!.trim(),
               side: milestone.side as "before" | "after",
-              days: wholeNumberUpTo(milestone.days, Number.MAX_SAFE_INTEGER, 0)!,
+              days: wholeNumberUpTo(
+                milestone.days,
+                Number.MAX_SAFE_INTEGER,
+                0,
+              )!,
               role: roleOf(milestone.role),
               legalEntity: milestone.legalEntity,
               account: milestone.account,

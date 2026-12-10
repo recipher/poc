@@ -4,7 +4,7 @@ import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Link } from "react-router";
 
 import { entitiesDataContext } from "../data/legal-entities.server";
-import type { MilestoneSetUser } from "../data/pay-group-milestone-sets.server";
+import type { MilestoneSetPayGroup } from "../data/pay-group-milestone-sets.server";
 import { milestoneSetListSearchOf } from "../lib/milestone-set-search";
 import { payGroupAnchor } from "../lib/pay-groups";
 
@@ -28,39 +28,39 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
  * Entity, linking to its page, neither keeping this section's query, and
  * Archived ones badged.
  */
-function Users({
+function PayGroups({
   label,
-  users,
+  payGroups,
 }: {
   label: string;
-  users: readonly MilestoneSetUser[];
+  payGroups: readonly MilestoneSetPayGroup[];
 }) {
-  if (users.length === 0) return null;
+  if (payGroups.length === 0) return null;
   return (
     <section className="flex flex-col gap-1">
       <h3 className="text-sm font-medium text-muted-foreground">{label}</h3>
       <ul aria-label={label} className="flex flex-col divide-y">
-        {users.map((user) => (
-          <li key={user.id} className="flex items-center gap-1.5 py-2">
+        {payGroups.map((payGroup) => (
+          <li key={payGroup.id} className="flex items-center gap-1.5 py-2">
             <Link
               to={{
-                pathname: `/entities/${user.legalEntity.id}`,
-                hash: payGroupAnchor(user.id),
+                pathname: `/entities/${payGroup.legalEntity.id}`,
+                hash: payGroupAnchor(payGroup.id),
               }}
               className="underline"
             >
-              {user.name}
+              {payGroup.name}
             </Link>
             <span className="whitespace-pre text-muted-foreground">
               {" · "}
             </span>
             <Link
-              to={`/entities/${user.legalEntity.id}`}
+              to={`/entities/${payGroup.legalEntity.id}`}
               className="truncate text-muted-foreground"
             >
-              {user.legalEntity.legalName}
+              {payGroup.legalEntity.legalName}
             </Link>
-            {user.archived && <ArchivedBadge />}
+            {payGroup.archived && <ArchivedBadge />}
           </li>
         ))}
       </ul>
@@ -77,8 +77,8 @@ function Users({
 export default function MilestoneSetUsedBy({
   loaderData,
 }: Route.ComponentProps) {
-  const { followers, namers } = loaderData;
-  if (followers.length === 0 && namers.length === 0) {
+  const { following, naming } = loaderData;
+  if (following.length === 0 && naming.length === 0) {
     return (
       <Alert role="note" className="border-0 bg-transparent px-0">
         <InformationCircleIcon aria-hidden className="size-4" />
@@ -88,8 +88,8 @@ export default function MilestoneSetUsedBy({
   }
   return (
     <div className="flex flex-col gap-4">
-      <Users label="Follow it as the default" users={followers} />
-      <Users label="Name it" users={namers} />
+      <PayGroups label="Follow it as the default" payGroups={following} />
+      <PayGroups label="Name it" payGroups={naming} />
     </div>
   );
 }

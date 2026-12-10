@@ -7,6 +7,8 @@ import type { MilestoneSetRefusal } from "../lib/pay-group-milestone-sets.ts";
 import type { PayFrequency } from "../lib/pay-groups.ts";
 import { ulid } from "../lib/ulid.ts";
 
+import { refuseNewChoice } from "./writes.server.ts";
+
 /**
  * A Milestone set as the Pay group form offers it and the Pay groups tab
  * names it: no version.
@@ -14,7 +16,7 @@ import { ulid } from "../lib/ulid.ts";
 export type MilestoneSetChoice = Omit<MilestoneSet, "latestVersion">;
 
 /** A Pay group, with its Legal Entity, as a Milestone set's Used by lists it. */
-export interface MilestoneSetUser {
+export interface MilestoneSetPayGroup {
   id: string;
   name: string;
   /** Whether it, or its Legal Entity, is Archived. */
@@ -35,8 +37,8 @@ export interface MilestoneSetUser {
  * before Archived ones, then by name, ignoring case, then id.
  */
 export interface MilestoneSetUsedBy {
-  followers: MilestoneSetUser[];
-  namers: MilestoneSetUser[];
+  following: MilestoneSetPayGroup[];
+  naming: MilestoneSetPayGroup[];
 }
 
 /**
@@ -88,6 +90,12 @@ export const milestoneSetKindOf = (
 ): MilestoneSetKind => (accountId === null ? "internal" : "external");
 
 /**
+ * `milestoneSetKindOf` in SQL, for the `legal_entities` row a query joins:
+ * its kinds come from it, so the rule has one home.
+ */
+const legalEntityMilestoneSetKind = sql<MilestoneSetKind>`case when legal_entities.account_id is null then ${sql.lit(milestoneSetKindOf(null))} else ${sql.lit(milestoneSetKindOf(""))} end`;
+
+/**
  * The Pay groups, with their Legal Entities and their Pay frequency and
  * kind's default Milestone set (`defaults`). The one place a Pay group's
  * effective set is worked out, with `effective`.
@@ -100,11 +108,7 @@ function withDefaults(db: Kysely<DB>) {
       join
         .onRef("defaults.frequency", "=", "payGroups.frequency")
         .on("defaults.isDefault", "=", true)
-        .on(
-          "defaults.kind",
-          "=",
-          sql<MilestoneSetKind>`case when legal_entities.account_id is null then 'internal' else 'external' end`,
-        ),
+        .on("defaults.kind", "=", legalEntityMilestoneSetKind),
     );
 }
 
@@ -185,7 +189,7 @@ export function createPayGroupMilestoneSetData(
 
     async listMilestoneSetUsedBy(id, { archived = false } = {}) {
       if (id === undefined || !ulid.test(id)) {
-        return { followers: [], namers: [] };
+        return { following: [], naming: [] };
       }
       const rows = await withDefaults(db)
         .select([
@@ -210,9 +214,9 @@ export function createPayGroupMilestoneSetData(
         .orderBy(sql`lower(pay_groups.name)`)
         .orderBy("payGroups.id")
         .execute();
-      const users = rows.map((row) => ({
+      const payGroups = rows.map((row) => ({
         named: row.milestoneSetId !== null,
-        user: {
+        payGroup: {
           id: row.id,
           name: row.name,
           archived: row.archived || row.legalEntityArchived,
@@ -225,8 +229,12 @@ export function createPayGroupMilestoneSetData(
         },
       }));
       return {
-        followers: users.filter(({ named }) => !named).map(({ user }) => user),
-        namers: users.filter(({ named }) => named).map(({ user }) => user),
+        following: payGroups
+          .filter(({ named }) => !named)
+          .map(({ payGroup }) => payGroup),
+        naming: payGroups
+          .filter(({ named }) => named)
+          .map(({ payGroup }) => payGroup),
       };
     },
   };
@@ -235,33 +243,34 @@ export function createPayGroupMilestoneSetData(
 /**
  * Why a write, in `trx`, can't give a Pay group of `frequency`, whose Legal
  * Entity's Pay groups use `kind`'s sets, the Milestone set `chosen` in
- * place of its `current` one (none for one it adds), or `undefined` if it
- * may. Following the default (`null`) and keeping the current one,
- * Archived or not, are always allowed. A newly chosen one is read as it is
- * now and refused if it's unknown (`milestoneSetUnavailable`), of another
- * Pay frequency (`milestoneSetOtherFrequency`) or kind
- * (`milestoneSetOtherKind`), or Archived (`milestoneSetArchived`); if it's
- * open, its row is shared-locked, so it can't be Archived until the write
- * commits.
+ * place of its `current` one, as `refuseNewChoice` says, following the
+ * default being none: an unknown one is `milestoneSetUnavailable`, one of
+ * another Pay frequency `milestoneSetOtherFrequency`, of another kind
+ * `milestoneSetOtherKind`, and an Archived one `milestoneSetArchived`.
  */
-export async function refuseNewMilestoneSet(
+export function refuseNewMilestoneSet(
   trx: Kysely<DB>,
   chosen: string | null,
   { frequency, kind }: { frequency: PayFrequency; kind: MilestoneSetKind },
   current: string | null = null,
 ): Promise<MilestoneSetRefusal | undefined> {
-  if (chosen === null || chosen === current) return undefined;
-  if (!ulid.test(chosen)) return "milestoneSetUnavailable";
-  const milestoneSet = await trx
-    .selectFrom("milestoneSets")
-    .select(["frequency", "kind", "archived"])
-    .where("id", "=", chosen)
-    .forShare()
-    .executeTakeFirst();
-  if (!milestoneSet) return "milestoneSetUnavailable";
-  if (milestoneSet.frequency !== frequency) return "milestoneSetOtherFrequency";
-  if (milestoneSet.kind !== kind) return "milestoneSetOtherKind";
-  return milestoneSet.archived ? "milestoneSetArchived" : undefined;
+  return refuseNewChoice(chosen, current, {
+    read: (id) =>
+      trx
+        .selectFrom("milestoneSets")
+        .select(["frequency", "kind", "archived"])
+        .where("id", "=", id)
+        .forShare()
+        .executeTakeFirst(),
+    unavailable: "milestoneSetUnavailable",
+    refuse: (milestoneSet) => {
+      if (milestoneSet.frequency !== frequency) {
+        return "milestoneSetOtherFrequency";
+      }
+      if (milestoneSet.kind !== kind) return "milestoneSetOtherKind";
+      return milestoneSet.archived ? "milestoneSetArchived" : undefined;
+    },
+  });
 }
 
 /**
