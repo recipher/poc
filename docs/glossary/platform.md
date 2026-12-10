@@ -38,6 +38,10 @@ _Avoid_: Contract version, protocol version
 The lowest **Contract level** the platform still serves on a stage. An **External App** below it must re-vendor before it can deploy there.
 _Avoid_: Minimum version
 
+**Maintenance**:
+An **App**, or the **Shell** and every **App** together, shut to every **User** while work is done on it, with what it would have done in the background waiting until it reopens.
+_Avoid_: Maintenance mode, downtime, outage
+
 **Location**:
 Where the user is inside an **App**: its path, query and fragment. The **App** owns it; the **Shell** only follows it.
 

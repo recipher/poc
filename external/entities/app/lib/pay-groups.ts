@@ -104,7 +104,7 @@ export type PayDateRule =
 
 /**
  * What a Pay group stores of its Pay dates: their structure, never the
- * dates (ADR 0048). Its Pay frequency, its period start, an ISO date
+ * dates (ADR 0049). Its Pay frequency, its period start, an ISO date
  * (`2026-01-05`) for a counted frequency and `null` for the others, and its
  * Pay date rule.
  */

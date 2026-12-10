@@ -12,7 +12,7 @@ const isAuthor = (column: string) =>
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function up(db: Kysely<any>): Promise<void> {
   // A Legal Entity's Pay groups: the structure of their Pay dates, never
-  // the dates themselves (ADR 0048). Each belongs to one Legal Entity for
+  // the dates themselves (ADR 0049). Each belongs to one Legal Entity for
   // good. Its Pay date rule is `rule_kind` and the parameters that kind
   // has: `rule_days` for N days before or after the period ends,
   // `rule_weekday` and `rule_weekday_placement` for a weekday, and
