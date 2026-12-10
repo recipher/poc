@@ -1,26 +1,36 @@
 import { LegalEntityNotFound } from "../components/legal-entity-not-found";
 import { PayGroupForm } from "../components/pay-group-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
+import { milestoneSetKindOf } from "../data/pay-group-milestone-sets.server";
 import { openLegalEntity, savePayGroup } from "../data/pay-group-save.server";
 import { invalidIn, toastSaveUnlessArchived } from "../lib/submission-toast";
 
 import type { Route } from "./+types/pay-group-new";
 
 /**
- * The Legal Entity to add a Pay group to, and the open Payroll providers
- * the Pay group may name as its own. An Archived Legal Entity is
+ * The Legal Entity to add a Pay group to, the open Payroll providers the
+ * Pay group may name as its own, and the open Milestone sets of its
+ * Legal Entity's kind it may name. An Archived Legal Entity is
  * read-only, so this shows its page. Not found for an unknown or
  * malformed id.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
-  const [legalEntity, payrollProviders] = await Promise.all([
+  const [found, payrollProviders] = await Promise.all([
     entities.findLegalEntity(params.id),
     entities.listPayrollProviders(),
   ]);
+  const legalEntity = openLegalEntity(url, found);
+  const milestoneSetKind = milestoneSetKindOf(
+    legalEntity.belongsTo?.id ?? null,
+  );
   return {
-    legalEntity: openLegalEntity(url, legalEntity),
+    legalEntity,
     payrollProviders: payrollProviders.filter(({ archived }) => !archived),
+    milestoneSets: await entities.listMilestoneSetChoices({
+      kind: milestoneSetKind,
+    }),
+    milestoneSetKind,
   };
 }
 
@@ -68,7 +78,8 @@ export default function PayGroupNew({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { legalEntity, payrollProviders } = loaderData;
+  const { legalEntity, payrollProviders, milestoneSets, milestoneSetKind } =
+    loaderData;
   return (
     <PayGroupForm
       title={`Add a pay group to ${legalEntity.legalName}`}
@@ -76,6 +87,8 @@ export default function PayGroupNew({
       legalEntityId={legalEntity.id}
       country={legalEntity.country}
       payrollProviders={payrollProviders}
+      milestoneSets={milestoneSets}
+      milestoneSetKind={milestoneSetKind}
     />
   );
 }

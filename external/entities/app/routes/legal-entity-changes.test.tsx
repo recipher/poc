@@ -288,6 +288,7 @@ describe("/entities/:id/changes, its Changes", () => {
       "Period start": "Mon 5 Jan 2026",
       "Pay date rule": "on the last Friday of the period",
       "Payroll provider": "Same as legal entity",
+      "Milestone set": "Default",
       Archived: "No",
     });
     expect(own).toHaveTextContent(/^Added\s*Alice/);

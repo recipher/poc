@@ -6,7 +6,7 @@ import { FormSection } from "@poc/ui/components/form-section";
 import { Input } from "@poc/ui/components/input";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { isCountry } from "@poc/ui/lib/countries";
-import type { ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Form, Link, useNavigation, type To } from "react-router";
 
 import type {
@@ -23,6 +23,7 @@ import {
   payGroupFields,
   type PayGroupField,
 } from "../lib/pay-group-checks";
+import type { MilestoneSetOption } from "../lib/pay-group-milestone-sets";
 import type { PayrollProvider } from "../lib/payroll-providers";
 import { noSuggestions } from "./no-suggestions";
 import { PayGroupFields } from "./pay-group-fields";
@@ -50,6 +51,11 @@ type LegalEntityFormProps = {
    * edit one, its own, if that's Archived.
    */
   payrollProviders: readonly PayrollProvider[];
+  /**
+   * The Milestone sets its first Pay group may name, to add one: the open
+   * ones, of both kinds, as whom it belongs to decides which it offers.
+   */
+  milestoneSets?: readonly MilestoneSetOption[];
   /** The last submission's errors and input, if it didn't validate. */
   invalid?: LegalEntityFormErrors;
   cancelTo: To;
@@ -94,6 +100,7 @@ export function LegalEntityForm({
   accounts = [],
   belongsTo,
   payrollProviders,
+  milestoneSets = [],
   invalid,
   cancelTo,
 }: LegalEntityFormProps) {
@@ -113,6 +120,23 @@ export function LegalEntityForm({
           ? legalEntity?.payrollProvider?.id
           : (legalEntity?.[field] ?? undefined);
   const country = value("country");
+  /**
+   * Whom it belongs to as chosen so far, which decides the kind of
+   * Milestone set its first Pay group's are: read from Belongs to's field
+   * once a choice there has rendered.
+   */
+  const [chosenBelongsTo, setChosenBelongsTo] = useState(
+    value("belongsTo") ?? belongsTo,
+  );
+  const belongsToRow = useRef<HTMLDivElement>(null);
+  const readBelongsTo = () =>
+    setTimeout(() =>
+      setChosenBelongsTo(
+        belongsToRow.current?.querySelector<HTMLInputElement>(
+          'input[name="belongsTo"]',
+        )?.value || undefined,
+      ),
+    );
 
   const row = (
     field: Field,
@@ -165,18 +189,28 @@ export function LegalEntityForm({
             "A legal entity never moves",
           )
         : row("belongsTo", "Belongs to", (control) => (
-            <Combobox
-              {...control}
-              name="belongsTo"
-              none="Choose who it belongs to"
-              searchPlaceholder="Search accounts"
-              options={[
-                { value: "internal", label: "Internal" },
-                ...accounts.map(({ id, name }) => ({ value: id, label: name })),
-              ]}
-              defaultValue={value("belongsTo") ?? belongsTo}
-              className="w-full"
-            />
+            // Its choices, in a popover, bubble here, to read it once chosen.
+            <div
+              ref={belongsToRow}
+              onClick={readBelongsTo}
+              onKeyDown={readBelongsTo}
+            >
+              <Combobox
+                {...control}
+                name="belongsTo"
+                none="Choose who it belongs to"
+                searchPlaceholder="Search accounts"
+                options={[
+                  { value: "internal", label: "Internal" },
+                  ...accounts.map(({ id, name }) => ({
+                    value: id,
+                    label: name,
+                  })),
+                ]}
+                defaultValue={value("belongsTo") ?? belongsTo}
+                className="w-full"
+              />
+            </div>
           ))}
       {!legalEntity && <input type="hidden" name="intent" value="add" />}
       {row("legalName", "Legal name", text("legalName", { required: true }))}
@@ -214,6 +248,14 @@ export function LegalEntityForm({
             payrollProviders={payrollProviders}
             countryField="country"
             country={country && isCountry(country) ? country : undefined}
+            milestoneSets={milestoneSets}
+            milestoneSetKind={
+              chosenBelongsTo === undefined
+                ? undefined
+                : chosenBelongsTo === "internal"
+                  ? "internal"
+                  : "external"
+            }
           />
         </FormSection>
       )}

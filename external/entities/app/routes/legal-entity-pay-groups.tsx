@@ -27,9 +27,10 @@ import type { Route } from "./+types/legal-entity-pay-groups";
 
 /**
  * The Legal Entity's Pay groups, Archived ones too, each with the name of
- * the Payroll provider it names as its own, if it does, and whether the
- * Legal Entity is Archived, which leaves them as they were. Its page 404s
- * for an unknown id first.
+ * the Payroll provider it names as its own, if it does, and of the
+ * Milestone set it names, if it does, and whether the Legal Entity is
+ * Archived, which leaves them as they were. Its page 404s for an unknown
+ * id first.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
@@ -38,6 +39,13 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     entities.listPayGroups(params.id),
     entities.listPayrollProviders(),
   ]);
+  const named = payGroups.map(({ milestoneSetId }) => milestoneSetId);
+  const milestoneSetsById = new Map(
+    (named.some((id) => id !== null)
+      ? await entities.listMilestoneSetChoices({ keep: named })
+      : []
+    ).map((milestoneSet) => [milestoneSet.id, milestoneSet]),
+  );
   const payrollProvidersById = new Map(
     payrollProviders.map((payrollProvider) => [
       payrollProvider.id,
@@ -61,6 +69,14 @@ export async function loader({ params, context }: Route.LoaderArgs) {
                 ? `${own.name} (archived)`
                 : own.name
               : payGroup.payrollProviderId,
+        ownMilestoneSet:
+          payGroup.milestoneSetId === null
+            ? null
+            : (milestoneSetsById.get(payGroup.milestoneSetId) ?? {
+                id: payGroup.milestoneSetId,
+                name: payGroup.milestoneSetId,
+                archived: false,
+              }),
       };
     }),
   };
@@ -151,7 +167,8 @@ function RestorePayGroup({ payGroup }: { payGroup: PayGroup }) {
  * The Legal Entity's Pay groups tab, its page's first: each Pay group's
  * name, its Pay frequency and rule in words, and "Provider: <name>" for
  * one that names its own Payroll provider, but nothing for one that
- * follows its Legal Entity's (ADR 0050), open ones first, then
+ * follows its Legal Entity's (ADR 0050), its Milestone set, "Default" or
+ * the name of the one it names, linking to its page, open ones first, then
  * Archived ones with their badge, each with Archive, or Restore once
  * Archived, and Edit, unless the Legal Entity is Archived, with one Add
  * pay group below them. Archive is disabled on the last open one. Each
@@ -216,6 +233,25 @@ export default function LegalEntityPayGroups({
                   Provider: {payGroup.ownPayrollProvider}
                 </span>
               )}
+              <span
+                data-pay-group-milestone-set
+                className="text-sm text-muted-foreground"
+              >
+                Milestone set:{" "}
+                {payGroup.ownMilestoneSet === null ? (
+                  "Default"
+                ) : (
+                  <>
+                    <Link
+                      to={`/milestones/${payGroup.ownMilestoneSet.id}`}
+                      className="underline"
+                    >
+                      {payGroup.ownMilestoneSet.name}
+                    </Link>
+                    {payGroup.ownMilestoneSet.archived && " (archived)"}
+                  </>
+                )}
+              </span>
             </span>
             <span className="flex shrink-0 items-center gap-2">
               {payGroup.archived && <ArchivedBadge />}

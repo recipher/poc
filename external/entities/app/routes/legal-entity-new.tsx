@@ -25,14 +25,16 @@ import type { Route } from "./+types/legal-entity-new";
 
 /**
  * The open Accounts, by name, for Belongs to, whom it belongs to to start
- * with: the list's `belongsTo`, if that's Internal or one of them, and the
- * open Payroll providers, by name, for its Payroll provider.
+ * with: the list's `belongsTo`, if that's Internal or one of them, the
+ * open Payroll providers, by name, for its Payroll provider, and the open
+ * Milestone sets, of both kinds, for its first Pay group's.
  */
 export async function loader({ url, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
-  const [allAccounts, allPayrollProviders] = await Promise.all([
+  const [allAccounts, allPayrollProviders, milestoneSets] = await Promise.all([
     entities.listAccounts(),
     entities.listPayrollProviders(),
+    entities.listMilestoneSetChoices(),
   ]);
   const accounts = allAccounts.filter((account) => !account.archived);
   const { belongsTo } = listSearchOf(url.search);
@@ -41,6 +43,7 @@ export async function loader({ url, context }: Route.LoaderArgs) {
     payrollProviders: allPayrollProviders.filter(
       (payrollProvider) => !payrollProvider.archived,
     ),
+    milestoneSets,
     belongsTo:
       belongsTo === "internal" || accounts.some(({ id }) => id === belongsTo)
         ? belongsTo
@@ -138,6 +141,7 @@ export default function LegalEntityNew({
       accounts={loaderData.accounts}
       belongsTo={loaderData.belongsTo}
       payrollProviders={loaderData.payrollProviders}
+      milestoneSets={loaderData.milestoneSets}
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: "/entities", search }}
     />

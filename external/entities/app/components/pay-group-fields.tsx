@@ -32,7 +32,10 @@ import {
   type Weekday,
   type WeekdayPlacement,
 } from "../lib/pay-groups";
+import type { MilestoneSetKind } from "../lib/milestone-sets";
+import type { MilestoneSetOption } from "../lib/pay-group-milestone-sets";
 import type { PayrollProvider } from "../lib/payroll-providers";
+import { MilestoneSetSelect } from "./milestone-set-select";
 import { noSuggestions } from "./no-suggestions";
 import { PayrollProviderPicker } from "./payroll-provider-picker";
 
@@ -63,6 +66,18 @@ type PayGroupFieldsProps = {
    */
   countryField?: string;
   country?: Country;
+  /**
+   * The Milestone sets it may name: the open ones, and, to edit one, its
+   * own, if that's Archived. It offers those of its Pay frequency and
+   * `milestoneSetKind`.
+   */
+  milestoneSets: readonly MilestoneSetOption[];
+  /**
+   * The kind of set its Legal Entity's Pay groups use: Internal for an
+   * Internal Legal Entity, External for an Account's. None until Add a
+   * legal entity's Belongs to is chosen.
+   */
+  milestoneSetKind: MilestoneSetKind | undefined;
 };
 
 /** Each kind of Pay date rule, as the form offers it. */
@@ -106,6 +121,7 @@ function valuesOf(payGroup: PayGroup): Partial<Record<Field, string>> {
   const { name, frequency, periodStart, rule, payrollProviderId } = payGroup;
   return {
     payGroupPayrollProviderId: payrollProviderId ?? "",
+    milestoneSetId: payGroup.milestoneSetId ?? "",
     payGroupName: name,
     frequency,
     periodStart: periodStart ?? "",
@@ -174,15 +190,18 @@ function Choice<V extends string>({
  * A Pay group's fields, for Add a legal entity's First pay group and the
  * Pay group form: its Name; its Pay frequency; its Period start, only for
  * Weekly, Fortnightly and Four-weekly; its Pay date rule, its kind, then
- * that kind's parameters; and, last, its Payroll provider, "Same as legal
+ * that kind's parameters; its Milestone set, Default first and by default
+ * (`MilestoneSetSelect`); and, last, its Payroll provider, "Same as legal
  * entity" first and by default, then any of `payrollProviders`, its Legal
  * Entity's Country's first (ADR 0050). A day of the month is offered only
  * for Monthly, and N days says how many it may be. The name follows the
  * Pay frequency until the Administrator types their own, if `prefillName`.
  *
  * Choosing another Pay frequency clears a rule, or N days, it rules out,
- * and flags it: the form's `useInlineChecks` checks it as if it was left,
- * so its error shows, and Save counts it once tried. The form, with its
+ * and resets the Milestone set to Default, as a set is of one frequency,
+ * and flags each: the form's `useInlineChecks` checks it as if it was
+ * left, so its error shows, and Save counts it once tried. A change of
+ * kind resets a set of the other kind to Default too. The form, with its
  * `useInlineChecks`, checks the fields with `checkPayGroup`; the server's
  * `payGroupInput` is the authority.
  */
@@ -194,6 +213,8 @@ export function PayGroupFields({
   payrollProviders,
   countryField,
   country,
+  milestoneSets,
+  milestoneSetKind,
 }: PayGroupFieldsProps) {
   const initial = values ?? (payGroup ? valuesOf(payGroup) : {});
   const [frequency, setFrequency] = useState(
@@ -207,6 +228,11 @@ export function PayGroupFields({
   const [periodStart, setPeriodStart] = useState(initial.periodStart ?? "");
   const [ruleKind, setRuleKind] = useState<string>(initial.ruleKind ?? "");
   const [ruleDays, setRuleDays] = useState(initial.ruleDays ?? "");
+  const [milestoneSetId, setMilestoneSetId] = useState(
+    initial.milestoneSetId ?? "",
+  );
+  /** The set the Pay group names already, offered even if it's Archived. */
+  const ownMilestoneSet = payGroup?.milestoneSetId;
 
   /**
    * The fields a change of Pay frequency just cleared, to flag once
@@ -237,6 +263,10 @@ export function PayGroupFields({
       cleared.push("ruleDays");
     }
     if (!isCounted(next)) setPeriodStart("");
+    if (next !== frequency) {
+      setMilestoneSetId("");
+      cleared.push("milestoneSetId");
+    }
     if (followsFrequency) setName(payFrequencyNames[next]);
     setFrequency(next);
     toFlag.current = cleared;
@@ -372,6 +402,18 @@ export function PayGroupFields({
           ))}
         </>
       )}
+      {row("milestoneSetId", "Milestone set", (control) => (
+        <MilestoneSetSelect
+          control={control}
+          name="milestoneSetId"
+          milestoneSets={milestoneSets}
+          frequency={frequency}
+          kind={milestoneSetKind}
+          own={ownMilestoneSet}
+          value={milestoneSetId}
+          onValueChange={setMilestoneSetId}
+        />
+      ))}
       {row("payGroupPayrollProviderId", "Payroll provider", (control) => (
         <PayrollProviderPicker
           {...control}
