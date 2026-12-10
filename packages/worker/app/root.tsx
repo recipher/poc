@@ -69,8 +69,8 @@ export const middleware: Route.MiddlewareFunction[] = [
   auth.maintenanceMiddleware,
   // In Isolation, nothing may frame any response, sign-in's own included.
   isolationMiddleware(),
-  // Every page requires sign-in, before anything else runs but these: at the top level
-  // before the bridge is served, silently when framed.
+  // Every page requires sign-in, before anything else runs but these: at
+  // the top level before the bridge is served, silently when framed.
   auth.middleware,
   // Asks FGA as the request's User: the Impersonated one, while an
   // Impersonation runs (ADR 0036).
