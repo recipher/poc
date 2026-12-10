@@ -121,12 +121,12 @@ function pathOf(url: string) {
  *
  * The page that submitted shows it, so nothing carries it across the
  * redirect. A save redirects, either to another page (Add and Edit, to the
- * Legal Entity's page; Archive and restore from the Changes tab, to the
- * Details tab), seen while this page is still here loading it, or back to
- * this page (Archive and restore from the Details tab), seen once it's done
- * with no action data. Its forms are known by the route's form action, not
- * the page's address, as a Legal Entity's page posts to itself from either
- * tab. Action data means the save was refused and the page shows why,
+ * Legal Entity's page; Archive and restore with a `changes-page` in the
+ * address, to the page without it), seen while this page is still here
+ * loading it, or back to this page (Archive and restore without one), seen
+ * once it's done with no action data. Its forms are known by the route's form
+ * action, not the page's address, as a Legal Entity's page posts to itself
+ * whatever page of Changes it shows. Action data means the save was refused and the page shows why,
  * inline or, when it's `Unsaved`, in the error toast its `clientAction`
  * showed; then, if it says to leave, the page leaves. A thrown error
  * leaves for the error page, and a revalidation or a reload submits

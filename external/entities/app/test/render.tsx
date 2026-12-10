@@ -20,7 +20,6 @@ import LegalEntity, {
 import LegalEntityChanges, {
   loader as changesLoader,
 } from "../routes/legal-entity-changes";
-import LegalEntityDetails from "../routes/legal-entity-details";
 import LegalEntityEdit, {
   action as editAction,
   clientAction as editClientAction,
@@ -41,17 +40,21 @@ import { TestRoot } from "./test-root";
  * Renders Entities' pages at `url`, as `app/routes.ts` lays them out, with
  * `data` in the router context as the root middleware leaves it. `server`,
  * if given, answers the forms' server actions in place of the real ones.
+ * `shellOrigin`, if given, is the Shell's origin, as the root loader gives
+ * it when framed; without it, the page is as in Isolation.
  */
 export function renderAt(
   url: string,
   data: EntitiesData,
-  { server }: { server?: () => never } = {},
+  { server, shellOrigin }: { server?: () => never; shellOrigin?: string } = {},
 ) {
   const context = new RouterContextProvider();
   context.set(entitiesDataContext, data);
   const Stub = createRoutesStub(
     [
       {
+        id: "root",
+        loader: () => ({ shellOrigin }),
         Component: TestRoot,
         ErrorBoundary: () => <h1>Error page</h1>,
         children: [
@@ -83,9 +86,8 @@ export function renderAt(
                       server ?? legalEntityAction,
                     ),
                     children: [
-                      { index: true, Component: LegalEntityDetails },
                       {
-                        path: "changes",
+                        index: true,
                         Component: LegalEntityChanges,
                         loader: changesLoader,
                       },

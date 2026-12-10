@@ -14,12 +14,11 @@ export default [
     route("entities", "routes/legal-entities.tsx", [
       index("routes/legal-entities-index.tsx"),
       route("new", "routes/legal-entity-new.tsx"),
-      // The Legal Entity's page, its tabs its children.
+      // The Legal Entity's page, its one tab, Changes, at its own address.
       route(":id", "routes/legal-entity.tsx", [
-        index("routes/legal-entity-details.tsx"),
-        route("changes", "routes/legal-entity-changes.tsx"),
+        index("routes/legal-entity-changes.tsx"),
       ]),
-      // Edit replaces the Legal Entity's page, its header and tabs.
+      // Edit replaces the Legal Entity's page, its header and tab.
       route(":id/edit", "routes/legal-entity-edit.tsx"),
     ]),
   ]),

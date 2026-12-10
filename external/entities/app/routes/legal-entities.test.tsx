@@ -53,6 +53,19 @@ async function shownNames() {
   );
 }
 
+/**
+ * The details in the header of the page whose title is `heading`, by label.
+ */
+function detailsOf(heading: HTMLElement) {
+  const header = heading.closest("header")!;
+  return Object.fromEntries(
+    [...header.querySelectorAll("dt")].map((label) => [
+      label.textContent,
+      label.nextElementSibling!.textContent,
+    ]),
+  );
+}
+
 /** Opens the Belongs-to dropdown and picks `option`. */
 async function pickBelongsTo(option: string) {
   fireEvent.keyDown(
@@ -295,43 +308,36 @@ describe("/entities", () => {
 });
 
 describe("/entities/:id", () => {
-  it("opens beside the list, highlighting its row, with its header and Details tab", async () => {
+  it("opens beside the list, highlighting its row, with its header, its details and its Changes", async () => {
     renderAt(`/entities/${harbourBrazil}?belongs-to=${harbour}`, data);
 
     const page = await screen.findByRole("article");
-    expect(
-      within(page).getByRole("heading", {
-        level: 2,
-        name: "Harbour Property Group Ltda.",
-      }),
-    ).toBeVisible();
-    // Its Belongs-to badge, then its Details.
-    expect(within(page).getAllByText("Harbour Property Group")).toHaveLength(2);
-    // Its summary line, then its Details.
-    expect(within(page).getAllByText("Brazil")).toHaveLength(2);
-    expect(within(page).getByText("No registration number")).toBeVisible();
-    const tabs = within(page).getByRole("navigation", {
-      name: "Legal entity",
+    const heading = within(page).getByRole("heading", {
+      level: 2,
+      name: "Harbour Property Group Ltda.",
     });
-    expect(within(tabs).getByRole("link", { name: "Details" })).toHaveAttribute(
-      "aria-current",
-      "page",
+    expect(heading).toBeVisible();
+    expect(detailsOf(heading)).toEqual({
+      "Belongs to": "Harbour Property Group",
+      Country: "Brazil",
+      "Registration number": "None",
+    });
+    // No badge for whom it belongs to beside its name.
+    expect(heading.parentElement).toHaveTextContent(
+      /^Harbour Property Group Ltda\.$/,
     );
-    expect(within(tabs).getByRole("link", { name: "Details" })).toHaveAttribute(
+    const tabs = within(
+      within(page).getByRole("navigation", { name: "Legal entity" }),
+    ).getAllByRole("link");
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Changes"]);
+    expect(tabs[0]).toHaveAttribute("aria-current", "page");
+    expect(tabs[0]).toHaveAttribute(
       "href",
       `/entities/${harbourBrazil}?belongs-to=${harbour}`,
     );
-    const details = within(page).getAllByRole("definition");
-    expect(details.map((detail) => detail.textContent)).toEqual([
-      "Harbour Property Group",
-      "Brazil",
-      "None",
-    ]);
     expect(
-      within(page)
-        .getAllByRole("term")
-        .map((term) => term.textContent),
-    ).toEqual(["Belongs to", "Country", "Registration number"]);
+      await within(page).findByRole("list", { name: "Changes" }),
+    ).toBeVisible();
 
     const highlighted = (await rows()).filter(
       (row) => row.getAttribute("aria-current") === "page",
@@ -341,14 +347,47 @@ describe("/entities/:id", () => {
     ]);
   });
 
-  it("shows the summary line of Country and registration number, and Internal", async () => {
-    renderAt("/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA1", data);
+  it("shows an Internal one's details, Internal not a link", async () => {
+    renderAt("/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA1", data, {
+      shellOrigin: "https://shell.example",
+    });
 
     const page = await screen.findByRole("article");
-    expect(within(page).getAllByText("United Kingdom")[0]).toBeVisible();
-    expect(within(page).getAllByText("09876543")[0]).toBeVisible();
-    expect(within(page).getAllByText("Internal")[0]).toBeVisible();
+    const heading = within(page).getByRole("heading", { level: 2 });
+    expect(detailsOf(heading)).toEqual({
+      "Belongs to": "Internal",
+      Country: "United Kingdom",
+      "Registration number": "09876543",
+    });
+    expect(within(page).queryByRole("link", { name: "Internal" })).toBeNull();
     expect(screen.getByRole("main")).not.toHaveTextContent(/owner/i);
+  });
+
+  it("links whom it belongs to to the Account in Account, through the Shell", async () => {
+    renderAt(`/entities/${harbourBrazil}`, data, {
+      shellOrigin: "https://shell.example",
+    });
+
+    const page = await screen.findByRole("article");
+    const link = await within(page).findByRole("link", {
+      name: "Harbour Property Group",
+    });
+    expect(link).toHaveAttribute(
+      "href",
+      `https://shell.example/account/accounts/${harbour}`,
+    );
+    expect(link).toHaveAttribute("target", "_top");
+  });
+
+  it("disables the link to the Account in Isolation", async () => {
+    renderAt(`/entities/${harbourBrazil}`, data);
+
+    const page = await screen.findByRole("article");
+    const link = await within(page).findByRole("link", {
+      name: "Harbour Property Group",
+    });
+    expect(link).toHaveAttribute("aria-disabled", "true");
+    expect(link).not.toHaveAttribute("href");
   });
 
   it("opens an Archived one with Show archived off, with no row highlighted", async () => {

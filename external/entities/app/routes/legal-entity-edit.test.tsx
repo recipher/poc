@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
+import { expectNoSuggestions } from "../test/no-suggestions";
 import { location, renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
 
@@ -107,6 +108,15 @@ describe("/entities/:id/edit", () => {
     expect(field("Country")).toHaveTextContent("United Kingdom");
     expect(field("Registration number (optional)")).toHaveValue("04567812");
   });
+
+  it.each(["Legal name", "Registration number (optional)"])(
+    "offers no browser suggestions on %s",
+    async (label) => {
+      await openEdit(`/entities/${acmeLtd}/edit`, "Edit Acme Construction Ltd");
+
+      expectNoSuggestions(field(label));
+    },
+  );
 
   it("shows an Internal one's Belongs to as Internal", async () => {
     await openEdit(`/entities/${recipherBv}/edit`, "Edit Recipher B.V.");

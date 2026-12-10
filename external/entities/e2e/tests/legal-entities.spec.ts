@@ -63,7 +63,7 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
   await expect(
     legalEntity
       .getByRole("navigation", { name: "Legal entity" })
-      .getByRole("link", { name: "Details" }),
+      .getByRole("link", { name: "Changes" }),
   ).toHaveAttribute(
     "href",
     `/entities/01KJBT5WD57154QHX5BWPE3TJB?q=509+123456&belongs-to=${harbour}`,
@@ -156,8 +156,7 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
     /\/entities\/[0-9A-Z]{26}\?belongs-to=internal$/,
   );
 
-  // Its Changes tab says it was added, and that it's Internal.
-  await legalEntity.getByRole("link", { name: "Changes" }).click();
+  // Its Changes, on its page, say it was added, and that it's Internal.
   const changes = legalEntity.getByRole("list", { name: "Changes" });
   await expect(changes.getByRole("listitem")).toHaveCount(1);
   await expect(changes).toContainText("Added");
@@ -240,9 +239,9 @@ test("an Administrator Archives a Legal Entity, then restores it from Show archi
     legalEntity.getByRole("button", { name: "Archive" }),
   ).toBeVisible();
 
-  // Its Changes tab has both, newest first, by Alice, with Archived Yes or
-  // No, after its seeded Added, which says whom it belongs to.
-  await legalEntity.getByRole("link", { name: "Changes" }).click();
+  // Its Changes, on its page, have both, newest first, by Alice, with
+  // Archived Yes or No, after its seeded Added, which says whom it belongs
+  // to.
   const changes = legalEntity
     .getByRole("list", { name: "Changes" })
     .getByRole("listitem");
@@ -258,7 +257,7 @@ test("an Administrator Archives a Legal Entity, then restores it from Show archi
 /** Dunmore Estates (Pty) Ltd's seeded id, in South Africa. */
 const dunmore = "01KJWTZN4WHJ1FT5QZZJDNVH6B";
 
-test("an Administrator edits a Legal Entity, and its Changes tab shows what changed", async ({
+test("an Administrator edits a Legal Entity, and its Changes show what changed", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -295,8 +294,7 @@ test("an Administrator edits a Legal Entity, and its Changes tab shows what chan
   ).toBeVisible();
   await expect(page).toHaveURL(`${entitiesUrl}/entities/${dunmore}?q=dunmore`);
 
-  // The Edited Change lists only what changed.
-  await legalEntity.getByRole("link", { name: "Changes" }).click();
+  // The Edited Change, on its page, lists only what changed.
   const edited = legalEntity
     .getByRole("list", { name: "Changes" })
     .getByRole("listitem")

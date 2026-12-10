@@ -100,8 +100,12 @@ export function LegalEntityForm({
     />
   );
   /**
-   * A text input. Its `autoComplete` is a token browsers don't know, so
-   * they don't offer the Administrator's own details.
+   * A text input that offers no suggestions, as the Administrator's own
+   * details aren't a Legal Entity's. Edge's "Saved info" ignores tokens it
+   * doesn't know, and guesses from the name, id and label, so it's told
+   * `off` plainly, with `aria-autocomplete`; the `data-*` attributes turn
+   * away 1Password, LastPass, Bitwarden and Dashlane. The `name` stays the
+   * field's, as the server reads it.
    */
   const text =
     (field: Field, props: React.ComponentProps<typeof Input> = {}) =>
@@ -110,7 +114,12 @@ export function LegalEntityForm({
         {...control}
         name={field}
         defaultValue={value(field) ?? ""}
-        autoComplete={`off-legal-entity-${field}`}
+        autoComplete="off"
+        aria-autocomplete="none"
+        data-1p-ignore
+        data-lpignore="true"
+        data-bwignore
+        data-form-type="other"
         {...props}
       />
     );

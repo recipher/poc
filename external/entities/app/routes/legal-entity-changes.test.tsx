@@ -51,22 +51,23 @@ function fieldsOf(change: HTMLElement) {
   );
 }
 
-describe("/entities/:id/changes", () => {
-  it("is a tab beside Details, keeping the list's search", async () => {
+describe("/entities/:id, its Changes", () => {
+  it("is the page's one tab, at its own address, keeping the list's search", async () => {
     const id = await add("internal", "Recipher SAS");
     renderAt(`/entities/${id}?q=recipher`, data);
 
-    const tab = await screen.findByRole("link", { name: "Changes" });
-    expect(tab).toHaveAttribute("href", `/entities/${id}/changes?q=recipher`);
-    fireEvent.click(tab);
-
     expect(await changes()).toHaveLength(1);
-    expect(location()).toBe(`/entities/${id}/changes?q=recipher`);
+    const tabs = within(
+      screen.getByRole("navigation", { name: "Legal entity" }),
+    ).getAllByRole("link");
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Changes"]);
+    expect(tabs[0]).toHaveAttribute("href", `/entities/${id}?q=recipher`);
+    expect(tabs[0]).toHaveAttribute("aria-current", "page");
   });
 
   it("shows the Added Change, by whom, with every field and Internal", async () => {
     const id = await add("internal", "Recipher SAS", "RCS 123");
-    renderAt(`/entities/${id}/changes`, data);
+    renderAt(`/entities/${id}`, data);
 
     const [added] = await changes();
     expect(added).toHaveTextContent(/^Added\s*Alice/);
@@ -86,7 +87,7 @@ describe("/entities/:id/changes", () => {
       .set({ name: "Brightside Living" })
       .where("id", "=", brightside)
       .execute();
-    renderAt(`/entities/${id}/changes`, data);
+    renderAt(`/entities/${id}`, data);
 
     const [added] = await changes();
     expect(fieldsOf(added!)).toMatchObject({
@@ -99,7 +100,7 @@ describe("/entities/:id/changes", () => {
     const id = await add("internal", "Archived SAS");
     await data.archiveLegalEntity(id);
     await data.restoreLegalEntity(id);
-    renderAt(`/entities/${id}/changes`, data);
+    renderAt(`/entities/${id}`, data);
 
     const [restored, archived] = await changes();
     expect(restored).toHaveTextContent(/^Restored\s*Alice/);
@@ -119,7 +120,7 @@ describe("/entities/:id/changes", () => {
         after: { id, version, legalName: `Paged SAS ${version}` },
       });
     }
-    renderAt(`/entities/${id}/changes?q=paged`, data);
+    renderAt(`/entities/${id}?q=paged`, data);
 
     const [newest] = await changes();
     expect(fieldsOf(newest!)).toEqual({
@@ -130,11 +131,11 @@ describe("/entities/:id/changes", () => {
     ).getByRole("link", { name: /Next/ });
     expect(next).toHaveAttribute(
       "href",
-      `/entities/${id}/changes?q=paged&changes-page=2`,
+      `/entities/${id}?q=paged&changes-page=2`,
     );
     fireEvent.click(next);
 
     await screen.findByText("Added");
-    expect(location()).toBe(`/entities/${id}/changes?q=paged&changes-page=2`);
+    expect(location()).toBe(`/entities/${id}?q=paged&changes-page=2`);
   });
 });

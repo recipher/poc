@@ -1,6 +1,6 @@
 import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
+import { ShellLink } from "@poc/frame/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
-import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
 import { RecordHeader } from "@poc/ui/components/record-header";
@@ -26,18 +26,11 @@ import {
 import type { Route } from "./+types/legal-entity";
 
 /**
- * The Legal Entity's tabs, each a child route at its address plus `path`.
- * Another tab is another child route and another entry here.
+ * The Legal Entity's tabs, each a child route at its address plus `path`:
+ * Changes alone, the index, at the page's own address. Another tab is
+ * another child route and another entry here.
  */
-const tabs = [
-  { label: "Details", path: "" },
-  { label: "Changes", path: "/changes" },
-];
-
-/** What the Legal Entity's tabs get from its page. */
-export interface LegalEntityOutletContext {
-  legalEntity: LegalEntityRecord;
-}
+const tabs = [{ label: "Changes", path: "" }];
 
 /**
  * The Legal Entity, Archived or not, whatever the list shows: Not found for
@@ -53,8 +46,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 
 /**
  * Archives or restores the Legal Entity, as the form's `intent` says, then
- * shows its page, keeping only the list's search: a tab's page stays
- * behind. Allowed whether or not the Account it belongs to is Archived.
+ * shows its page, keeping only the list's search: a page of its Changes
+ * stays behind. Allowed whether or not the Account it belongs to is Archived.
  */
 export async function action({
   request,
@@ -90,12 +83,20 @@ export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: loaderData?.legalEntity.legalName ?? "Legal Entities" }];
 }
 
-/** Whom a Legal Entity belongs to, as a badge: an Account's name, or Internal. */
-function BelongsToBadge({ legalEntity }: { legalEntity: LegalEntityRecord }) {
-  return legalEntity.belongsTo ? (
-    <Badge variant="outline">{legalEntity.belongsTo.name}</Badge>
-  ) : (
-    <Badge variant="secondary">Internal</Badge>
+/**
+ * Whom a Legal Entity belongs to: Internal, or the Account by name, linked
+ * to its page in the Account App through the Shell.
+ */
+function BelongsTo({ legalEntity }: { legalEntity: LegalEntityRecord }) {
+  if (!legalEntity.belongsTo) return "Internal";
+  return (
+    <ShellLink
+      app="account"
+      to={`/accounts/${legalEntity.belongsTo.id}`}
+      className="underline"
+    >
+      {legalEntity.belongsTo.name}
+    </ShellLink>
   );
 }
 
@@ -141,10 +142,10 @@ function Actions({
   );
 }
 /**
- * A Legal Entity's page, beside the list: its header, with whom it belongs
- * to and whether it's Archived, its actions (Edit and Archive, or Restore),
- * and a summary line of its Country and
- * registration number, above its tabs, and the current tab below them.
+ * A Legal Entity's page, beside the list: its header, with whether it's
+ * Archived, its actions (Edit and Archive, or Restore) and its details,
+ * whom it belongs to, its Country and its registration number, above its
+ * one tab, Changes, and Changes below it.
  */
 export default function LegalEntity({ loaderData }: Route.ComponentProps) {
   const { legalEntity } = loaderData;
@@ -159,22 +160,22 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
       <BackToList />
       <RecordHeader
         title={legalEntity.legalName}
-        badges={
-          <>
-            <BelongsToBadge legalEntity={legalEntity} />
-            {legalEntity.archived && <ArchivedBadge />}
-          </>
-        }
-        summary={
-          <>
-            <CountryWithFlag country={legalEntity.country} />
-            <span>
-              {legalEntity.registrationNumber ?? "No registration number"}
-            </span>
-          </>
-        }
+        badges={legalEntity.archived && <ArchivedBadge />}
         actions={<Actions legalEntity={legalEntity} search={search} />}
-        details={[]}
+        details={[
+          {
+            label: "Belongs to",
+            value: <BelongsTo legalEntity={legalEntity} />,
+          },
+          {
+            label: "Country",
+            value: <CountryWithFlag country={legalEntity.country} />,
+          },
+          {
+            label: "Registration number",
+            value: legalEntity.registrationNumber ?? "None",
+          },
+        ]}
       />
       <TabBar
         label="Legal entity"
@@ -185,7 +186,7 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
         }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />
-      <Outlet context={{ legalEntity } satisfies LegalEntityOutletContext} />
+      <Outlet />
     </article>
   );
 }

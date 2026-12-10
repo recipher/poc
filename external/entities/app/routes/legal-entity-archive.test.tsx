@@ -40,6 +40,10 @@ afterEach(async () => {
 const pane = () =>
   screen.getByRole("region", { name: "Selected legal entity" });
 
+/** The open Legal Entity's header, above its Changes. */
+const header = () =>
+  within(pane()).getByRole("heading", { level: 2 }).closest("header")!;
+
 /** The legal names the list shows, once it shows. */
 async function listed() {
   const column = await screen.findByRole("region", { name: "Legal Entities" });
@@ -116,7 +120,7 @@ describe("archiving a Legal Entity", () => {
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
     );
-    expect(within(pane()).queryByText("Archived")).not.toBeInTheDocument();
+    expect(within(header()).queryByText("Archived")).not.toBeInTheDocument();
 
     await archive();
 
@@ -124,7 +128,7 @@ describe("archiving a Legal Entity", () => {
       "Archived Recipher Ltd",
     );
     await waitFor(() =>
-      expect(within(pane()).getByText("Archived")).toBeInTheDocument(),
+      expect(within(header()).getByText("Archived")).toBeInTheDocument(),
     );
     expect(
       within(pane()).getByRole("button", { name: "Restore" }),
@@ -135,11 +139,8 @@ describe("archiving a Legal Entity", () => {
     expect(location()).toBe(`/entities/${recipherLtd}?q=recipher`);
   });
 
-  it("shows a toast when Archived from the Changes tab, then the Details tab, keeping only the list's query", async () => {
-    renderAt(
-      `/entities/${recipherLtd}/changes?q=recipher&changes-page=1`,
-      data,
-    );
+  it("shows a toast when Archived from its Changes, then its page, keeping only the list's query", async () => {
+    renderAt(`/entities/${recipherLtd}?q=recipher&changes-page=1`, data);
     await screen.findByRole("heading", { name: "Recipher Ltd" });
 
     await archive();
@@ -147,12 +148,12 @@ describe("archiving a Legal Entity", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Archived Recipher Ltd",
     );
-    expect(await within(pane()).findByText("Archived")).toBeInTheDocument();
+    expect(await within(header()).findByText("Archived")).toBeInTheDocument();
     await waitFor(() =>
       expect(location()).toBe(`/entities/${recipherLtd}?q=recipher`),
     );
     expect(
-      within(pane()).getByRole("link", { name: "Details" }),
+      within(pane()).getByRole("link", { name: "Changes" }),
     ).toHaveAttribute("aria-current", "page");
   });
 
@@ -192,7 +193,7 @@ describe("restoring a Legal Entity", () => {
     await waitFor(async () =>
       expect((await listed()).join()).toContain("Recipher Ltd"),
     );
-    expect(within(pane()).queryByText("Archived")).not.toBeInTheDocument();
+    expect(within(header()).queryByText("Archived")).not.toBeInTheDocument();
     expect(
       within(pane()).getByRole("button", { name: "Archive" }),
     ).toBeInTheDocument();
@@ -233,7 +234,7 @@ describe("an Archive or restore that fails unexpectedly", () => {
       );
       expect(screen.queryByRole("status")).not.toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      expect(within(pane()).queryByText("Archived")).not.toBeInTheDocument();
+      expect(within(header()).queryByText("Archived")).not.toBeInTheDocument();
       expect(
         within(pane()).getByRole("button", { name: "Archive" }),
       ).toBeInTheDocument();
@@ -251,6 +252,6 @@ describe("an Archive or restore that fails unexpectedly", () => {
       "Couldn’t restore Recipher Ltd: something went wrong. Try again.",
     );
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
-    expect(within(pane()).getByText("Archived")).toBeInTheDocument();
+    expect(within(header()).getByText("Archived")).toBeInTheDocument();
   });
 });

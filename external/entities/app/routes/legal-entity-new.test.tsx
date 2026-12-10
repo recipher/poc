@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
+import { expectNoSuggestions } from "../test/no-suggestions";
 import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
 import { expectNoToast } from "../test/toasts";
@@ -46,6 +47,10 @@ const archive = (id: string) =>
 const form = () =>
   within(screen.getByRole("region", { name: "Selected legal entity" }));
 const field = (label: string) => form().getByLabelText(label);
+
+/** The open Legal Entity's header, above its Changes. */
+const header = () =>
+  screen.getByRole("heading", { level: 2 }).closest("header")!;
 
 function type(label: string, value: string) {
   fireEvent.change(field(label), { target: { value } });
@@ -128,6 +133,15 @@ describe("/entities/new", () => {
     expect(form().getByText("Unique within its country")).toBeVisible();
   });
 
+  it.each(["Legal name", "Registration number (optional)"])(
+    "offers no browser suggestions on %s",
+    async (label) => {
+      await openAdd();
+
+      expectNoSuggestions(field(label));
+    },
+  );
+
   it("offers Internal first, then the open Accounts by name, leaving Archived ones out", async () => {
     await archive(cobalt);
     await openAdd();
@@ -178,7 +192,9 @@ describe("/entities/new", () => {
     ).toBeVisible();
     expect(location()).toMatch(/^\/entities\/[0-9A-Z]{26}\?q=gmbh$/);
     expect(await screen.findByText("Added Recipher GmbH")).toBeVisible();
-    expect(screen.getByText("HRB 98765", { selector: "dd" })).toBeVisible();
+    expect(
+      within(header()).getByText("HRB 98765", { selector: "dd" }),
+    ).toBeVisible();
   });
 
   it("adds an Account's Legal Entity, with no registration number", async () => {
@@ -190,9 +206,11 @@ describe("/entities/new", () => {
     expect(
       await screen.findByRole("heading", { level: 2, name: "Acme Bau GmbH" }),
     ).toBeVisible();
-    expect(screen.getByText("None", { selector: "dd" })).toBeVisible();
     expect(
-      screen.getByText("Acme Construction", { selector: "dd" }),
+      within(header()).getByText("None", { selector: "dd" }),
+    ).toBeVisible();
+    expect(
+      within(header()).getByRole("link", { name: "Acme Construction" }),
     ).toBeVisible();
   });
 
