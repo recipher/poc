@@ -27,6 +27,8 @@ import LegalEntityEdit, {
   loader as editLoader,
 } from "../routes/legal-entity-edit";
 import LegalEntityPayGroups, {
+  action as payGroupsAction,
+  clientAction as payGroupsClientAction,
   loader as payGroupsLoader,
 } from "../routes/legal-entity-pay-groups";
 import LegalEntityNew, {
@@ -93,6 +95,10 @@ export function renderAt(
                         index: true,
                         Component: LegalEntityPayGroups,
                         loader: payGroupsLoader,
+                        action: withServer(
+                          payGroupsClientAction,
+                          server ?? payGroupsAction,
+                        ),
                       },
                       {
                         path: "changes",

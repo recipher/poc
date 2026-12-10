@@ -243,9 +243,12 @@ describe("/entities/new", () => {
     const rows = within(
       await screen.findByRole("list", { name: "Pay groups" }),
     ).getAllByRole("listitem");
-    expect(rows.map((row) => row.textContent)).toEqual([
-      `Fortnightly${inWords}`,
-    ]);
+    expect(
+      rows.map((row) => [
+        row.querySelector("[data-pay-group-name]")!.textContent,
+        row.querySelector("[data-pay-schedule]")!.textContent,
+      ]),
+    ).toEqual([["Fortnightly", inWords]]);
 
     fireEvent.click(screen.getByRole("link", { name: "Changes" }));
     const changes = within(
