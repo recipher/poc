@@ -189,3 +189,60 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
   ).toBeVisible();
   await expect(legalEntity).toContainText("Acme Construction");
 });
+
+/** Evergreen Maintenance K.K.'s seeded id. */
+const evergreen = "01KJ8CRWFYGFEB5AXEY9XCAXXQ";
+
+test("an Administrator Archives a Legal Entity, then restores it from Show archived", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, `${entitiesUrl}/entities/${evergreen}?q=evergreen`);
+  const list = page.getByRole("region", { name: "Legal Entities" });
+  const rows = list.getByRole("list", { name: "Legal Entities" });
+  const legalEntity = page.getByRole("article");
+  await expect(rows.getByRole("link")).toHaveText([
+    /Evergreen Maintenance K\.K\./,
+  ]);
+
+  // Archive asks first, then leaves it out of the list, still open.
+  await legalEntity.getByRole("button", { name: "Archive" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Archive Evergreen Maintenance K.K.?",
+  });
+  await expect(dialog).toContainText(
+    "It leaves the list of legal entities but still opens by its link. You can restore it from Show archived.",
+  );
+  await dialog.getByRole("button", { name: "Archive" }).click();
+  await expect(
+    page.getByText("Archived Evergreen Maintenance K.K."),
+  ).toBeVisible();
+  await expect(
+    legalEntity.getByRole("button", { name: "Restore" }),
+  ).toBeVisible();
+  await expect(list.getByText(/No legal entities match/)).toBeVisible();
+
+  // Show archived lists it, and Restore, unasked, puts it back.
+  await list.getByRole("link", { name: "Show archived" }).click();
+  await expect(rows.getByRole("link")).toHaveText([
+    /Evergreen Maintenance K\.K\./,
+  ]);
+  await rows.getByRole("link", { name: /Evergreen/ }).click();
+  await legalEntity.getByRole("button", { name: "Restore" }).click();
+  await expect(
+    page.getByText("Restored Evergreen Maintenance K.K."),
+  ).toBeVisible();
+  await expect(
+    legalEntity.getByRole("button", { name: "Archive" }),
+  ).toBeVisible();
+
+  // Its Changes tab has both, newest first, by Alice, after its Added.
+  await legalEntity.getByRole("link", { name: "Changes" }).click();
+  const changes = legalEntity
+    .getByRole("list", { name: "Changes" })
+    .getByRole("listitem");
+  await expect(changes).toHaveCount(3);
+  await expect(changes.nth(0)).toContainText(/^Restored\s*Alice/);
+  await expect(changes.nth(1)).toContainText(/^Archived\s*Alice/);
+  await expect(changes.nth(2)).toContainText(/^Added/);
+});
