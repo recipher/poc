@@ -144,23 +144,25 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
           columnClasses(2, depth),
         )}
       >
-        <BackLink
-          to={{ pathname: "/", search }}
-          label="All countries"
-          className={backClasses(2, depth)}
-        />
         <header className="flex items-center justify-between gap-4">
-          <h2
-            id="country-heading"
-            className="flex items-center gap-3 text-2xl font-semibold"
-          >
-            <Flag
-              country={country}
-              decorative
-              className="h-5 w-auto shrink-0"
+          <div className="flex min-w-0 items-start gap-1">
+            <BackLink
+              to={{ pathname: "/", search }}
+              label="All countries"
+              className={backClasses(2, depth)}
             />
-            {countryName(country)}
-          </h2>
+            <h2
+              id="country-heading"
+              className="flex items-center gap-3 text-2xl leading-9 font-semibold"
+            >
+              <Flag
+                country={country}
+                decorative
+                className="h-5 w-auto shrink-0"
+              />
+              {countryName(country)}
+            </h2>
+          </div>
           <Button size="sm" asChild>
             <Link to={{ pathname: `${base}/holidays/new`, search }}>
               <PlusIcon aria-hidden className="size-4" />

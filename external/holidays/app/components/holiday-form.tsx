@@ -54,6 +54,8 @@ type HolidayFormProps = {
   /** The last submission's errors and input, if it didn't validate. */
   invalid?: HolidayFormErrors;
   cancelTo: To;
+  /** The page's ←, put in the heading's row, before the title. */
+  back?: ReactNode;
 };
 
 /**
@@ -72,6 +74,7 @@ export function HolidayForm({
   regions,
   invalid,
   cancelTo,
+  back,
 }: HolidayFormProps) {
   const saving = useNavigation().state === "submitting";
   const check = useMemo(() => holidayCheckFor(year), [year]);
@@ -125,9 +128,15 @@ export function HolidayForm({
       className="flex max-w-2xl flex-col gap-6"
       {...checks.form}
     >
-      <h2 id="holiday-form-heading" className="text-xl font-semibold">
-        {title}
-      </h2>
+      <div className="flex items-start gap-1">
+        {back}
+        <h2
+          id="holiday-form-heading"
+          className="text-xl leading-9 font-semibold"
+        >
+          {title}
+        </h2>
+      </div>
       {intent && <input type="hidden" name="intent" value={intent} />}
       <FormSection title="The holiday">
         {row(

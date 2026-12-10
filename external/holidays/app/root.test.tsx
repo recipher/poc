@@ -297,7 +297,10 @@ describe("the licence error", () => {
     renderRoot({ user: administrator, url: "/sync?year=2026" });
 
     expect(
-      await screen.findByRole("heading", { level: 2, name: "Sync" }),
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "Synchronize Holidays",
+      }),
     ).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(
       "HolidayAPI rejected our licence",
