@@ -69,8 +69,12 @@ function countryFirst(
   country: string | undefined,
 ) {
   return [
-    ...payrollProviders.filter((provider) => provider.country === country),
-    ...payrollProviders.filter((provider) => provider.country !== country),
+    ...payrollProviders.filter(
+      (payrollProvider) => payrollProvider.country === country,
+    ),
+    ...payrollProviders.filter(
+      (payrollProvider) => payrollProvider.country !== country,
+    ),
   ];
 }
 
@@ -98,11 +102,15 @@ export function PayrollProviderPicker({
   );
   // Only ever one of the options, so it never submits what it doesn't show.
   const [value, setValue] = useState(() =>
-    payrollProviders.some((provider) => provider.id === defaultValue)
+    payrollProviders.some(
+      (payrollProvider) => payrollProvider.id === defaultValue,
+    )
       ? defaultValue!
       : "",
   );
-  const chosen = payrollProviders.find((provider) => provider.id === value);
+  const chosen = payrollProviders.find(
+    (payrollProvider) => payrollProvider.id === value,
+  );
 
   /** The record's Country as the form has it now, or `country`. */
   function currentCountry() {
@@ -174,21 +182,21 @@ export function PayrollProviderPicker({
             >
               {none}
             </CommandItem>
-            {ordered.map((provider) => (
+            {ordered.map((payrollProvider) => (
               <CommandItem
-                key={provider.id}
-                value={provider.id}
-                keywords={[provider.name]}
-                data-checked={provider.id === value}
-                onSelect={() => choose(provider.id)}
+                key={payrollProvider.id}
+                value={payrollProvider.id}
+                keywords={[payrollProvider.name]}
+                data-checked={payrollProvider.id === value}
+                onSelect={() => choose(payrollProvider.id)}
               >
                 <Flag
-                  country={provider.country}
+                  country={payrollProvider.country}
                   className="h-4 w-auto shrink-0"
                 />
-                <span className="truncate">{nameOf(provider)}</span>
+                <span className="truncate">{nameOf(payrollProvider)}</span>
                 <span className="ml-auto text-xs text-muted-foreground">
-                  {payrollProviderKindNames[provider.kind]}
+                  {payrollProviderKindNames[payrollProvider.kind]}
                 </span>
               </CommandItem>
             ))}

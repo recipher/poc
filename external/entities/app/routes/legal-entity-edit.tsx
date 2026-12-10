@@ -11,7 +11,7 @@ import {
   legalEntityFields,
   registrationNumberTaken,
 } from "../lib/legal-entity-checks";
-import { payrollProviderRefusals } from "../lib/payroll-provider-refusals";
+import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
 import { legalEntityPageOf, useListSearch } from "../lib/search";
 import {
   invalidIn,
@@ -40,8 +40,9 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   return {
     legalEntity,
     payrollProviders: allPayrollProviders.filter(
-      (provider) =>
-        !provider.archived || provider.id === legalEntity.payrollProvider?.id,
+      (payrollProvider) =>
+        !payrollProvider.archived ||
+        payrollProvider.id === legalEntity.payrollProvider?.id,
     ),
   };
 }
@@ -79,9 +80,9 @@ export async function action({
         throw data(null, { status: 404 });
       case "payrollProviderArchived":
       case "payrollProviderUnavailable":
-        return invalid({
-          payrollProviderId: payrollProviderRefusals[edited.failure],
-        });
+        return invalid(
+          payrollProviderRefused("payrollProviderId", edited.failure),
+        );
       case "registrationNumberTaken":
         return invalid({
           registrationNumber: registrationNumberTaken(

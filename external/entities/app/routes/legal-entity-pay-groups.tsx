@@ -38,8 +38,11 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     entities.listPayGroups(params.id),
     entities.listPayrollProviders(),
   ]);
-  const providers = new Map(
-    payrollProviders.map((provider) => [provider.id, provider]),
+  const payrollProvidersById = new Map(
+    payrollProviders.map((payrollProvider) => [
+      payrollProvider.id,
+      payrollProvider,
+    ]),
   );
   return {
     legalEntityArchived: legalEntity?.archived ?? false,
@@ -47,7 +50,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       const own =
         payGroup.payrollProviderId === null
           ? undefined
-          : providers.get(payGroup.payrollProviderId);
+          : payrollProvidersById.get(payGroup.payrollProviderId);
       return {
         ...payGroup,
         ownPayrollProvider:

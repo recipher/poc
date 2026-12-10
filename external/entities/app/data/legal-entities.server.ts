@@ -39,6 +39,8 @@ import { createContext } from "react-router";
 
 import type { DB, LegalEntities } from "../../db/types.ts";
 import type { PayGroup } from "../lib/pay-groups.ts";
+import type { PayrollProviderRefusal } from "../lib/payroll-provider-refusals.ts";
+import { ulid } from "../lib/ulid.ts";
 import type {
   LegalEntityEdit,
   LegalEntityInput,
@@ -52,15 +54,15 @@ import {
 } from "./pay-groups.server.ts";
 import {
   createPayrollProviderUseData,
-  refusePayrollProvider,
+  refuseNewPayrollProvider,
   type PayrollProviderListing,
-  type PayrollProviderRefusal,
   type PayrollProviderUseData,
 } from "./payroll-provider-use.server.ts";
 import {
   createPayrollProvidersData,
   type PayrollProvidersData,
 } from "./payroll-providers.server.ts";
+import { isUniqueClash, updatedBy } from "./writes.server.ts";
 
 /**
  * A Legal Entity to add, with its first Pay group, as Add a legal entity
@@ -346,9 +348,6 @@ export interface EntitiesData
 /** The request's Entities data, which the root middleware sets. */
 export const entitiesDataContext = createContext<EntitiesData>();
 
-/** A ULID, as every Legal Entity's id is. */
-const ulid = /^[0-9A-HJKMNP-TV-Z]{26}$/;
-
 /**
  * The Legal Entities, each with the Copy of the Account it belongs to and
  * its Payroll provider.
@@ -439,12 +438,7 @@ export function createEntitiesData(
   publisher: Publisher<LegalEntityEvent>,
 ): EntitiesData {
   const author = authorOf(user);
-  /** What every update sets beside its fields: now, by the User, a version on. */
-  const updatedByAuthor = {
-    updatedAt: sql<Date>`now()`,
-    updatedBy: author,
-    version: sql<number>`version + 1`,
-  };
+  const updatedByAuthor = updatedBy(author);
 
   /**
    * Runs `write` in one transaction, adding its Change to the History and
@@ -454,19 +448,26 @@ export function createEntitiesData(
    * carries the Legal Entity as its Events always have, and the Change's
    * `before` of those fields, unless it has none: never its Payroll
    * provider, which Entities keeps to itself. A write that changes nothing
-   * announces and drains nothing.
+   * announces and drains nothing, nor does an Edit of only the Payroll
+   * provider, which leaves every field the Event carries as it was: a
+   * Copy takes any higher `version`, so it misses nothing by skipping one.
    */
   async function announcing<R>(
     write: (trx: Transaction<DB>) => Promise<Announcing<R>>,
   ): Promise<R> {
-    const { result, written } = await db.transaction().execute(async (trx) => {
-      const outcome = await write(trx);
-      if (outcome.written) {
+    const { result, announced } = await db
+      .transaction()
+      .execute(async (trx) => {
+        const outcome = await write(trx);
+        if (!outcome.written) return { ...outcome, announced: false };
         const { change, row } = outcome.written;
         const before = announcedFields(await addChange(trx, change));
         // After the Legal Entity's, so its History reads in order.
         for (const followed of outcome.written.followedBy ?? []) {
           await addChange(trx, followed);
+        }
+        if (change.kind === "edited" && !before) {
+          return { ...outcome, announced: false };
         }
         await addToOutbox(trx, {
           source: entitiesSource,
@@ -478,10 +479,9 @@ export function createEntitiesData(
             ...(before && { before }),
           },
         } satisfies LegalEntityEvent);
-      }
-      return outcome;
-    });
-    if (written) await drainAfterWrite(db, publisher);
+        return { ...outcome, announced: true };
+      });
+    if (announced) await drainAfterWrite(db, publisher);
     return result;
   }
 
@@ -568,21 +568,19 @@ export function createEntitiesData(
               return { result: { ok: false, failure: "accountArchived" } };
             }
           }
-          const refused = await refusePayrollProvider(
+          const refused = await refuseNewPayrollProvider(
             trx,
             input.payrollProviderId,
           );
           if (refused) return { result: { ok: false, failure: refused } };
-          if (firstPayGroup.payrollProviderId !== null) {
-            const refusedOwn = await refusePayrollProvider(
-              trx,
-              firstPayGroup.payrollProviderId,
-            );
-            if (refusedOwn) {
-              return {
-                result: { ok: false, failure: refusedOwn, of: "firstPayGroup" },
-              };
-            }
+          const refusedOwn = await refuseNewPayrollProvider(
+            trx,
+            firstPayGroup.payrollProviderId,
+          );
+          if (refusedOwn) {
+            return {
+              result: { ok: false, failure: refusedOwn, of: "firstPayGroup" },
+            };
           }
           const row = await trx
             .insertInto("legalEntities")
@@ -634,13 +632,12 @@ export function createEntitiesData(
           if (current.archived) {
             return { result: { ok: false, failure: "archived" } };
           }
-          if (current.payrollProviderId !== input.payrollProviderId) {
-            const refused = await refusePayrollProvider(
-              trx,
-              input.payrollProviderId,
-            );
-            if (refused) return { result: { ok: false, failure: refused } };
-          }
+          const refused = await refuseNewPayrollProvider(
+            trx,
+            input.payrollProviderId,
+            current.payrollProviderId,
+          );
+          if (refused) return { result: { ok: false, failure: refused } };
           if (
             current.legalName === input.legalName &&
             current.country === input.country &&
@@ -719,13 +716,11 @@ export function createEntitiesData(
         input.name,
         undefined,
         async (trx) => {
-          if (input.payrollProviderId !== null) {
-            const refused = await refusePayrollProvider(
-              trx,
-              input.payrollProviderId,
-            );
-            if (refused) return { ok: false, failure: refused };
-          }
+          const refused = await refuseNewPayrollProvider(
+            trx,
+            input.payrollProviderId,
+          );
+          if (refused) return { ok: false, failure: refused };
           const { payGroup, added } = await insertPayGroup(
             trx,
             legalEntityId,
@@ -751,13 +746,12 @@ export function createEntitiesData(
           .where("legalEntityId", "=", legalEntityId)
           .executeTakeFirst();
         if (!current) return { ok: false, failure: "notFound" };
-        if (
-          payrollProviderId !== null &&
-          payrollProviderId !== current.payrollProviderId
-        ) {
-          const refused = await refusePayrollProvider(trx, payrollProviderId);
-          if (refused) return { ok: false, failure: refused };
-        }
+        const refused = await refuseNewPayrollProvider(
+          trx,
+          payrollProviderId,
+          current.payrollProviderId,
+        );
+        if (refused) return { ok: false, failure: refused };
         const before = payGroupOf(current);
         // Built as a row reads, so it compares field for field.
         const edited = payGroupOf({
@@ -1224,20 +1218,4 @@ async function refusingTakenNumber<R>(
       holder: await registrationHolder(db, input, self),
     };
   }
-}
-
-/**
- * Whether `error` is a clash on the unique index `index`: such as
- * `legal_entities_registration_number_key`, on the Country and the
- * registration number, or `pay_groups_name_key`, on the Legal Entity and a
- * Pay group's lowercased name.
- */
-function isUniqueClash(error: unknown, index: string) {
-  return (
-    error instanceof Error &&
-    "code" in error &&
-    error.code === "23505" &&
-    "constraint" in error &&
-    error.constraint === index
-  );
 }

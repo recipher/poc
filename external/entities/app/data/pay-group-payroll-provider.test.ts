@@ -25,7 +25,7 @@ const lohnwerk = "01KJ4M8Z2B3W5Q6R7T8V9PP005";
 const unknown = "01KJZZZZZZZZZZZZZZZZZZZZZZ";
 
 /** Adds an external Payroll provider in FR by System, Archived if `archived`. */
-async function addProvider(name: string, archived = false) {
+async function addPayrollProvider(name: string, archived = false) {
   const id = newId();
   await owner
     .insertInto("payrollProviders")
@@ -43,7 +43,7 @@ async function addProvider(name: string, archived = false) {
 }
 
 /** Archives the Payroll provider with `id`, as its Archive does. */
-const archiveProvider = (id: string) =>
+const archivePayrollProvider = (id: string) =>
   owner
     .updateTable("payrollProviders")
     .set({ archived: true })
@@ -132,7 +132,7 @@ describe("a Pay group's own Payroll provider", () => {
 
   it("is refused on Add when it's Archived or unknown, adding nothing", async () => {
     const { id } = await addLegalEntity("Abgelehnt GmbH", lohnwerk);
-    const archived = await addProvider("Fermé Paie", true);
+    const archived = await addPayrollProvider("Fermé Paie", true);
 
     expect(
       await data.addPayGroup(id, { ...weekly, payrollProviderId: archived }),
@@ -176,7 +176,7 @@ describe("a Pay group's own Payroll provider", () => {
       ...weekly,
       payrollProviderId: northgate,
     });
-    await archiveProvider(northgate);
+    await archivePayrollProvider(northgate);
 
     const edited = await data.editPayGroup(id, payGroupId, {
       ...weekly,
@@ -192,7 +192,7 @@ describe("a Pay group's own Payroll provider", () => {
 
   it("is refused on Edit when newly chosen and Archived or unknown, changing nothing", async () => {
     const { id, monthly } = await addLegalEntity("Neu GmbH", lohnwerk);
-    await archiveProvider(northgate);
+    await archivePayrollProvider(northgate);
 
     expect(
       await data.editPayGroup(id, monthly, {
@@ -233,7 +233,7 @@ describe("a Pay group's own Payroll provider", () => {
   });
 
   it("refuses a Legal Entity whose first Pay group newly names an Archived or unknown one, saying it's the Pay group's, adding nothing", async () => {
-    await archiveProvider(northgate);
+    await archivePayrollProvider(northgate);
     const add = (legalName: string, payrollProviderId: string) =>
       data.addLegalEntity({
         belongsTo: "internal",
@@ -310,13 +310,13 @@ describe("listPayrollProviderUsedBy's Pay groups", () => {
       .execute();
 
   it("lists each Legal Entity's open Pay groups it runs: those that follow it and those that name it", async () => {
-    const provider = await addProvider("Suivi Paie");
-    const other = await addProvider("Autre Paie");
-    const { id, monthly } = await addLegalEntity("Suivi GmbH", provider);
+    const payrollProvider = await addPayrollProvider("Suivi Paie");
+    const other = await addPayrollProvider("Autre Paie");
+    const { id, monthly } = await addLegalEntity("Suivi GmbH", payrollProvider);
     const named = await addPayGroup(id, {
       ...weekly,
       name: "Also named",
-      payrollProviderId: provider,
+      payrollProviderId: payrollProvider,
     });
     await addPayGroup(id, {
       ...weekly,
@@ -324,7 +324,7 @@ describe("listPayrollProviderUsedBy's Pay groups", () => {
       payrollProviderId: other,
     });
 
-    expect(await data.listPayrollProviderUsedBy(provider)).toEqual({
+    expect(await data.listPayrollProviderUsedBy(payrollProvider)).toEqual({
       legalEntities: [
         {
           id,
@@ -341,8 +341,8 @@ describe("listPayrollProviderUsedBy's Pay groups", () => {
   });
 
   it("moves a following Pay group with its Legal Entity's Payroll provider", async () => {
-    const before = await addProvider("Avant Paie");
-    const after = await addProvider("Après Paie");
+    const before = await addPayrollProvider("Avant Paie");
+    const after = await addPayrollProvider("Après Paie");
     const { id, monthly } = await addLegalEntity("Umzug GmbH", before);
 
     await data.editLegalEntity(id, {
@@ -367,19 +367,19 @@ describe("listPayrollProviderUsedBy's Pay groups", () => {
   });
 
   it("lists under Overrides the open Pay groups that name it while their Legal Entity's is another, by legal name", async () => {
-    const provider = await addProvider("Exception Paie");
+    const payrollProvider = await addPayrollProvider("Exception Paie");
     const { id: zeta } = await addLegalEntity("Zeta Ausnahme GmbH", lohnwerk);
     const { id: alpha } = await addLegalEntity("Alpha Ausnahme GmbH", lohnwerk);
     const zetaWeekly = await addPayGroup(zeta, {
       ...weekly,
-      payrollProviderId: provider,
+      payrollProviderId: payrollProvider,
     });
     const alphaWeekly = await addPayGroup(alpha, {
       ...weekly,
-      payrollProviderId: provider,
+      payrollProviderId: payrollProvider,
     });
 
-    expect(await data.listPayrollProviderUsedBy(provider)).toEqual({
+    expect(await data.listPayrollProviderUsedBy(payrollProvider)).toEqual({
       legalEntities: [],
       overrides: [
         {
@@ -407,18 +407,21 @@ describe("listPayrollProviderUsedBy's Pay groups", () => {
   });
 
   it("leaves Archived Legal Entities and Pay groups out unless asked for them", async () => {
-    const provider = await addProvider("Archiv Paie");
-    const { id, monthly } = await addLegalEntity("Archiv GmbH", provider);
+    const payrollProvider = await addPayrollProvider("Archiv Paie");
+    const { id, monthly } = await addLegalEntity(
+      "Archiv GmbH",
+      payrollProvider,
+    );
     const closed = await addPayGroup(id, weekly);
     await archivePayGroup(closed);
     const { id: elsewhere } = await addLegalEntity("Woanders GmbH", lohnwerk);
     const override = await addPayGroup(elsewhere, {
       ...weekly,
-      payrollProviderId: provider,
+      payrollProviderId: payrollProvider,
     });
     await archiveLegalEntity(elsewhere);
 
-    expect(await data.listPayrollProviderUsedBy(provider)).toEqual({
+    expect(await data.listPayrollProviderUsedBy(payrollProvider)).toEqual({
       legalEntities: [
         expect.objectContaining({
           id,
@@ -428,7 +431,7 @@ describe("listPayrollProviderUsedBy's Pay groups", () => {
       overrides: [],
     });
     expect(
-      await data.listPayrollProviderUsedBy(provider, { archived: true }),
+      await data.listPayrollProviderUsedBy(payrollProvider, { archived: true }),
     ).toEqual({
       legalEntities: [
         expect.objectContaining({

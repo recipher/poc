@@ -31,7 +31,7 @@ const liffey = "01KJ4M8Z2B3W5Q6R7T8V9PP004";
 const acmeIreland = "01KJ8S8JD20R3NM8C9GS2AZFK5";
 
 /** Adds a Payroll provider by System, Archived if `archived`. */
-async function addProvider(name: string, archived = false) {
+async function addPayrollProvider(name: string, archived = false) {
   const id = newId();
   await owner
     .insertInto("payrollProviders")
@@ -49,7 +49,7 @@ async function addProvider(name: string, archived = false) {
 }
 
 /** Archives the Payroll provider with `id`, as its Archive will. */
-const archiveProvider = (id: string) =>
+const archivePayrollProvider = (id: string) =>
   owner
     .updateTable("payrollProviders")
     .set({ archived: true })
@@ -83,7 +83,7 @@ async function added(legalName: string, payrollProviderId: string) {
 }
 
 /** Edits the Legal Entity added as `added` does, to `payrollProviderId`. */
-const editProvider = (
+const editPayrollProvider = (
   id: string,
   legalName: string,
   payrollProviderId: string,
@@ -121,7 +121,7 @@ describe("a Legal Entity's Payroll provider", () => {
   });
 
   it("is refused on Add when it's Archived, adding nothing", async () => {
-    const archived = await addProvider("Closed Paie", true);
+    const archived = await addPayrollProvider("Closed Paie", true);
 
     expect(await add("Geschlossen GmbH", archived)).toEqual({
       ok: false,
@@ -142,7 +142,7 @@ describe("a Legal Entity's Payroll provider", () => {
   it("changes on Edit, recorded in an Edited Change of only it", async () => {
     const id = await added("Wechsel GmbH", lohnwerk);
 
-    const edited = await editProvider(id, "Wechsel GmbH", northgate);
+    const edited = await editPayrollProvider(id, "Wechsel GmbH", northgate);
 
     expect(edited).toMatchObject({
       ok: true,
@@ -164,9 +164,9 @@ describe("a Legal Entity's Payroll provider", () => {
 
   it("is kept on Edit when it's been Archived, if it's unchanged", async () => {
     const id = await added("Behalten GmbH", lohnwerk);
-    await archiveProvider(lohnwerk);
+    await archivePayrollProvider(lohnwerk);
 
-    const edited = await editProvider(id, "Behalten AG", lohnwerk);
+    const edited = await editPayrollProvider(id, "Behalten AG", lohnwerk);
 
     expect(edited).toMatchObject({
       ok: true,
@@ -179,9 +179,9 @@ describe("a Legal Entity's Payroll provider", () => {
 
   it("is refused on Edit when newly chosen and Archived, changing nothing", async () => {
     const id = await added("Neu GmbH", lohnwerk);
-    await archiveProvider(northgate);
+    await archivePayrollProvider(northgate);
 
-    expect(await editProvider(id, "Neu AG", northgate)).toEqual({
+    expect(await editPayrollProvider(id, "Neu AG", northgate)).toEqual({
       ok: false,
       failure: "payrollProviderArchived",
     });
@@ -195,7 +195,7 @@ describe("a Legal Entity's Payroll provider", () => {
   it("is refused on Edit when newly chosen and unknown", async () => {
     const id = await added("Unbekannt GmbH", lohnwerk);
 
-    expect(await editProvider(id, "Unbekannt GmbH", unknown)).toEqual({
+    expect(await editPayrollProvider(id, "Unbekannt GmbH", unknown)).toEqual({
       ok: false,
       failure: "payrollProviderUnavailable",
     });
@@ -219,21 +219,37 @@ describe("a Legal Entity's Payroll provider", () => {
       payrollProvider: null,
     });
 
-    await editProvider(id, "Ohne GmbH", recipherPayroll);
+    await editPayrollProvider(id, "Ohne GmbH", recipherPayroll);
 
     expect(await data.findLegalEntity(id)).toMatchObject({
       payrollProvider: { id: recipherPayroll },
     });
   });
 
-  it("isn't announced: an Edit of only it announces the Legal Entity changed, as its Events always carry it, with no before", async () => {
+  it("isn't announced: an Edit of only it writes its Change but announces nothing", async () => {
     const id = await added("Stumm GmbH", lohnwerk);
+    const published = publisher.published.length;
 
-    await editProvider(id, "Stumm GmbH", northgate);
+    await editPayrollProvider(id, "Stumm GmbH", northgate);
+
+    expect(publisher.published).toHaveLength(published);
+    expect(await ownChanges(id)).toEqual([
+      expect.objectContaining({
+        kind: "edited",
+        before: { payrollProviderId: lohnwerk },
+        after: { payrollProviderId: northgate },
+      }),
+      expect.objectContaining({ kind: "added" }),
+    ]);
+  });
+
+  it("isn't carried by the Legal Entity Event of an Edit that changes more", async () => {
+    const id = await added("Laut GmbH", lohnwerk);
+
+    await editPayrollProvider(id, "Laut AG", northgate);
 
     const event = publisher.published.at(-1)!;
     expect(event.detailType).toBe("Legal Entity changed");
-    expect(event.detail).not.toHaveProperty("before");
     expect(Object.keys(event.detail.legalEntity).sort()).toEqual(
       [
         "id",
@@ -252,7 +268,7 @@ describe("a Legal Entity's Payroll provider", () => {
   it("leaves an Edit's Event's before to the fields it carries", async () => {
     const id = await added("Beide GmbH", lohnwerk);
 
-    await editProvider(id, "Beide AG", northgate);
+    await editPayrollProvider(id, "Beide AG", northgate);
 
     expect(publisher.published.at(-1)!.detail.before).toEqual({
       legalName: "Beide GmbH",
@@ -262,7 +278,7 @@ describe("a Legal Entity's Payroll provider", () => {
 
 describe("listPayrollProviders", () => {
   it("lists every Payroll provider, Archived ones too, by name", async () => {
-    await archiveProvider(lohnwerk);
+    await archivePayrollProvider(lohnwerk);
 
     expect(
       (await data.listPayrollProviders()).filter(({ id }) =>
@@ -300,12 +316,12 @@ describe("listPayrollProviderUsedBy", () => {
       .execute();
 
   it("lists the open Legal Entities it runs, by legal name, each linking by id", async () => {
-    const provider = await addProvider("Used Paie");
-    const zeta = await added("Zeta GmbH", provider);
-    const alpha = await added("Alpha GmbH", provider);
+    const payrollProvider = await addPayrollProvider("Used Paie");
+    const zeta = await added("Zeta GmbH", payrollProvider);
+    const alpha = await added("Alpha GmbH", payrollProvider);
     await added("Elsewhere GmbH", lohnwerk);
 
-    expect(await data.listPayrollProviderUsedBy(provider)).toEqual({
+    expect(await data.listPayrollProviderUsedBy(payrollProvider)).toEqual({
       legalEntities: [
         expect.objectContaining({
           id: alpha,
@@ -323,12 +339,12 @@ describe("listPayrollProviderUsedBy", () => {
   });
 
   it("leaves Archived ones out unless asked for them", async () => {
-    const provider = await addProvider("Archive Paie");
-    const open = await added("Offen GmbH", provider);
-    const closed = await added("Archiviert GmbH", provider);
+    const payrollProvider = await addPayrollProvider("Archive Paie");
+    const open = await added("Offen GmbH", payrollProvider);
+    const closed = await added("Archiviert GmbH", payrollProvider);
     await archive(closed);
 
-    expect(await data.listPayrollProviderUsedBy(provider)).toEqual({
+    expect(await data.listPayrollProviderUsedBy(payrollProvider)).toEqual({
       legalEntities: [
         expect.objectContaining({
           id: open,
@@ -339,7 +355,7 @@ describe("listPayrollProviderUsedBy", () => {
       overrides: [],
     });
     expect(
-      await data.listPayrollProviderUsedBy(provider, { archived: true }),
+      await data.listPayrollProviderUsedBy(payrollProvider, { archived: true }),
     ).toEqual({
       legalEntities: [
         expect.objectContaining({
@@ -359,7 +375,9 @@ describe("listPayrollProviderUsedBy", () => {
 
   it("lists nothing for one nothing uses, or an unknown or malformed id", async () => {
     expect(
-      await data.listPayrollProviderUsedBy(await addProvider("Unused Paie")),
+      await data.listPayrollProviderUsedBy(
+        await addPayrollProvider("Unused Paie"),
+      ),
     ).toEqual({ legalEntities: [], overrides: [] });
     expect(await data.listPayrollProviderUsedBy("not-an-id")).toEqual({
       legalEntities: [],

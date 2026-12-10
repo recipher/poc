@@ -23,7 +23,8 @@ import {
   payFrequencyNames,
   type PayDateRule,
 } from "../lib/pay-groups";
-import { listSearchOf, tabPageOf, tabSearchFor } from "../lib/search";
+import { tabPageOf } from "../lib/list-search";
+import { listSearchOf, tabSearchFor } from "../lib/search";
 
 import type { Route } from "./+types/legal-entity-changes";
 
