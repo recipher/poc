@@ -5,9 +5,12 @@ import { handler } from "./subscriber.ts";
 
 const by = { id: "auth0|1", name: "Alice", email: "alice@example.com" };
 
-/** An EventBridge envelope around `detail`, as `SettingsSubscriber` gets it. */
+/**
+ * A batch of one SQS record, as `SettingsSubscriber` gets it from its
+ * queue, carrying an EventBridge envelope around `detail`.
+ */
 function envelope(detailType: string, source: string, detail: unknown) {
-  return {
+  const event = {
     version: "0",
     id: "6a7e8feb-b491-4cf7-a9f1-bf3703467718",
     "detail-type": detailType,
@@ -17,6 +20,9 @@ function envelope(detailType: string, source: string, detail: unknown) {
     region: "eu-west-2",
     resources: [],
     detail,
+  };
+  return {
+    Records: [{ messageId: "message-1", body: JSON.stringify(event) }],
   };
 }
 
@@ -32,12 +38,12 @@ describe("SettingsSubscriber", () => {
           by,
         }),
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ batchItemFailures: [] });
   });
 
   it("acknowledges a detail-type it doesn't know yet", async () => {
     await expect(
       handler(envelope("Something new", "poc.account", {})),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ batchItemFailures: [] });
   });
 });

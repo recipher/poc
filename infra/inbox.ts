@@ -24,7 +24,7 @@ const shell = shellUrl();
  * Settings' `Email changed` (ADR 0031), moves a User's Novu subscriber to
  * their new email and tells the old one, and from Settings' `Email change
  * refused`, tells whoever asked for it why (ADR 0042). Failures are kept in
- * `InboxFailedEvents` after Lambda's 2 retries. Only on stages with the `Novu` link. One at a time,
+ * `InboxFailedEvents` after its queue's retries (`infra/subscriber.ts`). Only on stages with the `Novu` link. One at a time,
  * so every stage sharing a Novu environment stays far below its 60
  * triggers a second, even when a reseed announces dozens of Changes.
  */

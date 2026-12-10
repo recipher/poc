@@ -6,7 +6,12 @@
  */
 
 import { settingsDetailTypes } from "@poc/events";
-import { eventHandler, type EventBridgeEnvelope } from "@poc/events/server";
+import {
+  bufferedHandler,
+  eventHandler,
+  type SqsBatch,
+  type SqsBatchResponse,
+} from "@poc/events/server";
 import type { TupleClients } from "@poc/fga";
 
 import { moveAdministrator } from "./email-change.server.ts";
@@ -18,26 +23,30 @@ export interface AccessSubscriberOptions extends OwnersHandlerOptions {
 }
 
 /**
- * Validates the EventBridge envelope, then upserts an Owner, or moves an
- * Administrator. What it throws (Auth0 or FGA refusing, or rate-limiting)
- * is retried, then lands in `AccessFailedEvents`.
+ * Takes a batch from its queue (`bufferedHandler`, ADR 0048) and, for each
+ * record, validates the EventBridge envelope, then upserts an Owner, or
+ * moves an Administrator. An Event that fails (Auth0 or FGA refusing, or
+ * rate-limiting) is retried, without the rest of its batch, then lands in
+ * `AccessFailedEvents`.
  */
 export function accessSubscriberHandler({
   fga,
   ...owners
-}: AccessSubscriberOptions): (envelope: EventBridgeEnvelope) => Promise<void> {
+}: AccessSubscriberOptions): (batch: SqsBatch) => Promise<SqsBatchResponse> {
   const receiveOwner = ownersReceiver(owners);
   // One client per container.
   let clients: TupleClients | undefined;
 
-  return eventHandler({
-    receive: async (event) => {
-      if (event.detailType === settingsDetailTypes.emailChanged) {
-        clients ??= fga();
-        await moveAdministrator(clients, event.detail);
-        return;
-      }
-      await receiveOwner(event);
-    },
-  });
+  return bufferedHandler(
+    eventHandler({
+      receive: async (event) => {
+        if (event.detailType === settingsDetailTypes.emailChanged) {
+          clients ??= fga();
+          await moveAdministrator(clients, event.detail);
+          return;
+        }
+        await receiveOwner(event);
+      },
+    }),
+  );
 }

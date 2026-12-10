@@ -5,7 +5,7 @@
 import { emailChangeOffered } from "@poc/auth/email-change.server";
 import { createDb } from "@poc/db";
 import type { Runtime } from "@poc/frame/isolation.server";
-import { eventHandler } from "@poc/events/server";
+import { bufferedHandler, eventHandler } from "@poc/events/server";
 import type { Kysely } from "kysely";
 import { Resource } from "sst";
 
@@ -59,9 +59,13 @@ function receiveDeps(): ReceiveDeps | undefined {
 }
 
 /**
- * A `detail-type` it doesn't know yet is logged and acknowledged. What
- * `receive` throws is retried, then lands in `SettingsFailedEvents`.
+ * Takes a batch from its queue (`bufferedHandler`, ADR 0048). A
+ * `detail-type` it doesn't know yet is logged and acknowledged. An Event
+ * that `receive` throws on is retried, without the rest of its batch, then
+ * lands in `SettingsFailedEvents`.
  */
-export const handler = eventHandler({
-  receive: (event) => receive(receiveDeps(), event),
-});
+export const handler = bufferedHandler(
+  eventHandler({
+    receive: (event) => receive(receiveDeps(), event),
+  }),
+);

@@ -4,21 +4,49 @@
 // `declareSubscriber` (`infra/database.ts`); Access, which has none,
 // declares `AccessSubscriber` directly.
 
-/** How long `<Name>FailedEvents` keeps an Event: SQS's longest, 14 days. */
-const failedEventRetention = 14 * 24 * 60 * 60;
+/** How long `<Name>Events` and `<Name>FailedEvents` keep an Event: SQS's longest, 14 days. */
+const eventRetention = 14 * 24 * 60 * 60;
+
+/**
+ * How many times `<Name>Events` hands its Lambda an Event before moving it
+ * to `<Name>FailedEvents`: SQS's most. A batch handed back during
+ * Maintenance (ADR 0048) comes round once per visibility timeout, so it
+ * takes 1,000 × 3 minutes, about 50 hours, of a mapping left enabled by
+ * mistake to reach it, while a mapping paused as it should be hands out
+ * nothing.
+ */
+const maxReceiveCount = 1000;
+
+/**
+ * How long an Event handed to the Lambda stays hidden from it: six times
+ * the 30 s timeout every subscriber has, as AWS advises for a queue that
+ * feeds a Lambda.
+ */
+const visibilityTimeout = "3 minutes";
 
 /**
  * `<Name>Subscriber`: a Lambda on `bus` for Events whose `source` is one of
  * `sources`, and, given `detailTypes`, whose `detail-type` is one of those,
  * made from `fn` (its handler, links, environment, and so on).
  *
- * Events that fail for good go to `<Name>FailedEvents`, a standard queue
- * kept 14 days for inspection: it's both the rule target's DLQ, after
- * EventBridge's default 24 h and 185 attempts, and the Lambda's on-failure
- * destination, after Lambda's default 2 retries.
+ * It's buffered (ADR 0048): its rule puts each Event on `<Name>Events`, a
+ * standard queue kept 14 days, which feeds the Lambda through
+ * `<Name>EventSourceMapping`, in batches of up to 10 records, each carrying
+ * the EventBridge Event. Its handler reports the records that failed
+ * (`bufferedHandler`, `@poc/events/server`), and only those go back on the
+ * queue. `npm run maintenance` pauses it by disabling the mapping, and
+ * resumes it by enabling it: the mapping's `enabled` is the script's, so a
+ * deploy never changes it. Events wait in the queue meanwhile.
  *
- * With `failedEvents: false`, there's no queue: an Event that fails for
- * good, after the same retries, is dropped. For Events whose loss is
+ * Events that fail for good go to `<Name>FailedEvents`, a standard queue
+ * kept 14 days for inspection: it's both `<Name>Events`' dead-letter
+ * queue, after 1,000 receives, and the rule target's, for an Event
+ * EventBridge couldn't put on `<Name>Events` after its default 24 h and 185
+ * attempts.
+ *
+ * With `failedEvents: false`, it's unbuffered: there's no queue, and the
+ * rule invokes the Lambda directly. An Event that fails for good, after
+ * Lambda's default 2 retries, is dropped. For Events whose loss is
  * acceptable, such as the Shell's Page views (ADR 0037).
  */
 export function declareBusSubscriber(
@@ -51,46 +79,70 @@ export function declareBusSubscriber(
       { ...fn, retries: 2 },
       { pattern },
     );
-    return { subscriber, failedEvents: undefined };
+    return {
+      subscriber,
+      mapping: undefined,
+      events: undefined,
+      failedEvents: undefined,
+    };
   }
 
   const failedEvents = new sst.aws.Queue(`${name}FailedEvents`, {
     transform: {
       queue: (args) => {
-        args.messageRetentionSeconds = failedEventRetention;
+        args.messageRetentionSeconds = eventRetention;
       },
     },
   });
 
-  const subscriber = bus.subscribe(
-    `${name}Subscriber`,
-    {
-      ...fn,
-      // Lambda's default, set so SST creates the invoke config that carries
-      // the on-failure destination.
-      retries: 2,
-      permissions: [
-        { actions: ["sqs:SendMessage"], resources: [failedEvents.arn] },
-      ],
-      transform: {
-        eventInvokeConfig: (args) => {
-          args.destinationConfig = {
-            onFailure: { destination: failedEvents.arn },
-          };
-        },
+  const events = new sst.aws.Queue(`${name}Events`, {
+    visibilityTimeout,
+    dlq: { queue: failedEvents.arn, retry: maxReceiveCount },
+    transform: {
+      queue: (args) => {
+        args.messageRetentionSeconds = eventRetention;
       },
     },
-    {
-      pattern,
-      transform: {
-        target: (args) => {
-          args.deadLetterConfig = { arn: failedEvents.arn };
-        },
+  });
+
+  // Its own policy lets the rule put Events on `<Name>Events`.
+  const rule = bus.subscribeQueue(`${name}Events`, events, {
+    pattern,
+    transform: {
+      target: (args) => {
+        args.deadLetterConfig = { arn: failedEvents.arn };
       },
     },
+  });
+
+  const subscriber = new sst.aws.Function(`${name}Subscriber`, {
+    ...fn,
+    permissions: [
+      {
+        actions: [
+          "sqs:ChangeMessageVisibility",
+          "sqs:DeleteMessage",
+          "sqs:GetQueueAttributes",
+          "sqs:ReceiveMessage",
+        ],
+        resources: [events.arn],
+      },
+    ],
+  });
+
+  const mapping = new aws.lambda.EventSourceMapping(
+    `${name}EventSourceMapping`,
+    {
+      eventSourceArn: events.arn,
+      functionName: subscriber.arn,
+      batchSize: 10,
+      functionResponseTypes: ["ReportBatchItemFailures"],
+    },
+    // Paused and resumed by `npm run maintenance` alone (ADR 0048).
+    { ignoreChanges: ["enabled"] },
   );
 
-  // Lets the rule put what it couldn't deliver on the queue.
+  // Lets the rule put what it couldn't deliver on `<Name>FailedEvents`.
   new aws.sqs.QueuePolicy(`${name}FailedEventsPolicy`, {
     queueUrl: failedEvents.url,
     policy: aws.iam.getPolicyDocumentOutput({
@@ -105,7 +157,7 @@ export function declareBusSubscriber(
             {
               test: "ArnEquals",
               variable: "aws:SourceArn",
-              values: [subscriber.apply((s) => s.nodes.rule.arn)],
+              values: [rule.apply((r) => r.nodes.rule.arn)],
             },
           ],
         },
@@ -113,5 +165,5 @@ export function declareBusSubscriber(
     }).json,
   });
 
-  return { subscriber, failedEvents };
+  return { subscriber, mapping, events, failedEvents };
 }
