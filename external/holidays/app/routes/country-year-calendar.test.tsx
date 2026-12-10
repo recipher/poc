@@ -210,3 +210,100 @@ describe("a Country's year's calendar", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+/** The calendar's day for an ISO date. */
+const day = (date: string) => {
+  const found = calendar().querySelector<HTMLElement>(`[data-day="${date}"]`);
+  if (!found) throw new Error(`No day ${date} on the calendar`);
+  return found;
+};
+/** The calendar's highlighted days, as ISO dates. */
+const highlightedDays = () =>
+  [...calendar().querySelectorAll("[data-highlighted]")].map((highlighted) =>
+    highlighted.getAttribute("data-day"),
+  );
+const list = () => screen.getByRole("list", { name: "Holidays" });
+/** The list's row for the Holiday named `name`. */
+const row = (name: string) => {
+  const found = within(list())
+    .getAllByRole("link")
+    .find((link) => link.textContent.includes(name));
+  if (!found) throw new Error(`No row for ${name}`);
+  return found;
+};
+/** The list's highlighted rows, by their Holidays' names. */
+const highlightedRows = () =>
+  within(list())
+    .getAllByRole("link")
+    .filter((link) => link.hasAttribute("data-highlighted"))
+    .map((link) => link.querySelector("time + span")?.textContent);
+
+describe("a Country's year's highlight", () => {
+  it("highlights a row's day while it's hovered", async () => {
+    await added("New Year's Day", "2026-01-01");
+    await added("Christmas Day", "2026-12-25");
+    await shown("/countries/gb/2026");
+
+    fireEvent.pointerEnter(row("Christmas Day"));
+    expect(highlightedDays()).toEqual(["2026-12-25"]);
+
+    fireEvent.pointerLeave(row("Christmas Day"));
+    expect(highlightedDays()).toEqual([]);
+  });
+
+  it("highlights a row's day while it's focused", async () => {
+    await added("New Year's Day", "2026-01-01");
+    await added("Christmas Day", "2026-12-25");
+    await shown("/countries/gb/2026");
+
+    fireEvent.focus(row("Christmas Day"));
+    expect(highlightedDays()).toEqual(["2026-12-25"]);
+
+    fireEvent.blur(row("Christmas Day"));
+    expect(highlightedDays()).toEqual([]);
+  });
+
+  it.each([
+    ["hovered", fireEvent.pointerEnter, fireEvent.pointerLeave],
+    ["focused", fireEvent.focus, fireEvent.blur],
+  ] as const)(
+    "highlights every row of a day while it's %s",
+    async (_, enter, leave) => {
+      await added("New Year's Day", "2026-01-01");
+      await added("St Andrew's Day", "2026-11-30", ["GB-SCT"]);
+      await added("Remembrance Monday", "2026-11-30", ["GB-WLS"]);
+      await shown("/countries/gb/2026");
+
+      // The day's contents, whatever they are, or the day itself.
+      const target =
+        day("2026-11-30").querySelector<HTMLElement>("a, button") ??
+        day("2026-11-30");
+      enter(target);
+      expect(highlightedRows()).toEqual([
+        "Remembrance Monday",
+        "St Andrew's Day",
+      ]);
+      expect(highlightedDays()).toEqual(["2026-11-30"]);
+
+      leave(target);
+      expect(highlightedRows()).toEqual([]);
+      expect(highlightedDays()).toEqual([]);
+    },
+  );
+
+  it("highlights a Holiday's date, never its Observed date", async () => {
+    await data.addHoliday("GB", 2026, {
+      name: "Boxing Day",
+      date: "2026-12-26",
+      observed: "2026-12-28",
+    });
+    await shown("/countries/gb/2026");
+
+    fireEvent.pointerEnter(row("Boxing Day"));
+    expect(highlightedDays()).toEqual(["2026-12-26"]);
+
+    fireEvent.pointerLeave(row("Boxing Day"));
+    fireEvent.pointerEnter(day("2026-12-28"));
+    expect(highlightedRows()).toEqual([]);
+  });
+});
