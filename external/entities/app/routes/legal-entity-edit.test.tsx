@@ -1,0 +1,275 @@
+import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import type { DB } from "../../db/types.ts";
+import { createEntitiesData } from "../data/legal-entities.server";
+import { location, renderAt } from "../test/render";
+import { networkFailure } from "../test/server-action";
+
+// The tests edit and Archive Legal Entities, so they get their own database.
+// Each case edits a different seeded one.
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+const data = createEntitiesData(
+  db,
+  { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+  memoryPublisher(),
+);
+
+const recipherLtd = "01KJ4M8Z2B3W5Q6R7T8V9XYZA1";
+const recipherBv = "01KJ4M8Z2B3W5Q6R7T8V9XYZA2";
+const acmeLtd = "01KJNQKN5K5CZ3Z8HHS8STQ9GN";
+const acmeIreland = "01KJ8S8JD20R3NM8C9GS2AZFK5";
+const brightside = "01KJK1WYRTYSDK9DYGNKH26GH0";
+const dunmore = "01KJWTZN4WHJ1FT5QZZJDNVH6B";
+const evergreen = "01KJ8CRWFYGFEB5AXEY9XCAXXQ";
+const fairway = "01KJZ74HDG3FS1H67W3ZZNPS5T";
+const granite = "01KJJ2W4J6ZR13VRCP9099CPXD";
+
+/** Archives the Legal Entity with `id`, as Archive will. */
+const archive = (id: string) =>
+  owner
+    .updateTable("legalEntities")
+    .set({ archived: true })
+    .where("id", "=", id)
+    .execute();
+
+const form = () =>
+  within(screen.getByRole("region", { name: "Selected legal entity" }));
+const field = (label: string) => form().getByLabelText(label);
+
+function type(label: string, value: string) {
+  fireEvent.change(field(label), { target: { value } });
+}
+
+/** Picks `option` from the select labelled `label`. */
+async function choose(label: string, option: string) {
+  fireEvent.click(field(label));
+  fireEvent.keyDown(field(label), { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+}
+
+const save = () =>
+  fireEvent.click(form().getByRole("button", { name: /^Save/ }));
+
+/** The error shown for, and describing, the field labelled `label`. */
+function errorFor(label: string) {
+  const control = field(label);
+  expect(control).toHaveAttribute("aria-invalid", "true");
+  return document.getElementById(control.getAttribute("aria-describedby")!)
+    ?.textContent;
+}
+
+/** Opens Edit at `url`, once its form titled `title` shows. */
+async function openEdit(url: string, title: string) {
+  renderAt(url, data);
+  await screen.findByRole("heading", { name: title });
+}
+
+/** A Change's fields, by label. */
+function fieldsOf(change: HTMLElement) {
+  const fields = change.querySelector('dl[aria-label="Fields"]')!;
+  return Object.fromEntries(
+    [...fields.querySelectorAll("dt")].map((label) => [
+      label.textContent,
+      label.nextElementSibling!.textContent,
+    ]),
+  );
+}
+
+describe("/entities/:id/edit", () => {
+  it("opens from the Legal Entity's Edit, keeping the list's search", async () => {
+    renderAt(`/entities/${recipherLtd}?q=recipher`, data);
+
+    const edit = await screen.findByRole("link", { name: "Edit" });
+    expect(edit).toHaveAttribute(
+      "href",
+      `/entities/${recipherLtd}/edit?q=recipher`,
+    );
+    fireEvent.click(edit);
+
+    expect(
+      await screen.findByRole("heading", { name: "Edit Recipher Ltd" }),
+    ).toBeVisible();
+    expect(location()).toBe(`/entities/${recipherLtd}/edit?q=recipher`);
+  });
+
+  it("fills in the form, Belongs to read-only, as it never moves", async () => {
+    await openEdit(`/entities/${acmeLtd}/edit`, "Edit Acme Construction Ltd");
+
+    expect(field("Belongs to")).toHaveValue("Acme Construction");
+    expect(field("Belongs to")).toHaveAttribute("readonly");
+    expect(form().getByText("A legal entity never moves")).toBeVisible();
+    expect(form().queryByRole("combobox", { name: "Belongs to" })).toBeNull();
+    expect(field("Legal name")).toHaveValue("Acme Construction Ltd");
+    expect(field("Country")).toHaveTextContent("United Kingdom");
+    expect(field("Registration number (optional)")).toHaveValue("04567812");
+  });
+
+  it("shows an Internal one's Belongs to as Internal", async () => {
+    await openEdit(`/entities/${recipherBv}/edit`, "Edit Recipher B.V.");
+
+    expect(field("Belongs to")).toHaveValue("Internal");
+  });
+
+  it("saves, opening it with a toast and keeping the search, and its Changes tab shows what changed", async () => {
+    await openEdit(
+      `/entities/${acmeIreland}/edit?q=acme`,
+      "Edit Acme Construction Ireland Ltd",
+    );
+
+    type("Legal name", " Acme Construction Éire Ltd ");
+    await choose("Country", "France");
+    type("Registration number (optional)", "  ");
+    save();
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "Acme Construction Éire Ltd",
+      }),
+    ).toBeVisible();
+    expect(location()).toBe(`/entities/${acmeIreland}?q=acme`);
+    expect(
+      await screen.findByText("Saved Acme Construction Éire Ltd"),
+    ).toBeVisible();
+
+    fireEvent.click(screen.getByRole("link", { name: "Changes" }));
+    const [edited] = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(edited).toHaveTextContent(/^Edited\s*Alice/);
+    expect(fieldsOf(edited!)).toEqual({
+      "Legal name":
+        "Acme Construction Ireland Ltd → Acme Construction Éire Ltd",
+      Country: "Ireland → France",
+      "Registration number": "654321 → None",
+    });
+    // Each Country with its flag.
+    expect(
+      edited!.querySelectorAll('[data-slot="country-with-flag"]'),
+    ).toHaveLength(2);
+  });
+
+  it("checks each field as Add does, counting what's left to fix on Save", async () => {
+    await openEdit(
+      `/entities/${brightside}/edit`,
+      "Edit Brightside Homes, Inc.",
+    );
+
+    type("Legal name", "  ");
+    type("Registration number (optional)", "1".repeat(51));
+    save();
+
+    expect(
+      form().getByRole("button", { name: "Save (2 to fix)" }),
+    ).toBeVisible();
+    expect(errorFor("Legal name")).toBe("Enter a legal name");
+    expect(errorFor("Registration number (optional)")).toBe(
+      "Keep the registration number to 50 characters or fewer",
+    );
+    expect(location()).toBe(`/entities/${brightside}/edit`);
+  });
+
+  it("names the holder of a registration number already held in the Country", async () => {
+    await openEdit(`/entities/${granite}/edit`, "Edit Granite & Co Pty Ltd");
+
+    await choose("Country", "Netherlands");
+    type("Registration number (optional)", "8123 4567");
+    save();
+
+    await waitFor(() =>
+      expect(errorFor("Registration number (optional)")).toBe(
+        "Recipher B.V. already has this registration number in Netherlands",
+      ),
+    );
+    expect(field("Legal name")).toHaveValue("Granite & Co Pty Ltd");
+  });
+
+  it("says when the holder is Archived", async () => {
+    await archive(fairway);
+    await openEdit(
+      `/entities/${evergreen}/edit`,
+      "Edit Evergreen Maintenance K.K.",
+    );
+
+    await choose("Country", "India");
+    type("Registration number (optional)", "U70100MH2015PTC123456");
+    save();
+
+    await waitFor(() =>
+      expect(errorFor("Registration number (optional)")).toBe(
+        "Fairway Lettings Private Limited already has this registration number in India (archived)",
+      ),
+    );
+  });
+
+  it("goes to an Archived one's page, keeping the search", async () => {
+    await archive(dunmore);
+    renderAt(`/entities/${dunmore}/edit?q=dun&archived`, data);
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "Dunmore Estates (Pty) Ltd",
+      }),
+    ).toBeVisible();
+    expect(location()).toBe(`/entities/${dunmore}?q=dun&archived`);
+    expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
+  });
+
+  it.each(["01KJZZZZZZZZZZZZZZZZZZZZZZ", "not-an-id"])(
+    "isn't found for %s",
+    async (id) => {
+      renderAt(`/entities/${id}/edit`, data);
+
+      expect(
+        await screen.findByRole("heading", { name: "Legal entity not found" }),
+      ).toBeVisible();
+    },
+  );
+});
+
+describe("saving Edit", () => {
+  it("goes to its page with an error toast if it was Archived meanwhile", async () => {
+    const id = "01KJRQKXA0D619QC71HD0E262Y";
+    await openEdit(
+      `/entities/${id}/edit?q=harbour`,
+      "Edit Harbour Property Group Ltda.",
+    );
+    type("Legal name", "Harbour Property Group Brasil Ltda.");
+    await archive(id);
+
+    save();
+
+    expect(
+      await screen.findByText(
+        "Couldn't save Harbour Property Group Ltda.: it was archived by someone else",
+      ),
+    ).toBeVisible();
+    await waitFor(() => expect(location()).toBe(`/entities/${id}?q=harbour`));
+    expect(
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "Harbour Property Group Ltda.",
+      }),
+    ).toBeVisible();
+  });
+
+  it("keeps the form with an error toast when the network fails", async () => {
+    renderAt(`/entities/${recipherLtd}/edit`, data, { server: networkFailure });
+    await screen.findByRole("heading", { name: /^Edit Recipher/ });
+    type("Legal name", "Recipher Group Ltd");
+
+    save();
+
+    expect(
+      await screen.findByText(
+        "Couldn't save Recipher Group Ltd: something went wrong. Try again.",
+      ),
+    ).toBeVisible();
+    expect(field("Legal name")).toHaveValue("Recipher Group Ltd");
+  });
+});

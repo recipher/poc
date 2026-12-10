@@ -6,19 +6,22 @@ import {
   useActionData,
   useFormAction,
   useLocation,
+  useNavigate,
   useNavigation,
 } from "react-router";
 
 /**
  * Ported from Account's submission toasts: what a `clientAction` gives the
- * page when its submission wasn't saved and an error toast has said why.
+ * page when its submission wasn't saved and an error toast has said why:
+ * `leave`, if given, is where to go instead, as the page can't be used to
+ * try again.
  */
-export type Unsaved = { unsaved: true };
+export type Unsaved = { unsaved: true; leave?: string };
 
 /**
  * What each form's `intent` does, to name it in a toast. Add's form submits
  * `add`, and a Legal Entity's page `archive` or `restore`; a form with no
- * `intent` saves. A failed add says "save", as Account's does.
+ * `intent`, Edit's, saves. A failed add says "save", as Account's does.
  */
 const verbs = {
   save: { failed: "save", done: "Saved" },
@@ -77,6 +80,26 @@ export async function toastUnexpectedFailure<T>(
 }
 
 /**
+ * Shows an error toast, `message`, and has the page leave for `to`, for a
+ * save that can't be tried again, such as an edit to a Legal Entity
+ * Archived since the form opened. The page gets `Unsaved` as its action
+ * data, so `useSubmissionToast` knows it wasn't saved and leaves; its 409
+ * stops the page reloading first.
+ */
+export function leaveUnsaved(message: string, to: string) {
+  toastError(message);
+  return data<Unsaved>({ unsaved: true, leave: to }, { status: 409 });
+}
+
+function isUnsaved(actionData: unknown): actionData is Unsaved {
+  return (
+    actionData != null &&
+    typeof actionData === "object" &&
+    "unsaved" in actionData
+  );
+}
+
+/**
  * The fields a form's action data says are invalid, if it says so, rather
  * than that the save failed some other way.
  */
@@ -97,19 +120,21 @@ function pathOf(url: string) {
  * "Archived Recipher Ltd").
  *
  * The page that submitted shows it, so nothing carries it across the
- * redirect. A save redirects, either to another page (Add, to the Legal
- * Entity's page; Archive and restore from the Changes tab, to the Details
- * tab), seen while this page is still here loading it, or back to this page
- * (Archive and restore from the Details tab), seen once it's done with no
- * action data. Its forms are known by the route's form action, not the
- * page's address, as a Legal Entity's page posts to itself from either tab. Action data means
- * the save was refused and the page shows why, inline or, when it's
- * `Unsaved`, in the error toast its `clientAction` showed. A thrown error
+ * redirect. A save redirects, either to another page (Add and Edit, to the
+ * Legal Entity's page; Archive and restore from the Changes tab, to the
+ * Details tab), seen while this page is still here loading it, or back to
+ * this page (Archive and restore from the Details tab), seen once it's done
+ * with no action data. Its forms are known by the route's form action, not
+ * the page's address, as a Legal Entity's page posts to itself from either
+ * tab. Action data means the save was refused and the page shows why,
+ * inline or, when it's `Unsaved`, in the error toast its `clientAction`
+ * showed; then, if it says to leave, the page leaves. A thrown error
  * leaves for the error page, and a revalidation or a reload submits
  * nothing, so none of those shows a toast.
  */
 export function useSubmissionToast() {
   const navigation = useNavigation();
+  const navigate = useNavigate();
   // Where this route's forms post, as `navigation.formAction` gives it.
   const action = pathOf(useFormAction());
   const { pathname } = useLocation();
@@ -138,4 +163,9 @@ export function useSubmissionToast() {
     submitted.current = undefined;
     toastSuccess(`${verbsFor(form).done} ${nameIn(form)}`);
   }, [navigation, action, pathname, actionData]);
+
+  const leave = isUnsaved(actionData) ? actionData.leave : undefined;
+  useEffect(() => {
+    if (leave) void navigate(leave);
+  }, [leave, navigate]);
 }

@@ -21,6 +21,12 @@ import LegalEntityChanges, {
   loader as changesLoader,
 } from "../routes/legal-entity-changes";
 import LegalEntityDetails from "../routes/legal-entity-details";
+import LegalEntityEdit, {
+  action as editAction,
+  clientAction as editClientAction,
+  ErrorBoundary as EditError,
+  loader as editLoader,
+} from "../routes/legal-entity-edit";
 import LegalEntityNew, {
   action as newAction,
   clientAction as newClientAction,
@@ -84,6 +90,13 @@ export function renderAt(
                         loader: changesLoader,
                       },
                     ],
+                  },
+                  {
+                    path: ":id/edit",
+                    Component: LegalEntityEdit,
+                    ErrorBoundary: EditError,
+                    loader: editLoader,
+                    action: withServer(editClientAction, server ?? editAction),
                   },
                 ],
               },

@@ -17,7 +17,10 @@ import { sql, type Kysely } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
-import type { LegalEntityInput } from "./legal-entity-input.server.ts";
+import type {
+  LegalEntityEdit,
+  LegalEntityInput,
+} from "./legal-entity-input.server.ts";
 
 /** An Account as Entities' Copy holds it, for Belongs to. */
 export interface AccountListing {
@@ -79,6 +82,20 @@ export type AddLegalEntityResult =
       holder: RegistrationHolder;
     };
 
+/**
+ * What editing a Legal Entity did: saved it, or refused it because there's
+ * none with its id (`notFound`), because it's Archived (`archived`), or
+ * because `holder` already has its registration number in its Country
+ * (`registrationNumberTaken`).
+ */
+export type EditLegalEntityResult =
+  | Result<LegalEntity, "notFound" | "archived">
+  | {
+      ok: false;
+      failure: "registrationNumberTaken";
+      holder: RegistrationHolder;
+    };
+
 /** What Entities' loaders read and its actions write, for one request's User. */
 export interface EntitiesData {
   /**
@@ -117,6 +134,19 @@ export interface EntitiesData {
    * refused.
    */
   addLegalEntity(input: LegalEntityInput): Promise<AddLegalEntityResult>;
+  /**
+   * Saves the Legal Entity with `id`'s legal name, Country and registration
+   * number as `input` gives them, by the User, unless it's Archived. Whom it
+   * belongs to never changes. It and its Edited Change, of only the fields
+   * that changed, commit together; a save that changes nothing writes
+   * nothing. The last save wins: there's no version check. Refused, as
+   * adding is, if another Legal Entity, Archived or not, has its
+   * registration number in its Country.
+   */
+  editLegalEntity(
+    id: string,
+    input: LegalEntityEdit,
+  ): Promise<EditLegalEntityResult>;
   /**
    * Archives the Legal Entity with `id`, by the User: it leaves the list but
    * still opens by its id. Allowed whether or not the Account it belongs to
@@ -326,6 +356,57 @@ export function createEntitiesData(
       }
     },
 
+    async editLegalEntity(id, input) {
+      try {
+        return await db
+          .transaction()
+          .execute(async (trx): Promise<EditLegalEntityResult> => {
+            const current = await trx
+              .selectFrom("legalEntities")
+              .select(editedColumns)
+              .where("id", "=", id)
+              // Locked, so an Archive waits for the save, and the save for it.
+              .forUpdate()
+              .executeTakeFirst();
+            if (!current) return { ok: false, failure: "notFound" };
+            if (current.archived) return { ok: false, failure: "archived" };
+            if (
+              current.legalName === input.legalName &&
+              current.country === input.country &&
+              current.registrationNumber === input.registrationNumber
+            ) {
+              return { ok: true, value: (await findIn(trx, id))! };
+            }
+            const edited = await trx
+              .updateTable("legalEntities")
+              .set({
+                ...input,
+                updatedAt: sql<Date>`now()`,
+                updatedBy: JSON.stringify(author),
+                version: sql<number>`version + 1`,
+              })
+              .where("id", "=", id)
+              .returning(editedColumns)
+              .executeTakeFirstOrThrow();
+            await addChange(trx, {
+              record: "legal-entity",
+              kind: "edited",
+              by: author,
+              before: current,
+              after: edited,
+            });
+            return { ok: true, value: (await findIn(trx, id))! };
+          });
+      } catch (error) {
+        if (!isRegistrationNumberTaken(error)) throw error;
+        return {
+          ok: false,
+          failure: "registrationNumberTaken",
+          holder: await registrationHolder(db, input, id),
+        };
+      }
+    },
+
     async archiveLegalEntity(id) {
       return setArchived(id, true);
     },
@@ -381,6 +462,16 @@ export function createEntitiesData(
   }
 }
 
+/** The columns an edit's Change compares, before and after. */
+const editedColumns = [
+  "id",
+  "version",
+  "legalName",
+  "country",
+  "registrationNumber",
+  "archived",
+] as const;
+
 /** The Legal Entity with `id`, as the pages show it, read in `db`. */
 async function findIn(db: Kysely<DB>, id: string) {
   const row = await selectShown(withAccounts(db))
@@ -395,16 +486,19 @@ const comparable = (number: string) =>
 
 /**
  * The Legal Entity, Archived or not, holding the registration number in the
- * Country, ignoring case and spaces, as the unique index finds it.
+ * Country, ignoring case and spaces, as the unique index finds it: another
+ * than `self`, the one being edited, if given.
  */
 async function registrationHolder(
   db: Kysely<DB>,
-  { country, registrationNumber }: Omit<LegalEntityInput, "belongsTo">,
+  { country, registrationNumber }: LegalEntityEdit,
+  self?: string,
 ): Promise<RegistrationHolder> {
   return db
     .selectFrom("legalEntities")
     .select(["legalName", "archived"])
     .where("country", "=", country)
+    .$if(self !== undefined, (qb) => qb.where("id", "<>", self!))
     .where(
       sql<string>`lower(replace(registration_number, ' ', ''))`,
       "=",

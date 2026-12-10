@@ -246,3 +246,59 @@ test("an Administrator Archives a Legal Entity, then restores it from Show archi
   await expect(changes.nth(1)).toContainText(/^Archived\s*Alice/);
   await expect(changes.nth(2)).toContainText(/^Added/);
 });
+
+/** Dunmore Estates (Pty) Ltd's seeded id, in South Africa. */
+const dunmore = "01KJWTZN4WHJ1FT5QZZJDNVH6B";
+
+test("an Administrator edits a Legal Entity, and its Changes tab shows what changed", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, `${entitiesUrl}/entities/${dunmore}?q=dunmore`);
+  const legalEntity = page.getByRole("article");
+
+  // Edit opens beside the list, keeping the query, Belongs to read-only.
+  await legalEntity.getByRole("link", { name: "Edit" }).click();
+  await expect(page).toHaveURL(
+    `${entitiesUrl}/entities/${dunmore}/edit?q=dunmore`,
+  );
+  const form = page.getByRole("region", { name: "Selected legal entity" });
+  await expect(
+    form.getByRole("heading", { name: "Edit Dunmore Estates (Pty) Ltd" }),
+  ).toBeVisible();
+  await expect(form.getByLabel("Belongs to")).toHaveValue("Dunmore Estates");
+  await expect(form.getByText("A legal entity never moves")).toBeVisible();
+
+  await form
+    .getByLabel("Legal name")
+    .fill("Dunmore Estates Holdings (Pty) Ltd");
+  await form.getByLabel("Registration number (optional)").fill("");
+  await form.getByRole("button", { name: "Save" }).click();
+
+  // Its page, with a toast, the list's query kept.
+  await expect(
+    legalEntity.getByRole("heading", {
+      level: 2,
+      name: "Dunmore Estates Holdings (Pty) Ltd",
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Saved Dunmore Estates Holdings (Pty) Ltd"),
+  ).toBeVisible();
+  await expect(page).toHaveURL(`${entitiesUrl}/entities/${dunmore}?q=dunmore`);
+
+  // The Edited Change lists only what changed.
+  await legalEntity.getByRole("link", { name: "Changes" }).click();
+  const edited = legalEntity
+    .getByRole("list", { name: "Changes" })
+    .getByRole("listitem")
+    .first();
+  await expect(edited).toContainText(/^Edited\s*Alice/);
+  await expect(edited).toContainText(
+    "Legal nameDunmore Estates (Pty) Ltd → Dunmore Estates Holdings (Pty) Ltd",
+  );
+  await expect(edited).toContainText(
+    "Registration number2015/123456/07 → None",
+  );
+  await expect(edited).not.toContainText("Country");
+});

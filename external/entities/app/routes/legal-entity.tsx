@@ -1,22 +1,17 @@
 import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
-import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
 import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
-import {
-  data,
-  Form,
-  isRouteErrorResponse,
-  Link,
-  Outlet,
-  redirect,
-  useLocation,
-} from "react-router";
+import { data, Form, Link, Outlet, redirect, useLocation } from "react-router";
 
 import { ArchiveLegalEntity } from "../components/archive-legal-entity";
+import {
+  BackToList,
+  LegalEntityNotFound,
+} from "../components/legal-entity-not-found";
 import {
   entitiesDataContext,
   type LegalEntity as LegalEntityRecord,
@@ -145,21 +140,6 @@ function Actions({
     </div>
   );
 }
-
-/** Back to the list, below `md`, where the list isn't beside the page. */
-function BackToList() {
-  const search = useListSearch();
-  return (
-    <Link
-      to={{ pathname: "/entities", search }}
-      aria-label="All legal entities"
-      className="-ml-2 inline-flex size-9 items-center justify-center self-start rounded-md hover:bg-muted md:hidden"
-    >
-      <ArrowLeftIcon aria-hidden className="size-5" />
-    </Link>
-  );
-}
-
 /**
  * A Legal Entity's page, beside the list: its header, with whom it belongs
  * to and whether it's Archived, its actions (Edit and Archive, or Restore),
@@ -215,19 +195,5 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
  * the root's.
  */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  if (!isRouteErrorResponse(error) || error.status !== 404) throw error;
-  return (
-    <section
-      aria-labelledby="legal-entity-not-found"
-      className="flex flex-col gap-4"
-    >
-      <BackToList />
-      <h2 id="legal-entity-not-found" className="text-xl font-semibold">
-        Legal entity not found
-      </h2>
-      <p className="text-sm text-muted-foreground">
-        Pick a legal entity from the list.
-      </p>
-    </section>
-  );
+  return <LegalEntityNotFound error={error} />;
 }

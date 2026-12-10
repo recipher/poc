@@ -5,7 +5,11 @@ import {
   checkLegalEntity,
   legalEntityFields,
 } from "../lib/legal-entity-checks";
-import { fieldErrors, legalEntityInput } from "./legal-entity-input.server";
+import {
+  fieldErrors,
+  legalEntityEdit,
+  legalEntityInput,
+} from "./legal-entity-input.server";
 
 const valid = {
   belongsTo: "internal",
@@ -90,5 +94,23 @@ describe("legalEntityInput", () => {
     };
     expect(serverErrors(values)).toEqual({});
     expect(checkLegalEntity(values)).toEqual({});
+  });
+});
+
+describe("legalEntityEdit", () => {
+  it("takes no Belongs to, ignoring one if it's sent, and checks the rest as Add does", () => {
+    const { legalName, country } = valid;
+    expect(
+      legalEntityEdit.parse({
+        belongsTo: "01KH2DJ200SHCYE5YWRWCEN6CD",
+        legalName: ` ${legalName} `,
+        country,
+        registrationNumber: " ",
+      }),
+    ).toEqual({ legalName, country, registrationNumber: null });
+    const parsed = legalEntityEdit.safeParse({ legalName: " ", country });
+    expect(
+      parsed.success ? {} : fieldErrors(parsed.error, legalEntityFields),
+    ).toEqual({ legalName: "Enter a legal name" });
   });
 });
