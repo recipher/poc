@@ -66,6 +66,12 @@ export interface ReseedOptions<Row extends { id: string }> {
   rows: readonly Row[];
   /** When the seed says a row it inserts was created and last updated. */
   seededAt: Date;
+  /**
+   * Seeded columns the table's Events never carry, as the App's own writes
+   * leave them out: kept out of an Event's record and `before`, though its
+   * Change records them. None by default.
+   */
+  unannounced?: readonly (keyof Row & string)[];
 }
 
 /**
@@ -86,11 +92,14 @@ export interface ReseedOptions<Row extends { id: string }> {
  * id, or `internal`); `edited`
  * (`restored` if it was only un-Archived) for a row put back, only the
  * fields that changed. A row left alone records nothing.
+ *
+ * An `unannounced` column is put back and recorded like any other, but no
+ * Event carries it, and a row put back only for one announces nothing.
  */
 export async function reseed<Row extends { id: string }>(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   trx: Kysely<any>,
-  { table, rows, seededAt }: ReseedOptions<Row>,
+  { table, rows, seededAt, unannounced = [] }: ReseedOptions<Row>,
 ): Promise<void> {
   const {
     source,
@@ -100,6 +109,13 @@ export async function reseed<Row extends { id: string }>(
     added = (row) => row,
   } = records[table];
   const created = { createdAt: seededAt, createdBy: SYSTEM };
+  const isUnannounced = (field: string) =>
+    (unannounced as readonly string[]).includes(field);
+  /** `fields` without the unannounced ones. */
+  const announced = <F extends Record<string, unknown>>(fields: F): F =>
+    Object.fromEntries(
+      Object.entries(fields).filter(([field]) => !isUnannounced(field)),
+    ) as F;
 
   const held = new Map<string, Record<string, unknown>>(
     (
@@ -144,10 +160,13 @@ export async function reseed<Row extends { id: string }>(
   for (const row of rows) {
     const current = held.get(row.id);
     if (!current) continue;
-    const fieldsDiffer = Object.entries(row).some(
-      ([field, value]) => current[field] !== value,
-    );
+    const differing = Object.entries(row)
+      .filter(([field, value]) => current[field] !== value)
+      .map(([field]) => field);
+    const fieldsDiffer = differing.length > 0;
     if (!fieldsDiffer && !current.archived) continue;
+    const announces =
+      current.archived || differing.some((field) => !isUnannounced(field));
 
     const written: Record<string, unknown> = await trx
       .updateTable(table)
@@ -170,14 +189,16 @@ export async function reseed<Row extends { id: string }>(
       before: current,
       after: written as WrittenRecord,
     });
+    if (!announces) continue;
+    const announcedBefore = before && announced(before);
     await addToOutbox(trx, {
       source,
       detailType: detailTypes[fieldsDiffer ? "changed" : "restored"],
       detail: {
         id: newId(),
         by: SYSTEM,
-        [key]: record(written),
-        ...(before && { before }),
+        [key]: record(announced(written)),
+        ...(announcedBefore && { before: announcedBefore }),
       },
     } as BusEvent);
   }

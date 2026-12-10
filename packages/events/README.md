@@ -13,7 +13,7 @@ A record Event's `detail` is `{ id, by, account, before? }` or `{ id, by, worker
 
 - `id` is a ULID minted with the write, the Event's own identity and its outbox row's id. EventBridge's envelope id isn't used.
 - `account` or `worker` is the whole record after the write, `archived`, `version` and `updatedAt` included.
-- `before` is the fields the write changed, with their values before it, exactly as its Change's `before` holds them in the History ([ADR 0019](../../docs/adr/0019-inbox-makes-notifications-from-events-that-carry-their-before-state.md)). `writeAndAnnounce` and `reseed` fill it, so a publishing App builds nothing for it. An `added` Event has none, nor has one from a publisher a deploy behind or an outbox row written before Events carried it, so receivers treat it as optional. Copies ignore it: it's for the Inbox.
+- `before` is the fields the write changed, with their values before it, exactly as its Change's `before` holds them in the History ([ADR 0019](../../docs/adr/0019-inbox-makes-notifications-from-events-that-carry-their-before-state.md)), less any field the record's Events never carry. `writeAndAnnounce` and `reseed` fill it, so a publishing App builds nothing for it. An `added` Event has none, nor has one from a publisher a deploy behind or an outbox row written before Events carried it, so receivers treat it as optional. Copies ignore it: it's for the Inbox.
 
 Every real change bumps the record's `version`, and a Copy applies an Event only when its `version` is higher than the one it holds, so duplicate and out-of-order Events change nothing. `updatedAt` isn't for ordering: overlapping transactions can commit in the opposite order to their start times.
 
