@@ -15,12 +15,7 @@ import {
   registrationNumberTaken,
 } from "../lib/legal-entity-checks";
 import { keepListSearch, listSearchOf, useListSearch } from "../lib/search";
-import {
-  failurePrefixFor,
-  invalidIn,
-  toastUnexpectedFailure,
-  useSubmissionToast,
-} from "../lib/submission-toast";
+import { invalidIn, toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/legal-entity-new";
 
@@ -84,12 +79,15 @@ export async function action({ request, url, context }: Route.ActionArgs) {
   return redirect(`/entities/${added.value.id}${keepListSearch(url.search)}`);
 }
 
-/** Keeps the form as it was, with an error toast, if the save fails. */
+/**
+ * Says it added the Legal Entity once it's saved, or keeps the form as it
+ * was, with an error toast, if the save fails.
+ */
 export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastUnexpectedFailure(serverAction, await failurePrefixFor(request));
+  return toastSubmission(serverAction, request);
 }
 
 export function meta() {
@@ -105,7 +103,6 @@ export default function LegalEntityNew({
   actionData,
 }: Route.ComponentProps) {
   const search = useListSearch();
-  useSubmissionToast();
 
   return (
     <LegalEntityForm

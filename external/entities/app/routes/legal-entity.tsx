@@ -17,11 +17,7 @@ import {
   type LegalEntity as LegalEntityRecord,
 } from "../data/legal-entities.server";
 import { keepListSearch, useListSearch } from "../lib/search";
-import {
-  failurePrefixFor,
-  toastUnexpectedFailure,
-  useSubmissionToast,
-} from "../lib/submission-toast";
+import { toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/legal-entity";
 
@@ -69,14 +65,15 @@ export async function action({
 }
 
 /**
- * Keeps the page as it was, with an error toast, if an Archive or restore
- * fails. Each form submits the Legal Entity's `legalName` for the toast.
+ * Says it Archived or restored the Legal Entity once it's done, or keeps
+ * the page as it was, with an error toast, if it fails. Each form submits
+ * the Legal Entity's `legalName` for the toast.
  */
 export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastUnexpectedFailure(serverAction, await failurePrefixFor(request));
+  return toastSubmission(serverAction, request);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -153,7 +150,6 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
   const base = `/entities/${legalEntity.id}`;
-  useSubmissionToast();
 
   return (
     <article className="flex flex-col gap-4">

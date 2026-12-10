@@ -13,11 +13,10 @@ import {
 } from "../lib/legal-entity-checks";
 import { keepListSearch, useListSearch } from "../lib/search";
 import {
-  failurePrefixFor,
   invalidIn,
   leaveUnsaved,
-  toastUnexpectedFailure,
-  useSubmissionToast,
+  toastSubmission,
+  useLeaveUnsaved,
 } from "../lib/submission-toast";
 
 import type { Route } from "./+types/legal-entity-edit";
@@ -90,18 +89,15 @@ export async function action({
 }
 
 /**
- * Keeps the form as it was, with an error toast, if the save fails
- * unexpectedly. If the Legal Entity was Archived since the form opened,
+ * Says it saved the Legal Entity once it's saved, or keeps the form as it
+ * was, with an error toast, if the save fails unexpectedly. If the Legal Entity was Archived since the form opened,
  * shows its page, with an error toast; what was typed is lost.
  */
 export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const saved = await toastUnexpectedFailure(
-    serverAction,
-    await failurePrefixFor(request),
-  );
+  const saved = await toastSubmission(serverAction, request);
   if (saved && "archivedLegalName" in saved) {
     return leaveUnsaved(
       `Couldn’t save ${saved.archivedLegalName}: it was archived by someone else`,
@@ -131,7 +127,7 @@ export default function LegalEntityEdit({
 }: Route.ComponentProps) {
   const { legalEntity } = loaderData;
   const search = useListSearch();
-  useSubmissionToast();
+  useLeaveUnsaved();
 
   return (
     <LegalEntityForm
