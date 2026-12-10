@@ -49,6 +49,10 @@ import {
   payGroupOf,
   payDateStructureColumnsOf,
 } from "./pay-groups.server.ts";
+import {
+  createPayrollProvidersData,
+  type PayrollProvidersData,
+} from "./payroll-providers.server.ts";
 
 /**
  * A Legal Entity to add, with its first Pay group, as Add a legal entity
@@ -168,8 +172,12 @@ export type SavePayGroupResult =
   | Result<PayGroup, "notFound" | "archived">
   | { ok: false; failure: "nameTaken"; holder: PayGroupNameHolder };
 
-/** What Entities' loaders read and its actions write, for one request's User. */
-export interface EntitiesData {
+/**
+ * What Entities' loaders read and its actions write, for one request's
+ * User: its Legal Entities and their Pay groups here, its Payroll providers
+ * from `PayrollProvidersData`.
+ */
+export interface EntitiesData extends PayrollProvidersData {
   /**
    * Page `page` (1 by default) of the Legal Entities whose legal name or
    * registration number contains `query`, ignoring case (and spaces, in a
@@ -417,6 +425,8 @@ export function createEntitiesData(
   }
 
   return {
+    ...createPayrollProvidersData(db, author),
+
     async searchLegalEntities(
       query,
       { belongsTo, archived = false, page = 1, size = pageSize } = {},
