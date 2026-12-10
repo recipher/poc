@@ -359,7 +359,7 @@ describe("/milestones/new", () => {
     expect(errorFor(field("Name"))).toBe("Enter a name");
     expect(errorFor(rowAt(0).name())).toBe("Enter a name");
     expect(errorFor(rowAt(2).name())).toBe(
-      "There's already a milestone called Pay date",
+      "There’s already a milestone called Pay date",
     );
     expect(
       within(rows()[0]!).getByText("Choose at least one party"),
@@ -396,7 +396,7 @@ describe("/milestones/new", () => {
 
     await waitFor(() =>
       expect(errorFor(field("Name"))).toBe(
-        "There's already a monthly internal milestone set called Monthly (internal)",
+        "There’s already a monthly internal milestone set called Monthly (internal)",
       ),
     );
     expect(order()).toEqual(["Cutoff Before", "Payslips Before", "Pay date"]);
@@ -415,7 +415,7 @@ describe("/milestones/new", () => {
 
     await waitFor(() =>
       expect(errorFor(field("Name"))).toBe(
-        "There's already a weekly internal milestone set called Old weekly (archived)",
+        "There’s already a weekly internal milestone set called Old weekly (archived)",
       ),
     );
   });
@@ -469,7 +469,7 @@ describe("/milestones/:id/edit", () => {
     expect(set.getByText("Weekly")).toBeVisible();
     expect(set.getByText("External")).toBeVisible();
     expect(
-      set.getByText("A milestone set's pay frequency and kind never change"),
+      set.getByText("A milestone set’s pay frequency and kind never change"),
     ).toBeVisible();
     expect(order()).toEqual(["Approval Before", "Pay date", "Payslips After"]);
     expect(rowAt(0).days()).toHaveValue("2");
@@ -506,7 +506,7 @@ describe("/milestones/:id/edit", () => {
 
     await waitFor(() =>
       expect(errorFor(field("Name"))).toBe(
-        "There's already a weekly external milestone set called Weekly (external)",
+        "There’s already a weekly external milestone set called Weekly (external)",
       ),
     );
 

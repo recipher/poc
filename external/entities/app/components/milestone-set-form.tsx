@@ -421,7 +421,7 @@ function FixedFrequencyAndKind({
         <dd>{milestoneSetKindNames[kind]}</dd>
       </dl>
       <p className="text-xs text-muted-foreground">
-        A milestone set&apos;s pay frequency and kind never change
+        A milestone set’s pay frequency and kind never change
       </p>
       <input type="hidden" name="frequency" value={frequency} />
       <input type="hidden" name="kind" value={kind} />

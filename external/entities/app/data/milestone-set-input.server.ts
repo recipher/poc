@@ -1,7 +1,6 @@
 import { z } from "zod";
 
 import {
-  daysUpTo,
   milestoneErrors,
   milestoneSetFieldsOf,
   milestoneSetMessages as messages,
@@ -15,6 +14,7 @@ import {
   type MilestoneRole,
   type MilestoneSetKind,
 } from "../lib/milestone-sets";
+import { wholeNumberUpTo } from "../lib/pay-group-checks";
 import { payFrequencies, type PayFrequency } from "../lib/pay-groups";
 import { fieldErrors } from "./legal-entity-input.server";
 
@@ -82,7 +82,7 @@ export const milestoneSetInput = milestoneSetFieldsInput
           : {
               name: milestone.name!.trim(),
               side: milestone.side as "before" | "after",
-              days: daysUpTo(milestone.days, Number.MAX_SAFE_INTEGER)!,
+              days: wholeNumberUpTo(milestone.days, Number.MAX_SAFE_INTEGER, 0)!,
               role: roleOf(milestone.role),
               legalEntity: milestone.legalEntity,
               account: milestone.account,
