@@ -50,9 +50,17 @@ import PayGroupNew, {
   loader as payGroupNewLoader,
 } from "../routes/pay-group-new";
 import PayrollProvider, {
+  action as payrollProviderAction,
+  clientAction as payrollProviderClientAction,
   ErrorBoundary as PayrollProviderError,
   loader as payrollProviderLoader,
 } from "../routes/payroll-provider";
+import PayrollProviderEdit, {
+  action as payrollProviderEditAction,
+  clientAction as payrollProviderEditClientAction,
+  ErrorBoundary as PayrollProviderEditError,
+  loader as payrollProviderEditLoader,
+} from "../routes/payroll-provider-edit";
 import PayrollProviderChanges, {
   loader as payrollProviderChangesLoader,
 } from "../routes/payroll-provider-changes";
@@ -185,6 +193,10 @@ export function renderAt(
                     Component: PayrollProvider,
                     ErrorBoundary: PayrollProviderError,
                     loader: overTheNetwork(payrollProviderLoader),
+                    action: withServer(
+                      payrollProviderClientAction,
+                      server ?? payrollProviderAction,
+                    ),
                     children: [
                       { index: true, Component: PayrollProviderUsedBy },
                       {
@@ -193,6 +205,16 @@ export function renderAt(
                         loader: payrollProviderChangesLoader,
                       },
                     ],
+                  },
+                  {
+                    path: ":id/edit",
+                    Component: PayrollProviderEdit,
+                    ErrorBoundary: PayrollProviderEditError,
+                    loader: payrollProviderEditLoader,
+                    action: withServer(
+                      payrollProviderEditClientAction,
+                      server ?? payrollProviderEditAction,
+                    ),
                   },
                 ],
               },
