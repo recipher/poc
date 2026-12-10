@@ -53,6 +53,10 @@ import {
   payDateStructureColumnsOf,
 } from "./pay-groups.server.ts";
 import {
+  createMilestoneSetsData,
+  type MilestoneSetsData,
+} from "./milestone-sets.server.ts";
+import {
   createPayrollProviderUseData,
   refuseNewPayrollProvider,
   type PayrollProviderListing,
@@ -196,11 +200,11 @@ export type SavePayGroupResult =
 /**
  * What Entities' loaders read and its actions write, for one request's
  * User: its Legal Entities and their Pay groups here, its Payroll providers
- * from `PayrollProvidersData`, and what uses them from
- * `PayrollProviderUseData`.
+ * from `PayrollProvidersData`, what uses them from
+ * `PayrollProviderUseData`, and its Milestone sets from `MilestoneSetsData`.
  */
 export interface EntitiesData
-  extends PayrollProvidersData, PayrollProviderUseData {
+  extends PayrollProvidersData, PayrollProviderUseData, MilestoneSetsData {
   /**
    * Page `page` (1 by default) of the Legal Entities whose legal name or
    * registration number contains `query`, ignoring case (and spaces, in a
@@ -488,6 +492,7 @@ export function createEntitiesData(
   return {
     ...createPayrollProvidersData(db, author),
     ...createPayrollProviderUseData(db),
+    ...createMilestoneSetsData(db),
 
     async searchLegalEntities(
       query,
