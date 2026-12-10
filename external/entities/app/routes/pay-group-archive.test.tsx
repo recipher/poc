@@ -8,6 +8,7 @@ import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { payDateStructureColumnsOf } from "../data/pay-groups.server";
 import type { PayDateStructure } from "../lib/pay-groups";
+import { openPayGroupActions } from "../test/pay-group-actions";
 import { recipherPayroll } from "../test/payroll-providers";
 import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
@@ -107,11 +108,30 @@ function headerPayGroups() {
   return `${label.textContent}: ${label.nextElementSibling!.textContent}`;
 }
 
-/** Archives the Pay group `name` from its row, confirming. */
-async function archive(name: string) {
-  fireEvent.click(
-    within(await row(name)).getByRole("button", { name: "Archive" }),
+/** The Pay group `name`'s action `action`, from its row's menu, once it shows. */
+async function action(name: string, action: "Edit" | "Archive" | "Restore") {
+  return within(await openPayGroupActions(await row(name), name)).getByRole(
+    "menuitem",
+    { name: action },
   );
+}
+
+/** The Pay group `name`'s row's menu's actions, by name. */
+async function actions(name: string) {
+  return within(await openPayGroupActions(await row(name), name))
+    .getAllByRole("menuitem")
+    .map((item) => item.textContent);
+}
+
+/** Closes the open actions menu. */
+async function closeMenu() {
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+}
+
+/** Archives the Pay group `name` from its row's menu, confirming. */
+async function archive(name: string) {
+  fireEvent.click(await action(name, "Archive"));
   fireEvent.click(
     within(
       await screen.findByRole("dialog", { name: `Archive ${name}?` }),
@@ -120,7 +140,7 @@ async function archive(name: string) {
 }
 
 describe("the Pay groups tab's actions", () => {
-  it("has Archive on each open row, and Restore on each Archived one", async () => {
+  it("has a menu on each row: Edit, then Archive on an open one, or Restore on an Archived one", async () => {
     const id = await addLegalEntity();
     await addPayGroup(id, "Monthly");
     await addPayGroup(id, "Weekly");
@@ -128,17 +148,13 @@ describe("the Pay groups tab's actions", () => {
     renderAt(`/entities/${id}`, data);
 
     for (const name of ["Monthly", "Weekly"]) {
-      const shown = await row(name);
+      expect(await actions(name)).toEqual(["Edit", "Archive"]);
       expect(
-        within(shown).getByRole("button", { name: "Archive" }),
-      ).toBeEnabled();
-      expect(
-        within(shown).queryByRole("button", { name: "Restore" }),
-      ).toBeNull();
+        screen.getByRole("menuitem", { name: "Archive" }),
+      ).not.toHaveAttribute("aria-disabled");
+      await closeMenu();
     }
-    const old = await row("Old");
-    expect(within(old).getByRole("button", { name: "Restore" })).toBeEnabled();
-    expect(within(old).queryByRole("button", { name: "Archive" })).toBeNull();
+    expect(await actions("Old")).toEqual(["Edit", "Restore"]);
   });
 
   it("disables Archive on the last open Pay group, saying why", async () => {
@@ -147,22 +163,20 @@ describe("the Pay groups tab's actions", () => {
     await addPayGroup(id, "Old", true);
     renderAt(`/entities/${id}`, data);
 
-    const archive = within(await row("Monthly")).getByRole("button", {
-      name: "Archive",
-    });
-    expect(archive).toBeDisabled();
+    const archive = await action("Monthly", "Archive");
+    expect(archive).toHaveAttribute("aria-disabled", "true");
     expect(archive).toHaveAccessibleDescription(
       "A legal entity needs at least one pay group",
     );
-    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
-
-    fireEvent.focus(archive.parentElement!);
-
     expect(
-      await screen.findByRole("tooltip", {
-        name: "A legal entity needs at least one pay group",
-      }),
-    ).toBeInTheDocument();
+      within(screen.getByRole("menu")).getByText(
+        "A legal entity needs at least one pay group",
+      ),
+    ).toBeVisible();
+
+    fireEvent.click(archive);
+
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("has no Archive or Restore on an Archived Legal Entity", async () => {
@@ -190,9 +204,7 @@ describe("archiving a Pay group", () => {
     await row("Monthly");
     expect(headerPayGroups()).toBe("Pay groups: 2: Monthly, Weekly");
 
-    fireEvent.click(
-      within(await row("Monthly")).getByRole("button", { name: "Archive" }),
-    );
+    fireEvent.click(await action("Monthly", "Archive"));
     const dialog = await screen.findByRole("dialog", {
       name: "Archive Monthly?",
     });
@@ -212,9 +224,10 @@ describe("archiving a Pay group", () => {
       "Pay group: Weekly from Mon 5 Jan 2026 · paid 3 days after the period ends",
     );
     expect(location()).toBe(`/entities/${id}?q=payroll`);
-    expect(
-      within(await row("Weekly")).getByRole("button", { name: "Archive" }),
-    ).toBeDisabled();
+    expect(await action("Weekly", "Archive")).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
   });
 
   it("refuses the last open Pay group, though the page didn't know, and shows it as it is", async () => {
@@ -234,9 +247,10 @@ describe("archiving a Pay group", () => {
     await waitFor(async () =>
       expect(await listed()).toEqual(["Monthly", "Weekly (archived)"]),
     );
-    expect(
-      within(await row("Monthly")).getByRole("button", { name: "Archive" }),
-    ).toBeDisabled();
+    expect(await action("Monthly", "Archive")).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     expect(screen.queryByRole("status")).toBeNull();
   });
 
@@ -274,9 +288,7 @@ describe("restoring a Pay group", () => {
       "Pay group: Monthly · paid on the last day of the period",
     );
 
-    fireEvent.click(
-      within(await row("Weekly")).getByRole("button", { name: "Restore" }),
-    );
+    fireEvent.click(await action("Weekly", "Restore"));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Restored Weekly",
@@ -298,9 +310,7 @@ describe("restoring a Pay group", () => {
     // Archived by someone else since the page loaded.
     await data.archiveLegalEntity(id);
 
-    fireEvent.click(
-      within(await row("Weekly")).getByRole("button", { name: "Restore" }),
-    );
+    fireEvent.click(await action("Weekly", "Restore"));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn’t restore Weekly: its legal entity was archived",
@@ -321,9 +331,7 @@ describe("restoring a Pay group", () => {
     await addPayGroup(id, "Weekly", true);
     renderAt(`/entities/${id}`, data, { server: serverError });
 
-    fireEvent.click(
-      within(await row("Weekly")).getByRole("button", { name: "Restore" }),
-    );
+    fireEvent.click(await action("Weekly", "Restore"));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn’t restore Weekly: something went wrong. Try again.",
@@ -350,12 +358,16 @@ describe("restoring a Legal Entity", () => {
 
     await waitFor(async () =>
       expect(
-        within(await row("Old")).getByRole("button", { name: "Restore" }),
+        within(await row("Old")).getByRole("button", {
+          name: "Actions for Old",
+        }),
       ).toBeInTheDocument(),
     );
     expect(await listed()).toEqual(["Monthly", "Weekly", "Old (archived)"]);
-    expect(
-      within(await row("Monthly")).getByRole("button", { name: "Archive" }),
-    ).toBeEnabled();
+    expect(await actions("Old")).toEqual(["Edit", "Restore"]);
+    await closeMenu();
+    expect(await action("Monthly", "Archive")).not.toHaveAttribute(
+      "aria-disabled",
+    );
   });
 });
