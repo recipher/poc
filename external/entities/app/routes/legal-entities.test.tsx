@@ -103,8 +103,8 @@ describe("/entities", () => {
     renderAt("/entities", data);
 
     expect(
-      within(await list()).getByRole("button", { name: "Add" }),
-    ).toBeVisible();
+      within(await list()).getByRole("link", { name: "Add" }),
+    ).toHaveAttribute("href", "/entities/new");
   });
 
   it("searches legal names and registration numbers from the query", async () => {

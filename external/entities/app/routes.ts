@@ -13,9 +13,11 @@ export default [
     // The list, beside a Legal Entity or Add.
     route("entities", "routes/legal-entities.tsx", [
       index("routes/legal-entities-index.tsx"),
+      route("new", "routes/legal-entity-new.tsx"),
       // The Legal Entity's page, its tabs its children.
       route(":id", "routes/legal-entity.tsx", [
         index("routes/legal-entity-details.tsx"),
+        route("changes", "routes/legal-entity-changes.tsx"),
       ]),
     ]),
   ]),

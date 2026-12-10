@@ -96,10 +96,11 @@ export default function LegalEntities({ loaderData }: Route.ComponentProps) {
           <h1 id="legal-entities-heading" className="text-2xl font-semibold">
             Legal Entities
           </h1>
-          {/* Inert until adding Legal Entities is built. */}
-          <Button size="sm" type="button">
-            <PlusIcon aria-hidden className="size-4" />
-            Add
+          <Button size="sm" asChild>
+            <Link to={{ pathname: "/entities/new", search }}>
+              <PlusIcon aria-hidden className="size-4" />
+              Add
+            </Link>
           </Button>
         </header>
         <SearchInput

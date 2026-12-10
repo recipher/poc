@@ -15,16 +15,30 @@ import LegalEntity, {
   ErrorBoundary as LegalEntityError,
   loader as legalEntityLoader,
 } from "../routes/legal-entity";
+import LegalEntityChanges, {
+  loader as changesLoader,
+} from "../routes/legal-entity-changes";
 import LegalEntityDetails from "../routes/legal-entity-details";
+import LegalEntityNew, {
+  action as newAction,
+  clientAction as newClientAction,
+  loader as newLoader,
+} from "../routes/legal-entity-new";
 import NotFound, { loader as notFoundLoader } from "../routes/not-found";
 import Sections from "../routes/sections";
+import { overTheNetwork, withServer } from "./server-action";
 import { TestRoot } from "./test-root";
 
 /**
  * Renders Entities' pages at `url`, as `app/routes.ts` lays them out, with
- * `data` in the router context as the root middleware leaves it.
+ * `data` in the router context as the root middleware leaves it. `server`,
+ * if given, answers the forms' server actions in place of the real ones.
  */
-export function renderAt(url: string, data: EntitiesData) {
+export function renderAt(
+  url: string,
+  data: EntitiesData,
+  { server }: { server?: () => never } = {},
+) {
   const context = new RouterContextProvider();
   context.set(entitiesDataContext, data);
   const Stub = createRoutesStub(
@@ -45,11 +59,25 @@ export function renderAt(url: string, data: EntitiesData) {
                 children: [
                   { index: true, Component: LegalEntitiesIndex },
                   {
+                    path: "new",
+                    Component: LegalEntityNew,
+                    loader: newLoader,
+                    action: withServer(newClientAction, server ?? newAction),
+                  },
+                  {
                     path: ":id",
                     Component: LegalEntity,
                     ErrorBoundary: LegalEntityError,
-                    loader: legalEntityLoader,
-                    children: [{ index: true, Component: LegalEntityDetails }],
+                    // Slow, so a form sees its redirect load here.
+                    loader: overTheNetwork(legalEntityLoader),
+                    children: [
+                      { index: true, Component: LegalEntityDetails },
+                      {
+                        path: "changes",
+                        Component: LegalEntityChanges,
+                        loader: changesLoader,
+                      },
+                    ],
                   },
                 ],
               },

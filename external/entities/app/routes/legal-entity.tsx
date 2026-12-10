@@ -24,7 +24,10 @@ import type { Route } from "./+types/legal-entity";
  * The Legal Entity's tabs, each a child route at its address plus `path`.
  * Another tab is another child route and another entry here.
  */
-const tabs = [{ label: "Details", path: "" }];
+const tabs = [
+  { label: "Details", path: "" },
+  { label: "Changes", path: "/changes" },
+];
 
 /** What the Legal Entity's tabs get from its page. */
 export interface LegalEntityOutletContext {
