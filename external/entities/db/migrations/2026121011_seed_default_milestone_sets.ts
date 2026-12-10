@@ -109,6 +109,9 @@ export async function up(db: Kysely<any>): Promise<void> {
           kind: "added",
           author: JSON.stringify(system),
           before: null,
+          // As `@poc/history`'s `addChange` stores an App's: the set's id
+          // and version are the Change's `record_id` and `version`, never
+          // in `after`.
           after: JSON.stringify({
             name,
             frequency,
