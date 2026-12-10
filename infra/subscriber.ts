@@ -5,6 +5,7 @@
 // declares `AccessSubscriber` directly.
 
 import { maintenanceServer } from "./maintenance";
+import { mappingTags } from "./writers";
 
 /** How long `<Name>Events` and `<Name>FailedEvents` keep an Event: SQS's longest, 14 days. */
 const eventRetention = 14 * 24 * 60 * 60;
@@ -146,6 +147,11 @@ export function declareBusSubscriber(
       functionName: subscriber.arn,
       batchSize: 10,
       functionResponseTypes: ["ReportBatchItemFailures"],
+      // How `npm run maintenance` finds it on the stage.
+      tags: {
+        [mappingTags.stage]: $app.stage,
+        [mappingTags.subscriber]: `${name}Subscriber`,
+      },
     },
     // Paused and resumed by `npm run maintenance` alone (ADR 0048).
     { ignoreChanges: ["enabled"] },

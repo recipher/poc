@@ -1,4 +1,10 @@
 import {
+  type LambdaClient,
+  ListEventSourceMappingsCommand,
+  ListTagsCommand,
+  UpdateEventSourceMappingCommand,
+} from "@aws-sdk/client-lambda";
+import {
   GetParameterCommand,
   ParameterNotFound,
   PutParameterCommand,
@@ -13,9 +19,10 @@ const now = new Date("2026-12-10T10:00:00Z");
 
 /**
  * An SSM client over one stage's parameters, `qa`'s switch holding `value`
- * (none at all when it's undefined), recording each value written.
+ * (none at all when it's undefined), recording each value written, and
+ * that it wrote it in `log`.
  */
-function fakeSsm(value: unknown) {
+function fakeSsm(value: unknown, log: string[] = []) {
   const parameters = new Map<string, string>();
   if (value !== undefined) parameters.set(parameter, JSON.stringify(value));
   const writes: string[] = [];
@@ -25,6 +32,7 @@ function fakeSsm(value: unknown) {
       if (command instanceof PutParameterCommand) {
         if (!command.input.Overwrite) throw new Error("not overwriting");
         writes.push(command.input.Value ?? "");
+        log.push("write switch");
         parameters.set(name, command.input.Value ?? "");
         return {};
       }
@@ -42,16 +50,326 @@ function fakeSsm(value: unknown) {
   };
 }
 
-/** Runs `npm run maintenance -- <command>`, returning what it printed. */
-async function run(store: ReturnType<typeof fakeSsm>, command: string) {
+/** The buffered subscribers, each with an event source mapping on a stage. */
+const buffered = [
+  "WorkerSubscriber",
+  "AccountSubscriber",
+  "HomeSubscriber",
+  "SettingsSubscriber",
+  "InboxSubscriber",
+  "AccessSubscriber",
+];
+
+type MappingState = "Enabled" | "Disabled" | "Enabling" | "Disabling";
+
+/**
+ * A Lambda client over an account's event source mappings: `qa`'s, one per
+ * buffered subscriber, each `Enabled` unless `states` says otherwise (and
+ * missing when it says `null`), and `production`'s, all `Enabled`. It lists
+ * them two at a time, and records each change in `log`.
+ */
+function fakeLambda(
+  states: Record<string, MappingState | null> = {},
+  log: string[] = [],
+) {
+  const mappings = [
+    ...buffered.flatMap((subscriber) => {
+      const state =
+        states[subscriber] === undefined ? "Enabled" : states[subscriber];
+      return state === null ? [] : [{ stage: "qa", subscriber, state }];
+    }),
+    ...buffered.map((subscriber) => ({
+      stage: "production",
+      subscriber,
+      state: "Enabled" as MappingState,
+    })),
+  ].map((mapping, i) => ({ ...mapping, uuid: `uuid-${i}` }));
+  const arn = (uuid: string) =>
+    `arn:aws:lambda:eu-west-2:123456789012:event-source-mapping:${uuid}`;
+  const lambda = {
+    async send(
+      command:
+        | ListEventSourceMappingsCommand
+        | ListTagsCommand
+        | UpdateEventSourceMappingCommand,
+    ) {
+      if (command instanceof ListEventSourceMappingsCommand) {
+        const start = Number(command.input.Marker ?? 0);
+        const page = mappings.slice(start, start + 2);
+        return {
+          EventSourceMappings: page.map(({ uuid, state }) => ({
+            UUID: uuid,
+            EventSourceMappingArn: arn(uuid),
+            State: state,
+          })),
+          ...(start + 2 < mappings.length && { NextMarker: `${start + 2}` }),
+        };
+      }
+      if (command instanceof ListTagsCommand) {
+        const mapping = mappings.find(
+          ({ uuid }) => arn(uuid) === command.input.Resource,
+        );
+        if (!mapping) throw new Error(`no ${command.input.Resource}`);
+        return {
+          Tags: {
+            "platform:environment": mapping.stage,
+            "poc:stage": mapping.stage,
+            "poc:subscriber": mapping.subscriber,
+          },
+        };
+      }
+      const mapping = mappings.find(({ uuid }) => uuid === command.input.UUID);
+      if (!mapping) throw new Error(`no ${command.input.UUID}`);
+      if (mapping.stage !== "qa") throw new Error("not qa");
+      const { Enabled } = command.input;
+      log.push(`${Enabled ? "enable" : "disable"} ${mapping.subscriber}`);
+      mapping.state = Enabled ? "Enabling" : "Disabling";
+      return { UUID: mapping.uuid, State: mapping.state };
+    },
+  } as unknown as Pick<LambdaClient, "send">;
+  return {
+    lambda,
+    /** Each of `qa`'s mappings' state, by subscriber. */
+    states: () =>
+      Object.fromEntries(
+        mappings
+          .filter(({ stage }) => stage === "qa")
+          .map(({ subscriber, state }) => [subscriber, state]),
+      ),
+  };
+}
+
+/**
+ * Runs `npm run maintenance -- <command>` against `store`'s switch and
+ * `aws`'s mappings (every one of them `Enabled`, by default), returning what
+ * it printed.
+ */
+async function run(
+  store: ReturnType<typeof fakeSsm>,
+  command: string,
+  aws: ReturnType<typeof fakeLambda> = fakeLambda(),
+) {
   const lines: string[] = [];
   await maintenance(command.split(" "), {
     ssm: store.ssm,
+    lambda: aws.lambda,
     now: () => now,
     print: (line) => lines.push(line),
   });
   return lines.join("\n");
 }
+
+/** What `run` printed of the switch, without the subscribers. */
+async function printedSwitch(
+  store: ReturnType<typeof fakeSsm>,
+  command: string,
+) {
+  const printed = await run(store, command);
+  return printed.slice(0, printed.indexOf("\nBuffered subscribers:"));
+}
+
+describe("on and off with the writers", () => {
+  const since = "2026-12-09T08:00:00.000Z";
+
+  it("`on` writes the switch, then pauses the App's subscribers", async () => {
+    const log: string[] = [];
+    const store = fakeSsm({}, log);
+    const aws = fakeLambda({}, log);
+
+    await run(store, "on worker --stage qa", aws);
+
+    expect(log).toEqual(["write switch", "disable WorkerSubscriber"]);
+    expect(aws.states()).toMatchObject({
+      WorkerSubscriber: "Disabling",
+      AccountSubscriber: "Enabled",
+    });
+  });
+
+  it("`off` resumes the App's subscribers, then clears the switch", async () => {
+    const log: string[] = [];
+    const store = fakeSsm({ apps: { worker: { since } } }, log);
+    const aws = fakeLambda({ WorkerSubscriber: "Disabled" }, log);
+
+    await run(store, "off worker --stage qa", aws);
+
+    expect(log).toEqual(["enable WorkerSubscriber", "write switch"]);
+    expect(store.switch()).toEqual({});
+  });
+
+  it("`on suite` writes the switch, then pauses every App's subscribers", async () => {
+    const log: string[] = [];
+    const aws = fakeLambda({}, log);
+
+    await run(fakeSsm({}, log), "on suite --stage qa", aws);
+
+    expect(log).toEqual([
+      "write switch",
+      ...buffered.map((name) => `disable ${name}`),
+    ]);
+    expect(Object.values(aws.states())).toEqual(
+      buffered.map(() => "Disabling"),
+    );
+  });
+
+  it("`off suite` resumes every App's subscribers, then clears the switch", async () => {
+    const log: string[] = [];
+    const store = fakeSsm({ suite: { since } }, log);
+    const paused = Object.fromEntries(
+      buffered.map((name) => [name, "Disabled" as const]),
+    );
+
+    await run(store, "off suite --stage qa", fakeLambda(paused, log));
+
+    expect(log).toEqual([
+      ...buffered.map((name) => `enable ${name}`),
+      "write switch",
+    ]);
+    expect(store.switch()).toEqual({});
+  });
+
+  it("`off suite` leaves paused an App still under Maintenance itself", async () => {
+    const log: string[] = [];
+    const paused = Object.fromEntries(
+      buffered.map((name) => [name, "Disabled" as const]),
+    );
+    const store = fakeSsm({ suite: { since }, apps: { worker: { since } } });
+
+    await run(store, "off suite --stage qa", fakeLambda(paused, log));
+
+    expect(log).not.toContain("enable WorkerSubscriber");
+    expect(log).toContain("enable AccountSubscriber");
+  });
+
+  it("`off` leaves an App's subscribers paused while the suite is under Maintenance", async () => {
+    const log: string[] = [];
+    const store = fakeSsm({ suite: { since }, apps: { worker: { since } } });
+    const aws = fakeLambda({ WorkerSubscriber: "Disabled" }, log);
+
+    await run(store, "off worker --stage qa", aws);
+
+    expect(log).toEqual([]);
+    expect(store.switch()).toEqual({ suite: { since } });
+  });
+
+  it("`on` run again after it stopped before pausing finishes the job", async () => {
+    const log: string[] = [];
+    const store = fakeSsm({ apps: { worker: { since } } }, log);
+
+    await run(store, "on worker --stage qa", fakeLambda({}, log));
+
+    expect(log).toEqual(["disable WorkerSubscriber"]);
+  });
+
+  it("`on suite` run again after it stopped halfway pauses only the rest", async () => {
+    const log: string[] = [];
+    const store = fakeSsm({ suite: { since } }, log);
+    const aws = fakeLambda(
+      { WorkerSubscriber: "Disabled", AccountSubscriber: "Disabling" },
+      log,
+    );
+
+    await run(store, "on suite --stage qa", aws);
+
+    expect(log).toEqual(buffered.slice(2).map((name) => `disable ${name}`));
+  });
+
+  it("`off` run again after it stopped before clearing the switch finishes the job", async () => {
+    const log: string[] = [];
+    const store = fakeSsm({ apps: { worker: { since } } }, log);
+
+    await run(store, "off worker --stage qa", fakeLambda({}, log));
+
+    expect(log).toEqual(["write switch"]);
+    expect(store.switch()).toEqual({});
+  });
+
+  it("changes nothing when run again after it finished", async () => {
+    const log: string[] = [];
+    const store = fakeSsm({ apps: { worker: { since } } }, log);
+    const aws = fakeLambda({ WorkerSubscriber: "Disabled" }, log);
+
+    await run(store, "on worker --stage qa", aws);
+
+    expect(log).toEqual([]);
+  });
+
+  it("`on` pauses what it finds, then fails naming a subscriber with no mapping", async () => {
+    const log: string[] = [];
+    const store = fakeSsm({}, log);
+    const aws = fakeLambda({ AccountSubscriber: null }, log);
+
+    await expect(run(store, "on suite --stage qa", aws)).rejects.toThrow(
+      "no event source mapping on stage `qa` for AccountSubscriber",
+    );
+    expect(log).toEqual([
+      "write switch",
+      ...buffered
+        .filter((name) => name !== "AccountSubscriber")
+        .map((name) => `disable ${name}`),
+    ]);
+  });
+});
+
+describe("status with the writers", () => {
+  const since = "2026-12-09T08:00:00.000Z";
+
+  it("prints every buffered subscriber's mapping", async () => {
+    const aws = fakeLambda({ WorkerSubscriber: "Disabled" });
+
+    expect(
+      await run(
+        fakeSsm({ apps: { worker: { since } } }),
+        "status --stage qa",
+        aws,
+      ),
+    ).toBe(
+      [
+        "On qa:",
+        `  worker: under Maintenance since ${since}`,
+        "Buffered subscribers:",
+        "  WorkerSubscriber: disabled",
+        "  AccountSubscriber: enabled",
+        "  HomeSubscriber: enabled",
+        "  SettingsSubscriber: enabled",
+        "  InboxSubscriber: enabled",
+        "  AccessSubscriber: enabled",
+      ].join("\n"),
+    );
+  });
+
+  it("flags a subscriber running while its App is under Maintenance", async () => {
+    const store = fakeSsm({ suite: { since } });
+
+    expect(await run(store, "status --stage qa")).toContain(
+      "  HomeSubscriber: enabled, but home is under Maintenance: run `npm run maintenance -- on suite --stage qa` again",
+    );
+  });
+
+  it("flags a subscriber paused while its App isn't under Maintenance", async () => {
+    const aws = fakeLambda({ InboxSubscriber: "Disabling" });
+
+    expect(await run(fakeSsm({}), "status --stage qa", aws)).toContain(
+      "  InboxSubscriber: disabling, but inbox isn't under Maintenance: run `npm run maintenance -- off inbox --stage qa` again",
+    );
+  });
+
+  it("flags a subscriber with no mapping", async () => {
+    const aws = fakeLambda({ AccessSubscriber: null });
+
+    expect(await run(fakeSsm({}), "status --stage qa", aws)).toContain(
+      "  AccessSubscriber: no event source mapping (deploy the platform)",
+    );
+  });
+
+  it("changes nothing", async () => {
+    const log: string[] = [];
+    const aws = fakeLambda({}, log);
+
+    await run(fakeSsm({ suite: { since } }, log), "status --stage qa", aws);
+
+    expect(log).toEqual([]);
+  });
+});
 
 describe("on", () => {
   it("puts the whole suite under Maintenance", async () => {
@@ -174,7 +492,7 @@ describe("status", () => {
       },
     });
 
-    expect(await run(store, "status --stage qa")).toBe(
+    expect(await printedSwitch(store, "status --stage qa")).toBe(
       [
         "On qa:",
         "  suite: under Maintenance since 2026-12-10T08:00:00.000Z",
@@ -185,7 +503,7 @@ describe("status", () => {
   });
 
   it("says when nothing is under Maintenance", async () => {
-    expect(await run(fakeSsm({}), "status --stage qa")).toBe(
+    expect(await printedSwitch(fakeSsm({}), "status --stage qa")).toBe(
       "On qa: nothing is under Maintenance",
     );
   });
@@ -205,13 +523,13 @@ describe("on and off", () => {
   it("print the switch they leave", async () => {
     const store = fakeSsm({});
 
-    expect(await run(store, "on worker --stage qa")).toBe(
+    expect(await printedSwitch(store, "on worker --stage qa")).toBe(
       [
         "On qa:",
         "  worker: under Maintenance since 2026-12-10T10:00:00.000Z",
       ].join("\n"),
     );
-    expect(await run(store, "off worker --stage qa")).toBe(
+    expect(await printedSwitch(store, "off worker --stage qa")).toBe(
       "On qa: nothing is under Maintenance",
     );
   });
