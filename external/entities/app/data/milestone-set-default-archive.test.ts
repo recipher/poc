@@ -34,7 +34,10 @@ async function idOf(name: string) {
 }
 
 /** The names of the defaults of `frequency` and `kind`. */
-async function defaultsOf(frequency: "monthly" | "weekly", kind: string) {
+async function defaultsOf(
+  frequency: "monthly" | "weekly",
+  kind: "internal" | "external",
+) {
   const rows = await owner
     .selectFrom("milestoneSets")
     .select("name")
