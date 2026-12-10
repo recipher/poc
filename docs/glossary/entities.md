@@ -1,6 +1,6 @@
 # Entities
 
-The companies that employ and pay **Workers**, ours and our **Accounts'**, as the Entities **App** keeps them.
+The companies that employ and pay **Workers**, ours and our **Accounts'**, and the **Payroll providers** that run their payroll, as the Entities **App** keeps them.
 
 Uses **App** from [Platform](platform.md), **Administrator** from [Identity](identity.md), **Worker**, **Account** and **Archived** from [Records](records.md), and **Country** from [Holidays](holidays.md).
 
@@ -27,5 +27,17 @@ One of the back-to-back spans of time a **Pay group**'s **Pay frequency** cuts t
 _Avoid_: Pay cycle, payroll period, tax period
 
 **Pay date**:
-The day a **Pay group**'s **Workers** are paid for one **Pay period**, set by a rule relative to that period. It may fall inside the period or after it, in the next, and is always a working day: one the rule lands on a non-working day moves to the working day before, or after, when it falls after the period ends.
+The day a **Pay group**'s **Workers** are paid for one **Pay period**, set by a rule relative to that period. It may fall inside the period or after it, in the next, and is always a working day in its **Legal Entity**'s **Country**: one the rule lands on a non-working day moves to the working day before, or after, when it falls after the period ends.
 _Avoid_: Payday, payment date
+
+**Payroll provider**:
+Whoever runs payroll for **Legal Entities**, in one **Country**: either an **Internal payroll provider** or an **External payroll provider**. Each **Legal Entity** has one, which its **Pay groups** follow unless one has its own. Its **Country** need not be the **Legal Entity**'s.
+_Avoid_: Provider, payroll bureau, payroll vendor, processor
+
+**Internal payroll provider**:
+A **Payroll provider** that is us: we run the payroll ourselves.
+_Avoid_: In-house provider, own provider
+
+**External payroll provider**:
+A **Payroll provider** that is a third party running the payroll for us.
+_Avoid_: Outsourced provider, bureau
