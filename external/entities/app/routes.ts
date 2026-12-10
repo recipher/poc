@@ -40,15 +40,18 @@ export default [
       // Edit replaces the Payroll provider's page, its header and tab.
       route(":id/edit", "routes/payroll-provider-edit.tsx"),
     ]),
-    // The Milestone sets list, beside a Milestone set.
+    // The Milestone sets list, beside a Milestone set or Add.
     route("milestones", "routes/milestone-sets.tsx", [
       index("routes/milestone-sets-index.tsx"),
+      route("new", "routes/milestone-set-new.tsx"),
       // The Milestone set's page, its latest version's Milestones, and its
       // tabs: Used by at the page's own address, then Changes.
       route(":id", "routes/milestone-set.tsx", [
         index("routes/milestone-set-used-by.tsx"),
         route("changes", "routes/milestone-set-changes.tsx"),
       ]),
+      // Edit replaces the Milestone set's page, its header and tabs.
+      route(":id/edit", "routes/milestone-set-edit.tsx"),
     ]),
   ]),
   route("auth/*", "routes/auth.ts"),

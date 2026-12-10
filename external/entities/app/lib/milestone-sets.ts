@@ -146,19 +146,160 @@ export function gapInWords(
 }
 
 /**
- * Each of a version's Milestones, in order, with its gap in words: a
- * Milestone before the Pay date counts toward the next, one after it from
- * the one before.
+ * Each of a version's Milestones, in order, with the name of its
+ * neighbour on the Pay date's side: the next before the Pay date, the one
+ * before it after the Pay date. The Pay date has none.
  */
-export function milestonesWithGaps(milestones: Milestone[]) {
+function milestonesWithNeighbours(milestones: readonly Milestone[]) {
   return milestones.map((milestone, index) => {
     const neighbour =
       milestone.side === "before"
         ? milestones[index + 1]
-        : milestones[index - 1];
+        : milestone.side === "after"
+          ? milestones[index - 1]
+          : undefined;
+    return { ...milestone, neighbour: neighbour?.name };
+  });
+}
+
+/**
+ * Each of a version's Milestones, in order, with its gap in words: a
+ * Milestone before the Pay date counts toward the next, one after it from
+ * the one before. A Milestone an Edited Change records
+ * (`RecordedMilestone`) counts toward the neighbour it names, as the
+ * Change holds only some of its version's.
+ */
+export function milestonesWithGaps(
+  milestones: readonly (Milestone & { neighbour?: string })[],
+) {
+  const found = milestonesWithNeighbours(milestones);
+  return milestones.map((milestone, index) => {
+    const neighbour = milestone.neighbour ?? found[index]!.neighbour;
     return {
       ...milestone,
-      gap: neighbour && gapInWords(milestone, neighbour.name),
+      gap:
+        neighbour === undefined ? undefined : gapInWords(milestone, neighbour),
     };
   });
+}
+
+/**
+ * A Milestone as an Edited Change records it: with `neighbour`, the name of
+ * the Milestone on its Pay date's side in its version, as its gap counts to
+ * it, since the Change holds only some of the version's Milestones.
+ */
+export interface RecordedMilestone extends Milestone {
+  neighbour: string;
+}
+
+/** A Milestone's own fields, in order, without anything else it holds. */
+const fieldsOf = ({
+  name,
+  side,
+  days,
+  role,
+  legalEntity,
+  account,
+  payrollProvider,
+}: Milestone): Milestone => ({
+  name,
+  side,
+  days,
+  role,
+  legalEntity,
+  account,
+  payrollProvider,
+});
+
+/** Whether `before` and `after` are the same Milestones, in the same order. */
+export function sameMilestones(
+  before: readonly Milestone[],
+  after: readonly Milestone[],
+) {
+  return (
+    JSON.stringify(before.map(fieldsOf)) === JSON.stringify(after.map(fieldsOf))
+  );
+}
+
+/**
+ * The longest run of `before`'s items that `after` keeps in the same
+ * order: the items that didn't move.
+ */
+function keptInOrder(before: readonly string[], after: readonly string[]) {
+  // lengths[i][j]: the longest common run of before[i..] and after[j..].
+  const lengths = Array.from({ length: before.length + 1 }, () =>
+    Array<number>(after.length + 1).fill(0),
+  );
+  for (let i = before.length - 1; i >= 0; i--) {
+    for (let j = after.length - 1; j >= 0; j--) {
+      lengths[i]![j] =
+        before[i] === after[j]
+          ? lengths[i + 1]![j + 1]! + 1
+          : Math.max(lengths[i + 1]![j]!, lengths[i]![j + 1]!);
+    }
+  }
+  const kept = new Set<string>();
+  let i = 0;
+  let j = 0;
+  while (i < before.length && j < after.length) {
+    if (before[i] === after[j]) {
+      kept.add(before[i]!);
+      i++;
+      j++;
+    } else if (lengths[i + 1]![j]! >= lengths[i]![j + 1]!) i++;
+    else j++;
+  }
+  return kept;
+}
+
+/**
+ * What changed between two versions' Milestones, as an Edited Change
+ * records it: in `before`, the Milestones removed, moved or changed, as
+ * they were, and in `after`, those added, moved or changed, as they are,
+ * each in its version's order with its `neighbour` there. A Milestone is
+ * the same one by its name, ignoring case. One is moved when it falls out
+ * of the longest run of the others the two versions keep in order, so the
+ * Milestones it moved past aren't; the Pay date never moves, and one that
+ * crosses it changes side.
+ */
+export function compareMilestones(
+  before: readonly Milestone[],
+  after: readonly Milestone[],
+): { before: RecordedMilestone[]; after: RecordedMilestone[] } {
+  const keyOf = ({ name }: Milestone) => name.toLowerCase();
+  const beforeByKey = new Map(before.map((each) => [keyOf(each), each]));
+  const afterByKey = new Map(after.map((each) => [keyOf(each), each]));
+  const shared = (
+    milestones: readonly Milestone[],
+    other: Map<string, Milestone>,
+  ) =>
+    milestones
+      .filter((each) => each.side !== "pay-date" && other.has(keyOf(each)))
+      .map(keyOf);
+  const kept = keptInOrder(
+    shared(before, afterByKey),
+    shared(after, beforeByKey),
+  );
+  const recorded = (
+    milestones: readonly Milestone[],
+    other: Map<string, Milestone>,
+  ) =>
+    milestonesWithNeighbours(milestones)
+      .filter(({ neighbour, ...milestone }) => {
+        if (neighbour === undefined) return false;
+        const counterpart = other.get(keyOf(milestone));
+        return (
+          !counterpart ||
+          !kept.has(keyOf(milestone)) ||
+          !sameMilestones([milestone], [counterpart])
+        );
+      })
+      .map(({ neighbour, ...milestone }): RecordedMilestone => ({
+        ...fieldsOf(milestone),
+        neighbour: neighbour!,
+      }));
+  return {
+    before: recorded(before, afterByKey),
+    after: recorded(after, beforeByKey),
+  };
 }

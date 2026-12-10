@@ -1,6 +1,7 @@
 import {
   ArchiveBoxIcon,
   ArrowUturnLeftIcon,
+  PencilIcon,
   StarIcon,
 } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
@@ -15,14 +16,16 @@ import {
   DialogTrigger,
 } from "@poc/ui/components/dialog";
 import { useId, useState } from "react";
-import { Form } from "react-router";
+import { Form, Link } from "react-router";
 
+import { useMilestoneSetSearch } from "../lib/milestone-set-search";
 import type { MilestoneSet } from "../lib/milestone-sets";
 
 /**
- * What an Administrator may do with a Milestone set from its header: Make
- * default, unless it's the default, and Archive, disabled on the default,
- * or Restore once it's Archived. Each posts its `intent` and the
+ * What an Administrator may do with a Milestone set from its header: Edit,
+ * keeping the list's query, Make default, unless it's the default, and
+ * Archive, disabled on the default, or Restore alone once it's Archived.
+ * Make default, Archive and Restore each post their `intent` and the
  * `milestoneSetName`, for the toast, to the page's own action.
  */
 export function MilestoneSetActions({
@@ -30,6 +33,7 @@ export function MilestoneSetActions({
 }: {
   milestoneSet: MilestoneSet;
 }) {
+  const search = useMilestoneSetSearch();
   if (milestoneSet.archived) {
     // Restoring is quick to undo, and never clashes on name, so it doesn't
     // ask.
@@ -55,6 +59,12 @@ export function MilestoneSetActions({
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
+      <Button variant="outline" size="sm" asChild>
+        <Link to={{ pathname: `/milestones/${milestoneSet.id}/edit`, search }}>
+          <PencilIcon aria-hidden className="size-4" />
+          Edit
+        </Link>
+      </Button>
       {!milestoneSet.isDefault && (
         <Form method="post">
           <input
