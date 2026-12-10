@@ -4,6 +4,7 @@ import { memoryPublisher } from "@poc/events/server";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
+import { recipherPayroll } from "../test/payroll-providers.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
 // The cases edit and Archive Legal Entities, so editing gets its own
@@ -22,12 +23,18 @@ async function ownChanges(id: string) {
 
 const recipherLtd = "01KJ4M8Z2B3W5Q6R7T8V9XYZA1";
 
+/** The seeded Payroll providers the seeded Legal Entities have. */
+const recipherPayrollNl = "01KJ4M8Z2B3W5Q6R7T8V9PP002";
+const northgate = "01KJ4M8Z2B3W5Q6R7T8V9PP003";
+const liffey = "01KJ4M8Z2B3W5Q6R7T8V9PP004";
+
 describe("editLegalEntity", () => {
   it("saves its legal name, Country and registration number, by the User, with an Edited Change of only what changed", async () => {
     const edited = await data.editLegalEntity(recipherLtd, {
       legalName: "Recipher Holdings Ltd",
       country: "IE",
       registrationNumber: "09876543",
+      payrollProviderId: recipherPayroll,
     });
 
     expect(edited).toEqual({
@@ -39,6 +46,11 @@ describe("editLegalEntity", () => {
         registrationNumber: "09876543",
         archived: false,
         belongsTo: null,
+        payrollProvider: {
+          id: recipherPayroll,
+          name: "Recipher Payroll",
+          archived: false,
+        },
       },
     });
     expect(await data.findLegalEntity(recipherLtd)).toEqual(
@@ -79,6 +91,7 @@ describe("editLegalEntity's Changes", () => {
       legalName: "Recipher B.V.",
       country: "NL",
       registrationNumber: "81234567",
+      payrollProviderId: recipherPayrollNl,
     });
 
     expect(edited).toMatchObject({ ok: true, value: { id: recipherBv } });
@@ -91,6 +104,7 @@ describe("editLegalEntity's Changes", () => {
       legalName: "Acme Construction Ltd",
       country: "GB",
       registrationNumber: null,
+      payrollProviderId: northgate,
     });
 
     expect(await data.findLegalEntity(acmeLtd)).toMatchObject({
@@ -110,6 +124,7 @@ describe("editLegalEntity's Changes", () => {
       legalName: "Brightside Homes LLC",
       country: "US",
       registrationNumber: "84-1234567",
+      payrollProviderId: recipherPayroll,
     } as const;
     await data.editLegalEntity(brightside, first);
     await data.editLegalEntity(brightside, {
@@ -136,6 +151,7 @@ describe("editLegalEntity's refusals", () => {
         legalName: "Nobody Ltd",
         country: "GB",
         registrationNumber: null,
+        payrollProviderId: recipherPayroll,
       }),
     ).toEqual({ ok: false, failure: "notFound" });
   });
@@ -148,6 +164,7 @@ describe("editLegalEntity's refusals", () => {
         legalName: "Dunmore Estates Holdings (Pty) Ltd",
         country: "ZA",
         registrationNumber: "2015/123456/07",
+        payrollProviderId: recipherPayroll,
       }),
     ).toEqual({ ok: false, failure: "archived" });
     expect(await data.findLegalEntity(dunmore)).toMatchObject({
@@ -163,6 +180,7 @@ describe("editLegalEntity's refusals", () => {
         legalName: "Acme Construction Ireland Ltd",
         country: "GB",
         registrationNumber: "sc 123456",
+        payrollProviderId: liffey,
       }),
     ).toEqual({
       ok: false,
@@ -186,6 +204,7 @@ describe("editLegalEntity's refusals", () => {
         legalName: "Evergreen Maintenance K.K.",
         country: "IN",
         registrationNumber: "U70100MH2015PTC123456",
+        payrollProviderId: recipherPayroll,
       }),
     ).toEqual({
       ok: false,
@@ -199,6 +218,7 @@ describe("editLegalEntity's refusals", () => {
       legalName: "Acme Construction (Scotland) Ltd",
       country: "GB",
       registrationNumber: "SC123456",
+      payrollProviderId: northgate,
     });
 
     expect(edited).toMatchObject({

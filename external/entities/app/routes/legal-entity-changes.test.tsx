@@ -15,6 +15,7 @@ import {
 import type { PayDateStructure } from "../lib/pay-groups";
 import { location, renderAt } from "../test/render";
 import { monthlyPayGroup } from "../test/pay-groups";
+import { recipherPayroll } from "../test/payroll-providers.ts";
 
 // The tests add Legal Entities and rename an Account, so they get their own
 // database.
@@ -36,6 +37,7 @@ async function add(
     legalName,
     country: "FR",
     registrationNumber,
+    payrollProviderId: recipherPayroll,
     firstPayGroup: monthlyPayGroup,
   });
   if (!added.ok) throw new Error(added.failure);
@@ -149,6 +151,7 @@ describe("/entities/:id/changes, its Changes", () => {
       "Belongs to": "Internal",
       "Legal name": "Recipher SAS",
       Country: "France",
+      "Payroll provider": "Recipher Payroll",
       "Registration number": "RCS 123",
       Archived: "No",
     });

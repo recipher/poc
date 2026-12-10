@@ -287,3 +287,19 @@ describe("payroll_providers' kinds", () => {
     );
   });
 });
+
+describe("legal_entities' Payroll providers", () => {
+  it("are Payroll providers that exist", async () => {
+    await expect(
+      owner
+        .updateTable("legalEntities")
+        .set({ payrollProviderId: "01KJ4M8Z2B3W5Q6R7T8V9PPZZZ" })
+        .where("id", "=", recipherLtd)
+        .execute(),
+    ).rejects.toThrow(/legal_entities_payroll_provider_id_fkey/);
+  });
+
+  it("may be none, until a later deploy requires one", async () => {
+    await expect(insert("FR", "PP-NONE")).resolves.toBeDefined();
+  });
+});

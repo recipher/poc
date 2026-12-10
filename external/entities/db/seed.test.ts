@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { seed } from "./seed.ts";
 import { seededAccounts } from "./seeded-accounts.ts";
 import { seededLegalEntities } from "./seeded-legal-entities.ts";
+import { seededPayrollProviders } from "./seeded-payroll-providers.ts";
 import type { DB } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
@@ -98,6 +99,7 @@ describe("Entities' seed", () => {
           legalName: "Recipher Ltd",
           country: "GB",
           registrationNumber: "09876543",
+          payrollProviderId: "01KJ4M8Z2B3W5Q6R7T8V9PP001",
           belongsTo: "internal",
           archived: false,
         },
@@ -118,6 +120,7 @@ describe("Entities' seed", () => {
           legalName: "Acme Construction Ltd",
           country: "GB",
           registrationNumber: "04567812",
+          payrollProviderId: "01KJ4M8Z2B3W5Q6R7T8V9PP003",
           belongsTo: "01KH2DJ200SHCYE5YWRWCEN6CD",
           archived: false,
         },
@@ -388,5 +391,83 @@ describe("Entities' seeded Payroll providers", () => {
       id: recipherPayroll,
     });
     expect(changes).toHaveLength(1);
+  });
+});
+
+describe("Entities' seeded Legal Entities' Payroll providers", () => {
+  /** Recipher B.V., which Recipher Payroll NL runs. */
+  const recipherBv = "01KJ4M8Z2B3W5Q6R7T8V9XYZA2";
+  const recipherPayrollNl = "01KJ4M8Z2B3W5Q6R7T8V9PP002";
+
+  afterEach(async () => {
+    await owner
+      .updateTable("legalEntities")
+      .set({ payrollProviderId: recipherPayrollNl, version: 1 })
+      .where("id", "=", recipherBv)
+      .execute();
+    await owner
+      .deleteFrom("payrollProviders")
+      .where("name", "=", "Unassigned")
+      .execute();
+  });
+
+  it("gives every seeded Legal Entity a seeded Payroll provider", async () => {
+    const seededIds = new Set(seededPayrollProviders.map(({ id }) => id));
+    const rows = await legalEntities();
+
+    for (const row of rows) {
+      expect(seededIds).toContain(row.payrollProviderId);
+    }
+  });
+
+  it("gives at least one a Payroll provider in another Country from its own", async () => {
+    const countryOf = new Map(
+      seededPayrollProviders.map(({ id, country }) => [id, country]),
+    );
+    const elsewhere = (await legalEntities()).filter(
+      (row) => countryOf.get(row.payrollProviderId!) !== row.country,
+    );
+
+    expect(elsewhere.length).toBeGreaterThan(0);
+  });
+
+  it("moves a seeded Legal Entity the backfill put on Unassigned to its seeded Payroll provider", async () => {
+    const unassigned = "01KJ4M8Z2B3W5Q6R7T8V9PPZZZ";
+    await owner
+      .insertInto("payrollProviders")
+      .values({
+        id: unassigned,
+        name: "Unassigned",
+        kind: "internal",
+        country: "GB",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    await owner
+      .updateTable("legalEntities")
+      .set({ payrollProviderId: unassigned })
+      .where("id", "=", recipherBv)
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(
+      await owner
+        .selectFrom("legalEntities")
+        .select(["payrollProviderId", "version"])
+        .where("id", "=", recipherBv)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ payrollProviderId: recipherPayrollNl, version: 2 });
+    const { changes } = await readHistory(owner, {
+      record: "legal-entity",
+      id: recipherBv,
+    });
+    expect(changes[0]).toMatchObject({
+      kind: "edited",
+      by: SYSTEM,
+      before: { payrollProviderId: unassigned },
+      after: { payrollProviderId: recipherPayrollNl },
+    });
   });
 });
