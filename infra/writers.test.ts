@@ -1,0 +1,192 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+
+import { titleCase } from "./names";
+import { writers } from "./writers";
+
+// infra/'s modules declare resources as they load, so this reads their
+// source instead: every Bus subscriber and scheduled job declared there must
+// be in the map `npm run maintenance` pauses (ADR 0048).
+
+interface Declared {
+  subscribers: Map<string, { buffered: boolean }>;
+  jobs: Set<string>;
+  unnamed: string[];
+}
+
+/** Helpers that declare a writer under a name they're given. */
+const helpers = new Set(["declareBusSubscriber", "declareOutboxSweep"]);
+
+function stringArg(call: ts.CallExpression | ts.NewExpression) {
+  const first = call.arguments?.[0];
+  return first && ts.isStringLiteralLike(first) ? first.text : undefined;
+}
+
+/** Whether a call's options say `failedEvents: false`. */
+function unbuffered(call: ts.CallExpression) {
+  const options = call.arguments[1];
+  return (
+    !!options &&
+    ts.isObjectLiteralExpression(options) &&
+    options.properties.some(
+      (p) =>
+        ts.isPropertyAssignment(p) &&
+        ts.isIdentifier(p.name) &&
+        p.name.text === "failedEvents" &&
+        p.initializer.kind === ts.SyntaxKind.FalseKeyword,
+    )
+  );
+}
+
+function insideHelper(node: ts.Node) {
+  for (let n = node.parent; n; n = n.parent) {
+    if (ts.isFunctionDeclaration(n) && n.name && helpers.has(n.name.text)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function scan(sources: Record<string, string>): Declared {
+  const declared: Declared = {
+    subscribers: new Map(),
+    jobs: new Set(),
+    unnamed: [],
+  };
+
+  for (const [file, text] of Object.entries(sources)) {
+    const source = ts.createSourceFile(
+      file,
+      text,
+      ts.ScriptTarget.Latest,
+      true,
+    );
+    const visit = (node: ts.Node) => {
+      if (ts.isCallExpression(node)) {
+        const callee = node.expression;
+        const name = stringArg(node);
+        if (ts.isIdentifier(callee) && name) {
+          if (callee.text === "declareSubscriber") {
+            declared.subscribers.set(`${titleCase(name)}Subscriber`, {
+              buffered: !unbuffered(node),
+            });
+          } else if (callee.text === "declareBusSubscriber") {
+            declared.subscribers.set(`${name}Subscriber`, {
+              buffered: !unbuffered(node),
+            });
+          } else if (callee.text === "declareOutboxSweep") {
+            declared.jobs.add(`${titleCase(name)}OutboxSweep`);
+          }
+        }
+        if (
+          ts.isPropertyAccessExpression(callee) &&
+          callee.name.text === "subscribe"
+        ) {
+          // A bare subscription has no queue in front of it.
+          if (name) declared.subscribers.set(name, { buffered: false });
+          else if (!insideHelper(node)) {
+            declared.unnamed.push(`${file}: ${node.getText(source)}`);
+          }
+        }
+      }
+      if (
+        ts.isNewExpression(node) &&
+        /^sst\.aws\.Cron(V2)?$/.test(node.expression.getText(source))
+      ) {
+        const name = stringArg(node);
+        if (name) declared.jobs.add(name);
+        else if (!insideHelper(node)) {
+          declared.unnamed.push(`${file}: ${node.getText(source)}`);
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  return declared;
+}
+
+function infraSources() {
+  const dir = import.meta.dirname;
+  return Object.fromEntries(
+    readdirSync(dir)
+      .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
+      .map((f) => [f, readFileSync(join(dir, f), "utf8")]),
+  );
+}
+
+const mapped = Object.values(writers);
+const mappedSubscribers = new Map<
+  string,
+  { readonly name: string; readonly buffered: boolean }
+>(mapped.flatMap((w) => w.subscribers.map((s) => [s.name, s] as const)));
+const mappedJobs = new Set<string>(mapped.flatMap((w) => [...w.jobs]));
+
+describe("reading infra/'s writers", () => {
+  it("finds each way a subscriber or job is declared", () => {
+    const declared = scan({
+      "sample.ts": `
+        declareSubscriber("worker", { bus });
+        declareSubscriber("service", { bus, failedEvents: false });
+        declareBusSubscriber("Access", { bus });
+        declareOutboxSweep("worker", { bus });
+        bus.subscribe("NudgeForwarder", {}, {});
+        new sst.aws.CronV2("ServiceRetention", {});
+        export function declareOutboxSweep(app) {
+          return new sst.aws.CronV2(\`\${app}OutboxSweep\`, {});
+        }
+        bus.subscribe(\`\${name}Stray\`, {}, {});
+      `,
+    });
+
+    expect(Object.fromEntries(declared.subscribers)).toEqual({
+      WorkerSubscriber: { buffered: true },
+      ServiceSubscriber: { buffered: false },
+      AccessSubscriber: { buffered: true },
+      NudgeForwarder: { buffered: false },
+    });
+    expect([...declared.jobs].sort()).toEqual([
+      "ServiceRetention",
+      "WorkerOutboxSweep",
+    ]);
+    expect(declared.unnamed).toHaveLength(1);
+  });
+});
+
+describe("the map of each App's writers", () => {
+  const declared = scan(infraSources());
+
+  it("names every writer infra/ declares", () => {
+    expect(declared.unnamed).toEqual([]);
+  });
+
+  it("has every declared subscriber, buffered as declared", () => {
+    for (const [name, { buffered }] of declared.subscribers) {
+      expect(mappedSubscribers.get(name), name).toEqual({ name, buffered });
+    }
+  });
+
+  it("has every declared scheduled job", () => {
+    for (const name of declared.jobs) {
+      expect(mappedJobs.has(name), name).toBe(true);
+    }
+  });
+
+  it("has nothing that isn't declared", () => {
+    expect([...mappedSubscribers.keys()].sort()).toEqual(
+      [...declared.subscribers.keys()].sort(),
+    );
+    expect([...mappedJobs].sort()).toEqual([...declared.jobs].sort());
+  });
+
+  it("names each writer once", () => {
+    const names = mapped.flatMap((w) => [
+      ...w.subscribers.map((s) => s.name),
+      ...w.jobs,
+    ]);
+    expect(new Set(names).size).toBe(names.length);
+  });
+});
