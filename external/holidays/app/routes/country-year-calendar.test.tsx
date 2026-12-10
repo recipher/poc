@@ -178,6 +178,68 @@ describe("a Country's year's calendar", () => {
     expect(marked()).toEqual(["2026-11-30"]);
   });
 
+  it("names a day's Holidays when it's hovered", async () => {
+    await added("St Andrew's Day", "2026-11-30", ["GB-SCT"]);
+    await added("Remembrance Monday", "2026-11-30", ["GB-WLS"]);
+    await shown("/countries/gb/2026");
+
+    fireEvent.pointerMove(
+      within(calendar()).getByRole("button", {
+        name: "Remembrance Monday, St Andrew's Day",
+      }),
+    );
+
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip).toHaveTextContent("St Andrew's Day");
+    expect(tooltip).toHaveTextContent("Remembrance Monday");
+  });
+
+  it("names a one-Holiday day's Holiday when it's hovered", async () => {
+    await added("Christmas Day", "2026-12-25");
+    await shown("/countries/gb/2026");
+
+    fireEvent.pointerMove(
+      within(calendar()).getByRole("link", { name: "Christmas Day" }),
+    );
+
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Christmas Day",
+    );
+  });
+
+  it("lists a day's several Holidays as links when it's clicked, keeping the search", async () => {
+    const andrew = await added("St Andrew's Day", "2026-11-30", ["GB-SCT"]);
+    const remembrance = await added("Remembrance Monday", "2026-11-30", [
+      "GB-WLS",
+    ]);
+    const search = "?q=uni&removed=1";
+    await shown(`/countries/gb/2026${search}`);
+
+    fireEvent.click(
+      within(calendar()).getByRole("button", {
+        name: "Remembrance Monday, St Andrew's Day",
+      }),
+    );
+
+    const popover = await screen.findByRole("dialog");
+    const links = within(popover).getAllByRole("link");
+    expect(
+      links.map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
+      [
+        "Remembrance Monday",
+        `/countries/gb/2026/holidays/${remembrance.id}${search}`,
+      ],
+      ["St Andrew's Day", `/countries/gb/2026/holidays/${andrew.id}${search}`],
+    ]);
+
+    fireEvent.click(links[0]);
+    await screen.findByRole("article", { name: "Remembrance Monday" });
+    expect(location()).toBe(
+      `/countries/gb/2026/holidays/${remembrance.id}${search}`,
+    );
+  });
+
   it.each([
     ["a Holiday", "", "article", "Christmas Day"],
     ["a Holiday's Changes", "/changes", "article", "Christmas Day"],

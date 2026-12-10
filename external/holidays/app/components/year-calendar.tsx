@@ -1,6 +1,23 @@
 import { Calendar } from "@poc/ui/components/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@poc/ui/components/popover";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@poc/ui/components/tooltip";
 import { cn } from "@poc/ui/lib/utils";
-import { createContext, use, useMemo, type ComponentProps } from "react";
+import {
+  createContext,
+  use,
+  useMemo,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { Link } from "react-router";
 
 import type { Holiday } from "../data/holidays.server";
@@ -9,10 +26,12 @@ import { holidayPath } from "../lib/country";
 /**
  * A calendar of `year`, January to December, marking each day one of
  * `holidays` falls on (never its Observed date). A day whose Holidays are
- * all Removed or Dropped is muted. A day with one Holiday links to it,
- * keeping `search`, the lists' search, as the list's rows do. The day of
- * `highlighted` gets a ring on top of its marking, and hovering or focusing
- * a marked day calls `onHighlight` with its date, and with nothing after.
+ * all Removed or Dropped is muted. Hovering a marked day names its
+ * Holidays. A day with one Holiday links to it, and a day with several opens
+ * a popover of links to them, each keeping `search`, the lists' search, as
+ * the list's rows do. The day of `highlighted` gets a ring on top of its
+ * marking, and hovering or focusing a marked day calls `onHighlight` with
+ * its date, and with nothing after.
  */
 export function YearCalendar({
   year,
@@ -100,9 +119,10 @@ type DayProps = ComponentProps<
 
 /**
  * A day of the calendar: marked if a Holiday falls on it, muted if they're
- * all Removed or Dropped, and a link to its Holiday if it has only one.
- * The cell itself, whatever's inside it, carries the highlight (a ring on
- * top of its marking) and reports a marked day's hover and focus.
+ * all Removed or Dropped, naming its Holidays when hovered, and a link to
+ * its Holiday if it has one or a popover of links if several. The cell
+ * itself, whatever's inside it, carries the highlight (a ring on top of its
+ * marking) and reports a marked day's hover and focus.
  */
 function CalendarDay({
   day,
@@ -139,17 +159,91 @@ function CalendarDay({
         onBlur: () => onHighlight(undefined),
       })}
     >
-      {holidays.length === 1 ? (
-        <Link
-          to={{ pathname: holidayPath(holidays[0]), search }}
-          aria-label={holidays[0].name}
-          className={cn(classes, "hover:opacity-80")}
-        >
+      {holidays.length > 0 ? (
+        <DayHolidays holidays={holidays} search={search} className={classes}>
           {children}
-        </Link>
+        </DayHolidays>
       ) : (
         <span className={classes}>{children}</span>
       )}
     </td>
+  );
+}
+
+/**
+ * A marked day, in a tooltip naming its Holidays: a link to its Holiday if
+ * it has one, or a popover of links to them if it has several (common across
+ * Regions), each keeping `search`.
+ */
+function DayHolidays({
+  holidays,
+  search,
+  className,
+  children,
+}: {
+  holidays: readonly Holiday[];
+  search: string;
+  className: string;
+  children: ReactNode;
+}) {
+  const names = (
+    <TooltipContent>
+      <ul>
+        {holidays.map(({ id, name }) => (
+          <li key={id}>{name}</li>
+        ))}
+      </ul>
+    </TooltipContent>
+  );
+
+  if (holidays.length === 1) {
+    return (
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Link
+              to={{ pathname: holidayPath(holidays[0]), search }}
+              aria-label={holidays[0].name}
+              className={cn(className, "hover:opacity-80")}
+            >
+              {children}
+            </Link>
+          </TooltipTrigger>
+          {names}
+        </Tooltip>
+      </TooltipProvider>
+    );
+  }
+
+  return (
+    <TooltipProvider>
+      <Popover>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <PopoverTrigger
+              aria-label={holidays.map(({ name }) => name).join(", ")}
+              className={cn(className, "cursor-pointer hover:opacity-80")}
+            >
+              {children}
+            </PopoverTrigger>
+          </TooltipTrigger>
+          {names}
+        </Tooltip>
+        <PopoverContent className="w-auto gap-0 p-1">
+          <ul>
+            {holidays.map((holiday) => (
+              <li key={holiday.id}>
+                <Link
+                  to={{ pathname: holidayPath(holiday), search }}
+                  className="block rounded-sm px-2 py-1.5 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
+                >
+                  {holiday.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </PopoverContent>
+      </Popover>
+    </TooltipProvider>
   );
 }
