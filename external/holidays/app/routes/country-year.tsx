@@ -10,7 +10,7 @@ import {
 } from "@poc/ui/components/select";
 import { countryName } from "@poc/ui/lib/countries";
 import { cn } from "@poc/ui/lib/utils";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   isRouteErrorResponse,
   Link,
@@ -30,10 +30,11 @@ import {
   countryOfParam,
   countryYearPath,
   currentYear,
-  holidayPath,
+  holidayLink,
   yearOfParam,
 } from "../lib/country";
 import { dayAndMonth } from "../lib/dates";
+import { highlightWhileOn, type Highlight } from "../lib/highlight";
 import { regionsAbbreviated, regionsText } from "../lib/regions";
 import { syncSearch } from "../lib/sync";
 import {
@@ -125,9 +126,11 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
   const base = countryYearPath(country, year);
   const listSearch = listSearchOf(search);
   const names = new Map(regions.map(({ code, name }) => [code, name]));
-  // The date hovered or focused, in the list or on the calendar, which
-  // each highlight in the other.
-  const [highlighted, setHighlighted] = useState<string>();
+  const [highlightedDate, setHighlightedDate] = useState<string>();
+  const highlight = useMemo<Highlight>(
+    () => ({ date: highlightedDate, set: setHighlightedDate }),
+    [highlightedDate],
+  );
 
   return (
     <div className="flex h-full gap-6">
@@ -236,8 +239,7 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
                   holiday={holiday}
                   names={names}
                   search={search}
-                  highlighted={holiday.date === highlighted}
-                  onHighlight={setHighlighted}
+                  highlight={highlight}
                 />
               </li>
             ))}
@@ -273,8 +275,7 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
             year={year}
             holidays={holidays}
             search={search}
-            highlighted={highlighted}
-            onHighlight={setHighlighted}
+            highlight={highlight}
           />
         </section>
       )}
@@ -291,33 +292,27 @@ const allRegions = "all";
  * it. Under Show removed, a Removed or Dropped one is struck through, with
  * its badge. Hovering or focusing it highlights its date (never its
  * Observed date) on the calendar, and it's highlighted, as on hover, while
- * its date is.
+ * its date is, with `data-highlighted`, which tests read.
  */
 function HolidayRow({
   holiday,
   names,
   search,
-  highlighted,
-  onHighlight,
+  highlight,
 }: {
   holiday: Holiday;
   /** The Country's Regions' names, by code. */
   names: ReadonlyMap<string, string>;
   search: string;
-  /** Whether its date is the one highlighted. */
-  highlighted: boolean;
-  /** Called with its date while it's hovered or focused, and nothing after. */
-  onHighlight: (date: string | undefined) => void;
+  highlight: Highlight;
 }) {
   const gone = holiday.removed || holiday.dropped;
+  const highlighted = holiday.date === highlight.date;
   return (
     <NavLink
-      to={{ pathname: holidayPath(holiday), search }}
+      to={holidayLink(holiday, search)}
       data-highlighted={highlighted || undefined}
-      onPointerEnter={() => onHighlight(holiday.date)}
-      onPointerLeave={() => onHighlight(undefined)}
-      onFocus={() => onHighlight(holiday.date)}
-      onBlur={() => onHighlight(undefined)}
+      {...highlightWhileOn(holiday.date, highlight)}
       className={({ isActive }) =>
         cn(
           "flex items-baseline gap-3 rounded-md px-3 py-2 hover:bg-muted",

@@ -21,7 +21,9 @@ import {
 import { Link } from "react-router";
 
 import type { Holiday } from "../data/holidays.server";
-import { holidayPath } from "../lib/country";
+import { holidayLink } from "../lib/country";
+import { localDate } from "../lib/dates";
+import { highlightWhileOn, type Highlight } from "../lib/highlight";
 
 /**
  * A calendar of `year`, January to December, marking each day one of
@@ -29,28 +31,23 @@ import { holidayPath } from "../lib/country";
  * all Removed or Dropped is muted. Hovering a marked day names its
  * Holidays. A day with one Holiday links to it, and a day with several opens
  * a popover of links to them, each keeping `search`, the lists' search, as
- * the list's rows do. The day of `highlighted` gets a ring on top of its
- * marking, and hovering or focusing a marked day calls `onHighlight` with
- * its date, and with nothing after.
+ * the list's rows do. The highlighted day gets a ring on top of its
+ * marking, and hovering or focusing a marked day highlights its date.
  */
 export function YearCalendar({
   year,
   holidays,
   search,
-  highlighted,
-  onHighlight,
+  highlight,
 }: {
   year: number;
   /** The Holidays listed beside it, already narrowed as the list is. */
   holidays: readonly Holiday[];
   /** The lists' search, which every link keeps. */
   search: string;
-  /** The date highlighted, from the list or the calendar, if any. */
-  highlighted: string | undefined;
-  /** Called with a marked day's date while it's hovered or focused, and nothing after. */
-  onHighlight: (date: string | undefined) => void;
+  highlight: Highlight;
 }) {
-  const days = useMemo(() => {
+  const holidaysByDate = useMemo(() => {
     const byDate = new Map<string, Holiday[]>();
     for (const holiday of holidays) {
       byDate.set(holiday.date, [...(byDate.get(holiday.date) ?? []), holiday]);
@@ -60,17 +57,17 @@ export function YearCalendar({
   const modifiers = useMemo(() => {
     const marked: Date[] = [];
     const muted: Date[] = [];
-    for (const [date, on] of days) {
+    for (const [date, onDate] of holidaysByDate) {
       marked.push(localDate(date));
-      if (on.every(({ removed, dropped }) => removed || dropped)) {
+      if (onDate.every(({ removed, dropped }) => removed || dropped)) {
         muted.push(localDate(date));
       }
     }
     return { marked, muted };
-  }, [days]);
+  }, [holidaysByDate]);
   const context = useMemo(
-    () => ({ days, search, highlighted, onHighlight }),
-    [days, search, highlighted, onHighlight],
+    () => ({ holidaysByDate, search, highlight }),
+    [holidaysByDate, search, highlight],
   );
 
   return (
@@ -87,6 +84,9 @@ export function YearCalendar({
         classNames={{
           months: "grid gap-6 @lg:grid-cols-2 @3xl:grid-cols-3",
           month: "flex w-56 flex-col gap-4",
+          // Not the cell's `bg-muted`, which would look like a muted day's
+          // marking: `CalendarDay` marks today with a dot.
+          today: "",
         }}
         components={{ Day: CalendarDay }}
       />
@@ -94,24 +94,15 @@ export function YearCalendar({
   );
 }
 
-/** What the calendar's days need of it: its Holidays by date, and the search. */
+/**
+ * What the calendar's days need of it: its Holidays by date, the lists'
+ * search, and the highlight. Only a `YearCalendar` provides it.
+ */
 const CalendarContext = createContext<{
-  days: ReadonlyMap<string, readonly Holiday[]>;
+  holidaysByDate: ReadonlyMap<string, readonly Holiday[]>;
   search: string;
-  highlighted: string | undefined;
-  onHighlight: (date: string | undefined) => void;
-}>({
-  days: new Map(),
-  search: "",
-  highlighted: undefined,
-  onHighlight: () => undefined,
-});
-
-/** `2026-12-25` as midnight that day where the browser is, as the calendar's days are. */
-function localDate(iso: string) {
-  const [year, month, day] = iso.split("-").map(Number);
-  return new Date(year, month - 1, day);
-}
+  highlight: Highlight;
+} | null>(null);
 
 type DayProps = ComponentProps<
   NonNullable<NonNullable<ComponentProps<typeof Calendar>["components"]>["Day"]>
@@ -119,10 +110,12 @@ type DayProps = ComponentProps<
 
 /**
  * A day of the calendar: marked if a Holiday falls on it, muted if they're
- * all Removed or Dropped, naming its Holidays when hovered, and a link to
- * its Holiday if it has one or a popover of links if several. The cell
- * itself, whatever's inside it, carries the highlight (a ring on top of its
- * marking) and reports a marked day's hover and focus.
+ * all Removed or Dropped, dotted if it's today, naming its Holidays when
+ * hovered, and a link to its Holiday if it has one or a popover of links if
+ * several. The cell reports a marked day's hover and focus, wherever inside
+ * it they are: its popover is portalled, but inside it in React's tree, so
+ * the day stays highlighted while the pointer is in it. Highlighted, its
+ * marking gets a ring, and the cell `data-highlighted`, which tests read.
  */
 function CalendarDay({
   day,
@@ -131,33 +124,34 @@ function CalendarDay({
   className,
   ...props
 }: DayProps) {
-  const { days, search, highlighted, onHighlight } = use(CalendarContext);
+  const calendar = use(CalendarContext);
+  if (!calendar) throw new Error("A calendar day outside a YearCalendar");
+  const { holidaysByDate, search, highlight } = calendar;
   // A day outside its month is hidden, but still rendered, so not marked.
   const marked = Boolean(modifiers.marked) && !day.outside;
   const muted = marked && Boolean(modifiers.muted);
-  const holidays = marked ? (days.get(day.isoDate) ?? []) : [];
-  const lit = marked && day.isoDate === highlighted;
+  const holidays = marked ? (holidaysByDate.get(day.isoDate) ?? []) : [];
+  const highlighted = marked && day.isoDate === highlight.date;
   const classes = cn(
-    "flex size-full items-center justify-center rounded-(--cell-radius) text-sm",
+    "relative flex size-full items-center justify-center rounded-(--cell-radius) text-sm",
     marked &&
       (muted
         ? "bg-muted text-muted-foreground line-through"
         : "bg-primary font-medium text-primary-foreground"),
+    modifiers.today &&
+      "font-semibold after:absolute after:bottom-0.5 after:size-1 after:rounded-full after:bg-current",
+    highlighted && "ring-2 ring-ring",
   );
 
   return (
     <td
       {...props}
-      className={cn(className, lit && "z-10 ring-2 ring-ring")}
+      // Above the days after it, so their markings don't cover its ring.
+      className={cn(className, highlighted && "z-10")}
       data-marked={marked || undefined}
       data-muted={muted || undefined}
-      data-highlighted={lit || undefined}
-      {...(marked && {
-        onPointerEnter: () => onHighlight(day.isoDate),
-        onPointerLeave: () => onHighlight(undefined),
-        onFocus: () => onHighlight(day.isoDate),
-        onBlur: () => onHighlight(undefined),
-      })}
+      data-highlighted={highlighted || undefined}
+      {...(marked && highlightWhileOn(day.isoDate, highlight))}
     >
       {holidays.length > 0 ? (
         <DayHolidays holidays={holidays} search={search} className={classes}>
@@ -202,7 +196,7 @@ function DayHolidays({
         <Tooltip>
           <TooltipTrigger asChild>
             <Link
-              to={{ pathname: holidayPath(holidays[0]), search }}
+              to={holidayLink(holidays[0], search)}
               aria-label={holidays[0].name}
               className={cn(className, "hover:opacity-80")}
             >
@@ -234,7 +228,7 @@ function DayHolidays({
             {holidays.map((holiday) => (
               <li key={holiday.id}>
                 <Link
-                  to={{ pathname: holidayPath(holiday), search }}
+                  to={holidayLink(holiday, search)}
                   className="block rounded-sm px-2 py-1.5 hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
                 >
                   {holiday.name}

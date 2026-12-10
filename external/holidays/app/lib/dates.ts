@@ -22,3 +22,12 @@ export function observedDate(
 ): string | null {
   return observed && observed !== date ? observed : null;
 }
+
+/**
+ * `2026-12-25` as midnight that day where the browser is, as a calendar's
+ * days are.
+ */
+export function localDate(iso: string) {
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}

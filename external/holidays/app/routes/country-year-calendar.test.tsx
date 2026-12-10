@@ -43,10 +43,10 @@ function added(name: string, date: string, regions: string[] = []) {
 }
 
 /**
- * The United Kingdom's 2026 with a Holiday in use, a Removed one, a Dropped
- * one, and a day with one of each in use and Removed.
+ * Adds to the United Kingdom's 2026 a Holiday in use, a Removed one, a
+ * Dropped one, and a day with one in use and one Removed.
  */
-async function someGone() {
+async function addRemovedAndDropped() {
   await added("New Year's Day", "2026-01-01");
   const removed = await added("Christmas Day", "2026-12-25");
   await data.removeHoliday(removed.id);
@@ -56,8 +56,8 @@ async function someGone() {
     .set({ dropped: true })
     .where("id", "=", dropped.id)
     .execute();
-  const twin = await added("Hogmanay", "2026-12-31");
-  await data.removeHoliday(twin.id);
+  const hogmanay = await added("Hogmanay", "2026-12-31");
+  await data.removeHoliday(hogmanay.id);
   await added("Old Year's Night", "2026-12-31");
 }
 
@@ -103,6 +103,39 @@ describe("a Country's year's calendar", () => {
     ]);
   });
 
+  it("starts its weeks on Monday", async () => {
+    await shown("/countries/gb/2026");
+
+    // Each week's first day, the days before January's first hidden.
+    const january = within(calendar()).getAllByRole("grid")[0];
+    expect(
+      within(january)
+        .getAllByRole("row")
+        .map((week) =>
+          within(week).getAllByRole("gridcell")[0].getAttribute("data-day"),
+        ),
+    ).toEqual([
+      "2025-12-29",
+      "2026-01-05",
+      "2026-01-12",
+      "2026-01-19",
+      "2026-01-26",
+    ]);
+  });
+
+  it.each([
+    ["the year shown", "2026", ["2026-06-01"]],
+    ["another year", "2027", []],
+  ] as const)("marks today in %s only", async (_, year, today) => {
+    await shown(`/countries/gb/${year}`);
+
+    expect(
+      [...calendar().querySelectorAll("[data-today]")].map((day) =>
+        day.getAttribute("data-day"),
+      ),
+    ).toEqual(today);
+  });
+
   it("shows the year's 12 months for a year with no Holidays", async () => {
     await shown("/countries/gb/2031");
 
@@ -131,7 +164,7 @@ describe("a Country's year's calendar", () => {
   });
 
   it("doesn't mark Removed and Dropped Holidays' days", async () => {
-    await someGone();
+    await addRemovedAndDropped();
     await shown("/countries/gb/2026");
 
     expect(marked()).toEqual(["2026-01-01", "2026-12-31"]);
@@ -139,7 +172,7 @@ describe("a Country's year's calendar", () => {
   });
 
   it("marks them muted with Show removed, when they're all the day has", async () => {
-    await someGone();
+    await addRemovedAndDropped();
     await shown("/countries/gb/2026?removed=1");
 
     expect(marked()).toEqual(["2026-01-01", "2026-12-31"]);
@@ -352,6 +385,29 @@ describe("a Country's year's highlight", () => {
       expect(highlightedDays()).toEqual([]);
     },
   );
+
+  it("keeps a day highlighted while the pointer is in its popover, until it leaves", async () => {
+    await added("St Andrew's Day", "2026-11-30", ["GB-SCT"]);
+    await added("Remembrance Monday", "2026-11-30", ["GB-WLS"]);
+    await shown("/countries/gb/2026");
+    const trigger = within(calendar()).getByRole("button", {
+      name: "Remembrance Monday, St Andrew's Day",
+    });
+    fireEvent.pointerEnter(trigger);
+    fireEvent.click(trigger);
+    const link = within(await screen.findByRole("dialog")).getAllByRole(
+      "link",
+    )[0];
+
+    // The popover is portalled out of the day, but React's tree keeps it in.
+    fireEvent.pointerOut(trigger, { relatedTarget: link });
+    fireEvent.pointerOver(link, { relatedTarget: trigger });
+    expect(highlightedDays()).toEqual(["2026-11-30"]);
+
+    fireEvent.pointerOut(link, { relatedTarget: list() });
+    fireEvent.pointerOver(list(), { relatedTarget: link });
+    expect(highlightedDays()).toEqual([]);
+  });
 
   it("highlights a Holiday's date, never its Observed date", async () => {
     await data.addHoliday("GB", 2026, {
