@@ -1,7 +1,7 @@
 // Which background writers belong to which App, so `npm run maintenance`
 // can pause an App's, or every App's, while it's under Maintenance
 // (ADR 0048). `writers.test.ts` holds it to every Bus subscriber and
-// scheduled job infra/ declares. Pure data: it declares nothing, so the
+// scheduled job infra/, and each External App's own SST app, declares. Pure data: it declares nothing, so the
 // script can import it.
 
 interface Writers {
@@ -55,15 +55,11 @@ export const writers = {
     subscribers: [{ name: "NudgeForwarder", buffered: false }],
     jobs: [],
   },
+  // External Apps, declared in their own SST apps (`external/<slug>/infra/`).
+  // A Sync already running finishes; the maintenance page stops new ones.
   holidays: { subscribers: [], jobs: [] },
+  entities: {
+    subscribers: [{ name: "EntitiesSubscriber", buffered: true }],
+    jobs: ["EntitiesOutboxSweep"],
+  },
 } as const satisfies Record<string, Writers>;
-
-/**
- * The tags on each buffered subscriber's event source mapping, by which
- * `npm run maintenance` finds it on a stage: the stage, and the
- * subscriber's resource name, as in `writers`.
- */
-export const mappingTags = {
-  stage: "poc:stage",
-  subscriber: "poc:subscriber",
-} as const;

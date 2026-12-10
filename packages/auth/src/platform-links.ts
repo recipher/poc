@@ -1,6 +1,6 @@
-// `platformLinks()`, `platformNetwork()`, `platformBus()` and
-// `platformBusArn()`, for an External App's `sst.config.ts` (ADRs 0025, 0026,
-// 0028 and 0043): the thin wrappers around `./infra` that read and
+// `platformLinks()`, `platformNetwork()`, `platformBus()`,
+// `platformBusArn()` and `platformMaintenance()`, for an External App's
+// `sst.config.ts` (ADRs 0025, 0026, 0028, 0043 and 0048): the thin wrappers around `./infra` that read and
 // write SSM through SST's globals (`aws`, `sst`), as the config sees them. So
 // they aren't in this package's own typecheck, but the root one, beside
 // `sst.config.ts`, and they're untested: what they decide is `./infra`'s, and
@@ -11,6 +11,9 @@ import { contract } from "@poc/frame/contract";
 import {
   appContractParameter,
   busPublishActions,
+  maintenanceParameter,
+  maintenanceParameterArn,
+  maintenanceReadActions,
   platformBusProperties,
   type PlatformLinkName,
   platformLinkGrants,
@@ -170,6 +173,35 @@ export function platformBusArn({
   stage: string;
 }): $util.Output<string> {
   return publishedBus(stage).apply(({ arn }) => arn);
+}
+
+/**
+ * What an External App's server and Lambdas need to read the platform's
+ * Maintenance switch on `stage` (ADR 0048), as the platform's
+ * `maintenanceServer`: the parameter's name, as `POC_MAINTENANCE_PARAMETER`,
+ * and `ssm:GetParameter` on it alone. Spread `environment` into each one's
+ * environment and `permissions` into its permissions.
+ *
+ * It grants by the parameter's ARN without reading it, so a deploy never
+ * depends on the switch's value. Until the platform's stage has the
+ * parameter, the reader finds none, and nothing is under Maintenance.
+ */
+export function platformMaintenance({ stage }: { stage: string }) {
+  const { accountId } = aws.getCallerIdentityOutput({});
+  const { region } = aws.getRegionOutput({});
+  return {
+    environment: { POC_MAINTENANCE_PARAMETER: maintenanceParameter(stage) },
+    permissions: [
+      {
+        actions: maintenanceReadActions,
+        resources: [
+          $resolve([accountId, region]).apply(([account, region]) =>
+            maintenanceParameterArn({ stage, region, account }),
+          ),
+        ],
+      },
+    ],
+  };
 }
 
 /** The platform's Bus's name and ARN on `stage`, as it publishes them. */

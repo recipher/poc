@@ -10,6 +10,7 @@ import {
   busPublishActions,
   impersonationEnvironment,
   maintenanceParameter,
+  maintenanceParameterArn,
   platformBusParameters,
   platformBusParameterValues,
   platformBusProperties,
@@ -637,6 +638,20 @@ describe("maintenanceParameter", () => {
   it("is the switch under the platform's path", () => {
     expect(maintenanceParameter("alice")).toBe(
       "/poc/alice/platform/maintenance",
+    );
+  });
+});
+
+describe("maintenanceParameterArn", () => {
+  it("is the switch's ARN, for an External App's grant", () => {
+    expect(
+      maintenanceParameterArn({
+        stage: "qa",
+        region: "eu-west-2",
+        account: "123456789012",
+      }),
+    ).toBe(
+      "arn:aws:ssm:eu-west-2:123456789012:parameter/poc/qa/platform/maintenance",
     );
   });
 });
