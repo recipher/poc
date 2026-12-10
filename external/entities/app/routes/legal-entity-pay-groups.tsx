@@ -1,15 +1,20 @@
 import {
   ArrowUturnLeftIcon,
   InformationCircleIcon,
-  PencilIcon,
   PlusIcon,
 } from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { data, Form, Link, redirect } from "react-router";
 
-import { ArchivePayGroup } from "../components/archive-pay-group";
+import {
+  PayGroupRow,
+  payGroupRowVariants,
+} from "../components/pay-group-row.prototype";
+import {
+  PrototypeSwitcher,
+  usePrototypeVariant,
+} from "../components/prototype-switcher";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   payGroupAnchor,
@@ -162,6 +167,7 @@ export async function clientAction({
 }
 
 /** A Pay group's Restore button: restoring is quick to undo, so it doesn't ask. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars -- PROTOTYPE: variant A inlines it
 function RestorePayGroup({ payGroup }: { payGroup: PayGroup }) {
   return (
     <Form method="post">
@@ -203,6 +209,7 @@ export default function LegalEntityPayGroups({
   const base = `/entities/${params.id}/pay-groups`;
   const addTo = { pathname: `${base}/new`, search };
   useLeaveUnsaved();
+  const variant = usePrototypeVariant(payGroupRowVariants);
 
   if (payGroups.length === 0) {
     return (
@@ -228,79 +235,64 @@ export default function LegalEntityPayGroups({
     <div className="flex flex-col gap-3">
       <ul aria-label="Pay groups" className="flex flex-col divide-y">
         {payGroups.map((payGroup) => (
-          <li
+          <PayGroupRow
             key={payGroup.id}
+            variant={variant}
             id={payGroupAnchor(payGroup.id)}
-            className="flex items-center justify-between gap-3 py-3"
-          >
-            <span className="flex min-w-0 flex-col">
-              <span data-pay-group-name className="font-medium">
-                {payGroup.name}
-              </span>
-              <span
-                data-pay-date-structure
-                className="text-sm text-muted-foreground"
-              >
-                {payDateStructureInWords(payGroup)}
-              </span>
-              {payGroup.ownPayrollProvider !== null && (
+            payGroup={payGroup}
+            editTo={{ pathname: `${base}/${payGroup.id}/edit`, search }}
+            last={open === 1}
+            legalEntityArchived={legalEntityArchived}
+            details={
+              <span className="flex min-w-0 flex-col">
+                <span data-pay-group-name className="font-medium">
+                  {payGroup.name}
+                </span>
                 <span
-                  data-pay-group-payroll-provider
+                  data-pay-date-structure
                   className="text-sm text-muted-foreground"
                 >
-                  Provider: {payGroup.ownPayrollProvider}
+                  {payDateStructureInWords(payGroup)}
                 </span>
-              )}
-              <span
-                data-pay-group-milestone-set
-                className="text-sm text-muted-foreground"
-              >
-                Milestone set:{" "}
-                {payGroup.ownMilestoneSet === null ? (
-                  payGroup.defaultMilestoneSetId === null ? (
-                    "Default"
-                  ) : (
-                    <Link
-                      to={`/milestones/${payGroup.defaultMilestoneSetId}`}
-                      className="underline"
-                    >
-                      Default
-                    </Link>
-                  )
-                ) : (
-                  <>
-                    <Link
-                      to={`/milestones/${payGroup.ownMilestoneSet.id}`}
-                      className="underline"
-                    >
-                      {payGroup.ownMilestoneSet.name}
-                    </Link>
-                    {payGroup.ownMilestoneSet.archived && " (archived)"}
-                  </>
-                )}
-              </span>
-            </span>
-            <span className="flex shrink-0 items-center gap-2">
-              {payGroup.archived && <ArchivedBadge />}
-              {!legalEntityArchived && (
-                <Button variant="outline" size="sm" asChild>
-                  <Link
-                    to={{ pathname: `${base}/${payGroup.id}/edit`, search }}
-                    aria-label={`Edit ${payGroup.name}`}
+                {payGroup.ownPayrollProvider !== null && (
+                  <span
+                    data-pay-group-payroll-provider
+                    className="text-sm text-muted-foreground"
                   >
-                    <PencilIcon aria-hidden className="size-4" />
-                    Edit
-                  </Link>
-                </Button>
-              )}
-              {!legalEntityArchived &&
-                (payGroup.archived ? (
-                  <RestorePayGroup payGroup={payGroup} />
-                ) : (
-                  <ArchivePayGroup payGroup={payGroup} last={open === 1} />
-                ))}
-            </span>
-          </li>
+                    Provider: {payGroup.ownPayrollProvider}
+                  </span>
+                )}
+                <span
+                  data-pay-group-milestone-set
+                  className="text-sm text-muted-foreground"
+                >
+                  Milestone set:{" "}
+                  {payGroup.ownMilestoneSet === null ? (
+                    payGroup.defaultMilestoneSetId === null ? (
+                      "Default"
+                    ) : (
+                      <Link
+                        to={`/milestones/${payGroup.defaultMilestoneSetId}`}
+                        className="underline"
+                      >
+                        Default
+                      </Link>
+                    )
+                  ) : (
+                    <>
+                      <Link
+                        to={`/milestones/${payGroup.ownMilestoneSet.id}`}
+                        className="underline"
+                      >
+                        {payGroup.ownMilestoneSet.name}
+                      </Link>
+                      {payGroup.ownMilestoneSet.archived && " (archived)"}
+                    </>
+                  )}
+                </span>
+              </span>
+            }
+          />
         ))}
       </ul>
       {!legalEntityArchived && (
@@ -311,6 +303,7 @@ export default function LegalEntityPayGroups({
           </Link>
         </Button>
       )}
+      <PrototypeSwitcher variants={payGroupRowVariants} current={variant} />
     </div>
   );
 }
