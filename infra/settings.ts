@@ -25,6 +25,7 @@ import {
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
 import { emailChangeEnvironment } from "./email-change";
 import { fgaLinks } from "./fga";
+import { maintenanceServer } from "./maintenance";
 import { novuLinks } from "./novu";
 import { network } from "./vpc";
 
@@ -91,7 +92,10 @@ export const settings = new sst.aws.React("Settings", {
     ...novuLinks(),
   ],
   domain: domain("settings"),
+  // Reads the Maintenance switch (ADR 0048).
+  permissions: maintenanceServer.permissions,
   environment: {
+    ...maintenanceServer.environment,
     // Impersonation (ADR 0015), honoured under `sst dev` only.
     ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
     // Whether the stage signs in with the shared dev tenant, where the

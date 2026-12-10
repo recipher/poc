@@ -43,6 +43,16 @@ POC_IMPERSONATE=bob@example.com,carol@example.com
 
 Set `POC_MAINTENANCE` to the switch's JSON to see an App, or the whole suite, under Maintenance without AWS ([ADR 0048](adr/0048-maintenance-is-a-runtime-switch-in-ssm-checked-before-sign-in-with-subscribers-paused-behind-sqs.md)): `{"apps":{"worker":{"since":"2026-12-10T09:00:00Z","until":"2026-12-10T11:00:00Z","message":"…"}}}`, or `{"suite":{"since":"…"}}`. Each server reads it as it starts, so set it on the command line of `npm run dev` or `npm run dev:isolated`. The Shell marks a shut App in its navigation and frames its maintenance page; under the suite's entry the Shell shows the page itself.
 
+## Maintenance on a stage
+
+On a deployed stage, or one under `sst dev`, the switch is the SSM parameter `/poc/<stage>/platform/maintenance`, which every package's server reads, named by its `POC_MAINTENANCE_PARAMETER`, and caches for 30 s; `POC_MAINTENANCE`, when set, wins. The deploy creates it empty and never changes its value, so only `npm run maintenance` turns Maintenance on or off, with your own AWS credentials:
+
+- `npm run maintenance -- on <app>|suite --stage <stage> [--until <time>] [--message <text>]` puts an App, by slug, or the whole suite under Maintenance. `--until` (an ISO 8601 time) and `--message` show on the page. Run again, it keeps when Maintenance started and takes the new `--until` and `--message`.
+- `npm run maintenance -- off <app>|suite --stage <stage>` opens it again.
+- `npm run maintenance -- status --stage <stage>` prints the switch, warning of any entry over 7 days old.
+
+Each keeps the other entries, writes nothing when the switch already says so, and prints the switch it leaves, so a run that stopped halfway is fixed by repeating it.
+
 ## Databases
 
 Worker, Account, Home, Settings and Service each have their own Postgres database ([ADR 0010](adr/0010-each-app-owns-its-database.md)). On deployed stages, each is its own Aurora cluster ([below](#deployed-stages)). Locally every App's database lives in one Docker container, `postgres:17` on port 5433, defined by `@poc/db` ([README](../packages/db/README.md)).
