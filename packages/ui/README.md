@@ -19,12 +19,12 @@ A form's fields show what's wrong with them inline, in the line of help under ea
 
 Use toasts only for the User's own writes, and in the Shell for a new Notification (see `@poc/notifications`). Invalid input and expected refusals (an email another Worker has) stay inline beside the field, where the User fixes them. A Nudge never shows a toast.
 
-**The page that submitted shows the toast.** Nothing carries it across the redirect after a save:
+**The frame that submitted shows the toast.** Nothing carries it across the redirect after a save:
 
 - not a flash cookie, because cookies in cross-origin frames are fragile (see `@poc/auth`'s README on `SameSite` in frames);
 - not a query parameter, because the App's Location report would put it in the Shell's address bar and the browser history, and a reload or a shared link would show the toast again.
 
-Each App wires its own submissions to the helpers (Worker's `useSubmissionToast`, Access's `useSetBlocked`).
+Each App wires its own submissions to the helpers (Worker's `toastSubmission`, Access's `useSetBlocked`). Say a save worked where its outcome is known, as Worker's `clientAction` does once the server action redirects, not from the page watching itself load: a fast load or a slow device can skip the render that would see it.
 
 ### Things the code won't tell you
 
