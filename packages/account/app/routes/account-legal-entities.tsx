@@ -2,6 +2,7 @@ import { InformationCircleIcon, PlusIcon } from "@heroicons/react/16/solid";
 import { platform } from "@poc/fga";
 import { askFga, viewableRecord } from "@poc/fga/react-router.server";
 import { ShellLink } from "@poc/frame/react-router";
+import { useNudges } from "@poc/nudge/react-router";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
@@ -55,6 +56,9 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * the Shell, with Entities' list filtered to this Account, and "Add legal
  * entity", below the list, opens Entities' Add with this Account chosen,
  * except on an Archived Account. Everyone else sees plain rows.
+ *
+ * It refetches on every `legal-entity` Nudge, whichever Legal Entity, as the
+ * Workers tab does on every `worker` one.
  */
 export default function AccountLegalEntities({
   loaderData,
@@ -62,6 +66,7 @@ export default function AccountLegalEntities({
   const { legalEntities, page, pages, accountId, administrator, canAdd } =
     loaderData;
   const { pathname, search } = useLocation();
+  useNudges({ kinds: ["legal-entity"] });
 
   const add = canAdd && <AddLegalEntity accountId={accountId} />;
 

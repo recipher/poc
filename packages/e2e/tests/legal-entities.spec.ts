@@ -11,10 +11,10 @@ import { expect, test } from "./test";
 // Account's Legal Entities tab, from Entities' Events: Entities doesn't run
 // in this suite, so each test puts hand-made `poc.entities` Events on the
 // stub's Bus, which routes them to Account's real subscriber, as the stage's
-// rule does. Each test makes its own Legal Entity, so it runs beside the
-// others.
+// rule does, and whose Nudges the open tab hears (ADR 0016). Each test
+// makes its own Legal Entity, so it runs beside the others.
 
-/** How long an Event may take to reach Account's Copy. */
+/** How long an Event may take to reach Account's Copy and the open tab. */
 const delivery = { timeout: 10_000 };
 
 /** Brightside Homes, a seeded Account (Account's `db/seeded-accounts.ts`), which tom Owns. */
@@ -82,26 +82,47 @@ const rowOf = (app: FrameLocator, legalName: string) =>
     .getByRole("listitem")
     .filter({ hasText: legalName });
 
-/** Reloads the tab until `check` passes, as it does once the Event has reached the Copy. */
-async function reloadUntil(page: Page, check: () => Promise<void>) {
-  await expect(async () => {
-    await page.goto(tabUrl);
-    await check();
-  }).toPass(delivery);
+/**
+ * Opens the tab and waits until it hears Nudges: nothing replays one sent
+ * before. Marks Account's window, so `unreloaded` can tell the tab updated
+ * in place.
+ */
+async function openHearing(page: Page) {
+  await page.goto(tabUrl);
+  await expect(appIn(page).locator(":root")).toHaveAttribute(
+    "data-nudges",
+    "connected",
+    delivery,
+  );
+  await accountFrame(page).evaluate(() => {
+    (window as { unreloaded?: boolean }).unreloaded = true;
+  });
+}
+
+/** Account's frame under the Shell. */
+const accountFrame = (page: Page) =>
+  page.frame({ url: /account\.poc\.localhost/ })!;
+
+/** Whether the window `openHearing` marked is still the one open. */
+async function unreloaded(page: Page) {
+  return accountFrame(page).evaluate(
+    () => (window as { unreloaded?: boolean }).unreloaded,
+  );
 }
 
 test.describe("An Account's Legal Entities tab", () => {
-  test("shows a Legal Entity Entities adds, then badges it once Archived, linking it into Entities for an Administrator", async ({
+  test("shows a Legal Entity Entities adds, then badges it once Archived, without a reload, linking it into Entities for an Administrator", async ({
     page,
     request,
   }) => {
     const app = appIn(page);
     const legalEntity = newLegalEntity();
     const row = rowOf(app, legalEntity.legalName);
+    await openHearing(page);
 
     await announce(request, "Legal Entity added", legalEntity);
 
-    await reloadUntil(page, () => expect(row).toBeVisible({ timeout: 1000 }));
+    await expect(row).toBeVisible(delivery);
     await expect(row).toContainText("84-7654321");
     await expect(row).not.toContainText("Archived");
     await expect(row.getByRole("link")).toHaveAttribute(
@@ -121,9 +142,8 @@ test.describe("An Account's Legal Entities tab", () => {
       version: 2,
     });
 
-    await reloadUntil(page, () =>
-      expect(row).toContainText("Archived", { timeout: 1000 }),
-    );
+    await expect(row).toContainText("Archived", delivery);
+    expect(await unreloaded(page)).toBe(true);
   });
 });
 
@@ -137,10 +157,11 @@ test.describe("An Account Owner who isn't an Administrator", () => {
     const app = appIn(page);
     const legalEntity = newLegalEntity();
     const row = rowOf(app, legalEntity.legalName);
+    await openHearing(page);
 
     await announce(request, "Legal Entity added", legalEntity);
 
-    await reloadUntil(page, () => expect(row).toBeVisible({ timeout: 1000 }));
+    await expect(row).toBeVisible(delivery);
     await expect(row.getByRole("link")).toHaveCount(0);
     await expect(
       app.getByRole("link", { name: "Add legal entity" }),

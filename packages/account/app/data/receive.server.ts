@@ -49,7 +49,8 @@ export async function receive(
   if (event.source === settingsSource) {
     return moveOwnerEmail(db, publisher, writer, event.detail);
   }
-  if (event.source === entitiesSource) return receiveLegalEntity(db, event);
+  if (event.source === entitiesSource)
+    return receiveLegalEntity(db, event, nudger);
   if (event.source !== workerSource) return;
   const { id, name, role, status, country, accountId, archived, version } =
     event.detail.worker;
@@ -73,10 +74,14 @@ export async function receive(
  * apply alike, and Archived Legal Entities stay as rows. An Internal Legal
  * Entity, with no `accountId`, is ignored. A write to the Copy is no
  * Change: nothing goes on the Account's History.
+ *
+ * Only when the Copy changed does it send a `legal-entity` Nudge on
+ * Account's topic, best effort, as for a Worker.
  */
 async function receiveLegalEntity(
   db: Kysely<DB>,
   event: LegalEntityEvent,
+  nudger: Nudger,
 ): Promise<void> {
   const {
     id,
@@ -88,7 +93,7 @@ async function receiveLegalEntity(
     version,
   } = event.detail.legalEntity;
   if (accountId === null) return;
-  await applyToCopy(db, "legalEntityCopies", {
+  const changed = await applyToCopy(db, "legalEntityCopies", {
     id,
     accountId,
     legalName,
@@ -97,4 +102,6 @@ async function receiveLegalEntity(
     archived,
     version,
   });
+  if (changed)
+    await bestEffort(nudger).nudge("account", { kind: "legal-entity", id });
 }
