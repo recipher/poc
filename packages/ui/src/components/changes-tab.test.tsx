@@ -61,4 +61,22 @@ describe("ChangesTab", () => {
       "No → Yes",
     );
   });
+
+  it("names what a Change is to after its kind, when it says", () => {
+    render(
+      <ChangesTab
+        changes={[{ ...archived, subject: "Pay group Monthly" }, restored]}
+        page={1}
+        pages={1}
+        href={(to) => `?changes-page=${to}`}
+        renderLink={(link) => <a {...link} />}
+      />,
+    );
+    const [archive, restore] = within(
+      screen.getByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+
+    expect(archive).toHaveTextContent(/^Archived\s*Pay group Monthly\s*Alice/);
+    expect(restore).toHaveTextContent(/^Restored\s*Alice/);
+  });
 });

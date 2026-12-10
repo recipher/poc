@@ -1,3 +1,4 @@
+import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { addChange } from "@poc/history";
@@ -5,7 +6,13 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
+import { up as backfillPayGroups } from "../../db/migrations/2026121005_backfill_pay_groups.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
+import {
+  payGroupChangeFields,
+  scheduleColumnsOf,
+} from "../data/pay-groups.server";
+import type { PaySchedule } from "../lib/pay-groups";
 import { location, renderAt } from "../test/render";
 
 // The tests add Legal Entities and rename an Account, so they get their own
@@ -31,6 +38,44 @@ async function add(
   });
   if (!added.ok) throw new Error(added.failure);
   return added.value.id;
+}
+
+/**
+ * Gives the Legal Entity `legalEntityId` a Pay group on `schedule`, with
+ * its Added Change by Alice, returning its id.
+ */
+async function addPayGroup(
+  legalEntityId: string,
+  name: string,
+  schedule: PaySchedule,
+) {
+  const id = newId();
+  await owner
+    .insertInto("payGroups")
+    .values({
+      id,
+      legalEntityId,
+      name,
+      ...scheduleColumnsOf(schedule),
+      createdBy: SYSTEM,
+      updatedBy: SYSTEM,
+    })
+    .execute();
+  await addChange(owner, {
+    record: "pay-group",
+    kind: "added",
+    by: alice,
+    before: null,
+    after: payGroupChangeFields({
+      id,
+      version: 1,
+      legalEntityId,
+      name,
+      ...schedule,
+      archived: false,
+    }),
+  });
+  return id;
 }
 
 /** The Changes the tab lists, once they show. */
@@ -164,5 +209,94 @@ describe("/entities/:id/changes, its Changes", () => {
 
     await screen.findByText("Added");
     expect(location()).toBe(`/entities/${id}/changes?q=paged&changes-page=2`);
+  });
+
+  it("lists its Pay groups' Changes with its own, newest first, each named by its current name", async () => {
+    const id = await add("internal", "Payroll SAS");
+    const payGroup = await addPayGroup(id, "Weekly", {
+      frequency: "fortnightly",
+      periodStart: "2026-01-05",
+      rule: { kind: "weekday", weekday: "friday", placement: "last-of-period" },
+    });
+    await addChange(owner, {
+      record: "pay-group",
+      kind: "edited",
+      by: alice,
+      before: {
+        name: "Weekly",
+        frequency: "fortnightly",
+        periodStart: "2026-01-05",
+        rule: {
+          kind: "weekday",
+          weekday: "friday",
+          placement: "last-of-period",
+        },
+      },
+      after: {
+        id: payGroup,
+        version: 2,
+        name: "Monthly salaried",
+        frequency: "monthly",
+        periodStart: null,
+        rule: { kind: "day-of-month", day: 25, month: "period-month" },
+      },
+    });
+    await addChange(owner, {
+      record: "pay-group",
+      kind: "archived",
+      by: alice,
+      before: { archived: false },
+      after: { id: payGroup, version: 3, archived: true },
+    });
+    await owner
+      .updateTable("payGroups")
+      .set({ name: "Monthly salaried" })
+      .where("id", "=", payGroup)
+      .execute();
+    renderAt(`/entities/${id}/changes`, data);
+
+    const [archived, edited, added, own] = await changes();
+    expect(archived).toHaveTextContent(
+      /^Archived\s*Pay group Monthly salaried\s*Alice/,
+    );
+    expect(fieldsOf(archived!)).toEqual({ Archived: "No → Yes" });
+    expect(edited).toHaveTextContent(
+      /^Edited\s*Pay group Monthly salaried\s*Alice/,
+    );
+    expect(fieldsOf(edited!)).toEqual({
+      Name: "Weekly → Monthly salaried",
+      "Pay frequency": "Fortnightly → Monthly",
+      "Period start": "Mon 5 Jan 2026 → None",
+      "Pay date rule":
+        "on the last Friday of the period → on the 25th of the month",
+    });
+    expect(added).toHaveTextContent(
+      /^Added\s*Pay group Monthly salaried\s*Alice/,
+    );
+    expect(fieldsOf(added!)).toEqual({
+      Name: "Weekly",
+      "Pay frequency": "Fortnightly",
+      "Period start": "Mon 5 Jan 2026",
+      "Pay date rule": "on the last Friday of the period",
+      Archived: "No",
+    });
+    expect(own).toHaveTextContent(/^Added\s*Alice/);
+  });
+
+  it("shows a backfilled Pay group's Added Change, by System", async () => {
+    const id = await add("internal", "Backfilled SAS");
+    await backfillPayGroups(owner);
+    renderAt(`/entities/${id}/changes`, data);
+
+    const [backfilled, own] = await changes();
+    expect(backfilled).toHaveTextContent(/^Added\s*Pay group Monthly\s*System/);
+    expect(fieldsOf(backfilled!)).toEqual({
+      Name: "Monthly",
+      "Pay frequency": "Monthly",
+      "Period start": "None",
+      "Pay date rule": "on the last day of the period",
+      Archived: "No",
+    });
+    expect(own).toHaveTextContent(/^Added\s*Alice/);
   });
 });

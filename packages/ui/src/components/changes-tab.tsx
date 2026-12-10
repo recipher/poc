@@ -17,6 +17,11 @@ export interface ChangeEntry {
   by: { name: string };
   /** Why, when the Author alone doesn't say, such as `Email change`. */
   reason?: string;
+  /**
+   * What the Change is to, when a tab lists several records' Changes, such
+   * as `Pay group Monthly` among a Legal Entity's own.
+   */
+  subject?: string;
   at: Date;
   /** The changed fields before: `null` for `added` and `started`. */
   before: Record<string, unknown> | null;
@@ -96,7 +101,8 @@ const withoutFields = new Set(["archived", "restored"]);
 /**
  * A record's Changes tab: a page of its History, newest first, then the
  * shared Pager, labelled "Changes pages". Each Change shows its kind's label,
- * its Author's name, its reason if it gives one (an Email change, by
+ * what it's to if it says (its `subject`, such as a Pay group among a
+ * Legal Entity's Changes), its Author's name, its reason if it gives one (an Email change, by
  * System), when it was relative to now (the exact time on hover),
  * and, but for Archive and Restore, a row per field it holds: its label,
  * then *before → after*, or just its value for `added` and `started`. The
@@ -149,6 +155,9 @@ export function ChangesTab({
                 <span className="font-medium">
                   {kindLabels[change.kind] ?? change.kind}
                 </span>
+                {change.subject && (
+                  <span className="font-medium">{change.subject}</span>
+                )}
                 <span className="text-sm text-muted-foreground">
                   {change.by.name}
                 </span>

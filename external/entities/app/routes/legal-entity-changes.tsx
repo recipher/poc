@@ -1,25 +1,43 @@
 import {
   ChangesTab,
   countryValue,
+  isOneOf,
   rawValue,
   yesNo,
   type ChangeField,
 } from "@poc/ui/components/changes-tab";
+import { isDate } from "@poc/ui/lib/date";
 import { Link, useLocation } from "react-router";
 
 import {
   entitiesDataContext,
   type AccountListing,
 } from "../data/legal-entities.server";
+import {
+  formatWeekdayDate,
+  payDateRuleInWords,
+  payDateRuleKinds,
+  payFrequencies,
+  payFrequencyNames,
+  type PayDateRule,
+} from "../lib/pay-groups";
 import { listSearchOf, tabPageOf, tabSearchFor } from "../lib/search";
 
 import type { Route } from "./+types/legal-entity-changes";
 
+/** Whether `value` is a Pay date rule, as far as its kind says. */
+const isPayDateRule = (value: unknown): value is PayDateRule =>
+  typeof value === "object" &&
+  value !== null &&
+  isOneOf(payDateRuleKinds, (value as { kind?: unknown }).kind);
+
 /**
- * A Legal Entity's fields, labelled and in order, as its page shows them.
+ * A Legal Entity's fields, labelled and in order, as its page shows them,
+ * then its Pay groups': the Pay frequency and rule in words, as the Pay
+ * groups tab shows them, and the period start as its weekday and date.
  * Belongs to, which only the Added Change holds, shows as "Internal" or by
  * the Account's current name in Entities' Copy of `accounts` (its id if the
- * Copy hasn't heard of it).
+ * Copy hasn't heard of it). Archived is both's.
  */
 function fieldsOf(accounts: readonly AccountListing[]) {
   return {
@@ -38,28 +56,74 @@ function fieldsOf(accounts: readonly AccountListing[]) {
       label: "Registration number",
       format: (value) => (value === null ? "None" : rawValue(value)),
     },
+    name: { label: "Name" },
+    frequency: {
+      label: "Pay frequency",
+      format: (value) =>
+        isOneOf(payFrequencies, value)
+          ? payFrequencyNames[value]
+          : rawValue(value),
+    },
+    periodStart: {
+      label: "Period start",
+      format: (value) =>
+        value === null
+          ? "None"
+          : typeof value === "string" && isDate(value)
+            ? formatWeekdayDate(value)
+            : rawValue(value),
+    },
+    rule: {
+      label: "Pay date rule",
+      format: (value) =>
+        isPayDateRule(value) ? payDateRuleInWords(value) : rawValue(value),
+    },
     archived: { label: "Archived", format: yesNo },
   } satisfies Record<string, ChangeField>;
 }
 
 /**
- * A page of the Legal Entity's History, `changes-page`, and Entities' Copy
- * of Accounts, to name whom it belongs to. Its page 404s for an unknown
- * id first.
+ * A page of the Legal Entity's History and its Pay groups', `changes-page`,
+ * each Pay group Change named by the Pay group's current name, and
+ * Entities' Copy of Accounts, to name whom it belongs to. Its page 404s for
+ * an unknown id first.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
   const page = tabPageOf(url.search, "changes-page");
-  const [changes, accounts] = await Promise.all([
+  const [{ changes, ...pages }, payGroups, accounts] = await Promise.all([
     entities.listChanges(params.id, { page }),
+    entities.listPayGroups(params.id),
     entities.listAccounts(),
   ]);
-  return { ...changes, accounts };
+  const names = new Map(payGroups.map(({ id, name }) => [id, name]));
+  return {
+    ...pages,
+    changes: changes.map(({ record, recordId, before, after, ...change }) =>
+      record === "pay-group"
+        ? {
+            ...change,
+            subject: `Pay group ${names.get(recordId) ?? recordId}`,
+            // Whose it is never changes, and the page says already.
+            before: before && withoutLegalEntity(before),
+            after: withoutLegalEntity(after),
+          }
+        : { ...change, before, after },
+    ),
+    accounts,
+  };
+}
+
+/** A Pay group Change's fields, but whose it is. */
+function withoutLegalEntity(fields: Record<string, unknown>) {
+  return Object.fromEntries(
+    Object.entries(fields).filter(([key]) => key !== "legalEntityId"),
+  );
 }
 
 /**
- * The Legal Entity's Changes tab: a page of its History, newest first,
- * Archive and Restore with their Archived field. Its page is
+ * The Legal Entity's Changes tab: a page of its History and its Pay
+ * groups', newest first, Archive and Restore with their Archived field. Its page is
  * `changes-page`, which only its own Pager sets.
  */
 export default function LegalEntityChanges({

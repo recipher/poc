@@ -14,6 +14,12 @@ const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createEntitiesData(db, alice, memoryPublisher());
 
+/** The Legal Entity's own Changes, newest first, without its Pay groups'. */
+async function ownChanges(id: string) {
+  const { changes } = await data.listChanges(id);
+  return { changes: changes.filter(({ record }) => record === "legal-entity") };
+}
+
 // Seeded: Recipher Ltd, Internal, and Brightside Homes, Inc., Brightside
 // Homes'.
 const recipherLtd = "01KJ4M8Z2B3W5Q6R7T8V9XYZA1";
@@ -50,7 +56,7 @@ describe("archiveLegalEntity", () => {
       (await data.searchLegalEntities("Archivable SpA", { archived: true }))
         .legalEntities,
     ).toEqual([expect.objectContaining({ id })]);
-    const { changes } = await data.listChanges(id);
+    const { changes } = await ownChanges(id);
     expect(changes[0]).toEqual(
       expect.objectContaining({
         kind: "archived",
@@ -70,7 +76,7 @@ describe("archiveLegalEntity", () => {
       ok: true,
       value: expect.objectContaining({ id, archived: true }),
     });
-    const { changes } = await data.listChanges(id);
+    const { changes } = await ownChanges(id);
     expect(changes.map(({ kind, version }) => [kind, version])).toEqual([
       ["archived", 2],
       ["added", 1],
@@ -93,7 +99,7 @@ describe("archiveLegalEntity", () => {
       value: { archived: false },
     });
     expect(
-      (await data.listChanges(brightsideInc)).changes.map(({ kind }) => kind),
+      (await ownChanges(brightsideInc)).changes.map(({ kind }) => kind),
     ).toEqual(["restored", "archived", "added"]);
   });
 
@@ -120,7 +126,7 @@ describe("restoreLegalEntity", () => {
     expect(
       (await data.searchLegalEntities("Restorable SpA")).legalEntities,
     ).toEqual([expect.objectContaining({ id })]);
-    const { changes } = await data.listChanges(id);
+    const { changes } = await ownChanges(id);
     expect(changes[0]).toEqual(
       expect.objectContaining({
         kind: "restored",
@@ -138,7 +144,7 @@ describe("restoreLegalEntity", () => {
       value: expect.objectContaining({ id: recipherLtd, archived: false }),
     });
     expect(
-      (await data.listChanges(recipherLtd)).changes.map(({ kind }) => kind),
+      (await ownChanges(recipherLtd)).changes.map(({ kind }) => kind),
     ).not.toContain("restored");
   });
 

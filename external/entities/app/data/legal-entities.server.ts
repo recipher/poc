@@ -23,8 +23,8 @@ import {
 import {
   addChange,
   readHistory,
-  type ChangesPage,
   type NewChange,
+  type RecordChangesPage,
 } from "@poc/history";
 import type { Country } from "@poc/ui/lib/countries";
 import {
@@ -192,13 +192,15 @@ export interface EntitiesData {
   listPayGroups(legalEntityId: string | undefined): Promise<PayGroup[]>;
   /**
    * Page `page` (1 by default) of the History of the Legal Entity with
-   * `id`, newest first, `size` (`pageSize` by default) to a page. A page
-   * past the end is the last.
+   * `id` and its Pay groups', Archived ones included, as one, newest first,
+   * `size` (`pageSize` by default) to a page. Each Change says which record
+   * it's to: `legal-entity` or `pay-group`, and its id. A page past the end
+   * is the last.
    */
   listChanges(
     id: string,
     options?: { page?: number; size?: number },
-  ): Promise<ChangesPage>;
+  ): Promise<RecordChangesPage>;
 }
 
 /** The request's Entities data, which the root middleware sets. */
@@ -489,7 +491,20 @@ export function createEntitiesData(
     },
 
     async listChanges(id, { page, size } = {}) {
-      return readHistory(db, { record: "legal-entity", id, page, size });
+      // A Pay group never moves, so its History is always this one's.
+      const payGroups = await db
+        .selectFrom("payGroups")
+        .select("id")
+        .where("legalEntityId", "=", id)
+        .execute();
+      return readHistory(db, {
+        records: [
+          { record: "legal-entity", id },
+          ...payGroups.map(({ id }) => ({ record: "pay-group", id })),
+        ],
+        page,
+        size,
+      });
     },
   };
 
