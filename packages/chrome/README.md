@@ -8,6 +8,8 @@ The navigation and header around a page, shared so an Isolated App can draw the 
 
 A gated App shows `NotPermitted`, in place of any page, to a User FGA says may not view it, and `FgaUnavailable` when FGA didn't answer, never Not permitted. A React Router App's error boundary shows the right one for its gate's 403 or 503 through `GateRefusal`.
 
+**The maintenance page** (`maintenance.ts`, [ADR 0048](../../docs/adr/0048-maintenance-is-a-runtime-switch-in-ssm-checked-before-sign-in-with-subscribers-paused-behind-sqs.md)) is a whole document as a string, not a component: `@poc/auth`'s middleware answers with it before sign-in, so it needs no User, stylesheet or script. It names the App, or Pock for the whole suite, and shows the switch's `message` and `until` (in UTC) when given. The sidebar marks each App in `maintenance` with a wrench, still leading to it; never an Unmigrated Application.
+
 ## The Notification bell
 
 `components/notification-bell`'s `NotificationBell` is the header's bell ([ADR 0020](../../docs/adr/0020-notifications-go-through-novu-cloud-in-the-eu.md)), drawn from props only: chrome never imports Novu or `@poc/notifications`. `AppHeader` and `AppLayout` take it as `bell`.

@@ -16,6 +16,7 @@ import {
   createAuthClient,
   handleAuth,
   type ImpersonationState,
+  maintenanceStep,
   requireSignIn,
   type User,
 } from "./core/auth";
@@ -88,7 +89,14 @@ export function createAuth(options: AuthOptions) {
    * level or silently in a frame. A form posted as a document goes back to
    * its page.
    */
+  const underMaintenance = maintenanceStep(options);
+
   const step: ProxyStep = async (request) => {
+    // Under Maintenance (ADR 0048), every request gets 503 and the
+    // maintenance page, before sign-in. Next's own fetch of a page, given
+    // something other than its server components, loads it as a document.
+    const closed = await underMaintenance();
+    if (closed) return { response: closed };
     const result = await requireSignIn(client, request, {
       reloadDocument: (page) =>
         request.headers.get("Sec-Fetch-Dest") === "empty"

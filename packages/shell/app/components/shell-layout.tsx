@@ -53,7 +53,8 @@ const router: RouterLinks = { Link, NavLink };
  *
  * The navigation lists the Unmigrated Applications with an address in
  * `unmigratedHrefs` (the root loader's), and records leaving for one as a
- * Page view (ADR 0041).
+ * Page view (ADR 0041). It marks the Apps in `maintenance` (the root
+ * loader's) as under Maintenance (ADR 0048).
  */
 export function ShellLayout({
   sidebarOpen,
@@ -65,6 +66,7 @@ export function ShellLayout({
   appUrls,
   notifications,
   unmigratedHrefs = {},
+  maintenance,
   children,
 }: {
   sidebarOpen: boolean;
@@ -76,6 +78,7 @@ export function ShellLayout({
   appUrls?: Partial<Record<AppSlug, string>>;
   notifications?: NotificationsSettings;
   unmigratedHrefs?: Partial<Record<UnmigratedSlug, string>>;
+  maintenance?: readonly AppSlug[];
   children: React.ReactNode;
 }) {
   const current = findApp(useMatch("/:app/*")?.params.app)?.slug;
@@ -126,6 +129,7 @@ export function ShellLayout({
       links={links}
       router={router}
       unmigrated={unmigrated}
+      maintenance={maintenance}
       onLeave={({ slug, href, label }) =>
         recordLeaving(
           { bridged: shellUrl !== undefined },

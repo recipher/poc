@@ -10,7 +10,10 @@ import {
   SidebarSeparator,
   useSidebar,
 } from "@poc/ui/components/sidebar";
-import { ArrowTopRightOnSquareIcon } from "@heroicons/react/16/solid";
+import {
+  ArrowTopRightOnSquareIcon,
+  WrenchScrewdriverIcon,
+} from "@heroicons/react/16/solid";
 import { ArrowPathIcon } from "@heroicons/react/20/solid";
 import type { ReactNode } from "react";
 
@@ -50,6 +53,7 @@ function AppNavItem({
   current,
   onChoose,
   leaves = false,
+  maintenance = false,
 }: {
   app: Pick<App | UnmigratedApplication, "label" | "icon">;
   link: AppLink | undefined;
@@ -58,6 +62,8 @@ function AppNavItem({
   onChoose?: () => void;
   /** Whether it leaves the platform: marked so, after its label. */
   leaves?: boolean;
+  /** Whether it's under Maintenance (ADR 0048): marked so, after its label. */
+  maintenance?: boolean;
 }) {
   // On small screens the sidebar is a drawer over the page: choosing closes it.
   const { setOpenMobile } = useSidebar();
@@ -73,29 +79,51 @@ function AppNavItem({
       {/* Truncated here, not by the button's `span:last-child` rule, which
           the marker after it would defeat, letting the label show past the
           icon when the sidebar is collapsed. */}
-      <span className="truncate">{app.label}</span>
+      <span className="truncate">
+        {app.label}
+        {/* Named in the label, for the wrench after it. */}
+        {maintenance && (
+          <>
+            {" "}
+            <span className="sr-only">(under maintenance)</span>
+          </>
+        )}
+      </span>
       {leaves && (
         // 16px, against the button's 20px icons; hidden with the label.
         <ArrowTopRightOnSquareIcon className="ml-auto size-4! opacity-60 group-data-[collapsible=icon]:hidden" />
       )}
+      {maintenance && (
+        // 16px, as the leaving mark; hidden with the label.
+        <WrenchScrewdriverIcon
+          aria-hidden
+          className="ml-auto size-4! opacity-60 group-data-[collapsible=icon]:hidden"
+        />
+      )}
     </>
   );
+  // In the title too, which shows while the sidebar is collapsed.
+  const title = maintenance
+    ? "Under maintenance"
+    : leaves
+      ? "Opens outside the platform"
+      : undefined;
 
   const entry = !link ? (
     // No href, so it goes nowhere; the role keeps it announced as a
     // (disabled) link.
-    <a role="link" aria-disabled="true">
+    <a role="link" aria-disabled="true" title={title}>
       {content}
     </a>
   ) : "to" in link ? (
-    <RouterNavLink to={link.to} onClick={close}>
+    <RouterNavLink to={link.to} onClick={close} title={title}>
       {content}
     </RouterNavLink>
   ) : (
     <a
       href={link.href}
       target={link.target}
-      title={leaves ? "Opens outside the platform" : undefined}
+      title={title}
       aria-current={ariaCurrent}
       onClick={close}
     >
@@ -128,6 +156,10 @@ function AppNavItem({
  * It lists the `unmigrated` Applications as ADR 0041 places and gates
  * them. Given its address (an `UnmigratedEntry`), one's entry leaves for it
  * and `onLeave` hears it chosen first; without one, its entry is inert.
+ *
+ * It marks each App whose slug is in `maintenance` as under Maintenance
+ * (ADR 0048), still leading to it, where it shows the maintenance page.
+ * Unmigrated Applications are never marked.
  */
 export function AppSidebar({
   current,
@@ -136,6 +168,7 @@ export function AppSidebar({
   onRetry = reload,
   unmigrated = [],
   onLeave,
+  maintenance = [],
 }: {
   current?: AppSlug;
   links: AppLinks;
@@ -143,6 +176,7 @@ export function AppSidebar({
   onRetry?: () => void;
   unmigrated?: readonly (UnmigratedEntry | UnmigratedApplication)[];
   onLeave?: (application: UnmigratedEntry) => void;
+  maintenance?: readonly string[];
 }) {
   const inSidebar = apps.filter((app) => !inHeader(app));
   /** The entries for `list`'s Apps the User sees, and those that follow them. */
@@ -169,6 +203,7 @@ export function AppSidebar({
             app={app}
             link={links[app.slug]}
             current={app.slug === current}
+            maintenance={maintenance.includes(app.slug)}
           />,
         );
       }

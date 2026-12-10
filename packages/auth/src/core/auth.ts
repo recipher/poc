@@ -15,6 +15,11 @@ import {
   managementUserLookup,
   type UserLookup,
 } from "./impersonation";
+import {
+  maintenanceReader,
+  type MaintenanceReader,
+  maintenanceSource,
+} from "../maintenance";
 import type { AuthRole } from "./role";
 import { dynamoSignOutRecord, type SignOutRecord } from "./sign-out-record";
 
@@ -30,6 +35,7 @@ export {
   type TenantUser,
   type UserLookup,
 } from "./impersonation";
+export { maintenanceStep } from "./maintenance-step";
 export type { AuthRole } from "./role";
 export {
   type RequestInFramework,
@@ -88,6 +94,12 @@ export type AuthOptions = {
    * a running one.
    */
   isAdministrator?: AdministratorCheck;
+  /**
+   * The Maintenance switch (ADR 0048), which the middleware checks before
+   * sign-in. `appAuth` and `shellAuth` read it from their environment's
+   * `POC_MAINTENANCE`; without either, it's read from the process's.
+   */
+  maintenance?: MaintenanceReader;
 };
 
 /** Impersonation's links, as a package's `Resource` has them when linked. */
@@ -246,7 +258,13 @@ export function appAuthOptions(
 ): AuthOptions {
   const url = env.APP_URL;
   if (isolated) {
-    return { ...links, name, url, role: { kind: "isolated-app" } };
+    return {
+      ...links,
+      name,
+      url,
+      role: { kind: "isolated-app" },
+      maintenance: envMaintenance(env),
+    };
   }
   const shellUrl = env.SHELL_URL;
   return {
@@ -255,6 +273,7 @@ export function appAuthOptions(
     url,
     role: { kind: "app", shellUrl },
     returnToOrigins: shellUrl ? [shellUrl] : [],
+    maintenance: envMaintenance(env),
   };
 }
 
@@ -273,5 +292,11 @@ export function shellAuthOptions(
     url: env.SHELL_URL,
     role: { kind: "shell" },
     returnToOrigins: appUrls,
+    maintenance: envMaintenance(env),
   };
+}
+
+/** The Maintenance switch, from `env`'s `POC_MAINTENANCE` when it's set. */
+function envMaintenance(env: Env): MaintenanceReader {
+  return maintenanceReader({ fetch: maintenanceSource(env) });
 }

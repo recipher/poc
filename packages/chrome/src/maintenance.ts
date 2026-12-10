@@ -1,0 +1,66 @@
+import { findApp } from "./apps";
+
+/**
+ * The maintenance page (ADR 0048): what every request to an App under
+ * Maintenance, or to the Shell while the whole suite is, gets with its 503.
+ * A whole document as a string, plain and server-rendered, needing no User,
+ * no stylesheet and no script, since `@poc/auth`'s middleware answers with
+ * it before sign-in. It names the App `slug`, or the whole suite without
+ * one, and shows the entry's `message` and `until` when given.
+ */
+export function maintenancePage({
+  slug,
+  until,
+  message,
+}: {
+  slug?: string;
+  since: string;
+  until?: string;
+  message?: string;
+}): string {
+  const name = (slug && findApp(slug)?.label) ?? "Pock";
+  const heading = `${name} is under maintenance`;
+  const back = until === undefined ? undefined : new Date(until);
+  const expected =
+    back && !Number.isNaN(back.getTime())
+      ? `<p>Expected back by <time datetime="${back.toISOString()}">${escape(utc(back))}</time>.</p>`
+      : "";
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>${escape(heading)}</title>
+<style>body{font-family:system-ui,sans-serif;max-width:40rem;margin:0 auto;padding:4rem 1rem;line-height:1.5}h1{font-size:1.5rem}</style>
+</head>
+<body>
+<main>
+<h1>${escape(heading)}</h1>
+<p>${escape(message ?? "It’s shut while work is done on it. Try again later.")}</p>
+${expected}
+</main>
+</body>
+</html>`;
+}
+
+/** `date` in UTC, as "11:30 UTC on 10 December 2026". */
+function utc(date: Date) {
+  const time = new Intl.DateTimeFormat("en-GB", {
+    timeStyle: "short",
+    timeZone: "UTC",
+  }).format(date);
+  const day = new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "long",
+    timeZone: "UTC",
+  }).format(date);
+  return `${time} UTC on ${day}`;
+}
+
+function escape(text: string) {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}

@@ -81,6 +81,52 @@ export const isolatedSettingsUrl = `http://settings.poc.localhost:${isolatedSett
 // At a static asset, as for Access.
 export const isolatedSettingsReadyUrl = `http://localhost:${isolatedSettingsPort}/favicon.ico`;
 
+/**
+ * Four more for Maintenance (ADR 0048), each with `POC_MAINTENANCE` set
+ * ({@link maintenance}), since a server reads it as it starts: a Shell and
+ * the Worker it frames, with the Worker under Maintenance; the Worker in
+ * Isolation, likewise; and a Shell with the whole suite under Maintenance.
+ * Each at its package's hostname, so the Shells share the suite's Shell's
+ * Session. They're waited on at a static asset, since every page is a 503.
+ */
+export const maintenancePorts = {
+  shell: 5287,
+  worker: 5288,
+  isolatedWorker: 5289,
+  suiteShell: 5290,
+} as const;
+
+export const maintenanceUrls = {
+  shell: `http://platform.poc.localhost:${maintenancePorts.shell}`,
+  worker: `http://worker.poc.localhost:${maintenancePorts.worker}`,
+  isolatedWorker: `http://worker.poc.localhost:${maintenancePorts.isolatedWorker}`,
+  suiteShell: `http://platform.poc.localhost:${maintenancePorts.suiteShell}`,
+} as const;
+
+export const maintenanceReadyUrls = Object.fromEntries(
+  Object.entries(maintenancePorts).map(([name, port]) => [
+    name,
+    `http://localhost:${port}/favicon.ico`,
+  ]),
+) as Record<keyof typeof maintenancePorts, string>;
+
+/**
+ * The switch those servers get as `POC_MAINTENANCE`: the Worker's entry,
+ * with an until and a message, or the whole suite's, with neither.
+ */
+export const maintenance = {
+  worker: {
+    apps: {
+      worker: {
+        since: "2026-12-10T09:00:00Z",
+        until: "2099-01-01T12:00:00Z",
+        message: "The Worker is moving to a new database.",
+      },
+    },
+  },
+  suite: { suite: { since: "2026-12-10T09:00:00Z" } },
+} as const;
+
 /** The stub sign-in provider, standing in for Auth0's domain. */
 export const stubPort = 5280;
 export const stubHost = `localhost:${stubPort}`;

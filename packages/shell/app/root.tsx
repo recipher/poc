@@ -15,6 +15,7 @@ import {
   getUser,
   withUser,
 } from "@poc/auth/react-router.server";
+import { appSlugs } from "@poc/chrome/apps";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { readSidebarOpen } from "@poc/chrome/sidebar-state";
 import { readTheme } from "@poc/chrome/theme";
@@ -87,6 +88,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const cookie = request.headers.get("Cookie");
   const bridged = isBridged(request);
   const user = getUser(context);
+  const maintenance = await auth.maintenance.apps();
   return {
     sidebarOpen: readSidebarOpen(cookie),
     theme: readTheme(cookie),
@@ -107,6 +109,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     // The Unmigrated Applications' addresses on this stage: the sidebar
     // leaves out any without one.
     unmigratedHrefs: unmigratedHrefs(),
+    // The Apps under Maintenance (ADR 0048), which the sidebar marks. Only
+    // Apps: the suite's entry shuts the Shell before it gets here.
+    maintenance: appSlugs.filter((slug) => slug in maintenance),
   };
 }
 
