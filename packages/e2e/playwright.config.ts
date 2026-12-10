@@ -20,6 +20,10 @@ import {
   isolatedWorkerPort,
   isolatedWorkerReadyUrl,
   isolatedWorkerUrl,
+  maintenance,
+  maintenancePorts,
+  maintenanceReadyUrls,
+  maintenanceUrls,
   managementClient,
   type Package,
   ports,
@@ -162,11 +166,91 @@ function server(
   };
 }
 
+/** The Shell's links and env, as `sst dev` gives them. */
+const shellEnv = {
+  SHELL_URL: urls.shell,
+  SST_RESOURCE_Home: resource(urls.home),
+  SST_RESOURCE_Worker: resource(urls.worker),
+  SST_RESOURCE_Account: resource(urls.account),
+  // Holidays and Entities are External Apps, which the suite doesn't
+  // run: with no URL, the Shell leaves them out, as on a stage without
+  // a domain.
+  SST_RESOURCE_Holidays: resource(""),
+  SST_RESOURCE_Entities: resource(""),
+  SST_RESOURCE_Access: resource(urls.access),
+  SST_RESOURCE_Service: resource(urls.service),
+  SST_RESOURCE_Inbox: resource(urls.inbox),
+  SST_RESOURCE_Settings: resource(urls.settings),
+  // Payroll, an Unmigrated Application, at its address under `sst dev`.
+  // The suite never follows it, so Payroll needn't be running.
+  SST_RESOURCE_Payroll: link({ url: devPayrollUrl }),
+  ...authLinks("shell"),
+  // For the bell: the local Novu's e2e organisation.
+  ...novuLink(),
+  // The stub's Bus, for its Page views and the `Session ended` a
+  // sign-out puts there (ADR 0037).
+  ...busLinks,
+  // The Assistant, on the suite's own table in DynamoDB Local, made on
+  // first use, and the fake model, slow enough to watch it stream.
+  ...localAssistantEnvironment("poc-e2e-Assistant", { fakeDelayMs: 150 }),
+};
+
+/**
+ * The servers under Maintenance (ADR 0048), each with `POC_MAINTENANCE`
+ * set: a Shell framing a Worker under Maintenance, that Worker, the Worker
+ * in Isolation under Maintenance, and a Shell with the whole suite under
+ * Maintenance. The Workers need no database: nothing gets past the switch.
+ */
+const maintenanceServers = [
+  server(
+    "shell",
+    {
+      ...shellEnv,
+      SST_RESOURCE_Worker: resource(maintenanceUrls.worker),
+      POC_MAINTENANCE: JSON.stringify(maintenance.worker),
+    },
+    { port: maintenancePorts.shell, url: maintenanceReadyUrls.shell },
+  ),
+  server(
+    "worker",
+    {
+      SHELL_URL: maintenanceUrls.shell,
+      APP_URL: maintenanceUrls.worker,
+      ...authLinks("worker"),
+      POC_MAINTENANCE: JSON.stringify(maintenance.worker),
+    },
+    { port: maintenancePorts.worker, url: maintenanceReadyUrls.worker },
+  ),
+  server(
+    "worker",
+    {
+      POC_ISOLATED: "1",
+      APP_URL: maintenanceUrls.isolatedWorker,
+      ...authLinks("worker"),
+      POC_MAINTENANCE: JSON.stringify(maintenance.worker),
+    },
+    {
+      port: maintenancePorts.isolatedWorker,
+      url: maintenanceReadyUrls.isolatedWorker,
+    },
+  ),
+  server(
+    "shell",
+    {
+      ...shellEnv,
+      SHELL_URL: maintenanceUrls.suiteShell,
+      POC_MAINTENANCE: JSON.stringify(maintenance.suite),
+    },
+    { port: maintenancePorts.suiteShell, url: maintenanceReadyUrls.suiteShell },
+  ),
+];
+
 /**
  * Starts the eight dev servers on the suite's own ports, wired as `sst dev`
  * would wire them, five more for the Worker, Access, Service, the Inbox and
- * Settings in Isolation, and the stub sign-in provider standing in for Auth0, with no
- * AWS involved. `npm run e2e` makes the stub's certificate first.
+ * Settings in Isolation, four under Maintenance, and the stub sign-in
+ * provider standing in for Auth0, with no AWS involved. `npm run e2e` makes
+ * the stub's certificate first.
  */
 export default defineConfig({
   testDir: "tests",
@@ -210,33 +294,7 @@ export default defineConfig({
       ignoreHTTPSErrors: true,
       reuseExistingServer: true,
     },
-    server("shell", {
-      SHELL_URL: urls.shell,
-      SST_RESOURCE_Home: resource(urls.home),
-      SST_RESOURCE_Worker: resource(urls.worker),
-      SST_RESOURCE_Account: resource(urls.account),
-      // Holidays and Entities are External Apps, which the suite doesn't
-      // run: with no URL, the Shell leaves them out, as on a stage without
-      // a domain.
-      SST_RESOURCE_Holidays: resource(""),
-      SST_RESOURCE_Entities: resource(""),
-      SST_RESOURCE_Access: resource(urls.access),
-      SST_RESOURCE_Service: resource(urls.service),
-      SST_RESOURCE_Inbox: resource(urls.inbox),
-      SST_RESOURCE_Settings: resource(urls.settings),
-      // Payroll, an Unmigrated Application, at its address under `sst dev`.
-      // The suite never follows it, so Payroll needn't be running.
-      SST_RESOURCE_Payroll: link({ url: devPayrollUrl }),
-      ...authLinks("shell"),
-      // For the bell: the local Novu's e2e organisation.
-      ...novuLink(),
-      // The stub's Bus, for its Page views and the `Session ended` a
-      // sign-out puts there (ADR 0037).
-      ...busLinks,
-      // The Assistant, on the suite's own table in DynamoDB Local, made on
-      // first use, and the fake model, slow enough to watch it stream.
-      ...localAssistantEnvironment("poc-e2e-Assistant", { fakeDelayMs: 150 }),
-    }),
+    server("shell", shellEnv),
     ...apps.map((app) =>
       server(app, {
         SHELL_URL: urls.shell,
@@ -360,5 +418,6 @@ export default defineConfig({
       },
       { port: isolatedInboxPort, url: isolatedInboxReadyUrl },
     ),
+    ...maintenanceServers,
   ],
 });

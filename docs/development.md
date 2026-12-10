@@ -39,6 +39,10 @@ POC_IMPERSONATE=bob@example.com,carol@example.com
 - **Every App treats you as the Impersonated User**: its loaders read their data, FGA is asked as them, so the Shell's navigation and every App's gate show what they see (ADR 0036), and what you write records them as its Author. `sst dev` hands each App `POC_IMPERSONATE` too. An App under the Shell only honours an Impersonation: you start and end it from the Shell's header.
 - **In Isolation**, an App offers it as the Shell does: "Sign in as…" lands on the App's own `/`, and "Switch back" stays on the page. It reads `POC_IMPERSONATE` from the same `.env`, which `sst shell` passes on. It needs the links, so `sst dev` must have deployed the stage since Impersonation arrived. The record is keyed by the Session's `sid`, so any other package on the same Session follows it too.
 
+## Maintenance locally
+
+Set `POC_MAINTENANCE` to the switch's JSON to see an App, or the whole suite, under Maintenance without AWS ([ADR 0048](adr/0048-maintenance-is-a-runtime-switch-in-ssm-checked-before-sign-in-with-subscribers-paused-behind-sqs.md)): `{"apps":{"worker":{"since":"2026-12-10T09:00:00Z","until":"2026-12-10T11:00:00Z","message":"…"}}}`, or `{"suite":{"since":"…"}}`. Each server reads it as it starts, so set it on the command line of `npm run dev` or `npm run dev:isolated`. The Shell marks a shut App in its navigation and frames its maintenance page; under the suite's entry the Shell shows the page itself.
+
 ## Databases
 
 Worker, Account, Home, Settings and Service each have their own Postgres database ([ADR 0010](adr/0010-each-app-owns-its-database.md)). On deployed stages, each is its own Aurora cluster ([below](#deployed-stages)). Locally every App's database lives in one Docker container, `postgres:17` on port 5433, defined by `@poc/db` ([README](../packages/db/README.md)).

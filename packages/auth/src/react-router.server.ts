@@ -17,10 +17,12 @@ import {
   createAuthClient,
   handleAuth,
   type ImpersonationState,
+  maintenanceStep,
   requireSignIn,
   shellAuthOptions,
   type User,
 } from "./core/auth";
+import { maintenanceReader } from "./maintenance";
 
 export {
   type AuthLinks,
@@ -136,15 +138,26 @@ export function createAuth(options: AuthOptions) {
   const client = createAuthClient(options);
   const handler = (request: Request) => handleAuth(client, request);
   const handle = ({ request }: { request: Request }) => handler(request);
+  const maintenance = options.maintenance ?? maintenanceReader();
+  const underMaintenance = maintenanceStep({ ...options, maintenance });
 
   /**
-   * First in the root's middleware. Puts the User in context, or sends a
+   * First in the root's middleware. Under Maintenance (ADR 0048), answers
+   * every request with 503 and the maintenance page, before sign-in; a data
+   * request, whose answer must be React Router's own, reloads its page's
+   * document, which gets it. Otherwise puts the User in context, or sends a
    * signed-out request to sign in. `/auth/*` passes through untouched.
    */
   const middleware: MiddlewareFunction<Response> = async (
     { request, url, context },
     next,
   ) => {
+    const closed = await underMaintenance();
+    if (closed) {
+      return new URL(request.url).pathname.endsWith(".data")
+        ? redirectDocument(url.pathname + url.search)
+        : closed;
+    }
     const result = await requireSignIn(client, request, {
       // React Router's URL for the request: a data request's URL without
       // its `.data` suffix or `_routes`.
@@ -183,6 +196,12 @@ export function createAuth(options: AuthOptions) {
      * `/`.
      */
     signOutUrl: client?.signOutUrl,
+    /**
+     * The Maintenance switch the middleware checks (ADR 0048), for a
+     * loader: the Shell's root marks each App under Maintenance in its
+     * navigation by `maintenance.apps()`.
+     */
+    maintenance,
   };
 }
 

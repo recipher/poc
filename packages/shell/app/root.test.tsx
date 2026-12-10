@@ -18,6 +18,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App, { ErrorBoundary, Layout, loader, middleware } from "./root";
 
+// Service under Maintenance, which Ada doesn't see unless a test says so,
+// and Payroll, an Unmigrated Application, which Maintenance leaves alone.
+// Read as the Shell's sign-in is made, so set before.
+vi.hoisted(() => {
+  process.env.POC_MAINTENANCE = JSON.stringify({
+    apps: {
+      service: { since: "2026-12-10T09:00:00Z" },
+      payroll: { since: "2026-12-10T09:00:00Z" },
+    },
+  });
+});
+
 const { resource, novu } = vi.hoisted(() => ({
   // Read as the modules load, so filled in before.
   resource: {
@@ -219,6 +231,8 @@ describe("the root loader", () => {
       },
       // Each Unmigrated Application's address on this stage, from its link.
       unmigratedHrefs: { payroll: "https://payroll.example" },
+      // The Apps under Maintenance, for the sidebar to mark.
+      maintenance: ["service"],
     });
   });
 
@@ -328,6 +342,21 @@ describe("the root route", () => {
         .getAllByRole("link")
         .map((link) => link.textContent),
     ).toEqual(["Home", "Worker", "Account"]);
+  });
+
+  it("marks each App under Maintenance in the sidebar, and no Unmigrated Application", async () => {
+    renderRoot({
+      fga: fakeAsker({
+        "app:service": ["can_view"],
+        "app:payroll": ["can_view"],
+      }),
+    });
+
+    const nav = await screen.findByRole("navigation", { name: "Apps" });
+    expect(
+      within(nav).getByRole("link", { name: "Service (under maintenance)" }),
+    ).toHaveAttribute("href", "/service");
+    expect(within(nav).getByRole("link", { name: "Payroll" })).toBeVisible();
   });
 
   it("falls back to Home with a retry while FGA is unavailable, then shows the Apps once it answers", async () => {

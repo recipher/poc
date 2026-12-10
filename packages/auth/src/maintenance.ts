@@ -1,0 +1,137 @@
+/**
+ * The Maintenance switch's reader (ADR 0048): whether an App, or the Shell,
+ * is shut to every User, and the entry that shuts it. Framework-neutral, so
+ * the middleware and, later, background writers ask the same thing.
+ */
+
+/** One entry in the switch: when it started, and what the page says. */
+export type MaintenanceEntry = {
+  /** When Maintenance started, as an ISO 8601 time. */
+  since: string;
+  /** When it's expected to end, as an ISO 8601 time, if the operator said. */
+  until?: string;
+  /** What the maintenance page tells Users, if the operator said. */
+  message?: string;
+};
+
+/**
+ * The switch's value, as JSON in `POC_MAINTENANCE` or the platform's
+ * `maintenance` parameter: the whole suite's entry, and each App's by slug.
+ */
+export type MaintenanceSwitch = {
+  suite?: MaintenanceEntry;
+  apps?: Record<string, MaintenanceEntry>;
+};
+
+/**
+ * Reads the switch's raw value: its JSON, or undefined when it has none.
+ * Rejects when it can't be read.
+ */
+export type MaintenanceFetch = () => Promise<string | undefined>;
+
+/** How long a value is kept before it's read again. */
+const ttl = 30_000;
+
+type Env = Record<string, string | undefined>;
+
+/**
+ * Where the switch comes from: `POC_MAINTENANCE`, the same JSON, when it's
+ * set (in Isolation, e2e and tests), and otherwise nowhere yet, so nothing
+ * is under Maintenance.
+ */
+// The seam for the platform's SSM parameter: read it here when
+// `POC_MAINTENANCE` isn't set.
+export function maintenanceSource(env: Env = process.env): MaintenanceFetch {
+  const value = env.POC_MAINTENANCE;
+  if (value !== undefined) return async () => value;
+  return async () => undefined;
+}
+
+/**
+ * A reader of the switch, caching its value for 30 s. It fails open: when a
+ * read fails, it keeps its last value, or puts nothing under Maintenance if
+ * it has none, and reads again 30 s later.
+ */
+export function maintenanceReader({
+  fetch = maintenanceSource(),
+  now = Date.now,
+}: {
+  fetch?: MaintenanceFetch;
+  now?: () => number;
+} = {}) {
+  let value: MaintenanceSwitch = {};
+  let readAt: number | undefined;
+  let reading: Promise<MaintenanceSwitch> | undefined;
+
+  async function read(): Promise<MaintenanceSwitch> {
+    try {
+      value = parse(await fetch());
+    } catch (error) {
+      console.error("Couldn't read the Maintenance switch", error);
+    }
+    readAt = now();
+    return value;
+  }
+
+  function current(): Promise<MaintenanceSwitch> {
+    if (readAt !== undefined && now() - readAt < ttl) {
+      return Promise.resolve(value);
+    }
+    reading ??= read().finally(() => {
+      reading = undefined;
+    });
+    return reading;
+  }
+
+  return {
+    /** The entry the Shell is under: the suite's only. */
+    async shell(): Promise<MaintenanceEntry | undefined> {
+      return (await current()).suite;
+    },
+    /** The entry the App `slug` is under: the suite's, else its own. */
+    async app(slug: string): Promise<MaintenanceEntry | undefined> {
+      const { suite, apps } = await current();
+      return suite ?? apps?.[slug];
+    },
+    /**
+     * Each App under its own entry, by slug, for the Shell's navigation.
+     * Not the suite's: under that, the Shell shows nothing else.
+     */
+    async apps(): Promise<Record<string, MaintenanceEntry>> {
+      return (await current()).apps ?? {};
+    },
+  };
+}
+
+export type MaintenanceReader = ReturnType<typeof maintenanceReader>;
+
+/** The switch from its JSON, keeping only well-formed entries. */
+function parse(json: string | undefined): MaintenanceSwitch {
+  if (json === undefined || json.trim() === "") return {};
+  const raw: unknown = JSON.parse(json);
+  if (!isObject(raw)) throw new Error("The Maintenance switch isn't an object");
+  const parsed: MaintenanceSwitch = {};
+  const suite = entry(raw.suite);
+  if (suite) parsed.suite = suite;
+  if (isObject(raw.apps)) {
+    const apps = Object.entries(raw.apps).flatMap(([slug, value]) => {
+      const app = entry(value);
+      return app ? [[slug, app] as const] : [];
+    });
+    if (apps.length > 0) parsed.apps = Object.fromEntries(apps);
+  }
+  return parsed;
+}
+
+function entry(value: unknown): MaintenanceEntry | undefined {
+  if (!isObject(value) || typeof value.since !== "string") return undefined;
+  return {
+    since: value.since,
+    ...(typeof value.until === "string" && { until: value.until }),
+    ...(typeof value.message === "string" && { message: value.message }),
+  };
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}

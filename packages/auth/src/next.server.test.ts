@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { proxySteps } from "@poc/frame/next.server";
 import { NextRequest } from "next/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeAuth0, type FakeUser } from "./core/fake-auth0";
 import type { SignOutRecord } from "./core/sign-out-record";
@@ -32,7 +32,11 @@ const record: SignOutRecord = {
   end: async () => {},
 };
 
-async function setUp(impersonation: Partial<AuthLinks> = {}) {
+/** Access's proxy, with `POC_MAINTENANCE` set to `maintenance` if given. */
+async function setUp(
+  impersonation: Partial<AuthLinks> = {},
+  maintenance?: object,
+) {
   const auth0 = await fakeAuth0("auth.example");
   const links: AuthLinks = {
     auth0: { domain: "auth.example", shellClientId: "shell-client" },
@@ -46,7 +50,14 @@ async function setUp(impersonation: Partial<AuthLinks> = {}) {
     customFetch: auth0.customFetch,
     ...impersonation,
   };
-  const auth = appAuth("access", { ...links, isolated: false }, env);
+  const auth = appAuth(
+    "access",
+    { ...links, isolated: false },
+    {
+      ...env,
+      ...(maintenance && { POC_MAINTENANCE: JSON.stringify(maintenance) }),
+    },
+  );
   const proxy = proxySteps(auth.step);
 
   /** Signs `user` in through the route handler, returning their cookie. */
@@ -241,6 +252,87 @@ describe("the sign-in step, signed out", () => {
 
     expect(response.status).toBe(303);
     expect(response.headers.get("Location")).toBe(`${accessUrl}/users?q=bob`);
+  });
+});
+
+describe("the proxy, under Maintenance", () => {
+  const access = {
+    since: "2026-12-10T09:00:00Z",
+    until: "2026-12-10T10:30:00Z",
+    message: "Moving FGA to a new store.",
+  };
+  const suite = { since: "2026-12-10T08:00:00Z" };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-10T10:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("answers a page with 503 and the maintenance page, before sending anyone to sign in", async () => {
+    const { proxy } = await setUp({}, { apps: { access } });
+
+    const response = await proxy(
+      request("/users", { "Sec-Fetch-Dest": "document" }),
+    );
+
+    expect(passedThrough(response)).toBe(false);
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Retry-After")).toBe("1800");
+    expect(response.headers.get("Location")).toBeNull();
+    const page = await response.text();
+    expect(page).toContain("Access is under maintenance");
+    expect(page).toContain("Moving FGA to a new store.");
+  });
+
+  it("shuts a signed-in User out too", async () => {
+    const open = await setUp();
+    const cookie = await open.signIn();
+    const { proxy } = await setUp({}, { apps: { access } });
+
+    const response = await proxy(request("/users", { Cookie: cookie }));
+
+    expect(response.status).toBe(503);
+  });
+
+  it("shuts data requests, /auth/* and actions too", async () => {
+    const { proxy } = await setUp({}, { apps: { access } });
+
+    const responses = await Promise.all([
+      proxy(request("/api/users", { "Sec-Fetch-Dest": "empty" })),
+      proxy(request("/auth/login?returnTo=%2F")),
+      proxy(
+        new NextRequest(`${accessUrl}/users`, {
+          method: "POST",
+          headers: { "Sec-Fetch-Dest": "iframe" },
+        }),
+      ),
+    ]);
+
+    expect(responses.map((response) => response.status)).toEqual([
+      503, 503, 503,
+    ]);
+  });
+
+  it("is shut by the suite's entry, without Retry-After when there's no until", async () => {
+    const { proxy } = await setUp({}, { suite });
+
+    const response = await proxy(request("/users"));
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Retry-After")).toBeNull();
+    expect(await response.text()).toContain("Pock is under maintenance");
+  });
+
+  it("stays open while another App is under Maintenance", async () => {
+    const { proxy, signIn } = await setUp({}, { apps: { worker: access } });
+    const cookie = await signIn();
+
+    const response = await proxy(request("/users", { Cookie: cookie }));
+
+    expect(passedThrough(response)).toBe(true);
   });
 });
 

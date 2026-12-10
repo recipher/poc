@@ -16,6 +16,14 @@ Each package's `app/lib/auth.server.ts` (Worker's is the model) calls `appAuth`,
 
 `createAuth`'s `role` is `shell`, `app` or `isolated-app`. `core/role`'s `capabilities(role)` is the one place that says what each does: whether it signs in silently and for whom, whether and how it signs out, and whether it starts Impersonations or only honours them. The rest of the package asks the client's `can`, never `role.kind`.
 
+## Maintenance
+
+An App, or the Shell and every App, shut to every User ([ADR 0048](../../docs/adr/0048-maintenance-is-a-runtime-switch-in-ssm-checked-before-sign-in-with-subscribers-paused-behind-sqs.md)).
+
+- **The switch reader** (`@poc/auth/maintenance`) answers `app(slug)` (the suite's entry, else the App's), `shell()` (the suite's only) and `apps()` (each App's own entry, for the Shell's navigation). It caches for 30 s and fails open: a failed read keeps the last value, or puts nothing under Maintenance. It takes its `fetch` and clock injected. Its source is `POC_MAINTENANCE` (the switch's JSON) when set; `maintenanceSource` is where the platform's SSM parameter is to be read otherwise.
+- **The middleware checks it first**, before sign-in, needing no Auth0, FGA, Session or database: every request, `/auth/*` and actions included, gets 503, the maintenance page from `@poc/chrome` and, given `until`, `Retry-After`. A React Router data request instead reloads its page's document, since the client can't show anything but React Router's own answer. Which entries shut a package is `capabilities(role).maintenance`. `appAuth` and `shellAuth` read `POC_MAINTENANCE` from the `env` they're given; the React Router adapter's `auth.maintenance` is the same reader, for the Shell's root loader.
+- **It runs after `isolationMiddleware`**, which only redirects to the App's own hostname and adds a header, so an Isolated App's maintenance page can't be framed either.
+
 ## Sessions
 
 - **`getSid(context)`** gives the request's `sid`, which every package's Session for one sign-in shares and a sign-out records as ended (ADR 0005). The Shell keys each Page view by it ([ADR 0037](../../docs/adr/0037-page-views-travel-from-the-shells-server-over-the-bus-to-service-best-effort-without-an-outbox.md)). It's undefined only on a route an App lets through signed out.
