@@ -1,0 +1,212 @@
+import { testDb } from "@poc/db/testing";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { sql } from "kysely";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { DB } from "../../db/types.ts";
+import { createHolidaysData } from "../data/holidays.server";
+import { location, renderAt, shownAt } from "../test/render";
+
+// The tests add Regions and Holidays, so they get their own database. Only
+// the owner may add Regions, as Sync does.
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+
+const user = {
+  id: "auth0|alice",
+  name: "Alice",
+  email: "alice@example.com",
+};
+const data = createHolidaysData(db, user);
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-06-01T12:00:00Z"));
+  await sql`truncate holidays, history, regions`.execute(owner);
+  // Two of the United Kingdom's Regions, as Sync takes them.
+  await owner
+    .insertInto("regions")
+    .values([
+      { code: "GB-SCT", country: "GB", name: "Scotland" },
+      { code: "GB-WLS", country: "GB", name: "Wales" },
+    ])
+    .execute();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** Adds a Holiday to the United Kingdom's 2026, as an Administrator would. */
+function added(name: string, date: string, regions: string[] = []) {
+  return data.addHoliday("GB", 2026, { name, date, observed: null, regions });
+}
+
+/**
+ * The United Kingdom's 2026 with a Holiday in use, a Removed one, a Dropped
+ * one, and a day with one of each in use and Removed.
+ */
+async function someGone() {
+  await added("New Year's Day", "2026-01-01");
+  const removed = await added("Christmas Day", "2026-12-25");
+  await data.removeHoliday(removed.id);
+  const dropped = await added("Boxing Day", "2026-12-26");
+  await owner
+    .updateTable("holidays")
+    .set({ dropped: true })
+    .where("id", "=", dropped.id)
+    .execute();
+  const twin = await added("Hogmanay", "2026-12-31");
+  await data.removeHoliday(twin.id);
+  await added("Old Year's Night", "2026-12-31");
+}
+
+/** Renders `url` and waits for its Holidays column. */
+async function shown(url: string) {
+  renderAt(url, data);
+  await screen.findByRole("heading", { level: 2, name: "United Kingdom" });
+}
+
+const calendar = () => screen.getByRole("region", { name: "Calendar" });
+/** The days the calendar marks, muted or not as `muted`, as ISO dates. */
+const marked = ({ muted = false } = {}) =>
+  [
+    ...calendar().querySelectorAll(
+      muted ? "[data-marked][data-muted]" : "[data-marked]:not([data-muted])",
+    ),
+  ].map((day) => day.getAttribute("data-day"));
+/** The calendar's months, by their labels. */
+const months = () =>
+  within(calendar())
+    .getAllByRole("grid")
+    .map((month) => month.getAttribute("aria-label"));
+
+describe("a Country's year's calendar", () => {
+  it("shows beside the Holidays from lg only, with the year's 12 months", async () => {
+    await added("Christmas Day", "2026-12-25");
+    await shown("/countries/gb/2026");
+
+    expect(shownAt(calendar())).toEqual({ sm: false, md: false, lg: true });
+    expect(months()).toEqual([
+      "January 2026",
+      "February 2026",
+      "March 2026",
+      "April 2026",
+      "May 2026",
+      "June 2026",
+      "July 2026",
+      "August 2026",
+      "September 2026",
+      "October 2026",
+      "November 2026",
+      "December 2026",
+    ]);
+  });
+
+  it("shows the year's 12 months for a year with no Holidays", async () => {
+    await shown("/countries/gb/2031");
+
+    expect(months()).toHaveLength(12);
+    expect(months()[0]).toBe("January 2031");
+    expect(months()[11]).toBe("December 2031");
+    expect(marked()).toEqual([]);
+  });
+
+  it("marks the days of every Region's Holidays", async () => {
+    await added("New Year's Day", "2026-01-01");
+    await added("St David's Day", "2026-03-01", ["GB-WLS"]);
+    await added("St Andrew's Day", "2026-11-30", ["GB-SCT"]);
+    await shown("/countries/gb/2026");
+
+    expect(marked()).toEqual(["2026-01-01", "2026-03-01", "2026-11-30"]);
+  });
+
+  it("marks only the nationwide Holidays' days and a Region's own in its view", async () => {
+    await added("New Year's Day", "2026-01-01");
+    await added("St David's Day", "2026-03-01", ["GB-WLS"]);
+    await added("St Andrew's Day", "2026-11-30", ["GB-SCT"]);
+    await shown("/countries/gb/2026?region=gb-sct");
+
+    expect(marked()).toEqual(["2026-01-01", "2026-11-30"]);
+  });
+
+  it("doesn't mark Removed and Dropped Holidays' days", async () => {
+    await someGone();
+    await shown("/countries/gb/2026");
+
+    expect(marked()).toEqual(["2026-01-01", "2026-12-31"]);
+    expect(marked({ muted: true })).toEqual([]);
+  });
+
+  it("marks them muted with Show removed, when they're all the day has", async () => {
+    await someGone();
+    await shown("/countries/gb/2026?removed=1");
+
+    expect(marked()).toEqual(["2026-01-01", "2026-12-31"]);
+    expect(marked({ muted: true })).toEqual(["2026-12-25", "2026-12-26"]);
+  });
+
+  it("doesn't mark a Holiday's Observed date", async () => {
+    await data.addHoliday("GB", 2026, {
+      name: "Christmas Day",
+      date: "2026-12-25",
+      observed: "2026-12-28",
+    });
+    await shown("/countries/gb/2026");
+
+    expect(marked()).toEqual(["2026-12-25"]);
+  });
+
+  it("links a day with one Holiday to it, keeping the search", async () => {
+    const christmas = await added("Christmas Day", "2026-12-25");
+    const path = `/countries/gb/2026/holidays/${christmas.id}?q=uni&region=gb-sct&removed=1`;
+    await shown("/countries/gb/2026?q=uni&region=gb-sct&removed=1");
+
+    const day = within(calendar()).getByRole("link", { name: "Christmas Day" });
+    expect(day).toHaveAttribute("href", path);
+    fireEvent.click(day);
+
+    await screen.findByRole("article", { name: "Christmas Day" });
+    expect(location()).toBe(path);
+  });
+
+  it("marks a day with several Holidays", async () => {
+    await added("St Andrew's Day", "2026-11-30", ["GB-SCT"]);
+    await added("Remembrance Monday", "2026-11-30", ["GB-WLS"]);
+    await shown("/countries/gb/2026");
+
+    expect(marked()).toEqual(["2026-11-30"]);
+  });
+
+  it.each([
+    ["a Holiday", "", "article", "Christmas Day"],
+    ["a Holiday's Changes", "/changes", "article", "Christmas Day"],
+    ["Edit", "/edit", "region", "Edit Christmas Day"],
+  ] as const)(
+    "is gone with %s open, and back once it's closed",
+    async (_, tab, role, name) => {
+      const christmas = await added("Christmas Day", "2026-12-25");
+      await shown(`/countries/gb/2026/holidays/${christmas.id}${tab}`);
+      await screen.findByRole(role, { name });
+
+      expect(
+        screen.queryByRole("region", { name: "Calendar" }),
+      ).not.toBeInTheDocument();
+
+      // Show removed closes it.
+      fireEvent.click(screen.getByRole("link", { name: "Show removed" }));
+      expect(
+        await screen.findByRole("region", { name: "Calendar" }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it("is gone with Add open", async () => {
+    await shown("/countries/gb/2026/holidays/new");
+    await screen.findByRole("region", { name: "New holiday" });
+
+    expect(
+      screen.queryByRole("region", { name: "Calendar" }),
+    ).not.toBeInTheDocument();
+  });
+});
