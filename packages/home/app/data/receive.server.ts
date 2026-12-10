@@ -5,9 +5,8 @@
 import {
   accountAnnouncedDetailType,
   accountSource,
-  entitiesSource,
   type Event,
-  isRecordEvent,
+  isOwningAppRecordEvent,
   workerSource,
 } from "@poc/events";
 import { applyToCopy, type ReceivedEvent } from "@poc/events/server";
@@ -41,9 +40,10 @@ export async function receive(
   event: ReceivedEvent,
   nudger: Nudger,
 ): Promise<void> {
-  // Home keeps no Copy of Legal Entities.
-  if (event.source === entitiesSource) return;
-  if (!isRecordEvent(event) && event.detailType !== accountAnnouncedDetailType)
+  if (
+    !isOwningAppRecordEvent(event) &&
+    event.detailType !== accountAnnouncedDetailType
+  )
     return;
   const { id, status, archived, version } =
     event.source === workerSource ? event.detail.worker : event.detail.account;

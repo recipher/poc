@@ -3,6 +3,8 @@
  * Please do not edit it manually.
  */
 
+import type { Author } from "@poc/db";
+import type { Country } from "@poc/ui/lib/countries";
 import type { ColumnType } from "kysely";
 
 export type Generated<T> =
@@ -47,14 +49,14 @@ export interface History {
 export interface LegalEntities {
   accountId: string | null;
   archived: Generated<boolean>;
-  country: string;
+  country: Country;
   createdAt: Generated<Timestamp>;
-  createdBy: Json;
+  createdBy: Author;
   id: string;
   legalName: string;
   registrationNumber: string | null;
   updatedAt: Generated<Timestamp>;
-  updatedBy: Json;
+  updatedBy: Author;
   version: Generated<number>;
 }
 

@@ -1,5 +1,5 @@
 import { newId, SYSTEM } from "@poc/db";
-import { addChange, type WrittenRecord } from "@poc/history";
+import { addChange, type RecordKind, type WrittenRecord } from "@poc/history";
 import type { Kysely } from "kysely";
 
 import {
@@ -13,12 +13,26 @@ import {
 } from "../index.ts";
 import { addToOutbox } from "./outbox.ts";
 
+/** A row as the table holds it, every column. */
+type Columns = Record<string, unknown>;
+
 /**
  * The record a reseed writes: Account's accounts, Worker's workers or
  * Entities' Legal Entities. `record` is its kind in the History, `key`
- * where its Events' `detail` carries it.
+ * where its Events' `detail` carries it, and `added` the fields its Added
+ * Change holds, as the App's own Add records them: the row as it is, if
+ * it doesn't say.
  */
-const records = {
+const records: Record<
+  "accounts" | "workers" | "legalEntities",
+  {
+    source: string;
+    detailTypes: Record<string, string>;
+    record: RecordKind;
+    key: string;
+    added?: (row: Columns) => Columns;
+  }
+> = {
   accounts: {
     source: accountSource,
     detailTypes: accountDetailTypes,
@@ -36,8 +50,14 @@ const records = {
     detailTypes: legalEntityDetailTypes,
     record: "legal-entity",
     key: "legalEntity",
+    // Whom it belongs to, as Entities' Add records it: the Account's id,
+    // or `internal`.
+    added: ({ accountId, ...row }) => ({
+      ...row,
+      belongsTo: accountId ?? "internal",
+    }),
   },
-} as const;
+};
 
 export interface ReseedOptions<Row extends { id: string }> {
   /** The owning App's table: `accounts`, `workers` or `legalEntities`. */
@@ -61,7 +81,9 @@ export interface ReseedOptions<Row extends { id: string }> {
  * Any other row is left exactly as it is, so `version` never goes down.
  *
  * Each write also adds its Change by System to the owner's History
- * (ADR 0018): `added` for an inserted row, every field; `edited`
+ * (ADR 0018): `added` for an inserted row, every field, as the App's Add
+ * records them (a Legal Entity's `accountId` as `belongsTo`: the Account's
+ * id, or `internal`); `edited`
  * (`restored` if it was only un-Archived) for a row put back, only the
  * fields that changed. A row left alone records nothing.
  */
@@ -70,7 +92,13 @@ export async function reseed<Row extends { id: string }>(
   trx: Kysely<any>,
   { table, rows, seededAt }: ReseedOptions<Row>,
 ): Promise<void> {
-  const { source, detailTypes, record: kind, key } = records[table];
+  const {
+    source,
+    detailTypes,
+    record: kind,
+    key,
+    added = (row) => row,
+  } = records[table];
   const created = { createdAt: seededAt, createdBy: SYSTEM };
 
   const held = new Map<string, Record<string, unknown>>(
@@ -90,7 +118,7 @@ export async function reseed<Row extends { id: string }>(
 
   const missing = rows.filter(({ id }) => !held.has(id));
   if (missing.length > 0) {
-    const inserted: Record<string, unknown>[] = await trx
+    const inserted: Columns[] = await trx
       .insertInto(table)
       .values(
         missing.map((row) => ({
@@ -108,7 +136,7 @@ export async function reseed<Row extends { id: string }>(
         kind: "added",
         by: SYSTEM,
         before: null,
-        after: row as WrittenRecord,
+        after: added(row) as WrittenRecord,
       });
     }
   }

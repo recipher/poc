@@ -49,7 +49,8 @@ export const rdsCertificates = {
 
 /**
  * `EntitiesMigrator`'s environment: the RDS certificates, and `SEED` off
- * production, as the platform's. Entities' seed holds nothing yet.
+ * production, as the platform's: the seeded Legal Entities and Entities'
+ * Copy of the seeded Accounts (`db/seed.ts`).
  */
 const migratorEnvironment = {
   ...rdsCertificates,

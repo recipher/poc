@@ -36,7 +36,7 @@ const emptyList = {
   page: 1,
   pages: 1,
   size: 10,
-  owner: undefined,
+  belongsTo: undefined,
   accounts: [],
   legalEntities: [],
 };

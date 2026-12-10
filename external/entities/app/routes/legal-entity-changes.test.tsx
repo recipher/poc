@@ -95,6 +95,19 @@ describe("/entities/:id/changes", () => {
     });
   });
 
+  it("shows Archived and Restored Changes with Archived Yes or No", async () => {
+    const id = await add("internal", "Archived SAS");
+    await data.archiveLegalEntity(id);
+    await data.restoreLegalEntity(id);
+    renderAt(`/entities/${id}/changes`, data);
+
+    const [restored, archived] = await changes();
+    expect(restored).toHaveTextContent(/^Restored\s*Alice/);
+    expect(fieldsOf(restored!)).toEqual({ Archived: "Yes → No" });
+    expect(archived).toHaveTextContent(/^Archived\s*Alice/);
+    expect(fieldsOf(archived!)).toEqual({ Archived: "No → Yes" });
+  });
+
   it("lists the newest first, paged by changes-page", async () => {
     const id = await add("internal", "Paged SAS");
     for (let version = 2; version <= 11; version++) {

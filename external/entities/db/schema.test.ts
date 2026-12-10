@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import type { Country } from "@poc/ui/lib/countries";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "./types.ts";
@@ -8,7 +9,7 @@ import type { DB } from "./types.ts";
 const owner = await testDb<DB>({ owner: true });
 
 /** Inserts an Internal Legal Entity in `country` with `registrationNumber`. */
-const insert = (country: string, registrationNumber: string | null) =>
+const insert = (country: Country, registrationNumber: string | null) =>
   owner
     .insertInto("legalEntities")
     .values({
@@ -17,8 +18,8 @@ const insert = (country: string, registrationNumber: string | null) =>
       country,
       registrationNumber,
       accountId: null,
-      createdBy: JSON.stringify(SYSTEM),
-      updatedBy: JSON.stringify(SYSTEM),
+      createdBy: SYSTEM,
+      updatedBy: SYSTEM,
     })
     .execute();
 

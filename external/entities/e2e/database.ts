@@ -8,6 +8,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { createDb } from "@poc/db";
 import { appConnection, recreateDatabase, up } from "@poc/db/local";
+import { accountDetailTypes, accountSource } from "@poc/events";
 
 import { receive } from "../app/data/receive.server.ts";
 import { entities } from "../db/local.ts";
@@ -38,8 +39,8 @@ const db = createDb<DB>(connection);
 try {
   const by = { id: "alice", name: users.alice.name, email: users.alice.email };
   await receive(db, {
-    source: "poc.account",
-    detailType: "Account archived",
+    source: accountSource,
+    detailType: accountDetailTypes.archived,
     detail: {
       id: "01KH0000000000000000000EE1",
       by,

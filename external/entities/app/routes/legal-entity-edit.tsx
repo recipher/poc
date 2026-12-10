@@ -80,7 +80,7 @@ export async function action({
         // `clientAction` shows it as it is, saying why the edit wasn't saved.
         const legalEntity = await entities.findLegalEntity(params.id);
         return {
-          archived: legalEntity?.legalName ?? parsed.data.legalName,
+          archivedLegalName: legalEntity?.legalName ?? parsed.data.legalName,
           page: pageOf(url, params.id),
         };
       }
@@ -102,9 +102,9 @@ export async function clientAction({
     serverAction,
     await failurePrefixFor(request),
   );
-  if (saved && "archived" in saved) {
+  if (saved && "archivedLegalName" in saved) {
     return leaveUnsaved(
-      `Couldn't save ${saved.archived}: it was archived by someone else`,
+      `Couldn’t save ${saved.archivedLegalName}: it was archived by someone else`,
       saved.page,
     );
   }

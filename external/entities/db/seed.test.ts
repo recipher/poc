@@ -17,6 +17,8 @@ const legalEntities = () =>
   owner.selectFrom("legalEntities").selectAll().orderBy("id").execute();
 
 const recipherLtd = "01KJ4M8Z2B3W5Q6R7T8V9XYZA1";
+/** Acme Construction Ltd, which belongs to Acme Construction. */
+const acmeConstructionLtd = "01KJNQKN5K5CZ3Z8HHS8STQ9GN";
 
 afterEach(async () => {
   await owner
@@ -79,7 +81,7 @@ describe("Entities' seed", () => {
     });
   });
 
-  it("gives each an added Change by System", async () => {
+  it("gives each an added Change by System, Internal ones belonging to internal", async () => {
     const { changes } = await readHistory(owner, {
       record: "legal-entity",
       id: recipherLtd,
@@ -93,7 +95,27 @@ describe("Entities' seed", () => {
           legalName: "Recipher Ltd",
           country: "GB",
           registrationNumber: "09876543",
-          accountId: null,
+          belongsTo: "internal",
+          archived: false,
+        },
+      }),
+    ]);
+  });
+
+  it("records whom the rest belong to, in their added Change, as the Account's id", async () => {
+    const { changes } = await readHistory(owner, {
+      record: "legal-entity",
+      id: acmeConstructionLtd,
+    });
+
+    expect(changes).toEqual([
+      expect.objectContaining({
+        kind: "added",
+        after: {
+          legalName: "Acme Construction Ltd",
+          country: "GB",
+          registrationNumber: "04567812",
+          belongsTo: "01KH2DJ200SHCYE5YWRWCEN6CD",
           archived: false,
         },
       }),

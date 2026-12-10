@@ -127,13 +127,13 @@ test.describe("An Account's Legal Entities tab", () => {
     await expect(row).not.toContainText("Archived");
     await expect(row.getByRole("link")).toHaveAttribute(
       "href",
-      `${urls.shell}/entities/entities/${legalEntity.id}?owner=${brightside}`,
+      `${urls.shell}/entities/entities/${legalEntity.id}?belongs-to=${brightside}`,
     );
     await expect(
       app.getByRole("link", { name: "Add legal entity" }),
     ).toHaveAttribute(
       "href",
-      `${urls.shell}/entities/entities/new?owner=${brightside}`,
+      `${urls.shell}/entities/entities/new?belongs-to=${brightside}`,
     );
 
     await announce(request, "Legal Entity archived", {

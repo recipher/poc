@@ -23,7 +23,7 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
 
   // Filtered to Harbour Property Group, only its two show.
   await page.getByRole("option", { name: "Harbour Property Group" }).click();
-  await expect(page).toHaveURL(`${entitiesUrl}/entities?owner=${harbour}`);
+  await expect(page).toHaveURL(`${entitiesUrl}/entities?belongs-to=${harbour}`);
   await expect(rows.getByRole("link")).toHaveText([
     /Harbour Property Group Ltda\./,
     /Harbour Property Group Portugal, Lda\./,
@@ -34,7 +34,7 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
     .getByRole("searchbox", { name: "Search legal entities" })
     .fill("509 123456");
   await expect(page).toHaveURL(
-    `${entitiesUrl}/entities?q=509+123456&owner=${harbour}`,
+    `${entitiesUrl}/entities?q=509+123456&belongs-to=${harbour}`,
   );
   await expect(rows.getByRole("link")).toHaveText([
     /Harbour Property Group Portugal, Lda\./,
@@ -44,7 +44,7 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
   await rows.getByRole("link", { name: /Portugal/ }).click();
   await expect(page).toHaveURL(
     new RegExp(
-      `/entities/01KJBT5WD57154QHX5BWPE3TJB\\?q=509\\+123456&owner=${harbour}$`,
+      `/entities/01KJBT5WD57154QHX5BWPE3TJB\\?q=509\\+123456&belongs-to=${harbour}$`,
     ),
   );
   const legalEntity = page.getByRole("article");
@@ -66,7 +66,7 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
       .getByRole("link", { name: "Details" }),
   ).toHaveAttribute(
     "href",
-    `/entities/01KJBT5WD57154QHX5BWPE3TJB?q=509+123456&owner=${harbour}`,
+    `/entities/01KJBT5WD57154QHX5BWPE3TJB?q=509+123456&belongs-to=${harbour}`,
   );
 
   // The sections strip keeps it too.
@@ -74,14 +74,14 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
     page
       .getByRole("navigation", { name: "Sections" })
       .getByRole("link", { name: "Legal Entities" }),
-  ).toHaveAttribute("href", `/entities?q=509+123456&owner=${harbour}`);
+  ).toHaveAttribute("href", `/entities?q=509+123456&belongs-to=${harbour}`);
 
   // Back to the Internal ones, from the page: the search stays.
   await list.getByRole("combobox", { name: "Belongs to" }).click();
   await page.getByRole("option", { name: "Internal" }).click();
   await expect(page).toHaveURL(
     new RegExp(
-      `/entities/01KJBT5WD57154QHX5BWPE3TJB\\?q=509\\+123456&owner=internal$`,
+      `/entities/01KJBT5WD57154QHX5BWPE3TJB\\?q=509\\+123456&belongs-to=internal$`,
     ),
   );
   await expect(list.getByText(/No legal entities match/)).toBeVisible();
@@ -113,14 +113,16 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await open(page, `${entitiesUrl}/entities?owner=internal`);
+  await open(page, `${entitiesUrl}/entities?belongs-to=internal`);
 
   // Add opens beside the list, pre-selecting Internal from the filter.
   await page
     .getByRole("region", { name: "Legal Entities" })
     .getByRole("link", { name: "Add" })
     .click();
-  await expect(page).toHaveURL(`${entitiesUrl}/entities/new?owner=internal`);
+  await expect(page).toHaveURL(
+    `${entitiesUrl}/entities/new?belongs-to=internal`,
+  );
   const form = page.getByRole("region", { name: "Selected legal entity" });
   await expect(
     form.getByRole("heading", { name: "Add a legal entity" }),
@@ -150,7 +152,9 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
     legalEntity.getByRole("heading", { level: 2, name: "Recipher GmbH" }),
   ).toBeVisible();
   await expect(page.getByText("Added Recipher GmbH")).toBeVisible();
-  await expect(page).toHaveURL(/\/entities\/[0-9A-Z]{26}\?owner=internal$/);
+  await expect(page).toHaveURL(
+    /\/entities\/[0-9A-Z]{26}\?belongs-to=internal$/,
+  );
 
   // Its Changes tab says it was added, and that it's Internal.
   await legalEntity.getByRole("link", { name: "Changes" }).click();
@@ -160,7 +164,7 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
   await expect(changes).toContainText("Belongs toInternal");
 
   // An Account's, pre-selected from the address, as Account's tab links.
-  await open(page, `${entitiesUrl}/entities/new?owner=${acme}`);
+  await open(page, `${entitiesUrl}/entities/new?belongs-to=${acme}`);
   await expect(belongsTo).toHaveText("Acme Construction");
   await form
     .getByLabel("Legal name")
@@ -236,15 +240,19 @@ test("an Administrator Archives a Legal Entity, then restores it from Show archi
     legalEntity.getByRole("button", { name: "Archive" }),
   ).toBeVisible();
 
-  // Its Changes tab has both, newest first, by Alice, after its Added.
+  // Its Changes tab has both, newest first, by Alice, with Archived Yes or
+  // No, after its seeded Added, which says whom it belongs to.
   await legalEntity.getByRole("link", { name: "Changes" }).click();
   const changes = legalEntity
     .getByRole("list", { name: "Changes" })
     .getByRole("listitem");
   await expect(changes).toHaveCount(3);
   await expect(changes.nth(0)).toContainText(/^Restored\s*Alice/);
+  await expect(changes.nth(0)).toContainText("ArchivedYes → No");
   await expect(changes.nth(1)).toContainText(/^Archived\s*Alice/);
+  await expect(changes.nth(1)).toContainText("ArchivedNo → Yes");
   await expect(changes.nth(2)).toContainText(/^Added/);
+  await expect(changes.nth(2)).toContainText("Belongs toEvergreen Maintenance");
 });
 
 /** Dunmore Estates (Pty) Ltd's seeded id, in South Africa. */

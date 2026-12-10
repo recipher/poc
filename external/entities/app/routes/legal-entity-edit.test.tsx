@@ -246,7 +246,7 @@ describe("saving Edit", () => {
 
     expect(
       await screen.findByText(
-        "Couldn't save Harbour Property Group Ltda.: it was archived by someone else",
+        "Couldn’t save Harbour Property Group Ltda.: it was archived by someone else",
       ),
     ).toBeVisible();
     await waitFor(() => expect(location()).toBe(`/entities/${id}?q=harbour`));
@@ -267,7 +267,7 @@ describe("saving Edit", () => {
 
     expect(
       await screen.findByText(
-        "Couldn't save Recipher Group Ltd: something went wrong. Try again.",
+        "Couldn’t save Recipher Group Ltd: something went wrong. Try again.",
       ),
     ).toBeVisible();
     expect(field("Legal name")).toHaveValue("Recipher Group Ltd");

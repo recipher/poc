@@ -667,6 +667,15 @@ export function isRecordEvent(event: BusEvent): event is RecordEvent {
 }
 
 /**
+ * Whether `event` is about an owning App's record, an Account or a Worker:
+ * a record Event but a Legal Entity's, which tells nobody and which only
+ * Account keeps a Copy of.
+ */
+export function isOwningAppRecordEvent(event: BusEvent): event is Event {
+  return isRecordEvent(event) && event.source !== entitiesSource;
+}
+
+/**
  * Whether `event` is about a Note added to a Worker or an Account, from its
  * `source` and `detailType` alone: an envelope off the Bus will do.
  */
