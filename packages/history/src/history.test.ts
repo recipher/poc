@@ -188,3 +188,131 @@ describe("a record's History", () => {
     await expect(addChange(db, change)).rejects.toThrow();
   });
 });
+
+describe("several records' Histories", () => {
+  const region = (id = newId()) => ({
+    id,
+    version: 1,
+    name: "England",
+    removed: false,
+  });
+
+  it("come back as one page, newest first across records, each Change naming its record", async () => {
+    const holiday = christmas();
+    const england = region();
+    await addChange(db, {
+      record: "holiday",
+      kind: "added",
+      by,
+      before: null,
+      after: holiday,
+    });
+    await addChange(db, {
+      record: "region",
+      kind: "added",
+      by,
+      before: null,
+      after: england,
+    });
+    await addChange(db, {
+      record: "holiday",
+      kind: "edited",
+      by,
+      before: holiday,
+      after: { ...holiday, version: 2, name: "Xmas" },
+    });
+
+    const history = await readHistory(db, {
+      records: [
+        { record: "holiday", id: holiday.id },
+        { record: "region", id: england.id },
+      ],
+    });
+
+    expect(history).toMatchObject({ page: 1, pages: 1 });
+    expect(
+      history.changes.map(({ record, recordId, kind, version }) => ({
+        record,
+        recordId,
+        kind,
+        version,
+      })),
+    ).toEqual([
+      { record: "holiday", recordId: holiday.id, kind: "edited", version: 2 },
+      { record: "region", recordId: england.id, kind: "added", version: 1 },
+      { record: "holiday", recordId: holiday.id, kind: "added", version: 1 },
+    ]);
+  });
+
+  it("put Changes made at one time newest first by their ids", async () => {
+    const holiday = christmas();
+    const england = region();
+    // One transaction, so both Changes have its time.
+    await db.transaction().execute(async (trx) => {
+      await addChange(trx, {
+        record: "holiday",
+        kind: "added",
+        by,
+        before: null,
+        after: holiday,
+      });
+      await addChange(trx, {
+        record: "region",
+        kind: "added",
+        by,
+        before: null,
+        after: england,
+      });
+    });
+
+    const { changes } = await readHistory(db, {
+      records: [
+        { record: "region", id: england.id },
+        { record: "holiday", id: holiday.id },
+      ],
+    });
+
+    expect(changes[0]?.at).toEqual(changes[1]?.at);
+    expect(changes.map(({ record }) => record)).toEqual(["region", "holiday"]);
+  });
+
+  it("page as one, a page past the end showing the last", async () => {
+    const holiday = christmas();
+    const england = region();
+    for (const after of [holiday, england]) {
+      await addChange(db, {
+        record: after === holiday ? "holiday" : "region",
+        kind: "added",
+        by,
+        before: null,
+        after,
+      });
+    }
+    await addChange(db, {
+      record: "holiday",
+      kind: "edited",
+      by,
+      before: holiday,
+      after: { ...holiday, version: 2, name: "Xmas" },
+    });
+
+    const records = [
+      { record: "holiday", id: holiday.id },
+      { record: "region", id: england.id },
+    ];
+    const first = await readHistory(db, { records, size: 2 });
+    const past = await readHistory(db, { records, page: 9, size: 2 });
+
+    expect(first).toMatchObject({ page: 1, pages: 2 });
+    expect(
+      first.changes.map(({ record, version }) => [record, version]),
+    ).toEqual([
+      ["holiday", 2],
+      ["region", 1],
+    ]);
+    expect(past).toMatchObject({ page: 2, pages: 2 });
+    expect(
+      past.changes.map(({ record, version }) => [record, version]),
+    ).toEqual([["holiday", 1]]);
+  });
+});
