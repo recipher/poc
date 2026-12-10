@@ -1,4 +1,6 @@
+import { PlusIcon } from "@heroicons/react/16/solid";
 import { Badge } from "@poc/ui/components/badge";
+import { Button } from "@poc/ui/components/button";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
 import {
@@ -86,6 +88,12 @@ export default function MilestoneSets({ loaderData }: Route.ComponentProps) {
           <h1 id="milestone-sets-heading" className="text-2xl font-semibold">
             Milestone Sets
           </h1>
+          <Button size="sm" asChild>
+            <Link to={{ pathname: "/milestones/new", search }}>
+              <PlusIcon aria-hidden className="size-4" />
+              Add
+            </Link>
+          </Button>
         </header>
         <SearchInput
           label="Search milestone sets"

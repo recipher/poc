@@ -1,4 +1,10 @@
-import type { Milestone, MilestoneRole, MilestoneSide } from "./milestone-sets";
+import { submittedMilestones } from "./milestone-set-checks";
+import {
+  isMilestoneRole,
+  type Milestone,
+  type MilestoneRole,
+  type MilestoneSide,
+} from "./milestone-sets";
 
 /**
  * One Milestone as the Milestone set form holds it, while it's edited: its
@@ -27,6 +33,23 @@ export function rowsOfMilestones(milestones: readonly Milestone[]) {
       key: String(index),
       days: String(days),
       role: role ?? "",
+    }),
+  );
+}
+
+/**
+ * The form's rows as a submission that didn't validate sent them, keeping
+ * their keys, so the server's errors show at their rows.
+ */
+export function rowsOfValues(values: Record<string, string>) {
+  return submittedMilestones(values).map(
+    ({ key, side, name, days, role, ...parties }): MilestoneRow => ({
+      key,
+      side: side === "pay-date" || side === "after" ? side : "before",
+      name: name ?? "",
+      days: days ?? "",
+      role: isMilestoneRole(role) ? role : "",
+      ...parties,
     }),
   );
 }

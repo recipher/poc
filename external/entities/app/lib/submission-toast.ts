@@ -46,7 +46,9 @@ function verbsFor(submitted: FormData) {
 const nameIn = (submitted: FormData) =>
   submitted.get("legalName") ??
   submitted.get("payGroupName") ??
-  submitted.get("payrollProviderName");
+  submitted.get("payrollProviderName") ??
+  // The Milestone set form's.
+  submitted.get("milestoneSetName");
 
 /** Whether `value` is a redirect, as a server action that saved answers. */
 function isRedirect(value: unknown): value is Response {

@@ -43,6 +43,17 @@ import MilestoneSet, {
 import MilestoneSetChanges, {
   loader as milestoneSetChangesLoader,
 } from "../routes/milestone-set-changes";
+import MilestoneSetEdit, {
+  action as milestoneSetEditAction,
+  clientAction as milestoneSetEditClientAction,
+  ErrorBoundary as MilestoneSetEditError,
+  loader as milestoneSetEditLoader,
+} from "../routes/milestone-set-edit";
+import MilestoneSetNew, {
+  action as milestoneSetNewAction,
+  clientAction as milestoneSetNewClientAction,
+  loader as milestoneSetNewLoader,
+} from "../routes/milestone-set-new";
 import MilestoneSets, {
   loader as milestoneSetsLoader,
 } from "../routes/milestone-sets";
@@ -242,10 +253,20 @@ export function renderAt(
                 children: [
                   { index: true, Component: MilestoneSetsIndex },
                   {
+                    path: "new",
+                    Component: MilestoneSetNew,
+                    loader: milestoneSetNewLoader,
+                    action: withServer(
+                      milestoneSetNewClientAction,
+                      server ?? milestoneSetNewAction,
+                    ),
+                  },
+                  {
                     path: ":id",
                     Component: MilestoneSet,
                     ErrorBoundary: MilestoneSetError,
-                    loader: milestoneSetLoader,
+                    // Slow, so a form sees its redirect load here.
+                    loader: overTheNetwork(milestoneSetLoader),
                     children: [
                       {
                         path: "changes",
@@ -253,6 +274,16 @@ export function renderAt(
                         loader: milestoneSetChangesLoader,
                       },
                     ],
+                  },
+                  {
+                    path: ":id/edit",
+                    Component: MilestoneSetEdit,
+                    ErrorBoundary: MilestoneSetEditError,
+                    loader: milestoneSetEditLoader,
+                    action: withServer(
+                      milestoneSetEditClientAction,
+                      server ?? milestoneSetEditAction,
+                    ),
                   },
                 ],
               },

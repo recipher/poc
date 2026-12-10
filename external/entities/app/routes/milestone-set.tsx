@@ -1,5 +1,7 @@
+import { PencilIcon } from "@heroicons/react/16/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Badge } from "@poc/ui/components/badge";
+import { Button } from "@poc/ui/components/button";
 import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { data, Link, Outlet, useLocation } from "react-router";
@@ -43,7 +45,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * A Milestone set's page, beside the list: its header, with its name,
  * Default and Archived badges, and its Pay frequency, kind and latest
  * version, then the latest version's Milestones in order, above its tabs
- * and the tab below them. Nothing on it is editable yet.
+ * and the tab below them. Edit, in its header, unless it's Archived.
  */
 export default function MilestoneSet({ loaderData }: Route.ComponentProps) {
   const { milestoneSet } = loaderData;
@@ -64,6 +66,17 @@ export default function MilestoneSet({ loaderData }: Route.ComponentProps) {
             )}
             {milestoneSet.archived && <ArchivedBadge />}
           </>
+        }
+        actions={
+          // An Archived set is read-only.
+          !milestoneSet.archived && (
+            <Button variant="outline" size="sm" asChild>
+              <Link to={{ pathname: `${base}/edit`, search }}>
+                <PencilIcon aria-hidden className="size-4" />
+                Edit
+              </Link>
+            </Button>
+          )
         }
         details={[
           {
