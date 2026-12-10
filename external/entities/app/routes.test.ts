@@ -30,6 +30,15 @@ describe("Entities' routes", () => {
         "routes/sections.tsx",
         "routes/legal-entities.tsx",
         "routes/legal-entity.tsx",
+        "routes/legal-entity-pay-groups.tsx",
+      ],
+    ],
+    [
+      "/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA1/changes",
+      [
+        "routes/sections.tsx",
+        "routes/legal-entities.tsx",
+        "routes/legal-entity.tsx",
         "routes/legal-entity-changes.tsx",
       ],
     ],
@@ -59,7 +68,7 @@ describe("Entities' routes", () => {
     "/schedules",
     "/settings",
     "/entities/x/details",
-    "/entities/x/changes",
+    "/entities/x/changes/2",
   ])("have no page for %s, which is not found", (path) => {
     expect(filesAt(path)).toEqual(["routes/not-found.tsx"]);
   });

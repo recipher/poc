@@ -37,10 +37,12 @@ import {
 import { createContext } from "react-router";
 
 import type { DB, LegalEntities } from "../../db/types.ts";
+import type { PayGroup } from "../lib/pay-groups.ts";
 import type {
   LegalEntityEdit,
   LegalEntityInput,
 } from "./legal-entity-input.server.ts";
+import { payGroupColumns, payGroupOf } from "./pay-groups.server.ts";
 
 /** An Account as Entities' Copy holds it, for Belongs to. */
 export interface AccountListing {
@@ -182,6 +184,12 @@ export interface EntitiesData {
    * number, which an Archived one still holds.
    */
   restoreLegalEntity(id: string): Promise<Result<LegalEntity, "notFound">>;
+  /**
+   * The Pay groups of the Legal Entity with `legalEntityId`, Archived or
+   * not: open ones first, then Archived ones, each by name, ignoring case,
+   * and then id. None for an unknown or malformed id.
+   */
+  listPayGroups(legalEntityId: string | undefined): Promise<PayGroup[]>;
   /**
    * Page `page` (1 by default) of the History of the Legal Entity with
    * `id`, newest first, `size` (`pageSize` by default) to a page. A page
@@ -465,6 +473,19 @@ export function createEntitiesData(
 
     async restoreLegalEntity(id) {
       return setArchived(id, false);
+    },
+
+    async listPayGroups(legalEntityId) {
+      if (legalEntityId === undefined || !ulid.test(legalEntityId)) return [];
+      const rows = await db
+        .selectFrom("payGroups")
+        .select(payGroupColumns)
+        .where("legalEntityId", "=", legalEntityId)
+        .orderBy("archived")
+        .orderBy(sql`lower(name)`)
+        .orderBy("id")
+        .execute();
+      return rows.map(payGroupOf);
     },
 
     async listChanges(id, { page, size } = {}) {
