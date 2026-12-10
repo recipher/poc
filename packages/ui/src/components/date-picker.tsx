@@ -69,7 +69,19 @@ function DatePicker({
   const value = controlled ?? uncontrolled;
   const chosen = toDay(value);
 
+  // The calendar stops the click that chooses a day, so the form never
+  // hears of it: once the new date has rendered into the hidden input, an
+  // `input` event from it tells the form, as typing would.
+  const hidden = React.useRef<HTMLInputElement>(null);
+  const announce = React.useRef(false);
+  React.useEffect(() => {
+    if (!announce.current) return;
+    announce.current = false;
+    hidden.current?.dispatchEvent(new Event("input", { bubbles: true }));
+  }, [value]);
+
   const choose = (next: string) => {
+    announce.current = next !== value;
     setUncontrolled(next);
     onValueChange?.(next);
     setOpen(false);
@@ -85,7 +97,7 @@ function DatePicker({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <input type="hidden" name={name} value={value} />
+      <input ref={hidden} type="hidden" name={name} value={value} />
       <PopoverTrigger asChild>
         <Button
           type="button"
@@ -116,7 +128,8 @@ function DatePicker({
           startMonth={first}
           endMonth={last ?? new Date(today.getFullYear() + yearsAhead, 11, 31)}
           disabled={disabled}
-          onSelect={(day) => day && choose(toIso(day))}
+          // The chosen day, clicked again, keeps it: Clear is what clears.
+          onSelect={(day) => (day ? choose(toIso(day)) : setOpen(false))}
         />
         {!required && chosen && (
           <div className="border-t p-2">

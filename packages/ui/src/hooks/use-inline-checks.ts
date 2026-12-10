@@ -101,6 +101,15 @@ export function useInlineChecks<F extends string>({
   };
 
   /**
+   * Checks every field once a `DatePicker` has a new date, which it says
+   * with an `input` event from its hidden input. A typed field's `input`
+   * is its change, already checked.
+   */
+  const onInput = (event: FormEvent<HTMLFormElement>) => {
+    if ((event.target as HTMLInputElement).type === "hidden") onChange(event);
+  };
+
+  /**
    * Checks every field after any click or key, once the User has tried to
    * Save, for a choice: a Select or Combobox sets its value as it renders,
    * after the click or key that chose it, and fires no change.
@@ -129,6 +138,7 @@ export function useInlineChecks<F extends string>({
       noValidate: true,
       onBlur,
       onChange,
+      onInput,
       onClick: recheckSoon,
       onKeyUp: recheckSoon,
       onSubmit,

@@ -95,6 +95,32 @@ describe("DatePicker", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("tells its form of a new date with an input event, the date in place", async () => {
+    const heard: string[] = [];
+    render(
+      <form
+        aria-label="Worker"
+        onInput={(event) =>
+          heard.push(
+            new FormData(event.currentTarget).get("startDate") as string,
+          )
+        }
+      >
+        <DatePicker
+          name="startDate"
+          aria-label="Start date"
+          defaultValue="2021-03-15"
+        />
+      </form>,
+    );
+
+    await pickDate(trigger(), "2021-03-15");
+    expect(heard).toEqual([]);
+    await pickDate(trigger(), "2021-03-20");
+
+    expect(heard).toEqual(["2021-03-20"]);
+  });
+
   it("tells a controlled owner what's chosen", async () => {
     const chosen: string[] = [];
     renderInForm({
