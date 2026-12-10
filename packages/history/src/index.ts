@@ -10,7 +10,7 @@ export {
   type RecordChange,
   type RecordChangesPage,
   type RecordKind,
-  type RecordOf,
+  type RecordKey,
   type WrittenRecord,
 } from "./history.ts";
 export { historyMigration, historyReasonMigration } from "./migration.ts";
