@@ -296,7 +296,7 @@ describe("Edit's Payroll provider", () => {
   const liffey = "01KJ4M8Z2B3W5Q6R7T8V9PP004";
 
   /** Archives the seeded Payroll provider called `name`. */
-  const archiveProvider = (name: string) =>
+  const archivePayrollProvider = (name: string) =>
     owner
       .updateTable("payrollProviders")
       .set({ archived: true })
@@ -326,7 +326,7 @@ describe("Edit's Payroll provider", () => {
   }
 
   /** The opened picker's option for the Payroll provider called `name`. */
-  async function providerOption(name: string) {
+  async function payrollProviderOption(name: string) {
     // Once a select just closed has put its focus back, which it does a
     // moment later: the picker would close on losing focus to it.
     await act(() => new Promise((resolve) => setTimeout(resolve)));
@@ -358,7 +358,7 @@ describe("Edit's Payroll provider", () => {
     const id = await added("Wechsel GmbH", liffey);
     await openEdit(`/entities/${id}/edit`, "Edit Wechsel GmbH");
 
-    fireEvent.click((await providerOption("Lohnwerk GmbH"))!);
+    fireEvent.click((await payrollProviderOption("Lohnwerk GmbH"))!);
     save();
 
     await screen.findByRole("heading", { level: 2, name: "Wechsel GmbH" });
@@ -376,15 +376,15 @@ describe("Edit's Payroll provider", () => {
 
   it("keeps an Archived one it has, shown (archived), when it's untouched, and offers no other Archived one", async () => {
     const id = await added("Behalten GmbH", liffey);
-    await archiveProvider("Liffey Payroll Bureau");
-    await archiveProvider("Northgate Payroll Services");
+    await archivePayrollProvider("Liffey Payroll Bureau");
+    await archivePayrollProvider("Northgate Payroll Services");
     await openEdit(`/entities/${id}/edit`, "Edit Behalten GmbH");
 
     expect(field("Payroll provider")).toHaveTextContent(
       "Liffey Payroll Bureau (archived)",
     );
     expect(
-      await providerOption("Liffey Payroll Bureau (archived)"),
+      await payrollProviderOption("Liffey Payroll Bureau (archived)"),
     ).toBeDefined();
     expect(
       screen
@@ -404,8 +404,8 @@ describe("Edit's Payroll provider", () => {
   it("refuses a newly chosen one that was Archived meanwhile", async () => {
     const id = await added("Neu GmbH", liffey);
     await openEdit(`/entities/${id}/edit`, "Edit Neu GmbH");
-    fireEvent.click((await providerOption("Lohnwerk GmbH"))!);
-    await archiveProvider("Lohnwerk GmbH");
+    fireEvent.click((await payrollProviderOption("Lohnwerk GmbH"))!);
+    await archivePayrollProvider("Lohnwerk GmbH");
 
     save();
 

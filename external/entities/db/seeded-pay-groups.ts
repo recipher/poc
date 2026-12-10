@@ -13,10 +13,12 @@ function legalEntityId(legalName: string) {
 
 /** A seeded Payroll provider's id, by its name. */
 function payrollProviderId(name: string) {
-  const provider = seededPayrollProviders.find((each) => each.name === name);
-  if (!provider)
+  const payrollProvider = seededPayrollProviders.find(
+    (each) => each.name === name,
+  );
+  if (!payrollProvider)
     throw new Error(`No seeded Payroll provider is called ${name}`);
-  return provider.id;
+  return payrollProvider.id;
 }
 
 /**

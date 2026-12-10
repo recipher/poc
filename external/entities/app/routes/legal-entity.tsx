@@ -121,11 +121,13 @@ function BelongsTo({ legalEntity }: { legalEntity: LegalEntityRecord }) {
  * deploy behind added without one.
  */
 function PayrollProvider({ legalEntity }: { legalEntity: LegalEntityRecord }) {
-  const provider = legalEntity.payrollProvider;
-  if (!provider) return "None";
+  const payrollProvider = legalEntity.payrollProvider;
+  if (!payrollProvider) return "None";
   return (
-    <Link to={`/providers/${provider.id}`} className="underline">
-      {provider.archived ? `${provider.name} (archived)` : provider.name}
+    <Link to={`/providers/${payrollProvider.id}`} className="underline">
+      {payrollProvider.archived
+        ? `${payrollProvider.name} (archived)`
+        : payrollProvider.name}
     </Link>
   );
 }

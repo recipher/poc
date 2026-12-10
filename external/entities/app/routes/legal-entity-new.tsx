@@ -38,7 +38,7 @@ export async function loader({ url, context }: Route.LoaderArgs) {
   return {
     accounts,
     payrollProviders: allPayrollProviders.filter(
-      (provider) => !provider.archived,
+      (payrollProvider) => !payrollProvider.archived,
     ),
     belongsTo:
       belongsTo === "internal" || accounts.some(({ id }) => id === belongsTo)

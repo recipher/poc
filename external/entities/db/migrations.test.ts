@@ -159,7 +159,7 @@ describe("the Legal Entities' Payroll providers backfill", () => {
    * Adds a Legal Entity with no Payroll provider in `db`, as a server a
    * deploy behind can.
    */
-  async function addWithoutProvider(db: Kysely<DB>, archived = false) {
+  async function addWithoutPayrollProvider(db: Kysely<DB>, archived = false) {
     const id = newId();
     await db
       .insertInto("legalEntities")
@@ -195,13 +195,13 @@ describe("the Legal Entities' Payroll providers backfill", () => {
   it("gives each Legal Entity without one, Archived or not, the one Internal Payroll provider Unassigned, in GB, by System", async () => {
     await rolledBack(async (trx) => {
       await assignEvery(trx);
-      const leftover = await addWithoutProvider(trx);
-      const archived = await addWithoutProvider(trx, true);
+      const leftover = await addWithoutPayrollProvider(trx);
+      const archived = await addWithoutPayrollProvider(trx, true);
 
       await backfill.up(trx);
 
-      const providers = await unassigned(trx);
-      expect(providers).toEqual([
+      const payrollProviders = await unassigned(trx);
+      expect(payrollProviders).toEqual([
         expect.objectContaining({
           id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
           name: "Unassigned",
@@ -223,7 +223,7 @@ describe("the Legal Entities' Payroll providers backfill", () => {
       expect(legalEntities).toEqual(
         [leftover, archived].sort().map((id) => ({
           id,
-          payrollProviderId: providers[0]!.id,
+          payrollProviderId: payrollProviders[0]!.id,
           version: 1,
           updatedBy: alice,
         })),
@@ -234,14 +234,14 @@ describe("the Legal Entities' Payroll providers backfill", () => {
   it("records Unassigned's Added Change by System, record kind payroll-provider, and none for the Legal Entities, announcing nothing", async () => {
     await rolledBack(async (trx) => {
       await assignEvery(trx);
-      const leftover = await addWithoutProvider(trx);
+      const leftover = await addWithoutPayrollProvider(trx);
 
       await backfill.up(trx);
 
-      const [provider] = await unassigned(trx);
+      const [payrollProvider] = await unassigned(trx);
       const { changes } = await readHistory(trx, {
         record: "payroll-provider",
-        id: provider!.id,
+        id: payrollProvider!.id,
       });
       expect(changes).toEqual([
         expect.objectContaining({
