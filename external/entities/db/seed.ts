@@ -1,7 +1,7 @@
 import { SYSTEM, type Seed } from "@poc/db";
 import { reseed, seedCopy } from "@poc/events/server";
 import { addChange } from "@poc/history";
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 
 import {
   payGroupChangeFields,
@@ -25,19 +25,25 @@ const seededAt = new Date("2026-01-01T00:00:00Z");
  * Entities' seed, which `db:seed`, `db:reset`, the test harness and the
  * migrator off production run. A reseed is a write by System: it inserts a
  * missing seeded Legal Entity, puts back one that differs from the seed or
- * is Archived, bumping its `version` and announcing it, and leaves the
+ * is Archived, bumping its `version` and announcing it (unless only its
+ * Payroll provider differs, which its Events don't carry), and leaves the
  * others exactly as they are. The seeded Payroll providers come first, so
  * a Legal Entity can use one, then the Legal Entities, then the seeded Pay
  * groups, and Entities' Copy of the platform's seeded Accounts.
  */
 export const seed: Seed<DB> = async (db) => {
-  await seedPayrollProviders(db);
+  const held = await seedPayrollProviders(db);
   await reseed(db, {
     table: "legalEntities",
-    rows: seededLegalEntities,
+    rows: seededLegalEntities.map((legalEntity) => ({
+      ...legalEntity,
+      payrollProviderId: held(legalEntity.payrollProviderId),
+    })),
     seededAt,
+    // As the App's own writes leave it out of the Legal Entity Event.
+    unannounced: ["payrollProviderId"],
   });
-  await seedPayGroups(db);
+  await seedPayGroups(db, held);
   await seedCopy(db, "accountCopies", seededAccounts);
 };
 
@@ -46,13 +52,20 @@ export const seed: Seed<DB> = async (db) => {
  * System, with its Added Change, unless one of its name is already in its
  * Country. Payroll providers announce nothing, and one already there is
  * left exactly as it is, renamed or Archived.
+ *
+ * Gives the id of the Payroll provider holding each seeded one's place, for
+ * the seeded records that use it: its own, if it's there, else that of the
+ * one with its name in its Country, such as one an Administrator added
+ * before the seed had it.
  */
-async function seedPayrollProviders(db: Kysely<DB>) {
+async function seedPayrollProviders(
+  db: Kysely<DB>,
+): Promise<(seededId: string) => string> {
   const inserted = await db
     .insertInto("payrollProviders")
     .values(
-      seededPayrollProviders.map((provider) => ({
-        ...provider,
+      seededPayrollProviders.map((payrollProvider) => ({
+        ...payrollProvider,
         createdAt: seededAt,
         createdBy: SYSTEM,
         updatedAt: seededAt,
@@ -72,6 +85,36 @@ async function seedPayrollProviders(db: Kysely<DB>) {
       after: payrollProviderChangeFields(row),
     });
   }
+
+  const holders = await db
+    .selectFrom("payrollProviders")
+    .select(["id", "country", sql<string>`lower(name)`.as("lowerName")])
+    .where((eb) =>
+      eb.or(
+        seededPayrollProviders.flatMap(({ id, name, country }) => [
+          eb("id", "=", id),
+          eb.and([
+            eb("country", "=", country),
+            eb(sql`lower(name)`, "=", name.toLowerCase()),
+          ]),
+        ]),
+      ),
+    )
+    .execute();
+  const heldIds = new Map(
+    seededPayrollProviders.map(({ id, name, country }) => [
+      id,
+      (
+        holders.find((holder) => holder.id === id) ??
+        holders.find(
+          (holder) =>
+            holder.country === country &&
+            holder.lowerName === name.toLowerCase(),
+        )
+      )?.id ?? id,
+    ]),
+  );
+  return (seededId) => heldIds.get(seededId) ?? seededId;
 }
 
 /**
@@ -79,10 +122,17 @@ async function seedPayrollProviders(db: Kysely<DB>) {
  * with its Added Change, unless its Legal Entity already has a Pay group of
  * its name, as the backfill gives a Legal Entity that was there before Pay
  * groups. Each follows its Legal Entity's Payroll provider, but for the
- * seeded ones that name their own. Pay groups announce nothing, and one
- * already there is left exactly as it is.
+ * seeded ones that name their own, by `held`'s id. Pay groups announce
+ * nothing, and one already there is left exactly as it is, but for a
+ * seeded one that names its own Payroll provider and still follows its
+ * Legal Entity's, as one seeded before Pay groups had one does: it gets
+ * its own, by System, with its Edited Change. One an Administrator gave
+ * another is left with it.
  */
-async function seedPayGroups(db: Kysely<DB>) {
+async function seedPayGroups(
+  db: Kysely<DB>,
+  held: (seededId: string) => string,
+) {
   const inserted = await db
     .insertInto("payGroups")
     .values(
@@ -92,7 +142,8 @@ async function seedPayGroups(db: Kysely<DB>) {
           legalEntityId,
           name,
           ...payDateStructureColumnsOf(structure),
-          payrollProviderId: payrollProviderId ?? null,
+          payrollProviderId:
+            payrollProviderId === undefined ? null : held(payrollProviderId),
           createdAt: seededAt,
           createdBy: SYSTEM,
           updatedAt: seededAt,
@@ -114,6 +165,40 @@ async function seedPayGroups(db: Kysely<DB>) {
         ...payGroupOf(row),
         version: row.version,
       }),
+    });
+  }
+
+  for (const { id, legalEntityId, payrollProviderId } of seededPayGroups) {
+    if (payrollProviderId === undefined) continue;
+    const following = await db
+      .selectFrom("payGroups")
+      .select([...payGroupColumns, "version"])
+      .where("id", "=", id)
+      .where("legalEntityId", "=", legalEntityId)
+      .where("payrollProviderId", "is", null)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!following) continue;
+    const row = await db
+      .updateTable("payGroups")
+      .set({
+        payrollProviderId: held(payrollProviderId),
+        version: following.version + 1,
+        updatedAt: new Date(),
+        updatedBy: SYSTEM,
+      })
+      .where("id", "=", id)
+      .returning([...payGroupColumns, "version"])
+      .executeTakeFirstOrThrow();
+    await addChange(db, {
+      record: "pay-group",
+      kind: "edited",
+      by: SYSTEM,
+      before: payGroupChangeFields({
+        ...payGroupOf(following),
+        version: following.version,
+      }),
+      after: payGroupChangeFields({ ...payGroupOf(row), version: row.version }),
     });
   }
 }

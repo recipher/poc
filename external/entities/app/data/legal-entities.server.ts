@@ -454,19 +454,26 @@ export function createEntitiesData(
    * carries the Legal Entity as its Events always have, and the Change's
    * `before` of those fields, unless it has none: never its Payroll
    * provider, which Entities keeps to itself. A write that changes nothing
-   * announces and drains nothing.
+   * announces and drains nothing, nor does an Edit of only the Payroll
+   * provider, which leaves every field the Event carries as it was: a
+   * Copy takes any higher `version`, so it misses nothing by skipping one.
    */
   async function announcing<R>(
     write: (trx: Transaction<DB>) => Promise<Announcing<R>>,
   ): Promise<R> {
-    const { result, written } = await db.transaction().execute(async (trx) => {
-      const outcome = await write(trx);
-      if (outcome.written) {
+    const { result, announced } = await db
+      .transaction()
+      .execute(async (trx) => {
+        const outcome = await write(trx);
+        if (!outcome.written) return { ...outcome, announced: false };
         const { change, row } = outcome.written;
         const before = announcedFields(await addChange(trx, change));
         // After the Legal Entity's, so its History reads in order.
         for (const followed of outcome.written.followedBy ?? []) {
           await addChange(trx, followed);
+        }
+        if (change.kind === "edited" && !before) {
+          return { ...outcome, announced: false };
         }
         await addToOutbox(trx, {
           source: entitiesSource,
@@ -478,10 +485,9 @@ export function createEntitiesData(
             ...(before && { before }),
           },
         } satisfies LegalEntityEvent);
-      }
-      return outcome;
-    });
-    if (written) await drainAfterWrite(db, publisher);
+        return { ...outcome, announced: true };
+      });
+    if (announced) await drainAfterWrite(db, publisher);
     return result;
   }
 

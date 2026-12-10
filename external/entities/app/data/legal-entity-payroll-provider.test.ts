@@ -226,14 +226,30 @@ describe("a Legal Entity's Payroll provider", () => {
     });
   });
 
-  it("isn't announced: an Edit of only it announces the Legal Entity changed, as its Events always carry it, with no before", async () => {
+  it("isn't announced: an Edit of only it writes its Change but announces nothing", async () => {
     const id = await added("Stumm GmbH", lohnwerk);
+    const published = publisher.published.length;
 
     await editProvider(id, "Stumm GmbH", northgate);
 
+    expect(publisher.published).toHaveLength(published);
+    expect(await ownChanges(id)).toEqual([
+      expect.objectContaining({
+        kind: "edited",
+        before: { payrollProviderId: lohnwerk },
+        after: { payrollProviderId: northgate },
+      }),
+      expect.objectContaining({ kind: "added" }),
+    ]);
+  });
+
+  it("isn't carried by the Legal Entity Event of an Edit that changes more", async () => {
+    const id = await added("Laut GmbH", lohnwerk);
+
+    await editProvider(id, "Laut AG", northgate);
+
     const event = publisher.published.at(-1)!;
     expect(event.detailType).toBe("Legal Entity changed");
-    expect(event.detail).not.toHaveProperty("before");
     expect(Object.keys(event.detail.legalEntity).sort()).toEqual(
       [
         "id",
