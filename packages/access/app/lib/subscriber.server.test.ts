@@ -1,4 +1,8 @@
 // @vitest-environment node
+import {
+  maintenanceReader,
+  type MaintenanceSwitch,
+} from "@poc/auth/maintenance";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { fakeAuth0Tenant } from "../../testing/auth0";
@@ -89,12 +93,18 @@ const owner = {
   object: "worker:01KH00000000000000000000W1",
 };
 
-/** `AccessSubscriber`'s handler, on the dev tenant, writing to `fga`. */
-function handler(fga: FakeFgaStore) {
+/**
+ * `AccessSubscriber`'s handler, on the dev tenant, writing to `fga`, with
+ * the Maintenance switch holding `maintenance`, or nothing.
+ */
+function handler(fga: FakeFgaStore, maintenance?: MaintenanceSwitch) {
   return accessSubscriberHandler({
     management: () => link,
     tenant: () => ({ kind: "dev", defaultPassword: "Default-Passw0rd!" }),
     fga: () => fga.clients,
+    maintenance: maintenanceReader({
+      fetch: async () => JSON.stringify(maintenance ?? {}),
+    }),
   });
 }
 
@@ -199,5 +209,50 @@ describe("AccessSubscriber, on a Worker's Event", () => {
     ]);
     expect(fga.reads).toEqual([]);
     expect(fga.writes).toEqual([]);
+  });
+});
+
+describe("AccessSubscriber under Maintenance", () => {
+  const since = "2026-12-10T09:00:00Z";
+
+  it.each([
+    ["Access", { apps: { access: { since } } }],
+    ["the suite", { suite: { since } }],
+  ])(
+    "hands the whole batch back, writing nothing, while %s is under Maintenance",
+    async (_, maintenance) => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const tenant = fakeAuth0Tenant({ domain: link.domain });
+      const fga = fakeFgaStore([administrator("priya@old.test")]);
+
+      await expect(
+        handler(
+          fga,
+          maintenance,
+        )(batch(emailChanged("priya@old.test", "priya@new.test"), workerAdded)),
+      ).resolves.toEqual({
+        batchItemFailures: [
+          { itemIdentifier: "message-1" },
+          { itemIdentifier: "message-2" },
+        ],
+      });
+
+      expect(tenant.requests).toEqual([]);
+      expect(fga.reads).toEqual([]);
+      expect(fga.writes).toEqual([]);
+    },
+  );
+
+  it("takes the batch while only another App is under Maintenance", async () => {
+    const tenant = fakeAuth0Tenant({ domain: link.domain });
+    const fga = fakeFgaStore([]);
+
+    await expect(
+      handler(fga, { apps: { worker: { since } } })(batch(workerAdded)),
+    ).resolves.toEqual({ batchItemFailures: [] });
+
+    expect(tenant.users.map(({ email }) => email)).toEqual([
+      "mianovak@recipher.co.uk",
+    ]);
   });
 });

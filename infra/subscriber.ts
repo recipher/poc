@@ -125,9 +125,16 @@ export function declareBusSubscriber(
     },
   });
 
+  // It reads the Maintenance switch, to hand a batch back while its App is
+  // under Maintenance (`bufferedHandler`).
   const subscriber = new sst.aws.Function(`${name}Subscriber`, {
     ...fn,
+    environment: $output(fn.environment ?? {}).apply((environment) => ({
+      ...environment,
+      ...maintenanceServer.environment,
+    })),
     permissions: [
+      ...maintenanceServer.permissions,
       {
         actions: [
           "sqs:ChangeMessageVisibility",

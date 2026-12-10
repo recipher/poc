@@ -1,4 +1,8 @@
 // @vitest-environment node
+import {
+  maintenanceReader,
+  type MaintenanceSwitch,
+} from "@poc/auth/maintenance";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setUpNovu } from "../novu/setup.ts";
@@ -134,12 +138,21 @@ function workerEvent(
 /** The stage's Shell, which each email links into. */
 const shell = "https://platform.example";
 
-/** The handler, on a stage that sends email unless told otherwise. */
-const handler = ({ sendsEmail = true } = {}) =>
+/**
+ * The handler, on a stage that sends email unless told otherwise, with the
+ * Maintenance switch holding `maintenance`, or nothing.
+ */
+const handler = ({
+  sendsEmail = true,
+  maintenance = {},
+}: { sendsEmail?: boolean; maintenance?: MaintenanceSwitch } = {}) =>
   notificationsHandler({
     novu: () => novu,
     shellUrl: () => shell,
     sendsEmail: () => sendsEmail,
+    maintenance: maintenanceReader({
+      fetch: async () => JSON.stringify(maintenance),
+    }),
   });
 
 beforeEach(() => {
@@ -179,6 +192,43 @@ describe("InboxSubscriber, on an Account's Events", () => {
         },
       },
     ]);
+  });
+});
+
+describe("InboxSubscriber under Maintenance", () => {
+  const since = "2026-12-10T09:00:00Z";
+
+  it.each([
+    ["the Inbox", { apps: { inbox: { since } } }],
+    ["the suite", { suite: { since } }],
+  ])(
+    "hands the batch back, telling nobody, while %s is under Maintenance",
+    async (_, maintenance) => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const fake = fakeNovu(novu);
+
+      await expect(
+        handler({ maintenance })(
+          accountEvent("changed", { before: { plan: "Team" } }),
+        ),
+      ).resolves.toEqual({
+        batchItemFailures: [{ itemIdentifier: "message-1" }],
+      });
+
+      expect(fake.triggers).toEqual([]);
+    },
+  );
+
+  it("tells the Owner as before while only another App is under Maintenance", async () => {
+    const fake = fakeNovu(novu);
+
+    await expect(
+      handler({ maintenance: { apps: { account: { since } } } })(
+        accountEvent("changed", { before: { plan: "Team" } }),
+      ),
+    ).resolves.toEqual(acknowledged);
+
+    expect(fake.triggers.map(({ name }) => name)).toEqual(["account-changed"]);
   });
 });
 

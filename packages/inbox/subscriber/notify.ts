@@ -13,6 +13,10 @@
  */
 
 import {
+  maintenanceReader,
+  type MaintenanceReader,
+} from "@poc/auth/maintenance";
+import {
   accountSource,
   type Event,
   holidaysSource,
@@ -59,6 +63,8 @@ export interface NotificationsHandlerOptions {
    * isn't told: there's nothing to email it with.
    */
   sendsEmail: () => boolean;
+  /** The Maintenance switch (ADR 0048): by default, the stage's. */
+  maintenance?: MaintenanceReader;
 }
 
 /** A Notification's subject and body, and where it opens. */
@@ -122,12 +128,15 @@ function notificationTriggers(
  * sends email only. The first failure fails the whole Event, not the rest of
  * its batch, so it's retried, then lands in `InboxFailedEvents`; a retry
  * repeats every step, triggering the earlier Users again with the same
- * `transactionId`, which Novu ignores.
+ * `transactionId`, which Novu ignores. While the Inbox, or the suite, is
+ * under Maintenance, it hands each batch back, so its Notifications wait in
+ * the queue rather than being dropped.
  */
 export function notificationsHandler({
   novu,
   shellUrl,
   sendsEmail,
+  maintenance = maintenanceReader(),
 }: NotificationsHandlerOptions): (
   batch: SqsBatch,
 ) => Promise<SqsBatchResponse> {
@@ -176,5 +185,5 @@ export function notificationsHandler({
       }
     },
   });
-  return bufferedHandler(handle);
+  return bufferedHandler(handle, { app: "inbox", maintenance });
 }
