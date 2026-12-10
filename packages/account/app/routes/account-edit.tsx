@@ -18,11 +18,10 @@ import { emailChangeOffered } from "@poc/auth/email-change.server";
 import { useOneRecord } from "@poc/chrome/one-record";
 import { useListSearch } from "../lib/search";
 import {
-  failurePrefixFor,
   invalidIn,
   leaveUnsaved,
-  toastUnexpectedFailure,
-  useSubmissionToast,
+  toastSubmission,
+  useLeaveUnsaved,
 } from "../lib/submission-toast";
 
 import type { Route } from "./+types/account-edit";
@@ -94,8 +93,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 }
 
 /**
- * Keeps the form as it was, with an error toast, if the save fails
- * unexpectedly. If the Account was Archived since the form opened, shows its
+ * Says it saved the Account once it's saved, or keeps the form as it was,
+ * with an error toast, if the save fails unexpectedly. If the Account was Archived since the form opened, shows its
  * read-only detail page, with an error toast; what was typed is lost.
  */
 export async function clientAction({
@@ -103,10 +102,7 @@ export async function clientAction({
   params,
   serverAction,
 }: Route.ClientActionArgs) {
-  const saved = await toastUnexpectedFailure(
-    serverAction,
-    await failurePrefixFor(request),
-  );
+  const saved = await toastSubmission(serverAction, request);
   if (saved && "archived" in saved) {
     return leaveUnsaved(
       `Couldn't save ${saved.archived}: it was archived by someone else`,
@@ -134,7 +130,7 @@ export default function AccountEdit({
   const { account, ownerEditable, asksOwnerChange } = loaderData;
   const search = useListSearch();
   const oneAccount = useOneRecord();
-  useSubmissionToast();
+  useLeaveUnsaved();
 
   const form = (
     <AccountForm

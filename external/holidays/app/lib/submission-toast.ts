@@ -1,13 +1,11 @@
 import { toastError, toastSuccess } from "@poc/ui/components/sonner";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import {
   data,
   isRouteErrorResponse,
+  redirect,
   useActionData,
-  useFormAction,
-  useLocation,
   useNavigate,
-  useNavigation,
 } from "react-router";
 
 /**
@@ -37,18 +35,6 @@ function verbsFor(submitted: FormData) {
 }
 
 /**
- * What an error toast starts with for `request`'s submission, naming what
- * it tried and the record its form's `name` names: "Couldn't add
- * Christmas Day", "Couldn't save Christmas Day", "Couldn't remove
- * Christmas Day".
- */
-export async function failurePrefixFor(request: Request) {
-  // A clone, as the server action still has to read the body.
-  const submitted = await request.clone().formData();
-  return `Couldn't ${verbsFor(submitted).failed} ${submitted.get("name")}`;
-}
-
-/**
  * Runs a route's server action, for its `clientAction`. If it fails
  * unexpectedly (a network failure or a 5xx), shows an error toast,
  * "`failurePrefix`: something went wrong. Try again.", and leaves the page
@@ -74,6 +60,73 @@ export async function toastUnexpectedFailure<T>(
 }
 
 /**
+ * What a server action answers, in place of its redirect, when a save worked
+ * and its toast says more than the redirect can carry: `note` follows the
+ * toast after a colon, and `to` is where to go, as the redirect would have.
+ */
+export type SavedWithNote = { saved: { to: string; note: string } };
+
+function isSavedWithNote(value: unknown): value is SavedWithNote {
+  return value != null && typeof value === "object" && "saved" in value;
+}
+
+/** Whether `value` is a redirect, as a server action that saved answers. */
+function isRedirect(value: unknown): value is Response {
+  return (
+    value instanceof Response &&
+    value.status >= 300 &&
+    value.status < 400 &&
+    value.headers.has("Location")
+  );
+}
+
+/**
+ * Runs a route's server action for its `clientAction`, and says how the
+ * submission went, naming what it did and the record its form's `name`
+ * names.
+ *
+ * - **Saved**: every save redirects, so a redirect, returned or thrown (as
+ *   React Router throws a server action's), shows a success toast, "Added
+ *   Christmas Day", "Removed Christmas Day", and goes on. It's said here,
+ *   where the outcome is known, rather than by the page watching itself
+ *   load, which a fast load or a slow device can skip. A save whose toast
+ *   needs more answers `SavedWithNote` instead, and goes where it says:
+ *   "Restored Christmas Day: HolidayAPI no longer lists it, so it's
+ *   Dropped".
+ * - **Failed unexpectedly**: as `toastUnexpectedFailure`, "Couldn't add
+ *   Christmas Day: something went wrong. Try again."
+ * - **Anything else** goes on as it would, saying nothing: a refusal the
+ *   page shows inline or its `clientAction` says, or an error response,
+ *   such as a 404, for its error boundary.
+ */
+export async function toastSubmission<T>(
+  serverAction: () => Promise<T>,
+  request: Request,
+) {
+  // A clone, as the server action still has to read the body.
+  const form = await request.clone().formData();
+  const verbs = verbsFor(form);
+  const done = `${verbs.done} ${form.get("name")}`;
+  return toastUnexpectedFailure(
+    async () => {
+      try {
+        const result = await serverAction();
+        if (isSavedWithNote(result)) {
+          toastSuccess(`${done}: ${result.saved.note}`);
+          return redirect(result.saved.to);
+        }
+        if (isRedirect(result)) toastSuccess(done);
+        return result as Exclude<T, SavedWithNote>;
+      } catch (error) {
+        if (isRedirect(error)) toastSuccess(done);
+        throw error;
+      }
+    },
+    `Couldn't ${verbs.failed} ${form.get("name")}`,
+  );
+}
+
+/**
  * Why a write to a Holiday read-only since the page loaded wasn't made,
  * by what made it so, for after "Couldn't save Plough Monday: ".
  */
@@ -86,8 +139,7 @@ export const refusals = {
  * Shows an error toast, `message`, and has the page leave for `to`, for a
  * save that can't be tried again, such as an edit to a Holiday Removed
  * since the form opened. The page gets `Unsaved` as its action data, so
- * `useSubmissionToast` knows it wasn't saved and leaves; its 409 stops the
- * page reloading first.
+ * `useLeaveUnsaved` has it leave; its 409 stops the page reloading first.
  */
 export function leaveUnsaved(message: string, to: string) {
   toastError(message);
@@ -104,11 +156,6 @@ export function invalidIn<T>(actionData: T) {
     : undefined;
 }
 
-/** `url`'s path, whether or not it has an origin. */
-function pathOf(url: string) {
-  return new URL(url, "http://pathname.invalid").pathname;
-}
-
 function isUnsaved(actionData: unknown): actionData is Unsaved {
   return (
     actionData != null &&
@@ -118,61 +165,14 @@ function isUnsaved(actionData: unknown): actionData is Unsaved {
 }
 
 /**
- * Shows a success toast once this route's own submission saves, naming
- * what it did and the record its form's `name` names ("Added Christmas
- * Day", "Saved Christmas Day").
- *
- * The page that submitted shows it, so nothing carries it across the
- * redirect. A save redirects, either to another page (add and edit, to the
- * Holiday's page), seen while this page is still here loading it, or back
- * to this page (Remove and restore), seen once it's done with no action
- * data.
- * Action data means the save was refused and the page shows why, inline or,
- * when it's `Unsaved`, in the error toast its `clientAction` showed; then,
- * if it says to leave, the page leaves. A thrown error leaves for the error
- * page, and a revalidation or a reload submits nothing, so none of
- * those shows a toast.
- *
- * `restoredNote`, if given, follows a restore's toast after a colon, as
- * the page says once it has loaded again: "Restored Christmas Day:
- * HolidayAPI no longer lists it, so it's Dropped".
+ * Has the page leave, if its save can't be tried again from here, for where
+ * its `clientAction` said, once `leaveUnsaved`'s error toast has said why.
+ * Saving says so in `toastSubmission`, as it's sure then; refusals show
+ * inline.
  */
-export function useSubmissionToast({
-  restoredNote,
-}: { restoredNote?: string } = {}) {
-  const navigation = useNavigation();
+export function useLeaveUnsaved() {
   const navigate = useNavigate();
-  // Where this route's forms post, as `navigation.formAction` gives it.
-  const action = pathOf(useFormAction());
-  const { pathname } = useLocation();
   const actionData = useActionData();
-  // What this route submitted, until its submission ends.
-  const submitted = useRef<FormData | undefined>(undefined);
-
-  useEffect(() => {
-    if (navigation.state === "submitting") {
-      const posted =
-        navigation.formMethod !== "GET" &&
-        pathOf(navigation.formAction) === action;
-      submitted.current = posted ? navigation.formData : undefined;
-      return;
-    }
-    const form = submitted.current;
-    if (!form) return;
-    if (navigation.state === "loading") {
-      // Redirected to another page: saved. This page is about to go.
-      if (navigation.location.pathname === pathname) return;
-    } else if (actionData != null) {
-      // Back here with the reason it was refused.
-      submitted.current = undefined;
-      return;
-    }
-    submitted.current = undefined;
-    const done = `${verbsFor(form).done} ${form.get("name")}`;
-    const note = form.get("intent") === "restore" ? restoredNote : undefined;
-    toastSuccess(note ? `${done}: ${note}` : done);
-  }, [navigation, action, pathname, actionData, restoredNote]);
-
   const leave = isUnsaved(actionData) ? actionData.leave : undefined;
   useEffect(() => {
     if (leave) void navigate(leave);

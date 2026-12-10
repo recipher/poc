@@ -27,11 +27,11 @@ import { countryOfParam, countryYearPath, holidayPath } from "../lib/country";
 import { notFound } from "../lib/not-found";
 import { keepListSearch, useListSearch } from "../lib/search";
 import {
-  failurePrefixFor,
   leaveUnsaved,
   refusals,
-  toastUnexpectedFailure,
-  useSubmissionToast,
+  type SavedWithNote,
+  toastSubmission,
+  useLeaveUnsaved,
 } from "../lib/submission-toast";
 
 import type { Route } from "./+types/holiday";
@@ -75,8 +75,10 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
 /**
  * Removes or restores the Holiday, as the form's `intent` says, then shows
  * its page again, keeping the search. A repeat of either does nothing, and
- * says it's done. A restore of one Sync Dropped since the page loaded isn't
- * restored: the `clientAction` says so.
+ * says it's done. A restore that Drops it, as HolidayAPI no longer lists it,
+ * answers where to go with a note for the `clientAction`'s toast, which a
+ * redirect can't carry. A restore of one Sync Dropped since the page loaded
+ * isn't restored: the `clientAction` says so.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const intent = (await request.formData()).get("intent");
@@ -98,24 +100,31 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       to: holidayPath(written.holiday) + search,
     };
   }
-  return redirect(holidayPath(written.holiday) + search);
+  const to = holidayPath(written.holiday) + search;
+  if (intent === "restore" && written.holiday.dropped) {
+    return {
+      saved: { to, note: "HolidayAPI no longer lists it, so it's Dropped" },
+    } satisfies SavedWithNote;
+  }
+  return redirect(to);
 }
 
 /**
- * Keeps the page as it was, with an error toast, if a Remove or restore
- * fails unexpectedly. Each form submits the Holiday's `name` for the toast.
- * If Sync Dropped it since the page loaded, says it wasn't restored, and
- * shows it as it is.
+ * Says it Removed or restored the Holiday once it's done, or keeps the page
+ * as it was, with an error toast, if it fails unexpectedly. Each form
+ * submits the Holiday's `name` for the toast. If Sync Dropped it since the
+ * page loaded, says it wasn't restored, and shows it as it is.
  */
 export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const failurePrefix = await failurePrefixFor(request);
-  const written = await toastUnexpectedFailure(serverAction, failurePrefix);
+  // A clone, as the server action still has to read the body.
+  const name = (await request.clone().formData()).get("name");
+  const written = await toastSubmission(serverAction, request);
   if (written && "refused" in written) {
     return leaveUnsaved(
-      `${failurePrefix}: ${refusals[written.refused]}`,
+      `Couldn't restore ${name}: ${refusals[written.refused]}`,
       written.to,
     );
   }
@@ -145,11 +154,7 @@ export default function HolidayPage({ loaderData }: Route.ComponentProps) {
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
   const base = holidayPath(holiday);
-  useSubmissionToast({
-    restoredNote: holiday.dropped
-      ? "HolidayAPI no longer lists it, so it's Dropped"
-      : undefined,
-  });
+  useLeaveUnsaved();
 
   return (
     <article aria-labelledby="holiday-heading" className="flex flex-col gap-4">

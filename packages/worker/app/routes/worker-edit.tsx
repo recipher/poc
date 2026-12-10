@@ -14,11 +14,10 @@ import { workerIdentity } from "../components/worker-identity";
 import { workerDataContext } from "../data/workers.server";
 import { useOneRecord } from "@poc/chrome/one-record";
 import {
-  failurePrefixFor,
   invalidIn,
   leaveUnsaved,
-  toastUnexpectedFailure,
-  useSubmissionToast,
+  toastSubmission,
+  useLeaveUnsaved,
 } from "../lib/submission-toast";
 import { workerPath } from "../lib/worker-path";
 import {
@@ -128,8 +127,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 }
 
 /**
- * Keeps the form as it was, with an error toast, if the save fails
- * unexpectedly. If the Worker was Archived since the form opened, shows its
+ * Says it saved the Worker once it's saved, or keeps the form as it was,
+ * with an error toast, if the save fails unexpectedly. If the Worker was Archived since the form opened, shows its
  * read-only detail page, with an error toast; what was typed is lost.
  */
 export async function clientAction({
@@ -137,10 +136,7 @@ export async function clientAction({
   params,
   serverAction,
 }: Route.ClientActionArgs) {
-  const saved = await toastUnexpectedFailure(
-    serverAction,
-    await failurePrefixFor(request),
-  );
+  const saved = await toastSubmission(serverAction, request);
   if (saved && "archived" in saved) {
     return leaveUnsaved(
       `Couldn't save ${saved.archived}: it was archived by someone else`,
@@ -174,7 +170,7 @@ export default function WorkerEdit({
   } = loaderData;
   const { search } = useLocation();
   const oneWorker = useOneRecord();
-  useSubmissionToast();
+  useLeaveUnsaved();
 
   const form = (
     <WorkerForm

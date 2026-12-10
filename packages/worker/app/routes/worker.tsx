@@ -18,11 +18,7 @@ import {
   workerAccountViewable,
   workerPageActions,
 } from "../lib/worker-actions.server";
-import {
-  failurePrefixFor,
-  toastUnexpectedFailure,
-  useSubmissionToast,
-} from "../lib/submission-toast";
+import { toastSubmission } from "../lib/submission-toast";
 import { toWorker } from "../lib/worker-form.server";
 
 import type { Route } from "./+types/worker";
@@ -80,14 +76,15 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 }
 
 /**
- * Keeps the page as it was, with an error toast, if an Archive or restore
- * fails. Each form submits the Worker's `name` for the toast.
+ * Says it Archived or restored the Worker once it's done, or keeps the page
+ * as it was, with an error toast, if it fails. Each form submits the
+ * Worker's `name` for the toast.
  */
 export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastUnexpectedFailure(serverAction, await failurePrefixFor(request));
+  return toastSubmission(serverAction, request);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -111,7 +108,6 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
   // Changes to this Worker show without a reload; other Workers' don't
   // refetch it.
   useNudges({ kinds: ["worker"], id: worker.id });
-  useSubmissionToast();
 
   const identity = {
     ...workerIdentity(worker, accountViewable),

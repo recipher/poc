@@ -16,11 +16,7 @@ import { accountPageActions } from "../lib/account-actions.server";
 import { toAccount } from "../lib/account-form.server";
 import { useOneRecord } from "@poc/chrome/one-record";
 import { useListSearch } from "../lib/search";
-import {
-  failurePrefixFor,
-  toastUnexpectedFailure,
-  useSubmissionToast,
-} from "../lib/submission-toast";
+import { toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/account";
 
@@ -76,14 +72,15 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 }
 
 /**
- * Keeps the page as it was, with an error toast, if an Archive or restore
- * fails. Each form submits the Account's `name` for the toast.
+ * Says it Archived or restored the Account once it's done, or keeps the
+ * page as it was, with an error toast, if it fails. Each form submits the
+ * Account's `name` for the toast.
  */
 export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastUnexpectedFailure(serverAction, await failurePrefixFor(request));
+  return toastSubmission(serverAction, request);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -107,7 +104,6 @@ export default function Account({ loaderData }: Route.ComponentProps) {
   // Changes to this Account show without a reload; other Accounts' don't
   // refetch it.
   useNudges({ kinds: ["account"], id: account.id });
-  useSubmissionToast();
 
   const identity = {
     ...accountIdentity(account),
