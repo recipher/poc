@@ -53,7 +53,7 @@ export const apps = [
   },
   {
     slug: "entities",
-    label: "Entities",
+    label: "Legal Entities",
     icon: CalendarIcon,
     gated: true,
   },

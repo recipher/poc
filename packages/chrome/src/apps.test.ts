@@ -27,7 +27,7 @@ describe("apps", () => {
       "Worker",
       "Account",
       "Holidays",
-      "Entities",
+      "Legal Entities",
       "Access",
       "Service",
       "Inbox",
@@ -43,7 +43,7 @@ describe("apps", () => {
     const entities = findApp("entities");
     expect(entities).toEqual({
       slug: "entities",
-      label: "Entities",
+      label: "Legal Entities",
       icon: CalendarIcon,
       gated: true,
     });

@@ -110,7 +110,7 @@ describe("app frame loader", () => {
       await load("/entities/entities/42?belongs-to=internal"),
     ).toMatchObject({
       slug: "entities",
-      label: "Entities",
+      label: "Legal Entities",
       origin: "https://poc-entities.example",
       src: "https://poc-entities.example/entities/42?belongs-to=internal",
     });
