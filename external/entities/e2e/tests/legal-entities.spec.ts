@@ -236,15 +236,19 @@ test("an Administrator Archives a Legal Entity, then restores it from Show archi
     legalEntity.getByRole("button", { name: "Archive" }),
   ).toBeVisible();
 
-  // Its Changes tab has both, newest first, by Alice, after its Added.
+  // Its Changes tab has both, newest first, by Alice, with Archived Yes or
+  // No, after its seeded Added, which says whom it belongs to.
   await legalEntity.getByRole("link", { name: "Changes" }).click();
   const changes = legalEntity
     .getByRole("list", { name: "Changes" })
     .getByRole("listitem");
   await expect(changes).toHaveCount(3);
   await expect(changes.nth(0)).toContainText(/^Restored\s*Alice/);
+  await expect(changes.nth(0)).toContainText("ArchivedYes → No");
   await expect(changes.nth(1)).toContainText(/^Archived\s*Alice/);
+  await expect(changes.nth(1)).toContainText("ArchivedNo → Yes");
   await expect(changes.nth(2)).toContainText(/^Added/);
+  await expect(changes.nth(2)).toContainText("Belongs toEvergreen Maintenance");
 });
 
 /** Dunmore Estates (Pty) Ltd's seeded id, in South Africa. */
