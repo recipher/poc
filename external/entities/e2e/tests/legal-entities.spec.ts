@@ -1,4 +1,4 @@
-import { entitiesUrl } from "../config.ts";
+import { archivedAccount, entitiesUrl } from "../config.ts";
 import { expect, open, test } from "../test.ts";
 
 /** Harbour Property Group's seeded id, in Entities' Copy of Accounts. */
@@ -15,8 +15,13 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
   // Every seeded Legal Entity, a page of 10 at a time.
   await expect(list.getByText("Page 1 of 2")).toBeVisible();
 
-  // Filtered to Harbour Property Group, only its two show.
+  // The setup Archived Cobalt Facilities' Copy, which Belongs to marks.
   await list.getByRole("combobox", { name: "Belongs to" }).click();
+  await expect(
+    page.getByRole("option", { name: `${archivedAccount.name} (archived)` }),
+  ).toBeVisible();
+
+  // Filtered to Harbour Property Group, only its two show.
   await page.getByRole("option", { name: "Harbour Property Group" }).click();
   await expect(page).toHaveURL(`${entitiesUrl}/entities?owner=${harbour}`);
   await expect(rows.getByRole("link")).toHaveText([

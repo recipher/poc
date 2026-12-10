@@ -42,6 +42,7 @@ export default $config({
       withRdsCertificates,
     } = await import("./infra/database");
     const { devUrl, domain, hostUrl } = await import("./infra/domain");
+    const { declareSubscriber } = await import("./infra/subscriber");
 
     const url = hostUrl("entities");
     const shell = hostUrl("shell");
@@ -57,6 +58,11 @@ export default $config({
     if ($dev) declareLocalDatabase();
     const network = $dev ? undefined : declareNetwork();
     const { database, migration } = declareDatabase(network);
+
+    // Hears Account's Events by a rule on the platform's Bus, keeping
+    // Entities' Copy of Accounts (ADR 0043), retrying into
+    // `EntitiesFailedEvents`.
+    declareSubscriber({ database, network, migration });
 
     const entities = new sst.aws.React("Entities", {
       path: ".",
