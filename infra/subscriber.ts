@@ -4,6 +4,8 @@
 // `declareSubscriber` (`infra/database.ts`); Access, which has none,
 // declares `AccessSubscriber` directly.
 
+import { maintenanceServer } from "./maintenance";
+
 /** How long `<Name>Events` and `<Name>FailedEvents` keep an Event: SQS's longest, 14 days. */
 const eventRetention = 14 * 24 * 60 * 60;
 
@@ -75,8 +77,15 @@ export function declareBusSubscriber(
   if (!keepsFailedEvents) {
     const subscriber = bus.subscribe(
       `${name}Subscriber`,
-      // Lambda's default, as with a queue.
-      { ...fn, retries: 2 },
+      {
+        ...fn,
+        // Lambda's default, as with a queue.
+        retries: 2,
+        // Reads the Maintenance switch, to drop Events while its App is
+        // under Maintenance (ADR 0048): there's no queue to pause.
+        permissions: maintenanceServer.permissions,
+        environment: { ...fn.environment, ...maintenanceServer.environment },
+      },
       { pattern },
     );
     return {

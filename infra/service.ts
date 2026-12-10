@@ -72,7 +72,10 @@ if (network) {
       link: [retentionDatabase],
       // A paused cluster takes about 15 s to resume.
       timeout: "30 seconds",
+      // Reads the Maintenance switch, to skip its runs (ADR 0048).
+      permissions: maintenanceServer.permissions,
       environment: {
+        ...maintenanceServer.environment,
         ...rdsCertificates,
         ...(migration ? { SERVICE_DATABASE_MIGRATION: migration } : {}),
       },

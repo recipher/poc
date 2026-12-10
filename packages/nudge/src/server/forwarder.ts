@@ -80,10 +80,25 @@ export function forwardedNudge({
  * goes out only after its write commits, so the owning App's pages refetch
  * committed data. A failed publish is logged and swallowed, so EventBridge
  * doesn't retry it.
+ *
+ * While `paused`, the whole suite under Maintenance (ADR 0048), it drops
+ * every Event: no page is open to refetch.
  */
-export function forwarderHandler(nudger: Nudger) {
+export function forwarderHandler(
+  nudger: Nudger,
+  {
+    paused = async () => false,
+  }: {
+    /** Whether the Shell's writers are paused: `writerPaused("shell")`. */
+    paused?: () => Promise<boolean>;
+  } = {},
+) {
   const nudges = bestEffort(nudger);
   return async (envelope: ForwardedEnvelope): Promise<void> => {
+    if (await paused()) {
+      console.log("Dropped a Nudge: the suite is under Maintenance.");
+      return;
+    }
     const forwarded = forwardedNudge(envelope);
     if (forwarded) await nudges.nudge(forwarded.app, forwarded.nudge);
   };
