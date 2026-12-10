@@ -14,6 +14,8 @@ import {
   legalEntityFields,
   registrationNumberTaken,
 } from "../lib/legal-entity-checks";
+import { payGroupInput } from "../data/pay-group-input.server";
+import { payGroupFields } from "../lib/pay-group-checks";
 import { keepListSearch, listSearchOf, useListSearch } from "../lib/search";
 import { invalidIn, toastSubmission } from "../lib/submission-toast";
 
@@ -69,12 +71,16 @@ export async function action({ request, url, context }: Route.ActionArgs) {
     data({ errors, values }, { status: 400 });
 
   const parsed = legalEntityInput.safeParse(values);
-  if (!parsed.success) {
-    return invalid(fieldErrors(parsed.error, legalEntityFields));
+  const payGroup = payGroupInput.safeParse(values);
+  if (!parsed.success || !payGroup.success) {
+    return invalid({
+      ...(parsed.error && fieldErrors(parsed.error, legalEntityFields)),
+      ...(payGroup.error && fieldErrors(payGroup.error, payGroupFields)),
+    });
   }
   const added = await context
     .get(entitiesDataContext)
-    .addLegalEntity(parsed.data);
+    .addLegalEntity({ ...parsed.data, firstPayGroup: payGroup.data });
   if (!added.ok) return invalid(refusal(added, parsed.data));
   return redirect(`/entities/${added.value.id}${keepListSearch(url.search)}`);
 }

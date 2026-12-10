@@ -12,6 +12,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createEntitiesData } from "../app/data/legal-entities.server.ts";
 import { handler } from "./sweep.ts";
 import type { DB } from "./types.ts";
+import { monthlyPayGroup } from "../app/test/pay-groups.ts";
 
 const db = await testDb<DB>();
 
@@ -99,6 +100,7 @@ async function leftInTheOutbox(legalName: string) {
     legalName,
     country: "GB",
     registrationNumber: null,
+    firstPayGroup: monthlyPayGroup,
   });
   if (!added.ok) throw new Error(added.failure);
   await data.archiveLegalEntity(added.value.id);

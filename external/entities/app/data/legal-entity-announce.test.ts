@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
+import { monthlyPayGroup } from "../test/pay-groups.ts";
 
 // The cases add, edit, Archive and restore Legal Entities, so announcing
 // gets its own database.
@@ -41,6 +42,7 @@ async function added(registrationNumber: string | null = null) {
     legalName: "Acme Construction GmbH",
     country: "DE",
     registrationNumber,
+    firstPayGroup: monthlyPayGroup,
   });
   if (!result.ok) throw new Error(`Couldn't add: ${result.failure}`);
   return result.value.id;
@@ -53,6 +55,7 @@ describe("announcing Legal Entities", () => {
       legalName: "Recipher GmbH",
       country: "DE",
       registrationNumber: "HRB 12345",
+      firstPayGroup: monthlyPayGroup,
     });
     if (!result.ok) throw new Error(result.failure);
 
@@ -186,6 +189,7 @@ describe("announcing Legal Entities", () => {
       legalName: "Recipher Inc",
       country: "US",
       registrationNumber: null,
+      firstPayGroup: monthlyPayGroup,
     });
 
     expect(result.ok).toBe(true);
@@ -219,6 +223,7 @@ describe("announcing Legal Entities", () => {
       country: "GB",
       // Recipher Ltd's, as the seed holds it.
       registrationNumber: "09876543",
+      firstPayGroup: monthlyPayGroup,
     });
 
     expect(result).toMatchObject({ failure: "registrationNumberTaken" });

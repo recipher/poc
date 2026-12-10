@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
+import type { PayGroupInput } from "./pay-group-input.server.ts";
 
 // The cases add Legal Entities and Archive an Account, so adding gets its
 // own database.
@@ -18,13 +19,27 @@ const data = createEntitiesData(db, alice, memoryPublisher());
 const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
 const cobalt = "01KHHVYC00NXFW6B26SM9D5VRJ";
 
+/** A first Pay group as the Add form gives one. */
+const firstPayGroup: PayGroupInput = {
+  name: "Monthly",
+  frequency: "monthly",
+  periodStart: null,
+  rule: { kind: "last-day" },
+};
+
 describe("addLegalEntity", () => {
-  it("adds an Internal Legal Entity, by the User, with its Added Change", async () => {
+  it("adds an Internal Legal Entity with its first Pay group, by the User, with both Added Changes, the Legal Entity's first", async () => {
     const added = await data.addLegalEntity({
       belongsTo: "internal",
       legalName: "Recipher GmbH",
       country: "DE",
       registrationNumber: "HRB 12345",
+      firstPayGroup: {
+        name: "Weekly hourly",
+        frequency: "weekly",
+        periodStart: "2026-01-05",
+        rule: { kind: "days-after-end", days: 3 },
+      },
     });
 
     expect(added.ok).toBe(true);
@@ -38,9 +53,40 @@ describe("addLegalEntity", () => {
       archived: false,
       belongsTo: null,
     });
+    const payGroups = await data.listPayGroups(id);
+    expect(payGroups).toEqual([
+      {
+        id: expect.stringMatching(/^[0-9A-Z]{26}$/),
+        legalEntityId: id,
+        name: "Weekly hourly",
+        frequency: "weekly",
+        periodStart: "2026-01-05",
+        rule: { kind: "days-after-end", days: 3 },
+        archived: false,
+      },
+    ]);
     const { changes } = await data.listChanges(id);
+    // Newest first: the Pay group's was written after the Legal Entity's.
     expect(changes).toEqual([
       expect.objectContaining({
+        record: "pay-group",
+        recordId: payGroups[0]!.id,
+        kind: "added",
+        version: 1,
+        by: alice,
+        before: null,
+        after: {
+          legalEntityId: id,
+          name: "Weekly hourly",
+          frequency: "weekly",
+          periodStart: "2026-01-05",
+          rule: { kind: "days-after-end", days: 3 },
+          archived: false,
+        },
+      }),
+      expect.objectContaining({
+        record: "legal-entity",
+        recordId: id,
         kind: "added",
         version: 1,
         by: alice,
@@ -56,12 +102,35 @@ describe("addLegalEntity", () => {
     ]);
   });
 
+  it("writes nothing when its first Pay group can't be written", async () => {
+    await expect(
+      data.addLegalEntity({
+        belongsTo: "internal",
+        legalName: "Half Written GmbH",
+        country: "DE",
+        registrationNumber: null,
+        // Past a Weekly period's 7 days, which the table refuses too.
+        firstPayGroup: {
+          name: "Weekly",
+          frequency: "weekly",
+          periodStart: "2026-01-05",
+          rule: { kind: "days-after-end", days: 8 },
+        },
+      }),
+    ).rejects.toThrow();
+
+    expect(
+      (await data.searchLegalEntities("Half Written GmbH")).legalEntities,
+    ).toEqual([]);
+  });
+
   it("adds an Account's Legal Entity, its Added Change recording the Account's id", async () => {
     const added = await data.addLegalEntity({
       belongsTo: acme,
       legalName: "Acme Construction GmbH",
       country: "DE",
       registrationNumber: null,
+      firstPayGroup,
     });
 
     expect(added.ok).toBe(true);
@@ -71,7 +140,7 @@ describe("addLegalEntity", () => {
       belongsTo: { id: acme, name: "Acme Construction", archived: false },
     });
     const { changes } = await data.listChanges(added.value.id);
-    expect(changes[0]!.after).toMatchObject({
+    expect(changes.at(-1)!.after).toMatchObject({
       belongsTo: acme,
       registrationNumber: null,
     });
@@ -92,6 +161,7 @@ describe("addLegalEntity's Belongs-to check", () => {
         legalName: "Cobalt Facilities Ltd",
         country: "GB",
         registrationNumber: null,
+        firstPayGroup,
       }),
     ).toEqual({ ok: false, failure: "accountArchived" });
     expect(
@@ -106,6 +176,7 @@ describe("addLegalEntity's Belongs-to check", () => {
         legalName: "Nobody's Ltd",
         country: "GB",
         registrationNumber: null,
+        firstPayGroup,
       }),
     ).toEqual({ ok: false, failure: "accountUnavailable" });
   });
@@ -118,6 +189,7 @@ describe("addLegalEntity's registration-number clash", () => {
       legalName: "Clashing Ltd",
       country,
       registrationNumber,
+      firstPayGroup,
     });
 
   it("refuses a number held in the same Country, ignoring case and spaces, naming its holder", async () => {
