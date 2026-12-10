@@ -41,7 +41,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "knip": "knip",
-    "prepare": "husky"
+    "prepare": "husky",
+    "postinstall": "sst install"
   },
   "lint-staged": {
     "*.{js,ts,tsx}": [

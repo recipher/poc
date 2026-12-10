@@ -36,10 +36,9 @@ From a clean checkout, with Node 24 (`.nvmrc`) and AWS credentials for the platf
 
 ```sh
 cd external/holidays
+# Its postinstall runs `sst install`: SST's platform types and providers,
+# which `npm run typecheck` needs. It deploys nothing.
 npm ci
-# SST's platform types and providers, which `npm run typecheck` needs. It
-# deploys nothing.
-npx sst install
 cp .env.example .env
 ```
 
@@ -308,7 +307,7 @@ Run these from `external/holidays/` before calling work done. The platform's roo
 
 - TypeScript and its strictness match the platform's (`~6.0.3`, `strict`, `verbatimModuleSyntax`, `isolatedModules`), because `tsc` type-checks the vendored `@poc/*` source as well as Holidays' own.
 - **`@poc/db`'s tools** for `db:types`, `@electric-sql/pglite`, `kysely-codegen` and `prettier`, are its dev dependencies, so Holidays lists them as its own.
-- The SST app is type-checked apart, with `tsc -p tsconfig.sst.json`, as the platform's root `tsconfig.json` checks its own: SST's platform source, which `sst.config.ts` pulls in, isn't written for the App's module options. It needs `npx sst install` first. It also checks the vendored `platformLinks()`, which uses SST's globals.
+- The SST app is type-checked apart, with `tsc -p tsconfig.sst.json`, as the platform's root `tsconfig.json` checks its own: SST's platform source, which `sst.config.ts` pulls in, isn't written for the App's module options. It needs `.sst/platform`, which `npm ci`'s postinstall installs with `sst install`. It also checks the vendored `platformLinks()`, which uses SST's globals.
 - `typecheck` last checks `db/types.ts` matches the migrations, as the platform's Apps do.
 - `vitest.config.ts` is kept separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code, against a test database as Worker's are ([Locally](#locally)): `app/root.test.tsx` that a User FGA lets view `app:holidays` sees the Countries, anyone else Not permitted, with no page's loader run, and that FGA not answering is a 503 with Try again, never Not permitted, against `@poc/fga/testing`'s fake asker in the router context; `infra/fga-link.test.ts` the `HolidaysFga` link's properties, from the platform's keys file under `sst dev` and from the published store and the `holidays` client's secrets on a deployed stage; the route tests, rendered with `createRoutesStub` and the data factory in the router context (`app/test/render.tsx`): `app/routes/countries.test.tsx` the Countries column's search, pages and links and a Country's redirect to its current year, `country-year.test.tsx` the year's list, picker, canonical redirects, not-found and columns, `holiday.test.tsx` a Holiday's tabs, redirects, not-found and columns, and `holiday-new.test.tsx` Add, its validation, toasts and its one Change; `app/sync/sync.test.ts` Sync's core on the fake source, with an in-memory announcer; `app/sync/lambda.test.ts` Sync's Lambda putting `Sync finished` on a fake EventBridge endpoint (`app/test/fake-bus.ts`) once its outcome is committed, for each outcome, and logging a refused put; `app/sync/launch.test.ts` that a Sync launched in Isolation finishes and puts nothing on the Bus; `app/sync/holiday-api.test.ts` the HolidayAPI client against a stubbed `fetch`, with small hand-written bodies in HolidayAPI's shape, never recorded ones; `db/roles.test.ts` what `holidays_app` may do; `db/migrator.test.ts` the deployed migrator; `db/purge.test.ts` what the purge deletes and keeps, History included, that the licence error survives it, and that it refuses as `holidays_app` or while a Sync runs; and `app/routes/not-found.test.ts` that any other path is a 404, which runs the root's middleware (sign-in, framing) on it. A loader's canonical redirects are tested as a client-side navigation runs them (`app/test/loader.ts`), whose request is the page's `.data`: read the page's path from a loader's `url`, never `request.url`.
 

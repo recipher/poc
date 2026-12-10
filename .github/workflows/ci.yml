@@ -29,10 +29,10 @@ jobs:
         run: node scripts/check-sst-env.ts origin/${{ github.base_ref }}
         env:
           ALLOW_SST_ENV_REMOVALS: ${{ contains(github.event.pull_request.labels.*.name, 'sst-env-removal') && '1' || '' }}
+      # Its postinstall runs `sst install`: SST's global types
+      # (`.sst/platform`), which the root typecheck needs. Providers only: no
+      # AWS credentials, nothing deployed.
       - run: npm ci
-      # SST's global types (`.sst/platform`), which the root typecheck needs.
-      # Installs providers only: no AWS credentials, nothing deployed.
-      - run: npx sst install --stage ci
       - name: Lockfile matches package.json
         # npm 11, as Node 24 bundles: npm 10 rewrites the lockfile's `libc`.
         run: |
@@ -60,8 +60,8 @@ jobs:
           cache: npm
           cache-dependency-path: external/holidays/package-lock.json
       # Holidays alone, as its own checks would run without the platform.
+      # Its postinstall runs `sst install`, which the typecheck needs.
       - run: npm ci
-      - run: npx sst install --stage ci
       - name: Lockfile matches package.json
         run: |
           npm install --package-lock-only --ignore-scripts
