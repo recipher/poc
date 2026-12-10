@@ -3,6 +3,13 @@
  * Please do not edit it manually.
  */
 
+import type {
+  MonthPlacement,
+  PayDateRuleKind,
+  PayFrequency,
+  Weekday,
+  WeekdayPlacement,
+} from "../app/lib/pay-groups.ts";
 import type { Author } from "@poc/db";
 import type { Country } from "@poc/ui/lib/countries";
 import type { ColumnType } from "kysely";
@@ -68,9 +75,30 @@ export interface Outbox {
   source: string;
 }
 
+export interface PayGroups {
+  archived: Generated<boolean>;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  frequency: PayFrequency;
+  id: string;
+  legalEntityId: string;
+  name: string;
+  periodStart: string | null;
+  ruleDay: number | null;
+  ruleDays: number | null;
+  ruleKind: PayDateRuleKind;
+  ruleMonth: MonthPlacement | null;
+  ruleWeekday: Weekday | null;
+  ruleWeekdayPlacement: WeekdayPlacement | null;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
+}
+
 export interface DB {
   accountCopies: AccountCopies;
   history: History;
   legalEntities: LegalEntities;
   outbox: Outbox;
+  payGroups: PayGroups;
 }

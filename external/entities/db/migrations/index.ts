@@ -3,6 +3,8 @@ import * as createLegalEntities from "./2026121000_create_legal_entities.ts";
 import * as createAccountCopies from "./2026121001_create_account_copies.ts";
 import * as createHistory from "./2026121002_create_history.ts";
 import * as createOutbox from "./2026121003_create_outbox.ts";
+import * as createPayGroups from "./2026121004_create_pay_groups.ts";
+import * as backfillPayGroups from "./2026121005_backfill_pay_groups.ts";
 
 /**
  * Entities' migrations, by their timestamp-prefixed names, run in order on
@@ -15,4 +17,6 @@ export const migrations: Migrations = {
   "2026121001_create_account_copies": createAccountCopies,
   "2026121002_create_history": createHistory,
   "2026121003_create_outbox": createOutbox,
+  "2026121004_create_pay_groups": createPayGroups,
+  "2026121005_backfill_pay_groups": backfillPayGroups,
 };

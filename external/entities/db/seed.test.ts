@@ -16,6 +16,9 @@ const seededAt = new Date("2026-01-01T00:00:00Z");
 const legalEntities = () =>
   owner.selectFrom("legalEntities").selectAll().orderBy("id").execute();
 
+const payGroups = () =>
+  owner.selectFrom("payGroups").selectAll().orderBy("id").execute();
+
 const recipherLtd = "01KJ4M8Z2B3W5Q6R7T8V9XYZA1";
 /** Acme Construction Ltd, which belongs to Acme Construction. */
 const acmeConstructionLtd = "01KJNQKN5K5CZ3Z8HHS8STQ9GN";
@@ -148,11 +151,113 @@ describe("Entities' seed", () => {
 
   it("changes nothing when run again", async () => {
     const before = await legalEntities();
+    const payGroupsBefore = await payGroups();
 
     await runSeed(owner, seed);
 
     expect(await legalEntities()).toEqual(before);
+    expect(await payGroups()).toEqual(payGroupsBefore);
     expect(await owner.selectFrom("outbox").selectAll().execute()).toEqual([]);
+  });
+
+  it("gives every seeded Legal Entity an open Pay group, and a couple of them two", async () => {
+    const rows = await payGroups();
+    const counts = seededLegalEntities.map(
+      ({ id }) =>
+        rows.filter((row) => row.legalEntityId === id && !row.archived).length,
+    );
+
+    expect(Math.min(...counts)).toBe(1);
+    expect(counts.filter((count) => count === 2)).toHaveLength(2);
+    expect(Math.max(...counts)).toBe(2);
+  });
+
+  it("covers every Pay frequency and Pay date rule kind between them", async () => {
+    const rows = await payGroups();
+
+    expect(new Set(rows.map((row) => row.frequency))).toEqual(
+      new Set([
+        "weekly",
+        "fortnightly",
+        "four-weekly",
+        "semi-monthly",
+        "monthly",
+      ]),
+    );
+    expect(new Set(rows.map((row) => row.ruleKind))).toEqual(
+      new Set([
+        "last-day",
+        "days-before-end",
+        "days-after-end",
+        "weekday",
+        "day-of-month",
+      ]),
+    );
+  });
+
+  it("gives each Pay group an Added Change by System, with its fields", async () => {
+    const [payGroup] = await owner
+      .selectFrom("payGroups")
+      .selectAll()
+      .where("legalEntityId", "=", recipherLtd)
+      .where("frequency", "=", "monthly")
+      .execute();
+    const { changes } = await readHistory(owner, {
+      record: "pay-group",
+      id: payGroup!.id,
+    });
+
+    expect(payGroup).toMatchObject({
+      version: 1,
+      createdAt: seededAt,
+      createdBy: SYSTEM,
+      updatedAt: seededAt,
+      updatedBy: SYSTEM,
+    });
+    expect(changes).toEqual([
+      expect.objectContaining({
+        kind: "added",
+        by: SYSTEM,
+        after: {
+          legalEntityId: recipherLtd,
+          name: payGroup!.name,
+          frequency: "monthly",
+          periodStart: null,
+          rule: expect.objectContaining({ kind: payGroup!.ruleKind }),
+          archived: false,
+        },
+      }),
+    ]);
+  });
+
+  it("adds a seeded Pay group that's missing, but none whose name its Legal Entity already uses", async () => {
+    const seeded = await payGroups();
+    // A stage whose backfill gave Recipher Ltd its own Pay group first,
+    // named as one of its seeded ones.
+    const recipherLtds = seeded.filter(
+      (row) => row.legalEntityId === recipherLtd,
+    );
+    const ids = recipherLtds.map(({ id }) => id);
+    await owner.deleteFrom("payGroups").where("id", "in", ids).execute();
+    await owner.deleteFrom("history").where("recordId", "in", ids).execute();
+    const [clashing, missing] = recipherLtds;
+    await owner
+      .insertInto("payGroups")
+      .values({
+        ...clashing!,
+        id: "01KJ4M8Z2B3W5Q6R7T8V9XYZZZ",
+        name: clashing!.name.toUpperCase(),
+      })
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(
+      (await payGroups())
+        .filter((row) => row.legalEntityId === recipherLtd)
+        .map(({ id }) => id)
+        .sort(),
+    ).toEqual(["01KJ4M8Z2B3W5Q6R7T8V9XYZZZ", missing!.id].sort());
   });
 
   it("holds a Copy of the platform's 8 seeded Accounts, by seedCopy", async () => {

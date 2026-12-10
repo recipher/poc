@@ -26,6 +26,9 @@ import LegalEntityEdit, {
   ErrorBoundary as EditError,
   loader as editLoader,
 } from "../routes/legal-entity-edit";
+import LegalEntityPayGroups, {
+  loader as payGroupsLoader,
+} from "../routes/legal-entity-pay-groups";
 import LegalEntityNew, {
   action as newAction,
   clientAction as newClientAction,
@@ -88,6 +91,11 @@ export function renderAt(
                     children: [
                       {
                         index: true,
+                        Component: LegalEntityPayGroups,
+                        loader: payGroupsLoader,
+                      },
+                      {
+                        path: "changes",
                         Component: LegalEntityChanges,
                         loader: changesLoader,
                       },

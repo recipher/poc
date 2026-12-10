@@ -40,7 +40,7 @@ afterEach(async () => {
 const pane = () =>
   screen.getByRole("region", { name: "Selected legal entity" });
 
-/** The open Legal Entity's header, above its Changes. */
+/** The open Legal Entity's header, above its tabs. */
 const header = () =>
   within(pane()).getByRole("heading", { level: 2 }).closest("header")!;
 
@@ -139,8 +139,11 @@ describe("archiving a Legal Entity", () => {
     expect(location()).toBe(`/entities/${recipherLtd}?q=recipher`);
   });
 
-  it("shows a toast when Archived from its Changes, then its page, keeping only the list's query", async () => {
-    renderAt(`/entities/${recipherLtd}?q=recipher&changes-page=1`, data);
+  it("shows a toast when Archived from its Changes, then its page's Pay groups, keeping only the list's query", async () => {
+    renderAt(
+      `/entities/${recipherLtd}/changes?q=recipher&changes-page=1`,
+      data,
+    );
     await screen.findByRole("heading", { name: "Recipher Ltd" });
 
     await archive();
@@ -153,7 +156,7 @@ describe("archiving a Legal Entity", () => {
       expect(location()).toBe(`/entities/${recipherLtd}?q=recipher`),
     );
     expect(
-      within(pane()).getByRole("link", { name: "Changes" }),
+      within(pane()).getByRole("link", { name: "Pay groups" }),
     ).toHaveAttribute("aria-current", "page");
   });
 

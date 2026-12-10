@@ -48,7 +48,7 @@ const form = () =>
   within(screen.getByRole("region", { name: "Selected legal entity" }));
 const field = (label: string) => form().getByLabelText(label);
 
-/** The open Legal Entity's header, above its Changes. */
+/** The open Legal Entity's header, above its tabs. */
 const header = () =>
   screen.getByRole("heading", { level: 2 }).closest("header")!;
 
@@ -207,8 +207,9 @@ describe("/entities/new", () => {
       await screen.findByRole("heading", { level: 2, name: "Acme Bau GmbH" }),
     ).toBeVisible();
     expect(
-      within(header()).getByText("None", { selector: "dd" }),
-    ).toBeVisible();
+      within(header()).getByText("Registration number", { selector: "dt" })
+        .nextElementSibling,
+    ).toHaveTextContent(/^None$/);
     expect(
       within(header()).getByRole("link", { name: "Acme Construction" }),
     ).toBeVisible();

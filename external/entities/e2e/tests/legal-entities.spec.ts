@@ -66,7 +66,16 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
       .getByRole("link", { name: "Changes" }),
   ).toHaveAttribute(
     "href",
-    `/entities/01KJBT5WD57154QHX5BWPE3TJB?q=509+123456&belongs-to=${harbour}`,
+    `/entities/01KJBT5WD57154QHX5BWPE3TJB/changes?q=509+123456&belongs-to=${harbour}`,
+  );
+  // It opens on its Pay groups, its one in words in its header too.
+  await expect(
+    legalEntity.getByRole("list", { name: "Pay groups" }),
+  ).toContainText(
+    "Four-weekly from Mon 5 Jan 2026 · paid 1 day before the period ends",
+  );
+  await expect(legalEntity.locator("header")).toContainText(
+    "Pay groupFour-weekly from Mon 5 Jan 2026 · paid 1 day before the period ends",
   );
 
   // The sections strip keeps it too.
@@ -156,7 +165,8 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
     /\/entities\/[0-9A-Z]{26}\?belongs-to=internal$/,
   );
 
-  // Its Changes, on its page, say it was added, and that it's Internal.
+  // Its Changes, on their tab, say it was added, and that it's Internal.
+  await legalEntity.getByRole("link", { name: "Changes" }).click();
   const changes = legalEntity.getByRole("list", { name: "Changes" });
   await expect(changes.getByRole("listitem")).toHaveCount(1);
   await expect(changes).toContainText("Added");
@@ -239,9 +249,10 @@ test("an Administrator Archives a Legal Entity, then restores it from Show archi
     legalEntity.getByRole("button", { name: "Archive" }),
   ).toBeVisible();
 
-  // Its Changes, on its page, have both, newest first, by Alice, with
+  // Its Changes, on their tab, have both, newest first, by Alice, with
   // Archived Yes or No, after its seeded Added, which says whom it belongs
   // to.
+  await legalEntity.getByRole("link", { name: "Changes" }).click();
   const changes = legalEntity
     .getByRole("list", { name: "Changes" })
     .getByRole("listitem");
@@ -294,7 +305,8 @@ test("an Administrator edits a Legal Entity, and its Changes show what changed",
   ).toBeVisible();
   await expect(page).toHaveURL(`${entitiesUrl}/entities/${dunmore}?q=dunmore`);
 
-  // The Edited Change, on its page, lists only what changed.
+  // The Edited Change, on its Changes tab, lists only what changed.
+  await legalEntity.getByRole("link", { name: "Changes" }).click();
   const edited = legalEntity
     .getByRole("list", { name: "Changes" })
     .getByRole("listitem")
