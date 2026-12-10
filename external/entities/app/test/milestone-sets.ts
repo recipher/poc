@@ -3,11 +3,16 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
+  milestoneSetKinds,
   payDateMilestone,
   type Milestone,
   type MilestoneSetKind,
 } from "../lib/milestone-sets.ts";
-import type { PayFrequency } from "../lib/pay-groups.ts";
+import {
+  payFrequencies,
+  payFrequencyNames,
+  type PayFrequency,
+} from "../lib/pay-groups.ts";
 
 /**
  * Adds a Milestone set as the owner, by System, by default an open Weekly
@@ -65,15 +70,32 @@ export async function addMilestoneSet(
   return id;
 }
 
+/** The seeded defaults' names, such as "Monthly (internal)". */
+const seededNames = payFrequencies.flatMap((frequency) =>
+  milestoneSetKinds.map((kind) => `${payFrequencyNames[frequency]} (${kind})`),
+);
+
 /**
  * Removes every Milestone set but the seeded defaults, with their versions
- * and Milestones, as only the owner can.
+ * and Milestones, as only the owner can, and makes the seeded ones the
+ * defaults again, should a case have made another set the default.
  */
 export async function removeAddedMilestoneSets(owner: Kysely<DB>) {
+  // Another default unset first, as a frequency and kind have one at most.
+  await owner
+    .updateTable("milestoneSets")
+    .set({ isDefault: false })
+    .where("name", "not in", seededNames)
+    .execute();
+  await owner
+    .updateTable("milestoneSets")
+    .set({ isDefault: true, archived: false })
+    .where("name", "in", seededNames)
+    .execute();
   const added = owner
     .selectFrom("milestoneSets")
     .select("id")
-    .where("isDefault", "=", false);
+    .where("name", "not in", seededNames);
   const versions = owner
     .selectFrom("milestoneSetVersions")
     .select("id")
@@ -88,6 +110,6 @@ export async function removeAddedMilestoneSets(owner: Kysely<DB>) {
     .execute();
   await owner
     .deleteFrom("milestoneSets")
-    .where("isDefault", "=", false)
+    .where("name", "not in", seededNames)
     .execute();
 }
