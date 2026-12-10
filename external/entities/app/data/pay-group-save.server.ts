@@ -80,7 +80,7 @@ export async function savePayGroup(
       case "archived": {
         const legalEntity = await entities.findLegalEntity(legalEntityId);
         return {
-          archivedLegalName: legalEntity?.legalName ?? "",
+          archivedName: legalEntity?.legalName ?? "",
           page: tab,
         } satisfies ArchivedMeanwhile;
       }

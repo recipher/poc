@@ -94,7 +94,7 @@ export async function action({
         // `clientAction` shows it as it is, saying why the edit wasn't saved.
         const legalEntity = await entities.findLegalEntity(params.id);
         return {
-          archivedLegalName: legalEntity?.legalName ?? parsed.data.legalName,
+          archivedName: legalEntity?.legalName ?? parsed.data.legalName,
           page: legalEntityPageOf(url, params.id),
         } satisfies ArchivedMeanwhile;
       }

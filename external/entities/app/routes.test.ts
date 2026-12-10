@@ -108,6 +108,14 @@ describe("Entities' routes", () => {
         "routes/payroll-provider-changes.tsx",
       ],
     ],
+    [
+      "/providers/01KJ4M8Z2B3W5Q6R7T8V9PP001/edit",
+      [
+        "routes/sections.tsx",
+        "routes/payroll-providers.tsx",
+        "routes/payroll-provider-edit.tsx",
+      ],
+    ],
     ["/auth/callback", ["routes/auth.ts"]],
   ])("serve %s", (path, files) => {
     expect(filesAt(path)).toEqual(files);
