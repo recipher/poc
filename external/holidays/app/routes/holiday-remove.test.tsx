@@ -375,6 +375,6 @@ describe("Show removed", () => {
         "link",
         { name: /Austria/ },
       ),
-    ).toHaveAttribute("href", "/countries/at?q=aus&removed=1");
+    ).toHaveAttribute("href", "/countries/at/2026?q=aus&removed=1");
   });
 });

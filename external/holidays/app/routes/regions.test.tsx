@@ -184,7 +184,7 @@ describe("a Region in the URL", () => {
 
     expect(screen.getByRole("link", { name: "France" })).toHaveAttribute(
       "href",
-      "/countries/fr?q=f&removed=1",
+      "/countries/fr/2026?q=f&removed=1",
     );
   });
 
