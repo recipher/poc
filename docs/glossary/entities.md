@@ -2,7 +2,7 @@
 
 The companies that employ and pay **Workers**, ours and our **Accounts'**, as the Entities **App** keeps them.
 
-Uses **App** from [Platform](platform.md), **Administrator** from [Identity](identity.md), **Account** and **Archived** from [Records](records.md), and **Country** from [Holidays](holidays.md).
+Uses **App** from [Platform](platform.md), **Administrator** from [Identity](identity.md), **Worker**, **Account** and **Archived** from [Records](records.md), and **Country** from [Holidays](holidays.md).
 
 ## Language
 
@@ -13,3 +13,19 @@ _Avoid_: Entity, company, employer, organisation
 **Internal Legal Entity**:
 A **Legal Entity** of ours, belonging to no **Account**.
 _Avoid_: Own entity, our entity, house entity
+
+**Pay group**:
+The **Workers** of one **Legal Entity** who are paid together, on one **Pay frequency** and one rule for their **Pay dates**. Every **Legal Entity** has at least one, most just one, and a **Pay group** never moves to another.
+_Avoid_: Payroll, pay schedule, payroll run
+
+**Pay frequency**:
+How often a **Pay group** is paid: Weekly, Fortnightly, Four-weekly, Semi-monthly or Monthly.
+_Avoid_: Payroll frequency, pay cycle
+
+**Pay period**:
+One of the back-to-back spans of time a **Pay group**'s **Pay frequency** cuts the calendar into, each paid on one **Pay date**. Monthly and Semi-monthly ones follow the calendar; the others are counted from a day the **Pay group** chooses.
+_Avoid_: Pay cycle, payroll period, tax period
+
+**Pay date**:
+The day a **Pay group**'s **Workers** are paid for one **Pay period**, set by a rule relative to that period. It may fall inside the period or after it, in the next, and is always a working day: one the rule lands on a non-working day moves to the working day before, or after, when it falls after the period ends.
+_Avoid_: Payday, payment date
