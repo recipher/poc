@@ -287,3 +287,106 @@ describe("Entities' seed", () => {
     }
   });
 });
+
+describe("Entities' seeded Payroll providers", () => {
+  const recipherPayroll = "01KJ4M8Z2B3W5Q6R7T8V9PP001";
+
+  const payrollProviders = () =>
+    owner.selectFrom("payrollProviders").selectAll().orderBy("id").execute();
+
+  afterEach(async () => {
+    await owner
+      .updateTable("payrollProviders")
+      .set({ name: "Recipher Payroll", archived: false, version: 1 })
+      .where("id", "=", recipherPayroll)
+      .execute();
+  });
+
+  it("holds Recipher's two Internal ones and three invented External ones, with fixed ULIDs, open, at version 1, by System", async () => {
+    const rows = await payrollProviders();
+
+    expect(
+      rows.map(({ id, name, kind, country }) => ({ id, name, kind, country })),
+    ).toEqual([
+      {
+        id: recipherPayroll,
+        name: "Recipher Payroll",
+        kind: "internal",
+        country: "GB",
+      },
+      {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9PP002",
+        name: "Recipher Payroll NL",
+        kind: "internal",
+        country: "NL",
+      },
+      {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9PP003",
+        name: "Northgate Payroll Services",
+        kind: "external",
+        country: "GB",
+      },
+      {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9PP004",
+        name: "Liffey Payroll Bureau",
+        kind: "external",
+        country: "IE",
+      },
+      {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9PP005",
+        name: "Lohnwerk GmbH",
+        kind: "external",
+        country: "DE",
+      },
+    ]);
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        archived: false,
+        version: 1,
+        createdAt: seededAt,
+        createdBy: SYSTEM,
+        updatedAt: seededAt,
+        updatedBy: SYSTEM,
+      });
+    }
+  });
+
+  it("gives each an Added Change by System, with its name, kind and Country", async () => {
+    const { changes } = await readHistory(owner, {
+      record: "payroll-provider",
+      id: recipherPayroll,
+    });
+
+    expect(changes).toEqual([
+      expect.objectContaining({
+        kind: "added",
+        by: SYSTEM,
+        before: null,
+        after: {
+          name: "Recipher Payroll",
+          kind: "internal",
+          country: "GB",
+          archived: false,
+        },
+      }),
+    ]);
+  });
+
+  it("leaves one already there alone, changed or Archived, and changes nothing when run again", async () => {
+    await owner
+      .updateTable("payrollProviders")
+      .set({ name: "Recipher Payroll UK", archived: true, version: 3 })
+      .where("id", "=", recipherPayroll)
+      .execute();
+    const before = await payrollProviders();
+
+    await runSeed(owner, seed);
+
+    expect(await payrollProviders()).toEqual(before);
+    const { changes } = await readHistory(owner, {
+      record: "payroll-provider",
+      id: recipherPayroll,
+    });
+    expect(changes).toHaveLength(1);
+  });
+});

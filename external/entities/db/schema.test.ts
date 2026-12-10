@@ -242,3 +242,48 @@ describe("pay_groups' Pay date rules", () => {
     },
   );
 });
+
+/** Inserts a Payroll provider, by default an Internal one in GB, with `columns` over it. */
+const insertPayrollProvider = (columns: Record<string, unknown>) =>
+  owner
+    .insertInto("payrollProviders")
+    .values({
+      id: newId(),
+      name: `Provider ${newId()}`,
+      kind: "internal",
+      country: "GB",
+      createdBy: SYSTEM,
+      updatedBy: SYSTEM,
+      ...columns,
+    } as never)
+    .execute();
+
+describe("payroll_providers' names", () => {
+  it("clash within a Country, ignoring case, Archived ones included", async () => {
+    await insertPayrollProvider({ name: "Northwind Payroll", archived: true });
+
+    await expect(
+      insertPayrollProvider({ name: "NORTHWIND payroll" }),
+    ).rejects.toThrow(/payroll_providers_name_key/);
+  });
+
+  it("don't clash across Countries", async () => {
+    await insertPayrollProvider({ name: "Southwind Payroll", country: "GB" });
+
+    await expect(
+      insertPayrollProvider({ name: "Southwind Payroll", country: "NL" }),
+    ).resolves.toBeDefined();
+  });
+});
+
+describe("payroll_providers' kinds", () => {
+  it.each(["internal", "external"])("take %s", async (kind) => {
+    await expect(insertPayrollProvider({ kind })).resolves.toBeDefined();
+  });
+
+  it("refuse any other kind", async () => {
+    await expect(insertPayrollProvider({ kind: "outsourced" })).rejects.toThrow(
+      /payroll_providers_kind_check/,
+    );
+  });
+});
