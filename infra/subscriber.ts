@@ -4,6 +4,8 @@
 // `declareSubscriber` (`infra/database.ts`); Access, which has none,
 // declares `AccessSubscriber` directly.
 
+import { maintenanceServer } from "./maintenance";
+
 /** How long `<Name>Events` and `<Name>FailedEvents` keep an Event: SQS's longest, 14 days. */
 const eventRetention = 14 * 24 * 60 * 60;
 
@@ -115,9 +117,16 @@ export function declareBusSubscriber(
     },
   });
 
+  // It reads the Maintenance switch, to hand a batch back while its App is
+  // under Maintenance (`bufferedHandler`).
   const subscriber = new sst.aws.Function(`${name}Subscriber`, {
     ...fn,
+    environment: $output(fn.environment ?? {}).apply((environment) => ({
+      ...environment,
+      ...maintenanceServer.environment,
+    })),
     permissions: [
+      ...maintenanceServer.permissions,
       {
         actions: [
           "sqs:ChangeMessageVisibility",

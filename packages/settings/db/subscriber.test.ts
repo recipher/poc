@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { handler } from "./subscriber.ts";
 
@@ -45,5 +45,49 @@ describe("SettingsSubscriber", () => {
     await expect(
       handler(envelope("Something new", "poc.account", {})),
     ).resolves.toEqual({ batchItemFailures: [] });
+  });
+});
+
+describe("SettingsSubscriber under Maintenance", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  /**
+   * `SettingsSubscriber`'s handler, loaded afresh, as a new container
+   * would, with `POC_MAINTENANCE` set to `maintenance`.
+   */
+  async function subscriber(maintenance: object) {
+    vi.stubEnv("POC_MAINTENANCE", JSON.stringify(maintenance));
+    vi.resetModules();
+    const { handler } = await import("./subscriber.ts");
+    return handler;
+  }
+
+  const since = "2026-12-10T09:00:00Z";
+  const somethingNew = envelope("Something new", "poc.account", {});
+
+  it.each([
+    ["Settings", { apps: { settings: { since } } }],
+    ["the suite", { suite: { since } }],
+  ])(
+    "hands the batch back, taking none of it, while %s is under Maintenance",
+    async (_, maintenance) => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const handler = await subscriber(maintenance);
+
+      await expect(handler(somethingNew)).resolves.toEqual({
+        batchItemFailures: [{ itemIdentifier: "message-1" }],
+      });
+    },
+  );
+
+  it("takes the batch while only another App is under Maintenance", async () => {
+    const handler = await subscriber({ apps: { account: { since } } });
+
+    await expect(handler(somethingNew)).resolves.toEqual({
+      batchItemFailures: [],
+    });
   });
 });

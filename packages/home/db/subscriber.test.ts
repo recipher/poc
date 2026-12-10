@@ -2,7 +2,7 @@
 import { appConnection } from "@poc/db/local/constants";
 import { testDb } from "@poc/db/testing";
 import { sql } from "kysely";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { handler } from "./subscriber.ts";
 import type { DB } from "./types.ts";
@@ -118,6 +118,81 @@ describe("HomeSubscriber", () => {
       status: "Churned",
       archived: false,
       version: 7,
+    });
+  });
+});
+
+describe("HomeSubscriber under Maintenance", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  /**
+   * `HomeSubscriber`'s handler, loaded afresh, as a new container would,
+   * with `POC_MAINTENANCE` set to `maintenance`.
+   */
+  async function subscriber(maintenance: object) {
+    vi.stubEnv("POC_MAINTENANCE", JSON.stringify(maintenance));
+    vi.resetModules();
+    const { handler } = await import("./subscriber.ts");
+    return handler;
+  }
+
+  /** What SQS hands `HomeSubscriber`: one Account Event, for `accountId`. */
+  const accountChurned = (accountId: string) =>
+    envelope("poc.account", "Account changed", {
+      id: "01KH0000000000000000000EA2",
+      by,
+      account: {
+        id: accountId,
+        name: "Brightside Homes",
+        ownerEmail: "tom@x.test",
+        country: "US",
+        plan: "Team",
+        status: "Churned",
+        customerSince: "2021-06-30",
+        seats: 24,
+        archived: false,
+        version: 7,
+        updatedAt: "2026-12-05T10:00:00.000Z",
+        updatedBy: by,
+      },
+    });
+
+  const copy = (id: string) =>
+    db
+      .selectFrom("accountCopies")
+      .select("status")
+      .where("id", "=", id)
+      .executeTakeFirst();
+
+  const since = "2026-12-10T09:00:00Z";
+
+  it.each([
+    ["Home", { apps: { home: { since } } }, "01KH00000000000000000000M1"],
+    ["the suite", { suite: { since } }, "01KH00000000000000000000M2"],
+  ])(
+    "hands the batch back, writing nothing, while %s is under Maintenance",
+    async (_, maintenance, accountId) => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const handler = await subscriber(maintenance);
+
+      await expect(handler(accountChurned(accountId))).resolves.toEqual({
+        batchItemFailures: [{ itemIdentifier: "message-1" }],
+      });
+
+      expect(await copy(accountId)).toBeUndefined();
+    },
+  );
+
+  it("applies the Event while only another App is under Maintenance", async () => {
+    const handler = await subscriber({ apps: { account: { since } } });
+
+    await handler(accountChurned("01KH00000000000000000000M3"));
+
+    expect(await copy("01KH00000000000000000000M3")).toEqual({
+      status: "Churned",
     });
   });
 });
