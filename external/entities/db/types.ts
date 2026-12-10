@@ -62,6 +62,7 @@ export interface LegalEntities {
   createdBy: Author;
   id: string;
   legalName: string;
+  payrollProviderId: string | null;
   registrationNumber: string | null;
   updatedAt: Generated<Timestamp>;
   updatedBy: Author;
