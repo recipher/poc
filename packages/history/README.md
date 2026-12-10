@@ -28,6 +28,8 @@ Every write that changes a record adds exactly one Change, in its own transactio
 
 `readHistory` pages one record's History newest first (by `version`), a page past the end showing the last, as the lists' do. Each App reads it through its data factory, never in a loader.
 
+Given `records`, a list of `{ record, id }`, it reads several records' Histories as one page instead, such as a record's and those of the records that hang from it: newest first by time, then by Change id, so the Changes one transaction made come newest first too. Each Change it returns says which record it's to, in `record` and `recordId`.
+
 ## Tests
 
 They run against Postgres, on a stand-in App whose only table is `history` (`test/fixture.ts`), so they need Docker, as `npm test` does.
