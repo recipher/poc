@@ -14,7 +14,7 @@ import {
   legalEntityFields,
   registrationNumberTaken,
 } from "../lib/legal-entity-checks";
-import { payrollProviderRefusals } from "../lib/payroll-provider-refusals";
+import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
 import { payGroupInput } from "../data/pay-group-input.server";
 import { payGroupFields } from "../lib/pay-group-checks";
 import { legalEntityPageOf, listSearchOf, useListSearch } from "../lib/search";
@@ -60,9 +60,10 @@ function refusal(
     case "payrollProviderArchived":
     case "payrollProviderUnavailable":
       // The Legal Entity's, or its first Pay group's own.
-      return "of" in added
-        ? { payGroupPayrollProviderId: payrollProviderRefusals[added.failure] }
-        : { payrollProviderId: payrollProviderRefusals[added.failure] };
+      return payrollProviderRefused(
+        "of" in added ? "payGroupPayrollProviderId" : "payrollProviderId",
+        added.failure,
+      );
     case "registrationNumberTaken":
       return {
         registrationNumber: registrationNumberTaken(added.holder, country),

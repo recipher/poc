@@ -11,7 +11,7 @@ import {
   legalEntityFields,
   registrationNumberTaken,
 } from "../lib/legal-entity-checks";
-import { payrollProviderRefusals } from "../lib/payroll-provider-refusals";
+import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
 import { legalEntityPageOf, useListSearch } from "../lib/search";
 import {
   invalidIn,
@@ -79,9 +79,9 @@ export async function action({
         throw data(null, { status: 404 });
       case "payrollProviderArchived":
       case "payrollProviderUnavailable":
-        return invalid({
-          payrollProviderId: payrollProviderRefusals[edited.failure],
-        });
+        return invalid(
+          payrollProviderRefused("payrollProviderId", edited.failure),
+        );
       case "registrationNumberTaken":
         return invalid({
           registrationNumber: registrationNumberTaken(

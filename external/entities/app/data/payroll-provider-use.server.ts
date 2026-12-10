@@ -2,8 +2,8 @@ import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { effectivePayrollProviderId } from "../lib/pay-groups.ts";
-import type { PayrollProvider } from "../lib/payroll-providers.ts";
-import { payrollProviderColumns } from "./payroll-providers.server.ts";
+import type { PayrollProviderRefusal } from "../lib/payroll-provider-refusals.ts";
+import { ulid } from "../lib/ulid.ts";
 
 /**
  * A record's Payroll provider, as the pages name it: its id, its name, and
@@ -59,24 +59,10 @@ export interface PayrollProviderUsedBy {
 }
 
 /**
- * Why a record can't newly choose the Payroll provider it names: it's
- * Archived (`payrollProviderArchived`), or there's no such Payroll provider
- * (`payrollProviderUnavailable`).
- */
-export type PayrollProviderRefusal =
-  "payrollProviderArchived" | "payrollProviderUnavailable";
-
-/**
- * What Entities' loaders read of how its Payroll providers are used, for
- * the pickers that choose one and a Payroll provider's Used by tab.
+ * What Entities' loaders read of how its Payroll providers are used: a
+ * Payroll provider's Used by tab.
  */
 export interface PayrollProviderUseData {
-  /**
-   * Every Payroll provider, Archived ones too, by name, ignoring case, then
-   * Country and id: for a picker, which offers the open ones and a record's
-   * current one, and to name the ones a History records by id.
-   */
-  listPayrollProviders(): Promise<PayrollProvider[]>;
   /**
    * What the Payroll provider with `id` runs: the Legal Entities whose
    * provider it is, by legal name, then id, each with its Pay groups whose
@@ -92,24 +78,11 @@ export interface PayrollProviderUseData {
   ): Promise<PayrollProviderUsedBy>;
 }
 
-/** A ULID, as every Payroll provider's id is. */
-const ulid = /^[0-9A-HJKMNP-TV-Z]{26}$/;
-
 /** How Entities' Payroll providers are used, read from `db`. */
 export function createPayrollProviderUseData(
   db: Kysely<DB>,
 ): PayrollProviderUseData {
   return {
-    async listPayrollProviders() {
-      return db
-        .selectFrom("payrollProviders")
-        .select(payrollProviderColumns)
-        .orderBy(sql`lower(name)`)
-        .orderBy("country")
-        .orderBy("id")
-        .execute();
-    },
-
     async listPayrollProviderUsedBy(id, { archived = false } = {}) {
       if (id === undefined || !ulid.test(id)) {
         return { legalEntities: [], overrides: [] };
@@ -160,13 +133,18 @@ export function createPayrollProviderUseData(
           .orderBy("payGroups.id")
           .execute(),
       ]);
-      const run = payGroups.filter(
+      const payGroupsRun = payGroups.filter(
         (payGroup) =>
-          effectivePayrollProviderId(payGroup, {
-            payrollProviderId: payGroup.legalEntityPayrollProviderId,
-          }) === id,
+          effectivePayrollProviderId(
+            payGroup,
+            payGroup.legalEntityPayrollProviderId,
+          ) === id,
       );
-      const userOf = ({ id, name, archived }: (typeof run)[number]) => ({
+      const payGroupUserOf = ({
+        id,
+        name,
+        archived,
+      }: (typeof payGroupsRun)[number]): PayGroupUser => ({
         id,
         name,
         archived,
@@ -174,17 +152,17 @@ export function createPayrollProviderUseData(
       return {
         legalEntities: legalEntities.map((legalEntity) => ({
           ...legalEntity,
-          payGroups: run
+          payGroups: payGroupsRun
             .filter(({ legalEntityId }) => legalEntityId === legalEntity.id)
-            .map(userOf),
+            .map(payGroupUserOf),
         })),
-        overrides: run
+        overrides: payGroupsRun
           .filter(
             ({ legalEntityPayrollProviderId }) =>
               legalEntityPayrollProviderId !== id,
           )
           .map((payGroup) => ({
-            ...userOf(payGroup),
+            ...payGroupUserOf(payGroup),
             legalEntity: {
               id: payGroup.legalEntityId,
               legalName: payGroup.legalName,
@@ -197,22 +175,28 @@ export function createPayrollProviderUseData(
 }
 
 /**
- * Why a write, in `trx`, can't newly choose the Payroll provider with `id`,
- * read as it is now, or `undefined` if it's open. Its row is shared-locked,
- * so it can't be Archived until the write commits. Only for a newly chosen
- * one: a record may keep the one it has, Archived or not.
+ * Why a write, in `trx`, can't give a record the Payroll provider `chosen`
+ * in place of its `current` one (none for a record it adds), or
+ * `undefined` if it may. Keeping the current one is always allowed,
+ * Archived or not, as is choosing none, where a record may have none. A
+ * newly chosen one is read as it is now and refused if it's Archived
+ * (`payrollProviderArchived`) or unknown (`payrollProviderUnavailable`);
+ * if it's open, its row is shared-locked, so it can't be Archived until
+ * the write commits.
  */
-export async function refusePayrollProvider(
+export async function refuseNewPayrollProvider(
   trx: Kysely<DB>,
-  id: string,
+  chosen: string | null,
+  current: string | null = null,
 ): Promise<PayrollProviderRefusal | undefined> {
-  if (!ulid.test(id)) return "payrollProviderUnavailable";
-  const provider = await trx
+  if (chosen === null || chosen === current) return undefined;
+  if (!ulid.test(chosen)) return "payrollProviderUnavailable";
+  const payrollProvider = await trx
     .selectFrom("payrollProviders")
     .select("archived")
-    .where("id", "=", id)
+    .where("id", "=", chosen)
     .forShare()
     .executeTakeFirst();
-  if (!provider) return "payrollProviderUnavailable";
-  return provider.archived ? "payrollProviderArchived" : undefined;
+  if (!payrollProvider) return "payrollProviderUnavailable";
+  return payrollProvider.archived ? "payrollProviderArchived" : undefined;
 }

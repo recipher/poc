@@ -1,7 +1,7 @@
 import { data, redirect } from "react-router";
 
 import { payGroupFields, payGroupNameTaken } from "../lib/pay-group-checks";
-import { payrollProviderRefusals } from "../lib/payroll-provider-refusals";
+import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
 import { legalEntityPageOf } from "../lib/search";
 import type { ArchivedMeanwhile } from "../lib/submission-toast";
 import type {
@@ -72,9 +72,9 @@ export async function savePayGroup(
         throw data(null, { status: 404 });
       case "payrollProviderArchived":
       case "payrollProviderUnavailable":
-        return invalid({
-          payGroupPayrollProviderId: payrollProviderRefusals[saved.failure],
-        });
+        return invalid(
+          payrollProviderRefused("payGroupPayrollProviderId", saved.failure),
+        );
       case "nameTaken": {
         const legalEntity = await entities.findLegalEntity(legalEntityId);
         return invalid({

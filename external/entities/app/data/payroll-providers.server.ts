@@ -17,7 +17,9 @@ import type {
   PayrollProvider,
   PayrollProviderKind,
 } from "../lib/payroll-providers.ts";
+import { ulid } from "../lib/ulid.ts";
 import type { PayrollProviderInput } from "./payroll-provider-input.server.ts";
+import { isUniqueClash, updatedBy } from "./writes.server.ts";
 
 /** A page of the Payroll providers list. */
 export interface PayrollProvidersPage {
@@ -83,6 +85,12 @@ export interface PayrollProvidersData {
     },
   ): Promise<PayrollProvidersPage>;
   /**
+   * Every Payroll provider, Archived ones too, by name, ignoring case, then
+   * Country and id: for a picker, which offers the open ones and a record's
+   * current one, and to name the ones a History records by id.
+   */
+  listPayrollProviders(): Promise<PayrollProvider[]>;
+  /**
    * The Countries with a Payroll provider, Archived ones included, for the
    * list's Country filter.
    */
@@ -145,9 +153,6 @@ export interface PayrollProvidersData {
   ): Promise<RecordChangesPage>;
 }
 
-/** A ULID, as every Payroll provider's id is. */
-const ulid = /^[0-9A-HJKMNP-TV-Z]{26}$/;
-
 /** A Payroll provider's columns, as the pages show them. */
 export const payrollProviderColumns = [
   "id",
@@ -182,11 +187,7 @@ export function createPayrollProvidersData(
   db: Kysely<DB>,
   author: Author,
 ): PayrollProvidersData {
-  const updatedByAuthor = {
-    updatedAt: sql<Date>`now()`,
-    updatedBy: author,
-    version: sql<number>`version + 1`,
-  };
+  const updatedByAuthor = updatedBy(author);
 
   /**
    * Runs `write`, refusing it as `nameTaken`, naming the holder, if it
@@ -199,7 +200,7 @@ export function createPayrollProvidersData(
     try {
       return await write();
     } catch (error) {
-      if (!isNameClash(error)) throw error;
+      if (!isUniqueClash(error, "payroll_providers_name_key")) throw error;
       return {
         ok: false,
         failure: "nameTaken",
@@ -244,6 +245,16 @@ export function createPayrollProvidersData(
       return { payrollProviders, page: shownAt, pages };
     },
 
+    async listPayrollProviders() {
+      return db
+        .selectFrom("payrollProviders")
+        .select(payrollProviderColumns)
+        .orderBy(sql`lower(name)`)
+        .orderBy("country")
+        .orderBy("id")
+        .execute();
+    },
+
     async listPayrollProviderCountries() {
       const rows = await db
         .selectFrom("payrollProviders")
@@ -282,7 +293,7 @@ export function createPayrollProvidersData(
             before: null,
             after: payrollProviderChangeFields(row),
           });
-          return { ok: true, value: providerOf(row) };
+          return { ok: true, value: payrollProviderOf(row) };
         }),
       );
     },
@@ -307,7 +318,7 @@ export function createPayrollProvidersData(
               current.kind === input.kind &&
               current.country === input.country
             ) {
-              return { ok: true, value: providerOf(current) };
+              return { ok: true, value: payrollProviderOf(current) };
             }
             const row = await trx
               .updateTable("payrollProviders")
@@ -322,7 +333,7 @@ export function createPayrollProvidersData(
               before: payrollProviderChangeFields(current),
               after: payrollProviderChangeFields(row),
             });
-            return { ok: true, value: providerOf(row) };
+            return { ok: true, value: payrollProviderOf(row) };
           }),
       );
     },
@@ -362,7 +373,7 @@ export function createPayrollProvidersData(
         .executeTakeFirst();
       if (!current) return { ok: false, failure: "notFound" };
       if (current.archived === archived) {
-        return { ok: true, value: providerOf(current) };
+        return { ok: true, value: payrollProviderOf(current) };
       }
       const row = await trx
         .updateTable("payrollProviders")
@@ -377,13 +388,13 @@ export function createPayrollProvidersData(
         before: { id, version: current.version, archived: current.archived },
         after: { id, version: row.version, archived: row.archived },
       });
-      return { ok: true, value: providerOf(row) };
+      return { ok: true, value: payrollProviderOf(row) };
     });
   }
 }
 
 /** A Payroll provider as the pages show it, from a row with more. */
-function providerOf({
+function payrollProviderOf({
   id,
   name,
   kind,
@@ -391,18 +402,4 @@ function providerOf({
   archived,
 }: PayrollProvider): PayrollProvider {
   return { id, name, kind, country, archived };
-}
-
-/**
- * Whether `error` is a clash on `payroll_providers_name_key`, the unique
- * index on a Payroll provider's Country and lowercased name.
- */
-function isNameClash(error: unknown) {
-  return (
-    error instanceof Error &&
-    "code" in error &&
-    error.code === "23505" &&
-    "constraint" in error &&
-    error.constraint === "payroll_providers_name_key"
-  );
 }

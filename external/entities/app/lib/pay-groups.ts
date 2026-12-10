@@ -134,7 +134,7 @@ export interface PayGroup extends PayDateStructure {
  * Payroll provider, in place of a Payroll provider's id: shown as "Same as
  * legal entity".
  */
-export const followsLegalEntity = "legal-entity";
+export const followsLegalEntity = "legal-entity" as const;
 
 /**
  * The Payroll provider that runs a Pay group (ADR 0050): its own, if it
@@ -144,9 +144,9 @@ export const followsLegalEntity = "legal-entity";
  */
 export function effectivePayrollProviderId(
   payGroup: Pick<PayGroup, "payrollProviderId">,
-  legalEntity: { payrollProviderId: string | null },
+  legalEntityPayrollProviderId: string | null,
 ): string | null {
-  return payGroup.payrollProviderId ?? legalEntity.payrollProviderId;
+  return payGroup.payrollProviderId ?? legalEntityPayrollProviderId;
 }
 
 /** `1` as `1st`, `22` as `22nd`, `13` as `13th`. */

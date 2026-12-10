@@ -17,7 +17,7 @@ import {
   payrollProviderKindNames,
   payrollProviderKinds,
 } from "../lib/payroll-providers";
-import { tabPageOf } from "../lib/search";
+import { tabPageOf } from "../lib/list-search";
 
 import type { Route } from "./+types/payroll-provider-changes";
 
