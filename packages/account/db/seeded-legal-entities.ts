@@ -14,9 +14,10 @@ function accountId(name: string) {
  * Account's hand-kept Copy of the 10 Legal Entities Entities seeds that
  * belong to Accounts, as Entities' Events would leave them, for `seedCopy`
  * to write at `version` 1, so the Legal Entities tab isn't empty locally or
- * on `qa`. Entities' own seed (in `external/entities`) holds the same ids
- * and fields, plus its 2 Internal Legal Entities, which Account doesn't
- * keep: change one list, change the other. Neither App imports the other's,
+ * on `qa`. Entities' own seed
+ * (`external/entities/db/seeded-legal-entities.ts`) holds the same ids and
+ * fields, plus its 2 Internal Legal Entities, which Account doesn't keep:
+ * change one list, change the other. Neither App imports the other's,
  * and drift is harmless, since an Event at a higher `version` overwrites a
  * Copy.
  *
