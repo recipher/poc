@@ -1,8 +1,16 @@
 // `npm run maintenance` (ADR 0048): writes and reports a stage's Maintenance
-// switch. It takes its AWS clients injected, so its tests run against fakes.
-// Every command can be run again safely: one that finds the switch already
-// as it would leave it writes nothing.
+// switch, and pauses and resumes the buffered subscribers of what it shuts,
+// by disabling and enabling their event source mappings. It takes its AWS
+// clients injected, so its tests run against fakes. Every command can be
+// run again safely: one that finds the switch, or a mapping, already as it
+// would leave it changes nothing there.
 
+import {
+  type LambdaClient,
+  ListEventSourceMappingsCommand,
+  ListTagsCommand,
+  UpdateEventSourceMappingCommand,
+} from "@aws-sdk/client-lambda";
 import {
   GetParameterCommand,
   ParameterNotFound,
@@ -17,7 +25,7 @@ import {
 } from "@poc/auth/maintenance";
 import { parseArgs } from "node:util";
 
-import { writers } from "../../infra/writers.ts";
+import { mappingTags, writers } from "../../infra/writers.ts";
 
 export const usage = `Usage:
   npm run maintenance -- on <app>|suite --stage <stage> [--until <time>] [--message <text>]
@@ -25,7 +33,10 @@ export const usage = `Usage:
   npm run maintenance -- status --stage <stage>`;
 
 /** The AWS clients the script works through. */
-export type Clients = { ssm: Pick<SSMClient, "send"> };
+export type Clients = {
+  ssm: Pick<SSMClient, "send">;
+  lambda: Pick<LambdaClient, "send">;
+};
 
 /** How long an entry may stand before `status` warns: half SQS's 14 days. */
 const warnAfterDays = 7;
@@ -41,15 +52,28 @@ type Command =
   | { kind: "off"; stage: string; target: string }
   | { kind: "status"; stage: string };
 
+/** A buffered subscriber, and its event source mapping on the stage, if found. */
+interface Subscriber {
+  readonly name: string;
+  readonly app: string;
+  mapping?: { readonly uuid: string; state: string };
+}
+
 /**
- * Runs the command in `args`, printing the switch it leaves. Throws, having
- * written nothing, when `args` isn't a command, the stage has no switch, or
- * the switch can't be read.
+ * Runs the command in `args`, printing the switch it leaves and every
+ * buffered subscriber's mapping. `on` writes the switch, then pauses the
+ * target's subscribers (every App's, for `suite`), so Users stop writing
+ * first; `off` resumes them, then clears the switch, so Copies catch up
+ * before Users return. Throws, having changed nothing, when `args` isn't a
+ * command, the stage has no switch, or the switch can't be read; and,
+ * having done the rest, when a subscriber it should pause or resume has no
+ * mapping on the stage.
  */
 export async function maintenance(
   args: string[],
   {
     ssm,
+    lambda,
     now = () => new Date(),
     print = console.log,
   }: Clients & { now?: () => Date; print?: (line: string) => void },
@@ -58,7 +82,10 @@ export async function maintenance(
   const name = maintenanceParameter(command.stage);
   const current = await readSwitch(ssm, command.stage, name);
   const next = after(command, current, now());
-  if (JSON.stringify(next) !== JSON.stringify(current)) {
+  const subscribers = await findSubscribers(lambda, command.stage);
+
+  const writeSwitch = async () => {
+    if (JSON.stringify(next) === JSON.stringify(current)) return;
     await ssm.send(
       new PutParameterCommand({
         Name: name,
@@ -66,8 +93,110 @@ export async function maintenance(
         Overwrite: true,
       }),
     );
+  };
+
+  let missing: Subscriber[] = [];
+  if (command.kind === "on") {
+    await writeSwitch();
+    missing = await setMappings(lambda, targeted(subscribers, command.target), {
+      enabled: false,
+    });
+  } else if (command.kind === "off") {
+    // Only those nothing else in the switch still holds under Maintenance.
+    missing = await setMappings(
+      lambda,
+      targeted(subscribers, command.target).filter(
+        ({ app }) => !underMaintenance(next, app),
+      ),
+      { enabled: true },
+    );
+    await writeSwitch();
   }
-  for (const line of describe(command.stage, next, now())) print(line);
+
+  for (const line of describe(command.stage, next, now(), subscribers)) {
+    print(line);
+  }
+  if (missing.length > 0) {
+    throw new Error(
+      `no event source mapping on stage \`${command.stage}\` for ${missing
+        .map(({ name }) => name)
+        .join(", ")}: deploy the platform to \`${command.stage}\` first`,
+    );
+  }
+}
+
+/** Every App's buffered subscribers, with their mappings on `stage`. */
+async function findSubscribers(
+  lambda: Clients["lambda"],
+  stage: string,
+): Promise<Subscriber[]> {
+  const subscribers: Subscriber[] = Object.entries(writers).flatMap(
+    ([app, { subscribers }]) =>
+      subscribers
+        .filter(({ buffered }) => buffered)
+        .map(({ name }) => ({ name, app })),
+  );
+  // Lambda can't list mappings by tag, so this reads every mapping's tags.
+  let marker: string | undefined;
+  do {
+    const { EventSourceMappings = [], NextMarker } = await lambda.send(
+      new ListEventSourceMappingsCommand({ Marker: marker }),
+    );
+    for (const { UUID, EventSourceMappingArn, State } of EventSourceMappings) {
+      if (!UUID || !EventSourceMappingArn) continue;
+      const { Tags = {} } = await lambda.send(
+        new ListTagsCommand({ Resource: EventSourceMappingArn }),
+      );
+      if (Tags[mappingTags.stage] !== stage) continue;
+      const subscriber = subscribers.find(
+        ({ name }) => name === Tags[mappingTags.subscriber],
+      );
+      if (subscriber) subscriber.mapping = { uuid: UUID, state: State ?? "" };
+    }
+    marker = NextMarker;
+  } while (marker);
+  return subscribers;
+}
+
+/** The subscribers of `target`: an App's slug, or `suite` for every App's. */
+function targeted(subscribers: Subscriber[], target: string) {
+  return subscribers.filter(({ app }) => target === "suite" || app === target);
+}
+
+/** Whether `app` is under Maintenance, by its own entry or the suite's. */
+function underMaintenance(value: MaintenanceSwitch, app: string) {
+  return !!value.suite || !!value.apps?.[app];
+}
+
+/** Whether a mapping in `state` is paused, or on its way to it. */
+const paused = (state: string) => state === "Disabled" || state === "Disabling";
+
+/**
+ * Enables or disables each of `subscribers`' mappings, leaving any already
+ * so, and returns those without a mapping.
+ */
+async function setMappings(
+  lambda: Clients["lambda"],
+  subscribers: Subscriber[],
+  { enabled }: { enabled: boolean },
+) {
+  const missing: Subscriber[] = [];
+  for (const subscriber of subscribers) {
+    const { mapping } = subscriber;
+    if (!mapping) {
+      missing.push(subscriber);
+      continue;
+    }
+    if (paused(mapping.state) !== enabled) continue;
+    const { State } = await lambda.send(
+      new UpdateEventSourceMappingCommand({
+        UUID: mapping.uuid,
+        Enabled: enabled,
+      }),
+    );
+    mapping.state = State ?? (enabled ? "Enabling" : "Disabling");
+  }
+  return missing;
 }
 
 function parse(args: string[]): Command {
@@ -189,8 +318,32 @@ function withoutEntry(
   };
 }
 
-/** The switch, line by line, warning of any entry standing too long. */
-function describe(stage: string, value: MaintenanceSwitch, now: Date) {
+/**
+ * The switch, line by line, warning of any entry standing too long, then
+ * each subscriber's mapping, flagging any that disagrees with the switch.
+ */
+function describe(
+  stage: string,
+  value: MaintenanceSwitch,
+  now: Date,
+  subscribers: Subscriber[],
+) {
+  return [
+    ...describeSwitch(stage, value, now),
+    "Buffered subscribers:",
+    ...subscribers.map(({ name, app, mapping }) => {
+      const line = `  ${name}: `;
+      if (!mapping)
+        return `${line}no event source mapping (deploy the platform)`;
+      const state = mapping.state.toLowerCase();
+      const shut = underMaintenance(value, app);
+      if (paused(mapping.state) === shut) return line + state;
+      return `${line}${state}, but ${app} ${shut ? "is" : "isn't"} under Maintenance: run \`npm run maintenance -- ${shut ? "on" : "off"} ${value.suite ? "suite" : app} --stage ${stage}\` again`;
+    }),
+  ];
+}
+
+function describeSwitch(stage: string, value: MaintenanceSwitch, now: Date) {
   const entries = [
     ...(value.suite ? [["suite", value.suite] as const] : []),
     ...Object.entries(value.apps ?? {}),

@@ -57,3 +57,13 @@ export const writers = {
   },
   holidays: { subscribers: [], jobs: [] },
 } as const satisfies Record<string, Writers>;
+
+/**
+ * The tags on each buffered subscriber's event source mapping, by which
+ * `npm run maintenance` finds it on a stage: the stage, and the
+ * subscriber's resource name, as in `writers`.
+ */
+export const mappingTags = {
+  stage: "poc:stage",
+  subscriber: "poc:subscriber",
+} as const;

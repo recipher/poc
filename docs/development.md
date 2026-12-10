@@ -47,11 +47,25 @@ Set `POC_MAINTENANCE` to the switch's JSON to see an App, or the whole suite, un
 
 On a deployed stage, or one under `sst dev`, the switch is the SSM parameter `/poc/<stage>/platform/maintenance`, which every package's server reads, named by its `POC_MAINTENANCE_PARAMETER`, and caches for 30 s; `POC_MAINTENANCE`, when set, wins. The deploy creates it empty and never changes its value, so only `npm run maintenance` turns Maintenance on or off, with your own AWS credentials:
 
-- `npm run maintenance -- on <app>|suite --stage <stage> [--until <time>] [--message <text>]` puts an App, by slug, or the whole suite under Maintenance. `--until` (an ISO 8601 time) and `--message` show on the page. Run again, it keeps when Maintenance started and takes the new `--until` and `--message`.
-- `npm run maintenance -- off <app>|suite --stage <stage>` opens it again.
-- `npm run maintenance -- status --stage <stage>` prints the switch, warning of any entry over 7 days old.
+- `npm run maintenance -- on <app>|suite --stage <stage> [--until <time>] [--message <text>]` puts an App, by slug, or the whole suite under Maintenance. `--until` (an ISO 8601 time) and `--message` show on the page. Run again, it keeps when Maintenance started and takes the new `--until` and `--message`. It writes the switch first, so Users stop writing, then pauses the App's buffered subscribers (every App's, for `suite`) by disabling their event source mappings; batches already running finish.
+- `npm run maintenance -- off <app>|suite --stage <stage>` resumes the subscribers first, so the App's Copies catch up on the Events that waited, then clears the switch to let Users back in. It leaves paused any App still under Maintenance by another entry: an App's own while the suite comes out, or the suite's while an App does.
+- `npm run maintenance -- status --stage <stage>` prints the switch, warning of any entry over 7 days old, and every buffered subscriber's mapping, flagging any that disagrees with the switch and saying which command to run again.
 
-Each keeps the other entries, writes nothing when the switch already says so, and prints the switch it leaves, so a run that stopped halfway is fixed by repeating it.
+Each keeps the other entries, writes nothing to the switch or a mapping already as it would leave it, and prints the switch and mappings it leaves, so a run that stopped halfway is fixed by repeating it. The script finds each mapping on the stage by its `poc:stage` and `poc:subscriber` tags (`infra/writers.ts`), and the subscribers by the map from each App to its writers there. Your credentials need `ssm:GetParameter` and `ssm:PutParameter` on the switch, and `lambda:ListEventSourceMappings`, `lambda:ListTags` and `lambda:UpdateEventSourceMapping`. Unbuffered writers (Service's subscriber, the NudgeForwarder) and the scheduled jobs have no mapping: they read the switch themselves and drop or skip.
+
+Events wait in each subscriber's `<Name>Events` queue while it's paused, for 14 days at most, so take an App out within 14 days: `status` warns after 7.
+
+### Runbook: work that isn't backwards-compatible
+
+For a migration that can't expand and contract (ADR 0012), an Aurora upgrade, or an Auth0 or FGA cutover:
+
+1. **Switch on.** `npm run maintenance -- on <app>|suite --stage <stage> --until <time> --message "<what's happening>"`. Wait 30 s for every server's cache to pick it up.
+2. **Check.** `npm run maintenance -- status --stage <stage>` shows the entry, and every subscriber it should pause as `disabled` (or `disabling`) with nothing flagged. Open the App: it shows the maintenance page with a 503.
+3. **Deploy.** `npm run deploy -- --stage <stage>`, or do the work. A deploy leaves the switch and the mappings as they are.
+4. **Check again.** `status` still shows the entry and the subscribers paused, with nothing flagged.
+5. **Switch off.** `npm run maintenance -- off <app>|suite --stage <stage>`, then `status` to see the subscribers `enabled` and nothing flagged. The App opens within 30 s.
+
+If any run stops halfway, or `status` flags a mapping, run the same command again.
 
 ## Databases
 
