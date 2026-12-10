@@ -102,16 +102,19 @@ async function fillIn(legalName: string, registrationNumber = "") {
 
 describe("/entities/new", () => {
   it("opens from the list's Add, keeping the list's search", async () => {
-    renderAt("/entities?q=acme&owner=internal", data);
+    renderAt("/entities?q=acme&belongs-to=internal", data);
 
     const add = await screen.findByRole("link", { name: "Add" });
-    expect(add).toHaveAttribute("href", "/entities/new?q=acme&owner=internal");
+    expect(add).toHaveAttribute(
+      "href",
+      "/entities/new?q=acme&belongs-to=internal",
+    );
     fireEvent.click(add);
 
     expect(
       await screen.findByRole("heading", { name: "Add a legal entity" }),
     ).toBeVisible();
-    expect(location()).toBe("/entities/new?q=acme&owner=internal");
+    expect(location()).toBe("/entities/new?q=acme&belongs-to=internal");
   });
 
   it("asks whom it belongs to, its legal name, Country and registration number", async () => {
@@ -148,17 +151,17 @@ describe("/entities/new", () => {
     ["Internal", "internal", "Internal"],
     ["an open Account", acme, "Acme Construction"],
   ])(
-    "pre-selects %s from the list's owner",
-    async (_case, ownerParam, shown) => {
-      await openAdd(`/entities/new?owner=${ownerParam}`);
+    "pre-selects %s from the list's belongs-to",
+    async (_case, belongsTo, shown) => {
+      await openAdd(`/entities/new?belongs-to=${belongsTo}`);
 
       expect(field("Belongs to")).toHaveTextContent(shown);
     },
   );
 
-  it("pre-selects nothing for an Archived Account's owner", async () => {
+  it("pre-selects nothing for an Archived Account's belongs-to", async () => {
     await archive(cobalt);
-    await openAdd(`/entities/new?owner=${cobalt}`);
+    await openAdd(`/entities/new?belongs-to=${cobalt}`);
 
     expect(field("Belongs to")).toHaveTextContent("Choose who it belongs to");
   });
@@ -179,7 +182,7 @@ describe("/entities/new", () => {
   });
 
   it("adds an Account's Legal Entity, with no registration number", async () => {
-    await openAdd(`/entities/new?owner=${acme}`);
+    await openAdd(`/entities/new?belongs-to=${acme}`);
 
     await fillIn("Acme Bau GmbH");
     save();
@@ -231,7 +234,7 @@ describe("/entities/new", () => {
   });
 
   it("returns the form when the Account was Archived while adding", async () => {
-    await openAdd(`/entities/new?owner=${cobalt}`);
+    await openAdd(`/entities/new?belongs-to=${cobalt}`);
     await fillIn("Cobalt GmbH");
     await archive(cobalt);
 
@@ -245,7 +248,7 @@ describe("/entities/new", () => {
   });
 
   it("returns the form when the Account is no longer available", async () => {
-    await openAdd(`/entities/new?owner=${acme}`);
+    await openAdd(`/entities/new?belongs-to=${acme}`);
     await fillIn("Gone GmbH");
     // As if Entities' Copy never had it: a stale picker's choice.
     form()
@@ -264,7 +267,7 @@ describe("/entities/new", () => {
   });
 
   it("names the holder of a registration number already held in the Country", async () => {
-    await openAdd("/entities/new?owner=internal");
+    await openAdd("/entities/new?belongs-to=internal");
     type("Legal name", "Recipher Scotland Ltd");
     await choose("Country", "United Kingdom");
     type("Registration number (optional)", "sc123456");
@@ -284,7 +287,7 @@ describe("/entities/new", () => {
       .set({ archived: true })
       .where("legalName", "=", "Recipher B.V.")
       .execute();
-    await openAdd("/entities/new?owner=internal");
+    await openAdd("/entities/new?belongs-to=internal");
     type("Legal name", "Recipher Holland B.V.");
     await choose("Country", "Netherlands");
     type("Registration number (optional)", "81234567");
@@ -302,7 +305,7 @@ describe("/entities/new", () => {
     ["the network fails", networkFailure],
     ["the server fails", serverError],
   ])("keeps the form with an error toast when %s", async (_case, server) => {
-    renderAt("/entities/new?owner=internal", data, { server });
+    renderAt("/entities/new?belongs-to=internal", data, { server });
     await screen.findByRole("heading", { name: "Add a legal entity" });
     await fillIn("Recipher GmbH");
 
@@ -313,7 +316,7 @@ describe("/entities/new", () => {
         "Couldn't save Recipher GmbH: something went wrong. Try again.",
       ),
     ).toBeVisible();
-    expect(location()).toBe("/entities/new?owner=internal");
+    expect(location()).toBe("/entities/new?belongs-to=internal");
     expect(field("Legal name")).toHaveValue("Recipher GmbH");
   });
 });

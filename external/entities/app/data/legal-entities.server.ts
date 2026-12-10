@@ -71,7 +71,7 @@ export interface LegalEntitiesPage {
  * Whom the list is filtered to: `internal` for the Internal Legal Entities,
  * or an Account's id. None is All.
  */
-export type Owner = "internal" | (string & {});
+export type BelongsTo = "internal" | (string & {});
 
 /**
  * The Legal Entity already holding a registration number in a Country,
@@ -117,14 +117,14 @@ export interface EntitiesData {
    * registration number contains `query`, ignoring case (and spaces, in a
    * registration number), by legal name and then id, `size` (`pageSize` by
    * default) to a page. Every one for a blank query. Only those belonging to
-   * `owner`, if given, whether or not its Account is Archived. Leaves
+   * `belongsTo`, if given, whether or not its Account is Archived. Leaves
    * Archived Legal Entities out, or, with `archived`, lists only them. A page
    * past the end is the last.
    */
   searchLegalEntities(
     query: string,
     options?: {
-      owner?: Owner;
+      belongsTo?: BelongsTo;
       archived?: boolean;
       page?: number;
       size?: number;
@@ -290,17 +290,17 @@ export function createEntitiesData(
   return {
     async searchLegalEntities(
       query,
-      { owner, archived = false, page = 1, size = pageSize } = {},
+      { belongsTo, archived = false, page = 1, size = pageSize } = {},
     ) {
       const pattern = contains(query);
       const spaceless = contains(query.replace(/\s+/g, ""));
       const matching = withAccounts(db)
         .where("legalEntities.archived", "=", archived)
-        .$if(owner === "internal", (qb) =>
+        .$if(belongsTo === "internal", (qb) =>
           qb.where("legalEntities.accountId", "is", null),
         )
-        .$if(owner !== undefined && owner !== "internal", (qb) =>
-          qb.where("legalEntities.accountId", "=", owner!),
+        .$if(belongsTo !== undefined && belongsTo !== "internal", (qb) =>
+          qb.where("legalEntities.accountId", "=", belongsTo!),
         )
         .$if(pattern !== undefined, (qb) =>
           qb.where((eb) =>

@@ -162,7 +162,7 @@ describe("/entities", () => {
     await pickBelongsTo("Acme Construction");
 
     await waitFor(() =>
-      expect(location()).toBe(`/entities?q=ltd&size=2&owner=${acme}`),
+      expect(location()).toBe(`/entities?q=ltd&size=2&belongs-to=${acme}`),
     );
     await waitFor(async () =>
       expect(await shownNames()).toEqual([
@@ -173,7 +173,7 @@ describe("/entities", () => {
   });
 
   it("filters to the Internal ones, and back to All", async () => {
-    renderAt("/entities?owner=internal", data);
+    renderAt("/entities?belongs-to=internal", data);
 
     expect(await shownNames()).toEqual(["Recipher B.V.", "Recipher Ltd"]);
     expect(
@@ -191,7 +191,7 @@ describe("/entities", () => {
       .set({ archived: true })
       .where("id", "=", harbour)
       .execute();
-    renderAt(`/entities?owner=${harbour}`, data);
+    renderAt(`/entities?belongs-to=${harbour}`, data);
 
     expect(await shownNames()).toEqual([
       "Harbour Property Group Ltda.",
@@ -199,19 +199,22 @@ describe("/entities", () => {
     ]);
   });
 
-  it("falls back to All for an owner it doesn't know", async () => {
-    renderAt(`/entities?q=recipher&owner=${newId()}`, data);
+  it("falls back to All for a belongs-to it doesn't know", async () => {
+    renderAt(`/entities?q=recipher&belongs-to=${newId()}`, data);
 
     await waitFor(() => expect(location()).toBe("/entities?q=recipher"));
     expect(await shownNames()).toEqual(["Recipher B.V.", "Recipher Ltd"]);
   });
 
-  it("falls back to All for a malformed owner", async () => {
-    renderAt("/entities?owner=acme&size=20", data);
+  it("falls back to All for a malformed belongs-to", async () => {
+    renderAt("/entities?belongs-to=acme&size=20", data);
 
     expect(await shownNames()).toHaveLength(12);
     const [first] = await rows();
-    expect(first).toHaveAttribute("href", expect.not.stringContaining("owner"));
+    expect(first).toHaveAttribute(
+      "href",
+      expect.not.stringContaining("belongs-to"),
+    );
   });
 
   it("falls back to the first page for a malformed one", async () => {
@@ -227,7 +230,7 @@ describe("/entities", () => {
   });
 
   it("pages, Previous and Next keeping the query", async () => {
-    renderAt(`/entities?q=a&page=2&size=2&owner=${acme}`, data);
+    renderAt(`/entities?q=a&page=2&size=2&belongs-to=${acme}`, data);
 
     const pager = within(await list()).getByRole("navigation", {
       name: "Pages",
@@ -235,7 +238,7 @@ describe("/entities", () => {
     expect(within(pager).getByText("Page 2 of 2")).toBeVisible();
     expect(
       within(pager).getByRole("link", { name: "Previous page" }),
-    ).toHaveAttribute("href", `/entities?q=a&size=2&owner=${acme}`);
+    ).toHaveAttribute("href", `/entities?q=a&size=2&belongs-to=${acme}`);
   });
 
   it("leaves Archived ones out, and Show archived lists only them, keeping the query", async () => {
@@ -252,7 +255,7 @@ describe("/entities", () => {
         updatedBy: JSON.stringify(SYSTEM),
       })
       .execute();
-    renderAt("/entities?q=recipher&owner=internal", data);
+    renderAt("/entities?q=recipher&belongs-to=internal", data);
 
     expect(await shownNames()).toEqual(["Recipher B.V.", "Recipher Ltd"]);
     fireEvent.click(
@@ -260,18 +263,20 @@ describe("/entities", () => {
     );
 
     await waitFor(() =>
-      expect(location()).toBe("/entities?q=recipher&archived&owner=internal"),
+      expect(location()).toBe(
+        "/entities?q=recipher&archived&belongs-to=internal",
+      ),
     );
     await waitFor(async () =>
       expect(await shownNames()).toEqual(["Recipher GmbH"]),
     );
     expect(
       within(await list()).getByRole("link", { name: "Hide archived" }),
-    ).toHaveAttribute("href", "/entities?q=recipher&owner=internal");
+    ).toHaveAttribute("href", "/entities?q=recipher&belongs-to=internal");
   });
 
   it("never says owner", async () => {
-    renderAt(`/entities?owner=${acme}`, data);
+    renderAt(`/entities?belongs-to=${acme}`, data);
 
     await rows();
     expect(screen.getByRole("main")).not.toHaveTextContent(/owner/i);
@@ -291,7 +296,7 @@ describe("/entities", () => {
 
 describe("/entities/:id", () => {
   it("opens beside the list, highlighting its row, with its header and Details tab", async () => {
-    renderAt(`/entities/${harbourBrazil}?owner=${harbour}`, data);
+    renderAt(`/entities/${harbourBrazil}?belongs-to=${harbour}`, data);
 
     const page = await screen.findByRole("article");
     expect(
@@ -314,7 +319,7 @@ describe("/entities/:id", () => {
     );
     expect(within(tabs).getByRole("link", { name: "Details" })).toHaveAttribute(
       "href",
-      `/entities/${harbourBrazil}?owner=${harbour}`,
+      `/entities/${harbourBrazil}?belongs-to=${harbour}`,
     );
     const details = within(page).getAllByRole("definition");
     expect(details.map((detail) => detail.textContent)).toEqual([
@@ -424,13 +429,16 @@ describe("the sections strip", () => {
   });
 
   it("links Legal Entities, the current section, keeping the query", async () => {
-    renderAt(`/entities/${harbourBrazil}?q=harbour&owner=${harbour}`, data);
+    renderAt(
+      `/entities/${harbourBrazil}?q=harbour&belongs-to=${harbour}`,
+      data,
+    );
 
     const strip = await screen.findByRole("navigation", { name: "Sections" });
     const live = within(strip).getByRole("link", { name: "Legal Entities" });
     expect(live).toHaveAttribute(
       "href",
-      `/entities?q=harbour&owner=${harbour}`,
+      `/entities?q=harbour&belongs-to=${harbour}`,
     );
     expect(live).toHaveAttribute("aria-current", "page");
   });

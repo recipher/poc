@@ -26,18 +26,18 @@ import type { Route } from "./+types/legal-entity-new";
 
 /**
  * The open Accounts, by name, for Belongs to, and whom it belongs to to
- * start with: the list's `owner`, if that's Internal or one of them.
+ * start with: the list's `belongsTo`, if that's Internal or one of them.
  */
 export async function loader({ url, context }: Route.LoaderArgs) {
   const accounts = (
     await context.get(entitiesDataContext).listAccounts()
   ).filter((account) => !account.archived);
-  const { owner } = listSearchOf(url.search);
+  const { belongsTo } = listSearchOf(url.search);
   return {
     accounts,
     belongsTo:
-      owner === "internal" || accounts.some(({ id }) => id === owner)
-        ? owner
+      belongsTo === "internal" || accounts.some(({ id }) => id === belongsTo)
+        ? belongsTo
         : undefined,
   };
 }
@@ -98,7 +98,7 @@ export function meta() {
 
 /**
  * A blank Legal Entity to add, beside the list, belonging to the list's
- * `owner` if that may have one. Cancel goes back to the list.
+ * `belongsTo` if that may have one. Cancel goes back to the list.
  */
 export default function LegalEntityNew({
   loaderData,

@@ -30,7 +30,7 @@ const all = "all";
 /**
  * The list's page of Legal Entities, searched, filtered by whom they belong
  * to and paged as the query says, and Entities' Copy of Accounts, for the
- * Belongs-to dropdown. An `owner` that's no Account Entities knows falls back
+ * Belongs-to dropdown. A `belongsTo` that's no Account Entities knows falls back
  * to All, by going to the same page without it.
  */
 export async function loader({ url, context }: Route.LoaderArgs) {
@@ -38,13 +38,13 @@ export async function loader({ url, context }: Route.LoaderArgs) {
   const list = listSearchOf(url.search);
   const entities = context.get(entitiesDataContext);
   const accounts = await entities.listAccounts();
-  const { owner } = list;
+  const { belongsTo } = list;
   if (
-    owner !== undefined &&
-    owner !== "internal" &&
-    !accounts.some(({ id }) => id === owner)
+    belongsTo !== undefined &&
+    belongsTo !== "internal" &&
+    !accounts.some(({ id }) => id === belongsTo)
   ) {
-    throw redirect(url.pathname + searchFor({ ...list, owner: undefined }));
+    throw redirect(url.pathname + searchFor({ ...list, belongsTo: undefined }));
   }
   return {
     ...list,
@@ -76,8 +76,16 @@ function emptyMessage(query: string, archived: boolean) {
  * `/entities`, the rest below it.
  */
 export default function LegalEntities({ loaderData }: Route.ComponentProps) {
-  const { query, archived, size, owner, accounts, legalEntities, page, pages } =
-    loaderData;
+  const {
+    query,
+    archived,
+    size,
+    belongsTo,
+    accounts,
+    legalEntities,
+    page,
+    pages,
+  } = loaderData;
   const { pathname } = useLocation();
   const search = useListSearch();
   const navigateList = useListNavigate();
@@ -110,9 +118,9 @@ export default function LegalEntities({ loaderData }: Route.ComponentProps) {
           onSearch={(changed) => navigateList({ query: changed })}
         />
         <Select
-          value={owner ?? all}
+          value={belongsTo ?? all}
           onValueChange={(picked) =>
-            navigateList({ owner: picked === all ? undefined : picked })
+            navigateList({ belongsTo: picked === all ? undefined : picked })
           }
         >
           <SelectTrigger aria-label="Belongs to" className="w-full">
@@ -168,7 +176,7 @@ export default function LegalEntities({ loaderData }: Route.ComponentProps) {
           page={page}
           pages={pages}
           href={(to) =>
-            pathname + searchFor({ query, archived, page: to, size, owner })
+            pathname + searchFor({ query, archived, page: to, size, belongsTo })
           }
           renderLink={({ href, ...props }) => (
             <Link to={href} preventScrollReset {...props} />
@@ -182,7 +190,7 @@ export default function LegalEntities({ loaderData }: Route.ComponentProps) {
               archived: !archived,
               page: 1,
               size,
-              owner,
+              belongsTo,
             }),
           }}
           className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"

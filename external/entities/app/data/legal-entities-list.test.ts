@@ -76,19 +76,19 @@ describe("searchLegalEntities", () => {
 
   it("filters to the Internal ones, or one Account's", async () => {
     expect(
-      names(await data.searchLegalEntities("", { owner: "internal" })),
+      names(await data.searchLegalEntities("", { belongsTo: "internal" })),
     ).toEqual(["Recipher B.V.", "Recipher Ltd"]);
     expect(
-      names(await data.searchLegalEntities("", { owner: harbour })),
+      names(await data.searchLegalEntities("", { belongsTo: harbour })),
     ).toEqual([
       "Harbour Property Group Ltda.",
       "Harbour Property Group Portugal, Lda.",
     ]);
     expect(
-      names(await data.searchLegalEntities("", { owner: cobalt })),
+      names(await data.searchLegalEntities("", { belongsTo: cobalt })),
     ).toEqual([]);
     expect(
-      names(await data.searchLegalEntities("ireland", { owner: acme })),
+      names(await data.searchLegalEntities("ireland", { belongsTo: acme })),
     ).toEqual(["Acme Construction Ireland Ltd"]);
   });
 
@@ -149,7 +149,7 @@ describe("searchLegalEntities", () => {
       .where("id", "=", harbour)
       .execute();
     try {
-      const page = await data.searchLegalEntities("", { owner: harbour });
+      const page = await data.searchLegalEntities("", { belongsTo: harbour });
       expect(names(page)).toEqual([
         "Harbour Property Group Ltda.",
         "Harbour Property Group Portugal, Lda.",
