@@ -13,11 +13,17 @@ import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
+  milestoneErrors,
+  type SubmittedMilestone,
+} from "../lib/milestone-set-checks.ts";
+import {
   compareMilestones,
   sameMilestones,
   type Milestone,
   type MilestoneSet,
   type MilestoneSetKind,
+  type MilestoneSetVersionMade,
+  type MilestoneSetWithOneVersion,
   type MilestoneSetWithVersion,
 } from "../lib/milestone-sets.ts";
 import type { PayFrequency } from "../lib/pay-groups.ts";
@@ -67,6 +73,16 @@ export type AddMilestoneSetResult =
 export type SaveMilestoneSetResult =
   | Result<MilestoneSetWithVersion, "notFound" | "archived">
   | MilestoneSetNameTaken;
+
+/**
+ * What reverting a Milestone set did: reverted it, or refused it because
+ * there's no such set or version (`notFound`), because it's Archived
+ * (`archived`), or because the version fails today's rules (`invalid`),
+ * each of `reasons` naming a Milestone and what's wrong with it.
+ */
+export type RevertMilestoneSetResult =
+  | Result<MilestoneSetWithVersion, "notFound" | "archived">
+  | { ok: false; failure: "invalid"; reasons: string[] };
 
 /** What saving a Milestone set changes: its name and its Milestones. */
 export type MilestoneSetSave = Pick<MilestoneSetInput, "name" | "milestones">;
@@ -161,6 +177,38 @@ export interface MilestoneSetsData {
    * open set; refuses none with `id` (`notFound`).
    */
   restoreMilestoneSet(id: string): Promise<Result<MilestoneSet, "notFound">>;
+  /**
+   * Every version of the Milestone set with `id`, newest first: when and
+   * by whom each was made, and the version a revert copied, if it was one.
+   * None for an unknown or malformed `id`.
+   */
+  listMilestoneSetVersions(id: string): Promise<MilestoneSetVersionMade[]>;
+  /**
+   * Version `version` of the Milestone set with `id`, Archived or not, its
+   * Milestones in order, with the set as it is now, or `undefined` if
+   * there's none, a malformed `id` or `version` (not a whole number from 1,
+   * as written in a link) included.
+   */
+  findMilestoneSetVersion(
+    id: string | undefined,
+    version: string | undefined,
+  ): Promise<MilestoneSetWithOneVersion | undefined>;
+  /**
+   * Reverts the Milestone set with `id` to its version `version`, by the
+   * User, its row locked first: a new latest version, the next number,
+   * holding that version's Milestones and recording it as where they came
+   * from, never removing the versions after it (ADR 0052). Its Edited
+   * Change gives the reason "Reverted to version N" and records, as a save
+   * does, the Milestones it changed and the version it made. Writes nothing
+   * when the version's Milestones match the latest's. Refused if the
+   * version fails today's rules for the set's Pay frequency and kind
+   * (`invalid`, with the `reasons`), if the set is Archived (`archived`),
+   * or if there's no such set or version (`notFound`).
+   */
+  revertMilestoneSet(
+    id: string,
+    version: string | undefined,
+  ): Promise<RevertMilestoneSetResult>;
 }
 
 /** A Milestone's columns, as a version holds it, in order. */
@@ -183,6 +231,9 @@ const setColumns = [
   "milestoneSets.archived",
   "latest.latestVersion",
 ] as const;
+
+/** A version's own columns: its number, and when, by whom and from what. */
+const versionColumns = ["number", "madeAt", "madeBy", "revertedFrom"] as const;
 
 /** The Milestone sets, each with its latest version's number. */
 const milestoneSets = (db: Kysely<DB>) =>
@@ -229,6 +280,68 @@ async function findIn(
 }
 
 /**
+ * A version's number as a link writes it, a whole number from 1 with no
+ * leading zero, as Postgres's `integer` holds it, or `undefined`.
+ */
+function versionNumberOf(version: string | undefined) {
+  if (version === undefined || !/^[1-9]\d{0,9}$/.test(version)) {
+    return undefined;
+  }
+  const number = Number(version);
+  return number <= 2 ** 31 - 1 ? number : undefined;
+}
+
+/**
+ * What's wrong with a stored version's `milestones` by today's rules for a
+ * set of `frequency` and `kind`, as an edit's input check says it
+ * (`milestoneErrors`), each as the Milestone's name and the message:
+ * "Funding: Enter 0 to 7 days: no more than one weekly pay period". None
+ * if they pass.
+ */
+function brokenRules(
+  milestones: readonly Milestone[],
+  frequency: PayFrequency,
+  kind: MilestoneSetKind,
+) {
+  const errors = milestoneErrors(
+    milestones.map((milestone, index): SubmittedMilestone => ({
+      ...milestone,
+      key: String(index),
+      days: String(milestone.days),
+      role: milestone.role ?? "none",
+    })),
+    frequency,
+    kind,
+  );
+  return Object.entries(errors).map(([field, message]) => {
+    const index = Number(field.split(".")[1]);
+    return `${milestones[index]!.name}: ${message}`;
+  });
+}
+
+/** Version `number` of the set `id`, with the set, if there is one. */
+async function findVersionIn(
+  db: Kysely<DB>,
+  id: string,
+  number: number,
+): Promise<MilestoneSetWithOneVersion | undefined> {
+  const milestoneSet = await milestoneSets(db)
+    .select(setColumns)
+    .where("milestoneSets.id", "=", id)
+    .executeTakeFirst();
+  if (!milestoneSet) return undefined;
+  const made = await db
+    .selectFrom("milestoneSetVersions")
+    .select(versionColumns)
+    .where("milestoneSetId", "=", id)
+    .where("number", "=", number)
+    .executeTakeFirst();
+  if (!made) return undefined;
+  const milestones = await milestonesOf(db, id, number);
+  return { milestoneSet, version: { ...made, milestones } };
+}
+
+/**
  * Entities' Milestone sets, read and written as `author`, whom writes
  * record as their Author. `createEntitiesData` gives them with the rest of
  * Entities' data.
@@ -268,17 +381,27 @@ export function createMilestoneSetsData(
     }
   }
 
-  /** Adds version `number` of the set `id`, holding `milestones`, by the User. */
+  /**
+   * Adds version `number` of the set `id`, holding `milestones`, by the
+   * User, reverted from version `revertedFrom`, if given.
+   */
   async function addVersion(
     trx: Kysely<DB>,
     id: string,
     number: number,
     milestones: readonly Milestone[],
+    revertedFrom?: number,
   ) {
     const versionId = newId();
     await trx
       .insertInto("milestoneSetVersions")
-      .values({ id: versionId, milestoneSetId: id, number, madeBy: author })
+      .values({
+        id: versionId,
+        milestoneSetId: id,
+        number,
+        madeBy: author,
+        revertedFrom,
+      })
       .execute();
     await trx
       .insertInto("milestones")
@@ -571,6 +694,88 @@ export function createMilestoneSetsData(
       return setArchived(id, false) as Promise<
         Result<MilestoneSet, "notFound">
       >;
+    },
+
+    async listMilestoneSetVersions(id) {
+      if (!ulid.test(id)) return [];
+      return db
+        .selectFrom("milestoneSetVersions")
+        .select(versionColumns)
+        .where("milestoneSetId", "=", id)
+        .orderBy("number", "desc")
+        .execute();
+    },
+
+    async findMilestoneSetVersion(id, version) {
+      const number = versionNumberOf(version);
+      if (id === undefined || !ulid.test(id) || number === undefined) {
+        return undefined;
+      }
+      return findVersionIn(db, id, number);
+    },
+
+    async revertMilestoneSet(id, version) {
+      const number = versionNumberOf(version);
+      if (!ulid.test(id) || number === undefined) {
+        return { ok: false, failure: "notFound" };
+      }
+      return db
+        .transaction()
+        .execute(async (trx): Promise<RevertMilestoneSetResult> => {
+          const current = await trx
+            .selectFrom("milestoneSets")
+            .select(["frequency", "kind", "archived"])
+            .where("id", "=", id)
+            // Locked, so a save or another revert waits, and this compares
+            // with the version it made.
+            .forUpdate()
+            .executeTakeFirst();
+          const old = current && (await findVersionIn(trx, id, number));
+          if (!current || !old) return { ok: false, failure: "notFound" };
+          if (current.archived) return { ok: false, failure: "archived" };
+          const { milestones } = old.version;
+          const latest = (await findIn(trx, id))!;
+          if (sameMilestones(latest.version.milestones, milestones)) {
+            return { ok: true, value: latest };
+          }
+          const reasons = brokenRules(
+            milestones,
+            current.frequency,
+            current.kind,
+          );
+          if (reasons.length > 0) {
+            return { ok: false, failure: "invalid", reasons };
+          }
+          const saved = await trx
+            .updateTable("milestoneSets")
+            .set(updatedByAuthor)
+            .where("id", "=", id)
+            .returning(["version"])
+            .executeTakeFirstOrThrow();
+          const made = latest.version.number + 1;
+          await addVersion(trx, id, made, milestones, number);
+          const changed = compareMilestones(
+            latest.version.milestones,
+            milestones,
+          );
+          await addChange(trx, {
+            record: "milestone-set",
+            kind: "edited",
+            by: author,
+            reason: `Reverted to version ${number}`,
+            before: {
+              milestones: changed.before,
+              milestoneSetVersion: latest.version.number,
+            },
+            after: {
+              id,
+              version: saved.version,
+              milestones: changed.after,
+              milestoneSetVersion: made,
+            },
+          });
+          return { ok: true, value: (await findIn(trx, id))! };
+        });
     },
   };
 }

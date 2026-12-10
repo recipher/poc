@@ -1,3 +1,5 @@
+import type { Author } from "@poc/db";
+
 import type { PayFrequency } from "./pay-groups";
 
 /**
@@ -117,6 +119,28 @@ export interface MilestoneSet {
 export interface MilestoneSetVersion {
   number: number;
   milestones: Milestone[];
+}
+
+/**
+ * When a Milestone set version was made, and by whom, as its Versions tab
+ * lists it: by System for a seeded default's version 1. `revertedFrom` is
+ * the version a revert copied its Milestones from, or `null`.
+ */
+export interface MilestoneSetVersionMade {
+  number: number;
+  madeAt: Date;
+  madeBy: Author;
+  revertedFrom: number | null;
+}
+
+/**
+ * One version of a Milestone set, as its own page shows it: the set, as it
+ * is now, and the version, its Milestones and when, by whom and from what
+ * it was made.
+ */
+export interface MilestoneSetWithOneVersion {
+  milestoneSet: MilestoneSet;
+  version: MilestoneSetVersion & MilestoneSetVersionMade;
 }
 
 /** A Milestone set with its latest version, as its page shows it. */
