@@ -33,8 +33,10 @@ beforeAll(async () => {
 });
 
 describe("Entities' migrator", () => {
-  it("migrates Entities' database, returning no migration while it has none", async () => {
-    expect(await handler()).toEqual({ migration: undefined });
+  it("migrates Entities' database, returning the latest migration's name", async () => {
+    expect(await handler()).toEqual({
+      migration: "2026121003_create_outbox",
+    });
   });
 
   it("sets entities_app's password, so the server can connect as it", async () => {
