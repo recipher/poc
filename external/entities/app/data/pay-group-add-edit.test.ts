@@ -73,6 +73,7 @@ const weeklyHourly: PayGroupInput = {
   periodStart: "2026-01-05",
   rule: { kind: "days-after-end", days: 5 },
   payrollProviderId: null,
+  milestoneSetId: null,
 };
 
 describe("addPayGroup", () => {
@@ -91,6 +92,7 @@ describe("addPayGroup", () => {
         periodStart: "2026-01-05",
         rule: { kind: "days-after-end", days: 5 },
         payrollProviderId: null,
+        milestoneSetId: null,
         archived: false,
       },
     });
@@ -229,6 +231,7 @@ describe("editPayGroup", () => {
       periodStart: null,
       rule: { kind: "day-of-month", day: 25, month: "period-month" },
       payrollProviderId: null,
+      milestoneSetId: null,
     });
 
     const expected = {

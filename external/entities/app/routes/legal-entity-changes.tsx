@@ -43,7 +43,8 @@ const isPayDateRule = (value: unknown): value is PayDateRule =>
  * Copy hasn't heard of it). The Payroll provider, recorded by id, shows by
  * its current name among `payrollProviders` (its id if there's none), or,
  * for a Pay group that follows its Legal Entity's, "Same as legal entity".
- * Archived is both's.
+ * A Pay group's Milestone set shows as recorded: "Default", or the name of
+ * the set it named. Archived is both's.
  */
 function fieldsOf(
   accounts: readonly AccountListing[],
@@ -96,6 +97,8 @@ function fieldsOf(
       format: (value) =>
         isPayDateRule(value) ? payDateRuleInWords(value) : rawValue(value),
     },
+    // "Default", or the name of the set it named, as it was then.
+    milestoneSet: { label: "Milestone set" },
     archived: { label: "Archived", format: yesNo },
   } satisfies Record<string, ChangeField>;
 }

@@ -25,7 +25,9 @@ describe("toastSubmission", () => {
   it("says it saved when the server action redirects, as the page it leaves may never see itself load", async () => {
     const saved = redirect("/entities/x");
 
-    expect(await toastSubmission(async () => saved, edit())).toBe(saved);
+    expect(await toastSubmission(async () => saved, edit(), "legalName")).toBe(
+      saved,
+    );
 
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Saved Recipher Ltd",
@@ -36,9 +38,13 @@ describe("toastSubmission", () => {
     const saved = redirect("/entities/x");
 
     await expect(
-      toastSubmission(async () => {
-        throw saved;
-      }, edit()),
+      toastSubmission(
+        async () => {
+          throw saved;
+        },
+        edit(),
+        "legalName",
+      ),
     ).rejects.toBe(saved);
 
     expect(await screen.findByRole("status")).toHaveTextContent(
@@ -50,6 +56,7 @@ describe("toastSubmission", () => {
     await toastSubmission(
       async () => redirect("/entities/x"),
       submitted({ intent: "archive", legalName: "Recipher B.V." }),
+      "legalName",
     );
 
     expect(await screen.findByRole("status")).toHaveTextContent(
@@ -57,10 +64,15 @@ describe("toastSubmission", () => {
     );
   });
 
-  it("names a Pay group by its name, as the Pay group forms submit it", async () => {
+  it("names the record by the field its form says, whatever else it submits", async () => {
     await toastSubmission(
       async () => redirect("/entities/x"),
-      submitted({ intent: "add", payGroupName: "Weekly hourly" }),
+      submitted({
+        intent: "add",
+        legalName: "Recipher Ltd",
+        payGroupName: "Weekly hourly",
+      }),
+      "payGroupName",
     );
 
     expect(await screen.findByRole("status")).toHaveTextContent(
@@ -68,25 +80,24 @@ describe("toastSubmission", () => {
     );
   });
 
-  it("names the Legal Entity when Add a legal entity submits its first Pay group's name too", async () => {
+  it("names the version a revert went back to", async () => {
     await toastSubmission(
-      async () => redirect("/entities/x"),
-      submitted({
-        intent: "add",
-        legalName: "Recipher Ltd",
-        payGroupName: "Monthly",
-      }),
+      async () => redirect("/milestones/x"),
+      submitted({ intent: "revert", milestoneSetName: "Busy", version: "2" }),
+      "milestoneSetName",
     );
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Added Recipher Ltd",
+      "Reverted Busy to version 2",
     );
   });
 
   it("says nothing when the server refuses the form, which the page shows why", async () => {
     const refused = { errors: { legalName: "Required" }, values: {} };
 
-    expect(await toastSubmission(async () => refused, edit())).toBe(refused);
+    expect(
+      await toastSubmission(async () => refused, edit(), "legalName"),
+    ).toBe(refused);
 
     await expectNoToast();
   });
@@ -95,18 +106,26 @@ describe("toastSubmission", () => {
     const notFound = new UNSAFE_ErrorResponseImpl(404, "", null);
 
     await expect(
-      toastSubmission(async () => {
-        throw notFound;
-      }, edit()),
+      toastSubmission(
+        async () => {
+          throw notFound;
+        },
+        edit(),
+        "legalName",
+      ),
     ).rejects.toBe(notFound);
 
     await expectNoToast();
   });
 
   it("keeps the page, with an error toast, when the network fails", async () => {
-    const result = await toastSubmission(async () => {
-      throw new TypeError("Failed to fetch");
-    }, edit());
+    const result = await toastSubmission(
+      async () => {
+        throw new TypeError("Failed to fetch");
+      },
+      edit(),
+      "legalName",
+    );
 
     expect(result).toEqual(data({ unsaved: true }, { status: 500 }));
     expect(await screen.findByRole("alert")).toHaveTextContent(

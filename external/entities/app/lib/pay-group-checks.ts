@@ -55,8 +55,8 @@ export function daysMessage(frequency: PayFrequency) {
 /**
  * The fields the Pay group form submits, in its order: its name, Pay
  * frequency, period start, Pay date rule, its kind then its parameters,
- * and its own Payroll provider, last. Named apart from a Legal Entity's,
- * as Add a legal entity submits both.
+ * its Milestone set, and its own Payroll provider, last. Named apart from
+ * a Legal Entity's, as Add a legal entity submits both.
  */
 export const payGroupFields = [
   "payGroupName",
@@ -68,6 +68,7 @@ export const payGroupFields = [
   "ruleWeekdayPlacement",
   "ruleDay",
   "ruleMonth",
+  "milestoneSetId",
   "payGroupPayrollProviderId",
 ] as const;
 export type PayGroupField = (typeof payGroupFields)[number];
@@ -80,12 +81,19 @@ export function oneOf<T extends string>(
   return options.find((option) => option === value?.trim());
 }
 
-/** `value` as a whole number from 1 to `most`, or `undefined` if it isn't one. */
-export function wholeNumberUpTo(value: string | undefined, most: number) {
+/**
+ * `value`, trimmed, as a whole number from `least` (1 unless said) to
+ * `most`, or `undefined` if it isn't one.
+ */
+export function wholeNumberUpTo(
+  value: string | undefined,
+  most: number,
+  least = 1,
+) {
   const trimmed = value?.trim() ?? "";
   if (!/^\d+$/.test(trimmed)) return undefined;
   const n = Number(trimmed);
-  return n >= 1 && n <= most ? n : undefined;
+  return n >= least && n <= most ? n : undefined;
 }
 
 /** Whether `value` is a real date, as `2026-01-05`. */

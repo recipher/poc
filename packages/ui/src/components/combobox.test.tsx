@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { Combobox, type ComboboxOption } from "./combobox";
 
@@ -13,7 +13,10 @@ const options: ComboboxOption[] = [
 const submitted = (form: HTMLFormElement, name: string) =>
   new FormData(form).get(name);
 
-function renderInForm(defaultValue?: string) {
+function renderInForm(
+  defaultValue?: string,
+  onValueChange?: (value: string) => void,
+) {
   render(
     <form aria-label="Worker">
       <Combobox
@@ -23,6 +26,7 @@ function renderInForm(defaultValue?: string) {
         none="No account"
         searchPlaceholder="Search accounts"
         defaultValue={defaultValue}
+        onValueChange={onValueChange}
       />
     </form>,
   );
@@ -118,5 +122,19 @@ describe("Combobox", () => {
       within(await open()).getByRole("option", { name: "No account" }),
     );
     expect(submitted(form, "accountId")).toBe("");
+  });
+
+  it("tells the form what's chosen, none included", async () => {
+    const onValueChange = vi.fn();
+    renderInForm("01A", onValueChange);
+
+    fireEvent.click(
+      within(await open()).getByRole("option", { name: "Brightside Homes" }),
+    );
+    fireEvent.click(
+      within(await open()).getByRole("option", { name: "No account" }),
+    );
+
+    expect(onValueChange.mock.calls).toEqual([["01B"], [""]]);
   });
 });

@@ -36,6 +36,42 @@ import LegalEntityNew, {
   clientAction as newClientAction,
   loader as newLoader,
 } from "../routes/legal-entity-new";
+import MilestoneSet, {
+  action as milestoneSetAction,
+  clientAction as milestoneSetClientAction,
+  ErrorBoundary as MilestoneSetError,
+  loader as milestoneSetLoader,
+} from "../routes/milestone-set";
+import MilestoneSetChanges, {
+  loader as milestoneSetChangesLoader,
+} from "../routes/milestone-set-changes";
+import MilestoneSetEdit, {
+  action as milestoneSetEditAction,
+  clientAction as milestoneSetEditClientAction,
+  ErrorBoundary as MilestoneSetEditError,
+  loader as milestoneSetEditLoader,
+} from "../routes/milestone-set-edit";
+import MilestoneSetVersion, {
+  action as milestoneSetVersionAction,
+  clientAction as milestoneSetVersionClientAction,
+  ErrorBoundary as MilestoneSetVersionError,
+  loader as milestoneSetVersionLoader,
+} from "../routes/milestone-set-version";
+import MilestoneSetVersions, {
+  loader as milestoneSetVersionsLoader,
+} from "../routes/milestone-set-versions";
+import MilestoneSetNew, {
+  action as milestoneSetNewAction,
+  clientAction as milestoneSetNewClientAction,
+  loader as milestoneSetNewLoader,
+} from "../routes/milestone-set-new";
+import MilestoneSetUsedBy, {
+  loader as milestoneSetUsedByLoader,
+} from "../routes/milestone-set-used-by";
+import MilestoneSets, {
+  loader as milestoneSetsLoader,
+} from "../routes/milestone-sets";
+import MilestoneSetsIndex from "../routes/milestone-sets-index";
 import NotFound, { loader as notFoundLoader } from "../routes/not-found";
 import PayGroupEdit, {
   action as payGroupEditAction,
@@ -220,6 +256,72 @@ export function renderAt(
                     action: withServer(
                       payrollProviderEditClientAction,
                       server ?? payrollProviderEditAction,
+                    ),
+                  },
+                ],
+              },
+              {
+                path: "/milestones",
+                Component: MilestoneSets,
+                loader: milestoneSetsLoader,
+                children: [
+                  { index: true, Component: MilestoneSetsIndex },
+                  {
+                    path: "new",
+                    Component: MilestoneSetNew,
+                    loader: milestoneSetNewLoader,
+                    action: withServer(
+                      milestoneSetNewClientAction,
+                      server ?? milestoneSetNewAction,
+                    ),
+                  },
+                  {
+                    path: ":id",
+                    Component: MilestoneSet,
+                    ErrorBoundary: MilestoneSetError,
+                    // Slow, so a form sees its redirect load here.
+                    loader: overTheNetwork(milestoneSetLoader),
+                    action: withServer(
+                      milestoneSetClientAction,
+                      server ?? milestoneSetAction,
+                    ),
+                    children: [
+                      {
+                        index: true,
+                        Component: MilestoneSetUsedBy,
+                        loader: milestoneSetUsedByLoader,
+                      },
+                      {
+                        path: "versions",
+                        Component: MilestoneSetVersions,
+                        loader: milestoneSetVersionsLoader,
+                      },
+                      {
+                        path: "changes",
+                        Component: MilestoneSetChanges,
+                        loader: milestoneSetChangesLoader,
+                      },
+                    ],
+                  },
+                  {
+                    path: ":id/versions/:version",
+                    Component: MilestoneSetVersion,
+                    ErrorBoundary: MilestoneSetVersionError,
+                    // Slow, so a form sees its redirect load here.
+                    loader: overTheNetwork(milestoneSetVersionLoader),
+                    action: withServer(
+                      milestoneSetVersionClientAction,
+                      server ?? milestoneSetVersionAction,
+                    ),
+                  },
+                  {
+                    path: ":id/edit",
+                    Component: MilestoneSetEdit,
+                    ErrorBoundary: MilestoneSetEditError,
+                    loader: milestoneSetEditLoader,
+                    action: withServer(
+                      milestoneSetEditClientAction,
+                      server ?? milestoneSetEditAction,
                     ),
                   },
                 ],

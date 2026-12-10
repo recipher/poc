@@ -82,6 +82,7 @@ const weekly: PayGroupInput = {
   periodStart: "2026-01-05",
   rule: { kind: "last-day" },
   payrollProviderId: null,
+  milestoneSetId: null,
 };
 
 /** Adds `input` to the Legal Entity, expecting it added, giving its id. */

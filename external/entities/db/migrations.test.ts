@@ -151,6 +151,125 @@ async function rolledBack(body: (trx: Kysely<DB>) => Promise<void>) {
     });
 }
 
+describe("the default Milestone sets", () => {
+  const seedDefaults = migrations["2026121012_seed_default_milestone_sets"]!;
+  const payDate = {
+    name: "Pay date",
+    side: "pay-date",
+    days: 0,
+    role: null,
+    legalEntity: true,
+    account: false,
+    payrollProvider: false,
+  };
+
+  const defaults = (db: Kysely<DB>) =>
+    db
+      .selectFrom("milestoneSets")
+      .selectAll()
+      .where("isDefault", "=", true)
+      .orderBy("name")
+      .execute();
+
+  it("are ten, one per Pay frequency and kind, each named for them, by System", async () => {
+    const sets = await defaults(owner);
+
+    expect(
+      sets.map(({ name, frequency, kind }) => [name, frequency, kind]),
+    ).toEqual([
+      ["Fortnightly (external)", "fortnightly", "external"],
+      ["Fortnightly (internal)", "fortnightly", "internal"],
+      ["Four-weekly (external)", "four-weekly", "external"],
+      ["Four-weekly (internal)", "four-weekly", "internal"],
+      ["Monthly (external)", "monthly", "external"],
+      ["Monthly (internal)", "monthly", "internal"],
+      ["Semi-monthly (external)", "semi-monthly", "external"],
+      ["Semi-monthly (internal)", "semi-monthly", "internal"],
+      ["Weekly (external)", "weekly", "external"],
+      ["Weekly (internal)", "weekly", "internal"],
+    ]);
+    for (const set of sets) {
+      expect(set).toEqual(
+        expect.objectContaining({
+          id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+          archived: false,
+          version: 1,
+          createdBy: SYSTEM,
+          updatedBy: SYSTEM,
+        }),
+      );
+    }
+  });
+
+  it("each have version 1, made by System, holding the Pay date alone", async () => {
+    for (const set of await defaults(owner)) {
+      const versions = await owner
+        .selectFrom("milestoneSetVersions")
+        .selectAll()
+        .where("milestoneSetId", "=", set.id)
+        .execute();
+      expect(versions).toEqual([
+        expect.objectContaining({
+          number: 1,
+          madeBy: SYSTEM,
+          revertedFrom: null,
+        }),
+      ]);
+      expect(
+        await owner
+          .selectFrom("milestones")
+          .select([
+            "name",
+            "side",
+            "days",
+            "role",
+            "legalEntity",
+            "account",
+            "payrollProvider",
+          ])
+          .where("versionId", "=", versions[0]!.id)
+          .execute(),
+      ).toEqual([payDate]);
+    }
+  });
+
+  it("each have an Added Change by System, record kind milestone-set, naming version 1", async () => {
+    const [set] = await defaults(owner);
+
+    const { changes } = await readHistory(owner, {
+      record: "milestone-set",
+      id: set!.id,
+    });
+    expect(changes).toEqual([
+      expect.objectContaining({
+        kind: "added",
+        version: 1,
+        by: SYSTEM,
+        before: null,
+        after: {
+          name: "Fortnightly (external)",
+          frequency: "fortnightly",
+          kind: "external",
+          default: true,
+          archived: false,
+          milestones: [payDate],
+          milestoneSetVersion: 1,
+        },
+      }),
+    ]);
+  });
+
+  it("are added for a Pay frequency and kind only when they have no default", async () => {
+    await rolledBack(async (trx) => {
+      const before = await defaults(trx);
+
+      await seedDefaults.up(trx);
+
+      expect(await defaults(trx)).toEqual(before);
+    });
+  });
+});
+
 describe("the Legal Entities' Payroll providers backfill", () => {
   const backfill =
     migrations["2026121008_backfill_legal_entity_payroll_providers"]!;

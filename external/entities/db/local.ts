@@ -30,6 +30,13 @@ export const entities: LocalApp = {
       "payroll_providers.country": "Country",
       "payroll_providers.created_by": "Author",
       "payroll_providers.updated_by": "Author",
+      "milestone_sets.frequency": "PayFrequency",
+      "milestone_sets.kind": "MilestoneSetKind",
+      "milestone_sets.created_by": "Author",
+      "milestone_sets.updated_by": "Author",
+      "milestone_set_versions.made_by": "Author",
+      "milestones.side": "MilestoneSide",
+      "milestones.role": "MilestoneRole | null",
     },
     imports: {
       Author: "@poc/db#Author",
@@ -41,6 +48,9 @@ export const entities: LocalApp = {
       MonthPlacement: "../app/lib/pay-groups.ts#MonthPlacement",
       PayrollProviderKind:
         "../app/lib/payroll-providers.ts#PayrollProviderKind",
+      MilestoneSetKind: "../app/lib/milestone-sets.ts#MilestoneSetKind",
+      MilestoneSide: "../app/lib/milestone-sets.ts#MilestoneSide",
+      MilestoneRole: "../app/lib/milestone-sets.ts#MilestoneRole",
     },
   },
 };

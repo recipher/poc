@@ -6,7 +6,7 @@ import { FormSection } from "@poc/ui/components/form-section";
 import { Input } from "@poc/ui/components/input";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { isCountry } from "@poc/ui/lib/countries";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Form, Link, useNavigation, type To } from "react-router";
 
 import type {
@@ -23,6 +23,10 @@ import {
   payGroupFields,
   type PayGroupField,
 } from "../lib/pay-group-checks";
+import {
+  milestoneSetKindOf,
+  type MilestoneSetOption,
+} from "../lib/pay-group-milestone-sets";
 import type { PayrollProvider } from "../lib/payroll-providers";
 import { noSuggestions } from "./no-suggestions";
 import { PayGroupFields } from "./pay-group-fields";
@@ -50,6 +54,11 @@ type LegalEntityFormProps = {
    * edit one, its own, if that's Archived.
    */
   payrollProviders: readonly PayrollProvider[];
+  /**
+   * The Milestone sets its first Pay group may name, to add one: the open
+   * ones, of both kinds, as whom it belongs to decides which it offers.
+   */
+  milestoneSets?: readonly MilestoneSetOption[];
   /** The last submission's errors and input, if it didn't validate. */
   invalid?: LegalEntityFormErrors;
   cancelTo: To;
@@ -94,6 +103,7 @@ export function LegalEntityForm({
   accounts = [],
   belongsTo,
   payrollProviders,
+  milestoneSets = [],
   invalid,
   cancelTo,
 }: LegalEntityFormProps) {
@@ -113,6 +123,13 @@ export function LegalEntityForm({
           ? legalEntity?.payrollProvider.id
           : (legalEntity?.[field] ?? undefined);
   const country = value("country");
+  /**
+   * Whom it belongs to as chosen so far, which decides the kind of
+   * Milestone set its first Pay group's are.
+   */
+  const [chosenBelongsTo, setChosenBelongsTo] = useState(
+    value("belongsTo") ?? belongsTo,
+  );
 
   const row = (
     field: Field,
@@ -172,10 +189,16 @@ export function LegalEntityForm({
               searchPlaceholder="Search accounts"
               options={[
                 { value: "internal", label: "Internal" },
-                ...accounts.map(({ id, name }) => ({ value: id, label: name })),
+                ...accounts.map(({ id, name }) => ({
+                  value: id,
+                  label: name,
+                })),
               ]}
               defaultValue={value("belongsTo") ?? belongsTo}
               className="w-full"
+              onValueChange={(chosen) =>
+                setChosenBelongsTo(chosen || undefined)
+              }
             />
           ))}
       {!legalEntity && <input type="hidden" name="intent" value="add" />}
@@ -214,6 +237,14 @@ export function LegalEntityForm({
             payrollProviders={payrollProviders}
             countryField="country"
             country={country && isCountry(country) ? country : undefined}
+            milestoneSets={milestoneSets}
+            milestoneSetKind={
+              chosenBelongsTo === undefined
+                ? undefined
+                : milestoneSetKindOf(
+                    chosenBelongsTo === "internal" ? null : chosenBelongsTo,
+                  )
+            }
           />
         </FormSection>
       )}

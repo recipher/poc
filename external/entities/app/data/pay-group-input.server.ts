@@ -53,6 +53,8 @@ const payGroupFieldsInput = z.object({
   ruleMonth: optional,
   // Blank or missing for "Same as legal entity".
   payGroupPayrollProviderId: optional,
+  // Blank or missing for "Default".
+  milestoneSetId: optional,
 });
 
 /**
@@ -88,8 +90,9 @@ const ruleParameters = (frequency: PayFrequency) => {
 /**
  * What an Administrator submits for a Pay group, as the Pay group form
  * sends it, trimmed: its name, Pay frequency, period start, Pay date
- * rule, its kind then its parameters, and its own Payroll provider's id,
- * none (`null`) when it follows its Legal Entity's. A period start counts only for a
+ * rule, its kind then its parameters, its own Payroll provider's id,
+ * none (`null`) when it follows its Legal Entity's, and its own Milestone
+ * set's id, none (`null`) when it follows the default. A period start counts only for a
  * counted frequency, which needs one; a rule's parameters count only for
  * its kind, which needs them all; N runs from 1 to one Pay period's length
  * for the frequency, and a day of the month is for Monthly only. The
@@ -141,6 +144,7 @@ export const payGroupInput = payGroupFieldsInput
       ...ruleParameters(fields.frequency)[fields.ruleKind].parse(fields),
     }),
     payrollProviderId: fields.payGroupPayrollProviderId ?? null,
+    milestoneSetId: fields.milestoneSetId ?? null,
   }));
 
 /** Adds a sub-schema's issues to `ctx`, at their fields. */
@@ -155,11 +159,13 @@ function report(
 
 /**
  * A Pay group's fields, parsed: its name, the structure of its Pay dates,
- * and its own Payroll provider's id, `null` when it follows its Legal
- * Entity's: what adding a Legal Entity with its first Pay group takes, and
+ * its own Payroll provider's id, `null` when it follows its Legal
+ * Entity's, and its own Milestone set's id, `null` when it follows the
+ * default: what adding a Legal Entity with its first Pay group takes, and
  * adding or editing one.
  */
 export interface PayGroupInput extends PayDateStructure {
   name: string;
   payrollProviderId: string | null;
+  milestoneSetId: string | null;
 }
