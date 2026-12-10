@@ -3,7 +3,7 @@ import { data } from "react-router";
 import { LegalEntityNotFound } from "../components/legal-entity-not-found";
 import { PayGroupForm } from "../components/pay-group-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { milestoneSetKindOf } from "../data/pay-group-milestone-sets.server";
+import { milestoneSetKindOf } from "../lib/pay-group-milestone-sets";
 import { openLegalEntity, savePayGroup } from "../data/pay-group-save.server";
 import { invalidIn, toastSaveUnlessArchived } from "../lib/submission-toast";
 

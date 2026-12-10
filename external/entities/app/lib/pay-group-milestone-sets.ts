@@ -2,6 +2,14 @@ import type { MilestoneSetKind } from "./milestone-sets";
 import type { PayFrequency } from "./pay-groups";
 
 /**
+ * The kind of Milestone set a Legal Entity's Pay groups use: Internal for
+ * an Internal Legal Entity, External for one that belongs to an Account.
+ */
+export const milestoneSetKindOf = (
+  accountId: string | null,
+): MilestoneSetKind => (accountId === null ? "internal" : "external");
+
+/**
  * Why a Pay group can't newly name a Milestone set: there's no such set
  * (`milestoneSetUnavailable`), it's of another Pay frequency
  * (`milestoneSetOtherFrequency`) or kind (`milestoneSetOtherKind`), or it's

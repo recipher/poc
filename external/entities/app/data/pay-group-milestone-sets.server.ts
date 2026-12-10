@@ -3,7 +3,10 @@ import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { MilestoneSet, MilestoneSetKind } from "../lib/milestone-sets.ts";
-import type { MilestoneSetRefusal } from "../lib/pay-group-milestone-sets.ts";
+import {
+  milestoneSetKindOf,
+  type MilestoneSetRefusal,
+} from "../lib/pay-group-milestone-sets.ts";
 import type { PayFrequency } from "../lib/pay-groups.ts";
 import { ulid } from "../lib/ulid.ts";
 
@@ -80,14 +83,6 @@ export interface PayGroupMilestoneSetData {
     options?: { archived?: boolean },
   ): Promise<MilestoneSetUsedBy>;
 }
-
-/**
- * The kind of Milestone set a Legal Entity's Pay groups use: Internal for
- * an Internal Legal Entity, External for one that belongs to an Account.
- */
-export const milestoneSetKindOf = (
-  accountId: string | null,
-): MilestoneSetKind => (accountId === null ? "internal" : "external");
 
 /**
  * `milestoneSetKindOf` in SQL, for the `legal_entities` row a query joins:

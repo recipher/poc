@@ -39,7 +39,10 @@ import { createContext } from "react-router";
 
 import type { DB, LegalEntities } from "../../db/types.ts";
 import type { PayGroup } from "../lib/pay-groups.ts";
-import type { MilestoneSetRefusal } from "../lib/pay-group-milestone-sets.ts";
+import {
+  milestoneSetKindOf,
+  type MilestoneSetRefusal,
+} from "../lib/pay-group-milestone-sets.ts";
 import type { PayrollProviderRefusal } from "../lib/payroll-provider-refusals.ts";
 import { ulid } from "../lib/ulid.ts";
 import type {
@@ -60,7 +63,6 @@ import {
 import {
   createPayGroupMilestoneSetData,
   milestoneSetChangeValue,
-  milestoneSetKindOf,
   refuseNewMilestoneSet,
   type PayGroupMilestoneSetData,
 } from "./pay-group-milestone-sets.server.ts";
