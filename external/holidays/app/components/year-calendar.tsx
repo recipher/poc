@@ -10,18 +10,26 @@ import { holidayPath } from "../lib/country";
  * A calendar of `year`, January to December, marking each day one of
  * `holidays` falls on (never its Observed date). A day whose Holidays are
  * all Removed or Dropped is muted. A day with one Holiday links to it,
- * keeping `search`, the lists' search, as the list's rows do.
+ * keeping `search`, the lists' search, as the list's rows do. The day of
+ * `highlighted` gets a ring on top of its marking, and hovering or focusing
+ * a marked day calls `onHighlight` with its date, and with nothing after.
  */
 export function YearCalendar({
   year,
   holidays,
   search,
+  highlighted,
+  onHighlight,
 }: {
   year: number;
   /** The Holidays listed beside it, already narrowed as the list is. */
   holidays: readonly Holiday[];
   /** The lists' search, which every link keeps. */
   search: string;
+  /** The date highlighted, from the list or the calendar, if any. */
+  highlighted: string | undefined;
+  /** Called with a marked day's date while it's hovered or focused, and nothing after. */
+  onHighlight: (date: string | undefined) => void;
 }) {
   const days = useMemo(() => {
     const byDate = new Map<string, Holiday[]>();
@@ -41,7 +49,10 @@ export function YearCalendar({
     }
     return { marked, muted };
   }, [days]);
-  const context = useMemo(() => ({ days, search }), [days, search]);
+  const context = useMemo(
+    () => ({ days, search, highlighted, onHighlight }),
+    [days, search, highlighted, onHighlight],
+  );
 
   return (
     <CalendarContext value={context}>
@@ -68,7 +79,14 @@ export function YearCalendar({
 const CalendarContext = createContext<{
   days: ReadonlyMap<string, readonly Holiday[]>;
   search: string;
-}>({ days: new Map(), search: "" });
+  highlighted: string | undefined;
+  onHighlight: (date: string | undefined) => void;
+}>({
+  days: new Map(),
+  search: "",
+  highlighted: undefined,
+  onHighlight: () => undefined,
+});
 
 /** `2026-12-25` as midnight that day where the browser is, as the calendar's days are. */
 function localDate(iso: string) {
@@ -83,13 +101,22 @@ type DayProps = ComponentProps<
 /**
  * A day of the calendar: marked if a Holiday falls on it, muted if they're
  * all Removed or Dropped, and a link to its Holiday if it has only one.
+ * The cell itself, whatever's inside it, carries the highlight (a ring on
+ * top of its marking) and reports a marked day's hover and focus.
  */
-function CalendarDay({ day, modifiers, children, ...props }: DayProps) {
-  const { days, search } = use(CalendarContext);
+function CalendarDay({
+  day,
+  modifiers,
+  children,
+  className,
+  ...props
+}: DayProps) {
+  const { days, search, highlighted, onHighlight } = use(CalendarContext);
   // A day outside its month is hidden, but still rendered, so not marked.
   const marked = Boolean(modifiers.marked) && !day.outside;
   const muted = marked && Boolean(modifiers.muted);
   const holidays = marked ? (days.get(day.isoDate) ?? []) : [];
+  const lit = marked && day.isoDate === highlighted;
   const classes = cn(
     "flex size-full items-center justify-center rounded-(--cell-radius) text-sm",
     marked &&
@@ -101,8 +128,16 @@ function CalendarDay({ day, modifiers, children, ...props }: DayProps) {
   return (
     <td
       {...props}
+      className={cn(className, lit && "z-10 ring-2 ring-ring")}
       data-marked={marked || undefined}
       data-muted={muted || undefined}
+      data-highlighted={lit || undefined}
+      {...(marked && {
+        onPointerEnter: () => onHighlight(day.isoDate),
+        onPointerLeave: () => onHighlight(undefined),
+        onFocus: () => onHighlight(day.isoDate),
+        onBlur: () => onHighlight(undefined),
+      })}
     >
       {holidays.length === 1 ? (
         <Link
