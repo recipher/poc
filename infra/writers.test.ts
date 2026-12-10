@@ -8,8 +8,9 @@ import { titleCase } from "./names";
 import { writers } from "./writers";
 
 // infra/'s modules declare resources as they load, so this reads their
-// source instead: every Bus subscriber and scheduled job declared there must
-// be in the map `npm run maintenance` pauses (ADR 0048).
+// source instead: every Bus subscriber and scheduled job declared there, or
+// in an External App's own SST app (`external/<slug>/infra/`), must be in
+// the map `npm run maintenance` pauses (ADR 0048).
 
 interface Declared {
   subscribers: Map<string, { buffered: boolean }>;
@@ -92,6 +93,17 @@ function scan(sources: Record<string, string>): Declared {
           }
         }
       }
+      // A subscriber's own Lambda, fed by its queue: an External App's copy
+      // of `declareBusSubscriber` (ADR 0043).
+      if (
+        ts.isNewExpression(node) &&
+        node.expression.getText(source) === "sst.aws.Function"
+      ) {
+        const name = stringArg(node);
+        if (name?.endsWith("Subscriber")) {
+          declared.subscribers.set(name, { buffered: true });
+        }
+      }
       if (
         ts.isNewExpression(node) &&
         /^sst\.aws\.Cron(V2)?$/.test(node.expression.getText(source))
@@ -109,12 +121,27 @@ function scan(sources: Record<string, string>): Declared {
   return declared;
 }
 
-function infraSources() {
-  const dir = import.meta.dirname;
+/** The source of each module in `dir`, but its tests, by its path. */
+function sources(dir: string): Record<string, string> {
   return Object.fromEntries(
     readdirSync(dir)
       .filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"))
-      .map((f) => [f, readFileSync(join(dir, f), "utf8")]),
+      .map((f) => [join(dir, f), readFileSync(join(dir, f), "utf8")]),
+  );
+}
+
+const external = join(import.meta.dirname, "..", "external");
+
+/** Each External App's slug: its directory under `external/`. */
+const externalApps = readdirSync(external, { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
+
+/** infra/'s modules, and every External App's. */
+function infraSources() {
+  return Object.assign(
+    sources(import.meta.dirname),
+    ...externalApps.map((slug) => sources(join(external, slug, "infra"))),
   );
 }
 
@@ -135,6 +162,8 @@ describe("reading infra/'s writers", () => {
         declareOutboxSweep("worker", { bus });
         bus.subscribe("NudgeForwarder", {}, {});
         new sst.aws.CronV2("ServiceRetention", {});
+        new sst.aws.Function("EntitiesSubscriber", {});
+        new sst.aws.Function("EntitiesMigrator", {});
         export function declareOutboxSweep(app) {
           return new sst.aws.CronV2(\`\${app}OutboxSweep\`, {});
         }
@@ -147,6 +176,7 @@ describe("reading infra/'s writers", () => {
       ServiceSubscriber: { buffered: false },
       AccessSubscriber: { buffered: true },
       NudgeForwarder: { buffered: false },
+      EntitiesSubscriber: { buffered: true },
     });
     expect([...declared.jobs].sort()).toEqual([
       "ServiceRetention",
@@ -180,6 +210,18 @@ describe("the map of each App's writers", () => {
       [...declared.subscribers.keys()].sort(),
     );
     expect([...mappedJobs].sort()).toEqual([...declared.jobs].sort());
+  });
+
+  it.each(externalApps)("keeps %s's writers in its own row", (slug) => {
+    const own = scan(sources(join(external, slug, "infra")));
+    const row: (typeof mapped)[number] | undefined =
+      writers[slug as keyof typeof writers];
+
+    expect(row, slug).toBeDefined();
+    expect(row!.subscribers.map(({ name }) => name).sort()).toEqual(
+      [...own.subscribers.keys()].sort(),
+    );
+    expect([...row!.jobs].sort()).toEqual([...own.jobs].sort());
   });
 
   it("names each writer once", () => {

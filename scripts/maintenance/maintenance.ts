@@ -17,7 +17,7 @@ import {
   PutParameterCommand,
   type SSMClient,
 } from "@aws-sdk/client-ssm";
-import { maintenanceParameter } from "@poc/auth/infra";
+import { maintenanceParameter, mappingTags } from "@poc/auth/infra";
 import {
   type MaintenanceEntry,
   type MaintenanceSwitch,
@@ -25,7 +25,7 @@ import {
 } from "@poc/auth/maintenance";
 import { parseArgs } from "node:util";
 
-import { mappingTags, writers } from "../../infra/writers.ts";
+import { writers } from "../../infra/writers.ts";
 
 export const usage = `Usage:
   npm run maintenance -- on <app>|suite --stage <stage> [--until <time>] [--message <text>]

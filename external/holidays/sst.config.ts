@@ -32,7 +32,8 @@ export default $config({
   },
   async run() {
     const { impersonationEnvironment } = await import("@poc/auth/infra");
-    const { platformLinks } = await import("@poc/auth/platform-links");
+    const { platformLinks, platformMaintenance } =
+      await import("@poc/auth/platform-links");
     const { holidaysAuth } = await import("./infra/auth");
     const { holidaysFga } = await import("./infra/fga");
     const {
@@ -63,6 +64,11 @@ export default $config({
     // which alone announces on the platform's Bus (ADR 0028).
     const sync = declareSync({ database, migration, network });
 
+    // The platform's Maintenance switch (ADR 0048), which the server reads,
+    // with `ssm:GetParameter` on it alone. Sync's Lambda doesn't: a Sync
+    // already running finishes, and the maintenance page stops new ones.
+    const maintenance = platformMaintenance({ stage: $app.stage });
+
     const holidays = new sst.aws.React("Holidays", {
       path: ".",
       // On `qa`, `holidays.poc.qa.testglobal.net`, with its own certificate
@@ -90,7 +96,10 @@ export default $config({
         // Waits for the migrator, and changes only with the schema, so the
         // server updates after its migrations and only when they change.
         ...(migration ? { HOLIDAYS_DATABASE_MIGRATION: migration } : {}),
+        // Where the maintenance page's switch is (ADR 0048).
+        ...maintenance.environment,
       },
+      permissions: maintenance.permissions,
       // In the platform's private subnets, to reach the cluster; out to Auth0
       // through the platform's NAT instance. None under `sst dev`.
       vpc: network,

@@ -4,8 +4,9 @@
 // `declareSubscriber` (`infra/database.ts`); Access, which has none,
 // declares `AccessSubscriber` directly.
 
+import { mappingTags } from "@poc/auth/infra";
+
 import { maintenanceServer } from "./maintenance";
-import { mappingTags } from "./writers";
 
 /** How long `<Name>Events` and `<Name>FailedEvents` keep an Event: SQS's longest, 14 days. */
 const eventRetention = 14 * 24 * 60 * 60;

@@ -58,6 +58,7 @@ const buffered = [
   "SettingsSubscriber",
   "InboxSubscriber",
   "AccessSubscriber",
+  "EntitiesSubscriber",
 ];
 
 type MappingState = "Enabled" | "Disabled" | "Enabling" | "Disabling";
@@ -308,6 +309,32 @@ describe("on and off with the writers", () => {
         .map((name) => `disable ${name}`),
     ]);
   });
+
+  // An External App's subscriber, in its own SST app (ADR 0043), found by
+  // the same tags.
+  it("`on entities` writes the switch, then pauses EntitiesSubscriber", async () => {
+    const log: string[] = [];
+    const store = fakeSsm({}, log);
+    const aws = fakeLambda({}, log);
+
+    await run(store, "on entities --stage qa", aws);
+
+    expect(log).toEqual(["write switch", "disable EntitiesSubscriber"]);
+    expect(store.switch()).toEqual({
+      apps: { entities: { since: now.toISOString() } },
+    });
+  });
+
+  it("`off entities` resumes EntitiesSubscriber, then clears the switch", async () => {
+    const log: string[] = [];
+    const store = fakeSsm({ apps: { entities: { since } } }, log);
+    const aws = fakeLambda({ EntitiesSubscriber: "Disabled" }, log);
+
+    await run(store, "off entities --stage qa", aws);
+
+    expect(log).toEqual(["enable EntitiesSubscriber", "write switch"]);
+    expect(store.switch()).toEqual({});
+  });
 });
 
 describe("status with the writers", () => {
@@ -333,6 +360,7 @@ describe("status with the writers", () => {
         "  SettingsSubscriber: enabled",
         "  InboxSubscriber: enabled",
         "  AccessSubscriber: enabled",
+        "  EntitiesSubscriber: enabled",
       ].join("\n"),
     );
   });

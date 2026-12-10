@@ -118,6 +118,35 @@ export function maintenanceParameter(stage: string) {
 export const maintenanceReadActions = ["ssm:GetParameter"];
 
 /**
+ * The tags on each buffered subscriber's event source mapping, the
+ * platform's and each External App's, by which `npm run maintenance` finds
+ * it on a stage (ADR 0048): the stage, and the subscriber's resource name,
+ * as in the platform's `infra/writers.ts`. Part of the Shell–App contract:
+ * rename one by expand and contract.
+ */
+export const mappingTags = {
+  stage: "poc:stage",
+  subscriber: "poc:subscriber",
+} as const;
+
+/**
+ * The ARN of the Maintenance switch on `stage`, in `region` of `account`,
+ * for an External App's grant to read it (ADR 0048). A parameter's ARN
+ * drops its name's leading `/`.
+ */
+export function maintenanceParameterArn({
+  stage,
+  region,
+  account,
+}: {
+  stage: string;
+  region: string;
+  account: string;
+}) {
+  return `arn:aws:ssm:${region}:${account}:parameter${maintenanceParameter(stage)}`;
+}
+
+/**
  * The SSM parameters the platform publishes once per stage, under
  * `platformParameterPath(stage)`, for every External App to rebuild its links
  * from (ADR 0025). Shaped as the links they rebuild: `Auth0`,

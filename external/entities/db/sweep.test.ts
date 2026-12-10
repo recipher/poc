@@ -7,7 +7,16 @@ import { testDb } from "@poc/db/testing";
 import { detailSchemas, type LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { sql } from "kysely";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 import { createEntitiesData } from "../app/data/legal-entities.server.ts";
 import { handler } from "./sweep.ts";
@@ -161,6 +170,57 @@ describe("EntitiesOutboxSweep", () => {
     // The next run publishes them.
     refusing = false;
     await handler();
+    expect(entries).toHaveLength(2);
+    expect(await db.selectFrom("outbox").select("id").execute()).toEqual([]);
+  });
+});
+
+describe("EntitiesOutboxSweep under Maintenance", () => {
+  const since = "2026-12-10T09:00:00Z";
+
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    await db.deleteFrom("outbox").execute();
+  });
+
+  /**
+   * `EntitiesOutboxSweep`'s handler, loaded afresh with the Maintenance
+   * switch (ADR 0048) at `value`, as a new Lambda container would read it.
+   */
+  async function sweep(value: object) {
+    vi.stubEnv("POC_MAINTENANCE", JSON.stringify(value));
+    vi.resetModules();
+    return (await import("./sweep.ts")).handler;
+  }
+
+  it.each([
+    ["Entities' entry", { apps: { entities: { since } } }],
+    ["the suite's entry", { suite: { since } }],
+  ])(
+    "skips its run under %s, publishing nothing and keeping the outbox",
+    async (_, value) => {
+      vi.spyOn(console, "log").mockImplementation(() => {});
+      await leftInTheOutbox("Acme Paused Ltd");
+
+      await (
+        await sweep(value)
+      )();
+
+      expect(entries).toEqual([]);
+      expect(
+        await db.selectFrom("outbox").select("detailType").execute(),
+      ).toHaveLength(2);
+    },
+  );
+
+  it("runs while only another App is under Maintenance", async () => {
+    await leftInTheOutbox("Acme Running Ltd");
+
+    await (
+      await sweep({ apps: { account: { since } } })
+    )();
+
     expect(entries).toHaveLength(2);
     expect(await db.selectFrom("outbox").select("id").execute()).toEqual([]);
   });
