@@ -63,7 +63,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSubmission(serverAction, request);
+  return toastSubmission(serverAction, request, "milestoneSetName");
 }
 
 export function meta() {

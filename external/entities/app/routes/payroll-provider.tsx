@@ -79,7 +79,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSubmission(serverAction, request);
+  return toastSubmission(serverAction, request, "payrollProviderName");
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {

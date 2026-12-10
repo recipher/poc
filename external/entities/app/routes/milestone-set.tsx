@@ -102,7 +102,11 @@ export async function clientAction({
   serverAction,
 }: Route.ClientActionArgs) {
   const form = await request.clone().formData();
-  const written = await toastSubmission(serverAction, request);
+  const written = await toastSubmission(
+    serverAction,
+    request,
+    "milestoneSetName",
+  );
   if (written && "refused" in written) {
     const intent = form.get("intent");
     const verb = isIntent(intent) ? verbs[intent] : verbs.archive;

@@ -96,7 +96,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSaveUnlessArchived(serverAction, request);
+  return toastSaveUnlessArchived(serverAction, request, "payrollProviderName");
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {

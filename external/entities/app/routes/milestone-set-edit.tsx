@@ -101,7 +101,7 @@ export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSaveUnlessArchived(serverAction, request);
+  return toastSaveUnlessArchived(serverAction, request, "milestoneSetName");
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {

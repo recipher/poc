@@ -15,59 +15,41 @@ import {
  */
 export type Unsaved = { unsaved: true; leave?: string };
 
-/**
- * What each form's `intent` does, to name it in a toast: what a failure
- * couldn't do, and what's said of `name` once it's done. Add's form submits
- * `add`, and a Legal Entity's page, its Pay groups tab and a Payroll
- * provider's or Milestone set's page `archive` or `restore`, and a
- * Milestone set's page `make-default`, and a Milestone set version's page
- * `revert` (`verbsFor`); a form with no `intent`, Edit's, saves. A failed
- * add says "save", as Account's does.
- */
-const verbs = {
-  save: { failed: "save", done: (name: string) => `Saved ${name}` },
-  add: { failed: "save", done: (name: string) => `Added ${name}` },
-  archive: { failed: "archive", done: (name: string) => `Archived ${name}` },
-  restore: { failed: "restore", done: (name: string) => `Restored ${name}` },
-  "make-default": {
-    failed: "make default",
-    done: (name: string) => `${name} is now the default`,
-  },
-};
-
-function verbsFor(submitted: FormData) {
-  const intent = submitted.get("intent");
-  // A Milestone set version's Revert submits the `version` it reverts to.
-  if (intent === "revert") {
-    const version = String(submitted.get("version"));
-    return {
-      failed: "revert",
-      done: (name: string) => `Reverted ${name} to version ${version}`,
-    };
-  }
-  return intent === "add" ||
-    intent === "archive" ||
-    intent === "restore" ||
-    intent === "make-default"
-    ? verbs[intent]
-    : verbs.save;
+/** What a form did, to name it in a toast. */
+interface Verbs {
+  /** What a failure couldn't do: "Couldn’t save …". */
+  failed: string;
+  /** What's said of `name` once it's done, from what was `submitted`. */
+  done: (name: string, submitted: FormData) => string;
 }
 
 /**
- * The record a form's toasts name, as submitted: the Legal Entity's legal
- * name, or, from a form with none, a Pay group's `payGroupName`, the field
- * the Pay group form and the Pay groups tab's Archive and Restore submit,
- * a Payroll provider's `payrollProviderName`, the field the Payroll
- * provider form and its page's Archive and Restore submit, or a Milestone
- * set's `milestoneSetName`, the field the Milestone set form and its
- * page's Make default, Archive and Restore submit. Add a legal entity submits both of the first two, and
- * names the Legal Entity.
+ * What each form's `intent` does. A form with no `intent`, or one not
+ * here, such as Edit's, saves. A failed add says "save", as Account's does.
  */
-const nameIn = (submitted: FormData) =>
-  submitted.get("legalName") ??
-  submitted.get("payGroupName") ??
-  submitted.get("payrollProviderName") ??
-  submitted.get("milestoneSetName");
+const verbs = {
+  save: { failed: "save", done: (name) => `Saved ${name}` },
+  add: { failed: "save", done: (name) => `Added ${name}` },
+  archive: { failed: "archive", done: (name) => `Archived ${name}` },
+  restore: { failed: "restore", done: (name) => `Restored ${name}` },
+  "make-default": {
+    failed: "make default",
+    done: (name) => `${name} is now the default`,
+  },
+  // Revert submits the `version` it reverts to.
+  revert: {
+    failed: "revert",
+    done: (name, submitted) =>
+      `Reverted ${name} to version ${String(submitted.get("version"))}`,
+  },
+} satisfies Record<string, Verbs>;
+
+function verbsFor(submitted: FormData): Verbs {
+  const intent = submitted.get("intent");
+  return typeof intent === "string" && Object.hasOwn(verbs, intent)
+    ? verbs[intent as keyof typeof verbs]
+    : verbs.save;
+}
 
 /** Whether `value` is a redirect, as a server action that saved answers. */
 function isRedirect(value: unknown): value is Response {
@@ -81,7 +63,8 @@ function isRedirect(value: unknown): value is Response {
 
 /**
  * Runs a route's server action for its `clientAction`, and says how the
- * submission went, naming what it did and the Legal Entity its form names.
+ * submission went, naming what it did and the record its form names in
+ * `nameField`, such as `legalName` or `milestoneSetName`.
  *
  * - **Saved**: every save redirects, so a redirect, returned or thrown (as
  *   React Router throws a server action's), shows a success toast, "Saved
@@ -100,17 +83,18 @@ function isRedirect(value: unknown): value is Response {
 export async function toastSubmission<T>(
   serverAction: () => Promise<T>,
   request: Request,
+  nameField: string,
 ) {
   // A clone, as the server action still has to read the body.
   const form = await request.clone().formData();
   const verbs = verbsFor(form);
-  const name = String(nameIn(form));
+  const name = String(form.get(nameField));
   try {
     const result = await serverAction();
-    if (isRedirect(result)) toastSuccess(verbs.done(name));
+    if (isRedirect(result)) toastSuccess(verbs.done(name, form));
     return result;
   } catch (error) {
-    if (isRedirect(error)) toastSuccess(verbs.done(name));
+    if (isRedirect(error)) toastSuccess(verbs.done(name, form));
     if (error instanceof Response) throw error;
     if (isRouteErrorResponse(error) && error.status < 500) throw error;
     toastError(
@@ -157,8 +141,9 @@ function isArchivedMeanwhile(value: unknown): value is ArchivedMeanwhile {
 export async function toastSaveUnlessArchived<T>(
   serverAction: () => Promise<T>,
   request: Request,
+  nameField: string,
 ) {
-  const saved = await toastSubmission(serverAction, request);
+  const saved = await toastSubmission(serverAction, request, nameField);
   if (isArchivedMeanwhile(saved)) {
     return leaveUnsaved(
       `Couldn’t save ${saved.archivedName}: it was archived by someone else`,

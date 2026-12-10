@@ -132,7 +132,7 @@ export async function clientAction({
   serverAction,
 }: Route.ClientActionArgs) {
   const form = await request.clone().formData();
-  const written = await toastSubmission(serverAction, request);
+  const written = await toastSubmission(serverAction, request, "payGroupName");
   if (written && "refused" in written) {
     const verb = form.get("intent") === "restore" ? "restore" : "archive";
     return leaveUnsaved(

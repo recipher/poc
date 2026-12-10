@@ -103,7 +103,11 @@ export async function clientAction({
   const form = await request.clone().formData();
   const name = String(form.get("milestoneSetName"));
   const version = String(form.get("version"));
-  const written = await toastSubmission(serverAction, request);
+  const written = await toastSubmission(
+    serverAction,
+    request,
+    "milestoneSetName",
+  );
   if (written && "refused" in written) {
     return leaveUnsaved(
       `Couldn’t revert ${name} to version ${version}: ${written.refused}`,
