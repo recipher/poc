@@ -31,6 +31,9 @@
     "db:types": "tsx db/scripts.ts types"
   },
   "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
     "@heroicons/react": "^2.2.0",
     "@poc/auth": "file:vendor/poc-auth-0.1.0-f25b67d8604c130b1ec1ddf3229ab2ec30d7d0ca.tgz",
     "@poc/chrome": "file:vendor/poc-chrome-0.1.0-f25b67d8604c130b1ec1ddf3229ab2ec30d7d0ca.tgz",

@@ -184,6 +184,7 @@ describe("/milestones/new", () => {
     expect(payDate.queryByRole("button", { name: "Remove" })).toBeNull();
     expect(payDate.queryByRole("button", { name: "Move up" })).toBeNull();
     expect(payDate.queryByRole("button", { name: "Move down" })).toBeNull();
+    expect(payDate.queryByRole("button", { name: /^Drag/ })).toBeNull();
   });
 
   it("adds Milestones before and after the Pay date, each with Side, Name, Days, Role and Parties", async () => {
@@ -204,6 +205,7 @@ describe("/milestones/new", () => {
     expect(row.party("Account")).not.toBeChecked();
     expect(row.party("Payroll provider")).not.toBeChecked();
     expect(row.button("Remove")).toBeVisible();
+    expect(row.button("Drag to reorder")).toBeVisible();
     expect(row.button("Move up")).toBeDisabled();
     expect(row.button("Move down")).toBeEnabled();
     expect(rowAt(3).button("Move down")).toBeDisabled();

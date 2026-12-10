@@ -90,6 +90,24 @@ export function moveMilestone(
   });
 }
 
+/**
+ * Drops the Milestone keyed `key` in the place of the row keyed `on`, as
+ * dragging does: the one reorder Move up and Move down make
+ * (`moveMilestone`), found by the rows' keys, which dragging knows them
+ * by. A drop on the Pay date takes it across, to the Pay date's other
+ * side; a drop on itself, on nothing or on a key no row has does nothing.
+ */
+export function dropMilestone(
+  rows: readonly MilestoneRow[],
+  key: string,
+  on: string | undefined,
+): MilestoneRow[] {
+  const from = rows.findIndex((row) => row.key === key);
+  const to = rows.findIndex((row) => row.key === on);
+  if (from < 0 || to < 0) return rows as MilestoneRow[];
+  return moveMilestone(rows, from, to);
+}
+
 /** Moves the Milestone at `index` up one, across the Pay date included. */
 export const moveUp = (rows: readonly MilestoneRow[], index: number) =>
   moveMilestone(rows, index, index - 1);
