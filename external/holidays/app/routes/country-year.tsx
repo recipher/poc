@@ -22,6 +22,7 @@ import {
 import { BackLink } from "../components/back-link";
 import { StateBadge, StateMarker } from "../components/holiday-state";
 import { When } from "../components/sync-run";
+import { YearCalendar } from "../components/year-calendar";
 import { holidaysDataContext, type Holiday } from "../data/holidays.server";
 import { backClasses, columnClasses, useDepth } from "../lib/columns";
 import {
@@ -109,8 +110,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * The Holidays column, the second of three: the Country's name with Add,
  * the year picker, the Region picker for a Country with Regions, the
  * year's Holidays in date order and Show removed, beside the Holiday open,
- * if any. Picking a year or Region or toggling Show removed closes it. Its
- * ← to the Countries shows while they're hidden.
+ * if any, or from lg the year's calendar when none is. Picking a year or
+ * Region or toggling Show removed closes it. Its ← to the Countries shows
+ * while they're hidden.
  */
 export default function CountryYear({ loaderData }: Route.ComponentProps) {
   const { country, year, years, regions, region, holidays, lastSynced } =
@@ -250,7 +252,16 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
           {listSearch.removed ? "Hide removed" : "Show removed"}
         </Link>
       </section>
-      {outlet && <div className="min-w-0 flex-1">{outlet}</div>}
+      {outlet ? (
+        <div className="min-w-0 flex-1">{outlet}</div>
+      ) : (
+        <section
+          aria-label="Calendar"
+          className="@container hidden min-w-0 flex-1 overflow-y-auto lg:block"
+        >
+          <YearCalendar year={year} holidays={holidays} search={search} />
+        </section>
+      )}
     </div>
   );
 }
