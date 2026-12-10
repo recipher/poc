@@ -148,6 +148,19 @@ export interface EntitiesData {
     input: LegalEntityEdit,
   ): Promise<EditLegalEntityResult>;
   /**
+   * Archives the Legal Entity with `id`, by the User: it leaves the list but
+   * still opens by its id. Allowed whether or not the Account it belongs to
+   * is Archived. Archiving an Archived one writes nothing and adds no Change;
+   * otherwise it and its Archived Change commit together.
+   */
+  archiveLegalEntity(id: string): Promise<Result<LegalEntity, "notFound">>;
+  /**
+   * Restores the Archived Legal Entity with `id` to the list, by the User,
+   * as `archiveLegalEntity` Archives one. It never clashes on registration
+   * number, which an Archived one still holds.
+   */
+  restoreLegalEntity(id: string): Promise<Result<LegalEntity, "notFound">>;
+  /**
    * Page `page` (1 by default) of the History of the Legal Entity with
    * `id`, newest first, `size` (`pageSize` by default) to a page. A page
    * past the end is the last.
@@ -394,10 +407,59 @@ export function createEntitiesData(
       }
     },
 
+    async archiveLegalEntity(id) {
+      return setArchived(id, true);
+    },
+
+    async restoreLegalEntity(id) {
+      return setArchived(id, false);
+    },
+
     async listChanges(id, { page, size } = {}) {
       return readHistory(db, { record: "legal-entity", id, page, size });
     },
   };
+
+  /**
+   * Archives or restores the Legal Entity with `id`, writing it and its
+   * Change only if that changes it.
+   */
+  async function setArchived(
+    id: string,
+    archived: boolean,
+  ): Promise<Result<LegalEntity, "notFound">> {
+    if (!ulid.test(id)) return { ok: false, failure: "notFound" };
+    return db.transaction().execute(async (trx) => {
+      const current = await trx
+        .selectFrom("legalEntities")
+        .select(["id", "version", "archived"])
+        .where("id", "=", id)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!current) return { ok: false, failure: "notFound" };
+      if (current.archived !== archived) {
+        const written = await trx
+          .updateTable("legalEntities")
+          .set({
+            archived,
+            updatedAt: sql<Date>`now()`,
+            updatedBy: JSON.stringify(author),
+            version: sql<number>`version + 1`,
+          })
+          .where("id", "=", id)
+          .returning(["id", "version", "archived"])
+          .executeTakeFirstOrThrow();
+        await addChange(trx, {
+          record: "legal-entity",
+          kind: archived ? "archived" : "restored",
+          by: author,
+          before: current,
+          after: written,
+        });
+      }
+      return { ok: true, value: (await findIn(trx, id))! };
+    });
+  }
 }
 
 /** The columns an edit's Change compares, before and after. */

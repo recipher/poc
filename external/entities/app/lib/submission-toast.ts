@@ -20,16 +20,21 @@ export type Unsaved = { unsaved: true; leave?: string };
 
 /**
  * What each form's `intent` does, to name it in a toast. Add's form submits
- * `add`; a form with no `intent`, Edit's, saves. A failed add says "save",
- * as Account's does.
+ * `add`, and a Legal Entity's page `archive` or `restore`; a form with no
+ * `intent`, Edit's, saves. A failed add says "save", as Account's does.
  */
 const verbs = {
   save: { failed: "save", done: "Saved" },
   add: { failed: "save", done: "Added" },
+  archive: { failed: "archive", done: "Archived" },
+  restore: { failed: "restore", done: "Restored" },
 };
 
 function verbsFor(submitted: FormData) {
-  return submitted.get("intent") === "add" ? verbs.add : verbs.save;
+  const intent = submitted.get("intent");
+  return intent === "add" || intent === "archive" || intent === "restore"
+    ? verbs[intent]
+    : verbs.save;
 }
 
 /**
@@ -41,7 +46,7 @@ const nameIn = (submitted: FormData) => submitted.get("legalName");
 /**
  * What an error toast starts with for `request`'s submission, naming what
  * it tried and the Legal Entity its form names: "Couldn't save Recipher
- * Ltd".
+ * Ltd", "Couldn't archive Recipher Ltd".
  */
 export async function failurePrefixFor(request: Request) {
   // A clone, as the server action still has to read the body.
@@ -111,14 +116,19 @@ function pathOf(url: string) {
 
 /**
  * Shows a success toast once this route's own submission saves, naming
- * what it did and the Legal Entity its form names ("Added Recipher Ltd").
+ * what it did and the Legal Entity its form names ("Added Recipher Ltd",
+ * "Archived Recipher Ltd").
  *
  * The page that submitted shows it, so nothing carries it across the
- * redirect: a save redirects to another page (Add and Edit, to the Legal
- * Entity's page), seen while this page is still here loading it. Action
- * data means the save was refused and the page shows why, inline or, when
- * it's `Unsaved`, in the error toast its `clientAction` showed; then, if it
- * says to leave, the page leaves. A thrown error
+ * redirect. A save redirects, either to another page (Add and Edit, to the
+ * Legal Entity's page; Archive and restore from the Changes tab, to the
+ * Details tab), seen while this page is still here loading it, or back to
+ * this page (Archive and restore from the Details tab), seen once it's done
+ * with no action data. Its forms are known by the route's form action, not
+ * the page's address, as a Legal Entity's page posts to itself from either
+ * tab. Action data means the save was refused and the page shows why,
+ * inline or, when it's `Unsaved`, in the error toast its `clientAction`
+ * showed; then, if it says to leave, the page leaves. A thrown error
  * leaves for the error page, and a revalidation or a reload submits
  * nothing, so none of those shows a toast.
  */

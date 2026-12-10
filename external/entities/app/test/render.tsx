@@ -12,6 +12,8 @@ import LegalEntities, {
 } from "../routes/legal-entities";
 import LegalEntitiesIndex from "../routes/legal-entities-index";
 import LegalEntity, {
+  action as legalEntityAction,
+  clientAction as legalEntityClientAction,
   ErrorBoundary as LegalEntityError,
   loader as legalEntityLoader,
 } from "../routes/legal-entity";
@@ -76,6 +78,10 @@ export function renderAt(
                     ErrorBoundary: LegalEntityError,
                     // Slow, so a form sees its redirect load here.
                     loader: overTheNetwork(legalEntityLoader),
+                    action: withServer(
+                      legalEntityClientAction,
+                      server ?? legalEntityAction,
+                    ),
                     children: [
                       { index: true, Component: LegalEntityDetails },
                       {

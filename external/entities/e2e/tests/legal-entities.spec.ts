@@ -190,31 +190,88 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
   await expect(legalEntity).toContainText("Acme Construction");
 });
 
-/** Evergreen Maintenance's seeded Legal Entity, in Japan. */
+/** Evergreen Maintenance K.K.'s seeded id. */
 const evergreen = "01KJ8CRWFYGFEB5AXEY9XCAXXQ";
+
+test("an Administrator Archives a Legal Entity, then restores it from Show archived", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, `${entitiesUrl}/entities/${evergreen}?q=evergreen`);
+  const list = page.getByRole("region", { name: "Legal Entities" });
+  const rows = list.getByRole("list", { name: "Legal Entities" });
+  const legalEntity = page.getByRole("article");
+  await expect(rows.getByRole("link")).toHaveText([
+    /Evergreen Maintenance K\.K\./,
+  ]);
+
+  // Archive asks first, then leaves it out of the list, still open.
+  await legalEntity.getByRole("button", { name: "Archive" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Archive Evergreen Maintenance K.K.?",
+  });
+  await expect(dialog).toContainText(
+    "It leaves the list of legal entities but still opens by its link. You can restore it from Show archived.",
+  );
+  await dialog.getByRole("button", { name: "Archive" }).click();
+  await expect(
+    page.getByText("Archived Evergreen Maintenance K.K."),
+  ).toBeVisible();
+  await expect(
+    legalEntity.getByRole("button", { name: "Restore" }),
+  ).toBeVisible();
+  await expect(list.getByText(/No legal entities match/)).toBeVisible();
+
+  // Show archived lists it, and Restore, unasked, puts it back.
+  await list.getByRole("link", { name: "Show archived" }).click();
+  await expect(rows.getByRole("link")).toHaveText([
+    /Evergreen Maintenance K\.K\./,
+  ]);
+  await rows.getByRole("link", { name: /Evergreen/ }).click();
+  await legalEntity.getByRole("button", { name: "Restore" }).click();
+  await expect(
+    page.getByText("Restored Evergreen Maintenance K.K."),
+  ).toBeVisible();
+  await expect(
+    legalEntity.getByRole("button", { name: "Archive" }),
+  ).toBeVisible();
+
+  // Its Changes tab has both, newest first, by Alice, after its Added.
+  await legalEntity.getByRole("link", { name: "Changes" }).click();
+  const changes = legalEntity
+    .getByRole("list", { name: "Changes" })
+    .getByRole("listitem");
+  await expect(changes).toHaveCount(3);
+  await expect(changes.nth(0)).toContainText(/^Restored\s*Alice/);
+  await expect(changes.nth(1)).toContainText(/^Archived\s*Alice/);
+  await expect(changes.nth(2)).toContainText(/^Added/);
+});
+
+/** Dunmore Estates (Pty) Ltd's seeded id, in South Africa. */
+const dunmore = "01KJWTZN4WHJ1FT5QZZJDNVH6B";
 
 test("an Administrator edits a Legal Entity, and its Changes tab shows what changed", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await open(page, `${entitiesUrl}/entities/${evergreen}?q=evergreen`);
+  await open(page, `${entitiesUrl}/entities/${dunmore}?q=dunmore`);
   const legalEntity = page.getByRole("article");
 
   // Edit opens beside the list, keeping the query, Belongs to read-only.
   await legalEntity.getByRole("link", { name: "Edit" }).click();
   await expect(page).toHaveURL(
-    `${entitiesUrl}/entities/${evergreen}/edit?q=evergreen`,
+    `${entitiesUrl}/entities/${dunmore}/edit?q=dunmore`,
   );
   const form = page.getByRole("region", { name: "Selected legal entity" });
   await expect(
-    form.getByRole("heading", { name: "Edit Evergreen Maintenance K.K." }),
+    form.getByRole("heading", { name: "Edit Dunmore Estates (Pty) Ltd" }),
   ).toBeVisible();
-  await expect(form.getByLabel("Belongs to")).toHaveValue(
-    "Evergreen Maintenance",
-  );
+  await expect(form.getByLabel("Belongs to")).toHaveValue("Dunmore Estates");
   await expect(form.getByText("A legal entity never moves")).toBeVisible();
 
-  await form.getByLabel("Legal name").fill("Evergreen Maintenance G.K.");
+  await form
+    .getByLabel("Legal name")
+    .fill("Dunmore Estates Holdings (Pty) Ltd");
   await form.getByLabel("Registration number (optional)").fill("");
   await form.getByRole("button", { name: "Save" }).click();
 
@@ -222,15 +279,13 @@ test("an Administrator edits a Legal Entity, and its Changes tab shows what chan
   await expect(
     legalEntity.getByRole("heading", {
       level: 2,
-      name: "Evergreen Maintenance G.K.",
+      name: "Dunmore Estates Holdings (Pty) Ltd",
     }),
   ).toBeVisible();
   await expect(
-    page.getByText("Saved Evergreen Maintenance G.K."),
+    page.getByText("Saved Dunmore Estates Holdings (Pty) Ltd"),
   ).toBeVisible();
-  await expect(page).toHaveURL(
-    `${entitiesUrl}/entities/${evergreen}?q=evergreen`,
-  );
+  await expect(page).toHaveURL(`${entitiesUrl}/entities/${dunmore}?q=dunmore`);
 
   // The Edited Change lists only what changed.
   await legalEntity.getByRole("link", { name: "Changes" }).click();
@@ -238,10 +293,12 @@ test("an Administrator edits a Legal Entity, and its Changes tab shows what chan
     .getByRole("list", { name: "Changes" })
     .getByRole("listitem")
     .first();
-  await expect(edited).toContainText("Edited");
+  await expect(edited).toContainText(/^Edited\s*Alice/);
   await expect(edited).toContainText(
-    "Legal nameEvergreen Maintenance K.K. → Evergreen Maintenance G.K.",
+    "Legal nameDunmore Estates (Pty) Ltd → Dunmore Estates Holdings (Pty) Ltd",
   );
-  await expect(edited).toContainText("Registration number1010001234567 → None");
+  await expect(edited).toContainText(
+    "Registration number2015/123456/07 → None",
+  );
   await expect(edited).not.toContainText("Country");
 });
