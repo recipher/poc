@@ -10,6 +10,7 @@ import { payDateStructureColumnsOf } from "../data/pay-groups.server";
 import type { PayDateStructure } from "../lib/pay-groups";
 import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
+import { recipherPayroll } from "../test/payroll-providers";
 
 // The tests add Legal Entities and Pay groups, and Archive and restore
 // them, so they get their own database.
@@ -32,6 +33,7 @@ async function addLegalEntity(archived = false) {
       country: "GB",
       registrationNumber: null,
       accountId: null,
+      payrollProviderId: recipherPayroll,
       archived,
       createdBy: SYSTEM,
       updatedBy: SYSTEM,

@@ -12,6 +12,7 @@ import {
   type ArchivePayGroupResult,
 } from "./legal-entities.server.ts";
 import { payDateStructureColumnsOf } from "./pay-groups.server.ts";
+import { recipherPayroll } from "../test/payroll-providers";
 
 // The cases add Legal Entities and Pay groups, and Archive and restore
 // them, so they get their own database.
@@ -33,6 +34,7 @@ async function addLegalEntity(archived = false) {
       country: "GB",
       registrationNumber: null,
       accountId: null,
+      payrollProviderId: recipherPayroll,
       archived,
       createdBy: SYSTEM,
       updatedBy: SYSTEM,

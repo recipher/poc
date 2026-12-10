@@ -110,7 +110,7 @@ export function LegalEntityForm({
       : field === "belongsTo"
         ? undefined
         : field === "payrollProviderId"
-          ? legalEntity?.payrollProvider?.id
+          ? legalEntity?.payrollProvider.id
           : (legalEntity?.[field] ?? undefined);
   const country = value("country");
 

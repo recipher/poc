@@ -8,8 +8,18 @@ import type { DB } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
 
-/** Inserts an Internal Legal Entity in `country` with `registrationNumber`. */
-const insert = (country: Country, registrationNumber: string | null) =>
+/** Recipher Payroll, seeded. */
+const recipherPayroll = "01KJ4M8Z2B3W5Q6R7T8V9PP001";
+
+/**
+ * Inserts an Internal Legal Entity in `country` with `registrationNumber`,
+ * run by `payrollProviderId`, by default Recipher Payroll.
+ */
+const insert = (
+  country: Country,
+  registrationNumber: string | null,
+  payrollProviderId: string | null = recipherPayroll,
+) =>
   owner
     .insertInto("legalEntities")
     .values({
@@ -18,9 +28,10 @@ const insert = (country: Country, registrationNumber: string | null) =>
       country,
       registrationNumber,
       accountId: null,
+      payrollProviderId,
       createdBy: SYSTEM,
       updatedBy: SYSTEM,
-    })
+    } as never)
     .execute();
 
 describe("legal_entities' registration numbers", () => {
@@ -299,8 +310,10 @@ describe("legal_entities' Payroll providers", () => {
     ).rejects.toThrow(/legal_entities_payroll_provider_id_fkey/);
   });
 
-  it("may be none, until a later deploy requires one", async () => {
-    await expect(insert("FR", "PP-NONE")).resolves.toBeDefined();
+  it("are required: no Legal Entity is stored without one", async () => {
+    await expect(insert("FR", "PP-NONE", null)).rejects.toThrow(
+      /null value in column "payroll_provider_id"/,
+    );
   });
 });
 

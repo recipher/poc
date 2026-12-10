@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
+import { recipherPayroll } from "../test/payroll-providers";
 
 // Some cases Archive Legal Entities and an Account, so the list gets its own
 // database.
@@ -122,6 +123,7 @@ describe("searchLegalEntities", () => {
         country: "DE",
         registrationNumber: null,
         accountId: null,
+        payrollProviderId: recipherPayroll,
         archived: true,
         createdBy: SYSTEM,
         updatedBy: SYSTEM,

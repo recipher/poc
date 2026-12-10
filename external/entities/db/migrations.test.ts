@@ -35,6 +35,7 @@ describe("the Pay groups backfill", () => {
         country: "GB",
         registrationNumber: null,
         accountId: null,
+        payrollProviderId: "01KJ4M8Z2B3W5Q6R7T8V9PP001",
         archived,
         createdBy: alice,
         updatedBy: alice,
@@ -154,6 +155,19 @@ describe("the Legal Entities' Payroll providers backfill", () => {
     migrations["2026121008_backfill_legal_entity_payroll_providers"]!;
   const alice = { id: "auth0|alice", name: "Alice", email: "a@example.com" };
   const recipherPayroll = "01KJ4M8Z2B3W5Q6R7T8V9PP001";
+  const required =
+    migrations["2026121010_require_legal_entity_payroll_provider"]!;
+
+  /**
+   * Runs `body` as `rolledBack` does, against the schema the backfill ran
+   * on: before a later migration required every Legal Entity's Payroll
+   * provider.
+   */
+  const beforeRequired = (body: (trx: Kysely<DB>) => Promise<void>) =>
+    rolledBack(async (trx) => {
+      await required.down!(trx);
+      await body(trx);
+    });
 
   /**
    * Adds a Legal Entity with no Payroll provider in `db`, as a server a
@@ -172,7 +186,8 @@ describe("the Legal Entities' Payroll providers backfill", () => {
         archived,
         createdBy: alice,
         updatedBy: alice,
-      })
+        // None, which the schema allowed before `required`.
+      } as never)
       .execute();
     return id;
   }
@@ -193,7 +208,7 @@ describe("the Legal Entities' Payroll providers backfill", () => {
       .execute();
 
   it("gives each Legal Entity without one, Archived or not, the one Internal Payroll provider Unassigned, in GB, by System", async () => {
-    await rolledBack(async (trx) => {
+    await beforeRequired(async (trx) => {
       await assignEvery(trx);
       const leftover = await addWithoutPayrollProvider(trx);
       const archived = await addWithoutPayrollProvider(trx, true);
@@ -232,7 +247,7 @@ describe("the Legal Entities' Payroll providers backfill", () => {
   });
 
   it("records Unassigned's Added Change by System, record kind payroll-provider, and none for the Legal Entities, announcing nothing", async () => {
-    await rolledBack(async (trx) => {
+    await beforeRequired(async (trx) => {
       await assignEvery(trx);
       const leftover = await addWithoutPayrollProvider(trx);
 
@@ -267,7 +282,7 @@ describe("the Legal Entities' Payroll providers backfill", () => {
   });
 
   it("creates nothing, and changes nothing, when every Legal Entity has one", async () => {
-    await rolledBack(async (trx) => {
+    await beforeRequired(async (trx) => {
       await assignEvery(trx);
       const before = await trx
         .selectFrom("legalEntities")
@@ -297,7 +312,7 @@ describe("the Legal Entities' Payroll providers backfill", () => {
   });
 
   it("creates nothing on an empty database, as production's starts", async () => {
-    await rolledBack(async (trx) => {
+    await beforeRequired(async (trx) => {
       await trx.deleteFrom("payGroups").execute();
       await trx.deleteFrom("legalEntities").execute();
 

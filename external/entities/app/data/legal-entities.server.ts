@@ -83,7 +83,7 @@ export interface AccountListing {
  * A Legal Entity as the pages show one: no audit columns. `belongsTo` is
  * the Account it belongs to, from Entities' Copy of Accounts, or `null` for
  * an Internal Legal Entity. `payrollProvider` is the Payroll provider that
- * runs it, or `null` for one a server a deploy behind added without one.
+ * runs it, which every Legal Entity has.
  */
 export interface LegalEntity {
   id: string;
@@ -92,7 +92,7 @@ export interface LegalEntity {
   registrationNumber: string | null;
   archived: boolean;
   belongsTo: AccountListing | null;
-  payrollProvider: PayrollProviderListing | null;
+  payrollProvider: PayrollProviderListing;
 }
 
 /** A page of the Legal Entities list. */
@@ -356,7 +356,7 @@ function withAccounts(db: Kysely<DB>) {
   return db
     .selectFrom("legalEntities")
     .leftJoin("accountCopies", "accountCopies.id", "legalEntities.accountId")
-    .leftJoin(
+    .innerJoin(
       "payrollProviders",
       "payrollProviders.id",
       "legalEntities.payrollProviderId",
@@ -390,9 +390,9 @@ function legalEntityOf(row: {
   accountId: string | null;
   accountName: string | null;
   accountArchived: boolean | null;
-  payrollProviderId: string | null;
-  payrollProviderName: string | null;
-  payrollProviderArchived: boolean | null;
+  payrollProviderId: string;
+  payrollProviderName: string;
+  payrollProviderArchived: boolean;
 }): LegalEntity {
   const {
     accountId,
@@ -405,14 +405,11 @@ function legalEntityOf(row: {
   } = row;
   return {
     ...rest,
-    payrollProvider:
-      payrollProviderId === null
-        ? null
-        : {
-            id: payrollProviderId,
-            name: payrollProviderName ?? payrollProviderId,
-            archived: payrollProviderArchived ?? false,
-          },
+    payrollProvider: {
+      id: payrollProviderId,
+      name: payrollProviderName,
+      archived: payrollProviderArchived,
+    },
     belongsTo:
       accountId === null
         ? null
