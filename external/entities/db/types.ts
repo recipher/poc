@@ -124,6 +124,7 @@ export interface PayGroups {
   frequency: PayFrequency;
   id: string;
   legalEntityId: string;
+  milestoneSetId: string | null;
   name: string;
   payrollProviderId: string | null;
   periodStart: string | null;

@@ -22,12 +22,14 @@ function payrollProviderId(name: string) {
 }
 
 /**
- * A seeded Pay group: open, so it has no `archived`, and following its
- * Legal Entity's Payroll provider unless it names its own.
+ * A seeded Pay group: open, so it has no `archived`, following its Pay
+ * frequency and kind's default Milestone set, so it has no
+ * `milestoneSetId`, and following its Legal Entity's Payroll provider
+ * unless it names its own.
  */
 export type SeededPayGroup = Omit<
   PayGroup,
-  "archived" | "payrollProviderId"
+  "archived" | "payrollProviderId" | "milestoneSetId"
 > & {
   payrollProviderId?: string;
 };

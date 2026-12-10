@@ -51,7 +51,20 @@ describe("payGroupInput", () => {
       periodStart: null,
       rule: { kind: "last-day" },
       payrollProviderId: null,
+      milestoneSetId: null,
     });
+  });
+
+  it("reads its own Milestone set, trimmed, and none for blank, Default", () => {
+    expect(
+      payGroupInput.parse({
+        ...monthly,
+        milestoneSetId: " 01KJ4M8Z2B3W5Q6R7T8V9MS001 ",
+      }).milestoneSetId,
+    ).toBe("01KJ4M8Z2B3W5Q6R7T8V9MS001");
+    expect(
+      payGroupInput.parse({ ...monthly, milestoneSetId: "" }).milestoneSetId,
+    ).toBeNull();
   });
 
   it("reads its own Payroll provider, trimmed, and none for blank, Same as legal entity", () => {
@@ -78,6 +91,7 @@ describe("payGroupInput", () => {
         placement: "first-after-end",
       },
       payrollProviderId: null,
+      milestoneSetId: null,
     });
   });
 

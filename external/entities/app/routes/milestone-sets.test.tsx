@@ -395,7 +395,7 @@ describe("/milestones/:id", () => {
     ).toEqual([]);
   });
 
-  it("has its Changes tab, keeping the query", async () => {
+  it("has its Used by and Changes tabs, keeping the query", async () => {
     const id = await idOf("Weekly (external)");
     renderAt(`/milestones/${id}?q=weekly`, data);
 
@@ -403,8 +403,9 @@ describe("/milestones/:id", () => {
     const tabs = within(
       within(page).getByRole("navigation", { name: "Milestone set" }),
     ).getAllByRole("link");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Changes"]);
-    expect(tabs[0]).toHaveAttribute(
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Used by", "Changes"]);
+    expect(tabs[0]).toHaveAttribute("href", `/milestones/${id}?q=weekly`);
+    expect(tabs[1]).toHaveAttribute(
       "href",
       `/milestones/${id}/changes?q=weekly`,
     );
@@ -464,7 +465,7 @@ describe("/milestones/:id/changes", () => {
     const tabs = within(
       within(page).getByRole("navigation", { name: "Milestone set" }),
     ).getAllByRole("link");
-    expect(tabs[0]).toHaveAttribute("aria-current", "page");
+    expect(tabs[1]).toHaveAttribute("aria-current", "page");
     const changes = within(
       await within(page).findByRole("list", { name: "Changes" }),
     ).getAllByRole("listitem");

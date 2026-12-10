@@ -3,6 +3,7 @@ import { data } from "react-router";
 import { LegalEntityNotFound } from "../components/legal-entity-not-found";
 import { PayGroupForm } from "../components/pay-group-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
+import { milestoneSetKindOf } from "../data/pay-group-milestone-sets.server";
 import { openLegalEntity, savePayGroup } from "../data/pay-group-save.server";
 import { invalidIn, toastSaveUnlessArchived } from "../lib/submission-toast";
 
@@ -12,8 +13,9 @@ import type { Route } from "./+types/pay-group-edit";
  * The Legal Entity's Pay group to edit, Archived or not, its Legal
  * Entity's Country, and the Payroll providers it may name as its own: the
  * open ones, and its own, if that's Archived, so a save that doesn't
- * change it keeps it. An Archived Legal Entity is read-only, so this shows
- * its page. Not found for an unknown or malformed id, or another Legal
+ * change it keeps it, and the Milestone sets of its Legal Entity's kind
+ * likewise. An Archived Legal Entity is read-only, so this shows its
+ * page. Not found for an unknown or malformed id, or another Legal
  * Entity's Pay group.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
@@ -24,13 +26,19 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
     entities.listPayrollProviders(),
   ]);
   if (!payGroup) throw data(null, { status: 404 });
-  const { country } = openLegalEntity(url, legalEntity);
+  const { country, belongsTo } = openLegalEntity(url, legalEntity);
+  const milestoneSetKind = milestoneSetKindOf(belongsTo?.id ?? null);
   return {
     payGroup,
     country,
     payrollProviders: payrollProviders.filter(
       ({ id, archived }) => !archived || id === payGroup.payrollProviderId,
     ),
+    milestoneSets: await entities.listMilestoneSetChoices({
+      kind: milestoneSetKind,
+      keep: [payGroup.milestoneSetId],
+    }),
+    milestoneSetKind,
   };
 }
 
@@ -77,7 +85,13 @@ export default function PayGroupEdit({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { payGroup, country, payrollProviders } = loaderData;
+  const {
+    payGroup,
+    country,
+    payrollProviders,
+    milestoneSets,
+    milestoneSetKind,
+  } = loaderData;
   return (
     <PayGroupForm
       title={`Edit ${payGroup.name}`}
@@ -86,6 +100,8 @@ export default function PayGroupEdit({
       legalEntityId={payGroup.legalEntityId}
       country={country}
       payrollProviders={payrollProviders}
+      milestoneSets={milestoneSets}
+      milestoneSetKind={milestoneSetKind}
     />
   );
 }

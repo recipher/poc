@@ -39,6 +39,7 @@ import { createContext } from "react-router";
 
 import type { DB, LegalEntities } from "../../db/types.ts";
 import type { PayGroup } from "../lib/pay-groups.ts";
+import type { MilestoneSetRefusal } from "../lib/pay-group-milestone-sets.ts";
 import type { PayrollProviderRefusal } from "../lib/payroll-provider-refusals.ts";
 import { ulid } from "../lib/ulid.ts";
 import type {
@@ -56,6 +57,13 @@ import {
   createMilestoneSetsData,
   type MilestoneSetsData,
 } from "./milestone-sets.server.ts";
+import {
+  createPayGroupMilestoneSetData,
+  milestoneSetChangeValue,
+  milestoneSetKindOf,
+  refuseNewMilestoneSet,
+  type PayGroupMilestoneSetData,
+} from "./pay-group-milestone-sets.server.ts";
 import {
   createPayrollProviderUseData,
   refuseNewPayrollProvider,
@@ -139,13 +147,18 @@ interface RegistrationNumberTaken {
  * Account it's to belong to is Archived (`accountArchived`) or unknown to
  * Entities' Copy (`accountUnavailable`), because its Payroll provider is
  * Archived or unknown (`PayrollProviderRefusal`), or its first Pay group's
- * own one is (the same, `of` `firstPayGroup`), or because `holder` already
- * has its registration number in its Country (`registrationNumberTaken`).
+ * own one is (the same, `of` `firstPayGroup`), because its first Pay
+ * group's own Milestone set is refused (`MilestoneSetRefusal`), or because
+ * `holder` already has its registration number in its Country
+ * (`registrationNumberTaken`).
  */
 export type AddLegalEntityResult =
   | Result<
       LegalEntity,
-      "accountArchived" | "accountUnavailable" | PayrollProviderRefusal
+      | "accountArchived"
+      | "accountUnavailable"
+      | PayrollProviderRefusal
+      | MilestoneSetRefusal
     >
   | { ok: false; failure: PayrollProviderRefusal; of: "firstPayGroup" }
   | RegistrationNumberTaken;
@@ -190,21 +203,31 @@ export interface PayGroupNameHolder {
  * its Legal Entity or the Pay group is unknown, or the Pay group is another
  * Legal Entity's (`notFound`), because its Legal Entity is Archived
  * (`archived`), because the Payroll provider it newly names is Archived or
- * unknown (`PayrollProviderRefusal`), or because `holder`, another of the
- * Legal Entity's Pay groups, has its name (`nameTaken`).
+ * unknown (`PayrollProviderRefusal`), because the Milestone set it newly
+ * names is unknown, of another Pay frequency or kind, or Archived
+ * (`MilestoneSetRefusal`), or because `holder`, another of the Legal
+ * Entity's Pay groups, has its name (`nameTaken`).
  */
 export type SavePayGroupResult =
-  | Result<PayGroup, "notFound" | "archived" | PayrollProviderRefusal>
+  | Result<
+      PayGroup,
+      "notFound" | "archived" | PayrollProviderRefusal | MilestoneSetRefusal
+    >
   | { ok: false; failure: "nameTaken"; holder: PayGroupNameHolder };
 
 /**
  * What Entities' loaders read and its actions write, for one request's
  * User: its Legal Entities and their Pay groups here, its Payroll providers
  * from `PayrollProvidersData`, what uses them from
- * `PayrollProviderUseData`, and its Milestone sets from `MilestoneSetsData`.
+ * `PayrollProviderUseData`, its Milestone sets from `MilestoneSetsData`,
+ * and the ones its Pay groups use from `PayGroupMilestoneSetData`.
  */
 export interface EntitiesData
-  extends PayrollProvidersData, PayrollProviderUseData, MilestoneSetsData {
+  extends
+    PayrollProvidersData,
+    PayrollProviderUseData,
+    MilestoneSetsData,
+    PayGroupMilestoneSetData {
   /**
    * Page `page` (1 by default) of the Legal Entities whose legal name or
    * registration number contains `query`, ignoring case (and spaces, in a
@@ -493,6 +516,7 @@ export function createEntitiesData(
     ...createPayrollProvidersData(db, author),
     ...createPayrollProviderUseData(db),
     ...createMilestoneSetsData(db, author),
+    ...createPayGroupMilestoneSetData(db),
 
     async searchLegalEntities(
       query,
@@ -586,6 +610,17 @@ export function createEntitiesData(
             return {
               result: { ok: false, failure: refusedOwn, of: "firstPayGroup" },
             };
+          }
+          const refusedSet = await refuseNewMilestoneSet(
+            trx,
+            firstPayGroup.milestoneSetId,
+            {
+              frequency: firstPayGroup.frequency,
+              kind: milestoneSetKindOf(accountId),
+            },
+          );
+          if (refusedSet) {
+            return { result: { ok: false, failure: refusedSet } };
           }
           const row = await trx
             .insertInto("legalEntities")
@@ -726,6 +761,15 @@ export function createEntitiesData(
             input.payrollProviderId,
           );
           if (refused) return { ok: false, failure: refused };
+          const refusedSet = await refuseNewMilestoneSet(
+            trx,
+            input.milestoneSetId,
+            {
+              frequency: input.frequency,
+              kind: await milestoneSetKindIn(trx, legalEntityId),
+            },
+          );
+          if (refusedSet) return { ok: false, failure: refusedSet };
           const { payGroup, added } = await insertPayGroup(
             trx,
             legalEntityId,
@@ -740,7 +784,7 @@ export function createEntitiesData(
     async editPayGroup(
       legalEntityId,
       payGroupId,
-      { name, payrollProviderId, ...structure },
+      { name, payrollProviderId, milestoneSetId: chosenSet, ...structure },
     ) {
       if (!ulid.test(payGroupId)) return { ok: false, failure: "notFound" };
       return savingPayGroup(legalEntityId, name, payGroupId, async (trx) => {
@@ -757,6 +801,23 @@ export function createEntitiesData(
           current.payrollProviderId,
         );
         if (refused) return { ok: false, failure: refused };
+        // A set is of one Pay frequency, so a new one leaves the set it
+        // named, for the default, unless it names one of the new one.
+        const milestoneSetId =
+          structure.frequency !== current.frequency &&
+          chosenSet === current.milestoneSetId
+            ? null
+            : chosenSet;
+        const refusedSet = await refuseNewMilestoneSet(
+          trx,
+          milestoneSetId,
+          {
+            frequency: structure.frequency,
+            kind: await milestoneSetKindIn(trx, legalEntityId),
+          },
+          current.milestoneSetId,
+        );
+        if (refusedSet) return { ok: false, failure: refusedSet };
         const before = payGroupOf(current);
         // Built as a row reads, so it compares field for field.
         const edited = payGroupOf({
@@ -764,6 +825,7 @@ export function createEntitiesData(
           name,
           ...payDateStructureColumnsOf(structure),
           payrollProviderId,
+          milestoneSetId,
         });
         if (JSON.stringify(edited) === JSON.stringify(before)) {
           return { ok: true, value: before };
@@ -774,6 +836,7 @@ export function createEntitiesData(
             name,
             ...payDateStructureColumnsOf(structure),
             payrollProviderId,
+            milestoneSetId,
             ...updatedByAuthor,
           })
           .where("id", "=", payGroupId)
@@ -784,8 +847,19 @@ export function createEntitiesData(
           record: "pay-group",
           kind: "edited",
           by: author,
-          before: payGroupChangeFields({ ...before, version: current.version }),
-          after: payGroupChangeFields({ ...payGroup, version: row.version }),
+          before: payGroupChangeFields({
+            ...before,
+            version: current.version,
+            milestoneSet: await milestoneSetChangeValue(
+              trx,
+              current.milestoneSetId,
+            ),
+          }),
+          after: payGroupChangeFields({
+            ...payGroup,
+            version: row.version,
+            milestoneSet: await milestoneSetChangeValue(trx, milestoneSetId),
+          }),
         });
         return { ok: true, value: payGroup };
       });
@@ -824,7 +898,7 @@ export function createEntitiesData(
   async function insertPayGroup(
     trx: Transaction<DB>,
     legalEntityId: string,
-    { name, payrollProviderId, ...structure }: PayGroupInput,
+    { name, payrollProviderId, milestoneSetId, ...structure }: PayGroupInput,
   ) {
     const row = await trx
       .insertInto("payGroups")
@@ -834,6 +908,7 @@ export function createEntitiesData(
         name,
         ...payDateStructureColumnsOf(structure),
         payrollProviderId,
+        milestoneSetId,
         createdBy: author,
         updatedBy: author,
       })
@@ -845,7 +920,11 @@ export function createEntitiesData(
       kind: "added",
       by: author,
       before: null,
-      after: payGroupChangeFields({ ...payGroup, version: row.version }),
+      after: payGroupChangeFields({
+        ...payGroup,
+        version: row.version,
+        milestoneSet: await milestoneSetChangeValue(trx, milestoneSetId),
+      }),
     };
     return { payGroup, added };
   }
@@ -1148,6 +1227,19 @@ async function lockOpenLegalEntity(
     .executeTakeFirst();
   if (!legalEntity) return "notFound";
   return legalEntity.archived ? "archived" : undefined;
+}
+
+/**
+ * The kind of Milestone set the Legal Entity `legalEntityId`'s Pay groups
+ * use, read in `db`: it never moves, so neither does its kind.
+ */
+async function milestoneSetKindIn(db: Kysely<DB>, legalEntityId: string) {
+  const { accountId } = await db
+    .selectFrom("legalEntities")
+    .select("accountId")
+    .where("id", "=", legalEntityId)
+    .executeTakeFirstOrThrow();
+  return milestoneSetKindOf(accountId);
 }
 
 /**

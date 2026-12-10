@@ -1,0 +1,95 @@
+import { InformationCircleIcon } from "@heroicons/react/16/solid";
+import { Alert, AlertTitle } from "@poc/ui/components/alert";
+import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { Link } from "react-router";
+
+import { entitiesDataContext } from "../data/legal-entities.server";
+import type { MilestoneSetUser } from "../data/pay-group-milestone-sets.server";
+import { milestoneSetListSearchOf } from "../lib/milestone-set-search";
+import { payGroupAnchor } from "../lib/pay-groups";
+
+import type { Route } from "./+types/milestone-set-used-by";
+
+/**
+ * The Pay groups that use the Milestone set: those that follow it as the
+ * default and those that name it, the open ones, or, with the list's Show
+ * archived, the Archived ones too. Its page 404s for an unknown id first.
+ */
+export async function loader({ url, params, context }: Route.LoaderArgs) {
+  const { archived } = milestoneSetListSearchOf(url.search);
+  return context
+    .get(entitiesDataContext)
+    .listMilestoneSetUsedBy(params.id, { archived });
+}
+
+/**
+ * A list of Pay groups that use the set, called `label`: each Pay group,
+ * linking to its row on its Legal Entity's Pay groups tab, then its Legal
+ * Entity, linking to its page, neither keeping this section's query, and
+ * Archived ones badged.
+ */
+function Users({
+  label,
+  users,
+}: {
+  label: string;
+  users: readonly MilestoneSetUser[];
+}) {
+  if (users.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-1">
+      <h3 className="text-sm font-medium text-muted-foreground">{label}</h3>
+      <ul aria-label={label} className="flex flex-col divide-y">
+        {users.map((user) => (
+          <li key={user.id} className="flex items-center gap-1.5 py-2">
+            <Link
+              to={{
+                pathname: `/entities/${user.legalEntity.id}`,
+                hash: payGroupAnchor(user.id),
+              }}
+              className="underline"
+            >
+              {user.name}
+            </Link>
+            <span className="whitespace-pre text-muted-foreground">
+              {" · "}
+            </span>
+            <Link
+              to={`/entities/${user.legalEntity.id}`}
+              className="truncate text-muted-foreground"
+            >
+              {user.legalEntity.legalName}
+            </Link>
+            {user.archived && <ArchivedBadge />}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * A Milestone set's Used by tab, at its page's own address: the Pay groups
+ * whose effective set it is (ADR 0051, following ADR 0050's pattern),
+ * under "Follow it as the default" and "Name it", each by its Legal
+ * Entity's legal name. A note says so when nothing uses it.
+ */
+export default function MilestoneSetUsedBy({
+  loaderData,
+}: Route.ComponentProps) {
+  const { followers, namers } = loaderData;
+  if (followers.length === 0 && namers.length === 0) {
+    return (
+      <Alert role="note" className="border-0 bg-transparent px-0">
+        <InformationCircleIcon aria-hidden className="size-4" />
+        <AlertTitle>No pay group uses this milestone set yet.</AlertTitle>
+      </Alert>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <Users label="Follow it as the default" users={followers} />
+      <Users label="Name it" users={namers} />
+    </div>
+  );
+}

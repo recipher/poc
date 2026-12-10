@@ -96,6 +96,12 @@ export async function removeAddedMilestoneSets(owner: Kysely<DB>) {
     .selectFrom("milestoneSets")
     .select("id")
     .where("name", "not in", seededNames);
+  // Any Pay group that names one follows the default again.
+  await owner
+    .updateTable("payGroups")
+    .set({ milestoneSetId: null })
+    .where("milestoneSetId", "in", added)
+    .execute();
   const versions = owner
     .selectFrom("milestoneSetVersions")
     .select("id")
