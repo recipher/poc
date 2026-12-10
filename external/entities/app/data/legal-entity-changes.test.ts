@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
+import { monthlyPayGroup } from "../test/pay-groups.ts";
 import {
   payGroupChangeFields,
   scheduleColumnsOf,
@@ -27,6 +28,7 @@ async function addLegalEntity(legalName: string) {
     legalName,
     country: "DE",
     registrationNumber: null,
+    firstPayGroup: monthlyPayGroup,
   });
   if (!added.ok) throw new Error(added.failure);
   return added.value.id;
@@ -71,10 +73,17 @@ async function addPayGroup(legalEntityId: string, name: string) {
   return id;
 }
 
+/** The id of the first Pay group the Legal Entity `id` was added with. */
+async function firstPayGroupOf(id: string) {
+  const [first] = await data.listPayGroups(id);
+  return first!.id;
+}
+
 describe("listChanges", () => {
   it("lists the Legal Entity's Changes and its Pay groups' as one, newest first, each saying whose", async () => {
     const id = await addLegalEntity("Merged GmbH");
-    const monthly = await addPayGroup(id, "Monthly");
+    const first = await firstPayGroupOf(id);
+    const salaried = await addPayGroup(id, "Salaried");
     await data.editLegalEntity(id, {
       legalName: "Merged AG",
       country: "DE",
@@ -89,7 +98,8 @@ describe("listChanges", () => {
     ).toEqual([
       ["pay-group", weekly, "added"],
       ["legal-entity", id, "edited"],
-      ["pay-group", monthly, "added"],
+      ["pay-group", salaried, "added"],
+      ["pay-group", first, "added"],
       ["legal-entity", id, "added"],
     ]);
     expect([page, pages]).toEqual([1, 1]);
@@ -98,16 +108,19 @@ describe("listChanges", () => {
   it("never lists another Legal Entity's Pay groups' Changes", async () => {
     const id = await addLegalEntity("Own GmbH");
     const other = await addLegalEntity("Other GmbH");
-    await addPayGroup(other, "Monthly");
+    await addPayGroup(other, "Salaried");
 
     const { changes } = await data.listChanges(id);
 
-    expect(changes.map(({ recordId }) => recordId)).toEqual([id]);
+    expect(changes.map(({ recordId }) => recordId)).toEqual([
+      await firstPayGroupOf(id),
+      id,
+    ]);
   });
 
   it("pages the Changes together", async () => {
     const id = await addLegalEntity("Paged GmbH");
-    await addPayGroup(id, "Monthly");
+    await addPayGroup(id, "Salaried");
     await addPayGroup(id, "Weekly");
 
     const first = await data.listChanges(id, { size: 2 });
@@ -115,6 +128,7 @@ describe("listChanges", () => {
 
     expect([first.pages, second.page]).toEqual([2, 2]);
     expect(second.changes.map(({ record }) => record)).toEqual([
+      "pay-group",
       "legal-entity",
     ]);
   });

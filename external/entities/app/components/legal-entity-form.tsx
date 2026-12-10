@@ -2,6 +2,7 @@ import { Button } from "@poc/ui/components/button";
 import { Combobox } from "@poc/ui/components/combobox";
 import { CountrySelect } from "@poc/ui/components/country-select";
 import { FormField, type FieldControl } from "@poc/ui/components/form-field";
+import { FormSection } from "@poc/ui/components/form-section";
 import { Input } from "@poc/ui/components/input";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { isCountry } from "@poc/ui/lib/countries";
@@ -17,10 +18,17 @@ import {
   legalEntityFields,
   type LegalEntityField as Field,
 } from "../lib/legal-entity-checks";
+import {
+  checkPayGroup,
+  payGroupFields,
+  type PayGroupField,
+} from "../lib/pay-group-checks";
+import { noSuggestions } from "./no-suggestions";
+import { PayGroupFields } from "./pay-group-fields";
 
 /** What the action returns for a form that didn't validate. */
 export type LegalEntityFormErrors = {
-  errors: Partial<Record<Field, string>>;
+  errors: Partial<Record<Field | PayGroupField, string>>;
   values: Record<string, string>;
 };
 
@@ -56,10 +64,19 @@ function checkEdit(values: Record<string, string>) {
   return errors;
 }
 
+/** Add's fields: the Legal Entity's, then its first Pay group's. */
+const addFields = [...legalEntityFields, ...payGroupFields];
+
+/** What's wrong with Add's input, in the browser: both parts'. */
+function checkAdd(values: Record<string, string>) {
+  return { ...checkLegalEntity(values), ...checkPayGroup(values) };
+}
+
 /**
  * A Legal Entity's fields, to add or edit one: whom it belongs to, chosen
  * from Internal and the open Accounts to add one, and read-only to edit
  * one, as it never moves; its legal name, Country and registration number.
+ * Adding one asks for its first Pay group too, in a section of its own.
  * The browser checks each field as the Administrator leaves it; the server
  * is the authority, and its errors show the same way.
  */
@@ -72,9 +89,9 @@ export function LegalEntityForm({
   cancelTo,
 }: LegalEntityFormProps) {
   const saving = useNavigation().state === "submitting";
-  const checks = useInlineChecks({
-    fields: legalEntityFields,
-    check: legalEntity ? checkEdit : checkLegalEntity,
+  const checks = useInlineChecks<Field | PayGroupField>({
+    fields: legalEntity ? legalEntityFields : addFields,
+    check: legalEntity ? checkEdit : checkAdd,
     idPrefix: "legal-entity",
     server: invalid,
   });
@@ -100,12 +117,8 @@ export function LegalEntityForm({
     />
   );
   /**
-   * A text input that offers no suggestions, as the Administrator's own
-   * details aren't a Legal Entity's. Edge's "Saved info" ignores tokens it
-   * doesn't know, and guesses from the name, id and label, so it's told
-   * `off` plainly, with `aria-autocomplete`; the `data-*` attributes turn
-   * away 1Password, LastPass, Bitwarden and Dashlane. The `name` stays the
-   * field's, as the server reads it.
+   * A text input that offers no suggestions. The `name` stays the field's,
+   * as the server reads it.
    */
   const text =
     (field: Field, props: React.ComponentProps<typeof Input> = {}) =>
@@ -114,12 +127,7 @@ export function LegalEntityForm({
         {...control}
         name={field}
         defaultValue={value(field) ?? ""}
-        autoComplete="off"
-        aria-autocomplete="none"
-        data-1p-ignore
-        data-lpignore="true"
-        data-bwignore
-        data-form-type="other"
+        {...noSuggestions}
         {...props}
       />
     );
@@ -174,6 +182,11 @@ export function LegalEntityForm({
         "registrationNumber",
         "Registration number (optional)",
         text("registrationNumber"),
+      )}
+      {!legalEntity && (
+        <FormSection title="First pay group">
+          <PayGroupFields field={checks.field} values={invalid?.values} />
+        </FormSection>
       )}
       <div className="flex gap-2">
         <Button type="submit" disabled={saving}>

@@ -98,11 +98,31 @@ async function openAdd(url = "/entities/new") {
   await screen.findByRole("heading", { name: "Add a legal entity" });
 }
 
-/** Fills in a valid Legal Entity, Belongs to aside. */
+/** Fills in a valid Legal Entity, Belongs to aside, with a Monthly first Pay group. */
 async function fillIn(legalName: string, registrationNumber = "") {
   type("Legal name", legalName);
   await choose("Country", "Germany");
   type("Registration number (optional)", registrationNumber);
+  await fillInPayGroup();
+}
+
+/** Fills in a Monthly first Pay group, paid on the last day of the period. */
+async function fillInPayGroup() {
+  await choose("Pay frequency", "Monthly");
+  await choose("Pay date rule", "On the last day of the period");
+}
+
+/** The First pay group section of Add. */
+const firstPayGroup = () =>
+  within(form().getByRole("group", { name: "First pay group" }));
+
+/** The options the select labelled `label` offers, once it's opened. */
+async function optionsOf(label: string) {
+  await open(label);
+  const options = await screen.findAllByRole("option");
+  const names = options.map((option) => option.textContent);
+  fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
+  return names;
 }
 
 describe("/entities/new", () => {
@@ -197,6 +217,177 @@ describe("/entities/new", () => {
     ).toBeVisible();
   });
 
+  it("adds its first Pay group with it, opening on its Pay groups tab, the rule in words in its header, with both Added Changes", async () => {
+    await openAdd("/entities/new?belongs-to=internal");
+    type("Legal name", "Recipher Payroll GmbH");
+    await choose("Country", "Germany");
+    await choose("Pay frequency", "Fortnightly");
+    type("Period start", "2026-01-05");
+    await choose("Pay date rule", "On a weekday");
+    await choose("Weekday", "Friday");
+    await choose("Which one", "The last in the period");
+    save();
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "Recipher Payroll GmbH",
+      }),
+    ).toBeVisible();
+    const inWords =
+      "Fortnightly from Mon 5 Jan 2026 · paid on the last Friday of the period";
+    expect(
+      within(header()).getByText("Pay group", { selector: "dt" })
+        .nextElementSibling,
+    ).toHaveTextContent(inWords);
+    const rows = within(
+      await screen.findByRole("list", { name: "Pay groups" }),
+    ).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
+      `Fortnightly${inWords}`,
+    ]);
+
+    fireEvent.click(screen.getByRole("link", { name: "Changes" }));
+    const changes = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(changes).toHaveLength(2);
+    expect(changes[0]).toHaveTextContent(
+      /^Added\s*Pay group Fortnightly\s*Alice/,
+    );
+    expect(changes[1]).toHaveTextContent(/^Added\s*Alice/);
+  });
+
+  it("asks for the first Pay group's name, Pay frequency and Pay date rule, and a period start only for a counted frequency", async () => {
+    await openAdd();
+
+    expect(firstPayGroup().getByLabelText("Name")).toHaveValue("");
+    expect(field("Pay frequency")).toHaveTextContent("Choose a pay frequency");
+    expect(field("Pay date rule")).toHaveTextContent("Choose a pay date rule");
+    expect(form().queryByLabelText("Period start")).toBeNull();
+    expect(await optionsOf("Pay frequency")).toEqual([
+      "Weekly",
+      "Fortnightly",
+      "Four-weekly",
+      "Semi-monthly",
+      "Monthly",
+    ]);
+
+    for (const counted of ["Weekly", "Fortnightly", "Four-weekly"]) {
+      await choose("Pay frequency", counted);
+      expect(field("Period start")).toHaveValue("");
+    }
+    for (const calendar of ["Semi-monthly", "Monthly"]) {
+      await choose("Pay frequency", calendar);
+      expect(form().queryByLabelText("Period start")).toBeNull();
+    }
+  });
+
+  it.each(["Name"])(
+    "offers no browser suggestions on the Pay group's %s",
+    async (label) => {
+      await openAdd();
+
+      expectNoSuggestions(field(label));
+    },
+  );
+
+  it("pre-fills the name from the Pay frequency, until the Administrator types their own", async () => {
+    await openAdd();
+
+    await choose("Pay frequency", "Monthly");
+    expect(field("Name")).toHaveValue("Monthly");
+    await choose("Pay frequency", "Four-weekly");
+    expect(field("Name")).toHaveValue("Four-weekly");
+
+    type("Name", "Hourly staff");
+    await choose("Pay frequency", "Weekly");
+    expect(field("Name")).toHaveValue("Hourly staff");
+  });
+
+  it("offers a day of the month only for Monthly, and asks for each kind's parameters", async () => {
+    await openAdd();
+
+    await choose("Pay frequency", "Weekly");
+    expect(await optionsOf("Pay date rule")).toEqual([
+      "On the last day of the period",
+      "Days before the period ends",
+      "Days after the period ends",
+      "On a weekday",
+    ]);
+    await choose("Pay frequency", "Monthly");
+    expect(await optionsOf("Pay date rule")).toEqual([
+      "On the last day of the period",
+      "Days before the period ends",
+      "Days after the period ends",
+      "On a weekday",
+      "On a day of the month",
+    ]);
+
+    await choose("Pay date rule", "On a day of the month");
+    expect(field("Day of the month")).toHaveValue("");
+    expect(await optionsOf("Month")).toEqual([
+      "The period’s month",
+      "The following month",
+    ]);
+    await choose("Pay date rule", "On a weekday");
+    expect(form().queryByLabelText("Day of the month")).toBeNull();
+    expect(await optionsOf("Which one")).toEqual([
+      "The last in the period",
+      "The first after the period ends",
+    ]);
+    await choose("Pay date rule", "Days before the period ends");
+    expect(field("Days")).toHaveValue("");
+    expect(form().getByText("1 to 31")).toBeVisible();
+  });
+
+  it("says why N is past one Pay period's length as it's left", async () => {
+    await openAdd();
+    await choose("Pay frequency", "Fortnightly");
+    await choose("Pay date rule", "Days before the period ends");
+
+    type("Days", "15");
+    leave("Days");
+
+    expect(errorFor("Days")).toBe(
+      "Enter 1 to 14 days: no more than one fortnightly pay period",
+    );
+  });
+
+  it("clears what a new Pay frequency rules out, flagging it and counting it on Save", async () => {
+    await openAdd("/entities/new?belongs-to=internal");
+    await fillIn("Recipher GmbH");
+    await choose("Pay date rule", "On a day of the month");
+    type("Day of the month", "25");
+    await choose("Month", "The following month");
+
+    await choose("Pay frequency", "Weekly");
+
+    expect(field("Pay date rule")).toHaveTextContent("Choose a pay date rule");
+    await waitFor(() =>
+      expect(errorFor("Pay date rule")).toBe("Choose a pay date rule"),
+    );
+    expect(form().queryByLabelText("Day of the month")).toBeNull();
+
+    await choose("Pay date rule", "Days after the period ends");
+    type("Days", "20");
+    await choose("Pay frequency", "Monthly");
+    expect(field("Days")).toHaveValue("20");
+    await choose("Pay frequency", "Semi-monthly");
+
+    expect(field("Days")).toHaveValue("");
+    await waitFor(() =>
+      expect(errorFor("Days")).toBe(
+        "Enter 1 to 15 days: no more than one semi-monthly pay period",
+      ),
+    );
+
+    save();
+    expect(
+      form().getByRole("button", { name: "Save (1 to fix)" }),
+    ).toBeVisible();
+  });
+
   it("adds an Account's Legal Entity, with no registration number", async () => {
     await openAdd(`/entities/new?belongs-to=${acme}`);
 
@@ -230,10 +421,13 @@ describe("/entities/new", () => {
     save();
 
     expect(
-      form().getByRole("button", { name: "Save (4 to fix)" }),
+      form().getByRole("button", { name: "Save (7 to fix)" }),
     ).toBeVisible();
     expect(errorFor("Belongs to")).toBe("Choose who it belongs to");
     expect(errorFor("Country")).toBe("Choose a country");
+    expect(errorFor("Name")).toBe("Enter a name");
+    expect(errorFor("Pay frequency")).toBe("Choose a pay frequency");
+    expect(errorFor("Pay date rule")).toBe("Choose a pay date rule");
   });
 
   it("shows the server's errors when the browser doesn't check", async () => {
@@ -249,7 +443,27 @@ describe("/entities/new", () => {
     );
     expect(errorFor("Belongs to")).toBe("Choose who it belongs to");
     expect(errorFor("Country")).toBe("Choose a country");
+    expect(errorFor("Pay frequency")).toBe("Choose a pay frequency");
+    expect(errorFor("Pay date rule")).toBe("Choose a pay date rule");
     expect(location()).toBe("/entities/new");
+  });
+
+  it("shows the server's errors for the first Pay group when the browser doesn't check", async () => {
+    await openAdd("/entities/new?belongs-to=internal");
+    await fillIn("Recipher GmbH");
+    await choose("Pay frequency", "Weekly");
+    await choose("Pay date rule", "Days after the period ends");
+    type("Days", "8");
+    saveUnchecked();
+
+    await waitFor(() =>
+      expect(errorFor("Days")).toBe(
+        "Enter 1 to 7 days: no more than one weekly pay period",
+      ),
+    );
+    expect(errorFor("Period start")).toBe("Enter the date a pay period starts");
+    expect(location()).toBe("/entities/new?belongs-to=internal");
+    await expectNoToast();
   });
 
   it("returns the form when the Account was Archived while adding", async () => {
@@ -290,6 +504,7 @@ describe("/entities/new", () => {
     type("Legal name", "Recipher Scotland Ltd");
     await choose("Country", "United Kingdom");
     type("Registration number (optional)", "sc123456");
+    await fillInPayGroup();
 
     save();
 
@@ -310,6 +525,7 @@ describe("/entities/new", () => {
     type("Legal name", "Recipher Holland B.V.");
     await choose("Country", "Netherlands");
     type("Registration number (optional)", "81234567");
+    await fillInPayGroup();
 
     save();
 
