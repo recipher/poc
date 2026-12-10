@@ -85,14 +85,14 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 /**
  * Whom a Legal Entity belongs to: Internal, or the Account by name, linked
- * to its page in the Account App through the Shell.
+ * to its Legal Entities tab in the Account App through the Shell.
  */
 function BelongsTo({ legalEntity }: { legalEntity: LegalEntityRecord }) {
   if (!legalEntity.belongsTo) return "Internal";
   return (
     <ShellLink
       app="account"
-      to={`/accounts/${legalEntity.belongsTo.id}`}
+      to={`/accounts/${legalEntity.belongsTo.id}/legal-entities`}
       className="underline"
     >
       {legalEntity.belongsTo.name}

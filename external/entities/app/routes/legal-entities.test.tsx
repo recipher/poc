@@ -374,7 +374,7 @@ describe("/entities/:id", () => {
     });
     expect(link).toHaveAttribute(
       "href",
-      `https://shell.example/account/accounts/${harbour}`,
+      `https://shell.example/account/accounts/${harbour}/legal-entities`,
     );
     expect(link).toHaveAttribute("target", "_top");
   });
