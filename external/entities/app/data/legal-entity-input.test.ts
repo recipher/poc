@@ -131,7 +131,6 @@ describe("legalEntityEdit", () => {
       parsed.success ? {} : fieldErrors(parsed.error, legalEntityFields),
     ).toEqual({
       legalName: "Enter a legal name",
-      // Even for one a server a deploy behind added without one.
       payrollProviderId: "Choose a payroll provider",
     });
   });

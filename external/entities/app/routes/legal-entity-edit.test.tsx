@@ -1,4 +1,3 @@
-import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import {
@@ -433,42 +432,5 @@ describe("Edit's Payroll provider", () => {
         "That payroll provider is no longer available",
       ),
     );
-  });
-
-  /** Adds a Legal Entity without one, as a server a deploy behind can. */
-  async function addedWithout(legalName: string) {
-    const id = newId();
-    await owner
-      .insertInto("legalEntities")
-      .values({
-        id,
-        legalName,
-        country: "DE",
-        registrationNumber: null,
-        accountId: null,
-        createdBy: SYSTEM,
-        updatedBy: SYSTEM,
-      })
-      .execute();
-    return id;
-  }
-
-  it("shows None in the header for one added a deploy behind without one", async () => {
-    const id = await addedWithout("Keiner GmbH");
-    renderAt(`/entities/${id}`, data);
-
-    await screen.findByRole("heading", { level: 2, name: "Keiner GmbH" });
-    expect(detail().getByText("None")).toBeVisible();
-  });
-
-  it("requires one on Edit of one added a deploy behind without one", async () => {
-    const id = await addedWithout("Ohne GmbH");
-    await openEdit(`/entities/${id}/edit`, "Edit Ohne GmbH");
-    expect(field("Payroll provider")).toHaveTextContent(
-      "Choose a payroll provider",
-    );
-    save();
-
-    expect(errorFor("Payroll provider")).toBe("Choose a payroll provider");
   });
 });

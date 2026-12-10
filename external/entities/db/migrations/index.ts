@@ -9,6 +9,7 @@ import * as createPayrollProviders from "./2026121006_create_payroll_providers.t
 import * as addLegalEntityPayrollProvider from "./2026121007_add_legal_entity_payroll_provider.ts";
 import * as backfillLegalEntityPayrollProviders from "./2026121008_backfill_legal_entity_payroll_providers.ts";
 import * as addPayGroupPayrollProvider from "./2026121009_add_pay_group_payroll_provider.ts";
+import * as requireLegalEntityPayrollProvider from "./2026121010_require_legal_entity_payroll_provider.ts";
 
 /**
  * Entities' migrations, by their timestamp-prefixed names, run in order on
@@ -28,4 +29,6 @@ export const migrations: Migrations = {
   "2026121008_backfill_legal_entity_payroll_providers":
     backfillLegalEntityPayrollProviders,
   "2026121009_add_pay_group_payroll_provider": addPayGroupPayrollProvider,
+  "2026121010_require_legal_entity_payroll_provider":
+    requireLegalEntityPayrollProvider,
 };
