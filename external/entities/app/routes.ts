@@ -20,8 +20,11 @@ export default [
         index("routes/legal-entity-pay-groups.tsx"),
         route("changes", "routes/legal-entity-changes.tsx"),
       ]),
-      // Edit replaces the Legal Entity's page, its header and tab.
+      // Edit replaces the Legal Entity's page, its header and tab, as do
+      // Add pay group and a Pay group's Edit.
       route(":id/edit", "routes/legal-entity-edit.tsx"),
+      route(":id/pay-groups/new", "routes/pay-group-new.tsx"),
+      route(":id/pay-groups/:payGroupId/edit", "routes/pay-group-edit.tsx"),
     ]),
   ]),
   route("auth/*", "routes/auth.ts"),

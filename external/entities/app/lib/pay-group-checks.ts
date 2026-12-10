@@ -34,6 +34,17 @@ export const payGroupMessages = {
 } as const;
 
 /**
+ * Why a Pay group's name is refused: `holder`, another of the Legal Entity
+ * `legalName`'s Pay groups, has it, ignoring case.
+ */
+export function payGroupNameTaken(
+  legalName: string,
+  holder: { name: string; archived: boolean },
+) {
+  return `${legalName} already has a pay group called ${holder.name}${holder.archived ? " (archived)" : ""}`;
+}
+
+/**
  * Why N days doesn't fit `frequency`: it runs from 1 to one Pay period's
  * length, so a Pay date falls in its own period or the next.
  */

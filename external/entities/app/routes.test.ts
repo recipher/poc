@@ -58,6 +58,22 @@ describe("Entities' routes", () => {
         "routes/legal-entity-edit.tsx",
       ],
     ],
+    [
+      "/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA1/pay-groups/new",
+      [
+        "routes/sections.tsx",
+        "routes/legal-entities.tsx",
+        "routes/pay-group-new.tsx",
+      ],
+    ],
+    [
+      "/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA1/pay-groups/01KJ4M8Z2B3W5Q6R7T8V9PG001/edit",
+      [
+        "routes/sections.tsx",
+        "routes/legal-entities.tsx",
+        "routes/pay-group-edit.tsx",
+      ],
+    ],
     ["/auth/callback", ["routes/auth.ts"]],
   ])("serve %s", (path, files) => {
     expect(filesAt(path)).toEqual(files);
@@ -69,6 +85,8 @@ describe("Entities' routes", () => {
     "/settings",
     "/entities/x/details",
     "/entities/x/changes/2",
+    "/entities/x/pay-groups",
+    "/entities/x/pay-groups/y",
   ])("have no page for %s, which is not found", (path) => {
     expect(filesAt(path)).toEqual(["routes/not-found.tsx"]);
   });

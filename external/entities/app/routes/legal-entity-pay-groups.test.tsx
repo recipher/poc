@@ -280,7 +280,9 @@ describe("/entities/:id, its Pay groups", () => {
     const id = await addLegalEntity();
     renderAt(`/entities/${id}`, data);
 
-    expect(await screen.findByText("No pay group yet")).toBeVisible();
+    expect(await screen.findByRole("note")).toHaveTextContent(
+      /^No pay group yet: add one$/,
+    );
     expect(screen.queryByRole("list", { name: "Pay groups" })).toBeNull();
   });
 

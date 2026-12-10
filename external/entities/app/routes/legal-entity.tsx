@@ -118,17 +118,26 @@ function BelongsTo({ legalEntity }: { legalEntity: LegalEntityRecord }) {
  * The header's Pay groups detail, of the Legal Entity's open Pay groups:
  * the one's rule in words, labelled Pay group; the count and names of
  * several, each linking to its row on the Pay groups tab, labelled Pay
- * groups; or None.
+ * groups; or None, linking to Add pay group, `addTo`, if given.
  */
 function payGroupsDetail(
   openPayGroups: readonly PayGroup[],
   tab: string,
+  addTo: string | undefined,
 ): RecordDetail {
   const [only] = openPayGroups;
   if (openPayGroups.length <= 1) {
     return {
       label: "Pay group",
-      value: only ? payScheduleInWords(only) : "None",
+      value: only ? (
+        payScheduleInWords(only)
+      ) : addTo ? (
+        <Link to={addTo} className="underline">
+          None
+        </Link>
+      ) : (
+        "None"
+      ),
     };
   }
   return {
@@ -227,7 +236,14 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
             label: "Registration number",
             value: legalEntity.registrationNumber ?? "None",
           },
-          payGroupsDetail(openPayGroups, `${base}${search}`),
+          payGroupsDetail(
+            openPayGroups,
+            `${base}${search}`,
+            // An Archived Legal Entity is read-only.
+            legalEntity.archived
+              ? undefined
+              : `${base}/pay-groups/new${search}`,
+          ),
         ]}
       />
       <TabBar
