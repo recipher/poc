@@ -122,9 +122,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
 /**
  * A Milestone set's page, beside the list: its header, with its name,
  * Default and Archived badges, and its Pay frequency, kind and latest
- * version, and its actions (Make default, unless it's the default, and
- * Archive, or Restore once Archived), then the latest version's Milestones
- * in order, above its tabs and the tab below them.
+ * version, and its actions (Edit, Make default unless it's the default,
+ * and Archive, or Restore once Archived), then the latest version's
+ * Milestones in order, above its tabs and the tab below them.
  */
 export default function MilestoneSet({ loaderData }: Route.ComponentProps) {
   const { milestoneSet } = loaderData;

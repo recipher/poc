@@ -45,12 +45,16 @@ function isMilestone(value: unknown): value is Milestone {
 /**
  * A Change's Milestones, in order, one line each: its name, its role if it
  * plays one, its Parties and its gap in words, as the set's page shows
- * them. Anything else, from another deploy say, raw.
+ * them. An Edited Change holds only those it changed, each naming the
+ * neighbour its gap counts toward (`RecordedMilestone`), and "None" for a
+ * side with none, such as before an added one. Anything else, from
+ * another deploy say, raw.
  */
 function milestonesValue(value: unknown) {
   if (!Array.isArray(value) || !value.every(isMilestone)) {
     return rawValue(value);
   }
+  if (value.length === 0) return "None";
   return (
     <ol aria-label="Milestones" className="flex flex-col gap-1">
       {milestonesWithGaps(value).map((milestone) => (

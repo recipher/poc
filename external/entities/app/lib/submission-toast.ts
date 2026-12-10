@@ -50,8 +50,8 @@ function verbsFor(submitted: FormData) {
  * the Pay group form and the Pay groups tab's Archive and Restore submit,
  * a Payroll provider's `payrollProviderName`, the field the Payroll
  * provider form and its page's Archive and Restore submit, or a Milestone
- * set's `milestoneSetName`, the field its page's Make default, Archive and
- * Restore submit. Add a legal entity submits both of the first two, and
+ * set's `milestoneSetName`, the field the Milestone set form and its
+ * page's Make default, Archive and Restore submit. Add a legal entity submits both of the first two, and
  * names the Legal Entity.
  */
 const nameIn = (submitted: FormData) =>

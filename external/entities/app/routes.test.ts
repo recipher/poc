@@ -141,6 +141,22 @@ describe("Entities' routes", () => {
         "routes/milestone-set-changes.tsx",
       ],
     ],
+    [
+      "/milestones/new",
+      [
+        "routes/sections.tsx",
+        "routes/milestone-sets.tsx",
+        "routes/milestone-set-new.tsx",
+      ],
+    ],
+    [
+      "/milestones/01KJ4M8Z2B3W5Q6R7T8V9MS001/edit",
+      [
+        "routes/sections.tsx",
+        "routes/milestone-sets.tsx",
+        "routes/milestone-set-edit.tsx",
+      ],
+    ],
     ["/auth/callback", ["routes/auth.ts"]],
   ])("serve %s", (path, files) => {
     expect(filesAt(path)).toEqual(files);
