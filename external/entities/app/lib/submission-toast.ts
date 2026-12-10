@@ -45,13 +45,13 @@ const nameIn = (submitted: FormData) => submitted.get("legalName");
 
 /**
  * What an error toast starts with for `request`'s submission, naming what
- * it tried and the Legal Entity its form names: "Couldn't save Recipher
- * Ltd", "Couldn't archive Recipher Ltd".
+ * it tried and the Legal Entity its form names: "Couldn’t save Recipher
+ * Ltd", "Couldn’t archive Recipher Ltd".
  */
 export async function failurePrefixFor(request: Request) {
   // A clone, as the server action still has to read the body.
   const submitted = await request.clone().formData();
-  return `Couldn't ${verbsFor(submitted).failed} ${nameIn(submitted)}`;
+  return `Couldn’t ${verbsFor(submitted).failed} ${nameIn(submitted)}`;
 }
 
 /**

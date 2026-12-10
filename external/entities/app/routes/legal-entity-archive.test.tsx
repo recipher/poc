@@ -229,7 +229,7 @@ describe("an Archive or restore that fails unexpectedly", () => {
       await archive();
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Couldn't archive Recipher Ltd: something went wrong. Try again.",
+        "Couldn’t archive Recipher Ltd: something went wrong. Try again.",
       );
       expect(screen.queryByRole("status")).not.toBeInTheDocument();
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -248,7 +248,7 @@ describe("an Archive or restore that fails unexpectedly", () => {
     fireEvent.click(within(pane()).getByRole("button", { name: "Restore" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn't restore Recipher Ltd: something went wrong. Try again.",
+      "Couldn’t restore Recipher Ltd: something went wrong. Try again.",
     );
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(within(pane()).getByText("Archived")).toBeInTheDocument();

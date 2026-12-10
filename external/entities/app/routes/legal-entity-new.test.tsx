@@ -313,7 +313,7 @@ describe("/entities/new", () => {
 
     expect(
       await screen.findByText(
-        "Couldn't save Recipher GmbH: something went wrong. Try again.",
+        "Couldn’t save Recipher GmbH: something went wrong. Try again.",
       ),
     ).toBeVisible();
     expect(location()).toBe("/entities/new?belongs-to=internal");
