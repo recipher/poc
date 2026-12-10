@@ -27,10 +27,16 @@ import {
   type NewChange,
 } from "@poc/history";
 import type { Country } from "@poc/ui/lib/countries";
-import { sql, type Kysely, type Transaction } from "kysely";
+import {
+  sql,
+  type Kysely,
+  type RawBuilder,
+  type Selectable,
+  type Transaction,
+} from "kysely";
 import { createContext } from "react-router";
 
-import type { DB } from "../../db/types.ts";
+import type { DB, LegalEntities } from "../../db/types.ts";
 import type {
   LegalEntityEdit,
   LegalEntityInput,
@@ -83,6 +89,16 @@ export interface RegistrationHolder {
 }
 
 /**
+ * A write refused because `holder` already has the Legal Entity's
+ * registration number in its Country.
+ */
+interface RegistrationNumberTaken {
+  ok: false;
+  failure: "registrationNumberTaken";
+  holder: RegistrationHolder;
+}
+
+/**
  * What adding a Legal Entity did: added it, or refused it because the
  * Account it's to belong to is Archived (`accountArchived`) or unknown to
  * Entities' Copy (`accountUnavailable`), or because `holder` already has its
@@ -90,11 +106,7 @@ export interface RegistrationHolder {
  */
 export type AddLegalEntityResult =
   | Result<LegalEntity, "accountArchived" | "accountUnavailable">
-  | {
-      ok: false;
-      failure: "registrationNumberTaken";
-      holder: RegistrationHolder;
-    };
+  | RegistrationNumberTaken;
 
 /**
  * What editing a Legal Entity did: saved it, or refused it because there's
@@ -103,12 +115,7 @@ export type AddLegalEntityResult =
  * (`registrationNumberTaken`).
  */
 export type EditLegalEntityResult =
-  | Result<LegalEntity, "notFound" | "archived">
-  | {
-      ok: false;
-      failure: "registrationNumberTaken";
-      holder: RegistrationHolder;
-    };
+  Result<LegalEntity, "notFound" | "archived"> | RegistrationNumberTaken;
 
 /** What Entities' loaders read and its actions write, for one request's User. */
 export interface EntitiesData {
@@ -213,21 +220,20 @@ function selectShown<Q extends ReturnType<typeof withAccounts>>(query: Q) {
   ]);
 }
 
-/** A row `selectShown` read, as the pages show it. */
-function shown(row: {
+/** The Legal Entity, as the pages show it, from a row `selectShown` read. */
+function legalEntityOf(row: {
   id: string;
   legalName: string;
-  country: string;
+  country: Country;
   registrationNumber: string | null;
   archived: boolean;
   accountId: string | null;
   accountName: string | null;
   accountArchived: boolean | null;
 }): LegalEntity {
-  const { accountId, accountName, accountArchived, country, ...rest } = row;
+  const { accountId, accountName, accountArchived, ...rest } = row;
   return {
     ...rest,
-    country: country as Country,
     belongsTo:
       accountId === null
         ? null
@@ -253,6 +259,12 @@ export function createEntitiesData(
   publisher: Publisher<LegalEntityEvent>,
 ): EntitiesData {
   const author = authorOf(user);
+  /** What every update sets beside its fields: now, by the User, a version on. */
+  const updatedByAuthor = {
+    updatedAt: sql<Date>`now()`,
+    updatedBy: author,
+    version: sql<number>`version + 1`,
+  };
 
   /**
    * Runs `write` in one transaction, adding its Change to the History and
@@ -331,7 +343,7 @@ export function createEntitiesData(
         .limit(size)
         .offset(offsetOf(shownAt, size))
         .execute();
-      return { legalEntities: rows.map(shown), page: shownAt, pages };
+      return { legalEntities: rows.map(legalEntityOf), page: shownAt, pages };
     },
 
     async listAccounts() {
@@ -345,124 +357,106 @@ export function createEntitiesData(
 
     async findLegalEntity(id) {
       if (id === undefined || !ulid.test(id)) return undefined;
-      return findIn(db, id);
+      return findLegalEntityIn(db, id);
     },
 
     async addLegalEntity({ belongsTo, ...input }) {
       const accountId = belongsTo === "internal" ? null : belongsTo;
-      try {
-        return await announcing(
-          async (trx): Promise<Announcing<AddLegalEntityResult>> => {
-            if (accountId !== null) {
-              const account = await trx
-                .selectFrom("accountCopies")
-                .select("archived")
-                .where("id", "=", accountId)
-                .executeTakeFirst();
-              if (!account) {
-                return {
-                  result: { ok: false, failure: "accountUnavailable" },
-                };
-              }
-              if (account.archived) {
-                return { result: { ok: false, failure: "accountArchived" } };
-              }
+      return refusingTakenNumber(db, input, undefined, () =>
+        announcing(async (trx): Promise<Announcing<AddLegalEntityResult>> => {
+          if (accountId !== null) {
+            const account = await trx
+              .selectFrom("accountCopies")
+              .select("archived")
+              .where("id", "=", accountId)
+              .executeTakeFirst();
+            if (!account) {
+              return {
+                result: { ok: false, failure: "accountUnavailable" },
+              };
             }
-            const row = await trx
-              .insertInto("legalEntities")
-              .values({
-                id: newId(),
-                ...input,
-                accountId,
-                createdBy: JSON.stringify(author),
-                updatedBy: JSON.stringify(author),
-              })
-              .returning(writtenColumns)
-              .executeTakeFirstOrThrow();
-            return {
-              result: { ok: true, value: (await findIn(trx, row.id))! },
-              written: {
-                row,
-                change: {
-                  record: "legal-entity",
-                  kind: "added",
-                  by: author,
-                  before: null,
-                  // Whom it belongs to, as the Account's id or `internal`.
-                  after: { ...changeFieldsOf(row), belongsTo },
-                },
+            if (account.archived) {
+              return { result: { ok: false, failure: "accountArchived" } };
+            }
+          }
+          const row = await trx
+            .insertInto("legalEntities")
+            .values({
+              id: newId(),
+              ...input,
+              accountId,
+              createdBy: author,
+              updatedBy: author,
+            })
+            .returning(writtenColumns)
+            .executeTakeFirstOrThrow();
+          return {
+            result: {
+              ok: true,
+              value: (await findLegalEntityIn(trx, row.id))!,
+            },
+            written: {
+              row,
+              change: {
+                record: "legal-entity",
+                kind: "added",
+                by: author,
+                before: null,
+                // Whom it belongs to, as the Account's id or `internal`.
+                after: { ...changeFieldsOf(row), belongsTo },
               },
-            };
-          },
-        );
-      } catch (error) {
-        if (!isRegistrationNumberTaken(error)) throw error;
-        return {
-          ok: false,
-          failure: "registrationNumberTaken",
-          holder: await registrationHolder(db, input),
-        };
-      }
+            },
+          };
+        }),
+      );
     },
 
     async editLegalEntity(id, input) {
-      try {
-        return await announcing(
-          async (trx): Promise<Announcing<EditLegalEntityResult>> => {
-            const current = await trx
-              .selectFrom("legalEntities")
-              .select(editedColumns)
-              .where("id", "=", id)
-              // Locked, so an Archive waits for the save, and the save for it.
-              .forUpdate()
-              .executeTakeFirst();
-            if (!current) {
-              return { result: { ok: false, failure: "notFound" } };
-            }
-            if (current.archived) {
-              return { result: { ok: false, failure: "archived" } };
-            }
-            if (
-              current.legalName === input.legalName &&
-              current.country === input.country &&
-              current.registrationNumber === input.registrationNumber
-            ) {
-              return { result: { ok: true, value: (await findIn(trx, id))! } };
-            }
-            const row = await trx
-              .updateTable("legalEntities")
-              .set({
-                ...input,
-                updatedAt: sql<Date>`now()`,
-                updatedBy: JSON.stringify(author),
-                version: sql<number>`version + 1`,
-              })
-              .where("id", "=", id)
-              .returning(writtenColumns)
-              .executeTakeFirstOrThrow();
+      return refusingTakenNumber(db, input, id, () =>
+        announcing(async (trx): Promise<Announcing<EditLegalEntityResult>> => {
+          const current = await trx
+            .selectFrom("legalEntities")
+            .select(editedColumns)
+            .where("id", "=", id)
+            // Locked, so an Archive waits for the save, and the save for it.
+            .forUpdate()
+            .executeTakeFirst();
+          if (!current) {
+            return { result: { ok: false, failure: "notFound" } };
+          }
+          if (current.archived) {
+            return { result: { ok: false, failure: "archived" } };
+          }
+          if (
+            current.legalName === input.legalName &&
+            current.country === input.country &&
+            current.registrationNumber === input.registrationNumber
+          ) {
             return {
-              result: { ok: true, value: (await findIn(trx, id))! },
-              written: {
-                row,
-                change: {
-                  record: "legal-entity",
-                  kind: "edited",
-                  by: author,
-                  before: current,
-                  after: changeFieldsOf(row),
-                },
-              },
+              result: { ok: true, value: (await findLegalEntityIn(trx, id))! },
             };
-          },
-        );
-      } catch (error) {
-        if (!isRegistrationNumberTaken(error)) throw error;
-        return {
-          ok: false,
-          failure: "registrationNumberTaken",
-          holder: await registrationHolder(db, input, id),
-        };
-      }
+          }
+          const row = await trx
+            .updateTable("legalEntities")
+            .set({ ...input, ...updatedByAuthor })
+            .where("id", "=", id)
+            .returning(writtenColumns)
+            .executeTakeFirstOrThrow();
+          return {
+            result: { ok: true, value: (await findLegalEntityIn(trx, id))! },
+            written: {
+              row,
+              change: {
+                record: "legal-entity",
+                kind: "edited",
+                by: author,
+                before: current,
+                after: changeFieldsOf(row),
+              },
+            },
+          };
+        }),
+      );
     },
 
     async archiveLegalEntity(id) {
@@ -497,21 +491,18 @@ export function createEntitiesData(
           .executeTakeFirst();
         if (!current) return { result: { ok: false, failure: "notFound" } };
         if (current.archived === archived) {
-          return { result: { ok: true, value: (await findIn(trx, id))! } };
+          return {
+            result: { ok: true, value: (await findLegalEntityIn(trx, id))! },
+          };
         }
         const row = await trx
           .updateTable("legalEntities")
-          .set({
-            archived,
-            updatedAt: sql<Date>`now()`,
-            updatedBy: JSON.stringify(author),
-            version: sql<number>`version + 1`,
-          })
+          .set({ archived, ...updatedByAuthor })
           .where("id", "=", id)
           .returning(writtenColumns)
           .executeTakeFirstOrThrow();
         return {
-          result: { ok: true, value: (await findIn(trx, id))! },
+          result: { ok: true, value: (await findLegalEntityIn(trx, id))! },
           written: {
             row,
             change: {
@@ -541,17 +532,11 @@ const writtenColumns = [
   "updatedBy",
 ] as const;
 
-interface WrittenLegalEntity {
-  id: string;
-  legalName: string;
-  country: string;
-  registrationNumber: string | null;
-  accountId: string | null;
-  archived: boolean;
-  version: number;
-  updatedAt: Date;
-  updatedBy: unknown;
-}
+/** The row a write returns. */
+type WrittenLegalEntity = Pick<
+  Selectable<LegalEntities>,
+  (typeof writtenColumns)[number]
+>;
 
 /**
  * What a write did: `result` for its caller and, for a real change, the
@@ -579,14 +564,9 @@ const eventKinds = {
 /** A Legal Entity as its Events carry it. */
 function recordOf({
   updatedAt,
-  updatedBy,
   ...row
 }: WrittenLegalEntity): LegalEntityRecord {
-  return {
-    ...row,
-    updatedAt: updatedAt.toISOString(),
-    updatedBy: updatedBy as Author,
-  };
+  return { ...row, updatedAt: updatedAt.toISOString() };
 }
 
 /**
@@ -610,15 +590,18 @@ const editedColumns = [
 ] as const;
 
 /** The Legal Entity with `id`, as the pages show it, read in `db`. */
-async function findIn(db: Kysely<DB>, id: string) {
+async function findLegalEntityIn(db: Kysely<DB>, id: string) {
   const row = await selectShown(withAccounts(db))
     .where("legalEntities.id", "=", id)
     .executeTakeFirst();
-  return row && shown(row);
+  return row && legalEntityOf(row);
 }
 
-/** A registration number as the unique index compares it. */
-const comparable = (number: string) =>
+/**
+ * A registration number, or the column holding one, as the unique index
+ * compares it.
+ */
+const comparable = (number: string | RawBuilder<string | null>) =>
   sql<string>`lower(replace(${number}, ' ', ''))`;
 
 /**
@@ -637,11 +620,35 @@ async function registrationHolder(
     .where("country", "=", country)
     .$if(self !== undefined, (qb) => qb.where("id", "<>", self!))
     .where(
-      sql<string>`lower(replace(registration_number, ' ', ''))`,
+      comparable(sql.ref("registrationNumber")),
       "=",
       comparable(registrationNumber ?? ""),
     )
     .executeTakeFirstOrThrow();
+}
+
+/**
+ * Runs `write`, an add or an edit of `self` (none for an add) to `input`'s
+ * Country and registration number, refusing it as
+ * `registrationNumberTaken`, naming the holder, if the unique index finds
+ * another Legal Entity holding them.
+ */
+async function refusingTakenNumber<R>(
+  db: Kysely<DB>,
+  input: LegalEntityEdit,
+  self: string | undefined,
+  write: () => Promise<R>,
+): Promise<R | RegistrationNumberTaken> {
+  try {
+    return await write();
+  } catch (error) {
+    if (!isRegistrationNumberTaken(error)) throw error;
+    return {
+      ok: false,
+      failure: "registrationNumberTaken",
+      holder: await registrationHolder(db, input, self),
+    };
+  }
 }
 
 /**

@@ -15,5 +15,14 @@ export const entities: LocalApp = {
   seed,
   types: {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
+    columns: {
+      "legal_entities.country": "Country",
+      "legal_entities.created_by": "Author",
+      "legal_entities.updated_by": "Author",
+    },
+    imports: {
+      Author: "@poc/db#Author",
+      Country: "@poc/ui/lib/countries#Country",
+    },
   },
 };

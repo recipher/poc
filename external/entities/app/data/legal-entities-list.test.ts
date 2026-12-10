@@ -118,8 +118,8 @@ describe("searchLegalEntities", () => {
         registrationNumber: null,
         accountId: null,
         archived: true,
-        createdBy: JSON.stringify(SYSTEM),
-        updatedBy: JSON.stringify(SYSTEM),
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
       })
       .returning("id")
       .executeTakeFirstOrThrow();

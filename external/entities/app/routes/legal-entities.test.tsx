@@ -251,8 +251,8 @@ describe("/entities", () => {
         registrationNumber: null,
         accountId: null,
         archived: true,
-        createdBy: JSON.stringify(SYSTEM),
-        updatedBy: JSON.stringify(SYSTEM),
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
       })
       .execute();
     renderAt("/entities?q=recipher&belongs-to=internal", data);
@@ -362,8 +362,8 @@ describe("/entities/:id", () => {
         registrationNumber: "HRB 204118",
         accountId: null,
         archived: true,
-        createdBy: JSON.stringify(SYSTEM),
-        updatedBy: JSON.stringify(SYSTEM),
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
       })
       .execute();
     renderAt(`/entities/${id}`, data);
