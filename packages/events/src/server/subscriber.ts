@@ -19,6 +19,54 @@ export interface EventBridgeEnvelope {
   detail: unknown;
 }
 
+/**
+ * What SQS hands a buffered subscriber's Lambda (ADR 0048): a batch of
+ * records, each carrying in its `body` the EventBridge Event that the
+ * subscriber's rule put on its queue. The parts it reads.
+ */
+export interface SqsBatch {
+  Records: { messageId: string; body: string }[];
+}
+
+/**
+ * What a buffered subscriber's Lambda answers SQS: the records that failed,
+ * which stay on the queue to be retried, while the rest are deleted. The
+ * event source mapping reports batch item failures.
+ */
+export interface SqsBatchResponse {
+  batchItemFailures: { itemIdentifier: string }[];
+}
+
+/**
+ * A buffered subscriber's Lambda handler (ADR 0048), from `handle`, which
+ * takes one EventBridge Event: hands it each record's Event in turn, and
+ * reports each that throws, or isn't JSON, as a batch item failure, logged,
+ * without failing the rest. A failed record is retried until its queue's
+ * `maxReceiveCount`, then lands in `<App>FailedEvents`.
+ */
+export function bufferedHandler(
+  handle: (envelope: EventBridgeEnvelope) => Promise<void>,
+): (batch: SqsBatch) => Promise<SqsBatchResponse> {
+  return async ({ Records }) => {
+    const batchItemFailures: SqsBatchResponse["batchItemFailures"] = [];
+    for (const { messageId, body } of Records) {
+      let what = "an unreadable Event";
+      try {
+        const envelope = JSON.parse(body) as EventBridgeEnvelope;
+        what = `"${envelope["detail-type"]}"`;
+        await handle(envelope);
+      } catch (error) {
+        console.error(
+          `Failed on ${what} (${messageId}), to be retried:`,
+          error,
+        );
+        batchItemFailures.push({ itemIdentifier: messageId });
+      }
+    }
+    return { batchItemFailures };
+  };
+}
+
 export interface EventHandlerOptions {
   /**
    * Acts on an Event: any on the Bus, Holidays' too, though a receiver
@@ -82,8 +130,9 @@ export interface SubscriberOptions<DB> {
 }
 
 /**
- * An `<App>Subscriber`'s Lambda handler for an App with a database:
- * `eventHandler`, with `receive` also given one `Kysely` the container
+ * An `<App>Subscriber`'s Lambda handler for an App with a database, which
+ * reads its Events from its queue (`bufferedHandler`): `eventHandler`,
+ * with `receive` also given one `Kysely` the container
  * keeps, made when the first known Event arrives. It hands `receive` the
  * `ReceivedEvent`s: Events about records, Legal Entities' included, which
  * Copies are kept of, `Account announced`, and Settings' `Email changed`.
@@ -95,27 +144,29 @@ export interface SubscriberOptions<DB> {
 export function subscriberHandler<DB>({
   connection,
   receive,
-}: SubscriberOptions<DB>): (envelope: EventBridgeEnvelope) => Promise<void> {
+}: SubscriberOptions<DB>): (batch: SqsBatch) => Promise<SqsBatchResponse> {
   let db: Kysely<DB> | undefined;
 
-  return eventHandler({
-    receive: async (event) => {
-      if (!isReceivedEvent(event)) {
-        console.warn(
-          `Acknowledged "${event.detailType}" from ${event.source}: no Copy is kept of it`,
-        );
-        return;
-      }
-      // One connection per container, since each handles one Event at a
-      // time. A paused cluster takes about 15 s to resume, inside the 30 s
-      // timeout.
-      db ??= createDb<DB>(connection(), {
-        max: 1,
-        connectionTimeoutMillis: 25_000,
-      });
-      return receive(db, event);
-    },
-  });
+  return bufferedHandler(
+    eventHandler({
+      receive: async (event) => {
+        if (!isReceivedEvent(event)) {
+          console.warn(
+            `Acknowledged "${event.detailType}" from ${event.source}: no Copy is kept of it`,
+          );
+          return;
+        }
+        // One connection per container, since each handles one Event at a
+        // time. A paused cluster takes about 15 s to resume, inside the 30 s
+        // timeout.
+        db ??= createDb<DB>(connection(), {
+          max: 1,
+          connectionTimeoutMillis: 25_000,
+        });
+        return receive(db, event);
+      },
+    }),
+  );
 }
 
 /** The Event in `envelope`, or `undefined` for an unknown `detail-type`. */

@@ -24,17 +24,27 @@ beforeAll(async () => {
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
 
-/** What EventBridge hands a subscriber, around an Event's detail. */
+/**
+ * What SQS hands a subscriber from its queue: a batch of one record,
+ * carrying what EventBridge put there around an Event's detail.
+ */
 const envelope = (source: string, detailType: string, detail: object) => ({
-  version: "0",
-  id: "6a7e8feb-b491-4cf7-a9f1-bf3703467718",
-  "detail-type": detailType,
-  source,
-  account: "123456789012",
-  time: "2026-12-05T10:00:01Z",
-  region: "eu-west-2",
-  resources: [],
-  detail,
+  Records: [
+    {
+      messageId: "message-1",
+      body: JSON.stringify({
+        version: "0",
+        id: "6a7e8feb-b491-4cf7-a9f1-bf3703467718",
+        "detail-type": detailType,
+        source,
+        account: "123456789012",
+        time: "2026-12-05T10:00:01Z",
+        region: "eu-west-2",
+        resources: [],
+        detail,
+      }),
+    },
+  ],
 });
 
 describe("HomeSubscriber", () => {
