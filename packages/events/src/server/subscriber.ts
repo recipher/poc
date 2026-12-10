@@ -38,16 +38,51 @@ export interface SqsBatchResponse {
 }
 
 /**
+ * The Maintenance switch, as a buffered subscriber reads it: the entry its
+ * App is under, the suite's or its own, if any. `@poc/auth/maintenance`'s
+ * `maintenanceReader()` is one.
+ */
+export interface MaintenanceSwitchReader {
+  app(slug: string): Promise<object | undefined>;
+}
+
+/** Which App a buffered subscriber writes for, and the switch it checks. */
+export interface BufferedOptions {
+  /** The App's slug, as the switch and `infra/writers.ts` key it. */
+  app: string;
+  /** The Maintenance switch (ADR 0048). */
+  maintenance: MaintenanceSwitchReader;
+}
+
+/**
  * A buffered subscriber's Lambda handler (ADR 0048), from `handle`, which
  * takes one EventBridge Event: hands it each record's Event in turn, and
  * reports each that throws, or isn't JSON, as a batch item failure, logged,
  * without failing the rest. A failed record is retried until its queue's
  * `maxReceiveCount`, then lands in `<App>FailedEvents`.
+ *
+ * While `app`, or the whole suite, is under Maintenance, it hands the whole
+ * batch back to the queue, handling none of it: the backstop for a batch
+ * that reaches it though `npm run maintenance` paused its mapping, through
+ * the switch's 30 s cache or a mapping that drifted. The queue's
+ * `maxReceiveCount` is high enough that a batch handed back can't reach
+ * `<App>FailedEvents` meanwhile.
  */
 export function bufferedHandler(
   handle: (envelope: EventBridgeEnvelope) => Promise<void>,
+  { app, maintenance }: BufferedOptions,
 ): (batch: SqsBatch) => Promise<SqsBatchResponse> {
   return async ({ Records }) => {
+    if (await maintenance.app(app)) {
+      console.warn(
+        `Handed back a batch of ${Records.length}: ${app} is under Maintenance`,
+      );
+      return {
+        batchItemFailures: Records.map(({ messageId }) => ({
+          itemIdentifier: messageId,
+        })),
+      };
+    }
     const batchItemFailures: SqsBatchResponse["batchItemFailures"] = [];
     for (const { messageId, body } of Records) {
       let what = "an unreadable Event";
@@ -115,7 +150,7 @@ function isReceivedEvent(event: BusEvent): event is ReceivedEvent {
   );
 }
 
-export interface SubscriberOptions<DB> {
+export interface SubscriberOptions<DB> extends BufferedOptions {
   /**
    * The App's `<App>Database` link, read when the first Event arrives, not
    * when the handler is made: `() => Resource.WorkerDatabase`.
@@ -139,11 +174,13 @@ export interface SubscriberOptions<DB> {
  * Any other (Holidays' `Sync finished`, which no App with a database needs,
  * Worker's and Account's `Email change requested`, which only Settings' own
  * handler takes, or Settings' `Email change refused`, which only the Inbox
- * tells anyone of) is logged and acknowledged.
+ * tells anyone of) is logged and acknowledged. While `app` is under
+ * Maintenance, it hands each batch back (`bufferedHandler`).
  */
 export function subscriberHandler<DB>({
   connection,
   receive,
+  ...buffered
 }: SubscriberOptions<DB>): (batch: SqsBatch) => Promise<SqsBatchResponse> {
   let db: Kysely<DB> | undefined;
 
@@ -166,6 +203,7 @@ export function subscriberHandler<DB>({
         return receive(db, event);
       },
     }),
+    buffered,
   );
 }
 

@@ -4,7 +4,9 @@
 // `Realtime` when a Copy changed. On
 // Settings' `Email changed` it moves Accounts to their Owner's new email,
 // publishing their `Account changed` to the Bus and writing their tuples to
-// FGA.
+// FGA. While Account, or the suite, is under Maintenance (ADR 0048), it
+// hands each batch back to its queue.
+import { maintenanceReader } from "@poc/auth/maintenance";
 import { subscriberHandler } from "@poc/events/server";
 import { realtimeNudger } from "@poc/nudge/server";
 import { Resource } from "sst";
@@ -16,6 +18,8 @@ import { accountPublisher } from "../app/lib/publisher.server.ts";
 const nudger = realtimeNudger();
 
 export const handler = subscriberHandler({
+  app: "account",
+  maintenance: maintenanceReader(),
   connection: () => Resource.AccountDatabase,
   receive: (db, event) =>
     receive(db, event, nudger, accountPublisher, accountWriter),

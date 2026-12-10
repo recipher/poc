@@ -16,6 +16,8 @@ export {
   bufferedHandler,
   eventHandler,
   subscriberHandler,
+  type BufferedOptions,
+  type MaintenanceSwitchReader,
   type SqsBatch,
   type SqsBatchResponse,
   type EventBridgeEnvelope,

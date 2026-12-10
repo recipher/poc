@@ -59,3 +59,31 @@ describe("every package's server", () => {
     expect(options).toContain("...maintenanceServer.environment");
   });
 });
+
+describe("every buffered subscriber", () => {
+  // `declareBusSubscriber` makes each one's Lambda, which hands its batch
+  // back while its App is under Maintenance, so it reads the switch too.
+  const text = readFileSync(join(import.meta.dirname, "subscriber.ts"), "utf8");
+  const source = ts.createSourceFile(
+    "subscriber.ts",
+    text,
+    ts.ScriptTarget.Latest,
+  );
+  const functions: string[] = [];
+  const visit = (node: ts.Node) => {
+    if (
+      ts.isNewExpression(node) &&
+      node.expression.getText(source) === "sst.aws.Function"
+    ) {
+      functions.push(node.arguments?.[1]?.getText(source) ?? "");
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+
+  it("can read the switch", () => {
+    expect(functions).toHaveLength(1);
+    expect(functions[0]).toContain("...maintenanceServer.permissions");
+    expect(functions[0]).toContain("...maintenanceServer.environment");
+  });
+});
