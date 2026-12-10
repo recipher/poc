@@ -1,11 +1,70 @@
-import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { newId, SYSTEM } from "@poc/db";
+import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
+import type { DB } from "../../db/types.ts";
+import { createEntitiesData } from "../data/legal-entities.server";
 import { location, renderAt, shownAt } from "../test/render";
+
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+const data = createEntitiesData(
+  db,
+  { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+  memoryPublisher(),
+);
+
+const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
+const cobalt = "01KHHVYC00NXFW6B26SM9D5VRJ";
+const harbour = "01KJRFX500SHZX7MWT5JRFK92V";
+const harbourBrazil = "01KJRQKXA0D619QC71HD0E262Y";
+
+/** Some cases Archive an Account or add an Archived Legal Entity. */
+afterEach(async () => {
+  await owner
+    .updateTable("accountCopies")
+    .set({ archived: false })
+    .where("archived", "=", true)
+    .execute();
+  await owner
+    .deleteFrom("legalEntities")
+    .where("archived", "=", true)
+    .execute();
+});
+
+/** The list column. */
+const list = () => screen.findByRole("region", { name: "Legal Entities" });
+
+/** The rows' links, by their text, once they show. */
+async function rows() {
+  const column = await list();
+  const links = within(
+    await within(column).findByRole("list", { name: "Legal Entities" }),
+  ).getAllByRole("link");
+  return links;
+}
+
+/** The legal names the list shows. */
+async function shownNames() {
+  return (await rows()).map(
+    (row) => row.querySelector("[data-legal-name]")!.textContent,
+  );
+}
+
+/** Opens the Belongs-to dropdown and picks `option`. */
+async function pickBelongsTo(option: string) {
+  fireEvent.keyDown(
+    within(await list()).getByRole("combobox", { name: "Belongs to" }),
+    { key: "Enter" },
+  );
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+}
 
 describe("/", () => {
   it("redirects to the Legal Entities, keeping the search", async () => {
-    renderAt("/?q=recipher&page=2");
+    renderAt("/?q=recipher&page=2", data);
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "Legal Entities" }),
@@ -15,29 +74,346 @@ describe("/", () => {
 });
 
 describe("/entities", () => {
-  it("shows the empty Legal Entities column, and asks to select a legal entity beside it", async () => {
-    renderAt("/entities");
+  it("lists the Legal Entities in use, each with its flag, legal name and whom it belongs to", async () => {
+    renderAt("/entities?size=20", data);
 
-    const list = await screen.findByRole("region", { name: "Legal Entities" });
-    expect(within(list).getByText("No legal entities.")).toBeVisible();
-    expect(screen.getByText("Select a legal entity")).toBeVisible();
+    const [first, , third] = await rows();
+    expect(first).toHaveTextContent("Acme Construction Ireland Ltd");
+    expect(
+      await within(first!).findByRole("img", { name: "Ireland" }),
+    ).toBeVisible();
+    expect(first).toHaveTextContent("Acme Construction");
+    expect(third).toHaveAttribute(
+      "href",
+      "/entities/01KJDNKQ5538NDAC7GTNTBF3TS?size=20",
+    );
+    const recipher = (await rows()).at(-1)!;
+    expect(recipher).toHaveTextContent("Recipher Ltd");
+    expect(recipher).toHaveTextContent("Internal");
+    expect(await shownNames()).toHaveLength(12);
+  });
+
+  it("asks to select a legal entity beside the list", async () => {
+    renderAt("/entities", data);
+
+    expect(await screen.findByText("Select a legal entity")).toBeVisible();
+  });
+
+  it("has Add beside the heading", async () => {
+    renderAt("/entities", data);
+
+    expect(
+      within(await list()).getByRole("button", { name: "Add" }),
+    ).toBeVisible();
+  });
+
+  it("searches legal names and registration numbers from the query", async () => {
+    renderAt("/entities?q=509123456", data);
+
+    expect(await shownNames()).toEqual([
+      "Granite & Co Pty Ltd",
+      "Harbour Property Group Portugal, Lda.",
+    ]);
+    expect(
+      within(await list()).getByRole("searchbox", {
+        name: "Search legal entities",
+      }),
+    ).toHaveValue("509123456");
+  });
+
+  it("says when nothing matches the search", async () => {
+    renderAt("/entities?q=zzz", data);
+
+    expect(
+      await within(await list()).findByText(/No legal entities match/),
+    ).toBeVisible();
+  });
+
+  it("offers All, Internal, then each Account by name, marking Archived ones", async () => {
+    await owner
+      .updateTable("accountCopies")
+      .set({ archived: true })
+      .where("id", "=", cobalt)
+      .execute();
+    renderAt("/entities", data);
+
+    fireEvent.keyDown(
+      within(await list()).getByRole("combobox", { name: "Belongs to" }),
+      { key: "Enter" },
+    );
+    const options = await screen.findAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "All",
+      "Internal",
+      "Acme Construction",
+      "Brightside Homes",
+      "Cobalt Facilities (archived)",
+      "Dunmore Estates",
+      "Evergreen Maintenance",
+      "Fairway Lettings",
+      "Granite & Co",
+      "Harbour Property Group",
+    ]);
+  });
+
+  it("filters to an Account, keeping the rest of the query and starting at the first page", async () => {
+    renderAt("/entities?q=ltd&page=2&size=2", data);
+
+    await pickBelongsTo("Acme Construction");
+
+    await waitFor(() =>
+      expect(location()).toBe(`/entities?q=ltd&size=2&owner=${acme}`),
+    );
+    await waitFor(async () =>
+      expect(await shownNames()).toEqual([
+        "Acme Construction Ireland Ltd",
+        "Acme Construction Ltd",
+      ]),
+    );
+  });
+
+  it("filters to the Internal ones, and back to All", async () => {
+    renderAt("/entities?owner=internal", data);
+
+    expect(await shownNames()).toEqual(["Recipher B.V.", "Recipher Ltd"]);
+    expect(
+      within(await list()).getByRole("combobox", { name: "Belongs to" }),
+    ).toHaveTextContent("Internal");
+
+    await pickBelongsTo("All");
+
+    await waitFor(() => expect(location()).toBe("/entities"));
+  });
+
+  it("lists an Archived Account's Legal Entities when filtered to it", async () => {
+    await owner
+      .updateTable("accountCopies")
+      .set({ archived: true })
+      .where("id", "=", harbour)
+      .execute();
+    renderAt(`/entities?owner=${harbour}`, data);
+
+    expect(await shownNames()).toEqual([
+      "Harbour Property Group Ltda.",
+      "Harbour Property Group Portugal, Lda.",
+    ]);
+  });
+
+  it("falls back to All for an owner it doesn't know", async () => {
+    renderAt(`/entities?q=recipher&owner=${newId()}`, data);
+
+    await waitFor(() => expect(location()).toBe("/entities?q=recipher"));
+    expect(await shownNames()).toEqual(["Recipher B.V.", "Recipher Ltd"]);
+  });
+
+  it("falls back to All for a malformed owner", async () => {
+    renderAt("/entities?owner=acme&size=20", data);
+
+    expect(await shownNames()).toHaveLength(12);
+    const [first] = await rows();
+    expect(first).toHaveAttribute("href", expect.not.stringContaining("owner"));
+  });
+
+  it("falls back to the first page for a malformed one", async () => {
+    renderAt("/entities?page=x&size=5", data);
+    expect(await within(await list()).findByText("Page 1 of 3")).toBeVisible();
+  });
+
+  it("shows the last page for one past the end", async () => {
+    renderAt("/entities?page=9&size=5", data);
+
+    expect(await within(await list()).findByText("Page 3 of 3")).toBeVisible();
+    expect(await shownNames()).toEqual(["Recipher B.V.", "Recipher Ltd"]);
+  });
+
+  it("pages, Previous and Next keeping the query", async () => {
+    renderAt(`/entities?q=a&page=2&size=2&owner=${acme}`, data);
+
+    const pager = within(await list()).getByRole("navigation", {
+      name: "Pages",
+    });
+    expect(within(pager).getByText("Page 2 of 2")).toBeVisible();
+    expect(
+      within(pager).getByRole("link", { name: "Previous page" }),
+    ).toHaveAttribute("href", `/entities?q=a&size=2&owner=${acme}`);
+  });
+
+  it("leaves Archived ones out, and Show archived lists only them, keeping the query", async () => {
+    await owner
+      .insertInto("legalEntities")
+      .values({
+        id: newId(),
+        legalName: "Recipher GmbH",
+        country: "DE",
+        registrationNumber: null,
+        accountId: null,
+        archived: true,
+        createdBy: JSON.stringify(SYSTEM),
+        updatedBy: JSON.stringify(SYSTEM),
+      })
+      .execute();
+    renderAt("/entities?q=recipher&owner=internal", data);
+
+    expect(await shownNames()).toEqual(["Recipher B.V.", "Recipher Ltd"]);
+    fireEvent.click(
+      within(await list()).getByRole("link", { name: "Show archived" }),
+    );
+
+    await waitFor(() =>
+      expect(location()).toBe("/entities?q=recipher&archived&owner=internal"),
+    );
+    await waitFor(async () =>
+      expect(await shownNames()).toEqual(["Recipher GmbH"]),
+    );
+    expect(
+      within(await list()).getByRole("link", { name: "Hide archived" }),
+    ).toHaveAttribute("href", "/entities?q=recipher&owner=internal");
+  });
+
+  it("never says owner", async () => {
+    renderAt(`/entities?owner=${acme}`, data);
+
+    await rows();
+    expect(screen.getByRole("main")).not.toHaveTextContent(/owner/i);
   });
 
   it("shows the list alone below md, and beside the selection from md", async () => {
-    renderAt("/entities");
+    renderAt("/entities", data);
 
-    const list = await screen.findByRole("region", { name: "Legal Entities" });
+    const column = await list();
     const selected = screen.getByRole("region", {
       name: "Selected legal entity",
     });
-    expect(shownAt(list)).toEqual({ sm: true, md: true, lg: true });
+    expect(shownAt(column)).toEqual({ sm: true, md: true, lg: true });
     expect(shownAt(selected)).toEqual({ sm: false, md: true, lg: true });
+  });
+});
+
+describe("/entities/:id", () => {
+  it("opens beside the list, highlighting its row, with its header and Details tab", async () => {
+    renderAt(`/entities/${harbourBrazil}?owner=${harbour}`, data);
+
+    const page = await screen.findByRole("article");
+    expect(
+      within(page).getByRole("heading", {
+        level: 2,
+        name: "Harbour Property Group Ltda.",
+      }),
+    ).toBeVisible();
+    // Its Belongs-to badge, then its Details.
+    expect(within(page).getAllByText("Harbour Property Group")).toHaveLength(2);
+    // Its summary line, then its Details.
+    expect(within(page).getAllByText("Brazil")).toHaveLength(2);
+    expect(within(page).getByText("No registration number")).toBeVisible();
+    const tabs = within(page).getByRole("navigation", {
+      name: "Legal entity",
+    });
+    expect(within(tabs).getByRole("link", { name: "Details" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(within(tabs).getByRole("link", { name: "Details" })).toHaveAttribute(
+      "href",
+      `/entities/${harbourBrazil}?owner=${harbour}`,
+    );
+    const details = within(page).getAllByRole("definition");
+    expect(details.map((detail) => detail.textContent)).toEqual([
+      "Harbour Property Group",
+      "Brazil",
+      "None",
+    ]);
+    expect(
+      within(page)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual(["Belongs to", "Country", "Registration number"]);
+
+    const highlighted = (await rows()).filter(
+      (row) => row.getAttribute("aria-current") === "page",
+    );
+    expect(highlighted.map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Harbour Property Group Ltda."),
+    ]);
+  });
+
+  it("shows the summary line of Country and registration number, and Internal", async () => {
+    renderAt("/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA1", data);
+
+    const page = await screen.findByRole("article");
+    expect(within(page).getAllByText("United Kingdom")[0]).toBeVisible();
+    expect(within(page).getAllByText("09876543")[0]).toBeVisible();
+    expect(within(page).getAllByText("Internal")[0]).toBeVisible();
+    expect(screen.getByRole("main")).not.toHaveTextContent(/owner/i);
+  });
+
+  it("opens an Archived one with Show archived off, with no row highlighted", async () => {
+    const id = newId();
+    await owner
+      .insertInto("legalEntities")
+      .values({
+        id,
+        legalName: "Recipher GmbH",
+        country: "DE",
+        registrationNumber: "HRB 204118",
+        accountId: null,
+        archived: true,
+        createdBy: JSON.stringify(SYSTEM),
+        updatedBy: JSON.stringify(SYSTEM),
+      })
+      .execute();
+    renderAt(`/entities/${id}`, data);
+
+    const page = await screen.findByRole("article");
+    expect(
+      within(page).getByRole("heading", { level: 2, name: "Recipher GmbH" }),
+    ).toBeVisible();
+    expect(within(page).getByText("Archived")).toBeVisible();
+    expect(
+      (await rows()).filter((row) => row.hasAttribute("aria-current")),
+    ).toEqual([]);
+  });
+
+  it("is not found for an unknown id", async () => {
+    renderAt(`/entities/${newId()}?q=x`, data);
+
+    expect(
+      await screen.findByRole("heading", { name: "Legal entity not found" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "All legal entities" }),
+    ).toHaveAttribute("href", "/entities?q=x");
+  });
+
+  it("is not found for a malformed id", async () => {
+    renderAt("/entities/not-an-id", data);
+
+    expect(
+      await screen.findByRole("heading", { name: "Legal entity not found" }),
+    ).toBeVisible();
+  });
+
+  it("is not found for a path under it it has no page for", async () => {
+    renderAt(`/entities/${harbourBrazil}/milestones`, data);
+
+    expect(await screen.findByText("Error page")).toBeVisible();
+  });
+
+  it("shows itself alone below md, and beside the list from md", async () => {
+    renderAt(`/entities/${harbourBrazil}`, data);
+
+    await screen.findByRole("article");
+    const column = screen.getByRole("region", { name: "Legal Entities" });
+    const selected = screen.getByRole("region", {
+      name: "Selected legal entity",
+    });
+    expect(shownAt(column)).toEqual({ sm: false, md: true, lg: true });
+    expect(shownAt(selected)).toEqual({ sm: true, md: true, lg: true });
   });
 });
 
 describe("the sections strip", () => {
   it("reads Legal Entities · Milestones · Schedules · Settings", async () => {
-    renderAt("/entities");
+    renderAt("/entities", data);
 
     const strip = await screen.findByRole("navigation", { name: "Sections" });
     expect(
@@ -47,17 +423,20 @@ describe("the sections strip", () => {
     ).toEqual(["Legal Entities", "Milestones", "Schedules", "Settings"]);
   });
 
-  it("links Legal Entities, the current section, keeping the search", async () => {
-    renderAt("/entities?q=recipher");
+  it("links Legal Entities, the current section, keeping the query", async () => {
+    renderAt(`/entities/${harbourBrazil}?q=harbour&owner=${harbour}`, data);
 
     const strip = await screen.findByRole("navigation", { name: "Sections" });
     const live = within(strip).getByRole("link", { name: "Legal Entities" });
-    expect(live).toHaveAttribute("href", "/entities?q=recipher");
+    expect(live).toHaveAttribute(
+      "href",
+      `/entities?q=harbour&owner=${harbour}`,
+    );
     expect(live).toHaveAttribute("aria-current", "page");
   });
 
   it("greys the other three, which link nowhere", async () => {
-    renderAt("/entities");
+    renderAt("/entities", data);
 
     const strip = await screen.findByRole("navigation", { name: "Sections" });
     expect(within(strip).getAllByRole("link")).toHaveLength(1);

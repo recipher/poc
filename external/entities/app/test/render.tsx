@@ -1,36 +1,66 @@
 import { render, screen } from "@testing-library/react";
-import { createRoutesStub } from "react-router";
+import { createRoutesStub, RouterContextProvider } from "react-router";
 
+import {
+  entitiesDataContext,
+  type EntitiesData,
+} from "../data/legal-entities.server";
 import { loader as homeLoader } from "../routes/home";
-import LegalEntities, { meta } from "../routes/legal-entities";
+import LegalEntities, {
+  loader as legalEntitiesLoader,
+  meta,
+} from "../routes/legal-entities";
 import LegalEntitiesIndex from "../routes/legal-entities-index";
+import LegalEntity, {
+  ErrorBoundary as LegalEntityError,
+  loader as legalEntityLoader,
+} from "../routes/legal-entity";
+import LegalEntityDetails from "../routes/legal-entity-details";
 import NotFound, { loader as notFoundLoader } from "../routes/not-found";
 import Sections from "../routes/sections";
 import { TestRoot } from "./test-root";
 
-/** Renders Entities' pages at `url`, as `app/routes.ts` lays them out. */
-export function renderAt(url: string) {
-  const Stub = createRoutesStub([
-    {
-      Component: TestRoot,
-      ErrorBoundary: () => <h1>Error page</h1>,
-      children: [
-        { index: true, loader: homeLoader },
-        {
-          Component: Sections,
-          children: [
-            {
-              path: "/entities",
-              Component: LegalEntities,
-              meta,
-              children: [{ index: true, Component: LegalEntitiesIndex }],
-            },
-          ],
-        },
-        { path: "*", Component: NotFound, loader: notFoundLoader },
-      ],
-    },
-  ] as Parameters<typeof createRoutesStub>[0]);
+/**
+ * Renders Entities' pages at `url`, as `app/routes.ts` lays them out, with
+ * `data` in the router context as the root middleware leaves it.
+ */
+export function renderAt(url: string, data: EntitiesData) {
+  const context = new RouterContextProvider();
+  context.set(entitiesDataContext, data);
+  const Stub = createRoutesStub(
+    [
+      {
+        Component: TestRoot,
+        ErrorBoundary: () => <h1>Error page</h1>,
+        children: [
+          { index: true, loader: homeLoader },
+          {
+            Component: Sections,
+            children: [
+              {
+                path: "/entities",
+                Component: LegalEntities,
+                loader: legalEntitiesLoader,
+                meta,
+                children: [
+                  { index: true, Component: LegalEntitiesIndex },
+                  {
+                    path: ":id",
+                    Component: LegalEntity,
+                    ErrorBoundary: LegalEntityError,
+                    loader: legalEntityLoader,
+                    children: [{ index: true, Component: LegalEntityDetails }],
+                  },
+                ],
+              },
+            ],
+          },
+          { path: "*", Component: NotFound, loader: notFoundLoader },
+        ],
+      },
+    ] as Parameters<typeof createRoutesStub>[0],
+    context,
+  );
   render(<Stub initialEntries={[url]} />);
 }
 

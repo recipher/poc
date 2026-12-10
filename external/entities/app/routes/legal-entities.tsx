@@ -1,17 +1,86 @@
+import { PlusIcon } from "@heroicons/react/16/solid";
+import { Button } from "@poc/ui/components/button";
+import { Flag } from "@poc/ui/components/flag";
+import { Pager } from "@poc/ui/components/pager";
+import { SearchInput } from "@poc/ui/components/search-input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "@poc/ui/components/select";
 import { cn } from "@poc/ui/lib/utils";
-import { Outlet, useLocation } from "react-router";
+import { Link, NavLink, Outlet, redirect, useLocation } from "react-router";
+
+import { entitiesDataContext } from "../data/legal-entities.server";
+import {
+  listSearchOf,
+  searchFor,
+  useListNavigate,
+  useListSearch,
+} from "../lib/search";
+
+import type { Route } from "./+types/legal-entities";
+
+/** The Belongs-to dropdown's value for every Legal Entity. */
+const all = "all";
+
+/**
+ * The list's page of Legal Entities, searched, filtered by whom they belong
+ * to and paged as the query says, and Entities' Copy of Accounts, for the
+ * Belongs-to dropdown. An `owner` that's no Account Entities knows falls back
+ * to All, by going to the same page without it.
+ */
+export async function loader({ url, context }: Route.LoaderArgs) {
+  // `url`, not `request.url`, which ends `.data` on a client-side navigation.
+  const list = listSearchOf(url.search);
+  const entities = context.get(entitiesDataContext);
+  const accounts = await entities.listAccounts();
+  const { owner } = list;
+  if (
+    owner !== undefined &&
+    owner !== "internal" &&
+    !accounts.some(({ id }) => id === owner)
+  ) {
+    throw redirect(url.pathname + searchFor({ ...list, owner: undefined }));
+  }
+  return {
+    ...list,
+    accounts,
+    ...(await entities.searchLegalEntities(list.query, list)),
+  };
+}
 
 export function meta() {
   return [{ title: "Legal Entities" }];
 }
 
+/** What the list says when it lists nothing. */
+function emptyMessage(query: string, archived: boolean) {
+  const legalEntities = archived ? "archived legal entities" : "legal entities";
+  return query.trim() ? (
+    <>
+      No {legalEntities} match{" "}
+      <strong className="font-semibold text-foreground">{query}</strong>.
+    </>
+  ) : (
+    `No ${legalEntities}.`
+  );
+}
+
 /**
- * The Legal Entities column beside the Legal Entity selected or the form
- * open, if any, as Account lays out its list. Narrow, it shows only one of
- * them: the list at `/entities`, the rest below it.
+ * The Legal Entities column beside the Legal Entity selected, if any, as
+ * Account lays out its list. Narrow, it shows only one of them: the list at
+ * `/entities`, the rest below it.
  */
-export default function LegalEntities() {
+export default function LegalEntities({ loaderData }: Route.ComponentProps) {
+  const { query, archived, size, owner, accounts, legalEntities, page, pages } =
+    loaderData;
   const { pathname } = useLocation();
+  const search = useListSearch();
+  const navigateList = useListNavigate();
   const selected = pathname.replace(/\/$/, "") !== "/entities";
 
   return (
@@ -27,8 +96,98 @@ export default function LegalEntities() {
           <h1 id="legal-entities-heading" className="text-2xl font-semibold">
             Legal Entities
           </h1>
+          {/* Inert until adding Legal Entities is built. */}
+          <Button size="sm" type="button">
+            <PlusIcon aria-hidden className="size-4" />
+            Add
+          </Button>
         </header>
-        <p className="text-sm text-muted-foreground">No legal entities.</p>
+        <SearchInput
+          label="Search legal entities"
+          placeholder="Legal name or registration number"
+          value={query}
+          onSearch={(changed) => navigateList({ query: changed })}
+        />
+        <Select
+          value={owner ?? all}
+          onValueChange={(picked) =>
+            navigateList({ owner: picked === all ? undefined : picked })
+          }
+        >
+          <SelectTrigger aria-label="Belongs to" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={all}>All</SelectItem>
+            <SelectItem value="internal">Internal</SelectItem>
+            {accounts.length > 0 && <SelectSeparator />}
+            {accounts.map((account) => (
+              <SelectItem key={account.id} value={account.id}>
+                {account.archived ? `${account.name} (archived)` : account.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {legalEntities.length > 0 ? (
+          <ul aria-label="Legal Entities" className="flex flex-col gap-1">
+            {legalEntities.map((legalEntity) => (
+              <li key={legalEntity.id}>
+                <NavLink
+                  to={{ pathname: `/entities/${legalEntity.id}`, search }}
+                  className={({ isActive }) =>
+                    cn(
+                      "flex items-center gap-3 rounded-md px-3 py-2 hover:bg-muted",
+                      isActive && "bg-muted",
+                    )
+                  }
+                >
+                  <Flag
+                    country={legalEntity.country}
+                    className="h-4 w-auto shrink-0"
+                  />
+                  <span className="flex min-w-0 flex-col">
+                    <span data-legal-name className="truncate font-medium">
+                      {legalEntity.legalName}
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                      {legalEntity.belongsTo?.name ?? "Internal"}
+                    </span>
+                  </span>
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {emptyMessage(query, archived)}
+          </p>
+        )}
+        {/* Previous and Next keep the path, so the selection stays open. */}
+        <Pager
+          page={page}
+          pages={pages}
+          href={(to) =>
+            pathname + searchFor({ query, archived, page: to, size, owner })
+          }
+          renderLink={({ href, ...props }) => (
+            <Link to={href} preventScrollReset {...props} />
+          )}
+        />
+        <Link
+          to={{
+            pathname: "/entities",
+            search: searchFor({
+              query,
+              archived: !archived,
+              page: 1,
+              size,
+              owner,
+            }),
+          }}
+          className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
+          {archived ? "Hide archived" : "Show archived"}
+        </Link>
       </section>
       <section
         aria-label="Selected legal entity"

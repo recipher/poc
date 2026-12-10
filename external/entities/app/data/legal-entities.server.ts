@@ -6,6 +6,7 @@ import {
   shownPage,
   type Author,
 } from "@poc/db";
+import type { LegalEntityEvent } from "@poc/events";
 import type { Publisher } from "@poc/events/server";
 import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
@@ -145,7 +146,7 @@ export function createEntitiesData(
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- see above
   user: Author,
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- see above
-  publisher: Publisher,
+  publisher: Publisher<LegalEntityEvent>,
 ): EntitiesData {
   return {
     async searchLegalEntities(

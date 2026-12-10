@@ -45,8 +45,14 @@ import type { Route } from "./+types/root";
 import { Button } from "@poc/ui/components/button";
 import "@poc/ui/globals.css";
 import { Toasts } from "./components/toasts";
+import {
+  createEntitiesData,
+  entitiesDataContext,
+} from "./data/legal-entities.server";
 import { auth } from "./lib/auth.server";
+import { entitiesDb } from "./lib/db.server";
 import { fgaContext, entitiesAsker } from "./lib/fga.server";
+import { publisher } from "./lib/publisher.server";
 
 /**
  * Entities' slug in the Shell, and its own entry in the navigation. It's an
@@ -67,6 +73,14 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Every page requires sign-in, before anything else runs: at the top level
   // before the bridge is served, silently when framed.
   auth.middleware,
+  // Loaders and actions reach Entities' database only through its data,
+  // for the request's User.
+  withUser((user, context) =>
+    context.set(
+      entitiesDataContext,
+      createEntitiesData(entitiesDb(), user, publisher),
+    ),
+  ),
   // Asks FGA as the request's User: the Impersonated one, while an
   // Impersonation runs (ADR 0036).
   withUser((user, context) =>
