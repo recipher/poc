@@ -1,0 +1,61 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import ts from "typescript";
+import { describe, expect, it } from "vitest";
+
+// infra/'s modules declare resources as they load, so this reads their
+// source instead: every package's server must be able to read the
+// Maintenance switch (ADR 0048), so each spreads `maintenanceServer`'s
+// environment and grants.
+
+const servers = new Set(["React", "Nextjs"]);
+
+/** Each server declared in infra/, by name, with its options' source. */
+function declaredServers() {
+  const found = new Map<string, string>();
+  const dir = import.meta.dirname;
+  for (const file of readdirSync(dir)) {
+    if (!file.endsWith(".ts") || file.endsWith(".test.ts")) continue;
+    const text = readFileSync(join(dir, file), "utf8");
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+    const visit = (node: ts.Node) => {
+      if (
+        ts.isNewExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        servers.has(node.expression.name.text) &&
+        node.expression.expression.getText(source) === "sst.aws"
+      ) {
+        const [name, options] = node.arguments ?? [];
+        if (name && ts.isStringLiteralLike(name) && options) {
+          found.set(name.text, options.getText(source));
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  return found;
+}
+
+describe("every package's server", () => {
+  const declared = declaredServers();
+
+  it("is found", () => {
+    expect([...declared.keys()].sort()).toEqual([
+      "Access",
+      "Account",
+      "Home",
+      "Inbox",
+      "Service",
+      "Settings",
+      "Shell",
+      "Worker",
+    ]);
+  });
+
+  it.each([...declared])("%s can read the switch", (_, options) => {
+    expect(options).toContain("permissions: maintenanceServer.permissions");
+    expect(options).toContain("...maintenanceServer.environment");
+  });
+});

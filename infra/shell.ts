@@ -11,6 +11,7 @@ import { authLinks } from "./auth";
 import { bus } from "./bus";
 import { devUrl, domain, shellUrl } from "./domain";
 import { fgaLinks } from "./fga";
+import { maintenanceServer } from "./maintenance";
 import { entities } from "./entities";
 import { holidays } from "./holidays";
 import { home } from "./home";
@@ -49,9 +50,12 @@ export const shell = new sst.aws.React("Shell", {
     ...novuLinks(),
   ],
   domain: domain("platform"),
+  // Reads the Maintenance switch (ADR 0048).
+  permissions: maintenanceServer.permissions,
   // The Shell's own URL, for signing in. Unset on deployed stages without a
   // domain, which have no sign-in.
   environment: {
+    ...maintenanceServer.environment,
     ...(url && { SHELL_URL: url }),
     ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
     // The Assistant's table, model and limits: the stage's own, even under

@@ -4,6 +4,12 @@
  * the middleware and, later, background writers ask the same thing.
  */
 
+import {
+  GetParameterCommand,
+  ParameterNotFound,
+  SSMClient,
+} from "@aws-sdk/client-ssm";
+
 /** One entry in the switch: when it started, and what the page says. */
 export type MaintenanceEntry = {
   /** When Maintenance started, as an ISO 8601 time. */
@@ -36,15 +42,32 @@ type Env = Record<string, string | undefined>;
 
 /**
  * Where the switch comes from: `POC_MAINTENANCE`, the same JSON, when it's
- * set (in Isolation, e2e and tests), and otherwise nowhere yet, so nothing
- * is under Maintenance.
+ * set (in Isolation, e2e and tests); otherwise the platform's parameter,
+ * named by `POC_MAINTENANCE_PARAMETER`, read through `ssm`; and without
+ * either, nowhere, so nothing is under Maintenance. A parameter that doesn't
+ * exist has no value; any other failure rejects, and the reader fails open.
  */
-// The seam for the platform's SSM parameter: read it here when
-// `POC_MAINTENANCE` isn't set.
-export function maintenanceSource(env: Env = process.env): MaintenanceFetch {
+export function maintenanceSource(
+  env: Env = process.env,
+  ssm?: Pick<SSMClient, "send">,
+): MaintenanceFetch {
   const value = env.POC_MAINTENANCE;
   if (value !== undefined) return async () => value;
-  return async () => undefined;
+  const name = env.POC_MAINTENANCE_PARAMETER;
+  if (!name) return async () => undefined;
+  let client = ssm;
+  return async () => {
+    client ??= new SSMClient({});
+    try {
+      const { Parameter } = await client.send(
+        new GetParameterCommand({ Name: name }),
+      );
+      return Parameter?.Value;
+    } catch (error) {
+      if (error instanceof ParameterNotFound) return undefined;
+      throw error;
+    }
+  };
 }
 
 /**
@@ -65,7 +88,7 @@ export function maintenanceReader({
 
   async function read(): Promise<MaintenanceSwitch> {
     try {
-      value = parse(await fetch());
+      value = parseMaintenanceSwitch(await fetch());
     } catch (error) {
       console.error("Couldn't read the Maintenance switch", error);
     }
@@ -105,8 +128,13 @@ export function maintenanceReader({
 
 export type MaintenanceReader = ReturnType<typeof maintenanceReader>;
 
-/** The switch from its JSON, keeping only well-formed entries. */
-function parse(json: string | undefined): MaintenanceSwitch {
+/**
+ * The switch from its JSON, keeping only well-formed entries. Throws when
+ * it isn't a JSON object.
+ */
+export function parseMaintenanceSwitch(
+  json: string | undefined,
+): MaintenanceSwitch {
   if (json === undefined || json.trim() === "") return {};
   const raw: unknown = JSON.parse(json);
   if (!isObject(raw)) throw new Error("The Maintenance switch isn't an object");

@@ -1,3 +1,8 @@
+import {
+  GetParameterCommand,
+  ParameterNotFound,
+  type SSMClient,
+} from "@aws-sdk/client-ssm";
 import { describe, expect, it, vi } from "vitest";
 
 import { maintenanceReader, maintenanceSource } from "./maintenance";
@@ -130,7 +135,72 @@ describe("the switch's source", () => {
     expect(await maintenanceSource({ POC_MAINTENANCE: value })()).toBe(value);
   });
 
-  it("has no value without POC_MAINTENANCE", async () => {
+  it("has no value without POC_MAINTENANCE or a parameter", async () => {
     expect(await maintenanceSource({})()).toBeUndefined();
+  });
+
+  const parameter = "/poc/qa/platform/maintenance";
+
+  /** An SSM client holding `value` in the parameter, or none. */
+  function ssm(value?: string) {
+    const send = vi.fn(async (command: GetParameterCommand) => {
+      if (command.input.Name !== parameter || value === undefined) {
+        throw new ParameterNotFound({ message: "", $metadata: {} });
+      }
+      return { Parameter: { Name: parameter, Value: value } };
+    });
+    return { send } as unknown as SSMClient & { send: typeof send };
+  }
+
+  it("is the platform's parameter when POC_MAINTENANCE isn't set", async () => {
+    const value = JSON.stringify({ suite });
+
+    const source = maintenanceSource(
+      { POC_MAINTENANCE_PARAMETER: parameter },
+      ssm(value),
+    );
+
+    expect(await source()).toBe(value);
+  });
+
+  it("prefers POC_MAINTENANCE to the parameter", async () => {
+    const client = ssm(JSON.stringify({ suite }));
+    const value = JSON.stringify({ apps: { worker } });
+
+    const source = maintenanceSource(
+      { POC_MAINTENANCE: value, POC_MAINTENANCE_PARAMETER: parameter },
+      client,
+    );
+
+    expect(await source()).toBe(value);
+    expect(client.send).not.toHaveBeenCalled();
+  });
+
+  it("has no value when the parameter doesn't exist", async () => {
+    const source = maintenanceSource(
+      { POC_MAINTENANCE_PARAMETER: parameter },
+      ssm(),
+    );
+
+    expect(await source()).toBeUndefined();
+  });
+
+  it("keeps failing open when SSM can't be read", async () => {
+    const client = ssm(JSON.stringify({ suite }));
+    client.send.mockRejectedValueOnce(new Error("AccessDenied"));
+    let now = Date.parse("2026-12-10T10:00:00Z");
+    const reader = maintenanceReader({
+      fetch: maintenanceSource(
+        { POC_MAINTENANCE_PARAMETER: parameter },
+        client,
+      ),
+      now: () => now,
+    });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(await reader.shell()).toBeUndefined();
+    now += 30_000;
+    expect(await reader.shell()).toEqual(suite);
+    expect(error).toHaveBeenCalledOnce();
   });
 });

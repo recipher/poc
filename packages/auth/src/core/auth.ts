@@ -97,7 +97,8 @@ export type AuthOptions = {
   /**
    * The Maintenance switch (ADR 0048), which the middleware checks before
    * sign-in. `appAuth` and `shellAuth` read it from their environment's
-   * `POC_MAINTENANCE`; without either, it's read from the process's.
+   * `POC_MAINTENANCE`, else the parameter `POC_MAINTENANCE_PARAMETER` names;
+   * without either, it's read from the process's.
    */
   maintenance?: MaintenanceReader;
 };
@@ -296,7 +297,7 @@ export function shellAuthOptions(
   };
 }
 
-/** The Maintenance switch, from `env`'s `POC_MAINTENANCE` when it's set. */
+/** The Maintenance switch, from `env` (see `maintenanceSource`). */
 function envMaintenance(env: Env): MaintenanceReader {
   return maintenanceReader({ fetch: maintenanceSource(env) });
 }

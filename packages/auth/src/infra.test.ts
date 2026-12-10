@@ -9,6 +9,7 @@ import {
   checkContractFloor,
   busPublishActions,
   impersonationEnvironment,
+  maintenanceParameter,
   platformBusParameters,
   platformBusParameterValues,
   platformBusProperties,
@@ -629,5 +630,13 @@ describe("platformBusProperties", () => {
 describe("busPublishActions", () => {
   it("is PutEvents alone", () => {
     expect(busPublishActions).toEqual(["events:PutEvents"]);
+  });
+});
+
+describe("maintenanceParameter", () => {
+  it("is the switch under the platform's path", () => {
+    expect(maintenanceParameter("alice")).toBe(
+      "/poc/alice/platform/maintenance",
+    );
   });
 });

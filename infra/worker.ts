@@ -12,6 +12,7 @@ import {
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
 import { emailChangeEnvironment } from "./email-change";
 import { fgaLinks } from "./fga";
+import { maintenanceServer } from "./maintenance";
 import { nudgeLinks } from "./realtime";
 import { network } from "./vpc";
 
@@ -69,7 +70,10 @@ export const worker = new sst.aws.React("Worker", {
   // its writes' tuples.
   link: [...authLinks("worker"), ...fga, database, bus, ...nudgeLinks.server],
   domain: domain("worker"),
+  // Reads the Maintenance switch (ADR 0048).
+  permissions: maintenanceServer.permissions,
   environment: {
+    ...maintenanceServer.environment,
     // Impersonation (ADR 0015), honoured under `sst dev` only.
     ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
     // Whether saving a changed email asks New Owner or Same person (ADR
