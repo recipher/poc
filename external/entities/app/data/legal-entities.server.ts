@@ -119,6 +119,21 @@ export type AddLegalEntityResult =
 export type EditLegalEntityResult =
   Result<LegalEntity, "notFound" | "archived"> | RegistrationNumberTaken;
 
+/**
+ * What Archiving or restoring a Pay group did: wrote it, or refused it
+ * because its Legal Entity or the Pay group is unknown, or the Pay group is
+ * another Legal Entity's (`notFound`), because its Legal Entity is Archived
+ * (`archived`), or, for an Archive, because it's the Legal Entity's last
+ * open Pay group (`lastOpenPayGroup`).
+ */
+export type ArchivePayGroupResult = Result<
+  PayGroup,
+  "notFound" | "archived" | "lastOpenPayGroup"
+>;
+
+/** What restoring a Pay group did, as `ArchivePayGroupResult` says. */
+export type RestorePayGroupResult = Result<PayGroup, "notFound" | "archived">;
+
 /** What Entities' loaders read and its actions write, for one request's User. */
 export interface EntitiesData {
   /**
@@ -190,6 +205,26 @@ export interface EntitiesData {
    * and then id. None for an unknown or malformed id.
    */
   listPayGroups(legalEntityId: string | undefined): Promise<PayGroup[]>;
+  /**
+   * Archives the Legal Entity `legalEntityId`'s Pay group `payGroupId`, by
+   * the User: it stays on the Pay groups tab, last. It and its Archived
+   * Change commit together, announcing nothing. Archiving an Archived one
+   * writes nothing. Refused if none of the Legal Entity's other Pay groups
+   * would be left open: the Legal Entity's row is locked first, so of two
+   * Archives at once, the second sees the first's and is refused.
+   */
+  archivePayGroup(
+    legalEntityId: string,
+    payGroupId: string,
+  ): Promise<ArchivePayGroupResult>;
+  /**
+   * Restores the Archived Pay group, as `archivePayGroup` Archives one. It
+   * never clashes on name, which an Archived one keeps.
+   */
+  restorePayGroup(
+    legalEntityId: string,
+    payGroupId: string,
+  ): Promise<RestorePayGroupResult>;
   /**
    * Page `page` (1 by default) of the History of the Legal Entity with
    * `id` and its Pay groups', Archived ones included, as one, newest first,
@@ -490,6 +525,14 @@ export function createEntitiesData(
       return rows.map(payGroupOf);
     },
 
+    async archivePayGroup(legalEntityId, payGroupId) {
+      return setPayGroupArchived(legalEntityId, payGroupId, true);
+    },
+
+    async restorePayGroup(legalEntityId, payGroupId) {
+      return setPayGroupArchived(legalEntityId, payGroupId, false);
+    },
+
     async listChanges(id, { page, size } = {}) {
       // A Pay group never moves, so its History is always this one's.
       const payGroups = await db
@@ -507,6 +550,70 @@ export function createEntitiesData(
       });
     },
   };
+
+  /**
+   * Archives or restores the Legal Entity `legalEntityId`'s Pay group
+   * `payGroupId`, writing it and its Change only if that changes it, and
+   * Archiving it only if another of the Legal Entity's Pay groups stays
+   * open. Pay groups announce no Events.
+   */
+  async function setPayGroupArchived<A extends boolean>(
+    legalEntityId: string,
+    payGroupId: string,
+    archived: A,
+  ): Promise<A extends true ? ArchivePayGroupResult : RestorePayGroupResult>;
+  async function setPayGroupArchived(
+    legalEntityId: string,
+    payGroupId: string,
+    archived: boolean,
+  ): Promise<ArchivePayGroupResult> {
+    if (!ulid.test(legalEntityId) || !ulid.test(payGroupId)) {
+      return { ok: false, failure: "notFound" };
+    }
+    return db.transaction().execute(async (trx) => {
+      // Locked, so Archives of its Pay groups, and its own Archive, wait
+      // for each other: each sees the Pay groups the one before left open.
+      const legalEntity = await trx
+        .selectFrom("legalEntities")
+        .select("archived")
+        .where("id", "=", legalEntityId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!legalEntity) return { ok: false, failure: "notFound" };
+      if (legalEntity.archived) return { ok: false, failure: "archived" };
+      const current = await trx
+        .selectFrom("payGroups")
+        .select(["id", "version", "archived"])
+        .where("id", "=", payGroupId)
+        .where("legalEntityId", "=", legalEntityId)
+        .executeTakeFirst();
+      if (!current) return { ok: false, failure: "notFound" };
+      if (current.archived !== archived) {
+        if (archived && !(await anotherOpen(trx, legalEntityId, payGroupId))) {
+          return { ok: false, failure: "lastOpenPayGroup" };
+        }
+        const row = await trx
+          .updateTable("payGroups")
+          .set({ archived, ...updatedByAuthor })
+          .where("id", "=", payGroupId)
+          .returning(["version", "archived"])
+          .executeTakeFirstOrThrow();
+        await addChange(trx, {
+          record: "pay-group",
+          kind: archived ? "archived" : "restored",
+          by: author,
+          before: current,
+          after: { id: payGroupId, ...row },
+        });
+      }
+      const row = await trx
+        .selectFrom("payGroups")
+        .select(payGroupColumns)
+        .where("id", "=", payGroupId)
+        .executeTakeFirstOrThrow();
+      return { ok: true, value: payGroupOf(row) };
+    });
+  }
 
   /**
    * Archives or restores the Legal Entity with `id`, writing it and its
@@ -631,6 +738,25 @@ async function findLegalEntityIn(db: Kysely<DB>, id: string) {
     .where("legalEntities.id", "=", id)
     .executeTakeFirst();
   return row && legalEntityOf(row);
+}
+
+/**
+ * Whether the Legal Entity `legalEntityId` has an open Pay group other than
+ * `payGroupId`, read in `db`.
+ */
+async function anotherOpen(
+  db: Kysely<DB>,
+  legalEntityId: string,
+  payGroupId: string,
+) {
+  const other = await db
+    .selectFrom("payGroups")
+    .select("id")
+    .where("legalEntityId", "=", legalEntityId)
+    .where("archived", "=", false)
+    .where("id", "<>", payGroupId)
+    .executeTakeFirst();
+  return other !== undefined;
 }
 
 /**

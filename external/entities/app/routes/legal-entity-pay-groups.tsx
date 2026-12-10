@@ -1,33 +1,137 @@
-import { InformationCircleIcon } from "@heroicons/react/16/solid";
+import {
+  ArrowUturnLeftIcon,
+  InformationCircleIcon,
+} from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { Button } from "@poc/ui/components/button";
+import { data, Form, redirect } from "react-router";
 
+import { ArchivePayGroup } from "../components/archive-pay-group";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { payGroupAnchor, payScheduleInWords } from "../lib/pay-groups";
+import {
+  payGroupAnchor,
+  payScheduleInWords,
+  type PayGroup,
+} from "../lib/pay-groups";
+import { keepListSearch } from "../lib/search";
+import {
+  leaveUnsaved,
+  toastSubmission,
+  useLeaveUnsaved,
+} from "../lib/submission-toast";
 
 import type { Route } from "./+types/legal-entity-pay-groups";
 
 /**
- * The Legal Entity's Pay groups, Archived ones too. Its page 404s for an
- * unknown id first.
+ * The Legal Entity's Pay groups, Archived ones too, and whether it's
+ * Archived, which leaves them as they were. Its page 404s for an unknown id
+ * first.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
-  return {
-    payGroups: await context.get(entitiesDataContext).listPayGroups(params.id),
-  };
+  const entities = context.get(entitiesDataContext);
+  const [legalEntity, payGroups] = await Promise.all([
+    entities.findLegalEntity(params.id),
+    entities.listPayGroups(params.id),
+  ]);
+  return { legalEntityArchived: legalEntity?.archived ?? false, payGroups };
+}
+
+/**
+ * Archives or restores the Legal Entity's Pay group `payGroupId`, as the
+ * form's `intent` says, then shows this tab, keeping only the list's
+ * search. An Archive of the Legal Entity's last open Pay group, or of one
+ * whose Legal Entity was Archived meanwhile, is refused, for the
+ * `clientAction` to say why.
+ */
+export async function action({
+  request,
+  url,
+  params,
+  context,
+}: Route.ActionArgs) {
+  const form = await request.formData();
+  const intent = form.get("intent");
+  const payGroupId = form.get("payGroupId");
+  if (typeof payGroupId !== "string") throw data(null, { status: 400 });
+  const entities = context.get(entitiesDataContext);
+  const written =
+    intent === "archive"
+      ? await entities.archivePayGroup(params.id, payGroupId)
+      : intent === "restore"
+        ? await entities.restorePayGroup(params.id, payGroupId)
+        : undefined;
+  if (!written) throw data(null, { status: 400 });
+  const tab = `/entities/${params.id}${keepListSearch(url.search)}`;
+  if (!written.ok) {
+    switch (written.failure) {
+      case "notFound":
+        throw data(null, { status: 404 });
+      case "lastOpenPayGroup":
+        return { refused: "a legal entity needs at least one pay group", tab };
+      case "archived":
+        return { refused: "its legal entity was archived", tab };
+    }
+  }
+  return redirect(tab);
+}
+
+/**
+ * Says it Archived or restored the Pay group once it's done, or keeps the
+ * tab as it was, with an error toast, if it fails. A refusal says why, and
+ * shows the tab as it is now. Each form submits the Pay group's `name` for
+ * the toast.
+ */
+export async function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  const form = await request.clone().formData();
+  const written = await toastSubmission(serverAction, request);
+  if (written && "refused" in written) {
+    const verb = form.get("intent") === "restore" ? "restore" : "archive";
+    return leaveUnsaved(
+      `Couldn’t ${verb} ${String(form.get("name"))}: ${written.refused}`,
+      written.tab,
+    );
+  }
+  return written;
+}
+
+/** A Pay group's Restore button: restoring is quick to undo, so it doesn't ask. */
+function RestorePayGroup({ payGroup }: { payGroup: PayGroup }) {
+  return (
+    <Form method="post">
+      <input type="hidden" name="payGroupId" value={payGroup.id} />
+      <input type="hidden" name="name" value={payGroup.name} />
+      <Button
+        type="submit"
+        name="intent"
+        value="restore"
+        variant="outline"
+        size="sm"
+      >
+        <ArrowUturnLeftIcon aria-hidden className="size-4" />
+        Restore
+      </Button>
+    </Form>
+  );
 }
 
 /**
  * The Legal Entity's Pay groups tab, its page's first: each Pay group's
  * name, and its Pay frequency and rule in words, open ones first, then
- * Archived ones with their badge. Each row's id is what the header's links
- * to it go to. A Legal Entity with none, which a server a deploy behind can
- * still add, says so.
+ * Archived ones with their badge, each with Archive, or Restore once
+ * Archived, unless the Legal Entity is Archived. Archive is disabled on the
+ * last open one. Each row's id is what the header's links to it go to. A
+ * Legal Entity with none, which a server a deploy behind can still add,
+ * says so.
  */
 export default function LegalEntityPayGroups({
   loaderData,
 }: Route.ComponentProps) {
-  const { payGroups } = loaderData;
+  const { legalEntityArchived, payGroups } = loaderData;
+  useLeaveUnsaved();
 
   if (payGroups.length === 0) {
     return (
@@ -38,6 +142,7 @@ export default function LegalEntityPayGroups({
     );
   }
 
+  const open = payGroups.filter((payGroup) => !payGroup.archived).length;
   return (
     <ul aria-label="Pay groups" className="flex flex-col divide-y">
       {payGroups.map((payGroup) => (
@@ -54,7 +159,15 @@ export default function LegalEntityPayGroups({
               {payScheduleInWords(payGroup)}
             </span>
           </span>
-          {payGroup.archived && <ArchivedBadge />}
+          <span className="flex shrink-0 items-center gap-2">
+            {payGroup.archived && <ArchivedBadge />}
+            {!legalEntityArchived &&
+              (payGroup.archived ? (
+                <RestorePayGroup payGroup={payGroup} />
+              ) : (
+                <ArchivePayGroup payGroup={payGroup} last={open === 1} />
+              ))}
+          </span>
         </li>
       ))}
     </ul>

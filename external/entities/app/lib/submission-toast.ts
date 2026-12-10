@@ -17,7 +17,8 @@ export type Unsaved = { unsaved: true; leave?: string };
 
 /**
  * What each form's `intent` does, to name it in a toast. Add's form submits
- * `add`, and a Legal Entity's page `archive` or `restore`; a form with no
+ * `add`, and a Legal Entity's page and its Pay groups tab `archive` or
+ * `restore`; a form with no
  * `intent`, Edit's, saves. A failed add says "save", as Account's does.
  */
 const verbs = {
@@ -35,10 +36,11 @@ function verbsFor(submitted: FormData) {
 }
 
 /**
- * The record a form's toasts name: the Legal Entity's legal name, as
- * submitted.
+ * The record a form's toasts name, as submitted: the Legal Entity's legal
+ * name, or a Pay group's name.
  */
-const nameIn = (submitted: FormData) => submitted.get("legalName");
+const nameIn = (submitted: FormData) =>
+  submitted.get("legalName") ?? submitted.get("name");
 
 /** Whether `value` is a redirect, as a server action that saved answers. */
 function isRedirect(value: unknown): value is Response {

@@ -214,12 +214,16 @@ test("an Administrator Archives a Legal Entity, then restores it from Show archi
   const list = page.getByRole("region", { name: "Legal Entities" });
   const rows = list.getByRole("list", { name: "Legal Entities" });
   const legalEntity = page.getByRole("article");
+  // Its header's actions, not its Pay groups'.
+  const header = legalEntity.locator("header", {
+    has: page.getByRole("heading", { level: 2 }),
+  });
   await expect(rows.getByRole("link")).toHaveText([
     /Evergreen Maintenance K\.K\./,
   ]);
 
   // Archive asks first, then leaves it out of the list, still open.
-  await legalEntity.getByRole("button", { name: "Archive" }).click();
+  await header.getByRole("button", { name: "Archive" }).click();
   const dialog = page.getByRole("dialog", {
     name: "Archive Evergreen Maintenance K.K.?",
   });
@@ -230,9 +234,7 @@ test("an Administrator Archives a Legal Entity, then restores it from Show archi
   await expect(
     page.getByText("Archived Evergreen Maintenance K.K."),
   ).toBeVisible();
-  await expect(
-    legalEntity.getByRole("button", { name: "Restore" }),
-  ).toBeVisible();
+  await expect(header.getByRole("button", { name: "Restore" })).toBeVisible();
   await expect(list.getByText(/No legal entities match/)).toBeVisible();
 
   // Show archived lists it, and Restore, unasked, puts it back.
@@ -241,13 +243,11 @@ test("an Administrator Archives a Legal Entity, then restores it from Show archi
     /Evergreen Maintenance K\.K\./,
   ]);
   await rows.getByRole("link", { name: /Evergreen/ }).click();
-  await legalEntity.getByRole("button", { name: "Restore" }).click();
+  await header.getByRole("button", { name: "Restore" }).click();
   await expect(
     page.getByText("Restored Evergreen Maintenance K.K."),
   ).toBeVisible();
-  await expect(
-    legalEntity.getByRole("button", { name: "Archive" }),
-  ).toBeVisible();
+  await expect(header.getByRole("button", { name: "Archive" })).toBeVisible();
 
   // Its Changes, on their tab, have both, newest first, by Alice, with
   // Archived Yes or No, after its seeded Added, which says whom it belongs
