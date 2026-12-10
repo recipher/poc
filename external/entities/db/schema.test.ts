@@ -329,3 +329,232 @@ describe("pay_groups' Payroll providers", () => {
     ).resolves.toBeDefined();
   });
 });
+
+/** Inserts a Milestone set, by default an open Weekly Internal one. */
+async function insertMilestoneSet(columns: Record<string, unknown> = {}) {
+  const id = newId();
+  await owner
+    .insertInto("milestoneSets")
+    .values({
+      id,
+      name: `Set ${id}`,
+      frequency: "weekly",
+      kind: "internal",
+      createdBy: SYSTEM,
+      updatedBy: SYSTEM,
+      ...columns,
+    } as never)
+    .execute();
+  return id;
+}
+
+/** Inserts a version of the Milestone set `milestoneSetId`, by default 1. */
+async function insertVersion(
+  milestoneSetId: string,
+  columns: Record<string, unknown> = {},
+) {
+  const id = newId();
+  await owner
+    .insertInto("milestoneSetVersions")
+    .values({
+      id,
+      milestoneSetId,
+      number: 1,
+      madeBy: SYSTEM,
+      ...columns,
+    } as never)
+    .execute();
+  return id;
+}
+
+/**
+ * Inserts a Milestone of the version `versionId`, by default the Payroll
+ * provider's, before the Pay date.
+ */
+const insertMilestone = (
+  versionId: string,
+  columns: Record<string, unknown> = {},
+) =>
+  owner
+    .insertInto("milestones")
+    .values({
+      versionId,
+      position: 0,
+      side: "before",
+      name: `Milestone ${newId()}`,
+      days: 2,
+      role: null,
+      legalEntity: false,
+      account: false,
+      payrollProvider: true,
+      ...columns,
+    } as never)
+    .execute();
+
+describe("milestone_sets' names", () => {
+  it("clash within a Pay frequency and kind, ignoring case, Archived ones included", async () => {
+    await insertMilestoneSet({ name: "Tight weekly", archived: true });
+
+    await expect(insertMilestoneSet({ name: "TIGHT weekly" })).rejects.toThrow(
+      /milestone_sets_name_key/,
+    );
+  });
+
+  it("don't clash across Pay frequencies or kinds", async () => {
+    await insertMilestoneSet({ name: "Loose" });
+
+    await expect(
+      insertMilestoneSet({ name: "Loose", frequency: "monthly" }),
+    ).resolves.toBeDefined();
+    await expect(
+      insertMilestoneSet({ name: "Loose", kind: "external" }),
+    ).resolves.toBeDefined();
+  });
+
+  it("refuse any other Pay frequency or kind", async () => {
+    await expect(insertMilestoneSet({ frequency: "daily" })).rejects.toThrow(
+      /milestone_sets_frequency_check/,
+    );
+    await expect(insertMilestoneSet({ kind: "shared" })).rejects.toThrow(
+      /milestone_sets_kind_check/,
+    );
+  });
+});
+
+describe("milestone_sets' defaults", () => {
+  it("are one per Pay frequency and kind, as seeded", async () => {
+    await expect(insertMilestoneSet({ isDefault: true })).rejects.toThrow(
+      /milestone_sets_default_key/,
+    );
+  });
+
+  it("aren't Archived", async () => {
+    await expect(
+      insertMilestoneSet({ isDefault: true, archived: true }),
+    ).rejects.toThrow(/milestone_sets_default_check/);
+  });
+});
+
+describe("milestone_set_versions", () => {
+  it("are numbered from 1, uniquely within their set", async () => {
+    const set = await insertMilestoneSet();
+    await insertVersion(set);
+
+    await expect(insertVersion(set)).rejects.toThrow(
+      /milestone_set_versions_number_key/,
+    );
+    await expect(insertVersion(set, { number: 0 })).rejects.toThrow(
+      /milestone_set_versions_number_check/,
+    );
+  });
+
+  it("are reverted only from an earlier version", async () => {
+    const set = await insertMilestoneSet();
+
+    await expect(
+      insertVersion(set, { number: 2, revertedFrom: 2 }),
+    ).rejects.toThrow(/milestone_set_versions_reverted_from_check/);
+    await expect(
+      insertVersion(set, { number: 2, revertedFrom: 1 }),
+    ).resolves.toBeDefined();
+  });
+
+  it("belong to a set that exists", async () => {
+    await expect(insertVersion("01KJ4M8Z2B3W5Q6R7T8V9XYZZZ")).rejects.toThrow(
+      /milestone_set_versions_milestone_set_id_fkey/,
+    );
+  });
+});
+
+describe("milestones", () => {
+  it("need at least one Party", async () => {
+    const version = await insertVersion(await insertMilestoneSet());
+
+    await expect(
+      insertMilestone(version, { payrollProvider: false }),
+    ).rejects.toThrow(/milestones_parties_check/);
+    await expect(
+      insertMilestone(version, { payrollProvider: false, account: true }),
+    ).resolves.toBeDefined();
+  });
+
+  it.each([-1, 32])("refuse a gap of %i days", async (days) => {
+    const version = await insertVersion(await insertMilestoneSet());
+
+    await expect(insertMilestone(version, { days })).rejects.toThrow(
+      /milestones_days_check/,
+    );
+  });
+
+  it.each([0, 31])("take a gap of %i days", async (days) => {
+    const version = await insertVersion(await insertMilestoneSet());
+
+    await expect(insertMilestone(version, { days })).resolves.toBeDefined();
+  });
+
+  it("refuse any other side", async () => {
+    const version = await insertVersion(await insertMilestoneSet());
+
+    await expect(insertMilestone(version, { side: "during" })).rejects.toThrow(
+      /milestones_side_check/,
+    );
+  });
+
+  it("have unique names within their version, ignoring case", async () => {
+    const version = await insertVersion(await insertMilestoneSet());
+    await insertMilestone(version, { name: "Approval" });
+
+    await expect(
+      insertMilestone(version, { name: "APPROVAL", position: 1 }),
+    ).rejects.toThrow(/milestones_name_key/);
+    const another = await insertVersion(await insertMilestoneSet());
+    await expect(
+      insertMilestone(another, { name: "Approval" }),
+    ).resolves.toBeDefined();
+  });
+
+  it("have unique roles within their version, but any number of none", async () => {
+    const version = await insertVersion(await insertMilestoneSet());
+    await insertMilestone(version, { role: "funding-due" });
+    await insertMilestone(version, { position: 1 });
+    await insertMilestone(version, { position: 2 });
+
+    await expect(
+      insertMilestone(version, { role: "funding-due", position: 3 }),
+    ).rejects.toThrow(/milestones_role_key/);
+  });
+
+  it("have unique positions within their version", async () => {
+    const version = await insertVersion(await insertMilestoneSet());
+    await insertMilestone(version);
+
+    await expect(insertMilestone(version)).rejects.toThrow(/milestones_pkey/);
+  });
+
+  it("have one Pay date a version, on the same day, with no role and its Legal Entity alone", async () => {
+    const version = await insertVersion(await insertMilestoneSet());
+    const payDate = {
+      side: "pay-date",
+      name: "Pay date",
+      days: 0,
+      legalEntity: true,
+      payrollProvider: false,
+    };
+    await insertMilestone(version, payDate);
+
+    await expect(
+      insertMilestone(version, { ...payDate, name: "Another", position: 1 }),
+    ).rejects.toThrow(/milestones_pay_date_key/);
+    const another = await insertVersion(await insertMilestoneSet());
+    for (const wrong of [
+      { days: 1 },
+      { role: "funding-due" },
+      { payrollProvider: true },
+      { legalEntity: false, account: true },
+    ]) {
+      await expect(
+        insertMilestone(another, { ...payDate, ...wrong }),
+      ).rejects.toThrow(/milestones_pay_date_check/);
+    }
+  });
+});

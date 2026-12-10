@@ -4,6 +4,11 @@
  */
 
 import type {
+  MilestoneRole,
+  MilestoneSetKind,
+  MilestoneSide,
+} from "../app/lib/milestone-sets.ts";
+import type {
   MonthPlacement,
   PayDateRuleKind,
   PayFrequency,
@@ -69,6 +74,41 @@ export interface LegalEntities {
   version: Generated<number>;
 }
 
+export interface Milestones {
+  account: boolean;
+  days: number;
+  legalEntity: boolean;
+  name: string;
+  payrollProvider: boolean;
+  position: number;
+  role: MilestoneRole | null;
+  side: MilestoneSide;
+  versionId: string;
+}
+
+export interface MilestoneSets {
+  archived: Generated<boolean>;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  frequency: PayFrequency;
+  id: string;
+  isDefault: Generated<boolean>;
+  kind: MilestoneSetKind;
+  name: string;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
+}
+
+export interface MilestoneSetVersions {
+  id: string;
+  madeAt: Generated<Timestamp>;
+  madeBy: Author;
+  milestoneSetId: string;
+  number: number;
+  revertedFrom: number | null;
+}
+
 export interface Outbox {
   createdAt: Generated<Timestamp>;
   detail: Json;
@@ -115,6 +155,9 @@ export interface DB {
   accountCopies: AccountCopies;
   history: History;
   legalEntities: LegalEntities;
+  milestones: Milestones;
+  milestoneSets: MilestoneSets;
+  milestoneSetVersions: MilestoneSetVersions;
   outbox: Outbox;
   payGroups: PayGroups;
   payrollProviders: PayrollProviders;

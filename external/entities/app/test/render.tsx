@@ -36,6 +36,17 @@ import LegalEntityNew, {
   clientAction as newClientAction,
   loader as newLoader,
 } from "../routes/legal-entity-new";
+import MilestoneSet, {
+  ErrorBoundary as MilestoneSetError,
+  loader as milestoneSetLoader,
+} from "../routes/milestone-set";
+import MilestoneSetChanges, {
+  loader as milestoneSetChangesLoader,
+} from "../routes/milestone-set-changes";
+import MilestoneSets, {
+  loader as milestoneSetsLoader,
+} from "../routes/milestone-sets";
+import MilestoneSetsIndex from "../routes/milestone-sets-index";
 import NotFound, { loader as notFoundLoader } from "../routes/not-found";
 import PayGroupEdit, {
   action as payGroupEditAction,
@@ -221,6 +232,27 @@ export function renderAt(
                       payrollProviderEditClientAction,
                       server ?? payrollProviderEditAction,
                     ),
+                  },
+                ],
+              },
+              {
+                path: "/milestones",
+                Component: MilestoneSets,
+                loader: milestoneSetsLoader,
+                children: [
+                  { index: true, Component: MilestoneSetsIndex },
+                  {
+                    path: ":id",
+                    Component: MilestoneSet,
+                    ErrorBoundary: MilestoneSetError,
+                    loader: milestoneSetLoader,
+                    children: [
+                      {
+                        path: "changes",
+                        Component: MilestoneSetChanges,
+                        loader: milestoneSetChangesLoader,
+                      },
+                    ],
                   },
                 ],
               },
