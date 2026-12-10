@@ -53,10 +53,9 @@ From a clean checkout, with Node 24 (`.nvmrc`) and AWS credentials for the platf
 
 ```sh
 cd external/entities
+# Its postinstall runs `sst install`: SST's platform types and providers,
+# which `npm run typecheck` needs. It deploys nothing.
 npm ci
-# SST's platform types and providers, which `npm run typecheck` needs. It
-# deploys nothing.
-npx sst install
 cp .env.example .env
 ```
 
@@ -270,7 +269,7 @@ Run these from `external/entities/` before calling work done. The platform's roo
 | `npm run vendor`       | re-vendors `@poc/*`, then runs the rest                        |
 | `npm run e2e`          | the Playwright suite, in Isolation ([e2e](#e2e))               |
 
-- TypeScript and its strictness match the platform's (`~6.0.3`, `strict`, `verbatimModuleSyntax`, `isolatedModules`), because `tsc` type-checks the vendored `@poc/*` source as well as Entities' own. The SST app is type-checked apart, with `tsc -p tsconfig.sst.json`, which needs `npx sst install` first.
+- TypeScript and its strictness match the platform's (`~6.0.3`, `strict`, `verbatimModuleSyntax`, `isolatedModules`), because `tsc` type-checks the vendored `@poc/*` source as well as Entities' own. The SST app is type-checked apart, with `tsc -p tsconfig.sst.json`, which needs `.sst/platform`: `npm ci`'s postinstall installs it with `sst install`.
 - `vitest.config.ts` is kept separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code, against the template database: `app/root.test.tsx` the root gate (an Administrator sees the page, anyone else Not permitted with no page's loader run, FGA not answering a 503 with Try again, `/auth/*` let through); `app/routes.test.ts` which paths `app/routes.ts` serves, and that Milestones, Schedules and Settings have none; `app/routes/legal-entities.test.tsx` the redirect from `/`, the list and its query handling, a Legal Entity's page, its 404s and the sections strip, rendered with `createRoutesStub` (`app/test/render.tsx`) with the data factory on the router context; `app/routes/legal-entity-new.test.tsx` Add, its pre-selection, inline and server errors, the Account and clash refusals and the toasts; `app/routes/legal-entity-archive.test.tsx` a Legal Entity's actions, Archive's confirm, restoring, the toasts and an unexpected failure; `app/routes/legal-entity-edit.test.tsx` Edit, its read-only Belongs to, the save and its Changes, the checks, clash refusals, the redirect for an Archived one, the 404s, and the toasts, an Archive meanwhile's included; `app/routes/legal-entity-changes.test.tsx` the Changes tab; `app/data/legal-entities-list.test.ts` the data factory's listing, search, filter, paging and Show archived; `app/data/legal-entity-add.test.ts` adding, its Change, the Archived-Account check and the registration-number clashes; `app/data/legal-entity-archive.test.ts` Archiving and restoring, their Changes, doing nothing when there's nothing to do, and an Archived Account; `app/data/legal-entity-edit.test.ts` editing, its Edited Change, the save that changes nothing, the last save winning, and the refusals (unknown, Archived, a clash); `app/data/legal-entity-announce.test.ts` each write's Event, the writes that announce nothing, and an Event the Bus refuses staying in the outbox; `app/data/legal-entity-input.test.ts` the form's validation, server and browser alike; `app/data/receive.test.ts` `receive` with hand-made Account Events of each detail-type, in and out of order and repeated; `db/subscriber.test.ts` `EntitiesSubscriber`'s handler, from an EventBridge envelope; `db/sweep.test.ts` `EntitiesOutboxSweep` putting what's left on a fake EventBridge endpoint in `@poc/events`' shapes, and a refused put staying in the outbox; `db/seed.test.ts` the seed; `db/schema.test.ts` the registration-number index; `app/lib/fga.server.test.ts` the Administrator check; `infra/fga-link.test.ts` the `EntitiesFga` link's properties; `db/migrator.test.ts` the deployed migrator, publishing what the reseed announced; `db/roles.test.ts` what `entities_app` may do, deleting only from its outbox; and `app/routes/not-found.test.ts` that any other path is a 404.
 
 ### e2e

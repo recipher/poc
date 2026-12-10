@@ -12,6 +12,7 @@
     "deploy": "sst deploy",
     "deploy:qa": "sst deploy --stage qa",
     "secrets:set": "bash scripts/set-secrets.sh",
+    "postinstall": "sst install",
     "build": "react-router build",
     "typecheck": "react-router typegen && tsc && tsc -p tsconfig.sst.json && tsx db/scripts.ts types --verify",
     "lint": "eslint .",

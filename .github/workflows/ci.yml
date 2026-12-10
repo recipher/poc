@@ -85,8 +85,8 @@ jobs:
           cache: npm
           cache-dependency-path: external/entities/package-lock.json
       # Entities alone, as its own checks would run without the platform.
+      # Its postinstall runs `sst install`, which the typecheck needs.
       - run: npm ci
-      - run: npx sst install --stage ci
       - name: Lockfile matches package.json
         run: |
           npm install --package-lock-only --ignore-scripts
