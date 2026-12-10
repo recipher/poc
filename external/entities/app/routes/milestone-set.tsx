@@ -26,11 +26,14 @@ import {
 import type { Route } from "./+types/milestone-set";
 
 /**
- * The Milestone set's tabs, each a child route at its address plus `path`.
- * Changes alone so far: Used by, at the page's own address, and Versions
- * come with their own maps.
+ * The Milestone set's tabs, each a child route at its address plus `path`:
+ * Versions and Changes so far. Used by, at the page's own address, comes
+ * with its own map.
  */
-const tabs = [{ label: "Changes", path: "/changes" }];
+const tabs = [
+  { label: "Versions", path: "/versions" },
+  { label: "Changes", path: "/changes" },
+];
 
 /**
  * The Milestone set, Archived or not, whatever the list shows, with its

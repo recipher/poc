@@ -45,12 +45,15 @@ export default [
       index("routes/milestone-sets-index.tsx"),
       route("new", "routes/milestone-set-new.tsx"),
       // The Milestone set's page, its latest version's Milestones, and its
-      // tabs: Changes so far.
+      // tabs: Versions and Changes.
       route(":id", "routes/milestone-set.tsx", [
+        route("versions", "routes/milestone-set-versions.tsx"),
         route("changes", "routes/milestone-set-changes.tsx"),
       ]),
-      // Edit replaces the Milestone set's page, its header and tabs.
+      // Edit replaces the Milestone set's page, its header and tabs, as
+      // does one of its versions, read-only.
       route(":id/edit", "routes/milestone-set-edit.tsx"),
+      route(":id/versions/:version", "routes/milestone-set-version.tsx"),
     ]),
   ]),
   route("auth/*", "routes/auth.ts"),

@@ -51,6 +51,15 @@ import MilestoneSetEdit, {
   ErrorBoundary as MilestoneSetEditError,
   loader as milestoneSetEditLoader,
 } from "../routes/milestone-set-edit";
+import MilestoneSetVersion, {
+  action as milestoneSetVersionAction,
+  clientAction as milestoneSetVersionClientAction,
+  ErrorBoundary as MilestoneSetVersionError,
+  loader as milestoneSetVersionLoader,
+} from "../routes/milestone-set-version";
+import MilestoneSetVersions, {
+  loader as milestoneSetVersionsLoader,
+} from "../routes/milestone-set-versions";
 import MilestoneSetNew, {
   action as milestoneSetNewAction,
   clientAction as milestoneSetNewClientAction,
@@ -275,11 +284,27 @@ export function renderAt(
                     ),
                     children: [
                       {
+                        path: "versions",
+                        Component: MilestoneSetVersions,
+                        loader: milestoneSetVersionsLoader,
+                      },
+                      {
                         path: "changes",
                         Component: MilestoneSetChanges,
                         loader: milestoneSetChangesLoader,
                       },
                     ],
+                  },
+                  {
+                    path: ":id/versions/:version",
+                    Component: MilestoneSetVersion,
+                    ErrorBoundary: MilestoneSetVersionError,
+                    // Slow, so a form sees its redirect load here.
+                    loader: overTheNetwork(milestoneSetVersionLoader),
+                    action: withServer(
+                      milestoneSetVersionClientAction,
+                      server ?? milestoneSetVersionAction,
+                    ),
                   },
                   {
                     path: ":id/edit",

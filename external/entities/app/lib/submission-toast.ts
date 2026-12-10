@@ -20,8 +20,9 @@ export type Unsaved = { unsaved: true; leave?: string };
  * couldn't do, and what's said of `name` once it's done. Add's form submits
  * `add`, and a Legal Entity's page, its Pay groups tab and a Payroll
  * provider's or Milestone set's page `archive` or `restore`, and a
- * Milestone set's page `make-default`; a form with no `intent`, Edit's,
- * saves. A failed add says "save", as Account's does.
+ * Milestone set's page `make-default`, and a Milestone set version's page
+ * `revert` (`verbsFor`); a form with no `intent`, Edit's, saves. A failed
+ * add says "save", as Account's does.
  */
 const verbs = {
   save: { failed: "save", done: (name: string) => `Saved ${name}` },
@@ -36,6 +37,14 @@ const verbs = {
 
 function verbsFor(submitted: FormData) {
   const intent = submitted.get("intent");
+  // A Milestone set version's Revert submits the `version` it reverts to.
+  if (intent === "revert") {
+    const version = String(submitted.get("version"));
+    return {
+      failed: "revert",
+      done: (name: string) => `Reverted ${name} to version ${version}`,
+    };
+  }
   return intent === "add" ||
     intent === "archive" ||
     intent === "restore" ||
