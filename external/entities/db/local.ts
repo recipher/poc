@@ -26,6 +26,10 @@ export const entities: LocalApp = {
       "pay_groups.rule_month": "MonthPlacement | null",
       "pay_groups.created_by": "Author",
       "pay_groups.updated_by": "Author",
+      "payroll_providers.kind": "PayrollProviderKind",
+      "payroll_providers.country": "Country",
+      "payroll_providers.created_by": "Author",
+      "payroll_providers.updated_by": "Author",
     },
     imports: {
       Author: "@poc/db#Author",
@@ -35,6 +39,8 @@ export const entities: LocalApp = {
       Weekday: "../app/lib/pay-groups.ts#Weekday",
       WeekdayPlacement: "../app/lib/pay-groups.ts#WeekdayPlacement",
       MonthPlacement: "../app/lib/pay-groups.ts#MonthPlacement",
+      PayrollProviderKind:
+        "../app/lib/payroll-providers.ts#PayrollProviderKind",
     },
   },
 };

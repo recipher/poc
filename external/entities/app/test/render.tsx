@@ -49,6 +49,23 @@ import PayGroupNew, {
   ErrorBoundary as PayGroupNewError,
   loader as payGroupNewLoader,
 } from "../routes/pay-group-new";
+import PayrollProvider, {
+  ErrorBoundary as PayrollProviderError,
+  loader as payrollProviderLoader,
+} from "../routes/payroll-provider";
+import PayrollProviderChanges, {
+  loader as payrollProviderChangesLoader,
+} from "../routes/payroll-provider-changes";
+import PayrollProviderNew, {
+  action as payrollProviderNewAction,
+  clientAction as payrollProviderNewClientAction,
+  loader as payrollProviderNewLoader,
+} from "../routes/payroll-provider-new";
+import PayrollProviderUsedBy from "../routes/payroll-provider-used-by";
+import PayrollProviders, {
+  loader as payrollProvidersLoader,
+} from "../routes/payroll-providers";
+import PayrollProvidersIndex from "../routes/payroll-providers-index";
 import Sections from "../routes/sections";
 import { overTheNetwork, withServer } from "./server-action";
 import { TestRoot } from "./test-root";
@@ -145,6 +162,37 @@ export function renderAt(
                       payGroupEditClientAction,
                       server ?? payGroupEditAction,
                     ),
+                  },
+                ],
+              },
+              {
+                path: "/providers",
+                Component: PayrollProviders,
+                loader: payrollProvidersLoader,
+                children: [
+                  { index: true, Component: PayrollProvidersIndex },
+                  {
+                    path: "new",
+                    Component: PayrollProviderNew,
+                    loader: payrollProviderNewLoader,
+                    action: withServer(
+                      payrollProviderNewClientAction,
+                      server ?? payrollProviderNewAction,
+                    ),
+                  },
+                  {
+                    path: ":id",
+                    Component: PayrollProvider,
+                    ErrorBoundary: PayrollProviderError,
+                    loader: overTheNetwork(payrollProviderLoader),
+                    children: [
+                      { index: true, Component: PayrollProviderUsedBy },
+                      {
+                        path: "changes",
+                        Component: PayrollProviderChanges,
+                        loader: payrollProviderChangesLoader,
+                      },
+                    ],
                   },
                 ],
               },

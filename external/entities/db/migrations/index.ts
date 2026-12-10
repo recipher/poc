@@ -5,6 +5,7 @@ import * as createHistory from "./2026121002_create_history.ts";
 import * as createOutbox from "./2026121003_create_outbox.ts";
 import * as createPayGroups from "./2026121004_create_pay_groups.ts";
 import * as backfillPayGroups from "./2026121005_backfill_pay_groups.ts";
+import * as createPayrollProviders from "./2026121006_create_payroll_providers.ts";
 
 /**
  * Entities' migrations, by their timestamp-prefixed names, run in order on
@@ -19,4 +20,5 @@ export const migrations: Migrations = {
   "2026121003_create_outbox": createOutbox,
   "2026121004_create_pay_groups": createPayGroups,
   "2026121005_backfill_pay_groups": backfillPayGroups,
+  "2026121006_create_payroll_providers": createPayrollProviders,
 };

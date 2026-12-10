@@ -38,11 +38,15 @@ function verbsFor(submitted: FormData) {
 /**
  * The record a form's toasts name, as submitted: the Legal Entity's legal
  * name, or, from a form with none, a Pay group's `payGroupName`, the field
- * the Pay group form and the Pay groups tab's Archive and Restore submit.
- * Add a legal entity submits both, and names the Legal Entity.
+ * the Pay group form and the Pay groups tab's Archive and Restore submit,
+ * or a Payroll provider's `payrollProviderName`, the Payroll provider
+ * form's. Add a legal entity submits both of the first two, and names the
+ * Legal Entity.
  */
 const nameIn = (submitted: FormData) =>
-  submitted.get("legalName") ?? submitted.get("payGroupName");
+  submitted.get("legalName") ??
+  submitted.get("payGroupName") ??
+  submitted.get("payrollProviderName");
 
 /** Whether `value` is a redirect, as a server action that saved answers. */
 function isRedirect(value: unknown): value is Response {
