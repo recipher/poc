@@ -42,7 +42,21 @@ import type {
   LegalEntityEdit,
   LegalEntityInput,
 } from "./legal-entity-input.server.ts";
-import { payGroupColumns, payGroupOf } from "./pay-groups.server.ts";
+import type { PayGroupInput } from "./pay-group-input.server.ts";
+import {
+  payGroupChangeFields,
+  payGroupColumns,
+  payGroupOf,
+  scheduleColumnsOf,
+} from "./pay-groups.server.ts";
+
+/**
+ * A Legal Entity to add, with its first Pay group, as Add a legal entity
+ * gives them: no Legal Entity is ever added without one.
+ */
+export interface NewLegalEntity extends LegalEntityInput {
+  firstPayGroup: PayGroupInput;
+}
 
 /** An Account as Entities' Copy holds it, for Belongs to. */
 export interface AccountListing {
@@ -164,14 +178,16 @@ export interface EntitiesData {
   /**
    * Adds a Legal Entity with a new id, by the User, belonging to whom
    * `input.belongsTo` says: `internal`, or an Account in Entities' Copy
-   * that isn't Archived, checked as it's written. It and its Added Change,
-   * which records whom it belongs to as the Account's id or `internal`,
-   * and its `Legal Entity added` Event commit together. Refused if another Legal Entity, Archived or not,
+   * that isn't Archived, checked as it's written, with its first Pay group,
+   * `input.firstPayGroup`. It, its Pay group, their Added Changes, the
+   * Legal Entity's first, which records whom it belongs to as the
+   * Account's id or `internal`, and its `Legal Entity added` Event commit
+   * together, or, if any fails, none does. Refused if another Legal Entity, Archived or not,
    * has its registration number in its Country, ignoring case and spaces:
    * the unique index decides, so of two added at once, the second is
    * refused.
    */
-  addLegalEntity(input: LegalEntityInput): Promise<AddLegalEntityResult>;
+  addLegalEntity(input: NewLegalEntity): Promise<AddLegalEntityResult>;
   /**
    * Saves the Legal Entity with `id`'s legal name, Country and registration
    * number as `input` gives them, by the User, unless it's Archived. Whom it
@@ -327,6 +343,10 @@ export function createEntitiesData(
       if (outcome.written) {
         const { change, row } = outcome.written;
         const before = await addChange(trx, change);
+        // After the Legal Entity's, so its History reads in order.
+        for (const followed of outcome.written.followedBy ?? []) {
+          await addChange(trx, followed);
+        }
         await addToOutbox(trx, {
           source: entitiesSource,
           detailType: legalEntityDetailTypes[eventKinds[change.kind]],
@@ -405,7 +425,7 @@ export function createEntitiesData(
       return findLegalEntityIn(db, id);
     },
 
-    async addLegalEntity({ belongsTo, ...input }) {
+    async addLegalEntity({ belongsTo, firstPayGroup, ...input }) {
       const accountId = belongsTo === "internal" ? null : belongsTo;
       return refusingTakenNumber(db, input, undefined, () =>
         announcing(async (trx): Promise<Announcing<AddLegalEntityResult>> => {
@@ -435,6 +455,19 @@ export function createEntitiesData(
             })
             .returning(writtenColumns)
             .executeTakeFirstOrThrow();
+          const { name, ...schedule } = firstPayGroup;
+          const payGroup = await trx
+            .insertInto("payGroups")
+            .values({
+              id: newId(),
+              legalEntityId: row.id,
+              name,
+              ...scheduleColumnsOf(schedule),
+              createdBy: author,
+              updatedBy: author,
+            })
+            .returning([...payGroupColumns, "version"])
+            .executeTakeFirstOrThrow();
           return {
             result: {
               ok: true,
@@ -450,6 +483,18 @@ export function createEntitiesData(
                 // Whom it belongs to, as the Account's id or `internal`.
                 after: { ...changeFieldsOf(row), belongsTo },
               },
+              followedBy: [
+                {
+                  record: "pay-group",
+                  kind: "added",
+                  by: author,
+                  before: null,
+                  after: payGroupChangeFields({
+                    ...payGroupOf(payGroup),
+                    version: payGroup.version,
+                  }),
+                },
+              ],
             },
           };
         }),
@@ -684,13 +729,16 @@ type WrittenLegalEntity = Pick<
 /**
  * What a write did: `result` for its caller and, for a real change, the
  * Legal Entity as it left it (`row`) and the Change it makes to its
- * History, for `announcing` to record and announce.
+ * History, for `announcing` to record and announce, then the Changes it
+ * makes to other records' Histories (`followedBy`), such as its first Pay
+ * group's, which `announcing` records after it and doesn't announce.
  */
 interface Announcing<R> {
   result: R;
   written?: {
     row: WrittenLegalEntity;
     change: NewChange & { kind: keyof typeof eventKinds };
+    followedBy?: NewChange[];
   };
 }
 
