@@ -59,7 +59,10 @@ function refusal(
       return { belongsTo: "That account is no longer available" };
     case "payrollProviderArchived":
     case "payrollProviderUnavailable":
-      return { payrollProviderId: payrollProviderRefusals[added.failure] };
+      // The Legal Entity's, or its first Pay group's own.
+      return "of" in added
+        ? { payGroupPayrollProviderId: payrollProviderRefusals[added.failure] }
+        : { payrollProviderId: payrollProviderRefusals[added.failure] };
     case "registrationNumberTaken":
       return {
         registrationNumber: registrationNumberTaken(added.holder, country),

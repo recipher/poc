@@ -76,6 +76,7 @@ async function addPayGroup(
       legalEntityId,
       name,
       ...structure,
+      payrollProviderId: null,
       archived: false,
     }),
   });
@@ -284,6 +285,7 @@ describe("/entities/:id/changes, its Changes", () => {
       "Pay frequency": "Fortnightly",
       "Period start": "Mon 5 Jan 2026",
       "Pay date rule": "on the last Friday of the period",
+      "Payroll provider": "Same as legal entity",
       Archived: "No",
     });
     expect(own).toHaveTextContent(/^Added\s*Alice/);

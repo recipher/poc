@@ -1,6 +1,7 @@
 import { FormField, type FieldControl } from "@poc/ui/components/form-field";
 import { DatePicker } from "@poc/ui/components/date-picker";
 import { Input } from "@poc/ui/components/input";
+import type { Country } from "@poc/ui/lib/countries";
 import {
   Select,
   SelectContent,
@@ -31,7 +32,9 @@ import {
   type Weekday,
   type WeekdayPlacement,
 } from "../lib/pay-groups";
+import type { PayrollProvider } from "../lib/payroll-providers";
 import { noSuggestions } from "./no-suggestions";
+import { PayrollProviderPicker } from "./payroll-provider-picker";
 
 /** What a `useInlineChecks` gives each of the Pay group's fields. */
 type FieldOf = (name: Field) => { name: string; id: string; error?: string };
@@ -48,6 +51,18 @@ type PayGroupFieldsProps = {
    * Administrator types their own: by default, only to add one.
    */
   prefillName?: boolean;
+  /**
+   * The Payroll providers it may name as its own: the open ones, and, to
+   * edit one, its own, if that's Archived.
+   */
+  payrollProviders: readonly PayrollProvider[];
+  /**
+   * Its Legal Entity's Country, whose Payroll providers come first: the
+   * form's field of this name, as Add a legal entity's is chosen, or else
+   * `country`.
+   */
+  countryField?: string;
+  country?: Country;
 };
 
 /** Each kind of Pay date rule, as the form offers it. */
@@ -88,8 +103,9 @@ const hints: Partial<Record<Field, string>> = {
 
 /** A Pay group's fields as its form holds them. */
 function valuesOf(payGroup: PayGroup): Partial<Record<Field, string>> {
-  const { name, frequency, periodStart, rule } = payGroup;
+  const { name, frequency, periodStart, rule, payrollProviderId } = payGroup;
   return {
+    payGroupPayrollProviderId: payrollProviderId ?? "",
     payGroupName: name,
     frequency,
     periodStart: periodStart ?? "",
@@ -157,10 +173,12 @@ function Choice<V extends string>({
 /**
  * A Pay group's fields, for Add a legal entity's First pay group and the
  * Pay group form: its Name; its Pay frequency; its Period start, only for
- * Weekly, Fortnightly and Four-weekly; and its Pay date rule, its kind,
- * then that kind's parameters. A day of the month is offered only for
- * Monthly, and N days says how many it may be. The name follows the Pay
- * frequency until the Administrator types their own, if `prefillName`.
+ * Weekly, Fortnightly and Four-weekly; its Pay date rule, its kind, then
+ * that kind's parameters; and, last, its Payroll provider, "Same as legal
+ * entity" first and by default, then any of `payrollProviders`, its Legal
+ * Entity's Country's first (ADR 0050). A day of the month is offered only
+ * for Monthly, and N days says how many it may be. The name follows the
+ * Pay frequency until the Administrator types their own, if `prefillName`.
  *
  * Choosing another Pay frequency clears a rule, or N days, it rules out,
  * and flags it: the form's `useInlineChecks` checks it as if it was left,
@@ -173,6 +191,9 @@ export function PayGroupFields({
   payGroup,
   values,
   prefillName = !payGroup,
+  payrollProviders,
+  countryField,
+  country,
 }: PayGroupFieldsProps) {
   const initial = values ?? (payGroup ? valuesOf(payGroup) : {});
   const [frequency, setFrequency] = useState(
@@ -351,6 +372,18 @@ export function PayGroupFields({
           ))}
         </>
       )}
+      {row("payGroupPayrollProviderId", "Payroll provider", (control) => (
+        <PayrollProviderPicker
+          {...control}
+          name="payGroupPayrollProviderId"
+          none="Same as legal entity"
+          payrollProviders={payrollProviders}
+          countryField={countryField}
+          country={country}
+          defaultValue={initial.payGroupPayrollProviderId}
+          className="w-full"
+        />
+      ))}
     </>
   );
 }

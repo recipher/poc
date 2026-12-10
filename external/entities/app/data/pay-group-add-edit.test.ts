@@ -70,6 +70,7 @@ const weeklyHourly: PayGroupInput = {
   frequency: "weekly",
   periodStart: "2026-01-05",
   rule: { kind: "days-after-end", days: 5 },
+  payrollProviderId: null,
 };
 
 describe("addPayGroup", () => {
@@ -87,6 +88,7 @@ describe("addPayGroup", () => {
         frequency: "weekly",
         periodStart: "2026-01-05",
         rule: { kind: "days-after-end", days: 5 },
+        payrollProviderId: null,
         archived: false,
       },
     });
@@ -105,6 +107,7 @@ describe("addPayGroup", () => {
         frequency: "weekly",
         periodStart: "2026-01-05",
         rule: { kind: "days-after-end", days: 5 },
+        payrollProviderId: "legal-entity",
         archived: false,
       },
     });
@@ -223,6 +226,7 @@ describe("editPayGroup", () => {
       frequency: "monthly",
       periodStart: null,
       rule: { kind: "day-of-month", day: 25, month: "period-month" },
+      payrollProviderId: null,
     });
 
     const expected = {

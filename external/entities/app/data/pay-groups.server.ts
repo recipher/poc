@@ -1,10 +1,11 @@
 import type { Insertable, Selectable } from "kysely";
 
 import type { PayGroups } from "../../db/types.ts";
-import type {
-  PayDateRule,
-  PayGroup,
-  PayDateStructure,
+import {
+  followsLegalEntity,
+  type PayDateRule,
+  type PayGroup,
+  type PayDateStructure,
 } from "../lib/pay-groups.ts";
 
 /** A Pay group's columns, as the pages show it: no audit columns. */
@@ -20,6 +21,7 @@ export const payGroupColumns = [
   "ruleWeekdayPlacement",
   "ruleDay",
   "ruleMonth",
+  "payrollProviderId",
   "archived",
 ] as const;
 
@@ -71,7 +73,15 @@ export function payDateRuleOf(row: RuleColumns): PayDateRule {
 
 /** The Pay group a row holds. */
 export function payGroupOf(row: PayGroupRow): PayGroup {
-  const { id, legalEntityId, name, frequency, periodStart, archived } = row;
+  const {
+    id,
+    legalEntityId,
+    name,
+    frequency,
+    periodStart,
+    payrollProviderId,
+    archived,
+  } = row;
   return {
     id,
     legalEntityId,
@@ -79,6 +89,7 @@ export function payGroupOf(row: PayGroupRow): PayGroup {
     frequency,
     periodStart,
     rule: payDateRuleOf(row),
+    payrollProviderId,
     archived,
   };
 }
@@ -108,8 +119,9 @@ export function payDateStructureColumnsOf({
 /**
  * A Pay group's fields as its Changes hold them (record kind `pay-group`):
  * whose it is, its name, its Pay frequency, its period start, its rule as
- * one field, and whether it's Archived, with its `id` and `version` to say
- * which record and version the Change is to.
+ * one field, its own Payroll provider by id, or `followsLegalEntity` when
+ * it follows its Legal Entity's, and whether it's Archived, with its `id`
+ * and `version` to say which record and version the Change is to.
  */
 export function payGroupChangeFields(payGroup: PayGroup & { version: number }) {
   const {
@@ -120,6 +132,7 @@ export function payGroupChangeFields(payGroup: PayGroup & { version: number }) {
     frequency,
     periodStart,
     rule,
+    payrollProviderId,
     archived,
   } = payGroup;
   return {
@@ -130,6 +143,7 @@ export function payGroupChangeFields(payGroup: PayGroup & { version: number }) {
     frequency,
     periodStart,
     rule,
+    payrollProviderId: payrollProviderId ?? followsLegalEntity,
     archived,
   };
 }

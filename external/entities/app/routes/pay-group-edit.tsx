@@ -9,19 +9,29 @@ import { invalidIn, toastSaveUnlessArchived } from "../lib/submission-toast";
 import type { Route } from "./+types/pay-group-edit";
 
 /**
- * The Legal Entity's Pay group to edit, Archived or not. An Archived Legal
- * Entity is read-only, so this shows its page. Not found for an unknown or
- * malformed id, or another Legal Entity's Pay group.
+ * The Legal Entity's Pay group to edit, Archived or not, its Legal
+ * Entity's Country, and the Payroll providers it may name as its own: the
+ * open ones, and its own, if that's Archived, so a save that doesn't
+ * change it keeps it. An Archived Legal Entity is read-only, so this shows
+ * its page. Not found for an unknown or malformed id, or another Legal
+ * Entity's Pay group.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
-  const [legalEntity, payGroup] = await Promise.all([
+  const [legalEntity, payGroup, payrollProviders] = await Promise.all([
     entities.findLegalEntity(params.id),
     entities.findPayGroup(params.id, params.payGroupId),
+    entities.listPayrollProviders(),
   ]);
   if (!payGroup) throw data(null, { status: 404 });
-  openLegalEntity(url, legalEntity);
-  return { payGroup };
+  const { country } = openLegalEntity(url, legalEntity);
+  return {
+    payGroup,
+    country,
+    payrollProviders: payrollProviders.filter(
+      ({ id, archived }) => !archived || id === payGroup.payrollProviderId,
+    ),
+  };
 }
 
 /**
@@ -67,13 +77,15 @@ export default function PayGroupEdit({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { payGroup } = loaderData;
+  const { payGroup, country, payrollProviders } = loaderData;
   return (
     <PayGroupForm
       title={`Edit ${payGroup.name}`}
       payGroup={payGroup}
       invalid={invalidIn(actionData)}
       legalEntityId={payGroup.legalEntityId}
+      country={country}
+      payrollProviders={payrollProviders}
     />
   );
 }

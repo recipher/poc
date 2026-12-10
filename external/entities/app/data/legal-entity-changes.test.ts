@@ -69,6 +69,7 @@ async function addPayGroup(legalEntityId: string, name: string) {
       legalEntityId,
       name,
       ...structure,
+      payrollProviderId: null,
       archived: false,
     }),
   });

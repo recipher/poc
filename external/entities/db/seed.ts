@@ -78,23 +78,27 @@ async function seedPayrollProviders(db: Kysely<DB>) {
  * Inserts each seeded Pay group that's missing, at version 1, by System,
  * with its Added Change, unless its Legal Entity already has a Pay group of
  * its name, as the backfill gives a Legal Entity that was there before Pay
- * groups. Pay groups announce nothing, and one already there is left
- * exactly as it is.
+ * groups. Each follows its Legal Entity's Payroll provider, but for the
+ * seeded ones that name their own. Pay groups announce nothing, and one
+ * already there is left exactly as it is.
  */
 async function seedPayGroups(db: Kysely<DB>) {
   const inserted = await db
     .insertInto("payGroups")
     .values(
-      seededPayGroups.map(({ id, legalEntityId, name, ...structure }) => ({
-        id,
-        legalEntityId,
-        name,
-        ...payDateStructureColumnsOf(structure),
-        createdAt: seededAt,
-        createdBy: SYSTEM,
-        updatedAt: seededAt,
-        updatedBy: SYSTEM,
-      })),
+      seededPayGroups.map(
+        ({ id, legalEntityId, name, payrollProviderId, ...structure }) => ({
+          id,
+          legalEntityId,
+          name,
+          ...payDateStructureColumnsOf(structure),
+          payrollProviderId: payrollProviderId ?? null,
+          createdAt: seededAt,
+          createdBy: SYSTEM,
+          updatedAt: seededAt,
+          updatedBy: SYSTEM,
+        }),
+      ),
     )
     // On its id, or its name within its Legal Entity.
     .onConflict((oc) => oc.doNothing())
