@@ -132,6 +132,19 @@ describe("a Milestone set's header", () => {
     expect(archiveButton).toHaveAccessibleDescription(
       "Make another set the default first",
     );
+    expect(
+      screen.queryByRole("tooltip", {
+        name: "Make another set the default first",
+      }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.focus(archiveButton.parentElement!);
+
+    expect(
+      await screen.findByRole("tooltip", {
+        name: "Make another set the default first",
+      }),
+    ).toBeInTheDocument();
   });
 
   it("has only Restore on an Archived set, which keeps its versions", async () => {
