@@ -28,6 +28,8 @@ type ComboboxProps = {
   none: string;
   searchPlaceholder?: string;
   defaultValue?: string;
+  /** Called with each choice's value ("" for none) as it's made. */
+  onValueChange?: (value: string) => void;
   id?: string;
   className?: string;
 } & Pick<
@@ -55,6 +57,7 @@ function Combobox({
   none,
   searchPlaceholder,
   defaultValue,
+  onValueChange,
   className,
   ...trigger
 }: ComboboxProps) {
@@ -70,6 +73,7 @@ function Combobox({
   const choose = (next: string) => {
     setValue(next);
     setOpen(false);
+    onValueChange?.(next);
   };
 
   return (

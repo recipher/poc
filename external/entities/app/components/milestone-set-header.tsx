@@ -1,0 +1,51 @@
+import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { Badge } from "@poc/ui/components/badge";
+import {
+  RecordHeader,
+  type RecordDetail,
+} from "@poc/ui/components/record-header";
+
+import {
+  milestoneSetKindNames,
+  type MilestoneSet,
+} from "../lib/milestone-sets";
+import { payFrequencyNames } from "../lib/pay-groups";
+
+/**
+ * A Milestone set's header, on its page and on a version's: its name, its
+ * Default and Archived badges and any `badges` after them, its `actions`,
+ * and its Pay frequency and kind before any other `details`.
+ */
+export function MilestoneSetHeader({
+  milestoneSet,
+  badges,
+  actions,
+  details,
+}: {
+  milestoneSet: Omit<MilestoneSet, "id" | "latestVersion">;
+  badges?: React.ReactNode;
+  actions?: React.ReactNode;
+  details: RecordDetail[];
+}) {
+  return (
+    <RecordHeader
+      title={milestoneSet.name}
+      badges={
+        <>
+          {milestoneSet.isDefault && <Badge variant="secondary">Default</Badge>}
+          {milestoneSet.archived && <ArchivedBadge />}
+          {badges}
+        </>
+      }
+      actions={actions}
+      details={[
+        {
+          label: "Pay frequency",
+          value: payFrequencyNames[milestoneSet.frequency],
+        },
+        { label: "Kind", value: milestoneSetKindNames[milestoneSet.kind] },
+        ...details,
+      ]}
+    />
+  );
+}

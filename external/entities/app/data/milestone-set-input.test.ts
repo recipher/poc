@@ -163,10 +163,10 @@ describe("milestoneSetInput", () => {
 
   it("keeps each Milestone's name unique, ignoring case, the Pay date's included", () => {
     expectRefused(with_(weekly, { "milestones.3.name": "approval" }), {
-      "milestones.3.name": "There's already a milestone called Approval",
+      "milestones.3.name": "There’s already a milestone called Approval",
     });
     expectRefused(with_(weekly, { "milestones.0.name": "PAY DATE" }), {
-      "milestones.0.name": "There's already a milestone called Pay date",
+      "milestones.0.name": "There’s already a milestone called Pay date",
     });
   });
 

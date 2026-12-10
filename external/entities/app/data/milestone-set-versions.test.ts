@@ -164,6 +164,7 @@ describe("revertMilestoneSet", () => {
         latestVersion: 4,
         version: { number: 4, milestones: [cutoff, payDateMilestone] },
       }),
+      reverted: true,
     });
 
     expect(await data.listMilestoneSetVersions(id)).toEqual([
@@ -199,7 +200,7 @@ describe("revertMilestoneSet", () => {
     );
   });
 
-  it("writes nothing for a version whose Milestones match the latest's", async () => {
+  it("writes nothing for a version whose Milestones match the latest's, saying so", async () => {
     const id = await addBusy();
     await data.revertMilestoneSet(id, "2");
     const before = await changesOf(id);
@@ -207,10 +208,12 @@ describe("revertMilestoneSet", () => {
     expect(await data.revertMilestoneSet(id, "2")).toEqual({
       ok: true,
       value: expect.objectContaining({ latestVersion: 4 }),
+      reverted: false,
     });
     expect(await data.revertMilestoneSet(id, "4")).toEqual({
       ok: true,
       value: expect.objectContaining({ latestVersion: 4 }),
+      reverted: false,
     });
     expect(await changesOf(id)).toEqual(before);
     expect(await data.listMilestoneSetVersions(id)).toHaveLength(4);

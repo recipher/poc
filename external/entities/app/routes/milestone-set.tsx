@@ -1,10 +1,8 @@
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
-import { Badge } from "@poc/ui/components/badge";
-import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { data, Link, Outlet, redirect, useLocation } from "react-router";
 
 import { MilestoneList } from "../components/milestone-list";
+import { MilestoneSetHeader } from "../components/milestone-set-header";
 import { MilestoneSetActions } from "../components/milestone-set-actions";
 import {
   BackToMilestoneSets,
@@ -15,8 +13,6 @@ import {
   milestoneSetPageOf,
   useMilestoneSetSearch,
 } from "../lib/milestone-set-search";
-import { milestoneSetKindNames } from "../lib/milestone-sets";
-import { payFrequencyNames } from "../lib/pay-groups";
 import {
   leaveUnsaved,
   toastSubmission,
@@ -106,7 +102,11 @@ export async function clientAction({
   serverAction,
 }: Route.ClientActionArgs) {
   const form = await request.clone().formData();
-  const written = await toastSubmission(serverAction, request);
+  const written = await toastSubmission(
+    serverAction,
+    request,
+    "milestoneSetName",
+  );
   if (written && "refused" in written) {
     const intent = form.get("intent");
     const verb = isIntent(intent) ? verbs[intent] : verbs.archive;
@@ -140,23 +140,10 @@ export default function MilestoneSet({ loaderData }: Route.ComponentProps) {
   return (
     <article className="flex flex-col gap-4">
       <BackToMilestoneSets />
-      <RecordHeader
-        title={milestoneSet.name}
-        badges={
-          <>
-            {milestoneSet.isDefault && (
-              <Badge variant="secondary">Default</Badge>
-            )}
-            {milestoneSet.archived && <ArchivedBadge />}
-          </>
-        }
+      <MilestoneSetHeader
+        milestoneSet={milestoneSet}
         actions={<MilestoneSetActions milestoneSet={milestoneSet} />}
         details={[
-          {
-            label: "Pay frequency",
-            value: payFrequencyNames[milestoneSet.frequency],
-          },
-          { label: "Kind", value: milestoneSetKindNames[milestoneSet.kind] },
           {
             label: "Latest version",
             value: `Version ${milestoneSet.version.number}`,

@@ -202,6 +202,19 @@ describe("a Pay group's Milestone set field", () => {
     });
   });
 
+  it("links a Pay group's Default to the default set it follows now", async () => {
+    const { id, monthly } = await addLegalEntity("Follows Ltd");
+    const followed = await data.findEffectiveMilestoneSet(id, monthly);
+    await openAt(`/entities/${id}`, "Follows Ltd");
+
+    const line = milestoneSetLine(await row("Monthly"))!;
+    expect(line).toHaveTextContent("Milestone set: Default");
+    expect(within(line).getByRole("link", { name: "Default" })).toHaveAttribute(
+      "href",
+      `/milestones/${followed!.id}`,
+    );
+  });
+
   it("fills in Edit with the set it names, and goes back to Default, with an Edited Change of only it", async () => {
     const set = await addMonthlySet("Back monthly");
     const { id, monthly } = await addLegalEntity("Back Ltd", set);

@@ -6,7 +6,7 @@ import {
   milestoneSetKindNames,
   type MilestoneSetKind,
 } from "./milestone-sets";
-import { oneOf } from "./pay-group-checks";
+import { oneOf, wholeNumberUpTo } from "./pay-group-checks";
 import {
   payFrequencies,
   payFrequencyNames,
@@ -49,7 +49,7 @@ export function milestoneDaysMessage(frequency: PayFrequency) {
 
 /** Why a Milestone's name is refused: `holder`, before it, has it. */
 export const milestoneNameTaken = (holder: string) =>
-  `There's already a milestone called ${holder}`;
+  `There’s already a milestone called ${holder}`;
 
 /** Why a Milestone's side doesn't match its place in the list. */
 export const milestoneSideMisplaced = (side: "before" | "after") =>
@@ -64,7 +64,7 @@ export function milestoneSetNameTaken(
   frequency: PayFrequency,
   kind: MilestoneSetKind,
 ) {
-  return `There's already a ${payFrequencyNames[frequency].toLowerCase()} ${milestoneSetKindNames[kind].toLowerCase()} milestone set called ${holder.name}${holder.archived ? " (archived)" : ""}`;
+  return `There’s already a ${payFrequencyNames[frequency].toLowerCase()} ${milestoneSetKindNames[kind].toLowerCase()} milestone set called ${holder.name}${holder.archived ? " (archived)" : ""}`;
 }
 
 /** A Milestone's fields on the form, each named for its row's key. */
@@ -156,14 +156,6 @@ export function milestoneSetFieldsOf(values: Record<string, string>) {
   ];
 }
 
-/** `value`, trimmed, as a whole number from 0 to `most`, or `undefined`. */
-export function daysUpTo(value: string | undefined, most: number) {
-  const trimmed = value?.trim() ?? "";
-  if (!/^\d+$/.test(trimmed)) return undefined;
-  const days = Number(trimmed);
-  return days <= most ? days : undefined;
-}
-
 /** The most days any Pay frequency's gap may be. */
 const mostDays = Math.max(...Object.values(payPeriodDays));
 
@@ -208,10 +200,13 @@ export function milestoneErrors(
     } else names.set(name.toLowerCase(), name);
 
     if (frequency) {
-      if (daysUpTo(milestone.days, payPeriodDays[frequency]) === undefined) {
+      if (
+        wholeNumberUpTo(milestone.days, payPeriodDays[frequency], 0) ===
+        undefined
+      ) {
         errors[field("days")] = milestoneDaysMessage(frequency);
       }
-    } else if (daysUpTo(milestone.days, mostDays) === undefined) {
+    } else if (wholeNumberUpTo(milestone.days, mostDays, 0) === undefined) {
       errors[field("days")] = messages.days;
     }
 
