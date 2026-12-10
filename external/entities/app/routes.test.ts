@@ -130,6 +130,7 @@ describe("Entities' routes", () => {
         "routes/sections.tsx",
         "routes/milestone-sets.tsx",
         "routes/milestone-set.tsx",
+        "routes/milestone-set-used-by.tsx",
       ],
     ],
     [

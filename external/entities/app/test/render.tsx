@@ -45,6 +45,9 @@ import MilestoneSet, {
 import MilestoneSetChanges, {
   loader as milestoneSetChangesLoader,
 } from "../routes/milestone-set-changes";
+import MilestoneSetUsedBy, {
+  loader as milestoneSetUsedByLoader,
+} from "../routes/milestone-set-used-by";
 import MilestoneSets, {
   loader as milestoneSetsLoader,
 } from "../routes/milestone-sets";
@@ -254,6 +257,11 @@ export function renderAt(
                       server ?? milestoneSetAction,
                     ),
                     children: [
+                      {
+                        index: true,
+                        Component: MilestoneSetUsedBy,
+                        loader: milestoneSetUsedByLoader,
+                      },
                       {
                         path: "changes",
                         Component: MilestoneSetChanges,

@@ -44,8 +44,9 @@ export default [
     route("milestones", "routes/milestone-sets.tsx", [
       index("routes/milestone-sets-index.tsx"),
       // The Milestone set's page, its latest version's Milestones, and its
-      // tabs: Changes so far.
+      // tabs: Used by at the page's own address, then Changes.
       route(":id", "routes/milestone-set.tsx", [
+        index("routes/milestone-set-used-by.tsx"),
         route("changes", "routes/milestone-set-changes.tsx"),
       ]),
     ]),
