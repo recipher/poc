@@ -1,15 +1,29 @@
-import { contains, offsetOf, pageSize, pagesOf, shownPage } from "@poc/db";
-import { readHistory, type RecordChangesPage } from "@poc/history";
+import {
+  contains,
+  newId,
+  offsetOf,
+  pageSize,
+  pagesOf,
+  shownPage,
+  type Author,
+  type Result,
+} from "@poc/db";
+import { addChange, readHistory, type RecordChangesPage } from "@poc/history";
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type {
-  MilestoneSet,
-  MilestoneSetKind,
-  MilestoneSetWithVersion,
+import {
+  compareMilestones,
+  sameMilestones,
+  type Milestone,
+  type MilestoneSet,
+  type MilestoneSetKind,
+  type MilestoneSetWithVersion,
 } from "../lib/milestone-sets.ts";
 import type { PayFrequency } from "../lib/pay-groups.ts";
 import { ulid } from "../lib/ulid.ts";
+import type { MilestoneSetInput } from "./milestone-set-input.server.ts";
+import { isUniqueClash, updatedBy } from "./writes.server.ts";
 
 /** A page of the Milestone sets list. */
 export interface MilestoneSetsPage {
@@ -20,6 +34,42 @@ export interface MilestoneSetsPage {
   /** How many pages the list fills: at least 1, even when it's empty. */
   pages: number;
 }
+
+/**
+ * The Milestone set, Archived or not, already holding a name among the
+ * sets of a Pay frequency and kind, which no other may hold, ignoring case.
+ */
+export interface MilestoneSetNameHolder {
+  name: string;
+  archived: boolean;
+}
+
+/** A refusal because `holder` already has the name. */
+interface MilestoneSetNameTaken {
+  ok: false;
+  failure: "nameTaken";
+  holder: MilestoneSetNameHolder;
+}
+
+/**
+ * What adding a Milestone set did: added it, or refused it because
+ * `holder` already has its name in its Pay frequency and kind
+ * (`nameTaken`).
+ */
+export type AddMilestoneSetResult =
+  Result<MilestoneSetWithVersion> | MilestoneSetNameTaken;
+
+/**
+ * What saving a Milestone set did: saved it, or refused it because there's
+ * none with its id (`notFound`), because it's Archived (`archived`), or
+ * because `holder` already has its name (`nameTaken`).
+ */
+export type SaveMilestoneSetResult =
+  | Result<MilestoneSetWithVersion, "notFound" | "archived">
+  | MilestoneSetNameTaken;
+
+/** What saving a Milestone set changes: its name and its Milestones. */
+export type MilestoneSetSave = Pick<MilestoneSetInput, "name" | "milestones">;
 
 /**
  * What Entities' loaders read and its actions write of its Milestone sets,
@@ -52,6 +102,31 @@ export interface MilestoneSetsData {
     id: string | undefined,
   ): Promise<MilestoneSetWithVersion | undefined>;
   /**
+   * Adds a Milestone set with a new id, by the User, not the default: it,
+   * its version 1, holding `input`'s Milestones, made by the User, and its
+   * Added Change, of its name, Pay frequency, kind, Default, Archived and
+   * Milestones, naming version 1, commit together. Refused if another set
+   * of its Pay frequency and kind, Archived or not, has its name, ignoring
+   * case: the unique index decides, so of two added at once, the second is
+   * refused.
+   */
+  addMilestoneSet(input: MilestoneSetInput): Promise<AddMilestoneSetResult>;
+  /**
+   * Saves the Milestone set with `id`'s name and Milestones as `input`
+   * gives them, by the User, unless it's Archived, its row locked first.
+   * Only Milestones that differ from its latest version's make a new
+   * version, the next number, holding the whole list (ADR 0052): a rename
+   * alone makes none. Its Edited Change records only what changed: the
+   * name, and the Milestones added, removed, moved or changed
+   * (`compareMilestones`), naming the new version, if any. A save that
+   * changes nothing writes nothing. The last save wins: there's no version
+   * check. Refused, as adding is, if another set has its name.
+   */
+  saveMilestoneSet(
+    id: string,
+    input: MilestoneSetSave,
+  ): Promise<SaveMilestoneSetResult>;
+  /**
    * Page `page` (1 by default) of the History of the Milestone set with
    * `id`, newest first, `size` (`pageSize` by default) to a page. A page
    * past the end is the last.
@@ -73,35 +148,121 @@ const milestoneColumns = [
   "payrollProvider",
 ] as const;
 
-/**
- * Entities' Milestone sets. `createEntitiesData` gives them with the rest
- * of Entities' data.
- */
-export function createMilestoneSetsData(db: Kysely<DB>): MilestoneSetsData {
-  /** The Milestone sets, each with its latest version's number. */
-  const milestoneSets = () =>
-    db.selectFrom("milestoneSets").innerJoin(
-      (eb) =>
-        eb
-          .selectFrom("milestoneSetVersions")
-          .select((eb) => [
-            "milestoneSetId",
-            eb.fn.max("number").as("latestVersion"),
-          ])
-          .groupBy("milestoneSetId")
-          .as("latest"),
-      (join) => join.onRef("latest.milestoneSetId", "=", "milestoneSets.id"),
-    );
+const setColumns = [
+  "milestoneSets.id",
+  "milestoneSets.name",
+  "milestoneSets.frequency",
+  "milestoneSets.kind",
+  "milestoneSets.isDefault",
+  "milestoneSets.archived",
+  "latest.latestVersion",
+] as const;
 
-  const setColumns = [
-    "milestoneSets.id",
-    "milestoneSets.name",
-    "milestoneSets.frequency",
-    "milestoneSets.kind",
-    "milestoneSets.isDefault",
-    "milestoneSets.archived",
-    "latest.latestVersion",
-  ] as const;
+/** The Milestone sets, each with its latest version's number. */
+const milestoneSets = (db: Kysely<DB>) =>
+  db.selectFrom("milestoneSets").innerJoin(
+    (eb) =>
+      eb
+        .selectFrom("milestoneSetVersions")
+        .select((eb) => [
+          "milestoneSetId",
+          eb.fn.max("number").as("latestVersion"),
+        ])
+        .groupBy("milestoneSetId")
+        .as("latest"),
+    (join) => join.onRef("latest.milestoneSetId", "=", "milestoneSets.id"),
+  );
+
+/** The Milestones of the set `id`'s version `number`, in order. */
+const milestonesOf = (db: Kysely<DB>, id: string, number: number) =>
+  db
+    .selectFrom("milestones")
+    .innerJoin(
+      "milestoneSetVersions",
+      "milestoneSetVersions.id",
+      "milestones.versionId",
+    )
+    .select(milestoneColumns.map((column) => `milestones.${column}` as const))
+    .where("milestoneSetVersions.milestoneSetId", "=", id)
+    .where("milestoneSetVersions.number", "=", number)
+    .orderBy("milestones.position")
+    .execute();
+
+/** The Milestone set with `id`, with its latest version, if there is one. */
+async function findIn(
+  db: Kysely<DB>,
+  id: string,
+): Promise<MilestoneSetWithVersion | undefined> {
+  const set = await milestoneSets(db)
+    .select(setColumns)
+    .where("milestoneSets.id", "=", id)
+    .executeTakeFirst();
+  if (!set) return undefined;
+  const milestones = await milestonesOf(db, id, set.latestVersion);
+  return { ...set, version: { number: set.latestVersion, milestones } };
+}
+
+/**
+ * Entities' Milestone sets, read and written as `author`, whom writes
+ * record as their Author. `createEntitiesData` gives them with the rest of
+ * Entities' data.
+ */
+export function createMilestoneSetsData(
+  db: Kysely<DB>,
+  author: Author,
+): MilestoneSetsData {
+  /**
+   * Runs `write`, refusing it as `nameTaken`, naming the holder, if it
+   * clashes on `name` among the sets of the Pay frequency and kind
+   * `sameAs` gives: the set's own, which never change.
+   */
+  async function refusingTakenName<T>(
+    name: string,
+    sameAs: () => Promise<Pick<MilestoneSet, "frequency" | "kind">>,
+    write: () => Promise<T>,
+  ): Promise<T | MilestoneSetNameTaken> {
+    try {
+      return await write();
+    } catch (error) {
+      if (!isUniqueClash(error, "milestone_sets_name_key")) throw error;
+      const { frequency, kind } = await sameAs();
+      return {
+        ok: false,
+        failure: "nameTaken",
+        holder: await db
+          .selectFrom("milestoneSets")
+          .select(["name", "archived"])
+          .where("frequency", "=", frequency)
+          .where("kind", "=", kind)
+          .where(sql`lower(name)`, "=", sql`lower(${name})`)
+          .executeTakeFirstOrThrow(),
+      };
+    }
+  }
+
+  /** Adds version `number` of the set `id`, holding `milestones`, by the User. */
+  async function addVersion(
+    trx: Kysely<DB>,
+    id: string,
+    number: number,
+    milestones: readonly Milestone[],
+  ) {
+    const versionId = newId();
+    await trx
+      .insertInto("milestoneSetVersions")
+      .values({ id: versionId, milestoneSetId: id, number, madeBy: author })
+      .execute();
+    await trx
+      .insertInto("milestones")
+      .values(
+        milestones.map((milestone, position) => ({
+          ...milestone,
+          versionId,
+          position,
+        })),
+      )
+      .execute();
+  }
 
   return {
     async searchMilestoneSets(
@@ -109,7 +270,7 @@ export function createMilestoneSetsData(db: Kysely<DB>): MilestoneSetsData {
       { frequency, kind, archived = false, page = 1, size = pageSize } = {},
     ) {
       const pattern = contains(query);
-      const matching = milestoneSets()
+      const matching = milestoneSets(db)
         .where("milestoneSets.archived", "=", archived)
         .$if(frequency !== undefined, (qb) =>
           qb.where("milestoneSets.frequency", "=", frequency!),
@@ -138,29 +299,123 @@ export function createMilestoneSetsData(db: Kysely<DB>): MilestoneSetsData {
 
     async findMilestoneSet(id) {
       if (id === undefined || !ulid.test(id)) return undefined;
-      const set = await milestoneSets()
-        .select(setColumns)
-        .where("milestoneSets.id", "=", id)
-        .executeTakeFirst();
-      if (!set) return undefined;
-      const milestones = await db
-        .selectFrom("milestones")
-        .innerJoin(
-          "milestoneSetVersions",
-          "milestoneSetVersions.id",
-          "milestones.versionId",
-        )
-        .select(
-          milestoneColumns.map((column) => `milestones.${column}` as const),
-        )
-        .where("milestoneSetVersions.milestoneSetId", "=", id)
-        .where("milestoneSetVersions.number", "=", set.latestVersion)
-        .orderBy("milestones.position")
-        .execute();
-      return {
-        ...set,
-        version: { number: set.latestVersion, milestones },
-      };
+      return findIn(db, id);
+    },
+
+    async addMilestoneSet(input) {
+      return refusingTakenName(
+        input.name,
+        async () => input,
+        () =>
+          db.transaction().execute(async (trx) => {
+            const id = newId();
+            const row = await trx
+              .insertInto("milestoneSets")
+              .values({
+                id,
+                name: input.name,
+                frequency: input.frequency,
+                kind: input.kind,
+                createdBy: author,
+                updatedBy: author,
+              })
+              .returning([
+                "name",
+                "frequency",
+                "kind",
+                "isDefault",
+                "archived",
+                "version",
+              ])
+              .executeTakeFirstOrThrow();
+            await addVersion(trx, id, 1, input.milestones);
+            await addChange(trx, {
+              record: "milestone-set",
+              kind: "added",
+              by: author,
+              before: null,
+              after: {
+                id,
+                version: row.version,
+                name: row.name,
+                frequency: row.frequency,
+                kind: row.kind,
+                default: row.isDefault,
+                archived: row.archived,
+                milestones: input.milestones,
+                milestoneSetVersion: 1,
+              },
+            });
+            return { ok: true, value: (await findIn(trx, id))! };
+          }),
+      );
+    },
+
+    async saveMilestoneSet(id, input) {
+      if (!ulid.test(id)) return { ok: false, failure: "notFound" };
+      const ownFrequencyAndKind = () =>
+        db
+          .selectFrom("milestoneSets")
+          .select(["frequency", "kind"])
+          .where("id", "=", id)
+          .executeTakeFirstOrThrow();
+      return refusingTakenName(input.name, ownFrequencyAndKind, () =>
+        db
+          .transaction()
+          .execute(async (trx): Promise<SaveMilestoneSetResult> => {
+            const current = await trx
+              .selectFrom("milestoneSets")
+              .select(["name", "frequency", "kind", "archived", "version"])
+              .where("id", "=", id)
+              // Locked, so of two saves the second waits, then compares with
+              // the version the first made.
+              .forUpdate()
+              .executeTakeFirst();
+            if (!current) return { ok: false, failure: "notFound" };
+            if (current.archived) return { ok: false, failure: "archived" };
+            const latest = (await findIn(trx, id))!;
+            const milestonesChanged = !sameMilestones(
+              latest.version.milestones,
+              input.milestones,
+            );
+            if (current.name === input.name && !milestonesChanged) {
+              return { ok: true, value: latest };
+            }
+            const saved = await trx
+              .updateTable("milestoneSets")
+              .set({ name: input.name, ...updatedBy(author) })
+              .where("id", "=", id)
+              .returning(["version"])
+              .executeTakeFirstOrThrow();
+            const number = latest.version.number + 1;
+            const changed = milestonesChanged
+              ? compareMilestones(latest.version.milestones, input.milestones)
+              : undefined;
+            if (changed) await addVersion(trx, id, number, input.milestones);
+            await addChange(trx, {
+              record: "milestone-set",
+              kind: "edited",
+              by: author,
+              before: {
+                name: current.name,
+                ...(changed && {
+                  milestones: changed.before,
+                  milestoneSetVersion: latest.version.number,
+                }),
+              },
+              after: {
+                id,
+                version: saved.version,
+                name: input.name,
+                ...(changed && {
+                  milestones: changed.after,
+                  milestoneSetVersion: number,
+                }),
+              },
+            });
+            return { ok: true, value: (await findIn(trx, id))! };
+          }),
+      );
     },
 
     async listMilestoneSetChanges(id, { page, size } = {}) {

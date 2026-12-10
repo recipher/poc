@@ -492,7 +492,7 @@ export function createEntitiesData(
   return {
     ...createPayrollProvidersData(db, author),
     ...createPayrollProviderUseData(db),
-    ...createMilestoneSetsData(db),
+    ...createMilestoneSetsData(db, author),
 
     async searchLegalEntities(
       query,
