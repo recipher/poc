@@ -1,5 +1,4 @@
 import { ArrowUturnLeftIcon } from "@heroicons/react/16/solid";
-import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import {
@@ -12,12 +11,12 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@poc/ui/components/dialog";
-import { RecordHeader } from "@poc/ui/components/record-header";
 import { exactTime } from "@poc/ui/lib/relative-time";
 import { useState } from "react";
 import { data, Form, Link, redirect } from "react-router";
 
 import { MilestoneList } from "../components/milestone-list";
+import { MilestoneSetHeader } from "../components/milestone-set-header";
 import {
   BackToMilestoneSets,
   MilestoneSetNotFound,
@@ -28,11 +27,7 @@ import {
   milestoneSetPageOf,
   useMilestoneSetSearch,
 } from "../lib/milestone-set-search";
-import {
-  milestoneSetKindNames,
-  type MilestoneSetWithOneVersion,
-} from "../lib/milestone-sets";
-import { payFrequencyNames } from "../lib/pay-groups";
+import type { MilestoneSetWithOneVersion } from "../lib/milestone-sets";
 import {
   leaveUnsaved,
   toastSubmission,
@@ -192,18 +187,12 @@ export default function MilestoneSetVersion({
   return (
     <article className="flex flex-col gap-4">
       <BackToMilestoneSets />
-      <RecordHeader
-        title={milestoneSet.name}
+      <MilestoneSetHeader
+        milestoneSet={milestoneSet}
         badges={
-          <>
-            {milestoneSet.isDefault && (
-              <Badge variant="secondary">Default</Badge>
-            )}
-            {milestoneSet.archived && <ArchivedBadge />}
-            <Badge variant="outline">
-              {latest ? "Latest version" : "Older version"}
-            </Badge>
-          </>
+          <Badge variant="outline">
+            {latest ? "Latest version" : "Older version"}
+          </Badge>
         }
         actions={
           !latest &&
@@ -215,11 +204,6 @@ export default function MilestoneSetVersion({
           )
         }
         details={[
-          {
-            label: "Pay frequency",
-            value: payFrequencyNames[milestoneSet.frequency],
-          },
-          { label: "Kind", value: milestoneSetKindNames[milestoneSet.kind] },
           { label: "Version", value: `Version ${version.number}` },
           {
             label: "Latest version",
