@@ -132,16 +132,18 @@ export default function HolidayEdit({
       aria-labelledby="holiday-form-heading"
       className="flex flex-col gap-4"
     >
-      <BackLink
-        to={{
-          pathname: countryYearPath(holiday.country, holiday.year),
-          search,
-        }}
-        label={`${countryName(holiday.country)} ${holiday.year}`}
-        className={backClasses(3, 3)}
-      />
       <HolidayForm
         title={`Edit ${holiday.name}`}
+        back={
+          <BackLink
+            to={{
+              pathname: countryYearPath(holiday.country, holiday.year),
+              search,
+            }}
+            label={`${countryName(holiday.country)} ${holiday.year}`}
+            className={backClasses(3, 3)}
+          />
+        }
         year={holiday.year}
         holiday={holiday}
         regions={regions}

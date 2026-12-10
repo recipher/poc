@@ -141,8 +141,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 /**
  * The Holiday column, the deepest: the Holiday's name, badges and actions
- * above its tabs, and the current tab below them. Its ← to the year shows
- * while the Holidays column is hidden.
+ * above its tabs, and the current tab below them. Its ← to the year sits
+ * before the name, at every width.
  */
 export default function HolidayPage({ loaderData }: Route.ComponentProps) {
   const { holiday, regions } = loaderData;
@@ -158,19 +158,23 @@ export default function HolidayPage({ loaderData }: Route.ComponentProps) {
 
   return (
     <article aria-labelledby="holiday-heading" className="flex flex-col gap-4">
-      <BackLink
-        to={{
-          pathname: countryYearPath(holiday.country, holiday.year),
-          search,
-        }}
-        label={`${countryName(holiday.country)} ${holiday.year}`}
-        className={backClasses(3, 3)}
-      />
       <header className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h2 id="holiday-heading" className="text-xl font-semibold">
-            {holiday.name}
-          </h2>
+          <div className="flex items-start gap-1">
+            <BackLink
+              to={{
+                pathname: countryYearPath(holiday.country, holiday.year),
+                search,
+              }}
+              label={`${countryName(holiday.country)} ${holiday.year}`}
+            />
+            <h2
+              id="holiday-heading"
+              className="text-xl leading-9 font-semibold"
+            >
+              {holiday.name}
+            </h2>
+          </div>
           <StateBadges holiday={holiday} />
         </div>
         <HolidayActions

@@ -31,8 +31,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const syncColumn = () => screen.getByRole("region", { name: "Sync" });
-const findSyncColumn = () => screen.findByRole("region", { name: "Sync" });
+const syncColumn = () =>
+  screen.getByRole("region", { name: "Synchronize Holidays" });
+const findSyncColumn = () =>
+  screen.findByRole("region", { name: "Synchronize Holidays" });
 
 /**
  * A Sync run as Sync's core leaves one, started an hour ago by Alice:
@@ -93,14 +95,20 @@ describe("the Sync page", () => {
     fireEvent.click(within(countries).getByRole("link", { name: "Sync" }));
 
     expect(
-      await screen.findByRole("heading", { level: 2, name: "Sync" }),
+      await screen.findByRole("heading", {
+        level: 2,
+        name: "Synchronize Holidays",
+      }),
     ).toBeInTheDocument();
     expect(location()).toBe("/sync?q=uni");
   });
 
   it("replaces the second and third columns, with its ← to / while the Countries are hidden", async () => {
     renderAt("/sync?q=uni", data);
-    await screen.findByRole("heading", { level: 2, name: "Sync" });
+    await screen.findByRole("heading", {
+      level: 2,
+      name: "Synchronize Holidays",
+    });
 
     expect(shownAt(syncColumn())).toEqual({ sm: true, md: true, lg: true });
     const countries = screen.getByRole("region", { name: "Holidays" });
@@ -110,6 +118,14 @@ describe("the Sync page", () => {
     });
     expect(back).toHaveAttribute("href", "/?q=uni");
     expect(shownAt(back)).toEqual({ sm: true, md: false, lg: false });
+    // In a row of its own with the heading, not stacked above it in the column.
+    expect(back.parentElement).not.toBe(syncColumn());
+    expect(back.nextElementSibling).toBe(
+      within(syncColumn()).getByRole("heading", {
+        level: 2,
+        name: "Synchronize Holidays",
+      }),
+    );
   });
 });
 

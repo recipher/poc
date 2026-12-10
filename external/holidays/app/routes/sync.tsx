@@ -132,14 +132,16 @@ export default function Sync({ loaderData }: Route.ComponentProps) {
       aria-labelledby="sync-heading"
       className={cn("min-w-0 flex-1 flex-col gap-4", columnClasses(2, depth))}
     >
-      <BackLink
-        to={{ pathname: "/", search }}
-        label="All countries"
-        className={backClasses(2, depth)}
-      />
-      <h2 id="sync-heading" className="text-2xl font-semibold">
-        Sync
-      </h2>
+      <div className="flex items-start gap-1">
+        <BackLink
+          to={{ pathname: "/", search }}
+          label="All countries"
+          className={backClasses(2, depth)}
+        />
+        <h2 id="sync-heading" className="text-2xl leading-9 font-semibold">
+          Synchronize Holidays
+        </h2>
+      </div>
       <Form method="post" className="flex flex-wrap items-center gap-3">
         <Select
           value={String(year)}

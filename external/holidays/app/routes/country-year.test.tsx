@@ -262,6 +262,12 @@ describe("a Country's year's columns", () => {
     });
     expect(back).toHaveAttribute("href", "/?q=uni");
     expect(shownAt(back)).toEqual({ sm: true, md: false, lg: false });
+    expect(back.nextElementSibling).toBe(
+      within(holidaysColumn()).getByRole("heading", {
+        level: 2,
+        name: "United Kingdom",
+      }),
+    );
   });
 
   it("shows only the Countries below md at /, with Pick a Country beside them from md", async () => {

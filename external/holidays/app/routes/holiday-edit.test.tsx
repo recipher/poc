@@ -187,9 +187,13 @@ describe("editing a Holiday", () => {
     await screen.findByRole("region", { name: "Edit Burns Night" });
 
     const page = `/countries/gb/2026/holidays/${holiday.id}?q=uni`;
-    expect(
-      form("Burns Night").getByRole("link", { name: "United Kingdom 2026" }),
-    ).toHaveAttribute("href", "/countries/gb/2026?q=uni");
+    const back = form("Burns Night").getByRole("link", {
+      name: "United Kingdom 2026",
+    });
+    expect(back).toHaveAttribute("href", "/countries/gb/2026?q=uni");
+    expect(back.nextElementSibling).toBe(
+      form("Burns Night").getByRole("heading", { name: "Edit Burns Night" }),
+    );
     fireEvent.click(form("Burns Night").getByRole("link", { name: "Cancel" }));
     await waitFor(() => expect(location()).toBe(page));
   });

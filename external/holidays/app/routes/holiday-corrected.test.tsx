@@ -485,7 +485,9 @@ describe("a Dropped Holiday", () => {
     );
     renderAt(`/countries/gb/2026?removed=1`, data);
 
-    const row = await screen.findByRole("link", { name: /Millennium Day/ });
+    const row = within(
+      await screen.findByRole("list", { name: "Holidays" }),
+    ).getByRole("link", { name: /Millennium Day/ });
     expect(
       within(row).getByText("Millennium Day", { selector: "s" }),
     ).toBeInTheDocument();

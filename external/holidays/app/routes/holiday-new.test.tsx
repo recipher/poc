@@ -187,6 +187,9 @@ describe("adding a Holiday", () => {
     const back = form().getByRole("link", { name: "United Kingdom 2026" });
     expect(back).toHaveAttribute("href", "/countries/gb/2026?q=uni");
     expect(shownAt(back)).toEqual({ sm: true, md: false, lg: false });
+    expect(back.nextElementSibling).toBe(
+      form().getByRole("heading", { name: "New holiday" }),
+    );
 
     fireEvent.click(form().getByRole("link", { name: "Cancel" }));
     await waitFor(() => expect(location()).toBe("/countries/gb/2026?q=uni"));
