@@ -22,12 +22,12 @@ const eventRetention = 14 * 24 * 60 * 60;
 
 /**
  * How many times `EntitiesEvents` hands the Lambda an Event before moving
- * it to `EntitiesFailedEvents`: SQS's most, as the platform's. A batch
- * handed back during Maintenance (ADR 0048) comes round once per visibility
- * timeout, so it takes 1,000 × 3 minutes, about 50 hours, of a mapping left
- * enabled by mistake to reach it.
+ * it to `EntitiesFailedEvents`, as the platform's: an Event that fails for
+ * good gets there in about 5 × 3 minutes. A batch handed back during
+ * Maintenance (ADR 0048) never counts towards it: the handler puts a fresh
+ * copy of each record back on the queue (`bufferedHandler`).
  */
-const maxReceiveCount = 1000;
+const maxReceiveCount = 5;
 
 /**
  * How long an Event handed to the Lambda stays hidden from it: six times
@@ -56,7 +56,7 @@ const visibilityTimeout = "3 minutes";
  *
  * Events that fail for good go to `EntitiesFailedEvents`, a standard queue
  * kept 14 days for inspection: it's both `EntitiesEvents`' dead-letter
- * queue, after 1,000 receives, and the rule target's, for an Event
+ * queue, after 5 receives, and the rule target's, for an Event
  * EventBridge couldn't put on `EntitiesEvents` after its default 24 h and
  * 185 attempts.
  *
@@ -118,8 +118,10 @@ export function declareSubscriber({
       ...(network ? rdsCertificates : {}),
       ...(migration ? { ENTITIES_DATABASE_MIGRATION: migration } : {}),
       // Reads the Maintenance switch, to hand a batch back while Entities
-      // is under Maintenance.
+      // is under Maintenance, putting a copy of each record back on its own
+      // queue with `sqs:SendMessage`.
       ...maintenance.environment,
+      POC_EVENTS_QUEUE_URL: events.url,
     },
     permissions: [
       ...maintenance.permissions,
@@ -129,6 +131,7 @@ export function declareSubscriber({
           "sqs:DeleteMessage",
           "sqs:GetQueueAttributes",
           "sqs:ReceiveMessage",
+          "sqs:SendMessage",
         ],
         resources: [events.arn],
       },

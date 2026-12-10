@@ -4,8 +4,8 @@
 // doesn't know is logged and acknowledged; a record that fails goes back on
 // the queue to be retried, then lands in `EntitiesFailedEvents`. While
 // Entities, or the suite, is under Maintenance (ADR 0048), it hands each
-// batch back to its queue.
-import { maintenanceReader } from "@poc/auth/maintenance";
+// batch back, putting a copy of each record on its queue, 15 minutes off.
+import { writerPaused } from "@poc/auth/maintenance";
 import { subscriberHandler } from "@poc/events/server";
 import { Resource } from "sst";
 
@@ -13,8 +13,7 @@ import { receive } from "../app/data/receive.server.ts";
 import type { DB } from "./types.ts";
 
 export const handler = subscriberHandler<DB>({
-  app: "entities",
-  maintenance: maintenanceReader(),
+  paused: writerPaused("entities"),
   connection: () => Resource.EntitiesDatabase,
   receive,
 });
