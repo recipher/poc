@@ -320,6 +320,7 @@ describe("/entities/:id", () => {
     expect(detailsOf(heading)).toEqual({
       "Belongs to": "Harbour Property Group",
       Country: "Brazil",
+      "Payroll provider": "Recipher Payroll",
       "Registration number": "None",
       "Pay group": "Monthly · paid 5 days after the period ends",
     });
@@ -361,6 +362,7 @@ describe("/entities/:id", () => {
     expect(detailsOf(heading)).toEqual({
       "Belongs to": "Internal",
       Country: "United Kingdom",
+      "Payroll provider": "Recipher Payroll",
       "Registration number": "09876543",
       "Pay groups": "2: Monthly salaried, Weekly hourly",
     });

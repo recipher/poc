@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 import type { PayGroupInput } from "./pay-group-input.server.ts";
+import { recipherPayroll } from "../test/payroll-providers.ts";
 
 // The cases add Legal Entities and Archive an Account, so adding gets its
 // own database.
@@ -28,12 +29,13 @@ const firstPayGroup: PayGroupInput = {
 };
 
 describe("addLegalEntity", () => {
-  it("adds an Internal Legal Entity with its first Pay group, by the User, with both Added Changes, the Legal Entity's first", async () => {
+  it("adds an Internal Legal Entity with its Payroll provider and first Pay group, by the User, with both Added Changes, the Legal Entity's first", async () => {
     const added = await data.addLegalEntity({
       belongsTo: "internal",
       legalName: "Recipher GmbH",
       country: "DE",
       registrationNumber: "HRB 12345",
+      payrollProviderId: recipherPayroll,
       firstPayGroup: {
         name: "Weekly hourly",
         frequency: "weekly",
@@ -52,6 +54,11 @@ describe("addLegalEntity", () => {
       registrationNumber: "HRB 12345",
       archived: false,
       belongsTo: null,
+      payrollProvider: {
+        id: recipherPayroll,
+        name: "Recipher Payroll",
+        archived: false,
+      },
     });
     const payGroups = await data.listPayGroups(id);
     expect(payGroups).toEqual([
@@ -95,6 +102,7 @@ describe("addLegalEntity", () => {
           legalName: "Recipher GmbH",
           country: "DE",
           registrationNumber: "HRB 12345",
+          payrollProviderId: recipherPayroll,
           belongsTo: "internal",
           archived: false,
         },
@@ -110,6 +118,7 @@ describe("addLegalEntity", () => {
         country: "DE",
         registrationNumber: null,
         // Past a Weekly period's 7 days, which the table refuses too.
+        payrollProviderId: recipherPayroll,
         firstPayGroup: {
           name: "Weekly",
           frequency: "weekly",
@@ -130,6 +139,7 @@ describe("addLegalEntity", () => {
       legalName: "Acme Construction GmbH",
       country: "DE",
       registrationNumber: null,
+      payrollProviderId: recipherPayroll,
       firstPayGroup,
     });
 
@@ -161,6 +171,7 @@ describe("addLegalEntity's Belongs-to check", () => {
         legalName: "Cobalt Facilities Ltd",
         country: "GB",
         registrationNumber: null,
+        payrollProviderId: recipherPayroll,
         firstPayGroup,
       }),
     ).toEqual({ ok: false, failure: "accountArchived" });
@@ -176,6 +187,7 @@ describe("addLegalEntity's Belongs-to check", () => {
         legalName: "Nobody's Ltd",
         country: "GB",
         registrationNumber: null,
+        payrollProviderId: recipherPayroll,
         firstPayGroup,
       }),
     ).toEqual({ ok: false, failure: "accountUnavailable" });
@@ -189,6 +201,7 @@ describe("addLegalEntity's registration-number clash", () => {
       legalName: "Clashing Ltd",
       country,
       registrationNumber,
+      payrollProviderId: recipherPayroll,
       firstPayGroup,
     });
 

@@ -14,6 +14,7 @@ import {
   legalEntityFields,
   registrationNumberTaken,
 } from "../lib/legal-entity-checks";
+import { payrollProviderRefusals } from "../lib/payroll-provider-refusals";
 import { payGroupInput } from "../data/pay-group-input.server";
 import { payGroupFields } from "../lib/pay-group-checks";
 import { legalEntityPageOf, listSearchOf, useListSearch } from "../lib/search";
@@ -22,16 +23,23 @@ import { invalidIn, toastSubmission } from "../lib/submission-toast";
 import type { Route } from "./+types/legal-entity-new";
 
 /**
- * The open Accounts, by name, for Belongs to, and whom it belongs to to
- * start with: the list's `belongsTo`, if that's Internal or one of them.
+ * The open Accounts, by name, for Belongs to, whom it belongs to to start
+ * with: the list's `belongsTo`, if that's Internal or one of them, and the
+ * open Payroll providers, by name, for its Payroll provider.
  */
 export async function loader({ url, context }: Route.LoaderArgs) {
-  const accounts = (
-    await context.get(entitiesDataContext).listAccounts()
-  ).filter((account) => !account.archived);
+  const entities = context.get(entitiesDataContext);
+  const [allAccounts, allPayrollProviders] = await Promise.all([
+    entities.listAccounts(),
+    entities.listPayrollProviders(),
+  ]);
+  const accounts = allAccounts.filter((account) => !account.archived);
   const { belongsTo } = listSearchOf(url.search);
   return {
     accounts,
+    payrollProviders: allPayrollProviders.filter(
+      (provider) => !provider.archived,
+    ),
     belongsTo:
       belongsTo === "internal" || accounts.some(({ id }) => id === belongsTo)
         ? belongsTo
@@ -49,6 +57,9 @@ function refusal(
       return { belongsTo: "That account is archived now" };
     case "accountUnavailable":
       return { belongsTo: "That account is no longer available" };
+    case "payrollProviderArchived":
+    case "payrollProviderUnavailable":
+      return { payrollProviderId: payrollProviderRefusals[added.failure] };
     case "registrationNumberTaken":
       return {
         registrationNumber: registrationNumberTaken(added.holder, country),
@@ -115,6 +126,7 @@ export default function LegalEntityNew({
       title="Add a legal entity"
       accounts={loaderData.accounts}
       belongsTo={loaderData.belongsTo}
+      payrollProviders={loaderData.payrollProviders}
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: "/entities", search }}
     />

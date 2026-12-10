@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 import { monthlyPayGroup } from "../test/pay-groups.ts";
+import { recipherPayroll } from "../test/payroll-providers.ts";
 
 // The cases add, edit, Archive and restore Legal Entities, so announcing
 // gets its own database.
@@ -42,6 +43,7 @@ async function added(registrationNumber: string | null = null) {
     legalName: "Acme Construction GmbH",
     country: "DE",
     registrationNumber,
+    payrollProviderId: recipherPayroll,
     firstPayGroup: monthlyPayGroup,
   });
   if (!result.ok) throw new Error(`Couldn't add: ${result.failure}`);
@@ -55,6 +57,7 @@ describe("announcing Legal Entities", () => {
       legalName: "Recipher GmbH",
       country: "DE",
       registrationNumber: "HRB 12345",
+      payrollProviderId: recipherPayroll,
       firstPayGroup: monthlyPayGroup,
     });
     if (!result.ok) throw new Error(result.failure);
@@ -90,6 +93,7 @@ describe("announcing Legal Entities", () => {
       legalName: "Acme Bau GmbH",
       country: "DE",
       registrationNumber: "HRB 99",
+      payrollProviderId: recipherPayroll,
     });
 
     expect(publisher.published.at(-1)).toEqual({
@@ -125,6 +129,7 @@ describe("announcing Legal Entities", () => {
       legalName: "Acme Construction GmbH",
       country: "DE",
       registrationNumber: "HRB 7",
+      payrollProviderId: recipherPayroll,
     });
 
     expect(publisher.published).toHaveLength(announced);
@@ -189,6 +194,7 @@ describe("announcing Legal Entities", () => {
       legalName: "Recipher Inc",
       country: "US",
       registrationNumber: null,
+      payrollProviderId: recipherPayroll,
       firstPayGroup: monthlyPayGroup,
     });
 
@@ -223,6 +229,7 @@ describe("announcing Legal Entities", () => {
       country: "GB",
       // Recipher Ltd's, as the seed holds it.
       registrationNumber: "09876543",
+      payrollProviderId: recipherPayroll,
       firstPayGroup: monthlyPayGroup,
     });
 

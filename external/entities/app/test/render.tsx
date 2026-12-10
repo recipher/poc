@@ -61,7 +61,9 @@ import PayrollProviderNew, {
   clientAction as payrollProviderNewClientAction,
   loader as payrollProviderNewLoader,
 } from "../routes/payroll-provider-new";
-import PayrollProviderUsedBy from "../routes/payroll-provider-used-by";
+import PayrollProviderUsedBy, {
+  loader as payrollProviderUsedByLoader,
+} from "../routes/payroll-provider-used-by";
 import PayrollProviders, {
   loader as payrollProvidersLoader,
 } from "../routes/payroll-providers";
@@ -186,7 +188,11 @@ export function renderAt(
                     ErrorBoundary: PayrollProviderError,
                     loader: overTheNetwork(payrollProviderLoader),
                     children: [
-                      { index: true, Component: PayrollProviderUsedBy },
+                      {
+                        index: true,
+                        Component: PayrollProviderUsedBy,
+                        loader: payrollProviderUsedByLoader,
+                      },
                       {
                         path: "changes",
                         Component: PayrollProviderChanges,

@@ -15,6 +15,7 @@ const valid = {
   belongsTo: "internal",
   legalName: "Recipher GmbH",
   country: "DE",
+  payrollProviderId: "01KJ4M8Z2B3W5Q6R7T8V9PP005",
   registrationNumber: "HRB 12345",
 };
 
@@ -31,6 +32,7 @@ describe("legalEntityInput", () => {
         belongsTo: " internal ",
         legalName: "  Recipher GmbH ",
         country: "DE",
+        payrollProviderId: " 01KJ4M8Z2B3W5Q6R7T8V9PP005 ",
         registrationNumber: " HRB 12345  ",
       }),
     ).toEqual(valid);
@@ -40,9 +42,14 @@ describe("legalEntityInput", () => {
     expect(
       legalEntityInput.parse({ ...valid, registrationNumber: "   " }),
     ).toMatchObject({ registrationNumber: null });
-    const { belongsTo, legalName, country } = valid;
+    const { belongsTo, legalName, country, payrollProviderId } = valid;
     expect(
-      legalEntityInput.parse({ belongsTo, legalName, country }),
+      legalEntityInput.parse({
+        belongsTo,
+        legalName,
+        country,
+        payrollProviderId,
+      }),
     ).toMatchObject({ registrationNumber: null });
   });
 
@@ -67,6 +74,11 @@ describe("legalEntityInput", () => {
       "an unknown Country",
       { ...valid, country: "XX" },
       { country: "Choose a country" },
+    ],
+    [
+      "no Payroll provider",
+      { ...valid, payrollProviderId: " " },
+      { payrollProviderId: "Choose a payroll provider" },
     ],
     [
       "a registration number over 50 characters",
@@ -99,18 +111,28 @@ describe("legalEntityInput", () => {
 
 describe("legalEntityEdit", () => {
   it("takes no Belongs to, ignoring one if it's sent, and checks the rest as Add does", () => {
-    const { legalName, country } = valid;
+    const { legalName, country, payrollProviderId } = valid;
     expect(
       legalEntityEdit.parse({
         belongsTo: "01KH2DJ200SHCYE5YWRWCEN6CD",
         legalName: ` ${legalName} `,
         country,
+        payrollProviderId,
         registrationNumber: " ",
       }),
-    ).toEqual({ legalName, country, registrationNumber: null });
+    ).toEqual({
+      legalName,
+      country,
+      payrollProviderId,
+      registrationNumber: null,
+    });
     const parsed = legalEntityEdit.safeParse({ legalName: " ", country });
     expect(
       parsed.success ? {} : fieldErrors(parsed.error, legalEntityFields),
-    ).toEqual({ legalName: "Enter a legal name" });
+    ).toEqual({
+      legalName: "Enter a legal name",
+      // Even for one a server a deploy behind added without one.
+      payrollProviderId: "Choose a payroll provider",
+    });
   });
 });

@@ -13,6 +13,7 @@ import { createEntitiesData } from "../app/data/legal-entities.server.ts";
 import { handler } from "./sweep.ts";
 import type { DB } from "./types.ts";
 import { monthlyPayGroup } from "../app/test/pay-groups.ts";
+import { recipherPayroll } from "../app/test/payroll-providers.ts";
 
 const db = await testDb<DB>();
 
@@ -100,6 +101,7 @@ async function leftInTheOutbox(legalName: string) {
     legalName,
     country: "GB",
     registrationNumber: null,
+    payrollProviderId: recipherPayroll,
     firstPayGroup: monthlyPayGroup,
   });
   if (!added.ok) throw new Error(added.failure);
