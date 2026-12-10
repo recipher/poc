@@ -9,7 +9,7 @@ One product made of separately built and deployed web apps, shown to the user in
 - [Records](docs/glossary/records.md): **Workers** and **Accounts**, their **Notes**, the **History** of them, of **Holidays** and of **Legal Entities**, and the **Events**, **Copies** and **Nudges** that share them
 - [Notifications](docs/glossary/notifications.md): the **Notifications** a **User** is sent, and reads
 - [Holidays](docs/glossary/holidays.md): the **Holidays** of every **Country** and **Region**, and the **Sync** that brings them in
-- [Entities](docs/glossary/entities.md): the **Legal Entities** that employ and pay **Workers**, ours and our **Accounts'**
+- [Entities](docs/glossary/entities.md): the **Legal Entities** that employ and pay **Workers**, ours and our **Accounts'**, and the **Pay groups** each pays them in
 - [Assistant](docs/glossary/assistant.md): the **Assistant** a **User** talks to from the **Shell**, and their **Conversations** with it
 
 ## Relationships
