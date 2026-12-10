@@ -1,11 +1,13 @@
 import {
   ArrowUturnLeftIcon,
   InformationCircleIcon,
+  PencilIcon,
+  PlusIcon,
 } from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
-import { data, Form, redirect } from "react-router";
+import { data, Form, Link, redirect } from "react-router";
 
 import { ArchivePayGroup } from "../components/archive-pay-group";
 import { entitiesDataContext } from "../data/legal-entities.server";
@@ -14,7 +16,7 @@ import {
   payScheduleInWords,
   type PayGroup,
 } from "../lib/pay-groups";
-import { keepListSearch } from "../lib/search";
+import { keepListSearch, useListSearch } from "../lib/search";
 import {
   leaveUnsaved,
   toastSubmission,
@@ -79,7 +81,7 @@ export async function action({
 /**
  * Says it Archived or restored the Pay group once it's done, or keeps the
  * tab as it was, with an error toast, if it fails. A refusal says why, and
- * shows the tab as it is now. Each form submits the Pay group's `name` for
+ * shows the tab as it is now. Each form submits the Pay group's `payGroupName` for
  * the toast.
  */
 export async function clientAction({
@@ -91,7 +93,7 @@ export async function clientAction({
   if (written && "refused" in written) {
     const verb = form.get("intent") === "restore" ? "restore" : "archive";
     return leaveUnsaved(
-      `Couldn’t ${verb} ${String(form.get("name"))}: ${written.refused}`,
+      `Couldn’t ${verb} ${String(form.get("payGroupName"))}: ${written.refused}`,
       written.tab,
     );
   }
@@ -103,7 +105,7 @@ function RestorePayGroup({ payGroup }: { payGroup: PayGroup }) {
   return (
     <Form method="post">
       <input type="hidden" name="payGroupId" value={payGroup.id} />
-      <input type="hidden" name="name" value={payGroup.name} />
+      <input type="hidden" name="payGroupName" value={payGroup.name} />
       <Button
         type="submit"
         name="intent"
@@ -122,54 +124,90 @@ function RestorePayGroup({ payGroup }: { payGroup: PayGroup }) {
  * The Legal Entity's Pay groups tab, its page's first: each Pay group's
  * name, and its Pay frequency and rule in words, open ones first, then
  * Archived ones with their badge, each with Archive, or Restore once
- * Archived, unless the Legal Entity is Archived. Archive is disabled on the
- * last open one. Each row's id is what the header's links to it go to. A
- * Legal Entity with none, which a server a deploy behind can still add,
- * says so.
+ * Archived, and Edit, unless the Legal Entity is Archived, with one Add
+ * pay group below them. Archive is disabled on the last open one. Each
+ * row's id is what the header's links to it go to. A Legal Entity with
+ * none, which a server a deploy behind can still add, says so, linking to
+ * Add pay group.
  */
 export default function LegalEntityPayGroups({
   loaderData,
+  params,
 }: Route.ComponentProps) {
   const { legalEntityArchived, payGroups } = loaderData;
+  const search = useListSearch();
+  const base = `/entities/${params.id}/pay-groups`;
+  const addTo = { pathname: `${base}/new`, search };
   useLeaveUnsaved();
 
   if (payGroups.length === 0) {
     return (
       <Alert role="note" className="border-0 bg-transparent px-0">
         <InformationCircleIcon aria-hidden className="size-4" />
-        <AlertTitle>No pay group yet</AlertTitle>
+        <AlertTitle>
+          No pay group yet
+          {!legalEntityArchived && (
+            <>
+              :{" "}
+              <Link to={addTo} className="underline">
+                add one
+              </Link>
+            </>
+          )}
+        </AlertTitle>
       </Alert>
     );
   }
 
   const open = payGroups.filter((payGroup) => !payGroup.archived).length;
   return (
-    <ul aria-label="Pay groups" className="flex flex-col divide-y">
-      {payGroups.map((payGroup) => (
-        <li
-          key={payGroup.id}
-          id={payGroupAnchor(payGroup.id)}
-          className="flex items-center justify-between gap-3 py-3"
-        >
-          <span className="flex min-w-0 flex-col">
-            <span data-pay-group-name className="font-medium">
-              {payGroup.name}
+    <div className="flex flex-col gap-3">
+      <ul aria-label="Pay groups" className="flex flex-col divide-y">
+        {payGroups.map((payGroup) => (
+          <li
+            key={payGroup.id}
+            id={payGroupAnchor(payGroup.id)}
+            className="flex items-center justify-between gap-3 py-3"
+          >
+            <span className="flex min-w-0 flex-col">
+              <span data-pay-group-name className="font-medium">
+                {payGroup.name}
+              </span>
+              <span data-pay-schedule className="text-sm text-muted-foreground">
+                {payScheduleInWords(payGroup)}
+              </span>
             </span>
-            <span data-pay-schedule className="text-sm text-muted-foreground">
-              {payScheduleInWords(payGroup)}
+            <span className="flex shrink-0 items-center gap-2">
+              {payGroup.archived && <ArchivedBadge />}
+              {!legalEntityArchived && (
+                <Button variant="outline" size="sm" asChild>
+                  <Link
+                    to={{ pathname: `${base}/${payGroup.id}/edit`, search }}
+                    aria-label={`Edit ${payGroup.name}`}
+                  >
+                    <PencilIcon aria-hidden className="size-4" />
+                    Edit
+                  </Link>
+                </Button>
+              )}
+              {!legalEntityArchived &&
+                (payGroup.archived ? (
+                  <RestorePayGroup payGroup={payGroup} />
+                ) : (
+                  <ArchivePayGroup payGroup={payGroup} last={open === 1} />
+                ))}
             </span>
-          </span>
-          <span className="flex shrink-0 items-center gap-2">
-            {payGroup.archived && <ArchivedBadge />}
-            {!legalEntityArchived &&
-              (payGroup.archived ? (
-                <RestorePayGroup payGroup={payGroup} />
-              ) : (
-                <ArchivePayGroup payGroup={payGroup} last={open === 1} />
-              ))}
-          </span>
-        </li>
-      ))}
-    </ul>
+          </li>
+        ))}
+      </ul>
+      {!legalEntityArchived && (
+        <Button variant="outline" size="sm" className="self-start" asChild>
+          <Link to={addTo}>
+            <PlusIcon aria-hidden className="size-4" />
+            Add pay group
+          </Link>
+        </Button>
+      )}
+    </div>
   );
 }

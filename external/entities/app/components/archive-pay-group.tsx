@@ -62,7 +62,7 @@ export function ArchivePayGroup({
         </DialogHeader>
         <Form method="post" onSubmit={() => setOpen(false)}>
           <input type="hidden" name="payGroupId" value={payGroup.id} />
-          <input type="hidden" name="name" value={payGroup.name} />
+          <input type="hidden" name="payGroupName" value={payGroup.name} />
           <DialogFooter>
             <DialogClose asChild>
               <Button type="button" variant="outline">

@@ -37,6 +37,18 @@ import LegalEntityNew, {
   loader as newLoader,
 } from "../routes/legal-entity-new";
 import NotFound, { loader as notFoundLoader } from "../routes/not-found";
+import PayGroupEdit, {
+  action as payGroupEditAction,
+  clientAction as payGroupEditClientAction,
+  ErrorBoundary as PayGroupEditError,
+  loader as payGroupEditLoader,
+} from "../routes/pay-group-edit";
+import PayGroupNew, {
+  action as payGroupNewAction,
+  clientAction as payGroupNewClientAction,
+  ErrorBoundary as PayGroupNewError,
+  loader as payGroupNewLoader,
+} from "../routes/pay-group-new";
 import Sections from "../routes/sections";
 import { overTheNetwork, withServer } from "./server-action";
 import { TestRoot } from "./test-root";
@@ -113,6 +125,26 @@ export function renderAt(
                     ErrorBoundary: EditError,
                     loader: editLoader,
                     action: withServer(editClientAction, server ?? editAction),
+                  },
+                  {
+                    path: ":id/pay-groups/new",
+                    Component: PayGroupNew,
+                    ErrorBoundary: PayGroupNewError,
+                    loader: payGroupNewLoader,
+                    action: withServer(
+                      payGroupNewClientAction,
+                      server ?? payGroupNewAction,
+                    ),
+                  },
+                  {
+                    path: ":id/pay-groups/:payGroupId/edit",
+                    Component: PayGroupEdit,
+                    ErrorBoundary: PayGroupEditError,
+                    loader: payGroupEditLoader,
+                    action: withServer(
+                      payGroupEditClientAction,
+                      server ?? payGroupEditAction,
+                    ),
                   },
                 ],
               },
