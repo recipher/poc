@@ -17,8 +17,8 @@ export type Unsaved = { unsaved: true; leave?: string };
 
 /**
  * What each form's `intent` does, to name it in a toast. Add's form submits
- * `add`, and a Legal Entity's page and its Pay groups tab `archive` or
- * `restore`; a form with no
+ * `add`, and a Legal Entity's page, its Pay groups tab and a Payroll
+ * provider's page `archive` or `restore`; a form with no
  * `intent`, Edit's, saves. A failed add says "save", as Account's does.
  */
 const verbs = {
@@ -39,8 +39,8 @@ function verbsFor(submitted: FormData) {
  * The record a form's toasts name, as submitted: the Legal Entity's legal
  * name, or, from a form with none, a Pay group's `payGroupName`, the field
  * the Pay group form and the Pay groups tab's Archive and Restore submit,
- * or a Payroll provider's `payrollProviderName`, the Payroll provider
- * form's. Add a legal entity submits both of the first two, and names the
+ * or a Payroll provider's `payrollProviderName`, the field the Payroll
+ * provider form and its page's Archive and Restore submit. Add a legal entity submits both of the first two, and names the
  * Legal Entity.
  */
 const nameIn = (submitted: FormData) =>
@@ -113,23 +113,23 @@ export function leaveUnsaved(message: string, to: string) {
 
 /**
  * What a server action returns for a save refused because its Legal Entity
- * was Archived since the form opened: the Legal Entity's legal name, and
- * its page, to leave for, as it's read-only now.
+ * or Payroll provider was Archived since the form opened: the Legal
+ * Entity's legal name or the Payroll provider's name, and its page, to
+ * leave for, as it's read-only now.
  */
 export interface ArchivedMeanwhile {
-  archivedLegalName: string;
+  archivedName: string;
   page: string;
 }
 
 function isArchivedMeanwhile(value: unknown): value is ArchivedMeanwhile {
-  return (
-    value != null && typeof value === "object" && "archivedLegalName" in value
-  );
+  return value != null && typeof value === "object" && "archivedName" in value;
 }
 
 /**
  * `toastSubmission` for a form that edits a Legal Entity or its Pay group,
- * which its Legal Entity's Archive can overtake: if the server action says
+ * which its Legal Entity's Archive can overtake, or a Payroll provider,
+ * which its own Archive can: if the server action says
  * it was Archived since the form opened (`ArchivedMeanwhile`), shows its
  * page, with an error toast (`leaveUnsaved`); what was typed is lost.
  */
@@ -140,7 +140,7 @@ export async function toastSaveUnlessArchived<T>(
   const saved = await toastSubmission(serverAction, request);
   if (isArchivedMeanwhile(saved)) {
     return leaveUnsaved(
-      `Couldn’t save ${saved.archivedLegalName}: it was archived by someone else`,
+      `Couldn’t save ${saved.archivedName}: it was archived by someone else`,
       saved.page,
     );
   }

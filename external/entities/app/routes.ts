@@ -37,6 +37,8 @@ export default [
         index("routes/payroll-provider-used-by.tsx"),
         route("changes", "routes/payroll-provider-changes.tsx"),
       ]),
+      // Edit replaces the Payroll provider's page, its header and tab.
+      route(":id/edit", "routes/payroll-provider-edit.tsx"),
     ]),
   ]),
   route("auth/*", "routes/auth.ts"),

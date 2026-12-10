@@ -36,7 +36,7 @@ type PayrollProviderFormProps = {
 };
 
 /**
- * A Payroll provider's fields, to add one or, later, edit one: its name,
+ * A Payroll provider's fields, to add one or edit one: its name,
  * unique within its Country, its kind, Internal or External, as a radio
  * pair, and its Country. The browser checks each field as the
  * Administrator leaves it, counting what's left to fix on Save; the server
