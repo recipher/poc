@@ -1,0 +1,64 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { ChangesTab, yesNo, type ChangeEntry } from "./changes-tab";
+
+const alice = { name: "Alice" };
+const at = new Date("2026-01-01T00:00:00Z");
+
+const archived: ChangeEntry = {
+  id: "1",
+  kind: "archived",
+  by: alice,
+  at,
+  before: { archived: false },
+  after: { archived: true },
+};
+const restored: ChangeEntry = {
+  id: "2",
+  kind: "restored",
+  by: alice,
+  at,
+  before: { archived: true },
+  after: { archived: false },
+};
+
+function renderTab(props: { showArchiveFields?: boolean } = {}) {
+  render(
+    <ChangesTab
+      changes={[restored, archived]}
+      page={1}
+      pages={1}
+      href={(to) => `?changes-page=${to}`}
+      renderLink={(link) => <a {...link} />}
+      fields={{ archived: { label: "Archived", format: yesNo } }}
+      {...props}
+    />,
+  );
+  return within(screen.getByRole("list", { name: "Changes" })).getAllByRole(
+    "listitem",
+  );
+}
+
+describe("ChangesTab", () => {
+  it("shows Archive and Restore by their kind alone, by default", () => {
+    const [restore, archive] = renderTab();
+
+    expect(restore).toHaveTextContent(/^Restored\s*Alice/);
+    expect(archive).toHaveTextContent(/^Archived\s*Alice/);
+    for (const change of [restore!, archive!]) {
+      expect(within(change).queryByRole("definition")).not.toBeInTheDocument();
+    }
+  });
+
+  it("shows Archive's and Restore's fields when asked to", () => {
+    const [restore, archive] = renderTab({ showArchiveFields: true });
+
+    expect(within(restore!).getByRole("definition")).toHaveTextContent(
+      "Yes → No",
+    );
+    expect(within(archive!).getByRole("definition")).toHaveTextContent(
+      "No → Yes",
+    );
+  });
+});
