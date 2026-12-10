@@ -5,8 +5,8 @@ import { memoryPublisher } from "@poc/events/server";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
+import { recipherPayroll } from "../test/payroll-providers.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
-import { recipherPayroll } from "../test/payroll-providers";
 
 // Some cases Archive Legal Entities and an Account, so the list gets its own
 // database.

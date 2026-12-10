@@ -8,9 +8,9 @@ import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { payDateStructureColumnsOf } from "../data/pay-groups.server";
 import type { PayDateStructure } from "../lib/pay-groups";
+import { recipherPayroll } from "../test/payroll-providers";
 import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
-import { recipherPayroll } from "../test/payroll-providers";
 
 // The tests add Legal Entities and Pay groups, and Archive and restore
 // them, so they get their own database.

@@ -6,9 +6,9 @@ import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { monthlyPayGroup } from "../test/pay-groups.ts";
+import { recipherPayroll } from "../test/payroll-providers.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 import type { PayGroupInput } from "./pay-group-input.server.ts";
-import { recipherPayroll } from "../test/payroll-providers";
 
 // The cases add and edit Pay groups, so they get their own database. Each
 // case adds its own Legal Entity.

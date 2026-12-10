@@ -7,6 +7,7 @@ import type { Kysely } from "kysely";
 import { describe, expect, it } from "vitest";
 
 import { migrations } from "./migrations/index.ts";
+import { recipherPayroll } from "../app/test/payroll-providers.ts";
 import type { DB } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
@@ -35,7 +36,7 @@ describe("the Pay groups backfill", () => {
         country: "GB",
         registrationNumber: null,
         accountId: null,
-        payrollProviderId: "01KJ4M8Z2B3W5Q6R7T8V9PP001",
+        payrollProviderId: recipherPayroll,
         archived,
         createdBy: alice,
         updatedBy: alice,
@@ -154,8 +155,7 @@ describe("the Legal Entities' Payroll providers backfill", () => {
   const backfill =
     migrations["2026121008_backfill_legal_entity_payroll_providers"]!;
   const alice = { id: "auth0|alice", name: "Alice", email: "a@example.com" };
-  const recipherPayroll = "01KJ4M8Z2B3W5Q6R7T8V9PP001";
-  const required =
+  const requirePayrollProvider =
     migrations["2026121010_require_legal_entity_payroll_provider"]!;
 
   /**
@@ -165,7 +165,7 @@ describe("the Legal Entities' Payroll providers backfill", () => {
    */
   const beforeRequired = (body: (trx: Kysely<DB>) => Promise<void>) =>
     rolledBack(async (trx) => {
-      await required.down!(trx);
+      await requirePayrollProvider.down!(trx);
       await body(trx);
     });
 
@@ -186,7 +186,7 @@ describe("the Legal Entities' Payroll providers backfill", () => {
         archived,
         createdBy: alice,
         updatedBy: alice,
-        // None, which the schema allowed before `required`.
+        // None, which the schema allowed before `requirePayrollProvider`.
       } as never)
       .execute();
     return id;

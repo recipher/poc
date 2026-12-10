@@ -10,9 +10,9 @@ import { createEntitiesData } from "../data/legal-entities.server";
 import { payDateStructureColumnsOf } from "../data/pay-groups.server";
 import type { PayDateStructure } from "../lib/pay-groups";
 import { expectNoSuggestions } from "../test/no-suggestions";
+import { recipherPayroll } from "../test/payroll-providers";
 import { location, renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
-import { recipherPayroll } from "../test/payroll-providers";
 
 // The tests add and edit Pay groups, so they get their own database. Each
 // case adds its own Legal Entity.

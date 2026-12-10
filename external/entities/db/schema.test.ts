@@ -4,22 +4,13 @@ import { testDb } from "@poc/db/testing";
 import type { Country } from "@poc/ui/lib/countries";
 import { describe, expect, it } from "vitest";
 
+import { recipherPayroll } from "../app/test/payroll-providers.ts";
 import type { DB } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
 
-/** Recipher Payroll, seeded. */
-const recipherPayroll = "01KJ4M8Z2B3W5Q6R7T8V9PP001";
-
-/**
- * Inserts an Internal Legal Entity in `country` with `registrationNumber`,
- * run by `payrollProviderId`, by default Recipher Payroll.
- */
-const insert = (
-  country: Country,
-  registrationNumber: string | null,
-  payrollProviderId: string | null = recipherPayroll,
-) =>
+/** Inserts an Internal Legal Entity in `country` with `registrationNumber`. */
+const insert = (country: Country, registrationNumber: string | null) =>
   owner
     .insertInto("legalEntities")
     .values({
@@ -28,10 +19,10 @@ const insert = (
       country,
       registrationNumber,
       accountId: null,
-      payrollProviderId,
+      payrollProviderId: recipherPayroll,
       createdBy: SYSTEM,
       updatedBy: SYSTEM,
-    } as never)
+    })
     .execute();
 
 describe("legal_entities' registration numbers", () => {
@@ -311,9 +302,21 @@ describe("legal_entities' Payroll providers", () => {
   });
 
   it("are required: no Legal Entity is stored without one", async () => {
-    await expect(insert("FR", "PP-NONE", null)).rejects.toThrow(
-      /null value in column "payroll_provider_id"/,
-    );
+    await expect(
+      owner
+        .insertInto("legalEntities")
+        .values({
+          id: newId(),
+          legalName: "Ohne Ltd",
+          country: "FR",
+          registrationNumber: null,
+          accountId: null,
+          createdBy: SYSTEM,
+          updatedBy: SYSTEM,
+          // What the schema must refuse, which the types already do.
+        } as never)
+        .execute(),
+    ).rejects.toThrow(/null value in column "payroll_provider_id"/);
   });
 });
 
