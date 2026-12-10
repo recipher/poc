@@ -34,6 +34,7 @@ export const {
   listSearchOf: milestoneSetListSearchOf,
   tabSearchFor: milestoneSetTabSearchFor,
   keepSearch: keepMilestoneSetSearch,
+  pageOf: milestoneSetPageOf,
   useKeptSearch: useMilestoneSetSearch,
   useListNavigate: useMilestoneSetListNavigate,
 } = listSearchIn<MilestoneSetListSearch>({
