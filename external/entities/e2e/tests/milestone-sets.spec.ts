@@ -63,7 +63,9 @@ test("an Administrator drags a Milestone across the Pay date by keyboard, and it
   await expect
     .poll(() => order(milestones))
     .toEqual(["Cutoff", "Pay date", "Approval"]);
-  await expect(rowAt(2).getByLabel("Side")).toHaveText("After");
+  await expect(
+    rowAt(2).locator('input[type="hidden"][name$="side"]'),
+  ).toHaveValue("after");
   await expect(rowAt(2).getByLabel("Days")).toHaveValue("1");
 
   await form.getByRole("button", { name: "Save" }).click();

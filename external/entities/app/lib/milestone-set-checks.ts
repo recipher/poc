@@ -69,10 +69,10 @@ export function milestoneSetNameTaken(
 
 /** A Milestone's fields on the form, each named for its row's key. */
 export const milestoneParts = [
-  "side",
   "name",
-  "days",
   "role",
+  "days",
+  "side",
   "parties",
 ] as const;
 export type MilestonePart = (typeof milestoneParts)[number];

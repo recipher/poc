@@ -67,12 +67,17 @@ const milestoneList = () => form().getByRole("list", { name: "Milestones" });
 /** The Milestones' rows, in order. */
 const rows = () => within(milestoneList()).getAllByRole("listitem");
 
-/** Each row's name and side, as the form shows them. */
+/** The side the row's Milestone is submitted with. */
+const sideOf = (row: HTMLElement) =>
+  row.querySelector<HTMLInputElement>('input[type="hidden"][name$="side"]')!
+    .value;
+
+/** Each row's name and side, as the form submits them. */
 function order() {
   return rows().map((row) => {
     const name = within(row).queryByLabelText("Name");
     if (!name) return row.querySelector("[data-name]")!.textContent;
-    const side = within(row).getByLabelText("Side").textContent;
+    const side = sideOf(row) === "after" ? "After" : "Before";
     return `${(name as HTMLInputElement).value} ${side}`;
   });
 }
@@ -93,7 +98,6 @@ function rowAt(index: number) {
   const row = within(rows()[index]!);
   return {
     name: () => row.getByLabelText("Name"),
-    side: () => row.getByLabelText("Side"),
     days: () => row.getByLabelText("Days"),
     role: () => row.getByLabelText("Role"),
     party: (name: string) => row.getByRole("checkbox", { name }),
@@ -187,7 +191,7 @@ describe("/milestones/new", () => {
     expect(payDate.queryByRole("button", { name: /^Drag/ })).toBeNull();
   });
 
-  it("adds Milestones before and after the Pay date, each with Side, Name, Days, Role and Parties", async () => {
+  it("adds Milestones before and after the Pay date, each with Name, Role, Days and Parties", async () => {
     await openAdd("/milestones/new?frequency=weekly&kind=external");
 
     addBefore();
@@ -209,6 +213,18 @@ describe("/milestones/new", () => {
     expect(row.button("Move up")).toBeDisabled();
     expect(row.button("Move down")).toBeEnabled();
     expect(rowAt(3).button("Move down")).toBeDisabled();
+  });
+
+  it("has no Side field, a Milestone's side following its place", async () => {
+    await openAdd();
+
+    addBefore();
+    addAfter();
+
+    expect(within(rows()[0]!).queryByLabelText("Side")).toBeNull();
+    expect(within(rows()[0]!).queryByText("Side")).toBeNull();
+    expect(sideOf(rows()[0]!)).toBe("before");
+    expect(sideOf(rows()[2]!)).toBe("after");
   });
 
   it("offers None and the Milestone roles", async () => {
@@ -292,18 +308,6 @@ describe("/milestones/new", () => {
       "Cutoff After",
     ]);
     expect(rowAt(1).days()).toHaveValue("2");
-  });
-
-  it("moves a Milestone to the Pay date's other side when its Side changes", async () => {
-    await openAdd();
-    addBefore();
-    addBefore();
-    addAfter();
-    type(rowAt(0).name(), "Cutoff");
-
-    await choose(rowAt(0).side(), "After");
-
-    expect(order()).toEqual([" Before", "Pay date", "Cutoff After", " After"]);
   });
 
   it("adds a set, opening its page with a toast and keeping the search", async () => {

@@ -52,7 +52,6 @@ import {
   removeMilestone,
   rowsOfMilestones,
   rowsOfValues,
-  setSide,
   type MilestoneRow,
 } from "../lib/milestone-set-form";
 import {
@@ -102,7 +101,7 @@ type FieldOf = (name: string) => { name: string; id: string; error?: string };
  * A Milestone set and its Milestones, to add one or edit one, on one form:
  * its Name; its Pay frequency and Kind, chosen to add one, then fixed; and
  * its Milestones in order, the Pay date among them, fixed. Each other
- * Milestone has its Side, Name, Days, Role and Parties, Account only on an
+ * Milestone has its Name, Role, Days and Parties, Account only on an
  * External set, a drag handle, and Move up, Move down and Remove. Add
  * milestone adds one next to the Pay date before it, or last after it.
  * Dragging one, by pointer or keyboard, makes the same reorder as Move up
@@ -249,7 +248,7 @@ export function MilestoneSetForm({
                     setFrequency(oneOf(payFrequencies, chosen))
                   }
                 >
-                  <SelectTrigger {...control} className="w-full">
+                  <SelectTrigger {...control} className="w-full sm:w-56">
                     <SelectValue placeholder="Choose a pay frequency" />
                   </SelectTrigger>
                   <SelectContent>
@@ -311,7 +310,6 @@ export function MilestoneSetForm({
                     onChange={(changes) =>
                       setRows(changeMilestone(rows, index, changes))
                     }
-                    onSide={(side) => setRows(setSide(rows, index, side))}
                     onMoveUp={() => moved(index, moveUp, "move-up")}
                     onMoveDown={() => moved(index, moveDown, "move-down")}
                     onRemove={() => setRows(removeMilestone(rows, index))}
@@ -544,7 +542,6 @@ function MilestoneRowFields({
   first,
   last,
   onChange,
-  onSide,
   onMoveUp,
   onMoveDown,
   onRemove,
@@ -556,7 +553,6 @@ function MilestoneRowFields({
   first: boolean;
   last: boolean;
   onChange: (changes: Partial<Omit<MilestoneRow, "key" | "side">>) => void;
-  onSide: (side: "before" | "after") => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
   onRemove: () => void;
@@ -574,56 +570,23 @@ function MilestoneRowFields({
     <li
       {...item}
       className={cn(
-        "grid grid-cols-1 gap-x-4 gap-y-2 bg-background px-4 py-3 sm:grid-cols-[8rem_1fr_6rem]",
+        "grid grid-cols-1 gap-x-4 gap-y-2 bg-background px-4 py-3 sm:grid-cols-[8rem_1fr_8rem_6rem]",
         dragging && "relative z-10 shadow-md",
       )}
     >
-      <FormField {...fieldOf("side")} label="Side">
-        {(control) => (
-          <Select
-            name={milestoneField(row.key, "side")}
-            value={row.side}
-            onValueChange={(side) =>
-              onSide(side === "after" ? "after" : "before")
-            }
-          >
-            <SelectTrigger {...control} className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="before">Before</SelectItem>
-              <SelectItem value="after">After</SelectItem>
-            </SelectContent>
-          </Select>
-        )}
-      </FormField>
-      <FormField {...fieldOf("name")} label="Name">
-        {(control) => (
-          <Input
-            {...control}
-            name={milestoneField(row.key, "name")}
-            value={row.name}
-            onChange={(event) => onChange({ name: event.target.value })}
-            {...noSuggestions}
-          />
-        )}
-      </FormField>
-      <FormField
-        {...fieldOf("days")}
-        label="Days"
-        hint={frequency && `0 to ${payPeriodDays[frequency]}`}
-      >
-        {(control) => (
-          <Input
-            {...control}
-            name={milestoneField(row.key, "days")}
-            inputMode="numeric"
-            value={row.days}
-            onChange={(event) => onChange({ days: event.target.value })}
-            {...noSuggestions}
-          />
-        )}
-      </FormField>
+      <div className="sm:col-span-2">
+        <FormField {...fieldOf("name")} label="Name">
+          {(control) => (
+            <Input
+              {...control}
+              name={milestoneField(row.key, "name")}
+              value={row.name}
+              onChange={(event) => onChange({ name: event.target.value })}
+              {...noSuggestions}
+            />
+          )}
+        </FormField>
+      </div>
       <FormField {...fieldOf("role")} label="Role">
         {(control) => (
           <Select
@@ -649,11 +612,33 @@ function MilestoneRowFields({
           </Select>
         )}
       </FormField>
+      <FormField
+        {...fieldOf("days")}
+        label="Days"
+        hint={frequency && `0 to ${payPeriodDays[frequency]}`}
+      >
+        {(control) => (
+          <Input
+            {...control}
+            name={milestoneField(row.key, "days")}
+            inputMode="numeric"
+            value={row.days}
+            onChange={(event) => onChange({ days: event.target.value })}
+            {...noSuggestions}
+          />
+        )}
+      </FormField>
+      {/* Its side follows its place before or after the Pay date. */}
+      <input
+        type="hidden"
+        name={milestoneField(row.key, "side")}
+        value={row.side}
+      />
       <fieldset
         data-field={parties.name}
         aria-describedby={partiesHelp}
         aria-invalid={parties.error ? true : undefined}
-        className="flex flex-col gap-1.5 sm:col-span-2"
+        className="flex flex-col gap-1.5 sm:col-span-4"
       >
         <legend
           className={cn(

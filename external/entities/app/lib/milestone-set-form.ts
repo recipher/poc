@@ -116,24 +116,6 @@ export const moveUp = (rows: readonly MilestoneRow[], index: number) =>
 export const moveDown = (rows: readonly MilestoneRow[], index: number) =>
   moveMilestone(rows, index, index + 1);
 
-/**
- * Puts the Milestone at `index` on `side` of the Pay date, next to it if
- * that moves it across, as its Side field does.
- */
-export function setSide(
-  rows: readonly MilestoneRow[],
-  index: number,
-  side: "before" | "after",
-) {
-  const row = rows[index];
-  if (!row || row.side === side || row.side === "pay-date") {
-    return rows as MilestoneRow[];
-  }
-  const payDate = payDateIn(rows);
-  // Either way, the place the Pay date is now puts it next to it.
-  return moveMilestone(rows, index, payDate);
-}
-
 /** A key no row in `rows` has. */
 function newKey(rows: readonly MilestoneRow[]) {
   const taken = rows.map(({ key }) => Number(key)).filter(Number.isInteger);

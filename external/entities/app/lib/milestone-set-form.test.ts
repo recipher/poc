@@ -9,7 +9,6 @@ import {
   moveUp,
   removeMilestone,
   rowsOfMilestones,
-  setSide,
   type MilestoneRow,
 } from "./milestone-set-form";
 import { payDateMilestone } from "./milestone-sets";
@@ -130,22 +129,6 @@ describe("dropMilestone", () => {
     expect(dropMilestone(rows, "c", undefined)).toBe(rows);
     expect(dropMilestone(rows, "x", "c")).toBe(rows);
     expect(dropMilestone(rows, "c", "x")).toBe(rows);
-  });
-});
-
-describe("setSide", () => {
-  it("moves a Milestone to the Pay date's other side, next to it", () => {
-    expect(order(setSide(rows, 0, "after"))).toEqual([
-      "Approval before",
-      "Pay date pay-date",
-      "Cutoff after",
-      "Payslips after",
-    ]);
-    expect(order(setSide(rows, 3, "before"))).toEqual(order(moveUp(rows, 3)));
-  });
-
-  it("does nothing for the side it's on", () => {
-    expect(setSide(rows, 0, "before")).toBe(rows);
   });
 });
 
