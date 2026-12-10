@@ -11,6 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@poc/ui/components/dialog";
+import { toastSuccess } from "@poc/ui/components/sonner";
 import { exactTime } from "@poc/ui/lib/relative-time";
 import { useState } from "react";
 import { data, Form, Link, redirect } from "react-router";
@@ -53,7 +54,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
  * the list's search. A refusal the page didn't foresee, a set Archived
  * meanwhile, or a version that fails today's rules, is returned, for the
  * `clientAction` to say why, with the page to show: the set's, or this
- * one's.
+ * one's. A version the latest already matches writes nothing, and says so
+ * with the set's page.
  */
 export async function action({
   request,
@@ -81,6 +83,8 @@ export async function action({
         };
     }
   }
+  // Nothing to revert: the page says so, rather than that it reverted.
+  if (!reverted.reverted) return { unchanged: true as const, page };
   return redirect(page);
 }
 
@@ -88,20 +92,27 @@ export async function action({
  * Says what it did once it's done, "Reverted Busy to version 2", or keeps
  * the page as it was, with an error toast, if it fails. A refusal says
  * why, "Couldn’t revert Busy to version 2: it’s archived now", and shows
- * the page it returned. The form submits the set's `milestoneSetName` and
- * the `version`, for the toast.
+ * the page it returned. A version the latest already matches says so,
+ * "Busy already matches version 2", and shows the set's page. The form
+ * submits the set's `milestoneSetName` and the `version`, for the toast.
  */
 export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
   const form = await request.clone().formData();
+  const name = String(form.get("milestoneSetName"));
+  const version = String(form.get("version"));
   const written = await toastSubmission(serverAction, request);
   if (written && "refused" in written) {
     return leaveUnsaved(
-      `Couldn’t revert ${String(form.get("milestoneSetName"))} to version ${String(form.get("version"))}: ${written.refused}`,
+      `Couldn’t revert ${name} to version ${version}: ${written.refused}`,
       written.page,
     );
+  }
+  if (written && "unchanged" in written) {
+    toastSuccess(`${name} already matches version ${version}`);
+    return redirect(written.page);
   }
   return written;
 }

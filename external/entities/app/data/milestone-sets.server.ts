@@ -75,13 +75,16 @@ export type SaveMilestoneSetResult =
   | MilestoneSetNameTaken;
 
 /**
- * What reverting a Milestone set did: reverted it, or refused it because
- * there's no such set or version (`notFound`), because it's Archived
- * (`archived`), or because the version fails today's rules (`invalid`),
- * each of `reasons` naming a Milestone and what's wrong with it.
+ * What reverting a Milestone set did: reverted it, or not (`reverted`
+ * false) as its latest version already had the version's Milestones, or
+ * refused it because there's no such set or version (`notFound`), because
+ * it's Archived (`archived`), or because the version fails today's rules
+ * (`invalid`), each of `reasons` naming a Milestone and what's wrong with
+ * it.
  */
 export type RevertMilestoneSetResult =
-  | Result<MilestoneSetWithVersion, "notFound" | "archived">
+  | { ok: true; value: MilestoneSetWithVersion; reverted: boolean }
+  | { ok: false; failure: "notFound" | "archived" }
   | { ok: false; failure: "invalid"; reasons: string[] };
 
 /** What saving a Milestone set changes: its name and its Milestones. */
@@ -736,7 +739,7 @@ export function createMilestoneSetsData(
           const { milestones } = old.version;
           const latest = (await findIn(trx, id))!;
           if (sameMilestones(latest.version.milestones, milestones)) {
-            return { ok: true, value: latest };
+            return { ok: true, value: latest, reverted: false };
           }
           const reasons = brokenRules(
             milestones,
@@ -774,7 +777,7 @@ export function createMilestoneSetsData(
               milestoneSetVersion: made,
             },
           });
-          return { ok: true, value: (await findIn(trx, id))! };
+          return { ok: true, value: (await findIn(trx, id))!, reverted: true };
         });
     },
   };

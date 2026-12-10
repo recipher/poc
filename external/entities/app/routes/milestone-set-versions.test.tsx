@@ -344,6 +344,21 @@ describe("reverting a Milestone set", () => {
     expect(change).toHaveTextContent("Version 3 → Version 4");
   });
 
+  it("says the set already matches a version whose Milestones the latest has, and writes nothing", async () => {
+    const id = await addBusy();
+    await data.revertMilestoneSet(id, "2");
+    renderAt(`/milestones/${id}/versions/2?q=busy`, data);
+    await header("Busy");
+
+    await revert();
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Busy already matches version 2",
+    );
+    await waitFor(() => expect(location()).toBe(`/milestones/${id}?q=busy`));
+    expect(await data.listMilestoneSetVersions(id)).toHaveLength(4);
+  });
+
   it("refuses a version that fails today's rules, saying why", async () => {
     // A gap of 10 days, more than a Weekly pay period, as no edit could
     // make it now.
