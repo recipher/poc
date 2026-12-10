@@ -14,6 +14,12 @@ const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createEntitiesData(db, alice, memoryPublisher());
 
+/** The Legal Entity's own Changes, newest first, without its Pay groups'. */
+async function ownChanges(id: string) {
+  const { changes } = await data.listChanges(id);
+  return { changes: changes.filter(({ record }) => record === "legal-entity") };
+}
+
 const recipherLtd = "01KJ4M8Z2B3W5Q6R7T8V9XYZA1";
 
 describe("editLegalEntity", () => {
@@ -38,7 +44,7 @@ describe("editLegalEntity", () => {
     expect(await data.findLegalEntity(recipherLtd)).toEqual(
       edited.ok && edited.value,
     );
-    const { changes } = await data.listChanges(recipherLtd);
+    const { changes } = await ownChanges(recipherLtd);
     // Newest first, after the seed's Added.
     expect(changes.map(({ kind }) => kind)).toEqual(["edited", "added"]);
     expect(changes[0]).toMatchObject({
@@ -76,7 +82,7 @@ describe("editLegalEntity's Changes", () => {
     });
 
     expect(edited).toMatchObject({ ok: true, value: { id: recipherBv } });
-    const { changes } = await data.listChanges(recipherBv);
+    const { changes } = await ownChanges(recipherBv);
     expect(changes.map(({ kind }) => kind)).toEqual(["added"]);
   });
 
@@ -91,7 +97,7 @@ describe("editLegalEntity's Changes", () => {
       registrationNumber: null,
       belongsTo: { name: "Acme Construction" },
     });
-    const [change] = (await data.listChanges(acmeLtd)).changes;
+    const [change] = (await ownChanges(acmeLtd)).changes;
     expect(change).toMatchObject({
       kind: "edited",
       before: { registrationNumber: "04567812" },
@@ -114,7 +120,7 @@ describe("editLegalEntity's Changes", () => {
     expect(await data.findLegalEntity(brightside)).toMatchObject({
       legalName: "Brightside Homes Holdings, Inc.",
     });
-    const { changes } = await data.listChanges(brightside);
+    const { changes } = await ownChanges(brightside);
     expect(changes.map(({ kind, version }) => [kind, version])).toEqual([
       ["edited", 3],
       ["edited", 2],
@@ -147,7 +153,7 @@ describe("editLegalEntity's refusals", () => {
     expect(await data.findLegalEntity(dunmore)).toMatchObject({
       legalName: "Dunmore Estates (Pty) Ltd",
     });
-    const { changes } = await data.listChanges(dunmore);
+    const { changes } = await ownChanges(dunmore);
     expect(changes.map(({ kind }) => kind)).toEqual(["added"]);
   });
 
