@@ -16,21 +16,30 @@ import {
 export type Unsaved = { unsaved: true; leave?: string };
 
 /**
- * What each form's `intent` does, to name it in a toast. Add's form submits
+ * What each form's `intent` does, to name it in a toast: what a failure
+ * couldn't do, and what's said of `name` once it's done. Add's form submits
  * `add`, and a Legal Entity's page, its Pay groups tab and a Payroll
- * provider's page `archive` or `restore`; a form with no
- * `intent`, Edit's, saves. A failed add says "save", as Account's does.
+ * provider's or Milestone set's page `archive` or `restore`, and a
+ * Milestone set's page `make-default`; a form with no `intent`, Edit's,
+ * saves. A failed add says "save", as Account's does.
  */
 const verbs = {
-  save: { failed: "save", done: "Saved" },
-  add: { failed: "save", done: "Added" },
-  archive: { failed: "archive", done: "Archived" },
-  restore: { failed: "restore", done: "Restored" },
+  save: { failed: "save", done: (name: string) => `Saved ${name}` },
+  add: { failed: "save", done: (name: string) => `Added ${name}` },
+  archive: { failed: "archive", done: (name: string) => `Archived ${name}` },
+  restore: { failed: "restore", done: (name: string) => `Restored ${name}` },
+  "make-default": {
+    failed: "make default",
+    done: (name: string) => `${name} is now the default`,
+  },
 };
 
 function verbsFor(submitted: FormData) {
   const intent = submitted.get("intent");
-  return intent === "add" || intent === "archive" || intent === "restore"
+  return intent === "add" ||
+    intent === "archive" ||
+    intent === "restore" ||
+    intent === "make-default"
     ? verbs[intent]
     : verbs.save;
 }
@@ -39,15 +48,16 @@ function verbsFor(submitted: FormData) {
  * The record a form's toasts name, as submitted: the Legal Entity's legal
  * name, or, from a form with none, a Pay group's `payGroupName`, the field
  * the Pay group form and the Pay groups tab's Archive and Restore submit,
- * or a Payroll provider's `payrollProviderName`, the field the Payroll
- * provider form and its page's Archive and Restore submit. Add a legal entity submits both of the first two, and names the
- * Legal Entity.
+ * a Payroll provider's `payrollProviderName`, the field the Payroll
+ * provider form and its page's Archive and Restore submit, or a Milestone
+ * set's `milestoneSetName`, the field the Milestone set form and its
+ * page's Make default, Archive and Restore submit. Add a legal entity submits both of the first two, and
+ * names the Legal Entity.
  */
 const nameIn = (submitted: FormData) =>
   submitted.get("legalName") ??
   submitted.get("payGroupName") ??
   submitted.get("payrollProviderName") ??
-  // The Milestone set form's.
   submitted.get("milestoneSetName");
 
 /** Whether `value` is a redirect, as a server action that saved answers. */
@@ -85,13 +95,13 @@ export async function toastSubmission<T>(
   // A clone, as the server action still has to read the body.
   const form = await request.clone().formData();
   const verbs = verbsFor(form);
-  const name = nameIn(form);
+  const name = String(nameIn(form));
   try {
     const result = await serverAction();
-    if (isRedirect(result)) toastSuccess(`${verbs.done} ${name}`);
+    if (isRedirect(result)) toastSuccess(verbs.done(name));
     return result;
   } catch (error) {
-    if (isRedirect(error)) toastSuccess(`${verbs.done} ${name}`);
+    if (isRedirect(error)) toastSuccess(verbs.done(name));
     if (error instanceof Response) throw error;
     if (isRouteErrorResponse(error) && error.status < 500) throw error;
     toastError(

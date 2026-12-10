@@ -9,7 +9,7 @@ import {
   type Result,
 } from "@poc/db";
 import { addChange, readHistory, type RecordChangesPage } from "@poc/history";
-import { sql, type Kysely } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
@@ -135,6 +135,32 @@ export interface MilestoneSetsData {
     id: string,
     options?: { page?: number; size?: number },
   ): Promise<RecordChangesPage>;
+  /**
+   * Makes the Milestone set with `id` its Pay frequency and kind's default,
+   * taking the default from the set that had it in the same transaction,
+   * so they always have exactly one, with an Edited Change on each, Default
+   * Yes or No. Every Pay group following the default follows it at once.
+   * Writes nothing for the default already; refuses an Archived set
+   * (`archived`), or none with `id` (`notFound`).
+   */
+  makeMilestoneSetDefault(
+    id: string,
+  ): Promise<Result<MilestoneSet, "notFound" | "archived">>;
+  /**
+   * Archives the Milestone set with `id`, keeping its versions, and the Pay
+   * groups that name it, with an Archived Change. Writes nothing for an
+   * Archived set; refuses its frequency and kind's default (`default`), or
+   * none with `id` (`notFound`).
+   */
+  archiveMilestoneSet(
+    id: string,
+  ): Promise<Result<MilestoneSet, "notFound" | "default">>;
+  /**
+   * Restores the Milestone set with `id`, with a Restored Change. It keeps
+   * its name while Archived, so it never clashes. Writes nothing for an
+   * open set; refuses none with `id` (`notFound`).
+   */
+  restoreMilestoneSet(id: string): Promise<Result<MilestoneSet, "notFound">>;
 }
 
 /** A Milestone's columns, as a version holds it, in order. */
@@ -211,6 +237,8 @@ export function createMilestoneSetsData(
   db: Kysely<DB>,
   author: Author,
 ): MilestoneSetsData {
+  const updatedByAuthor = updatedBy(author);
+
   /**
    * Runs `write`, refusing it as `nameTaken`, naming the holder, if it
    * clashes on `name` among the sets of the Pay frequency and kind
@@ -262,6 +290,80 @@ export function createMilestoneSetsData(
         })),
       )
       .execute();
+  }
+
+  /** The Milestone set with `id`, as `trx` sees it after a write. */
+  const milestoneSetIn = (trx: Transaction<DB>, id: string) =>
+    milestoneSets(trx)
+      .select(setColumns)
+      .where("milestoneSets.id", "=", id)
+      .executeTakeFirstOrThrow();
+
+  /**
+   * Sets whether the Milestone set `current` is its frequency and kind's
+   * default, with its Edited Change, Default Yes or No.
+   */
+  async function setDefault(
+    trx: Transaction<DB>,
+    current: { id: string; version: number; isDefault: boolean },
+    isDefault: boolean,
+  ) {
+    const row = await trx
+      .updateTable("milestoneSets")
+      .set({ isDefault, ...updatedByAuthor })
+      .where("id", "=", current.id)
+      .returning(["id", "version"])
+      .executeTakeFirstOrThrow();
+    await addChange(trx, {
+      record: "milestone-set",
+      kind: "edited",
+      by: author,
+      before: {
+        id: current.id,
+        version: current.version,
+        default: current.isDefault,
+      },
+      after: { ...row, default: isDefault },
+    });
+  }
+
+  /**
+   * Archives or restores the Milestone set with `id`, as `archived` says,
+   * with its Archived or Restored Change, unless it already is. Refuses to
+   * Archive its frequency and kind's default.
+   */
+  async function setArchived(
+    id: string,
+    archived: boolean,
+  ): Promise<Result<MilestoneSet, "notFound" | "default">> {
+    if (!ulid.test(id)) return { ok: false, failure: "notFound" };
+    return db.transaction().execute(async (trx) => {
+      const current = await trx
+        .selectFrom("milestoneSets")
+        .select(["id", "version", "archived", "isDefault"])
+        .where("id", "=", id)
+        // Locked, so Make default waits for the Archive, and it for that.
+        .forUpdate()
+        .executeTakeFirst();
+      if (!current) return { ok: false, failure: "notFound" };
+      if (current.archived !== archived) {
+        if (current.isDefault) return { ok: false, failure: "default" };
+        const row = await trx
+          .updateTable("milestoneSets")
+          .set({ archived, ...updatedByAuthor })
+          .where("id", "=", id)
+          .returning(["id", "version", "archived"])
+          .executeTakeFirstOrThrow();
+        await addChange(trx, {
+          record: "milestone-set",
+          kind: archived ? "archived" : "restored",
+          by: author,
+          before: { id, version: current.version, archived: current.archived },
+          after: row,
+        });
+      }
+      return { ok: true, value: await milestoneSetIn(trx, id) };
+    });
   }
 
   return {
@@ -383,7 +485,7 @@ export function createMilestoneSetsData(
             }
             const saved = await trx
               .updateTable("milestoneSets")
-              .set({ name: input.name, ...updatedBy(author) })
+              .set({ name: input.name, ...updatedByAuthor })
               .where("id", "=", id)
               .returning(["version"])
               .executeTakeFirstOrThrow();
@@ -424,6 +526,51 @@ export function createMilestoneSetsData(
         page,
         size,
       });
+    },
+
+    async makeMilestoneSetDefault(id) {
+      if (!ulid.test(id)) return { ok: false, failure: "notFound" };
+      return db.transaction().execute(async (trx) => {
+        // A set's frequency and kind never change, so they're read unlocked.
+        const set = await trx
+          .selectFrom("milestoneSets")
+          .select(["frequency", "kind"])
+          .where("id", "=", id)
+          .executeTakeFirst();
+        if (!set) return { ok: false, failure: "notFound" };
+        // Every set of its frequency and kind locked, in order, so two made
+        // the default at once take turns, the second seeing the first's
+        // default, and an Archive of either waits.
+        const sets = await trx
+          .selectFrom("milestoneSets")
+          .select(["id", "version", "isDefault", "archived"])
+          .where("frequency", "=", set.frequency)
+          .where("kind", "=", set.kind)
+          .orderBy("id")
+          .forUpdate()
+          .execute();
+        const current = sets.find((each) => each.id === id)!;
+        if (current.archived) return { ok: false, failure: "archived" };
+        if (!current.isDefault) {
+          // The old default unset first: never two at once.
+          const old = sets.find((each) => each.isDefault);
+          if (old) await setDefault(trx, old, false);
+          await setDefault(trx, current, true);
+        }
+        return { ok: true, value: await milestoneSetIn(trx, id) };
+      });
+    },
+
+    async archiveMilestoneSet(id) {
+      return setArchived(id, true);
+    },
+
+    async restoreMilestoneSet(id) {
+      // Restoring is never refused as the default: a default is never
+      // Archived.
+      return setArchived(id, false) as Promise<
+        Result<MilestoneSet, "notFound">
+      >;
     },
   };
 }

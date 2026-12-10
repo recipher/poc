@@ -37,6 +37,8 @@ import LegalEntityNew, {
   loader as newLoader,
 } from "../routes/legal-entity-new";
 import MilestoneSet, {
+  action as milestoneSetAction,
+  clientAction as milestoneSetClientAction,
   ErrorBoundary as MilestoneSetError,
   loader as milestoneSetLoader,
 } from "../routes/milestone-set";
@@ -267,6 +269,10 @@ export function renderAt(
                     ErrorBoundary: MilestoneSetError,
                     // Slow, so a form sees its redirect load here.
                     loader: overTheNetwork(milestoneSetLoader),
+                    action: withServer(
+                      milestoneSetClientAction,
+                      server ?? milestoneSetAction,
+                    ),
                     children: [
                       {
                         path: "changes",

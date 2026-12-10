@@ -150,15 +150,15 @@ describe("addMilestoneSet", () => {
   });
 
   it("allows a name another frequency or kind has", async () => {
+    await add();
+
     const internal = await data.addMilestoneSet({
       ...weekly,
-      name: "Weekly (external)",
       kind: "internal",
       milestones: [payDateMilestone],
     });
     const monthly = await data.addMilestoneSet({
       ...weekly,
-      name: "Weekly (external)",
       frequency: "monthly",
     });
 
