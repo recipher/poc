@@ -13,6 +13,7 @@ import {
   payrollProviderChangeFields,
   payrollProviderColumns,
 } from "../app/data/payroll-providers.server.ts";
+import { defaultMilestoneSet } from "../app/data/pay-group-milestone-sets.server.ts";
 import { seededAccounts } from "./seeded-accounts.ts";
 import { seededLegalEntities } from "./seeded-legal-entities.ts";
 import { seededPayGroups } from "./seeded-pay-groups.ts";
@@ -161,9 +162,11 @@ async function seedPayGroups(
       kind: "added",
       by: SYSTEM,
       before: null,
+      // Each follows its Pay frequency and kind's default.
       after: payGroupChangeFields({
         ...payGroupOf(row),
         version: row.version,
+        milestoneSet: defaultMilestoneSet,
       }),
     });
   }
@@ -194,11 +197,17 @@ async function seedPayGroups(
       record: "pay-group",
       kind: "edited",
       by: SYSTEM,
+      // Its Milestone set doesn't change, so the Change leaves it out.
       before: payGroupChangeFields({
         ...payGroupOf(following),
         version: following.version,
+        milestoneSet: defaultMilestoneSet,
       }),
-      after: payGroupChangeFields({ ...payGroupOf(row), version: row.version }),
+      after: payGroupChangeFields({
+        ...payGroupOf(row),
+        version: row.version,
+        milestoneSet: defaultMilestoneSet,
+      }),
     });
   }
 }

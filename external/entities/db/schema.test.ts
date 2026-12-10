@@ -330,6 +330,27 @@ describe("pay_groups' Payroll providers", () => {
   });
 });
 
+describe("pay_groups' Milestone sets", () => {
+  it("are Milestone sets that exist", async () => {
+    await expect(
+      insertPayGroup({ name: "Unknown set", milestoneSetId: newId() }),
+    ).rejects.toThrow(/pay_groups_milestone_set_id_fkey/);
+  });
+
+  it("may be one it names", async () => {
+    const milestoneSetId = await insertMilestoneSet({ frequency: "monthly" });
+    await expect(
+      insertPayGroup({ name: "Named set", milestoneSetId }),
+    ).resolves.toBeDefined();
+  });
+
+  it("may be none, following the default, for good", async () => {
+    await expect(
+      insertPayGroup({ name: "Default set", milestoneSetId: null }),
+    ).resolves.toBeDefined();
+  });
+});
+
 /** Inserts a Milestone set, by default an open Weekly Internal one. */
 async function insertMilestoneSet(columns: Record<string, unknown> = {}) {
   const id = newId();

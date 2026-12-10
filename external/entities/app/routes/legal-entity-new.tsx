@@ -14,6 +14,7 @@ import {
   legalEntityFields,
   registrationNumberTaken,
 } from "../lib/legal-entity-checks";
+import { milestoneSetRefused } from "../lib/pay-group-milestone-sets";
 import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
 import { payGroupInput } from "../data/pay-group-input.server";
 import { payGroupFields } from "../lib/pay-group-checks";
@@ -64,6 +65,12 @@ function refusal(
         "of" in added ? "payGroupPayrollProviderId" : "payrollProviderId",
         added.failure,
       );
+    case "milestoneSetUnavailable":
+    case "milestoneSetOtherFrequency":
+    case "milestoneSetOtherKind":
+    case "milestoneSetArchived":
+      // Its first Pay group's.
+      return milestoneSetRefused(added.failure);
     case "registrationNumberTaken":
       return {
         registrationNumber: registrationNumberTaken(added.holder, country),

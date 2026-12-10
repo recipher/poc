@@ -77,6 +77,8 @@ async function addPayGroup(
       name,
       ...structure,
       payrollProviderId: null,
+      milestoneSetId: null,
+      milestoneSet: "Default",
       archived: false,
     }),
   });
