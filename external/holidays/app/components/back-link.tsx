@@ -3,8 +3,8 @@ import { cn } from "@poc/ui/lib/utils";
 import { Link, type To } from "react-router";
 
 /**
- * A column's ←, to the column above, labelled `label`. `className` hides it
- * while that column shows.
+ * A column's ←, to the column above, labelled `label`. `className`, if
+ * given, hides it while that column shows.
  */
 export function BackLink({
   to,
@@ -13,7 +13,7 @@ export function BackLink({
 }: {
   to: To;
   label: string;
-  className: string;
+  className?: string;
 }) {
   return (
     <Link
