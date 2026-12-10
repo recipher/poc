@@ -69,7 +69,7 @@ describe("an Account's input", () => {
   it("requires a real date", () => {
     for (const customerSince of ["", "2026-02-30", "2025-02-29", "1/2/2024"]) {
       expect(errorsFor({ ...valid, customerSince })).toEqual({
-        customerSince: "Enter a real date",
+        customerSince: "Choose a date",
       });
     }
   });

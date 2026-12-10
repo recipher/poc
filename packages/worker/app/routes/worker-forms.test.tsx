@@ -9,6 +9,7 @@ import {
   within,
 } from "@testing-library/react";
 import { testDb } from "@poc/db/testing";
+import { pickDate } from "@poc/ui/testing";
 import { createRoutesStub, data, RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
@@ -152,10 +153,11 @@ describe("adding a Worker", () => {
       await screen.findByRole("heading", { name: "New worker" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Workers" })).toBeVisible();
-    for (const label of ["Name", "Role", "Location", "Email", "Start date"]) {
+    for (const label of ["Name", "Role", "Location", "Email"]) {
       expect(field(label)).toHaveValue("");
       expect(field(label)).toBeRequired();
     }
+    expect(field("Start date")).toHaveTextContent("Pick a date");
     for (const label of ["Status", "Country"]) {
       expect(
         within(pane()).getByRole("combobox", { name: label }),
@@ -176,7 +178,7 @@ describe("adding a Worker", () => {
     await choose("Status", "On leave");
     await choose("Country", "United Kingdom");
     type("Email", "mia.novak@example.com");
-    type("Start date", "2026-02-02");
+    await pickDate(field("Start date"), "2026-02-02");
     save();
 
     expect(
@@ -218,9 +220,7 @@ describe("adding a Worker", () => {
       ).toHaveAccessibleDescription(error);
     }
     expect(field("Email")).toHaveAccessibleDescription("Enter a valid email");
-    expect(field("Start date")).toHaveAccessibleDescription(
-      "Enter a real date",
-    );
+    expect(field("Start date")).toHaveAccessibleDescription("Choose a date");
     expect(within(pane()).queryByText("Enter a role")).toBeNull();
     expect(field("Role")).toHaveValue("Painter");
     expect(field("Email")).toHaveValue("mia@");
@@ -261,11 +261,11 @@ describe("the form's inline errors", () => {
       ["Email", "worker-email"],
       ["Location", "worker-location"],
       ["Role", "worker-role"],
-      ["Start date", "worker-startDate"],
     ]) {
       expect(field(label)).toHaveAttribute("id", id);
       expect(field(label)).toHaveAttribute("autocomplete", `off-${id}`);
     }
+    expect(field("Start date")).toHaveAttribute("id", "worker-startDate");
     for (const [label, id] of [
       ["Country", "worker-country"],
       ["Status", "worker-status"],
@@ -344,7 +344,7 @@ describe("editing a Worker", () => {
     expect(field("Role")).toHaveValue("Electrician");
     expect(field("Location")).toHaveValue("Split");
     expect(field("Email")).toHaveValue("lukakovacevic@recipher.co.uk");
-    expect(field("Start date")).toHaveValue("2022-07-04");
+    expect(field("Start date")).toHaveTextContent("4 Jul 2022");
     for (const [label, value] of [
       ["Status", "Active"],
       ["Country", "Croatia"],
@@ -472,7 +472,7 @@ describe("a save that fails unexpectedly", () => {
     await choose("Status", "On leave");
     await choose("Country", "United Kingdom");
     type("Email", "mia.novak@example.com");
-    type("Start date", "2026-02-02");
+    await pickDate(field("Start date"), "2026-02-02");
     save();
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -542,7 +542,7 @@ describe("the new and edit actions", () => {
         errors: {
           status: "Choose a status",
           country: "Choose a country",
-          startDate: "Enter a real date",
+          startDate: "Choose a date",
         },
         values: fields,
       },

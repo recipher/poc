@@ -8,7 +8,7 @@ import type {
 
 import { isolatedInboxUrl, urls } from "../playwright.config";
 import { stubUrl, type UserName } from "../stub/config.ts";
-import { chooseCountry } from "./forms";
+import { chooseCountry, pickDate } from "./forms";
 import { appIn, apps } from "./frames";
 import {
   deleteRecordChanged,
@@ -68,7 +68,7 @@ test.describe("a Change to another User's Worker", () => {
     await app
       .getByRole("textbox", { name: "Email" })
       .fill(`${name.replaceAll(" ", ".").toLowerCase()}@example.com`);
-    await app.getByLabel("Start date").fill("2026-02-01");
+    await pickDate(app, "Start date", "2026-02-01");
     await save(app, name);
     const workerId = new URL(page.url()).pathname.split("/").at(-1);
 
@@ -131,7 +131,7 @@ test.describe("the bell", () => {
     await app
       .getByRole("option", { name: "Brightside Homes", exact: true })
       .click();
-    await app.getByLabel("Start date").fill("2026-03-01");
+    await pickDate(app, "Start date", "2026-03-01");
     await save(app, name);
     const workerId = new URL(tomsPage.url()).pathname.split("/").at(-1);
 
@@ -208,7 +208,7 @@ async function addAccountFor(
   await choose(app, "Plan", "Team");
   await choose(app, "Status", "Active");
   await chooseCountry(app, "Portugal");
-  await app.getByLabel("Customer since").fill("2026-01-15");
+  await pickDate(app, "Customer since", "2026-01-15");
   await app.getByRole("spinbutton", { name: "Seats" }).fill("12");
   await app.getByRole("button", { name: "Save" }).click();
   await expect(

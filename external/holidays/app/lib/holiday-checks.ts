@@ -11,7 +11,7 @@ export const maxObservedDays = 7;
 export const holidayMessages = {
   name: "Enter a name",
   longName: `Keep the name to ${maxNameLength} characters or fewer`,
-  date: "Enter a date",
+  date: "Choose a date",
   realDate: "Enter a real date",
   dateIn: (year: number) => `Enter a date in ${year}`,
   farObserved: `Enter an observed date within ${maxObservedDays} days of the date`,

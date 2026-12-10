@@ -1,4 +1,5 @@
 import { testDb } from "@poc/db/testing";
+import { pickDate } from "@poc/ui/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { sql } from "kysely";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -319,9 +320,7 @@ describe("the form's Regions", () => {
     fireEvent.change(form("New holiday").getByLabelText("Name"), {
       target: { value: "St Patrick's Day" },
     });
-    fireEvent.change(form("New holiday").getByLabelText("Date"), {
-      target: { value: "2026-03-17" },
-    });
+    await pickDate(form("New holiday").getByLabelText("Date"), "2026-03-17");
     await choose("New holiday", "Northern Ireland");
 
     save("New holiday");
@@ -356,9 +355,7 @@ describe("the form's Regions", () => {
     fireEvent.change(form("New holiday").getByLabelText("Name"), {
       target: { value: "Bastille Day" },
     });
-    fireEvent.change(form("New holiday").getByLabelText("Date"), {
-      target: { value: "2026-07-14" },
-    });
+    await pickDate(form("New holiday").getByLabelText("Date"), "2026-07-14");
     // As a form from a stale page, or a hand-made post, would send.
     const stale = document.createElement("input");
     stale.type = "hidden";

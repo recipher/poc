@@ -24,7 +24,7 @@ export const payGroupMessages = {
   name: "Enter a name",
   shorterName: `Keep the name to ${mostPayGroupNameCharacters} characters or fewer`,
   frequency: "Choose a pay frequency",
-  periodStart: "Enter the date a pay period starts",
+  periodStart: "Choose the date a pay period starts",
   ruleKind: "Choose a pay date rule",
   dayOfMonthMonthlyOnly: "A day of the month is for monthly pay groups only",
   weekday: "Choose a weekday",

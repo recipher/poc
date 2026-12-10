@@ -1,5 +1,6 @@
 import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import { pickDate } from "@poc/ui/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -177,7 +178,7 @@ describe("/entities/:id/pay-groups/new", () => {
     await choose("Pay frequency", "Four-weekly");
 
     expect(field("Name")).toHaveValue("Four-weekly");
-    expect(field("Period start")).toHaveValue("");
+    expect(field("Period start")).toHaveTextContent("Pick a date");
   });
 
   it("adds it, going to the Pay groups tab with a toast, keeping the search, with its Added Change", async () => {
@@ -190,7 +191,7 @@ describe("/entities/:id/pay-groups/new", () => {
 
     await choose("Pay frequency", "Weekly");
     type("Name", "Weekly hourly");
-    type("Period start", "2026-01-05");
+    await pickDate(field("Period start"), "2026-01-05");
     await choose("Pay date rule", "Days after the period ends");
     type("Days", "5");
     save();
@@ -388,7 +389,7 @@ describe("/entities/:id/pay-groups/:payGroupId/edit", () => {
 
     expect(field("Name")).toHaveValue("Site staff");
     expect(field("Pay frequency")).toHaveTextContent("Fortnightly");
-    expect(field("Period start")).toHaveValue("2026-01-05");
+    expect(field("Period start")).toHaveTextContent("5 Jan 2026");
     expect(field("Pay date rule")).toHaveTextContent("On a weekday");
     expect(field("Weekday")).toHaveTextContent("Friday");
     expect(field("Which one")).toHaveTextContent("The last in the period");
@@ -454,7 +455,9 @@ describe("/entities/:id/pay-groups/:payGroupId/edit", () => {
     expect(
       form().getByRole("button", { name: "Save (2 to fix)" }),
     ).toBeVisible();
-    expect(errorFor("Period start")).toBe("Enter the date a pay period starts");
+    expect(errorFor("Period start")).toBe(
+      "Choose the date a pay period starts",
+    );
   });
 
   it("says when another of the Legal Entity's Pay groups has the name", async () => {

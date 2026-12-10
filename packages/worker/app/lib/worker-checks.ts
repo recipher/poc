@@ -12,7 +12,7 @@ export const workerMessages = {
   status: "Choose a status",
   country: "Choose a country",
   email: "Enter a valid email",
-  startDate: "Enter a real date",
+  startDate: "Choose a date",
   accountId: "Choose an account",
 } as const;
 

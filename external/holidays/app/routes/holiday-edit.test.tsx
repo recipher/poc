@@ -1,4 +1,5 @@
 import { testDb } from "@poc/db/testing";
+import { pickDate } from "@poc/ui/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -94,10 +95,14 @@ describe("editing a Holiday", () => {
     const field = (label: RegExp | string) =>
       form("Christmas Day").getByLabelText(label);
     expect(field("Name")).toHaveValue("Christmas Day");
-    expect(field("Date")).toHaveValue("2026-12-25");
-    expect(field(/Observed date/)).toHaveValue("2026-12-28");
-    expect(field("Date")).toHaveAttribute("min", "2026-01-01");
-    expect(field("Date")).toHaveAttribute("max", "2026-12-31");
+    expect(field("Date")).toHaveTextContent("25 Dec 2026");
+    expect(field(/Observed date/)).toHaveTextContent("28 Dec 2026");
+    // Its calendar offers only the year's days.
+    fireEvent.click(field("Date"));
+    const years = await screen.findByRole<HTMLSelectElement>("combobox", {
+      name: "Choose the Year",
+    });
+    expect([...years.options].map((option) => option.value)).toEqual(["2026"]);
     expect(
       screen.queryByRole("article", { name: "Christmas Day" }),
     ).not.toBeInTheDocument();
@@ -112,7 +117,10 @@ describe("editing a Holiday", () => {
     await screen.findByRole("region", { name: "Edit Boxing Day" });
 
     type("Boxing Day", "Name", "St Stephen's Day");
-    type("Boxing Day", /Observed date/, "2026-12-28");
+    await pickDate(
+      form("Boxing Day").getByLabelText(/Observed date/),
+      "2026-12-28",
+    );
     save("Boxing Day");
 
     expect(await screen.findByRole("status")).toHaveTextContent(
@@ -157,15 +165,17 @@ describe("editing a Holiday", () => {
     renderAt(`/countries/gb/2026/holidays/${holiday.id}/edit`, data);
     await screen.findByRole("region", { name: "Edit Good Friday" });
 
-    type("Good Friday", "Date", "2027-04-03");
+    const observed = form("Good Friday").getByLabelText(/Observed date/);
+    await pickDate(observed, "2026-04-20");
     save("Good Friday");
 
-    const date = form("Good Friday").getByLabelText("Date");
-    await waitFor(() => expect(date).toHaveAttribute("aria-invalid", "true"));
+    await waitFor(() =>
+      expect(observed).toHaveAttribute("aria-invalid", "true"),
+    );
     expect(
-      document.getElementById(date.getAttribute("aria-describedby")!),
-    ).toHaveTextContent("Enter a date in 2026");
-    expect(date).toHaveValue("2027-04-03");
+      document.getElementById(observed.getAttribute("aria-describedby")!),
+    ).toHaveTextContent("Enter an observed date within 7 days of the date");
+    expect(observed).toHaveTextContent("20 Apr 2026");
     expect(location()).toBe(`/countries/gb/2026/holidays/${holiday.id}/edit`);
     await expectNoToast();
     expect(await changes(holiday.id)).toEqual(["added by Alice"]);

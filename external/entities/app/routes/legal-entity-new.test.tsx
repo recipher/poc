@@ -1,4 +1,5 @@
 import { testDb } from "@poc/db/testing";
+import { pickDate } from "@poc/ui/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -222,7 +223,7 @@ describe("/entities/new", () => {
     type("Legal name", "Recipher Payroll GmbH");
     await choose("Country", "Germany");
     await choose("Pay frequency", "Fortnightly");
-    type("Period start", "2026-01-05");
+    await pickDate(field("Period start"), "2026-01-05");
     await choose("Pay date rule", "On a weekday");
     await choose("Weekday", "Friday");
     await choose("Which one", "The last in the period");
@@ -278,7 +279,7 @@ describe("/entities/new", () => {
 
     for (const counted of ["Weekly", "Fortnightly", "Four-weekly"]) {
       await choose("Pay frequency", counted);
-      expect(field("Period start")).toHaveValue("");
+      expect(field("Period start")).toHaveTextContent("Pick a date");
     }
     for (const calendar of ["Semi-monthly", "Monthly"]) {
       await choose("Pay frequency", calendar);
@@ -464,7 +465,9 @@ describe("/entities/new", () => {
         "Enter 1 to 7 days: no more than one weekly pay period",
       ),
     );
-    expect(errorFor("Period start")).toBe("Enter the date a pay period starts");
+    expect(errorFor("Period start")).toBe(
+      "Choose the date a pay period starts",
+    );
     expect(location()).toBe("/entities/new?belongs-to=internal");
     await expectNoToast();
   });

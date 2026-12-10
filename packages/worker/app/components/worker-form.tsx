@@ -1,4 +1,5 @@
 import { Button } from "@poc/ui/components/button";
+import { DatePicker } from "@poc/ui/components/date-picker";
 import { Combobox, type ComboboxOption } from "@poc/ui/components/combobox";
 import { CountrySelect } from "@poc/ui/components/country-select";
 import { Input } from "@poc/ui/components/input";
@@ -233,7 +234,15 @@ export function WorkerForm({
                 ),
                 notYours,
               )}
-          {row("startDate", "Start date", text("startDate", { type: "date" }))}
+          {row("startDate", "Start date", (control) => (
+            <DatePicker
+              {...control}
+              name="startDate"
+              defaultValue={value("startDate") ?? ""}
+              required
+              className="w-full"
+            />
+          ))}
         </FormSection>
         <div className="flex gap-2">
           <Button type="submit" disabled={saving}>

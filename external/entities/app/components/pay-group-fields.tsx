@@ -1,4 +1,5 @@
 import { FormField, type FieldControl } from "@poc/ui/components/form-field";
+import { DatePicker } from "@poc/ui/components/date-picker";
 import { Input } from "@poc/ui/components/input";
 import {
   Select,
@@ -272,12 +273,13 @@ export function PayGroupFields({
       {frequency &&
         isCounted(frequency) &&
         row("periodStart", "Period start", (control) => (
-          <Input
+          <DatePicker
             {...control}
-            type="date"
             name="periodStart"
             value={periodStart}
-            onChange={(event) => setPeriodStart(event.target.value)}
+            onValueChange={setPeriodStart}
+            required
+            className="w-full"
           />
         ))}
       {row("ruleKind", "Pay date rule", (control) => (
