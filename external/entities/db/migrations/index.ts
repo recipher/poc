@@ -12,6 +12,7 @@ import * as addPayGroupPayrollProvider from "./2026121009_add_pay_group_payroll_
 import * as createMilestoneSets from "./2026121010_create_milestone_sets.ts";
 import * as seedDefaultMilestoneSets from "./2026121011_seed_default_milestone_sets.ts";
 import * as addPayGroupMilestoneSet from "./2026121012_add_pay_group_milestone_set.ts";
+import * as addHistoryReason from "./2026121013_add_history_reason.ts";
 
 /**
  * Entities' migrations, by their timestamp-prefixed names, run in order on
@@ -34,4 +35,5 @@ export const migrations: Migrations = {
   "2026121010_create_milestone_sets": createMilestoneSets,
   "2026121011_seed_default_milestone_sets": seedDefaultMilestoneSets,
   "2026121012_add_pay_group_milestone_set": addPayGroupMilestoneSet,
+  "2026121013_add_history_reason": addHistoryReason,
 };

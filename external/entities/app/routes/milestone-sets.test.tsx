@@ -403,9 +403,13 @@ describe("/milestones/:id", () => {
     const tabs = within(
       within(page).getByRole("navigation", { name: "Milestone set" }),
     ).getAllByRole("link");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Used by", "Changes"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      "Used by",
+      "Versions",
+      "Changes",
+    ]);
     expect(tabs[0]).toHaveAttribute("href", `/milestones/${id}?q=weekly`);
-    expect(tabs[1]).toHaveAttribute(
+    expect(tabs[2]).toHaveAttribute(
       "href",
       `/milestones/${id}/changes?q=weekly`,
     );
@@ -462,10 +466,11 @@ describe("/milestones/:id/changes", () => {
     renderAt(`/milestones/${id}/changes?q=monthly`, data);
 
     const page = await screen.findByRole("article");
-    const tabs = within(
-      within(page).getByRole("navigation", { name: "Milestone set" }),
-    ).getAllByRole("link");
-    expect(tabs[1]).toHaveAttribute("aria-current", "page");
+    expect(
+      within(
+        within(page).getByRole("navigation", { name: "Milestone set" }),
+      ).getByRole("link", { name: "Changes" }),
+    ).toHaveAttribute("aria-current", "page");
     const changes = within(
       await within(page).findByRole("list", { name: "Changes" }),
     ).getAllByRole("listitem");

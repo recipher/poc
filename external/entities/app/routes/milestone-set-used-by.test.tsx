@@ -78,7 +78,11 @@ describe("/milestones/:id, its Used by tab", () => {
     const tabs = within(
       within(page).getByRole("navigation", { name: "Milestone set" }),
     ).getAllByRole("link");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Used by", "Changes"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      "Used by",
+      "Versions",
+      "Changes",
+    ]);
     expect(tabs[0]).toHaveAttribute("href", `/milestones/${set}?q=tabbed`);
     expect(tabs[0]).toHaveAttribute("aria-current", "page");
   });

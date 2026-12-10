@@ -54,6 +54,7 @@ export interface History {
   before: Json | null;
   id: string;
   kind: string;
+  reason: string | null;
   recordId: string;
   recordKind: string;
   version: number;

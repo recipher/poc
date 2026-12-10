@@ -143,6 +143,23 @@ describe("Entities' routes", () => {
       ],
     ],
     [
+      "/milestones/01KJ4M8Z2B3W5Q6R7T8V9MS001/versions",
+      [
+        "routes/sections.tsx",
+        "routes/milestone-sets.tsx",
+        "routes/milestone-set.tsx",
+        "routes/milestone-set-versions.tsx",
+      ],
+    ],
+    [
+      "/milestones/01KJ4M8Z2B3W5Q6R7T8V9MS001/versions/2",
+      [
+        "routes/sections.tsx",
+        "routes/milestone-sets.tsx",
+        "routes/milestone-set-version.tsx",
+      ],
+    ],
+    [
       "/milestones/new",
       [
         "routes/sections.tsx",
@@ -173,6 +190,7 @@ describe("Entities' routes", () => {
     "/providers/x/used-by",
     "/providers/x/changes/2",
     "/milestones/x/changes/2",
+    "/milestones/x/versions/2/edit",
   ])("have no page for %s, which is not found", (path) => {
     expect(filesAt(path)).toEqual(["routes/not-found.tsx"]);
   });

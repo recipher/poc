@@ -27,10 +27,11 @@ import type { Route } from "./+types/milestone-set";
 
 /**
  * The Milestone set's tabs, each a child route at its address plus `path`:
- * Used by, the index, at the page's own address, then Changes.
+ * Used by, the index, at the page's own address, then Versions and Changes.
  */
 const tabs = [
   { label: "Used by", path: "" },
+  { label: "Versions", path: "/versions" },
   { label: "Changes", path: "/changes" },
 ];
 
