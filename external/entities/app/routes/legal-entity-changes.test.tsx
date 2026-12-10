@@ -1,3 +1,4 @@
+import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { addChange } from "@poc/history";
@@ -5,8 +6,15 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
+import { up as backfillPayGroups } from "../../db/migrations/2026121005_backfill_pay_groups.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
+import {
+  payGroupChangeFields,
+  payDateStructureColumnsOf,
+} from "../data/pay-groups.server";
+import type { PayDateStructure } from "../lib/pay-groups";
 import { location, renderAt } from "../test/render";
+import { monthlyPayGroup } from "../test/pay-groups";
 
 // The tests add Legal Entities and rename an Account, so they get their own
 // database.
@@ -28,9 +36,48 @@ async function add(
     legalName,
     country: "FR",
     registrationNumber,
+    firstPayGroup: monthlyPayGroup,
   });
   if (!added.ok) throw new Error(added.failure);
   return added.value.id;
+}
+
+/**
+ * Gives the Legal Entity `legalEntityId` a Pay group on `structure`, with
+ * its Added Change by Alice, returning its id.
+ */
+async function addPayGroup(
+  legalEntityId: string,
+  name: string,
+  structure: PayDateStructure,
+) {
+  const id = newId();
+  await owner
+    .insertInto("payGroups")
+    .values({
+      id,
+      legalEntityId,
+      name,
+      ...payDateStructureColumnsOf(structure),
+      createdBy: SYSTEM,
+      updatedBy: SYSTEM,
+    })
+    .execute();
+  await addChange(owner, {
+    record: "pay-group",
+    kind: "added",
+    by: alice,
+    before: null,
+    after: payGroupChangeFields({
+      id,
+      version: 1,
+      legalEntityId,
+      name,
+      ...structure,
+      archived: false,
+    }),
+  });
+  return id;
 }
 
 /** The Changes the tab lists, once they show. */
@@ -51,25 +98,52 @@ function fieldsOf(change: HTMLElement) {
   );
 }
 
-describe("/entities/:id, its Changes", () => {
-  it("is the page's one tab, at its own address, keeping the list's search", async () => {
+describe("/entities/:id/changes, its Changes", () => {
+  it("is the page's second tab, at its own address, keeping the list's search", async () => {
     const id = await add("internal", "Recipher SAS");
-    renderAt(`/entities/${id}?q=recipher`, data);
+    renderAt(`/entities/${id}/changes?q=recipher`, data);
 
-    expect(await changes()).toHaveLength(1);
+    expect(await changes()).toHaveLength(2);
     const tabs = within(
       screen.getByRole("navigation", { name: "Legal entity" }),
     ).getAllByRole("link");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Changes"]);
-    expect(tabs[0]).toHaveAttribute("href", `/entities/${id}?q=recipher`);
-    expect(tabs[0]).toHaveAttribute("aria-current", "page");
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      "Pay groups",
+      "Changes",
+    ]);
+    expect(tabs[1]).toHaveAttribute(
+      "href",
+      `/entities/${id}/changes?q=recipher`,
+    );
+    expect(tabs[1]).toHaveAttribute("aria-current", "page");
+    expect(tabs[0]).not.toHaveAttribute("aria-current");
+  });
+
+  it("is the same tab with a trailing slash", async () => {
+    const id = await add("internal", "Slashed SAS");
+    renderAt(`/entities/${id}/changes/`, data);
+
+    expect(await changes()).toHaveLength(2);
+    expect(
+      within(
+        screen.getByRole("navigation", { name: "Legal entity" }),
+      ).getByRole("link", { name: "Changes" }),
+    ).toHaveAttribute("aria-current", "page");
+  });
+
+  it("is not found for an unknown Legal Entity", async () => {
+    renderAt("/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZZZ/changes", data);
+
+    expect(
+      await screen.findByRole("heading", { name: /not found/i }),
+    ).toBeVisible();
   });
 
   it("shows the Added Change, by whom, with every field and Internal", async () => {
     const id = await add("internal", "Recipher SAS", "RCS 123");
-    renderAt(`/entities/${id}`, data);
+    renderAt(`/entities/${id}/changes`, data);
 
-    const [added] = await changes();
+    const added = (await changes()).at(-1);
     expect(added).toHaveTextContent(/^Added\s*Alice/);
     expect(fieldsOf(added!)).toEqual({
       "Belongs to": "Internal",
@@ -87,9 +161,9 @@ describe("/entities/:id, its Changes", () => {
       .set({ name: "Brightside Living" })
       .where("id", "=", brightside)
       .execute();
-    renderAt(`/entities/${id}`, data);
+    renderAt(`/entities/${id}/changes`, data);
 
-    const [added] = await changes();
+    const added = (await changes()).at(-1);
     expect(fieldsOf(added!)).toMatchObject({
       "Belongs to": "Brightside Living",
       "Registration number": "None",
@@ -100,7 +174,7 @@ describe("/entities/:id, its Changes", () => {
     const id = await add("internal", "Archived SAS");
     await data.archiveLegalEntity(id);
     await data.restoreLegalEntity(id);
-    renderAt(`/entities/${id}`, data);
+    renderAt(`/entities/${id}/changes`, data);
 
     const [restored, archived] = await changes();
     expect(restored).toHaveTextContent(/^Restored\s*Alice/);
@@ -120,7 +194,7 @@ describe("/entities/:id, its Changes", () => {
         after: { id, version, legalName: `Paged SAS ${version}` },
       });
     }
-    renderAt(`/entities/${id}?q=paged`, data);
+    renderAt(`/entities/${id}/changes?q=paged`, data);
 
     const [newest] = await changes();
     expect(fieldsOf(newest!)).toEqual({
@@ -131,11 +205,106 @@ describe("/entities/:id, its Changes", () => {
     ).getByRole("link", { name: /Next/ });
     expect(next).toHaveAttribute(
       "href",
-      `/entities/${id}?q=paged&changes-page=2`,
+      `/entities/${id}/changes?q=paged&changes-page=2`,
     );
     fireEvent.click(next);
 
-    await screen.findByText("Added");
-    expect(location()).toBe(`/entities/${id}?q=paged&changes-page=2`);
+    await screen.findAllByText("Added");
+    expect(location()).toBe(`/entities/${id}/changes?q=paged&changes-page=2`);
+  });
+
+  it("lists its Pay groups' Changes with its own, newest first, each named by its current name", async () => {
+    const id = await add("internal", "Payroll SAS");
+    const payGroup = await addPayGroup(id, "Weekly", {
+      frequency: "fortnightly",
+      periodStart: "2026-01-05",
+      rule: { kind: "weekday", weekday: "friday", placement: "last-of-period" },
+    });
+    await addChange(owner, {
+      record: "pay-group",
+      kind: "edited",
+      by: alice,
+      before: {
+        name: "Weekly",
+        frequency: "fortnightly",
+        periodStart: "2026-01-05",
+        rule: {
+          kind: "weekday",
+          weekday: "friday",
+          placement: "last-of-period",
+        },
+      },
+      after: {
+        id: payGroup,
+        version: 2,
+        name: "Monthly salaried",
+        frequency: "monthly",
+        periodStart: null,
+        rule: { kind: "day-of-month", day: 25, month: "period-month" },
+      },
+    });
+    await addChange(owner, {
+      record: "pay-group",
+      kind: "archived",
+      by: alice,
+      before: { archived: false },
+      after: { id: payGroup, version: 3, archived: true },
+    });
+    await owner
+      .updateTable("payGroups")
+      .set({ name: "Monthly salaried" })
+      .where("id", "=", payGroup)
+      .execute();
+    renderAt(`/entities/${id}/changes`, data);
+
+    const [archived, edited, added, first, own] = await changes();
+    expect(first).toHaveTextContent(/^Added\s*Pay group Monthly\s*Alice/);
+    expect(archived).toHaveTextContent(
+      /^Archived\s*Pay group Monthly salaried\s*Alice/,
+    );
+    expect(fieldsOf(archived!)).toEqual({ Archived: "No → Yes" });
+    expect(edited).toHaveTextContent(
+      /^Edited\s*Pay group Monthly salaried\s*Alice/,
+    );
+    expect(fieldsOf(edited!)).toEqual({
+      Name: "Weekly → Monthly salaried",
+      "Pay frequency": "Fortnightly → Monthly",
+      "Period start": "Mon 5 Jan 2026 → None",
+      "Pay date rule":
+        "on the last Friday of the period → on the 25th of the month",
+    });
+    expect(added).toHaveTextContent(
+      /^Added\s*Pay group Monthly salaried\s*Alice/,
+    );
+    expect(fieldsOf(added!)).toEqual({
+      Name: "Weekly",
+      "Pay frequency": "Fortnightly",
+      "Period start": "Mon 5 Jan 2026",
+      "Pay date rule": "on the last Friday of the period",
+      Archived: "No",
+    });
+    expect(own).toHaveTextContent(/^Added\s*Alice/);
+  });
+
+  it("shows a backfilled Pay group's Added Change, by System", async () => {
+    const id = await add("internal", "Backfilled SAS");
+    // As if a server a deploy behind had added it, with no Pay group.
+    await owner
+      .deleteFrom("payGroups")
+      .where("legalEntityId", "=", id)
+      .execute();
+    await backfillPayGroups(owner);
+    renderAt(`/entities/${id}/changes`, data);
+
+    const [backfilled, own] = await changes();
+    expect(backfilled).toHaveTextContent(/^Added\s*Pay group Monthly\s*System/);
+    expect(fieldsOf(backfilled!)).toEqual({
+      Name: "Monthly",
+      "Pay frequency": "Monthly",
+      "Period start": "None",
+      "Pay date rule": "on the last day of the period",
+      Archived: "No",
+    });
+    expect(own).toHaveTextContent(/^Added\s*Alice/);
   });
 });

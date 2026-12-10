@@ -7,7 +7,10 @@ export {
   type ChangesPage,
   type HistoryTable,
   type NewChange,
+  type RecordChange,
+  type RecordChangesPage,
   type RecordKind,
+  type RecordKey,
   type WrittenRecord,
 } from "./history.ts";
 export { historyMigration, historyReasonMigration } from "./migration.ts";

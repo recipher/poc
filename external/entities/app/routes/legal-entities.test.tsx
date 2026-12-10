@@ -308,7 +308,7 @@ describe("/entities", () => {
 });
 
 describe("/entities/:id", () => {
-  it("opens beside the list, highlighting its row, with its header, its details and its Changes", async () => {
+  it("opens beside the list, highlighting its row, with its header, its details and its Pay groups", async () => {
     renderAt(`/entities/${harbourBrazil}?belongs-to=${harbour}`, data);
 
     const page = await screen.findByRole("article");
@@ -321,6 +321,7 @@ describe("/entities/:id", () => {
       "Belongs to": "Harbour Property Group",
       Country: "Brazil",
       "Registration number": "None",
+      "Pay group": "Monthly · paid 5 days after the period ends",
     });
     // No badge for whom it belongs to beside its name.
     expect(heading.parentElement).toHaveTextContent(
@@ -329,14 +330,17 @@ describe("/entities/:id", () => {
     const tabs = within(
       within(page).getByRole("navigation", { name: "Legal entity" }),
     ).getAllByRole("link");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Changes"]);
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      "Pay groups",
+      "Changes",
+    ]);
     expect(tabs[0]).toHaveAttribute("aria-current", "page");
     expect(tabs[0]).toHaveAttribute(
       "href",
       `/entities/${harbourBrazil}?belongs-to=${harbour}`,
     );
     expect(
-      await within(page).findByRole("list", { name: "Changes" }),
+      await within(page).findByRole("list", { name: "Pay groups" }),
     ).toBeVisible();
 
     const highlighted = (await rows()).filter(
@@ -358,6 +362,7 @@ describe("/entities/:id", () => {
       "Belongs to": "Internal",
       Country: "United Kingdom",
       "Registration number": "09876543",
+      "Pay groups": "2: Monthly salaried, Weekly hourly",
     });
     expect(within(page).queryByRole("link", { name: "Internal" })).toBeNull();
     expect(screen.getByRole("main")).not.toHaveTextContent(/owner/i);

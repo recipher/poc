@@ -6,7 +6,12 @@ import {
   shownPage,
   type Author,
 } from "@poc/db";
-import { sql, type ColumnType, type Kysely } from "kysely";
+import {
+  sql,
+  type ColumnType,
+  type Kysely,
+  type SelectQueryBuilder,
+} from "kysely";
 
 /**
  * What a Change did to its record (ADR 0018): `edited`, never an Event's
@@ -178,48 +183,173 @@ export async function addChange(
   return changedBefore;
 }
 
+/** Which record a History is of: its kind and its id. */
+export interface RecordKey {
+  record: RecordKind;
+  id: string;
+}
+
+/** A Change read from several records' Histories: it says which it's to. */
+export interface RecordChange extends Change {
+  /** The kind of record the Change is to, such as `pay-group`. */
+  record: RecordKind;
+  /** The id of the record the Change is to. */
+  recordId: string;
+}
+
+/** A page of several records' Histories, read as one. */
+export interface RecordChangesPage extends Omit<ChangesPage, "changes"> {
+  /** At most a page's size of Changes, newest first across the records. */
+  changes: RecordChange[];
+}
+
+interface Paging {
+  page?: number;
+  size?: number;
+}
+
 /**
  * Page `page` (1 by default) of the History of the `record` with `id`,
  * newest first, `size` (`pageSize` by default) to a page. A page past the
  * end is the last, as the lists' are.
+ *
+ * Given `records` instead, it reads those records' Histories as one page,
+ * such as a record's and those of the records that hang from it: newest
+ * first by time, then by Change id, so the Changes one transaction made
+ * come newest first too. Each Change says which record it's to.
  */
+export function readHistory(
+  db: WithHistory,
+  options: RecordKey & Paging,
+): Promise<ChangesPage>;
+export function readHistory(
+  db: WithHistory,
+  options: { records: RecordKey[] } & Paging,
+): Promise<RecordChangesPage>;
 export async function readHistory(
   db: WithHistory,
-  {
-    record,
-    id,
-    page = 1,
-    size = pageSize,
-  }: { record: RecordKind; id: string; page?: number; size?: number },
+  options: (RecordKey | { records: RecordKey[] }) & Paging,
+): Promise<ChangesPage | RecordChangesPage> {
+  return "records" in options
+    ? readSeveralHistories(db, options)
+    : readOneHistory(db, options);
+}
+
+/** One record's History, newest first by `version`, as `readHistory` says. */
+async function readOneHistory(
+  db: WithHistory,
+  { record, id, ...paging }: RecordKey & Paging,
 ): Promise<ChangesPage> {
+  const { rows, page, pages } = await readPage(
+    db,
+    [{ record, id }],
+    paging,
+    (changes) => changes.orderBy("version", "desc"),
+  );
+  return {
+    changes: rows.map(changeOf),
+    page,
+    pages,
+  };
+}
+
+/**
+ * Several records' Histories as one, newest first by time and then by
+ * Change id, each Change saying which record it's to, as `readHistory`
+ * says.
+ */
+async function readSeveralHistories(
+  db: WithHistory,
+  { records, ...paging }: { records: RecordKey[] } & Paging,
+): Promise<RecordChangesPage> {
+  const { rows, page, pages } = await readPage(db, records, paging, (changes) =>
+    changes.orderBy("at", "desc").orderBy("id", "desc"),
+  );
+  return {
+    changes: rows.map((row) => ({
+      ...changeOf(row),
+      record: row.recordKind,
+      recordId: row.recordId,
+    })),
+    page,
+    pages,
+  };
+}
+
+/** The Changes to some records, as `readPage` selects them, to order. */
+type HistoryQuery = SelectQueryBuilder<HistoryDatabase, "history", object>;
+
+/**
+ * Page `page` (1 by default) of the Changes to `records`, `size`
+ * (`pageSize` by default) to a page, in the order `order` gives them: the
+ * rows, the page shown, the last for one past the end, and how many pages
+ * they fill.
+ */
+async function readPage(
+  db: WithHistory,
+  records: RecordKey[],
+  { page = 1, size = pageSize }: Paging,
+  order: (changes: HistoryQuery) => HistoryQuery,
+) {
   const changes = history(db)
     .selectFrom("history")
-    .where("recordKind", "=", record)
-    .where("recordId", "=", id);
+    .where((eb) =>
+      eb.or(
+        records.map(({ record, id }) =>
+          eb.and([eb("recordKind", "=", record), eb("recordId", "=", id)]),
+        ),
+      ),
+    );
   // Counted first, so a page past the end can show the last instead.
   const { count } = await changes
     .select((eb) => eb.fn.countAll<string>().as("count"))
     .executeTakeFirstOrThrow();
   const pages = pagesOf(Number(count), size);
   const shown = shownPage(page, pages);
-  const rows = await changes
-    .select(["id", "kind", "version", "author", "at", "before", "after"])
+  const rows = await order(changes)
+    .select([
+      "id",
+      "recordKind",
+      "recordId",
+      "kind",
+      "version",
+      "author",
+      "at",
+      "before",
+      "after",
+    ])
     // Read through the row as JSON, so a History without the column, made
     // before `historyReasonMigration`, reads as having no reasons.
     .select(sql<string | null>`to_jsonb(history) ->> 'reason'`.as("reason"))
-    .orderBy("version", "desc")
     .limit(size)
     .offset(offsetOf(shown, size))
     .execute();
+  return { rows, page: shown, pages };
+}
+
+/** A row as `readPage` reads it. */
+type HistoryRow = Awaited<ReturnType<typeof readPage>>["rows"][number];
+
+/** The Change a row `readPage` read holds, without which record it's to. */
+function changeOf({
+  id,
+  kind,
+  version,
+  author,
+  at,
+  before,
+  after,
+  reason,
+}: HistoryRow): Change {
   return {
-    changes: rows.map(({ author, kind, reason, ...change }) => ({
-      ...change,
-      kind: kind as ChangeKind,
-      by: author,
-      ...(reason === null ? {} : { reason }),
-    })),
-    page: shown,
-    pages,
+    id,
+    version,
+    at,
+    before,
+    after,
+    kind: kind as ChangeKind,
+    by: author,
+    ...(reason === null ? {} : { reason }),
   };
 }
 

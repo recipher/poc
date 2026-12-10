@@ -3,8 +3,12 @@ import { ShellLink } from "@poc/frame/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
-import { RecordHeader } from "@poc/ui/components/record-header";
+import {
+  RecordHeader,
+  type RecordDetail,
+} from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
+import { Fragment } from "react";
 import { data, Form, Link, Outlet, redirect, useLocation } from "react-router";
 
 import { ArchiveLegalEntity } from "../components/archive-legal-entity";
@@ -16,28 +20,41 @@ import {
   entitiesDataContext,
   type LegalEntity as LegalEntityRecord,
 } from "../data/legal-entities.server";
-import { keepListSearch, useListSearch } from "../lib/search";
+import {
+  payGroupAnchor,
+  payDateStructureInWords,
+  type PayGroup,
+} from "../lib/pay-groups";
+import { legalEntityPageOf, useListSearch } from "../lib/search";
 import { toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/legal-entity";
 
 /**
  * The Legal Entity's tabs, each a child route at its address plus `path`:
- * Changes alone, the index, at the page's own address. Another tab is
- * another child route and another entry here.
+ * Pay groups, the index, at the page's own address, then Changes. Another
+ * tab is another child route and another entry here.
  */
-const tabs = [{ label: "Changes", path: "" }];
+const tabs = [
+  { label: "Pay groups", path: "" },
+  { label: "Changes", path: "/changes" },
+];
 
 /**
- * The Legal Entity, Archived or not, whatever the list shows: Not found for
- * an unknown or malformed id.
+ * The Legal Entity, Archived or not, whatever the list shows, and its open
+ * Pay groups, for its header: Not found for an unknown or malformed id.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
-  const legalEntity = await context
-    .get(entitiesDataContext)
-    .findLegalEntity(params.id);
+  const entities = context.get(entitiesDataContext);
+  const [legalEntity, payGroups] = await Promise.all([
+    entities.findLegalEntity(params.id),
+    entities.listPayGroups(params.id),
+  ]);
   if (!legalEntity) throw data(null, { status: 404 });
-  return { legalEntity };
+  return {
+    legalEntity,
+    openPayGroups: payGroups.filter((payGroup) => !payGroup.archived),
+  };
 }
 
 /**
@@ -61,7 +78,7 @@ export async function action({
         : undefined;
   if (!written) throw data(null, { status: 400 });
   if (!written.ok) throw data(null, { status: 404 });
-  return redirect(`/entities/${params.id}${keepListSearch(url.search)}`);
+  return redirect(legalEntityPageOf(url, params.id));
 }
 
 /**
@@ -95,6 +112,53 @@ function BelongsTo({ legalEntity }: { legalEntity: LegalEntityRecord }) {
       {legalEntity.belongsTo.name}
     </ShellLink>
   );
+}
+
+/**
+ * The header's Pay groups detail, of the Legal Entity's open Pay groups:
+ * the one's rule in words, labelled Pay group; the count and names of
+ * several, each linking to its row on the Pay groups tab, labelled Pay
+ * groups; or None, linking to Add pay group, `addTo`, if given.
+ */
+function payGroupsDetail(
+  openPayGroups: readonly PayGroup[],
+  tab: string,
+  addTo: string | undefined,
+): RecordDetail {
+  const [only] = openPayGroups;
+  if (openPayGroups.length <= 1) {
+    return {
+      label: "Pay group",
+      value: only ? (
+        payDateStructureInWords(only)
+      ) : addTo ? (
+        <Link to={addTo} className="underline">
+          None
+        </Link>
+      ) : (
+        "None"
+      ),
+    };
+  }
+  return {
+    label: "Pay groups",
+    value: (
+      <>
+        {openPayGroups.length}:{" "}
+        {openPayGroups.map((payGroup, index) => (
+          <Fragment key={payGroup.id}>
+            {index > 0 && ", "}
+            <Link
+              to={`${tab}#${payGroupAnchor(payGroup.id)}`}
+              className="underline"
+            >
+              {payGroup.name}
+            </Link>
+          </Fragment>
+        ))}
+      </>
+    ),
+  };
 }
 
 /**
@@ -141,11 +205,12 @@ function Actions({
 /**
  * A Legal Entity's page, beside the list: its header, with whether it's
  * Archived, its actions (Edit and Archive, or Restore) and its details,
- * whom it belongs to, its Country and its registration number, above its
- * one tab, Changes, and Changes below it.
+ * whom it belongs to, its Country, its registration number and its open
+ * Pay groups, above its tabs, Pay groups and Changes, and the tab below
+ * them.
  */
 export default function LegalEntity({ loaderData }: Route.ComponentProps) {
-  const { legalEntity } = loaderData;
+  const { legalEntity, openPayGroups } = loaderData;
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
@@ -171,6 +236,14 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
             label: "Registration number",
             value: legalEntity.registrationNumber ?? "None",
           },
+          payGroupsDetail(
+            openPayGroups,
+            `${base}${search}`,
+            // An Archived Legal Entity is read-only.
+            legalEntity.archived
+              ? undefined
+              : `${base}/pay-groups/new${search}`,
+          ),
         ]}
       />
       <TabBar

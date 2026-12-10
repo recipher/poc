@@ -23,8 +23,8 @@ import {
 import {
   addChange,
   readHistory,
-  type ChangesPage,
   type NewChange,
+  type RecordChangesPage,
 } from "@poc/history";
 import type { Country } from "@poc/ui/lib/countries";
 import {
@@ -37,10 +37,26 @@ import {
 import { createContext } from "react-router";
 
 import type { DB, LegalEntities } from "../../db/types.ts";
+import type { PayGroup } from "../lib/pay-groups.ts";
 import type {
   LegalEntityEdit,
   LegalEntityInput,
 } from "./legal-entity-input.server.ts";
+import type { PayGroupInput } from "./pay-group-input.server.ts";
+import {
+  payGroupChangeFields,
+  payGroupColumns,
+  payGroupOf,
+  payDateStructureColumnsOf,
+} from "./pay-groups.server.ts";
+
+/**
+ * A Legal Entity to add, with its first Pay group, as Add a legal entity
+ * gives them: no Legal Entity is ever added without one.
+ */
+export interface NewLegalEntity extends LegalEntityInput {
+  firstPayGroup: PayGroupInput;
+}
 
 /** An Account as Entities' Copy holds it, for Belongs to. */
 export interface AccountListing {
@@ -117,6 +133,41 @@ export type AddLegalEntityResult =
 export type EditLegalEntityResult =
   Result<LegalEntity, "notFound" | "archived"> | RegistrationNumberTaken;
 
+/**
+ * What Archiving or restoring a Pay group did: wrote it, or refused it
+ * because its Legal Entity or the Pay group is unknown, or the Pay group is
+ * another Legal Entity's (`notFound`), because its Legal Entity is Archived
+ * (`archived`), or, for an Archive, because it's the Legal Entity's last
+ * open Pay group (`lastOpenPayGroup`).
+ */
+export type ArchivePayGroupResult = Result<
+  PayGroup,
+  "notFound" | "archived" | "lastOpenPayGroup"
+>;
+
+/** What restoring a Pay group did, as `ArchivePayGroupResult` says. */
+export type RestorePayGroupResult = Result<PayGroup, "notFound" | "archived">;
+
+/**
+ * One of a Legal Entity's Pay groups, Archived or not, holding a name,
+ * which no other of its Pay groups may hold, ignoring case.
+ */
+export interface PayGroupNameHolder {
+  name: string;
+  archived: boolean;
+}
+
+/**
+ * What adding or editing a Pay group did: saved it, or refused it because
+ * its Legal Entity or the Pay group is unknown, or the Pay group is another
+ * Legal Entity's (`notFound`), because its Legal Entity is Archived
+ * (`archived`), or because `holder`, another of the Legal Entity's Pay
+ * groups, has its name (`nameTaken`).
+ */
+export type SavePayGroupResult =
+  | Result<PayGroup, "notFound" | "archived">
+  | { ok: false; failure: "nameTaken"; holder: PayGroupNameHolder };
+
 /** What Entities' loaders read and its actions write, for one request's User. */
 export interface EntitiesData {
   /**
@@ -147,14 +198,16 @@ export interface EntitiesData {
   /**
    * Adds a Legal Entity with a new id, by the User, belonging to whom
    * `input.belongsTo` says: `internal`, or an Account in Entities' Copy
-   * that isn't Archived, checked as it's written. It and its Added Change,
-   * which records whom it belongs to as the Account's id or `internal`,
-   * and its `Legal Entity added` Event commit together. Refused if another Legal Entity, Archived or not,
+   * that isn't Archived, checked as it's written, with its first Pay group,
+   * `input.firstPayGroup`. It, its Pay group, their Added Changes, the
+   * Legal Entity's first, which records whom it belongs to as the
+   * Account's id or `internal`, and its `Legal Entity added` Event commit
+   * together, or, if any fails, none does. Refused if another Legal Entity, Archived or not,
    * has its registration number in its Country, ignoring case and spaces:
    * the unique index decides, so of two added at once, the second is
    * refused.
    */
-  addLegalEntity(input: LegalEntityInput): Promise<AddLegalEntityResult>;
+  addLegalEntity(input: NewLegalEntity): Promise<AddLegalEntityResult>;
   /**
    * Saves the Legal Entity with `id`'s legal name, Country and registration
    * number as `input` gives them, by the User, unless it's Archived. Whom it
@@ -183,14 +236,74 @@ export interface EntitiesData {
    */
   restoreLegalEntity(id: string): Promise<Result<LegalEntity, "notFound">>;
   /**
+   * The Pay groups of the Legal Entity with `legalEntityId`, Archived or
+   * not: open ones first, then Archived ones, each by name, ignoring case,
+   * and then id. None for an unknown or malformed id.
+   */
+  listPayGroups(legalEntityId: string | undefined): Promise<PayGroup[]>;
+  /**
+   * The Legal Entity `legalEntityId`'s Pay group `payGroupId`, Archived or
+   * not, or `undefined` for an unknown or malformed id, or another Legal
+   * Entity's Pay group.
+   */
+  findPayGroup(
+    legalEntityId: string | undefined,
+    payGroupId: string | undefined,
+  ): Promise<PayGroup | undefined>;
+  /**
+   * Adds a Pay group to the Legal Entity `legalEntityId`, by the User. It
+   * and its Added Change commit together, announcing nothing. Refused for
+   * an Archived Legal Entity, and if another of its Pay groups, Archived or
+   * not, has the name, ignoring case: the unique index decides, so of two
+   * added at once, the second is refused.
+   */
+  addPayGroup(
+    legalEntityId: string,
+    input: PayGroupInput,
+  ): Promise<SavePayGroupResult>;
+  /**
+   * Saves the Legal Entity `legalEntityId`'s Pay group `payGroupId` as
+   * `input` gives it, by the User: every field, but never whose it is. It
+   * and its Edited Change, of only the fields that changed, commit
+   * together; a save that changes nothing writes nothing. The last save
+   * wins: there's no version check. Refused as `addPayGroup` is.
+   */
+  editPayGroup(
+    legalEntityId: string,
+    payGroupId: string,
+    input: PayGroupInput,
+  ): Promise<SavePayGroupResult>;
+  /**
+   * Archives the Legal Entity `legalEntityId`'s Pay group `payGroupId`, by
+   * the User: it stays on the Pay groups tab, last. It and its Archived
+   * Change commit together, announcing nothing. Archiving an Archived one
+   * writes nothing. Refused if none of the Legal Entity's other Pay groups
+   * would be left open: the Legal Entity's row is locked first, so of two
+   * Archives at once, the second sees the first's and is refused.
+   */
+  archivePayGroup(
+    legalEntityId: string,
+    payGroupId: string,
+  ): Promise<ArchivePayGroupResult>;
+  /**
+   * Restores the Archived Pay group, as `archivePayGroup` Archives one. It
+   * never clashes on name, which an Archived one keeps.
+   */
+  restorePayGroup(
+    legalEntityId: string,
+    payGroupId: string,
+  ): Promise<RestorePayGroupResult>;
+  /**
    * Page `page` (1 by default) of the History of the Legal Entity with
-   * `id`, newest first, `size` (`pageSize` by default) to a page. A page
-   * past the end is the last.
+   * `id` and its Pay groups', Archived ones included, as one, newest first,
+   * `size` (`pageSize` by default) to a page. Each Change says which record
+   * it's to: `legal-entity` or `pay-group`, and its id. A page past the end
+   * is the last.
    */
   listChanges(
     id: string,
     options?: { page?: number; size?: number },
-  ): Promise<ChangesPage>;
+  ): Promise<RecordChangesPage>;
 }
 
 /** The request's Entities data, which the root middleware sets. */
@@ -282,6 +395,10 @@ export function createEntitiesData(
       if (outcome.written) {
         const { change, row } = outcome.written;
         const before = await addChange(trx, change);
+        // After the Legal Entity's, so its History reads in order.
+        for (const followed of outcome.written.followedBy ?? []) {
+          await addChange(trx, followed);
+        }
         await addToOutbox(trx, {
           source: entitiesSource,
           detailType: legalEntityDetailTypes[eventKinds[change.kind]],
@@ -360,7 +477,7 @@ export function createEntitiesData(
       return findLegalEntityIn(db, id);
     },
 
-    async addLegalEntity({ belongsTo, ...input }) {
+    async addLegalEntity({ belongsTo, firstPayGroup, ...input }) {
       const accountId = belongsTo === "internal" ? null : belongsTo;
       return refusingTakenNumber(db, input, undefined, () =>
         announcing(async (trx): Promise<Announcing<AddLegalEntityResult>> => {
@@ -390,6 +507,7 @@ export function createEntitiesData(
             })
             .returning(writtenColumns)
             .executeTakeFirstOrThrow();
+          const { added } = await insertPayGroup(trx, row.id, firstPayGroup);
           return {
             result: {
               ok: true,
@@ -405,6 +523,7 @@ export function createEntitiesData(
                 // Whom it belongs to, as the Account's id or `internal`.
                 after: { ...changeFieldsOf(row), belongsTo },
               },
+              followedBy: [added],
             },
           };
         }),
@@ -467,10 +586,251 @@ export function createEntitiesData(
       return setArchived(id, false);
     },
 
+    async listPayGroups(legalEntityId) {
+      if (legalEntityId === undefined || !ulid.test(legalEntityId)) return [];
+      const rows = await db
+        .selectFrom("payGroups")
+        .select(payGroupColumns)
+        .where("legalEntityId", "=", legalEntityId)
+        .orderBy("archived")
+        .orderBy(sql`lower(name)`)
+        .orderBy("id")
+        .execute();
+      return rows.map(payGroupOf);
+    },
+
+    async findPayGroup(legalEntityId, payGroupId) {
+      if (
+        legalEntityId === undefined ||
+        payGroupId === undefined ||
+        !ulid.test(legalEntityId) ||
+        !ulid.test(payGroupId)
+      ) {
+        return undefined;
+      }
+      const row = await db
+        .selectFrom("payGroups")
+        .select(payGroupColumns)
+        .where("id", "=", payGroupId)
+        .where("legalEntityId", "=", legalEntityId)
+        .executeTakeFirst();
+      return row && payGroupOf(row);
+    },
+
+    async addPayGroup(legalEntityId, input) {
+      return savingPayGroup(
+        legalEntityId,
+        input.name,
+        undefined,
+        async (trx) => {
+          const { payGroup, added } = await insertPayGroup(
+            trx,
+            legalEntityId,
+            input,
+          );
+          await addChange(trx, added);
+          return { ok: true, value: payGroup };
+        },
+      );
+    },
+
+    async editPayGroup(legalEntityId, payGroupId, { name, ...structure }) {
+      if (!ulid.test(payGroupId)) return { ok: false, failure: "notFound" };
+      return savingPayGroup(legalEntityId, name, payGroupId, async (trx) => {
+        const current = await trx
+          .selectFrom("payGroups")
+          .select([...payGroupColumns, "version"])
+          .where("id", "=", payGroupId)
+          .where("legalEntityId", "=", legalEntityId)
+          .executeTakeFirst();
+        if (!current) return { ok: false, failure: "notFound" };
+        const before = payGroupOf(current);
+        // Built as a row reads, so it compares field for field.
+        const edited = payGroupOf({
+          ...current,
+          name,
+          ...payDateStructureColumnsOf(structure),
+        });
+        if (JSON.stringify(edited) === JSON.stringify(before)) {
+          return { ok: true, value: before };
+        }
+        const row = await trx
+          .updateTable("payGroups")
+          .set({
+            name,
+            ...payDateStructureColumnsOf(structure),
+            ...updatedByAuthor,
+          })
+          .where("id", "=", payGroupId)
+          .returning([...payGroupColumns, "version"])
+          .executeTakeFirstOrThrow();
+        const payGroup = payGroupOf(row);
+        await addChange(trx, {
+          record: "pay-group",
+          kind: "edited",
+          by: author,
+          before: payGroupChangeFields({ ...before, version: current.version }),
+          after: payGroupChangeFields({ ...payGroup, version: row.version }),
+        });
+        return { ok: true, value: payGroup };
+      });
+    },
+
+    async archivePayGroup(legalEntityId, payGroupId) {
+      return setPayGroupArchived(legalEntityId, payGroupId, true);
+    },
+
+    async restorePayGroup(legalEntityId, payGroupId) {
+      return setPayGroupArchived(legalEntityId, payGroupId, false);
+    },
+
     async listChanges(id, { page, size } = {}) {
-      return readHistory(db, { record: "legal-entity", id, page, size });
+      // A Pay group never moves, so its History is always this one's.
+      const payGroups = await db
+        .selectFrom("payGroups")
+        .select("id")
+        .where("legalEntityId", "=", id)
+        .execute();
+      return readHistory(db, {
+        records: [
+          { record: "legal-entity", id },
+          ...payGroups.map(({ id }) => ({ record: "pay-group", id })),
+        ],
+        page,
+        size,
+      });
     },
   };
+
+  /**
+   * Inserts a Pay group to the Legal Entity `legalEntityId`, by the User, in
+   * `trx`, giving it and its Added Change, for the caller to record.
+   */
+  async function insertPayGroup(
+    trx: Transaction<DB>,
+    legalEntityId: string,
+    { name, ...structure }: PayGroupInput,
+  ) {
+    const row = await trx
+      .insertInto("payGroups")
+      .values({
+        id: newId(),
+        legalEntityId,
+        name,
+        ...payDateStructureColumnsOf(structure),
+        createdBy: author,
+        updatedBy: author,
+      })
+      .returning([...payGroupColumns, "version"])
+      .executeTakeFirstOrThrow();
+    const payGroup = payGroupOf(row);
+    const added: NewChange = {
+      record: "pay-group",
+      kind: "added",
+      by: author,
+      before: null,
+      after: payGroupChangeFields({ ...payGroup, version: row.version }),
+    };
+    return { payGroup, added };
+  }
+
+  /**
+   * Runs `save`, an add or an edit of the Legal Entity `legalEntityId`'s
+   * Pay group `editedPayGroupId` (none for an add) to `name`, in one
+   * transaction, once it's locked the Legal Entity's row
+   * (`lockOpenLegalEntity`), refusing an unknown or Archived Legal Entity.
+   * Refused as `nameTaken`, naming the holder, if the unique index finds
+   * another of its Pay groups than `editedPayGroupId`, the one being
+   * edited, with the name. Pay groups announce no Events.
+   */
+  async function savingPayGroup(
+    legalEntityId: string,
+    name: string,
+    editedPayGroupId: string | undefined,
+    save: (trx: Transaction<DB>) => Promise<SavePayGroupResult>,
+  ): Promise<SavePayGroupResult> {
+    if (!ulid.test(legalEntityId)) return { ok: false, failure: "notFound" };
+    try {
+      return await db.transaction().execute(async (trx) => {
+        const refused = await lockOpenLegalEntity(trx, legalEntityId);
+        if (refused) return { ok: false, failure: refused };
+        return save(trx);
+      });
+    } catch (error) {
+      if (!isUniqueClash(error, "pay_groups_name_key")) throw error;
+      return {
+        ok: false,
+        failure: "nameTaken",
+        holder: await db
+          .selectFrom("payGroups")
+          .select(["name", "archived"])
+          .where("legalEntityId", "=", legalEntityId)
+          .$if(editedPayGroupId !== undefined, (qb) =>
+            qb.where("id", "<>", editedPayGroupId!),
+          )
+          .where(sql`lower(name)`, "=", sql`lower(${name})`)
+          .executeTakeFirstOrThrow(),
+      };
+    }
+  }
+
+  /**
+   * Archives or restores the Legal Entity `legalEntityId`'s Pay group
+   * `payGroupId`, writing it and its Change only if that changes it, and
+   * Archiving it only if another of the Legal Entity's Pay groups stays
+   * open. Pay groups announce no Events.
+   */
+  async function setPayGroupArchived<A extends boolean>(
+    legalEntityId: string,
+    payGroupId: string,
+    archived: A,
+  ): Promise<A extends true ? ArchivePayGroupResult : RestorePayGroupResult>;
+  async function setPayGroupArchived(
+    legalEntityId: string,
+    payGroupId: string,
+    archived: boolean,
+  ): Promise<ArchivePayGroupResult> {
+    if (!ulid.test(legalEntityId) || !ulid.test(payGroupId)) {
+      return { ok: false, failure: "notFound" };
+    }
+    return db.transaction().execute(async (trx) => {
+      // Locked, so Archives of its Pay groups, and its own Archive, wait
+      // for each other: each sees the Pay groups the one before left open.
+      const refused = await lockOpenLegalEntity(trx, legalEntityId);
+      if (refused) return { ok: false, failure: refused };
+      const current = await trx
+        .selectFrom("payGroups")
+        .select(["id", "version", "archived"])
+        .where("id", "=", payGroupId)
+        .where("legalEntityId", "=", legalEntityId)
+        .executeTakeFirst();
+      if (!current) return { ok: false, failure: "notFound" };
+      if (current.archived !== archived) {
+        if (archived && !(await anotherOpen(trx, legalEntityId, payGroupId))) {
+          return { ok: false, failure: "lastOpenPayGroup" };
+        }
+        const row = await trx
+          .updateTable("payGroups")
+          .set({ archived, ...updatedByAuthor })
+          .where("id", "=", payGroupId)
+          .returning(["version", "archived"])
+          .executeTakeFirstOrThrow();
+        await addChange(trx, {
+          record: "pay-group",
+          kind: archived ? "archived" : "restored",
+          by: author,
+          before: current,
+          after: { id: payGroupId, ...row },
+        });
+      }
+      const row = await trx
+        .selectFrom("payGroups")
+        .select(payGroupColumns)
+        .where("id", "=", payGroupId)
+        .executeTakeFirstOrThrow();
+      return { ok: true, value: payGroupOf(row) };
+    });
+  }
 
   /**
    * Archives or restores the Legal Entity with `id`, writing it and its
@@ -541,13 +901,16 @@ type WrittenLegalEntity = Pick<
 /**
  * What a write did: `result` for its caller and, for a real change, the
  * Legal Entity as it left it (`row`) and the Change it makes to its
- * History, for `announcing` to record and announce.
+ * History, for `announcing` to record and announce, then the Changes it
+ * makes to other records' Histories (`followedBy`), such as its first Pay
+ * group's, which `announcing` records after it and doesn't announce.
  */
 interface Announcing<R> {
   result: R;
   written?: {
     row: WrittenLegalEntity;
     change: NewChange & { kind: keyof typeof eventKinds };
+    followedBy?: NewChange[];
   };
 }
 
@@ -598,6 +961,46 @@ async function findLegalEntityIn(db: Kysely<DB>, id: string) {
 }
 
 /**
+ * Locks the Legal Entity `legalEntityId`'s row in `trx`, for a write to one
+ * of its Pay groups, so the write and the Legal Entity's Archive, and other
+ * such writes, wait for each other. Says why the write is refused: the
+ * Legal Entity is unknown (`notFound`) or Archived (`archived`); `undefined`
+ * if it's open.
+ */
+async function lockOpenLegalEntity(
+  trx: Transaction<DB>,
+  legalEntityId: string,
+): Promise<"notFound" | "archived" | undefined> {
+  const legalEntity = await trx
+    .selectFrom("legalEntities")
+    .select("archived")
+    .where("id", "=", legalEntityId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!legalEntity) return "notFound";
+  return legalEntity.archived ? "archived" : undefined;
+}
+
+/**
+ * Whether the Legal Entity `legalEntityId` has an open Pay group other than
+ * `payGroupId`, read in `db`.
+ */
+async function anotherOpen(
+  db: Kysely<DB>,
+  legalEntityId: string,
+  payGroupId: string,
+) {
+  const other = await db
+    .selectFrom("payGroups")
+    .select("id")
+    .where("legalEntityId", "=", legalEntityId)
+    .where("archived", "=", false)
+    .where("id", "<>", payGroupId)
+    .executeTakeFirst();
+  return other !== undefined;
+}
+
+/**
  * A registration number, or the column holding one, as the unique index
  * compares it.
  */
@@ -642,7 +1045,9 @@ async function refusingTakenNumber<R>(
   try {
     return await write();
   } catch (error) {
-    if (!isRegistrationNumberTaken(error)) throw error;
+    if (!isUniqueClash(error, "legal_entities_registration_number_key")) {
+      throw error;
+    }
     return {
       ok: false,
       failure: "registrationNumberTaken",
@@ -652,15 +1057,17 @@ async function refusingTakenNumber<R>(
 }
 
 /**
- * Whether `error` is a clash on `legal_entities_registration_number_key`,
- * the unique index on the Country and the registration number.
+ * Whether `error` is a clash on the unique index `index`: such as
+ * `legal_entities_registration_number_key`, on the Country and the
+ * registration number, or `pay_groups_name_key`, on the Legal Entity and a
+ * Pay group's lowercased name.
  */
-function isRegistrationNumberTaken(error: unknown) {
+function isUniqueClash(error: unknown, index: string) {
   return (
     error instanceof Error &&
     "code" in error &&
     error.code === "23505" &&
     "constraint" in error &&
-    error.constraint === "legal_entities_registration_number_key"
+    error.constraint === index
   );
 }

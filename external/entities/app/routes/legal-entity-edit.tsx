@@ -11,19 +11,15 @@ import {
   legalEntityFields,
   registrationNumberTaken,
 } from "../lib/legal-entity-checks";
-import { keepListSearch, useListSearch } from "../lib/search";
+import { legalEntityPageOf, useListSearch } from "../lib/search";
 import {
   invalidIn,
-  leaveUnsaved,
-  toastSubmission,
+  toastSaveUnlessArchived,
   useLeaveUnsaved,
+  type ArchivedMeanwhile,
 } from "../lib/submission-toast";
 
 import type { Route } from "./+types/legal-entity-edit";
-
-/** The Legal Entity's page at `id`, keeping only the list's search. */
-const pageOf = (url: URL, id: string) =>
-  `/entities/${id}${keepListSearch(url.search)}`;
 
 /**
  * The Legal Entity to edit. An Archived one is read-only, so its edit URL
@@ -34,7 +30,8 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
     .get(entitiesDataContext)
     .findLegalEntity(params.id);
   if (!legalEntity) throw data(null, { status: 404 });
-  if (legalEntity.archived) throw redirect(pageOf(url, legalEntity.id));
+  if (legalEntity.archived)
+    throw redirect(legalEntityPageOf(url, legalEntity.id));
   return { legalEntity };
 }
 
@@ -80,31 +77,24 @@ export async function action({
         const legalEntity = await entities.findLegalEntity(params.id);
         return {
           archivedLegalName: legalEntity?.legalName ?? parsed.data.legalName,
-          page: pageOf(url, params.id),
-        };
+          page: legalEntityPageOf(url, params.id),
+        } satisfies ArchivedMeanwhile;
       }
     }
   }
-  return redirect(pageOf(url, params.id));
+  return redirect(legalEntityPageOf(url, params.id));
 }
 
 /**
  * Says it saved the Legal Entity once it's saved, or keeps the form as it
- * was, with an error toast, if the save fails unexpectedly. If the Legal Entity was Archived since the form opened,
- * shows its page, with an error toast; what was typed is lost.
+ * was, with an error toast, if the save fails unexpectedly
+ * (`toastSaveUnlessArchived`).
  */
 export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const saved = await toastSubmission(serverAction, request);
-  if (saved && "archivedLegalName" in saved) {
-    return leaveUnsaved(
-      `Couldn’t save ${saved.archivedLegalName}: it was archived by someone else`,
-      saved.page,
-    );
-  }
-  return saved;
+  return toastSaveUnlessArchived(serverAction, request);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {

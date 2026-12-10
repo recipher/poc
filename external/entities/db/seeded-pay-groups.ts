@@ -1,0 +1,135 @@
+import type { PayGroup } from "../app/lib/pay-groups.ts";
+import { seededLegalEntities } from "./seeded-legal-entities.ts";
+
+/** A seeded Legal Entity's id, by its legal name. */
+function legalEntityId(legalName: string) {
+  const legalEntity = seededLegalEntities.find(
+    (each) => each.legalName === legalName,
+  );
+  if (!legalEntity) throw new Error(`No seeded Legal Entity is ${legalName}`);
+  return legalEntity.id;
+}
+
+/** A seeded Pay group: open, so it has no `archived`. */
+export type SeededPayGroup = Omit<PayGroup, "archived">;
+
+/**
+ * Entities' 14 seeded Pay groups, with fixed ULIDs, none Archived: one for
+ * every seeded Legal Entity, and a second for Recipher Ltd and Acme
+ * Construction Ltd. Between them they use every Pay frequency and every
+ * kind of Pay date rule. The counted ones start on Monday 5 January 2026.
+ */
+export const seededPayGroups: SeededPayGroup[] = [
+  {
+    id: "01KJ4M8Z2B3W5Q6R7T8V9PG001",
+    legalEntityId: legalEntityId("Recipher Ltd"),
+    name: "Monthly salaried",
+    frequency: "monthly",
+    periodStart: null,
+    rule: { kind: "last-day" },
+  },
+  {
+    id: "01KJ4M8Z2B3W5Q6R7T8V9PG002",
+    legalEntityId: legalEntityId("Recipher Ltd"),
+    name: "Weekly hourly",
+    frequency: "weekly",
+    periodStart: "2026-01-05",
+    rule: { kind: "days-after-end", days: 5 },
+  },
+  {
+    id: "01KJ4M8Z2B3W5Q6R7T8V9PG003",
+    legalEntityId: legalEntityId("Recipher B.V."),
+    name: "Monthly",
+    frequency: "monthly",
+    periodStart: null,
+    rule: { kind: "day-of-month", day: 25, month: "period-month" },
+  },
+  {
+    id: "01KJ4M8Z2B3W5Q6R7T8V9PG004",
+    legalEntityId: legalEntityId("Acme Construction Ltd"),
+    name: "Monthly",
+    frequency: "monthly",
+    periodStart: null,
+    rule: { kind: "last-day" },
+  },
+  {
+    id: "01KJ4M8Z2B3W5Q6R7T8V9PG005",
+    legalEntityId: legalEntityId("Acme Construction Ltd"),
+    name: "Fortnightly site staff",
+    frequency: "fortnightly",
+    periodStart: "2026-01-05",
+    rule: { kind: "weekday", weekday: "friday", placement: "last-of-period" },
+  },
+  {
+    id: "01KJ4M8Z2B3W5Q6R7T8V9PG006",
+    legalEntityId: legalEntityId("Acme Construction (Scotland) Ltd"),
+    name: "Monthly",
+    frequency: "monthly",
+    periodStart: null,
+    rule: { kind: "days-before-end", days: 2 },
+  },
+  {
+    id: "01KJ4M8Z2B3W5Q6R7T8V9PG007",
+    legalEntityId: legalEntityId("Acme Construction Ireland Ltd"),
+    name: "Weekly",
+    frequency: "weekly",
+    periodStart: "2026-01-05",
+    rule: { kind: "weekday", weekday: "friday", placement: "first-after-end" },
+  },
+  {
+    id: "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+    legalEntityId: legalEntityId("Brightside Homes, Inc."),
+    name: "Semi-monthly",
+    frequency: "semi-monthly",
+    periodStart: null,
+    rule: { kind: "last-day" },
+  },
+  {
+    id: "01KJ4M8Z2B3W5Q6R7T8V9PG009",
+    legalEntityId: legalEntityId("Dunmore Estates (Pty) Ltd"),
+    name: "Monthly",
+    frequency: "monthly",
+    periodStart: null,
+    rule: { kind: "day-of-month", day: 1, month: "following-month" },
+  },
+  {
+    id: "01KJ4M8Z2B3W5Q6R7T8V9PG010",
+    legalEntityId: legalEntityId("Evergreen Maintenance K.K."),
+    name: "Monthly",
+    frequency: "monthly",
+    periodStart: null,
+    rule: { kind: "day-of-month", day: 25, month: "period-month" },
+  },
+  {
+    id: "01KJ4M8Z2B3W5Q6R7T8V9PG011",
+    legalEntityId: legalEntityId("Fairway Lettings Private Limited"),
+    name: "Monthly",
+    frequency: "monthly",
+    periodStart: null,
+    rule: { kind: "last-day" },
+  },
+  {
+    id: "01KJ4M8Z2B3W5Q6R7T8V9PG012",
+    legalEntityId: legalEntityId("Granite & Co Pty Ltd"),
+    name: "Fortnightly",
+    frequency: "fortnightly",
+    periodStart: "2026-01-05",
+    rule: { kind: "days-after-end", days: 3 },
+  },
+  {
+    id: "01KJ4M8Z2B3W5Q6R7T8V9PG013",
+    legalEntityId: legalEntityId("Harbour Property Group Ltda."),
+    name: "Monthly",
+    frequency: "monthly",
+    periodStart: null,
+    rule: { kind: "days-after-end", days: 5 },
+  },
+  {
+    id: "01KJ4M8Z2B3W5Q6R7T8V9PG014",
+    legalEntityId: legalEntityId("Harbour Property Group Portugal, Lda."),
+    name: "Four-weekly",
+    frequency: "four-weekly",
+    periodStart: "2026-01-05",
+    rule: { kind: "days-before-end", days: 1 },
+  },
+];

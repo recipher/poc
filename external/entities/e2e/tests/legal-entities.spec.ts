@@ -66,7 +66,16 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
       .getByRole("link", { name: "Changes" }),
   ).toHaveAttribute(
     "href",
-    `/entities/01KJBT5WD57154QHX5BWPE3TJB?q=509+123456&belongs-to=${harbour}`,
+    `/entities/01KJBT5WD57154QHX5BWPE3TJB/changes?q=509+123456&belongs-to=${harbour}`,
+  );
+  // It opens on its Pay groups, its one in words in its header too.
+  await expect(
+    legalEntity.getByRole("list", { name: "Pay groups" }),
+  ).toContainText(
+    "Four-weekly from Mon 5 Jan 2026 · paid 1 day before the period ends",
+  );
+  await expect(legalEntity.locator("header")).toContainText(
+    "Pay groupFour-weekly from Mon 5 Jan 2026 · paid 1 day before the period ends",
   );
 
   // The sections strip keeps it too.
@@ -144,9 +153,24 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
   await form.getByRole("combobox", { name: "Country" }).click();
   await page.getByRole("option", { name: "Germany" }).click();
   await form.getByLabel("Registration number (optional)").fill("HRB 4711");
+
+  // Its first Pay group, named from its Pay frequency until typed over.
+  const firstPayGroup = form.getByRole("group", { name: "First pay group" });
+  await firstPayGroup.getByRole("combobox", { name: "Pay frequency" }).click();
+  await page.getByRole("option", { name: "Monthly", exact: true }).click();
+  await expect(firstPayGroup.getByLabel("Name")).toHaveValue("Monthly");
+  await firstPayGroup.getByRole("combobox", { name: "Pay frequency" }).click();
+  await page.getByRole("option", { name: "Fortnightly" }).click();
+  await expect(firstPayGroup.getByLabel("Name")).toHaveValue("Fortnightly");
+  await firstPayGroup.getByLabel("Period start").fill("2026-01-05");
+  await firstPayGroup.getByRole("combobox", { name: "Pay date rule" }).click();
+  await page
+    .getByRole("option", { name: "Days after the period ends" })
+    .click();
+  await firstPayGroup.getByLabel("Days", { exact: true }).fill("3");
   await form.getByRole("button", { name: "Save" }).click();
 
-  // It opens, with a toast, the list's query kept.
+  // It opens on its Pay groups, with a toast, the list's query kept.
   const legalEntity = page.getByRole("article");
   await expect(
     legalEntity.getByRole("heading", { level: 2, name: "Recipher GmbH" }),
@@ -156,10 +180,24 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
     /\/entities\/[0-9A-Z]{26}\?belongs-to=internal$/,
   );
 
-  // Its Changes, on its page, say it was added, and that it's Internal.
+  // Its Pay group's rule, in words, in its header and on its tab.
+  const inWords =
+    "Fortnightly from Mon 5 Jan 2026 · paid 3 days after the period ends";
+  await expect(legalEntity.locator("header")).toContainText(
+    `Pay group${inWords}`,
+  );
+  await expect(
+    legalEntity.getByRole("list", { name: "Pay groups" }),
+  ).toContainText(`Fortnightly${inWords}`);
+
+  // Its Changes, on their tab, say it and its Pay group were added, and
+  // that it's Internal.
+  await legalEntity.getByRole("link", { name: "Changes" }).click();
   const changes = legalEntity.getByRole("list", { name: "Changes" });
-  await expect(changes.getByRole("listitem")).toHaveCount(1);
-  await expect(changes).toContainText("Added");
+  await expect(changes.getByRole("listitem")).toHaveCount(2);
+  await expect(changes.getByRole("listitem").nth(0)).toContainText(
+    "Pay group Fortnightly",
+  );
   await expect(changes).toContainText("Belongs toInternal");
 
   // An Account's, pre-selected from the address, as Account's tab links.
@@ -170,6 +208,12 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
     .fill("Acme Construction Ireland (No. 2) Ltd");
   await form.getByRole("combobox", { name: "Country" }).click();
   await page.getByRole("option", { name: "Ireland" }).click();
+  await firstPayGroup.getByRole("combobox", { name: "Pay frequency" }).click();
+  await page.getByRole("option", { name: "Monthly", exact: true }).click();
+  await firstPayGroup.getByRole("combobox", { name: "Pay date rule" }).click();
+  await page
+    .getByRole("option", { name: "On the last day of the period" })
+    .click();
   // Held already in Ireland, ignoring spaces.
   await form.getByLabel("Registration number (optional)").fill("654 321");
   await form.getByRole("button", { name: "Save" }).click();
@@ -204,12 +248,16 @@ test("an Administrator Archives a Legal Entity, then restores it from Show archi
   const list = page.getByRole("region", { name: "Legal Entities" });
   const rows = list.getByRole("list", { name: "Legal Entities" });
   const legalEntity = page.getByRole("article");
+  // Its header's actions, not its Pay groups'.
+  const header = legalEntity.locator("header", {
+    has: page.getByRole("heading", { level: 2 }),
+  });
   await expect(rows.getByRole("link")).toHaveText([
     /Evergreen Maintenance K\.K\./,
   ]);
 
   // Archive asks first, then leaves it out of the list, still open.
-  await legalEntity.getByRole("button", { name: "Archive" }).click();
+  await header.getByRole("button", { name: "Archive" }).click();
   const dialog = page.getByRole("dialog", {
     name: "Archive Evergreen Maintenance K.K.?",
   });
@@ -220,9 +268,7 @@ test("an Administrator Archives a Legal Entity, then restores it from Show archi
   await expect(
     page.getByText("Archived Evergreen Maintenance K.K."),
   ).toBeVisible();
-  await expect(
-    legalEntity.getByRole("button", { name: "Restore" }),
-  ).toBeVisible();
+  await expect(header.getByRole("button", { name: "Restore" })).toBeVisible();
   await expect(list.getByText(/No legal entities match/)).toBeVisible();
 
   // Show archived lists it, and Restore, unasked, puts it back.
@@ -231,27 +277,27 @@ test("an Administrator Archives a Legal Entity, then restores it from Show archi
     /Evergreen Maintenance K\.K\./,
   ]);
   await rows.getByRole("link", { name: /Evergreen/ }).click();
-  await legalEntity.getByRole("button", { name: "Restore" }).click();
+  await header.getByRole("button", { name: "Restore" }).click();
   await expect(
     page.getByText("Restored Evergreen Maintenance K.K."),
   ).toBeVisible();
-  await expect(
-    legalEntity.getByRole("button", { name: "Archive" }),
-  ).toBeVisible();
+  await expect(header.getByRole("button", { name: "Archive" })).toBeVisible();
 
-  // Its Changes, on its page, have both, newest first, by Alice, with
-  // Archived Yes or No, after its seeded Added, which says whom it belongs
-  // to.
+  // Its Changes, on their tab, have both, newest first, by Alice, with
+  // Archived Yes or No, after its seeded Pay group's Added and its own,
+  // which says whom it belongs to.
+  await legalEntity.getByRole("link", { name: "Changes" }).click();
   const changes = legalEntity
     .getByRole("list", { name: "Changes" })
     .getByRole("listitem");
-  await expect(changes).toHaveCount(3);
+  await expect(changes).toHaveCount(4);
   await expect(changes.nth(0)).toContainText(/^Restored\s*Alice/);
   await expect(changes.nth(0)).toContainText("ArchivedYes → No");
   await expect(changes.nth(1)).toContainText(/^Archived\s*Alice/);
   await expect(changes.nth(1)).toContainText("ArchivedNo → Yes");
-  await expect(changes.nth(2)).toContainText(/^Added/);
-  await expect(changes.nth(2)).toContainText("Belongs toEvergreen Maintenance");
+  await expect(changes.nth(2)).toContainText(/^Added\s*Pay group/);
+  await expect(changes.nth(3)).toContainText(/^Added/);
+  await expect(changes.nth(3)).toContainText("Belongs toEvergreen Maintenance");
 });
 
 /** Dunmore Estates (Pty) Ltd's seeded id, in South Africa. */
@@ -265,7 +311,7 @@ test("an Administrator edits a Legal Entity, and its Changes show what changed",
   const legalEntity = page.getByRole("article");
 
   // Edit opens beside the list, keeping the query, Belongs to read-only.
-  await legalEntity.getByRole("link", { name: "Edit" }).click();
+  await legalEntity.getByRole("link", { name: "Edit", exact: true }).click();
   await expect(page).toHaveURL(
     `${entitiesUrl}/entities/${dunmore}/edit?q=dunmore`,
   );
@@ -294,7 +340,8 @@ test("an Administrator edits a Legal Entity, and its Changes show what changed",
   ).toBeVisible();
   await expect(page).toHaveURL(`${entitiesUrl}/entities/${dunmore}?q=dunmore`);
 
-  // The Edited Change, on its page, lists only what changed.
+  // The Edited Change, on its Changes tab, lists only what changed.
+  await legalEntity.getByRole("link", { name: "Changes" }).click();
   const edited = legalEntity
     .getByRole("list", { name: "Changes" })
     .getByRole("listitem")

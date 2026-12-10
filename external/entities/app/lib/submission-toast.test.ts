@@ -57,6 +57,32 @@ describe("toastSubmission", () => {
     );
   });
 
+  it("names a Pay group by its name, as the Pay group forms submit it", async () => {
+    await toastSubmission(
+      async () => redirect("/entities/x"),
+      submitted({ intent: "add", payGroupName: "Weekly hourly" }),
+    );
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Added Weekly hourly",
+    );
+  });
+
+  it("names the Legal Entity when Add a legal entity submits its first Pay group's name too", async () => {
+    await toastSubmission(
+      async () => redirect("/entities/x"),
+      submitted({
+        intent: "add",
+        legalName: "Recipher Ltd",
+        payGroupName: "Monthly",
+      }),
+    );
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Added Recipher Ltd",
+    );
+  });
+
   it("says nothing when the server refuses the form, which the page shows why", async () => {
     const refused = { errors: { legalName: "Required" }, values: {} };
 

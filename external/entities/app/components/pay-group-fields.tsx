@@ -1,0 +1,354 @@
+import { FormField, type FieldControl } from "@poc/ui/components/form-field";
+import { Input } from "@poc/ui/components/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@poc/ui/components/select";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+import {
+  oneOf,
+  wholeNumberUpTo,
+  type PayGroupField as Field,
+} from "../lib/pay-group-checks";
+import {
+  isCounted,
+  monthPlacements,
+  payDateRuleKinds,
+  payFrequencies,
+  payFrequencyNames,
+  payPeriodDays,
+  weekdayPlacements,
+  weekdays,
+  type MonthPlacement,
+  type PayDateRuleKind,
+  type PayFrequency,
+  type PayGroup,
+  type Weekday,
+  type WeekdayPlacement,
+} from "../lib/pay-groups";
+import { noSuggestions } from "./no-suggestions";
+
+/** What a `useInlineChecks` gives each of the Pay group's fields. */
+type FieldOf = (name: Field) => { name: string; id: string; error?: string };
+
+type PayGroupFieldsProps = {
+  /** The form's `useInlineChecks(...).field`, whose fields include the Pay group's. */
+  field: FieldOf;
+  /** The Pay group to edit, its fields filled in; none to add one. */
+  payGroup?: PayGroup;
+  /** What the last submission sent, if it didn't validate, by field. */
+  values?: Record<string, string>;
+  /**
+   * Whether the name follows the Pay frequency ("Monthly") until the
+   * Administrator types their own: by default, only to add one.
+   */
+  prefillName?: boolean;
+};
+
+/** Each kind of Pay date rule, as the form offers it. */
+const ruleKindLabels = {
+  "last-day": "On the last day of the period",
+  "days-before-end": "Days before the period ends",
+  "days-after-end": "Days after the period ends",
+  weekday: "On a weekday",
+  "day-of-month": "On a day of the month",
+} as const satisfies Record<PayDateRuleKind, string>;
+
+const weekdayLabels = {
+  monday: "Monday",
+  tuesday: "Tuesday",
+  wednesday: "Wednesday",
+  thursday: "Thursday",
+  friday: "Friday",
+  saturday: "Saturday",
+  sunday: "Sunday",
+} as const satisfies Record<Weekday, string>;
+
+const weekdayPlacementLabels = {
+  "last-of-period": "The last in the period",
+  "first-after-end": "The first after the period ends",
+} as const satisfies Record<WeekdayPlacement, string>;
+
+const monthPlacementLabels = {
+  "period-month": "The period’s month",
+  "following-month": "The following month",
+} as const satisfies Record<MonthPlacement, string>;
+
+/** A line of help under each field, which an error replaces. */
+const hints: Partial<Record<Field, string>> = {
+  payGroupName: "Unique within its legal entity",
+  periodStart: "The first day of any of its pay periods",
+  ruleDay: "Past a short month’s end, its last day",
+};
+
+/** A Pay group's fields as its form holds them. */
+function valuesOf(payGroup: PayGroup): Partial<Record<Field, string>> {
+  const { name, frequency, periodStart, rule } = payGroup;
+  return {
+    payGroupName: name,
+    frequency,
+    periodStart: periodStart ?? "",
+    ruleKind: rule.kind,
+    ...("days" in rule && { ruleDays: String(rule.days) }),
+    ...(rule.kind === "weekday" && {
+      ruleWeekday: rule.weekday,
+      ruleWeekdayPlacement: rule.placement,
+    }),
+    ...(rule.kind === "day-of-month" && {
+      ruleDay: String(rule.day),
+      ruleMonth: rule.month,
+    }),
+  };
+}
+
+/** Whether a rule of `kind` takes N days. */
+const takesDays = (kind: string) =>
+  kind === "days-before-end" || kind === "days-after-end";
+
+/**
+ * A choice of `options`, submitted as `name`: the value chosen, or nothing
+ * chosen, `placeholder`, for `""`.
+ */
+function Choice<V extends string>({
+  control,
+  name,
+  placeholder,
+  labels,
+  options,
+  value,
+  defaultValue,
+  onValueChange,
+}: {
+  control: FieldControl;
+  name: string;
+  placeholder: string;
+  labels: Record<V, string>;
+  options: readonly V[];
+  value?: string;
+  defaultValue?: string;
+  onValueChange?: (value: V) => void;
+}) {
+  return (
+    <Select
+      name={name}
+      value={value}
+      defaultValue={defaultValue || undefined}
+      onValueChange={(chosen) => onValueChange?.(chosen as V)}
+    >
+      <SelectTrigger {...control} className="w-full">
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((option) => (
+          <SelectItem key={option} value={option}>
+            {labels[option]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/**
+ * A Pay group's fields, for Add a legal entity's First pay group and the
+ * Pay group form: its Name; its Pay frequency; its Period start, only for
+ * Weekly, Fortnightly and Four-weekly; and its Pay date rule, its kind,
+ * then that kind's parameters. A day of the month is offered only for
+ * Monthly, and N days says how many it may be. The name follows the Pay
+ * frequency until the Administrator types their own, if `prefillName`.
+ *
+ * Choosing another Pay frequency clears a rule, or N days, it rules out,
+ * and flags it: the form's `useInlineChecks` checks it as if it was left,
+ * so its error shows, and Save counts it once tried. The form, with its
+ * `useInlineChecks`, checks the fields with `checkPayGroup`; the server's
+ * `payGroupInput` is the authority.
+ */
+export function PayGroupFields({
+  field,
+  payGroup,
+  values,
+  prefillName = !payGroup,
+}: PayGroupFieldsProps) {
+  const initial = values ?? (payGroup ? valuesOf(payGroup) : {});
+  const [frequency, setFrequency] = useState(
+    oneOf(payFrequencies, initial.frequency),
+  );
+  const [name, setName] = useState(initial.payGroupName ?? "");
+  const [followsFrequency, setFollowsFrequency] = useState(
+    prefillName &&
+      (name === "" || (frequency && name === payFrequencyNames[frequency])),
+  );
+  const [periodStart, setPeriodStart] = useState(initial.periodStart ?? "");
+  const [ruleKind, setRuleKind] = useState<string>(initial.ruleKind ?? "");
+  const [ruleDays, setRuleDays] = useState(initial.ruleDays ?? "");
+
+  /**
+   * The fields a change of Pay frequency just cleared, to flag once
+   * they've rendered cleared: a `focusout` on each has the form's
+   * `useInlineChecks` check it, as leaving it would.
+   */
+  const toFlag = useRef<Field[]>([]);
+  useEffect(() => {
+    for (const cleared of toFlag.current.splice(0)) {
+      document
+        .getElementById(field(cleared).id)
+        ?.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    }
+  });
+
+  function changeFrequency(next: PayFrequency) {
+    const cleared: Field[] = [];
+    if (ruleKind === "day-of-month" && next !== "monthly") {
+      setRuleKind("");
+      cleared.push("ruleKind");
+    }
+    if (
+      takesDays(ruleKind) &&
+      ruleDays.trim() !== "" &&
+      !wholeNumberUpTo(ruleDays, payPeriodDays[next])
+    ) {
+      setRuleDays("");
+      cleared.push("ruleDays");
+    }
+    if (!isCounted(next)) setPeriodStart("");
+    if (followsFrequency) setName(payFrequencyNames[next]);
+    setFrequency(next);
+    toFlag.current = cleared;
+  }
+
+  const row = (
+    name: Field,
+    label: string,
+    control: (control: FieldControl) => ReactNode,
+    hint = hints[name],
+  ) => (
+    <FormField
+      key={name}
+      {...field(name)}
+      label={label}
+      hint={hint}
+      children={control}
+    />
+  );
+  const number = (name: Field) => (control: FieldControl) => (
+    <Input
+      {...control}
+      name={name}
+      inputMode="numeric"
+      defaultValue={initial[name] ?? ""}
+      {...noSuggestions}
+    />
+  );
+
+  return (
+    <>
+      {row("payGroupName", "Name", (control) => (
+        <Input
+          {...control}
+          name="payGroupName"
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value);
+            setFollowsFrequency(prefillName && event.target.value === "");
+          }}
+          {...noSuggestions}
+        />
+      ))}
+      {row("frequency", "Pay frequency", (control) => (
+        <Choice
+          control={control}
+          name="frequency"
+          placeholder="Choose a pay frequency"
+          labels={payFrequencyNames}
+          options={payFrequencies}
+          value={frequency ?? ""}
+          onValueChange={changeFrequency}
+        />
+      ))}
+      {frequency &&
+        isCounted(frequency) &&
+        row("periodStart", "Period start", (control) => (
+          <Input
+            {...control}
+            type="date"
+            name="periodStart"
+            value={periodStart}
+            onChange={(event) => setPeriodStart(event.target.value)}
+          />
+        ))}
+      {row("ruleKind", "Pay date rule", (control) => (
+        <Choice
+          control={control}
+          name="ruleKind"
+          placeholder="Choose a pay date rule"
+          labels={ruleKindLabels}
+          // A day of the month only for Monthly.
+          options={payDateRuleKinds.filter(
+            (kind) => kind !== "day-of-month" || frequency === "monthly",
+          )}
+          value={ruleKind}
+          onValueChange={setRuleKind}
+        />
+      ))}
+      {takesDays(ruleKind) &&
+        row(
+          "ruleDays",
+          "Days",
+          (control) => (
+            <Input
+              {...control}
+              name="ruleDays"
+              inputMode="numeric"
+              value={ruleDays}
+              onChange={(event) => setRuleDays(event.target.value)}
+              {...noSuggestions}
+            />
+          ),
+          frequency && `1 to ${payPeriodDays[frequency]}`,
+        )}
+      {ruleKind === "weekday" && (
+        <>
+          {row("ruleWeekday", "Weekday", (control) => (
+            <Choice
+              control={control}
+              name="ruleWeekday"
+              placeholder="Choose a weekday"
+              labels={weekdayLabels}
+              options={weekdays}
+              defaultValue={initial.ruleWeekday}
+            />
+          ))}
+          {row("ruleWeekdayPlacement", "Which one", (control) => (
+            <Choice
+              control={control}
+              name="ruleWeekdayPlacement"
+              placeholder="Choose which one"
+              labels={weekdayPlacementLabels}
+              options={weekdayPlacements}
+              defaultValue={initial.ruleWeekdayPlacement}
+            />
+          ))}
+        </>
+      )}
+      {ruleKind === "day-of-month" && (
+        <>
+          {row("ruleDay", "Day of the month", number("ruleDay"))}
+          {row("ruleMonth", "Month", (control) => (
+            <Choice
+              control={control}
+              name="ruleMonth"
+              placeholder="Choose which month"
+              labels={monthPlacementLabels}
+              options={monthPlacements}
+              defaultValue={initial.ruleMonth}
+            />
+          ))}
+        </>
+      )}
+    </>
+  );
+}

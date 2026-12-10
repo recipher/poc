@@ -40,7 +40,7 @@ afterEach(async () => {
 const pane = () =>
   screen.getByRole("region", { name: "Selected legal entity" });
 
-/** The open Legal Entity's header, above its Changes. */
+/** The open Legal Entity's header, above its tabs. */
 const header = () =>
   within(pane()).getByRole("heading", { level: 2 }).closest("header")!;
 
@@ -54,7 +54,7 @@ async function listed() {
 
 /** Archives the open Legal Entity, confirming. */
 async function archive() {
-  fireEvent.click(within(pane()).getByRole("button", { name: "Archive" }));
+  fireEvent.click(within(header()).getByRole("button", { name: "Archive" }));
   fireEvent.click(
     within(await screen.findByRole("dialog")).getByRole("button", {
       name: "Archive",
@@ -72,10 +72,10 @@ describe("a Legal Entity's page", () => {
       `/entities/${recipherLtd}/edit?q=recipher`,
     );
     expect(
-      within(pane()).getByRole("button", { name: "Archive" }),
+      within(header()).getByRole("button", { name: "Archive" }),
     ).toBeInTheDocument();
     expect(
-      within(pane()).queryByRole("button", { name: "Restore" }),
+      within(header()).queryByRole("button", { name: "Restore" }),
     ).not.toBeInTheDocument();
   });
 
@@ -85,13 +85,13 @@ describe("a Legal Entity's page", () => {
     await screen.findByRole("heading", { name: "Recipher Ltd" });
 
     expect(
-      within(pane()).getByRole("button", { name: "Restore" }),
+      within(header()).getByRole("button", { name: "Restore" }),
     ).toBeInTheDocument();
     expect(
       within(pane()).queryByRole("link", { name: "Edit" }),
     ).not.toBeInTheDocument();
     expect(
-      within(pane()).queryByRole("button", { name: "Archive" }),
+      within(header()).queryByRole("button", { name: "Archive" }),
     ).not.toBeInTheDocument();
   });
 
@@ -109,7 +109,7 @@ describe("archiving a Legal Entity", () => {
     await screen.findByRole("heading", { name: "Recipher Ltd" });
     expect((await listed()).join()).toContain("Recipher Ltd");
 
-    fireEvent.click(within(pane()).getByRole("button", { name: "Archive" }));
+    fireEvent.click(within(header()).getByRole("button", { name: "Archive" }));
     const dialog = await screen.findByRole("dialog", {
       name: "Archive Recipher Ltd?",
     });
@@ -131,7 +131,7 @@ describe("archiving a Legal Entity", () => {
       expect(within(header()).getByText("Archived")).toBeInTheDocument(),
     );
     expect(
-      within(pane()).getByRole("button", { name: "Restore" }),
+      within(header()).getByRole("button", { name: "Restore" }),
     ).toBeInTheDocument();
     await waitFor(async () =>
       expect((await listed()).join()).not.toContain("Recipher Ltd"),
@@ -139,8 +139,11 @@ describe("archiving a Legal Entity", () => {
     expect(location()).toBe(`/entities/${recipherLtd}?q=recipher`);
   });
 
-  it("shows a toast when Archived from its Changes, then its page, keeping only the list's query", async () => {
-    renderAt(`/entities/${recipherLtd}?q=recipher&changes-page=1`, data);
+  it("shows a toast when Archived from its Changes, then its page's Pay groups, keeping only the list's query", async () => {
+    renderAt(
+      `/entities/${recipherLtd}/changes?q=recipher&changes-page=1`,
+      data,
+    );
     await screen.findByRole("heading", { name: "Recipher Ltd" });
 
     await archive();
@@ -153,7 +156,7 @@ describe("archiving a Legal Entity", () => {
       expect(location()).toBe(`/entities/${recipherLtd}?q=recipher`),
     );
     expect(
-      within(pane()).getByRole("link", { name: "Changes" }),
+      within(pane()).getByRole("link", { name: "Pay groups" }),
     ).toHaveAttribute("aria-current", "page");
   });
 
@@ -184,7 +187,7 @@ describe("restoring a Legal Entity", () => {
     await screen.findByRole("heading", { name: "Recipher Ltd" });
     expect((await listed()).join()).not.toContain("Recipher Ltd");
 
-    fireEvent.click(within(pane()).getByRole("button", { name: "Restore" }));
+    fireEvent.click(within(header()).getByRole("button", { name: "Restore" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Restored Recipher Ltd",
@@ -195,7 +198,7 @@ describe("restoring a Legal Entity", () => {
     );
     expect(within(header()).queryByText("Archived")).not.toBeInTheDocument();
     expect(
-      within(pane()).getByRole("button", { name: "Archive" }),
+      within(header()).getByRole("button", { name: "Archive" }),
     ).toBeInTheDocument();
   });
 
@@ -209,7 +212,7 @@ describe("restoring a Legal Entity", () => {
     renderAt(`/entities/${brightsideInc}`, data);
     await screen.findByRole("heading", { name: "Brightside Homes, Inc." });
 
-    fireEvent.click(within(pane()).getByRole("button", { name: "Restore" }));
+    fireEvent.click(within(header()).getByRole("button", { name: "Restore" }));
 
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Restored Brightside Homes, Inc.",
@@ -236,7 +239,7 @@ describe("an Archive or restore that fails unexpectedly", () => {
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
       expect(within(header()).queryByText("Archived")).not.toBeInTheDocument();
       expect(
-        within(pane()).getByRole("button", { name: "Archive" }),
+        within(header()).getByRole("button", { name: "Archive" }),
       ).toBeInTheDocument();
     },
   );
@@ -246,7 +249,7 @@ describe("an Archive or restore that fails unexpectedly", () => {
     renderAt(`/entities/${recipherLtd}`, data, { server: serverError });
     await screen.findByRole("heading", { name: "Recipher Ltd" });
 
-    fireEvent.click(within(pane()).getByRole("button", { name: "Restore" }));
+    fireEvent.click(within(header()).getByRole("button", { name: "Restore" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Couldn’t restore Recipher Ltd: something went wrong. Try again.",
