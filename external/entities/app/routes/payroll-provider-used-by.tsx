@@ -1,6 +1,8 @@
-import { BuildingOffice2Icon } from "@heroicons/react/20/solid";
+import { InformationCircleIcon } from "@heroicons/react/16/solid";
+import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
-import { EmptyState } from "@poc/ui/components/empty-state";
+import { Badge } from "@poc/ui/components/badge";
+import { Flag } from "@poc/ui/components/flag";
 import { Link } from "react-router";
 
 import { entitiesDataContext } from "../data/legal-entities.server";
@@ -11,9 +13,8 @@ import { payrollProviderListSearchOf } from "../lib/payroll-provider-search";
 import type { Route } from "./+types/payroll-provider-used-by";
 
 /**
- * What uses the Payroll provider: the Legal Entities it runs, each with its
- * Pay groups it runs, and the Pay groups of other Legal Entities that name
- * it, the open ones, or, with the list's Show archived, the Archived ones
+ * What uses the Payroll provider: the Legal Entities it runs, or with a Pay
+ * group that names it, each with its Pay groups it runs, the open ones, or, with the list's Show archived, the Archived ones
  * too. Its page 404s for an unknown id first.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
@@ -25,7 +26,8 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
 
 /**
  * A link to a Pay group's row on its Legal Entity's Pay groups tab, which
- * keeps none of this section's query, badged when Archived.
+ * keeps none of this section's query, badged when it's an override or
+ * Archived.
  */
 function PayGroupLink({
   legalEntityId,
@@ -45,89 +47,70 @@ function PayGroupLink({
       >
         {payGroup.name}
       </Link>
+      {payGroup.override && <Badge variant="secondary">Override</Badge>}
       {payGroup.archived && <ArchivedBadge />}
     </>
   );
 }
 
 /**
- * A Payroll provider's Used by tab, at its page's own address: the Legal
- * Entities it runs, by legal name, each linking to its page, which keeps
- * none of this section's query, with its Pay groups whose provider it is
- * (ADR 0050) below it, each linking to its row; then, under "Overrides",
- * the Pay groups that name it while their Legal Entity's is another, each
- * with its Legal Entity's name. Archived ones are badged. Its empty state
- * shows when nothing uses it.
+ * A Payroll provider's Used by tab, at its page's own address: a row per
+ * Legal Entity it runs, or with a Pay group that names it, by legal name,
+ * its flag and name linking to its page, which keeps none of this
+ * section's query, beside its Pay groups whose provider it is (ADR 0050),
+ * on one line, each linking to its row, a Pay group that names it while
+ * its Legal Entity's is another badged Override. Archived ones are badged.
+ * A note says so when nothing uses it.
  */
 export default function PayrollProviderUsedBy({
   loaderData,
 }: Route.ComponentProps) {
-  const { legalEntities, overrides } = loaderData;
-  if (legalEntities.length === 0 && overrides.length === 0) {
+  const { legalEntities } = loaderData;
+  if (legalEntities.length === 0) {
     return (
-      <EmptyState icon={BuildingOffice2Icon}>
-        No legal entity or pay group uses this payroll provider yet.
-      </EmptyState>
+      <Alert role="note" className="border-0 bg-transparent px-0">
+        <InformationCircleIcon aria-hidden className="size-4" />
+        <AlertTitle>
+          No legal entity or pay group uses this payroll provider yet.
+        </AlertTitle>
+      </Alert>
     );
   }
   return (
-    <div className="flex flex-col gap-6">
-      {legalEntities.length > 0 && (
-        <ul aria-label="Legal entities" className="flex flex-col divide-y">
-          {legalEntities.map((legalEntity) => (
-            <li key={legalEntity.id} className="flex flex-col gap-1 py-2">
-              <span data-legal-entity className="flex items-center gap-2">
-                <Link to={`/entities/${legalEntity.id}`} className="underline">
-                  {legalEntity.legalName}
-                </Link>
-                {legalEntity.archived && <ArchivedBadge />}
-              </span>
-              {legalEntity.payGroups.length > 0 && (
-                <ul
-                  aria-label={`${legalEntity.legalName}’s pay groups`}
-                  className="flex flex-col gap-1 pl-4 text-sm"
-                >
-                  {legalEntity.payGroups.map((payGroup) => (
-                    <li key={payGroup.id} className="flex items-center gap-2">
-                      <PayGroupLink
-                        legalEntityId={legalEntity.id}
-                        payGroup={payGroup}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {overrides.length > 0 && (
-        <section
-          aria-labelledby="payroll-provider-overrides"
-          className="flex flex-col gap-2"
+    <ul aria-label="Legal entities" className="flex flex-col divide-y">
+      {legalEntities.map((legalEntity) => (
+        <li
+          key={legalEntity.id}
+          className="grid grid-cols-1 gap-x-4 gap-y-1 py-2 sm:grid-cols-2 sm:items-center"
         >
-          <h3
-            id="payroll-provider-overrides"
-            className="text-sm font-medium text-muted-foreground"
-          >
-            Overrides
-          </h3>
-          <ul aria-label="Overrides" className="flex flex-col divide-y">
-            {overrides.map((payGroup) => (
-              <li key={payGroup.id} className="flex items-center gap-2 py-2">
-                <PayGroupLink
-                  legalEntityId={payGroup.legalEntity.id}
-                  payGroup={payGroup}
-                />
-                <span className="text-sm text-muted-foreground">
-                  {payGroup.legalEntity.legalName}
-                </span>
-                {payGroup.legalEntity.archived && <ArchivedBadge />}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </div>
+          <span data-legal-entity className="flex min-w-0 items-center gap-2">
+            <Flag
+              country={legalEntity.country}
+              decorative
+              className="h-4 w-auto shrink-0"
+            />
+            <Link to={`/entities/${legalEntity.id}`} className="truncate">
+              {legalEntity.legalName}
+            </Link>
+            {legalEntity.archived && <ArchivedBadge />}
+          </span>
+          {legalEntity.payGroups.length > 0 && (
+            <ul
+              aria-label={`${legalEntity.legalName}’s pay groups`}
+              className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm [&>li+li]:before:text-muted-foreground [&>li+li]:before:content-['·']"
+            >
+              {legalEntity.payGroups.map((payGroup) => (
+                <li key={payGroup.id} className="flex items-center gap-1.5">
+                  <PayGroupLink
+                    legalEntityId={legalEntity.id}
+                    payGroup={payGroup}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }

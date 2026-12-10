@@ -1,5 +1,6 @@
 import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
 import { RecordHeader } from "@poc/ui/components/record-header";
@@ -87,8 +88,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
 
 /**
  * A Payroll provider's page, beside the list: its header, with its name,
- * whether it's Archived, its actions (Edit and Archive, or Restore) and its
- * details, its kind and its Country, above
+ * its kind and whether it's Archived as badges, its actions (Edit and
+ * Archive, or Restore) and its details, its Country, above
  * its tabs, Used by and Changes, and the tab below them.
  */
 export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
@@ -103,13 +104,16 @@ export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
       <BackToPayrollProviders />
       <RecordHeader
         title={payrollProvider.name}
-        badges={payrollProvider.archived && <ArchivedBadge />}
+        badges={
+          <>
+            <Badge variant="secondary">
+              {payrollProviderKindNames[payrollProvider.kind]}
+            </Badge>
+            {payrollProvider.archived && <ArchivedBadge />}
+          </>
+        }
         actions={<Actions payrollProvider={payrollProvider} search={search} />}
         details={[
-          {
-            label: "Kind",
-            value: payrollProviderKindNames[payrollProvider.kind],
-          },
           {
             label: "Country",
             value: <CountryWithFlag country={payrollProvider.country} />,

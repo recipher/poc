@@ -334,7 +334,6 @@ describe("listPayrollProviderUsedBy", () => {
           archived: false,
         }),
       ],
-      overrides: [],
     });
   });
 
@@ -352,7 +351,6 @@ describe("listPayrollProviderUsedBy", () => {
           archived: false,
         }),
       ],
-      overrides: [],
     });
     expect(
       await data.listPayrollProviderUsedBy(payrollProvider, { archived: true }),
@@ -369,7 +367,6 @@ describe("listPayrollProviderUsedBy", () => {
           archived: false,
         }),
       ],
-      overrides: [],
     });
   });
 
@@ -378,10 +375,9 @@ describe("listPayrollProviderUsedBy", () => {
       await data.listPayrollProviderUsedBy(
         await addPayrollProvider("Unused Paie"),
       ),
-    ).toEqual({ legalEntities: [], overrides: [] });
+    ).toEqual({ legalEntities: [] });
     expect(await data.listPayrollProviderUsedBy("not-an-id")).toEqual({
       legalEntities: [],
-      overrides: [],
     });
   });
 
@@ -392,28 +388,36 @@ describe("listPayrollProviderUsedBy", () => {
       {
         id: acmeIreland,
         legalName: "Acme Construction Ireland Ltd",
+        country: "IE",
         archived: false,
         payGroups: [
-          { id: "01KJ4M8Z2B3W5Q6R7T8V9PG007", name: "Weekly", archived: false },
+          {
+            id: "01KJ4M8Z2B3W5Q6R7T8V9PG007",
+            name: "Weekly",
+            archived: false,
+            override: false,
+          },
         ],
       },
     ]);
   });
 
-  it("lists a seeded Pay group that names a seeded one under its Overrides", async () => {
+  it("lists a seeded Pay group that names a seeded one under its Legal Entity, as an override", async () => {
     expect(
-      (await data.listPayrollProviderUsedBy(recipherPayroll)).overrides,
-    ).toEqual([
-      {
-        id: "01KJ4M8Z2B3W5Q6R7T8V9PG005",
-        name: "Fortnightly site staff",
-        archived: false,
-        legalEntity: {
-          id: "01KJNQKN5K5CZ3Z8HHS8STQ9GN",
-          legalName: "Acme Construction Ltd",
+      (await data.listPayrollProviderUsedBy(recipherPayroll)).legalEntities,
+    ).toContainEqual({
+      id: "01KJNQKN5K5CZ3Z8HHS8STQ9GN",
+      legalName: "Acme Construction Ltd",
+      country: "GB",
+      archived: false,
+      payGroups: [
+        {
+          id: "01KJ4M8Z2B3W5Q6R7T8V9PG005",
+          name: "Fortnightly site staff",
           archived: false,
+          override: true,
         },
-      },
-    ]);
+      ],
+    });
   });
 });

@@ -90,19 +90,19 @@ test("an Administrator adds a Payroll provider, chooses it on a Legal Entity, gi
       .getByRole("list", { name: "Granite & Co Pty Ltd’s pay groups" })
       .getByRole("listitem"),
   ).toHaveText(["Fortnightly"]);
-  await expect(usedBy.getByRole("list", { name: "Overrides" })).toHaveCount(0);
 
-  // Liffey's: the Pay group under Overrides, with its Legal Entity.
+  // Liffey's: the same Legal Entity, with only the Pay group that names it,
+  // badged Override.
   await open(page, `${entitiesUrl}/providers/${liffey}`);
-  const overrides = page
+  const liffeysPayGroups = page
     .getByRole("article")
-    .getByRole("list", { name: "Overrides" });
-  await expect(overrides.getByRole("listitem")).toHaveText([
-    /^Contractors\s*Granite & Co Pty Ltd$/,
+    .getByRole("list", { name: "Granite & Co Pty Ltd’s pay groups" });
+  await expect(liffeysPayGroups.getByRole("listitem")).toHaveText([
+    /^Contractors\s*Override$/,
   ]);
 
   // Which links to its row on its Legal Entity's Pay groups tab.
-  await overrides.getByRole("link", { name: "Contractors" }).click();
+  await liffeysPayGroups.getByRole("link", { name: "Contractors" }).click();
   await expect(page).toHaveURL(
     new RegExp(`/entities/${granite}#pay-group-[0-9A-Z]{26}$`),
   );

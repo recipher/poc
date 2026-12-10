@@ -329,14 +329,14 @@ describe("listPayrollProviderUsedBy's Pay groups", () => {
         {
           id,
           legalName: "Suivi GmbH",
+          country: "DE",
           archived: false,
           payGroups: [
-            { id: named, name: "Also named", archived: false },
-            { id: monthly, name: "Monthly", archived: false },
+            { id: named, name: "Also named", archived: false, override: false },
+            { id: monthly, name: "Monthly", archived: false, override: false },
           ],
         },
       ],
-      overrides: [],
     });
   });
 
@@ -354,19 +354,20 @@ describe("listPayrollProviderUsedBy's Pay groups", () => {
 
     expect(await data.listPayrollProviderUsedBy(before)).toEqual({
       legalEntities: [],
-      overrides: [],
     });
     expect((await data.listPayrollProviderUsedBy(after)).legalEntities).toEqual(
       [
         expect.objectContaining({
           id,
-          payGroups: [{ id: monthly, name: "Monthly", archived: false }],
+          payGroups: [
+            { id: monthly, name: "Monthly", archived: false, override: false },
+          ],
         }),
       ],
     );
   });
 
-  it("lists under Overrides the open Pay groups that name it while their Legal Entity's is another, by legal name", async () => {
+  it("lists the Legal Entities of open Pay groups that name it while their Legal Entity's is another, by legal name, those Pay groups marked as overrides", async () => {
     const payrollProvider = await addPayrollProvider("Exception Paie");
     const { id: zeta } = await addLegalEntity("Zeta Ausnahme GmbH", lohnwerk);
     const { id: alpha } = await addLegalEntity("Alpha Ausnahme GmbH", lohnwerk);
@@ -380,27 +381,29 @@ describe("listPayrollProviderUsedBy's Pay groups", () => {
     });
 
     expect(await data.listPayrollProviderUsedBy(payrollProvider)).toEqual({
-      legalEntities: [],
-      overrides: [
+      legalEntities: [
         {
-          id: alphaWeekly,
-          name: "Weekly",
+          id: alpha,
+          legalName: "Alpha Ausnahme GmbH",
+          country: "DE",
           archived: false,
-          legalEntity: {
-            id: alpha,
-            legalName: "Alpha Ausnahme GmbH",
-            archived: false,
-          },
+          payGroups: [
+            {
+              id: alphaWeekly,
+              name: "Weekly",
+              archived: false,
+              override: true,
+            },
+          ],
         },
         {
-          id: zetaWeekly,
-          name: "Weekly",
+          id: zeta,
+          legalName: "Zeta Ausnahme GmbH",
+          country: "DE",
           archived: false,
-          legalEntity: {
-            id: zeta,
-            legalName: "Zeta Ausnahme GmbH",
-            archived: false,
-          },
+          payGroups: [
+            { id: zetaWeekly, name: "Weekly", archived: false, override: true },
+          ],
         },
       ],
     });
@@ -425,10 +428,11 @@ describe("listPayrollProviderUsedBy's Pay groups", () => {
       legalEntities: [
         expect.objectContaining({
           id,
-          payGroups: [{ id: monthly, name: "Monthly", archived: false }],
+          payGroups: [
+            { id: monthly, name: "Monthly", archived: false, override: false },
+          ],
         }),
       ],
-      overrides: [],
     });
     expect(
       await data.listPayrollProviderUsedBy(payrollProvider, { archived: true }),
@@ -437,18 +441,16 @@ describe("listPayrollProviderUsedBy's Pay groups", () => {
         expect.objectContaining({
           id,
           payGroups: [
-            { id: monthly, name: "Monthly", archived: false },
-            { id: closed, name: "Weekly", archived: true },
+            { id: monthly, name: "Monthly", archived: false, override: false },
+            { id: closed, name: "Weekly", archived: true, override: false },
           ],
         }),
-      ],
-      overrides: [
         expect.objectContaining({
-          id: override,
-          legalEntity: expect.objectContaining({
-            id: elsewhere,
-            archived: true,
-          }),
+          id: elsewhere,
+          archived: true,
+          payGroups: [
+            { id: override, name: "Weekly", archived: false, override: true },
+          ],
         }),
       ],
     });

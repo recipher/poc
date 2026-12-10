@@ -160,15 +160,13 @@ describe("/providers/:id, its Used by tab", () => {
     ).toHaveAttribute("href", `/entities/${recipherBv}`);
   });
 
-  it("says when nothing uses it", async () => {
+  it("says when nothing uses it, in a note", async () => {
     renderAt(`/providers/${lohnwerk}`, data);
 
     const page = await screen.findByRole("article");
-    expect(
-      await within(page).findByText(
-        "No legal entity or pay group uses this payroll provider yet.",
-      ),
-    ).toBeVisible();
+    expect(await within(page).findByRole("note")).toHaveTextContent(
+      "No legal entity or pay group uses this payroll provider yet.",
+    );
     expect(within(page).queryByRole("list", { name: "Legal entities" })).toBe(
       null,
     );
@@ -211,34 +209,24 @@ describe("/providers/:id, its Used by tab's Pay groups", () => {
     expect(screen.queryByRole("list", { name: "Overrides" })).toBeNull();
   });
 
-  it("lists under Overrides the open Pay groups that name it while their Legal Entity's is another, each with its Legal Entity", async () => {
+  it("lists a Pay group that names it while its Legal Entity's is another under its Legal Entity, badged Override", async () => {
     const provider = await addProvider("Paie Exception");
     const legalEntity = await addLegalEntity("Exception SAS", lohnwerk);
     const weekly = await addPayGroup(legalEntity, "Weekly", {
       payrollProviderId: provider,
     });
+    await addPayGroup(legalEntity, "Monthly");
     renderAt(`/providers/${provider}`, data);
 
-    const page = await screen.findByRole("article");
+    const rows = await legalEntities();
+    expect(rows.map((row) => row.textContent)).toEqual(["Exception SAS"]);
+    expect(payGroupsOf("Exception SAS")).toEqual(["WeeklyOverride"]);
     expect(
-      await within(page).findByRole("heading", { name: "Overrides" }),
-    ).toBeVisible();
-    const [override] = within(
-      within(page).getByRole("list", { name: "Overrides" }),
-    ).getAllByRole("listitem");
-    expect(override).toHaveTextContent(/^Weekly\s*Exception SAS$/);
-    expect(
-      within(override!).getByRole("link", { name: "Weekly" }),
+      within(
+        screen.getByRole("list", { name: "Exception SAS’s pay groups" }),
+      ).getByRole("link", { name: "Weekly" }),
     ).toHaveAttribute("href", `/entities/${legalEntity}#pay-group-${weekly}`);
-    // It runs no Legal Entity, so lists none.
-    expect(
-      within(page).queryByRole("list", { name: "Legal entities" }),
-    ).toBeNull();
-    expect(
-      within(page).queryByText(
-        "No legal entity or pay group uses this payroll provider yet.",
-      ),
-    ).toBeNull();
+    expect(screen.queryByText("Overrides")).toBeNull();
   });
 
   it("lists Archived Pay groups and Legal Entities too, badged, with Show archived", async () => {
@@ -254,23 +242,35 @@ describe("/providers/:id, its Used by tab's Pay groups", () => {
     await addPayGroup(archived, "Weekly", { payrollProviderId: provider });
     renderAt(`/providers/${provider}?archived`, data);
 
-    await legalEntities();
+    const rows = await legalEntities();
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "Fermée Override SASArchived",
+      "Tout SAS",
+    ]);
     expect(payGroupsOf("Tout SAS")).toEqual(["Open", "ClosedArchived"]);
+    expect(payGroupsOf("Fermée Override SAS")).toEqual(["WeeklyOverride"]);
+  });
+
+  it("leaves off an override whose Legal Entity is Archived, with Show archived off", async () => {
+    const provider = await addProvider("Paie Cachée");
+    const archived = await addLegalEntity("Cachée SAS", lohnwerk, true);
+    await addPayGroup(archived, "Weekly", { payrollProviderId: provider });
+    renderAt(`/providers/${provider}`, data);
+
+    const page = await screen.findByRole("article");
     expect(
-      within(screen.getByRole("list", { name: "Overrides" }))
-        .getAllByRole("listitem")
-        .map((item) => item.textContent),
-    ).toEqual(["WeeklyFermée Override SASArchived"]);
+      await within(page).findByText(
+        "No legal entity or pay group uses this payroll provider yet.",
+      ),
+    ).toBeVisible();
   });
 
   it("lists a seeded override under a seeded one", async () => {
     renderAt("/providers/01KJ4M8Z2B3W5Q6R7T8V9PP001", data);
 
-    const page = await screen.findByRole("article");
-    expect(
-      within(await within(page).findByRole("list", { name: "Overrides" }))
-        .getAllByRole("listitem")
-        .map((item) => item.textContent),
-    ).toEqual(["Fortnightly site staffAcme Construction Ltd"]);
+    await legalEntities();
+    expect(payGroupsOf("Acme Construction Ltd")).toEqual([
+      "Fortnightly site staffOverride",
+    ]);
   });
 });

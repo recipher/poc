@@ -1,3 +1,4 @@
+import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -19,6 +20,8 @@ export interface PayrollProviderListing {
 export interface LegalEntityUser {
   id: string;
   legalName: string;
+  /** For its flag. */
+  country: Country;
   archived: boolean;
 }
 
@@ -27,35 +30,27 @@ export interface PayGroupUser {
   id: string;
   name: string;
   archived: boolean;
+  /**
+   * Whether it names the Payroll provider while its Legal Entity's is
+   * another: an override of ADR 0050's rule.
+   */
+  override: boolean;
 }
 
 /**
- * A Legal Entity a Payroll provider runs, with those of its Pay groups the
- * provider runs: the ones that follow it, and any that name it themselves.
+ * A Legal Entity a Payroll provider runs, or one with a Pay group that
+ * names it, with those of its Pay groups the provider runs: the ones that
+ * follow it, and any that name it themselves.
  */
 export interface PayrollProviderUser extends LegalEntityUser {
   /** Open ones first, then Archived ones, each by name, ignoring case, then id. */
   payGroups: PayGroupUser[];
 }
 
-/**
- * A Pay group that names a Payroll provider while its Legal Entity's is
- * another, with its Legal Entity.
- */
-export interface PayrollProviderOverride extends PayGroupUser {
-  legalEntity: LegalEntityUser;
-}
-
-/**
- * What uses a Payroll provider: the Legal Entities it runs, with their
- * Pay groups it runs, then the Pay groups of other Legal Entities that
- * name it (`overrides`).
- */
+/** What uses a Payroll provider. */
 export interface PayrollProviderUsedBy {
   /** By legal name, then id. */
   legalEntities: PayrollProviderUser[];
-  /** By their Legal Entity's legal name and id, then as `payGroups`. */
-  overrides: PayrollProviderOverride[];
 }
 
 /**
@@ -65,12 +60,11 @@ export interface PayrollProviderUsedBy {
 export interface PayrollProviderUseData {
   /**
    * What the Payroll provider with `id` runs: the Legal Entities whose
-   * provider it is, by legal name, then id, each with its Pay groups whose
-   * effective provider it is (`effectivePayrollProviderId`), then, as
-   * overrides, the Pay groups that name it while their Legal Entity's is
-   * another. The open ones, or, with `archived`, the Archived ones too, a
-   * Pay group of an Archived Legal Entity counting as Archived. None for
-   * an unknown or malformed id.
+   * provider it is, and those with a Pay group that names it, by legal
+   * name, then id, each with its Pay groups whose effective provider it is
+   * (`effectivePayrollProviderId`), an override marked. The open ones, or,
+   * with `archived`, the Archived ones too, a Pay group of an Archived
+   * Legal Entity counting as Archived. None for an unknown or malformed id.
    */
   listPayrollProviderUsedBy(
     id: string | undefined,
@@ -85,13 +79,28 @@ export function createPayrollProviderUseData(
   return {
     async listPayrollProviderUsedBy(id, { archived = false } = {}) {
       if (id === undefined || !ulid.test(id)) {
-        return { legalEntities: [], overrides: [] };
+        return { legalEntities: [] };
       }
       const [legalEntities, payGroups] = await Promise.all([
         db
           .selectFrom("legalEntities")
-          .select(["id", "legalName", "archived"])
-          .where("payrollProviderId", "=", id)
+          .select(["id", "legalName", "country", "archived"])
+          .where((eb) =>
+            eb.or([
+              eb("payrollProviderId", "=", id),
+              // One a Pay group's override brings in.
+              eb.exists(
+                eb
+                  .selectFrom("payGroups")
+                  .select("payGroups.id")
+                  .whereRef("payGroups.legalEntityId", "=", "legalEntities.id")
+                  .where("payGroups.payrollProviderId", "=", id)
+                  .$if(!archived, (qb) =>
+                    qb.where("payGroups.archived", "=", false),
+                  ),
+              ),
+            ]),
+          )
           .$if(!archived, (qb) => qb.where("archived", "=", false))
           .orderBy("legalName")
           .orderBy("id")
@@ -111,8 +120,6 @@ export function createPayrollProviderUseData(
             "payGroups.archived",
             "payGroups.payrollProviderId",
             "legalEntities.id as legalEntityId",
-            "legalEntities.legalName",
-            "legalEntities.archived as legalEntityArchived",
             "legalEntities.payrollProviderId as legalEntityPayrollProviderId",
           ])
           .where((eb) =>
@@ -140,35 +147,18 @@ export function createPayrollProviderUseData(
             payGroup.legalEntityPayrollProviderId,
           ) === id,
       );
-      const payGroupUserOf = ({
-        id,
-        name,
-        archived,
-      }: (typeof payGroupsRun)[number]): PayGroupUser => ({
-        id,
-        name,
-        archived,
-      });
       return {
         legalEntities: legalEntities.map((legalEntity) => ({
           ...legalEntity,
           payGroups: payGroupsRun
             .filter(({ legalEntityId }) => legalEntityId === legalEntity.id)
-            .map(payGroupUserOf),
+            .map((payGroup) => ({
+              id: payGroup.id,
+              name: payGroup.name,
+              archived: payGroup.archived,
+              override: payGroup.legalEntityPayrollProviderId !== id,
+            })),
         })),
-        overrides: payGroupsRun
-          .filter(
-            ({ legalEntityPayrollProviderId }) =>
-              legalEntityPayrollProviderId !== id,
-          )
-          .map((payGroup) => ({
-            ...payGroupUserOf(payGroup),
-            legalEntity: {
-              id: payGroup.legalEntityId,
-              legalName: payGroup.legalName,
-              archived: payGroup.legalEntityArchived,
-            },
-          })),
       };
     },
   };
