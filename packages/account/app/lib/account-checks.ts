@@ -12,7 +12,7 @@ export const accountMessages = {
   plan: "Choose a plan",
   status: "Choose a status",
   country: "Choose a country",
-  customerSince: "Enter a real date",
+  customerSince: "Choose a date",
   seats: "Enter a whole number of 0 or more",
   fewerSeats: "Enter a smaller number",
 } as const;

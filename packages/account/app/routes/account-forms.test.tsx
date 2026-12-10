@@ -225,7 +225,7 @@ describe("adding an Account", () => {
       ).toHaveAccessibleDescription(error);
     }
     expect(field("Customer since")).toHaveAccessibleDescription(
-      "Enter a real date",
+      "Choose a date",
     );
     expect(field("Seats")).toHaveAccessibleDescription(
       "Enter a whole number of 0 or more",
@@ -545,7 +545,7 @@ describe("the new and edit actions", () => {
           plan: "Choose a plan",
           status: "Choose a status",
           country: "Choose a country",
-          customerSince: "Enter a real date",
+          customerSince: "Choose a date",
         },
         values: fields,
       },

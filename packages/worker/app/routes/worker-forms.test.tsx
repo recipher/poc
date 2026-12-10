@@ -220,9 +220,7 @@ describe("adding a Worker", () => {
       ).toHaveAccessibleDescription(error);
     }
     expect(field("Email")).toHaveAccessibleDescription("Enter a valid email");
-    expect(field("Start date")).toHaveAccessibleDescription(
-      "Enter a real date",
-    );
+    expect(field("Start date")).toHaveAccessibleDescription("Choose a date");
     expect(within(pane()).queryByText("Enter a role")).toBeNull();
     expect(field("Role")).toHaveValue("Painter");
     expect(field("Email")).toHaveValue("mia@");
@@ -544,7 +542,7 @@ describe("the new and edit actions", () => {
         errors: {
           status: "Choose a status",
           country: "Choose a country",
-          startDate: "Enter a real date",
+          startDate: "Choose a date",
         },
         values: fields,
       },

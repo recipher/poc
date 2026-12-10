@@ -78,7 +78,7 @@ describe("a Worker's input", () => {
   it("requires a real date", () => {
     for (const startDate of ["", "2026-02-30", "2025-02-29", "1/2/2024"]) {
       expect(errorsFor({ ...valid, startDate })).toEqual({
-        startDate: "Enter a real date",
+        startDate: "Choose a date",
       });
     }
   });
