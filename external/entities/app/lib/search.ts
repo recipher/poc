@@ -65,6 +65,28 @@ export function listSearchOf(search: string): ListSearch {
   };
 }
 
+/** The param a tab's page goes in, after the list's search. */
+type TabPageParam = "changes-page";
+
+/** A tab's page in a URL's search string, from its `param`. */
+export function tabPageOf(search: string, param: TabPageParam) {
+  return pageOf(new URLSearchParams(search).get(param));
+}
+
+/**
+ * A tab's search: the list's search, then its `param=N` for a page after
+ * the first.
+ */
+export function tabSearchFor(
+  list: ListSearch,
+  param: TabPageParam,
+  page: number,
+) {
+  const params = listParams(list);
+  if (page > 1) params.set(param, String(page));
+  return searchOf(params);
+}
+
 /** The list's search in a request's URL. */
 export function listSearchOfRequest(request: Request) {
   return listSearchOf(new URL(request.url).search);

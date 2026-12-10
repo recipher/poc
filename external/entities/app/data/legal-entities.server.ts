@@ -1,18 +1,23 @@
 import {
+  authorOf,
   contains,
+  newId,
   offsetOf,
   pageSize,
   pagesOf,
   shownPage,
   type Author,
+  type Result,
 } from "@poc/db";
 import type { LegalEntityEvent } from "@poc/events";
 import type { Publisher } from "@poc/events/server";
+import { addChange, readHistory, type ChangesPage } from "@poc/history";
 import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
+import type { LegalEntityInput } from "./legal-entity-input.server.ts";
 
 /** An Account as Entities' Copy holds it, for Belongs to. */
 export interface AccountListing {
@@ -51,6 +56,29 @@ export interface LegalEntitiesPage {
  */
 export type Owner = "internal" | (string & {});
 
+/**
+ * The Legal Entity already holding a registration number in a Country,
+ * which no other may hold.
+ */
+export interface RegistrationHolder {
+  legalName: string;
+  archived: boolean;
+}
+
+/**
+ * What adding a Legal Entity did: added it, or refused it because the
+ * Account it's to belong to is Archived (`accountArchived`) or unknown to
+ * Entities' Copy (`accountUnavailable`), or because `holder` already has its
+ * registration number in its Country (`registrationNumberTaken`).
+ */
+export type AddLegalEntityResult =
+  | Result<LegalEntity, "accountArchived" | "accountUnavailable">
+  | {
+      ok: false;
+      failure: "registrationNumberTaken";
+      holder: RegistrationHolder;
+    };
+
 /** What Entities' loaders read and its actions write, for one request's User. */
 export interface EntitiesData {
   /**
@@ -78,6 +106,26 @@ export interface EntitiesData {
    * none, a malformed `id` included.
    */
   findLegalEntity(id: string | undefined): Promise<LegalEntity | undefined>;
+  /**
+   * Adds a Legal Entity with a new id, by the User, belonging to whom
+   * `input.belongsTo` says: `internal`, or an Account in Entities' Copy
+   * that isn't Archived, checked as it's written. It and its Added Change,
+   * which records whom it belongs to as the Account's id or `internal`,
+   * commit together. Refused if another Legal Entity, Archived or not,
+   * has its registration number in its Country, ignoring case and spaces:
+   * the unique index decides, so of two added at once, the second is
+   * refused.
+   */
+  addLegalEntity(input: LegalEntityInput): Promise<AddLegalEntityResult>;
+  /**
+   * Page `page` (1 by default) of the History of the Legal Entity with
+   * `id`, newest first, `size` (`pageSize` by default) to a page. A page
+   * past the end is the last.
+   */
+  listChanges(
+    id: string,
+    options?: { page?: number; size?: number },
+  ): Promise<ChangesPage>;
 }
 
 /** The request's Entities data, which the root middleware sets. */
@@ -141,13 +189,13 @@ function shown(row: {
  */
 export function createEntitiesData(
   db: Kysely<DB>,
-  // Only the writes use these, and they come with adding, editing,
-  // Archiving and announcing Legal Entities.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- see above
   user: Author,
+  // Announcing Legal Entities through the outbox uses it, once it's built.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- see above
   publisher: Publisher<LegalEntityEvent>,
 ): EntitiesData {
+  const author = authorOf(user);
+
   return {
     async searchLegalEntities(
       query,
@@ -206,10 +254,113 @@ export function createEntitiesData(
 
     async findLegalEntity(id) {
       if (id === undefined || !ulid.test(id)) return undefined;
-      const row = await selectShown(withAccounts(db))
-        .where("legalEntities.id", "=", id)
-        .executeTakeFirst();
-      return row && shown(row);
+      return findIn(db, id);
+    },
+
+    async addLegalEntity({ belongsTo, ...input }) {
+      const accountId = belongsTo === "internal" ? null : belongsTo;
+      try {
+        return await db
+          .transaction()
+          .execute(async (trx): Promise<AddLegalEntityResult> => {
+            if (accountId !== null) {
+              const account = await trx
+                .selectFrom("accountCopies")
+                .select("archived")
+                .where("id", "=", accountId)
+                .executeTakeFirst();
+              if (!account) {
+                return { ok: false, failure: "accountUnavailable" };
+              }
+              if (account.archived) {
+                return { ok: false, failure: "accountArchived" };
+              }
+            }
+            const added = await trx
+              .insertInto("legalEntities")
+              .values({
+                id: newId(),
+                ...input,
+                accountId,
+                createdBy: JSON.stringify(author),
+                updatedBy: JSON.stringify(author),
+              })
+              .returning([
+                "id",
+                "version",
+                "legalName",
+                "country",
+                "registrationNumber",
+                "archived",
+              ])
+              .executeTakeFirstOrThrow();
+            await addChange(trx, {
+              record: "legal-entity",
+              kind: "added",
+              by: author,
+              before: null,
+              after: { ...added, belongsTo },
+            });
+            return { ok: true, value: (await findIn(trx, added.id))! };
+          });
+      } catch (error) {
+        if (!isRegistrationNumberTaken(error)) throw error;
+        return {
+          ok: false,
+          failure: "registrationNumberTaken",
+          holder: await registrationHolder(db, input),
+        };
+      }
+    },
+
+    async listChanges(id, { page, size } = {}) {
+      return readHistory(db, { record: "legal-entity", id, page, size });
     },
   };
+}
+
+/** The Legal Entity with `id`, as the pages show it, read in `db`. */
+async function findIn(db: Kysely<DB>, id: string) {
+  const row = await selectShown(withAccounts(db))
+    .where("legalEntities.id", "=", id)
+    .executeTakeFirst();
+  return row && shown(row);
+}
+
+/** A registration number as the unique index compares it. */
+const comparable = (number: string) =>
+  sql<string>`lower(replace(${number}, ' ', ''))`;
+
+/**
+ * The Legal Entity, Archived or not, holding the registration number in the
+ * Country, ignoring case and spaces, as the unique index finds it.
+ */
+async function registrationHolder(
+  db: Kysely<DB>,
+  { country, registrationNumber }: Omit<LegalEntityInput, "belongsTo">,
+): Promise<RegistrationHolder> {
+  return db
+    .selectFrom("legalEntities")
+    .select(["legalName", "archived"])
+    .where("country", "=", country)
+    .where(
+      sql<string>`lower(replace(registration_number, ' ', ''))`,
+      "=",
+      comparable(registrationNumber ?? ""),
+    )
+    .executeTakeFirstOrThrow();
+}
+
+/**
+ * Whether `error` is a clash on `legal_entities_registration_number_key`,
+ * the unique index on the Country and the registration number.
+ */
+function isRegistrationNumberTaken(error: unknown) {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    error.code === "23505" &&
+    "constraint" in error &&
+    error.constraint === "legal_entities_registration_number_key"
+  );
 }

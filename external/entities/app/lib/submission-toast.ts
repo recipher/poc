@@ -1,0 +1,131 @@
+import { toastError, toastSuccess } from "@poc/ui/components/sonner";
+import { useEffect, useRef } from "react";
+import {
+  data,
+  isRouteErrorResponse,
+  useActionData,
+  useFormAction,
+  useLocation,
+  useNavigation,
+} from "react-router";
+
+/**
+ * Ported from Account's submission toasts: what a `clientAction` gives the
+ * page when its submission wasn't saved and an error toast has said why.
+ */
+export type Unsaved = { unsaved: true };
+
+/**
+ * What each form's `intent` does, to name it in a toast. Add's form submits
+ * `add`; a form with no `intent` saves. A failed add says "save", as
+ * Account's does.
+ */
+const verbs = {
+  save: { failed: "save", done: "Saved" },
+  add: { failed: "save", done: "Added" },
+};
+
+function verbsFor(submitted: FormData) {
+  return submitted.get("intent") === "add" ? verbs.add : verbs.save;
+}
+
+/**
+ * The record a form's toasts name: the Legal Entity's legal name, as
+ * submitted.
+ */
+const nameIn = (submitted: FormData) => submitted.get("legalName");
+
+/**
+ * What an error toast starts with for `request`'s submission, naming what
+ * it tried and the Legal Entity its form names: "Couldn't save Recipher
+ * Ltd".
+ */
+export async function failurePrefixFor(request: Request) {
+  // A clone, as the server action still has to read the body.
+  const submitted = await request.clone().formData();
+  return `Couldn't ${verbsFor(submitted).failed} ${nameIn(submitted)}`;
+}
+
+/**
+ * Runs a route's server action, for its `clientAction`. If it fails
+ * unexpectedly (a network failure or a 5xx), shows an error toast,
+ * "`failurePrefix`: something went wrong. Try again.", and leaves the page
+ * and what the User typed as they were, to try again, rather than leaving
+ * for the error page. Redirects and other error responses, such as a 404,
+ * go on as they would.
+ *
+ * The page gets `Unsaved` as its action data, with a 500, so nothing is
+ * reloaded from a server that may be down.
+ */
+export async function toastUnexpectedFailure<T>(
+  serverAction: () => Promise<T>,
+  failurePrefix: string,
+) {
+  try {
+    return await serverAction();
+  } catch (error) {
+    if (error instanceof Response) throw error;
+    if (isRouteErrorResponse(error) && error.status < 500) throw error;
+    toastError(`${failurePrefix}: something went wrong. Try again.`);
+    return data<Unsaved>({ unsaved: true }, { status: 500 });
+  }
+}
+
+/**
+ * The fields a form's action data says are invalid, if it says so, rather
+ * than that the save failed some other way.
+ */
+export function invalidIn<T>(actionData: T) {
+  return actionData && typeof actionData === "object" && "errors" in actionData
+    ? (actionData as Extract<T, { errors: unknown }>)
+    : undefined;
+}
+
+/** `url`'s path, whether or not it has an origin. */
+function pathOf(url: string) {
+  return new URL(url, "http://pathname.invalid").pathname;
+}
+
+/**
+ * Shows a success toast once this route's own submission saves, naming
+ * what it did and the Legal Entity its form names ("Added Recipher Ltd").
+ *
+ * The page that submitted shows it, so nothing carries it across the
+ * redirect: a save redirects to another page (Add, to the Legal Entity's
+ * page), seen while this page is still here loading it. Action data means
+ * the save was refused and the page shows why, inline or, when it's
+ * `Unsaved`, in the error toast its `clientAction` showed. A thrown error
+ * leaves for the error page, and a revalidation or a reload submits
+ * nothing, so none of those shows a toast.
+ */
+export function useSubmissionToast() {
+  const navigation = useNavigation();
+  // Where this route's forms post, as `navigation.formAction` gives it.
+  const action = pathOf(useFormAction());
+  const { pathname } = useLocation();
+  const actionData = useActionData();
+  // What this route submitted, until its submission ends.
+  const submitted = useRef<FormData | undefined>(undefined);
+
+  useEffect(() => {
+    if (navigation.state === "submitting") {
+      const posted =
+        navigation.formMethod !== "GET" &&
+        pathOf(navigation.formAction) === action;
+      submitted.current = posted ? navigation.formData : undefined;
+      return;
+    }
+    const form = submitted.current;
+    if (!form) return;
+    if (navigation.state === "loading") {
+      // Redirected to another page: saved. This page is about to go.
+      if (navigation.location.pathname === pathname) return;
+    } else if (actionData != null) {
+      // Back here with the reason it was refused.
+      submitted.current = undefined;
+      return;
+    }
+    submitted.current = undefined;
+    toastSuccess(`${verbsFor(form).done} ${nameIn(form)}`);
+  }, [navigation, action, pathname, actionData]);
+}
