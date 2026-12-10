@@ -1,0 +1,136 @@
+import {
+  ArchiveBoxIcon,
+  ArrowUturnLeftIcon,
+  EllipsisHorizontalIcon,
+  PencilIcon,
+} from "@heroicons/react/16/solid";
+import { Button } from "@poc/ui/components/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@poc/ui/components/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@poc/ui/components/dropdown-menu";
+import { useId, useState } from "react";
+import { Form, Link, useSubmit, type To } from "react-router";
+
+import type { PayGroup } from "../lib/pay-groups";
+
+/**
+ * A Pay group row's actions, in one "Actions for <name>" menu: Edit, going
+ * to `editTo`, then Archive on an open one, or Restore once Archived.
+ * Archive asks to confirm in a dialog; Restore, quick to undo, doesn't.
+ * Each posts `intent`, the `payGroupId` and the `payGroupName` to the Pay
+ * groups tab's action, so a failure's toast shows on the tab. On the Legal
+ * Entity's `last` open Pay group, Archive is disabled, saying why beneath
+ * it.
+ */
+export function PayGroupActions({
+  payGroup,
+  editTo,
+  last,
+}: {
+  payGroup: PayGroup;
+  editTo: To;
+  last: boolean;
+}) {
+  const [archiving, setArchiving] = useState(false);
+  const why = useId();
+  const submit = useSubmit();
+  const restore = () =>
+    void submit(
+      {
+        intent: "restore",
+        payGroupId: payGroup.id,
+        payGroupName: payGroup.name,
+      },
+      { method: "post" },
+    );
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Actions for ${payGroup.name}`}
+            className="text-muted-foreground"
+          >
+            <EllipsisHorizontalIcon aria-hidden className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-48">
+          <DropdownMenuItem asChild>
+            <Link to={editTo}>
+              <PencilIcon aria-hidden className="size-4" />
+              Edit
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          {payGroup.archived ? (
+            <DropdownMenuItem onSelect={restore}>
+              <ArrowUturnLeftIcon aria-hidden className="size-4" />
+              Restore
+            </DropdownMenuItem>
+          ) : (
+            <>
+              <DropdownMenuItem
+                variant="destructive"
+                disabled={last}
+                aria-describedby={last ? why : undefined}
+                onSelect={() => setArchiving(true)}
+              >
+                <ArchiveBoxIcon aria-hidden className="size-4" />
+                Archive
+              </DropdownMenuItem>
+              {last && (
+                <p
+                  id={why}
+                  className="px-2 pb-1.5 pl-8 text-xs text-muted-foreground"
+                >
+                  A legal entity needs at least one pay group
+                </p>
+              )}
+            </>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Dialog open={archiving} onOpenChange={setArchiving}>
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>Archive {payGroup.name}?</DialogTitle>
+            <DialogDescription>
+              It stays on the Pay groups tab, marked Archived. You can restore
+              it there.
+            </DialogDescription>
+          </DialogHeader>
+          <Form method="post" onSubmit={() => setArchiving(false)}>
+            <input type="hidden" name="payGroupId" value={payGroup.id} />
+            <input type="hidden" name="payGroupName" value={payGroup.name} />
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button type="button" variant="outline">
+                  Cancel
+                </Button>
+              </DialogClose>
+              <Button type="submit" name="intent" value="archive">
+                Archive
+              </Button>
+            </DialogFooter>
+          </Form>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

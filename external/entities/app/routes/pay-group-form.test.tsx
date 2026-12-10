@@ -10,6 +10,7 @@ import { createEntitiesData } from "../data/legal-entities.server";
 import { payDateStructureColumnsOf } from "../data/pay-groups.server";
 import type { PayDateStructure } from "../lib/pay-groups";
 import { expectNoSuggestions } from "../test/no-suggestions";
+import { openPayGroupActions } from "../test/pay-group-actions";
 import { recipherPayroll } from "../test/payroll-providers";
 import { location, renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
@@ -346,17 +347,18 @@ describe("/entities/:id/pay-groups/:payGroupId/edit", () => {
     renderAt(`/entities/${id}?q=payroll`, data);
 
     expect(
-      within(await row("Old weekly")).getByRole("link", {
-        name: "Edit Old weekly",
-      }),
+      within(
+        await openPayGroupActions(await row("Old weekly"), "Old weekly"),
+      ).getByRole("menuitem", { name: "Edit" }),
     ).toHaveAttribute(
       "href",
       `/entities/${id}/pay-groups/${archived}/edit?q=payroll`,
     );
-    const edit = within(await row("Monthly")).getByRole("link", {
-      name: "Edit Monthly",
-    });
-    expect(edit).toHaveTextContent(/^Edit$/);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    const edit = within(
+      await openPayGroupActions(await row("Monthly"), "Monthly"),
+    ).getByRole("menuitem", { name: "Edit" });
     expect(edit).toHaveAttribute(
       "href",
       `/entities/${id}/pay-groups/${monthly}/edit?q=payroll`,
@@ -536,7 +538,9 @@ describe("the Pay groups tab's links to the Pay group form", () => {
 
     await rowNames();
     expect(screen.queryByRole("link", { name: "Add pay group" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Edit Monthly" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Actions for Monthly" }),
+    ).toBeNull();
   });
 
   it("links the empty state, and the header's None, to Add pay group", async () => {
