@@ -75,7 +75,7 @@ The stub stands for the shared dev tenant, where Settings' Email change is off; 
 
 ## Events
 
-The stub fakes EventBridge (`stub/events.ts`), so an Event goes end to end with no AWS. It answers `PutEvents`, then routes each Event by `source` to its subscribers (the table in `stub/events.ts`, as `infra/` subscribes them, except that Access doesn't hear Worker's and Account's Events), each a real subscriber handler forked into a process of its own (`stub/subscriber.ts`) and kept, like a Lambda container.
+The stub fakes EventBridge (`stub/events.ts`), so an Event goes end to end with no AWS. It answers `PutEvents`, then routes each Event by `source` to its subscribers (the table in `stub/events.ts`, as `infra/` subscribes them, except that Access doesn't hear Worker's and Account's Events), each a real subscriber handler forked into a process of its own (`stub/subscriber.ts`) and kept, like a Lambda container. A buffered subscriber gets each Event as a batch of one SQS record, as from its queue, and Service's as the Event itself, as from its rule.
 
 - **Nothing retries, and no sweep runs.** A handler's error is logged in the stub's output and the Event dropped; an Event whose drain fails stays in the outbox.
 - **Holidays doesn't run here**, so a test puts a hand-made Event on the stub's `PutEvents` itself, as `notifications.spec.ts` (`Sync finished`) and `email-changed.spec.ts` (`Email changed`) do.

@@ -13,8 +13,11 @@ export {
 export { eventBridgePublisher } from "./eventbridge.ts";
 export { sweepHandler, type SweepOptions } from "./sweep.ts";
 export {
+  bufferedHandler,
   eventHandler,
   subscriberHandler,
+  type SqsBatch,
+  type SqsBatchResponse,
   type EventBridgeEnvelope,
   type EventHandlerOptions,
   type ReceivedEvent,

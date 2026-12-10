@@ -56,7 +56,9 @@ describe("AccountSubscriber", () => {
       },
     };
 
-    await handler(envelope);
+    await handler({
+      Records: [{ messageId: "message-1", body: JSON.stringify(envelope) }],
+    });
 
     expect(
       await db
@@ -103,7 +105,9 @@ describe("AccountSubscriber", () => {
       },
     };
 
-    await handler(envelope);
+    await handler({
+      Records: [{ messageId: "message-1", body: JSON.stringify(envelope) }],
+    });
 
     expect(
       await db
