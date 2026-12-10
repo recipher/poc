@@ -4,6 +4,7 @@ import { testDb } from "@poc/db/testing";
 import type { Country } from "@poc/ui/lib/countries";
 import { describe, expect, it } from "vitest";
 
+import { recipherPayroll } from "../app/test/payroll-providers.ts";
 import type { DB } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
@@ -18,6 +19,7 @@ const insert = (country: Country, registrationNumber: string | null) =>
       country,
       registrationNumber,
       accountId: null,
+      payrollProviderId: recipherPayroll,
       createdBy: SYSTEM,
       updatedBy: SYSTEM,
     })
@@ -299,8 +301,22 @@ describe("legal_entities' Payroll providers", () => {
     ).rejects.toThrow(/legal_entities_payroll_provider_id_fkey/);
   });
 
-  it("may be none, until a later deploy requires one", async () => {
-    await expect(insert("FR", "PP-NONE")).resolves.toBeDefined();
+  it("are required: no Legal Entity is stored without one", async () => {
+    await expect(
+      owner
+        .insertInto("legalEntities")
+        .values({
+          id: newId(),
+          legalName: "Ohne Ltd",
+          country: "FR",
+          registrationNumber: null,
+          accountId: null,
+          createdBy: SYSTEM,
+          updatedBy: SYSTEM,
+          // What the schema must refuse, which the types already do.
+        } as never)
+        .execute(),
+    ).rejects.toThrow(/null value in column "payroll_provider_id"/);
   });
 });
 

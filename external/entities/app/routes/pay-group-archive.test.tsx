@@ -8,6 +8,7 @@ import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { payDateStructureColumnsOf } from "../data/pay-groups.server";
 import type { PayDateStructure } from "../lib/pay-groups";
+import { recipherPayroll } from "../test/payroll-providers";
 import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
 
@@ -32,6 +33,7 @@ async function addLegalEntity(archived = false) {
       country: "GB",
       registrationNumber: null,
       accountId: null,
+      payrollProviderId: recipherPayroll,
       archived,
       createdBy: SYSTEM,
       updatedBy: SYSTEM,

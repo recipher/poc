@@ -158,7 +158,9 @@ describe("a Region in the URL", () => {
     const day = await added("St Andrew's Day", "2026-11-30", ["GB-SCT"]);
     renderAt(`/countries/gb/2026?q=uni&region=gb-sct`, data);
 
-    const row = await screen.findByRole("link", { name: /St Andrew's Day/ });
+    const row = within(
+      await screen.findByRole("list", { name: "Holidays" }),
+    ).getByRole("link", { name: /St Andrew's Day/ });
     expect(row).toHaveAttribute(
       "href",
       `/countries/gb/2026/holidays/${day.id}?q=uni&region=gb-sct`,
@@ -182,7 +184,7 @@ describe("a Region in the URL", () => {
 
     expect(screen.getByRole("link", { name: "France" })).toHaveAttribute(
       "href",
-      "/countries/fr?q=f&removed=1",
+      "/countries/fr/2026?q=f&removed=1",
     );
   });
 

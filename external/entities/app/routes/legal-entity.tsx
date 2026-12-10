@@ -117,12 +117,10 @@ function BelongsTo({ legalEntity }: { legalEntity: LegalEntityRecord }) {
 /**
  * The Payroll provider that runs a Legal Entity, by name, "(archived)" when
  * it's Archived, linked to its page in the Payroll Providers section,
- * which keeps none of this section's search; or None for one a server a
- * deploy behind added without one.
+ * which keeps none of this section's search.
  */
 function PayrollProvider({ legalEntity }: { legalEntity: LegalEntityRecord }) {
   const payrollProvider = legalEntity.payrollProvider;
-  if (!payrollProvider) return "None";
   return (
     <Link to={`/providers/${payrollProvider.id}`} className="underline">
       {payrollProvider.archived

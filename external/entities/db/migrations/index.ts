@@ -9,10 +9,11 @@ import * as createPayrollProviders from "./2026121006_create_payroll_providers.t
 import * as addLegalEntityPayrollProvider from "./2026121007_add_legal_entity_payroll_provider.ts";
 import * as backfillLegalEntityPayrollProviders from "./2026121008_backfill_legal_entity_payroll_providers.ts";
 import * as addPayGroupPayrollProvider from "./2026121009_add_pay_group_payroll_provider.ts";
-import * as createMilestoneSets from "./2026121010_create_milestone_sets.ts";
-import * as seedDefaultMilestoneSets from "./2026121011_seed_default_milestone_sets.ts";
-import * as addPayGroupMilestoneSet from "./2026121012_add_pay_group_milestone_set.ts";
-import * as addHistoryReason from "./2026121013_add_history_reason.ts";
+import * as requireLegalEntityPayrollProvider from "./2026121010_require_legal_entity_payroll_provider.ts";
+import * as createMilestoneSets from "./2026121011_create_milestone_sets.ts";
+import * as seedDefaultMilestoneSets from "./2026121012_seed_default_milestone_sets.ts";
+import * as addPayGroupMilestoneSet from "./2026121013_add_pay_group_milestone_set.ts";
+import * as addHistoryReason from "./2026121014_add_history_reason.ts";
 
 /**
  * Entities' migrations, by their timestamp-prefixed names, run in order on
@@ -32,8 +33,10 @@ export const migrations: Migrations = {
   "2026121008_backfill_legal_entity_payroll_providers":
     backfillLegalEntityPayrollProviders,
   "2026121009_add_pay_group_payroll_provider": addPayGroupPayrollProvider,
-  "2026121010_create_milestone_sets": createMilestoneSets,
-  "2026121011_seed_default_milestone_sets": seedDefaultMilestoneSets,
-  "2026121012_add_pay_group_milestone_set": addPayGroupMilestoneSet,
-  "2026121013_add_history_reason": addHistoryReason,
+  "2026121010_require_legal_entity_payroll_provider":
+    requireLegalEntityPayrollProvider,
+  "2026121011_create_milestone_sets": createMilestoneSets,
+  "2026121012_seed_default_milestone_sets": seedDefaultMilestoneSets,
+  "2026121013_add_pay_group_milestone_set": addPayGroupMilestoneSet,
+  "2026121014_add_history_reason": addHistoryReason,
 };

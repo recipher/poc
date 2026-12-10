@@ -42,7 +42,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
     payrollProviders: allPayrollProviders.filter(
       (payrollProvider) =>
         !payrollProvider.archived ||
-        payrollProvider.id === legalEntity.payrollProvider?.id,
+        payrollProvider.id === legalEntity.payrollProvider.id,
     ),
   };
 }

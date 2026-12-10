@@ -201,31 +201,6 @@ describe("a Legal Entity's Payroll provider", () => {
     });
   });
 
-  it("is none for a Legal Entity added a deploy behind, until an Edit gives it one", async () => {
-    const id = newId();
-    await owner
-      .insertInto("legalEntities")
-      .values({
-        id,
-        legalName: "Ohne GmbH",
-        country: "DE",
-        registrationNumber: null,
-        accountId: null,
-        createdBy: SYSTEM,
-        updatedBy: SYSTEM,
-      })
-      .execute();
-    expect(await data.findLegalEntity(id)).toMatchObject({
-      payrollProvider: null,
-    });
-
-    await editPayrollProvider(id, "Ohne GmbH", recipherPayroll);
-
-    expect(await data.findLegalEntity(id)).toMatchObject({
-      payrollProvider: { id: recipherPayroll },
-    });
-  });
-
   it("isn't announced: an Edit of only it writes its Change but announces nothing", async () => {
     const id = await added("Stumm GmbH", lohnwerk);
     const published = publisher.published.length;

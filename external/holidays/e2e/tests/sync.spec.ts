@@ -11,7 +11,10 @@ test("an Administrator Syncs 2027 and watches it finish", async ({ page }) => {
   await open(page, holidaysUrl);
   await page.getByRole("link", { name: "Sync" }).click();
 
-  const sync = page.getByRole("region", { name: "Sync", exact: true });
+  const sync = page.getByRole("region", {
+    name: "Synchronize Holidays",
+    exact: true,
+  });
   await sync.getByRole("combobox", { name: "Year" }).click();
   await page.getByRole("option", { name: "2027" }).click();
   await expect(page).toHaveURL(/[?&]year=2027\b/);

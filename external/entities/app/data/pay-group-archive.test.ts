@@ -7,6 +7,7 @@ import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
+import { recipherPayroll } from "../test/payroll-providers.ts";
 import {
   createEntitiesData,
   type ArchivePayGroupResult,
@@ -33,6 +34,7 @@ async function addLegalEntity(archived = false) {
       country: "GB",
       registrationNumber: null,
       accountId: null,
+      payrollProviderId: recipherPayroll,
       archived,
       createdBy: SYSTEM,
       updatedBy: SYSTEM,

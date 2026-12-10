@@ -4,11 +4,11 @@ import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
 import { cn } from "@poc/ui/lib/utils";
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useParams } from "react-router";
 
 import { holidaysDataContext } from "../data/holidays.server";
 import { columnClasses, useDepth } from "../lib/columns";
-import { countryPath } from "../lib/country";
+import { countryPath, countryYearPath } from "../lib/country";
 import { listSearchOfRequest, searchFor, useSearch } from "../lib/search";
 
 import type { Route } from "./+types/countries";
@@ -43,6 +43,8 @@ export default function Countries({ loaderData }: Route.ComponentProps) {
   // Every Country's link keeps the lists' search: the column's and Show
   // removed. It drops the Region, which is the open Country's.
   const search = searchFor({ query, page, size, removed });
+  // And the open Country's year, so picking another Country keeps it.
+  const year = Number(useParams().year) || undefined;
 
   return (
     <main className="flex min-h-svh gap-6 p-6">
@@ -75,7 +77,12 @@ export default function Countries({ loaderData }: Route.ComponentProps) {
             {countries.map(({ country, name }) => (
               <li key={country}>
                 <NavLink
-                  to={{ pathname: countryPath(country), search }}
+                  to={{
+                    pathname: year
+                      ? countryYearPath(country, year)
+                      : countryPath(country),
+                    search,
+                  }}
                   className={({ isActive }) =>
                     cn(
                       "flex items-center gap-3 rounded-md px-3 py-2 hover:bg-muted",

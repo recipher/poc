@@ -237,6 +237,17 @@ describe("the Countries column's pages", () => {
       expect.stringMatching(/^\/countries\/[a-z]{2}\/2026\?q=a&page=3&size=5$/),
     );
   });
+
+  it("keeps the open Country's year on every Country's link", async () => {
+    renderAt("/countries/gb/2027?q=a");
+    await screen.findByRole("heading", { level: 2, name: /United Kingdom/ });
+
+    for (const row of rows()) {
+      expect(row.getAttribute("href")).toMatch(
+        /^\/countries\/[a-z]{2}\/2027\?q=a$/,
+      );
+    }
+  });
 });
 
 describe("a Country", () => {

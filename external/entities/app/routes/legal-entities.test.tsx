@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
+import { recipherPayroll } from "../test/payroll-providers";
 import { location, renderAt, shownAt } from "../test/render";
 
 const db = await testDb<DB>();
@@ -263,6 +264,7 @@ describe("/entities", () => {
         country: "DE",
         registrationNumber: null,
         accountId: null,
+        payrollProviderId: recipherPayroll,
         archived: true,
         createdBy: SYSTEM,
         updatedBy: SYSTEM,
@@ -407,6 +409,7 @@ describe("/entities/:id", () => {
         country: "DE",
         registrationNumber: "HRB 204118",
         accountId: null,
+        payrollProviderId: recipherPayroll,
         archived: true,
         createdBy: SYSTEM,
         updatedBy: SYSTEM,

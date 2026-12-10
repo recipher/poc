@@ -10,6 +10,7 @@ import {
 } from "@poc/ui/components/select";
 import { countryName } from "@poc/ui/lib/countries";
 import { cn } from "@poc/ui/lib/utils";
+import { useMemo, useState } from "react";
 import {
   isRouteErrorResponse,
   Link,
@@ -22,16 +23,18 @@ import {
 import { BackLink } from "../components/back-link";
 import { StateBadge, StateMarker } from "../components/holiday-state";
 import { When } from "../components/sync-run";
+import { YearCalendar } from "../components/year-calendar";
 import { holidaysDataContext, type Holiday } from "../data/holidays.server";
 import { backClasses, columnClasses, useDepth } from "../lib/columns";
 import {
   countryOfParam,
   countryYearPath,
   currentYear,
-  holidayPath,
+  holidayLink,
   yearOfParam,
 } from "../lib/country";
 import { dayAndMonth } from "../lib/dates";
+import { highlightWhileOn, type Highlight } from "../lib/highlight";
 import { regionsAbbreviated, regionsText } from "../lib/regions";
 import { syncSearch } from "../lib/sync";
 import {
@@ -109,8 +112,9 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * The Holidays column, the second of three: the Country's name with Add,
  * the year picker, the Region picker for a Country with Regions, the
  * year's Holidays in date order and Show removed, beside the Holiday open,
- * if any. Picking a year or Region or toggling Show removed closes it. Its
- * ← to the Countries shows while they're hidden.
+ * if any, or from lg the year's calendar when none is. Picking a year or
+ * Region or toggling Show removed closes it. Its ← to the Countries shows
+ * while they're hidden.
  */
 export default function CountryYear({ loaderData }: Route.ComponentProps) {
   const { country, year, years, regions, region, holidays, lastSynced } =
@@ -122,6 +126,11 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
   const base = countryYearPath(country, year);
   const listSearch = listSearchOf(search);
   const names = new Map(regions.map(({ code, name }) => [code, name]));
+  const [highlightedDate, setHighlightedDate] = useState<string>();
+  const highlight = useMemo<Highlight>(
+    () => ({ date: highlightedDate, set: setHighlightedDate }),
+    [highlightedDate],
+  );
 
   return (
     <div className="flex h-full gap-6">
@@ -135,23 +144,25 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
           columnClasses(2, depth),
         )}
       >
-        <BackLink
-          to={{ pathname: "/", search }}
-          label="All countries"
-          className={backClasses(2, depth)}
-        />
         <header className="flex items-center justify-between gap-4">
-          <h2
-            id="country-heading"
-            className="flex items-center gap-3 text-2xl font-semibold"
-          >
-            <Flag
-              country={country}
-              decorative
-              className="h-5 w-auto shrink-0"
+          <div className="flex min-w-0 items-start gap-1">
+            <BackLink
+              to={{ pathname: "/", search }}
+              label="All countries"
+              className={backClasses(2, depth)}
             />
-            {countryName(country)}
-          </h2>
+            <h2
+              id="country-heading"
+              className="flex items-center gap-3 text-2xl leading-9 font-semibold"
+            >
+              <Flag
+                country={country}
+                decorative
+                className="h-5 w-auto shrink-0"
+              />
+              {countryName(country)}
+            </h2>
+          </div>
           <Button size="sm" asChild>
             <Link to={{ pathname: `${base}/holidays/new`, search }}>
               <PlusIcon aria-hidden className="size-4" />
@@ -226,7 +237,12 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
           <ul aria-label="Holidays" className="flex flex-col gap-1">
             {holidays.map((holiday) => (
               <li key={holiday.id}>
-                <HolidayRow holiday={holiday} names={names} search={search} />
+                <HolidayRow
+                  holiday={holiday}
+                  names={names}
+                  search={search}
+                  highlight={highlight}
+                />
               </li>
             ))}
           </ul>
@@ -250,7 +266,21 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
           {listSearch.removed ? "Hide removed" : "Show removed"}
         </Link>
       </section>
-      {outlet && <div className="min-w-0 flex-1">{outlet}</div>}
+      {outlet ? (
+        <div className="min-w-0 flex-1">{outlet}</div>
+      ) : (
+        <section
+          aria-label="Calendar"
+          className="@container hidden min-w-0 flex-1 overflow-y-auto lg:block"
+        >
+          <YearCalendar
+            year={year}
+            holidays={holidays}
+            search={search}
+            highlight={highlight}
+          />
+        </section>
+      )}
     </div>
   );
 }
@@ -262,26 +292,33 @@ const allRegions = "all";
  * A Holiday in the list: its date, name and abbreviated Regions (with
  * their names as a tooltip), marked if an Administrator added or Corrected
  * it. Under Show removed, a Removed or Dropped one is struck through, with
- * its badge.
+ * its badge. Hovering or focusing it highlights its date (never its
+ * Observed date) on the calendar, and it's highlighted, as on hover, while
+ * its date is, with `data-highlighted`, which tests read.
  */
 function HolidayRow({
   holiday,
   names,
   search,
+  highlight,
 }: {
   holiday: Holiday;
   /** The Country's Regions' names, by code. */
   names: ReadonlyMap<string, string>;
   search: string;
+  highlight: Highlight;
 }) {
   const gone = holiday.removed || holiday.dropped;
+  const highlighted = holiday.date === highlight.date;
   return (
     <NavLink
-      to={{ pathname: holidayPath(holiday), search }}
+      to={holidayLink(holiday, search)}
+      data-highlighted={highlighted || undefined}
+      {...highlightWhileOn(holiday.date, highlight)}
       className={({ isActive }) =>
         cn(
           "flex items-baseline gap-3 rounded-md px-3 py-2 hover:bg-muted",
-          isActive && "bg-muted",
+          (isActive || highlighted) && "bg-muted",
         )
       }
     >

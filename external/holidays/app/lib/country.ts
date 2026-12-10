@@ -21,6 +21,14 @@ export function holidayPath(holiday: {
   return `${countryYearPath(holiday.country, holiday.year)}/holidays/${holiday.id}`;
 }
 
+/** Where a link to a Holiday's page goes, keeping `search`, the lists' search. */
+export function holidayLink(
+  holiday: Parameters<typeof holidayPath>[0],
+  search: string,
+) {
+  return { pathname: holidayPath(holiday), search };
+}
+
 /**
  * The Country a URL's `:country` names, in any case, or a 404 for one that
  * isn't any of the 249.

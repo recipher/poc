@@ -90,13 +90,15 @@ export default function HolidayNew({
       aria-labelledby="holiday-form-heading"
       className="flex flex-col gap-4"
     >
-      <BackLink
-        to={back}
-        label={`${countryName(country)} ${year}`}
-        className={backClasses(3, 3)}
-      />
       <HolidayForm
         title="New holiday"
+        back={
+          <BackLink
+            to={back}
+            label={`${countryName(country)} ${year}`}
+            className={backClasses(3, 3)}
+          />
+        }
         year={year}
         intent="add"
         regions={loaderData.regions}
