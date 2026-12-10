@@ -1,22 +1,32 @@
+import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Badge } from "@poc/ui/components/badge";
+import { Button } from "@poc/ui/components/button";
 import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
 import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import {
   data,
+  Form,
   isRouteErrorResponse,
   Link,
   Outlet,
+  redirect,
   useLocation,
 } from "react-router";
 
+import { ArchiveLegalEntity } from "../components/archive-legal-entity";
 import {
   entitiesDataContext,
   type LegalEntity as LegalEntityRecord,
 } from "../data/legal-entities.server";
-import { useListSearch } from "../lib/search";
+import { keepListSearch, useListSearch } from "../lib/search";
+import {
+  failurePrefixFor,
+  toastUnexpectedFailure,
+  useSubmissionToast,
+} from "../lib/submission-toast";
 
 import type { Route } from "./+types/legal-entity";
 
@@ -46,6 +56,41 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return { legalEntity };
 }
 
+/**
+ * Archives or restores the Legal Entity, as the form's `intent` says, then
+ * shows its page, keeping only the list's search: a tab's page stays
+ * behind. Allowed whether or not the Account it belongs to is Archived.
+ */
+export async function action({
+  request,
+  url,
+  params,
+  context,
+}: Route.ActionArgs) {
+  const intent = (await request.formData()).get("intent");
+  const entities = context.get(entitiesDataContext);
+  const written =
+    intent === "archive"
+      ? await entities.archiveLegalEntity(params.id)
+      : intent === "restore"
+        ? await entities.restoreLegalEntity(params.id)
+        : undefined;
+  if (!written) throw data(null, { status: 400 });
+  if (!written.ok) throw data(null, { status: 404 });
+  return redirect(`/entities/${params.id}${keepListSearch(url.search)}`);
+}
+
+/**
+ * Keeps the page as it was, with an error toast, if an Archive or restore
+ * fails. Each form submits the Legal Entity's `legalName` for the toast.
+ */
+export async function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  return toastUnexpectedFailure(serverAction, await failurePrefixFor(request));
+}
+
 export function meta({ loaderData }: Route.MetaArgs) {
   return [{ title: loaderData?.legalEntity.legalName ?? "Legal Entities" }];
 }
@@ -56,6 +101,48 @@ function BelongsToBadge({ legalEntity }: { legalEntity: LegalEntityRecord }) {
     <Badge variant="outline">{legalEntity.belongsTo.name}</Badge>
   ) : (
     <Badge variant="secondary">Internal</Badge>
+  );
+}
+
+/**
+ * What an Administrator may do with the Legal Entity: Edit and Archive, or
+ * Restore once it's Archived.
+ */
+function Actions({
+  legalEntity,
+  search,
+}: {
+  legalEntity: LegalEntityRecord;
+  search: string;
+}) {
+  if (legalEntity.archived) {
+    // Restoring is quick to undo, so it doesn't ask.
+    return (
+      <Form method="post">
+        <input type="hidden" name="legalName" value={legalEntity.legalName} />
+        <Button
+          type="submit"
+          name="intent"
+          value="restore"
+          variant="outline"
+          size="sm"
+        >
+          <ArrowUturnLeftIcon aria-hidden className="size-4" />
+          Restore
+        </Button>
+      </Form>
+    );
+  }
+  return (
+    <div className="flex gap-2">
+      <Button variant="outline" size="sm" asChild>
+        <Link to={{ pathname: `/entities/${legalEntity.id}/edit`, search }}>
+          <PencilIcon aria-hidden className="size-4" />
+          Edit
+        </Link>
+      </Button>
+      <ArchiveLegalEntity legalName={legalEntity.legalName} />
+    </div>
   );
 }
 
@@ -75,7 +162,8 @@ function BackToList() {
 
 /**
  * A Legal Entity's page, beside the list: its header, with whom it belongs
- * to and whether it's Archived, and a summary line of its Country and
+ * to and whether it's Archived, its actions (Edit and Archive, or Restore),
+ * and a summary line of its Country and
  * registration number, above its tabs, and the current tab below them.
  */
 export default function LegalEntity({ loaderData }: Route.ComponentProps) {
@@ -84,6 +172,7 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
   const base = `/entities/${legalEntity.id}`;
+  useSubmissionToast();
 
   return (
     <article className="flex flex-col gap-4">
@@ -104,6 +193,7 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
             </span>
           </>
         }
+        actions={<Actions legalEntity={legalEntity} search={search} />}
         details={[]}
       />
       <TabBar
