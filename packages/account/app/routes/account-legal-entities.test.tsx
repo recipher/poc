@@ -221,7 +221,7 @@ describe("an Account's Legal Entities tab", () => {
     const link = within(rowOf(ireland.legalName)).getByRole("link");
     expect(link).toHaveAttribute(
       "href",
-      `${shell}/entities/entities/${ireland.id}?owner=${acme.id}`,
+      `${shell}/entities/entities/${ireland.id}?belongs-to=${acme.id}`,
     );
     expect(link).toHaveAttribute("target", "_top");
   });
@@ -233,7 +233,7 @@ describe("an Account's Legal Entities tab", () => {
     const add = pane().getByRole("link", { name: "Add legal entity" });
     expect(add).toHaveAttribute(
       "href",
-      `${shell}/entities/entities/new?owner=${acme.id}`,
+      `${shell}/entities/entities/new?belongs-to=${acme.id}`,
     );
     expect(
       shown.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -263,7 +263,7 @@ describe("an Account's Legal Entities tab", () => {
       pane().getByRole("link", { name: "Add legal entity" }),
     ).toHaveAttribute(
       "href",
-      `${shell}/entities/entities/new?owner=${cobalt.id}`,
+      `${shell}/entities/entities/new?belongs-to=${cobalt.id}`,
     );
   });
 

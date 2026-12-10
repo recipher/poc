@@ -90,7 +90,7 @@ export default function AccountLegalEntities({
             {administrator ? (
               <ShellLink
                 app="entities"
-                to={`/entities/${legalEntity.id}?${new URLSearchParams({ owner: accountId })}`}
+                to={`/entities/${legalEntity.id}?${new URLSearchParams({ "belongs-to": accountId })}`}
                 className={`${rowClass} hover:bg-muted`}
               >
                 <LegalEntityRow legalEntity={legalEntity} />
@@ -148,7 +148,7 @@ function LegalEntityRow({ legalEntity }: { legalEntity: AccountLegalEntity }) {
 
 /**
  * Add legal entity, to Entities' Add through the Shell, with the Account
- * `accountId` chosen (`?owner=`, which Entities checks against the open
+ * `accountId` chosen (`?belongs-to=`, which Entities checks against the open
  * Accounts).
  */
 function AddLegalEntity({ accountId }: { accountId: string }) {
@@ -157,7 +157,7 @@ function AddLegalEntity({ accountId }: { accountId: string }) {
       <Button size="sm" asChild>
         <ShellLink
           app="entities"
-          to={`/entities/new?${new URLSearchParams({ owner: accountId })}`}
+          to={`/entities/new?${new URLSearchParams({ "belongs-to": accountId })}`}
         >
           <PlusIcon aria-hidden className="size-4" />
           Add legal entity
