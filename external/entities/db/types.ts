@@ -85,6 +85,7 @@ export interface PayGroups {
   id: string;
   legalEntityId: string;
   name: string;
+  payrollProviderId: string | null;
   periodStart: string | null;
   ruleDay: number | null;
   ruleDays: number | null;

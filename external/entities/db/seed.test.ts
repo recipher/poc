@@ -227,6 +227,7 @@ describe("Entities' seed", () => {
           frequency: "monthly",
           periodStart: null,
           rule: expect.objectContaining({ kind: payGroup!.ruleKind }),
+          payrollProviderId: "legal-entity",
           archived: false,
         },
       }),
@@ -469,5 +470,57 @@ describe("Entities' seeded Legal Entities' Payroll providers", () => {
       before: { payrollProviderId: unassigned },
       after: { payrollProviderId: recipherPayrollNl },
     });
+  });
+});
+
+describe("Entities' seeded Pay groups' Payroll providers", () => {
+  const recipherPayroll = "01KJ4M8Z2B3W5Q6R7T8V9PP001";
+  const northgate = "01KJ4M8Z2B3W5Q6R7T8V9PP003";
+
+  it("gives two their own seeded Payroll provider, another than their Legal Entity's, and leaves the rest following", async () => {
+    const rows = await owner
+      .selectFrom("payGroups")
+      .innerJoin("legalEntities", "legalEntities.id", "payGroups.legalEntityId")
+      .select([
+        "legalEntities.legalName",
+        "payGroups.name",
+        "payGroups.payrollProviderId",
+        "legalEntities.payrollProviderId as legalEntityPayrollProviderId",
+      ])
+      .where("payGroups.payrollProviderId", "is not", null)
+      .orderBy("legalEntities.legalName")
+      .execute();
+
+    expect(rows).toEqual([
+      {
+        legalName: "Acme Construction Ltd",
+        name: "Fortnightly site staff",
+        payrollProviderId: recipherPayroll,
+        legalEntityPayrollProviderId: northgate,
+      },
+      {
+        legalName: "Recipher Ltd",
+        name: "Weekly hourly",
+        payrollProviderId: northgate,
+        legalEntityPayrollProviderId: recipherPayroll,
+      },
+    ]);
+  });
+
+  it("records each one's own in its Added Change by id", async () => {
+    const { id } = await owner
+      .selectFrom("payGroups")
+      .select("id")
+      .where("legalEntityId", "=", recipherLtd)
+      .where("name", "=", "Weekly hourly")
+      .executeTakeFirstOrThrow();
+    const { changes } = await readHistory(owner, { record: "pay-group", id });
+
+    expect(changes).toEqual([
+      expect.objectContaining({
+        kind: "added",
+        after: expect.objectContaining({ payrollProviderId: northgate }),
+      }),
+    ]);
   });
 });

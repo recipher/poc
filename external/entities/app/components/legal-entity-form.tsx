@@ -208,7 +208,13 @@ export function LegalEntityForm({
       )}
       {!legalEntity && (
         <FormSection title="First pay group">
-          <PayGroupFields field={checks.field} values={invalid?.values} />
+          <PayGroupFields
+            field={checks.field}
+            values={invalid?.values}
+            payrollProviders={payrollProviders}
+            countryField="country"
+            country={country && isCountry(country) ? country : undefined}
+          />
         </FormSection>
       )}
       <div className="flex gap-2">

@@ -15,6 +15,7 @@ import {
 } from "../data/legal-entities.server";
 import type { PayrollProvider } from "../lib/payroll-providers";
 import {
+  followsLegalEntity,
   formatWeekdayDate,
   payDateRuleInWords,
   payDateRuleKinds,
@@ -39,7 +40,8 @@ const isPayDateRule = (value: unknown): value is PayDateRule =>
  * Belongs to, which only the Added Change holds, shows as "Internal" or by
  * the Account's current name in Entities' Copy of `accounts` (its id if the
  * Copy hasn't heard of it). The Payroll provider, recorded by id, shows by
- * its current name among `payrollProviders` (its id if there's none).
+ * its current name among `payrollProviders` (its id if there's none), or,
+ * for a Pay group that follows its Legal Entity's, "Same as legal entity".
  * Archived is both's.
  */
 function fieldsOf(
@@ -61,9 +63,11 @@ function fieldsOf(
     payrollProviderId: {
       label: "Payroll provider",
       format: (value) =>
-        typeof value === "string"
-          ? (payrollProviders.find(({ id }) => id === value)?.name ?? value)
-          : rawValue(value),
+        value === followsLegalEntity
+          ? "Same as legal entity"
+          : typeof value === "string"
+            ? (payrollProviders.find(({ id }) => id === value)?.name ?? value)
+            : rawValue(value),
     },
     registrationNumber: {
       label: "Registration number",

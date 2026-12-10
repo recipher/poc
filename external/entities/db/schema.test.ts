@@ -303,3 +303,29 @@ describe("legal_entities' Payroll providers", () => {
     await expect(insert("FR", "PP-NONE")).resolves.toBeDefined();
   });
 });
+
+describe("pay_groups' Payroll providers", () => {
+  it("are Payroll providers that exist", async () => {
+    await expect(
+      insertPayGroup({
+        name: "Overridden",
+        payrollProviderId: "01KJ4M8Z2B3W5Q6R7T8V9PPZZZ",
+      }),
+    ).rejects.toThrow(/pay_groups_payroll_provider_id_fkey/);
+  });
+
+  it("may be one of its own", async () => {
+    await expect(
+      insertPayGroup({
+        name: "Its own",
+        payrollProviderId: "01KJ4M8Z2B3W5Q6R7T8V9PP003",
+      }),
+    ).resolves.toBeDefined();
+  });
+
+  it("may be none, following its Legal Entity's, for good", async () => {
+    await expect(
+      insertPayGroup({ name: "Following", payrollProviderId: null }),
+    ).resolves.toBeDefined();
+  });
+});

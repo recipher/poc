@@ -7,14 +7,21 @@ import { invalidIn, toastSaveUnlessArchived } from "../lib/submission-toast";
 import type { Route } from "./+types/pay-group-new";
 
 /**
- * The Legal Entity to add a Pay group to. An Archived one is read-only, so
- * this shows its page. Not found for an unknown or malformed id.
+ * The Legal Entity to add a Pay group to, and the open Payroll providers
+ * the Pay group may name as its own. An Archived Legal Entity is
+ * read-only, so this shows its page. Not found for an unknown or
+ * malformed id.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
-  const legalEntity = await context
-    .get(entitiesDataContext)
-    .findLegalEntity(params.id);
-  return { legalEntity: openLegalEntity(url, legalEntity) };
+  const entities = context.get(entitiesDataContext);
+  const [legalEntity, payrollProviders] = await Promise.all([
+    entities.findLegalEntity(params.id),
+    entities.listPayrollProviders(),
+  ]);
+  return {
+    legalEntity: openLegalEntity(url, legalEntity),
+    payrollProviders: payrollProviders.filter(({ archived }) => !archived),
+  };
 }
 
 /**
@@ -61,12 +68,14 @@ export default function PayGroupNew({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { legalEntity } = loaderData;
+  const { legalEntity, payrollProviders } = loaderData;
   return (
     <PayGroupForm
       title={`Add a pay group to ${legalEntity.legalName}`}
       invalid={invalidIn(actionData)}
       legalEntityId={legalEntity.id}
+      country={legalEntity.country}
+      payrollProviders={payrollProviders}
     />
   );
 }

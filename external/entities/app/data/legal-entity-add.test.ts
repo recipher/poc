@@ -26,6 +26,7 @@ const firstPayGroup: PayGroupInput = {
   frequency: "monthly",
   periodStart: null,
   rule: { kind: "last-day" },
+  payrollProviderId: null,
 };
 
 describe("addLegalEntity", () => {
@@ -41,6 +42,7 @@ describe("addLegalEntity", () => {
         frequency: "weekly",
         periodStart: "2026-01-05",
         rule: { kind: "days-after-end", days: 3 },
+        payrollProviderId: null,
       },
     });
 
@@ -69,6 +71,7 @@ describe("addLegalEntity", () => {
         frequency: "weekly",
         periodStart: "2026-01-05",
         rule: { kind: "days-after-end", days: 3 },
+        payrollProviderId: null,
         archived: false,
       },
     ]);
@@ -88,6 +91,7 @@ describe("addLegalEntity", () => {
           frequency: "weekly",
           periodStart: "2026-01-05",
           rule: { kind: "days-after-end", days: 3 },
+          payrollProviderId: "legal-entity",
           archived: false,
         },
       }),
@@ -124,6 +128,7 @@ describe("addLegalEntity", () => {
           frequency: "weekly",
           periodStart: "2026-01-05",
           rule: { kind: "days-after-end", days: 8 },
+          payrollProviderId: null,
         },
       }),
     ).rejects.toThrow();

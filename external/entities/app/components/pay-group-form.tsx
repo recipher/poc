@@ -1,5 +1,6 @@
 import { Button } from "@poc/ui/components/button";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
+import type { Country } from "@poc/ui/lib/countries";
 import { Form, Link, useNavigation } from "react-router";
 
 import {
@@ -8,6 +9,7 @@ import {
   type PayGroupField,
 } from "../lib/pay-group-checks";
 import type { PayGroup } from "../lib/pay-groups";
+import type { PayrollProvider } from "../lib/payroll-providers";
 import { useListSearch } from "../lib/search";
 import { useLeaveUnsaved } from "../lib/submission-toast";
 import { PayGroupFields } from "./pay-group-fields";
@@ -26,6 +28,13 @@ type PayGroupFormProps = {
   invalid?: PayGroupFormErrors;
   /** The Legal Entity the Pay group is, or is to be, one of. */
   legalEntityId: string;
+  /** The Legal Entity's Country, whose Payroll providers come first. */
+  country: Country;
+  /**
+   * The Payroll providers it may name as its own: the open ones, and, to
+   * edit one, its own, if that's Archived.
+   */
+  payrollProviders: readonly PayrollProvider[];
 };
 
 /**
@@ -43,6 +52,8 @@ export function PayGroupForm({
   payGroup,
   invalid,
   legalEntityId,
+  country,
+  payrollProviders,
 }: PayGroupFormProps) {
   const search = useListSearch();
   useLeaveUnsaved();
@@ -66,6 +77,8 @@ export function PayGroupForm({
         field={checks.field}
         payGroup={payGroup}
         values={invalid?.values}
+        payrollProviders={payrollProviders}
+        country={country}
       />
       <div className="flex gap-2">
         <Button type="submit" disabled={saving}>

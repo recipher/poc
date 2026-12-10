@@ -307,9 +307,18 @@ describe("listPayrollProviderUsedBy", () => {
 
     expect(await data.listPayrollProviderUsedBy(provider)).toEqual({
       legalEntities: [
-        { id: alpha, legalName: "Alpha GmbH", archived: false },
-        { id: zeta, legalName: "Zeta GmbH", archived: false },
+        expect.objectContaining({
+          id: alpha,
+          legalName: "Alpha GmbH",
+          archived: false,
+        }),
+        expect.objectContaining({
+          id: zeta,
+          legalName: "Zeta GmbH",
+          archived: false,
+        }),
       ],
+      overrides: [],
     });
   });
 
@@ -320,24 +329,41 @@ describe("listPayrollProviderUsedBy", () => {
     await archive(closed);
 
     expect(await data.listPayrollProviderUsedBy(provider)).toEqual({
-      legalEntities: [{ id: open, legalName: "Offen GmbH", archived: false }],
+      legalEntities: [
+        expect.objectContaining({
+          id: open,
+          legalName: "Offen GmbH",
+          archived: false,
+        }),
+      ],
+      overrides: [],
     });
     expect(
       await data.listPayrollProviderUsedBy(provider, { archived: true }),
     ).toEqual({
       legalEntities: [
-        { id: closed, legalName: "Archiviert GmbH", archived: true },
-        { id: open, legalName: "Offen GmbH", archived: false },
+        expect.objectContaining({
+          id: closed,
+          legalName: "Archiviert GmbH",
+          archived: true,
+        }),
+        expect.objectContaining({
+          id: open,
+          legalName: "Offen GmbH",
+          archived: false,
+        }),
       ],
+      overrides: [],
     });
   });
 
   it("lists nothing for one nothing uses, or an unknown or malformed id", async () => {
     expect(
       await data.listPayrollProviderUsedBy(await addProvider("Unused Paie")),
-    ).toEqual({ legalEntities: [] });
+    ).toEqual({ legalEntities: [], overrides: [] });
     expect(await data.listPayrollProviderUsedBy("not-an-id")).toEqual({
       legalEntities: [],
+      overrides: [],
     });
   });
 
@@ -349,6 +375,26 @@ describe("listPayrollProviderUsedBy", () => {
         id: acmeIreland,
         legalName: "Acme Construction Ireland Ltd",
         archived: false,
+        payGroups: [
+          { id: "01KJ4M8Z2B3W5Q6R7T8V9PG007", name: "Weekly", archived: false },
+        ],
+      },
+    ]);
+  });
+
+  it("lists a seeded Pay group that names a seeded one under its Overrides", async () => {
+    expect(
+      (await data.listPayrollProviderUsedBy(recipherPayroll)).overrides,
+    ).toEqual([
+      {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9PG005",
+        name: "Fortnightly site staff",
+        archived: false,
+        legalEntity: {
+          id: "01KJNQKN5K5CZ3Z8HHS8STQ9GN",
+          legalName: "Acme Construction Ltd",
+          archived: false,
+        },
       },
     ]);
   });

@@ -26,17 +26,41 @@ import {
 import type { Route } from "./+types/legal-entity-pay-groups";
 
 /**
- * The Legal Entity's Pay groups, Archived ones too, and whether it's
- * Archived, which leaves them as they were. Its page 404s for an unknown id
- * first.
+ * The Legal Entity's Pay groups, Archived ones too, each with the name of
+ * the Payroll provider it names as its own, if it does, and whether the
+ * Legal Entity is Archived, which leaves them as they were. Its page 404s
+ * for an unknown id first.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
-  const [legalEntity, payGroups] = await Promise.all([
+  const [legalEntity, payGroups, payrollProviders] = await Promise.all([
     entities.findLegalEntity(params.id),
     entities.listPayGroups(params.id),
+    entities.listPayrollProviders(),
   ]);
-  return { legalEntityArchived: legalEntity?.archived ?? false, payGroups };
+  const providers = new Map(
+    payrollProviders.map((provider) => [provider.id, provider]),
+  );
+  return {
+    legalEntityArchived: legalEntity?.archived ?? false,
+    payGroups: payGroups.map((payGroup) => {
+      const own =
+        payGroup.payrollProviderId === null
+          ? undefined
+          : providers.get(payGroup.payrollProviderId);
+      return {
+        ...payGroup,
+        ownPayrollProvider:
+          payGroup.payrollProviderId === null
+            ? null
+            : own
+              ? own.archived
+                ? `${own.name} (archived)`
+                : own.name
+              : payGroup.payrollProviderId,
+      };
+    }),
+  };
 }
 
 /**
@@ -122,7 +146,9 @@ function RestorePayGroup({ payGroup }: { payGroup: PayGroup }) {
 
 /**
  * The Legal Entity's Pay groups tab, its page's first: each Pay group's
- * name, and its Pay frequency and rule in words, open ones first, then
+ * name, its Pay frequency and rule in words, and "Provider: <name>" for
+ * one that names its own Payroll provider, but nothing for one that
+ * follows its Legal Entity's (ADR 0050), open ones first, then
  * Archived ones with their badge, each with Archive, or Restore once
  * Archived, and Edit, unless the Legal Entity is Archived, with one Add
  * pay group below them. Archive is disabled on the last open one. Each
@@ -179,6 +205,14 @@ export default function LegalEntityPayGroups({
               >
                 {payDateStructureInWords(payGroup)}
               </span>
+              {payGroup.ownPayrollProvider !== null && (
+                <span
+                  data-pay-group-payroll-provider
+                  className="text-sm text-muted-foreground"
+                >
+                  Provider: {payGroup.ownPayrollProvider}
+                </span>
+              )}
             </span>
             <span className="flex shrink-0 items-center gap-2">
               {payGroup.archived && <ArchivedBadge />}
