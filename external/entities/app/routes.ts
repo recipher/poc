@@ -19,6 +19,8 @@ export default [
         index("routes/legal-entity-details.tsx"),
         route("changes", "routes/legal-entity-changes.tsx"),
       ]),
+      // Edit replaces the Legal Entity's page, its header and tabs.
+      route(":id/edit", "routes/legal-entity-edit.tsx"),
     ]),
   ]),
   route("auth/*", "routes/auth.ts"),

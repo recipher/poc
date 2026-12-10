@@ -1,4 +1,3 @@
-import { countryName } from "@poc/ui/lib/countries";
 import { data, redirect } from "react-router";
 
 import { LegalEntityForm } from "../components/legal-entity-form";
@@ -11,7 +10,10 @@ import {
   legalEntityInput,
   type LegalEntityInput,
 } from "../data/legal-entity-input.server";
-import { legalEntityFields } from "../lib/legal-entity-checks";
+import {
+  legalEntityFields,
+  registrationNumberTaken,
+} from "../lib/legal-entity-checks";
 import { keepListSearch, listSearchOf, useListSearch } from "../lib/search";
 import {
   failurePrefixFor,
@@ -50,12 +52,10 @@ function refusal(
       return { belongsTo: "That account is archived now" };
     case "accountUnavailable":
       return { belongsTo: "That account is no longer available" };
-    case "registrationNumberTaken": {
-      const { legalName, archived } = added.holder;
+    case "registrationNumberTaken":
       return {
-        registrationNumber: `${legalName} already has this registration number in ${countryName(country)}${archived ? " (archived)" : ""}`,
+        registrationNumber: registrationNumberTaken(added.holder, country),
       };
-    }
   }
 }
 

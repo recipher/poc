@@ -50,6 +50,14 @@ describe("Entities' routes", () => {
         "routes/legal-entity-changes.tsx",
       ],
     ],
+    [
+      "/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA1/edit",
+      [
+        "routes/sections.tsx",
+        "routes/legal-entities.tsx",
+        "routes/legal-entity-edit.tsx",
+      ],
+    ],
     ["/auth/callback", ["routes/auth.ts"]],
   ])("serve %s", (path, files) => {
     expect(filesAt(path)).toEqual(files);

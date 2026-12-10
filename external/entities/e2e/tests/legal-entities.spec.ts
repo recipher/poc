@@ -189,3 +189,59 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
   ).toBeVisible();
   await expect(legalEntity).toContainText("Acme Construction");
 });
+
+/** Evergreen Maintenance's seeded Legal Entity, in Japan. */
+const evergreen = "01KJ8CRWFYGFEB5AXEY9XCAXXQ";
+
+test("an Administrator edits a Legal Entity, and its Changes tab shows what changed", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, `${entitiesUrl}/entities/${evergreen}?q=evergreen`);
+  const legalEntity = page.getByRole("article");
+
+  // Edit opens beside the list, keeping the query, Belongs to read-only.
+  await legalEntity.getByRole("link", { name: "Edit" }).click();
+  await expect(page).toHaveURL(
+    `${entitiesUrl}/entities/${evergreen}/edit?q=evergreen`,
+  );
+  const form = page.getByRole("region", { name: "Selected legal entity" });
+  await expect(
+    form.getByRole("heading", { name: "Edit Evergreen Maintenance K.K." }),
+  ).toBeVisible();
+  await expect(form.getByLabel("Belongs to")).toHaveValue(
+    "Evergreen Maintenance",
+  );
+  await expect(form.getByText("A legal entity never moves")).toBeVisible();
+
+  await form.getByLabel("Legal name").fill("Evergreen Maintenance G.K.");
+  await form.getByLabel("Registration number (optional)").fill("");
+  await form.getByRole("button", { name: "Save" }).click();
+
+  // Its page, with a toast, the list's query kept.
+  await expect(
+    legalEntity.getByRole("heading", {
+      level: 2,
+      name: "Evergreen Maintenance G.K.",
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Saved Evergreen Maintenance G.K."),
+  ).toBeVisible();
+  await expect(page).toHaveURL(
+    `${entitiesUrl}/entities/${evergreen}?q=evergreen`,
+  );
+
+  // The Edited Change lists only what changed.
+  await legalEntity.getByRole("link", { name: "Changes" }).click();
+  const edited = legalEntity
+    .getByRole("list", { name: "Changes" })
+    .getByRole("listitem")
+    .first();
+  await expect(edited).toContainText("Edited");
+  await expect(edited).toContainText(
+    "Legal nameEvergreen Maintenance K.K. → Evergreen Maintenance G.K.",
+  );
+  await expect(edited).toContainText("Registration number1010001234567 → None");
+  await expect(edited).not.toContainText("Country");
+});

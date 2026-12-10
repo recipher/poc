@@ -37,6 +37,15 @@ export const legalEntityInput = z.object({
 export type LegalEntityInput = z.output<typeof legalEntityInput>;
 
 /**
+ * What an Administrator submits to edit a Legal Entity: its fields but whom
+ * it belongs to, which never changes. Anything else submitted is ignored.
+ */
+export const legalEntityEdit = legalEntityInput.omit({ belongsTo: true });
+
+/** A Legal Entity's editable fields, parsed: what `editLegalEntity` takes. */
+export type LegalEntityEdit = z.output<typeof legalEntityEdit>;
+
+/**
  * The first error for each invalid field among `fields`, the fields of the
  * schema `error` came from.
  */

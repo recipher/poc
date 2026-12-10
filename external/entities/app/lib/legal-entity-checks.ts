@@ -1,5 +1,5 @@
 import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
-import { countries } from "@poc/ui/lib/countries";
+import { countries, countryName, type Country } from "@poc/ui/lib/countries";
 
 /** The most characters a legal name holds, once trimmed. */
 export const mostLegalNameCharacters = 200;
@@ -18,6 +18,17 @@ export const legalEntityMessages = {
   country: "Choose a country",
   shorterRegistrationNumber: `Keep the registration number to ${mostRegistrationNumberCharacters} characters or fewer`,
 } as const;
+
+/**
+ * Why a registration number can't be saved: `holder` already has it in
+ * `country`.
+ */
+export function registrationNumberTaken(
+  holder: { legalName: string; archived: boolean },
+  country: Country,
+) {
+  return `${holder.legalName} already has this registration number in ${countryName(country)}${holder.archived ? " (archived)" : ""}`;
+}
 
 /** The fields the Legal Entity form submits, in its order. */
 export const legalEntityFields = [
