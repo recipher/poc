@@ -119,13 +119,19 @@ export interface PayDateStructure {
  * Legal Entity `legalEntityId` for good. `payrollProviderId` is its own
  * Payroll provider, or `null` when it follows its Legal Entity's (ADR
  * 0050): read its provider with `effectivePayrollProviderId`, never from
- * this alone.
+ * this alone. `milestoneSetId` is its own Milestone set, likewise.
  */
 export interface PayGroup extends PayDateStructure {
   id: string;
   legalEntityId: string;
   name: string;
   payrollProviderId: string | null;
+  /**
+   * Its own Milestone set, or `null` when it follows its Pay frequency and
+   * its Legal Entity's kind's default: read its set with
+   * `findEffectiveMilestoneSet`, never from this alone.
+   */
+  milestoneSetId: string | null;
   archived: boolean;
 }
 

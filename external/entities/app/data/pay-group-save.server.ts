@@ -1,6 +1,7 @@
 import { data, redirect } from "react-router";
 
 import { payGroupFields, payGroupNameTaken } from "../lib/pay-group-checks";
+import { milestoneSetRefused } from "../lib/pay-group-milestone-sets";
 import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
 import { legalEntityPageOf } from "../lib/search";
 import type { ArchivedMeanwhile } from "../lib/submission-toast";
@@ -32,9 +33,10 @@ export function openLegalEntity(
  * What the Pay group form's server actions do: parse what the form
  * submitted with `payGroupInput`, save it with `save`, then go to the Legal
  * Entity's Pay groups tab, keeping the list's search. A form that doesn't
- * validate, whose name another of the Legal Entity's Pay groups has, or
- * whose newly named Payroll provider is Archived or gone, comes back with
- * each wrong field's error and what was typed. If the
+ * validate, whose name another of the Legal Entity's Pay groups has,
+ * whose newly named Payroll provider is Archived or gone, or whose newly
+ * named Milestone set is refused, comes back with each wrong field's error
+ * and what was typed. If the
  * Legal Entity was Archived since the form opened, it says so, for the
  * `clientAction` to leave for its page; an unknown one, or Pay group, is
  * not found.
@@ -75,6 +77,11 @@ export async function savePayGroup(
         return invalid(
           payrollProviderRefused("payGroupPayrollProviderId", saved.failure),
         );
+      case "milestoneSetUnavailable":
+      case "milestoneSetOtherFrequency":
+      case "milestoneSetOtherKind":
+      case "milestoneSetArchived":
+        return invalid(milestoneSetRefused(saved.failure));
       case "nameTaken": {
         const legalEntity = await entities.findLegalEntity(legalEntityId);
         return invalid({

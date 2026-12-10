@@ -70,7 +70,7 @@ const pane = () =>
   screen.findByRole("region", { name: "Selected milestone set" });
 
 describe("/milestones/:id/versions", () => {
-  it("is a tab of the set's page, before Changes, keeping the query", async () => {
+  it("is a tab of the set's page, after Used by and before Changes, keeping the query", async () => {
     const id = await addBusy();
     renderAt(`/milestones/${id}?q=busy`, data);
 
@@ -78,8 +78,12 @@ describe("/milestones/:id/versions", () => {
     const tabs = within(
       within(page).getByRole("navigation", { name: "Milestone set" }),
     ).getAllByRole("link");
-    expect(tabs.map((tab) => tab.textContent)).toEqual(["Versions", "Changes"]);
-    expect(tabs[0]).toHaveAttribute(
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      "Used by",
+      "Versions",
+      "Changes",
+    ]);
+    expect(tabs[1]).toHaveAttribute(
       "href",
       `/milestones/${id}/versions?q=busy`,
     );

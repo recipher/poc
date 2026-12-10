@@ -1,6 +1,25 @@
 import {
+  closestCenter,
+  DndContext,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type DragEndEvent,
+  type UniqueIdentifier,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  useSortable,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import {
   ArrowDownIcon,
   ArrowUpIcon,
+  Bars3Icon,
   PlusIcon,
   TrashIcon,
 } from "@heroicons/react/16/solid";
@@ -16,7 +35,7 @@ import {
 } from "@poc/ui/components/select";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { cn } from "@poc/ui/lib/utils";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Form, Link, useNavigation, type To } from "react-router";
 
 import {
@@ -27,6 +46,7 @@ import {
 import {
   addMilestone,
   changeMilestone,
+  dropMilestone,
   moveDown,
   moveUp,
   removeMilestone,
@@ -83,9 +103,12 @@ type FieldOf = (name: string) => { name: string; id: string; error?: string };
  * its Name; its Pay frequency and Kind, chosen to add one, then fixed; and
  * its Milestones in order, the Pay date among them, fixed. Each other
  * Milestone has its Side, Name, Days, Role and Parties, Account only on an
- * External set, and Move up, Move down and Remove. Add milestone adds one
- * next to the Pay date before it, or last after it. Moving one across the
- * Pay date changes its side, keeping its gap (`moveMilestone`).
+ * External set, a drag handle, and Move up, Move down and Remove. Add
+ * milestone adds one next to the Pay date before it, or last after it.
+ * Dragging one, by pointer or keyboard, makes the same reorder as Move up
+ * and Move down (`dropMilestone`, `moveMilestone`): the Pay date can't be
+ * dragged, but a Milestone dropped on it goes to its other side, so one
+ * moved across it changes side, keeping its gap.
  *
  * The browser checks each field as the Administrator leaves it, counting
  * what's left to fix on Save (`checkMilestoneSet`); the server's
@@ -156,6 +179,23 @@ export function MilestoneSetForm({
     setRows(move(rows, index));
     focusAfterMove.current = `${milestoneButtonId(rows[index]!.key)}-${button}`;
   };
+
+  const dndId = useId();
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+  /** Drops the dragged row where it was let go. */
+  const dropped = ({ active, over }: DragEndEvent) =>
+    setRows(
+      dropMilestone(
+        rows,
+        String(active.id),
+        over ? String(over.id) : undefined,
+      ),
+    );
 
   /** Chooses the kind: an Internal set's Milestones lose Account. */
   const chooseKind = (chosen: MilestoneSetKind) => {
@@ -237,37 +277,50 @@ export function MilestoneSetForm({
         <h3 id="milestones-heading" className="font-medium">
           Milestones
         </h3>
-        <ol
-          aria-label="Milestones"
-          className="flex flex-col divide-y rounded-md border"
+        <DndContext
+          id={dndId}
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          accessibility={{ announcements: announcementsFor(rows) }}
+          onDragEnd={dropped}
         >
-          {rows.map((row, index) =>
-            row.side === "pay-date" ? (
-              <PayDateRow
-                key={row.key}
-                row={row}
-                onAddBefore={() => setRows(addMilestone(rows, "before"))}
-              />
-            ) : (
-              <MilestoneRowFields
-                key={row.key}
-                row={row}
-                field={checks.field}
-                frequency={frequency}
-                external={kind === "external"}
-                first={index === 0}
-                last={index === rows.length - 1}
-                onChange={(changes) =>
-                  setRows(changeMilestone(rows, index, changes))
-                }
-                onSide={(side) => setRows(setSide(rows, index, side))}
-                onMoveUp={() => moved(index, moveUp, "move-up")}
-                onMoveDown={() => moved(index, moveDown, "move-down")}
-                onRemove={() => setRows(removeMilestone(rows, index))}
-              />
-            ),
-          )}
-        </ol>
+          <SortableContext
+            items={rows.map(({ key }) => key)}
+            strategy={verticalListSortingStrategy}
+          >
+            <ol
+              aria-label="Milestones"
+              className="flex flex-col divide-y rounded-md border"
+            >
+              {rows.map((row, index) =>
+                row.side === "pay-date" ? (
+                  <PayDateRow
+                    key={row.key}
+                    row={row}
+                    onAddBefore={() => setRows(addMilestone(rows, "before"))}
+                  />
+                ) : (
+                  <MilestoneRowFields
+                    key={row.key}
+                    row={row}
+                    field={checks.field}
+                    frequency={frequency}
+                    external={kind === "external"}
+                    first={index === 0}
+                    last={index === rows.length - 1}
+                    onChange={(changes) =>
+                      setRows(changeMilestone(rows, index, changes))
+                    }
+                    onSide={(side) => setRows(setSide(rows, index, side))}
+                    onMoveUp={() => moved(index, moveUp, "move-up")}
+                    onMoveDown={() => moved(index, moveDown, "move-down")}
+                    onRemove={() => setRows(removeMilestone(rows, index))}
+                  />
+                ),
+              )}
+            </ol>
+          </SortableContext>
+        </DndContext>
         <Button
           type="button"
           variant="outline"
@@ -290,6 +343,59 @@ export function MilestoneSetForm({
       </div>
     </Form>
   );
+}
+
+/**
+ * What a screen reader hears as a Milestone is dragged, naming the
+ * Milestones by their names, or their place for one not yet named.
+ */
+function announcementsFor(rows: readonly MilestoneRow[]): Announcements {
+  const nameOf = (id: UniqueIdentifier | undefined) => {
+    const index = rows.findIndex(({ key }) => key === id);
+    const row = rows[index];
+    if (!row) return "nothing";
+    return row.name.trim() || `milestone ${index + 1}`;
+  };
+  return {
+    onDragStart: ({ active }) => `Picked up ${nameOf(active.id)}.`,
+    onDragOver: ({ active, over }) =>
+      over
+        ? `${nameOf(active.id)} is over ${nameOf(over.id)}.`
+        : `${nameOf(active.id)} is no longer over a milestone.`,
+    onDragEnd: ({ active, over }) =>
+      over
+        ? `${nameOf(active.id)} was dropped on ${nameOf(over.id)}.`
+        : `${nameOf(active.id)} was dropped.`,
+    onDragCancel: ({ active }) =>
+      `Dragging was cancelled. ${nameOf(active.id)} was dropped.`,
+  };
+}
+
+/**
+ * A row of the Milestones' list, sortable by its key: its `li`'s ref and
+ * style, and its drag handle's. The Pay date's can't be dragged, but
+ * others can be dropped on it.
+ */
+function useSortableRow(row: MilestoneRow) {
+  const sortable = useSortable({
+    id: row.key,
+    disabled: { draggable: row.side === "pay-date", droppable: false },
+  });
+  return {
+    item: {
+      ref: sortable.setNodeRef,
+      style: {
+        transform: CSS.Translate.toString(sortable.transform),
+        transition: sortable.transition,
+      },
+    },
+    handle: {
+      ref: sortable.setActivatorNodeRef,
+      ...sortable.attributes,
+      ...sortable.listeners,
+    },
+    dragging: sortable.isDragging,
+  };
 }
 
 /** The prefix of a Milestone's row's buttons' ids. */
@@ -398,8 +504,9 @@ function PayDateRow({
   row: MilestoneRow;
   onAddBefore: () => void;
 }) {
+  const { item } = useSortableRow(row);
   return (
-    <li className="flex flex-col gap-3 bg-muted px-4 py-3">
+    <li {...item} className="flex flex-col gap-3 bg-muted px-4 py-3">
       <Button
         type="button"
         variant="outline"
@@ -454,6 +561,7 @@ function MilestoneRowFields({
   onMoveDown: () => void;
   onRemove: () => void;
 }) {
+  const { item, handle, dragging } = useSortableRow(row);
   const fieldOf = (part: string) => field(milestoneField(row.key, part));
   const parties = fieldOf("parties");
   const partiesHelp = `${parties.id}-help`;
@@ -463,7 +571,13 @@ function MilestoneRowFields({
     .filter((party) => external || party !== "account");
 
   return (
-    <li className="grid grid-cols-1 gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[8rem_1fr_6rem]">
+    <li
+      {...item}
+      className={cn(
+        "grid grid-cols-1 gap-x-4 gap-y-2 bg-background px-4 py-3 sm:grid-cols-[8rem_1fr_6rem]",
+        dragging && "relative z-10 shadow-md",
+      )}
+    >
       <FormField {...fieldOf("side")} label="Side">
         {(control) => (
           <Select
@@ -581,6 +695,16 @@ function MilestoneRowFields({
         </p>
       </fieldset>
       <div className="flex items-start gap-1 sm:justify-end">
+        <Button
+          {...handle}
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Drag to reorder"
+          className="cursor-grab touch-none active:cursor-grabbing"
+        >
+          <Bars3Icon aria-hidden className="size-4" />
+        </Button>
         <Button
           id={`${buttonId}-move-up`}
           type="button"

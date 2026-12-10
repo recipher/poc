@@ -70,6 +70,8 @@ async function addPayGroup(legalEntityId: string, name: string) {
       name,
       ...structure,
       payrollProviderId: null,
+      milestoneSetId: null,
+      milestoneSet: "Default",
       archived: false,
     }),
   });

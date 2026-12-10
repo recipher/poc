@@ -228,6 +228,7 @@ describe("Entities' seed", () => {
           periodStart: null,
           rule: expect.objectContaining({ kind: payGroup!.ruleKind }),
           payrollProviderId: "legal-entity",
+          milestoneSet: "Default",
           archived: false,
         },
       }),

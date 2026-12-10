@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   addMilestone,
+  dropMilestone,
   moveDown,
   moveMilestone,
   moveUp,
@@ -94,6 +95,41 @@ describe("moveMilestone", () => {
     expect(moveDown(rows, 3)).toBe(rows);
     expect(moveUp(rows, 2)).toBe(rows);
     expect(moveMilestone(rows, 2, 0)).toBe(rows);
+  });
+});
+
+describe("dropMilestone", () => {
+  it("drops a Milestone in the place of the one it's dropped on, as Move up and Move down would put it", () => {
+    expect(dropMilestone(rows, "s", "c")).toEqual(moveMilestone(rows, 3, 0));
+    expect(order(dropMilestone(rows, "c", "a"))).toEqual(
+      order(moveDown(rows, 0)),
+    );
+  });
+
+  it("drops a Milestone on the Pay date across it, changing its side and keeping its gap", () => {
+    const after = dropMilestone(rows, "a", "p");
+    expect(order(after)).toEqual([
+      "Cutoff before",
+      "Pay date pay-date",
+      "Approval after",
+      "Payslips after",
+    ]);
+    expect(after[2]!.days).toBe("1");
+
+    expect(order(dropMilestone(rows, "s", "p"))).toEqual([
+      "Cutoff before",
+      "Approval before",
+      "Payslips before",
+      "Pay date pay-date",
+    ]);
+  });
+
+  it("does nothing for the Pay date, a drop on itself, nowhere or an unknown key", () => {
+    expect(dropMilestone(rows, "p", "c")).toBe(rows);
+    expect(dropMilestone(rows, "c", "c")).toBe(rows);
+    expect(dropMilestone(rows, "c", undefined)).toBe(rows);
+    expect(dropMilestone(rows, "x", "c")).toBe(rows);
+    expect(dropMilestone(rows, "c", "x")).toBe(rows);
   });
 });
 

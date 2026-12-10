@@ -22,6 +22,7 @@ export const payGroupColumns = [
   "ruleDay",
   "ruleMonth",
   "payrollProviderId",
+  "milestoneSetId",
   "archived",
 ] as const;
 
@@ -80,6 +81,7 @@ export function payGroupOf(row: PayGroupRow): PayGroup {
     frequency,
     periodStart,
     payrollProviderId,
+    milestoneSetId,
     archived,
   } = row;
   return {
@@ -90,6 +92,7 @@ export function payGroupOf(row: PayGroupRow): PayGroup {
     periodStart,
     rule: payDateRuleOf(row),
     payrollProviderId,
+    milestoneSetId,
     archived,
   };
 }
@@ -120,10 +123,14 @@ export function payDateStructureColumnsOf({
  * A Pay group's fields as its Changes hold them (record kind `pay-group`):
  * whose it is, its name, its Pay frequency, its period start, its rule as
  * one field, its own Payroll provider by id, or `followsLegalEntity` when
- * it follows its Legal Entity's, and whether it's Archived, with its `id`
- * and `version` to say which record and version the Change is to.
+ * it follows its Legal Entity's, its Milestone set as `milestoneSet` gives
+ * it, the name of the one it names or "Default", and whether it's
+ * Archived, with its `id` and `version` to say which record and version
+ * the Change is to.
  */
-export function payGroupChangeFields(payGroup: PayGroup & { version: number }) {
+export function payGroupChangeFields(
+  payGroup: PayGroup & { version: number; milestoneSet: string },
+) {
   const {
     id,
     version,
@@ -133,6 +140,7 @@ export function payGroupChangeFields(payGroup: PayGroup & { version: number }) {
     periodStart,
     rule,
     payrollProviderId,
+    milestoneSet,
     archived,
   } = payGroup;
   return {
@@ -144,6 +152,7 @@ export function payGroupChangeFields(payGroup: PayGroup & { version: number }) {
     periodStart,
     rule,
     payrollProviderId: payrollProviderId ?? followsLegalEntity,
+    milestoneSet,
     archived,
   };
 }
