@@ -1,3 +1,4 @@
+import { SendMessageCommand, SQSClient } from "@aws-sdk/client-sqs";
 import { createDb, type Connection } from "@poc/db";
 import type { Kysely } from "kysely";
 
@@ -37,22 +38,32 @@ export interface SqsBatchResponse {
   batchItemFailures: { itemIdentifier: string }[];
 }
 
-/**
- * The Maintenance switch, as a buffered subscriber reads it: the entry its
- * App is under, the suite's or its own, if any. `@poc/auth/maintenance`'s
- * `maintenanceReader()` is one.
- */
-export interface MaintenanceSwitchReader {
-  app(slug: string): Promise<object | undefined>;
+/** Whether a buffered subscriber's App stands down, and how it does. */
+export interface BufferedOptions {
+  /**
+   * Whether the App's writers are paused: under Maintenance (ADR 0048),
+   * `writerPaused("<app>")` from `@poc/auth/maintenance`, made once per
+   * container.
+   */
+  paused: () => Promise<boolean>;
+  /**
+   * The subscriber's own queue, `<App>Events`, which a batch handed back is
+   * put back on: by default, `POC_EVENTS_QUEUE_URL`, which
+   * `declareBusSubscriber` sets.
+   */
+  queueUrl?: string;
+  /**
+   * The SQS client a batch handed back is put back through: by default,
+   * one made when first needed.
+   */
+  sqs?: { send(command: SendMessageCommand): Promise<unknown> };
 }
 
-/** Which App a buffered subscriber writes for, and the switch it checks. */
-export interface BufferedOptions {
-  /** The App's slug, as the switch and `infra/writers.ts` key it. */
-  app: string;
-  /** The Maintenance switch (ADR 0048). */
-  maintenance: MaintenanceSwitchReader;
-}
+/**
+ * How long a record handed back during Maintenance waits on its queue before
+ * it's handed out again, in seconds: SQS's longest delay, 15 minutes.
+ */
+const handBackDelay = 900;
 
 /**
  * A buffered subscriber's Lambda handler (ADR 0048), from `handle`, which
@@ -61,27 +72,28 @@ export interface BufferedOptions {
  * without failing the rest. A failed record is retried until its queue's
  * `maxReceiveCount`, then lands in `<App>FailedEvents`.
  *
- * While `app`, or the whole suite, is under Maintenance, it hands the whole
- * batch back to the queue, handling none of it: the backstop for a batch
- * that reaches it though `npm run maintenance` paused its mapping, through
- * the switch's 30 s cache or a mapping that drifted. The queue's
- * `maxReceiveCount` is high enough that a batch handed back can't reach
- * `<App>FailedEvents` meanwhile.
+ * While `paused`, it hands the whole batch back, handling none of it: the
+ * backstop for a batch that reaches it though `npm run maintenance` paused
+ * its mapping, through the switch's 30 s cache or a mapping that drifted. It
+ * puts a fresh copy of each record on its queue, 15 minutes off, and
+ * acknowledges the original, so however long Maintenance lasts, none of it
+ * counts towards `maxReceiveCount`. A record it couldn't put back, logged,
+ * it reports as failed instead, to come back as usual. A copy put back whose
+ * original then isn't deleted is handled twice, which `handle` tolerates as
+ * it does any duplicate.
  */
 export function bufferedHandler(
   handle: (envelope: EventBridgeEnvelope) => Promise<void>,
-  { app, maintenance }: BufferedOptions,
+  { paused, queueUrl = process.env.POC_EVENTS_QUEUE_URL, sqs }: BufferedOptions,
 ): (batch: SqsBatch) => Promise<SqsBatchResponse> {
   return async ({ Records }) => {
-    if (await maintenance.app(app)) {
+    if (await paused()) {
+      sqs ??= new SQSClient({});
+      const batchItemFailures = await handBack(sqs, queueUrl, Records);
       console.warn(
-        `Handed back a batch of ${Records.length}: ${app} is under Maintenance`,
+        `Handed back a batch of ${Records.length}: its App is under Maintenance`,
       );
-      return {
-        batchItemFailures: Records.map(({ messageId }) => ({
-          itemIdentifier: messageId,
-        })),
-      };
+      return { batchItemFailures };
     }
     const batchItemFailures: SqsBatchResponse["batchItemFailures"] = [];
     for (const { messageId, body } of Records) {
@@ -100,6 +112,42 @@ export function bufferedHandler(
     }
     return { batchItemFailures };
   };
+}
+
+/**
+ * Puts a copy of each of `records` on the queue at `queueUrl`, delayed by
+ * `handBackDelay`, and answers those it couldn't, logged, as failures.
+ */
+async function handBack(
+  sqs: NonNullable<BufferedOptions["sqs"]>,
+  queueUrl: string | undefined,
+  records: SqsBatch["Records"],
+): Promise<SqsBatchResponse["batchItemFailures"]> {
+  if (!queueUrl) {
+    console.error(
+      "Couldn't hand a batch back: no POC_EVENTS_QUEUE_URL. It's retried instead.",
+    );
+    return records.map(({ messageId }) => ({ itemIdentifier: messageId }));
+  }
+  const failures: SqsBatchResponse["batchItemFailures"] = [];
+  for (const { messageId, body } of records) {
+    try {
+      await sqs.send(
+        new SendMessageCommand({
+          QueueUrl: queueUrl,
+          MessageBody: body,
+          DelaySeconds: handBackDelay,
+        }),
+      );
+    } catch (error) {
+      console.error(
+        `Couldn't hand back ${messageId}: it's retried instead.`,
+        error,
+      );
+      failures.push({ itemIdentifier: messageId });
+    }
+  }
+  return failures;
 }
 
 export interface EventHandlerOptions {
@@ -174,8 +222,8 @@ export interface SubscriberOptions<DB> extends BufferedOptions {
  * Any other (Holidays' `Sync finished`, which no App with a database needs,
  * Worker's and Account's `Email change requested`, which only Settings' own
  * handler takes, or Settings' `Email change refused`, which only the Inbox
- * tells anyone of) is logged and acknowledged. While `app` is under
- * Maintenance, it hands each batch back (`bufferedHandler`).
+ * tells anyone of) is logged and acknowledged. While `paused`, it hands
+ * each batch back (`bufferedHandler`).
  */
 export function subscriberHandler<DB>({
   connection,

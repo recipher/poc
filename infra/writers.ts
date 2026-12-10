@@ -1,10 +1,13 @@
 // Which background writers belong to which App, so `npm run maintenance`
 // can pause an App's, or every App's, while it's under Maintenance
 // (ADR 0048). `writers.test.ts` holds it to every Bus subscriber and
-// scheduled job infra/, and each External App's own SST app, declares. Pure data: it declares nothing, so the
-// script can import it.
+// scheduled job infra/, and each External App's own SST app, declares, each
+// in its own App's row. Pure data: it declares nothing, so the script can
+// import it.
 
-interface Writers {
+import type { WriterOwner } from "@poc/auth/maintenance";
+
+export interface Writers {
   /**
    * Each Bus subscriber, by its resource name. A `buffered` one reads from
    * an SQS queue, whose event source mapping the script disables and
@@ -17,9 +20,14 @@ interface Writers {
   }[];
   /** Each scheduled job, by its resource name: it skips its runs. */
   readonly jobs: readonly string[];
+  /**
+   * Whether they're an External App's, declared in its own SST app
+   * (`external/<slug>/infra/`) and deployed with it.
+   */
+  readonly external?: true;
 }
 
-/** Each App's, and the Shell's, writers, by slug. */
+/** Each App's, and the Shell's, writers, by slug: a row for every one. */
 export const writers = {
   worker: {
     subscribers: [{ name: "WorkerSubscriber", buffered: true }],
@@ -57,9 +65,10 @@ export const writers = {
   },
   // External Apps, declared in their own SST apps (`external/<slug>/infra/`).
   // A Sync already running finishes; the maintenance page stops new ones.
-  holidays: { subscribers: [], jobs: [] },
+  holidays: { subscribers: [], jobs: [], external: true },
   entities: {
     subscribers: [{ name: "EntitiesSubscriber", buffered: true }],
     jobs: ["EntitiesOutboxSweep"],
+    external: true,
   },
-} as const satisfies Record<string, Writers>;
+} as const satisfies Record<WriterOwner, Writers>;

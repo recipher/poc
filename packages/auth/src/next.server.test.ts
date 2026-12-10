@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { proxySteps } from "@poc/frame/next.server";
+import { isolationStep, proxySteps } from "@poc/frame/next.server";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -32,7 +32,10 @@ const record: SignOutRecord = {
   end: async () => {},
 };
 
-/** Access's proxy, with `POC_MAINTENANCE` set to `maintenance` if given. */
+/**
+ * Access's proxy, its maintenance step first, then sign-in, with
+ * `POC_MAINTENANCE` set to `maintenance` if given.
+ */
 async function setUp(
   impersonation: Partial<AuthLinks> = {},
   maintenance?: object,
@@ -58,7 +61,7 @@ async function setUp(
       ...(maintenance && { POC_MAINTENANCE: JSON.stringify(maintenance) }),
     },
   );
-  const proxy = proxySteps(auth.step);
+  const proxy = proxySteps(auth.maintenanceStep, auth.step);
 
   /** Signs `user` in through the route handler, returning their cookie. */
   async function signIn(user: FakeUser = alice, sid?: string) {
@@ -333,6 +336,37 @@ describe("the proxy, under Maintenance", () => {
     const response = await proxy(request("/users", { Cookie: cookie }));
 
     expect(passedThrough(response)).toBe(true);
+  });
+
+  it("answers before Isolation, which would send it to its own hostname", async () => {
+    const { auth } = await setUp({}, { apps: { access } });
+    const proxy = proxySteps(
+      auth.maintenanceStep,
+      isolationStep({
+        env: { POC_ISOLATED: "1", APP_URL: accessUrl },
+        dev: true,
+      }),
+      auth.step,
+    );
+
+    const response = await proxy(
+      new NextRequest("http://localhost:5177/users", {
+        headers: { Host: "localhost:5177" },
+      }),
+    );
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Location")).toBeNull();
+  });
+
+  it("leaves sign-in to the sign-in step, which doesn't check the switch", async () => {
+    const { auth } = await setUp({}, { apps: { access } });
+
+    const response = await proxySteps(auth.step)(
+      request("/users", { "Sec-Fetch-Dest": "document" }),
+    );
+
+    expect(response.status).not.toBe(503);
   });
 });
 

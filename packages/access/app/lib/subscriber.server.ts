@@ -5,13 +5,11 @@
  * (ADR 0034).
  */
 
-import {
-  maintenanceReader,
-  type MaintenanceReader,
-} from "@poc/auth/maintenance";
+import { writerPaused } from "@poc/auth/maintenance";
 import { settingsDetailTypes } from "@poc/events";
 import {
   bufferedHandler,
+  type BufferedOptions,
   eventHandler,
   type SqsBatch,
   type SqsBatchResponse,
@@ -21,11 +19,10 @@ import type { TupleClients } from "@poc/fga";
 import { moveAdministrator } from "./email-change.server.ts";
 import { ownersReceiver, type OwnersHandlerOptions } from "./owners.server.ts";
 
-export interface AccessSubscriberOptions extends OwnersHandlerOptions {
+export interface AccessSubscriberOptions
+  extends OwnersHandlerOptions, Partial<BufferedOptions> {
   /** The tuples' clients (Reads as `Fga`, writes as `FgaWriter`), made when first needed. */
   fga: () => TupleClients;
-  /** The Maintenance switch (ADR 0048): by default, the stage's. */
-  maintenance?: MaintenanceReader;
 }
 
 /**
@@ -38,7 +35,9 @@ export interface AccessSubscriberOptions extends OwnersHandlerOptions {
  */
 export function accessSubscriberHandler({
   fga,
-  maintenance = maintenanceReader(),
+  paused = writerPaused("access"),
+  sqs,
+  queueUrl,
   ...owners
 }: AccessSubscriberOptions): (batch: SqsBatch) => Promise<SqsBatchResponse> {
   const receiveOwner = ownersReceiver(owners);
@@ -56,6 +55,6 @@ export function accessSubscriberHandler({
         await receiveOwner(event);
       },
     }),
-    { app: "access", maintenance },
+    { paused, sqs, queueUrl },
   );
 }

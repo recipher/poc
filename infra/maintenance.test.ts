@@ -56,7 +56,9 @@ describe("every package's server", () => {
 
   it.each([...declared])("%s can read the switch", (_, options) => {
     expect(options).toContain("permissions: maintenanceServer.permissions");
-    expect(options).toContain("...maintenanceServer.environment");
+    expect(options).toMatch(
+      /\.\.\.maintenanceServer\.environment|withMaintenance\(fn\.environment\)/,
+    );
   });
 });
 
@@ -111,7 +113,9 @@ describe("every scheduled job and unbuffered subscriber", () => {
 
   it.each([...declared])("%s can read the switch", (_, options) => {
     expect(options).toContain("permissions: maintenanceServer.permissions");
-    expect(options).toContain("...maintenanceServer.environment");
+    expect(options).toMatch(
+      /\.\.\.maintenanceServer\.environment|withMaintenance\(fn\.environment\)/,
+    );
   });
 });
 
@@ -139,6 +143,17 @@ describe("every buffered subscriber", () => {
   it("can read the switch", () => {
     expect(functions).toHaveLength(1);
     expect(functions[0]).toContain("...maintenanceServer.permissions");
-    expect(functions[0]).toContain("...maintenanceServer.environment");
+    expect(functions[0]).toContain("withMaintenance(");
+    expect(functions[0]).toContain("POC_EVENTS_QUEUE_URL: events.url");
+    // To hand a batch back by putting a copy on its own queue.
+    expect(functions[0]).toContain(`"sqs:SendMessage"`);
+  });
+
+  // Both kinds of subscriber take their environment through it.
+  it("adds the switch to a subscriber's environment", () => {
+    const helper = text.slice(text.indexOf("function withMaintenance("));
+    expect(helper.slice(0, helper.indexOf("\n}\n"))).toContain(
+      "...maintenanceServer.environment",
+    );
   });
 });

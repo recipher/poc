@@ -8,6 +8,7 @@ import type { BusEvent } from "../index.ts";
 import {
   addToOutbox,
   bufferedHandler,
+  type BufferedOptions,
   eventHandler,
   type ReceivedEvent,
   subscriberHandler,
@@ -73,20 +74,38 @@ function batch(...envelopes: { id: string }[]) {
   };
 }
 
+/** The queue a buffered handler's records come from. */
+const queueUrl =
+  "https://sqs.eu-west-2.amazonaws.com/123456789012/WorkerEvents";
+
+/** A handler whose App's writers aren't paused. */
+const open = { paused: async () => false, queueUrl };
+
 /**
- * The Maintenance switch, as a buffered handler reads it, with each of
- * `slugs` under Maintenance (the reader resolves the suite's entry into
- * every App's).
+ * An SQS client that records each message it's sent, failing those whose
+ * body `refuses` picks, standing in for the one a handler re-sends a
+ * handed-back batch through.
  */
-function under(...slugs: string[]) {
+function fakeSqs(refuses: (body: string) => boolean = () => false) {
+  const sent: unknown[] = [];
   return {
-    app: async (slug: string) =>
-      slugs.includes(slug) ? { since: "2026-12-10T09:00:00Z" } : undefined,
+    sent,
+    sqs: {
+      send: async (command: { input: { MessageBody?: string } }) => {
+        if (refuses(command.input.MessageBody ?? "")) {
+          throw new Error("Access denied");
+        }
+        sent.push(command.input);
+        return {};
+      },
+    } as unknown as BufferedOptions["sqs"],
   };
 }
 
-/** A handler's App, with nothing under Maintenance. */
-const open = { app: "worker", maintenance: under() };
+/** A handler whose App's writers are paused, re-sending through `sqs`. */
+function paused(sqs = fakeSqs().sqs) {
+  return { paused: async () => true, sqs, queueUrl };
+}
 
 /** A buffered handler's answer when every record in the batch succeeded. */
 const acknowledged = { batchItemFailures: [] };
@@ -653,70 +672,103 @@ describe("a buffered subscriber's handler", () => {
 });
 
 describe("a buffered subscriber's handler under Maintenance", () => {
-  it("hands the whole batch back, handling none of it, while its App is under Maintenance", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    const handled: string[] = [];
-    const handler = bufferedHandler(
-      async (each) => {
-        handled.push(each["detail-type"]);
-      },
-      { app: "worker", maintenance: under("worker") },
+  const two = () =>
+    batch(
+      envelope("Account added", { id: "01KH00000000000000000000B1" }),
+      envelope("Account changed", { id: "01KH00000000000000000000B2" }),
     );
 
-    const response = await handler(
-      batch(
-        envelope("Account added", { id: "01KH00000000000000000000B1" }),
-        envelope("Account changed", { id: "01KH00000000000000000000B2" }),
-      ),
-    );
+  // A fresh copy's receive count starts at nothing, so however long
+  // Maintenance lasts, none of it counts towards `maxReceiveCount`.
+  it("puts a copy of each record back on its queue, 15 minutes off, handling none of it, and reports none failed", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { sqs, sent } = fakeSqs();
+    const handled: string[] = [];
+    const handler = bufferedHandler(async (each) => {
+      handled.push(each["detail-type"]);
+    }, paused(sqs));
+    const records = two().Records;
+
+    const response = await handler({ Records: records });
 
     expect(handled).toEqual([]);
+    expect(response).toEqual(acknowledged);
+    expect(sent).toEqual(
+      records.map(({ body }) => ({
+        QueueUrl: queueUrl,
+        MessageBody: body,
+        DelaySeconds: 900,
+      })),
+    );
+  });
+
+  it("reports a record it couldn't put back as failed, so it comes back as usual", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { sqs, sent } = fakeSqs((body) => body.includes("Account changed"));
+
+    const response = await bufferedHandler(async () => {}, paused(sqs))(two());
+
+    expect(response).toEqual({
+      batchItemFailures: [{ itemIdentifier: "message-2" }],
+    });
+    expect(sent).toHaveLength(1);
+    expect(log).toHaveBeenCalledOnce();
+  });
+
+  it("reports the whole batch failed without its queue's URL", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { sqs, sent } = fakeSqs();
+
+    const response = await bufferedHandler(async () => {}, {
+      ...paused(sqs),
+      queueUrl: undefined,
+    })(two());
+
     expect(response).toEqual({
       batchItemFailures: [
         { itemIdentifier: "message-1" },
         { itemIdentifier: "message-2" },
       ],
     });
+    expect(sent).toEqual([]);
   });
 
-  it("logs that it handed the batch back", async () => {
-    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const handler = bufferedHandler(async () => {}, {
-      app: "worker",
-      maintenance: under("worker"),
-    });
-
-    await handler(
-      batch(envelope("Account added", { id: "01KH00000000000000000000B1" })),
-    );
-
-    expect(log).toHaveBeenCalledWith(
-      expect.stringMatching(/worker is under Maintenance/),
-    );
-  });
-
-  it("handles the batch as before while only another App is under Maintenance", async () => {
-    const handled: string[] = [];
+  it("puts nothing back while its App is open, a failing Event included", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { sqs, sent } = fakeSqs();
     const handler = bufferedHandler(
-      async (each) => {
-        handled.push(each["detail-type"]);
+      async () => {
+        throw new Error("Auth0 is down");
       },
-      { app: "worker", maintenance: under("account") },
+      { ...open, sqs },
     );
 
     const response = await handler(
       batch(envelope("Account added", { id: "01KH00000000000000000000B1" })),
     );
 
-    expect(handled).toEqual(["Account added"]);
-    expect(response).toEqual(acknowledged);
+    expect(response).toEqual(failed);
+    expect(sent).toEqual([]);
+  });
+
+  it("logs that it handed the batch back", async () => {
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const handler = bufferedHandler(async () => {}, paused());
+
+    await handler(
+      batch(envelope("Account added", { id: "01KH00000000000000000000B1" })),
+    );
+
+    expect(log).toHaveBeenCalledWith(
+      expect.stringMatching(/under Maintenance/),
+    );
   });
 
   it("writes nothing for a batch it hands back", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const handler = subscriberHandler<FixtureDatabase>({
-      app: "worker",
-      maintenance: under("worker"),
+      ...paused(),
       connection,
       receive: async (db, event) => {
         if (event.source !== "poc.settings") await addToOutbox(db, event);
@@ -733,7 +785,7 @@ describe("a buffered subscriber's handler under Maintenance", () => {
       ),
     );
 
-    expect(response).toEqual(failed);
+    expect(response).toEqual(acknowledged);
     expect(
       await db
         .selectFrom("outbox")

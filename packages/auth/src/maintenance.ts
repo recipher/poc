@@ -1,7 +1,10 @@
 /**
  * The Maintenance switch's reader (ADR 0048): whether an App, or the Shell,
- * is shut to every User, and the entry that shuts it. Framework-neutral, so
- * the middleware and, later, background writers ask the same thing.
+ * is shut to every User, and the entry that shuts it. Framework-neutral:
+ * `maintenanceReader` serves each package's maintenance middleware or proxy
+ * step, and the Shell's navigation; `writerPaused` serves each background
+ * writer's Lambda (a buffered subscriber, an outbox sweep, a scheduled job),
+ * which stands down while its App is under Maintenance.
  */
 
 import {
@@ -9,6 +12,7 @@ import {
   ParameterNotFound,
   SSMClient,
 } from "@aws-sdk/client-ssm";
+import type { AppSlug } from "@poc/chrome/apps";
 
 /** One entry in the switch: when it started, and what the page says. */
 export type MaintenanceEntry = {
@@ -129,15 +133,23 @@ export function maintenanceReader({
 export type MaintenanceReader = ReturnType<typeof maintenanceReader>;
 
 /**
+ * Whose background writers they are: an App's, by its slug, or the
+ * Shell's. `infra/writers.ts` has a row for each.
+ */
+export type WriterOwner = AppSlug | "shell";
+
+/**
  * Whether the background writers of `owner` stand down now (ADR 0048): an
  * App's, by its slug, under its own entry or the suite's; the Shell's
- * (`"shell"`), under the suite's only. For a Lambda: make it once, at the
- * module's top, so the container keeps `reader`'s 30 s cache, which by
- * default reads the switch the environment names (`maintenanceSource`).
- * Fails open, as the reader does.
+ * (`"shell"`), under the suite's only. The one way a Lambda checks the
+ * switch: `bufferedHandler`, `subscriberHandler`, `sweepHandler` and
+ * `unlessPaused` (`@poc/events/server`) each take it as `paused`. Make it
+ * once, at the module's top, so the container keeps `reader`'s 30 s cache,
+ * which by default reads the switch the environment names
+ * (`maintenanceSource`). Fails open, as the reader does.
  */
 export function writerPaused(
-  owner: string,
+  owner: WriterOwner,
   reader: MaintenanceReader = maintenanceReader(),
 ): () => Promise<boolean> {
   return async () =>

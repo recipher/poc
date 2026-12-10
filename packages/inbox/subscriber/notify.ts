@@ -12,10 +12,7 @@
  * `email-change-refused.ts`).
  */
 
-import {
-  maintenanceReader,
-  type MaintenanceReader,
-} from "@poc/auth/maintenance";
+import { writerPaused } from "@poc/auth/maintenance";
 import {
   accountSource,
   type Event,
@@ -30,6 +27,7 @@ import {
 } from "@poc/events";
 import {
   bufferedHandler,
+  type BufferedOptions,
   eventHandler,
   type SqsBatch,
   type SqsBatchResponse,
@@ -49,7 +47,7 @@ import { emailChangeRefusedNotification } from "./email-change-refused.ts";
 import { syncNotification } from "./sync.ts";
 import { notificationsAbout } from "./wording.ts";
 
-export interface NotificationsHandlerOptions {
+export interface NotificationsHandlerOptions extends Partial<BufferedOptions> {
   /** The `Novu` link, read when the first Event arrives. */
   novu: () => NovuEnvironment;
   /**
@@ -63,8 +61,6 @@ export interface NotificationsHandlerOptions {
    * isn't told: there's nothing to email it with.
    */
   sendsEmail: () => boolean;
-  /** The Maintenance switch (ADR 0048): by default, the stage's. */
-  maintenance?: MaintenanceReader;
 }
 
 /** A Notification's subject and body, and where it opens. */
@@ -136,7 +132,9 @@ export function notificationsHandler({
   novu,
   shellUrl,
   sendsEmail,
-  maintenance = maintenanceReader(),
+  paused = writerPaused("inbox"),
+  sqs,
+  queueUrl,
 }: NotificationsHandlerOptions): (
   batch: SqsBatch,
 ) => Promise<SqsBatchResponse> {
@@ -185,5 +183,5 @@ export function notificationsHandler({
       }
     },
   });
-  return bufferedHandler(handle, { app: "inbox", maintenance });
+  return bufferedHandler(handle, { paused, sqs, queueUrl });
 }

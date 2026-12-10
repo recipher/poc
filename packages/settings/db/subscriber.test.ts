@@ -3,6 +3,28 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { handler } from "./subscriber.ts";
 
+// SQS, through which a handed-back batch is put back on its queue, isn't
+// here: a client that records what it's sent stands in.
+const sqs = vi.hoisted(() => {
+  process.env.POC_EVENTS_QUEUE_URL =
+    "https://sqs.eu-west-2.amazonaws.com/123456789012/SettingsEvents";
+  return { sent: [] as unknown[] };
+});
+vi.mock("@aws-sdk/client-sqs", () => ({
+  SendMessageCommand: class {
+    input: unknown;
+    constructor(input: unknown) {
+      this.input = input;
+    }
+  },
+  SQSClient: class {
+    async send(command: { input: unknown }) {
+      sqs.sent.push(command.input);
+      return {};
+    }
+  },
+}));
+
 const by = { id: "auth0|1", name: "Alice", email: "alice@example.com" };
 
 /**
@@ -22,7 +44,12 @@ function envelope(detailType: string, source: string, detail: unknown) {
     detail,
   };
   return {
-    Records: [{ messageId: "message-1", body: JSON.stringify(event) }],
+    Records: [
+      {
+        messageId: "message-1",
+        body: JSON.stringify(event),
+      },
+    ],
   };
 }
 
@@ -78,7 +105,13 @@ describe("SettingsSubscriber under Maintenance", () => {
       const handler = await subscriber(maintenance);
 
       await expect(handler(somethingNew)).resolves.toEqual({
-        batchItemFailures: [{ itemIdentifier: "message-1" }],
+        batchItemFailures: [],
+      });
+      // Put back on its queue, 15 minutes off, rather than failed.
+      expect(sqs.sent.at(-1)).toMatchObject({
+        QueueUrl:
+          "https://sqs.eu-west-2.amazonaws.com/123456789012/SettingsEvents",
+        DelaySeconds: 900,
       });
     },
   );
