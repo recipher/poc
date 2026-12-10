@@ -14,12 +14,11 @@ import { countryYearPath, holidayPath } from "../lib/country";
 import { notFound } from "../lib/not-found";
 import { keepListSearch, useListSearch } from "../lib/search";
 import {
-  failurePrefixFor,
   invalidIn,
   leaveUnsaved,
   refusals,
-  toastUnexpectedFailure,
-  useSubmissionToast,
+  toastSubmission,
+  useLeaveUnsaved,
 } from "../lib/submission-toast";
 
 import type { Route } from "./+types/holiday-edit";
@@ -87,19 +86,16 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 }
 
 /**
- * Keeps the form as it was, with an error toast, if the save fails
- * unexpectedly. If the Holiday was Removed or Dropped since the form
- * opened, shows its read-only page, with an error toast; what was typed is
- * lost.
+ * Says it saved the Holiday once it's saved, or keeps the form as it was,
+ * with an error toast, if the save fails unexpectedly. If the Holiday was
+ * Removed or Dropped since the form opened, shows its read-only page, with
+ * an error toast; what was typed is lost.
  */
 export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const saved = await toastUnexpectedFailure(
-    serverAction,
-    await failurePrefixFor(request),
-  );
+  const saved = await toastSubmission(serverAction, request);
   if (saved && "refused" in saved) {
     return leaveUnsaved(
       `Couldn't save ${saved.name}: ${refusals[saved.refused]}`,
@@ -129,7 +125,7 @@ export default function HolidayEdit({
 }: Route.ComponentProps) {
   const { holiday, regions } = loaderData;
   const search = useListSearch();
-  useSubmissionToast();
+  useLeaveUnsaved();
 
   return (
     <section
