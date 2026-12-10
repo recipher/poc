@@ -230,6 +230,15 @@ describe("a Legal Entity Event's detail", () => {
       }).success,
     ).toBe(false);
   });
+
+  it.each(Object.values(legalEntityDetailTypes))(
+    "is about a record, so Account keeps a Copy of it: %s",
+    (detailType) => {
+      expect(
+        isRecordEvent({ source: entitiesSource, detailType, detail }),
+      ).toBe(true);
+    },
+  );
 });
 
 describe("an Account announced Event", () => {

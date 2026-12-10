@@ -436,3 +436,43 @@ describe("receiving Settings' Email changed", () => {
     expect(nudged.nudged).toEqual([]);
   });
 });
+
+describe("receiving Entities' Legal Entity Events", () => {
+  it("ignores them: Home keeps no Copy of Legal Entities", async () => {
+    const workers = await db.selectFrom("workerCopies").selectAll().execute();
+    const accounts = await db.selectFrom("accountCopies").selectAll().execute();
+    const nudged = memoryNudger();
+
+    await receiveNudging(
+      db,
+      {
+        source: "poc.entities",
+        detailType: "Legal Entity added",
+        detail: {
+          id: nextId(),
+          by,
+          legalEntity: {
+            id: acme.id,
+            legalName: "Acme Construction Ltd",
+            country: "GB",
+            registrationNumber: "01234567",
+            accountId: acme.id,
+            archived: false,
+            version: 9,
+            updatedAt: "2026-12-05T10:00:00.000Z",
+            updatedBy: by,
+          },
+        },
+      },
+      nudged,
+    );
+
+    expect(await db.selectFrom("workerCopies").selectAll().execute()).toEqual(
+      workers,
+    );
+    expect(await db.selectFrom("accountCopies").selectAll().execute()).toEqual(
+      accounts,
+    );
+    expect(nudged.nudged).toEqual([]);
+  });
+});

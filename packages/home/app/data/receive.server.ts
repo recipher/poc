@@ -5,6 +5,7 @@
 import {
   accountAnnouncedDetailType,
   accountSource,
+  entitiesSource,
   type Event,
   isRecordEvent,
   workerSource,
@@ -27,8 +28,8 @@ const copies = {
  * `account_copies` with `applyToCopy`: a higher `version` wins, so duplicate
  * and out-of-order Events change nothing. All four kinds apply alike,
  * Archived records stay as rows, and it never deletes. `Account announced`
- * applies as they do (ADR 0045). Events about no record (Settings' `Email
- * changed`) are ignored.
+ * applies as they do (ADR 0045). Events about no record Home copies
+ * (Settings' `Email changed`, Entities' Legal Entities') are ignored.
  *
  * Only when a Copy changed does it send a `worker` or `account` Nudge on
  * Home's topic, so a page refetches once its Copy has the change. A failed
@@ -40,6 +41,8 @@ export async function receive(
   event: ReceivedEvent,
   nudger: Nudger,
 ): Promise<void> {
+  // Home keeps no Copy of Legal Entities.
+  if (event.source === entitiesSource) return;
   if (!isRecordEvent(event) && event.detailType !== accountAnnouncedDetailType)
     return;
   const { id, status, archived, version } =

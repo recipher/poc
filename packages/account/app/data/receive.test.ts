@@ -4,6 +4,9 @@ import { testDb } from "@poc/db/testing";
 import type {
   AccountEvent,
   EmailChangedEvent,
+  LegalEntityDetailType,
+  LegalEntityEvent,
+  LegalEntityRecord,
   WorkerDetailType,
   WorkerEvent,
   WorkerRecord,
@@ -304,6 +307,186 @@ describe("nudging Account's pages once its Copy has changed", () => {
     expect(await copyOf(id)).toMatchObject({ name: "Mia Unnudged" });
     expect(logged).toHaveBeenCalled();
     logged.mockRestore();
+  });
+});
+
+const acmeLtd: LegalEntityRecord = {
+  id: "01KH00000000000000000000G1",
+  legalName: "Acme Construction Ltd",
+  country: "GB",
+  registrationNumber: "01234567",
+  accountId: seeded[0].id,
+  archived: false,
+  version: 1,
+  updatedAt: "2026-12-05T10:00:00.000Z",
+  updatedBy: by,
+};
+
+function legalEntityEvent(
+  detailType: LegalEntityDetailType,
+  legalEntity: Partial<LegalEntityRecord> = {},
+): LegalEntityEvent {
+  events += 1;
+  return {
+    source: "poc.entities",
+    detailType,
+    detail: {
+      id: `01KH0000000000000000000E${String(events).padStart(2, "0")}`,
+      by,
+      legalEntity: { ...acmeLtd, ...legalEntity },
+    },
+  };
+}
+
+const legalEntityCopyOf = (id: string) =>
+  db
+    .selectFrom("legalEntityCopies")
+    .selectAll()
+    .where("id", "=", id)
+    .executeTakeFirst();
+
+describe("receiving Entities' Legal Entity Events into Account's Copy", () => {
+  it("adds a Legal Entity it hasn't seen", async () => {
+    await receive(db, legalEntityEvent("Legal Entity added"));
+
+    expect(await legalEntityCopyOf(acmeLtd.id)).toEqual({
+      id: acmeLtd.id,
+      accountId: seeded[0].id,
+      legalName: "Acme Construction Ltd",
+      country: "GB",
+      registrationNumber: "01234567",
+      archived: false,
+      version: 1,
+    });
+  });
+
+  it("applies a change with a higher version", async () => {
+    const id = "01KH00000000000000000000G2";
+    await receive(db, legalEntityEvent("Legal Entity added", { id }));
+
+    await receive(
+      db,
+      legalEntityEvent("Legal Entity changed", {
+        id,
+        legalName: "Acme Group Ltd",
+        country: "IE",
+        registrationNumber: null,
+        version: 2,
+      }),
+    );
+
+    expect(await legalEntityCopyOf(id)).toEqual({
+      id,
+      accountId: seeded[0].id,
+      legalName: "Acme Group Ltd",
+      country: "IE",
+      registrationNumber: null,
+      archived: false,
+      version: 2,
+    });
+  });
+
+  it("keeps an Archived Legal Entity, marked Archived, and restores it", async () => {
+    const id = "01KH00000000000000000000G3";
+    await receive(db, legalEntityEvent("Legal Entity added", { id }));
+
+    await receive(
+      db,
+      legalEntityEvent("Legal Entity archived", {
+        id,
+        archived: true,
+        version: 2,
+      }),
+    );
+    expect(await legalEntityCopyOf(id)).toMatchObject({
+      archived: true,
+      version: 2,
+    });
+
+    await receive(
+      db,
+      legalEntityEvent("Legal Entity restored", {
+        id,
+        archived: false,
+        version: 3,
+      }),
+    );
+    expect(await legalEntityCopyOf(id)).toMatchObject({
+      archived: false,
+      version: 3,
+    });
+  });
+
+  it("changes nothing for an older version arriving late", async () => {
+    const id = "01KH00000000000000000000G4";
+    await receive(
+      db,
+      legalEntityEvent("Legal Entity changed", {
+        id,
+        legalName: "Acme Two Ltd",
+        version: 2,
+      }),
+    );
+
+    await receive(db, legalEntityEvent("Legal Entity added", { id }));
+
+    expect(await legalEntityCopyOf(id)).toMatchObject({
+      legalName: "Acme Two Ltd",
+      version: 2,
+    });
+  });
+
+  it("changes nothing for a repeat", async () => {
+    const id = "01KH00000000000000000000G5";
+    const added = legalEntityEvent("Legal Entity added", { id });
+    await receive(db, added);
+    const before = await legalEntityCopyOf(id);
+
+    await receive(db, added);
+    await receive(
+      db,
+      legalEntityEvent("Legal Entity added", { id, legalName: "Other Ltd" }),
+    );
+
+    expect(await legalEntityCopyOf(id)).toEqual(before);
+  });
+
+  it("ignores an Internal Legal Entity, which belongs to no Account", async () => {
+    const id = "01KH00000000000000000000G6";
+
+    await receive(
+      db,
+      legalEntityEvent("Legal Entity added", {
+        id,
+        legalName: "Recipher Ltd",
+        accountId: null,
+      }),
+    );
+
+    expect(await legalEntityCopyOf(id)).toBeUndefined();
+  });
+
+  it("puts nothing on the Account's History", async () => {
+    const history = () =>
+      db
+        .selectFrom("history")
+        .selectAll()
+        .where("recordId", "=", seeded[0].id)
+        .execute();
+    const before = await history();
+    const id = "01KH00000000000000000000G7";
+
+    await receive(db, legalEntityEvent("Legal Entity added", { id }));
+    await receive(
+      db,
+      legalEntityEvent("Legal Entity archived", {
+        id,
+        archived: true,
+        version: 2,
+      }),
+    );
+
+    expect(await history()).toEqual(before);
   });
 });
 

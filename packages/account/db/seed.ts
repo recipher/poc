@@ -4,6 +4,7 @@ import { workers } from "@poc/worker/seed";
 import type { Insertable } from "kysely";
 
 import { accounts, seededOwner } from "./seeded-accounts.ts";
+import { legalEntities } from "./seeded-legal-entities.ts";
 import type { DB, Notes } from "./types.ts";
 
 const seededAt = new Date("2026-01-01T00:00:00Z");
@@ -40,7 +41,8 @@ const notes = accounts.flatMap(({ id, ownerEmail }, index) => {
  * the seed or is Archived, bumping its `version` and announcing it, and
  * leaves the others exactly as they are. Then the seeded Notes missing,
  * which, as every Note, are never changed. Then Account's Copy of Worker's
- * seeded Workers.
+ * seeded Workers, and of Entities' seeded Legal Entities that belong to
+ * Accounts.
  */
 export const seed: Seed<DB> = async (db) => {
   await reseed(db, { table: "accounts", rows: accounts, seededAt });
@@ -62,4 +64,6 @@ export const seed: Seed<DB> = async (db) => {
       accountId,
     })),
   );
+  // Account's Copy of the Legal Entities Entities seeds for Accounts.
+  await seedCopy(db, "legalEntityCopies", legalEntities);
 };

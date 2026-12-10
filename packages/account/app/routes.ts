@@ -12,6 +12,7 @@ export default [
     // The Account's page, its tabs its children.
     route("accounts/:id", "routes/account.tsx", [
       index("routes/account-workers.tsx"),
+      route("legal-entities", "routes/account-legal-entities.tsx"),
       route("notes", "routes/account-notes.tsx"),
       route("changes", "routes/account-changes.tsx"),
     ]),
