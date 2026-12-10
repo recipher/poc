@@ -1,14 +1,14 @@
 import type { LegalEntityEvent } from "@poc/events";
-import type { Publisher } from "@poc/events/server";
+import { eventBridgePublisher, type Publisher } from "@poc/events/server";
+import { Resource } from "sst";
 
 /**
- * Where Entities' writes publish their Events. Entities doesn't reach the
- * platform's Bus yet, so it publishes nothing: it refuses, which leaves any
- * Event in the outbox, for the drain that comes with announcing Legal
- * Entities through the Bus (ADR 0044).
+ * Where Entities publishes its Events: the platform's Bus, linked as `Bus`
+ * by `platformBus()` with only `events:PutEvents` (ADR 0044), one publisher
+ * for the process, shared by its writes, its sweep and its migrator. It
+ * reads the link when it publishes, so a server without it (Isolation's
+ * e2e) still serves; its writes' Events wait in the outbox.
  */
-export const publisher: Publisher<LegalEntityEvent> = {
-  async publish() {
-    throw new Error("Entities doesn't publish its Events to the Bus yet");
-  },
-};
+export const publisher: Publisher<LegalEntityEvent> = eventBridgePublisher(
+  () => Resource.Bus.name,
+);

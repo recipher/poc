@@ -34,6 +34,38 @@ describe("entities_app", () => {
     );
   });
 
+  it("can add to the outbox and delete from it, once published, after the role step runs again", async () => {
+    await grantAppRole(owner, "entities", "entities_app");
+    const id = "01KH00000000000000000000EA";
+
+    await app
+      .insertInto("outbox")
+      .values({
+        id,
+        source: "poc.entities",
+        detailType: "Legal Entity added",
+        detail: JSON.stringify({ id }),
+      })
+      .execute();
+    await app.deleteFrom("outbox").where("id", "=", id).execute();
+
+    expect(await app.selectFrom("outbox").select("id").execute()).toEqual([]);
+  });
+
+  it("can't delete Legal Entities, its Copy of Accounts or its History", async () => {
+    await grantAppRole(owner, "entities", "entities_app");
+
+    for (const table of [
+      "legalEntities",
+      "accountCopies",
+      "history",
+    ] as const) {
+      await expect(app.deleteFrom(table).execute()).rejects.toThrow(
+        /permission denied/,
+      );
+    }
+  });
+
   it("can't create tables, after the role step runs again", async () => {
     await grantAppRole(owner, "entities", "entities_app");
 

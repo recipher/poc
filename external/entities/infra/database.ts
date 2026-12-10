@@ -29,6 +29,16 @@ const production = $app.stage === "production";
 const minCapacity = "0 ACU";
 
 /**
+ * How often `EntitiesOutboxSweep` runs, as the platform's sweeps: daily
+ * while the cluster can pause, since sweeping every minute would keep it
+ * awake, and every minute once it can't, so raising `minCapacity` is
+ * go-live's only edit. A write's own drain publishes its Event at once; the
+ * sweep only publishes what a drain left.
+ */
+const outboxSweepSchedule =
+  minCapacity === "0 ACU" ? "rate(1 day)" : "rate(1 minute)";
+
+/**
  * Where Lambda keeps the RDS certificates, so `pg` can verify the cluster's
  * (Aurora Postgres 17 requires TLS, and Lambda's Node 20+ runtimes don't load
  * them by default).
@@ -103,8 +113,14 @@ export function declareNetwork(): EntitiesNetwork {
  * (`undefined` under `sst dev`). Give it to Entities' server as
  * `ENTITIES_DATABASE_MIGRATION`, so the server waits for the migrator and
  * updates only when the schema changes.
+ *
+ * The migrator links `bus`, the platform's from `platformBus()`, to publish
+ * what the reseed announced (ADR 0044).
  */
-export function declareDatabase(network?: EntitiesNetwork) {
+export function declareDatabase(
+  bus: sst.Linkable<object>,
+  network?: EntitiesNetwork,
+) {
   if (!network) {
     const database = new sst.Linkable("EntitiesDatabase", {
       properties: { ...appConnection(app), ssl: false },
@@ -137,8 +153,9 @@ export function declareDatabase(network?: EntitiesNetwork) {
     handler: "db/migrator.handler",
     vpc: network,
     timeout: "5 minutes",
-    // The master user (the cluster), and the password `entities_app` gets.
-    link: [cluster, database],
+    // The master user (the cluster), the password `entities_app` gets, and
+    // the platform's Bus, for the reseed's Events.
+    link: [cluster, database, bus],
     environment: migratorEnvironment,
   });
 
@@ -151,6 +168,37 @@ export function declareDatabase(network?: EntitiesNetwork) {
   });
 
   return { database, migration: latestMigration(invocation) };
+}
+
+/**
+ * `EntitiesOutboxSweep`, as the platform's `declareOutboxSweep`: a `CronV2`
+ * on `outboxSweepSchedule` that publishes whatever Entities' writes left in
+ * its outbox to the platform's Bus, as `entities_app`
+ * (`db/sweep.handler`), linked to `bus` with only `events:PutEvents` (ADR
+ * 0044). In Entities' network on deployed stages, out to the Bus through
+ * the platform's NAT; under `sst dev` (no `network`) it runs on the laptop
+ * against the local container.
+ */
+export function declareOutboxSweep({
+  database,
+  bus,
+  network,
+}: {
+  database: sst.Linkable<object>;
+  bus: sst.Linkable<object>;
+  network?: EntitiesNetwork;
+}) {
+  return new sst.aws.CronV2("EntitiesOutboxSweep", {
+    schedule: outboxSweepSchedule,
+    function: {
+      handler: "db/sweep.handler",
+      vpc: network,
+      link: [database, bus],
+      // A paused cluster takes about 15 s to resume.
+      timeout: "30 seconds",
+      environment: network ? rdsCertificates : {},
+    },
+  });
 }
 
 /**

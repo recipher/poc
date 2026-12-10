@@ -1,7 +1,8 @@
 // Entities' stand-in for Auth0 (ADR 0029): the vendored `@poc/stub`, with
 // Entities' client and the suite's Users. It holds the sign-out record too.
-// Entities in Isolation hears no Events and sends none, so there's nothing
-// more to fake. Runs under `tsx`.
+// Entities in Isolation hears no Events, and the suite links it no Bus, so
+// its writes' Events stay in the outbox: there's nothing more to fake. Runs
+// under `tsx`.
 
 import { createStub, serveStub } from "@poc/stub/stub";
 

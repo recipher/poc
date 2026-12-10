@@ -9,11 +9,25 @@ import {
   type Author,
   type Result,
 } from "@poc/db";
-import type { LegalEntityEvent } from "@poc/events";
-import type { Publisher } from "@poc/events/server";
-import { addChange, readHistory, type ChangesPage } from "@poc/history";
+import {
+  entitiesSource,
+  legalEntityDetailTypes,
+  type LegalEntityEvent,
+  type LegalEntityRecord,
+} from "@poc/events";
+import {
+  addToOutbox,
+  drainAfterWrite,
+  type Publisher,
+} from "@poc/events/server";
+import {
+  addChange,
+  readHistory,
+  type ChangesPage,
+  type NewChange,
+} from "@poc/history";
 import type { Country } from "@poc/ui/lib/countries";
-import { sql, type Kysely } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
@@ -128,7 +142,7 @@ export interface EntitiesData {
    * `input.belongsTo` says: `internal`, or an Account in Entities' Copy
    * that isn't Archived, checked as it's written. It and its Added Change,
    * which records whom it belongs to as the Account's id or `internal`,
-   * commit together. Refused if another Legal Entity, Archived or not,
+   * and its `Legal Entity added` Event commit together. Refused if another Legal Entity, Archived or not,
    * has its registration number in its Country, ignoring case and spaces:
    * the unique index decides, so of two added at once, the second is
    * refused.
@@ -137,9 +151,9 @@ export interface EntitiesData {
   /**
    * Saves the Legal Entity with `id`'s legal name, Country and registration
    * number as `input` gives them, by the User, unless it's Archived. Whom it
-   * belongs to never changes. It and its Edited Change, of only the fields
-   * that changed, commit together; a save that changes nothing writes
-   * nothing. The last save wins: there's no version check. Refused, as
+   * belongs to never changes. It, its Edited Change, of only the fields
+   * that changed, and its `Legal Entity changed` Event commit together; a
+   * save that changes nothing writes and announces nothing. The last save wins: there's no version check. Refused, as
    * adding is, if another Legal Entity, Archived or not, has its
    * registration number in its Country.
    */
@@ -150,8 +164,9 @@ export interface EntitiesData {
   /**
    * Archives the Legal Entity with `id`, by the User: it leaves the list but
    * still opens by its id. Allowed whether or not the Account it belongs to
-   * is Archived. Archiving an Archived one writes nothing and adds no Change;
-   * otherwise it and its Archived Change commit together.
+   * is Archived. Archiving an Archived one writes nothing, adds no Change
+   * and announces nothing; otherwise it, its Archived Change and its
+   * `Legal Entity archived` Event commit together.
    */
   archiveLegalEntity(id: string): Promise<Result<LegalEntity, "notFound">>;
   /**
@@ -227,17 +242,50 @@ function shown(row: {
 
 /**
  * Entities' data, read and written as `user`, whom writes record as their
- * Author (`authorOf`: only their id, name and email). Writes announce their
- * Events through `publisher`.
+ * Author (`authorOf`: only their id, name and email). Each write adds its
+ * Event to the outbox in its own transaction, and drains the outbox to
+ * `publisher` once it commits (ADR 0044): an Event it can't publish stays
+ * for the next drain or `EntitiesOutboxSweep`.
  */
 export function createEntitiesData(
   db: Kysely<DB>,
   user: Author,
-  // Announcing Legal Entities through the outbox uses it, once it's built.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- see above
   publisher: Publisher<LegalEntityEvent>,
 ): EntitiesData {
   const author = authorOf(user);
+
+  /**
+   * Runs `write` in one transaction, adding its Change to the History and
+   * its Event to the outbox in that transaction, as `writeAndAnnounce` does
+   * for the platform's Apps (ADR 0044), then, once it commits, drains the
+   * outbox to `publisher` (`drainAfterWrite`, which never throws). The Event
+   * carries the whole Legal Entity, and the Change's `before` unless it has
+   * none. A write that changes nothing announces and drains nothing.
+   */
+  async function announcing<R>(
+    write: (trx: Transaction<DB>) => Promise<Announcing<R>>,
+  ): Promise<R> {
+    const { result, written } = await db.transaction().execute(async (trx) => {
+      const outcome = await write(trx);
+      if (outcome.written) {
+        const { change, row } = outcome.written;
+        const before = await addChange(trx, change);
+        await addToOutbox(trx, {
+          source: entitiesSource,
+          detailType: legalEntityDetailTypes[eventKinds[change.kind]],
+          detail: {
+            id: newId(),
+            by: author,
+            legalEntity: recordOf(row),
+            ...(before && { before }),
+          },
+        } satisfies LegalEntityEvent);
+      }
+      return outcome;
+    });
+    if (written) await drainAfterWrite(db, publisher);
+    return result;
+  }
 
   return {
     async searchLegalEntities(
@@ -303,9 +351,8 @@ export function createEntitiesData(
     async addLegalEntity({ belongsTo, ...input }) {
       const accountId = belongsTo === "internal" ? null : belongsTo;
       try {
-        return await db
-          .transaction()
-          .execute(async (trx): Promise<AddLegalEntityResult> => {
+        return await announcing(
+          async (trx): Promise<Announcing<AddLegalEntityResult>> => {
             if (accountId !== null) {
               const account = await trx
                 .selectFrom("accountCopies")
@@ -313,13 +360,15 @@ export function createEntitiesData(
                 .where("id", "=", accountId)
                 .executeTakeFirst();
               if (!account) {
-                return { ok: false, failure: "accountUnavailable" };
+                return {
+                  result: { ok: false, failure: "accountUnavailable" },
+                };
               }
               if (account.archived) {
-                return { ok: false, failure: "accountArchived" };
+                return { result: { ok: false, failure: "accountArchived" } };
               }
             }
-            const added = await trx
+            const row = await trx
               .insertInto("legalEntities")
               .values({
                 id: newId(),
@@ -328,24 +377,24 @@ export function createEntitiesData(
                 createdBy: JSON.stringify(author),
                 updatedBy: JSON.stringify(author),
               })
-              .returning([
-                "id",
-                "version",
-                "legalName",
-                "country",
-                "registrationNumber",
-                "archived",
-              ])
+              .returning(writtenColumns)
               .executeTakeFirstOrThrow();
-            await addChange(trx, {
-              record: "legal-entity",
-              kind: "added",
-              by: author,
-              before: null,
-              after: { ...added, belongsTo },
-            });
-            return { ok: true, value: (await findIn(trx, added.id))! };
-          });
+            return {
+              result: { ok: true, value: (await findIn(trx, row.id))! },
+              written: {
+                row,
+                change: {
+                  record: "legal-entity",
+                  kind: "added",
+                  by: author,
+                  before: null,
+                  // Whom it belongs to, as the Account's id or `internal`.
+                  after: { ...changeFieldsOf(row), belongsTo },
+                },
+              },
+            };
+          },
+        );
       } catch (error) {
         if (!isRegistrationNumberTaken(error)) throw error;
         return {
@@ -358,9 +407,8 @@ export function createEntitiesData(
 
     async editLegalEntity(id, input) {
       try {
-        return await db
-          .transaction()
-          .execute(async (trx): Promise<EditLegalEntityResult> => {
+        return await announcing(
+          async (trx): Promise<Announcing<EditLegalEntityResult>> => {
             const current = await trx
               .selectFrom("legalEntities")
               .select(editedColumns)
@@ -368,16 +416,20 @@ export function createEntitiesData(
               // Locked, so an Archive waits for the save, and the save for it.
               .forUpdate()
               .executeTakeFirst();
-            if (!current) return { ok: false, failure: "notFound" };
-            if (current.archived) return { ok: false, failure: "archived" };
+            if (!current) {
+              return { result: { ok: false, failure: "notFound" } };
+            }
+            if (current.archived) {
+              return { result: { ok: false, failure: "archived" } };
+            }
             if (
               current.legalName === input.legalName &&
               current.country === input.country &&
               current.registrationNumber === input.registrationNumber
             ) {
-              return { ok: true, value: (await findIn(trx, id))! };
+              return { result: { ok: true, value: (await findIn(trx, id))! } };
             }
-            const edited = await trx
+            const row = await trx
               .updateTable("legalEntities")
               .set({
                 ...input,
@@ -386,17 +438,23 @@ export function createEntitiesData(
                 version: sql<number>`version + 1`,
               })
               .where("id", "=", id)
-              .returning(editedColumns)
+              .returning(writtenColumns)
               .executeTakeFirstOrThrow();
-            await addChange(trx, {
-              record: "legal-entity",
-              kind: "edited",
-              by: author,
-              before: current,
-              after: edited,
-            });
-            return { ok: true, value: (await findIn(trx, id))! };
-          });
+            return {
+              result: { ok: true, value: (await findIn(trx, id))! },
+              written: {
+                row,
+                change: {
+                  record: "legal-entity",
+                  kind: "edited",
+                  by: author,
+                  before: current,
+                  after: changeFieldsOf(row),
+                },
+              },
+            };
+          },
+        );
       } catch (error) {
         if (!isRegistrationNumberTaken(error)) throw error;
         return {
@@ -429,16 +487,19 @@ export function createEntitiesData(
     archived: boolean,
   ): Promise<Result<LegalEntity, "notFound">> {
     if (!ulid.test(id)) return { ok: false, failure: "notFound" };
-    return db.transaction().execute(async (trx) => {
-      const current = await trx
-        .selectFrom("legalEntities")
-        .select(["id", "version", "archived"])
-        .where("id", "=", id)
-        .forUpdate()
-        .executeTakeFirst();
-      if (!current) return { ok: false, failure: "notFound" };
-      if (current.archived !== archived) {
-        const written = await trx
+    return announcing(
+      async (trx): Promise<Announcing<Result<LegalEntity, "notFound">>> => {
+        const current = await trx
+          .selectFrom("legalEntities")
+          .select(["id", "version", "archived"])
+          .where("id", "=", id)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!current) return { result: { ok: false, failure: "notFound" } };
+        if (current.archived === archived) {
+          return { result: { ok: true, value: (await findIn(trx, id))! } };
+        }
+        const row = await trx
           .updateTable("legalEntities")
           .set({
             archived,
@@ -447,19 +508,95 @@ export function createEntitiesData(
             version: sql<number>`version + 1`,
           })
           .where("id", "=", id)
-          .returning(["id", "version", "archived"])
+          .returning(writtenColumns)
           .executeTakeFirstOrThrow();
-        await addChange(trx, {
-          record: "legal-entity",
-          kind: archived ? "archived" : "restored",
-          by: author,
-          before: current,
-          after: written,
-        });
-      }
-      return { ok: true, value: (await findIn(trx, id))! };
-    });
+        return {
+          result: { ok: true, value: (await findIn(trx, id))! },
+          written: {
+            row,
+            change: {
+              record: "legal-entity",
+              kind: archived ? "archived" : "restored",
+              by: author,
+              before: current,
+              after: { id, version: row.version, archived: row.archived },
+            },
+          },
+        };
+      },
+    );
   }
+}
+
+/** A Legal Entity as a write leaves it: what its Event carries. */
+const writtenColumns = [
+  "id",
+  "legalName",
+  "country",
+  "registrationNumber",
+  "accountId",
+  "archived",
+  "version",
+  "updatedAt",
+  "updatedBy",
+] as const;
+
+interface WrittenLegalEntity {
+  id: string;
+  legalName: string;
+  country: string;
+  registrationNumber: string | null;
+  accountId: string | null;
+  archived: boolean;
+  version: number;
+  updatedAt: Date;
+  updatedBy: unknown;
+}
+
+/**
+ * What a write did: `result` for its caller and, for a real change, the
+ * Legal Entity as it left it (`row`) and the Change it makes to its
+ * History, for `announcing` to record and announce.
+ */
+interface Announcing<R> {
+  result: R;
+  written?: {
+    row: WrittenLegalEntity;
+    change: NewChange & { kind: keyof typeof eventKinds };
+  };
+}
+
+/** The Event that announces each kind of Change a Legal Entity has. */
+const eventKinds = {
+  added: "added",
+  edited: "changed",
+  archived: "archived",
+  restored: "restored",
+} as const satisfies Partial<
+  Record<NewChange["kind"], keyof typeof legalEntityDetailTypes>
+>;
+
+/** A Legal Entity as its Events carry it. */
+function recordOf({
+  updatedAt,
+  updatedBy,
+  ...row
+}: WrittenLegalEntity): LegalEntityRecord {
+  return {
+    ...row,
+    updatedAt: updatedAt.toISOString(),
+    updatedBy: updatedBy as Author,
+  };
+}
+
+/**
+ * The fields of a written Legal Entity its Changes compare: never whom it
+ * belongs to, which an Added Change records as `belongsTo` and nothing
+ * changes.
+ */
+function changeFieldsOf(row: WrittenLegalEntity) {
+  const { id, version, legalName, country, registrationNumber, archived } = row;
+  return { id, version, legalName, country, registrationNumber, archived };
 }
 
 /** The columns an edit's Change compares, before and after. */
