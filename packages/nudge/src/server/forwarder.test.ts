@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { maintenanceReader, writerPaused } from "@poc/auth/maintenance";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { forwardedNudge, forwarderHandler } from "./forwarder.ts";
@@ -95,6 +96,39 @@ describe("the forwarder's handler", () => {
     const nudger = memoryNudger();
 
     await forwarderHandler(nudger)(accountChanged);
+
+    expect(nudger.nudged).toEqual([
+      { app: "account", nudge: { kind: "account", id: accountId } },
+    ]);
+  });
+
+  /** The Shell's writers' pause, with the Maintenance switch at `value`. */
+  const shellPaused = (value: object) =>
+    writerPaused(
+      "shell",
+      maintenanceReader({ fetch: async () => JSON.stringify(value) }),
+    );
+  const entry = { since: "2026-12-10T09:00:00Z" };
+
+  it("drops every Nudge while the whole suite is under Maintenance", async () => {
+    const nudger = memoryNudger();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+
+    const forward = forwarderHandler(nudger, {
+      paused: shellPaused({ suite: entry }),
+    });
+    await forward(accountChanged);
+    await forward(workerAdded);
+
+    expect(nudger.nudged).toEqual([]);
+  });
+
+  it("still nudges while only an App is under Maintenance", async () => {
+    const nudger = memoryNudger();
+
+    await forwarderHandler(nudger, {
+      paused: shellPaused({ apps: { account: entry, worker: entry } }),
+    })(accountChanged);
 
     expect(nudger.nudged).toEqual([
       { app: "account", nudge: { kind: "account", id: accountId } },

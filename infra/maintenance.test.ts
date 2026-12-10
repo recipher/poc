@@ -59,3 +59,58 @@ describe("every package's server", () => {
     expect(options).toContain("...maintenanceServer.environment");
   });
 });
+
+/**
+ * Each scheduled job (`new sst.aws.CronV2`) and unbuffered subscriber (a
+ * bare `.subscribe`) declared in infra/, by its name's source, with its
+ * options' source. They skip, or drop, under Maintenance by reading the
+ * switch for themselves.
+ */
+function declaredJobsAndUnbufferedSubscribers() {
+  const found = new Map<string, string>();
+  const dir = import.meta.dirname;
+  for (const file of readdirSync(dir)) {
+    if (!file.endsWith(".ts") || file.endsWith(".test.ts")) continue;
+    const text = readFileSync(join(dir, file), "utf8");
+    const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest);
+    const visit = (node: ts.Node) => {
+      const isJob =
+        ts.isNewExpression(node) &&
+        node.expression.getText(source) === "sst.aws.CronV2";
+      const isSubscription =
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        node.expression.name.text === "subscribe";
+      if (isJob || isSubscription) {
+        const [name, ...options] = node.arguments ?? [];
+        if (name) {
+          found.set(
+            name.getText(source),
+            options.map((o) => o.getText(source)).join(", "),
+          );
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(source);
+  }
+  return found;
+}
+
+describe("every scheduled job and unbuffered subscriber", () => {
+  const declared = declaredJobsAndUnbufferedSubscribers();
+
+  it("is found", () => {
+    expect([...declared.keys()].sort()).toEqual([
+      '"NudgeForwarder"',
+      '"ServiceRetention"',
+      "`${name}OutboxSweep`",
+      "`${name}Subscriber`",
+    ]);
+  });
+
+  it.each([...declared])("%s can read the switch", (_, options) => {
+    expect(options).toContain("permissions: maintenanceServer.permissions");
+    expect(options).toContain("...maintenanceServer.environment");
+  });
+});

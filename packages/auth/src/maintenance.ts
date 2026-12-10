@@ -129,6 +129,23 @@ export function maintenanceReader({
 export type MaintenanceReader = ReturnType<typeof maintenanceReader>;
 
 /**
+ * Whether the background writers of `owner` stand down now (ADR 0048): an
+ * App's, by its slug, under its own entry or the suite's; the Shell's
+ * (`"shell"`), under the suite's only. For a Lambda: make it once, at the
+ * module's top, so the container keeps `reader`'s 30 s cache, which by
+ * default reads the switch the environment names (`maintenanceSource`).
+ * Fails open, as the reader does.
+ */
+export function writerPaused(
+  owner: string,
+  reader: MaintenanceReader = maintenanceReader(),
+): () => Promise<boolean> {
+  return async () =>
+    (await (owner === "shell" ? reader.shell() : reader.app(owner))) !==
+    undefined;
+}
+
+/**
  * The switch from its JSON, keeping only well-formed entries. Throws when
  * it isn't a JSON object.
  */

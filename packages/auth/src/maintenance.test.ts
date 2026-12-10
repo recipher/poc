@@ -5,7 +5,11 @@ import {
 } from "@aws-sdk/client-ssm";
 import { describe, expect, it, vi } from "vitest";
 
-import { maintenanceReader, maintenanceSource } from "./maintenance";
+import {
+  maintenanceReader,
+  maintenanceSource,
+  writerPaused,
+} from "./maintenance";
 
 const worker = {
   since: "2026-12-10T09:00:00Z",
@@ -202,5 +206,31 @@ describe("the switch's source", () => {
     now += 30_000;
     expect(await reader.shell()).toEqual(suite);
     expect(error).toHaveBeenCalledOnce();
+  });
+});
+
+describe("a background writer's pause", () => {
+  const reader = (value: object) =>
+    maintenanceReader({ fetch: async () => JSON.stringify(value) });
+
+  it("pauses an App's writers under its own entry or the suite's", async () => {
+    expect(await writerPaused("worker", reader({ apps: { worker } }))()).toBe(
+      true,
+    );
+    expect(await writerPaused("worker", reader({ suite }))()).toBe(true);
+  });
+
+  it("runs an App's writers while another App, or nothing, is under Maintenance", async () => {
+    expect(await writerPaused("account", reader({ apps: { worker } }))()).toBe(
+      false,
+    );
+    expect(await writerPaused("account", reader({}))()).toBe(false);
+  });
+
+  it("pauses the Shell's writers under the suite's entry only", async () => {
+    expect(await writerPaused("shell", reader({ suite }))()).toBe(true);
+    expect(
+      await writerPaused("shell", reader({ apps: { worker, shell: suite } }))(),
+    ).toBe(false);
   });
 });

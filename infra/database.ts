@@ -8,6 +8,7 @@
 
 import { appRole } from "@poc/db/local/constants";
 
+import { maintenanceServer } from "./maintenance";
 import { declareBusSubscriber } from "./subscriber";
 import {
   type DatabaseApp,
@@ -218,7 +219,12 @@ export function declareOutboxSweep(
       link: [database, bus, ...links],
       // A paused cluster takes about 15 s to resume.
       timeout: "30 seconds",
-      environment: network ? rdsCertificates : {},
+      // Reads the Maintenance switch, to skip its runs (ADR 0048).
+      permissions: maintenanceServer.permissions,
+      environment: {
+        ...maintenanceServer.environment,
+        ...(network ? rdsCertificates : {}),
+      },
     },
   });
 }
