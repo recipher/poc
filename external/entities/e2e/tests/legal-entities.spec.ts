@@ -311,7 +311,7 @@ test("an Administrator edits a Legal Entity, and its Changes show what changed",
   const legalEntity = page.getByRole("article");
 
   // Edit opens beside the list, keeping the query, Belongs to read-only.
-  await legalEntity.getByRole("link", { name: "Edit" }).click();
+  await legalEntity.getByRole("link", { name: "Edit", exact: true }).click();
   await expect(page).toHaveURL(
     `${entitiesUrl}/entities/${dunmore}/edit?q=dunmore`,
   );
