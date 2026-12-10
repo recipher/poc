@@ -490,6 +490,96 @@ describe("receiving Entities' Legal Entity Events into Account's Copy", () => {
   });
 });
 
+describe("nudging Account's pages once its Copy of Legal Entities has changed", () => {
+  it("sends exactly one legal-entity Nudge, with the Legal Entity's id, on Account's topic when the Copy changes", async () => {
+    const id = "01KH00000000000000000000L1";
+    const nudged = memoryNudger();
+
+    await receiveNudging(
+      db,
+      legalEntityEvent("Legal Entity added", { id }),
+      nudged,
+    );
+
+    expect(nudged.nudged).toEqual([
+      { app: "account", nudge: { kind: "legal-entity", id } },
+    ]);
+  });
+
+  it("sends one for each change to the Copy", async () => {
+    const id = "01KH00000000000000000000L2";
+    await receive(db, legalEntityEvent("Legal Entity added", { id }));
+    const nudged = memoryNudger();
+
+    await receiveNudging(
+      db,
+      legalEntityEvent("Legal Entity archived", {
+        id,
+        archived: true,
+        version: 2,
+      }),
+      nudged,
+    );
+
+    expect(nudged.nudged).toEqual([
+      { app: "account", nudge: { kind: "legal-entity", id } },
+    ]);
+  });
+
+  it("sends none for a repeat or an older version", async () => {
+    const id = "01KH00000000000000000000L3";
+    const changed = legalEntityEvent("Legal Entity changed", {
+      id,
+      legalName: "Acme Two Ltd",
+      version: 2,
+    });
+    await receive(db, changed);
+    const nudged = memoryNudger();
+
+    await receiveNudging(db, changed, nudged);
+    await receiveNudging(
+      db,
+      legalEntityEvent("Legal Entity added", { id }),
+      nudged,
+    );
+
+    expect(nudged.nudged).toEqual([]);
+  });
+
+  it("sends none for an Internal Legal Entity", async () => {
+    const nudged = memoryNudger();
+
+    await receiveNudging(
+      db,
+      legalEntityEvent("Legal Entity added", {
+        id: "01KH00000000000000000000L4",
+        legalName: "Recipher Ltd",
+        accountId: null,
+      }),
+      nudged,
+    );
+
+    expect(nudged.nudged).toEqual([]);
+  });
+
+  it("still updates the Copy, and doesn't throw, when the Nudge fails", async () => {
+    const id = "01KH00000000000000000000L5";
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await receiveNudging(
+      db,
+      legalEntityEvent("Legal Entity added", { id, legalName: "Unnudged Ltd" }),
+      memoryNudger({ throws: new Error("IoT is down") }),
+    );
+
+    expect(await legalEntityCopyOf(id)).toMatchObject({
+      legalName: "Unnudged Ltd",
+    });
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
+  });
+});
+
 /** Its own database, so the Accounts, Events and History there are its own. */
 const movingDb = await testDb<DB>();
 
