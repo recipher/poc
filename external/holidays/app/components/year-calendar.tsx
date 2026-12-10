@@ -133,11 +133,11 @@ function CalendarDay({
   const holidays = marked ? (holidaysByDate.get(day.isoDate) ?? []) : [];
   const highlighted = marked && day.isoDate === highlight.date;
   const classes = cn(
-    "relative flex size-full items-center justify-center rounded-(--cell-radius) text-sm",
+    "relative mx-auto flex size-7 items-center justify-center rounded-(--cell-radius) text-sm",
     marked &&
       (muted
         ? "bg-muted text-muted-foreground line-through"
-        : "bg-primary font-medium text-primary-foreground"),
+        : "bg-primary/60 font-medium text-primary-foreground"),
     modifiers.today &&
       "font-semibold after:absolute after:bottom-0.5 after:size-1 after:rounded-full after:bg-current",
     highlighted && "ring-2 ring-ring",
