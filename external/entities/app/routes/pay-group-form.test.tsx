@@ -455,7 +455,9 @@ describe("/entities/:id/pay-groups/:payGroupId/edit", () => {
     expect(
       form().getByRole("button", { name: "Save (2 to fix)" }),
     ).toBeVisible();
-    expect(errorFor("Period start")).toBe("Enter the date a pay period starts");
+    expect(errorFor("Period start")).toBe(
+      "Choose the date a pay period starts",
+    );
   });
 
   it("says when another of the Legal Entity's Pay groups has the name", async () => {

@@ -465,7 +465,9 @@ describe("/entities/new", () => {
         "Enter 1 to 7 days: no more than one weekly pay period",
       ),
     );
-    expect(errorFor("Period start")).toBe("Enter the date a pay period starts");
+    expect(errorFor("Period start")).toBe(
+      "Choose the date a pay period starts",
+    );
     expect(location()).toBe("/entities/new?belongs-to=internal");
     await expectNoToast();
   });

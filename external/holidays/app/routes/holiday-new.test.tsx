@@ -224,7 +224,7 @@ describe("Add's validation", () => {
 
     saveUnchecked();
 
-    await waitFor(() => expect(errorFor("Date")).toBe("Enter a date"));
+    await waitFor(() => expect(errorFor("Date")).toBe("Choose a date"));
     expect(field("Date")).toHaveTextContent("Pick a date");
     expect(location()).toBe("/countries/gb/2026/holidays/new?q=uni");
     await expectNoToast();
@@ -289,7 +289,7 @@ describe("Add's inline errors", () => {
     expect(field("Date")).toHaveAccessibleDescription("A day in 2026");
     leave("Date");
 
-    expect(errorFor("Date")).toBe("Enter a date");
+    expect(errorFor("Date")).toBe("Choose a date");
     // A field the Administrator hasn't been to stays quiet.
     expect(field("Name")).not.toHaveAttribute("aria-invalid");
 
@@ -308,7 +308,7 @@ describe("Add's inline errors", () => {
 
     expect(field("Name")).toHaveFocus();
     expect(errorFor("Name")).toBe("Enter a name");
-    expect(errorFor("Date")).toBe("Enter a date");
+    expect(errorFor("Date")).toBe("Choose a date");
     expect(
       form().getByRole("button", { name: "Save (2 to fix)" }),
     ).toBeInTheDocument();

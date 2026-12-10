@@ -120,12 +120,12 @@ describe("payGroupInput", () => {
     [
       "no period start for a counted frequency",
       { ...weekly, periodStart: "" },
-      { periodStart: "Enter the date a pay period starts" },
+      { periodStart: "Choose the date a pay period starts" },
     ],
     [
       "a period start that's no date",
       { ...weekly, periodStart: "2026-02-30" },
-      { periodStart: "Enter the date a pay period starts" },
+      { periodStart: "Choose the date a pay period starts" },
     ],
     [
       "no Pay date rule",
@@ -192,7 +192,7 @@ describe("payGroupInput", () => {
       { frequency: "weekly", ruleKind: "days-after-end", ruleDays: "8" },
       {
         payGroupName: "Enter a name",
-        periodStart: "Enter the date a pay period starts",
+        periodStart: "Choose the date a pay period starts",
         ruleDays: "Enter 1 to 7 days: no more than one weekly pay period",
       },
     ],
