@@ -107,6 +107,42 @@ export function leaveUnsaved(message: string, to: string) {
   return data<Unsaved>({ unsaved: true, leave: to }, { status: 409 });
 }
 
+/**
+ * What a server action returns for a save refused because its Legal Entity
+ * was Archived since the form opened: the Legal Entity's legal name, and
+ * its page, to leave for, as it's read-only now.
+ */
+export interface ArchivedMeanwhile {
+  archivedLegalName: string;
+  page: string;
+}
+
+function isArchivedMeanwhile(value: unknown): value is ArchivedMeanwhile {
+  return (
+    value != null && typeof value === "object" && "archivedLegalName" in value
+  );
+}
+
+/**
+ * `toastSubmission` for a form that edits a Legal Entity or its Pay group,
+ * which its Legal Entity's Archive can overtake: if the server action says
+ * it was Archived since the form opened (`ArchivedMeanwhile`), shows its
+ * page, with an error toast (`leaveUnsaved`); what was typed is lost.
+ */
+export async function toastSaveUnlessArchived<T>(
+  serverAction: () => Promise<T>,
+  request: Request,
+) {
+  const saved = await toastSubmission(serverAction, request);
+  if (isArchivedMeanwhile(saved)) {
+    return leaveUnsaved(
+      `Couldn’t save ${saved.archivedLegalName}: it was archived by someone else`,
+      saved.page,
+    );
+  }
+  return saved;
+}
+
 function isUnsaved(actionData: unknown): actionData is Unsaved {
   return (
     actionData != null &&

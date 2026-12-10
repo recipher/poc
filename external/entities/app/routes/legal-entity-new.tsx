@@ -16,7 +16,7 @@ import {
 } from "../lib/legal-entity-checks";
 import { payGroupInput } from "../data/pay-group-input.server";
 import { payGroupFields } from "../lib/pay-group-checks";
-import { keepListSearch, listSearchOf, useListSearch } from "../lib/search";
+import { legalEntityPageOf, listSearchOf, useListSearch } from "../lib/search";
 import { invalidIn, toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/legal-entity-new";
@@ -82,7 +82,7 @@ export async function action({ request, url, context }: Route.ActionArgs) {
     .get(entitiesDataContext)
     .addLegalEntity({ ...parsed.data, firstPayGroup: payGroup.data });
   if (!added.ok) return invalid(refusal(added, parsed.data));
-  return redirect(`/entities/${added.value.id}${keepListSearch(url.search)}`);
+  return redirect(legalEntityPageOf(url, added.value.id));
 }
 
 /**

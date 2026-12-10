@@ -7,7 +7,7 @@ import {
   payGroupChangeFields,
   payGroupColumns,
   payGroupOf,
-  scheduleColumnsOf,
+  payDateStructureColumnsOf,
 } from "../app/data/pay-groups.server.ts";
 import { seededAccounts } from "./seeded-accounts.ts";
 import { seededLegalEntities } from "./seeded-legal-entities.ts";
@@ -45,11 +45,11 @@ async function seedPayGroups(db: Kysely<DB>) {
   const inserted = await db
     .insertInto("payGroups")
     .values(
-      seededPayGroups.map(({ id, legalEntityId, name, ...schedule }) => ({
+      seededPayGroups.map(({ id, legalEntityId, name, ...structure }) => ({
         id,
         legalEntityId,
         name,
-        ...scheduleColumnsOf(schedule),
+        ...payDateStructureColumnsOf(structure),
         createdAt: seededAt,
         createdBy: SYSTEM,
         updatedAt: seededAt,

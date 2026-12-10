@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
-import { scheduleColumnsOf } from "../data/pay-groups.server";
-import type { PaySchedule } from "../lib/pay-groups";
+import { payDateStructureColumnsOf } from "../data/pay-groups.server";
+import type { PayDateStructure } from "../lib/pay-groups";
 import { renderAt } from "../test/render";
 
 // The tests add Legal Entities and Pay groups, so they get their own
@@ -43,7 +43,7 @@ async function addLegalEntity(archived = false) {
 async function addPayGroup(
   legalEntityId: string,
   name: string,
-  schedule: PaySchedule = {
+  structure: PayDateStructure = {
     frequency: "monthly",
     periodStart: null,
     rule: { kind: "last-day" },
@@ -57,7 +57,7 @@ async function addPayGroup(
       id,
       legalEntityId,
       name,
-      ...scheduleColumnsOf(schedule),
+      ...payDateStructureColumnsOf(structure),
       archived,
       createdBy: SYSTEM,
       updatedBy: SYSTEM,
@@ -134,29 +134,29 @@ describe("/entities/:id, its Pay groups", () => {
 
     const shown = (await rows()).map((row) => ({
       name: row.querySelector("[data-pay-group-name]")!.textContent,
-      schedule: row.querySelector("[data-pay-schedule]")!.textContent,
+      structure: row.querySelector("[data-pay-date-structure]")!.textContent,
       archived: within(row).queryByText("Archived") !== null,
     }));
     expect(shown).toEqual([
       {
         name: "Fortnightly hourly",
-        schedule:
+        structure:
           "Fortnightly from Mon 5 Jan 2026 · paid on the last Friday of the period",
         archived: false,
       },
       {
         name: "Monthly salaried",
-        schedule: "Monthly · paid on the last day of the period",
+        structure: "Monthly · paid on the last day of the period",
         archived: false,
       },
       {
         name: "Archived monthly",
-        schedule: "Monthly · paid on the last day of the period",
+        structure: "Monthly · paid on the last day of the period",
         archived: true,
       },
       {
         name: "Zebra weekly",
-        schedule:
+        structure:
           "Weekly from Mon 5 Jan 2026 · paid 1 day after the period ends",
         archived: true,
       },
@@ -165,7 +165,7 @@ describe("/entities/:id, its Pay groups", () => {
 
   it("reads every Pay frequency and kind of Pay date rule in words", async () => {
     const id = await addLegalEntity();
-    const schedules: [PaySchedule, string][] = [
+    const structures: [PayDateStructure, string][] = [
       [
         { frequency: "monthly", periodStart: null, rule: { kind: "last-day" } },
         "Monthly · paid on the last day of the period",
@@ -260,20 +260,20 @@ describe("/entities/:id, its Pay groups", () => {
       ],
     ];
     // Named in order, so they're listed in it.
-    for (const [index, [schedule]] of schedules.entries()) {
+    for (const [index, [structure]] of structures.entries()) {
       await addPayGroup(
         id,
         `Group ${String(index).padStart(2, "0")}`,
-        schedule,
+        structure,
       );
     }
     renderAt(`/entities/${id}`, data);
 
     expect(
       (await rows()).map(
-        (row) => row.querySelector("[data-pay-schedule]")!.textContent,
+        (row) => row.querySelector("[data-pay-date-structure]")!.textContent,
       ),
-    ).toEqual(schedules.map(([, words]) => words));
+    ).toEqual(structures.map(([, words]) => words));
   });
 
   it("says there's no pay group yet for a Legal Entity with none", async () => {

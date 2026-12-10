@@ -1,16 +1,8 @@
-import { data, redirect } from "react-router";
-
 import { LegalEntityNotFound } from "../components/legal-entity-not-found";
 import { PayGroupForm } from "../components/pay-group-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { payGroupsTabOf, savePayGroup } from "../data/pay-group-save.server";
-import { useListSearch } from "../lib/search";
-import {
-  invalidIn,
-  leaveUnsaved,
-  toastSubmission,
-  useLeaveUnsaved,
-} from "../lib/submission-toast";
+import { openLegalEntity, savePayGroup } from "../data/pay-group-save.server";
+import { invalidIn, toastSaveUnlessArchived } from "../lib/submission-toast";
 
 import type { Route } from "./+types/pay-group-new";
 
@@ -22,11 +14,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   const legalEntity = await context
     .get(entitiesDataContext)
     .findLegalEntity(params.id);
-  if (!legalEntity) throw data(null, { status: 404 });
-  if (legalEntity.archived) {
-    throw redirect(payGroupsTabOf(url, legalEntity.id));
-  }
-  return { legalEntity };
+  return { legalEntity: openLegalEntity(url, legalEntity) };
 }
 
 /**
@@ -48,22 +36,14 @@ export async function action({
 
 /**
  * Says it added the Pay group once it's saved, or keeps the form as it
- * was, with an error toast, if the save fails unexpectedly. If the Legal
- * Entity was Archived since the form opened, shows its page, with an error
- * toast; what was typed is lost.
+ * was, with an error toast, if the save fails unexpectedly
+ * (`toastSaveUnlessArchived`).
  */
 export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const saved = await toastSubmission(serverAction, request);
-  if (saved && "archivedLegalName" in saved) {
-    return leaveUnsaved(
-      `Couldn’t save ${saved.archivedLegalName}: it was archived by someone else`,
-      saved.page,
-    );
-  }
-  return saved;
+  return toastSaveUnlessArchived(serverAction, request);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -76,23 +56,17 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-/**
- * A blank Pay group to add to the Legal Entity, beside the list, in place
- * of its page. Cancel goes back to its page.
- */
+/** A blank Pay group to add to the Legal Entity. */
 export default function PayGroupNew({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
   const { legalEntity } = loaderData;
-  const search = useListSearch();
-  useLeaveUnsaved();
-
   return (
     <PayGroupForm
       title={`Add a pay group to ${legalEntity.legalName}`}
       invalid={invalidIn(actionData)}
-      cancelTo={{ pathname: `/entities/${legalEntity.id}`, search }}
+      legalEntityId={legalEntity.id}
     />
   );
 }

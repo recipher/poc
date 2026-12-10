@@ -13,10 +13,10 @@ import { ArchivePayGroup } from "../components/archive-pay-group";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   payGroupAnchor,
-  payScheduleInWords,
+  payDateStructureInWords,
   type PayGroup,
 } from "../lib/pay-groups";
-import { keepListSearch, useListSearch } from "../lib/search";
+import { legalEntityPageOf, useListSearch } from "../lib/search";
 import {
   leaveUnsaved,
   toastSubmission,
@@ -64,7 +64,7 @@ export async function action({
         ? await entities.restorePayGroup(params.id, payGroupId)
         : undefined;
   if (!written) throw data(null, { status: 400 });
-  const tab = `/entities/${params.id}${keepListSearch(url.search)}`;
+  const tab = legalEntityPageOf(url, params.id);
   if (!written.ok) {
     switch (written.failure) {
       case "notFound":
@@ -173,8 +173,11 @@ export default function LegalEntityPayGroups({
               <span data-pay-group-name className="font-medium">
                 {payGroup.name}
               </span>
-              <span data-pay-schedule className="text-sm text-muted-foreground">
-                {payScheduleInWords(payGroup)}
+              <span
+                data-pay-date-structure
+                className="text-sm text-muted-foreground"
+              >
+                {payDateStructureInWords(payGroup)}
               </span>
             </span>
             <span className="flex shrink-0 items-center gap-2">

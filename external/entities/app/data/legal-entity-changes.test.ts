@@ -10,7 +10,7 @@ import { createEntitiesData } from "./legal-entities.server.ts";
 import { monthlyPayGroup } from "../test/pay-groups.ts";
 import {
   payGroupChangeFields,
-  scheduleColumnsOf,
+  payDateStructureColumnsOf,
 } from "./pay-groups.server.ts";
 
 // The cases add Legal Entities, Pay groups and their Changes, so they get
@@ -40,7 +40,7 @@ async function addLegalEntity(legalName: string) {
  */
 async function addPayGroup(legalEntityId: string, name: string) {
   const id = newId();
-  const schedule = {
+  const structure = {
     frequency: "monthly",
     periodStart: null,
     rule: { kind: "last-day" },
@@ -51,7 +51,7 @@ async function addPayGroup(legalEntityId: string, name: string) {
       id,
       legalEntityId,
       name,
-      ...scheduleColumnsOf(schedule),
+      ...payDateStructureColumnsOf(structure),
       createdBy: SYSTEM,
       updatedBy: SYSTEM,
     })
@@ -66,7 +66,7 @@ async function addPayGroup(legalEntityId: string, name: string) {
       version: 1,
       legalEntityId,
       name,
-      ...schedule,
+      ...structure,
       archived: false,
     }),
   });

@@ -1,14 +1,31 @@
 import { data, redirect } from "react-router";
 
 import { payGroupFields, payGroupNameTaken } from "../lib/pay-group-checks";
-import { keepListSearch } from "../lib/search";
-import type { EntitiesData, SavePayGroupResult } from "./legal-entities.server";
+import { legalEntityPageOf } from "../lib/search";
+import type { ArchivedMeanwhile } from "../lib/submission-toast";
+import type {
+  EntitiesData,
+  LegalEntity,
+  SavePayGroupResult,
+} from "./legal-entities.server";
 import { fieldErrors } from "./legal-entity-input.server";
 import { payGroupInput, type PayGroupInput } from "./pay-group-input.server";
 
-/** The Legal Entity's page, on its Pay groups tab, keeping the list's search. */
-export const payGroupsTabOf = (url: URL, legalEntityId: string) =>
-  `/entities/${legalEntityId}${keepListSearch(url.search)}`;
+/**
+ * `legalEntity`, as found, to add or edit a Pay group of, for the Pay group
+ * form's loaders: not found if there's none, and, as an Archived one is
+ * read-only, its page instead, keeping the list's search.
+ */
+export function openLegalEntity(
+  url: URL,
+  legalEntity: LegalEntity | undefined,
+) {
+  if (!legalEntity) throw data(null, { status: 404 });
+  if (legalEntity.archived) {
+    throw redirect(legalEntityPageOf(url, legalEntity.id));
+  }
+  return legalEntity;
+}
 
 /**
  * What the Pay group form's server actions do: parse what the form
@@ -46,7 +63,7 @@ export async function savePayGroup(
     return invalid(fieldErrors(parsed.error, payGroupFields));
   }
   const saved = await save(parsed.data);
-  const tab = payGroupsTabOf(url, legalEntityId);
+  const tab = legalEntityPageOf(url, legalEntityId);
   if (!saved.ok) {
     switch (saved.failure) {
       case "notFound":
@@ -62,7 +79,10 @@ export async function savePayGroup(
       }
       case "archived": {
         const legalEntity = await entities.findLegalEntity(legalEntityId);
-        return { archivedLegalName: legalEntity?.legalName ?? "", page: tab };
+        return {
+          archivedLegalName: legalEntity?.legalName ?? "",
+          page: tab,
+        } satisfies ArchivedMeanwhile;
       }
     }
   }

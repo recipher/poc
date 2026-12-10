@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
-import { scheduleColumnsOf } from "../data/pay-groups.server";
-import type { PaySchedule } from "../lib/pay-groups";
+import { payDateStructureColumnsOf } from "../data/pay-groups.server";
+import type { PayDateStructure } from "../lib/pay-groups";
 import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
 
@@ -40,7 +40,7 @@ async function addLegalEntity(archived = false) {
   return id;
 }
 
-const lastDay: PaySchedule = {
+const lastDay: PayDateStructure = {
   frequency: "monthly",
   periodStart: null,
   rule: { kind: "last-day" },
@@ -51,7 +51,7 @@ async function addPayGroup(
   legalEntityId: string,
   name: string,
   archived = false,
-  schedule = lastDay,
+  structure = lastDay,
 ) {
   const id = newId();
   await owner
@@ -60,7 +60,7 @@ async function addPayGroup(
       id,
       legalEntityId,
       name,
-      ...scheduleColumnsOf(schedule),
+      ...payDateStructureColumnsOf(structure),
       archived,
       createdBy: SYSTEM,
       updatedBy: SYSTEM,

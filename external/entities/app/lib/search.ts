@@ -100,6 +100,13 @@ export function keepListSearch(search: string) {
   return searchFor(listSearchOf(search));
 }
 
+/**
+ * The Legal Entity `id`'s page, on its Pay groups tab, keeping only the
+ * list's search from `url`: where an action goes once it's done.
+ */
+export const legalEntityPageOf = (url: URL, id: string) =>
+  `/entities/${id}${keepListSearch(url.search)}`;
+
 /** `keepListSearch` of the current page's search, for its links. */
 export function useListSearch() {
   return keepListSearch(useLocation().search);

@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
-import { scheduleColumnsOf } from "../data/pay-groups.server";
-import type { PaySchedule } from "../lib/pay-groups";
+import { payDateStructureColumnsOf } from "../data/pay-groups.server";
+import type { PayDateStructure } from "../lib/pay-groups";
 import { expectNoSuggestions } from "../test/no-suggestions";
 import { location, renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
@@ -43,7 +43,7 @@ async function addLegalEntity(archived = false) {
 
 const legalNameOf = (id: string) => `Payroll ${id} Ltd`;
 
-const lastDay: PaySchedule = {
+const lastDay: PayDateStructure = {
   frequency: "monthly",
   periodStart: null,
   rule: { kind: "last-day" },
@@ -53,7 +53,7 @@ const lastDay: PaySchedule = {
 async function addPayGroup(
   legalEntityId: string,
   name: string,
-  { archived = false, schedule = lastDay } = {},
+  { archived = false, structure = lastDay } = {},
 ) {
   const id = newId();
   await owner
@@ -62,7 +62,7 @@ async function addPayGroup(
       id,
       legalEntityId,
       name,
-      ...scheduleColumnsOf(schedule),
+      ...payDateStructureColumnsOf(structure),
       archived,
       createdBy: SYSTEM,
       updatedBy: SYSTEM,
@@ -199,7 +199,7 @@ describe("/entities/:id/pay-groups/new", () => {
     await waitFor(() => expect(location()).toBe(`/entities/${id}?q=payroll`));
     expect(await rowNames()).toEqual(["Monthly", "Weekly hourly"]);
     expect(
-      (await row("Weekly hourly")).querySelector("[data-pay-schedule]"),
+      (await row("Weekly hourly")).querySelector("[data-pay-date-structure]"),
     ).toHaveTextContent(
       "Weekly from Mon 5 Jan 2026 · paid 5 days after the period ends",
     );
@@ -371,7 +371,7 @@ describe("/entities/:id/pay-groups/:payGroupId/edit", () => {
   it("fills in the form", async () => {
     const id = await addLegalEntity();
     const fortnightly = await addPayGroup(id, "Site staff", {
-      schedule: {
+      structure: {
         frequency: "fortnightly",
         periodStart: "2026-01-05",
         rule: {
@@ -415,7 +415,9 @@ describe("/entities/:id/pay-groups/:payGroupId/edit", () => {
     expect(await screen.findByText("Saved Monthly salaried")).toBeVisible();
     await waitFor(() => expect(location()).toBe(`/entities/${id}?q=payroll`));
     expect(
-      (await row("Monthly salaried")).querySelector("[data-pay-schedule]"),
+      (await row("Monthly salaried")).querySelector(
+        "[data-pay-date-structure]",
+      ),
     ).toHaveTextContent("Monthly · paid on the 25th of the month");
 
     fireEvent.click(screen.getByRole("link", { name: "Changes" }));
@@ -434,7 +436,7 @@ describe("/entities/:id/pay-groups/:payGroupId/edit", () => {
   it("clears what a new Pay frequency rules out", async () => {
     const id = await addLegalEntity();
     const monthly = await addPayGroup(id, "Monthly", {
-      schedule: {
+      structure: {
         frequency: "monthly",
         periodStart: null,
         rule: { kind: "day-of-month", day: 25, month: "period-month" },

@@ -108,7 +108,7 @@ export type PayDateRule =
  * (`2026-01-05`) for a counted frequency and `null` for the others, and its
  * Pay date rule.
  */
-export interface PaySchedule {
+export interface PayDateStructure {
   frequency: PayFrequency;
   periodStart: string | null;
   rule: PayDateRule;
@@ -118,7 +118,7 @@ export interface PaySchedule {
  * A Pay group as the pages show one: no audit columns. It belongs to the
  * Legal Entity `legalEntityId` for good.
  */
-export interface PayGroup extends PaySchedule {
+export interface PayGroup extends PayDateStructure {
   id: string;
   legalEntityId: string;
   name: string;
@@ -175,11 +175,11 @@ export function payDateRuleInWords(rule: PayDateRule) {
  * Changes show them: `Fortnightly from Mon 5 Jan 2026 · paid on the last
  * Friday of the period`.
  */
-export function payScheduleInWords({
+export function payDateStructureInWords({
   frequency,
   periodStart,
   rule,
-}: PaySchedule) {
+}: PayDateStructure) {
   const from =
     periodStart === null ? "" : ` from ${formatWeekdayDate(periodStart)}`;
   return `${payFrequencyNames[frequency]}${from} · paid ${payDateRuleInWords(rule)}`;

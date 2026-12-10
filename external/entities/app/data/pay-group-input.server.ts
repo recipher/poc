@@ -15,9 +15,10 @@ import {
   payPeriodDays,
   weekdayPlacements,
   weekdays,
-  type PayDateRule,
-  type PaySchedule,
+  type PayDateStructure,
+  type PayFrequency,
 } from "../lib/pay-groups";
+import { payDateRuleOf } from "./pay-groups.server";
 
 /** A field another may make meaningless: blank or missing is none. */
 const optional = z
@@ -52,17 +53,12 @@ const payGroupFieldsInput = z.object({
   ruleMonth: optional,
 });
 
-type PayGroupFieldsInput = z.output<typeof payGroupFieldsInput>;
-
-/** The fields each kind of Pay date rule takes, checked for `frequency`. */
-const ruleParameters = (frequency: (typeof payFrequencies)[number]) => ({
+/**
+ * The fields the kinds of Pay date rule take whose checks are the same for
+ * every Pay frequency, so they're checked even when it's unknown.
+ */
+const anyFrequencyParameters = {
   "last-day": z.object({}),
-  "days-before-end": z.object({
-    ruleDays: wholeNumber(payPeriodDays[frequency], daysMessage(frequency)),
-  }),
-  "days-after-end": z.object({
-    ruleDays: wholeNumber(payPeriodDays[frequency], daysMessage(frequency)),
-  }),
   weekday: z.object({
     ruleWeekday: z.enum(weekdays, { error: messages.weekday }),
     ruleWeekdayPlacement: z.enum(weekdayPlacements, {
@@ -73,30 +69,19 @@ const ruleParameters = (frequency: (typeof payFrequencies)[number]) => ({
     ruleDay: wholeNumber(mostDayOfMonth, messages.day),
     ruleMonth: z.enum(monthPlacements, { error: messages.month }),
   }),
-});
+};
 
-/** The Pay date rule `fields` hold, once they're known to be valid. */
-function ruleOf(fields: PayGroupFieldsInput): PayDateRule {
-  switch (fields.ruleKind) {
-    case "last-day":
-      return { kind: "last-day" };
-    case "days-before-end":
-    case "days-after-end":
-      return { kind: fields.ruleKind, days: Number(fields.ruleDays) };
-    case "weekday":
-      return {
-        kind: "weekday",
-        weekday: oneOf(weekdays, fields.ruleWeekday)!,
-        placement: oneOf(weekdayPlacements, fields.ruleWeekdayPlacement)!,
-      };
-    case "day-of-month":
-      return {
-        kind: "day-of-month",
-        day: Number(fields.ruleDay),
-        month: oneOf(monthPlacements, fields.ruleMonth)!,
-      };
-  }
-}
+/** The fields each kind of Pay date rule takes, checked for `frequency`. */
+const ruleParameters = (frequency: PayFrequency) => {
+  const days = z.object({
+    ruleDays: wholeNumber(payPeriodDays[frequency], daysMessage(frequency)),
+  });
+  return {
+    ...anyFrequencyParameters,
+    "days-before-end": days,
+    "days-after-end": days,
+  };
+};
 
 /**
  * What an Administrator submits for a Pay group, as the Pay group form
@@ -117,7 +102,7 @@ export const payGroupInput = payGroupFieldsInput
       const kind = oneOf(payDateRuleKinds, fields.ruleKind as string);
       if (!frequency || !kind) {
         if (kind && kind !== "days-before-end" && kind !== "days-after-end") {
-          report(ctx, ruleParameters("monthly")[kind].safeParse(fields));
+          report(ctx, anyFrequencyParameters[kind].safeParse(fields));
         }
         return;
       }
@@ -147,7 +132,11 @@ export const payGroupInput = payGroupFieldsInput
     name: fields.payGroupName,
     frequency: fields.frequency,
     periodStart: isCounted(fields.frequency) ? fields.periodStart! : null,
-    rule: ruleOf(fields),
+    // Valid by now, so parsing its parameters again only types them.
+    rule: payDateRuleOf({
+      ruleKind: fields.ruleKind,
+      ...ruleParameters(fields.frequency)[fields.ruleKind].parse(fields),
+    }),
   }));
 
 /** Adds a sub-schema's issues to `ctx`, at their fields. */
@@ -161,9 +150,10 @@ function report(
 }
 
 /**
- * A Pay group's fields, parsed: its name and Pay schedule, what adding a
- * Legal Entity with its first Pay group takes, and adding or editing one.
+ * A Pay group's fields, parsed: its name and the structure of its Pay
+ * dates, what adding a Legal Entity with its first Pay group takes, and
+ * adding or editing one.
  */
-export interface PayGroupInput extends PaySchedule {
+export interface PayGroupInput extends PayDateStructure {
   name: string;
 }

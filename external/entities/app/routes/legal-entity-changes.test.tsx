@@ -10,9 +10,9 @@ import { up as backfillPayGroups } from "../../db/migrations/2026121005_backfill
 import { createEntitiesData } from "../data/legal-entities.server";
 import {
   payGroupChangeFields,
-  scheduleColumnsOf,
+  payDateStructureColumnsOf,
 } from "../data/pay-groups.server";
-import type { PaySchedule } from "../lib/pay-groups";
+import type { PayDateStructure } from "../lib/pay-groups";
 import { location, renderAt } from "../test/render";
 import { monthlyPayGroup } from "../test/pay-groups";
 
@@ -43,13 +43,13 @@ async function add(
 }
 
 /**
- * Gives the Legal Entity `legalEntityId` a Pay group on `schedule`, with
+ * Gives the Legal Entity `legalEntityId` a Pay group on `structure`, with
  * its Added Change by Alice, returning its id.
  */
 async function addPayGroup(
   legalEntityId: string,
   name: string,
-  schedule: PaySchedule,
+  structure: PayDateStructure,
 ) {
   const id = newId();
   await owner
@@ -58,7 +58,7 @@ async function addPayGroup(
       id,
       legalEntityId,
       name,
-      ...scheduleColumnsOf(schedule),
+      ...payDateStructureColumnsOf(structure),
       createdBy: SYSTEM,
       updatedBy: SYSTEM,
     })
@@ -73,7 +73,7 @@ async function addPayGroup(
       version: 1,
       legalEntityId,
       name,
-      ...schedule,
+      ...structure,
       archived: false,
     }),
   });

@@ -11,7 +11,7 @@ import {
   createEntitiesData,
   type ArchivePayGroupResult,
 } from "./legal-entities.server.ts";
-import { scheduleColumnsOf } from "./pay-groups.server.ts";
+import { payDateStructureColumnsOf } from "./pay-groups.server.ts";
 
 // The cases add Legal Entities and Pay groups, and Archive and restore
 // them, so they get their own database.
@@ -54,7 +54,7 @@ async function addPayGroup(
       id,
       legalEntityId,
       name,
-      ...scheduleColumnsOf({
+      ...payDateStructureColumnsOf({
         frequency: "monthly",
         periodStart: null,
         rule: { kind: "last-day" },

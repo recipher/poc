@@ -22,10 +22,10 @@ import {
 } from "../data/legal-entities.server";
 import {
   payGroupAnchor,
-  payScheduleInWords,
+  payDateStructureInWords,
   type PayGroup,
 } from "../lib/pay-groups";
-import { keepListSearch, useListSearch } from "../lib/search";
+import { legalEntityPageOf, useListSearch } from "../lib/search";
 import { toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/legal-entity";
@@ -78,7 +78,7 @@ export async function action({
         : undefined;
   if (!written) throw data(null, { status: 400 });
   if (!written.ok) throw data(null, { status: 404 });
-  return redirect(`/entities/${params.id}${keepListSearch(url.search)}`);
+  return redirect(legalEntityPageOf(url, params.id));
 }
 
 /**
@@ -130,7 +130,7 @@ function payGroupsDetail(
     return {
       label: "Pay group",
       value: only ? (
-        payScheduleInWords(only)
+        payDateStructureInWords(only)
       ) : addTo ? (
         <Link to={addTo} className="underline">
           None

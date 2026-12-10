@@ -246,7 +246,7 @@ describe("/entities/new", () => {
     expect(
       rows.map((row) => [
         row.querySelector("[data-pay-group-name]")!.textContent,
-        row.querySelector("[data-pay-schedule]")!.textContent,
+        row.querySelector("[data-pay-date-structure]")!.textContent,
       ]),
     ).toEqual([["Fortnightly", inWords]]);
 

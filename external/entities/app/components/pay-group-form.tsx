@@ -1,6 +1,6 @@
 import { Button } from "@poc/ui/components/button";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
-import { Form, Link, useNavigation, type To } from "react-router";
+import { Form, Link, useNavigation } from "react-router";
 
 import {
   checkPayGroup,
@@ -8,6 +8,8 @@ import {
   type PayGroupField,
 } from "../lib/pay-group-checks";
 import type { PayGroup } from "../lib/pay-groups";
+import { useListSearch } from "../lib/search";
+import { useLeaveUnsaved } from "../lib/submission-toast";
 import { PayGroupFields } from "./pay-group-fields";
 
 /** What the action returns for a form that didn't validate. */
@@ -22,7 +24,8 @@ type PayGroupFormProps = {
   payGroup?: PayGroup;
   /** The last submission's errors and input, if it didn't validate. */
   invalid?: PayGroupFormErrors;
-  cancelTo: To;
+  /** The Legal Entity the Pay group is, or is to be, one of. */
+  legalEntityId: string;
 };
 
 /**
@@ -30,14 +33,19 @@ type PayGroupFormProps = {
  * legal entity's First pay group asks for them. The browser checks each
  * field as the Administrator leaves it, counting what's left to fix on
  * Save; the server is the authority, and its errors show the same way.
- * Adding one submits `intent` `add`, for its toast.
+ * Adding one submits `intent` `add`, for its toast. It takes the place of
+ * the Legal Entity's page, beside the list, keeping the list's search:
+ * Cancel goes back to its page, as a save its Archive overtook does
+ * (`useLeaveUnsaved`).
  */
 export function PayGroupForm({
   title,
   payGroup,
   invalid,
-  cancelTo,
+  legalEntityId,
 }: PayGroupFormProps) {
+  const search = useListSearch();
+  useLeaveUnsaved();
   const saving = useNavigation().state === "submitting";
   const checks = useInlineChecks<PayGroupField>({
     fields: payGroupFields,
@@ -64,7 +72,9 @@ export function PayGroupForm({
           {checks.toFix ? `Save (${checks.toFix} to fix)` : "Save"}
         </Button>
         <Button variant="outline" asChild>
-          <Link to={cancelTo}>Cancel</Link>
+          <Link to={{ pathname: `/entities/${legalEntityId}`, search }}>
+            Cancel
+          </Link>
         </Button>
       </div>
     </Form>

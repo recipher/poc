@@ -47,7 +47,7 @@ import {
   payGroupChangeFields,
   payGroupColumns,
   payGroupOf,
-  scheduleColumnsOf,
+  payDateStructureColumnsOf,
 } from "./pay-groups.server.ts";
 
 /**
@@ -507,19 +507,7 @@ export function createEntitiesData(
             })
             .returning(writtenColumns)
             .executeTakeFirstOrThrow();
-          const { name, ...schedule } = firstPayGroup;
-          const payGroup = await trx
-            .insertInto("payGroups")
-            .values({
-              id: newId(),
-              legalEntityId: row.id,
-              name,
-              ...scheduleColumnsOf(schedule),
-              createdBy: author,
-              updatedBy: author,
-            })
-            .returning([...payGroupColumns, "version"])
-            .executeTakeFirstOrThrow();
+          const { added } = await insertPayGroup(trx, row.id, firstPayGroup);
           return {
             result: {
               ok: true,
@@ -535,18 +523,7 @@ export function createEntitiesData(
                 // Whom it belongs to, as the Account's id or `internal`.
                 after: { ...changeFieldsOf(row), belongsTo },
               },
-              followedBy: [
-                {
-                  record: "pay-group",
-                  kind: "added",
-                  by: author,
-                  before: null,
-                  after: payGroupChangeFields({
-                    ...payGroupOf(payGroup),
-                    version: payGroup.version,
-                  }),
-                },
-              ],
+              followedBy: [added],
             },
           };
         }),
@@ -640,33 +617,24 @@ export function createEntitiesData(
       return row && payGroupOf(row);
     },
 
-    async addPayGroup(legalEntityId, { name, ...schedule }) {
-      return savingPayGroup(legalEntityId, name, undefined, async (trx) => {
-        const row = await trx
-          .insertInto("payGroups")
-          .values({
-            id: newId(),
+    async addPayGroup(legalEntityId, input) {
+      return savingPayGroup(
+        legalEntityId,
+        input.name,
+        undefined,
+        async (trx) => {
+          const { payGroup, added } = await insertPayGroup(
+            trx,
             legalEntityId,
-            name,
-            ...scheduleColumnsOf(schedule),
-            createdBy: author,
-            updatedBy: author,
-          })
-          .returning([...payGroupColumns, "version"])
-          .executeTakeFirstOrThrow();
-        const payGroup = payGroupOf(row);
-        await addChange(trx, {
-          record: "pay-group",
-          kind: "added",
-          by: author,
-          before: null,
-          after: payGroupChangeFields({ ...payGroup, version: row.version }),
-        });
-        return { ok: true, value: payGroup };
-      });
+            input,
+          );
+          await addChange(trx, added);
+          return { ok: true, value: payGroup };
+        },
+      );
     },
 
-    async editPayGroup(legalEntityId, payGroupId, { name, ...schedule }) {
+    async editPayGroup(legalEntityId, payGroupId, { name, ...structure }) {
       if (!ulid.test(payGroupId)) return { ok: false, failure: "notFound" };
       return savingPayGroup(legalEntityId, name, payGroupId, async (trx) => {
         const current = await trx
@@ -681,14 +649,18 @@ export function createEntitiesData(
         const edited = payGroupOf({
           ...current,
           name,
-          ...scheduleColumnsOf(schedule),
+          ...payDateStructureColumnsOf(structure),
         });
         if (JSON.stringify(edited) === JSON.stringify(before)) {
           return { ok: true, value: before };
         }
         const row = await trx
           .updateTable("payGroups")
-          .set({ name, ...scheduleColumnsOf(schedule), ...updatedByAuthor })
+          .set({
+            name,
+            ...payDateStructureColumnsOf(structure),
+            ...updatedByAuthor,
+          })
           .where("id", "=", payGroupId)
           .returning([...payGroupColumns, "version"])
           .executeTakeFirstOrThrow();
@@ -731,30 +703,57 @@ export function createEntitiesData(
   };
 
   /**
+   * Inserts a Pay group to the Legal Entity `legalEntityId`, by the User, in
+   * `trx`, giving it and its Added Change, for the caller to record.
+   */
+  async function insertPayGroup(
+    trx: Transaction<DB>,
+    legalEntityId: string,
+    { name, ...structure }: PayGroupInput,
+  ) {
+    const row = await trx
+      .insertInto("payGroups")
+      .values({
+        id: newId(),
+        legalEntityId,
+        name,
+        ...payDateStructureColumnsOf(structure),
+        createdBy: author,
+        updatedBy: author,
+      })
+      .returning([...payGroupColumns, "version"])
+      .executeTakeFirstOrThrow();
+    const payGroup = payGroupOf(row);
+    const added: NewChange = {
+      record: "pay-group",
+      kind: "added",
+      by: author,
+      before: null,
+      after: payGroupChangeFields({ ...payGroup, version: row.version }),
+    };
+    return { payGroup, added };
+  }
+
+  /**
    * Runs `save`, an add or an edit of the Legal Entity `legalEntityId`'s
-   * Pay group `self` (none for an add) to `name`, in one transaction, once
-   * it's locked the Legal Entity's row, so its Archive waits for the save,
-   * refusing an unknown or Archived Legal Entity. Refused as `nameTaken`,
-   * naming the holder, if the unique index finds another of its Pay groups
-   * with the name. Pay groups announce no Events.
+   * Pay group `editedPayGroupId` (none for an add) to `name`, in one
+   * transaction, once it's locked the Legal Entity's row
+   * (`lockOpenLegalEntity`), refusing an unknown or Archived Legal Entity.
+   * Refused as `nameTaken`, naming the holder, if the unique index finds
+   * another of its Pay groups than `editedPayGroupId`, the one being
+   * edited, with the name. Pay groups announce no Events.
    */
   async function savingPayGroup(
     legalEntityId: string,
     name: string,
-    self: string | undefined,
+    editedPayGroupId: string | undefined,
     save: (trx: Transaction<DB>) => Promise<SavePayGroupResult>,
   ): Promise<SavePayGroupResult> {
     if (!ulid.test(legalEntityId)) return { ok: false, failure: "notFound" };
     try {
       return await db.transaction().execute(async (trx) => {
-        const legalEntity = await trx
-          .selectFrom("legalEntities")
-          .select("archived")
-          .where("id", "=", legalEntityId)
-          .forUpdate()
-          .executeTakeFirst();
-        if (!legalEntity) return { ok: false, failure: "notFound" };
-        if (legalEntity.archived) return { ok: false, failure: "archived" };
+        const refused = await lockOpenLegalEntity(trx, legalEntityId);
+        if (refused) return { ok: false, failure: refused };
         return save(trx);
       });
     } catch (error) {
@@ -766,7 +765,9 @@ export function createEntitiesData(
           .selectFrom("payGroups")
           .select(["name", "archived"])
           .where("legalEntityId", "=", legalEntityId)
-          .$if(self !== undefined, (qb) => qb.where("id", "<>", self!))
+          .$if(editedPayGroupId !== undefined, (qb) =>
+            qb.where("id", "<>", editedPayGroupId!),
+          )
           .where(sql`lower(name)`, "=", sql`lower(${name})`)
           .executeTakeFirstOrThrow(),
       };
@@ -795,14 +796,8 @@ export function createEntitiesData(
     return db.transaction().execute(async (trx) => {
       // Locked, so Archives of its Pay groups, and its own Archive, wait
       // for each other: each sees the Pay groups the one before left open.
-      const legalEntity = await trx
-        .selectFrom("legalEntities")
-        .select("archived")
-        .where("id", "=", legalEntityId)
-        .forUpdate()
-        .executeTakeFirst();
-      if (!legalEntity) return { ok: false, failure: "notFound" };
-      if (legalEntity.archived) return { ok: false, failure: "archived" };
+      const refused = await lockOpenLegalEntity(trx, legalEntityId);
+      if (refused) return { ok: false, failure: refused };
       const current = await trx
         .selectFrom("payGroups")
         .select(["id", "version", "archived"])
@@ -963,6 +958,27 @@ async function findLegalEntityIn(db: Kysely<DB>, id: string) {
     .where("legalEntities.id", "=", id)
     .executeTakeFirst();
   return row && legalEntityOf(row);
+}
+
+/**
+ * Locks the Legal Entity `legalEntityId`'s row in `trx`, for a write to one
+ * of its Pay groups, so the write and the Legal Entity's Archive, and other
+ * such writes, wait for each other. Says why the write is refused: the
+ * Legal Entity is unknown (`notFound`) or Archived (`archived`); `undefined`
+ * if it's open.
+ */
+async function lockOpenLegalEntity(
+  trx: Transaction<DB>,
+  legalEntityId: string,
+): Promise<"notFound" | "archived" | undefined> {
+  const legalEntity = await trx
+    .selectFrom("legalEntities")
+    .select("archived")
+    .where("id", "=", legalEntityId)
+    .forUpdate()
+    .executeTakeFirst();
+  if (!legalEntity) return "notFound";
+  return legalEntity.archived ? "archived" : undefined;
 }
 
 /**

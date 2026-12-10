@@ -1,16 +1,10 @@
-import { data, redirect } from "react-router";
+import { data } from "react-router";
 
 import { LegalEntityNotFound } from "../components/legal-entity-not-found";
 import { PayGroupForm } from "../components/pay-group-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { payGroupsTabOf, savePayGroup } from "../data/pay-group-save.server";
-import { useListSearch } from "../lib/search";
-import {
-  invalidIn,
-  leaveUnsaved,
-  toastSubmission,
-  useLeaveUnsaved,
-} from "../lib/submission-toast";
+import { openLegalEntity, savePayGroup } from "../data/pay-group-save.server";
+import { invalidIn, toastSaveUnlessArchived } from "../lib/submission-toast";
 
 import type { Route } from "./+types/pay-group-edit";
 
@@ -25,10 +19,8 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
     entities.findLegalEntity(params.id),
     entities.findPayGroup(params.id, params.payGroupId),
   ]);
-  if (!legalEntity || !payGroup) throw data(null, { status: 404 });
-  if (legalEntity.archived) {
-    throw redirect(payGroupsTabOf(url, legalEntity.id));
-  }
+  if (!payGroup) throw data(null, { status: 404 });
+  openLegalEntity(url, legalEntity);
   return { payGroup };
 }
 
@@ -52,22 +44,14 @@ export async function action({
 
 /**
  * Says it saved the Pay group once it's saved, or keeps the form as it
- * was, with an error toast, if the save fails unexpectedly. If the Legal
- * Entity was Archived since the form opened, shows its page, with an error
- * toast; what was typed is lost.
+ * was, with an error toast, if the save fails unexpectedly
+ * (`toastSaveUnlessArchived`).
  */
 export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  const saved = await toastSubmission(serverAction, request);
-  if (saved && "archivedLegalName" in saved) {
-    return leaveUnsaved(
-      `Couldn’t save ${saved.archivedLegalName}: it was archived by someone else`,
-      saved.page,
-    );
-  }
-  return saved;
+  return toastSaveUnlessArchived(serverAction, request);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -78,24 +62,18 @@ export function meta({ loaderData }: Route.MetaArgs) {
   ];
 }
 
-/**
- * The Pay group's fields, filled in, to change, beside the list, in place
- * of the Legal Entity's page. Cancel goes back to its page.
- */
+/** The Pay group's fields, filled in, to change. */
 export default function PayGroupEdit({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
   const { payGroup } = loaderData;
-  const search = useListSearch();
-  useLeaveUnsaved();
-
   return (
     <PayGroupForm
       title={`Edit ${payGroup.name}`}
       payGroup={payGroup}
       invalid={invalidIn(actionData)}
-      cancelTo={{ pathname: `/entities/${payGroup.legalEntityId}`, search }}
+      legalEntityId={payGroup.legalEntityId}
     />
   );
 }
