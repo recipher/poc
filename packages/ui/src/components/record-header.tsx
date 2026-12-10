@@ -25,7 +25,8 @@ export interface RecordIdentity {
  * tab: the record's name with its `badges` (such as the Archived badge) and
  * its `actions` on the right, a muted `summary` line of the facts that
  * matter most, spaced apart with no separators, and its other `details` as
- * a label/value list on a tinted panel. Each App picks its own fields.
+ * a label/value list on a tinted panel, left out when there are none, for
+ * a page that shows them on a tab instead. Each App picks its own fields.
  */
 function RecordHeader({
   title,
@@ -50,14 +51,16 @@ function RecordHeader({
         </div>
         {actions}
       </div>
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 rounded-md bg-muted/40 p-3 text-sm">
-        {details.map((detail) => (
-          <React.Fragment key={detail.label}>
-            <dt className="text-muted-foreground">{detail.label}</dt>
-            <dd>{detail.value}</dd>
-          </React.Fragment>
-        ))}
-      </dl>
+      {details.length > 0 && (
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 rounded-md bg-muted/40 p-3 text-sm">
+          {details.map((detail) => (
+            <React.Fragment key={detail.label}>
+              <dt className="text-muted-foreground">{detail.label}</dt>
+              <dd>{detail.value}</dd>
+            </React.Fragment>
+          ))}
+        </dl>
+      )}
     </header>
   );
 }

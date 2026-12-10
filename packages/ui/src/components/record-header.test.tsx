@@ -57,4 +57,10 @@ describe("RecordHeader", () => {
       "12",
     );
   });
+
+  it("leaves the details panel out when there are none", () => {
+    render(<RecordHeader title="Recipher Ltd" details={[]} />);
+
+    expect(screen.getByRole("banner").querySelector("dl")).toBeNull();
+  });
 });
