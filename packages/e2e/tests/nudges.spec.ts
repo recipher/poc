@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import type { Frame, FrameLocator, Locator, Page } from "@playwright/test";
 
 import { isolatedWorkerUrl, urls } from "../playwright.config";
-import { chooseCountry } from "./forms";
+import { chooseCountry, pickDate } from "./forms";
 import { appIn } from "./frames";
 import { expect, test } from "./test";
 
@@ -57,7 +57,7 @@ async function fillAccount(app: AppScope, name: string) {
   await choose(app, "Plan", "Team");
   await choose(app, "Status", "Active");
   await chooseCountry(app, "Portugal");
-  await app.getByLabel("Customer since").fill("2026-01-15");
+  await pickDate(app, "Customer since", "2026-01-15");
   await app.getByRole("spinbutton", { name: "Seats" }).fill("12");
 }
 
@@ -71,7 +71,7 @@ async function fillWorker(app: AppScope, name: string) {
   await app
     .getByRole("textbox", { name: "Email" })
     .fill(`${name.replaceAll(" ", ".").toLowerCase()}@example.com`);
-  await app.getByLabel("Start date").fill("2026-02-01");
+  await pickDate(app, "Start date", "2026-02-01");
 }
 
 /**

@@ -1,5 +1,6 @@
 import { Button } from "@poc/ui/components/button";
 import { CountrySelect } from "@poc/ui/components/country-select";
+import { DatePicker } from "@poc/ui/components/date-picker";
 import { Input } from "@poc/ui/components/input";
 import { FormField, type FieldControl } from "@poc/ui/components/form-field";
 import { FormSection } from "@poc/ui/components/form-section";
@@ -171,11 +172,15 @@ export function AccountForm({
               className="w-full"
             />
           ))}
-          {row(
-            "customerSince",
-            "Customer since",
-            text("customerSince", { type: "date" }),
-          )}
+          {row("customerSince", "Customer since", (control) => (
+            <DatePicker
+              {...control}
+              name="customerSince"
+              defaultValue={value("customerSince") ?? ""}
+              required
+              className="w-full"
+            />
+          ))}
         </FormSection>
         <FormSection title="Their plan">
           {row("plan", "Plan", choice("plan", plans, "Choose a plan"))}

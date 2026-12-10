@@ -7,7 +7,7 @@ import { deleteSubscribers } from "../../inbox/novu/subscribers.ts";
 import { isolatedSettingsUrl, urls } from "../playwright.config";
 import { clients, stubUrl, type UserName } from "../stub/config.ts";
 import { e2eNovu } from "../stub/novu.ts";
-import { chooseCountry } from "./forms";
+import { chooseCountry, pickDate } from "./forms";
 import { appIn, apps, bridged, frameUrl, open } from "./frames";
 import { emailsTo } from "./mailpit";
 import {
@@ -273,7 +273,7 @@ async function addWorkerFor(
     await choose(form, "Status", "Active");
     await chooseCountry(form, "Portugal");
     await form.getByRole("textbox", { name: "Email" }).fill(owner);
-    await form.getByLabel("Start date").fill("2026-02-01");
+    await pickDate(form, "Start date", "2026-02-01");
     await saveWorker(form, name);
     workerUrl = alices.url();
   });
@@ -295,7 +295,7 @@ async function addAccountFor(browser: Browser, name: string, owner: string) {
     await choose(form, "Plan", "Team");
     await choose(form, "Status", "Active");
     await chooseCountry(form, "Portugal");
-    await form.getByLabel("Customer since").fill("2026-01-15");
+    await pickDate(form, "Customer since", "2026-01-15");
     await form.getByRole("spinbutton", { name: "Seats" }).fill("12");
     await form.getByRole("button", { name: "Save" }).click();
     await expect(

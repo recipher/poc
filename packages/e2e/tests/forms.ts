@@ -17,3 +17,30 @@ export async function chooseCountry(app: FrameLocator | Page, country: string) {
     await expect(select).toHaveText(country, { timeout: 1000 });
   }).toPass();
 }
+
+/**
+ * Picks `iso` (`YYYY-MM-DD`) in the date picker labelled `label` in `app`:
+ * opens its calendar, chooses the year and month from its lists, and clicks
+ * the day. Opening is retried, since a click that lands before the page
+ * hydrates does nothing.
+ */
+export async function pickDate(
+  app: FrameLocator | Page,
+  label: string,
+  iso: string,
+) {
+  const [year, month] = iso.split("-").map(Number);
+  const calendar = app.locator("[data-slot=calendar]");
+  await expect(async () => {
+    await app.getByRole("button", { name: label, exact: true }).click();
+    await expect(calendar).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await calendar
+    .getByRole("combobox", { name: "Choose the Year" })
+    .selectOption(String(year));
+  await calendar
+    .getByRole("combobox", { name: "Choose the Month" })
+    .selectOption(String(month! - 1));
+  await calendar.locator(`[data-day="${iso}"] button`).click();
+  await expect(calendar).toBeHidden();
+}

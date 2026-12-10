@@ -3,6 +3,7 @@ import { withFga } from "@poc/fga/react-router.testing";
 import { fakeWriter } from "@poc/fga/testing";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { testDb } from "@poc/db/testing";
+import { pickDate } from "@poc/ui/testing";
 import { createRoutesStub, data, RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
@@ -154,10 +155,11 @@ describe("adding an Account", () => {
       await screen.findByRole("heading", { name: "New account" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Accounts" })).toBeVisible();
-    for (const label of ["Name", "Owner email", "Customer since"]) {
+    for (const label of ["Name", "Owner email"]) {
       expect(field(label)).toHaveValue("");
       expect(field(label)).toBeRequired();
     }
+    expect(field("Customer since")).toHaveTextContent("Pick a date");
     // A number input with nothing in it has no value.
     expect(field("Seats")).toHaveValue(null);
     expect(field("Seats")).toBeRequired();
@@ -180,7 +182,7 @@ describe("adding an Account", () => {
     await choose("Plan", "Team");
     await choose("Status", "Trial");
     await choose("Country", "Ireland");
-    type("Customer since", "2026-02-02");
+    await pickDate(field("Customer since"), "2026-02-02");
     type("Seats", "5");
     save();
 
@@ -316,12 +318,15 @@ describe("the form's inline errors", () => {
     for (const [label, id] of [
       ["Name", "account-name"],
       ["Owner email", "account-ownerEmail"],
-      ["Customer since", "account-customerSince"],
       ["Seats", "account-seats"],
     ]) {
       expect(field(label)).toHaveAttribute("id", id);
       expect(field(label)).toHaveAttribute("autocomplete", `off-${id}`);
     }
+    expect(field("Customer since")).toHaveAttribute(
+      "id",
+      "account-customerSince",
+    );
     for (const [label, id] of [
       ["Country", "account-country"],
       ["Plan", "account-plan"],
@@ -354,7 +359,7 @@ describe("editing an Account", () => {
     ).toBeInTheDocument();
     expect(field("Name")).toHaveValue("Cobalt Facilities");
     expect(field("Owner email")).toHaveValue("sara@x.test");
-    expect(field("Customer since")).toHaveValue("2026-11-18");
+    expect(field("Customer since")).toHaveTextContent("18 Nov 2026");
     expect(field("Seats")).toHaveValue(10);
     for (const [label, value] of [
       ["Plan", "Team"],
@@ -467,7 +472,7 @@ describe("a save that fails unexpectedly", () => {
     await choose("Plan", "Team");
     await choose("Status", "Trial");
     await choose("Country", "Ireland");
-    type("Customer since", "2026-02-02");
+    await pickDate(field("Customer since"), "2026-02-02");
     type("Seats", "5");
     save();
 

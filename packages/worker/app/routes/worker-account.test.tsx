@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { accounts } from "@poc/account/seed";
 import { testDb } from "@poc/db/testing";
+import { pickDate } from "@poc/ui/testing";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 import { describe, expect, it } from "vitest";
 
@@ -293,7 +294,7 @@ describe("assigning a Worker's Account", () => {
       await screen.findByRole("option", { name: "United Kingdom" }),
     );
     type("Email", "mia.novak@example.com");
-    type("Start date", "2026-02-02");
+    await pickDate(within(pane()).getByLabelText("Start date"), "2026-02-02");
     await pick("Dunmore Estates");
     save();
 
