@@ -5,6 +5,10 @@ import * as createHistory from "./2026121002_create_history.ts";
 import * as createOutbox from "./2026121003_create_outbox.ts";
 import * as createPayGroups from "./2026121004_create_pay_groups.ts";
 import * as backfillPayGroups from "./2026121005_backfill_pay_groups.ts";
+import * as createPayrollProviders from "./2026121006_create_payroll_providers.ts";
+import * as addLegalEntityPayrollProvider from "./2026121007_add_legal_entity_payroll_provider.ts";
+import * as backfillLegalEntityPayrollProviders from "./2026121008_backfill_legal_entity_payroll_providers.ts";
+import * as addPayGroupPayrollProvider from "./2026121009_add_pay_group_payroll_provider.ts";
 
 /**
  * Entities' migrations, by their timestamp-prefixed names, run in order on
@@ -19,4 +23,9 @@ export const migrations: Migrations = {
   "2026121003_create_outbox": createOutbox,
   "2026121004_create_pay_groups": createPayGroups,
   "2026121005_backfill_pay_groups": backfillPayGroups,
+  "2026121006_create_payroll_providers": createPayrollProviders,
+  "2026121007_add_legal_entity_payroll_provider": addLegalEntityPayrollProvider,
+  "2026121008_backfill_legal_entity_payroll_providers":
+    backfillLegalEntityPayrollProviders,
+  "2026121009_add_pay_group_payroll_provider": addPayGroupPayrollProvider,
 };

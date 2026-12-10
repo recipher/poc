@@ -7,8 +7,9 @@ import {
 
 export default [
   index("routes/home.tsx"),
-  // The sections strip across the top of every section's pages. Only Legal
-  // Entities is live: Milestones, Schedules and Settings have no routes.
+  // The sections strip across the top of every section's pages. Legal
+  // Entities and Payroll Providers are live: Milestones, Schedules and
+  // Settings have no routes.
   layout("routes/sections.tsx", [
     // The list, beside a Legal Entity or Add.
     route("entities", "routes/legal-entities.tsx", [
@@ -25,6 +26,19 @@ export default [
       route(":id/edit", "routes/legal-entity-edit.tsx"),
       route(":id/pay-groups/new", "routes/pay-group-new.tsx"),
       route(":id/pay-groups/:payGroupId/edit", "routes/pay-group-edit.tsx"),
+    ]),
+    // The Payroll providers list, beside a Payroll provider or Add.
+    route("providers", "routes/payroll-providers.tsx", [
+      index("routes/payroll-providers-index.tsx"),
+      route("new", "routes/payroll-provider-new.tsx"),
+      // The Payroll provider's page and its tabs: Used by at the page's own
+      // address, then Changes.
+      route(":id", "routes/payroll-provider.tsx", [
+        index("routes/payroll-provider-used-by.tsx"),
+        route("changes", "routes/payroll-provider-changes.tsx"),
+      ]),
+      // Edit replaces the Payroll provider's page, its header and tab.
+      route(":id/edit", "routes/payroll-provider-edit.tsx"),
     ]),
   ]),
   route("auth/*", "routes/auth.ts"),

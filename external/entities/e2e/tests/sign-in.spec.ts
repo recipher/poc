@@ -14,6 +14,7 @@ test("an Administrator, as FGA says, signs in and sees the Legal Entities", asyn
   const strip = page.getByRole("navigation", { name: "Sections" });
   await expect(strip.getByRole("listitem")).toHaveText([
     "Legal Entities",
+    "Payroll Providers",
     "Milestones",
     "Schedules",
     "Settings",

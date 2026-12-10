@@ -52,11 +52,12 @@ describe("entities_app", () => {
     expect(await app.selectFrom("outbox").select("id").execute()).toEqual([]);
   });
 
-  it("can't delete Legal Entities, its Copy of Accounts or its History", async () => {
+  it("can't delete Legal Entities, Payroll providers, its Copy of Accounts or its History", async () => {
     await grantAppRole(owner, "entities", "entities_app");
 
     for (const table of [
       "legalEntities",
+      "payrollProviders",
       "accountCopies",
       "history",
     ] as const) {

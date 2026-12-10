@@ -51,6 +51,8 @@ const payGroupFieldsInput = z.object({
   ruleWeekdayPlacement: optional,
   ruleDay: optional,
   ruleMonth: optional,
+  // Blank or missing for "Same as legal entity".
+  payGroupPayrollProviderId: optional,
 });
 
 /**
@@ -85,8 +87,9 @@ const ruleParameters = (frequency: PayFrequency) => {
 
 /**
  * What an Administrator submits for a Pay group, as the Pay group form
- * sends it, trimmed: its name, Pay frequency, period start, and Pay date
- * rule, its kind then its parameters. A period start counts only for a
+ * sends it, trimmed: its name, Pay frequency, period start, Pay date
+ * rule, its kind then its parameters, and its own Payroll provider's id,
+ * none (`null`) when it follows its Legal Entity's. A period start counts only for a
  * counted frequency, which needs one; a rule's parameters count only for
  * its kind, which needs them all; N runs from 1 to one Pay period's length
  * for the frequency, and a day of the month is for Monthly only. The
@@ -137,6 +140,7 @@ export const payGroupInput = payGroupFieldsInput
       ruleKind: fields.ruleKind,
       ...ruleParameters(fields.frequency)[fields.ruleKind].parse(fields),
     }),
+    payrollProviderId: fields.payGroupPayrollProviderId ?? null,
   }));
 
 /** Adds a sub-schema's issues to `ctx`, at their fields. */
@@ -150,10 +154,12 @@ function report(
 }
 
 /**
- * A Pay group's fields, parsed: its name and the structure of its Pay
- * dates, what adding a Legal Entity with its first Pay group takes, and
+ * A Pay group's fields, parsed: its name, the structure of its Pay dates,
+ * and its own Payroll provider's id, `null` when it follows its Legal
+ * Entity's: what adding a Legal Entity with its first Pay group takes, and
  * adding or editing one.
  */
 export interface PayGroupInput extends PayDateStructure {
   name: string;
+  payrollProviderId: string | null;
 }

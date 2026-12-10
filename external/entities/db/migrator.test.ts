@@ -35,7 +35,7 @@ beforeAll(async () => {
 describe("Entities' migrator", () => {
   it("migrates Entities' database, returning the latest migration's name", async () => {
     expect(await handler()).toEqual({
-      migration: "2026121005_backfill_pay_groups",
+      migration: "2026121009_add_pay_group_payroll_provider",
     });
   });
 

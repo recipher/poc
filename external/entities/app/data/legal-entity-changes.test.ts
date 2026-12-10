@@ -12,6 +12,7 @@ import {
   payGroupChangeFields,
   payDateStructureColumnsOf,
 } from "./pay-groups.server.ts";
+import { recipherPayroll } from "../test/payroll-providers.ts";
 
 // The cases add Legal Entities, Pay groups and their Changes, so they get
 // their own database.
@@ -28,6 +29,7 @@ async function addLegalEntity(legalName: string) {
     legalName,
     country: "DE",
     registrationNumber: null,
+    payrollProviderId: recipherPayroll,
     firstPayGroup: monthlyPayGroup,
   });
   if (!added.ok) throw new Error(added.failure);
@@ -67,6 +69,7 @@ async function addPayGroup(legalEntityId: string, name: string) {
       legalEntityId,
       name,
       ...structure,
+      payrollProviderId: null,
       archived: false,
     }),
   });
@@ -88,6 +91,7 @@ describe("listChanges", () => {
       legalName: "Merged AG",
       country: "DE",
       registrationNumber: null,
+      payrollProviderId: recipherPayroll,
     });
     const weekly = await addPayGroup(id, "Weekly");
 

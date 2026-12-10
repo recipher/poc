@@ -1,6 +1,7 @@
 import { data, redirect } from "react-router";
 
 import { payGroupFields, payGroupNameTaken } from "../lib/pay-group-checks";
+import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
 import { legalEntityPageOf } from "../lib/search";
 import type { ArchivedMeanwhile } from "../lib/submission-toast";
 import type {
@@ -31,8 +32,9 @@ export function openLegalEntity(
  * What the Pay group form's server actions do: parse what the form
  * submitted with `payGroupInput`, save it with `save`, then go to the Legal
  * Entity's Pay groups tab, keeping the list's search. A form that doesn't
- * validate, or whose name another of the Legal Entity's Pay groups has,
- * comes back with each wrong field's error and what was typed. If the
+ * validate, whose name another of the Legal Entity's Pay groups has, or
+ * whose newly named Payroll provider is Archived or gone, comes back with
+ * each wrong field's error and what was typed. If the
  * Legal Entity was Archived since the form opened, it says so, for the
  * `clientAction` to leave for its page; an unknown one, or Pay group, is
  * not found.
@@ -68,6 +70,11 @@ export async function savePayGroup(
     switch (saved.failure) {
       case "notFound":
         throw data(null, { status: 404 });
+      case "payrollProviderArchived":
+      case "payrollProviderUnavailable":
+        return invalid(
+          payrollProviderRefused("payGroupPayrollProviderId", saved.failure),
+        );
       case "nameTaken": {
         const legalEntity = await entities.findLegalEntity(legalEntityId);
         return invalid({
@@ -80,7 +87,7 @@ export async function savePayGroup(
       case "archived": {
         const legalEntity = await entities.findLegalEntity(legalEntityId);
         return {
-          archivedLegalName: legalEntity?.legalName ?? "",
+          archivedName: legalEntity?.legalName ?? "",
           page: tab,
         } satisfies ArchivedMeanwhile;
       }

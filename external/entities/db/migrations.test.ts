@@ -3,6 +3,7 @@ import { readdir } from "node:fs/promises";
 import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { readHistory } from "@poc/history";
+import type { Kysely } from "kysely";
 import { describe, expect, it } from "vitest";
 
 import { migrations } from "./migrations/index.ts";
@@ -126,5 +127,183 @@ describe("the Pay groups backfill", () => {
     expect(
       await owner.selectFrom("history").select("id").orderBy("id").execute(),
     ).toEqual(changes);
+  });
+});
+
+/** Thrown to undo a case's transaction. */
+class Rollback extends Error {}
+
+/**
+ * Runs `body` in a transaction it then undoes, so each case starts from
+ * the seed and the Legal Entities the other cases added.
+ */
+async function rolledBack(body: (trx: Kysely<DB>) => Promise<void>) {
+  await owner
+    .transaction()
+    .execute(async (trx) => {
+      await body(trx);
+      throw new Rollback();
+    })
+    .catch((error: unknown) => {
+      if (!(error instanceof Rollback)) throw error;
+    });
+}
+
+describe("the Legal Entities' Payroll providers backfill", () => {
+  const backfill =
+    migrations["2026121008_backfill_legal_entity_payroll_providers"]!;
+  const alice = { id: "auth0|alice", name: "Alice", email: "a@example.com" };
+  const recipherPayroll = "01KJ4M8Z2B3W5Q6R7T8V9PP001";
+
+  /**
+   * Adds a Legal Entity with no Payroll provider in `db`, as a server a
+   * deploy behind can.
+   */
+  async function addWithoutPayrollProvider(db: Kysely<DB>, archived = false) {
+    const id = newId();
+    await db
+      .insertInto("legalEntities")
+      .values({
+        id,
+        legalName: `Leftover ${id} Ltd`,
+        country: "FR",
+        registrationNumber: null,
+        accountId: null,
+        archived,
+        createdBy: alice,
+        updatedBy: alice,
+      })
+      .execute();
+    return id;
+  }
+
+  /** Gives every Legal Entity in `db` without a Payroll provider one. */
+  const assignEvery = (db: Kysely<DB>) =>
+    db
+      .updateTable("legalEntities")
+      .set({ payrollProviderId: recipherPayroll })
+      .where("payrollProviderId", "is", null)
+      .execute();
+
+  const unassigned = (db: Kysely<DB>) =>
+    db
+      .selectFrom("payrollProviders")
+      .selectAll()
+      .where("name", "=", "Unassigned")
+      .execute();
+
+  it("gives each Legal Entity without one, Archived or not, the one Internal Payroll provider Unassigned, in GB, by System", async () => {
+    await rolledBack(async (trx) => {
+      await assignEvery(trx);
+      const leftover = await addWithoutPayrollProvider(trx);
+      const archived = await addWithoutPayrollProvider(trx, true);
+
+      await backfill.up(trx);
+
+      const payrollProviders = await unassigned(trx);
+      expect(payrollProviders).toEqual([
+        expect.objectContaining({
+          id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+          name: "Unassigned",
+          kind: "internal",
+          country: "GB",
+          archived: false,
+          version: 1,
+          createdBy: SYSTEM,
+          updatedBy: SYSTEM,
+        }),
+      ]);
+      const legalEntities = await trx
+        .selectFrom("legalEntities")
+        .select(["id", "payrollProviderId", "version", "updatedBy"])
+        .where("id", "in", [leftover, archived])
+        .orderBy("id")
+        .execute();
+      // Not a write to the Legal Entity: its version and Author stay.
+      expect(legalEntities).toEqual(
+        [leftover, archived].sort().map((id) => ({
+          id,
+          payrollProviderId: payrollProviders[0]!.id,
+          version: 1,
+          updatedBy: alice,
+        })),
+      );
+    });
+  });
+
+  it("records Unassigned's Added Change by System, record kind payroll-provider, and none for the Legal Entities, announcing nothing", async () => {
+    await rolledBack(async (trx) => {
+      await assignEvery(trx);
+      const leftover = await addWithoutPayrollProvider(trx);
+
+      await backfill.up(trx);
+
+      const [payrollProvider] = await unassigned(trx);
+      const { changes } = await readHistory(trx, {
+        record: "payroll-provider",
+        id: payrollProvider!.id,
+      });
+      expect(changes).toEqual([
+        expect.objectContaining({
+          id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+          kind: "added",
+          version: 1,
+          by: SYSTEM,
+          before: null,
+          after: {
+            name: "Unassigned",
+            kind: "internal",
+            country: "GB",
+            archived: false,
+          },
+        }),
+      ]);
+      expect(
+        (await readHistory(trx, { record: "legal-entity", id: leftover }))
+          .changes,
+      ).toEqual([]);
+      expect(await trx.selectFrom("outbox").selectAll().execute()).toEqual([]);
+    });
+  });
+
+  it("creates nothing, and changes nothing, when every Legal Entity has one", async () => {
+    await rolledBack(async (trx) => {
+      await assignEvery(trx);
+      const before = await trx
+        .selectFrom("legalEntities")
+        .selectAll()
+        .orderBy("id")
+        .execute();
+      const changes = await trx
+        .selectFrom("history")
+        .select("id")
+        .orderBy("id")
+        .execute();
+
+      await backfill.up(trx);
+
+      expect(await unassigned(trx)).toEqual([]);
+      expect(
+        await trx
+          .selectFrom("legalEntities")
+          .selectAll()
+          .orderBy("id")
+          .execute(),
+      ).toEqual(before);
+      expect(
+        await trx.selectFrom("history").select("id").orderBy("id").execute(),
+      ).toEqual(changes);
+    });
+  });
+
+  it("creates nothing on an empty database, as production's starts", async () => {
+    await rolledBack(async (trx) => {
+      await trx.deleteFrom("payGroups").execute();
+      await trx.deleteFrom("legalEntities").execute();
+
+      await backfill.up(trx);
+
+      expect(await unassigned(trx)).toEqual([]);
+    });
   });
 });

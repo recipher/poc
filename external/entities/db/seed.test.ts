@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { seed } from "./seed.ts";
 import { seededAccounts } from "./seeded-accounts.ts";
 import { seededLegalEntities } from "./seeded-legal-entities.ts";
+import { seededPayrollProviders } from "./seeded-payroll-providers.ts";
 import type { DB } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
@@ -98,6 +99,7 @@ describe("Entities' seed", () => {
           legalName: "Recipher Ltd",
           country: "GB",
           registrationNumber: "09876543",
+          payrollProviderId: "01KJ4M8Z2B3W5Q6R7T8V9PP001",
           belongsTo: "internal",
           archived: false,
         },
@@ -118,6 +120,7 @@ describe("Entities' seed", () => {
           legalName: "Acme Construction Ltd",
           country: "GB",
           registrationNumber: "04567812",
+          payrollProviderId: "01KJ4M8Z2B3W5Q6R7T8V9PP003",
           belongsTo: "01KH2DJ200SHCYE5YWRWCEN6CD",
           archived: false,
         },
@@ -224,6 +227,7 @@ describe("Entities' seed", () => {
           frequency: "monthly",
           periodStart: null,
           rule: expect.objectContaining({ kind: payGroup!.ruleKind }),
+          payrollProviderId: "legal-entity",
           archived: false,
         },
       }),
@@ -285,5 +289,443 @@ describe("Entities' seed", () => {
         expect(accountIds).toContain(entity.accountId);
       }
     }
+  });
+});
+
+describe("Entities' seeded Payroll providers", () => {
+  const recipherPayroll = "01KJ4M8Z2B3W5Q6R7T8V9PP001";
+
+  const payrollProviders = () =>
+    owner.selectFrom("payrollProviders").selectAll().orderBy("id").execute();
+
+  afterEach(async () => {
+    await owner
+      .updateTable("payrollProviders")
+      .set({ name: "Recipher Payroll", archived: false, version: 1 })
+      .where("id", "=", recipherPayroll)
+      .execute();
+  });
+
+  it("holds Recipher's two Internal ones and three invented External ones, with fixed ULIDs, open, at version 1, by System", async () => {
+    const rows = await payrollProviders();
+
+    expect(
+      rows.map(({ id, name, kind, country }) => ({ id, name, kind, country })),
+    ).toEqual([
+      {
+        id: recipherPayroll,
+        name: "Recipher Payroll",
+        kind: "internal",
+        country: "GB",
+      },
+      {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9PP002",
+        name: "Recipher Payroll NL",
+        kind: "internal",
+        country: "NL",
+      },
+      {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9PP003",
+        name: "Northgate Payroll Services",
+        kind: "external",
+        country: "GB",
+      },
+      {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9PP004",
+        name: "Liffey Payroll Bureau",
+        kind: "external",
+        country: "IE",
+      },
+      {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9PP005",
+        name: "Lohnwerk GmbH",
+        kind: "external",
+        country: "DE",
+      },
+    ]);
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        archived: false,
+        version: 1,
+        createdAt: seededAt,
+        createdBy: SYSTEM,
+        updatedAt: seededAt,
+        updatedBy: SYSTEM,
+      });
+    }
+  });
+
+  it("gives each an Added Change by System, with its name, kind and Country", async () => {
+    const { changes } = await readHistory(owner, {
+      record: "payroll-provider",
+      id: recipherPayroll,
+    });
+
+    expect(changes).toEqual([
+      expect.objectContaining({
+        kind: "added",
+        by: SYSTEM,
+        before: null,
+        after: {
+          name: "Recipher Payroll",
+          kind: "internal",
+          country: "GB",
+          archived: false,
+        },
+      }),
+    ]);
+  });
+
+  it("leaves one already there alone, changed or Archived, and changes nothing when run again", async () => {
+    await owner
+      .updateTable("payrollProviders")
+      .set({ name: "Recipher Payroll UK", archived: true, version: 3 })
+      .where("id", "=", recipherPayroll)
+      .execute();
+    const before = await payrollProviders();
+
+    await runSeed(owner, seed);
+
+    expect(await payrollProviders()).toEqual(before);
+    const { changes } = await readHistory(owner, {
+      record: "payroll-provider",
+      id: recipherPayroll,
+    });
+    expect(changes).toHaveLength(1);
+  });
+});
+
+describe("Entities' seeded Legal Entities' Payroll providers", () => {
+  /** Recipher B.V., which Recipher Payroll NL runs. */
+  const recipherBv = "01KJ4M8Z2B3W5Q6R7T8V9XYZA2";
+  const recipherPayrollNl = "01KJ4M8Z2B3W5Q6R7T8V9PP002";
+
+  afterEach(async () => {
+    await owner
+      .updateTable("legalEntities")
+      .set({
+        legalName: "Recipher B.V.",
+        payrollProviderId: recipherPayrollNl,
+        version: 1,
+      })
+      .where("id", "=", recipherBv)
+      .execute();
+    // Its version goes back to 1, so its later Changes go too.
+    await owner
+      .deleteFrom("history")
+      .where("recordId", "=", recipherBv)
+      .where("version", ">", 1)
+      .execute();
+    await owner.deleteFrom("outbox").execute();
+    await owner
+      .deleteFrom("payrollProviders")
+      .where("name", "=", "Unassigned")
+      .execute();
+  });
+
+  it("gives every seeded Legal Entity a seeded Payroll provider", async () => {
+    const seededIds = new Set(seededPayrollProviders.map(({ id }) => id));
+    const rows = await legalEntities();
+
+    for (const row of rows) {
+      expect(seededIds).toContain(row.payrollProviderId);
+    }
+  });
+
+  it("gives at least one a Payroll provider in another Country from its own", async () => {
+    const countryOf = new Map(
+      seededPayrollProviders.map(({ id, country }) => [id, country]),
+    );
+    const elsewhere = (await legalEntities()).filter(
+      (row) => countryOf.get(row.payrollProviderId!) !== row.country,
+    );
+
+    expect(elsewhere.length).toBeGreaterThan(0);
+  });
+
+  it("moves a seeded Legal Entity the backfill put on Unassigned to its seeded Payroll provider", async () => {
+    const unassigned = "01KJ4M8Z2B3W5Q6R7T8V9PPZZZ";
+    await owner
+      .insertInto("payrollProviders")
+      .values({
+        id: unassigned,
+        name: "Unassigned",
+        kind: "internal",
+        country: "GB",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    await owner
+      .updateTable("legalEntities")
+      .set({ payrollProviderId: unassigned })
+      .where("id", "=", recipherBv)
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(
+      await owner
+        .selectFrom("legalEntities")
+        .select(["payrollProviderId", "version"])
+        .where("id", "=", recipherBv)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ payrollProviderId: recipherPayrollNl, version: 2 });
+    const { changes } = await readHistory(owner, {
+      record: "legal-entity",
+      id: recipherBv,
+    });
+    expect(changes[0]).toMatchObject({
+      kind: "edited",
+      by: SYSTEM,
+      before: { payrollProviderId: unassigned },
+      after: { payrollProviderId: recipherPayrollNl },
+    });
+    // The Legal Entity Event carries no Payroll provider, so there's
+    // nothing to announce, as for an Edit of only that.
+    expect(await owner.selectFrom("outbox").selectAll().execute()).toEqual([]);
+  });
+
+  it("puts back one that differs in more, announcing it without its Payroll provider", async () => {
+    const recipherPayroll = "01KJ4M8Z2B3W5Q6R7T8V9PP001";
+    await owner
+      .updateTable("legalEntities")
+      .set({
+        legalName: "Recipher Holland",
+        payrollProviderId: recipherPayroll,
+      })
+      .where("id", "=", recipherBv)
+      .execute();
+
+    await runSeed(owner, seed);
+
+    const events = await owner
+      .selectFrom("outbox")
+      .select(["detailType", "detail"])
+      .execute();
+    expect(events).toHaveLength(1);
+    expect(events[0]!.detailType).toBe("Legal Entity changed");
+    expect(events[0]!.detail).toMatchObject({
+      legalEntity: { legalName: "Recipher B.V.", version: 2 },
+      before: { legalName: "Recipher Holland" },
+    });
+    expect(events[0]!.detail).not.toHaveProperty(
+      "legalEntity.payrollProviderId",
+    );
+    expect(events[0]!.detail).not.toHaveProperty("before.payrollProviderId");
+    const { changes } = await readHistory(owner, {
+      record: "legal-entity",
+      id: recipherBv,
+    });
+    expect(changes[0]).toMatchObject({
+      before: {
+        legalName: "Recipher Holland",
+        payrollProviderId: recipherPayroll,
+      },
+      after: {
+        legalName: "Recipher B.V.",
+        payrollProviderId: recipherPayrollNl,
+      },
+    });
+  });
+});
+
+describe("Entities' seed on a stage with a Payroll provider of a seeded one's name", () => {
+  const liffey = seededPayrollProviders.find(
+    ({ name }) => name === "Liffey Payroll Bureau",
+  )!;
+  /** Acme Construction Ireland Ltd, which Liffey Payroll Bureau runs. */
+  const acmeIreland = "01KJ8S8JD20R3NM8C9GS2AZFK5";
+  /** The one an Administrator added, in Liffey's Country, by its name. */
+  const handAdded = "01KJ4M8Z2B3W5Q6R7T8V9PPHND";
+
+  const pointAcmeIrelandAt = (payrollProviderId: string) =>
+    owner
+      .updateTable("legalEntities")
+      .set({ payrollProviderId })
+      .where("id", "=", acmeIreland)
+      .execute();
+
+  afterEach(async () => {
+    // Out of the way of the seeded one's name first.
+    await owner
+      .updateTable("payrollProviders")
+      .set({ name: "Gone" })
+      .where("id", "=", handAdded)
+      .execute();
+    await owner
+      .insertInto("payrollProviders")
+      .values({
+        ...liffey,
+        createdAt: seededAt,
+        createdBy: SYSTEM,
+        updatedAt: seededAt,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+    await pointAcmeIrelandAt(liffey.id);
+    await owner
+      .deleteFrom("payrollProviders")
+      .where("id", "=", handAdded)
+      .execute();
+  });
+
+  it("points a seeded Legal Entity at the one holding its seeded Payroll provider's name, rather than failing", async () => {
+    // Liffey Payroll Bureau, added by hand before the seed had it, under
+    // another id: added under another name, then given Liffey's, ignoring
+    // case, once the seeded one's gone.
+    await owner
+      .insertInto("payrollProviders")
+      .values({
+        id: handAdded,
+        name: "Liffey Payroll Bureau (old)",
+        kind: "external",
+        country: "IE",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    await pointAcmeIrelandAt(handAdded);
+    await owner
+      .deleteFrom("payrollProviders")
+      .where("id", "=", liffey.id)
+      .execute();
+    await owner
+      .updateTable("payrollProviders")
+      .set({ name: "liffey payroll bureau" })
+      .where("id", "=", handAdded)
+      .execute();
+    const before = await legalEntities();
+
+    await runSeed(owner, seed);
+
+    expect(await legalEntities()).toEqual(before);
+    expect(
+      await owner
+        .selectFrom("payrollProviders")
+        .select("id")
+        .where("country", "=", "IE")
+        .execute(),
+    ).toEqual([{ id: handAdded }]);
+  });
+});
+
+describe("Entities' seeded Pay groups' Payroll providers", () => {
+  const recipherPayroll = "01KJ4M8Z2B3W5Q6R7T8V9PP001";
+  const northgate = "01KJ4M8Z2B3W5Q6R7T8V9PP003";
+  const lohnwerk = "01KJ4M8Z2B3W5Q6R7T8V9PP005";
+  /** Recipher Ltd's Weekly hourly, which names Northgate Payroll Services. */
+  const weeklyHourly = "01KJ4M8Z2B3W5Q6R7T8V9PG002";
+
+  const weeklyHourlyRow = () =>
+    owner
+      .selectFrom("payGroups")
+      .select(["payrollProviderId", "version", "updatedBy"])
+      .where("id", "=", weeklyHourly)
+      .executeTakeFirstOrThrow();
+
+  afterEach(async () => {
+    await owner
+      .updateTable("payGroups")
+      .set({ payrollProviderId: northgate, version: 1, updatedBy: SYSTEM })
+      .where("id", "=", weeklyHourly)
+      .execute();
+    await owner
+      .deleteFrom("history")
+      .where("recordId", "=", weeklyHourly)
+      .where("version", ">", 1)
+      .execute();
+  });
+
+  it("gives a seeded Pay group already there that follows its Legal Entity its seeded Payroll provider, with an Edited Change by System", async () => {
+    // A stage whose Pay group was seeded before Pay groups had one.
+    await owner
+      .updateTable("payGroups")
+      .set({ payrollProviderId: null })
+      .where("id", "=", weeklyHourly)
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(await weeklyHourlyRow()).toEqual({
+      payrollProviderId: northgate,
+      version: 2,
+      updatedBy: SYSTEM,
+    });
+    const { changes } = await readHistory(owner, {
+      record: "pay-group",
+      id: weeklyHourly,
+    });
+    expect(changes[0]).toMatchObject({
+      kind: "edited",
+      by: SYSTEM,
+      before: { payrollProviderId: "legal-entity" },
+      after: { payrollProviderId: northgate },
+    });
+  });
+
+  it("leaves a seeded Pay group's own Payroll provider alone once an Administrator has chosen another", async () => {
+    const alice = { id: "auth0|alice", name: "Alice", email: "a@x.test" };
+    await owner
+      .updateTable("payGroups")
+      .set({ payrollProviderId: lohnwerk, version: 2, updatedBy: alice })
+      .where("id", "=", weeklyHourly)
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(await weeklyHourlyRow()).toEqual({
+      payrollProviderId: lohnwerk,
+      version: 2,
+      updatedBy: alice,
+    });
+  });
+
+  it("gives two their own seeded Payroll provider, another than their Legal Entity's, and leaves the rest following", async () => {
+    const rows = await owner
+      .selectFrom("payGroups")
+      .innerJoin("legalEntities", "legalEntities.id", "payGroups.legalEntityId")
+      .select([
+        "legalEntities.legalName",
+        "payGroups.name",
+        "payGroups.payrollProviderId",
+        "legalEntities.payrollProviderId as legalEntityPayrollProviderId",
+      ])
+      .where("payGroups.payrollProviderId", "is not", null)
+      .orderBy("legalEntities.legalName")
+      .execute();
+
+    expect(rows).toEqual([
+      {
+        legalName: "Acme Construction Ltd",
+        name: "Fortnightly site staff",
+        payrollProviderId: recipherPayroll,
+        legalEntityPayrollProviderId: northgate,
+      },
+      {
+        legalName: "Recipher Ltd",
+        name: "Weekly hourly",
+        payrollProviderId: northgate,
+        legalEntityPayrollProviderId: recipherPayroll,
+      },
+    ]);
+  });
+
+  it("records each one's own in its Added Change by id", async () => {
+    const { id } = await owner
+      .selectFrom("payGroups")
+      .select("id")
+      .where("legalEntityId", "=", recipherLtd)
+      .where("name", "=", "Weekly hourly")
+      .executeTakeFirstOrThrow();
+    const { changes } = await readHistory(owner, { record: "pay-group", id });
+
+    expect(changes).toEqual([
+      expect.objectContaining({
+        kind: "added",
+        after: expect.objectContaining({ payrollProviderId: northgate }),
+      }),
+    ]);
   });
 });

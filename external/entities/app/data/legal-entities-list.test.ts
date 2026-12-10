@@ -50,6 +50,11 @@ describe("searchLegalEntities", () => {
       registrationNumber: "SC 123456",
       archived: false,
       belongsTo: { id: acme, name: "Acme Construction", archived: false },
+      payrollProvider: {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9PP003",
+        name: "Northgate Payroll Services",
+        archived: false,
+      },
     });
     expect(page.legalEntities.at(-1)).toMatchObject({
       legalName: "Recipher Ltd",
@@ -204,7 +209,7 @@ describe("listAccounts", () => {
 });
 
 describe("findLegalEntity", () => {
-  it("finds one by its id, with whom it belongs to", async () => {
+  it("finds one by its id, with whom it belongs to and its Payroll provider", async () => {
     expect(await data.findLegalEntity("01KJBT5WD57154QHX5BWPE3TJB")).toEqual({
       id: "01KJBT5WD57154QHX5BWPE3TJB",
       legalName: "Harbour Property Group Portugal, Lda.",
@@ -214,6 +219,11 @@ describe("findLegalEntity", () => {
       belongsTo: {
         id: harbour,
         name: "Harbour Property Group",
+        archived: false,
+      },
+      payrollProvider: {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9PP001",
+        name: "Recipher Payroll",
         archived: false,
       },
     });

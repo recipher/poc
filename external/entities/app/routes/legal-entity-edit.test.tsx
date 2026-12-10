@@ -1,11 +1,19 @@
+import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { expectNoSuggestions } from "../test/no-suggestions";
+import { monthlyPayGroup } from "../test/pay-groups";
 import { location, renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
 
@@ -281,5 +289,186 @@ describe("saving Edit", () => {
       ),
     ).toBeVisible();
     expect(field("Legal name")).toHaveValue("Recipher Group Ltd");
+  });
+});
+
+describe("Edit's Payroll provider", () => {
+  const liffey = "01KJ4M8Z2B3W5Q6R7T8V9PP004";
+
+  /** Archives the seeded Payroll provider called `name`. */
+  const archivePayrollProvider = (name: string) =>
+    owner
+      .updateTable("payrollProviders")
+      .set({ archived: true })
+      .where("name", "=", name)
+      .execute();
+
+  afterEach(async () => {
+    await owner
+      .updateTable("payrollProviders")
+      .set({ archived: false })
+      .where("archived", "=", true)
+      .execute();
+  });
+
+  /** Adds an Internal Legal Entity in DE, run by `payrollProviderId`. */
+  async function added(legalName: string, payrollProviderId: string) {
+    const result = await data.addLegalEntity({
+      belongsTo: "internal",
+      legalName,
+      country: "DE",
+      registrationNumber: null,
+      payrollProviderId,
+      firstPayGroup: monthlyPayGroup,
+    });
+    if (!result.ok) throw new Error(result.failure);
+    return result.value.id;
+  }
+
+  /** The opened picker's option for the Payroll provider called `name`. */
+  async function payrollProviderOption(name: string) {
+    // Once a select just closed has put its focus back, which it does a
+    // moment later: the picker would close on losing focus to it.
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+    fireEvent.click(field("Payroll provider"));
+    const options = await screen.findAllByRole("option");
+    return options.find(
+      (option) => option.textContent?.replace(/(In|Ex)ternal$/, "") === name,
+    );
+  }
+
+  /** The Legal Entity's header's Payroll provider detail. */
+  const detail = () =>
+    within(
+      within(
+        screen.getByRole("heading", { level: 2 }).closest("header")!,
+      ).getByText("Payroll provider", { selector: "dt" })
+        .nextElementSibling as HTMLElement,
+    );
+
+  it("fills in its Payroll provider", async () => {
+    await openEdit(`/entities/${acmeLtd}/edit`, "Edit Acme Construction Ltd");
+
+    expect(field("Payroll provider")).toHaveTextContent(
+      "Northgate Payroll Services",
+    );
+  });
+
+  it("changes it, showing it in the header and its Changes by name", async () => {
+    const id = await added("Wechsel GmbH", liffey);
+    await openEdit(`/entities/${id}/edit`, "Edit Wechsel GmbH");
+
+    fireEvent.click((await payrollProviderOption("Lohnwerk GmbH"))!);
+    save();
+
+    await screen.findByRole("heading", { level: 2, name: "Wechsel GmbH" });
+    expect(
+      detail().getByRole("link", { name: "Lohnwerk GmbH" }),
+    ).toHaveAttribute("href", "/providers/01KJ4M8Z2B3W5Q6R7T8V9PP005");
+    fireEvent.click(screen.getByRole("link", { name: "Changes" }));
+    const [edited] = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(fieldsOf(edited!)).toEqual({
+      "Payroll provider": "Liffey Payroll Bureau → Lohnwerk GmbH",
+    });
+  });
+
+  it("keeps an Archived one it has, shown (archived), when it's untouched, and offers no other Archived one", async () => {
+    const id = await added("Behalten GmbH", liffey);
+    await archivePayrollProvider("Liffey Payroll Bureau");
+    await archivePayrollProvider("Northgate Payroll Services");
+    await openEdit(`/entities/${id}/edit`, "Edit Behalten GmbH");
+
+    expect(field("Payroll provider")).toHaveTextContent(
+      "Liffey Payroll Bureau (archived)",
+    );
+    expect(
+      await payrollProviderOption("Liffey Payroll Bureau (archived)"),
+    ).toBeDefined();
+    expect(
+      screen
+        .getAllByRole("option")
+        .some((option) => option.textContent?.startsWith("Northgate")),
+    ).toBe(false);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    type("Legal name", "Behalten AG");
+    save();
+
+    await screen.findByRole("heading", { level: 2, name: "Behalten AG" });
+    expect(
+      detail().getByRole("link", { name: "Liffey Payroll Bureau (archived)" }),
+    ).toBeVisible();
+  });
+
+  it("refuses a newly chosen one that was Archived meanwhile", async () => {
+    const id = await added("Neu GmbH", liffey);
+    await openEdit(`/entities/${id}/edit`, "Edit Neu GmbH");
+    fireEvent.click((await payrollProviderOption("Lohnwerk GmbH"))!);
+    await archivePayrollProvider("Lohnwerk GmbH");
+
+    save();
+
+    await waitFor(() =>
+      expect(errorFor("Payroll provider")).toBe(
+        "That payroll provider is archived now",
+      ),
+    );
+  });
+
+  it("refuses a newly chosen one that's no longer available", async () => {
+    const id = await added("Weg GmbH", liffey);
+    await openEdit(`/entities/${id}/edit`, "Edit Weg GmbH");
+    form()
+      .getByRole("button", { name: /^Save/ })
+      .closest("form")!
+      .querySelector<HTMLInputElement>(
+        'input[name="payrollProviderId"]',
+      )!.value = "01KJZZZZZZZZZZZZZZZZZZZZZZ";
+
+    save();
+
+    await waitFor(() =>
+      expect(errorFor("Payroll provider")).toBe(
+        "That payroll provider is no longer available",
+      ),
+    );
+  });
+
+  /** Adds a Legal Entity without one, as a server a deploy behind can. */
+  async function addedWithout(legalName: string) {
+    const id = newId();
+    await owner
+      .insertInto("legalEntities")
+      .values({
+        id,
+        legalName,
+        country: "DE",
+        registrationNumber: null,
+        accountId: null,
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    return id;
+  }
+
+  it("shows None in the header for one added a deploy behind without one", async () => {
+    const id = await addedWithout("Keiner GmbH");
+    renderAt(`/entities/${id}`, data);
+
+    await screen.findByRole("heading", { level: 2, name: "Keiner GmbH" });
+    expect(detail().getByText("None")).toBeVisible();
+  });
+
+  it("requires one on Edit of one added a deploy behind without one", async () => {
+    const id = await addedWithout("Ohne GmbH");
+    await openEdit(`/entities/${id}/edit`, "Edit Ohne GmbH");
+    expect(field("Payroll provider")).toHaveTextContent(
+      "Choose a payroll provider",
+    );
+    save();
+
+    expect(errorFor("Payroll provider")).toBe("Choose a payroll provider");
   });
 });

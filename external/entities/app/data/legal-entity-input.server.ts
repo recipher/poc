@@ -11,7 +11,8 @@ import {
 /**
  * What an Administrator submits to add a Legal Entity, as the form sends it,
  * trimmed: whom it belongs to (`internal`, or an Account's id), its legal
- * name, its Country, and its registration number, none when blank. The
+ * name, its Country, its Payroll provider's id, and its registration
+ * number, none when blank. The
  * action is the authority: it parses with this and returns its field
  * errors. Server only, so the browser gets no zod.
  */
@@ -25,6 +26,10 @@ export const legalEntityInput = z.object({
     .min(1, messages.legalName)
     .max(mostLegalNameCharacters, messages.shorterLegalName),
   country: z.enum(countries, { error: messages.country }),
+  payrollProviderId: z
+    .string({ error: messages.payrollProvider })
+    .trim()
+    .min(1, messages.payrollProvider),
   registrationNumber: z
     .string()
     .trim()

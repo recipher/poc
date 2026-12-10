@@ -10,6 +10,7 @@ import type {
   Weekday,
   WeekdayPlacement,
 } from "../app/lib/pay-groups.ts";
+import type { PayrollProviderKind } from "../app/lib/payroll-providers.ts";
 import type { Author } from "@poc/db";
 import type { Country } from "@poc/ui/lib/countries";
 import type { ColumnType } from "kysely";
@@ -61,6 +62,7 @@ export interface LegalEntities {
   createdBy: Author;
   id: string;
   legalName: string;
+  payrollProviderId: string | null;
   registrationNumber: string | null;
   updatedAt: Generated<Timestamp>;
   updatedBy: Author;
@@ -83,6 +85,7 @@ export interface PayGroups {
   id: string;
   legalEntityId: string;
   name: string;
+  payrollProviderId: string | null;
   periodStart: string | null;
   ruleDay: number | null;
   ruleDays: number | null;
@@ -95,10 +98,24 @@ export interface PayGroups {
   version: Generated<number>;
 }
 
+export interface PayrollProviders {
+  archived: Generated<boolean>;
+  country: Country;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  id: string;
+  kind: PayrollProviderKind;
+  name: string;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
+}
+
 export interface DB {
   accountCopies: AccountCopies;
   history: History;
   legalEntities: LegalEntities;
   outbox: Outbox;
   payGroups: PayGroups;
+  payrollProviders: PayrollProviders;
 }

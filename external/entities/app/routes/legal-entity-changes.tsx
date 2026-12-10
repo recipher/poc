@@ -13,7 +13,9 @@ import {
   entitiesDataContext,
   type AccountListing,
 } from "../data/legal-entities.server";
+import type { PayrollProvider } from "../lib/payroll-providers";
 import {
+  followsLegalEntity,
   formatWeekdayDate,
   payDateRuleInWords,
   payDateRuleKinds,
@@ -21,7 +23,8 @@ import {
   payFrequencyNames,
   type PayDateRule,
 } from "../lib/pay-groups";
-import { listSearchOf, tabPageOf, tabSearchFor } from "../lib/search";
+import { tabPageOf } from "../lib/list-search";
+import { listSearchOf, tabSearchFor } from "../lib/search";
 
 import type { Route } from "./+types/legal-entity-changes";
 
@@ -37,9 +40,15 @@ const isPayDateRule = (value: unknown): value is PayDateRule =>
  * groups tab shows them, and the period start as its weekday and date.
  * Belongs to, which only the Added Change holds, shows as "Internal" or by
  * the Account's current name in Entities' Copy of `accounts` (its id if the
- * Copy hasn't heard of it). Archived is both's.
+ * Copy hasn't heard of it). The Payroll provider, recorded by id, shows by
+ * its current name among `payrollProviders` (its id if there's none), or,
+ * for a Pay group that follows its Legal Entity's, "Same as legal entity".
+ * Archived is both's.
  */
-function fieldsOf(accounts: readonly AccountListing[]) {
+function fieldsOf(
+  accounts: readonly AccountListing[],
+  payrollProviders: readonly PayrollProvider[],
+) {
   return {
     belongsTo: {
       label: "Belongs to",
@@ -52,6 +61,15 @@ function fieldsOf(accounts: readonly AccountListing[]) {
     },
     legalName: { label: "Legal name" },
     country: { label: "Country", format: countryValue },
+    payrollProviderId: {
+      label: "Payroll provider",
+      format: (value) =>
+        value === followsLegalEntity
+          ? "Same as legal entity"
+          : typeof value === "string"
+            ? (payrollProviders.find(({ id }) => id === value)?.name ?? value)
+            : rawValue(value),
+    },
     registrationNumber: {
       label: "Registration number",
       format: (value) => (value === null ? "None" : rawValue(value)),
@@ -85,17 +103,19 @@ function fieldsOf(accounts: readonly AccountListing[]) {
 /**
  * A page of the Legal Entity's History and its Pay groups', `changes-page`,
  * each Pay group Change named by the Pay group's current name, and
- * Entities' Copy of Accounts, to name whom it belongs to. Its page 404s for
- * an unknown id first.
+ * Entities' Copy of Accounts, to name whom it belongs to, and its Payroll
+ * providers, to name each it's had. Its page 404s for an unknown id first.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
   const page = tabPageOf(url.search, "changes-page");
-  const [{ changes, ...pages }, payGroups, accounts] = await Promise.all([
-    entities.listChanges(params.id, { page }),
-    entities.listPayGroups(params.id),
-    entities.listAccounts(),
-  ]);
+  const [{ changes, ...pages }, payGroups, accounts, payrollProviders] =
+    await Promise.all([
+      entities.listChanges(params.id, { page }),
+      entities.listPayGroups(params.id),
+      entities.listAccounts(),
+      entities.listPayrollProviders(),
+    ]);
   const names = new Map(payGroups.map(({ id, name }) => [id, name]));
   return {
     ...pages,
@@ -111,6 +131,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
         : { ...change, before, after },
     ),
     accounts,
+    payrollProviders,
   };
 }
 
@@ -129,7 +150,7 @@ function withoutLegalEntity(fields: Record<string, unknown>) {
 export default function LegalEntityChanges({
   loaderData,
 }: Route.ComponentProps) {
-  const { changes, page, pages, accounts } = loaderData;
+  const { changes, page, pages, accounts, payrollProviders } = loaderData;
   const { pathname, search } = useLocation();
 
   return (
@@ -137,7 +158,7 @@ export default function LegalEntityChanges({
       changes={changes}
       page={page}
       pages={pages}
-      fields={fieldsOf(accounts)}
+      fields={fieldsOf(accounts, payrollProviders)}
       // Archive and Restore show Archived Yes or No, as Edit shows its fields.
       showArchiveFields
       // Previous and Next keep the list's search, so it doesn't reset.

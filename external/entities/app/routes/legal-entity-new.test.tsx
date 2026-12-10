@@ -1,7 +1,13 @@
 import { testDb } from "@poc/db/testing";
 import { pickDate } from "@poc/ui/testing";
 import { memoryPublisher } from "@poc/events/server";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -24,8 +30,13 @@ const data = createEntitiesData(
 const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
 const cobalt = "01KHHVYC00NXFW6B26SM9D5VRJ";
 
-/** Some cases Archive an Account or a Legal Entity. */
+/** Some cases Archive an Account, a Legal Entity or a Payroll provider. */
 afterEach(async () => {
+  await owner
+    .updateTable("payrollProviders")
+    .set({ archived: false })
+    .where("archived", "=", true)
+    .execute();
   await owner
     .updateTable("accountCopies")
     .set({ archived: false })
@@ -47,7 +58,11 @@ const archive = (id: string) =>
 
 const form = () =>
   within(screen.getByRole("region", { name: "Selected legal entity" }));
-const field = (label: string) => form().getByLabelText(label);
+/**
+ * The field labelled `label`: the Legal Entity's, for Payroll provider,
+ * which its First pay group has too, after it.
+ */
+const field = (label: string) => form().getAllByLabelText(label)[0]!;
 
 /** The open Legal Entity's header, above its tabs. */
 const header = () =>
@@ -99,12 +114,40 @@ async function openAdd(url = "/entities/new") {
   await screen.findByRole("heading", { name: "Add a legal entity" });
 }
 
-/** Fills in a valid Legal Entity, Belongs to aside, with a Monthly first Pay group. */
+/**
+ * Fills in a valid Legal Entity, Belongs to aside, in Germany, run by
+ * Lohnwerk GmbH, with a Monthly first Pay group.
+ */
 async function fillIn(legalName: string, registrationNumber = "") {
   type("Legal name", legalName);
   await choose("Country", "Germany");
+  await choosePayrollProvider("Lohnwerk GmbH");
   type("Registration number (optional)", registrationNumber);
   await fillInPayGroup();
+}
+
+/** Picks the Payroll provider called `name`. */
+async function choosePayrollProvider(name: string) {
+  fireEvent.click(await payrollProviderOption(name));
+}
+
+/**
+ * Opens the Payroll provider picker, once a select just closed has put its
+ * focus back, which it does a moment later: the picker would close on
+ * losing focus to it.
+ */
+async function openPayrollProviders() {
+  await act(() => new Promise((resolve) => setTimeout(resolve)));
+  fireEvent.click(field("Payroll provider"));
+}
+
+/** The opened Payroll provider picker's option for the one called `name`. */
+async function payrollProviderOption(name: string) {
+  await openPayrollProviders();
+  const options = await screen.findAllByRole("option");
+  return options.find(
+    (option) => option.textContent?.replace(/(In|Ex)ternal$/, "") === name,
+  )!;
 }
 
 /** Fills in a Monthly first Pay group, paid on the last day of the period. */
@@ -222,6 +265,7 @@ describe("/entities/new", () => {
     await openAdd("/entities/new?belongs-to=internal");
     type("Legal name", "Recipher Payroll GmbH");
     await choose("Country", "Germany");
+    await choosePayrollProvider("Lohnwerk GmbH");
     await choose("Pay frequency", "Fortnightly");
     await pickDate(field("Period start"), "2026-01-05");
     await choose("Pay date rule", "On a weekday");
@@ -425,10 +469,11 @@ describe("/entities/new", () => {
     save();
 
     expect(
-      form().getByRole("button", { name: "Save (7 to fix)" }),
+      form().getByRole("button", { name: "Save (8 to fix)" }),
     ).toBeVisible();
     expect(errorFor("Belongs to")).toBe("Choose who it belongs to");
     expect(errorFor("Country")).toBe("Choose a country");
+    expect(errorFor("Payroll provider")).toBe("Choose a payroll provider");
     expect(errorFor("Name")).toBe("Enter a name");
     expect(errorFor("Pay frequency")).toBe("Choose a pay frequency");
     expect(errorFor("Pay date rule")).toBe("Choose a pay date rule");
@@ -447,6 +492,7 @@ describe("/entities/new", () => {
     );
     expect(errorFor("Belongs to")).toBe("Choose who it belongs to");
     expect(errorFor("Country")).toBe("Choose a country");
+    expect(errorFor("Payroll provider")).toBe("Choose a payroll provider");
     expect(errorFor("Pay frequency")).toBe("Choose a pay frequency");
     expect(errorFor("Pay date rule")).toBe("Choose a pay date rule");
     expect(location()).toBe("/entities/new");
@@ -509,6 +555,7 @@ describe("/entities/new", () => {
     await openAdd("/entities/new?belongs-to=internal");
     type("Legal name", "Recipher Scotland Ltd");
     await choose("Country", "United Kingdom");
+    await choosePayrollProvider("Northgate Payroll Services");
     type("Registration number (optional)", "sc123456");
     await fillInPayGroup();
 
@@ -530,6 +577,7 @@ describe("/entities/new", () => {
     await openAdd("/entities/new?belongs-to=internal");
     type("Legal name", "Recipher Holland B.V.");
     await choose("Country", "Netherlands");
+    await choosePayrollProvider("Recipher Payroll NL");
     type("Registration number (optional)", "81234567");
     await fillInPayGroup();
 
@@ -559,5 +607,220 @@ describe("/entities/new", () => {
     ).toBeVisible();
     expect(location()).toBe("/entities/new?belongs-to=internal");
     expect(field("Legal name")).toHaveValue("Recipher GmbH");
+  });
+});
+
+describe("/entities/new's Payroll provider", () => {
+  /** Archives the seeded Payroll provider called `name`. */
+  const archivePayrollProvider = (name: string) =>
+    owner
+      .updateTable("payrollProviders")
+      .set({ archived: true })
+      .where("name", "=", name)
+      .execute();
+
+  /** The Payroll provider picker's options' text, once it's opened. */
+  async function payrollProviderOptions() {
+    await openPayrollProviders();
+    const options = await screen.findAllByRole("option");
+    const names = options.map((option) => option.textContent);
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    return names;
+  }
+
+  it("asks for one, after Country", async () => {
+    await openAdd();
+
+    expect(field("Payroll provider")).toHaveTextContent(
+      "Choose a payroll provider",
+    );
+    const labels = Array.from(
+      form().getAllByText(/^(Country|Payroll provider)$/, {
+        selector: "label",
+      }),
+      (label) => label.textContent,
+    );
+    // Then the First pay group's own, last in its section.
+    expect(labels).toEqual(["Country", "Payroll provider", "Payroll provider"]);
+  });
+
+  it("offers the open ones by name, each with its kind, leaving Archived ones out", async () => {
+    await archivePayrollProvider("Northgate Payroll Services");
+    await openAdd();
+
+    expect(await payrollProviderOptions()).toEqual([
+      "Choose a payroll provider",
+      "Liffey Payroll BureauExternal",
+      "Lohnwerk GmbHExternal",
+      "Recipher PayrollInternal",
+      "Recipher Payroll NLInternal",
+    ]);
+  });
+
+  it("offers the Legal Entity's Country's first, as it's chosen", async () => {
+    await openAdd();
+
+    await choose("Country", "Ireland");
+    expect((await payrollProviderOptions()).slice(1)).toEqual([
+      "Liffey Payroll BureauExternal",
+      "Lohnwerk GmbHExternal",
+      "Northgate Payroll ServicesExternal",
+      "Recipher PayrollInternal",
+      "Recipher Payroll NLInternal",
+    ]);
+
+    await choose("Country", "United Kingdom");
+    expect((await payrollProviderOptions()).slice(1, 3)).toEqual([
+      "Northgate Payroll ServicesExternal",
+      "Recipher PayrollInternal",
+    ]);
+  });
+
+  it("shows each one's Country's flag", async () => {
+    await openAdd();
+
+    const option = await payrollProviderOption("Lohnwerk GmbH");
+    expect(
+      await within(option).findByRole("img", { name: "Germany" }),
+    ).toBeInTheDocument();
+  });
+
+  it("adds a Legal Entity run by one in another Country, showing it in its header, linked to its page", async () => {
+    await openAdd("/entities/new?belongs-to=internal");
+    type("Legal name", "Recipher Lohn GmbH");
+    await choose("Country", "Germany");
+    await choosePayrollProvider("Recipher Payroll NL");
+    await fillInPayGroup();
+    save();
+
+    await screen.findByRole("heading", {
+      level: 2,
+      name: "Recipher Lohn GmbH",
+    });
+    const detail = within(header()).getByText("Payroll provider", {
+      selector: "dt",
+    }).nextElementSibling as HTMLElement;
+    expect(
+      within(detail).getByRole("link", { name: "Recipher Payroll NL" }),
+    ).toHaveAttribute("href", "/providers/01KJ4M8Z2B3W5Q6R7T8V9PP002");
+  });
+
+  it("returns the form when the chosen one was Archived while adding", async () => {
+    await openAdd("/entities/new?belongs-to=internal");
+    await fillIn("Geschlossen GmbH");
+    await archivePayrollProvider("Lohnwerk GmbH");
+
+    save();
+
+    await waitFor(() =>
+      expect(errorFor("Payroll provider")).toBe(
+        "That payroll provider is archived now",
+      ),
+    );
+    expect(field("Legal name")).toHaveValue("Geschlossen GmbH");
+    await expectNoToast();
+  });
+
+  it("returns the form when the chosen one is no longer available", async () => {
+    await openAdd("/entities/new?belongs-to=internal");
+    await fillIn("Verschwunden GmbH");
+    // As if it were gone: a stale picker's choice.
+    form()
+      .getByRole("button", { name: /^Save/ })
+      .closest("form")!
+      .querySelector<HTMLInputElement>(
+        'input[name="payrollProviderId"]',
+      )!.value = "01KJZZZZZZZZZZZZZZZZZZZZZZ";
+
+    save();
+
+    await waitFor(() =>
+      expect(errorFor("Payroll provider")).toBe(
+        "That payroll provider is no longer available",
+      ),
+    );
+    expect(
+      (await data.searchLegalEntities("Verschwunden")).legalEntities,
+    ).toEqual([]);
+  });
+});
+
+describe("/entities/new's First pay group's Payroll provider", () => {
+  /** The First pay group's Payroll provider picker. */
+  const payGroupPayrollProvider = () =>
+    firstPayGroup().getByLabelText("Payroll provider");
+
+  /** Picks the First pay group's Payroll provider called `name`. */
+  async function choosePayGroupPayrollProvider(name: string) {
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+    fireEvent.click(payGroupPayrollProvider());
+    const options = await screen.findAllByRole("option");
+    fireEvent.click(
+      options.find(
+        (option) => option.textContent?.replace(/(In|Ex)ternal$/, "") === name,
+      )!,
+    );
+  }
+
+  it("is Same as legal entity by default, offering it first, then the providers, the Legal Entity's Country's first", async () => {
+    await openAdd();
+    await choose("Country", "Ireland");
+
+    expect(payGroupPayrollProvider()).toHaveTextContent("Same as legal entity");
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+    fireEvent.click(payGroupPayrollProvider());
+    expect(
+      (await screen.findAllByRole("option")).map(
+        (option) => option.textContent,
+      ),
+    ).toEqual([
+      "Same as legal entity",
+      "Liffey Payroll BureauExternal",
+      "Lohnwerk GmbHExternal",
+      "Northgate Payroll ServicesExternal",
+      "Recipher PayrollInternal",
+      "Recipher Payroll NLInternal",
+    ]);
+  });
+
+  it("adds a first Pay group that names its own, shown on its row", async () => {
+    await openAdd("/entities/new?belongs-to=internal");
+    await fillIn("Eigene Lohn GmbH");
+    await choosePayGroupPayrollProvider("Northgate Payroll Services");
+    save();
+
+    await screen.findByRole("heading", { level: 2, name: "Eigene Lohn GmbH" });
+    const [row] = within(
+      await screen.findByRole("list", { name: "Pay groups" }),
+    ).getAllByRole("listitem");
+    expect(
+      row!.querySelector("[data-pay-group-payroll-provider]"),
+    ).toHaveTextContent("Provider: Northgate Payroll Services");
+  });
+
+  it("returns the form, at its field, when its chosen one was Archived while adding", async () => {
+    await openAdd("/entities/new?belongs-to=internal");
+    await fillIn("Erste Geschlossen GmbH");
+    await choosePayGroupPayrollProvider("Northgate Payroll Services");
+    await owner
+      .updateTable("payrollProviders")
+      .set({ archived: true })
+      .where("name", "=", "Northgate Payroll Services")
+      .execute();
+
+    save();
+
+    await waitFor(() =>
+      expect(payGroupPayrollProvider()).toHaveAttribute("aria-invalid", "true"),
+    );
+    expect(
+      document.getElementById(
+        payGroupPayrollProvider().getAttribute("aria-describedby")!,
+      )?.textContent,
+    ).toBe("That payroll provider is archived now");
+    expect(field("Payroll provider")).not.toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
   });
 });

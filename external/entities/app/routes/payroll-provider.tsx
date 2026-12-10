@@ -1,0 +1,192 @@
+import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
+import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { Badge } from "@poc/ui/components/badge";
+import { Button } from "@poc/ui/components/button";
+import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
+import { RecordHeader } from "@poc/ui/components/record-header";
+import { TabBar } from "@poc/ui/components/tab-bar";
+import { data, Form, Link, Outlet, redirect, useLocation } from "react-router";
+
+import { ArchivePayrollProvider } from "../components/archive-payroll-provider";
+import {
+  BackToPayrollProviders,
+  PayrollProviderNotFound,
+} from "../components/payroll-provider-not-found";
+import { entitiesDataContext } from "../data/legal-entities.server";
+import {
+  payrollProviderPageOf,
+  usePayrollProviderSearch,
+} from "../lib/payroll-provider-search";
+import {
+  payrollProviderKindNames,
+  type PayrollProvider as PayrollProviderRecord,
+} from "../lib/payroll-providers";
+import { toastSubmission } from "../lib/submission-toast";
+
+import type { Route } from "./+types/payroll-provider";
+
+/**
+ * The Payroll provider's tabs, each a child route at its address plus
+ * `path`: Used by, the index, at the page's own address, then Changes.
+ */
+const tabs = [
+  { label: "Used by", path: "" },
+  { label: "Changes", path: "/changes" },
+];
+
+/**
+ * The Payroll provider, Archived or not, whatever the list shows: Not found
+ * for an unknown or malformed id.
+ */
+export async function loader({ params, context }: Route.LoaderArgs) {
+  const payrollProvider = await context
+    .get(entitiesDataContext)
+    .findPayrollProvider(params.id);
+  if (!payrollProvider) throw data(null, { status: 404 });
+  return { payrollProvider };
+}
+
+/**
+ * Archives or restores the Payroll provider, as the form's `intent` says,
+ * then shows its page, keeping only the list's search: a page of its
+ * Changes stays behind. Allowed whether or not anything uses it.
+ */
+export async function action({
+  request,
+  url,
+  params,
+  context,
+}: Route.ActionArgs) {
+  const intent = (await request.formData()).get("intent");
+  const entities = context.get(entitiesDataContext);
+  const written =
+    intent === "archive"
+      ? await entities.archivePayrollProvider(params.id)
+      : intent === "restore"
+        ? await entities.restorePayrollProvider(params.id)
+        : undefined;
+  if (!written) throw data(null, { status: 400 });
+  if (!written.ok) throw data(null, { status: 404 });
+  return redirect(payrollProviderPageOf(url, params.id));
+}
+
+/**
+ * Says it Archived or restored the Payroll provider once it's done, or
+ * keeps the page as it was, with an error toast, if it fails. Each form
+ * submits the Payroll provider's `payrollProviderName` for the toast.
+ */
+export async function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  return toastSubmission(serverAction, request);
+}
+
+export function meta({ loaderData }: Route.MetaArgs) {
+  return [{ title: loaderData?.payrollProvider.name ?? "Payroll Providers" }];
+}
+
+/**
+ * A Payroll provider's page, beside the list: its header, with its name,
+ * its kind and whether it's Archived as badges, its actions (Edit and
+ * Archive, or Restore) and its details, its Country, above
+ * its tabs, Used by and Changes, and the tab below them.
+ */
+export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
+  const { payrollProvider } = loaderData;
+  // A trailing slash reaches the same tab, so it's the same page.
+  const path = useLocation().pathname.replace(/\/+$/, "");
+  const search = usePayrollProviderSearch();
+  const base = `/providers/${payrollProvider.id}`;
+
+  return (
+    <article className="flex flex-col gap-4">
+      <BackToPayrollProviders />
+      <RecordHeader
+        title={payrollProvider.name}
+        badges={
+          <>
+            <Badge variant="secondary">
+              {payrollProviderKindNames[payrollProvider.kind]}
+            </Badge>
+            {payrollProvider.archived && <ArchivedBadge />}
+          </>
+        }
+        actions={<Actions payrollProvider={payrollProvider} search={search} />}
+        details={[
+          {
+            label: "Country",
+            value: <CountryWithFlag country={payrollProvider.country} />,
+          },
+        ]}
+      />
+      <TabBar
+        label="Payroll provider"
+        tabs={tabs.map((tab) => ({
+          label: tab.label,
+          href: `${base}${tab.path}${search}`,
+          current: path === `${base}${tab.path}`,
+        }))}
+        renderLink={({ href, ...props }) => <Link to={href} {...props} />}
+      />
+      <Outlet />
+    </article>
+  );
+}
+
+/**
+ * What an Administrator may do with the Payroll provider: Edit and Archive,
+ * or Restore once it's Archived.
+ */
+function Actions({
+  payrollProvider,
+  search,
+}: {
+  payrollProvider: PayrollProviderRecord;
+  search: string;
+}) {
+  if (payrollProvider.archived) {
+    // Restoring is quick to undo, and never clashes on name, so it doesn't
+    // ask.
+    return (
+      <Form method="post">
+        <input
+          type="hidden"
+          name="payrollProviderName"
+          value={payrollProvider.name}
+        />
+        <Button
+          type="submit"
+          name="intent"
+          value="restore"
+          variant="outline"
+          size="sm"
+        >
+          <ArrowUturnLeftIcon aria-hidden className="size-4" />
+          Restore
+        </Button>
+      </Form>
+    );
+  }
+  return (
+    <div className="flex gap-2">
+      <Button variant="outline" size="sm" asChild>
+        <Link
+          to={{ pathname: `/providers/${payrollProvider.id}/edit`, search }}
+        >
+          <PencilIcon aria-hidden className="size-4" />
+          Edit
+        </Link>
+      </Button>
+      <ArchivePayrollProvider name={payrollProvider.name} />
+    </div>
+  );
+}
+
+/**
+ * An unknown Payroll provider: not found, beside the list. Anything else
+ * goes to the root's.
+ */
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <PayrollProviderNotFound error={error} />;
+}

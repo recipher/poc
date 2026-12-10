@@ -50,7 +50,21 @@ describe("payGroupInput", () => {
       frequency: "monthly",
       periodStart: null,
       rule: { kind: "last-day" },
+      payrollProviderId: null,
     });
+  });
+
+  it("reads its own Payroll provider, trimmed, and none for blank, Same as legal entity", () => {
+    expect(
+      payGroupInput.parse({
+        ...monthly,
+        payGroupPayrollProviderId: " 01KJ4M8Z2B3W5Q6R7T8V9PP003 ",
+      }).payrollProviderId,
+    ).toBe("01KJ4M8Z2B3W5Q6R7T8V9PP003");
+    expect(
+      payGroupInput.parse({ ...monthly, payGroupPayrollProviderId: "" })
+        .payrollProviderId,
+    ).toBeNull();
   });
 
   it("reads a counted Pay group's period start and a weekday rule", () => {
@@ -63,6 +77,7 @@ describe("payGroupInput", () => {
         weekday: "friday",
         placement: "first-after-end",
       },
+      payrollProviderId: null,
     });
   });
 

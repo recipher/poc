@@ -11,6 +11,7 @@ import {
   legalEntityFields,
   registrationNumberTaken,
 } from "../lib/legal-entity-checks";
+import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
 import { legalEntityPageOf, useListSearch } from "../lib/search";
 import {
   invalidIn,
@@ -22,24 +23,37 @@ import {
 import type { Route } from "./+types/legal-entity-edit";
 
 /**
- * The Legal Entity to edit. An Archived one is read-only, so its edit URL
- * shows its page. Not found for an unknown or malformed id.
+ * The Legal Entity to edit, and the Payroll providers it may choose: the
+ * open ones, by name, and its own, if that's Archived, so a save that
+ * doesn't change it keeps it. An Archived Legal Entity is read-only, so
+ * its edit URL shows its page. Not found for an unknown or malformed id.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
-  const legalEntity = await context
-    .get(entitiesDataContext)
-    .findLegalEntity(params.id);
+  const entities = context.get(entitiesDataContext);
+  const [legalEntity, allPayrollProviders] = await Promise.all([
+    entities.findLegalEntity(params.id),
+    entities.listPayrollProviders(),
+  ]);
   if (!legalEntity) throw data(null, { status: 404 });
   if (legalEntity.archived)
     throw redirect(legalEntityPageOf(url, legalEntity.id));
-  return { legalEntity };
+  return {
+    legalEntity,
+    payrollProviders: allPayrollProviders.filter(
+      (payrollProvider) =>
+        !payrollProvider.archived ||
+        payrollProvider.id === legalEntity.payrollProvider?.id,
+    ),
+  };
 }
 
 /**
  * Saves the Legal Entity the form submitted, then goes to its page, keeping
  * the list's search. A form that doesn't validate, or whose registration
  * number the save refuses, comes back with each wrong field's error and
- * what was typed. Whom it belongs to isn't submitted: it never changes.
+ * what was typed, as does one whose newly chosen Payroll provider has been
+ * Archived or is gone. Whom it belongs to isn't submitted: it never
+ * changes.
  */
 export async function action({
   request,
@@ -64,6 +78,11 @@ export async function action({
     switch (edited.failure) {
       case "notFound":
         throw data(null, { status: 404 });
+      case "payrollProviderArchived":
+      case "payrollProviderUnavailable":
+        return invalid(
+          payrollProviderRefused("payrollProviderId", edited.failure),
+        );
       case "registrationNumberTaken":
         return invalid({
           registrationNumber: registrationNumberTaken(
@@ -76,7 +95,7 @@ export async function action({
         // `clientAction` shows it as it is, saying why the edit wasn't saved.
         const legalEntity = await entities.findLegalEntity(params.id);
         return {
-          archivedLegalName: legalEntity?.legalName ?? parsed.data.legalName,
+          archivedName: legalEntity?.legalName ?? parsed.data.legalName,
           page: legalEntityPageOf(url, params.id),
         } satisfies ArchivedMeanwhile;
       }
@@ -115,7 +134,7 @@ export default function LegalEntityEdit({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { legalEntity } = loaderData;
+  const { legalEntity, payrollProviders } = loaderData;
   const search = useListSearch();
   useLeaveUnsaved();
 
@@ -123,6 +142,7 @@ export default function LegalEntityEdit({
     <LegalEntityForm
       title={`Edit ${legalEntity.legalName}`}
       legalEntity={legalEntity}
+      payrollProviders={payrollProviders}
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: `/entities/${legalEntity.id}`, search }}
     />

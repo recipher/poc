@@ -116,13 +116,37 @@ export interface PayDateStructure {
 
 /**
  * A Pay group as the pages show one: no audit columns. It belongs to the
- * Legal Entity `legalEntityId` for good.
+ * Legal Entity `legalEntityId` for good. `payrollProviderId` is its own
+ * Payroll provider, or `null` when it follows its Legal Entity's (ADR
+ * 0050): read its provider with `effectivePayrollProviderId`, never from
+ * this alone.
  */
 export interface PayGroup extends PayDateStructure {
   id: string;
   legalEntityId: string;
   name: string;
+  payrollProviderId: string | null;
   archived: boolean;
+}
+
+/**
+ * How a Pay group's Changes record that it follows its Legal Entity's
+ * Payroll provider, in place of a Payroll provider's id: shown as "Same as
+ * legal entity".
+ */
+export const followsLegalEntity = "legal-entity" as const;
+
+/**
+ * The Payroll provider that runs a Pay group (ADR 0050): its own, if it
+ * names one, else its Legal Entity's, `null` if neither has one. The one
+ * place a Pay group's provider is worked out: Used by, and anything else
+ * reading it, asks this, never the Pay group's own column alone.
+ */
+export function effectivePayrollProviderId(
+  payGroup: Pick<PayGroup, "payrollProviderId">,
+  legalEntityPayrollProviderId: string | null,
+): string | null {
+  return payGroup.payrollProviderId ?? legalEntityPayrollProviderId;
 }
 
 /** `1` as `1st`, `22` as `22nd`, `13` as `13th`. */

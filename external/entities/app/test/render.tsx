@@ -49,6 +49,33 @@ import PayGroupNew, {
   ErrorBoundary as PayGroupNewError,
   loader as payGroupNewLoader,
 } from "../routes/pay-group-new";
+import PayrollProvider, {
+  action as payrollProviderAction,
+  clientAction as payrollProviderClientAction,
+  ErrorBoundary as PayrollProviderError,
+  loader as payrollProviderLoader,
+} from "../routes/payroll-provider";
+import PayrollProviderEdit, {
+  action as payrollProviderEditAction,
+  clientAction as payrollProviderEditClientAction,
+  ErrorBoundary as PayrollProviderEditError,
+  loader as payrollProviderEditLoader,
+} from "../routes/payroll-provider-edit";
+import PayrollProviderChanges, {
+  loader as payrollProviderChangesLoader,
+} from "../routes/payroll-provider-changes";
+import PayrollProviderNew, {
+  action as payrollProviderNewAction,
+  clientAction as payrollProviderNewClientAction,
+  loader as payrollProviderNewLoader,
+} from "../routes/payroll-provider-new";
+import PayrollProviderUsedBy, {
+  loader as payrollProviderUsedByLoader,
+} from "../routes/payroll-provider-used-by";
+import PayrollProviders, {
+  loader as payrollProvidersLoader,
+} from "../routes/payroll-providers";
+import PayrollProvidersIndex from "../routes/payroll-providers-index";
 import Sections from "../routes/sections";
 import { overTheNetwork, withServer } from "./server-action";
 import { TestRoot } from "./test-root";
@@ -144,6 +171,55 @@ export function renderAt(
                     action: withServer(
                       payGroupEditClientAction,
                       server ?? payGroupEditAction,
+                    ),
+                  },
+                ],
+              },
+              {
+                path: "/providers",
+                Component: PayrollProviders,
+                loader: payrollProvidersLoader,
+                children: [
+                  { index: true, Component: PayrollProvidersIndex },
+                  {
+                    path: "new",
+                    Component: PayrollProviderNew,
+                    loader: payrollProviderNewLoader,
+                    action: withServer(
+                      payrollProviderNewClientAction,
+                      server ?? payrollProviderNewAction,
+                    ),
+                  },
+                  {
+                    path: ":id",
+                    Component: PayrollProvider,
+                    ErrorBoundary: PayrollProviderError,
+                    loader: overTheNetwork(payrollProviderLoader),
+                    action: withServer(
+                      payrollProviderClientAction,
+                      server ?? payrollProviderAction,
+                    ),
+                    children: [
+                      {
+                        index: true,
+                        Component: PayrollProviderUsedBy,
+                        loader: payrollProviderUsedByLoader,
+                      },
+                      {
+                        path: "changes",
+                        Component: PayrollProviderChanges,
+                        loader: payrollProviderChangesLoader,
+                      },
+                    ],
+                  },
+                  {
+                    path: ":id/edit",
+                    Component: PayrollProviderEdit,
+                    ErrorBoundary: PayrollProviderEditError,
+                    loader: payrollProviderEditLoader,
+                    action: withServer(
+                      payrollProviderEditClientAction,
+                      server ?? payrollProviderEditAction,
                     ),
                   },
                 ],

@@ -242,3 +242,90 @@ describe("pay_groups' Pay date rules", () => {
     },
   );
 });
+
+/** Inserts a Payroll provider, by default an Internal one in GB, with `columns` over it. */
+const insertPayrollProvider = (columns: Record<string, unknown>) =>
+  owner
+    .insertInto("payrollProviders")
+    .values({
+      id: newId(),
+      name: `Provider ${newId()}`,
+      kind: "internal",
+      country: "GB",
+      createdBy: SYSTEM,
+      updatedBy: SYSTEM,
+      ...columns,
+    } as never)
+    .execute();
+
+describe("payroll_providers' names", () => {
+  it("clash within a Country, ignoring case, Archived ones included", async () => {
+    await insertPayrollProvider({ name: "Northwind Payroll", archived: true });
+
+    await expect(
+      insertPayrollProvider({ name: "NORTHWIND payroll" }),
+    ).rejects.toThrow(/payroll_providers_name_key/);
+  });
+
+  it("don't clash across Countries", async () => {
+    await insertPayrollProvider({ name: "Southwind Payroll", country: "GB" });
+
+    await expect(
+      insertPayrollProvider({ name: "Southwind Payroll", country: "NL" }),
+    ).resolves.toBeDefined();
+  });
+});
+
+describe("payroll_providers' kinds", () => {
+  it.each(["internal", "external"])("take %s", async (kind) => {
+    await expect(insertPayrollProvider({ kind })).resolves.toBeDefined();
+  });
+
+  it("refuse any other kind", async () => {
+    await expect(insertPayrollProvider({ kind: "outsourced" })).rejects.toThrow(
+      /payroll_providers_kind_check/,
+    );
+  });
+});
+
+describe("legal_entities' Payroll providers", () => {
+  it("are Payroll providers that exist", async () => {
+    await expect(
+      owner
+        .updateTable("legalEntities")
+        .set({ payrollProviderId: "01KJ4M8Z2B3W5Q6R7T8V9PPZZZ" })
+        .where("id", "=", recipherLtd)
+        .execute(),
+    ).rejects.toThrow(/legal_entities_payroll_provider_id_fkey/);
+  });
+
+  it("may be none, until a later deploy requires one", async () => {
+    await expect(insert("FR", "PP-NONE")).resolves.toBeDefined();
+  });
+});
+
+describe("pay_groups' Payroll providers", () => {
+  it("are Payroll providers that exist", async () => {
+    await expect(
+      insertPayGroup({
+        name: "Overridden",
+        payrollProviderId: "01KJ4M8Z2B3W5Q6R7T8V9PPZZZ",
+      }),
+    ).rejects.toThrow(/pay_groups_payroll_provider_id_fkey/);
+  });
+
+  it("may be one of its own", async () => {
+    await expect(
+      insertPayGroup({
+        name: "Its own",
+        payrollProviderId: "01KJ4M8Z2B3W5Q6R7T8V9PP003",
+      }),
+    ).resolves.toBeDefined();
+  });
+
+  it("may be none, following its Legal Entity's, for good", async () => {
+    await expect(
+      insertPayGroup({ name: "Following", payrollProviderId: null }),
+    ).resolves.toBeDefined();
+  });
+});

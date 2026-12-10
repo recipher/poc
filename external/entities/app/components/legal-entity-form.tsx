@@ -23,8 +23,10 @@ import {
   payGroupFields,
   type PayGroupField,
 } from "../lib/pay-group-checks";
+import type { PayrollProvider } from "../lib/payroll-providers";
 import { noSuggestions } from "./no-suggestions";
 import { PayGroupFields } from "./pay-group-fields";
+import { PayrollProviderPicker } from "./payroll-provider-picker";
 
 /** What the action returns for a form that didn't validate. */
 export type LegalEntityFormErrors = {
@@ -43,6 +45,11 @@ type LegalEntityFormProps = {
   accounts?: readonly AccountListing[];
   /** Whom it belongs to to start with: `internal`, an Account's id, or none. */
   belongsTo?: string;
+  /**
+   * The Payroll providers it may choose: the open ones, by name, and, to
+   * edit one, its own, if that's Archived.
+   */
+  payrollProviders: readonly PayrollProvider[];
   /** The last submission's errors and input, if it didn't validate. */
   invalid?: LegalEntityFormErrors;
   cancelTo: To;
@@ -75,7 +82,8 @@ function checkAdd(values: Record<string, string>) {
 /**
  * A Legal Entity's fields, to add or edit one: whom it belongs to, chosen
  * from Internal and the open Accounts to add one, and read-only to edit
- * one, as it never moves; its legal name, Country and registration number.
+ * one, as it never moves; its legal name, Country, Payroll provider, any
+ * of `payrollProviders`, its Country's first, and registration number.
  * Adding one asks for its first Pay group too, in a section of its own.
  * The browser checks each field as the Administrator leaves it; the server
  * is the authority, and its errors show the same way.
@@ -85,6 +93,7 @@ export function LegalEntityForm({
   legalEntity,
   accounts = [],
   belongsTo,
+  payrollProviders,
   invalid,
   cancelTo,
 }: LegalEntityFormProps) {
@@ -100,7 +109,9 @@ export function LegalEntityForm({
       ? invalid.values[field]
       : field === "belongsTo"
         ? undefined
-        : (legalEntity?.[field] ?? undefined);
+        : field === "payrollProviderId"
+          ? legalEntity?.payrollProvider?.id
+          : (legalEntity?.[field] ?? undefined);
   const country = value("country");
 
   const row = (
@@ -178,6 +189,18 @@ export function LegalEntityForm({
           className="w-full"
         />
       ))}
+      {row("payrollProviderId", "Payroll provider", (control) => (
+        <PayrollProviderPicker
+          {...control}
+          name="payrollProviderId"
+          none="Choose a payroll provider"
+          payrollProviders={payrollProviders}
+          countryField="country"
+          country={country && isCountry(country) ? country : undefined}
+          defaultValue={value("payrollProviderId")}
+          className="w-full"
+        />
+      ))}
       {row(
         "registrationNumber",
         "Registration number (optional)",
@@ -185,7 +208,13 @@ export function LegalEntityForm({
       )}
       {!legalEntity && (
         <FormSection title="First pay group">
-          <PayGroupFields field={checks.field} values={invalid?.values} />
+          <PayGroupFields
+            field={checks.field}
+            values={invalid?.values}
+            payrollProviders={payrollProviders}
+            countryField="country"
+            country={country && isCountry(country) ? country : undefined}
+          />
         </FormSection>
       )}
       <div className="flex gap-2">

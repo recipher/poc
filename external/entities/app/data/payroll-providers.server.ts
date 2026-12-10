@@ -1,0 +1,405 @@
+import {
+  contains,
+  newId,
+  offsetOf,
+  pageSize,
+  pagesOf,
+  shownPage,
+  type Author,
+  type Result,
+} from "@poc/db";
+import { addChange, readHistory, type RecordChangesPage } from "@poc/history";
+import type { Country } from "@poc/ui/lib/countries";
+import { sql, type Kysely } from "kysely";
+
+import type { DB } from "../../db/types.ts";
+import type {
+  PayrollProvider,
+  PayrollProviderKind,
+} from "../lib/payroll-providers.ts";
+import { ulid } from "../lib/ulid.ts";
+import type { PayrollProviderInput } from "./payroll-provider-input.server.ts";
+import { isUniqueClash, updatedBy } from "./writes.server.ts";
+
+/** A page of the Payroll providers list. */
+export interface PayrollProvidersPage {
+  /** At most a page's size of Payroll providers, by name, Country and id. */
+  payrollProviders: PayrollProvider[];
+  /** The page shown: the last, for one past the end. */
+  page: number;
+  /** How many pages the list fills: at least 1, even when it's empty. */
+  pages: number;
+}
+
+/**
+ * The Payroll provider, Archived or not, already holding a name in a
+ * Country, which no other may hold, ignoring case.
+ */
+export interface PayrollProviderNameHolder {
+  name: string;
+  archived: boolean;
+}
+
+/**
+ * What adding a Payroll provider did: added it, or refused it because
+ * `holder` already has its name in its Country (`nameTaken`).
+ */
+export type AddPayrollProviderResult = Result<PayrollProvider> | NameTaken;
+
+/**
+ * What editing a Payroll provider did: saved it, or refused it because
+ * there's none with its id (`notFound`), because it's Archived
+ * (`archived`), or because `holder` already has its name in its Country
+ * (`nameTaken`).
+ */
+export type EditPayrollProviderResult =
+  Result<PayrollProvider, "notFound" | "archived"> | NameTaken;
+
+/** A refusal because `holder` already has the name in its Country. */
+interface NameTaken {
+  ok: false;
+  failure: "nameTaken";
+  holder: PayrollProviderNameHolder;
+}
+
+/**
+ * What Entities' loaders read and its actions write of its Payroll
+ * providers, for one request's User. Payroll providers announce no Events.
+ */
+export interface PayrollProvidersData {
+  /**
+   * Page `page` (1 by default) of the Payroll providers whose name
+   * contains `query`, ignoring case, by name, Country and then id, `size`
+   * (`pageSize` by default) to a page. Every one for a blank query. Only
+   * those in `country`, and of `kind`, if given. Leaves Archived ones out,
+   * or, with `archived`, lists only them. A page past the end is the last.
+   */
+  searchPayrollProviders(
+    query: string,
+    options?: {
+      country?: Country;
+      kind?: PayrollProviderKind;
+      archived?: boolean;
+      page?: number;
+      size?: number;
+    },
+  ): Promise<PayrollProvidersPage>;
+  /**
+   * Every Payroll provider, Archived ones too, by name, ignoring case, then
+   * Country and id: for a picker, which offers the open ones and a record's
+   * current one, and to name the ones a History records by id.
+   */
+  listPayrollProviders(): Promise<PayrollProvider[]>;
+  /**
+   * The Countries with a Payroll provider, Archived ones included, for the
+   * list's Country filter.
+   */
+  listPayrollProviderCountries(): Promise<Country[]>;
+  /**
+   * The Payroll provider with `id`, Archived or not, or `undefined` if
+   * there's none, a malformed `id` included.
+   */
+  findPayrollProvider(
+    id: string | undefined,
+  ): Promise<PayrollProvider | undefined>;
+  /**
+   * Adds a Payroll provider with a new id, by the User. It and its Added
+   * Change, of its name, kind and Country, commit together. Refused if
+   * another Payroll provider, Archived or not, has its name in its Country,
+   * ignoring case: the unique index decides, so of two added at once, the
+   * second is refused.
+   */
+  addPayrollProvider(
+    input: PayrollProviderInput,
+  ): Promise<AddPayrollProviderResult>;
+  /**
+   * Saves the Payroll provider with `id`'s name, kind and Country as
+   * `input` gives them, by the User, unless it's Archived. It and its
+   * Edited Change, of only the fields that changed, commit together; a save
+   * that changes nothing writes nothing. The last save wins: there's no
+   * version check. Refused, as adding is, if another Payroll provider,
+   * Archived or not, has its name in its Country.
+   */
+  editPayrollProvider(
+    id: string,
+    input: PayrollProviderInput,
+  ): Promise<EditPayrollProviderResult>;
+  /**
+   * Archives the Payroll provider with `id`, by the User: it leaves the
+   * list but still opens by its id, and stays on whatever already uses it.
+   * Allowed whether or not anything uses it. Archiving an Archived one
+   * writes nothing and adds no Change; otherwise it and its Archived Change
+   * commit together.
+   */
+  archivePayrollProvider(
+    id: string,
+  ): Promise<Result<PayrollProvider, "notFound">>;
+  /**
+   * Restores the Archived Payroll provider with `id` to the list, by the
+   * User, as `archivePayrollProvider` Archives one. It never clashes on
+   * name, which an Archived one still holds.
+   */
+  restorePayrollProvider(
+    id: string,
+  ): Promise<Result<PayrollProvider, "notFound">>;
+  /**
+   * Page `page` (1 by default) of the History of the Payroll provider with
+   * `id`, newest first, `size` (`pageSize` by default) to a page. A page
+   * past the end is the last.
+   */
+  listPayrollProviderChanges(
+    id: string,
+    options?: { page?: number; size?: number },
+  ): Promise<RecordChangesPage>;
+}
+
+/** A Payroll provider's columns, as the pages show them. */
+export const payrollProviderColumns = [
+  "id",
+  "name",
+  "kind",
+  "country",
+  "archived",
+] as const;
+
+/**
+ * The fields a Payroll provider's Changes hold, record kind
+ * `payroll-provider`: its name, kind, Country and Archived, beside the id
+ * and version `addChange` keeps apart.
+ */
+export function payrollProviderChangeFields({
+  id,
+  version,
+  name,
+  kind,
+  country,
+  archived,
+}: PayrollProvider & { version: number }) {
+  return { id, version, name, kind, country, archived };
+}
+
+/**
+ * Entities' Payroll providers, read and written as `author`, whom writes
+ * record as their Author. `createEntitiesData` gives them with the rest of
+ * Entities' data.
+ */
+export function createPayrollProvidersData(
+  db: Kysely<DB>,
+  author: Author,
+): PayrollProvidersData {
+  const updatedByAuthor = updatedBy(author);
+
+  /**
+   * Runs `write`, refusing it as `nameTaken`, naming the holder, if it
+   * clashes on the name `input` gives in its Country.
+   */
+  async function refusingTakenName<T>(
+    input: PayrollProviderInput,
+    write: () => Promise<T>,
+  ): Promise<T | NameTaken> {
+    try {
+      return await write();
+    } catch (error) {
+      if (!isUniqueClash(error, "payroll_providers_name_key")) throw error;
+      return {
+        ok: false,
+        failure: "nameTaken",
+        holder: await db
+          .selectFrom("payrollProviders")
+          .select(["name", "archived"])
+          .where("country", "=", input.country)
+          .where(sql`lower(name)`, "=", sql`lower(${input.name})`)
+          .executeTakeFirstOrThrow(),
+      };
+    }
+  }
+
+  return {
+    async searchPayrollProviders(
+      query,
+      { country, kind, archived = false, page = 1, size = pageSize } = {},
+    ) {
+      const pattern = contains(query);
+      const matching = db
+        .selectFrom("payrollProviders")
+        .where("archived", "=", archived)
+        .$if(country !== undefined, (qb) => qb.where("country", "=", country!))
+        .$if(kind !== undefined, (qb) => qb.where("kind", "=", kind!))
+        .$if(pattern !== undefined, (qb) =>
+          qb.where("name", "ilike", pattern!),
+        );
+      // Counted first, so a page past the end can show the last instead.
+      const { count } = await matching
+        .select((eb) => eb.fn.countAll<string>().as("count"))
+        .executeTakeFirstOrThrow();
+      const pages = pagesOf(Number(count), size);
+      const shownAt = shownPage(page, pages);
+      const payrollProviders = await matching
+        .select(payrollProviderColumns)
+        .orderBy(sql`lower(name)`)
+        .orderBy("country")
+        .orderBy("id")
+        .limit(size)
+        .offset(offsetOf(shownAt, size))
+        .execute();
+      return { payrollProviders, page: shownAt, pages };
+    },
+
+    async listPayrollProviders() {
+      return db
+        .selectFrom("payrollProviders")
+        .select(payrollProviderColumns)
+        .orderBy(sql`lower(name)`)
+        .orderBy("country")
+        .orderBy("id")
+        .execute();
+    },
+
+    async listPayrollProviderCountries() {
+      const rows = await db
+        .selectFrom("payrollProviders")
+        .select("country")
+        .distinct()
+        .execute();
+      return rows.map(({ country }) => country);
+    },
+
+    async findPayrollProvider(id) {
+      if (id === undefined || !ulid.test(id)) return undefined;
+      return db
+        .selectFrom("payrollProviders")
+        .select(payrollProviderColumns)
+        .where("id", "=", id)
+        .executeTakeFirst();
+    },
+
+    async addPayrollProvider(input) {
+      return refusingTakenName(input, () =>
+        db.transaction().execute(async (trx) => {
+          const row = await trx
+            .insertInto("payrollProviders")
+            .values({
+              id: newId(),
+              ...input,
+              createdBy: author,
+              updatedBy: author,
+            })
+            .returning([...payrollProviderColumns, "version"])
+            .executeTakeFirstOrThrow();
+          await addChange(trx, {
+            record: "payroll-provider",
+            kind: "added",
+            by: author,
+            before: null,
+            after: payrollProviderChangeFields(row),
+          });
+          return { ok: true, value: payrollProviderOf(row) };
+        }),
+      );
+    },
+
+    async editPayrollProvider(id, input) {
+      if (!ulid.test(id)) return { ok: false, failure: "notFound" };
+      return refusingTakenName(input, () =>
+        db
+          .transaction()
+          .execute(async (trx): Promise<EditPayrollProviderResult> => {
+            const current = await trx
+              .selectFrom("payrollProviders")
+              .select([...payrollProviderColumns, "version"])
+              .where("id", "=", id)
+              // Locked, so an Archive waits for the save, and the save for it.
+              .forUpdate()
+              .executeTakeFirst();
+            if (!current) return { ok: false, failure: "notFound" };
+            if (current.archived) return { ok: false, failure: "archived" };
+            if (
+              current.name === input.name &&
+              current.kind === input.kind &&
+              current.country === input.country
+            ) {
+              return { ok: true, value: payrollProviderOf(current) };
+            }
+            const row = await trx
+              .updateTable("payrollProviders")
+              .set({ ...input, ...updatedByAuthor })
+              .where("id", "=", id)
+              .returning([...payrollProviderColumns, "version"])
+              .executeTakeFirstOrThrow();
+            await addChange(trx, {
+              record: "payroll-provider",
+              kind: "edited",
+              by: author,
+              before: payrollProviderChangeFields(current),
+              after: payrollProviderChangeFields(row),
+            });
+            return { ok: true, value: payrollProviderOf(row) };
+          }),
+      );
+    },
+
+    async listPayrollProviderChanges(id, { page, size } = {}) {
+      return readHistory(db, {
+        records: [{ record: "payroll-provider", id }],
+        page,
+        size,
+      });
+    },
+
+    async archivePayrollProvider(id) {
+      return setArchived(id, true);
+    },
+
+    async restorePayrollProvider(id) {
+      return setArchived(id, false);
+    },
+  };
+
+  /**
+   * Archives or restores the Payroll provider with `id`, as `archived`
+   * says, with its Archived or Restored Change, unless it already is.
+   */
+  async function setArchived(
+    id: string,
+    archived: boolean,
+  ): Promise<Result<PayrollProvider, "notFound">> {
+    if (!ulid.test(id)) return { ok: false, failure: "notFound" };
+    return db.transaction().execute(async (trx) => {
+      const current = await trx
+        .selectFrom("payrollProviders")
+        .select([...payrollProviderColumns, "version"])
+        .where("id", "=", id)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!current) return { ok: false, failure: "notFound" };
+      if (current.archived === archived) {
+        return { ok: true, value: payrollProviderOf(current) };
+      }
+      const row = await trx
+        .updateTable("payrollProviders")
+        .set({ archived, ...updatedByAuthor })
+        .where("id", "=", id)
+        .returning([...payrollProviderColumns, "version"])
+        .executeTakeFirstOrThrow();
+      await addChange(trx, {
+        record: "payroll-provider",
+        kind: archived ? "archived" : "restored",
+        by: author,
+        before: { id, version: current.version, archived: current.archived },
+        after: { id, version: row.version, archived: row.archived },
+      });
+      return { ok: true, value: payrollProviderOf(row) };
+    });
+  }
+}
+
+/** A Payroll provider as the pages show it, from a row with more. */
+function payrollProviderOf({
+  id,
+  name,
+  kind,
+  country,
+  archived,
+}: PayrollProvider): PayrollProvider {
+  return { id, name, kind, country, archived };
+}

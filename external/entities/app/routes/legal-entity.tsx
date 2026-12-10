@@ -115,6 +115,24 @@ function BelongsTo({ legalEntity }: { legalEntity: LegalEntityRecord }) {
 }
 
 /**
+ * The Payroll provider that runs a Legal Entity, by name, "(archived)" when
+ * it's Archived, linked to its page in the Payroll Providers section,
+ * which keeps none of this section's search; or None for one a server a
+ * deploy behind added without one.
+ */
+function PayrollProvider({ legalEntity }: { legalEntity: LegalEntityRecord }) {
+  const payrollProvider = legalEntity.payrollProvider;
+  if (!payrollProvider) return "None";
+  return (
+    <Link to={`/providers/${payrollProvider.id}`} className="underline">
+      {payrollProvider.archived
+        ? `${payrollProvider.name} (archived)`
+        : payrollProvider.name}
+    </Link>
+  );
+}
+
+/**
  * The header's Pay groups detail, of the Legal Entity's open Pay groups:
  * the one's rule in words, labelled Pay group; the count and names of
  * several, each linking to its row on the Pay groups tab, labelled Pay
@@ -205,8 +223,8 @@ function Actions({
 /**
  * A Legal Entity's page, beside the list: its header, with whether it's
  * Archived, its actions (Edit and Archive, or Restore) and its details,
- * whom it belongs to, its Country, its registration number and its open
- * Pay groups, above its tabs, Pay groups and Changes, and the tab below
+ * whom it belongs to, its Country, its Payroll provider, its registration
+ * number and its open Pay groups, above its tabs, Pay groups and Changes, and the tab below
  * them.
  */
 export default function LegalEntity({ loaderData }: Route.ComponentProps) {
@@ -231,6 +249,10 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
           {
             label: "Country",
             value: <CountryWithFlag country={legalEntity.country} />,
+          },
+          {
+            label: "Payroll provider",
+            value: <PayrollProvider legalEntity={legalEntity} />,
           },
           {
             label: "Registration number",
