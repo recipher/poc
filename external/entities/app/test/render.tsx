@@ -1,0 +1,136 @@
+import { render, screen } from "@testing-library/react";
+import { createRoutesStub, RouterContextProvider } from "react-router";
+
+import {
+  entitiesDataContext,
+  type EntitiesData,
+} from "../data/legal-entities.server";
+import { loader as homeLoader } from "../routes/home";
+import LegalEntities, {
+  loader as legalEntitiesLoader,
+  meta,
+} from "../routes/legal-entities";
+import LegalEntitiesIndex from "../routes/legal-entities-index";
+import LegalEntity, {
+  action as legalEntityAction,
+  clientAction as legalEntityClientAction,
+  ErrorBoundary as LegalEntityError,
+  loader as legalEntityLoader,
+} from "../routes/legal-entity";
+import LegalEntityChanges, {
+  loader as changesLoader,
+} from "../routes/legal-entity-changes";
+import LegalEntityEdit, {
+  action as editAction,
+  clientAction as editClientAction,
+  ErrorBoundary as EditError,
+  loader as editLoader,
+} from "../routes/legal-entity-edit";
+import LegalEntityNew, {
+  action as newAction,
+  clientAction as newClientAction,
+  loader as newLoader,
+} from "../routes/legal-entity-new";
+import NotFound, { loader as notFoundLoader } from "../routes/not-found";
+import Sections from "../routes/sections";
+import { overTheNetwork, withServer } from "./server-action";
+import { TestRoot } from "./test-root";
+
+/**
+ * Renders Entities' pages at `url`, as `app/routes.ts` lays them out, with
+ * `data` in the router context as the root middleware leaves it. `server`,
+ * if given, answers the forms' server actions in place of the real ones.
+ * `shellOrigin`, if given, is the Shell's origin, as the root loader gives
+ * it when framed; without it, the page is as in Isolation.
+ */
+export function renderAt(
+  url: string,
+  data: EntitiesData,
+  { server, shellOrigin }: { server?: () => never; shellOrigin?: string } = {},
+) {
+  const context = new RouterContextProvider();
+  context.set(entitiesDataContext, data);
+  const Stub = createRoutesStub(
+    [
+      {
+        id: "root",
+        loader: () => ({ shellOrigin }),
+        Component: TestRoot,
+        ErrorBoundary: () => <h1>Error page</h1>,
+        children: [
+          { index: true, loader: homeLoader },
+          {
+            Component: Sections,
+            children: [
+              {
+                path: "/entities",
+                Component: LegalEntities,
+                loader: legalEntitiesLoader,
+                meta,
+                children: [
+                  { index: true, Component: LegalEntitiesIndex },
+                  {
+                    path: "new",
+                    Component: LegalEntityNew,
+                    loader: newLoader,
+                    action: withServer(newClientAction, server ?? newAction),
+                  },
+                  {
+                    path: ":id",
+                    Component: LegalEntity,
+                    ErrorBoundary: LegalEntityError,
+                    // Slow, so a form sees its redirect load here.
+                    loader: overTheNetwork(legalEntityLoader),
+                    action: withServer(
+                      legalEntityClientAction,
+                      server ?? legalEntityAction,
+                    ),
+                    children: [
+                      {
+                        index: true,
+                        Component: LegalEntityChanges,
+                        loader: changesLoader,
+                      },
+                    ],
+                  },
+                  {
+                    path: ":id/edit",
+                    Component: LegalEntityEdit,
+                    ErrorBoundary: EditError,
+                    loader: editLoader,
+                    action: withServer(editClientAction, server ?? editAction),
+                  },
+                ],
+              },
+            ],
+          },
+          { path: "*", Component: NotFound, loader: notFoundLoader },
+        ],
+      },
+    ] as Parameters<typeof createRoutesStub>[0],
+    context,
+  );
+  render(<Stub initialEntries={[url]} />);
+}
+
+/** Where the page is now, path and search. */
+export const location = () => screen.getByTestId("location").textContent;
+
+/**
+ * Which of the breakpoints `element` shows at, from its classes: below
+ * `md` (`sm`), from `md` and from `lg`. jsdom applies no media queries, so
+ * this reads the Tailwind classes the layout gives it.
+ */
+export function shownAt(element: HTMLElement) {
+  const classes = element.className.split(/\s+/);
+  const shows = (prefix: string, previous: boolean) =>
+    classes.some((c) => c === `${prefix}flex` || c === `${prefix}block`)
+      ? true
+      : classes.includes(`${prefix}hidden`)
+        ? false
+        : previous;
+  const sm = !classes.includes("hidden");
+  const md = shows("md:", sm);
+  const lg = shows("lg:", md);
+  return { sm, md, lg };
+}

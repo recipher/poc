@@ -1,0 +1,163 @@
+// @vitest-environment node
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+
+import { appConnection } from "@poc/db/local/constants";
+import { testDb } from "@poc/db/testing";
+import { detailSchemas, type LegalEntityEvent } from "@poc/events";
+import { memoryPublisher } from "@poc/events/server";
+import { sql } from "kysely";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+
+import { createEntitiesData } from "../app/data/legal-entities.server.ts";
+import { handler } from "./sweep.ts";
+import type { DB } from "./types.ts";
+
+const db = await testDb<DB>();
+
+/** Each PutEvents entry the fake EventBridge endpoint was given. */
+let entries: Record<string, string>[] = [];
+/** Whether the fake endpoint refuses every entry, as a throttled Bus does. */
+let refusing = false;
+let server: Server;
+
+/**
+ * `EntitiesOutboxSweep`'s links, `EntitiesDatabase` pointed at this file's
+ * copy and the platform's `Bus`, and EventBridge at a fake endpoint.
+ */
+beforeAll(async () => {
+  server = createServer((request, response) => {
+    let body = "";
+    request.on("data", (chunk) => (body += chunk));
+    request.on("end", () => {
+      const { Entries } = JSON.parse(body) as {
+        Entries: Record<string, string>[];
+      };
+      if (!refusing) entries.push(...Entries);
+      const answers = Entries.map(() =>
+        refusing
+          ? { ErrorCode: "ThrottlingException", ErrorMessage: "Slow down" }
+          : { EventId: "e" },
+      );
+      response.writeHead(200, {
+        "content-type": "application/x-amz-json-1.1",
+      });
+      response.end(
+        JSON.stringify({
+          FailedEntryCount: refusing ? answers.length : 0,
+          Entries: answers,
+        }),
+      );
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const { port } = server.address() as AddressInfo;
+  const {
+    rows: [{ database }],
+  } = await sql<{
+    database: string;
+  }>`select current_database() as database`.execute(db);
+  Object.assign(process.env, {
+    SST_RESOURCE_EntitiesDatabase: JSON.stringify({
+      ...appConnection("entities", database),
+      ssl: false,
+    }),
+    SST_RESOURCE_Bus: JSON.stringify({
+      name: "poc-qa-Bus",
+      arn: "arn:aws:events:eu-west-2:123456789012:event-bus/poc-qa-Bus",
+    }),
+    AWS_ENDPOINT_URL_EVENTBRIDGE: `http://localhost:${port}`,
+    AWS_REGION: "eu-west-2",
+    AWS_ACCESS_KEY_ID: "test",
+    AWS_SECRET_ACCESS_KEY: "test",
+  });
+});
+
+afterAll(() => {
+  server.close();
+});
+
+beforeEach(() => {
+  entries = [];
+  refusing = false;
+});
+
+const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
+
+/**
+ * Adds a Legal Entity and Archives it while the Bus is unreachable, so both
+ * Events stay in the outbox for the sweep.
+ */
+async function leftInTheOutbox(legalName: string) {
+  const data = createEntitiesData(
+    db,
+    alice,
+    memoryPublisher<LegalEntityEvent>({ throws: new Error("unreachable") }),
+  );
+  const added = await data.addLegalEntity({
+    belongsTo: "01KH2DJ200SHCYE5YWRWCEN6CD",
+    legalName,
+    country: "GB",
+    registrationNumber: null,
+  });
+  if (!added.ok) throw new Error(added.failure);
+  await data.archiveLegalEntity(added.value.id);
+  return added.value.id;
+}
+
+describe("EntitiesOutboxSweep", () => {
+  it("puts what the drains left on the platform's Bus, in @poc/events' shapes, and empties the outbox", async () => {
+    const id = await leftInTheOutbox("Acme Holdings Ltd");
+
+    await handler();
+
+    expect(
+      entries.map(({ EventBusName, Source, DetailType }) => ({
+        EventBusName,
+        Source,
+        DetailType,
+      })),
+    ).toEqual([
+      {
+        EventBusName: "poc-qa-Bus",
+        Source: "poc.entities",
+        DetailType: "Legal Entity added",
+      },
+      {
+        EventBusName: "poc-qa-Bus",
+        Source: "poc.entities",
+        DetailType: "Legal Entity archived",
+      },
+    ]);
+    const details = entries.map(({ DetailType, Detail }) =>
+      detailSchemas[DetailType as LegalEntityEvent["detailType"]].schema.parse(
+        JSON.parse(Detail!),
+      ),
+    );
+    expect(details.map(({ legalEntity }) => legalEntity)).toEqual([
+      expect.objectContaining({ id, archived: false, version: 1 }),
+      expect.objectContaining({ id, archived: true, version: 2 }),
+    ]);
+    expect(await db.selectFrom("outbox").select("id").execute()).toEqual([]);
+  });
+
+  it("leaves a put the Bus refuses in the outbox, and fails the run", async () => {
+    await leftInTheOutbox("Acme Partners Ltd");
+    refusing = true;
+
+    await expect(handler()).rejects.toThrow(/weren't published/);
+
+    expect(
+      await db.selectFrom("outbox").select("detailType").execute(),
+    ).toEqual([
+      { detailType: "Legal Entity added" },
+      { detailType: "Legal Entity archived" },
+    ]);
+
+    // The next run publishes them.
+    refusing = false;
+    await handler();
+    expect(entries).toHaveLength(2);
+    expect(await db.selectFrom("outbox").select("id").execute()).toEqual([]);
+  });
+});

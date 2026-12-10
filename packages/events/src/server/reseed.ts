@@ -1,32 +1,66 @@
 import { newId, SYSTEM } from "@poc/db";
-import { addChange, type WrittenRecord } from "@poc/history";
+import { addChange, type RecordKind, type WrittenRecord } from "@poc/history";
 import type { Kysely } from "kysely";
 
 import {
   accountDetailTypes,
   accountSource,
+  entitiesSource,
+  legalEntityDetailTypes,
   workerDetailTypes,
   workerSource,
-  type Event,
+  type BusEvent,
 } from "../index.ts";
 import { addToOutbox } from "./outbox.ts";
 
-/** The record a reseed writes: Account's accounts or Worker's workers. */
-const records = {
+/** A row as the table holds it, every column. */
+type Columns = Record<string, unknown>;
+
+/**
+ * The record a reseed writes: Account's accounts, Worker's workers or
+ * Entities' Legal Entities. `record` is its kind in the History, `key`
+ * where its Events' `detail` carries it, and `added` the fields its Added
+ * Change holds, as the App's own Add records them: the row as it is, if
+ * it doesn't say.
+ */
+const records: Record<
+  "accounts" | "workers" | "legalEntities",
+  {
+    source: string;
+    detailTypes: Record<string, string>;
+    record: RecordKind;
+    key: string;
+    added?: (row: Columns) => Columns;
+  }
+> = {
   accounts: {
     source: accountSource,
     detailTypes: accountDetailTypes,
+    record: "account",
     key: "account",
   },
   workers: {
     source: workerSource,
     detailTypes: workerDetailTypes,
+    record: "worker",
     key: "worker",
   },
-} as const;
+  legalEntities: {
+    source: entitiesSource,
+    detailTypes: legalEntityDetailTypes,
+    record: "legal-entity",
+    key: "legalEntity",
+    // Whom it belongs to, as Entities' Add records it: the Account's id,
+    // or `internal`.
+    added: ({ accountId, ...row }) => ({
+      ...row,
+      belongsTo: accountId ?? "internal",
+    }),
+  },
+};
 
 export interface ReseedOptions<Row extends { id: string }> {
-  /** The owning App's table: `accounts` or `workers`. */
+  /** The owning App's table: `accounts`, `workers` or `legalEntities`. */
   table: keyof typeof records;
   /** The seed's rows: its seeded fields, `id` included, and nothing else. */
   rows: readonly Row[];
@@ -47,7 +81,9 @@ export interface ReseedOptions<Row extends { id: string }> {
  * Any other row is left exactly as it is, so `version` never goes down.
  *
  * Each write also adds its Change by System to the owner's History
- * (ADR 0018): `added` for an inserted row, every field; `edited`
+ * (ADR 0018): `added` for an inserted row, every field, as the App's Add
+ * records them (a Legal Entity's `accountId` as `belongsTo`: the Account's
+ * id, or `internal`); `edited`
  * (`restored` if it was only un-Archived) for a row put back, only the
  * fields that changed. A row left alone records nothing.
  */
@@ -56,7 +92,13 @@ export async function reseed<Row extends { id: string }>(
   trx: Kysely<any>,
   { table, rows, seededAt }: ReseedOptions<Row>,
 ): Promise<void> {
-  const { source, detailTypes, key } = records[table];
+  const {
+    source,
+    detailTypes,
+    record: kind,
+    key,
+    added = (row) => row,
+  } = records[table];
   const created = { createdAt: seededAt, createdBy: SYSTEM };
 
   const held = new Map<string, Record<string, unknown>>(
@@ -76,7 +118,7 @@ export async function reseed<Row extends { id: string }>(
 
   const missing = rows.filter(({ id }) => !held.has(id));
   if (missing.length > 0) {
-    const inserted: Record<string, unknown>[] = await trx
+    const inserted: Columns[] = await trx
       .insertInto(table)
       .values(
         missing.map((row) => ({
@@ -90,11 +132,11 @@ export async function reseed<Row extends { id: string }>(
       .execute();
     for (const row of inserted) {
       await addChange(trx, {
-        record: key,
+        record: kind,
         kind: "added",
         by: SYSTEM,
         before: null,
-        after: row as WrittenRecord,
+        after: added(row) as WrittenRecord,
       });
     }
   }
@@ -122,7 +164,7 @@ export async function reseed<Row extends { id: string }>(
       .executeTakeFirstOrThrow();
 
     const before = await addChange(trx, {
-      record: key,
+      record: kind,
       kind: fieldsDiffer ? "edited" : "restored",
       by: SYSTEM,
       before: current,
@@ -137,7 +179,7 @@ export async function reseed<Row extends { id: string }>(
         [key]: record(written),
         ...(before && { before }),
       },
-    } as Event);
+    } as BusEvent);
   }
 }
 

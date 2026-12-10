@@ -54,7 +54,7 @@ test.describe("an Administrator", () => {
       "Account",
       "Payroll",
       "Holidays",
-      "Entities",
+      "Legal Entities",
       "Access",
       "Service",
     ]);

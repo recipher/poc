@@ -41,7 +41,13 @@ import {
 import { sql, type Kysely, type Selectable, type Transaction } from "kysely";
 import { createContext } from "react-router";
 
-import type { Accounts, DB, Notes, WorkerCopies } from "../../db/types.ts";
+import type {
+  Accounts,
+  DB,
+  LegalEntityCopies,
+  Notes,
+  WorkerCopies,
+} from "../../db/types.ts";
 import type { AccountInput, NoteInput } from "./account-input.server.ts";
 import { accountTuples } from "./account-tuples.server.ts";
 
@@ -78,6 +84,29 @@ export type AccountWorker = Pick<
   Selectable<WorkerCopies>,
   "id" | "name" | "role" | "status" | "country"
 >;
+
+/**
+ * A Legal Entity as an Account's Legal Entities tab shows one, from
+ * Account's Copy of Legal Entities. Entities decides its values, so
+ * `country` is plain text.
+ */
+export type AccountLegalEntity = Pick<
+  Selectable<LegalEntityCopies>,
+  "id" | "legalName" | "country" | "registrationNumber" | "archived"
+>;
+
+/** A page of an Account's Legal Entities tab. */
+export interface AccountLegalEntitiesPage {
+  /**
+   * At most `pageSize` of the Account's Legal Entities: those in use by
+   * legal name, then the Archived by legal name, each then by id.
+   */
+  legalEntities: AccountLegalEntity[];
+  /** The page shown: the last, for one past the end. */
+  page: number;
+  /** How many pages they fill: at least 1, even when there are none. */
+  pages: number;
+}
 
 /** A page of an Account's Workers tab. */
 export interface AccountWorkersPage {
@@ -144,6 +173,16 @@ export interface AccountData {
     accountId: string,
     options?: { page?: number },
   ): Promise<AccountWorkersPage>;
+  /**
+   * Page `page` (1 by default) of the Legal Entities that belong to the
+   * Account with `accountId`, `pageSize` to a page, from Account's Copy of
+   * Legal Entities: those in use by legal name, then the Archived ones. A
+   * page past the end is the last.
+   */
+  listAccountLegalEntities(
+    accountId: string,
+    options?: { page?: number },
+  ): Promise<AccountLegalEntitiesPage>;
   /** Adds an Account with a new id, by the User. */
   addAccount(input: AccountInput): Promise<Result<Account>>;
   /**
@@ -218,7 +257,7 @@ const columns = [
 /**
  * The columns a write returns, for its Event: every column but `created_*`.
  */
-const writtenColumns = [
+export const writtenColumns = [
   ...columns,
   "version",
   "updatedAt",
@@ -340,6 +379,34 @@ export function createAccountData(
         .offset(offsetOf(shown, pageSize))
         .execute();
       return { workers, page: shown, pages };
+    },
+
+    async listAccountLegalEntities(accountId, { page = 1 } = {}) {
+      const belonging = db
+        .selectFrom("legalEntityCopies")
+        .where("accountId", "=", accountId);
+      // Counted first, so a page past the end can show the last instead.
+      const { count } = await belonging
+        .select((eb) => eb.fn.countAll<string>().as("count"))
+        .executeTakeFirstOrThrow();
+      const pages = pagesOf(Number(count), pageSize);
+      const shown = shownPage(page, pages);
+      const legalEntities = await belonging
+        .select([
+          "id",
+          "legalName",
+          "country",
+          "registrationNumber",
+          "archived",
+        ])
+        // In use first: false sorts before true.
+        .orderBy("archived")
+        .orderBy("legalName")
+        .orderBy("id")
+        .limit(pageSize)
+        .offset(offsetOf(shown, pageSize))
+        .execute();
+      return { legalEntities, page: shown, pages };
     },
 
     async addAccount(input) {
@@ -628,7 +695,7 @@ function toAccount(account: WrittenAccount): Account {
 }
 
 /** An Account as its Events carry it. */
-function toAccountRecord({
+export function toAccountRecord({
   updatedAt,
   ...account
 }: WrittenAccount): AccountRecord {

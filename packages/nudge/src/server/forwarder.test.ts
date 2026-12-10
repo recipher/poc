@@ -74,6 +74,15 @@ describe("forwardedNudge", () => {
     ).toBeUndefined();
   });
 
+  it("nudges nobody about an Account announced, which changes no Account", () => {
+    expect(
+      forwardedNudge({
+        ...accountChanged,
+        "detail-type": "Account announced",
+      }),
+    ).toBeUndefined();
+  });
+
   it("nudges nobody about an Event from elsewhere", () => {
     expect(
       forwardedNudge({ source: "poc.other", "detail-type": "x", detail: {} }),

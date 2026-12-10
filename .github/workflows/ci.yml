@@ -70,3 +70,28 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
+
+  entities:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: external/entities
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: external/entities/package-lock.json
+      # Entities alone, as its own checks would run without the platform.
+      # Its postinstall runs `sst install`, which the typecheck needs.
+      - run: npm ci
+      - name: Lockfile matches package.json
+        run: |
+          npm install --package-lock-only --ignore-scripts
+          git diff --exit-code package-lock.json
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test

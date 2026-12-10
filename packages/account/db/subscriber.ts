@@ -1,6 +1,7 @@
-// `AccountSubscriber`'s Lambda handler: applies Worker's Events from the
-// stage's Bus to Account's Copy of Workers, as `account_app`, and nudges
-// Account's pages on the stage's `Realtime` when the Copy changed. On
+// `AccountSubscriber`'s Lambda handler: applies Worker's and Entities'
+// Events from the stage's Bus to Account's Copies of Workers and Legal
+// Entities, as `account_app`, and nudges Account's pages on the stage's
+// `Realtime` when a Copy changed. On
 // Settings' `Email changed` it moves Accounts to their Owner's new email,
 // publishing their `Account changed` to the Bus and writing their tuples to
 // FGA.

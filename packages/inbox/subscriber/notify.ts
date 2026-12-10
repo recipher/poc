@@ -19,7 +19,7 @@ import {
   type HolidaysEvent,
   owningAppDetailTypes,
   isNoteAddedEvent,
-  isRecordEvent,
+  isOwningAppRecordEvent,
   settingsDetailTypes,
   settingsSource,
   shellSource,
@@ -85,7 +85,7 @@ function notificationTriggers(
   event: Event | HolidaysEvent,
   shell: () => string,
 ): Trigger[] {
-  if (isRecordEvent(event)) {
+  if (isOwningAppRecordEvent(event)) {
     const workflow =
       event.source === accountSource ? accountChanged : workerChanged;
     return notificationsAbout(event).map(({ to, subject, body, data }) => ({
@@ -163,7 +163,8 @@ export function notificationsHandler({
       }
       // Nobody is told about an Account announced again, which only refills
       // Copies (ADR 0045), nor about a Legal Entity's Events.
-      if (!isRecordEvent(event) && event.source !== holidaysSource) return;
+      if (!isOwningAppRecordEvent(event) && event.source !== holidaysSource)
+        return;
       for (const each of notificationTriggers(event, shellUrl)) {
         await trigger(novu(), each);
       }

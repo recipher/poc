@@ -178,45 +178,43 @@ describe("a subscriber's handler", () => {
     expect(received).toEqual([]);
   });
 
-  it.each([
-    ["Account announced", "poc.account", { account }],
-    [
-      "Legal Entity added",
-      "poc.entities",
-      {
-        legalEntity: {
-          id: "01KH00000000000000000000E1",
-          legalName: "Acme Construction Ltd",
-          country: "GB",
-          registrationNumber: "01234567",
-          accountId: account.id,
-          archived: false,
-          version: 1,
-          updatedAt: "2026-12-05T10:00:00.000Z",
-          updatedBy: by,
-        },
+  it("hands receive Account announced, for an App's Copy of Accounts", async () => {
+    const { received, receive } = recording();
+    const handler = subscriberHandler({ connection, receive });
+    const detail = { id: "01KH00000000000000000000N1", by, account };
+
+    await handler(envelope("Account announced", detail));
+
+    expect(received.map(({ event }) => event)).toEqual([
+      { source: "poc.account", detailType: "Account announced", detail },
+    ]);
+  });
+
+  it("hands receive Entities' Legal Entity Events, for Account's Copy", async () => {
+    const { received, receive } = recording();
+    const handler = subscriberHandler({ connection, receive });
+    const detail = {
+      id: "01KH00000000000000000000N3",
+      by,
+      legalEntity: {
+        id: "01KH00000000000000000000E1",
+        legalName: "Acme Construction Ltd",
+        country: "GB",
+        registrationNumber: "01234567",
+        accountId: account.id,
+        archived: false,
+        version: 1,
+        updatedAt: "2026-12-05T10:00:00.000Z",
+        updatedBy: by,
       },
-    ],
-  ])(
-    "acknowledges %s without receiving it, since it isn't a record Event",
-    async (detailType, source, record) => {
-      vi.spyOn(console, "warn").mockImplementation(() => {});
-      const { received, receive } = recording();
-      const handler = subscriberHandler({ connection, receive });
+    };
 
-      await expect(
-        handler(
-          envelope(
-            detailType,
-            { id: "01KH00000000000000000000N2", by, ...record },
-            source,
-          ),
-        ),
-      ).resolves.toBeUndefined();
+    await handler(envelope("Legal Entity added", detail, "poc.entities"));
 
-      expect(received).toEqual([]);
-    },
-  );
+    expect(received.map(({ event }) => event)).toEqual([
+      { source: "poc.entities", detailType: "Legal Entity added", detail },
+    ]);
+  });
 
   it.each([
     [

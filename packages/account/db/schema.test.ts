@@ -215,3 +215,55 @@ describe("worker_copies", () => {
     },
   );
 });
+
+describe("legal_entity_copies", () => {
+  const copy = {
+    id: "01KH00000000000000000000GA",
+    accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+    legalName: "Acme Construction Ltd",
+    country: "GB",
+    registrationNumber: "01234567",
+    archived: false,
+    version: 3,
+  };
+
+  it("holds a Legal Entity's id, Account, legal name, Country, registration number, archived and version", async () => {
+    await owner.insertInto("legalEntityCopies").values(copy).execute();
+
+    expect(
+      await owner
+        .selectFrom("legalEntityCopies")
+        .selectAll()
+        .where("id", "=", copy.id)
+        .executeTakeFirst(),
+    ).toEqual(copy);
+  });
+
+  it("holds a Legal Entity without a registration number", async () => {
+    const id = "01KH00000000000000000000GB";
+    await owner
+      .insertInto("legalEntityCopies")
+      .values({ ...copy, id, registrationNumber: null })
+      .execute();
+
+    expect(
+      await owner
+        .selectFrom("legalEntityCopies")
+        .select("registrationNumber")
+        .where("id", "=", id)
+        .executeTakeFirst(),
+    ).toEqual({ registrationNumber: null });
+  });
+
+  it.each(["accountId", "legalName", "country", "archived", "version"])(
+    "never lets %s be null",
+    async (column) => {
+      await expect(
+        owner
+          .insertInto("legalEntityCopies")
+          .values({ ...copy, id: "01KH00000000000000000000GC", [column]: null })
+          .execute(),
+      ).rejects.toThrow(/not-null constraint/);
+    },
+  );
+});

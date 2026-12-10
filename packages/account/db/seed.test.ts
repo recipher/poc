@@ -10,7 +10,7 @@ import { fakeWriter } from "@poc/fga/testing";
 
 import { createAccountData } from "../app/data/accounts.server.ts";
 import { seed } from "./seed.ts";
-import { seededOwner } from "./seeded-accounts.ts";
+import { accounts, seededOwner } from "./seeded-accounts.ts";
 import type { Accounts, DB } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
@@ -527,5 +527,98 @@ describe("Account's seeded Copy of Workers", () => {
     await runSeed(owner, seed);
 
     expect(await copies()).toEqual(before);
+  });
+});
+
+describe("Account's seeded Copy of Legal Entities", () => {
+  const copies = () =>
+    owner
+      .selectFrom("legalEntityCopies")
+      .selectAll()
+      .orderBy("legalName")
+      .execute();
+
+  const nameOf = (accountId: string) =>
+    accounts.find((account) => account.id === accountId)?.name;
+
+  it("holds 10, each belonging to a seeded Account, at version 1 and none Archived", async () => {
+    const seeded = await copies();
+
+    expect(seeded).toHaveLength(10);
+    for (const copy of seeded) {
+      expect(nameOf(copy.accountId)).toBeDefined();
+      expect(copy).toMatchObject({ archived: false, version: 1 });
+      expect(copy.id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+    }
+  });
+
+  it("gives Acme 3, Harbour 2, Cobalt none and every other Account 1", async () => {
+    const counts: Record<string, number> = {};
+    for (const { accountId } of await copies()) {
+      const name = nameOf(accountId)!;
+      counts[name] = (counts[name] ?? 0) + 1;
+    }
+
+    expect(counts).toEqual({
+      "Acme Construction": 3,
+      "Brightside Homes": 1,
+      "Dunmore Estates": 1,
+      "Evergreen Maintenance": 1,
+      "Fairway Lettings": 1,
+      "Granite & Co": 1,
+      "Harbour Property Group": 2,
+    });
+  });
+
+  it("puts most in their Account's Country, Acme's third in IE and one of Harbour's in PT", async () => {
+    const elsewhere = (await copies())
+      .filter(
+        ({ accountId, country }) =>
+          accounts.find((account) => account.id === accountId)?.country !==
+          country,
+      )
+      .map(({ accountId, country }) => [nameOf(accountId), country]);
+
+    expect(elsewhere.sort()).toEqual([
+      ["Acme Construction", "IE"],
+      ["Harbour Property Group", "PT"],
+    ]);
+  });
+
+  it("includes one without a registration number, one number in two Countries, and one stored as SC 123456", async () => {
+    const seeded = await copies();
+    const numbers = seeded.map((copy) => copy.registrationNumber);
+
+    expect(numbers.filter((number) => number === null)).toHaveLength(1);
+    expect(numbers).toContain("SC 123456");
+    const shared = seeded.filter(
+      (copy, _, all) =>
+        copy.registrationNumber !== null &&
+        all.some(
+          (other) =>
+            other.id !== copy.id &&
+            other.registrationNumber === copy.registrationNumber,
+        ),
+    );
+    expect(new Set(shared.map((copy) => copy.country)).size).toBe(2);
+  });
+
+  it("never rolls back a Legal Entity that Events have moved on", async () => {
+    const [first] = await copies();
+    const moved = {
+      ...first,
+      legalName: "Renamed Ltd",
+      archived: true,
+      version: 4,
+    };
+    await owner
+      .updateTable("legalEntityCopies")
+      .set(moved)
+      .where("id", "=", first.id)
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(await copies()).toContainEqual(moved);
   });
 });

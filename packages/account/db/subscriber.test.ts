@@ -75,4 +75,50 @@ describe("AccountSubscriber", () => {
       version: 4,
     });
   });
+
+  it("applies an Entities Event from EventBridge to Account's Copy of Legal Entities", async () => {
+    const envelope = {
+      version: "0",
+      id: "1f0c2b8e-55a4-4b8e-9a51-0a9d2b5e7c11",
+      "detail-type": "Legal Entity added",
+      source: "poc.entities",
+      account: "123456789012",
+      time: "2026-12-05T10:00:01Z",
+      region: "eu-west-2",
+      resources: [],
+      detail: {
+        id: "01KH0000000000000000000EG1",
+        by,
+        legalEntity: {
+          id: "01KH00000000000000000000G9",
+          legalName: "Acme Construction Ltd",
+          country: "GB",
+          registrationNumber: "01234567",
+          accountId: "01KH00000000000000000000A1",
+          archived: false,
+          version: 1,
+          updatedAt: "2026-12-05T10:00:00.000Z",
+          updatedBy: by,
+        },
+      },
+    };
+
+    await handler(envelope);
+
+    expect(
+      await db
+        .selectFrom("legalEntityCopies")
+        .selectAll()
+        .where("id", "=", "01KH00000000000000000000G9")
+        .executeTakeFirst(),
+    ).toEqual({
+      id: "01KH00000000000000000000G9",
+      accountId: "01KH00000000000000000000A1",
+      legalName: "Acme Construction Ltd",
+      country: "GB",
+      registrationNumber: "01234567",
+      archived: false,
+      version: 1,
+    });
+  });
 });

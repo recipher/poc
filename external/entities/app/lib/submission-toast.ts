@@ -1,0 +1,137 @@
+import { toastError, toastSuccess } from "@poc/ui/components/sonner";
+import { useEffect } from "react";
+import {
+  data,
+  isRouteErrorResponse,
+  useActionData,
+  useNavigate,
+} from "react-router";
+
+/**
+ * Ported from Account's submission toasts: what a `clientAction` gives the
+ * page when its submission wasn't saved and an error toast has said why:
+ * `leave`, if given, is where to go instead, as the page can't be used to
+ * try again.
+ */
+export type Unsaved = { unsaved: true; leave?: string };
+
+/**
+ * What each form's `intent` does, to name it in a toast. Add's form submits
+ * `add`, and a Legal Entity's page `archive` or `restore`; a form with no
+ * `intent`, Edit's, saves. A failed add says "save", as Account's does.
+ */
+const verbs = {
+  save: { failed: "save", done: "Saved" },
+  add: { failed: "save", done: "Added" },
+  archive: { failed: "archive", done: "Archived" },
+  restore: { failed: "restore", done: "Restored" },
+};
+
+function verbsFor(submitted: FormData) {
+  const intent = submitted.get("intent");
+  return intent === "add" || intent === "archive" || intent === "restore"
+    ? verbs[intent]
+    : verbs.save;
+}
+
+/**
+ * The record a form's toasts name: the Legal Entity's legal name, as
+ * submitted.
+ */
+const nameIn = (submitted: FormData) => submitted.get("legalName");
+
+/** Whether `value` is a redirect, as a server action that saved answers. */
+function isRedirect(value: unknown): value is Response {
+  return (
+    value instanceof Response &&
+    value.status >= 300 &&
+    value.status < 400 &&
+    value.headers.has("Location")
+  );
+}
+
+/**
+ * Runs a route's server action for its `clientAction`, and says how the
+ * submission went, naming what it did and the Legal Entity its form names.
+ *
+ * - **Saved**: every save redirects, so a redirect, returned or thrown (as
+ *   React Router throws a server action's), shows a success toast, "Saved
+ *   Recipher Ltd", "Archived Recipher Ltd", and goes on. It's said here,
+ *   where the outcome is known, rather than by the page watching itself
+ *   load, which a fast load or a slow device can skip.
+ * - **Failed unexpectedly** (a network failure or a 5xx): an error toast,
+ *   "Couldn’t save Recipher Ltd: something went wrong. Try again.", and the
+ *   page and what the User typed stay as they were, to try again, rather
+ *   than leaving for the error page. The page gets `Unsaved` as its action
+ *   data, with a 500, so nothing is reloaded from a server that may be down.
+ * - **Anything else** goes on as it would, saying nothing: a refusal the
+ *   page shows inline, or an error response, such as a 404, for its error
+ *   boundary.
+ */
+export async function toastSubmission<T>(
+  serverAction: () => Promise<T>,
+  request: Request,
+) {
+  // A clone, as the server action still has to read the body.
+  const form = await request.clone().formData();
+  const verbs = verbsFor(form);
+  const name = nameIn(form);
+  try {
+    const result = await serverAction();
+    if (isRedirect(result)) toastSuccess(`${verbs.done} ${name}`);
+    return result;
+  } catch (error) {
+    if (isRedirect(error)) toastSuccess(`${verbs.done} ${name}`);
+    if (error instanceof Response) throw error;
+    if (isRouteErrorResponse(error) && error.status < 500) throw error;
+    toastError(
+      `Couldn’t ${verbs.failed} ${name}: something went wrong. Try again.`,
+    );
+    return data<Unsaved>({ unsaved: true }, { status: 500 });
+  }
+}
+
+/**
+ * Shows an error toast, `message`, and has the page leave for `to`, for a
+ * save that can't be tried again, such as an edit to a Legal Entity
+ * Archived since the form opened. The page gets `Unsaved` as its action
+ * data, so `useLeaveUnsaved` has it leave; its 409
+ * stops the page reloading first.
+ */
+export function leaveUnsaved(message: string, to: string) {
+  toastError(message);
+  return data<Unsaved>({ unsaved: true, leave: to }, { status: 409 });
+}
+
+function isUnsaved(actionData: unknown): actionData is Unsaved {
+  return (
+    actionData != null &&
+    typeof actionData === "object" &&
+    "unsaved" in actionData
+  );
+}
+
+/**
+ * The fields a form's action data says are invalid, if it says so, rather
+ * than that the save failed some other way.
+ */
+export function invalidIn<T>(actionData: T) {
+  return actionData && typeof actionData === "object" && "errors" in actionData
+    ? (actionData as Extract<T, { errors: unknown }>)
+    : undefined;
+}
+
+/**
+ * Has the page leave, if its save can't be tried again from here, for where
+ * its `clientAction` said, once `leaveUnsaved`'s error toast has said why.
+ * Saving says so in `toastSubmission`, as it's sure then; refusals show
+ * inline.
+ */
+export function useLeaveUnsaved() {
+  const navigate = useNavigate();
+  const actionData = useActionData();
+  const leave = isUnsaved(actionData) ? actionData.leave : undefined;
+  useEffect(() => {
+    if (leave) void navigate(leave);
+  }, [leave, navigate]);
+}

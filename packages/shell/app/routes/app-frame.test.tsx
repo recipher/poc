@@ -106,11 +106,13 @@ describe("app frame loader", () => {
   });
 
   it("frames Entities, an External App, at the URL the platform computes for it", async () => {
-    expect(await load("/entities/entities/42?owner=internal")).toMatchObject({
+    expect(
+      await load("/entities/entities/42?belongs-to=internal"),
+    ).toMatchObject({
       slug: "entities",
-      label: "Entities",
+      label: "Legal Entities",
       origin: "https://poc-entities.example",
-      src: "https://poc-entities.example/entities/42?owner=internal",
+      src: "https://poc-entities.example/entities/42?belongs-to=internal",
     });
   });
 

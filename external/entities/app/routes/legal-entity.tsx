@@ -1,0 +1,196 @@
+import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
+import { ShellLink } from "@poc/frame/react-router";
+import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { Button } from "@poc/ui/components/button";
+import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
+import { RecordHeader } from "@poc/ui/components/record-header";
+import { TabBar } from "@poc/ui/components/tab-bar";
+import { data, Form, Link, Outlet, redirect, useLocation } from "react-router";
+
+import { ArchiveLegalEntity } from "../components/archive-legal-entity";
+import {
+  BackToList,
+  LegalEntityNotFound,
+} from "../components/legal-entity-not-found";
+import {
+  entitiesDataContext,
+  type LegalEntity as LegalEntityRecord,
+} from "../data/legal-entities.server";
+import { keepListSearch, useListSearch } from "../lib/search";
+import { toastSubmission } from "../lib/submission-toast";
+
+import type { Route } from "./+types/legal-entity";
+
+/**
+ * The Legal Entity's tabs, each a child route at its address plus `path`:
+ * Changes alone, the index, at the page's own address. Another tab is
+ * another child route and another entry here.
+ */
+const tabs = [{ label: "Changes", path: "" }];
+
+/**
+ * The Legal Entity, Archived or not, whatever the list shows: Not found for
+ * an unknown or malformed id.
+ */
+export async function loader({ params, context }: Route.LoaderArgs) {
+  const legalEntity = await context
+    .get(entitiesDataContext)
+    .findLegalEntity(params.id);
+  if (!legalEntity) throw data(null, { status: 404 });
+  return { legalEntity };
+}
+
+/**
+ * Archives or restores the Legal Entity, as the form's `intent` says, then
+ * shows its page, keeping only the list's search: a page of its Changes
+ * stays behind. Allowed whether or not the Account it belongs to is Archived.
+ */
+export async function action({
+  request,
+  url,
+  params,
+  context,
+}: Route.ActionArgs) {
+  const intent = (await request.formData()).get("intent");
+  const entities = context.get(entitiesDataContext);
+  const written =
+    intent === "archive"
+      ? await entities.archiveLegalEntity(params.id)
+      : intent === "restore"
+        ? await entities.restoreLegalEntity(params.id)
+        : undefined;
+  if (!written) throw data(null, { status: 400 });
+  if (!written.ok) throw data(null, { status: 404 });
+  return redirect(`/entities/${params.id}${keepListSearch(url.search)}`);
+}
+
+/**
+ * Says it Archived or restored the Legal Entity once it's done, or keeps
+ * the page as it was, with an error toast, if it fails. Each form submits
+ * the Legal Entity's `legalName` for the toast.
+ */
+export async function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  return toastSubmission(serverAction, request);
+}
+
+export function meta({ loaderData }: Route.MetaArgs) {
+  return [{ title: loaderData?.legalEntity.legalName ?? "Legal Entities" }];
+}
+
+/**
+ * Whom a Legal Entity belongs to: Internal, or the Account by name, linked
+ * to its Legal Entities tab in the Account App through the Shell.
+ */
+function BelongsTo({ legalEntity }: { legalEntity: LegalEntityRecord }) {
+  if (!legalEntity.belongsTo) return "Internal";
+  return (
+    <ShellLink
+      app="account"
+      to={`/accounts/${legalEntity.belongsTo.id}/legal-entities`}
+      className="underline"
+    >
+      {legalEntity.belongsTo.name}
+    </ShellLink>
+  );
+}
+
+/**
+ * What an Administrator may do with the Legal Entity: Edit and Archive, or
+ * Restore once it's Archived.
+ */
+function Actions({
+  legalEntity,
+  search,
+}: {
+  legalEntity: LegalEntityRecord;
+  search: string;
+}) {
+  if (legalEntity.archived) {
+    // Restoring is quick to undo, so it doesn't ask.
+    return (
+      <Form method="post">
+        <input type="hidden" name="legalName" value={legalEntity.legalName} />
+        <Button
+          type="submit"
+          name="intent"
+          value="restore"
+          variant="outline"
+          size="sm"
+        >
+          <ArrowUturnLeftIcon aria-hidden className="size-4" />
+          Restore
+        </Button>
+      </Form>
+    );
+  }
+  return (
+    <div className="flex gap-2">
+      <Button variant="outline" size="sm" asChild>
+        <Link to={{ pathname: `/entities/${legalEntity.id}/edit`, search }}>
+          <PencilIcon aria-hidden className="size-4" />
+          Edit
+        </Link>
+      </Button>
+      <ArchiveLegalEntity legalName={legalEntity.legalName} />
+    </div>
+  );
+}
+/**
+ * A Legal Entity's page, beside the list: its header, with whether it's
+ * Archived, its actions (Edit and Archive, or Restore) and its details,
+ * whom it belongs to, its Country and its registration number, above its
+ * one tab, Changes, and Changes below it.
+ */
+export default function LegalEntity({ loaderData }: Route.ComponentProps) {
+  const { legalEntity } = loaderData;
+  // A trailing slash reaches the same tab, so it's the same page.
+  const path = useLocation().pathname.replace(/\/+$/, "");
+  const search = useListSearch();
+  const base = `/entities/${legalEntity.id}`;
+
+  return (
+    <article className="flex flex-col gap-4">
+      <BackToList />
+      <RecordHeader
+        title={legalEntity.legalName}
+        badges={legalEntity.archived && <ArchivedBadge />}
+        actions={<Actions legalEntity={legalEntity} search={search} />}
+        details={[
+          {
+            label: "Belongs to",
+            value: <BelongsTo legalEntity={legalEntity} />,
+          },
+          {
+            label: "Country",
+            value: <CountryWithFlag country={legalEntity.country} />,
+          },
+          {
+            label: "Registration number",
+            value: legalEntity.registrationNumber ?? "None",
+          },
+        ]}
+      />
+      <TabBar
+        label="Legal entity"
+        tabs={tabs.map((tab) => ({
+          label: tab.label,
+          href: `${base}${tab.path}${search}`,
+          current: path === `${base}${tab.path}`,
+        }))}
+        renderLink={({ href, ...props }) => <Link to={href} {...props} />}
+      />
+      <Outlet />
+    </article>
+  );
+}
+
+/**
+ * An unknown Legal Entity: not found, beside the list. Anything else goes to
+ * the root's.
+ */
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <LegalEntityNotFound error={error} />;
+}

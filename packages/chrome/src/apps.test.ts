@@ -1,7 +1,7 @@
 import {
-  CalculatorIcon,
   CalendarIcon,
   CurrencyDollarIcon,
+  GlobeEuropeAfricaIcon,
   UserCircleIcon,
 } from "@heroicons/react/20/solid";
 import { describe, expect, expectTypeOf, it } from "vitest";
@@ -27,7 +27,7 @@ describe("apps", () => {
       "Worker",
       "Account",
       "Holidays",
-      "Entities",
+      "Legal Entities",
       "Access",
       "Service",
       "Inbox",
@@ -35,16 +35,16 @@ describe("apps", () => {
     ]);
   });
 
-  it("shows Holidays with the calendar icon", () => {
-    expect(findApp("holidays")?.icon).toBe(CalendarIcon);
+  it("shows Holidays with the globe icon", () => {
+    expect(findApp("holidays")?.icon).toBe(GlobeEuropeAfricaIcon);
   });
 
-  it("shows Entities after Holidays, gated, with the calculator icon and no Inbox folder", () => {
+  it("shows Entities after Holidays, gated, with the calendar icon and no Inbox folder", () => {
     const entities = findApp("entities");
     expect(entities).toEqual({
       slug: "entities",
-      label: "Entities",
-      icon: CalculatorIcon,
+      label: "Legal Entities",
+      icon: CalendarIcon,
       gated: true,
     });
     expect(notifyingApps).not.toContain(entities);

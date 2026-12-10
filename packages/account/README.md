@@ -1,6 +1,6 @@
 # @poc/account
 
-The Account App: a React Router App, framed by the Shell at `/account/*`, that owns Accounts and their database, and keeps a Copy of Workers for each Account's Workers tab. Its data goes through `app/data` (see `@poc/db`'s README), its Events through `@poc/events`, and its pages hear Nudges through `@poc/nudge`.
+The Account App: a React Router App, framed by the Shell at `/account/*`, that owns Accounts and their database, and keeps a Copy of Workers for each Account's Workers tab and a Copy of Entities' Legal Entities for its Legal Entities tab. Its data goes through `app/data` (see `@poc/db`'s README), its Events through `@poc/events`, and its pages hear Nudges through `@poc/nudge`.
 
 ## When a User's email changes
 
@@ -48,6 +48,14 @@ Account writes each Account's tuples to FGA, and its Owners' membership of the A
 - **An edit to an Account Archived since the form opened** leaves for its read-only page with an error toast; what was typed is lost, as an Archived Account is read-only.
 - **The Archive dialog closes as it submits**, so a failure's toast isn't hidden behind it.
 
+## Legal Entities
+
+An Account's Legal Entities tab (`app/routes/account-legal-entities.tsx`) lists the Legal Entities that belong to it, read-only, from Account's Copy of the Legal Entities that Entities announces (ADR 0044).
+
+- **The Copy** is `legal_entity_copies`. `AccountSubscriber` hears `poc.entities`, and `receive` applies each `Legal Entity added`, `changed`, `archived` and `restored` with `applyToCopy`, so an older version or a repeat changes nothing. It ignores Internal Legal Entities, which belong to no Account. Writing the Copy is no Change: nothing goes on the Account's History. Only when it changed a row does it nudge Account's topic with `{ kind: "legal-entity", id }`, as for a Worker.
+- **The tab** shows anyone who can view the Account its Legal Entities, those in use by legal name, then the Archived, badged, paged by `legal-entities-page`. An Administrator's rows link into Entities with its list filtered to the Account (`?belongs-to=`), and below them "Add legal entity" opens Entities' Add for it, except on an Archived Account. It hears every `legal-entity` Nudge and refetches, so it updates while open.
+- **The seed** writes a hand-kept Copy of Entities' 10 seeded Legal Entities that belong to Accounts (`db/seeded-legal-entities.ts`), which must match Entities' own seed.
+
 ## Notes
 
 An Account's Notes tab (`app/routes/account-notes.tsx`) lists its **Notes** newest first, paged by `notes-page` as the Changes tab is by `changes-page`, with a form above them for a User who may add one.
@@ -58,6 +66,34 @@ An Account's Notes tab (`app/routes/account-notes.tsx`) lists its **Notes** newe
 - **Once added**, the page shows the first page of Notes, the new one on top, and the form starts again, empty. There's no toast: the Note at the top says it was kept.
 - **The text** is trimmed, then 1 to 2,000 characters: `noteInput` (`app/data/account-input.server.ts`) is the authority, and `checkNote` (`app/lib/account-checks.ts`) its browser copy.
 - **The seed** adds three Notes to each seeded Account, by its Owner, with ids fixed from the Account's, so a reseed adds none twice.
+
+## Refilling Copies of Accounts
+
+A **Copy** of Accounts fills only from the Events announced after its subscriber exists, so an App that starts keeping one on a stage where Accounts already exist (Entities), or a Copy left stale by an Event in a failure queue, needs every Account announced again. `npm run announce` does that ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)): `announceAccounts` (`app/data/announce.server.ts`) reads every Account as `account_app`, Archived ones included, and puts one `Account announced` on the stage's Bus for each, whole, at its current `version`, by System, 10 at a time. It writes nothing: no `version`, Change or outbox row.
+
+- **Who acts on it**: the Apps that keep a Copy of Accounts, each receiver as `@poc/events`' [Account announced](../events/README.md#account-announced) says.
+- **It's safe to run again.** If PutEvents refuses some, it carries on, then says how many it couldn't announce and exits non-zero: run it again.
+- **When to run it**: once on each stage after Entities first deploys there, and whenever a Copy of Accounts is stale (an `Account` Event in `<App>FailedEvents`).
+- **The order on each stage**: the platform deploys Account's side first (Account's subscriber hearing `poc.entities`, its Copy of Legal Entities and its tab), then Entities deploys and creates its rule on the platform's Bus ([ADR 0043](../../docs/adr/0043-an-external-app-hears-the-platforms-bus-by-a-rule-in-its-own-sst-app.md)), then someone runs `npm run announce`. Run before Entities' rule exists, the Events reach Worker and Home but not Entities.
+
+It runs under `sst shell`, which gives it the stage's `AccountDatabase` and `Bus` links and AWS credentials. Run it from the repository's root:
+
+1. **Locally**, on your own stage, once the platform's `npm run dev` has run there: it reads your local `account` database and announces onto your stage's Bus.
+
+   ```sh
+   npx sst shell --stage <stage> -- npm run announce -w @poc/account
+   ```
+
+2. **On `qa` and production**, through Session Manager, since the cluster is private ([Reaching a deployed cluster](../../docs/development.md#reaching-a-deployed-cluster)):
+   1. Read Account's connection: `npx sst shell --stage <stage> -- printenv SST_RESOURCE_AccountDatabase` (its `host`; it connects as `account_app`, which may read Accounts).
+   2. Forward a local port to that host through the stage's NAT instance, as `docs/development.md` shows, and leave it running.
+   3. Announce through it. `PGHOST` and `PGPORT` point it at the forward, keeping the link's user and password; the certificate names the cluster's host, not `localhost`, so TLS isn't verified:
+
+      ```sh
+      npx sst shell --stage <stage> -- env PGHOST=localhost PGPORT=15432 npm run announce -w @poc/account
+      ```
+
+It ends by saying how many Accounts it announced, and on which Bus.
 
 ## Tests
 

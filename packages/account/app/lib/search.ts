@@ -65,7 +65,8 @@ export function useListSearch() {
  * The params a tab's page goes in, after the list's search, each set only by
  * that tab's own Pager.
  */
-export type TabPageParam = "workers-page" | "changes-page" | "notes-page";
+export type TabPageParam =
+  "workers-page" | "legal-entities-page" | "changes-page" | "notes-page";
 
 /** A tab's page in a URL's search string, from its `param`. */
 export function tabPageOf(search: string, param: TabPageParam) {

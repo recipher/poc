@@ -1,5 +1,5 @@
 // The shape of a Nudge (ADR 0016): what an App tells its open pages when a
-// Worker or Account changes, so a page showing that kind of record fetches
+// Worker, Account or Legal Entity changes, so a page showing that kind of record fetches
 // its data again. Shapes only, safe to import anywhere; publishing is in
 // `@poc/nudge/server`, listening in `@poc/nudge/client`.
 
@@ -7,7 +7,7 @@ import { accountSource, type Event, workerSource } from "@poc/events";
 import { z } from "zod";
 
 /** The kinds of record a Nudge can be about. */
-export const nudgeKinds = ["worker", "account"] as const;
+export const nudgeKinds = ["worker", "account", "legal-entity"] as const;
 
 export type NudgeKind = (typeof nudgeKinds)[number];
 

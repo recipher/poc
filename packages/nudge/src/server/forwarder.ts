@@ -1,4 +1,5 @@
 import {
+  accountAnnouncedDetailType,
   accountNoteAddedDetail,
   accountRecord,
   isNoteAddedEvent,
@@ -7,7 +8,7 @@ import {
 } from "@poc/events";
 import { z } from "zod";
 
-import { kindBySource, type NudgeKind } from "../index.ts";
+import { kindBySource } from "../index.ts";
 import { bestEffort, type Nudged, type Nudger } from "./nudger.ts";
 
 /** What EventBridge hands the forwarder: the parts it reads. */
@@ -16,6 +17,12 @@ export interface ForwardedEnvelope {
   "detail-type": string;
   detail: unknown;
 }
+
+/**
+ * The kinds of record the owning Apps announce, which the forwarder nudges
+ * about. A Legal Entity's Nudges come from Account's subscriber instead.
+ */
+type ForwardedKind = (typeof kindBySource)[keyof typeof kindBySource];
 
 /**
  * The id of the record an Event of each kind announces, from its `detail`
@@ -29,7 +36,7 @@ const recordIds = {
   worker: z
     .object({ worker: workerRecord.pick({ id: true }) })
     .transform(({ worker }) => worker.id),
-} satisfies Record<NudgeKind, z.ZodType<string, unknown>>;
+} satisfies Record<ForwardedKind, z.ZodType<string, unknown>>;
 
 /**
  * The id of the record a Note was added to, from a Note added Event's
@@ -42,12 +49,13 @@ const notedRecordIds = {
   worker: workerNoteAddedDetail
     .pick({ worker: true })
     .transform(({ worker }) => worker),
-} satisfies Record<NudgeKind, z.ZodType<string, unknown>>;
+} satisfies Record<ForwardedKind, z.ZodType<string, unknown>>;
 
 /**
  * The Nudge for the owning App's pages about the record an Event announces,
- * or a Note was added to, or `undefined` for an Event from no owning App, or
- * one with no record id.
+ * or a Note was added to, or `undefined` for an Event from no owning App,
+ * one with no record id, or `Account announced`, which changes no Account
+ * (ADR 0045), so no page need refetch.
  */
 export function forwardedNudge({
   source,
@@ -55,6 +63,7 @@ export function forwardedNudge({
   detail,
 }: ForwardedEnvelope): Nudged | undefined {
   if (!Object.hasOwn(kindBySource, source)) return undefined;
+  if (detailType === accountAnnouncedDetailType) return undefined;
   const kind = kindBySource[source as keyof typeof kindBySource];
   // A Note added's names its record by id alone.
   const ids = isNoteAddedEvent({ source, detailType })

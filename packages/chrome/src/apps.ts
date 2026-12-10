@@ -1,8 +1,8 @@
 import {
-  CalculatorIcon,
   CalendarIcon,
   Cog6ToothIcon,
   CurrencyDollarIcon,
+  GlobeEuropeAfricaIcon,
   HomeIcon,
   IdentificationIcon,
   InboxIcon,
@@ -46,15 +46,15 @@ export const apps = [
   {
     slug: "holidays",
     label: "Holidays",
-    icon: CalendarIcon,
+    icon: GlobeEuropeAfricaIcon,
     separated: true,
     gated: true,
     notifies: true,
   },
   {
     slug: "entities",
-    label: "Entities",
-    icon: CalculatorIcon,
+    label: "Legal Entities",
+    icon: CalendarIcon,
     gated: true,
   },
   {

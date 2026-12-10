@@ -87,7 +87,10 @@ const kindLabels: Record<string, string> = {
   started: "History starts here",
 };
 
-/** Kinds whose fields say nothing the kind doesn't: no field lines. */
+/**
+ * Kinds whose fields say nothing the kind doesn't: no field lines, unless
+ * the App asks for them with `showArchiveFields`.
+ */
 const withoutFields = new Set(["archived", "restored"]);
 
 /**
@@ -102,8 +105,9 @@ const withoutFields = new Set(["archived", "restored"]);
  *
  * `fields` says how the App shows its fields, in the order to list them. A
  * field it doesn't name, from a newer deploy say, follows them, by its key
- * and raw value. `href` and `renderLink` are the Pager's: the App's own
- * page param (`changes-page`) and router link.
+ * and raw value. `showArchiveFields` gives Archive and Restore their field
+ * rows too, such as *Archived No → Yes*. `href` and `renderLink` are the
+ * Pager's: the App's own page param (`changes-page`) and router link.
  */
 export function ChangesTab({
   changes,
@@ -112,6 +116,7 @@ export function ChangesTab({
   href,
   renderLink,
   fields = {},
+  showArchiveFields = false,
 }: {
   changes: ChangeEntry[];
   page: number;
@@ -119,6 +124,7 @@ export function ChangesTab({
   href: (page: number) => string;
   renderLink: (props: PagerLinkProps) => React.ReactElement;
   fields?: Record<string, ChangeField>;
+  showArchiveFields?: boolean;
 }) {
   if (changes.length === 0) {
     return (
@@ -162,7 +168,7 @@ export function ChangesTab({
                 {relativeTime(change.at)}
               </time>
             </div>
-            {!withoutFields.has(change.kind) && (
+            {(showArchiveFields || !withoutFields.has(change.kind)) && (
               <FieldLines change={change} fields={fields} />
             )}
           </li>

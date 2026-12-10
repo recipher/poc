@@ -63,6 +63,16 @@ export interface History {
   version: number;
 }
 
+export interface LegalEntityCopies {
+  accountId: string;
+  archived: boolean;
+  country: string;
+  id: string;
+  legalName: string;
+  registrationNumber: string | null;
+  version: number;
+}
+
 export interface ListCache {
   email: string;
   fetchedAt: Timestamp;
@@ -109,6 +119,7 @@ export interface WorkerCopies {
 export interface DB {
   accounts: Accounts;
   history: History;
+  legalEntityCopies: LegalEntityCopies;
   listCache: ListCache;
   notes: Notes;
   outbox: Outbox;
