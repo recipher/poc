@@ -32,13 +32,15 @@ export default $config({
   },
   async run() {
     const { impersonationEnvironment } = await import("@poc/auth/infra");
-    const { platformLinks } = await import("@poc/auth/platform-links");
+    const { platformBus, platformLinks } =
+      await import("@poc/auth/platform-links");
     const { entitiesAuth } = await import("./infra/auth");
     const { entitiesFga } = await import("./infra/fga");
     const {
       declareDatabase,
       declareLocalDatabase,
       declareNetwork,
+      declareOutboxSweep,
       withRdsCertificates,
     } = await import("./infra/database");
     const { devUrl, domain, hostUrl } = await import("./infra/domain");
@@ -57,7 +59,13 @@ export default $config({
     // behind its own security group (ADR 0026), migrated on every deploy.
     if ($dev) declareLocalDatabase();
     const network = $dev ? undefined : declareNetwork();
-    const { database, migration } = declareDatabase(network);
+
+    // The platform's Bus, with only `events:PutEvents` on it, linked to
+    // what drains Entities' outbox and nothing else: the site, after each
+    // write; the migrator, after the reseed; and the sweep (ADR 0044).
+    const bus = platformBus({ stage: $app.stage });
+    const { database, migration } = declareDatabase(bus, network);
+    declareOutboxSweep({ database, bus, network });
 
     // Hears Account's Events by a rule on the platform's Bus, keeping
     // Entities' Copy of Accounts (ADR 0043), retrying into
@@ -72,6 +80,9 @@ export default $config({
       link: [
         entitiesAuth(url),
         database,
+        // Where its writes announce their Legal Entity Events, through the
+        // platform's NAT on deployed stages.
+        bus,
         // Where it asks FGA who may see it, as its own read-only client.
         entitiesFga(),
         // `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and
