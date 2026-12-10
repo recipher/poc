@@ -194,8 +194,11 @@ export function PayrollProviderPicker({
                   country={payrollProvider.country}
                   className="h-4 w-auto shrink-0"
                 />
-                <span className="truncate">{nameOf(payrollProvider)}</span>
-                <span className="ml-auto text-xs text-muted-foreground">
+                {/* The name takes the room, so each kind lines up beside the check. */}
+                <span className="min-w-0 flex-1 truncate">
+                  {nameOf(payrollProvider)}
+                </span>
+                <span className="text-xs text-muted-foreground">
                   {payrollProviderKindNames[payrollProvider.kind]}
                 </span>
               </CommandItem>
