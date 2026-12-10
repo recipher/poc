@@ -23,14 +23,19 @@ import {
   type MaintenanceSwitch,
   parseMaintenanceSwitch,
 } from "@poc/auth/maintenance";
+import type { AppSlug } from "@poc/chrome/apps";
 import { parseArgs } from "node:util";
 
-import { writers } from "../../infra/writers.ts";
+import { titleCase } from "../../infra/names.ts";
+import { type Writers, writers } from "../../infra/writers.ts";
 
 export const usage = `Usage:
   npm run maintenance -- on <app>|suite --stage <stage> [--until <time>] [--message <text>]
   npm run maintenance -- off <app>|suite --stage <stage>
-  npm run maintenance -- status --stage <stage>`;
+  npm run maintenance -- status --stage <stage>
+
+\`on\` again keeps the --until and --message already set unless given anew:
+to clear them, run \`off\`, then \`on\`.`;
 
 /** The AWS clients the script works through. */
 export type Clients = {
@@ -41,21 +46,24 @@ export type Clients = {
 /** How long an entry may stand before `status` warns: half SQS's 14 days. */
 const warnAfterDays = 7;
 
+/** What a command shuts or opens: an App, by its slug, or the whole suite. */
+type Target = AppSlug | "suite";
+
 type Command =
   | {
       kind: "on";
       stage: string;
-      target: string;
+      target: Target;
       until?: string;
       message?: string;
     }
-  | { kind: "off"; stage: string; target: string }
+  | { kind: "off"; stage: string; target: Target }
   | { kind: "status"; stage: string };
 
 /** A buffered subscriber, and its event source mapping on the stage, if found. */
 interface Subscriber {
   readonly name: string;
-  readonly app: string;
+  readonly app: AppSlug;
   mapping?: { readonly uuid: string; state: string };
 }
 
@@ -118,11 +126,49 @@ export async function maintenance(
   }
   if (missing.length > 0) {
     throw new Error(
-      `no event source mapping on stage \`${command.stage}\` for ${missing
-        .map(({ name }) => name)
-        .join(", ")}: deploy the platform to \`${command.stage}\` first`,
+      `no event source mapping on stage \`${command.stage}\` for ${remedies(
+        missing,
+        command.stage,
+      )}`,
     );
   }
+}
+
+/**
+ * For `missing`, each subscriber's name and how to give it a mapping on
+ * `stage`: the platform's are deployed with the platform, an External App's
+ * with its own SST app, from its vendored `@poc/*`.
+ */
+function remedies(missing: Subscriber[], stage: string) {
+  const platform = missing.filter(({ app }) => !isExternal(app));
+  const external = Object.entries(
+    Object.groupBy(
+      missing.filter(({ app }) => isExternal(app)),
+      ({ app }) => app,
+    ),
+  );
+  return [
+    ...(platform.length > 0
+      ? [`${names(platform)}: deploy the platform to \`${stage}\` first`]
+      : []),
+    ...external.map(
+      ([app, subscribers]) =>
+        `${names(subscribers ?? [])}: ${externalRemedy(app, stage)}`,
+    ),
+  ].join("; for ");
+}
+
+const names = (subscribers: Subscriber[]) =>
+  subscribers.map(({ name }) => name).join(", ");
+
+/** How an External App's subscriber gets its mapping on `stage`. */
+const externalRemedy = (app: string, stage: string) =>
+  `re-vendor ${titleCase(app)} (\`npm run vendor\` in external/${app}) and deploy it to \`${stage}\``;
+
+/** Whether `app` is an External App, deployed from its own SST app. */
+function isExternal(app: AppSlug) {
+  const row: Writers = writers[app];
+  return row.external === true;
 }
 
 /** Every App's buffered subscribers, with their mappings on `stage`. */
@@ -130,11 +176,10 @@ async function findSubscribers(
   lambda: Clients["lambda"],
   stage: string,
 ): Promise<Subscriber[]> {
-  const subscribers: Subscriber[] = Object.entries(writers).flatMap(
-    ([app, { subscribers }]) =>
-      subscribers
-        .filter(({ buffered }) => buffered)
-        .map(({ name }) => ({ name, app })),
+  const subscribers: Subscriber[] = apps.flatMap((app) =>
+    writers[app].subscribers
+      .filter(({ buffered }) => buffered)
+      .map(({ name }) => ({ name, app })),
   );
   // Lambda can't list mappings by tag, so this reads every mapping's tags.
   let marker: string | undefined;
@@ -159,7 +204,7 @@ async function findSubscribers(
 }
 
 /** The subscribers of `target`: an App's slug, or `suite` for every App's. */
-function targeted(subscribers: Subscriber[], target: string) {
+function targeted(subscribers: Subscriber[], target: Target) {
   return subscribers.filter(({ app }) => target === "suite" || app === target);
 }
 
@@ -228,7 +273,7 @@ function parse(args: string[]): Command {
     throw fail(`Only \`on\` takes ${until ? "`--until`" : "`--message`"}.`);
   }
   if (kind === "status") return { kind, stage };
-  if (target !== "suite" && !apps.includes(target)) {
+  if (!isTarget(target)) {
     throw fail(
       `There's no App \`${target}\`: say one of ${apps.join(", ")}, or \`suite\`.`,
     );
@@ -247,7 +292,13 @@ function parse(args: string[]): Command {
 }
 
 /** The Apps the switch has entries for: every one with writers but the Shell. */
-const apps = Object.keys(writers).filter((slug) => slug !== "shell");
+const apps = Object.keys(writers).filter(
+  (slug): slug is AppSlug => slug !== "shell",
+);
+
+function isTarget(target: string | undefined): target is Target {
+  return target === "suite" || apps.some((app) => app === target);
+}
 
 async function readSwitch(
   ssm: Clients["ssm"],
@@ -279,24 +330,31 @@ function after(
   if (command.kind === "status") return current;
   const { target } = command;
   if (command.kind === "off") return withoutEntry(current, target);
+  // Kept on a repeat, so an interrupted run repeated without its flags
+  // changes nothing: when Maintenance really started, from which the page
+  // and `status`'s warning count, and the until and message, unless given
+  // again. Clearing them is `off`, then `on`.
+  const { since, until, message } = entryOf(current, target) ?? {
+    since: now.toISOString(),
+  };
   return withEntry(current, target, {
-    // Kept on a repeat, so the page, and `status`'s warning, count from when
-    // Maintenance really started.
-    since: entryOf(current, target)?.since ?? now.toISOString(),
-    ...(command.until && { until: command.until }),
-    ...(command.message && { message: command.message }),
+    since,
+    ...((command.until ?? until) && { until: command.until ?? until }),
+    ...((command.message ?? message) && {
+      message: command.message ?? message,
+    }),
   });
 }
 
 /** The entry `target` (`suite` or an App's slug) has in `current`. */
-function entryOf(current: MaintenanceSwitch, target: string) {
+function entryOf(current: MaintenanceSwitch, target: Target) {
   return target === "suite" ? current.suite : current.apps?.[target];
 }
 
 /** `current` with `target`'s entry set to `entry`, the others kept. */
 function withEntry(
   current: MaintenanceSwitch,
-  target: string,
+  target: Target,
   entry: MaintenanceEntry,
 ): MaintenanceSwitch {
   if (target === "suite") return { ...current, suite: entry };
@@ -306,7 +364,7 @@ function withEntry(
 /** `current` without `target`'s entry, the others kept. */
 function withoutEntry(
   { suite, apps }: MaintenanceSwitch,
-  target: string,
+  target: Target,
 ): MaintenanceSwitch {
   if (target === "suite") return { ...(apps && { apps }) };
   const others = Object.fromEntries(
@@ -333,8 +391,9 @@ function describe(
     "Buffered subscribers:",
     ...subscribers.map(({ name, app, mapping }) => {
       const line = `  ${name}: `;
-      if (!mapping)
-        return `${line}no event source mapping (deploy the platform)`;
+      if (!mapping) {
+        return `${line}no event source mapping (${isExternal(app) ? externalRemedy(app, stage) : "deploy the platform"})`;
+      }
       const state = mapping.state.toLowerCase();
       const shut = underMaintenance(value, app);
       if (paused(mapping.state) === shut) return line + state;

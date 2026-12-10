@@ -11,13 +11,12 @@ export {
   type Publisher,
 } from "./publisher.ts";
 export { eventBridgePublisher } from "./eventbridge.ts";
-export { sweepHandler, type SweepOptions } from "./sweep.ts";
+export { sweepHandler, type SweepOptions, unlessPaused } from "./sweep.ts";
 export {
   bufferedHandler,
   eventHandler,
   subscriberHandler,
   type BufferedOptions,
-  type MaintenanceSwitchReader,
   type SqsBatch,
   type SqsBatchResponse,
   type EventBridgeEnvelope,

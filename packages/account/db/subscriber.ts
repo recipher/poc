@@ -6,7 +6,7 @@
 // publishing their `Account changed` to the Bus and writing their tuples to
 // FGA. While Account, or the suite, is under Maintenance (ADR 0048), it
 // hands each batch back to its queue.
-import { maintenanceReader } from "@poc/auth/maintenance";
+import { writerPaused } from "@poc/auth/maintenance";
 import { subscriberHandler } from "@poc/events/server";
 import { realtimeNudger } from "@poc/nudge/server";
 import { Resource } from "sst";
@@ -18,8 +18,7 @@ import { accountPublisher } from "../app/lib/publisher.server.ts";
 const nudger = realtimeNudger();
 
 export const handler = subscriberHandler({
-  app: "account",
-  maintenance: maintenanceReader(),
+  paused: writerPaused("account"),
   connection: () => Resource.AccountDatabase,
   receive: (db, event) =>
     receive(db, event, nudger, accountPublisher, accountWriter),

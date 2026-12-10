@@ -2,6 +2,7 @@
 import {
   maintenanceReader,
   type MaintenanceSwitch,
+  writerPaused,
 } from "@poc/auth/maintenance";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -38,7 +39,12 @@ function envelope<Detail>(detailType: string, source: string, detail: Detail) {
     detail,
   };
   return {
-    Records: [{ messageId: "message-1", body: JSON.stringify(event) }],
+    Records: [
+      {
+        messageId: "message-1",
+        body: JSON.stringify(event),
+      },
+    ],
   };
 }
 
@@ -150,10 +156,25 @@ const handler = ({
     novu: () => novu,
     shellUrl: () => shell,
     sendsEmail: () => sendsEmail,
-    maintenance: maintenanceReader({
-      fetch: async () => JSON.stringify(maintenance),
-    }),
+    paused: writerPaused(
+      "inbox",
+      maintenanceReader({ fetch: async () => JSON.stringify(maintenance) }),
+    ),
+    sqs: sqs as never,
+    queueUrl: "https://sqs.eu-west-2.amazonaws.com/123456789012/InboxEvents",
   });
+
+/**
+ * SQS, through which a handed-back batch is put back on its queue: records
+ * what it's sent.
+ */
+const sqs = {
+  sent: [] as unknown[],
+  async send(command: { input: unknown }) {
+    this.sent.push(command.input);
+    return {};
+  },
+};
 
 beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -211,11 +232,10 @@ describe("InboxSubscriber under Maintenance", () => {
         handler({ maintenance })(
           accountEvent("changed", { before: { plan: "Team" } }),
         ),
-      ).resolves.toEqual({
-        batchItemFailures: [{ itemIdentifier: "message-1" }],
-      });
+      ).resolves.toEqual(acknowledged);
 
       expect(fake.triggers).toEqual([]);
+      expect(sqs.sent.at(-1)).toMatchObject({ DelaySeconds: 900 });
     },
   );
 

@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-eventbridge": "^3.1184.0",
+    "@aws-sdk/client-sqs": "^3.1189.0",
     "@poc/db": "*",
     "@poc/history": "*",
     "kysely": "^0.29.9",

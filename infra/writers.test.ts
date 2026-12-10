@@ -1,11 +1,11 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 import { titleCase } from "./names";
-import { writers } from "./writers";
+import { type Writers, writers } from "./writers";
 
 // infra/'s modules declare resources as they load, so this reads their
 // source instead: every Bus subscriber and scheduled job declared there, or
@@ -19,7 +19,26 @@ interface Declared {
 }
 
 /** Helpers that declare a writer under a name they're given. */
-const helpers = new Set(["declareBusSubscriber", "declareOutboxSweep"]);
+const helpers = new Set([
+  "declareBusSubscriber",
+  "declareSubscriber",
+  "declareOutboxSweep",
+]);
+
+/** Whether a call's options set `property`. */
+function sets(call: ts.CallExpression | ts.NewExpression, property: string) {
+  const options = call.arguments?.[1];
+  return (
+    !!options &&
+    ts.isObjectLiteralExpression(options) &&
+    options.properties.some(
+      (p) =>
+        (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) &&
+        ts.isIdentifier(p.name) &&
+        p.name.text === property,
+    )
+  );
+}
 
 function stringArg(call: ts.CallExpression | ts.NewExpression) {
   const first = call.arguments?.[0];
@@ -69,6 +88,15 @@ function scan(sources: Record<string, string>): Declared {
       if (ts.isCallExpression(node)) {
         const callee = node.expression;
         const name = stringArg(node);
+        if (
+          ts.isIdentifier(callee) &&
+          helpers.has(callee.text) &&
+          !name &&
+          !insideHelper(node)
+        ) {
+          // Its writer's name can't be read, so it can't be checked.
+          declared.unnamed.push(`${file}: ${node.getText(source)}`);
+        }
         if (ts.isIdentifier(callee) && name) {
           if (callee.text === "declareSubscriber") {
             declared.subscribers.set(`${titleCase(name)}Subscriber`, {
@@ -104,9 +132,15 @@ function scan(sources: Record<string, string>): Declared {
           declared.subscribers.set(name, { buffered: true });
         }
       }
+      // A scheduled job: SST's Cron, an EventBridge Scheduler schedule, or
+      // an EventBridge rule on a schedule.
       if (
         ts.isNewExpression(node) &&
-        /^sst\.aws\.Cron(V2)?$/.test(node.expression.getText(source))
+        (/^(sst\.aws\.Cron(V2)?|aws\.scheduler\.Schedule)$/.test(
+          node.expression.getText(source),
+        ) ||
+          (node.expression.getText(source) === "aws.cloudwatch.EventRule" &&
+            sets(node, "scheduleExpression")))
       ) {
         const name = stringArg(node);
         if (name) declared.jobs.add(name);
@@ -145,6 +179,23 @@ function infraSources() {
   );
 }
 
+/**
+ * infra/'s modules that declare a writer. Each declares its own App's,
+ * named for it, but those listed in `rowOf`.
+ */
+const platformFiles = Object.entries(sources(import.meta.dirname))
+  .filter(([file, text]) => {
+    const declared = scan({ [file]: text });
+    return declared.subscribers.size > 0 || declared.jobs.size > 0;
+  })
+  .map(([file]) => file);
+
+/** The row of each of infra/'s modules not named for its App. */
+const rowOf: Record<string, keyof typeof writers> = {
+  // The Nudge forwarder is the Shell's (ADR 0048).
+  "realtime.ts": "shell",
+};
+
 const mapped = Object.values(writers);
 const mappedSubscribers = new Map<
   string,
@@ -153,6 +204,40 @@ const mappedSubscribers = new Map<
 const mappedJobs = new Set<string>(mapped.flatMap((w) => [...w.jobs]));
 
 describe("reading infra/'s writers", () => {
+  it("finds each kind of scheduled job, but a rule that isn't on a schedule", () => {
+    const declared = scan({
+      "sample.ts": `
+        new aws.scheduler.Schedule("ServiceDigest", {});
+        new aws.cloudwatch.EventRule("ServiceNightly", {
+          scheduleExpression: "rate(1 day)",
+        });
+        new aws.cloudwatch.EventRule("ServiceHeard", { eventPattern: "{}" });
+      `,
+    });
+
+    expect([...declared.jobs].sort()).toEqual([
+      "ServiceDigest",
+      "ServiceNightly",
+    ]);
+    expect(declared.unnamed).toEqual([]);
+  });
+
+  it("can't read a writer whose name isn't a string literal, outside a helper", () => {
+    const declared = scan({
+      "sample.ts": `
+        declareSubscriber(app, { bus });
+        declareBusSubscriber(\`\${name}\`, { bus });
+        declareOutboxSweep(slug, { bus });
+        new aws.scheduler.Schedule(\`\${name}Digest\`, {});
+        export function declareSubscriber(app) {
+          return declareBusSubscriber(titleCase(app), {});
+        }
+      `,
+    });
+
+    expect(declared.unnamed).toHaveLength(4);
+  });
+
   it("finds each way a subscriber or job is declared", () => {
     const declared = scan({
       "sample.ts": `
@@ -212,16 +297,44 @@ describe("the map of each App's writers", () => {
     expect([...mappedJobs].sort()).toEqual([...declared.jobs].sort());
   });
 
+  it.each(platformFiles.map((file) => [basename(file), file]))(
+    "keeps infra/%s's writers in its App's row",
+    (_, file) => {
+      const own = scan({ [file]: readFileSync(file, "utf8") });
+      const slug = rowOf[basename(file)] ?? basename(file, ".ts");
+      const row: (typeof mapped)[number] | undefined =
+        writers[slug as keyof typeof writers];
+
+      expect(row, slug).toBeDefined();
+      const names = new Set<string>([
+        ...row!.subscribers.map(({ name }) => name),
+        ...row!.jobs,
+      ]);
+      for (const name of [...own.subscribers.keys(), ...own.jobs]) {
+        expect(names.has(name), `${name} in ${slug}'s row`).toBe(true);
+      }
+    },
+  );
+
   it.each(externalApps)("keeps %s's writers in its own row", (slug) => {
     const own = scan(sources(join(external, slug, "infra")));
-    const row: (typeof mapped)[number] | undefined =
-      writers[slug as keyof typeof writers];
+    const row: Writers | undefined = writers[slug as keyof typeof writers];
 
     expect(row, slug).toBeDefined();
+    expect(row!.external, slug).toBe(true);
     expect(row!.subscribers.map(({ name }) => name).sort()).toEqual(
       [...own.subscribers.keys()].sort(),
     );
     expect([...row!.jobs].sort()).toEqual([...own.jobs].sort());
+  });
+
+  it("marks only the External Apps' rows external", () => {
+    const rows: Record<string, Writers> = writers;
+    const external = Object.entries(rows)
+      .filter(([, row]) => row.external)
+      .map(([slug]) => slug);
+
+    expect(external.sort()).toEqual([...externalApps].sort());
   });
 
   it("names each writer once", () => {

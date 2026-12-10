@@ -85,6 +85,27 @@ describe("Holidays under Maintenance", () => {
     expect(ran).not.toHaveBeenCalled();
   });
 
+  // The maintenance step comes first, before Isolation would send a
+  // request at another hostname to its own.
+  it("answers at any hostname in Isolation, rather than redirecting first", async () => {
+    vi.stubEnv("APP_URL", "http://holidays.poc.localhost:5180");
+    const middleware = await rootMiddleware(
+      { apps: { holidays: { since } } },
+      true,
+    );
+
+    const { response, ran } = await respond(
+      middleware,
+      new Request("http://localhost:5180/holidays", {
+        headers: { "Sec-Fetch-Dest": "document" },
+      }),
+    );
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Location")).toBeNull();
+    expect(ran).not.toHaveBeenCalled();
+  });
+
   it("shuts sign-in's own routes too", async () => {
     const middleware = await rootMiddleware({ suite: { since } });
 

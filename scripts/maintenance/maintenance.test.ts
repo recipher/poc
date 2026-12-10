@@ -325,6 +325,27 @@ describe("on and off with the writers", () => {
     });
   });
 
+  it("fails telling to re-vendor and deploy an External App whose subscriber has no mapping", async () => {
+    const store = fakeSsm({});
+    const aws = fakeLambda({ EntitiesSubscriber: null });
+
+    await expect(run(store, "on entities --stage qa", aws)).rejects.toThrow(
+      "no event source mapping on stage `qa` for EntitiesSubscriber: re-vendor Entities (`npm run vendor` in external/entities) and deploy it to `qa`",
+    );
+  });
+
+  it("names both remedies when a platform and an External App's subscriber have no mapping", async () => {
+    const store = fakeSsm({});
+    const aws = fakeLambda({
+      AccountSubscriber: null,
+      EntitiesSubscriber: null,
+    });
+
+    await expect(run(store, "on suite --stage qa", aws)).rejects.toThrow(
+      "no event source mapping on stage `qa` for AccountSubscriber: deploy the platform to `qa` first; for EntitiesSubscriber: re-vendor Entities (`npm run vendor` in external/entities) and deploy it to `qa`",
+    );
+  });
+
   it("`off entities` resumes EntitiesSubscriber, then clears the switch", async () => {
     const log: string[] = [];
     const store = fakeSsm({ apps: { entities: { since } } }, log);
@@ -378,6 +399,20 @@ describe("status with the writers", () => {
 
     expect(await run(fakeSsm({}), "status --stage qa", aws)).toContain(
       "  InboxSubscriber: disabling, but inbox isn't under Maintenance: run `npm run maintenance -- off inbox --stage qa` again",
+    );
+  });
+
+  it("tells to re-vendor and deploy an External App whose subscriber has no mapping", async () => {
+    const store = fakeSsm({});
+
+    expect(
+      await run(
+        store,
+        "status --stage qa",
+        fakeLambda({ EntitiesSubscriber: null }),
+      ),
+    ).toContain(
+      "  EntitiesSubscriber: no event source mapping (re-vendor Entities (`npm run vendor` in external/entities) and deploy it to `qa`)",
     );
   });
 
@@ -441,6 +476,54 @@ describe("on", () => {
 
     expect(store.switch()).toEqual({ apps: { worker } });
     expect(store.writes).toEqual([]);
+  });
+
+  it("keeps the until and message already set when run again without them", async () => {
+    const worker = {
+      since: "2026-12-09T08:00:00.000Z",
+      until: "2026-12-10T12:00:00.000Z",
+      message: "Upgrading",
+    };
+    const store = fakeSsm({ apps: { worker } });
+
+    await run(store, "on worker --stage qa");
+
+    expect(store.switch()).toEqual({ apps: { worker } });
+    expect(store.writes).toEqual([]);
+  });
+
+  it("changes only the flag it's given, keeping the other", async () => {
+    const worker = {
+      since: "2026-12-09T08:00:00.000Z",
+      until: "2026-12-10T12:00:00.000Z",
+      message: "Upgrading",
+    };
+    const store = fakeSsm({ apps: { worker } });
+
+    await run(store, "on worker --stage qa --until 2026-12-10T14:00:00Z");
+
+    expect(store.switch()).toEqual({
+      apps: { worker: { ...worker, until: "2026-12-10T14:00:00.000Z" } },
+    });
+  });
+
+  it("clears the until and message by off, then on", async () => {
+    const store = fakeSsm({
+      apps: {
+        worker: {
+          since: "2026-12-09T08:00:00.000Z",
+          until: "2026-12-10T12:00:00.000Z",
+          message: "Upgrading",
+        },
+      },
+    });
+
+    await run(store, "off worker --stage qa");
+    await run(store, "on worker --stage qa");
+
+    expect(store.switch()).toEqual({
+      apps: { worker: { since: now.toISOString() } },
+    });
   });
 
   it("keeps when Maintenance started when it changes the message", async () => {

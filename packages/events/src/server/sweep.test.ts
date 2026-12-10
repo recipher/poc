@@ -6,7 +6,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { FixtureDatabase } from "../../test/fixture.ts";
 import type { AccountEvent } from "../index.ts";
-import { addToOutbox, memoryPublisher, sweepHandler } from "./index.ts";
+import {
+  addToOutbox,
+  memoryPublisher,
+  sweepHandler,
+  unlessPaused,
+} from "./index.ts";
 
 const db = await testDb<FixtureDatabase>();
 const {
@@ -99,5 +104,34 @@ describe("the outbox sweep", () => {
     expect(await db.selectFrom("outbox").select("id").execute()).toEqual([
       { id: stuck.detail.id },
     ]);
+  });
+});
+
+describe("a sweep that stands down while its App is paused", () => {
+  it("skips its run, logged, while paused, and runs otherwise", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const run = vi.fn(async () => {});
+
+    await unlessPaused(async () => true, run)();
+
+    expect(run).not.toHaveBeenCalled();
+    expect(log).toHaveBeenCalledWith(
+      expect.stringMatching(/under Maintenance/),
+    );
+
+    await unlessPaused(async () => false, run)();
+
+    expect(run).toHaveBeenCalledOnce();
+  });
+
+  it("fails as its run fails", async () => {
+    await expect(
+      unlessPaused(
+        async () => false,
+        async () => {
+          throw new Error("no network");
+        },
+      )(),
+    ).rejects.toThrow("no network");
   });
 });

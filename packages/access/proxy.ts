@@ -7,7 +7,9 @@ import { frame } from "./app/frame";
  * Every request to Access, before Next routes it (ADR 0008), in the order the
  * other Apps' root middleware runs:
  *
- * - Isolation (ADR 0006), first: in Isolation, nothing may frame any
+ * - Maintenance (ADR 0048), first: while Access, or the whole suite, is
+ *   under Maintenance, every request gets 503 and the maintenance page.
+ * - Isolation (ADR 0006): in Isolation, nothing may frame any
  *   response, sign-in's included, and a request at any other hostname goes
  *   to Access's own, where sign-in's transaction cookie is. In Shell mode,
  *   and in a production build, it does nothing.
@@ -20,7 +22,12 @@ import { frame } from "./app/frame";
  * It runs for every path, unknown ones included, so Access needs no
  * catch-all route.
  */
-export const proxy = proxySteps(isolationStep(), auth.step, frameStep(frame));
+export const proxy = proxySteps(
+  auth.maintenanceStep,
+  isolationStep(),
+  auth.step,
+  frameStep(frame),
+);
 
 export const config = {
   // Not Next's own assets: they're never framed or bridged, as Vite serves

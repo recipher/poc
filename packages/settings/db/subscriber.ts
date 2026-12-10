@@ -3,7 +3,7 @@
 // 0042), as `settings_app`, through `SettingsManagement` and Novu, or
 // announces `Email change refused` on the stage's Bus, through its outbox.
 import { emailChangeOffered } from "@poc/auth/email-change.server";
-import { maintenanceReader } from "@poc/auth/maintenance";
+import { writerPaused } from "@poc/auth/maintenance";
 import { createDb } from "@poc/db";
 import type { Runtime } from "@poc/frame/isolation.server";
 import { bufferedHandler, eventHandler } from "@poc/events/server";
@@ -70,5 +70,5 @@ export const handler = bufferedHandler(
   eventHandler({
     receive: (event) => receive(receiveDeps(), event),
   }),
-  { app: "settings", maintenance: maintenanceReader() },
+  { paused: writerPaused("settings") },
 );

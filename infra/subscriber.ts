@@ -13,13 +13,12 @@ const eventRetention = 14 * 24 * 60 * 60;
 
 /**
  * How many times `<Name>Events` hands its Lambda an Event before moving it
- * to `<Name>FailedEvents`: SQS's most. A batch handed back during
- * Maintenance (ADR 0048) comes round once per visibility timeout, so it
- * takes 1,000 × 3 minutes, about 50 hours, of a mapping left enabled by
- * mistake to reach it, while a mapping paused as it should be hands out
- * nothing.
+ * to `<Name>FailedEvents`: an Event that fails for good gets there in
+ * about 5 × 3 minutes. A batch handed back during Maintenance (ADR 0048)
+ * never counts towards it: the handler puts a fresh copy of each record
+ * back on the queue (`bufferedHandler`), whose count starts again.
  */
-const maxReceiveCount = 1000;
+const maxReceiveCount = 5;
 
 /**
  * How long an Event handed to the Lambda stays hidden from it: six times
@@ -27,6 +26,23 @@ const maxReceiveCount = 1000;
  * feeds a Lambda.
  */
 const visibilityTimeout = "3 minutes";
+
+/**
+ * A subscriber's `environment`, with `more`, and what it needs to read the
+ * Maintenance switch (`maintenanceServer`), added.
+ */
+function withMaintenance(
+  environment: sst.aws.FunctionArgs["environment"],
+  more: Record<string, $util.Input<string>> = {},
+) {
+  return $resolve([$output(environment ?? {}), $output(more)]).apply(
+    ([each, extra]) => ({
+      ...each,
+      ...extra,
+      ...maintenanceServer.environment,
+    }),
+  );
+}
 
 /**
  * `<Name>Subscriber`: a Lambda on `bus` for Events whose `source` is one of
@@ -44,7 +60,7 @@ const visibilityTimeout = "3 minutes";
  *
  * Events that fail for good go to `<Name>FailedEvents`, a standard queue
  * kept 14 days for inspection: it's both `<Name>Events`' dead-letter
- * queue, after 1,000 receives, and the rule target's, for an Event
+ * queue, after 5 receives, and the rule target's, for an Event
  * EventBridge couldn't put on `<Name>Events` after its default 24 h and 185
  * attempts.
  *
@@ -86,7 +102,7 @@ export function declareBusSubscriber(
         // Reads the Maintenance switch, to drop Events while its App is
         // under Maintenance (ADR 0048): there's no queue to pause.
         permissions: maintenanceServer.permissions,
-        environment: { ...fn.environment, ...maintenanceServer.environment },
+        environment: withMaintenance(fn.environment),
       },
       { pattern },
     );
@@ -127,13 +143,13 @@ export function declareBusSubscriber(
   });
 
   // It reads the Maintenance switch, to hand a batch back while its App is
-  // under Maintenance (`bufferedHandler`).
+  // under Maintenance (`bufferedHandler`), putting a copy of each record
+  // back on its own queue, `POC_EVENTS_QUEUE_URL`, with `sqs:SendMessage`.
   const subscriber = new sst.aws.Function(`${name}Subscriber`, {
     ...fn,
-    environment: $output(fn.environment ?? {}).apply((environment) => ({
-      ...environment,
-      ...maintenanceServer.environment,
-    })),
+    environment: withMaintenance(fn.environment, {
+      POC_EVENTS_QUEUE_URL: events.url,
+    }),
     permissions: [
       ...maintenanceServer.permissions,
       {
@@ -142,6 +158,7 @@ export function declareBusSubscriber(
           "sqs:DeleteMessage",
           "sqs:GetQueueAttributes",
           "sqs:ReceiveMessage",
+          "sqs:SendMessage",
         ],
         resources: [events.arn],
       },

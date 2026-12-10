@@ -139,9 +139,9 @@ async function requestContext(
   context.set(impersonationContext, state);
   context.set(fgaContext, askerFor(user));
   const url = new URL("https://settings.test/info");
-  // The middleware after Isolation and sign-in, which the context stands
+  // The middleware after Maintenance, Isolation and sign-in, which the context stands
   // in for: the one that builds Settings' data.
-  const withData = middleware[2];
+  const withData = middleware[3];
   await withData(
     {
       request: new Request(url),

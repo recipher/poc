@@ -5,7 +5,7 @@
 // their `Worker changed` to the Bus and writing their tuples to FGA. While
 // Worker, or the suite, is under Maintenance (ADR 0048), it hands each batch
 // back to its queue.
-import { maintenanceReader } from "@poc/auth/maintenance";
+import { writerPaused } from "@poc/auth/maintenance";
 import { subscriberHandler } from "@poc/events/server";
 import { realtimeNudger } from "@poc/nudge/server";
 import { Resource } from "sst";
@@ -17,8 +17,7 @@ import { workerPublisher } from "../app/lib/publisher.server.ts";
 const nudger = realtimeNudger();
 
 export const handler = subscriberHandler({
-  app: "worker",
-  maintenance: maintenanceReader(),
+  paused: writerPaused("worker"),
   connection: () => Resource.WorkerDatabase,
   receive: (db, event) =>
     receive(db, event, nudger, workerPublisher, workerWriter),

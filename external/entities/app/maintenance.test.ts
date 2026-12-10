@@ -84,6 +84,27 @@ describe("Entities under Maintenance", () => {
     expect(ran).not.toHaveBeenCalled();
   });
 
+  // The maintenance step comes first, before Isolation would send a
+  // request at another hostname to its own.
+  it("answers at any hostname in Isolation, rather than redirecting first", async () => {
+    vi.stubEnv("APP_URL", "http://entities.poc.localhost:5182");
+    const middleware = await rootMiddleware(
+      { apps: { entities: { since } } },
+      true,
+    );
+
+    const { response, ran } = await respond(
+      middleware,
+      new Request("http://localhost:5182/entities", {
+        headers: { "Sec-Fetch-Dest": "document" },
+      }),
+    );
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Location")).toBeNull();
+    expect(ran).not.toHaveBeenCalled();
+  });
+
   it("shuts sign-in's own routes too", async () => {
     const middleware = await rootMiddleware({ suite: { since } });
 

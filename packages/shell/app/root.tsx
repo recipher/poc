@@ -43,6 +43,10 @@ export const middleware: Route.MiddlewareFunction[] = [
     );
     return response;
   },
+  // Under the suite's Maintenance (ADR 0048), every request gets the
+  // maintenance page, a beacon of Page views included, before sign-in. Only
+  // the header above, which answers nothing, comes before it.
+  auth.maintenanceMiddleware,
   // Every page requires sign-in, before anything else runs. A beacon of Page
   // views can't follow sign-in's redirect, so signed out it goes on to its
   // endpoint with no Session, which drops it (ADR 0037).

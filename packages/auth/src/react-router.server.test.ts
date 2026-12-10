@@ -78,6 +78,21 @@ async function runMiddleware(
   return { context, next, response };
 }
 
+/** Runs the maintenance middleware as React Router does. */
+async function runMaintenance(
+  auth: ReturnType<typeof createAuth>,
+  request: Request,
+  url = new URL(request.url),
+) {
+  const context = new RouterContextProvider();
+  const next = vi.fn(async () => new Response("page"));
+  const response = (await auth.maintenanceMiddleware(
+    { request, context, url, pattern: "/*", params: {} },
+    next,
+  )) as Response;
+  return { next, response };
+}
+
 describe("the middleware", () => {
   it("puts the signed-in User in context for loaders, and renders the page", async () => {
     const { auth, auth0 } = await setUp();
@@ -247,7 +262,7 @@ describe("the middleware", () => {
   });
 });
 
-describe("the middleware, under Maintenance", () => {
+describe("the maintenance middleware, under Maintenance", () => {
   const links = { auth0: tenant, signOutRecord: { name: "t" }, record };
   const worker = {
     since: "2026-12-10T09:00:00Z",
@@ -286,7 +301,7 @@ describe("the middleware, under Maintenance", () => {
   }
 
   it("answers an App's page with 503 and the maintenance page, before sending anyone to sign in", async () => {
-    const { next, response } = await runMiddleware(
+    const { next, response } = await runMaintenance(
       app("worker", { apps: { worker } }),
       new Request(`${workerUrl}/workers`, {
         headers: { "Sec-Fetch-Dest": "document" },
@@ -303,7 +318,7 @@ describe("the middleware, under Maintenance", () => {
   });
 
   it("shuts an App in Isolation too", async () => {
-    const { next, response } = await runMiddleware(
+    const { next, response } = await runMaintenance(
       app("worker", { apps: { worker } }, true),
       new Request(`${workerUrl}/workers`),
     );
@@ -315,11 +330,11 @@ describe("the middleware, under Maintenance", () => {
   it("shuts /auth/* and actions too", async () => {
     const auth = app("worker", { apps: { worker } });
 
-    const login = await runMiddleware(
+    const login = await runMaintenance(
       auth,
       new Request(`${workerUrl}/auth/login?returnTo=%2F`),
     );
-    const action = await runMiddleware(
+    const action = await runMaintenance(
       auth,
       new Request(`${workerUrl}/workers/new`, { method: "POST" }),
     );
@@ -333,7 +348,7 @@ describe("the middleware, under Maintenance", () => {
   // A data request's answer must be React Router's own, or the page shows
   // an error: so it reloads the document, which gets the page.
   it("reloads the document at its page for a data request", async () => {
-    const { next, response } = await runMiddleware(
+    const { next, response } = await runMaintenance(
       // Without its links, which it needs no more than a Session.
       appAuth(
         "worker",
@@ -355,7 +370,7 @@ describe("the middleware, under Maintenance", () => {
   });
 
   it("leaves out Retry-After without an until", async () => {
-    const { response } = await runMiddleware(
+    const { response } = await runMaintenance(
       app("worker", { suite }),
       new Request(`${workerUrl}/workers`),
     );
@@ -365,19 +380,19 @@ describe("the middleware, under Maintenance", () => {
   });
 
   it("leaves other Apps open", async () => {
-    const { response } = await runMiddleware(
+    const { next, response } = await runMaintenance(
       app("account", { apps: { worker } }),
       new Request(`${workerUrl}/accounts`, {
         headers: { "Sec-Fetch-Dest": "document" },
       }),
     );
 
-    expect(response.status).toBe(200);
-    expect(await response.text()).toContain("/auth/login?returnTo=");
+    expect(next).toHaveBeenCalledOnce();
+    expect(await response.text()).toBe("page");
   });
 
   it("shuts every App under the suite's entry, which wins over the App's own", async () => {
-    const { response } = await runMiddleware(
+    const { response } = await runMaintenance(
       app("worker", {
         suite: { ...suite, message: "Upgrading Aurora." },
         apps: { worker },
@@ -392,19 +407,19 @@ describe("the middleware, under Maintenance", () => {
   });
 
   it("shows the Shell's own page only for the suite", async () => {
-    const open = await runMiddleware(
+    const open = await runMaintenance(
       shell({ apps: { worker } }),
       new Request(`${shellUrl}/worker`, {
         headers: { "Sec-Fetch-Dest": "document" },
       }),
     );
-    const shut = await runMiddleware(
+    const shut = await runMaintenance(
       shell({ suite }),
       new Request(`${shellUrl}/worker`),
     );
 
-    expect(open.response.status).toBe(200);
-    expect(await open.response.text()).toContain("/auth/login?returnTo=");
+    expect(open.next).toHaveBeenCalledOnce();
+    expect(await open.response.text()).toBe("page");
     expect(shut.next).not.toHaveBeenCalled();
     expect(shut.response.status).toBe(503);
     expect(await shut.response.text()).toContain("Pock is under maintenance");
@@ -418,15 +433,29 @@ describe("the middleware, under Maintenance", () => {
       { APP_URL: workerUrl, SHELL_URL: shellUrl, POC_MAINTENANCE: "on" },
     );
 
-    const { response } = await runMiddleware(
+    const { next } = await runMaintenance(
       auth,
       new Request(`${workerUrl}/workers`, {
         headers: { "Sec-Fetch-Dest": "document" },
       }),
     );
 
-    expect(response.status).toBe(200);
+    expect(next).toHaveBeenCalledOnce();
     error.mockRestore();
+  });
+
+  // It's first in each root's middleware, before Isolation and framing, so
+  // sign-in no longer checks the switch itself.
+  it("leaves sign-in to the auth middleware, which doesn't check the switch", async () => {
+    const { response } = await runMiddleware(
+      app("worker", { apps: { worker } }),
+      new Request(`${workerUrl}/workers`, {
+        headers: { "Sec-Fetch-Dest": "document" },
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("/auth/login?returnTo=");
   });
 });
 

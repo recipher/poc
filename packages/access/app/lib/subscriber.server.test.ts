@@ -2,6 +2,7 @@
 import {
   maintenanceReader,
   type MaintenanceSwitch,
+  writerPaused,
 } from "@poc/auth/maintenance";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -102,11 +103,28 @@ function handler(fga: FakeFgaStore, maintenance?: MaintenanceSwitch) {
     management: () => link,
     tenant: () => ({ kind: "dev", defaultPassword: "Default-Passw0rd!" }),
     fga: () => fga.clients,
-    maintenance: maintenanceReader({
-      fetch: async () => JSON.stringify(maintenance ?? {}),
-    }),
+    paused: writerPaused(
+      "access",
+      maintenanceReader({
+        fetch: async () => JSON.stringify(maintenance ?? {}),
+      }),
+    ),
+    sqs: sqs as never,
+    queueUrl: "https://sqs.eu-west-2.amazonaws.com/123456789012/AccessEvents",
   });
 }
+
+/**
+ * SQS, through which a handed-back batch is put back on its queue: records
+ * what it's sent.
+ */
+const sqs = {
+  sent: [] as unknown[],
+  async send(command: { input: unknown }) {
+    this.sent.push(command.input);
+    return {};
+  },
+};
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -230,14 +248,13 @@ describe("AccessSubscriber under Maintenance", () => {
           fga,
           maintenance,
         )(batch(emailChanged("priya@old.test", "priya@new.test"), workerAdded)),
-      ).resolves.toEqual({
-        batchItemFailures: [
-          { itemIdentifier: "message-1" },
-          { itemIdentifier: "message-2" },
-        ],
-      });
+      ).resolves.toEqual({ batchItemFailures: [] });
 
       expect(tenant.requests).toEqual([]);
+      expect(sqs.sent.slice(-2)).toMatchObject([
+        { DelaySeconds: 900 },
+        { DelaySeconds: 900 },
+      ]);
       expect(fga.reads).toEqual([]);
       expect(fga.writes).toEqual([]);
     },
