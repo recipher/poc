@@ -1,4 +1,5 @@
 import { Button } from "@poc/ui/components/button";
+import { DatePicker } from "@poc/ui/components/date-picker";
 import { Input } from "@poc/ui/components/input";
 import { FormField, type FieldControl } from "@poc/ui/components/form-field";
 import { FormSection } from "@poc/ui/components/form-section";
@@ -158,21 +159,25 @@ export function HolidayForm({
           ))}
       </FormSection>
       <FormSection title="When">
-        {row(
-          "date",
-          "Date",
-          input("date", {
-            type: "date",
-            required: true,
-            min: `${year}-01-01`,
-            max: `${year}-12-31`,
-          }),
-        )}
-        {row(
-          "observed",
-          "Observed date (optional)",
-          input("observed", { type: "date" }),
-        )}
+        {row("date", "Date", (control) => (
+          <DatePicker
+            {...control}
+            name="date"
+            defaultValue={value("date")}
+            required
+            min={`${year}-01-01`}
+            max={`${year}-12-31`}
+            className="w-full"
+          />
+        ))}
+        {row("observed", "Observed date (optional)", (control) => (
+          <DatePicker
+            {...control}
+            name="observed"
+            defaultValue={value("observed")}
+            className="w-full"
+          />
+        ))}
       </FormSection>
       {holiday?.added === false && !holiday.corrected && (
         <p className="text-sm text-muted-foreground">

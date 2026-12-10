@@ -9,7 +9,16 @@ test("an Administrator adds a Holiday", async ({ page }) => {
   await page.getByRole("link", { name: "Add" }).click();
 
   await page.getByLabel("Name").fill("Company Away Day");
-  await page.getByLabel("Date", { exact: true }).fill("2026-09-14");
+  // Its calendar offers only 2026, so the month list gets to the day.
+  await page.getByLabel("Date", { exact: true }).click();
+  const calendar = page.locator("[data-slot=calendar]");
+  await calendar
+    .getByRole("combobox", { name: "Choose the Month" })
+    .selectOption("8");
+  await calendar.locator('[data-day="2026-09-14"] button').click();
+  await expect(page.getByLabel("Date", { exact: true })).toHaveText(
+    /^14 Sept? 2026$/,
+  );
   await page.getByRole("button", { name: "Save" }).click();
 
   await expect(page.getByText("Added Company Away Day")).toBeVisible();

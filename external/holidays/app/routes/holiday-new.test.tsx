@@ -1,4 +1,5 @@
 import { testDb } from "@poc/db/testing";
+import { pickDate } from "@poc/ui/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -83,11 +84,16 @@ describe("adding a Holiday", () => {
     fireEvent.click(add);
 
     await screen.findByRole("region", { name: "New holiday" });
-    for (const label of ["Name", "Date", /Observed date/]) {
-      expect(field(label)).toHaveValue("");
+    expect(field("Name")).toHaveValue("");
+    for (const label of ["Date", /Observed date/]) {
+      expect(field(label)).toHaveTextContent("Pick a date");
     }
-    expect(field("Date")).toHaveAttribute("min", "2026-01-01");
-    expect(field("Date")).toHaveAttribute("max", "2026-12-31");
+    // Its Date's calendar offers only the year's days.
+    fireEvent.click(field("Date"));
+    const years = await screen.findByRole<HTMLSelectElement>("combobox", {
+      name: "Choose the Year",
+    });
+    expect([...years.options].map((option) => option.value)).toEqual(["2026"]);
     expect(
       screen.getByRole("region", { name: "United Kingdom" }),
     ).toBeInTheDocument();
@@ -97,8 +103,8 @@ describe("adding a Holiday", () => {
     await openAdd("?q=uni&size=5");
 
     type("Name", "  Christmas Day  ");
-    type("Date", "2026-12-25");
-    type(/Observed date/, "2026-12-28");
+    await pickDate(field("Date"), "2026-12-25");
+    await pickDate(field(/Observed date/), "2026-12-28");
     saveUnchecked();
 
     expect(await screen.findByRole("status")).toHaveTextContent(
@@ -131,7 +137,7 @@ describe("adding a Holiday", () => {
     await openAdd("");
 
     type("Name", "Boxing Day");
-    type("Date", "2026-12-26");
+    await pickDate(field("Date"), "2026-12-26");
     saveUnchecked();
     await screen.findByRole("article", { name: "Boxing Day" });
     fireEvent.click(screen.getByRole("link", { name: "Changes" }));
@@ -149,8 +155,8 @@ describe("adding a Holiday", () => {
     await openAdd();
 
     type("Name", "Spring Bank Holiday");
-    type("Date", "2026-05-25");
-    type(/Observed date/, "2026-05-25");
+    await pickDate(field("Date"), "2026-05-25");
+    await pickDate(field(/Observed date/), "2026-05-25");
     saveUnchecked();
 
     expect(await openHoliday("Spring Bank Holiday")).not.toHaveProperty(
@@ -162,8 +168,8 @@ describe("adding a Holiday", () => {
     await openAdd();
 
     type("Name", "New Year's Eve");
-    type("Date", "2026-12-31");
-    type(/Observed date/, "2027-01-07");
+    await pickDate(field("Date"), "2026-12-31");
+    await pickDate(field(/Observed date/), "2027-01-07");
     saveUnchecked();
 
     expect(await openHoliday("New Year's Eve")).toMatchObject({
@@ -196,20 +202,11 @@ describe("Add's validation", () => {
       "x".repeat(101),
       "Keep the name to 100 characters or fewer",
     ],
-    ["a missing date", "Date", "", "Enter a date"],
-    ["a date outside the year", "Date", "2027-01-01", "Enter a date in 2026"],
-    [
-      "an Observed date more than 7 days from the date",
-      /Observed date/,
-      "2026-12-15",
-      "Enter an observed date within 7 days of the date",
-    ],
   ])(
     "shows %s inline, keeping what was typed, with no toast",
     async (_, label, value, error) => {
       await openAdd();
-      type("Name", "Christmas Day");
-      type("Date", "2026-12-25");
+      await pickDate(field("Date"), "2026-12-25");
       type(label, value);
 
       saveUnchecked();
@@ -221,10 +218,40 @@ describe("Add's validation", () => {
     },
   );
 
+  it("shows a missing date inline, with no toast", async () => {
+    await openAdd();
+    type("Name", "Christmas Day");
+
+    saveUnchecked();
+
+    await waitFor(() => expect(errorFor("Date")).toBe("Enter a date"));
+    expect(field("Date")).toHaveTextContent("Pick a date");
+    expect(location()).toBe("/countries/gb/2026/holidays/new?q=uni");
+    await expectNoToast();
+  });
+
+  it("shows an Observed date more than 7 days from the date inline, keeping what was picked, with no toast", async () => {
+    await openAdd();
+    type("Name", "Christmas Day");
+    await pickDate(field("Date"), "2026-12-25");
+    await pickDate(field(/Observed date/), "2026-12-15");
+
+    saveUnchecked();
+
+    await waitFor(() =>
+      expect(errorFor(/Observed date/)).toBe(
+        "Enter an observed date within 7 days of the date",
+      ),
+    );
+    expect(field(/Observed date/)).toHaveTextContent("15 Dec 2026");
+    expect(location()).toBe("/countries/gb/2026/holidays/new?q=uni");
+    await expectNoToast();
+  });
+
   it("allows a name of exactly 100 characters", async () => {
     await openAdd();
     type("Name", "y".repeat(100));
-    type("Date", "2026-03-01");
+    await pickDate(field("Date"), "2026-03-01");
 
     saveUnchecked();
 
@@ -242,7 +269,7 @@ describe("Add's validation", () => {
       renderAt("/countries/gb/2026/holidays/new", data, { server });
       await screen.findByRole("region", { name: "New holiday" });
       type("Name", "Christmas Day");
-      type("Date", "2026-12-25");
+      await pickDate(field("Date"), "2026-12-25");
 
       saveUnchecked();
 
@@ -260,14 +287,13 @@ describe("Add's inline errors", () => {
     await openAdd();
 
     expect(field("Date")).toHaveAccessibleDescription("A day in 2026");
-    type("Date", "2027-01-01");
     leave("Date");
 
-    expect(errorFor("Date")).toBe("Enter a date in 2026");
+    expect(errorFor("Date")).toBe("Enter a date");
     // A field the Administrator hasn't been to stays quiet.
     expect(field("Name")).not.toHaveAttribute("aria-invalid");
 
-    type("Date", "2026-12-25");
+    await pickDate(field("Date"), "2026-12-25");
     leave("Date");
 
     expect(field("Date")).toHaveAccessibleDescription("A day in 2026");
@@ -277,7 +303,7 @@ describe("Add's inline errors", () => {
   it("doesn't send a Save with errors, but goes to the first and counts them, then rechecks as the Administrator types", async () => {
     await openAdd();
 
-    type(/Observed date/, "2026-12-01");
+    await pickDate(field(/Observed date/), "2026-12-01");
     fireEvent.click(form().getByRole("button", { name: /^Save/ }));
 
     expect(field("Name")).toHaveFocus();
@@ -287,10 +313,12 @@ describe("Add's inline errors", () => {
       form().getByRole("button", { name: "Save (2 to fix)" }),
     ).toBeInTheDocument();
 
-    type("Date", "2026-12-25");
+    await pickDate(field("Date"), "2026-12-25");
 
-    expect(errorFor(/Observed date/)).toBe(
-      "Enter an observed date within 7 days of the date",
+    await waitFor(() =>
+      expect(errorFor(/Observed date/)).toBe(
+        "Enter an observed date within 7 days of the date",
+      ),
     );
     expect(
       form().getByRole("button", { name: "Save (2 to fix)" }),
