@@ -162,7 +162,19 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
   await firstPayGroup.getByRole("combobox", { name: "Pay frequency" }).click();
   await page.getByRole("option", { name: "Fortnightly" }).click();
   await expect(firstPayGroup.getByLabel("Name")).toHaveValue("Fortnightly");
-  await firstPayGroup.getByLabel("Period start").fill("2026-01-05");
+  // Its calendar's month and year lists get to the day.
+  await firstPayGroup.getByLabel("Period start").click();
+  const calendar = page.locator("[data-slot=calendar]");
+  await calendar
+    .getByRole("combobox", { name: "Choose the Year" })
+    .selectOption("2026");
+  await calendar
+    .getByRole("combobox", { name: "Choose the Month" })
+    .selectOption("0");
+  await calendar.locator('[data-day="2026-01-05"] button').click();
+  await expect(firstPayGroup.getByLabel("Period start")).toHaveText(
+    "5 Jan 2026",
+  );
   await firstPayGroup.getByRole("combobox", { name: "Pay date rule" }).click();
   await page
     .getByRole("option", { name: "Days after the period ends" })
