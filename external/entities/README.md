@@ -43,7 +43,7 @@ cp .env.example .env
 
 Then, once per tenant, set the secrets (below), and run the platform's stage first ([Shell mode](#shell-mode)).
 
-Entities has its own SST app, `poc-entities`, in `sst.config.ts` and `infra/`: the platform's AWS account, `eu-west-2`, Auth0 tenants and stage names, with its own pinned `sst` version. It declares Entities' site, `Entities`, its own Auth0 client, linked as `EntitiesAuth`, its database, linked as `EntitiesDatabase` ([The database](#the-database)), and where it asks FGA, linked as `EntitiesFga` ([FGA](#fga)), and it links the platform's `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and `ImpersonationLookup`, which `platformLinks()` rebuilds from what the platform publishes to SSM. The site gets `SHELL_URL` and `APP_URL` from the platform's hostname convention, repeated in `infra/domain.ts` (label `entities`, dev port 5182), and `POC_IMPERSONATE` from `impersonationEnvironment()`.
+Entities has its own SST app, `poc-entities`, in `sst.config.ts` and `infra/`: the platform's AWS account, `eu-west-2`, Auth0 tenants and stage names, with its own pinned `sst` version. It declares Entities' site, `Entities`, its own Auth0 client, linked as `EntitiesAuth`, its database, linked as `EntitiesDatabase` ([The database](#the-database)), where it asks FGA, linked as `EntitiesFga` ([FGA](#fga)), and `EntitiesSubscriber`, its rule on the platform's Bus, retrying into `EntitiesFailedEvents` ([Account's Events](#accounts-events)), and it links the platform's `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and `ImpersonationLookup`, which `platformLinks()` rebuilds from what the platform publishes to SSM. The site gets `SHELL_URL` and `APP_URL` from the platform's hostname convention, repeated in `infra/domain.ts` (label `entities`, dev port 5182), and `POC_IMPERSONATE` from `impersonationEnvironment()`.
 
 ### The deploy client
 
@@ -141,7 +141,9 @@ Each stage, `qa` included, comes up in this order:
 
 1. **The platform first**, from a commit with Entities' Admission (and, once they're built, Account's side of [Entities v1](https://github.com/recipher/poc/issues/449): its Legal Entity Copy, tab and `npm run announce`). That publishes the values Entities rebuilds its links from, under `/poc/<stage>/platform/…`, its FGA store's and network's included, and gives the Shell Entities' URL, for its navigation and `frame-ancestors`.
 2. **Then Entities**, from `external/entities/`: `npm run dev` on a personal stage, `npm run deploy:qa` on `qa`. Its deploy fails when the platform's stage hasn't published its values, when it has no FGA or network there, or when the vendored Contract level is below the platform's floor ([How stages fail](#how-stages-fail)). Otherwise it publishes its level (2) at `/poc/<stage>/apps/entities/contract`.
-3. **Then `npm run announce`**, Account's, once Entities hears Account's Events, so Entities' Copy of Accounts holds the Accounts that existed before it (see Account's README).
+3. **Then `npm run announce`**, Account's, after Entities' deploy has made its rule on the Bus, so Entities' Copy of Accounts holds the Accounts that existed before it (see Account's README). It's safe to run again.
+
+**Removing a stage** goes the other way: remove Entities' stage (`npx sst remove --stage <stage>` here) before the platform's, since its rule sits on the platform's Bus and its cluster in the platform's subnets.
 
 ## `qa`
 
@@ -167,8 +169,8 @@ After each deploy that changes how Entities fits with the platform, check on `qa
 - [ ] As someone who isn't an Administrator, Entities isn't in the sidebar, and `/entities/entities` isn't found.
 - [ ] Entities' own URL, opened directly, puts you back in the Shell; sign-out from the Shell signs Entities out too, and switching the theme reaches it.
 - [ ] Adding an Account's Legal Entity in Entities shows it on that Account's Legal Entities tab in Account. _(Once built.)_
-- [ ] A new Account added in Account appears in Entities' Belongs to. _(Once built.)_
-- [ ] After the deploy, `npm run announce` backfills Entities' Copy of Accounts, and re-running it changes nothing. _(Once built.)_
+- [ ] A new Account added in Account appears in Entities' Belongs to filter once you navigate, and renaming or Archiving it there shows its new name, or "(archived)", in Entities.
+- [ ] After the deploy, `npm run announce` (Account's) backfills Entities' Copy of Accounts: every Account shows in Belongs to, the Archived ones marked. Re-running it changes nothing.
 
 ## The database
 
@@ -206,7 +208,18 @@ Tests get their own copies: `vitest.global-setup.ts` builds a migrated, seeded `
 - **`EntitiesDatabase`**, the link the site reads, as `entities_app` with a `RandomPassword` (bump its `rotation` keeper to rotate it), over verified TLS.
 - **`EntitiesMigrator`**, run on every deploy by `EntitiesMigration`, before the site updates. As the cluster's master user, it runs the role step, setting `entities_app`'s password, then the migrations, then, off production, the seed, so every non-production stage, `qa` included, starts from it, and production starts empty. A failed migration fails the deploy. It returns the latest migration's name, which the site gets as `ENTITIES_DATABASE_MIGRATION` (`none` until there's one).
 
-To reach the cluster by hand, forward a port through the platform's NAT instance with Session Manager, as for the platform's clusters ([docs/development.md](../../docs/development.md)). Remove Entities' stage before the platform's: the cluster sits in the platform's subnets.
+To reach the cluster by hand, forward a port through the platform's NAT instance with Session Manager, as for the platform's clusters ([docs/development.md](../../docs/development.md)). Remove Entities' stage before the platform's: the cluster sits in the platform's subnets ([Per stage](#per-stage)).
+
+## Account's Events
+
+Entities keeps its Copy of Accounts (`account_copies`: id, name, Country, Archived and `version`) up to date from Account's Events, by a rule on the platform's Bus in its own SST app ([ADR 0043](../../docs/adr/0043-an-external-app-hears-the-platforms-bus-by-a-rule-in-its-own-sst-app.md)). `infra/subscriber.ts` copies the platform's `declareBusSubscriber`, which is the reference, as `database.ts` copies `declareAppDatabase`:
+
+- **`EntitiesSubscriber`**, made with `sst.aws.Bus.subscribe` on the Bus's ARN from the vendored `platformBusArn()`, which grants nothing (only `platformBus()` grants `PutEvents`), filtered on `poc.account`. Its Lambda, `db/subscriber.handler`, runs in Entities' network on deployed stages with `EntitiesDatabase`, a 30 s timeout and `ENTITIES_DATABASE_MIGRATION`, so it updates after the migrations. Under `sst dev` it runs on the laptop, hearing the personal stage's Bus.
+- **`EntitiesFailedEvents`**, a queue kept 14 days: an Event that fails after Lambda's 2 retries, or EventBridge's 24 h, lands there for inspection. Running Account's `npm run announce` again repairs a Copy it left stale ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)).
+
+The handler is the vendored `subscriberHandler`, which checks each Event against `@poc/events`' shapes and acknowledges a detail-type it doesn't know. `receive` (`app/data/receive.server.ts`) applies `Account added`, `changed`, `archived`, `restored` and `announced` alike with `applyToCopy`: a higher `version` wins, so a repeat or an older version arriving late changes nothing, and Archived Accounts stay as rows. Every other Event is ignored.
+
+**Entities' pages don't hear Nudges.** They read the Copy when they load, so a new, renamed or Archived Account shows once you navigate, and a save checks the Account's current state in the Copy rather than trusting the page. In Isolation, and in the e2e suite, Entities hears no Events: its Copy holds only what the seed puts there.
 
 ## How stages fail
 
@@ -227,7 +240,7 @@ Run these from `external/entities/` before calling work done. The platform's roo
 | `npm run e2e`          | the Playwright suite, in Isolation ([e2e](#e2e))               |
 
 - TypeScript and its strictness match the platform's (`~6.0.3`, `strict`, `verbatimModuleSyntax`, `isolatedModules`), because `tsc` type-checks the vendored `@poc/*` source as well as Entities' own. The SST app is type-checked apart, with `tsc -p tsconfig.sst.json`, which needs `npx sst install` first.
-- `vitest.config.ts` is kept separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code, against the template database: `app/root.test.tsx` the root gate (an Administrator sees the page, anyone else Not permitted with no page's loader run, FGA not answering a 503 with Try again, `/auth/*` let through); `app/routes.test.ts` which paths `app/routes.ts` serves, and that Milestones, Schedules and Settings have none; `app/routes/legal-entities.test.tsx` the redirect from `/`, the list and its query handling, a Legal Entity's page, its 404s and the sections strip, rendered with `createRoutesStub` (`app/test/render.tsx`) with the data factory on the router context; `app/data/legal-entities-list.test.ts` the data factory's listing, search, filter, paging and Show archived; `db/seed.test.ts` the seed; `db/schema.test.ts` the registration-number index; `app/lib/fga.server.test.ts` the Administrator check; `infra/fga-link.test.ts` the `EntitiesFga` link's properties; `db/migrator.test.ts` the deployed migrator; `db/roles.test.ts` what `entities_app` may do; and `app/routes/not-found.test.ts` that any other path is a 404.
+- `vitest.config.ts` is kept separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code, against the template database: `app/root.test.tsx` the root gate (an Administrator sees the page, anyone else Not permitted with no page's loader run, FGA not answering a 503 with Try again, `/auth/*` let through); `app/routes.test.ts` which paths `app/routes.ts` serves, and that Milestones, Schedules and Settings have none; `app/routes/legal-entities.test.tsx` the redirect from `/`, the list and its query handling, a Legal Entity's page, its 404s and the sections strip, rendered with `createRoutesStub` (`app/test/render.tsx`) with the data factory on the router context; `app/data/legal-entities-list.test.ts` the data factory's listing, search, filter, paging and Show archived; `app/data/receive.test.ts` `receive` with hand-made Account Events of each detail-type, in and out of order and repeated; `db/subscriber.test.ts` `EntitiesSubscriber`'s handler, from an EventBridge envelope; `db/seed.test.ts` the seed; `db/schema.test.ts` the registration-number index; `app/lib/fga.server.test.ts` the Administrator check; `infra/fga-link.test.ts` the `EntitiesFga` link's properties; `db/migrator.test.ts` the deployed migrator; `db/roles.test.ts` what `entities_app` may do; and `app/routes/not-found.test.ts` that any other path is a 404.
 
 ### e2e
 
@@ -240,9 +253,9 @@ npm run e2e
 
 - **Its servers** (`playwright.config.ts`, with ports, URLs, the client and Users in `e2e/config.ts`): the stub at `https://localhost:5383` (`e2e/stub.ts`), with a self-signed certificate `npm run e2e` makes first, and Entities as `dev:isolated` runs it at `http://entities.poc.localhost:5382`. Ports of their own, so it runs alongside `npm run dev`, the platform's e2e and Holidays'.
 - **Its FGA store** is `entities-e2e`, in the local OpenFGA beside the platform's and Holidays'. `npm run e2e` runs `e2e/fga.ts` first, which makes it up to date with the platform's model, empties it and seeds it with alice its only Administrator, then writes its ids to git-ignored `e2e/.fga.json`. Run the suite through `npm run e2e`: Playwright alone fails without that file.
-- **Its database** is `entities_e2e`, which the global setup drops, creates, migrates and seeds on every run.
+- **Its database** is `entities_e2e`, which the global setup drops, creates, migrates and seeds on every run, then Archives Cobalt Facilities' Copy by passing a hand-made `Account archived` through `receive`, as Holidays' setup Syncs 2026. Nothing about Events goes further than `receive` in the suite.
 - **Its Users**: `alice`, an Administrator, signs in by default; `bob`, who isn't, with `test.use({ user: "bob" })`.
-- **Its specs** (`e2e/tests/`): `sign-in.spec.ts`, alice gets in at the Legal Entities under the strip and signs out back to the stub's sign-in, and bob sees Not permitted; `legal-entities.spec.ts`, filtering by Belongs to and searching, with every link keeping the query, and opening a Legal Entity by its address.
+- **Its specs** (`e2e/tests/`): `sign-in.spec.ts`, alice gets in at the Legal Entities under the strip and signs out back to the stub's sign-in, and bob sees Not permitted; `legal-entities.spec.ts`, filtering by Belongs to, which marks the Archived Account, and searching, with every link keeping the query, and opening a Legal Entity by its address.
 
 ## The vendored `@poc/*` packages
 

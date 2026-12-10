@@ -52,6 +52,16 @@ export const users = {
 
 export type UserName = keyof typeof users;
 
+/**
+ * The seeded Account whose Copy the suite's database setup Archives, by a
+ * hand-made `Account archived` through `receive` (`database.ts`): Cobalt
+ * Facilities, which has no Legal Entities.
+ */
+export const archivedAccount = {
+  id: "01KHHVYC00NXFW6B26SM9D5VRJ",
+  name: "Cobalt Facilities",
+};
+
 /** The suite's own database, beside Entities' dev one. */
 export const e2eDatabase = "entities_e2e";
 

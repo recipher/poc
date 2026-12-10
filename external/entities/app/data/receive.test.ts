@@ -1,0 +1,234 @@
+// @vitest-environment node
+import { testDb } from "@poc/db/testing";
+import type {
+  AccountAnnouncedEvent,
+  AccountDetailType,
+  AccountEvent,
+  AccountRecord,
+  LegalEntityEvent,
+} from "@poc/events";
+import { describe, expect, it } from "vitest";
+
+import type { DB } from "../../db/types.ts";
+import { receive } from "./receive.server.ts";
+
+const db = await testDb<DB>();
+
+const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
+
+/** An Account Entities' seed doesn't hold. */
+const lumen: AccountRecord = {
+  id: "01KH00000000000000000000A1",
+  name: "Lumen Facilities",
+  ownerEmail: "priyashah@recipher.co.uk",
+  country: "GB",
+  plan: "Team",
+  status: "Active",
+  customerSince: "2021-03-14",
+  seats: 3,
+  archived: false,
+  version: 1,
+  updatedAt: "2026-12-05T10:00:00.000Z",
+  updatedBy: by,
+};
+
+let events = 0;
+/** A hand-made Account Event, as Account publishes it. */
+function event(
+  detailType: AccountDetailType | AccountAnnouncedEvent["detailType"],
+  account: Partial<AccountRecord> = {},
+): AccountEvent | AccountAnnouncedEvent {
+  events += 1;
+  return {
+    source: "poc.account",
+    detailType,
+    detail: {
+      id: `01KH0000000000000000000E${String(events).padStart(2, "0")}`,
+      by,
+      account: { ...lumen, ...account },
+    },
+  };
+}
+
+const copyOf = (id: string) =>
+  db
+    .selectFrom("accountCopies")
+    .selectAll()
+    .where("id", "=", id)
+    .executeTakeFirst();
+
+describe("receiving Account's Events into Entities' Copy of Accounts", () => {
+  it("adds an Account it hasn't seen, keeping only what Entities shows", async () => {
+    await receive(db, event("Account added"));
+
+    expect(await copyOf(lumen.id)).toEqual({
+      id: lumen.id,
+      name: "Lumen Facilities",
+      country: "GB",
+      archived: false,
+      version: 1,
+    });
+  });
+
+  it("applies a rename at a higher version", async () => {
+    const id = "01KH00000000000000000000A2";
+    await receive(db, event("Account added", { id }));
+
+    await receive(
+      db,
+      event("Account changed", {
+        id,
+        name: "Lumen Estates",
+        country: "FR",
+        version: 2,
+      }),
+    );
+
+    expect(await copyOf(id)).toEqual({
+      id,
+      name: "Lumen Estates",
+      country: "FR",
+      archived: false,
+      version: 2,
+    });
+  });
+
+  it("keeps an Archived Account, marked Archived, and restores it", async () => {
+    const id = "01KH00000000000000000000A3";
+    await receive(db, event("Account added", { id }));
+
+    await receive(
+      db,
+      event("Account archived", { id, archived: true, version: 2 }),
+    );
+    expect(await copyOf(id)).toMatchObject({ archived: true, version: 2 });
+
+    await receive(
+      db,
+      event("Account restored", { id, archived: false, version: 3 }),
+    );
+    expect(await copyOf(id)).toMatchObject({ archived: false, version: 3 });
+  });
+
+  it("ignores an older version arriving after a newer one", async () => {
+    const id = "01KH00000000000000000000A4";
+    await receive(
+      db,
+      event("Account changed", { id, name: "Lumen Two", version: 2 }),
+    );
+
+    await receive(db, event("Account added", { id, version: 1 }));
+
+    expect(await copyOf(id)).toMatchObject({
+      name: "Lumen Two",
+      version: 2,
+    });
+  });
+
+  it("changes nothing for a repeat of the version it holds", async () => {
+    const id = "01KH00000000000000000000A5";
+    await receive(
+      db,
+      event("Account archived", { id, archived: true, version: 3 }),
+    );
+
+    await receive(
+      db,
+      event("Account archived", {
+        id,
+        name: "Something else",
+        archived: false,
+        version: 3,
+      }),
+    );
+
+    expect(await copyOf(id)).toMatchObject({
+      name: "Lumen Facilities",
+      archived: true,
+      version: 3,
+    });
+  });
+
+  it("adds an Account announced that it hasn't seen, as npm run announce fills the Copy", async () => {
+    const id = "01KH00000000000000000000A6";
+
+    await receive(
+      db,
+      event("Account announced", { id, archived: true, version: 4 }),
+    );
+
+    expect(await copyOf(id)).toEqual({
+      id,
+      name: "Lumen Facilities",
+      country: "GB",
+      archived: true,
+      version: 4,
+    });
+  });
+
+  it("changes nothing for an Account announced again, or at an older version", async () => {
+    const id = "01KH00000000000000000000A7";
+    await receive(
+      db,
+      event("Account changed", { id, name: "Lumen Seven", version: 5 }),
+    );
+
+    await receive(db, event("Account announced", { id, version: 5 }));
+    await receive(db, event("Account announced", { id, version: 4 }));
+
+    expect(await copyOf(id)).toMatchObject({
+      name: "Lumen Seven",
+      version: 5,
+    });
+  });
+
+  it("updates a seeded Account's Copy, as the e2e setup Archives one", async () => {
+    const cobalt = "01KHHVYC00NXFW6B26SM9D5VRJ";
+
+    await receive(
+      db,
+      event("Account archived", {
+        id: cobalt,
+        name: "Cobalt Facilities",
+        country: "DE",
+        archived: true,
+        version: 2,
+      }),
+    );
+
+    expect(await copyOf(cobalt)).toEqual({
+      id: cobalt,
+      name: "Cobalt Facilities",
+      country: "DE",
+      archived: true,
+      version: 2,
+    });
+  });
+
+  it("ignores Events from any App but Account", async () => {
+    const id = "01KH00000000000000000000A8";
+    const own: LegalEntityEvent = {
+      source: "poc.entities",
+      detailType: "Legal Entity added",
+      detail: {
+        id: "01KH0000000000000000000EL1",
+        by,
+        legalEntity: {
+          id,
+          legalName: "Lumen Ltd",
+          country: "GB",
+          registrationNumber: null,
+          accountId: null,
+          archived: false,
+          version: 1,
+          updatedAt: "2026-12-05T10:00:00.000Z",
+          updatedBy: by,
+        },
+      },
+    };
+
+    await receive(db, own);
+
+    expect(await copyOf(id)).toBeUndefined();
+  });
+});
