@@ -2,7 +2,7 @@
 import { appConnection } from "@poc/db/local/constants";
 import { testDb } from "@poc/db/testing";
 import { sql } from "kysely";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { handler } from "./subscriber.ts";
 import type { DB } from "./types.ts";
@@ -24,49 +24,64 @@ beforeAll(async () => {
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
 
-/** An Account Event as EventBridge hands it to `EntitiesSubscriber`. */
-const envelope = (detailType: string, detail: unknown) => ({
-  version: "0",
-  id: "6a7e8feb-b491-4cf7-a9f1-bf3703467718",
-  "detail-type": detailType,
-  source: "poc.account",
-  account: "123456789012",
-  time: "2026-12-05T10:00:01Z",
-  region: "eu-west-2",
-  resources: [],
-  detail,
+/**
+ * What SQS hands `EntitiesSubscriber` from `EntitiesEvents`: one record,
+ * carrying an Account Event as EventBridge put it on the queue.
+ */
+const batch = (detailType: string, detail: unknown) => ({
+  Records: [
+    {
+      messageId: "message-1",
+      body: JSON.stringify({
+        version: "0",
+        id: "6a7e8feb-b491-4cf7-a9f1-bf3703467718",
+        "detail-type": detailType,
+        source: "poc.account",
+        account: "123456789012",
+        time: "2026-12-05T10:00:01Z",
+        region: "eu-west-2",
+        resources: [],
+        detail,
+      }),
+    },
+  ],
 });
 
-describe("EntitiesSubscriber", () => {
-  it("applies an Account Event from EventBridge to Entities' Copy of Accounts", async () => {
-    await handler(
-      envelope("Account changed", {
-        id: "01KH0000000000000000000EA1",
-        by,
-        account: {
-          id: "01KH2DJ200SHCYE5YWRWCEN6CD",
-          name: "Acme Demolition",
-          ownerEmail: "priyashah@recipher.co.uk",
-          country: "GB",
-          plan: "Team",
-          status: "Active",
-          customerSince: "2021-03-14",
-          seats: 3,
-          archived: false,
-          version: 2,
-          updatedAt: "2026-12-05T10:00:00.000Z",
-          updatedBy: by,
-        },
-      }),
-    );
+/** An `Account changed` for the Account `id`, at `version`. */
+const accountChanged = (id: string, version = 2) =>
+  batch("Account changed", {
+    id: "01KH0000000000000000000EA1",
+    by,
+    account: {
+      id,
+      name: "Acme Demolition",
+      ownerEmail: "priyashah@recipher.co.uk",
+      country: "GB",
+      plan: "Team",
+      status: "Active",
+      customerSince: "2021-03-14",
+      seats: 3,
+      archived: false,
+      version,
+      updatedAt: "2026-12-05T10:00:00.000Z",
+      updatedBy: by,
+    },
+  });
 
-    expect(
-      await db
-        .selectFrom("accountCopies")
-        .selectAll()
-        .where("id", "=", "01KH2DJ200SHCYE5YWRWCEN6CD")
-        .executeTakeFirst(),
-    ).toEqual({
+const copy = (id: string) =>
+  db
+    .selectFrom("accountCopies")
+    .selectAll()
+    .where("id", "=", id)
+    .executeTakeFirst();
+
+describe("EntitiesSubscriber", () => {
+  it("applies an Account Event from its queue to Entities' Copy of Accounts", async () => {
+    await expect(
+      handler(accountChanged("01KH2DJ200SHCYE5YWRWCEN6CD")),
+    ).resolves.toEqual({ batchItemFailures: [] });
+
+    expect(await copy("01KH2DJ200SHCYE5YWRWCEN6CD")).toEqual({
       id: "01KH2DJ200SHCYE5YWRWCEN6CD",
       name: "Acme Demolition",
       country: "GB",
@@ -79,12 +94,74 @@ describe("EntitiesSubscriber", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     await expect(
-      handler(envelope("Account merged", { id: "01KH0000000000000000000EA2" })),
-    ).resolves.toBeUndefined();
+      handler(batch("Account merged", { id: "01KH0000000000000000000EA2" })),
+    ).resolves.toEqual({ batchItemFailures: [] });
 
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('"Account merged"'),
     );
     warn.mockRestore();
+  });
+
+  it("hands back a record it fails on, to be retried", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(
+      handler(batch("Account changed", { id: "not an Account Event" })),
+    ).resolves.toEqual({
+      batchItemFailures: [{ itemIdentifier: "message-1" }],
+    });
+    error.mockRestore();
+  });
+});
+
+describe("EntitiesSubscriber under Maintenance", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  /**
+   * `EntitiesSubscriber`'s handler, loaded afresh, as a new container would,
+   * with `POC_MAINTENANCE` set to `maintenance`.
+   */
+  async function subscriber(maintenance: object) {
+    vi.stubEnv("POC_MAINTENANCE", JSON.stringify(maintenance));
+    vi.resetModules();
+    const { handler } = await import("./subscriber.ts");
+    return handler;
+  }
+
+  const since = "2026-12-10T09:00:00Z";
+
+  it.each([
+    [
+      "Entities",
+      { apps: { entities: { since } } },
+      "01KH00000000000000000000M1",
+    ],
+    ["the suite", { suite: { since } }, "01KH00000000000000000000M2"],
+  ])(
+    "hands the batch back, writing nothing, while %s is under Maintenance",
+    async (_, maintenance, accountId) => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const handler = await subscriber(maintenance);
+
+      await expect(handler(accountChanged(accountId))).resolves.toEqual({
+        batchItemFailures: [{ itemIdentifier: "message-1" }],
+      });
+
+      expect(await copy(accountId)).toBeUndefined();
+    },
+  );
+
+  it("applies the Event while only another App is under Maintenance", async () => {
+    const handler = await subscriber({ apps: { account: { since } } });
+
+    await handler(accountChanged("01KH00000000000000000000M3"));
+
+    expect(await copy("01KH00000000000000000000M3")).toMatchObject({
+      version: 2,
+    });
   });
 });
