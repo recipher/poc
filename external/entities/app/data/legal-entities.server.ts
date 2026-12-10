@@ -93,9 +93,7 @@ function withAccounts(db: Kysely<DB>) {
 }
 
 /** A Legal Entity's columns, as the pages show them. */
-function selectShown<
-  Q extends ReturnType<typeof withAccounts>,
->(query: Q) {
+function selectShown<Q extends ReturnType<typeof withAccounts>>(query: Q) {
   return query.select([
     "legalEntities.id",
     "legalEntities.legalName",

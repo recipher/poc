@@ -12,9 +12,17 @@ import type { AccountCopies } from "./types.ts";
  * `version` overwrites a Copy.
  */
 export const seededAccounts = [
-  { id: "01KH2DJ200SHCYE5YWRWCEN6CD", name: "Acme Construction", country: "GB" },
+  {
+    id: "01KH2DJ200SHCYE5YWRWCEN6CD",
+    name: "Acme Construction",
+    country: "GB",
+  },
   { id: "01KHA4R700G65WGGBC6TEJW7C0", name: "Brightside Homes", country: "US" },
-  { id: "01KHHVYC00NXFW6B26SM9D5VRJ", name: "Cobalt Facilities", country: "DE" },
+  {
+    id: "01KHHVYC00NXFW6B26SM9D5VRJ",
+    name: "Cobalt Facilities",
+    country: "DE",
+  },
   { id: "01KHSK4H004SR7C4EFY1NCMP2G", name: "Dunmore Estates", country: "ZA" },
   {
     id: "01KJ1AAP00PSEQBBXCNDT44NS0",

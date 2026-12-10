@@ -117,7 +117,10 @@ describe("Entities' seed", () => {
         .executeTakeFirstOrThrow(),
     ).toEqual({ legalName: "Recipher Ltd", archived: false, version: 2 });
     expect(
-      await owner.selectFrom("outbox").select(["source", "detailType"]).execute(),
+      await owner
+        .selectFrom("outbox")
+        .select(["source", "detailType"])
+        .execute(),
     ).toEqual([{ source: "poc.entities", detailType: "Legal Entity changed" }]);
   });
 

@@ -84,9 +84,9 @@ describe("searchLegalEntities", () => {
       "Harbour Property Group Ltda.",
       "Harbour Property Group Portugal, Lda.",
     ]);
-    expect(names(await data.searchLegalEntities("", { owner: cobalt }))).toEqual(
-      [],
-    );
+    expect(
+      names(await data.searchLegalEntities("", { owner: cobalt })),
+    ).toEqual([]);
     expect(
       names(await data.searchLegalEntities("ireland", { owner: acme })),
     ).toEqual(["Acme Construction Ireland Ltd"]);
@@ -211,7 +211,11 @@ describe("findLegalEntity", () => {
       country: "PT",
       registrationNumber: "509123456",
       archived: false,
-      belongsTo: { id: harbour, name: "Harbour Property Group", archived: false },
+      belongsTo: {
+        id: harbour,
+        name: "Harbour Property Group",
+        archived: false,
+      },
     });
     expect(await data.findLegalEntity(recipherLtd)).toMatchObject({
       legalName: "Recipher Ltd",
