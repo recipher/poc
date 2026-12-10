@@ -58,8 +58,9 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
 }
 
 /**
- * The Legal Entity's Changes tab: a page of its History, newest first. Its
- * page is `changes-page`, which only its own Pager sets.
+ * The Legal Entity's Changes tab: a page of its History, newest first,
+ * Archive and Restore with their Archived field. Its page is
+ * `changes-page`, which only its own Pager sets.
  */
 export default function LegalEntityChanges({
   loaderData,
@@ -73,6 +74,8 @@ export default function LegalEntityChanges({
       page={page}
       pages={pages}
       fields={fieldsOf(accounts)}
+      // Archive and Restore show Archived Yes or No, as Edit shows its fields.
+      showArchiveFields
       // Previous and Next keep the list's search, so it doesn't reset.
       href={(to) =>
         pathname + tabSearchFor(listSearchOf(search), "changes-page", to)
