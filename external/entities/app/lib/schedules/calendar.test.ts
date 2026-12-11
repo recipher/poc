@@ -4,6 +4,7 @@ import {
   calendarDayOf,
   calendarSpan,
   monthDays,
+  partyColours,
   shortPeriodLabel,
 } from "./calendar";
 import type { Calendar, PlacedParty } from "./schedule";
@@ -118,5 +119,38 @@ describe("a period's short label", () => {
     ["29 Dec 2025 – 11 Jan 2026", "29 Dec 2025 – 11 Jan ’26"],
   ])("%s reads %s", (label, short) => {
     expect(shortPeriodLabel(label)).toBe(short);
+  });
+});
+
+describe("the Parties' colours", () => {
+  // The status colours (green, amber, red), the hues near enough to be
+  // taken for them, and the moved-date blue.
+  const taken = [
+    "emerald",
+    "green",
+    "lime",
+    "amber",
+    "yellow",
+    "orange",
+    "red",
+    "rose",
+    "sky",
+    "blue",
+  ];
+  const huesOf = (classes: string) =>
+    classes.split(" ").map((each) => each.split("-").at(-2));
+
+  it.each(Object.entries(partyColours))(
+    "keeps the %s's off the status colours",
+    (_, { dot, soft }) => {
+      for (const hue of huesOf(`${dot} ${soft}`)) {
+        expect(taken).not.toContain(hue);
+      }
+    },
+  );
+
+  it("gives each Party its own", () => {
+    const dots = Object.values(partyColours).map(({ dot }) => dot);
+    expect(new Set(dots).size).toBe(dots.length);
   });
 });

@@ -51,8 +51,8 @@ export const partyColours: Record<Party, { dot: string; soft: string }> = {
   legalEntity: { dot: "bg-violet-500", soft: "border-violet-300 bg-violet-50" },
   account: { dot: "bg-teal-500", soft: "border-teal-300 bg-teal-50" },
   payrollProvider: {
-    dot: "bg-orange-500",
-    soft: "border-orange-300 bg-orange-50",
+    dot: "bg-pink-500",
+    soft: "border-pink-300 bg-pink-50",
   },
 };
 
