@@ -29,8 +29,7 @@ const fields = {
 /**
  * A page of every Working week's Changes, newest first, `changes-page`,
  * each read as its Country, by name, and its days before and after. A
- * Change that removes its Country is Removed, whatever kind it was
- * recorded as, and its Country goes back to Monday to Friday. A Change
+ * Removed Change takes its Country back to Monday to Friday. A Change
  * that doesn't hold the days before shows only the days after, and one
  * that doesn't change them, its days as they were.
  */
@@ -40,19 +39,17 @@ export async function loader({ url, context }: Route.LoaderArgs) {
     .listWorkingWeekChanges({ page: tabPageOf(url.search, "changes-page") });
   return {
     ...pages,
-    changes: changes.map(({ country, before, after, ...change }) => {
-      const removed = after.removed === true;
-      return {
-        ...change,
-        // `ChangesTab` shows a kind it doesn't know as it's given.
-        kind: removed ? "Removed" : change.kind,
-        subject: countryName(country),
-        before: before && "days" in before ? { days: before.days } : null,
-        after: {
-          days: removed ? mondayToFriday : (after.days ?? before?.days),
-        },
-      };
-    }),
+    changes: changes.map(({ country, before, after, ...change }) => ({
+      ...change,
+      subject: countryName(country),
+      before: before && "days" in before ? { days: before.days } : null,
+      after: {
+        days:
+          change.kind === "removed"
+            ? mondayToFriday
+            : (after.days ?? before?.days),
+      },
+    })),
   };
 }
 

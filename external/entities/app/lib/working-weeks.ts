@@ -72,5 +72,5 @@ export const isIsoWeekdays = (value: unknown): value is IsoWeekday[] =>
  */
 export interface WorkingWeek {
   country: Country;
-  days: IsoWeekday[];
+  days: readonly IsoWeekday[];
 }

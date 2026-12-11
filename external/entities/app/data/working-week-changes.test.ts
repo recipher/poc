@@ -20,7 +20,8 @@ const data = createEntitiesData(db, alice, memoryPublisher<LegalEntityEvent>());
 /**
  * Gives `country` a Working week removed, with an Added, an Edited and a
  * Removed Change by Alice, one after another, as Add, Set day and Remove
- * would: returning its id.
+ * would, Remove's recorded as an Edited one setting `removed`: returning
+ * its id.
  */
 async function addThenRemove(country: "GB" | "FR") {
   const id = newId();
@@ -52,7 +53,7 @@ async function addThenRemove(country: "GB" | "FR") {
   });
   await addChange(owner, {
     record: "working-week",
-    kind: "archived",
+    kind: "edited",
     by: alice,
     before: { removed: false },
     after: { id, version: 3, removed: true },
@@ -109,7 +110,7 @@ describe("listWorkingWeekChanges", () => {
     ]);
   });
 
-  it("gives every Working week's Changes newest first, a removed Country's included", async () => {
+  it("gives every Working week's Changes newest first, a removed Country's included, its Remove as Removed", async () => {
     await addThenRemove("GB");
 
     const { changes } = await data.listWorkingWeekChanges({ size: 20 });
@@ -120,7 +121,7 @@ describe("listWorkingWeekChanges", () => {
         .slice(0, 3)
         .map(({ country, kind, by }) => [country, kind, by.name]),
     ).toEqual([
-      ["GB", "archived", "Alice"],
+      ["GB", "removed", "Alice"],
       ["GB", "edited", "Alice"],
       ["GB", "added", "Alice"],
     ]);

@@ -189,7 +189,7 @@ describe("/settings/changes", () => {
     await change(
       id,
       2,
-      "archived",
+      "edited",
       { country: "GB", days: [1, 2, 3, 4, 7], removed: false },
       { country: "GB", days: [1, 2, 3, 4, 5], removed: true },
     );
@@ -210,7 +210,7 @@ describe("/settings/changes", () => {
     await change(
       id,
       2,
-      "archived",
+      "edited",
       { country: "GB", days: [1, 2, 3, 4, 7], removed: false },
       { country: "GB", days: [1, 2, 3, 4, 5], removed: true },
     );
