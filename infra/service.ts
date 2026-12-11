@@ -18,6 +18,7 @@ import {
 } from "./database";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
 import { fgaLinks } from "./fga";
+import { maintenanceServer } from "./maintenance";
 import { network } from "./vpc";
 
 const shell = shellUrl();
@@ -71,7 +72,10 @@ if (network) {
       link: [retentionDatabase],
       // A paused cluster takes about 15 s to resume.
       timeout: "30 seconds",
+      // Reads the Maintenance switch, to skip its runs (ADR 0048).
+      permissions: maintenanceServer.permissions,
       environment: {
+        ...maintenanceServer.environment,
         ...rdsCertificates,
         ...(migration ? { SERVICE_DATABASE_MIGRATION: migration } : {}),
       },
@@ -90,7 +94,10 @@ export const service = new sst.aws.React("Service", {
     ...serviceManagementLinks(),
   ],
   domain: domain("service"),
+  // Reads the Maintenance switch (ADR 0048).
+  permissions: maintenanceServer.permissions,
   environment: {
+    ...maintenanceServer.environment,
     // Impersonation (ADR 0015), honoured under `sst dev` only.
     ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
     // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's

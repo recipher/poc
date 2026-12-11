@@ -1,5 +1,10 @@
 // @vitest-environment node
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  maintenanceReader,
+  type MaintenanceSwitch,
+  writerPaused,
+} from "@poc/auth/maintenance";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setUpNovu } from "../novu/setup.ts";
 import { fakeNovu } from "../testing/novu.ts";
@@ -17,9 +22,12 @@ const system = { id: "system", name: "System", email: "" };
 type Kind = "added" | "changed" | "archived" | "restored" | "announced";
 type Author = typeof jane;
 
-/** What EventBridge hands `InboxSubscriber`, around an Event's detail. */
+/**
+ * What SQS hands `InboxSubscriber`: a batch of one record, carrying what
+ * EventBridge put on its queue around an Event's detail.
+ */
 function envelope<Detail>(detailType: string, source: string, detail: Detail) {
-  return {
+  const event = {
     version: "0",
     id: "6a7e8feb-b491-4cf7-a9f1-bf3703467718",
     "detail-type": detailType,
@@ -30,6 +38,30 @@ function envelope<Detail>(detailType: string, source: string, detail: Detail) {
     resources: [],
     detail,
   };
+  return {
+    Records: [
+      {
+        messageId: "message-1",
+        body: JSON.stringify(event),
+      },
+    ],
+  };
+}
+
+/** The handler's answer when the batch's Event succeeded. */
+const acknowledged = { batchItemFailures: [] };
+
+/**
+ * Throws what the handler failed on, once it has reported the batch's one
+ * Event as failed, for SQS to retry.
+ */
+async function failed(
+  response: Promise<{ batchItemFailures: { itemIdentifier: string }[] }>,
+) {
+  expect((await response).batchItemFailures).toEqual([
+    { itemIdentifier: "message-1" },
+  ]);
+  throw vi.mocked(console.error).mock.calls.at(-1)?.[1];
 }
 
 const accountEventId = "01KH0000000000000000000EA1";
@@ -112,16 +144,45 @@ function workerEvent(
 /** The stage's Shell, which each email links into. */
 const shell = "https://platform.example";
 
-/** The handler, on a stage that sends email unless told otherwise. */
-const handler = ({ sendsEmail = true } = {}) =>
+/**
+ * The handler, on a stage that sends email unless told otherwise, with the
+ * Maintenance switch holding `maintenance`, or nothing.
+ */
+const handler = ({
+  sendsEmail = true,
+  maintenance = {},
+}: { sendsEmail?: boolean; maintenance?: MaintenanceSwitch } = {}) =>
   notificationsHandler({
     novu: () => novu,
     shellUrl: () => shell,
     sendsEmail: () => sendsEmail,
+    paused: writerPaused(
+      "inbox",
+      maintenanceReader({ fetch: async () => JSON.stringify(maintenance) }),
+    ),
+    sqs: sqs as never,
+    queueUrl: "https://sqs.eu-west-2.amazonaws.com/123456789012/InboxEvents",
   });
+
+/**
+ * SQS, through which a handed-back batch is put back on its queue: records
+ * what it's sent.
+ */
+const sqs = {
+  sent: [] as unknown[],
+  async send(command: { input: unknown }) {
+    this.sent.push(command.input);
+    return {};
+  },
+};
+
+beforeEach(() => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("InboxSubscriber, on an Account's Events", () => {
@@ -152,6 +213,42 @@ describe("InboxSubscriber, on an Account's Events", () => {
         },
       },
     ]);
+  });
+});
+
+describe("InboxSubscriber under Maintenance", () => {
+  const since = "2026-12-10T09:00:00Z";
+
+  it.each([
+    ["the Inbox", { apps: { inbox: { since } } }],
+    ["the suite", { suite: { since } }],
+  ])(
+    "hands the batch back, telling nobody, while %s is under Maintenance",
+    async (_, maintenance) => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const fake = fakeNovu(novu);
+
+      await expect(
+        handler({ maintenance })(
+          accountEvent("changed", { before: { plan: "Team" } }),
+        ),
+      ).resolves.toEqual(acknowledged);
+
+      expect(fake.triggers).toEqual([]);
+      expect(sqs.sent.at(-1)).toMatchObject({ DelaySeconds: 900 });
+    },
+  );
+
+  it("tells the Owner as before while only another App is under Maintenance", async () => {
+    const fake = fakeNovu(novu);
+
+    await expect(
+      handler({ maintenance: { apps: { account: { since } } } })(
+        accountEvent("changed", { before: { plan: "Team" } }),
+      ),
+    ).resolves.toEqual(acknowledged);
+
+    expect(fake.triggers.map(({ name }) => name)).toEqual(["account-changed"]);
   });
 });
 
@@ -735,7 +832,7 @@ describe("Who InboxSubscriber tells", () => {
             ...record,
           }),
         ),
-      ).resolves.toBeUndefined();
+      ).resolves.toEqual(acknowledged);
 
       expect(fake.triggers).toEqual([]);
     },
@@ -757,7 +854,7 @@ describe("Who InboxSubscriber tells", () => {
             by: jane,
           }),
         ),
-      ).resolves.toBeUndefined();
+      ).resolves.toEqual(acknowledged);
 
       expect(fake.triggers).toEqual([]);
     },
@@ -1045,7 +1142,7 @@ describe("Who InboxSubscriber tells about a Sync finished", () => {
     const fake = fakeNovu(novu);
     fake.refuseNext(500, "POST", "/v1/events/trigger");
 
-    await expect(handler()(syncFinished())).rejects.toThrow("500");
+    await expect(failed(handler()(syncFinished()))).rejects.toThrow("500");
   });
 });
 
@@ -1057,7 +1154,7 @@ describe("InboxSubscriber, when Novu fails", () => {
     const fake = fakeNovu(novu);
     fake.refuseNext(status, "POST", "/v1/events/trigger");
 
-    await expect(handler()(accountEvent("archived"))).rejects.toThrow(
+    await expect(failed(handler()(accountEvent("archived")))).rejects.toThrow(
       String(status),
     );
   });
@@ -1066,7 +1163,7 @@ describe("InboxSubscriber, when Novu fails", () => {
     const fake = fakeNovu(novu);
     fake.breakNext("POST", "/v1/events/trigger");
 
-    await expect(handler()(accountEvent("archived"))).rejects.toThrow(
+    await expect(failed(handler()(accountEvent("archived")))).rejects.toThrow(
       "fetch failed",
     );
   });
@@ -1075,7 +1172,7 @@ describe("InboxSubscriber, when Novu fails", () => {
     const fake = fakeNovu(novu);
     fake.triggerStatus = "trigger_not_active";
 
-    await expect(handler()(accountEvent("archived"))).rejects.toThrow(
+    await expect(failed(handler()(accountEvent("archived")))).rejects.toThrow(
       "trigger_not_active",
     );
   });
@@ -1084,7 +1181,7 @@ describe("InboxSubscriber, when Novu fails", () => {
     const fake = fakeNovu(novu);
     fake.refuseNext(429, "POST", "/v1/events/trigger");
 
-    await expect(handler()(accountEvent("archived"))).rejects.toThrow();
+    await expect(failed(handler()(accountEvent("archived")))).rejects.toThrow();
 
     expect(fake.requests).toEqual(["POST /v1/events/trigger"]);
   });
@@ -1094,7 +1191,7 @@ describe("InboxSubscriber, when Novu fails", () => {
     const subscriber = handler();
     fake.refuseNext(429, "POST", "/v1/events/trigger", { after: 1 });
 
-    await expect(subscriber(ownerChange())).rejects.toThrow("429");
+    await expect(failed(subscriber(ownerChange()))).rejects.toThrow("429");
     expect(fake.triggers.map(({ transactionId }) => transactionId)).toEqual([
       `${accountEventId}:owner@example.com`,
     ]);
@@ -1299,7 +1396,7 @@ describe("InboxSubscriber, on Settings' Email changed (ADR 0031)", () => {
       fake.refuseNext(429, method, path);
       const subscriber = handler();
 
-      await expect(subscriber(emailChanged())).rejects.toThrow("429");
+      await expect(failed(subscriber(emailChanged()))).rejects.toThrow("429");
       await subscriber(emailChanged());
 
       expect(fake.preferencesOf("new@example.com")).toEqual(
@@ -1316,7 +1413,9 @@ describe("InboxSubscriber, on Settings' Email changed (ADR 0031)", () => {
     const fake = await setUpFake();
     fake.breakNext("POST", "/v2/subscribers");
 
-    await expect(handler()(emailChanged())).rejects.toThrow("fetch failed");
+    await expect(failed(handler()(emailChanged()))).rejects.toThrow(
+      "fetch failed",
+    );
     expect(fake.triggers).toEqual([]);
   });
 
@@ -1324,7 +1423,7 @@ describe("InboxSubscriber, on Settings' Email changed (ADR 0031)", () => {
     const fake = await setUpFake();
     fake.triggerStatus = "trigger_not_active";
 
-    await expect(handler()(emailChanged())).rejects.toThrow(
+    await expect(failed(handler()(emailChanged()))).rejects.toThrow(
       "trigger_not_active",
     );
   });

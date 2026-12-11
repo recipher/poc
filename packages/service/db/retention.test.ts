@@ -2,7 +2,7 @@
 import { roleConnection } from "@poc/db/local/constants";
 import { testDb } from "@poc/db/testing";
 import { sql } from "kysely";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   deleteExpiredPageViews,
@@ -13,6 +13,11 @@ import type { DB } from "./types.ts";
 
 const app = await testDb<DB>();
 const retention = await testDb<DB>({ role: "service_retention" });
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
 const now = new Date("2027-04-01T12:00:00.000Z");
 const daysBefore = (days: number) =>
@@ -104,6 +109,37 @@ describe("ServiceRetention's handler", () => {
     expect(await handler()).toEqual({ deleted: 1 });
 
     expect(await ids(sid)).toEqual(["handler-2-new"]);
+  });
+
+  const entry = { since: "2026-12-10T09:00:00Z" };
+
+  it.each([
+    ["Service's entry", "app", { apps: { service: entry } }],
+    ["the suite's entry", "suite", { suite: entry }],
+  ])("skips its run under %s, deleting nothing", async (_, name, value) => {
+    const {
+      rows: [{ database }],
+    } = await sql<{
+      database: string;
+    }>`select current_database() as database`.execute(app);
+    process.env.SST_RESOURCE_ServiceRetentionDatabase = JSON.stringify({
+      ...roleConnection("service_retention", database),
+      ssl: false,
+    });
+    const sid = `sid-paused-${name}`;
+    await pageView(`paused-${name}`, {
+      sid,
+      received: new Date(Date.now() - 91 * 24 * 60 * 60 * 1000),
+    });
+    // A new container, reading the switch afresh.
+    vi.stubEnv("POC_MAINTENANCE", JSON.stringify(value));
+    vi.resetModules();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    const paused = await import("./retention.ts");
+
+    expect(await paused.handler()).toEqual({ deleted: 0 });
+
+    expect(await ids(sid)).toEqual([`paused-${name}`]);
   });
 });
 

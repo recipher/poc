@@ -30,6 +30,11 @@ export type Capabilities = {
    * as…", or only honours the one its Session has.
    */
   impersonation: "starts" | "honours";
+  /**
+   * Which Maintenance entries shut it (ADR 0048): the suite's only (the
+   * Shell, which frames an App under its own entry), or its own too.
+   */
+  maintenance: "suite" | "own";
 };
 
 /**
@@ -46,6 +51,8 @@ export type Capabilities = {
  *   client, back to its own `/`.
  * - The Shell and an Isolated App start and end an Impersonation, landing
  *   on their own `/`; an App under the Shell only honours one.
+ * - The suite's Maintenance shuts the Shell; an App's own shuts only the
+ *   App, in Isolation or not, and the Shell frames it as usual.
  */
 export function capabilities(role: AuthRole): Capabilities {
   switch (role.kind) {
@@ -55,6 +62,7 @@ export function capabilities(role: AuthRole): Capabilities {
         signsOut: true,
         signOutAt: { client: "shell" },
         impersonation: "starts",
+        maintenance: "suite",
       };
     case "app":
       return {
@@ -62,12 +70,14 @@ export function capabilities(role: AuthRole): Capabilities {
         signsOut: false,
         signOutAt: { client: "shell", to: role.shellUrl },
         impersonation: "honours",
+        maintenance: "own",
       };
     case "isolated-app":
       return {
         signsOut: true,
         signOutAt: { client: "own" },
         impersonation: "starts",
+        maintenance: "own",
       };
   }
 }

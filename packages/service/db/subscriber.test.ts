@@ -51,3 +51,58 @@ describe("ServiceSubscriber", () => {
     ).rejects.toThrow();
   });
 });
+
+describe("ServiceSubscriber under Maintenance", () => {
+  const entry = { since: "2026-12-10T09:00:00Z" };
+  const pageViewed = envelope("poc.shell", "Page viewed", {
+    id: "00000000-0000-4000-8000-000000000031",
+    revision: 1,
+    sid: "sid-maintenance",
+    user: "auth0|bob",
+    impersonator: null,
+    app: "worker",
+    location: "/workers",
+    title: "Workers",
+    via: "navigation",
+    tab: "tab-1",
+    time: "2026-12-20T10:00:00.000Z",
+    received: "2026-12-20T10:00:01.000Z",
+  });
+  const sessionEnded = envelope("poc.shell", "Session ended", {
+    id: "00000000-0000-4000-8000-000000000032",
+    sid: "sid-maintenance",
+    at: "2026-12-20T11:00:00.000Z",
+  });
+
+  /** The handler of a new container, reading the switch at `value`. */
+  async function subscriber(value: object) {
+    vi.stubEnv("POC_MAINTENANCE", JSON.stringify(value));
+    vi.resetModules();
+    return (await import("./subscriber.ts")).handler;
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ["Service's entry", { apps: { service: entry } }],
+    ["the suite's entry", { suite: entry }],
+  ])(
+    "drops Page views and Session ended under %s, writing nothing",
+    async (_, value) => {
+      vi.spyOn(console, "log").mockImplementation(() => {});
+      const paused = await subscriber(value);
+
+      // Acknowledged without reaching the database, which doesn't answer.
+      await expect(paused(pageViewed)).resolves.toBeUndefined();
+      await expect(paused(sessionEnded)).resolves.toBeUndefined();
+    },
+  );
+
+  it("writes while only another App is under Maintenance", async () => {
+    const running = await subscriber({ apps: { worker: entry } });
+
+    await expect(running(pageViewed)).rejects.toThrow();
+  });
+});

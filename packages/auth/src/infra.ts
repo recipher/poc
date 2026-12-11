@@ -105,6 +105,48 @@ export function platformParameterPath(stage: string) {
 }
 
 /**
+ * The Maintenance switch's SSM parameter on a stage (ADR 0048), which the
+ * platform creates on every stage and only `npm run maintenance` writes.
+ * Every package's server reads it, named by `POC_MAINTENANCE_PARAMETER`. The
+ * name is part of the Shell–App contract: rename it by expand and contract.
+ */
+export function maintenanceParameter(stage: string) {
+  return `${platformParameterPath(stage)}/maintenance`;
+}
+
+/** What every package's server may do with the switch: read it. */
+export const maintenanceReadActions = ["ssm:GetParameter"];
+
+/**
+ * The tags on each buffered subscriber's event source mapping, the
+ * platform's and each External App's, by which `npm run maintenance` finds
+ * it on a stage (ADR 0048): the stage, and the subscriber's resource name,
+ * as in the platform's `infra/writers.ts`. Part of the Shell–App contract:
+ * rename one by expand and contract.
+ */
+export const mappingTags = {
+  stage: "poc:stage",
+  subscriber: "poc:subscriber",
+} as const;
+
+/**
+ * The ARN of the Maintenance switch on `stage`, in `region` of `account`,
+ * for an External App's grant to read it (ADR 0048). A parameter's ARN
+ * drops its name's leading `/`.
+ */
+export function maintenanceParameterArn({
+  stage,
+  region,
+  account,
+}: {
+  stage: string;
+  region: string;
+  account: string;
+}) {
+  return `arn:aws:ssm:${region}:${account}:parameter${maintenanceParameter(stage)}`;
+}
+
+/**
  * The SSM parameters the platform publishes once per stage, under
  * `platformParameterPath(stage)`, for every External App to rebuild its links
  * from (ADR 0025). Shaped as the links they rebuild: `Auth0`,

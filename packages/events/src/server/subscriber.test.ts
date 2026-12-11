@@ -7,6 +7,8 @@ import type { FixtureDatabase } from "../../test/fixture.ts";
 import type { BusEvent } from "../index.ts";
 import {
   addToOutbox,
+  bufferedHandler,
+  type BufferedOptions,
   eventHandler,
   type ReceivedEvent,
   subscriberHandler,
@@ -51,6 +53,65 @@ function envelope(detailType: string, detail: unknown, source = "poc.account") {
     detail,
   };
 }
+
+/**
+ * What SQS hands a buffered subscriber's Lambda: a batch of records, each
+ * carrying the EventBridge Event its queue's rule put there.
+ */
+function batch(...envelopes: { id: string }[]) {
+  return {
+    Records: envelopes.map((each, index) => ({
+      messageId: `message-${index + 1}`,
+      receiptHandle: `receipt-${index + 1}`,
+      body: JSON.stringify(each),
+      attributes: {},
+      messageAttributes: {},
+      md5OfBody: "",
+      eventSource: "aws:sqs",
+      eventSourceARN: "arn:aws:sqs:eu-west-2:123456789012:WorkerEvents",
+      awsRegion: "eu-west-2",
+    })),
+  };
+}
+
+/** The queue a buffered handler's records come from. */
+const queueUrl =
+  "https://sqs.eu-west-2.amazonaws.com/123456789012/WorkerEvents";
+
+/** A handler whose App's writers aren't paused. */
+const open = { paused: async () => false, queueUrl };
+
+/**
+ * An SQS client that records each message it's sent, failing those whose
+ * body `refuses` picks, standing in for the one a handler re-sends a
+ * handed-back batch through.
+ */
+function fakeSqs(refuses: (body: string) => boolean = () => false) {
+  const sent: unknown[] = [];
+  return {
+    sent,
+    sqs: {
+      send: async (command: { input: { MessageBody?: string } }) => {
+        if (refuses(command.input.MessageBody ?? "")) {
+          throw new Error("Access denied");
+        }
+        sent.push(command.input);
+        return {};
+      },
+    } as unknown as BufferedOptions["sqs"],
+  };
+}
+
+/** A handler whose App's writers are paused, re-sending through `sqs`. */
+function paused(sqs = fakeSqs().sqs) {
+  return { paused: async () => true, sqs, queueUrl };
+}
+
+/** A buffered handler's answer when every record in the batch succeeded. */
+const acknowledged = { batchItemFailures: [] };
+
+/** A buffered handler's answer when the batch's one record failed. */
+const failed = { batchItemFailures: [{ itemIdentifier: "message-1" }] };
 
 /** Holidays' `Sync finished`, which only the Inbox hears. */
 const syncFinished = {
@@ -98,15 +159,17 @@ afterEach(() => {
 describe("a subscriber's handler", () => {
   it("hands receive the Event in the envelope, without fields it doesn't know", async () => {
     const { received, receive } = recording();
-    const handler = subscriberHandler({ connection, receive });
+    const handler = subscriberHandler({ ...open, connection, receive });
 
     await handler(
-      envelope("Account changed", {
-        id: "01KH00000000000000000000E1",
-        by,
-        account: { ...account, mood: "sunny" },
-        extra: true,
-      }),
+      batch(
+        envelope("Account changed", {
+          id: "01KH00000000000000000000E1",
+          by,
+          account: { ...account, mood: "sunny" },
+          extra: true,
+        }),
+      ),
     );
 
     expect(received.map(({ event }) => event)).toEqual([
@@ -120,6 +183,7 @@ describe("a subscriber's handler", () => {
 
   it("gives receive a database it can write to as the App", async () => {
     const handler = subscriberHandler<FixtureDatabase>({
+      ...open,
       connection,
       receive: async (db, event) => {
         if (event.source !== "poc.settings") await addToOutbox(db, event);
@@ -127,11 +191,13 @@ describe("a subscriber's handler", () => {
     });
 
     await handler(
-      envelope("Account added", {
-        id: "01KH00000000000000000000E2",
-        by,
-        account,
-      }),
+      batch(
+        envelope("Account added", {
+          id: "01KH00000000000000000000E2",
+          by,
+          account,
+        }),
+      ),
     );
 
     expect(
@@ -143,11 +209,11 @@ describe("a subscriber's handler", () => {
 
   it("keeps one database for every Event the container handles", async () => {
     const { received, receive } = recording();
-    const handler = subscriberHandler({ connection, receive });
+    const handler = subscriberHandler({ ...open, connection, receive });
     const detail = { id: "01KH00000000000000000000E3", by, account };
 
-    await handler(envelope("Account added", detail));
-    await handler(envelope("Account archived", detail));
+    await handler(batch(envelope("Account added", detail)));
+    await handler(batch(envelope("Account archived", detail)));
 
     expect(received).toHaveLength(2);
     expect(received[1].db).toBe(received[0].db);
@@ -156,11 +222,11 @@ describe("a subscriber's handler", () => {
   it("logs and acknowledges a detail-type it doesn't know", async () => {
     const log = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { received, receive } = recording();
-    const handler = subscriberHandler({ connection, receive });
+    const handler = subscriberHandler({ ...open, connection, receive });
 
     await expect(
-      handler(envelope("Account merged", { anything: "at all" })),
-    ).resolves.toBeUndefined();
+      handler(batch(envelope("Account merged", { anything: "at all" }))),
+    ).resolves.toEqual(acknowledged);
 
     expect(received).toEqual([]);
     expect(log).toHaveBeenCalledWith(expect.stringContaining("Account merged"));
@@ -169,21 +235,21 @@ describe("a subscriber's handler", () => {
   it("acknowledges Holidays' Sync finished without receiving it, since no Copy is kept of a Sync", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const { received, receive } = recording();
-    const handler = subscriberHandler({ connection, receive });
+    const handler = subscriberHandler({ ...open, connection, receive });
 
     await expect(
-      handler(envelope("Sync finished", syncFinished, "poc.holidays")),
-    ).resolves.toBeUndefined();
+      handler(batch(envelope("Sync finished", syncFinished, "poc.holidays"))),
+    ).resolves.toEqual(acknowledged);
 
     expect(received).toEqual([]);
   });
 
   it("hands receive Account announced, for an App's Copy of Accounts", async () => {
     const { received, receive } = recording();
-    const handler = subscriberHandler({ connection, receive });
+    const handler = subscriberHandler({ ...open, connection, receive });
     const detail = { id: "01KH00000000000000000000N1", by, account };
 
-    await handler(envelope("Account announced", detail));
+    await handler(batch(envelope("Account announced", detail)));
 
     expect(received.map(({ event }) => event)).toEqual([
       { source: "poc.account", detailType: "Account announced", detail },
@@ -192,7 +258,7 @@ describe("a subscriber's handler", () => {
 
   it("hands receive Entities' Legal Entity Events, for Account's Copy", async () => {
     const { received, receive } = recording();
-    const handler = subscriberHandler({ connection, receive });
+    const handler = subscriberHandler({ ...open, connection, receive });
     const detail = {
       id: "01KH00000000000000000000N3",
       by,
@@ -209,7 +275,9 @@ describe("a subscriber's handler", () => {
       },
     };
 
-    await handler(envelope("Legal Entity added", detail, "poc.entities"));
+    await handler(
+      batch(envelope("Legal Entity added", detail, "poc.entities")),
+    );
 
     expect(received.map(({ event }) => event)).toEqual([
       { source: "poc.entities", detailType: "Legal Entity added", detail },
@@ -228,17 +296,19 @@ describe("a subscriber's handler", () => {
     async (detailType, source, record) => {
       const log = vi.spyOn(console, "warn").mockImplementation(() => {});
       const { received, receive } = recording();
-      const handler = subscriberHandler({ connection, receive });
+      const handler = subscriberHandler({ ...open, connection, receive });
 
       await expect(
         handler(
-          envelope(
-            detailType,
-            { id: "01KH00000000000000000000N1", by, ...record },
-            source,
+          batch(
+            envelope(
+              detailType,
+              { id: "01KH00000000000000000000N1", by, ...record },
+              source,
+            ),
           ),
         ),
-      ).resolves.toBeUndefined();
+      ).resolves.toEqual(acknowledged);
 
       expect(received).toEqual([]);
       expect(log).toHaveBeenCalledWith(
@@ -249,13 +319,15 @@ describe("a subscriber's handler", () => {
 
   it("hands receive Settings' Email changed, for the App to move what it keys by email", async () => {
     const { received, receive } = recording();
-    const handler = subscriberHandler({ connection, receive });
+    const handler = subscriberHandler({ ...open, connection, receive });
 
     await handler(
-      envelope(
-        "Email changed",
-        { ...emailChanged, from: " Priya@Old.test" },
-        "poc.settings",
+      batch(
+        envelope(
+          "Email changed",
+          { ...emailChanged, from: " Priya@Old.test" },
+          "poc.settings",
+        ),
       ),
     );
 
@@ -271,9 +343,11 @@ describe("a subscriber's handler", () => {
   it("acknowledges Email change requested without receiving it, since it's Settings' alone", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const { received, receive } = recording();
-    const handler = subscriberHandler({ connection, receive });
+    const handler = subscriberHandler({ ...open, connection, receive });
 
-    await handler(envelope("Email change requested", emailChangeRequested));
+    await handler(
+      batch(envelope("Email change requested", emailChangeRequested)),
+    );
 
     expect(received).toEqual([]);
   });
@@ -281,51 +355,65 @@ describe("a subscriber's handler", () => {
   it("acknowledges Settings' Email change refused without receiving it, since only the Inbox tells anyone of it", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     const { received, receive } = recording();
-    const handler = subscriberHandler({ connection, receive });
+    const handler = subscriberHandler({ ...open, connection, receive });
 
     await handler(
-      envelope(
-        "Email change refused",
-        { ...emailChangeRequested, reason: "inUse" },
-        "poc.settings",
+      batch(
+        envelope(
+          "Email change refused",
+          { ...emailChangeRequested, reason: "inUse" },
+          "poc.settings",
+        ),
       ),
     );
 
     expect(received).toEqual([]);
   });
 
-  it("throws on a known detail-type whose detail doesn't validate, so it's retried", async () => {
+  it("reports a known detail-type whose detail doesn't validate as failed, so it's retried", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
     const { received, receive } = recording();
-    const handler = subscriberHandler({ connection, receive });
+    const handler = subscriberHandler({ ...open, connection, receive });
 
     await expect(
       handler(
-        envelope("Account changed", {
-          id: "01KH00000000000000000000E4",
-          by,
-          account: { ...account, version: "four" },
-        }),
+        batch(
+          envelope("Account changed", {
+            id: "01KH00000000000000000000E4",
+            by,
+            account: { ...account, version: "four" },
+          }),
+        ),
       ),
-    ).rejects.toThrow();
+    ).resolves.toEqual(failed);
 
     expect(received).toEqual([]);
   });
 
-  it("throws on a known detail-type from the wrong source", async () => {
+  it("reports a known detail-type from the wrong source as failed", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const { received, receive } = recording();
-    const handler = subscriberHandler({ connection, receive });
+    const handler = subscriberHandler({ ...open, connection, receive });
 
     await expect(
       handler(
-        envelope(
-          "Account changed",
-          { id: "01KH00000000000000000000E5", by, account },
-          "poc.worker",
+        batch(
+          envelope(
+            "Account changed",
+            { id: "01KH00000000000000000000E5", by, account },
+            "poc.worker",
+          ),
         ),
       ),
-    ).rejects.toThrow(/poc\.worker/);
+    ).resolves.toEqual(failed);
 
     expect(received).toEqual([]);
+    expect(log).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        message: expect.stringMatching(/poc\.worker/),
+      }),
+    );
   });
 });
 
@@ -507,5 +595,203 @@ describe("a database-less subscriber's handler", () => {
         }),
       ),
     ).rejects.toThrow("Auth0 is down");
+  });
+});
+
+describe("a buffered subscriber's handler", () => {
+  it("hands each record's Event to the handler, in order, and reports no failures", async () => {
+    const handled: string[] = [];
+    const handler = bufferedHandler(async (each) => {
+      handled.push(each["detail-type"]);
+    }, open);
+
+    const response = await handler(
+      batch(
+        envelope("Account added", { id: "01KH00000000000000000000B1" }),
+        envelope("Account changed", { id: "01KH00000000000000000000B2" }),
+      ),
+    );
+
+    expect(handled).toEqual(["Account added", "Account changed"]);
+    expect(response).toEqual({ batchItemFailures: [] });
+  });
+
+  it("reports a failing Event as a batch item failure, and still handles the rest", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const handled: string[] = [];
+    const handler = bufferedHandler(async (each) => {
+      if (each["detail-type"] === "Account changed") {
+        throw new Error("Auth0 is down");
+      }
+      handled.push(each["detail-type"]);
+    }, open);
+
+    const response = await handler(
+      batch(
+        envelope("Account added", { id: "01KH00000000000000000000B1" }),
+        envelope("Account changed", { id: "01KH00000000000000000000B2" }),
+        envelope("Account archived", { id: "01KH00000000000000000000B3" }),
+      ),
+    );
+
+    expect(handled).toEqual(["Account added", "Account archived"]);
+    expect(response).toEqual({
+      batchItemFailures: [{ itemIdentifier: "message-2" }],
+    });
+  });
+
+  it("logs why an Event failed", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const handler = bufferedHandler(async () => {
+      throw new Error("Auth0 is down");
+    }, open);
+
+    await handler(
+      batch(envelope("Account added", { id: "01KH00000000000000000000B1" })),
+    );
+
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining("Account added"),
+      expect.objectContaining({ message: "Auth0 is down" }),
+    );
+  });
+
+  it("reports a record whose body isn't an Event as a failure", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const handler = bufferedHandler(async () => {}, open);
+    const [record] = batch(envelope("Account added", {})).Records;
+
+    const response = await handler({
+      Records: [{ ...record, body: "not json" }],
+    });
+
+    expect(response).toEqual({
+      batchItemFailures: [{ itemIdentifier: "message-1" }],
+    });
+  });
+});
+
+describe("a buffered subscriber's handler under Maintenance", () => {
+  const two = () =>
+    batch(
+      envelope("Account added", { id: "01KH00000000000000000000B1" }),
+      envelope("Account changed", { id: "01KH00000000000000000000B2" }),
+    );
+
+  // A fresh copy's receive count starts at nothing, so however long
+  // Maintenance lasts, none of it counts towards `maxReceiveCount`.
+  it("puts a copy of each record back on its queue, 15 minutes off, handling none of it, and reports none failed", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { sqs, sent } = fakeSqs();
+    const handled: string[] = [];
+    const handler = bufferedHandler(async (each) => {
+      handled.push(each["detail-type"]);
+    }, paused(sqs));
+    const records = two().Records;
+
+    const response = await handler({ Records: records });
+
+    expect(handled).toEqual([]);
+    expect(response).toEqual(acknowledged);
+    expect(sent).toEqual(
+      records.map(({ body }) => ({
+        QueueUrl: queueUrl,
+        MessageBody: body,
+        DelaySeconds: 900,
+      })),
+    );
+  });
+
+  it("reports a record it couldn't put back as failed, so it comes back as usual", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { sqs, sent } = fakeSqs((body) => body.includes("Account changed"));
+
+    const response = await bufferedHandler(async () => {}, paused(sqs))(two());
+
+    expect(response).toEqual({
+      batchItemFailures: [{ itemIdentifier: "message-2" }],
+    });
+    expect(sent).toHaveLength(1);
+    expect(log).toHaveBeenCalledOnce();
+  });
+
+  it("reports the whole batch failed without its queue's URL", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { sqs, sent } = fakeSqs();
+
+    const response = await bufferedHandler(async () => {}, {
+      ...paused(sqs),
+      queueUrl: undefined,
+    })(two());
+
+    expect(response).toEqual({
+      batchItemFailures: [
+        { itemIdentifier: "message-1" },
+        { itemIdentifier: "message-2" },
+      ],
+    });
+    expect(sent).toEqual([]);
+  });
+
+  it("puts nothing back while its App is open, a failing Event included", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { sqs, sent } = fakeSqs();
+    const handler = bufferedHandler(
+      async () => {
+        throw new Error("Auth0 is down");
+      },
+      { ...open, sqs },
+    );
+
+    const response = await handler(
+      batch(envelope("Account added", { id: "01KH00000000000000000000B1" })),
+    );
+
+    expect(response).toEqual(failed);
+    expect(sent).toEqual([]);
+  });
+
+  it("logs that it handed the batch back", async () => {
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const handler = bufferedHandler(async () => {}, paused());
+
+    await handler(
+      batch(envelope("Account added", { id: "01KH00000000000000000000B1" })),
+    );
+
+    expect(log).toHaveBeenCalledWith(
+      expect.stringMatching(/under Maintenance/),
+    );
+  });
+
+  it("writes nothing for a batch it hands back", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const handler = subscriberHandler<FixtureDatabase>({
+      ...paused(),
+      connection,
+      receive: async (db, event) => {
+        if (event.source !== "poc.settings") await addToOutbox(db, event);
+      },
+    });
+
+    const response = await handler(
+      batch(
+        envelope("Account added", {
+          id: "01KH00000000000000000000M1",
+          by,
+          account,
+        }),
+      ),
+    );
+
+    expect(response).toEqual(acknowledged);
+    expect(
+      await db
+        .selectFrom("outbox")
+        .select("id")
+        .where("id", "=", "01KH00000000000000000000M1")
+        .execute(),
+    ).toEqual([]);
   });
 });

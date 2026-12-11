@@ -32,7 +32,7 @@ export default $config({
   },
   async run() {
     const { impersonationEnvironment } = await import("@poc/auth/infra");
-    const { platformBus, platformLinks } =
+    const { platformBus, platformLinks, platformMaintenance } =
       await import("@poc/auth/platform-links");
     const { entitiesAuth } = await import("./infra/auth");
     const { entitiesFga } = await import("./infra/fga");
@@ -65,12 +65,16 @@ export default $config({
     // write; the migrator, after the reseed; and the sweep (ADR 0044).
     const bus = platformBus({ stage: $app.stage });
     const { database, migration } = declareDatabase(bus, network);
-    declareOutboxSweep({ database, bus, network });
 
-    // Hears Account's Events by a rule on the platform's Bus, keeping
-    // Entities' Copy of Accounts (ADR 0043), retrying into
-    // `EntitiesFailedEvents`.
-    declareSubscriber({ database, network, migration });
+    // The platform's Maintenance switch (ADR 0048), which the server, the
+    // sweep and the subscriber read, with `ssm:GetParameter` on it alone.
+    const maintenance = platformMaintenance({ stage: $app.stage });
+    declareOutboxSweep({ database, bus, network, maintenance });
+
+    // Hears Account's Events by a rule on the platform's Bus, through
+    // `EntitiesEvents`, keeping Entities' Copy of Accounts (ADR 0043),
+    // retrying into `EntitiesFailedEvents`.
+    declareSubscriber({ database, network, migration, maintenance });
 
     const entities = new sst.aws.React("Entities", {
       path: ".",
@@ -100,7 +104,10 @@ export default $config({
         // Waits for the migrator, and changes only with the schema, so the
         // server updates after its migrations and only when they change.
         ...(migration ? { ENTITIES_DATABASE_MIGRATION: migration } : {}),
+        // Where the maintenance page's switch is (ADR 0048).
+        ...maintenance.environment,
       },
+      permissions: maintenance.permissions,
       // In the platform's private subnets, to reach the cluster; out to Auth0
       // through the platform's NAT instance. None under `sst dev`.
       vpc: network,

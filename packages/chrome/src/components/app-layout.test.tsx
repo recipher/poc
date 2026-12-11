@@ -9,7 +9,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import type { AppSlug, VisibleApps } from "../apps";
-import { type AppLinks, AppLayout } from "./app-layout";
+import { type AppLinks, AppLayout, type UnmigratedEntry } from "./app-layout";
 
 /** Every gated App, as an Administrator sees them. */
 const everyApp: VisibleApps = [
@@ -40,6 +40,8 @@ function renderLayout({
   links = routerLinks,
   visibleApps = everyApp,
   onRetry,
+  maintenance,
+  unmigrated,
 }: {
   path?: string;
   sidebarOpen?: boolean;
@@ -47,6 +49,8 @@ function renderLayout({
   links?: AppLinks;
   visibleApps?: VisibleApps;
   onRetry?: () => void;
+  maintenance?: readonly string[];
+  unmigrated?: readonly UnmigratedEntry[];
 } = {}) {
   const layout = (
     <AppLayout
@@ -54,6 +58,8 @@ function renderLayout({
       user={{ id: "1", name: "Ada Lovelace", email: "ada@example.com" }}
       visibleApps={visibleApps}
       onRetry={onRetry}
+      maintenance={maintenance}
+      unmigrated={unmigrated}
       current={current}
       links={links}
       router={{ Link, NavLink }}
@@ -430,6 +436,42 @@ describe("AppLayout", () => {
       await user.hover(entry);
       expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     }
+  });
+
+  it("marks each App under Maintenance, which still leads to it", () => {
+    renderLayout({ maintenance: ["worker", "service"] });
+    const nav = appsNav();
+
+    const worker = within(nav).getByRole("link", {
+      name: "Worker (under maintenance)",
+    });
+    expect(worker).toHaveAttribute("href", "/worker");
+    expect(worker).toHaveAttribute("title", "Under maintenance");
+    expect(
+      within(nav).getByRole("link", { name: "Service (under maintenance)" }),
+    ).toBeInTheDocument();
+    expect(
+      within(nav).getByRole("link", { name: "Account" }),
+    ).not.toHaveAttribute("title");
+  });
+
+  it("leaves Unmigrated Applications unmarked", () => {
+    renderLayout({
+      maintenance: ["payroll"],
+      unmigrated: [
+        {
+          slug: "payroll",
+          label: "Payroll",
+          icon: () => null,
+          after: "account",
+          href: "https://payroll.example",
+        },
+      ],
+    });
+
+    expect(
+      within(appsNav()).getByRole("link", { name: "Payroll" }),
+    ).not.toHaveAttribute("title", "Under maintenance");
   });
 
   describe("on small screens", () => {

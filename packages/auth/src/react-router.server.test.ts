@@ -1,7 +1,8 @@
 import { RouterContextProvider } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeAuth0 } from "./core/fake-auth0";
+import { maintenanceReader } from "./maintenance";
 import type { SignOutRecord } from "./core/sign-out-record";
 import {
   appAuth,
@@ -76,6 +77,21 @@ async function runMiddleware(
     next,
   )) as Response;
   return { context, next, response };
+}
+
+/** Runs the maintenance middleware as React Router does. */
+async function runMaintenance(
+  auth: ReturnType<typeof createAuth>,
+  request: Request,
+  url = new URL(request.url),
+) {
+  const context = new RouterContextProvider();
+  const next = vi.fn(async () => new Response("page"));
+  const response = (await auth.maintenanceMiddleware(
+    { request, context, url, pattern: "/*", params: {} },
+    next,
+  )) as Response;
+  return { next, response };
 }
 
 describe("the middleware", () => {
@@ -244,6 +260,243 @@ describe("the middleware", () => {
     );
 
     expect(next).toHaveBeenCalled();
+  });
+});
+
+describe("the maintenance middleware, under Maintenance", () => {
+  const links = { auth0: tenant, signOutRecord: { name: "t" }, record };
+  const worker = {
+    since: "2026-12-10T09:00:00Z",
+    until: "2026-12-10T11:00:00Z",
+    message: "Moving Worker to a new database.",
+  };
+  const suite = { since: "2026-12-10T08:00:00Z" };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-10T10:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** An App's sign-in, with `POC_MAINTENANCE` set to `value`. */
+  function app(name: string, value: object, isolated = false) {
+    return appAuth(
+      name,
+      { ...links, client: shellClient, isolated },
+      {
+        APP_URL: workerUrl,
+        SHELL_URL: shellUrl,
+        POC_MAINTENANCE: JSON.stringify(value),
+      },
+    );
+  }
+
+  /** The Shell's sign-in, with `POC_MAINTENANCE` set to `value`. */
+  function shell(value: object) {
+    return shellAuth(
+      { ...links, client: shellClient, appUrls: [workerUrl] },
+      { SHELL_URL: shellUrl, POC_MAINTENANCE: JSON.stringify(value) },
+    );
+  }
+
+  it("answers an App's page with 503 and the maintenance page, before sending anyone to sign in", async () => {
+    const { next, response } = await runMaintenance(
+      app("worker", { apps: { worker } }),
+      new Request(`${workerUrl}/workers`, {
+        headers: { "Sec-Fetch-Dest": "document" },
+      }),
+    );
+
+    expect(next).not.toHaveBeenCalled();
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Retry-After")).toBe("3600");
+    expect(response.headers.get("Location")).toBeNull();
+    const page = await response.text();
+    expect(page).toContain("Worker is under maintenance");
+    expect(page).toContain("Moving Worker to a new database.");
+  });
+
+  it("says POC_MAINTENANCE shut it, when it did", async () => {
+    const { response } = await runMaintenance(
+      app("worker", { apps: { worker } }),
+      new Request(`${workerUrl}/workers`),
+    );
+
+    expect(await response.text()).toContain(
+      "<code>POC_MAINTENANCE</code> on this server shut it",
+    );
+  });
+
+  it("says nothing of POC_MAINTENANCE when the switch's parameter shut it", async () => {
+    const { response } = await runMaintenance(
+      createAuth({
+        ...links,
+        client: shellClient,
+        name: "worker",
+        url: workerUrl,
+        role: { kind: "app", shellUrl },
+        maintenance: maintenanceReader({
+          fetch: async () => JSON.stringify({ apps: { worker } }),
+        }),
+      }),
+      new Request(`${workerUrl}/workers`),
+    );
+
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain("POC_MAINTENANCE");
+  });
+
+  it("shuts an App in Isolation too", async () => {
+    const { next, response } = await runMaintenance(
+      app("worker", { apps: { worker } }, true),
+      new Request(`${workerUrl}/workers`),
+    );
+
+    expect(next).not.toHaveBeenCalled();
+    expect(response.status).toBe(503);
+  });
+
+  it("shuts /auth/* and actions too", async () => {
+    const auth = app("worker", { apps: { worker } });
+
+    const login = await runMaintenance(
+      auth,
+      new Request(`${workerUrl}/auth/login?returnTo=%2F`),
+    );
+    const action = await runMaintenance(
+      auth,
+      new Request(`${workerUrl}/workers/new`, { method: "POST" }),
+    );
+
+    expect(login.next).not.toHaveBeenCalled();
+    expect(login.response.status).toBe(503);
+    expect(action.next).not.toHaveBeenCalled();
+    expect(action.response.status).toBe(503);
+  });
+
+  it("answers the page's HEAD check with 503 too", async () => {
+    const { next, response } = await runMaintenance(
+      app("worker", { apps: { worker } }),
+      new Request(`${workerUrl}/workers?q=ada`, { method: "HEAD" }),
+    );
+
+    expect(next).not.toHaveBeenCalled();
+    expect(response.status).toBe(503);
+  });
+
+  // A data request's answer must be React Router's own, or the page shows
+  // an error: so it reloads the document, which gets the page.
+  it("reloads the document at its page for a data request", async () => {
+    const { next, response } = await runMaintenance(
+      // Without its links, which it needs no more than a Session.
+      appAuth(
+        "worker",
+        {
+          auth0: undefined,
+          client: undefined,
+          signOutRecord: undefined,
+          isolated: false,
+        },
+        { POC_MAINTENANCE: JSON.stringify({ apps: { worker } }) },
+      ),
+      new Request(`${workerUrl}/workers/jobs.data?q=plumb`),
+      new URL(`${workerUrl}/workers/jobs?q=plumb`),
+    );
+
+    expect(next).not.toHaveBeenCalled();
+    expect(response.headers.get("Location")).toBe("/workers/jobs?q=plumb");
+    expect(response.headers.get("X-Remix-Reload-Document")).toBe("true");
+  });
+
+  it("leaves out Retry-After without an until", async () => {
+    const { response } = await runMaintenance(
+      app("worker", { suite }),
+      new Request(`${workerUrl}/workers`),
+    );
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Retry-After")).toBeNull();
+  });
+
+  it("leaves other Apps open", async () => {
+    const { next, response } = await runMaintenance(
+      app("account", { apps: { worker } }),
+      new Request(`${workerUrl}/accounts`, {
+        headers: { "Sec-Fetch-Dest": "document" },
+      }),
+    );
+
+    expect(next).toHaveBeenCalledOnce();
+    expect(await response.text()).toBe("page");
+  });
+
+  it("shuts every App under the suite's entry, which wins over the App's own", async () => {
+    const { response } = await runMaintenance(
+      app("worker", {
+        suite: { ...suite, message: "Upgrading Aurora." },
+        apps: { worker },
+      }),
+      new Request(`${workerUrl}/workers`),
+    );
+
+    expect(response.status).toBe(503);
+    const page = await response.text();
+    expect(page).toContain("Pock is under maintenance");
+    expect(page).toContain("Upgrading Aurora.");
+  });
+
+  it("shows the Shell's own page only for the suite", async () => {
+    const open = await runMaintenance(
+      shell({ apps: { worker } }),
+      new Request(`${shellUrl}/worker`, {
+        headers: { "Sec-Fetch-Dest": "document" },
+      }),
+    );
+    const shut = await runMaintenance(
+      shell({ suite }),
+      new Request(`${shellUrl}/worker`),
+    );
+
+    expect(open.next).toHaveBeenCalledOnce();
+    expect(await open.response.text()).toBe("page");
+    expect(shut.next).not.toHaveBeenCalled();
+    expect(shut.response.status).toBe(503);
+    expect(await shut.response.text()).toContain("Pock is under maintenance");
+  });
+
+  it("serves normally when POC_MAINTENANCE isn't JSON", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const auth = appAuth(
+      "worker",
+      { ...links, client: shellClient, isolated: false },
+      { APP_URL: workerUrl, SHELL_URL: shellUrl, POC_MAINTENANCE: "on" },
+    );
+
+    const { next } = await runMaintenance(
+      auth,
+      new Request(`${workerUrl}/workers`, {
+        headers: { "Sec-Fetch-Dest": "document" },
+      }),
+    );
+
+    expect(next).toHaveBeenCalledOnce();
+    error.mockRestore();
+  });
+
+  // It's first in each root's middleware, before Isolation and framing, so
+  // sign-in no longer checks the switch itself.
+  it("leaves sign-in to the auth middleware, which doesn't check the switch", async () => {
+    const { response } = await runMiddleware(
+      app("worker", { apps: { worker } }),
+      new Request(`${workerUrl}/workers`, {
+        headers: { "Sec-Fetch-Dest": "document" },
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("/auth/login?returnTo=");
   });
 });
 

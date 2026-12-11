@@ -39,6 +39,36 @@ POC_IMPERSONATE=bob@example.com,carol@example.com
 - **Every App treats you as the Impersonated User**: its loaders read their data, FGA is asked as them, so the Shell's navigation and every App's gate show what they see (ADR 0036), and what you write records them as its Author. `sst dev` hands each App `POC_IMPERSONATE` too. An App under the Shell only honours an Impersonation: you start and end it from the Shell's header.
 - **In Isolation**, an App offers it as the Shell does: "Sign in as…" lands on the App's own `/`, and "Switch back" stays on the page. It reads `POC_IMPERSONATE` from the same `.env`, which `sst shell` passes on. It needs the links, so `sst dev` must have deployed the stage since Impersonation arrived. The record is keyed by the Session's `sid`, so any other package on the same Session follows it too.
 
+## Maintenance locally
+
+Set `POC_MAINTENANCE` to the switch's JSON to see an App, or the whole suite, under Maintenance without AWS ([ADR 0048](adr/0048-maintenance-is-a-runtime-switch-in-ssm-checked-before-sign-in-with-subscribers-paused-behind-sqs.md)): `{"apps":{"worker":{"since":"2026-12-10T09:00:00Z","until":"2026-12-10T11:00:00Z","message":"…"}}}`, or `{"suite":{"since":"…"}}`. Each server reads it as it starts, so set it on the command line of `npm run dev` or `npm run dev:isolated`. The Shell marks a shut App in its navigation and frames its maintenance page; under the suite's entry the Shell shows the page itself.
+
+`POC_MAINTENANCE` and `npm run maintenance` don't mix: use one or the other. A server started with `POC_MAINTENANCE` never reads the switch's parameter, so `on` and `off` change nothing it serves, and `status`, which reports the parameter, can't show it. To reopen an App you shut this way, stop `npm run dev` (or `dev:isolated`) and start it again without `POC_MAINTENANCE`. The maintenance page says when `POC_MAINTENANCE` shut it.
+
+## Maintenance on a stage
+
+On a deployed stage, or one under `sst dev`, the switch is the SSM parameter `/poc/<stage>/platform/maintenance`, which every package's server reads, named by its `POC_MAINTENANCE_PARAMETER`, and caches for 30 s; `POC_MAINTENANCE`, when set, wins. The deploy creates it empty and never changes its value, so only `npm run maintenance` turns Maintenance on or off, with your own AWS credentials:
+
+- `npm run maintenance -- on <app>|suite --stage <stage> [--until <time>] [--message <text>]` puts an App, by slug, or the whole suite under Maintenance. `--until` and `--message` show on the page. `--until` must be ahead, an ISO 8601 date and time with its offset, `Z` or `±HH:MM` (`2026-12-10T12:00Z`, `2026-12-10T12:00+01:00`; seconds optional): a date alone, a time with no offset, or a looser format is refused. It's stored in UTC, and the page shows it in the reader's time zone. Run again, it keeps when Maintenance started, and the `--until` and `--message` already set unless you give them anew, an `--until` since past included, so repeating an interrupted run with the bare command changes nothing. To clear them, run `off`, then `on`. It writes the switch first, so Users stop writing, then pauses the App's buffered subscribers (every App's, for `suite`) by disabling their event source mappings; batches already running finish. A batch that reaches a subscriber all the same goes back on its queue as a fresh copy, 15 minutes off, so it never counts towards the 5 receives that send an Event to `<App>FailedEvents`.
+- `npm run maintenance -- off <app>|suite --stage <stage>` resumes the subscribers first, so the App's Copies catch up on the Events that waited, then clears the switch to let Users back in. It leaves paused any App still under Maintenance by another entry: an App's own while the suite comes out, or the suite's while an App does.
+- `npm run maintenance -- status --stage <stage>` prints the switch, warning of any entry over 7 days old, and every buffered subscriber's mapping, flagging any that disagrees with the switch and saying which command to run again.
+
+Each keeps the other entries, writes nothing to the switch or a mapping already as it would leave it, and prints the switch and mappings it leaves, so a run that stopped halfway is fixed by repeating it. The script finds each mapping on the stage by its `poc:stage` and `poc:subscriber` tags (`mappingTags` in `@poc/auth/infra`), and the subscribers by the map from each App to its writers in `infra/writers.ts`. That map has the External Apps' rows too, marked `external`: Entities' `EntitiesSubscriber`, a mapping in Entities' own SST app tagged the same way, and `EntitiesOutboxSweep`; Holidays has none. A mapping the script can't find is deployed with the platform, or, for an External App's subscriber, by re-vendoring that App and deploying it. An External App honours Maintenance once it re-vendors `@poc/auth` and gives what it runs the read grant from `platformMaintenance()` (its README's "Maintenance"). Your credentials need `ssm:GetParameter` and `ssm:PutParameter` on the switch, and `lambda:ListEventSourceMappings`, `lambda:ListTags` and `lambda:UpdateEventSourceMapping`. Unbuffered writers (Service's subscriber, the NudgeForwarder) and the scheduled jobs have no mapping: they read the switch themselves and drop or skip.
+
+Events wait in each subscriber's `<Name>Events` queue while it's paused, for 14 days at most, so take an App out within 14 days: `status` warns after 7.
+
+### Runbook: work that isn't backwards-compatible
+
+For a migration that can't expand and contract (ADR 0012), an Aurora upgrade, or an Auth0 or FGA cutover:
+
+1. **Switch on.** `npm run maintenance -- on <app>|suite --stage <stage> --until <time> --message "<what's happening>"`. Wait 30 s for every server's cache to pick it up.
+2. **Check.** `npm run maintenance -- status --stage <stage>` shows the entry, and every subscriber it should pause as `disabled` (or `disabling`) with nothing flagged. Open the App: it shows the maintenance page with a 503.
+3. **Deploy.** `npm run deploy -- --stage <stage>`, or do the work. A deploy leaves the switch and the mappings as they are.
+4. **Check again.** `status` still shows the entry and the subscribers paused, with nothing flagged.
+5. **Switch off.** `npm run maintenance -- off <app>|suite --stage <stage>`, then `status` to see the subscribers `enabled` and nothing flagged. The App opens within 30 s.
+
+If any run stops halfway, or `status` flags a mapping, run the same command again.
+
 ## Databases
 
 Worker, Account, Home, Settings and Service each have their own Postgres database ([ADR 0010](adr/0010-each-app-owns-its-database.md)). On deployed stages, each is its own Aurora cluster ([below](#deployed-stages)). Locally every App's database lives in one Docker container, `postgres:17` on port 5433, defined by `@poc/db` ([README](../packages/db/README.md)).

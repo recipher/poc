@@ -1,0 +1,173 @@
+import type { Page } from "@playwright/test";
+
+import { urls } from "../playwright.config";
+import { maintenanceUrls } from "../stub/config.ts";
+import { appIn, apps, bridged } from "./frames";
+import { expect, test } from "./test";
+
+// Maintenance (ADR 0048), through the servers `playwright.config.ts` starts
+// with `POC_MAINTENANCE` set: the Worker under Maintenance, framed by its
+// Shell, at its Own URL and in Isolation; then the whole suite. As alice,
+// an Administrator, whom it keeps out like everyone else. In Tokyo, so the
+// page's script shows its until, 12:00 UTC, in the browser's time zone.
+// Then the Worker back, which the page's check finds and opens.
+
+const heading = "Worker is under maintenance";
+const message = "The Worker is moving to a new database.";
+const expected = /Expected back 1 January 2099 at 21:00 GMT\+9 · in \d+ h/;
+const rest = "The rest of Pock is still open — pick another App from the menu.";
+
+test.use({ locale: "en-GB", timezoneId: "Asia/Tokyo" });
+
+/**
+ * Signs alice in to the suite's Shell, whose Session the Shells under
+ * Maintenance share: they're at its hostname, and cookies ignore ports.
+ */
+async function signInToShell(page: Page) {
+  await page.goto(`${urls.shell}/home`);
+  await expect(apps(page)).toBeVisible();
+}
+
+test.describe("an App under Maintenance", () => {
+  test("shows the maintenance page in the Shell's frame, and is marked in the navigation", async ({
+    page,
+  }) => {
+    await signInToShell(page);
+    await page.goto(`${maintenanceUrls.shell}/home`);
+
+    const worker = apps(page).getByRole("link", {
+      name: "Worker (under maintenance)",
+    });
+    await expect(worker).toBeVisible();
+    await expect(
+      apps(page).getByRole("link", { name: "Account", exact: true }),
+    ).toBeVisible();
+    await worker.click();
+
+    await expect(page).toHaveURL(`${maintenanceUrls.shell}/worker`);
+    const app = appIn(page);
+    await expect(app.getByRole("heading", { name: heading })).toBeVisible();
+    await expect(app.getByText(message)).toBeVisible();
+    await expect(app.getByText(expected)).toBeVisible();
+    // Framed, it drops its own header, sits at the left, and points to the
+    // rest of the suite, which stays usable.
+    await expect(app.getByText("Pock / Status")).toBeHidden();
+    await expect(app.locator("html")).toHaveClass(/framed/);
+    await expect(app.getByText(rest)).toBeVisible();
+    await expect(apps(page)).toBeVisible();
+    // Where every App's pages start in the frame: 1.5rem from its top and left.
+    const frame = await page.locator("iframe").boundingBox();
+    const title = await app
+      .getByRole("heading", { name: heading })
+      .boundingBox();
+    expect(Math.round(title!.y - frame!.y)).toBe(24);
+    expect(Math.round(title!.x - frame!.x)).toBe(24);
+  });
+
+  test("shows the maintenance page at its Own URL, with 503 and Retry-After, before any sign-in", async ({
+    page,
+  }) => {
+    const response = await page.goto(`${maintenanceUrls.worker}/workers`);
+
+    expect(response?.status()).toBe(503);
+    expect(Number(response?.headers()["retry-after"])).toBeGreaterThan(0);
+    await expect(page).toHaveURL(`${maintenanceUrls.worker}/workers`);
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    await expect(page.getByText(message)).toBeVisible();
+    // No Bridge: the page is the App's own, with its own header, centred.
+    await expect(page.locator("iframe")).toHaveCount(0);
+    await expect(page.getByRole("banner")).toHaveText("Pock / Status");
+    await expect(page.locator("html")).not.toHaveClass(/framed/);
+    await expect(page.getByText(rest)).toBeHidden();
+  });
+
+  test("answers the page's check with 503", async ({ page }) => {
+    const response = await page.request.head(
+      `${maintenanceUrls.worker}/workers`,
+    );
+
+    expect(response.status()).toBe(503);
+  });
+
+  test("shuts its sign-in too", async ({ page }) => {
+    const response = await page.request.get(
+      `${maintenanceUrls.worker}/auth/login?returnTo=%2F`,
+      { maxRedirects: 0 },
+    );
+
+    expect(response.status()).toBe(503);
+  });
+
+  test("shows the maintenance page in Isolation", async ({ page }) => {
+    const response = await page.goto(`${maintenanceUrls.isolatedWorker}/`);
+
+    expect(response?.status()).toBe(503);
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    await expect(page.getByText(expected)).toBeVisible();
+    await expect(page.getByRole("banner")).toHaveText("Pock / Status");
+  });
+});
+
+test.describe("an App back from Maintenance", () => {
+  // The Worker that isn't under Maintenance, serving its Own URL the page
+  // once, as it did while it was: the page's check then finds it back, its
+  // answer a redirect to sign in, and opens it.
+  test("opens at its Own URL once the page's check finds it back, through sign-in", async ({
+    page,
+  }) => {
+    const ownUrl = `${urls.worker}/workers`;
+    const shut = await page.request.get(`${maintenanceUrls.worker}/workers`);
+    const body = await shut.text();
+    let served = false;
+    await page.route(ownUrl, async (route) => {
+      if (served || route.request().method() !== "GET") {
+        return route.fallback();
+      }
+      served = true;
+      await route.fulfill({ status: 503, contentType: "text/html", body });
+    });
+    await page.clock.install();
+    await page.goto(ownUrl);
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+
+    await page.clock.fastForward(60_000);
+
+    await expect(apps(bridged(page).core)).toBeVisible();
+    await expect(page).toHaveURL(ownUrl);
+    await expect(page.getByRole("heading", { name: heading })).toHaveCount(0);
+  });
+});
+
+test.describe("an App under Maintenance, without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("shows when it's expected back in UTC", async ({ page }) => {
+    await page.goto(`${maintenanceUrls.worker}/workers`);
+
+    await expect(
+      page.getByText("Expected back 12:00 UTC on 1 January 2099"),
+    ).toBeVisible();
+  });
+});
+
+test.describe("the whole suite under Maintenance", () => {
+  test("has the Shell show the maintenance page itself, framing nothing", async ({
+    page,
+  }) => {
+    await signInToShell(page);
+
+    const response = await page.goto(`${maintenanceUrls.suiteShell}/worker`);
+
+    expect(response?.status()).toBe(503);
+    expect(response?.headers()["retry-after"]).toBeUndefined();
+    await expect(
+      page.getByRole("heading", { name: "Pock is under maintenance" }),
+    ).toBeVisible();
+    await expect(page.locator("iframe")).toHaveCount(0);
+    await expect(apps(page)).toHaveCount(0);
+    await expect(page.getByRole("banner")).toHaveText("Pock / Status");
+    await expect(page.getByRole("list", { name: "Apps" })).toContainText(
+      "WorkerUnder maintenance",
+    );
+  });
+});

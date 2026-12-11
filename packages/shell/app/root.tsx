@@ -15,6 +15,7 @@ import {
   getUser,
   withUser,
 } from "@poc/auth/react-router.server";
+import { appSlugs } from "@poc/chrome/apps";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { readSidebarOpen } from "@poc/chrome/sidebar-state";
 import { readTheme } from "@poc/chrome/theme";
@@ -42,6 +43,10 @@ export const middleware: Route.MiddlewareFunction[] = [
     );
     return response;
   },
+  // Under the suite's Maintenance (ADR 0048), every request gets the
+  // maintenance page, a beacon of Page views included, before sign-in. Only
+  // the header above, which answers nothing, comes before it.
+  auth.maintenanceMiddleware,
   // Every page requires sign-in, before anything else runs. A beacon of Page
   // views can't follow sign-in's redirect, so signed out it goes on to its
   // endpoint with no Session, which drops it (ADR 0037).
@@ -87,6 +92,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const cookie = request.headers.get("Cookie");
   const bridged = isBridged(request);
   const user = getUser(context);
+  const maintenance = await auth.maintenance.apps();
   return {
     sidebarOpen: readSidebarOpen(cookie),
     theme: readTheme(cookie),
@@ -107,6 +113,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     // The Unmigrated Applications' addresses on this stage: the sidebar
     // leaves out any without one.
     unmigratedHrefs: unmigratedHrefs(),
+    // The Apps under Maintenance (ADR 0048), which the sidebar marks. Only
+    // Apps: the suite's entry shuts the Shell before it gets here.
+    maintenance: appSlugs.filter((slug) => slug in maintenance),
   };
 }
 

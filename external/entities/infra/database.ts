@@ -7,7 +7,10 @@
 // platform's private subnets, behind Entities' own security group, migrated
 // on every deploy (ADR 0012).
 
-import { platformNetwork } from "@poc/auth/platform-links";
+import {
+  platformNetwork,
+  type platformMaintenance,
+} from "@poc/auth/platform-links";
 import { appConnection, appRole } from "@poc/db/local/constants";
 
 /** Entities' name for `@poc/db`: its owner role's, database's and `<app>_app`'s. */
@@ -178,16 +181,20 @@ export function declareDatabase(
  * (`db/sweep.handler`), linked to `bus` with only `events:PutEvents` (ADR
  * 0044). In Entities' network on deployed stages, out to the Bus through
  * the platform's NAT; under `sst dev` (no `network`) it runs on the laptop
- * against the local container.
+ * against the local container. It skips its runs while Entities, or the
+ * suite, is under Maintenance (ADR 0048).
  */
 export function declareOutboxSweep({
   database,
   bus,
   network,
+  maintenance,
 }: {
   database: sst.Linkable<object>;
   bus: sst.Linkable<object>;
   network?: EntitiesNetwork;
+  /** The read grant on the Maintenance switch: `platformMaintenance()`'s. */
+  maintenance: ReturnType<typeof platformMaintenance>;
 }) {
   return new sst.aws.CronV2("EntitiesOutboxSweep", {
     schedule: outboxSweepSchedule,
@@ -197,7 +204,13 @@ export function declareOutboxSweep({
       link: [database, bus],
       // A paused cluster takes about 15 s to resume.
       timeout: "30 seconds",
-      environment: network ? rdsCertificates : {},
+      // Reads the Maintenance switch, to skip its runs while Entities is
+      // under Maintenance (ADR 0048).
+      permissions: maintenance.permissions,
+      environment: {
+        ...(network ? rdsCertificates : {}),
+        ...maintenance.environment,
+      },
     },
   });
 }

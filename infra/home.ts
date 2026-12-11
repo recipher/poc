@@ -10,6 +10,7 @@ import {
 } from "./database";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
 import { fgaLinks } from "./fga";
+import { maintenanceServer } from "./maintenance";
 import { nudgeLinks } from "./realtime";
 import { network } from "./vpc";
 
@@ -47,7 +48,10 @@ export const home = new sst.aws.React("Home", {
     ...nudgeLinks.server,
   ],
   domain: domain("home"),
+  // Reads the Maintenance switch (ADR 0048).
+  permissions: maintenanceServer.permissions,
   environment: {
+    ...maintenanceServer.environment,
     // Impersonation (ADR 0015), honoured under `sst dev` only.
     ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
     // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's

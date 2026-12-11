@@ -17,10 +17,12 @@ import {
   createAuthClient,
   handleAuth,
   type ImpersonationState,
+  maintenanceStep,
   requireSignIn,
   shellAuthOptions,
   type User,
 } from "./core/auth";
+import { maintenanceReader } from "./maintenance";
 
 export {
   type AuthLinks,
@@ -130,16 +132,39 @@ export function withUser(
 /**
  * Sign-in for one package, as its own Auth0 client (ADR 0004): the
  * middleware that requires it on every page, and the `/auth/*` handler.
- * Without all its links, both say sign-in isn't configured.
+ * Without all its links, both say sign-in isn't configured. With them, the
+ * middleware that shuts the package under Maintenance (ADR 0048), which
+ * needs no links.
  */
 export function createAuth(options: AuthOptions) {
   const client = createAuthClient(options);
   const handler = (request: Request) => handleAuth(client, request);
   const handle = ({ request }: { request: Request }) => handler(request);
+  const maintenance = options.maintenance ?? maintenanceReader();
+  const underMaintenance = maintenanceStep({ ...options, maintenance });
 
   /**
-   * First in the root's middleware. Puts the User in context, or sends a
-   * signed-out request to sign in. `/auth/*` passes through untouched.
+   * First in the root's middleware, before Isolation, sign-in and framing.
+   * Under Maintenance (ADR 0048), answers every request with 503 and the
+   * maintenance page; a data request, whose answer must be React Router's
+   * own, reloads its page's document, which gets it. Otherwise lets the
+   * request on.
+   */
+  const maintenanceMiddleware: MiddlewareFunction<Response> = async (
+    { request, url },
+    next,
+  ) => {
+    const closed = await underMaintenance();
+    if (!closed) return next();
+    return new URL(request.url).pathname.endsWith(".data")
+      ? redirectDocument(url.pathname + url.search)
+      : closed;
+  };
+
+  /**
+   * In the root's middleware, after `maintenanceMiddleware` and Isolation:
+   * puts the User in context, or sends a signed-out request to sign in.
+   * `/auth/*` passes through untouched.
    */
   const middleware: MiddlewareFunction<Response> = async (
     { request, url, context },
@@ -166,6 +191,7 @@ export function createAuth(options: AuthOptions) {
   };
 
   return {
+    maintenanceMiddleware,
     middleware,
     /** Answers a request to `/auth/*`. */
     handler,
@@ -183,6 +209,12 @@ export function createAuth(options: AuthOptions) {
      * `/`.
      */
     signOutUrl: client?.signOutUrl,
+    /**
+     * The Maintenance switch `maintenanceMiddleware` checks (ADR 0048), for a
+     * loader: the Shell's root marks each App under Maintenance in its
+     * navigation by `maintenance.apps()`.
+     */
+    maintenance,
   };
 }
 
