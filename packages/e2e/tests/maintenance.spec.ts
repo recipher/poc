@@ -250,3 +250,88 @@ test.describe("an App's Planned Maintenance", () => {
     ).toBeVisible();
   });
 });
+
+test.describe("Planned Maintenance announced while the Shell is open", () => {
+  // The Shell polls `/planned-maintenance` every 5 minutes and when its
+  // tab is shown again. `POC_MAINTENANCE` is fixed for the server, so the
+  // poll's real answer, through sign-in, has Home's announcement added on
+  // its way to the page, as if an operator had just run `announce`.
+  const home = /^Home will be under maintenance from /;
+  const suite = /^Pock will be under maintenance from /;
+  const homeAnnouncement = { at: "2099-01-01T12:00:00Z" };
+
+  /**
+   * Adds Home's announcement to each answer of the poll, once `announced`
+   * says so, and fails the poll with `failWith`'s status once that's set.
+   */
+  async function routePoll(page: Page) {
+    const state: { announced: boolean; failWith?: number; polls: number } = {
+      announced: false,
+      polls: 0,
+    };
+    await page.context().route("**/planned-maintenance", async (route) => {
+      state.polls += 1;
+      if (state.failWith)
+        return route.fulfill({ status: state.failWith, body: "" });
+      const response = await route.fetch();
+      const body = (await response.json()) as {
+        planned: { apps: Record<string, unknown> };
+      };
+      if (state.announced) body.planned.apps.home = homeAnnouncement;
+      await route.fulfill({ response, json: body });
+    });
+    return state;
+  }
+
+  test("has the Shell show a new announcement's banner and mark at the next poll, and keep them when a poll fails", async ({
+    page,
+  }) => {
+    await signInToShell(page);
+    const poll = await routePoll(page);
+    await page.clock.install();
+    await page.goto(`${maintenanceUrls.shell}/home`);
+    // Hydrated, and so polling, once the banner leaves UTC for Tokyo time.
+    await expect(page.getByText(suite)).toBeVisible();
+    await expect(page.getByText(suite)).not.toContainText("UTC");
+    await expect(page.getByText(home)).toHaveCount(0);
+
+    poll.announced = true;
+    await page.clock.fastForward("05:00");
+
+    await expect(page.getByText(home)).toBeVisible();
+    await expect(page.getByText(suite)).toBeVisible();
+    await expect(
+      apps(page).getByRole("link", { name: "Home (maintenance planned)" }),
+    ).toBeVisible();
+
+    poll.failWith = 503;
+    await page.clock.fastForward("05:00");
+
+    await expect.poll(() => poll.polls).toBe(2);
+    await expect(page.getByText(home)).toBeVisible();
+    await expect(
+      apps(page).getByRole("link", { name: "Home (maintenance planned)" }),
+    ).toBeVisible();
+  });
+
+  test("has the Bridged Shell poll when its tab is shown again", async ({
+    page,
+  }) => {
+    await signInToShell(page);
+    const poll = await routePoll(page);
+    await page.goto(`${maintenanceUrls.account}/`);
+    const { core, app } = bridged(page);
+    await expect(app.getByRole("heading", { name: "Accounts" })).toBeVisible();
+    await expect(core.getByText(suite)).not.toContainText("UTC");
+
+    poll.announced = true;
+    // Shown again: the tab is visible, as a headless one always is.
+    await core
+      .locator("body")
+      .evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+
+    await expect(
+      apps(core).getByRole("link", { name: "Home (maintenance planned)" }),
+    ).toBeVisible();
+  });
+});
