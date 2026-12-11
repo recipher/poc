@@ -71,8 +71,8 @@ export function WorkingWeeksGrid({
 
 /**
  * A row's Remove: an icon-only button, labelled "Remove Saudi Arabia",
- * which submits `intent=remove` with the Country's code, and its name for
- * the toast, asking nothing first: Add brings it back.
+ * which submits `intent=remove` with the Country's code, asking nothing
+ * first: Add brings it back.
  */
 function RemoveWorkingWeek({ country }: { country: Country }) {
   const name = countryName(country);
@@ -80,7 +80,6 @@ function RemoveWorkingWeek({ country }: { country: Country }) {
     <Form method="post">
       <input type="hidden" name="intent" value="remove" />
       <input type="hidden" name="country" value={country} />
-      <input type="hidden" name="countryName" value={name} />
       <Button
         type="submit"
         variant="ghost"
@@ -120,9 +119,6 @@ function DayToggle({
       <input type="hidden" name="country" value={country} />
       <input type="hidden" name="day" value={day} />
       <input type="hidden" name="working" value={String(!pressed)} />
-      {/* For the toast. */}
-      <input type="hidden" name="countryName" value={name} />
-      <input type="hidden" name="dayName" value={isoWeekdayNames[day]} />
       <button
         type="submit"
         aria-pressed={pressed}
