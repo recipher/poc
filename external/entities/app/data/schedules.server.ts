@@ -24,13 +24,18 @@ import {
 } from "./schedule-generation.server.ts";
 import {
   approveSchedules,
+  discardSchedules,
   type ApproveSchedulesResult,
+  type DiscardSchedulesResult,
 } from "./schedule-approval.server.ts";
+import {
+  recalculateDrafts,
+  type ReviewedPeriod,
+} from "./schedule-recalculation.server.ts";
 import {
   listDraftsIn,
   listSchedulesIn,
   type DraftListing,
-  type PeriodSchedules,
 } from "./schedule-records.server.ts";
 
 /** A Legal Entity, as the Schedules section names it. */
@@ -46,9 +51,16 @@ export interface ScheduleListing extends ScheduleLegalEntity {
   /**
    * Its open Pay groups, by name, ignoring case, then id, each with the
    * last day of its last Live Schedule's period: how far its Live
-   * Schedules run, `null` for none.
+   * Schedules run, `null` for none, its Drafts and how many of them are
+   * Out of date.
    */
-  payGroups: { id: string; name: string; liveTo: string | null }[];
+  payGroups: {
+    id: string;
+    name: string;
+    liveTo: string | null;
+    drafts: number;
+    outOfDate: number;
+  }[];
 }
 
 /** A page of the Schedules list. */
@@ -106,9 +118,10 @@ export interface SchedulesData {
   /**
    * The Pay group `payGroupId`'s Schedules, by period, each period's Draft
    * and its versions, newest first: only the periods that have any, none
-   * for an unknown id.
+   * for an unknown id. Each Draft is recalculated, saying whether it's
+   * Out of date.
    */
-  listSchedules(payGroupId: string): Promise<PeriodSchedules[]>;
+  listSchedules(payGroupId: string): Promise<ReviewedPeriod[]>;
   /**
    * Approves the Pay group `payGroupId`'s Drafts `draftIds` together, by
    * the User, as `approveSchedules` says.
@@ -117,6 +130,14 @@ export interface SchedulesData {
     payGroupId: string,
     draftIds: readonly string[],
   ): Promise<ApproveSchedulesResult>;
+  /**
+   * Discards the Pay group `payGroupId`'s Drafts `draftIds` together, by
+   * the User, as `discardSchedules` says.
+   */
+  discardSchedules(
+    payGroupId: string,
+    draftIds: readonly string[],
+  ): Promise<DiscardSchedulesResult>;
   /**
    * Page `page` (1 by default) of the History of the Pay group
    * `payGroupId`'s Schedules, every period's as one, newest first, `size`
@@ -128,6 +149,21 @@ export interface SchedulesData {
     payGroupId: string,
     options?: { page?: number; size?: number },
   ): Promise<RecordChangesPage>;
+}
+
+/** How many Drafts the Pay group `payGroupId` has, and how many are Out of date. */
+async function draftCounts(db: Kysely<DB>, payGroupId: string) {
+  const drafts = (
+    await recalculateDrafts(
+      db,
+      payGroupId,
+      await listSchedulesIn(db, payGroupId),
+    )
+  ).flatMap(({ draft }) => (draft ? [draft] : []));
+  return {
+    drafts: drafts.length,
+    outOfDate: drafts.filter(({ outOfDate }) => outOfDate).length,
+  };
 }
 
 /**
@@ -151,11 +187,18 @@ export function createSchedulesData(
 
     async listSchedules(payGroupId) {
       if (!ulid.test(payGroupId)) return [];
-      return listSchedulesIn(db, payGroupId);
+      return recalculateDrafts(
+        db,
+        payGroupId,
+        await listSchedulesIn(db, payGroupId),
+      );
     },
 
     approveSchedules: (payGroupId, draftIds) =>
       approveSchedules(db, author, payGroupId, draftIds),
+
+    discardSchedules: (payGroupId, draftIds) =>
+      discardSchedules(db, author, payGroupId, draftIds),
 
     async listScheduleChanges(payGroupId, { page, size } = {}) {
       // A period's History outlives its Schedules, so the History itself
@@ -225,16 +268,18 @@ export function createSchedulesData(
               .orderBy(sql`lower(name)`)
               .orderBy("id")
               .execute();
+      const counts = await Promise.all(
+        payGroups.map(({ id }) => draftCounts(db, id)),
+      );
       return {
         legalEntities: legalEntities.map((legalEntity) => ({
           ...legalEntity,
-          payGroups: payGroups
-            .filter(({ legalEntityId }) => legalEntityId === legalEntity.id)
-            .map(({ id, name, liveTo }) => ({
-              id,
-              name,
-              liveTo: liveTo ?? null,
-            })),
+          payGroups: payGroups.flatMap(
+            ({ id, name, liveTo, legalEntityId }, index) =>
+              legalEntityId === legalEntity.id
+                ? [{ id, name, liveTo: liveTo ?? null, ...counts[index]! }]
+                : [],
+          ),
         })),
         page: shownAt,
         pages,

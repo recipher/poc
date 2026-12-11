@@ -97,6 +97,16 @@ export default function Schedules({ loaderData }: Route.ComponentProps) {
                         {payGroup.liveTo
                           ? `Live to ${formatDate(payGroup.liveTo)}`
                           : "No live schedules"}
+                        {payGroup.drafts > 0 && (
+                          <span>
+                            {` · ${payGroup.drafts} ${payGroup.drafts === 1 ? "draft" : "drafts"}`}
+                          </span>
+                        )}
+                        {payGroup.outOfDate > 0 && (
+                          <span className="text-destructive">
+                            {` · ${payGroup.outOfDate} out of date`}
+                          </span>
+                        )}
                       </p>
                     </li>
                   ))}
