@@ -176,6 +176,41 @@ describe("Entities' routes", () => {
       ],
     ],
     [
+      "/schedules",
+      [
+        "routes/sections.tsx",
+        "routes/schedules.tsx",
+        "routes/schedules-index.tsx",
+      ],
+    ],
+    [
+      "/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG001",
+      [
+        "routes/sections.tsx",
+        "routes/schedules.tsx",
+        "routes/schedules-pay-group.tsx",
+        "routes/schedules-pay-group-schedules.tsx",
+      ],
+    ],
+    [
+      "/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG001/generations",
+      [
+        "routes/sections.tsx",
+        "routes/schedules.tsx",
+        "routes/schedules-pay-group.tsx",
+        "routes/schedules-pay-group-generations.tsx",
+      ],
+    ],
+    [
+      "/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG001/changes",
+      [
+        "routes/sections.tsx",
+        "routes/schedules.tsx",
+        "routes/schedules-pay-group.tsx",
+        "routes/schedules-pay-group-changes.tsx",
+      ],
+    ],
+    [
       "/settings",
       [
         "routes/sections.tsx",
@@ -197,7 +232,8 @@ describe("Entities' routes", () => {
   });
 
   it.each([
-    "/schedules",
+    "/schedules/x/y",
+    "/schedules/x/generations/y",
     "/settings/working-weeks",
     "/settings/changes/2",
     "/entities/x/details",

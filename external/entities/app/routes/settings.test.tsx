@@ -91,18 +91,13 @@ describe("the sections strip", () => {
   /** The strip, once it shows. */
   const strip = () => screen.findByRole("navigation", { name: "Sections" });
 
-  it("links Settings, live, to /settings, and greys Schedules", async () => {
+  it("links Settings, live, to /settings", async () => {
     renderAt("/entities", data);
 
     const settings = within(await strip()).getByRole("link", {
       name: "Settings",
     });
     expect(settings).toHaveAttribute("href", "/settings");
-    const schedules = within(await strip()).getByText("Schedules");
-    expect(schedules).toHaveAttribute("aria-disabled", "true");
-    expect(
-      within(await strip()).queryByRole("link", { name: "Schedules" }),
-    ).toBeNull();
   });
 
   it("marks Settings current on its pages, with no query, and the other sections without theirs", async () => {

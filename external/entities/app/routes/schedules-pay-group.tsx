@@ -1,0 +1,114 @@
+import { Flag } from "@poc/ui/components/flag";
+import { RecordHeader } from "@poc/ui/components/record-header";
+import { TabBar } from "@poc/ui/components/tab-bar";
+import { data, Link, Outlet, useLocation } from "react-router";
+
+import {
+  BackToSchedules,
+  SchedulePayGroupNotFound,
+} from "../components/schedule-pay-group-not-found";
+import { entitiesDataContext } from "../data/legal-entities.server";
+import { payDateStructureInWords } from "../lib/pay-groups";
+import { useScheduleSearch } from "../lib/schedule-search";
+
+import type { Route } from "./+types/schedules-pay-group";
+
+/**
+ * The Pay group's tabs, each a child route at its address plus `path`:
+ * Schedules, the index, at the page's own address, then Generations and
+ * Changes.
+ */
+const tabs = [
+  { label: "Schedules", path: "" },
+  { label: "Generations", path: "/generations" },
+  { label: "Changes", path: "/changes" },
+];
+
+/**
+ * The Pay group, Archived or not, with its Legal Entity and its Milestone
+ * set's latest version: Not found for an unknown or malformed id.
+ */
+export async function loader({ params, context }: Route.LoaderArgs) {
+  const found = await context
+    .get(entitiesDataContext)
+    .findSchedulePayGroup(params.payGroupId);
+  if (!found) throw data(null, { status: 404 });
+  const { payGroup, legalEntity, milestoneSet } = found;
+  return {
+    payGroup: { id: payGroup.id, name: payGroup.name },
+    legalEntity,
+    payDates: payDateStructureInWords(payGroup),
+    milestoneSet: milestoneSet && {
+      name: milestoneSet.name,
+      version: milestoneSet.version.number,
+    },
+  };
+}
+
+export function meta({ loaderData }: Route.MetaArgs) {
+  return [{ title: loaderData?.payGroup.name ?? "Schedules" }];
+}
+
+/**
+ * A Pay group's page, beside the Schedules list: its header, with its
+ * Legal Entity, how its Pay dates are worked out, and its Milestone set at
+ * its latest version, above its tabs and the tab below them.
+ */
+export default function SchedulesPayGroup({
+  loaderData,
+}: Route.ComponentProps) {
+  const { payGroup, legalEntity, payDates, milestoneSet } = loaderData;
+  // A trailing slash reaches the same tab, so it's the same page.
+  const path = useLocation().pathname.replace(/\/+$/, "");
+  const search = useScheduleSearch();
+  const base = `/schedules/${payGroup.id}`;
+
+  return (
+    <article className="flex flex-col gap-4">
+      <BackToSchedules />
+      <RecordHeader
+        title={payGroup.name}
+        details={[
+          {
+            label: "Legal entity",
+            value: (
+              <span className="flex items-center gap-2">
+                <Flag
+                  country={legalEntity.country}
+                  decorative
+                  className="h-3 w-4 shrink-0"
+                />
+                {legalEntity.legalName}
+              </span>
+            ),
+          },
+          { label: "Pay dates", value: payDates },
+          {
+            label: "Milestone set",
+            value: milestoneSet
+              ? `${milestoneSet.name}, version ${milestoneSet.version}`
+              : "None",
+          },
+        ]}
+      />
+      <TabBar
+        label="Pay group"
+        tabs={tabs.map((tab) => ({
+          label: tab.label,
+          href: `${base}${tab.path}${search}`,
+          current: path === `${base}${tab.path}`,
+        }))}
+        renderLink={({ href, ...props }) => <Link to={href} {...props} />}
+      />
+      <Outlet />
+    </article>
+  );
+}
+
+/**
+ * An unknown Pay group: not found, beside the list. Anything else goes to
+ * the root's.
+ */
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <SchedulePayGroupNotFound error={error} />;
+}

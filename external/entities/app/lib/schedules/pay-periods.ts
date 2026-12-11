@@ -69,6 +69,22 @@ export function payPeriodsFromTo(
   return periods;
 }
 
+/** Today's date in UTC, as an ISO date: the day Schedules count from. */
+export const todayInUtc = () => new Date().toISOString().slice(0, 10);
+
+/**
+ * The Pay periods a Pay group may have Schedules for, from `today`: from
+ * the one containing it to the last starting by the end of next calendar
+ * year (#540).
+ */
+export function schedulablePayPeriods(
+  structure: PayPeriodStructure,
+  today: string,
+): PayPeriod[] {
+  const { year } = partsOf(today);
+  return payPeriodsFromTo(structure, today, isoFrom(year + 1, 12, 31));
+}
+
 const monthNames = [
   "Jan",
   "Feb",
