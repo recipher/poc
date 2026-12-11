@@ -471,11 +471,15 @@ function KindChoice({
           </label>
         ))}
       </div>
+      {/*
+       * No room kept for an error, unlike a field's: Kind has no hint, and
+       * ends the group on Add, where an empty line reads as padding.
+       */}
       <p
         id={help}
         aria-live="polite"
         className={cn(
-          "min-h-4 text-xs",
+          "text-xs",
           kindField.error
             ? "font-medium text-destructive"
             : "text-muted-foreground",
