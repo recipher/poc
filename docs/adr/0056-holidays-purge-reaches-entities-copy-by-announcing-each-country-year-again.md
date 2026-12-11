@@ -1,7 +1,5 @@
 # Holidays' purge reaches Entities' Copy by announcing each Country-year again
 
-Status: Proposed
-
 A lapsed HolidayAPI licence means deleting everything Holidays took from it ([0030](./0030-a-lapsed-holidayapi-licence-is-purged-by-a-script-that-deletes-history.md)), and once Entities keeps a **Copy** of **Holidays** ([0055](./0055-holidays-announces-each-country-year-as-a-snapshot-that-replaces-entities-copy-of-it.md)), that includes what the Copy holds. **So the purge, after deleting, announces each Country-year again**, as what's left of it: its **Added** Holidays, or none. Entities applies the snapshot as any other, replacing its row for that Country-year. Entities' Copy is one row per Country-year with its Holidays as jsonb, so the shortened list is an **update**, and `entities_app` keeps no delete grant on the Copy. Each Country-year's version is bumped in the purge's transaction, so a snapshot sent before the purge can't put the deleted Holidays back.
 
 **Schedules are untouched**: they hold no Holiday data ([0059](./0059-a-schedule-copies-what-it-was-built-from-except-holidays.md)).
