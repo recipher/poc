@@ -11,7 +11,7 @@ const noSearch = () => "";
 /**
  * The sections, in the strip's order: each live one at its path, its link
  * keeping its own list's query, `keep`, from a page in that section. One
- * with no path is still to come: greyed, unclickable, with no routes.
+ * with no path is greyed and unclickable, and has no routes.
  */
 const sections: {
   label: string;

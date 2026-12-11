@@ -71,7 +71,7 @@ One unchanging state of a **Milestone set**'s **Milestones**, numbered from 1 wi
 _Avoid_: Revision, snapshot
 
 **Working week**:
-The days of the week a **Country** works, at least one of them. Every **Country**'s is Monday to Friday unless an **Administrator** sets another. It has no dates: a change to it holds for every day, past and future.
+The days of the week a **Country** works, at least one of them. Every **Country**'s is Monday to Friday unless an **Administrator** sets another, in the Entities **App**'s own Settings section, which is not Identity's **Settings** **App**. It has no dates: a change to it holds for every day, past and future.
 _Avoid_: Work week, weekend, business week
 
 **Working day**:
