@@ -7,16 +7,13 @@ import {
   mostLegalNameCharacters,
   mostRegistrationNumberCharacters,
 } from "../lib/legal-entity-checks";
+import { regionInput, regionOfCountry } from "./region-input.server";
 
 /**
- * What an Administrator submits to add a Legal Entity, as the form sends it,
- * trimmed: whom it belongs to (`internal`, or an Account's id), its legal
- * name, its Country, its Payroll provider's id, and its registration
- * number, none when blank. The
- * action is the authority: it parses with this and returns its field
- * errors. Server only, so the browser gets no zod.
+ * Each field Add takes, checked alone: Edit's are these less Belongs to,
+ * which a refined schema can't `omit`.
  */
-export const legalEntityInput = z.object({
+const legalEntityFieldsInput = z.object({
   belongsTo: z.string({ error: messages.belongsTo }).trim().min(1, {
     error: messages.belongsTo,
   }),
@@ -26,6 +23,7 @@ export const legalEntityInput = z.object({
     .min(1, messages.legalName)
     .max(mostLegalNameCharacters, messages.shorterLegalName),
   country: z.enum(countries, { error: messages.country }),
+  region: regionInput,
   payrollProviderId: z
     .string({ error: messages.payrollProvider })
     .trim()
@@ -38,6 +36,18 @@ export const legalEntityInput = z.object({
     .transform((number) => number || null),
 });
 
+/**
+ * What an Administrator submits to add a Legal Entity, as the form sends it,
+ * trimmed: whom it belongs to (`internal`, or an Account's id), its legal
+ * name, its Country and optional Region within it, its Payroll provider's
+ * id, and its registration number, none when blank. The action is the
+ * authority: it parses with this and returns its field errors. Server only,
+ * so the browser gets no zod.
+ */
+export const legalEntityInput = legalEntityFieldsInput.superRefine(
+  ...regionOfCountry,
+);
+
 /** A Legal Entity's fields, parsed: what `addLegalEntity` takes. */
 export type LegalEntityInput = z.output<typeof legalEntityInput>;
 
@@ -45,7 +55,9 @@ export type LegalEntityInput = z.output<typeof legalEntityInput>;
  * What an Administrator submits to edit a Legal Entity: its fields but whom
  * it belongs to, which never changes. Anything else submitted is ignored.
  */
-export const legalEntityEdit = legalEntityInput.omit({ belongsTo: true });
+export const legalEntityEdit = legalEntityFieldsInput
+  .omit({ belongsTo: true })
+  .superRefine(...regionOfCountry);
 
 /** A Legal Entity's editable fields, parsed: what `editLegalEntity` takes. */
 export type LegalEntityEdit = z.output<typeof legalEntityEdit>;

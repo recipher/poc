@@ -43,6 +43,7 @@ export interface Accounts {
   name: string;
   ownerEmail: string;
   plan: Plan;
+  region: string | null;
   seats: number;
   status: AccountStatus;
   updatedAt: Generated<Timestamp>;
@@ -69,6 +70,7 @@ export interface LegalEntityCopies {
   country: string;
   id: string;
   legalName: string;
+  region: string | null;
   registrationNumber: string | null;
   version: number;
 }

@@ -31,6 +31,7 @@ const juniper: AccountInput = {
   plan: "Team",
   status: "Trial",
   country: "IE",
+  region: null,
   customerSince: "2026-02-02",
   seats: 5,
 };
@@ -98,6 +99,7 @@ describe("Account's writes announce Events", () => {
             plan: "Enterprise",
             status: "Active",
             country: "GB",
+            region: "GB-ENG",
             customerSince: "2020-02-11",
             seats: 120,
           },

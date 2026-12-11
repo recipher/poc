@@ -286,10 +286,7 @@ describe("assigning a Worker's Account", () => {
       { key: "Enter" },
     );
     fireEvent.click(await screen.findByRole("option", { name: "Active" }));
-    fireEvent.keyDown(
-      within(pane()).getByRole("combobox", { name: "Country" }),
-      { key: "Enter" },
-    );
+    fireEvent.click(within(pane()).getByRole("combobox", { name: "Country" }));
     fireEvent.click(
       await screen.findByRole("option", { name: "United Kingdom" }),
     );

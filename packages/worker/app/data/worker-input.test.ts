@@ -27,9 +27,30 @@ describe("a Worker's input", () => {
       location: "York",
       status: "On leave",
       country: "GB",
+      region: null,
       email: "mia.novak@example.com",
       startDate: "2024-02-29",
       accountId: null,
+    });
+  });
+
+  it("takes an optional Region of the country, by its code, trimmed", () => {
+    expect(workerInput.parse({ ...valid, region: " GB-SCT " }).region).toBe(
+      "GB-SCT",
+    );
+    expect(workerInput.parse({ ...valid, region: "" }).region).toBeNull();
+  });
+
+  it("refuses a Region that isn't the country's, saying so with the other fields' errors", () => {
+    expect(errorsFor({ ...valid, region: "US-TX", role: "" })).toEqual({
+      region: "Choose one of the country’s regions",
+      role: "Enter a role",
+    });
+  });
+
+  it("says nothing of the Region while the country is wrong", () => {
+    expect(errorsFor({ ...valid, country: "XX", region: "US-TX" })).toEqual({
+      country: "Choose a country",
     });
   });
 

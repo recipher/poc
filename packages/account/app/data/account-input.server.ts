@@ -1,5 +1,6 @@
 import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
 import { countries } from "@poc/ui/lib/countries";
+import { isRegionOf } from "@poc/ui/lib/regions";
 import { z } from "zod";
 
 import { accountStatuses, plans } from "../../db/values.ts";
@@ -19,25 +20,51 @@ const required = (message: string) =>
  * action is the authority: it parses with this and returns its field errors.
  * Server only, so the browser gets no zod.
  */
-export const accountInput = z.object({
-  name: required(messages.name),
-  /** The Owner: the User the Account belongs to, by email. */
-  ownerEmail: required(messages.ownerEmail).regex(
-    emailPattern,
-    messages.validEmail,
-  ),
-  plan: z.enum(plans, { error: messages.plan }),
-  status: z.enum(accountStatuses, { error: messages.status }),
-  country: z.enum(countries, { error: messages.country }),
-  customerSince: z.iso.date({ error: messages.customerSince }),
-  seats: z
-    .string({ error: messages.seats })
-    .trim()
-    .regex(/^\d+$/, messages.seats)
-    .transform(Number)
-    // `seats` is a Postgres `integer`.
-    .pipe(z.number().max(mostSeats, messages.fewerSeats)),
-});
+export const accountInput = z
+  .object({
+    name: required(messages.name),
+    /** The Owner: the User the Account belongs to, by email. */
+    ownerEmail: required(messages.ownerEmail).regex(
+      emailPattern,
+      messages.validEmail,
+    ),
+    plan: z.enum(plans, { error: messages.plan }),
+    status: z.enum(accountStatuses, { error: messages.status }),
+    country: z.enum(countries, { error: messages.country }),
+    /** Its Region within `country`, by code: none (`null`) when blank. */
+    region: z
+      .string({ error: messages.region })
+      .trim()
+      .optional()
+      .transform((region) => region || null),
+    customerSince: z.iso.date({ error: messages.customerSince }),
+    seats: z
+      .string({ error: messages.seats })
+      .trim()
+      .regex(/^\d+$/, messages.seats)
+      .transform(Number)
+      // `seats` is a Postgres `integer`.
+      .pipe(z.number().max(mostSeats, messages.fewerSeats)),
+  })
+  .superRefine(
+    ({ country, region }, ctx) => {
+      if (region && !isRegionOf(country, region)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["region"],
+          message: messages.region,
+        });
+      }
+    },
+    // Whenever the country and Region are each fine, though another field
+    // isn't, so it's said at once, as the form says it.
+    {
+      when: ({ issues }) =>
+        issues.every(
+          ({ path }) => !["country", "region"].includes(String(path?.[0])),
+        ),
+    },
+  );
 
 /** An Account's every field, parsed: what `addAccount` and `editAccount` take. */
 export type AccountInput = z.output<typeof accountInput>;

@@ -38,6 +38,7 @@ async function add(ownerEmail: string, name: string) {
     plan: "Team",
     status: "Active",
     country: "GB",
+    region: null,
     customerSince: "2026-02-02",
     seats: 5,
   };
@@ -51,6 +52,7 @@ describe("Account's data", () => {
       id: "01KH2DJ200SHCYE5YWRWCEN6CD",
       name: "Acme Construction",
       country: "GB",
+      region: "GB-ENG",
       plan: "Enterprise",
       status: "Active",
       ownerEmail: "priyashah@recipher.co.uk",

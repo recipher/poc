@@ -4,6 +4,7 @@ import {
   accountDetail,
   accountDetailTypes,
   accountFields,
+  accountRecord,
   accountAnnouncedDetailType,
   accountSource,
   detailSchemas,
@@ -18,6 +19,7 @@ import {
   holidaysSource,
   isOwningAppRecordEvent,
   isRecordEvent,
+  legalEntityRecord,
   legalEntityDetail,
   legalEntityDetailTypes,
   pageViewedDetail,
@@ -31,6 +33,7 @@ import {
   workerDetail,
   workerDetailTypes,
   workerFields,
+  workerRecord,
   workerSource,
 } from "./index.ts";
 
@@ -240,6 +243,30 @@ describe("a Legal Entity Event's detail", () => {
       ).toBe(true);
     },
   );
+});
+
+describe("a record's Region", () => {
+  const cases = [
+    { parse: accountRecord.parse, record: account },
+    { parse: workerRecord.parse, record: worker },
+    { parse: legalEntityRecord.parse, record: legalEntity },
+  ];
+
+  it("is carried as its code, or null for none", () => {
+    for (const { parse, record } of cases) {
+      expect(parse({ ...record, region: "GB-SCT" })).toHaveProperty(
+        "region",
+        "GB-SCT",
+      );
+      expect(parse({ ...record, region: null })).toHaveProperty("region", null);
+    }
+  });
+
+  it("may be missing, from a publisher before records had one", () => {
+    for (const { parse, record } of cases) {
+      expect(parse(record)).not.toHaveProperty("region");
+    }
+  });
 });
 
 describe("isOwningAppRecordEvent", () => {
@@ -820,6 +847,7 @@ describe("the field labels", () => {
       ["location", "Location"],
       ["status", "Status"],
       ["country", "Country"],
+      ["region", "Region"],
       ["email", "Email"],
       ["startDate", "Start date"],
     ]);
@@ -832,6 +860,7 @@ describe("the field labels", () => {
       ["plan", "Plan"],
       ["status", "Status"],
       ["country", "Country"],
+      ["region", "Region"],
       ["customerSince", "Customer since"],
       ["seats", "Seats"],
     ]);

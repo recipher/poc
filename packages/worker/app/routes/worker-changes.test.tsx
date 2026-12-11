@@ -53,6 +53,7 @@ const ines: WorkerInput = {
   location: "Leipzig",
   status: "Active",
   country: "DE",
+  region: null,
   email: "ines.brandt@example.com",
   startDate: "2026-02-02",
   accountId: null,
@@ -232,6 +233,7 @@ describe("a Worker's Changes tab", () => {
       ["Location", "Leipzig"],
       ["Status", "Active"],
       ["Country", "Germany"],
+      ["Region", "—"],
       ["Email", "ines.brandt@example.com"],
       ["Start date", "2 Feb 2026"],
       ["Archived", "No"],
@@ -358,7 +360,7 @@ describe("how a Worker's Change shows its fields", () => {
       })
       .execute();
 
-  it("shows status, country and start date as the header does", async () => {
+  it("shows status, country, Region and start date as the header does", async () => {
     const kofi = {
       ...ines,
       name: "Kofi Mensah",
@@ -369,6 +371,7 @@ describe("how a Worker's Change shows its fields", () => {
       ...kofi,
       status: "On leave",
       country: "GH",
+      region: "GH-AA",
       startDate: "2026-03-09",
     });
     renderAt(`/workers/${id}/changes`);
@@ -377,6 +380,7 @@ describe("how a Worker's Change shows its fields", () => {
     expect(fields(edited)).toEqual([
       ["Status", "Active → On leave"],
       ["Country", "Germany → Ghana"],
+      ["Region", "— → Greater Accra"],
       ["Start date", "2 Feb 2026 → 9 Mar 2026"],
     ]);
     const status = within(edited).getByText("Status").nextElementSibling!;

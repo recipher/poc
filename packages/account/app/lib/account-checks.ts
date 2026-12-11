@@ -1,6 +1,7 @@
 import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
-import { countries } from "@poc/ui/lib/countries";
+import { countries, isCountry } from "@poc/ui/lib/countries";
 import { isDate } from "@poc/ui/lib/date";
+import { isRegionOf } from "@poc/ui/lib/regions";
 
 import { accountStatuses, plans } from "../../db/values.ts";
 
@@ -12,6 +13,7 @@ export const accountMessages = {
   plan: "Choose a plan",
   status: "Choose a status",
   country: "Choose a country",
+  region: "Choose one of the country’s regions",
   customerSince: "Choose a date",
   seats: "Enter a whole number of 0 or more",
   fewerSeats: "Enter a smaller number",
@@ -22,6 +24,7 @@ export const accountFields = [
   "name",
   "ownerEmail",
   "country",
+  "region",
   "customerSince",
   "plan",
   "status",
@@ -58,6 +61,13 @@ export function checkAccount(
   if (!among(plans, values.plan)) errors.plan = messages.plan;
   if (!among(accountStatuses, values.status)) errors.status = messages.status;
   if (!among(countries, values.country)) errors.country = messages.country;
+  const region = values.region?.trim() ?? "";
+  if (
+    region &&
+    isCountry(values.country) &&
+    !isRegionOf(values.country, region)
+  )
+    errors.region = messages.region;
   if (!isDate(values.customerSince ?? ""))
     errors.customerSince = messages.customerSince;
   const seats = values.seats?.trim() ?? "";

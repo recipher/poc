@@ -9,6 +9,7 @@ import {
   yesNo,
   type ChangeField,
 } from "@poc/ui/components/changes-tab";
+import { regionValue } from "@poc/ui/components/country-and-region";
 import { viewableRecord } from "@poc/fga/react-router.server";
 import { Link, useLocation } from "react-router";
 
@@ -40,6 +41,7 @@ const fields = {
       ),
   },
   country: { label: accountFields.country, format: countryValue },
+  region: { label: accountFields.region, format: regionValue },
   customerSince: { label: accountFields.customerSince, format: dateValue },
   archived: { label: "Archived", format: yesNo },
 } satisfies Record<Exclude<keyof Account, "id">, ChangeField>;

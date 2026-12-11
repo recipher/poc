@@ -33,6 +33,7 @@ describe("editLegalEntity", () => {
     const edited = await data.editLegalEntity(recipherLtd, {
       legalName: "Recipher Holdings Ltd",
       country: "IE",
+      region: null,
       registrationNumber: "09876543",
       payrollProviderId: recipherPayroll,
     });
@@ -43,6 +44,7 @@ describe("editLegalEntity", () => {
         id: recipherLtd,
         legalName: "Recipher Holdings Ltd",
         country: "IE",
+        region: null,
         registrationNumber: "09876543",
         archived: false,
         belongsTo: null,
@@ -90,6 +92,7 @@ describe("editLegalEntity's Changes", () => {
     const edited = await data.editLegalEntity(recipherBv, {
       legalName: "Recipher B.V.",
       country: "NL",
+      region: null,
       registrationNumber: "81234567",
       payrollProviderId: recipherPayrollNl,
     });
@@ -103,6 +106,7 @@ describe("editLegalEntity's Changes", () => {
     await data.editLegalEntity(acmeLtd, {
       legalName: "Acme Construction Ltd",
       country: "GB",
+      region: null,
       registrationNumber: null,
       payrollProviderId: northgate,
     });
@@ -123,6 +127,7 @@ describe("editLegalEntity's Changes", () => {
     const first = {
       legalName: "Brightside Homes LLC",
       country: "US",
+      region: null,
       registrationNumber: "84-1234567",
       payrollProviderId: recipherPayroll,
     } as const;
@@ -150,6 +155,7 @@ describe("editLegalEntity's refusals", () => {
       await data.editLegalEntity("01KJZZZZZZZZZZZZZZZZZZZZZZ", {
         legalName: "Nobody Ltd",
         country: "GB",
+        region: null,
         registrationNumber: null,
         payrollProviderId: recipherPayroll,
       }),
@@ -163,6 +169,7 @@ describe("editLegalEntity's refusals", () => {
       await data.editLegalEntity(dunmore, {
         legalName: "Dunmore Estates Holdings (Pty) Ltd",
         country: "ZA",
+        region: null,
         registrationNumber: "2015/123456/07",
         payrollProviderId: recipherPayroll,
       }),
@@ -179,6 +186,7 @@ describe("editLegalEntity's refusals", () => {
       await data.editLegalEntity(acmeIreland, {
         legalName: "Acme Construction Ireland Ltd",
         country: "GB",
+        region: null,
         registrationNumber: "sc 123456",
         payrollProviderId: liffey,
       }),
@@ -203,6 +211,7 @@ describe("editLegalEntity's refusals", () => {
       await data.editLegalEntity(evergreen, {
         legalName: "Evergreen Maintenance K.K.",
         country: "IN",
+        region: null,
         registrationNumber: "U70100MH2015PTC123456",
         payrollProviderId: recipherPayroll,
       }),
@@ -217,6 +226,7 @@ describe("editLegalEntity's refusals", () => {
     const edited = await data.editLegalEntity(acmeScotland, {
       legalName: "Acme Construction (Scotland) Ltd",
       country: "GB",
+      region: null,
       registrationNumber: "SC123456",
       payrollProviderId: northgate,
     });

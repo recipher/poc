@@ -34,6 +34,7 @@ async function add(legalName: string, registrationNumber: string | null) {
     belongsTo: "internal",
     legalName,
     country: "IT",
+    region: null,
     registrationNumber,
     payrollProviderId: recipherPayroll,
     firstPayGroup: monthlyPayGroup,

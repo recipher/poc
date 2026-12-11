@@ -52,6 +52,7 @@ async function addLegalEntity(
     belongsTo,
     legalName,
     country: "GB",
+    region: null,
     registrationNumber: null,
     payrollProviderId: recipherPayroll,
     firstPayGroup,

@@ -62,6 +62,7 @@ describe("searchPayrollProviders", () => {
           name: "Recipher Payroll",
           kind: "internal",
           country: "GB",
+          region: "GB-ENG",
           archived: false,
         },
         expect.objectContaining({ name: "Recipher Payroll NL" }),
@@ -137,6 +138,7 @@ describe("findPayrollProvider", () => {
       name: "Defunct Payroll",
       kind: "external",
       country: "GB",
+      region: null,
       archived: true,
     });
   });
@@ -156,6 +158,7 @@ describe("addPayrollProvider", () => {
       name: "Paie Parisienne",
       kind: "external",
       country: "FR",
+      region: null,
     });
 
     expect(added.ok).toBe(true);
@@ -166,6 +169,7 @@ describe("addPayrollProvider", () => {
       name: "Paie Parisienne",
       kind: "external",
       country: "FR",
+      region: null,
       archived: false,
     });
     expect(
@@ -188,6 +192,7 @@ describe("addPayrollProvider", () => {
           name: "Paie Parisienne",
           kind: "external",
           country: "FR",
+          region: null,
           archived: false,
         },
       }),
@@ -203,6 +208,7 @@ describe("addPayrollProvider", () => {
       name: "Recipher Payroll",
       kind: "internal",
       country: "FR",
+      region: null,
     });
 
     expect(added.ok).toBe(true);
@@ -214,6 +220,7 @@ describe("addPayrollProvider", () => {
         name: "recipher PAYROLL",
         kind: "external",
         country: "GB",
+        region: null,
       }),
     ).toEqual({
       ok: false,
@@ -231,6 +238,7 @@ describe("addPayrollProvider", () => {
         name: "Defunct payroll",
         kind: "internal",
         country: "GB",
+        region: null,
       }),
     ).toEqual({
       ok: false,
@@ -247,6 +255,7 @@ describe("addPayrollProvider", () => {
       name: "Twin Payroll",
       kind: "external",
       country: "IE",
+      region: null,
     } as const;
 
     const results = await Promise.all([

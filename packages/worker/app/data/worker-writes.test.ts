@@ -34,6 +34,7 @@ const mia: WorkerInput = {
   location: "York",
   status: "Active",
   country: "GB",
+  region: null,
   email: "mia.novak@example.com",
   startDate: "2026-02-02",
   accountId: null,

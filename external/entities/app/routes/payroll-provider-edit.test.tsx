@@ -39,6 +39,7 @@ const paieParisienne = {
   name: "Paie Parisienne",
   kind: "external",
   country: "FR",
+  region: null,
 } as const;
 
 const form = () =>

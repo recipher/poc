@@ -275,6 +275,7 @@ describe("an Account's Workers tab", () => {
       plan: "Team",
       status: "Active",
       country: "IE",
+      region: null,
       customerSince: "2026-02-02",
       seats: 5,
     });

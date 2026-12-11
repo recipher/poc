@@ -18,6 +18,7 @@ import * as announceAccountOwners from "./2026121900_announce_account_owners.ts"
 import * as keyTupleOutboxByOwnerEmail from "./2026122000_key_tuple_outbox_by_owner_email.ts";
 import * as createAccountNotes from "./2026122100_create_account_notes.ts";
 import * as createLegalEntityCopies from "./2026122200_create_legal_entity_copies.ts";
+import * as addAccountRegion from "./2026122300_add_account_region.ts";
 
 /** Every migration, in order. A test checks this matches the folder. */
 export const migrations: Migrations = {
@@ -39,4 +40,5 @@ export const migrations: Migrations = {
   "2026122000_key_tuple_outbox_by_owner_email": keyTupleOutboxByOwnerEmail,
   "2026122100_create_account_notes": createAccountNotes,
   "2026122200_create_legal_entity_copies": createLegalEntityCopies,
+  "2026122300_add_account_region": addAccountRegion,
 };

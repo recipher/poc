@@ -314,6 +314,7 @@ const acmeLtd: LegalEntityRecord = {
   id: "01KH00000000000000000000G1",
   legalName: "Acme Construction Ltd",
   country: "GB",
+  region: "GB-SCT",
   registrationNumber: "01234567",
   accountId: seeded[0].id,
   archived: false,
@@ -354,10 +355,27 @@ describe("receiving Entities' Legal Entity Events into Account's Copy", () => {
       accountId: seeded[0].id,
       legalName: "Acme Construction Ltd",
       country: "GB",
+      region: "GB-SCT",
       registrationNumber: "01234567",
       archived: false,
       version: 1,
     });
+  });
+
+  it("keeps no Region from an Event that has none, or from before Legal Entities had one", async () => {
+    const id = "01KH00000000000000000000G9";
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { region, ...before } = acmeLtd;
+    await receive(db, {
+      ...legalEntityEvent("Legal Entity added"),
+      detail: {
+        id: "01KH0000000000000000000EZ9",
+        by,
+        legalEntity: { ...before, id },
+      },
+    });
+
+    expect(await legalEntityCopyOf(id)).toMatchObject({ region: null });
   });
 
   it("applies a change with a higher version", async () => {
@@ -370,6 +388,7 @@ describe("receiving Entities' Legal Entity Events into Account's Copy", () => {
         id,
         legalName: "Acme Group Ltd",
         country: "IE",
+        region: null,
         registrationNumber: null,
         version: 2,
       }),
@@ -380,6 +399,7 @@ describe("receiving Entities' Legal Entity Events into Account's Copy", () => {
       accountId: seeded[0].id,
       legalName: "Acme Group Ltd",
       country: "IE",
+      region: null,
       registrationNumber: null,
       archived: false,
       version: 2,
@@ -620,6 +640,7 @@ describe("receiving Settings' Email changed", () => {
       plan: "Team",
       status: "Trial",
       country: "IE",
+      region: null,
       customerSince: "2026-02-02",
       seats: 5,
     } satisfies AccountInput);

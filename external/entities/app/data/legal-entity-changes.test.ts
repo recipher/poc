@@ -28,6 +28,7 @@ async function addLegalEntity(legalName: string) {
     belongsTo: "internal",
     legalName,
     country: "DE",
+    region: null,
     registrationNumber: null,
     payrollProviderId: recipherPayroll,
     firstPayGroup: monthlyPayGroup,
@@ -92,6 +93,7 @@ describe("listChanges", () => {
     await data.editLegalEntity(id, {
       legalName: "Merged AG",
       country: "DE",
+      region: null,
       registrationNumber: null,
       payrollProviderId: recipherPayroll,
     });

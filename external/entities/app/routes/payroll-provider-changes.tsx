@@ -6,6 +6,7 @@ import {
   yesNo,
   type ChangeField,
 } from "@poc/ui/components/changes-tab";
+import { regionValue } from "@poc/ui/components/country-and-region";
 import { Link, useLocation } from "react-router";
 
 import { entitiesDataContext } from "../data/legal-entities.server";
@@ -32,6 +33,7 @@ const fields = {
         : rawValue(value),
   },
   country: { label: "Country", format: countryValue },
+  region: { label: "Region", format: regionValue },
   archived: { label: "Archived", format: yesNo },
 } satisfies Record<string, ChangeField>;
 

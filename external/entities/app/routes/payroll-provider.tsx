@@ -2,7 +2,7 @@ import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
-import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
+import { CountryAndRegion } from "@poc/ui/components/country-and-region";
 import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { data, Form, Link, Outlet, redirect, useLocation } from "react-router";
@@ -116,7 +116,12 @@ export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
         details={[
           {
             label: "Country",
-            value: <CountryWithFlag country={payrollProvider.country} />,
+            value: (
+              <CountryAndRegion
+                country={payrollProvider.country}
+                region={payrollProvider.region}
+              />
+            ),
           },
         ]}
       />

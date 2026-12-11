@@ -98,6 +98,7 @@ describe("Entities' seed", () => {
         after: {
           legalName: "Recipher Ltd",
           country: "GB",
+          region: null,
           registrationNumber: "09876543",
           payrollProviderId: "01KJ4M8Z2B3W5Q6R7T8V9PP001",
           belongsTo: "internal",
@@ -119,6 +120,7 @@ describe("Entities' seed", () => {
         after: {
           legalName: "Acme Construction Ltd",
           country: "GB",
+          region: null,
           registrationNumber: "04567812",
           payrollProviderId: "01KJ4M8Z2B3W5Q6R7T8V9PP003",
           belongsTo: "01KH2DJ200SHCYE5YWRWCEN6CD",
@@ -356,7 +358,7 @@ describe("Entities' seeded Payroll providers", () => {
     }
   });
 
-  it("gives each an Added Change by System, with its name, kind and Country", async () => {
+  it("gives each an Added Change by System, with its name, kind, Country and Region", async () => {
     const { changes } = await readHistory(owner, {
       record: "payroll-provider",
       id: recipherPayroll,
@@ -371,6 +373,7 @@ describe("Entities' seeded Payroll providers", () => {
           name: "Recipher Payroll",
           kind: "internal",
           country: "GB",
+          region: "GB-ENG",
           archived: false,
         },
       }),

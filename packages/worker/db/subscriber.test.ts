@@ -120,6 +120,7 @@ describe("WorkerSubscriber", () => {
       id: "01KH00000000000000000000B1",
       name: "Brightside Homes",
       country: "US",
+      region: null,
       ownerEmail: "tom@x.test",
       archived: false,
       version: 7,

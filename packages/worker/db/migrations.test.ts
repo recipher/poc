@@ -58,7 +58,9 @@ describe("creating the History", () => {
     await migrate(owner, options);
 
     const data = createWorkerData(app, SYSTEM, memoryPublisher(), fakeWriter());
-    const { id, ...fields } = sanne;
+    // Workers had no Region when this migration was written.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { id, region, ...fields } = sanne;
     expect((await data.listChanges(id)).changes).toEqual([
       {
         id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),

@@ -9,6 +9,7 @@ import {
   yesNo,
   type ChangeField,
 } from "@poc/ui/components/changes-tab";
+import { regionValue } from "@poc/ui/components/country-and-region";
 import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
 import { viewableRecord } from "@poc/fga/react-router.server";
 import { Link, useLocation } from "react-router";
@@ -61,6 +62,7 @@ function fieldsOf(
         ),
     },
     country: { label: workerFields.country, format: countryValue },
+    region: { label: workerFields.region, format: regionValue },
     startDate: { label: workerFields.startDate, format: dateValue },
     archived: { label: "Archived", format: yesNo },
   } satisfies Record<Exclude<keyof Worker, "id">, ChangeField>;

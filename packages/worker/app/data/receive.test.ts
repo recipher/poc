@@ -47,6 +47,7 @@ const acme: AccountRecord = {
   name: "Acme Construction",
   ownerEmail: "priyashah@recipher.co.uk",
   country: "GB",
+  region: "GB-ENG",
   plan: "Team",
   status: "Active",
   customerSince: "2021-03-14",
@@ -89,10 +90,27 @@ describe("receiving Account's Events into Worker's Copy", () => {
       id: acme.id,
       name: "Acme Construction",
       country: "GB",
+      region: "GB-ENG",
       ownerEmail: "priyashah@recipher.co.uk",
       archived: false,
       version: 1,
     });
+  });
+
+  it("keeps no Region from an Event from before Accounts had one", async () => {
+    const id = "01KH00000000000000000000A9";
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { region, ...before } = acme;
+    await receive(db, {
+      ...event("Account added"),
+      detail: {
+        id: "01KH0000000000000000000EZ9",
+        by,
+        account: { ...before, id },
+      },
+    });
+
+    expect(await copyOf(id)).toMatchObject({ region: null });
   });
 
   it("applies a higher version", async () => {
@@ -105,6 +123,7 @@ describe("receiving Account's Events into Worker's Copy", () => {
         id,
         name: "Acme Demolition",
         country: "FR",
+        region: null,
         ownerEmail: "tomhughes@recipher.co.uk",
         version: 2,
       }),
@@ -114,6 +133,7 @@ describe("receiving Account's Events into Worker's Copy", () => {
       id,
       name: "Acme Demolition",
       country: "FR",
+      region: null,
       ownerEmail: "tomhughes@recipher.co.uk",
       archived: false,
       version: 2,
@@ -159,6 +179,7 @@ describe("receiving Account's Events into Worker's Copy", () => {
       id,
       name: "Acme Renamed",
       country: "GB",
+      region: "GB-ENG",
       ownerEmail: "priyashah@recipher.co.uk",
       archived: false,
       version: 2,
@@ -194,6 +215,7 @@ describe("receiving Account's Events into Worker's Copy", () => {
       id,
       name: "Acme Construction",
       country: "GB",
+      region: "GB-ENG",
       ownerEmail: "priyashah@recipher.co.uk",
       archived: true,
       version: 4,
@@ -443,6 +465,7 @@ describe("receiving Settings' Email changed", () => {
       location: "York",
       status: "Active",
       country: "GB",
+      region: null,
       email,
       startDate: "2026-02-02",
       accountId: null,

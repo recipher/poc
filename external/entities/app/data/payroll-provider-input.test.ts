@@ -27,10 +27,44 @@ describe("payrollProviderInput", () => {
         ...valid,
         payrollProviderName: "  Lohnwerk GmbH ",
       }),
-    ).toEqual({ name: "Lohnwerk GmbH", kind: "external", country: "DE" });
+    ).toEqual({
+      name: "Lohnwerk GmbH",
+      kind: "external",
+      country: "DE",
+      region: null,
+    });
+  });
+
+  it("takes an optional Region of the country, by its code, trimmed", () => {
+    expect(
+      payrollProviderInput.parse({ ...valid, region: " DE-BY " }),
+    ).toMatchObject({
+      region: "DE-BY",
+    });
+    expect(payrollProviderInput.parse({ ...valid, region: "" })).toMatchObject({
+      region: null,
+    });
   });
 
   const cases: [string, Record<string, string>, Record<string, string>][] = [
+    [
+      "a Region that isn't the Country's",
+      { ...valid, region: "GB-SCT" },
+      { region: "Choose one of the country’s regions" },
+    ],
+    [
+      "a Region with no Country",
+      { ...valid, country: "", region: "GB-SCT" },
+      { country: "Choose a country" },
+    ],
+    [
+      "a Region that isn't the Country's, and no name",
+      { ...valid, payrollProviderName: "", region: "de-by" },
+      {
+        payrollProviderName: "Enter a name",
+        region: "Choose one of the country’s regions",
+      },
+    ],
     [
       "no name",
       { ...valid, payrollProviderName: "  " },

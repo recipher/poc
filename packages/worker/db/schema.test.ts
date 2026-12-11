@@ -171,12 +171,13 @@ describe("account_copies", () => {
     id: "01KH00000000000000000000CA",
     name: "Acme Construction",
     country: "GB",
+    region: "GB-ENG",
     ownerEmail: "priyashah@recipher.co.uk",
     archived: false,
     version: 3,
   };
 
-  it("holds an Account's id, name, country, Owner email, archived and version", async () => {
+  it("holds an Account's id, name, country, Region, Owner email, archived and version", async () => {
     await owner.insertInto("accountCopies").values(copy).execute();
 
     expect(

@@ -56,6 +56,7 @@ async function addWorker(name: string) {
     location: "Leipzig",
     status: "Active",
     country: "DE",
+    region: null,
     email: `notes-${added}@example.com`,
     startDate: "2026-02-02",
     accountId: null,

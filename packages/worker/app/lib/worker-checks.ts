@@ -1,6 +1,7 @@
 import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
-import { countries } from "@poc/ui/lib/countries";
+import { countries, isCountry } from "@poc/ui/lib/countries";
 import { isDate } from "@poc/ui/lib/date";
+import { isRegionOf } from "@poc/ui/lib/regions";
 
 import { workerStatuses } from "../../db/values.ts";
 
@@ -11,6 +12,7 @@ export const workerMessages = {
   location: "Enter a location",
   status: "Choose a status",
   country: "Choose a country",
+  region: "Choose one of the country’s regions",
   email: "Enter a valid email",
   startDate: "Choose a date",
   accountId: "Choose an account",
@@ -21,6 +23,7 @@ export const workerFields = [
   "name",
   "email",
   "country",
+  "region",
   "location",
   "role",
   "status",
@@ -54,6 +57,13 @@ export function checkWorker(
     if (!values[field]?.trim()) errors[field] = messages[field];
   if (!among(workerStatuses, values.status)) errors.status = messages.status;
   if (!among(countries, values.country)) errors.country = messages.country;
+  const region = values.region?.trim() ?? "";
+  if (
+    region &&
+    isCountry(values.country) &&
+    !isRegionOf(values.country, region)
+  )
+    errors.region = messages.region;
   if (!emailPattern.test(values.email?.trim() ?? ""))
     errors.email = messages.email;
   if (!isDate(values.startDate ?? "")) errors.startDate = messages.startDate;
