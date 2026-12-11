@@ -59,10 +59,14 @@ export default [
     route("schedules", "routes/schedules.tsx", [
       index("routes/schedules-index.tsx"),
       // The Pay group's page and its tabs: Schedules at the page's own
-      // address, then Generations and Changes.
+      // address, then Generations, one of them opened out as its result,
+      // and Changes.
       route(":payGroupId", "routes/schedules-pay-group.tsx", [
         index("routes/schedules-pay-group-schedules.tsx"),
-        route("generations", "routes/schedules-pay-group-generations.tsx"),
+        route(
+          "generations/:generationId?",
+          "routes/schedules-pay-group-generations.tsx",
+        ),
         route("changes", "routes/schedules-pay-group-changes.tsx"),
       ]),
       // Generate replaces the Pay group's page, its header and tabs, as

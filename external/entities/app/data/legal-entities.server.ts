@@ -38,7 +38,7 @@ import {
 import { createContext } from "react-router";
 
 import type { DB, LegalEntities } from "../../db/types.ts";
-import type { PayGroup } from "../lib/pay-groups.ts";
+import type { PayGroup, PayGroupStructure } from "../lib/pay-groups.ts";
 import {
   milestoneSetKindOf,
   type MilestoneSetRefusal,
@@ -50,6 +50,10 @@ import type {
   LegalEntityInput,
 } from "./legal-entity-input.server.ts";
 import type { PayGroupInput } from "./pay-group-input.server.ts";
+import {
+  applyStructureChange,
+  payGroupStructureOf,
+} from "./pay-group-structure.server.ts";
 import {
   payGroupChangeFields,
   payGroupColumns,
@@ -216,12 +220,18 @@ export interface PayGroupNameHolder {
  * unknown (`PayrollProviderRefusal`), because the Milestone set it newly
  * names is unknown, of another Pay frequency or kind, or Archived
  * (`MilestoneSetRefusal`), or because `holder`, another of the Legal
- * Entity's Pay groups, has its name (`nameTaken`).
+ * Entity's Pay groups, has its name (`nameTaken`), or because it changes
+ * the Pay frequency or Period start of a Pay group with Live Schedules
+ * (`structureFixed`, ADR 0060).
  */
 export type SavePayGroupResult =
   | Result<
       PayGroup,
-      "notFound" | "archived" | PayrollProviderRefusal | MilestoneSetRefusal
+      | "notFound"
+      | "archived"
+      | "structureFixed"
+      | PayrollProviderRefusal
+      | MilestoneSetRefusal
     >
   | { ok: false; failure: "nameTaken"; holder: PayGroupNameHolder };
 
@@ -348,13 +358,21 @@ export interface EntitiesData
    * together; a save that changes nothing writes nothing. The last save
    * wins: there's no version check. Refused as `addPayGroup` is, but it
    * keeps its own Payroll provider, Archived or not: only one it newly
-   * names is checked.
+   * names is checked. It locks the Pay group's row, so a new Pay frequency
+   * or Period start is refused (`structureFixed`) if, under the lock, it
+   * has a Live Schedule, and otherwise discards its Drafts with it
+   * (`applyStructureChange`, ADR 0060).
    */
   editPayGroup(
     legalEntityId: string,
     payGroupId: string,
     input: PayGroupInput,
   ): Promise<SavePayGroupResult>;
+  /**
+   * What the Pay group `payGroupId`'s Schedules make of its Edit form
+   * (`PayGroupStructure`, ADR 0060): none for a malformed id.
+   */
+  findPayGroupStructure(payGroupId: string): Promise<PayGroupStructure>;
   /**
    * Archives the Legal Entity `legalEntityId`'s Pay group `payGroupId`, by
    * the User: it stays on the Pay groups tab, last. It and its Archived
@@ -819,6 +837,7 @@ export function createEntitiesData(
           .select([...payGroupColumns, "version"])
           .where("id", "=", payGroupId)
           .where("legalEntityId", "=", legalEntityId)
+          .forUpdate()
           .executeTakeFirst();
         if (!current) return { ok: false, failure: "notFound" };
         const refused = await refuseNewPayrollProvider(
@@ -856,6 +875,15 @@ export function createEntitiesData(
         if (JSON.stringify(edited) === JSON.stringify(before)) {
           return { ok: true, value: before };
         }
+        // Last, as a refused save still commits what it's written.
+        const fixed = await applyStructureChange(
+          trx,
+          author,
+          payGroupId,
+          current,
+          structure,
+        );
+        if (fixed) return { ok: false, failure: fixed };
         const row = await trx
           .updateTable("payGroups")
           .set({
@@ -889,6 +917,11 @@ export function createEntitiesData(
         });
         return { ok: true, value: payGroup };
       });
+    },
+
+    async findPayGroupStructure(payGroupId) {
+      if (!ulid.test(payGroupId)) return { fixed: false, drafts: 0 };
+      return payGroupStructureOf(db, payGroupId);
     },
 
     async archivePayGroup(legalEntityId, payGroupId) {

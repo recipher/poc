@@ -120,7 +120,10 @@ export default function SchedulesPayGroup({
         tabs={tabs.map((tab) => ({
           label: tab.label,
           href: `${base}${tab.path}${search}`,
-          current: path === `${base}${tab.path}`,
+          // A Generation opened out is still the Generations tab.
+          current:
+            path === `${base}${tab.path}` ||
+            (tab.path !== "" && path.startsWith(`${base}${tab.path}/`)),
         }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />

@@ -2,6 +2,7 @@
 // as its review shows it before approving.
 import { payDateRuleInWords } from "../pay-groups";
 import { isoWeekdayShortNames } from "../working-weeks";
+import { dayLabel } from "./pay-periods";
 import type { Party, ScheduleInputs } from "./schedule";
 
 /** A Schedule as a replacement compares it: its dates and its inputs. */
@@ -108,4 +109,29 @@ export function replacementOf(
     }
   }
   return { dates, inputs };
+}
+
+/**
+ * A Draft as approving it is reviewed: its id; New, or Replaces version n
+ * of `live`, its period's Live Schedule; what approving it would change,
+ * each changed date as `Milestone: Live → Draft`, then each changed input
+ * (none for a New one); and its changed inputs alone.
+ */
+export function draftReviewOf(
+  draft: ComparedSchedule & { id: string },
+  live: (ComparedSchedule & { number: number }) | undefined,
+) {
+  const replacement = live && replacementOf(live, draft);
+  return {
+    id: draft.id,
+    review: live ? `Replaces version ${live.number}` : "New",
+    changes: replacement && [
+      ...replacement.dates.map(
+        ({ milestone, live, draft }) =>
+          `${milestone}: ${dayLabel(live)} → ${dayLabel(draft)}`,
+      ),
+      ...replacement.inputs,
+    ],
+    inputs: replacement?.inputs ?? [],
+  };
 }

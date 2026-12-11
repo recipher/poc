@@ -3,6 +3,7 @@ import { data, redirect } from "react-router";
 import { payGroupFields, payGroupNameTaken } from "../lib/pay-group-checks";
 import { milestoneSetRefused } from "../lib/pay-group-milestone-sets";
 import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
+import { fixedHint } from "../lib/pay-groups";
 import { legalEntityPageOf } from "../lib/search";
 import type { ArchivedMeanwhile } from "../lib/submission-toast";
 import type {
@@ -35,7 +36,9 @@ export function openLegalEntity(
  * Entity's Pay groups tab, keeping the list's search. A form that doesn't
  * validate, whose name another of the Legal Entity's Pay groups has,
  * whose newly named Payroll provider is Archived or gone, or whose newly
- * named Milestone set is refused, comes back with each wrong field's error
+ * named Milestone set is refused, or whose new Pay frequency or Period
+ * start Live Schedules fix (saying "now" if the form didn't show them
+ * fixed: an approval overtook it), comes back with each wrong field's error
  * and what was typed. If the
  * Legal Entity was Archived since the form opened, it says so, for the
  * `clientAction` to leave for its page; an unknown one, or Pay group, is
@@ -46,11 +49,14 @@ export async function savePayGroup(
     request,
     url,
     legalEntityId,
+    payGroupId,
     entities,
   }: {
     request: Request;
     url: URL;
     legalEntityId: string;
+    /** The Pay group edited; none to add one. */
+    payGroupId?: string;
     entities: EntitiesData;
   },
   save: (input: PayGroupInput) => Promise<SavePayGroupResult>,
@@ -90,6 +96,19 @@ export async function savePayGroup(
             saved.holder,
           ),
         });
+      }
+      case "structureFixed": {
+        // A form shown fixed sends `structure`; one that wasn't lost the
+        // race to an approval.
+        const error = `${fixedHint}${values.structure === "fixed" ? "" : " now"}`;
+        const current = payGroupId
+          ? await entities.findPayGroup(legalEntityId, payGroupId)
+          : undefined;
+        return invalid(
+          current && current.frequency === parsed.data.frequency
+            ? { periodStart: error }
+            : { frequency: error },
+        );
       }
       case "archived": {
         const legalEntity = await entities.findLegalEntity(legalEntityId);
