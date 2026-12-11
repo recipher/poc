@@ -3,15 +3,19 @@
  * other sections. A column of Legal Entities with their Pay groups nested,
  * beside the chosen Pay group's page with tabs (Schedules, Generations,
  * Changes). Generate replaces the page as a form, as Edit does elsewhere.
- * The grid: one row per Pay period, a Status column, a dot on a moved date,
- * a replacing Draft's changed dates as Live → Draft, and a row's versions in
- * a panel below the grid.
+ * The list is searched and paged, each Pay group lined up under its Legal
+ * Entity's name. The grid: one row per Pay period, a status stripe (as C's)
+ * with the status badge in a tooltip over the Pay period, a dot on a moved
+ * date, a replacing Draft's changed dates in bold, tooltips saying why, and
+ * a row's versions in a panel below the grid.
  */
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import { Checkbox } from "@poc/ui/components/checkbox";
 import { Flag } from "@poc/ui/components/flag";
 import { Label } from "@poc/ui/components/label";
+import { Pager } from "@poc/ui/components/pager";
+import { SearchInput } from "@poc/ui/components/search-input";
 import {
   Select,
   SelectContent,
@@ -27,10 +31,18 @@ import {
   TableHeader,
   TableRow,
 } from "@poc/ui/components/table";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@poc/ui/components/tooltip";
 import { cn } from "@poc/ui/lib/utils";
 import { useState } from "react";
+import { Link, useLocation, useSearchParams } from "react-router";
 
 import {
+  type Cell,
   type PayGroup,
   type Row,
   findPayGroup,
@@ -59,6 +71,10 @@ export function StatusBadge({ row }: { row: Row }) {
         status.kind.startsWith("draft") &&
           !outOfDate &&
           "border-amber-400 text-amber-700",
+        // It sits in a tooltip, over the page.
+        (status.kind === "none" ||
+          (status.kind.startsWith("draft") && !outOfDate)) &&
+          "bg-background",
       )}
     >
       {statusText(status)}
@@ -66,9 +82,29 @@ export function StatusBadge({ row }: { row: Row }) {
   );
 }
 
+/** Legal Entities a page. */
+const size = 5;
+
 export default function VariantA() {
   const [selected, setSelected] = useState<string | null>("acme-monthly");
   const found = findPayGroup(selected);
+  const [params, setParams] = useSearchParams();
+  const { pathname } = useLocation();
+  const query = params.get("q") ?? "";
+  const matching = legalEntities.filter(({ legalName }) =>
+    legalName.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  const pages = Math.max(1, Math.ceil(matching.length / size));
+  const page = Math.min(pages, Math.max(1, Number(params.get("page") ?? 1)));
+  const shown = matching.slice((page - 1) * size, page * size);
+  const searchFor = (changes: Record<string, string | undefined>) => {
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    return `?${next}`;
+  };
   return (
     <main className="flex flex-1 flex-col gap-6 p-6 md:flex-row">
       <section className="flex flex-col gap-4 md:w-80 md:shrink-0 md:border-r md:pr-6">
@@ -76,11 +112,33 @@ export default function VariantA() {
         <p className="text-sm text-muted-foreground">
           Choose a pay group to see and generate its schedules.
         </p>
+        <SearchInput
+          label="Search legal entities"
+          placeholder="Legal name"
+          value={query}
+          onSearch={(changed) =>
+            setParams(
+              new URLSearchParams(
+                searchFor({ q: changed || undefined, page: undefined }),
+              ),
+              { replace: true },
+            )
+          }
+        />
+        {shown.length === 0 && (
+          <p className="text-sm text-muted-foreground">
+            No legal entities match{" "}
+            <strong className="font-semibold text-foreground">{query}</strong>.
+          </p>
+        )}
         <ul className="flex flex-col gap-3">
-          {legalEntities.map((legalEntity) => (
+          {shown.map((legalEntity) => (
             <li key={legalEntity.id} className="flex flex-col gap-1">
               <span className="flex items-center gap-2 px-3 text-sm font-medium">
-                <Flag country={legalEntity.country} className="h-3 w-auto" />
+                <Flag
+                  country={legalEntity.country}
+                  className="h-3 w-4 shrink-0"
+                />
                 {legalEntity.legalName}
               </span>
               <ul className="flex flex-col">
@@ -92,7 +150,7 @@ export default function VariantA() {
                         type="button"
                         onClick={() => setSelected(payGroup.id)}
                         className={cn(
-                          "flex w-full flex-col rounded-md px-3 py-1.5 pl-8 text-left hover:bg-muted",
+                          "flex w-full flex-col rounded-md py-1.5 pr-3 pl-9 text-left hover:bg-muted",
                           selected === payGroup.id && "bg-muted",
                         )}
                       >
@@ -115,6 +173,14 @@ export default function VariantA() {
             </li>
           ))}
         </ul>
+        <Pager
+          page={page}
+          pages={pages}
+          href={(to) => pathname + searchFor({ page: String(to) })}
+          renderLink={({ href, ...props }) => (
+            <Link to={href} preventScrollReset replace {...props} />
+          )}
+        />
       </section>
       <section className="min-w-0 flex-1">
         {found ? (
@@ -195,6 +261,52 @@ function PayGroupPage({
   );
 }
 
+/** The row's status stripe, as variant C's. */
+function stripe({ status }: Row) {
+  const outOfDate = "outOfDate" in status && status.outOfDate;
+  return outOfDate
+    ? "bg-red-500"
+    : status.kind === "live"
+      ? "bg-emerald-500"
+      : status.kind === "none"
+        ? undefined
+        : "bg-amber-400";
+}
+
+/**
+ * A Milestone's date: bold where a Draft's differs from the Live one it
+ * replaces, a dot where it moved off a non-working day, and a tooltip
+ * saying either.
+ */
+function DateCell({ cell }: { cell: Cell }) {
+  const date = (
+    <span className={cn(cell.liveDate && "font-bold")}>
+      {fmt(cell.date)}
+      {cell.movedFor && (
+        <span className="ml-1 inline-block size-1.5 rounded-full bg-sky-500 align-middle" />
+      )}
+    </span>
+  );
+  if (!cell.liveDate && !cell.movedFor) return date;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="cursor-default">{date}</span>
+      </TooltipTrigger>
+      <TooltipContent>
+        <span className="flex flex-col gap-0.5">
+          {cell.liveDate && <span>Live: {fmt(cell.liveDate)}</span>}
+          {cell.movedFor && (
+            <span>
+              Moved from {fmt(cell.gapAlone)} ({cell.movedFor})
+            </span>
+          )}
+        </span>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 function Grid({ payGroup }: { payGroup: PayGroup }) {
   const drafts = payGroup.rows.filter((row) =>
     row.status.kind.startsWith("draft"),
@@ -229,101 +341,120 @@ function Grid({ payGroup }: { payGroup: PayGroup }) {
           Discard
         </Button>
       </div>
-      <div className="overflow-x-auto rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-8" />
-              <TableHead>Pay period</TableHead>
-              <TableHead>Status</TableHead>
-              {payGroup.milestones.map((m) => (
-                <TableHead
-                  key={m.name}
-                  className={cn(m.name === "Pay date" && "bg-muted/50")}
-                  title={`Parties: ${m.parties}`}
-                >
-                  {m.name}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {payGroup.rows.map((row) => {
-              const draft = row.status.kind.startsWith("draft");
-              return (
-                <TableRow
-                  key={row.key}
-                  onClick={() => setOpen(open === row.key ? null : row.key)}
-                  className={cn(
-                    "cursor-pointer",
-                    draft && "bg-amber-50/60",
-                    open === row.key && "bg-muted",
-                  )}
-                >
-                  <TableCell onClick={(e) => e.stopPropagation()}>
-                    {draft && (
-                      <Checkbox
-                        checked={chosen.has(row.key)}
-                        onCheckedChange={(on) => {
-                          const next = new Set(chosen);
-                          if (on) next.add(row.key);
-                          else next.delete(row.key);
-                          setChosen(next);
-                        }}
-                      />
+      <TooltipProvider>
+        <div className="overflow-x-auto rounded-md border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-1 p-0" />
+                <TableHead className="w-8" />
+                <TableHead>Pay period</TableHead>
+                {payGroup.milestones.map((m) => (
+                  <TableHead
+                    key={m.name}
+                    className={cn(m.name === "Pay date" && "bg-muted/50")}
+                    title={`Parties: ${m.parties}`}
+                  >
+                    {m.name}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {payGroup.rows.map((row) => {
+                const draft = row.status.kind.startsWith("draft");
+                return (
+                  <TableRow
+                    key={row.key}
+                    onClick={() => setOpen(open === row.key ? null : row.key)}
+                    className={cn(
+                      "cursor-pointer",
+                      draft && "bg-amber-50/60",
+                      open === row.key && "bg-muted",
                     )}
-                  </TableCell>
-                  <TableCell className="font-medium whitespace-nowrap">
-                    {row.label}
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge row={row} />
-                  </TableCell>
-                  {row.status.kind === "none"
-                    ? payGroup.milestones.map((m) => (
-                        <TableCell
-                          key={m.name}
-                          className="text-muted-foreground"
+                  >
+                    <TableCell
+                      className={cn("w-1 p-0", stripe(row))}
+                      aria-label={statusText(row.status)}
+                    />
+                    <TableCell onClick={(e) => e.stopPropagation()}>
+                      {draft && (
+                        <Checkbox
+                          checked={chosen.has(row.key)}
+                          onCheckedChange={(on) => {
+                            const next = new Set(chosen);
+                            if (on) next.add(row.key);
+                            else next.delete(row.key);
+                            setChosen(next);
+                          }}
+                        />
+                      )}
+                    </TableCell>
+                    <TableCell className="font-medium whitespace-nowrap">
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <span className="cursor-default">{row.label}</span>
+                        </TooltipTrigger>
+                        <TooltipContent
+                          side="right"
+                          className="bg-transparent p-0"
                         >
-                          –
-                        </TableCell>
-                      ))
-                    : row.cells.map((cell, i) => (
-                        <TableCell
-                          key={i}
-                          className={cn(
-                            "whitespace-nowrap",
-                            payGroup.milestones[i]!.name === "Pay date" &&
-                              "bg-muted/50 font-medium",
-                          )}
-                          title={
-                            cell.movedFor
-                              ? `Moved from ${fmt(cell.gapAlone)} (${cell.movedFor})`
-                              : undefined
-                          }
-                        >
-                          {cell.liveDate && (
-                            <span className="text-muted-foreground line-through">
-                              {fmt(cell.liveDate)}
-                            </span>
-                          )}
-                          {cell.liveDate && " → "}
-                          {fmt(cell.date)}
-                          {cell.movedFor && (
-                            <span className="ml-1 inline-block size-1.5 rounded-full bg-sky-500 align-middle" />
-                          )}
-                        </TableCell>
-                      ))}
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </div>
-      <p className="flex items-center gap-2 text-xs text-muted-foreground">
-        <span className="inline-block size-1.5 rounded-full bg-sky-500" /> moved
-        off a non-working day (hover for why) · struck-through: the Live date a
-        Draft replaces · click a row for its versions
+                          <StatusBadge row={row} />
+                        </TooltipContent>
+                      </Tooltip>
+                    </TableCell>
+                    {row.status.kind === "none"
+                      ? payGroup.milestones.map((m) => (
+                          <TableCell
+                            key={m.name}
+                            className="text-muted-foreground"
+                          >
+                            –
+                          </TableCell>
+                        ))
+                      : row.cells.map((cell, i) => (
+                          <TableCell
+                            key={i}
+                            className={cn(
+                              "whitespace-nowrap",
+                              payGroup.milestones[i]!.name === "Pay date" &&
+                                "bg-muted/50 font-medium",
+                            )}
+                          >
+                            <DateCell cell={cell} />
+                          </TableCell>
+                        ))}
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
+      </TooltipProvider>
+      <p className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+        <span>
+          <span className="mr-1 inline-block h-3 w-1 bg-emerald-500 align-middle" />
+          Live
+        </span>
+        <span>
+          <span className="mr-1 inline-block h-3 w-1 bg-amber-400 align-middle" />
+          Draft
+        </span>
+        <span>
+          <span className="mr-1 inline-block h-3 w-1 bg-red-500 align-middle" />
+          Out of date
+        </span>
+        <span>
+          <span className="mr-1 inline-block size-1.5 rounded-full bg-sky-500 align-middle" />
+          moved off a non-working day
+        </span>
+        <span>
+          <strong className="text-foreground">Bold</strong>: differs from Live
+        </span>
+        <span>
+          Hover a period for its status, a date for why · click a row for its
+          versions
+        </span>
       </p>
       {openRow && (
         <aside className="rounded-md border p-4 text-sm">

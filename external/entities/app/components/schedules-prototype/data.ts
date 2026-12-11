@@ -53,7 +53,7 @@ export interface PayGroup {
 export interface LegalEntity {
   id: string;
   legalName: string;
-  country: "GB" | "US" | "NL";
+  country: "GB" | "US" | "NL" | "IE" | "DE" | "ZA" | "IN" | "AU" | "FR";
   belongsTo: string;
   payGroups: PayGroup[];
 }
@@ -329,7 +329,38 @@ export const legalEntities: LegalEntity[] = [
       },
     ],
   },
+  ...(
+    [
+      ["Cobalt Facilities Ireland DAC", "IE", "Cobalt Facilities"],
+      ["Dunmore Estates (Pty) Ltd", "ZA", "Dunmore Estates"],
+      ["Evergreen Maintenance GmbH", "DE", "Evergreen Maintenance"],
+      ["Fairway Lettings Pvt Ltd", "IN", "Fairway Lettings"],
+      ["Granite & Co Pty Ltd", "AU", "Granite & Co"],
+      ["Harbour Property Group SAS", "FR", "Harbour Property Group"],
+      ["Recipher Ltd", "GB", "Internal"],
+      ["Recipher Ireland Ltd", "IE", "Internal"],
+    ] as const
+  ).map(([legalName, country, belongsTo], i) => ({
+    id: `stub-${i}`,
+    legalName,
+    country,
+    belongsTo,
+    payGroups: [
+      {
+        id: `stub-${i}-monthly`,
+        name: "Monthly",
+        structure: "Monthly, paid on the last working day",
+        milestoneSet: "Default",
+        milestoneSetVersion: 1,
+        milestones: [{ name: "Pay date", gap: 0, parties: "Legal Entity" }],
+        rows: [],
+      },
+    ],
+  })),
 ];
+
+/** The list's Legal Entities, sorted by legal name. */
+legalEntities.sort((a, b) => a.legalName.localeCompare(b.legalName));
 
 export const generations: Generation[] = [
   {
