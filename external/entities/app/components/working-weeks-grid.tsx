@@ -83,6 +83,7 @@ function RemoveWorkingWeek({ country }: { country: Country }) {
         type="submit"
         variant="ghost"
         size="icon-sm"
+        className="text-muted-foreground"
         aria-label={`Remove ${name}`}
       >
         <TrashIcon aria-hidden className="size-4" />
