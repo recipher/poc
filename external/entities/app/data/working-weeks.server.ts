@@ -1,13 +1,22 @@
+import { newId, type Author, type Result } from "@poc/db";
+import { addChange } from "@poc/history";
 import { countryName, type Country } from "@poc/ui/lib/countries";
-import type { Kysely } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { mondayToFriday, type WorkingWeek } from "../lib/working-weeks.ts";
+import { isUniqueClash, updatedBy } from "./writes.server.ts";
 
 /**
- * What Entities' loaders read of its Working weeks (ADR 0053): the
- * Countries an Administrator has set, and any Country's, for Schedules.
- * Working weeks announce no Events.
+ * What adding a Country's Working week did: listed it, or refused it
+ * because it's already listed (`alreadyListed`).
+ */
+export type AddWorkingWeekResult = Result<WorkingWeek, "alreadyListed">;
+
+/**
+ * What Entities' loaders read and its actions write of its Working weeks
+ * (ADR 0053), for one request's User: the Countries an Administrator has
+ * set, and any Country's, for Schedules. Working weeks announce no Events.
  */
 export interface WorkingWeeksData {
   /**
@@ -21,22 +30,98 @@ export interface WorkingWeeksData {
    * The one place that rule is kept.
    */
   workingWeekOf(country: Country): Promise<WorkingWeek>;
+  /**
+   * Lists `country` at Monday to Friday, by the User, with an Added Change
+   * of its Country, days and `removed`. A removed Country comes back as
+   * the same record, a version on, so its History continues. Refused if
+   * it's already listed: of two Adds of one Country at once, the unique key
+   * (or a removed one's row lock) lets one through and refuses the other.
+   */
+  addWorkingWeek(country: Country): Promise<AddWorkingWeekResult>;
 }
 
 /** A Working week's columns, as the pages show it. */
 const workingWeekColumns = ["country", "days"] as const;
 
 /**
- * Entities' Working weeks. `createEntitiesData` gives them with the rest
- * of Entities' data.
+ * A Working week's columns as a write returns them for its Change: its
+ * Country, days and `removed`, beside the id and version `addChange`
+ * keeps apart.
  */
-export function createWorkingWeeksData(db: Kysely<DB>): WorkingWeeksData {
+const workingWeekChangeColumns = [
+  "id",
+  "version",
+  "country",
+  "days",
+  "removed",
+] as const;
+
+/**
+ * Entities' Working weeks, read and written as `author`, whom writes
+ * record as their Author. `createEntitiesData` gives them with the rest of
+ * Entities' data.
+ */
+export function createWorkingWeeksData(
+  db: Kysely<DB>,
+  author: Author,
+): WorkingWeeksData {
+  const updatedByAuthor = updatedBy(author);
+
   /** The Working weeks not removed. */
   const listed = () =>
     db
       .selectFrom("workingWeeks")
       .select(workingWeekColumns)
       .where("removed", "=", false);
+
+  /**
+   * Lists `country` at Monday to Friday in `trx`, inserting its row or
+   * bringing back its removed one, or refuses it if it's listed.
+   */
+  async function add(
+    trx: Transaction<DB>,
+    country: Country,
+  ): Promise<AddWorkingWeekResult> {
+    const current = await trx
+      .selectFrom("workingWeeks")
+      .select(["id", "removed"])
+      .where("country", "=", country)
+      // Locked, so of two Adds bringing it back, the second sees it listed.
+      .forUpdate()
+      .executeTakeFirst();
+    if (current && !current.removed) {
+      return { ok: false, failure: "alreadyListed" };
+    }
+    const days = [...mondayToFriday];
+    const row = current
+      ? await trx
+          .updateTable("workingWeeks")
+          .set({ days, removed: false, ...updatedByAuthor })
+          .where("id", "=", current.id)
+          .returning(workingWeekChangeColumns)
+          .executeTakeFirstOrThrow()
+      : await trx
+          .insertInto("workingWeeks")
+          .values({
+            id: newId(),
+            country,
+            days,
+            createdBy: author,
+            updatedBy: author,
+          })
+          .returning(workingWeekChangeColumns)
+          .executeTakeFirstOrThrow();
+    // No `before`, even for one brought back, so every Added Change holds
+    // its Country, days and `removed`, as the seed's do.
+    await addChange(trx, {
+      record: "working-week",
+      kind: "added",
+      by: author,
+      before: null,
+      after: row,
+    });
+    return { ok: true, value: { country: row.country, days: row.days } };
+  }
 
   return {
     async listWorkingWeeks() {
@@ -51,6 +136,16 @@ export function createWorkingWeeksData(db: Kysely<DB>): WorkingWeeksData {
         .where("country", "=", country)
         .executeTakeFirst();
       return row ?? { country, days: [...mondayToFriday] };
+    },
+
+    async addWorkingWeek(country) {
+      try {
+        return await db.transaction().execute((trx) => add(trx, country));
+      } catch (error) {
+        // Another Add inserted it first.
+        if (!isUniqueClash(error, "working_weeks_country_key")) throw error;
+        return { ok: false, failure: "alreadyListed" };
+      }
     },
   };
 }

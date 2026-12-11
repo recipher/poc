@@ -3,6 +3,7 @@ import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import type { LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
+import { readHistory } from "@poc/history";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -105,5 +106,117 @@ describe("workingWeekOf", () => {
       country: "FR",
       days: [1, 2, 3, 4, 5],
     });
+  });
+});
+
+/** The History of `country`'s Working week, newest first. */
+async function changesOf(country: "GB" | "FR" | "SA") {
+  const { id } = await owner
+    .selectFrom("workingWeeks")
+    .select("id")
+    .where("country", "=", country)
+    .executeTakeFirstOrThrow();
+  const { changes } = await readHistory(db, { record: "working-week", id });
+  return changes.map(({ kind, by, before, after, version }) => ({
+    kind,
+    by: by.name,
+    before,
+    after,
+    version,
+  }));
+}
+
+describe("addWorkingWeek", () => {
+  it("lists a Country at Monday to Friday, with an Added Change by the User", async () => {
+    expect(await data.addWorkingWeek("GB")).toEqual({
+      ok: true,
+      value: { country: "GB", days: [1, 2, 3, 4, 5] },
+    });
+
+    expect(await data.listWorkingWeeks()).toContainEqual({
+      country: "GB",
+      days: [1, 2, 3, 4, 5],
+    });
+    expect(await changesOf("GB")).toEqual([
+      {
+        kind: "added",
+        by: "Alice",
+        before: null,
+        after: { country: "GB", days: [1, 2, 3, 4, 5], removed: false },
+        version: 1,
+      },
+    ]);
+  });
+
+  it("refuses a Country already listed, adding no Change", async () => {
+    expect(await data.addWorkingWeek("SA")).toEqual({
+      ok: false,
+      failure: "alreadyListed",
+    });
+
+    expect(await data.workingWeekOf("SA")).toEqual({
+      country: "SA",
+      days: [1, 2, 3, 4, 7],
+    });
+    expect(await changesOf("SA")).toHaveLength(1);
+  });
+
+  it("lets one of two Adds of a Country at once through, and refuses the other", async () => {
+    const results = await Promise.all([
+      data.addWorkingWeek("GB"),
+      data.addWorkingWeek("GB"),
+    ]);
+
+    expect(results).toEqual(
+      expect.arrayContaining([
+        { ok: true, value: { country: "GB", days: [1, 2, 3, 4, 5] } },
+        { ok: false, failure: "alreadyListed" },
+      ]),
+    );
+    expect(await changesOf("GB")).toHaveLength(1);
+  });
+
+  it("brings a removed Country back at Monday to Friday, its History continuing", async () => {
+    await data.addWorkingWeek("FR");
+    await owner
+      .updateTable("workingWeeks")
+      .set({ days: [6, 7], removed: true, version: 2 })
+      .where("country", "=", "FR")
+      .execute();
+
+    expect(await data.addWorkingWeek("FR")).toEqual({
+      ok: true,
+      value: { country: "FR", days: [1, 2, 3, 4, 5] },
+    });
+
+    expect(await data.listWorkingWeeks()).toContainEqual({
+      country: "FR",
+      days: [1, 2, 3, 4, 5],
+    });
+    const changes = await changesOf("FR");
+    expect(changes).toHaveLength(2);
+    expect(changes[0]).toEqual({
+      kind: "added",
+      by: "Alice",
+      before: null,
+      after: { country: "FR", days: [1, 2, 3, 4, 5], removed: false },
+      version: 3,
+    });
+  });
+
+  it("lets one of two Adds bringing a removed Country back through, and refuses the other", async () => {
+    await addRemoved("GB");
+
+    const results = await Promise.all([
+      data.addWorkingWeek("GB"),
+      data.addWorkingWeek("GB"),
+    ]);
+
+    expect(results).toEqual(
+      expect.arrayContaining([
+        { ok: true, value: { country: "GB", days: [1, 2, 3, 4, 5] } },
+        { ok: false, failure: "alreadyListed" },
+      ]),
+    );
   });
 });
