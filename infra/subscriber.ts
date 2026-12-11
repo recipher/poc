@@ -6,6 +6,7 @@
 
 import { mappingTags } from "@poc/auth/infra";
 
+import { eventPattern } from "./event-pattern";
 import { maintenanceServer } from "./maintenance";
 
 /** How long `<Name>Events` and `<Name>FailedEvents` keep an Event: SQS's longest, 14 days. */
@@ -47,7 +48,9 @@ function withMaintenance(
 /**
  * `<Name>Subscriber`: a Lambda on `bus` for Events whose `source` is one of
  * `sources`, and, given `detailTypes`, whose `detail-type` is one of those,
- * made from `fn` (its handler, links, environment, and so on).
+ * except that a source in `detailTypesOf` gives only its own (as the
+ * Inbox's gives Holidays' `Sync finished` alone), made from `fn` (its
+ * handler, links, environment, and so on).
  *
  * It's buffered (ADR 0048): its rule puts each Event on `<Name>Events`, a
  * standard queue kept 14 days, which feeds the Lambda through
@@ -75,21 +78,25 @@ export function declareBusSubscriber(
     bus,
     sources,
     detailTypes,
+    detailTypesOf,
     failedEvents: keepsFailedEvents = true,
     ...fn
   }: {
     bus: sst.aws.Bus;
     sources: string[];
     detailTypes?: string[];
+    detailTypesOf?: Record<string, string[]>;
     failedEvents?: boolean;
   } & Pick<
     sst.aws.FunctionArgs,
     "handler" | "vpc" | "link" | "timeout" | "environment" | "concurrency"
   >,
 ) {
-  const pattern = {
-    source: sources,
-    ...(detailTypes ? { detailType: detailTypes } : {}),
+  // Set on the rule itself, over SST's: its `pattern` can't say `$or`.
+  const rule = {
+    eventPattern: JSON.stringify(
+      eventPattern({ sources, detailTypes, detailTypesOf }),
+    ),
   };
 
   if (!keepsFailedEvents) {
@@ -104,7 +111,7 @@ export function declareBusSubscriber(
         permissions: maintenanceServer.permissions,
         environment: withMaintenance(fn.environment),
       },
-      { pattern },
+      { transform: { rule } },
     );
     return {
       subscriber,
@@ -133,9 +140,9 @@ export function declareBusSubscriber(
   });
 
   // Its own policy lets the rule put Events on `<Name>Events`.
-  const rule = bus.subscribeQueue(`${name}Events`, events, {
-    pattern,
+  const subscription = bus.subscribeQueue(`${name}Events`, events, {
     transform: {
+      rule,
       target: (args) => {
         args.deadLetterConfig = { arn: failedEvents.arn };
       },
@@ -197,7 +204,7 @@ export function declareBusSubscriber(
             {
               test: "ArnEquals",
               variable: "aws:SourceArn",
-              values: [rule.apply((r) => r.nodes.rule.arn)],
+              values: [subscription.apply((s) => s.nodes.rule.arn)],
             },
           ],
         },

@@ -7,6 +7,7 @@ import {
   accountRecord,
   accountAnnouncedDetailType,
   accountSource,
+  countryYearSnapshotDetail,
   detailSchemas,
   emailChangedDetail,
   owningAppDetailTypes,
@@ -394,6 +395,76 @@ describe("a Sync finished Event's detail", () => {
   });
 });
 
+const countryYear = {
+  id: "01KH00000000000000000000H1",
+  country: "GB",
+  year: 2027,
+  version: 3,
+  holidays: [
+    { name: "New Year's Day", date: "2027-01-01", regions: [] },
+    { name: "Good Friday", date: "2027-03-26", regions: [] },
+  ],
+};
+
+describe("a Country-year snapshot's detail", () => {
+  it("accepts a Country-year with its Holidays", () => {
+    expect(countryYearSnapshotDetail.parse(countryYear)).toEqual(countryYear);
+  });
+
+  it("accepts one with no Holidays, which is still held", () => {
+    const empty = { ...countryYear, country: "AQ", holidays: [] };
+    expect(countryYearSnapshotDetail.parse(empty)).toEqual(empty);
+  });
+
+  it("accepts a Regional Holiday with an Observed date", () => {
+    const stAndrews = {
+      name: "St Andrew's Day",
+      date: "2026-11-30",
+      observed: "2026-12-01",
+      regions: ["GB-SCT"],
+    };
+    const detail = { ...countryYear, year: 2026, holidays: [stAndrews] };
+    expect(countryYearSnapshotDetail.parse(detail)).toEqual(detail);
+  });
+
+  it("accepts version 0, the seeded Copy's, which any real snapshot replaces", () => {
+    const seeded = { ...countryYear, version: 0 };
+    expect(countryYearSnapshotDetail.parse(seeded)).toEqual(seeded);
+  });
+
+  it("strips fields it doesn't know", () => {
+    expect(
+      countryYearSnapshotDetail.parse({
+        ...countryYear,
+        by,
+        holidays: countryYear.holidays.map((holiday) => ({
+          ...holiday,
+          uuid: "9b1e…",
+          added: true,
+        })),
+      }),
+    ).toEqual(countryYear);
+  });
+
+  it("refuses a malformed one", () => {
+    const [newYear] = countryYear.holidays;
+    const { holidays, ...withoutHolidays } = countryYear;
+    expect(holidays).toHaveLength(2);
+    for (const detail of [
+      withoutHolidays,
+      { ...countryYear, id: "h1" },
+      { ...countryYear, version: -1 },
+      { ...countryYear, version: 1.5 },
+      { ...countryYear, year: 2027.5 },
+      { ...countryYear, holidays: [{ ...newYear, date: "1 January 2027" }] },
+      { ...countryYear, holidays: [{ ...newYear, observed: "2027-1-3" }] },
+      { ...countryYear, holidays: [{ ...newYear, regions: undefined }] },
+    ]) {
+      expect(countryYearSnapshotDetail.safeParse(detail).success).toBe(false);
+    }
+  });
+});
+
 const emailChanged = {
   id: "01KH00000000000000000000C1",
   userId: "auth0|abc123",
@@ -595,13 +666,23 @@ describe("the detail-types", () => {
     });
   });
 
-  it("names Sync finished, from Holidays", () => {
+  it("names Sync finished and the Country-year snapshots, from Holidays", () => {
     expect(holidaysSource).toBe("poc.holidays");
-    expect(holidaysDetailTypes).toEqual({ syncFinished: "Sync finished" });
+    expect(holidaysDetailTypes).toEqual({
+      syncFinished: "Sync finished",
+      holidaysChanged: "Holidays changed",
+      holidaysAnnounced: "Holidays announced",
+    });
     expect(detailSchemas["Sync finished"]).toEqual({
       source: "poc.holidays",
       schema: syncFinishedDetail,
     });
+    for (const detailType of ["Holidays changed", "Holidays announced"]) {
+      expect(detailSchemas[detailType as keyof typeof detailSchemas]).toEqual({
+        source: "poc.holidays",
+        schema: countryYearSnapshotDetail,
+      });
+    }
   });
 
   it("names four from Entities, an External App, each with a Legal Entity's schema", () => {
@@ -641,7 +722,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(21);
+    expect(Object.keys(detailSchemas)).toHaveLength(23);
   });
 });
 
