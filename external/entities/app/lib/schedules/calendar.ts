@@ -1,7 +1,7 @@
-// The Schedules calendars (#541, calendar 1): each day's Holidays and
+// The Schedules calendars (#541, calendars 1 and 2): each day's Holidays and
 // non-working Parties, the Milestones on each day, the months shown, the
 // span they move over, and the colours. Pure, plain ISO dates: the Month
-// view uses it, and the Year view should.
+// view uses it, and so does the Year view.
 import { partyNames } from "../milestone-sets";
 import { addDays, isoFrom, isoWeekdayOf, monthEnd, partsOf } from "./days";
 import {
