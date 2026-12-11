@@ -25,6 +25,7 @@ import {
   insertDraft,
   storedSchedules,
 } from "./schedule-records.server.ts";
+import { inTransaction } from "./writes.server.ts";
 
 /**
  * One run of generating a Pay group's Schedules: its range, by its first
@@ -112,7 +113,7 @@ export async function generateSchedules(
   { from, to }: { from: string; to: string },
 ): Promise<GenerateSchedulesResult> {
   if (!ulid.test(payGroupId)) return { ok: false, failure: "notFound" };
-  return db.transaction().execute(async (trx) => {
+  return inTransaction(db, async (trx) => {
     const locked = await trx
       .selectFrom("payGroups")
       .select(["frequency", "periodStart"])

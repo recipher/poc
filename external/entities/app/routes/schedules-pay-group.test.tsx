@@ -31,6 +31,11 @@ const data = createEntitiesData(
 /** Recipher Ltd's seeded Pay groups. */
 const recipherMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG001";
 const recipherWeekly = "01KJ4M8Z2B3W5Q6R7T8V9PG002";
+/**
+ * Acme Construction Ltd's seeded Monthly, which the seed gives no
+ * Schedules (it gives Recipher Ltd's Monthly salaried some).
+ */
+const acmeMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG004";
 
 /** Today, as the grid's first period contains it: Friday 11 December 2026. */
 beforeEach(() => {
@@ -128,12 +133,12 @@ async function periods() {
 
 describe("/schedules/:payGroupId", () => {
   it("heads the page with the Pay group, its Legal Entity, its Pay dates' structure and its Milestone set's latest version", async () => {
-    renderAt(`/schedules/${recipherMonthly}`, data);
+    renderAt(`/schedules/${acmeMonthly}`, data);
 
-    expect(await details("Monthly salaried")).toEqual({
-      "Legal entity": "Recipher Ltd",
+    expect(await details("Monthly")).toEqual({
+      "Legal entity": "Acme Construction Ltd",
       "Pay dates": "Monthly · paid on the last day of the period",
-      "Milestone set": "Monthly (internal), version 1",
+      "Milestone set": "Monthly (external), version 1",
     });
   });
 
@@ -165,7 +170,7 @@ describe("/schedules/:payGroupId", () => {
   });
 
   it("says there are no Generations yet, on its Generations tab", async () => {
-    renderAt(`/schedules/${recipherMonthly}/generations`, data);
+    renderAt(`/schedules/${acmeMonthly}/generations`, data);
 
     expect(
       await within(await pane()).findByText("No generations yet."),
@@ -176,7 +181,7 @@ describe("/schedules/:payGroupId", () => {
   });
 
   it("says no Changes are recorded yet, on its Changes tab", async () => {
-    renderAt(`/schedules/${recipherMonthly}/changes`, data);
+    renderAt(`/schedules/${acmeMonthly}/changes`, data);
 
     expect(
       await within(await pane()).findByText("No changes recorded yet"),
@@ -256,7 +261,7 @@ describe("/schedules/:payGroupId", () => {
   it("starts at the period containing today in UTC", async () => {
     // Still 31 December in New York.
     vi.setSystemTime(new Date("2027-01-01T04:30:00Z"));
-    renderAt(`/schedules/${recipherMonthly}`, data);
+    renderAt(`/schedules/${acmeMonthly}`, data);
 
     const shown = await periods();
     expect(shown[0]).toBe("Jan 2027");

@@ -43,9 +43,10 @@ export interface GenerationListing {
  * The Pay group `payGroupId`'s Generations, newest first, each with what
  * it did to each period, in order. What it did never changes; what has
  * become of a Draft it left is read from its period's History since: the
- * first Change after it that approved the Draft, discarded it or
- * generated another in its place, and still a Draft with none. A drafted
- * period replaced the version the last `approved` Change before it made.
+ * first Change after the `generated` one that made the Draft, which
+ * approved it, discarded it or generated another in its place, and still
+ * a Draft with none. A drafted period replaced the version the last
+ * `approved` Change before its `generated` one made.
  */
 export async function listGenerationsIn(
   db: Kysely<DB>,
@@ -88,15 +89,50 @@ export async function listGenerationsIn(
   }
   const numberOf = (after: unknown) => (after as { number: number }).number;
 
+  // Each drafted period writes one `generated` Change, and nothing else
+  // does, so the nth Generation, oldest first, to draft a period wrote its
+  // nth `generated` Change. The History's own order then says what came
+  // after, even when Changes share a time, as the seed's, made in one
+  // transaction, do.
+  const draftedSoFar = new Map<string, number>();
+  const generatedOf = new Map(
+    [...generations].reverse().map(({ id, outcomes }) => {
+      const generated = new Map<string, number>();
+      for (const { first, kind } of outcomes) {
+        if (kind === "drafted") {
+          draftedSoFar.set(first, (draftedSoFar.get(first) ?? 0) + 1);
+        }
+        if (kind === "drafted" || kind === "kept") {
+          generated.set(first, draftedSoFar.get(first) ?? 0);
+        }
+      }
+      return [id, generated];
+    }),
+  );
+
   return generations.map(
     ({ id, fromFirstDay, toFirstDay, madeAt, madeBy, outcomes }) => {
-      const made = madeAt.getTime();
+      /**
+       * The period `first`'s Changes, by version, split at the `generated`
+       * one that made the Draft this Generation left: those before, and
+       * those after.
+       */
+      function around(first: string) {
+        const periodChanges = changesOf.get(first) ?? [];
+        const nth = generatedOf.get(id)!.get(first)!;
+        let seen = 0;
+        const at = periodChanges.findIndex(
+          (change) => change.kind === "generated" && ++seen === nth,
+        );
+        return {
+          before: at < 0 ? [] : periodChanges.slice(0, at),
+          after: at < 0 ? [] : periodChanges.slice(at + 1),
+        };
+      }
 
       /** What has become of the Draft this Generation left for `first`. */
       function nowOf(first: string): DraftNow {
-        const after = (changesOf.get(first) ?? []).find(
-          (change) => change.at.getTime() > made,
-        );
+        const [after] = around(first).after;
         switch (after?.kind) {
           case undefined:
             return { state: "draft", id: draftOf.get(first)! };
@@ -118,11 +154,8 @@ export async function listGenerationsIn(
         periods: outcomes.map((outcome): GenerationPeriod => {
           switch (outcome.kind) {
             case "drafted": {
-              const live = (changesOf.get(outcome.first) ?? [])
-                .filter(
-                  (change) =>
-                    change.kind === "approved" && change.at.getTime() < made,
-                )
+              const live = around(outcome.first)
+                .before.filter(({ kind }) => kind === "approved")
                 .at(-1);
               return {
                 ...outcome,
