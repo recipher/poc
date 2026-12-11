@@ -36,12 +36,14 @@ describe("editPayrollProvider", () => {
       name: "Paie Parisienne",
       kind: "external",
       country: "FR",
+      region: null,
     });
 
     const edited = await data.editPayrollProvider(id, {
       name: "Paie de Paris",
       kind: "external",
       country: "BE",
+      region: null,
     });
 
     expect(edited).toEqual({
@@ -51,6 +53,7 @@ describe("editPayrollProvider", () => {
         name: "Paie de Paris",
         kind: "external",
         country: "BE",
+        region: null,
         archived: false,
       },
     });
@@ -86,12 +89,14 @@ describe("editPayrollProvider", () => {
       name: "Kind Payroll",
       kind: "external",
       country: "FR",
+      region: null,
     });
 
     await data.editPayrollProvider(id, {
       name: "Kind Payroll",
       kind: "internal",
       country: "FR",
+      region: null,
     });
 
     const { changes } = await data.listPayrollProviderChanges(id);
@@ -107,6 +112,7 @@ describe("editPayrollProvider", () => {
       name: "Still Payroll",
       kind: "internal",
       country: "FR",
+      region: null,
     } as const;
     const id = await add(input);
 
@@ -122,6 +128,7 @@ describe("editPayrollProvider", () => {
       name: "Twice Payroll",
       kind: "internal",
       country: "FR",
+      region: null,
     } as const;
     const id = await add(input);
 
@@ -141,7 +148,12 @@ describe("editPayrollProvider", () => {
 
 describe("editPayrollProvider's refusals", () => {
   it("refuses an unknown or malformed id", async () => {
-    const input = { name: "Nobody", kind: "internal", country: "FR" } as const;
+    const input = {
+      name: "Nobody",
+      kind: "internal",
+      country: "FR",
+      region: null,
+    } as const;
 
     expect(
       await data.editPayrollProvider("01KJZZZZZZZZZZZZZZZZZZZZZZ", input),
@@ -157,6 +169,7 @@ describe("editPayrollProvider's refusals", () => {
       name: "Gone Payroll",
       kind: "internal",
       country: "FR",
+      region: null,
     } as const;
     const id = await add(input);
     await data.archivePayrollProvider(id);
@@ -178,6 +191,7 @@ describe("editPayrollProvider's refusals", () => {
       name: "Clash Payroll",
       kind: "external",
       country: "GB",
+      region: null,
     });
 
     expect(
@@ -185,6 +199,7 @@ describe("editPayrollProvider's refusals", () => {
         name: "recipher payroll",
         kind: "external",
         country: "GB",
+        region: null,
       }),
     ).toEqual({
       ok: false,
@@ -202,12 +217,14 @@ describe("editPayrollProvider's refusals", () => {
       name: "Held Payroll",
       kind: "external",
       country: "IE",
+      region: null,
     });
     await data.archivePayrollProvider(held);
     const id = await add({
       name: "Holder Payroll",
       kind: "external",
       country: "IE",
+      region: null,
     });
 
     expect(
@@ -215,6 +232,7 @@ describe("editPayrollProvider's refusals", () => {
         name: "HELD payroll",
         kind: "external",
         country: "IE",
+        region: null,
       }),
     ).toEqual({
       ok: false,
@@ -228,6 +246,7 @@ describe("editPayrollProvider's refusals", () => {
       name: "Recipher Payroll",
       kind: "internal",
       country: "FR",
+      region: null,
     });
 
     expect(
@@ -235,6 +254,7 @@ describe("editPayrollProvider's refusals", () => {
         name: "Recipher Payroll",
         kind: "internal",
         country: "GB",
+        region: null,
       }),
     ).toMatchObject({ ok: false, failure: "nameTaken" });
   });
@@ -244,6 +264,7 @@ describe("editPayrollProvider's refusals", () => {
       name: "Recase payroll",
       kind: "internal",
       country: "FR",
+      region: null,
     });
 
     expect(
@@ -251,6 +272,7 @@ describe("editPayrollProvider's refusals", () => {
         name: "Recase Payroll",
         kind: "internal",
         country: "FR",
+        region: null,
       }),
     ).toMatchObject({ ok: true, value: { name: "Recase Payroll" } });
   });
@@ -262,6 +284,7 @@ describe("archivePayrollProvider", () => {
       name: "Archivable Payroll",
       kind: "external",
       country: "FR",
+      region: null,
     });
 
     expect(await data.archivePayrollProvider(id)).toEqual({
@@ -296,6 +319,7 @@ describe("archivePayrollProvider", () => {
       name: "Twice Archived",
       kind: "external",
       country: "FR",
+      region: null,
     });
     await data.archivePayrollProvider(id);
 
@@ -326,6 +350,7 @@ describe("restorePayrollProvider", () => {
       name: "Restorable Payroll",
       kind: "external",
       country: "FR",
+      region: null,
     });
     await data.archivePayrollProvider(id);
 
@@ -353,6 +378,7 @@ describe("restorePayrollProvider", () => {
       name: "Open Payroll",
       kind: "external",
       country: "FR",
+      region: null,
     });
 
     expect(await data.restorePayrollProvider(id)).toEqual({

@@ -29,6 +29,7 @@ function input(fields: Partial<AccountInput> = {}): AccountInput {
   return {
     name: `Lists ${n}`,
     country: "GB",
+    region: null,
     plan: "Team",
     status: "Active",
     ownerEmail: `lee${n}@lists.test`,

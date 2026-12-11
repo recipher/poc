@@ -110,7 +110,9 @@ describe("creating the History", () => {
       memoryPublisher(),
       fakeWriter(),
     );
-    const { id, ...fields } = acme;
+    // Accounts had no Region when this migration was written.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { id, region, ...fields } = acme;
     expect((await data.listChanges(id)).changes).toEqual([
       {
         id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),

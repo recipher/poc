@@ -6,6 +6,7 @@ import {
   yesNo,
   type ChangeField,
 } from "@poc/ui/components/changes-tab";
+import { regionValue } from "@poc/ui/components/country-and-region";
 import { isDate } from "@poc/ui/lib/date";
 import { Link, useLocation } from "react-router";
 
@@ -62,6 +63,7 @@ function fieldsOf(
     },
     legalName: { label: "Legal name" },
     country: { label: "Country", format: countryValue },
+    region: { label: "Region", format: regionValue },
     payrollProviderId: {
       label: "Payroll provider",
       format: (value) =>

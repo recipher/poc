@@ -25,6 +25,7 @@ import {
 } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { FormField } from "@poc/ui/components/form-field";
+import { FormSection } from "@poc/ui/components/form-section";
 import { Input } from "@poc/ui/components/input";
 import {
   Select,
@@ -212,11 +213,7 @@ export function MilestoneSetForm({
     >
       <h2 className="text-xl font-semibold">{title}</h2>
       {!milestoneSet && <input type="hidden" name="intent" value="add" />}
-      <div
-        role="group"
-        aria-label="Milestone set"
-        className="flex flex-col gap-4"
-      >
+      <FormSection title="Milestone set">
         <FormField
           {...checks.field("milestoneSetName")}
           label="Name"
@@ -268,7 +265,7 @@ export function MilestoneSetForm({
             />
           </>
         )}
-      </div>
+      </FormSection>
       <section
         aria-labelledby="milestones-heading"
         className="flex flex-col gap-2"
@@ -474,11 +471,15 @@ function KindChoice({
           </label>
         ))}
       </div>
+      {/*
+       * No room kept for an error, unlike a field's: Kind has no hint, and
+       * ends the group on Add, where an empty line reads as padding.
+       */}
       <p
         id={help}
         aria-live="polite"
         className={cn(
-          "min-h-4 text-xs",
+          "text-xs",
           kindField.error
             ? "font-medium text-destructive"
             : "text-muted-foreground",

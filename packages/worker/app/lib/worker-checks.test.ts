@@ -19,6 +19,7 @@ const valid = {
   location: "York",
   status: "Active",
   country: "GB",
+  region: "",
   email: "mia.novak@example.org",
   startDate: "2026-02-02",
   accountId: "",
@@ -45,6 +46,9 @@ const cases: [string, Partial<typeof valid>][] = [
   ["only spaces", { name: "  ", role: " ", location: "\t" }],
   ...each("status", ["Retired", "active"]),
   ...each("country", ["XX", "gb"]),
+  ...each("region", ["GB-SCT", " GB-WLS ", "US-TX", "gb-sct", "Scotland"]),
+  ["a Region with no country", { country: "", region: "GB-SCT" }],
+  ["a Region and a role wrong", { region: "US-TX", role: "" }],
   ...each("email", [
     "mia@",
     "mia@example",

@@ -42,6 +42,7 @@ async function added(registrationNumber: string | null = null) {
     belongsTo: acme,
     legalName: "Acme Construction GmbH",
     country: "DE",
+    region: null,
     registrationNumber,
     payrollProviderId: recipherPayroll,
     firstPayGroup: monthlyPayGroup,
@@ -56,6 +57,7 @@ describe("announcing Legal Entities", () => {
       belongsTo: "internal",
       legalName: "Recipher GmbH",
       country: "DE",
+      region: null,
       registrationNumber: "HRB 12345",
       payrollProviderId: recipherPayroll,
       firstPayGroup: monthlyPayGroup,
@@ -73,6 +75,7 @@ describe("announcing Legal Entities", () => {
             id: result.value.id,
             legalName: "Recipher GmbH",
             country: "DE",
+            region: null,
             registrationNumber: "HRB 12345",
             accountId: null,
             archived: false,
@@ -92,6 +95,7 @@ describe("announcing Legal Entities", () => {
     await data.editLegalEntity(id, {
       legalName: "Acme Bau GmbH",
       country: "DE",
+      region: "DE-BE",
       registrationNumber: "HRB 99",
       payrollProviderId: recipherPayroll,
     });
@@ -106,6 +110,7 @@ describe("announcing Legal Entities", () => {
           id,
           legalName: "Acme Bau GmbH",
           country: "DE",
+          region: "DE-BE",
           registrationNumber: "HRB 99",
           accountId: acme,
           archived: false,
@@ -115,6 +120,7 @@ describe("announcing Legal Entities", () => {
         },
         before: {
           legalName: "Acme Construction GmbH",
+          region: null,
           registrationNumber: null,
         },
       },
@@ -128,6 +134,7 @@ describe("announcing Legal Entities", () => {
     await data.editLegalEntity(id, {
       legalName: "Acme Construction GmbH",
       country: "DE",
+      region: null,
       registrationNumber: "HRB 7",
       payrollProviderId: recipherPayroll,
     });
@@ -193,6 +200,7 @@ describe("announcing Legal Entities", () => {
       belongsTo: "internal",
       legalName: "Recipher Inc",
       country: "US",
+      region: null,
       registrationNumber: null,
       payrollProviderId: recipherPayroll,
       firstPayGroup: monthlyPayGroup,
@@ -227,6 +235,7 @@ describe("announcing Legal Entities", () => {
       belongsTo: "internal",
       legalName: "Recipher Taken",
       country: "GB",
+      region: null,
       // Recipher Ltd's, as the seed holds it.
       registrationNumber: "09876543",
       payrollProviderId: recipherPayroll,

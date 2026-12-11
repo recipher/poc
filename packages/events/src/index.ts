@@ -18,6 +18,13 @@ import { z } from "zod";
 /** A ULID, as every record's and Event's id is. */
 const ulid = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{26}$/);
 
+/**
+ * The record's Region within its `country`, by its ISO 3166-2 code
+ * (`GB-SCT`), or null for none. A publisher from before records had one
+ * leaves it out, so receivers read a missing one as none.
+ */
+const region = z.string().nullish();
+
 /** Who made the change, as the record's `updatedBy` holds it. */
 export const author = z.object({
   id: z.string(),
@@ -56,6 +63,7 @@ export const accountRecord = z.object({
    */
   ownerEmail: z.string().nullish(),
   country: z.string(),
+  region,
   plan: z.string(),
   status: z.string(),
   customerSince: z.iso.date(),
@@ -72,6 +80,7 @@ export const workerRecord = z.object({
   status: z.string(),
   email: z.string(),
   country: z.string(),
+  region,
   startDate: z.iso.date(),
   /** The Account the Worker works for, if any. */
   accountId: ulid.nullable(),
@@ -87,6 +96,7 @@ export const legalEntityRecord = z.object({
   id: ulid,
   legalName: z.string(),
   country: z.string(),
+  region,
   registrationNumber: z.string().nullable(),
   /** The Account it belongs to, fixed when it's added; null when Internal. */
   accountId: ulid.nullable(),
@@ -362,6 +372,7 @@ export const workerFields = {
   location: "Location",
   status: "Status",
   country: "Country",
+  region: "Region",
   email: "Email",
   startDate: "Start date",
 } as const satisfies Record<Exclude<keyof WorkerRecord, Bookkeeping>, string>;
@@ -377,6 +388,7 @@ export const accountFields = {
   plan: "Plan",
   status: "Status",
   country: "Country",
+  region: "Region",
   customerSince: "Customer since",
   seats: "Seats",
 } as const satisfies Record<

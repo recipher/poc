@@ -120,11 +120,20 @@ function type(label: string, value: string) {
   fireEvent.change(field(label), { target: { value } });
 }
 
-/** Picks `option` from the Select labelled `label`. */
+/**
+ * Picks `option` from the Select or Combobox labelled `label`: a Combobox
+ * opens on a click, a Select on Enter.
+ */
 async function choose(label: string, option: string) {
-  fireEvent.keyDown(within(pane()).getByRole("combobox", { name: label }), {
-    key: "Enter",
-  });
+  const control = within(pane()).getByRole("combobox", { name: label });
+  fireEvent.click(control);
+  fireEvent.keyDown(control, { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+}
+
+/** Picks `option` from the Combobox labelled `label`. */
+async function pick(label: string, option: string) {
+  fireEvent.click(within(pane()).getByRole("combobox", { name: label }));
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
@@ -202,6 +211,55 @@ describe("adding an Account", () => {
     expect(await screen.findByRole("status")).toHaveTextContent(
       "Saved Juniper Builds",
     );
+  });
+
+  it("asks for a Region once a country is chosen, in its word, and clears it for a new country", async () => {
+    renderAt("/accounts/new");
+    await screen.findByRole("heading", { name: "New account" });
+
+    const region = (label: string) =>
+      within(pane()).getByRole("combobox", { name: label });
+    expect(region("Region (optional)")).toBeDisabled();
+    expect(region("Region (optional)")).toHaveAccessibleDescription(
+      "Choose a country first",
+    );
+
+    await choose("Country", "United Kingdom");
+    expect(region("Nation (optional)")).toBeEnabled();
+    await pick("Nation (optional)", "Scotland");
+    expect(region("Nation (optional)")).toHaveTextContent(/^Scotland$/);
+
+    await choose("Country", "United States");
+    expect(region("State (optional)")).toHaveTextContent(/^No state$/);
+  });
+
+  it("saves a Region with the country, showing them together", async () => {
+    renderAt("/accounts/new");
+    await screen.findByRole("heading", { name: "New account" });
+
+    type("Name", "Juniper Builds Texas");
+    type("Owner email", "ada@x.test");
+    await choose("Plan", "Team");
+    await choose("Status", "Trial");
+    await choose("Country", "United States");
+    await pick("State (optional)", "Texas");
+    await pickDate(field("Customer since"), "2026-02-02");
+    type("Seats", "5");
+    save();
+
+    expect(
+      await screen.findByRole("heading", { name: "Juniper Builds Texas" }),
+    ).toBeInTheDocument();
+    expect(
+      within(pane()).getByText("Texas, United States"),
+    ).toBeInTheDocument();
+    expect(
+      await owner
+        .selectFrom("accounts")
+        .select(["country", "region"])
+        .where("name", "=", "Juniper Builds Texas")
+        .executeTakeFirst(),
+    ).toEqual({ country: "US", region: "US-TX" });
   });
 
   it("shows each missing field's error, keeping what was typed, without a toast", async () => {
@@ -329,6 +387,7 @@ describe("the form's inline errors", () => {
     );
     for (const [label, id] of [
       ["Country", "account-country"],
+      ["Region (optional)", "account-region"],
       ["Plan", "account-plan"],
       ["Status", "account-status"],
     ]) {
@@ -365,6 +424,7 @@ describe("editing an Account", () => {
       ["Plan", "Team"],
       ["Status", "Trial"],
       ["Country", "Germany"],
+      ["State (optional)", "Bavaria"],
     ]) {
       expect(
         within(pane()).getByRole("combobox", { name: label }),
@@ -547,6 +607,18 @@ describe("the new and edit actions", () => {
           country: "Choose a country",
           customerSince: "Choose a date",
         },
+        values: fields,
+      },
+    });
+  });
+
+  it("refuses a Region that isn't the country's, keeping the input", async () => {
+    const fields = { ...valid, region: "GB-SCT" };
+
+    expect(await add(fields)).toMatchObject({
+      init: { status: 400 },
+      data: {
+        errors: { region: "Choose one of the country’s regions" },
         values: fields,
       },
     });

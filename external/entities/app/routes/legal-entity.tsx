@@ -2,7 +2,7 @@ import { ArrowUturnLeftIcon, PencilIcon } from "@heroicons/react/16/solid";
 import { ShellLink } from "@poc/frame/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
-import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
+import { CountryAndRegion } from "@poc/ui/components/country-and-region";
 import {
   RecordHeader,
   type RecordDetail,
@@ -246,7 +246,12 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
           },
           {
             label: "Country",
-            value: <CountryWithFlag country={legalEntity.country} />,
+            value: (
+              <CountryAndRegion
+                country={legalEntity.country}
+                region={legalEntity.region}
+              />
+            ),
           },
           {
             label: "Payroll provider",

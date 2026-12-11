@@ -67,6 +67,7 @@ async function addLegalEntity(legalName: string, payrollProviderId: string) {
     belongsTo: "internal",
     legalName,
     country: "DE",
+    region: null,
     registrationNumber: null,
     payrollProviderId,
     firstPayGroup: monthlyPayGroup,
@@ -220,6 +221,7 @@ describe("a Pay group's own Payroll provider", () => {
       belongsTo: "internal",
       legalName: "Erste GmbH",
       country: "DE",
+      region: null,
       registrationNumber: null,
       payrollProviderId: lohnwerk,
       firstPayGroup: { ...monthlyPayGroup, payrollProviderId: northgate },
@@ -240,6 +242,7 @@ describe("a Pay group's own Payroll provider", () => {
         belongsTo: "internal",
         legalName,
         country: "DE",
+        region: null,
         registrationNumber: null,
         payrollProviderId: lohnwerk,
         firstPayGroup: { ...monthlyPayGroup, payrollProviderId },
@@ -274,6 +277,7 @@ describe("a Legal Entity's Payroll provider change", () => {
     await data.editLegalEntity(id, {
       legalName: "Einmal GmbH",
       country: "DE",
+      region: null,
       registrationNumber: null,
       payrollProviderId: northgate,
     });
@@ -349,6 +353,7 @@ describe("listPayrollProviderUsedBy's Pay groups", () => {
     await data.editLegalEntity(id, {
       legalName: "Umzug GmbH",
       country: "DE",
+      region: null,
       registrationNumber: null,
       payrollProviderId: after,
     });

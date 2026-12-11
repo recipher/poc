@@ -142,6 +142,7 @@ describe("a Worker who sees only themselves", () => {
       location: "York",
       status: "Active",
       country: "GB",
+      region: null,
       email: "lone-one@archived.test",
       startDate: "2026-02-02",
       accountId: null,

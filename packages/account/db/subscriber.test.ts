@@ -152,6 +152,7 @@ describe("AccountSubscriber", () => {
       accountId: "01KH00000000000000000000A1",
       legalName: "Acme Construction Ltd",
       country: "GB",
+      region: null,
       registrationNumber: "01234567",
       archived: false,
       version: 1,

@@ -48,6 +48,7 @@ describe("searchLegalEntities", () => {
       id: "01KJDNKQ5538NDAC7GTNTBF3TS",
       legalName: "Acme Construction (Scotland) Ltd",
       country: "GB",
+      region: null,
       registrationNumber: "SC 123456",
       archived: false,
       belongsTo: { id: acme, name: "Acme Construction", archived: false },
@@ -216,6 +217,7 @@ describe("findLegalEntity", () => {
       id: "01KJBT5WD57154QHX5BWPE3TJB",
       legalName: "Harbour Property Group Portugal, Lda.",
       country: "PT",
+      region: null,
       registrationNumber: "509123456",
       archived: false,
       belongsTo: {

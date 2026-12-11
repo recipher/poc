@@ -59,6 +59,12 @@ async function choose(label: string, option: string) {
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
+/** Picks `option` from the searchable pick labelled `label`. */
+async function pick(label: string, option: string) {
+  fireEvent.click(field(label));
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+}
+
 const save = () =>
   fireEvent.click(form().getByRole("button", { name: /^Save/ }));
 
@@ -168,6 +174,39 @@ describe("/entities/:id/edit", () => {
     expect(
       edited!.querySelectorAll('[data-slot="country-with-flag"]'),
     ).toHaveLength(2);
+  });
+
+  it("asks for a Region in the Country's word, clearing it for a new Country", async () => {
+    await openEdit(`/entities/${acmeLtd}/edit`, "Edit Acme Construction Ltd");
+
+    expect(field("Nation (optional)")).toHaveTextContent(/^No nation$/);
+    await pick("Nation (optional)", "Scotland");
+    expect(field("Nation (optional)")).toHaveTextContent(/^Scotland$/);
+
+    await choose("Country", "Germany");
+    expect(field("State (optional)")).toHaveTextContent(/^No state$/);
+  });
+
+  it("saves a Region, showing it with the Country in the header, and in its Changes", async () => {
+    await openEdit(
+      `/entities/${dunmore}/edit`,
+      "Edit Dunmore Estates (Pty) Ltd",
+    );
+
+    await pick("Province (optional)", "Western Cape");
+    save();
+
+    const page = await screen.findByRole("article");
+    await within(page).findByRole("heading", {
+      level: 2,
+      name: "Dunmore Estates (Pty) Ltd",
+    });
+    expect(within(page).getByText("Western Cape, South Africa")).toBeVisible();
+    fireEvent.click(screen.getByRole("link", { name: "Changes" }));
+    const [edited] = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(fieldsOf(edited!)).toEqual({ Region: "— → Western Cape" });
   });
 
   it("checks each field as Add does, counting what's left to fix on Save", async () => {
@@ -316,6 +355,7 @@ describe("Edit's Payroll provider", () => {
       belongsTo: "internal",
       legalName,
       country: "DE",
+      region: null,
       registrationNumber: null,
       payrollProviderId,
       firstPayGroup: monthlyPayGroup,

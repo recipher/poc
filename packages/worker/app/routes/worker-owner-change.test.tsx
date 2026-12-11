@@ -41,6 +41,7 @@ function formOf(worker: (typeof workers)[number]) {
     name: worker.name,
     email: worker.email,
     country: worker.country,
+    region: worker.region ?? "",
     location: worker.location,
     role: worker.role,
     status: worker.status,

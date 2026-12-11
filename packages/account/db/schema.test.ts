@@ -134,6 +134,30 @@ describe("accounts", () => {
     ).rejects.toThrow(/not-null constraint/);
   });
 
+  it("starts an Account with no Region", async () => {
+    await insert({ id: "01KH00000000000000000000AZ" });
+    const row = await owner
+      .selectFrom("accounts")
+      .select("region")
+      .where("id", "=", "01KH00000000000000000000AZ")
+      .executeTakeFirstOrThrow();
+    expect(row.region).toBeNull();
+  });
+
+  it("accepts a Region shaped as an ISO 3166-2 code", async () => {
+    for (const [i, region] of ["IE-L", "GB-SCT", "FR-971"].entries()) {
+      await insert({ id: `01KH00000000000000000000C${i}`, region });
+    }
+  });
+
+  it("rejects a Region not shaped as an ISO 3166-2 code", async () => {
+    for (const [i, region] of ["", "ie-l", "Leinster", "IE-ABCD"].entries()) {
+      await expect(
+        insert({ id: `01KH00000000000000000000D${i}`, region }),
+      ).rejects.toThrow(/check constraint/);
+    }
+  });
+
   it("accepts every assigned ISO 3166-1 alpha-2 code", async () => {
     await owner
       .insertInto("accounts")
@@ -223,11 +247,12 @@ describe("legal_entity_copies", () => {
     legalName: "Acme Construction Ltd",
     country: "GB",
     registrationNumber: "01234567",
+    region: "GB-ENG",
     archived: false,
     version: 3,
   };
 
-  it("holds a Legal Entity's id, Account, legal name, Country, registration number, archived and version", async () => {
+  it("holds a Legal Entity's id, Account, legal name, Country, Region, registration number, archived and version", async () => {
     await owner.insertInto("legalEntityCopies").values(copy).execute();
 
     expect(

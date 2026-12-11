@@ -1,6 +1,8 @@
 import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
 import { countries, countryName, type Country } from "@poc/ui/lib/countries";
 
+import { regionMessage, wrongRegion } from "./region-checks";
+
 /** The most characters a legal name holds, once trimmed. */
 export const mostLegalNameCharacters = 200;
 
@@ -16,6 +18,7 @@ export const legalEntityMessages = {
   legalName: "Enter a legal name",
   shorterLegalName: `Keep the legal name to ${mostLegalNameCharacters} characters or fewer`,
   country: "Choose a country",
+  region: regionMessage,
   payrollProvider: "Choose a payroll provider",
   shorterRegistrationNumber: `Keep the registration number to ${mostRegistrationNumberCharacters} characters or fewer`,
 } as const;
@@ -36,6 +39,7 @@ export const legalEntityFields = [
   "belongsTo",
   "legalName",
   "country",
+  "region",
   "payrollProviderId",
   "registrationNumber",
 ] as const;
@@ -60,6 +64,7 @@ export function checkLegalEntity(
   if (!countries.includes(values.country as never)) {
     errors.country = messages.country;
   }
+  if (wrongRegion(values)) errors.region = messages.region;
   if (!values.payrollProviderId?.trim()) {
     errors.payrollProviderId = messages.payrollProvider;
   }

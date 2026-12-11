@@ -88,6 +88,7 @@ async function receiveLegalEntity(
     accountId,
     legalName,
     country,
+    region,
     registrationNumber,
     archived,
     version,
@@ -98,6 +99,8 @@ async function receiveLegalEntity(
     accountId,
     legalName,
     country,
+    // None from a publisher before Legal Entities had a Region.
+    region: region ?? null,
     registrationNumber,
     archived,
     version,

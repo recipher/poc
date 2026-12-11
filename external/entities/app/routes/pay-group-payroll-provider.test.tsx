@@ -53,6 +53,7 @@ async function addLegalEntity(legalName: string) {
     belongsTo: "internal",
     legalName,
     country: "IE",
+    region: null,
     registrationNumber: null,
     payrollProviderId: liffey,
     firstPayGroup: monthlyPayGroup,

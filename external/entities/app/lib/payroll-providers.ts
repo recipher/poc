@@ -1,6 +1,8 @@
 import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
 import { countries, countryName, type Country } from "@poc/ui/lib/countries";
 
+import { regionMessage, wrongRegion } from "./region-checks";
+
 /**
  * A Payroll provider's kinds: an Internal payroll provider, which is us, or
  * an External payroll provider, a third party.
@@ -29,6 +31,8 @@ export interface PayrollProvider {
   name: string;
   kind: PayrollProviderKind;
   country: Country;
+  /** Its Region within `country`, by code, or `null` for none. */
+  region: string | null;
   archived: boolean;
 }
 
@@ -44,6 +48,7 @@ export const payrollProviderMessages = {
   shorterName: `Keep the name to ${mostPayrollProviderNameCharacters} characters or fewer`,
   kind: "Choose internal or external",
   country: "Choose a country",
+  region: regionMessage,
 } as const;
 
 /**
@@ -65,6 +70,7 @@ export const payrollProviderFields = [
   "payrollProviderName",
   "kind",
   "country",
+  "region",
 ] as const;
 export type PayrollProviderField = (typeof payrollProviderFields)[number];
 
@@ -87,5 +93,6 @@ export function checkPayrollProvider(
   if (!countries.includes(values.country as never)) {
     errors.country = messages.country;
   }
+  if (wrongRegion(values)) errors.region = messages.region;
   return errors;
 }

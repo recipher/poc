@@ -57,6 +57,7 @@ export type Account = Pick<
   | "id"
   | "name"
   | "country"
+  | "region"
   | "plan"
   | "status"
   | "ownerEmail"
@@ -246,6 +247,7 @@ const columns = [
   "id",
   "name",
   "country",
+  "region",
   "plan",
   "status",
   "ownerEmail",

@@ -34,8 +34,16 @@ describe("legalEntityInput", () => {
         country: "DE",
         payrollProviderId: " 01KJ4M8Z2B3W5Q6R7T8V9PP005 ",
         registrationNumber: " HRB 12345  ",
+        region: " DE-BY ",
       }),
-    ).toEqual(valid);
+    ).toEqual({ ...valid, region: "DE-BY" });
+  });
+
+  it("stores a blank or missing Region as none", () => {
+    expect(legalEntityInput.parse({ ...valid, region: " " })).toMatchObject({
+      region: null,
+    });
+    expect(legalEntityInput.parse(valid)).toMatchObject({ region: null });
   });
 
   it("stores a blank or missing registration number as none", () => {
@@ -74,6 +82,24 @@ describe("legalEntityInput", () => {
       "an unknown Country",
       { ...valid, country: "XX" },
       { country: "Choose a country" },
+    ],
+    [
+      "a Region that isn't the Country's",
+      { ...valid, region: "GB-SCT" },
+      { region: "Choose one of the country’s regions" },
+    ],
+    [
+      "a Region with no Country",
+      { ...valid, country: "", region: "GB-SCT" },
+      { country: "Choose a country" },
+    ],
+    [
+      "a Region that isn't the Country's, and no legal name",
+      { ...valid, legalName: "", region: "gb-sct" },
+      {
+        legalName: "Enter a legal name",
+        region: "Choose one of the country’s regions",
+      },
     ],
     [
       "no Payroll provider",
@@ -125,7 +151,18 @@ describe("legalEntityEdit", () => {
       country,
       payrollProviderId,
       registrationNumber: null,
+      region: null,
     });
+    expect(
+      legalEntityEdit
+        .safeParse({
+          legalName,
+          country,
+          payrollProviderId,
+          region: "FR-ARA",
+        })
+        .error?.issues.map((issue) => issue.path),
+    ).toEqual([["region"]]);
     const parsed = legalEntityEdit.safeParse({ legalName: " ", country });
     expect(
       parsed.success ? {} : fieldErrors(parsed.error, legalEntityFields),

@@ -1,5 +1,6 @@
 import { Button } from "@poc/ui/components/button";
 import { CountrySelect } from "@poc/ui/components/country-select";
+import { RegionSelect, regionField } from "@poc/ui/components/region-select";
 import { DatePicker } from "@poc/ui/components/date-picker";
 import { Input } from "@poc/ui/components/input";
 import { FormField, type FieldControl } from "@poc/ui/components/form-field";
@@ -14,7 +15,7 @@ import {
 import { countries, type Country } from "@poc/ui/lib/countries";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { useOwnerChange } from "@poc/ui/components/owner-change-dialog";
-import type { FormEvent, ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Form, Link, useNavigation, type To } from "react-router";
 
 import { accountStatuses, plans } from "../../db/values.ts";
@@ -87,6 +88,11 @@ export function AccountForm({
     invalid ? invalid.values[field] : account?.[field]?.toString();
   const oneOf = <T extends string>(list: readonly T[], field: Field) =>
     list.find((item) => item === value(field));
+  /** The country chosen, whose Regions the Region field offers. */
+  const [country, setCountry] = useState(
+    () => oneOf(countries, "country") as Country | undefined,
+  );
+  const region = regionField(country);
 
   /**
    * A text input. Its id and `autoComplete` don't look like personal info,
@@ -170,8 +176,23 @@ export function AccountForm({
               defaultValue={oneOf(countries, "country") as Country | undefined}
               required
               className="w-full"
+              onValueChange={setCountry}
             />
           ))}
+          {row(
+            "region",
+            region.label,
+            (control) => (
+              <RegionSelect
+                {...control}
+                name="region"
+                country={country}
+                defaultValue={value("region")}
+                className="w-full"
+              />
+            ),
+            region.hint,
+          )}
           {row("customerSince", "Customer since", (control) => (
             <DatePicker
               {...control}

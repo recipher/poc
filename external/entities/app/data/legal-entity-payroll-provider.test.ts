@@ -70,6 +70,7 @@ const add = (legalName: string, payrollProviderId: string) =>
     belongsTo: "internal",
     legalName,
     country: "DE",
+    region: null,
     registrationNumber: null,
     payrollProviderId,
     firstPayGroup: monthlyPayGroup,
@@ -91,6 +92,7 @@ const editPayrollProvider = (
   data.editLegalEntity(id, {
     legalName,
     country: "DE",
+    region: null,
     registrationNumber: null,
     payrollProviderId,
   });
@@ -230,6 +232,7 @@ describe("a Legal Entity's Payroll provider", () => {
         "id",
         "legalName",
         "country",
+        "region",
         "registrationNumber",
         "accountId",
         "archived",
@@ -265,6 +268,7 @@ describe("listPayrollProviders", () => {
         name: "Liffey Payroll Bureau",
         kind: "external",
         country: "IE",
+        region: "IE-L",
         archived: false,
       },
       {
@@ -272,6 +276,7 @@ describe("listPayrollProviders", () => {
         name: "Lohnwerk GmbH",
         kind: "external",
         country: "DE",
+        region: "DE-BY",
         archived: true,
       },
       expect.objectContaining({ name: "Northgate Payroll Services" }),

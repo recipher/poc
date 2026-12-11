@@ -24,6 +24,7 @@ const sanne: Selectable<Workers> = {
   status: "Active",
   location: "Utrecht",
   country: "NL",
+  region: "NL-UT",
   email: "sannevisser@recipher.co.uk",
   startDate: "2021-03-15",
   // Acme Construction.
@@ -91,6 +92,7 @@ const sanneAdded = {
     status: "Active",
     location: "Utrecht",
     country: "NL",
+    region: "NL-UT",
     email: "sannevisser@recipher.co.uk",
     startDate: "2021-03-15",
     accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
@@ -256,6 +258,7 @@ describe("Worker's seed", () => {
             status: "Active",
             location: "Utrecht",
             country: "NL",
+            region: "NL-UT",
             email: "sannevisser@recipher.co.uk",
             startDate: "2021-03-15",
             accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
@@ -455,16 +458,18 @@ describe("Worker's seeded Copy of Accounts", () => {
       id: "01KH2DJ200SHCYE5YWRWCEN6CD",
       name: "Acme Construction",
       country: "GB",
+      region: "GB-ENG",
       ownerEmail: "priyashah@recipher.co.uk",
       archived: false,
       version: 1,
     });
     expect(held).toEqual(
       accounts
-        .map(({ id, name, country, ownerEmail }) => ({
+        .map(({ id, name, country, region, ownerEmail }) => ({
           id,
           name,
           country,
+          region,
           ownerEmail,
           archived: false,
           version: 1,
@@ -478,6 +483,7 @@ describe("Worker's seeded Copy of Accounts", () => {
       id: "01KH2DJ200SHCYE5YWRWCEN6CD",
       name: "Acme Demolition",
       country: "FR",
+      region: null,
       ownerEmail: "tomhughes@recipher.co.uk",
       archived: true,
       version: 4,
@@ -517,6 +523,7 @@ describe("Worker's seeded Copy of Accounts", () => {
       id: "01KJRFX500SHZX7MWT5JRFK92V",
       name: "Harbour Property Group",
       country: "BR",
+      region: "BR-SP",
       ownerEmail: "robertfugui@recipher.co.uk",
       archived: false,
       version: 1,

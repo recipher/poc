@@ -103,6 +103,7 @@ async function add(name: string, role: string) {
     location: "York",
     status: "Active",
     country: "GB",
+    region: null,
     email: `${crypto.randomUUID()}@example.com`,
     startDate: "2026-02-02",
     accountId: null,

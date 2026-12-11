@@ -98,7 +98,7 @@ describe("Workers", () => {
     }
   });
 
-  it("shows the selected worker's country beside their location", async () => {
+  it("shows the selected worker's Region and country beside their location", async () => {
     renderAt(`/workers/${sanne.id}`);
 
     const details = within(
@@ -111,7 +111,7 @@ describe("Workers", () => {
     ).toEqual(["Location", "Country"]);
 
     const country = details.getByText("Country").nextElementSibling!;
-    expect(country).toHaveTextContent("Netherlands");
+    expect(country).toHaveTextContent(/^Utrecht, Netherlands$/);
     // Once the flag has loaded, it isn't announced beside the name.
     await waitFor(() =>
       expect(country.querySelector('[data-slot="flag"]')).not.toBeNull(),
