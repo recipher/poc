@@ -21,7 +21,16 @@ import {
   generateSchedules,
   type GenerateSchedulesResult,
 } from "./schedule-generation.server.ts";
-import { listDraftsIn, type DraftListing } from "./schedule-records.server.ts";
+import {
+  approveSchedules,
+  type ApproveSchedulesResult,
+} from "./schedule-approval.server.ts";
+import {
+  listDraftsIn,
+  listSchedulesIn,
+  type DraftListing,
+  type PeriodSchedules,
+} from "./schedule-records.server.ts";
 
 /** A Legal Entity, as the Schedules section names it. */
 export interface ScheduleLegalEntity {
@@ -33,8 +42,12 @@ export interface ScheduleLegalEntity {
 
 /** A Legal Entity in the Schedules list, with its Pay groups beneath it. */
 export interface ScheduleListing extends ScheduleLegalEntity {
-  /** Its open Pay groups, by name, ignoring case, then id. */
-  payGroups: { id: string; name: string }[];
+  /**
+   * Its open Pay groups, by name, ignoring case, then id, each with the
+   * last day of its last Live Schedule's period: how far its Live
+   * Schedules run, `null` for none.
+   */
+  payGroups: { id: string; name: string; liveTo: string | null }[];
 }
 
 /** A page of the Schedules list. */
@@ -89,6 +102,20 @@ export interface SchedulesData {
   ): Promise<GenerateSchedulesResult>;
   /** The Pay group `payGroupId`'s Drafts, by period: none for an unknown id. */
   listDrafts(payGroupId: string): Promise<DraftListing[]>;
+  /**
+   * The Pay group `payGroupId`'s Schedules, by period, each period's Draft
+   * and its versions, newest first: only the periods that have any, none
+   * for an unknown id.
+   */
+  listSchedules(payGroupId: string): Promise<PeriodSchedules[]>;
+  /**
+   * Approves the Pay group `payGroupId`'s Drafts `draftIds` together, by
+   * the User, as `approveSchedules` says.
+   */
+  approveSchedules(
+    payGroupId: string,
+    draftIds: readonly string[],
+  ): Promise<ApproveSchedulesResult>;
 }
 
 /**
@@ -109,6 +136,14 @@ export function createSchedulesData(
       if (!ulid.test(payGroupId)) return [];
       return listDraftsIn(db, payGroupId);
     },
+
+    async listSchedules(payGroupId) {
+      if (!ulid.test(payGroupId)) return [];
+      return listSchedulesIn(db, payGroupId);
+    },
+
+    approveSchedules: (payGroupId, draftIds) =>
+      approveSchedules(db, author, payGroupId, draftIds),
 
     async searchSchedules(query, { page = 1, size = pageSize } = {}) {
       const pattern = contains(query);
@@ -137,6 +172,16 @@ export function createSchedulesData(
           : await db
               .selectFrom("payGroups")
               .select(["id", "name", "legalEntityId"])
+              .select((eb) =>
+                eb
+                  .selectFrom("schedules")
+                  .select((sb) =>
+                    sb.fn.max("schedules.periodLastDay").as("liveTo"),
+                  )
+                  .whereRef("schedules.payGroupId", "=", "payGroups.id")
+                  .where("schedules.state", "=", "live")
+                  .as("liveTo"),
+              )
               .where(
                 "legalEntityId",
                 "in",
@@ -151,7 +196,11 @@ export function createSchedulesData(
           ...legalEntity,
           payGroups: payGroups
             .filter(({ legalEntityId }) => legalEntityId === legalEntity.id)
-            .map(({ id, name }) => ({ id, name })),
+            .map(({ id, name, liveTo }) => ({
+              id,
+              name,
+              liveTo: liveTo ?? null,
+            })),
         })),
         page: shownAt,
         pages,

@@ -127,6 +127,8 @@ import SchedulesPayGroup, {
 import SchedulesPayGroupChanges from "../routes/schedules-pay-group-changes";
 import SchedulesPayGroupGenerations from "../routes/schedules-pay-group-generations";
 import SchedulesPayGroupSchedules, {
+  action as schedulesPayGroupSchedulesAction,
+  clientAction as schedulesPayGroupSchedulesClientAction,
   loader as schedulesPayGroupSchedulesLoader,
 } from "../routes/schedules-pay-group-schedules";
 import Sections from "../routes/sections";
@@ -368,6 +370,10 @@ export function renderAt(
                         index: true,
                         Component: SchedulesPayGroupSchedules,
                         loader: schedulesPayGroupSchedulesLoader,
+                        action: withServer(
+                          schedulesPayGroupSchedulesClientAction,
+                          server ?? schedulesPayGroupSchedulesAction,
+                        ),
                       },
                       {
                         path: "generations",

@@ -1,3 +1,16 @@
+import { CheckIcon } from "@heroicons/react/16/solid";
+import { Button } from "@poc/ui/components/button";
+import { Checkbox } from "@poc/ui/components/checkbox";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@poc/ui/components/dialog";
 import {
   Table,
   TableBody,
@@ -6,126 +19,486 @@ import {
   TableHeader,
   TableRow,
 } from "@poc/ui/components/table";
+import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
-import { data } from "react-router";
+import { Fragment, useState } from "react";
+import {
+  data,
+  Form,
+  Link,
+  redirect,
+  useLocation,
+  useNavigation,
+} from "react-router";
 
 import { entitiesDataContext } from "../data/legal-entities.server";
+import type { ApproveRefusal } from "../data/schedule-approval.server";
 import { payDateMilestone } from "../lib/milestone-sets";
+import { schedulePayGroupPageOf } from "../lib/schedule-search";
 import {
   dayLabel,
   payPeriodLabel,
   schedulablePayPeriods,
   todayInUtc,
 } from "../lib/schedules/pay-periods";
+import { replacementOf } from "../lib/schedules/replacement";
+import { toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/schedules-pay-group-schedules";
 
+/** A date cell: its landed date, and the Live one it replaces, if it does. */
+interface Cell {
+  date: string;
+  live?: string;
+}
+
+/** Each Milestone's cell, by name, from a Schedule's landed dates. */
+const cellsOf = (dates: readonly { milestone: string; landed: string }[]) =>
+  Object.fromEntries(
+    dates.map(({ milestone, landed }): [string, Cell] => [
+      milestone,
+      { date: dayLabel(landed) },
+    ]),
+  );
+
 /**
  * The Pay group's Pay periods, from the one containing today (UTC) to the
- * last starting by the end of next calendar year, each with its label and
- * its Draft's dates, if it has one, and
- * its Milestone set's latest version's Milestones, the grid's columns: the
- * Pay date alone should it have no set. Not found for an unknown or
- * malformed id.
+ * last starting by the end of next calendar year, each with its label,
+ * its Draft, if it has one, reviewed against its Live Schedule (New, or
+ * Replaces version n, with its changed dates and inputs), and its
+ * versions, newest first; and its Milestone set's latest version's
+ * Milestones, the grid's columns: the Pay date alone should it have no
+ * set. Drafts are approved only while neither the Pay group nor its Legal
+ * Entity is Archived. Not found for an unknown or malformed id.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
-  const { payGroup, milestoneSet } = found;
-  const drafts = new Map(
-    (await entities.listDrafts(payGroup.id)).map((draft) => [
-      draft.first,
-      Object.fromEntries(
-        draft.dates.map(({ milestone, landed }) => [
-          milestone,
-          dayLabel(landed),
-        ]),
-      ),
+  const { payGroup, legalEntity, milestoneSet } = found;
+  const schedules = new Map(
+    (await entities.listSchedules(payGroup.id)).map((period) => [
+      period.first,
+      period,
     ]),
   );
   const milestones = milestoneSet?.version.milestones ?? [payDateMilestone];
   return {
+    payGroupName: payGroup.name,
+    approves: !payGroup.archived && !legalEntity.archived,
     columns: milestones.map(({ name, side }) => ({
       name,
       payDate: side === "pay-date",
     })),
-    periods: schedulablePayPeriods(payGroup, todayInUtc()).map((period) => ({
-      first: period.first,
-      label: payPeriodLabel(period, payGroup.frequency),
-      // Its Draft's landed dates, by Milestone, if it has one.
-      draft: drafts.get(period.first),
-    })),
+    periods: schedulablePayPeriods(payGroup, todayInUtc()).map((period) => {
+      const label = payPeriodLabel(period, payGroup.frequency);
+      const { draft, versions = [] } = schedules.get(period.first) ?? {};
+      const live = versions[0]?.state === "live" ? versions[0] : undefined;
+      const replacement = draft && live && replacementOf(live, draft);
+      const cells = draft
+        ? cellsOf(draft.dates)
+        : live
+          ? cellsOf(live.dates)
+          : undefined;
+      for (const changed of replacement?.dates ?? []) {
+        cells![changed.milestone]!.live = dayLabel(changed.live);
+      }
+      return {
+        first: period.first,
+        label,
+        status: draft ? "draft" : live ? "live" : "none",
+        cells,
+        draft: draft && {
+          id: draft.id,
+          review: live ? `Replaces version ${live.number}` : "New",
+          // What approving it would change, for the confirmation.
+          changes: replacement && [
+            ...replacement.dates.map(
+              ({ milestone, live, draft }) =>
+                `${milestone}: ${dayLabel(live)} → ${dayLabel(draft)}`,
+            ),
+            ...replacement.inputs,
+          ],
+          inputs: replacement?.inputs ?? [],
+        },
+        versions: versions.map((version) => ({
+          number: version.number,
+          state: version.state === "live" ? "Live" : "Superseded",
+          approved: `Approved by ${version.approvedBy.name}, ${formatDate(version.approvedAt.toISOString().slice(0, 10))}`,
+          cells: cellsOf(version.dates),
+        })),
+      };
+    }),
   };
 }
 
+/** Why nothing was approved, as the page says it. */
+const refusals: Record<Exclude<ApproveRefusal, "notFound">, string> = {
+  changed:
+    "Some of these drafts have changed since the page loaded. Reload to see them as they are now.",
+  periodPast: "A chosen pay period is past now. Reload to see today’s.",
+  payGroupArchived:
+    "This pay group has been archived, so its schedules can’t be approved.",
+  legalEntityArchived:
+    "This pay group’s legal entity has been archived, so its schedules can’t be approved.",
+};
+
+/**
+ * Approves the chosen Drafts (`draft`, one per Draft) together, then
+ * shows the page again, keeping the list's search; if any refusal
+ * applies, approves none and says why.
+ */
+export async function action({
+  request,
+  url,
+  params,
+  context,
+}: Route.ActionArgs) {
+  const form = await request.formData();
+  const approved = await context
+    .get(entitiesDataContext)
+    .approveSchedules(params.payGroupId, form.getAll("draft").map(String));
+  if (!approved.ok) {
+    if (approved.failure === "notFound") throw data(null, { status: 404 });
+    return data({ refusal: refusals[approved.failure] }, { status: 400 });
+  }
+  return redirect(schedulePayGroupPageOf(url, params.payGroupId));
+}
+
+/**
+ * Says it approved the Drafts once it has, or that it couldn't, should
+ * approving fail unexpectedly; a refusal shows on the page.
+ */
+export async function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  return toastSubmission(serverAction, request, "payGroupName");
+}
+
+type Period = Route.ComponentProps["loaderData"]["periods"][number];
+
+/** The status stripe's colour: amber for a Draft, grey for Live. */
+const stripes: Record<string, string | undefined> = {
+  draft: "bg-amber-500",
+  live: "bg-slate-400",
+};
+
+/** The status in words, for the stripe and the Pay period's title. */
+const statusWords: Record<string, string> = {
+  draft: "Draft",
+  live: "Live",
+  none: "No schedule",
+};
+
 /**
  * The Schedules tab's grid: one row per Pay period, by its label, and a
- * column per Milestone of the version, the Pay date's shaded. A period
- * with a Draft shows its landed dates, with an amber status stripe; one
- * with no Schedule is greyed, its dates blank. The status cell says which.
+ * column per Milestone of the version, the Pay date's shaded, with an
+ * approval bar above it while there are Drafts to approve. A period with
+ * a Draft shows its dates, with an amber status stripe, a checkbox
+ * (ticked at first), and its review: New, or Replaces version n, with
+ * each changed date as `Live → Draft` and each changed input named. One
+ * with only a Live Schedule shows its dates, with a grey stripe; one with
+ * no Schedule is greyed, its dates blank. Choosing a period that has a
+ * Live Schedule opens its versions beneath it.
  */
 export default function SchedulesPayGroupSchedules({
   loaderData,
+  actionData,
 }: Route.ComponentProps) {
-  const { columns, periods } = loaderData;
+  const { columns, periods, approves, payGroupName } = loaderData;
+  const drafts = periods.flatMap((period) =>
+    period.draft ? [{ ...period, draft: period.draft }] : [],
+  );
+  const refusal =
+    actionData && "refusal" in actionData ? actionData.refusal : undefined;
+  // Every Draft chosen afresh whenever the Drafts change.
   return (
-    <Table aria-label="Schedules" className="rounded-md border">
-      <TableHeader>
-        <TableRow>
-          <TableHead className="w-1 p-0">
-            <span className="sr-only">Status</span>
-          </TableHead>
-          <TableHead>Pay period</TableHead>
-          {columns.map((column) => (
-            <TableHead
-              key={column.name}
-              data-pay-date={column.payDate || undefined}
-              className={cn(column.payDate && "bg-muted/50")}
-            >
-              {column.name}
+    <Grid
+      key={drafts.map(({ draft }) => draft.id).join()}
+      columns={columns}
+      periods={periods}
+      drafts={approves ? drafts : []}
+      payGroupName={payGroupName}
+      refusal={refusal}
+    />
+  );
+}
+
+function Grid({
+  columns,
+  periods,
+  drafts,
+  payGroupName,
+  refusal,
+}: {
+  columns: { name: string; payDate: boolean }[];
+  periods: Period[];
+  drafts: (Period & { draft: NonNullable<Period["draft"]> })[];
+  payGroupName: string;
+  refusal: string | undefined;
+}) {
+  const [chosen, setChosen] = useState(
+    () => new Set(drafts.map(({ draft }) => draft.id)),
+  );
+  const [open, setOpen] = useState<string>();
+
+  function choose(id: string, on: boolean) {
+    const next = new Set(chosen);
+    if (on) next.add(id);
+    else next.delete(id);
+    setChosen(next);
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {drafts.length > 0 && (
+        <ApprovalBar
+          chosen={drafts.filter(({ draft }) => chosen.has(draft.id))}
+          payGroupName={payGroupName}
+        />
+      )}
+      {refusal && <Refusal refusal={refusal} />}
+      <Table aria-label="Schedules" className="rounded-md border">
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-1 p-0">
+              <span className="sr-only">Status</span>
             </TableHead>
-          ))}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {periods.map((period) => {
-          const status = period.draft ? "Draft" : "No schedule";
-          return (
-            <TableRow
-              key={period.first}
-              data-status={period.draft ? "draft" : "none"}
-              className={cn(
-                !period.draft && "bg-muted/40 text-muted-foreground",
-              )}
-            >
-              <TableCell
-                className={cn("w-1 p-0", period.draft && "bg-amber-500")}
+            <TableHead className="w-8 px-2">
+              <span className="sr-only">Chosen</span>
+            </TableHead>
+            <TableHead>Pay period</TableHead>
+            {columns.map((column) => (
+              <TableHead
+                key={column.name}
+                data-pay-date={column.payDate || undefined}
+                className={cn(column.payDate && "bg-muted/50")}
               >
-                <span className="sr-only">{status}</span>
-              </TableCell>
-              <TableCell
-                data-pay-period
-                title={status}
-                className="font-medium whitespace-nowrap"
-              >
-                {period.label}
-              </TableCell>
-              {columns.map((column) => (
-                <TableCell
-                  key={column.name}
+                {column.name}
+              </TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {periods.map((period) => {
+            const status = statusWords[period.status]!;
+            const opens = period.versions.length > 0;
+            const opened = opens && open === period.first;
+            return (
+              <Fragment key={period.first}>
+                <TableRow
+                  data-status={period.status}
                   className={cn(
-                    "whitespace-nowrap",
-                    column.payDate && "bg-muted/50",
+                    period.status === "none" &&
+                      "bg-muted/40 text-muted-foreground",
+                    opened && "bg-muted",
                   )}
                 >
-                  {period.draft?.[column.name]}
-                </TableCell>
+                  <TableCell className={cn("w-1 p-0", stripes[period.status])}>
+                    <span className="sr-only">{status}</span>
+                  </TableCell>
+                  <TableCell className="w-8 px-2">
+                    {period.draft && drafts.length > 0 && (
+                      <Checkbox
+                        aria-label={`Choose ${period.label}`}
+                        checked={chosen.has(period.draft.id)}
+                        onCheckedChange={(on) =>
+                          choose(period.draft!.id, on === true)
+                        }
+                      />
+                    )}
+                  </TableCell>
+                  <TableCell
+                    data-pay-period
+                    title={status}
+                    className="align-top font-medium whitespace-nowrap"
+                  >
+                    {opens ? (
+                      <button
+                        type="button"
+                        aria-expanded={opened}
+                        onClick={() =>
+                          setOpen(opened ? undefined : period.first)
+                        }
+                        className="cursor-pointer text-left hover:underline"
+                      >
+                        {period.label}
+                      </button>
+                    ) : (
+                      period.label
+                    )}
+                    {period.draft && (
+                      <span className="block text-xs font-normal text-muted-foreground">
+                        <span>{period.draft.review}</span>
+                        {period.draft.inputs.map((input) => (
+                          <span key={input} className="block">
+                            {input}
+                          </span>
+                        ))}
+                      </span>
+                    )}
+                  </TableCell>
+                  {columns.map((column) => (
+                    <DateCell
+                      key={column.name}
+                      cell={period.cells?.[column.name]}
+                      payDate={column.payDate}
+                    />
+                  ))}
+                </TableRow>
+                {opened &&
+                  period.versions.map((version) => (
+                    <TableRow
+                      key={version.number}
+                      data-version={version.number}
+                      className="bg-muted/30 text-sm hover:bg-muted/30"
+                    >
+                      <TableCell className="w-1 p-0" />
+                      <TableCell className="w-8 px-2" />
+                      <TableCell className="pl-6 whitespace-nowrap">
+                        Version {version.number}{" "}
+                        <span className="text-muted-foreground">
+                          {version.state}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {version.approved}
+                        </span>
+                      </TableCell>
+                      {columns.map((column) => (
+                        <DateCell
+                          key={column.name}
+                          cell={version.cells[column.name]}
+                          payDate={column.payDate}
+                        />
+                      ))}
+                    </TableRow>
+                  ))}
+              </Fragment>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
+
+/** A Milestone's date, as `Live → Draft` where a Draft changes it. */
+function DateCell({
+  cell,
+  payDate,
+}: {
+  cell: Cell | undefined;
+  payDate: boolean;
+}) {
+  return (
+    <TableCell
+      className={cn("align-top whitespace-nowrap", payDate && "bg-muted/50")}
+    >
+      {cell?.live ? (
+        <>
+          <s className="text-muted-foreground">{cell.live}</s>
+          {" → "}
+          <strong className="font-semibold">{cell.date}</strong>
+        </>
+      ) : (
+        cell?.date
+      )}
+    </TableCell>
+  );
+}
+
+/**
+ * Approve n: x new, y replace Live, for the chosen Drafts: it asks to
+ * confirm in a dialog listing the replacing ones with what they change,
+ * then posts each chosen Draft's id as `draft`.
+ */
+function ApprovalBar({
+  chosen,
+  payGroupName,
+}: {
+  chosen: (Period & { draft: NonNullable<Period["draft"]> })[];
+  payGroupName: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const approving = useNavigation().state === "submitting";
+  const replacing = chosen.filter(({ draft }) => draft.changes);
+  const summary = `Approve ${chosen.length}: ${chosen.length - replacing.length} new, ${replacing.length} replace Live`;
+  return (
+    <div className="flex items-center gap-3">
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger asChild>
+          <Button size="sm" disabled={chosen.length === 0 || approving}>
+            <CheckIcon aria-hidden className="size-4" />
+            {summary}
+          </Button>
+        </DialogTrigger>
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>{summary}</DialogTitle>
+            <DialogDescription>
+              {replacing.length === 0
+                ? "Each becomes Live, version 1."
+                : "Each becomes Live. These replace their Live schedules:"}
+            </DialogDescription>
+          </DialogHeader>
+          {replacing.length > 0 && (
+            <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto text-sm">
+              {replacing.map(({ first, label, draft }) => (
+                <li key={first}>
+                  <span className="font-medium">
+                    {label} {draft.review.toLowerCase()}
+                  </span>
+                  <ul className="text-muted-foreground">
+                    {draft.changes!.map((change) => (
+                      <li key={change}>{change}</li>
+                    ))}
+                  </ul>
+                </li>
               ))}
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
+            </ul>
+          )}
+          <Form method="post" onSubmit={() => setOpen(false)}>
+            <input type="hidden" name="payGroupName" value={payGroupName} />
+            {chosen.map(({ draft }) => (
+              <input
+                key={draft.id}
+                type="hidden"
+                name="draft"
+                value={draft.id}
+              />
+            ))}
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button type="button" variant="outline">
+                  Cancel
+                </Button>
+              </DialogClose>
+              <Button type="submit" name="intent" value="approve">
+                Approve
+              </Button>
+            </DialogFooter>
+          </Form>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+/** Why nothing was approved, with Reload. */
+function Refusal({ refusal }: { refusal: string }) {
+  const { pathname, search } = useLocation();
+  return (
+    <p
+      role="alert"
+      className="flex items-center gap-3 text-sm font-medium text-destructive"
+    >
+      {refusal}
+      <Button size="xs" variant="outline" asChild>
+        <Link to={{ pathname, search }} replace>
+          Reload
+        </Link>
+      </Button>
+    </p>
   );
 }

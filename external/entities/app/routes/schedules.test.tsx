@@ -2,17 +2,19 @@ import { testDb } from "@poc/db/testing";
 import type { LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { monthlyPayGroup } from "../test/pay-groups";
 import { recipherPayroll } from "../test/payroll-providers";
 import { renderAt } from "../test/render";
+import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 
 // The tests add and Archive Legal Entities and Pay groups, so they get
 // their own database.
 const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
 const data = createEntitiesData(
   db,
   { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
@@ -77,6 +79,39 @@ describe("/schedules", () => {
     expect(
       await within(ireland).findByRole("img", { name: "Ireland" }),
     ).toBeVisible();
+  });
+
+  it("says how far each Pay group's Live Schedules run", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
+    try {
+      const live = await addSchedulablePayGroup(owner, data, "FR");
+      const none = await addSchedulablePayGroup(owner, data, "FR");
+      await holdCountryYears(owner, "FR", { 2026: {}, 2027: {} });
+      await data.generateSchedules(live.payGroupId, {
+        from: "2026-12-01",
+        to: "2027-02-01",
+      });
+      const [december, january] = await data.listSchedules(live.payGroupId);
+      await data.approveSchedules(live.payGroupId, [
+        december!.draft!.id,
+        january!.draft!.id,
+      ]);
+      renderAt("/schedules?q=payroll", data);
+
+      for (const [{ legalEntityId }, says] of [
+        [live, "Live to 31 Jan 2027"],
+        [none, "No live schedules"],
+      ] as const) {
+        const { legalName } = (await data.findLegalEntity(legalEntityId))!;
+        const listed = within(await list()).getByRole("listitem", {
+          name: legalName,
+        });
+        expect(within(listed).getByText(says)).toBeVisible();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("heads the section Schedules, its strip link live and current", async () => {

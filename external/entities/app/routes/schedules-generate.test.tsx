@@ -185,15 +185,15 @@ describe("/schedules/:payGroupId/generate", () => {
     expect(
       within(december!)
         .getAllByRole("cell")
-        .slice(1)
+        .slice(2)
         .map((cell) => cell.textContent),
-    ).toEqual(["Dec 2026", "Mon 28 Dec", "Wed 30 Dec"]);
+    ).toEqual(["Dec 2026New", "Mon 28 Dec", "Wed 30 Dec"]);
     expect(
       within(january!)
         .getAllByRole("cell")
-        .slice(1)
+        .slice(2)
         .map((cell) => cell.textContent),
-    ).toEqual(["Jan 2027", "Wed 27 Jan", "Fri 29 Jan"]);
+    ).toEqual(["Jan 2027New", "Wed 27 Jan", "Fri 29 Jan"]);
     expect(february).toHaveAttribute("data-status", "none");
   });
 
