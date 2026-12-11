@@ -137,4 +137,41 @@ describe("Combobox", () => {
 
     expect(onValueChange.mock.calls).toEqual([["01B"], [""]]);
   });
+
+  it("finds an option by its keywords too, and shows its icon", async () => {
+    render(
+      <form aria-label="Account">
+        <Combobox
+          name="country"
+          aria-label="Country"
+          options={[
+            { value: "GB", label: "United Kingdom", keywords: ["GB"] },
+            { value: "IE", label: "Ireland", keywords: ["IE"] },
+          ]}
+          placeholder="Choose a country"
+          iconOf={(value) => <svg data-testid={value} />}
+          searchPlaceholder="Search"
+        />
+      </form>,
+    );
+    const trigger = screen.getByRole("combobox", { name: "Country" });
+    expect(trigger).toHaveTextContent(/^Choose a country$/);
+
+    fireEvent.click(trigger);
+    const listbox = await screen.findByRole("listbox");
+    // No none to choose without one.
+    expect(within(listbox).getAllByRole("option")).toHaveLength(2);
+    fireEvent.change(screen.getByPlaceholderText("Search"), {
+      target: { value: "gb" },
+    });
+    expect(
+      within(listbox)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["United Kingdom"]);
+    fireEvent.click(within(listbox).getByRole("option"));
+
+    expect(trigger).toHaveTextContent(/^United Kingdom$/);
+    expect(within(trigger).getByTestId("GB")).toBeInTheDocument();
+  });
 });

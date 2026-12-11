@@ -120,11 +120,14 @@ function type(label: string, value: string) {
   fireEvent.change(field(label), { target: { value } });
 }
 
-/** Picks `option` from the Select labelled `label`. */
+/**
+ * Picks `option` from the Select or Combobox labelled `label`: a Combobox
+ * opens on a click, a Select on Enter.
+ */
 async function choose(label: string, option: string) {
-  fireEvent.keyDown(within(pane()).getByRole("combobox", { name: label }), {
-    key: "Enter",
-  });
+  const control = within(pane()).getByRole("combobox", { name: label });
+  fireEvent.click(control);
+  fireEvent.keyDown(control, { key: "Enter" });
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 

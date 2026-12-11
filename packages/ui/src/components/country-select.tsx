@@ -1,4 +1,4 @@
-import { useState, type ComponentProps } from "react";
+import type { ComponentProps } from "react";
 
 import {
   byCountryName,
@@ -6,16 +6,28 @@ import {
   countryName,
   type Country,
 } from "../lib/countries";
+import { Combobox, type ComboboxOption } from "./combobox";
 import { Flag } from "./flag";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "./select";
 
 const byName = [...countries].sort(byCountryName);
+
+/** Every country, by name, found by its name or its code. */
+const options: readonly (ComboboxOption & { value: Country })[] = byName.map(
+  (country) => ({
+    value: country,
+    label: countryName(country),
+    keywords: [country],
+  }),
+);
+
+/** A country's flag, beside its name. */
+const flagOf = (country: string) => (
+  <Flag
+    country={country as Country}
+    decorative
+    className="h-4 w-auto shrink-0"
+  />
+);
 
 type CountrySelectProps = {
   /** The form field it submits the country's code as. */
@@ -29,59 +41,30 @@ type CountrySelectProps = {
   /** Called with each country's code as it's chosen. */
   onValueChange?: (country: Country) => void;
 } & Pick<
-  ComponentProps<typeof SelectTrigger>,
+  ComponentProps<typeof Combobox>,
   "aria-label" | "aria-invalid" | "aria-describedby"
 >;
 
 /**
  * Picks one of the 249 countries, less any it `leaveOut`, by name with its
- * flag, and submits its code. The flags load only once the list opens.
+ * flag, searchable by name or code (“king” or “GB”), and submits its code.
+ * The flags load only once the list opens, but for the chosen one's.
  */
 export function CountrySelect({
-  name,
-  defaultValue,
   leaveOut = [],
   required,
-  className,
   onValueChange,
-  ...trigger
+  ...props
 }: CountrySelectProps) {
-  const [open, setOpen] = useState(false);
-  const [value, setValue] = useState(defaultValue);
-
   return (
-    <Select
-      name={name}
-      defaultValue={defaultValue}
-      required={required}
-      onOpenChange={setOpen}
-      onValueChange={(code) => {
-        setValue(code as Country);
-        onValueChange?.(code as Country);
-      }}
-    >
-      <SelectTrigger className={className} {...trigger}>
-        <SelectValue placeholder="Choose a country">
-          {value && (
-            <>
-              <Flag country={value} decorative className="h-4 w-auto" />
-              {countryName(value)}
-            </>
-          )}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        {byName
-          .filter((country) => !leaveOut.includes(country))
-          .map((country) => (
-            <SelectItem key={country} value={country}>
-              {open && (
-                <Flag country={country} decorative className="h-4 w-auto" />
-              )}
-              {countryName(country)}
-            </SelectItem>
-          ))}
-      </SelectContent>
-    </Select>
+    <Combobox
+      {...props}
+      options={options.filter(({ value }) => !leaveOut.includes(value))}
+      placeholder="Choose a country"
+      iconOf={flagOf}
+      searchPlaceholder="Search by name or code"
+      aria-required={required}
+      onValueChange={(code) => onValueChange?.(code as Country)}
+    />
   );
 }
