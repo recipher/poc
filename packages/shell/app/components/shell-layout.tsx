@@ -59,8 +59,11 @@ const router: RouterLinks = { Link, NavLink };
  * `unmigratedHrefs` (the root loader's), and records leaving for one as a
  * Page view (ADR 0041). It marks the Apps in `maintenance` (the root
  * loader's) as under Maintenance (ADR 0048). Above the page, and so above
- * an App's frame, it shows the banner for the suite's Planned Maintenance in
- * `planned` (ADR 0054), as of `now`, when the loader ran.
+ * an App's frame, it shows the banners for what's in `planned` (ADR 0054),
+ * as of `now`, when the loader ran: the suite's, and the current App's
+ * beside it, neither winning, since they may be different windows. The
+ * navigation marks the Apps with their own announcement; the suite's marks
+ * none.
  */
 export function ShellLayout({
   sidebarOpen,
@@ -87,7 +90,10 @@ export function ShellLayout({
   notifications?: NotificationsSettings;
   unmigratedHrefs?: Partial<Record<UnmigratedSlug, string>>;
   maintenance?: readonly AppSlug[];
-  planned?: { suite?: Announcement };
+  planned?: {
+    suite?: Announcement;
+    apps?: Partial<Record<string, Announcement>>;
+  };
   now: number;
   children: React.ReactNode;
 }) {
@@ -121,6 +127,7 @@ export function ShellLayout({
       return href ? [{ ...application, href }] : [];
     },
   );
+  const currentPlanned = current && planned?.apps?.[current];
   const topWindowUrl: TopWindowUrl | undefined =
     current && currentUrl
       ? () => ownHref(currentUrl, current, window.location)
@@ -140,6 +147,7 @@ export function ShellLayout({
       router={router}
       unmigrated={unmigrated}
       maintenance={maintenance}
+      planned={Object.keys(planned?.apps ?? {})}
       onLeave={({ slug, href, label }) =>
         recordLeaving(
           { bridged: shellUrl !== undefined },
@@ -151,6 +159,15 @@ export function ShellLayout({
     >
       {planned?.suite && (
         <PlannedMaintenanceBanner {...planned.suite} now={now} />
+      )}
+      {currentPlanned && (
+        <PlannedMaintenanceBanner
+          // A new App's banner, not the last one's carried over.
+          key={current}
+          slug={current}
+          {...currentPlanned}
+          now={now}
+        />
       )}
       {children}
       {assistant.panel}

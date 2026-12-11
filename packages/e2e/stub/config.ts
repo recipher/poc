@@ -82,18 +82,22 @@ export const isolatedSettingsUrl = `http://settings.poc.localhost:${isolatedSett
 export const isolatedSettingsReadyUrl = `http://localhost:${isolatedSettingsPort}/favicon.ico`;
 
 /**
- * Four more for Maintenance (ADR 0048), each with `POC_MAINTENANCE` set
- * ({@link maintenance}), since a server reads it as it starts: a Shell and
- * the Worker it frames, with the Worker under Maintenance; the Worker in
- * Isolation, likewise; and a Shell with the whole suite under Maintenance.
- * Each at its package's hostname, so the Shells share the suite's Shell's
- * Session. They're waited on at a static asset, since every page is a 503.
+ * Five more for Maintenance (ADR 0048), the Shells and Workers each with
+ * `POC_MAINTENANCE` set ({@link maintenance}), since a server reads it as it
+ * starts: a Shell and the Worker it frames, with the Worker under
+ * Maintenance; the Worker in Isolation, likewise; a Shell with the whole
+ * suite under Maintenance; and the Account that first Shell frames, with
+ * Planned Maintenance in that Shell's switch (ADR 0054). Each at its
+ * package's hostname, so the Shells share the suite's Shell's Session.
+ * They're waited on at a static asset, since every page of the Workers and
+ * the suite's Shell is a 503.
  */
 export const maintenancePorts = {
   shell: 5287,
   worker: 5288,
   isolatedWorker: 5289,
   suiteShell: 5290,
+  account: 5291,
 } as const;
 
 export const maintenanceUrls = {
@@ -101,6 +105,7 @@ export const maintenanceUrls = {
   worker: `http://worker.poc.localhost:${maintenancePorts.worker}`,
   isolatedWorker: `http://worker.poc.localhost:${maintenancePorts.isolatedWorker}`,
   suiteShell: `http://platform.poc.localhost:${maintenancePorts.suiteShell}`,
+  account: `http://account.poc.localhost:${maintenancePorts.account}`,
 } as const;
 
 export const maintenanceReadyUrls = Object.fromEntries(
@@ -113,7 +118,7 @@ export const maintenanceReadyUrls = Object.fromEntries(
 /**
  * The switch those servers get as `POC_MAINTENANCE`: the Worker's entry,
  * with an until and a message, beside the whole suite's Planned Maintenance
- * (ADR 0054); or the whole suite's entry, with neither.
+ * and Account's (ADR 0054); or the whole suite's entry, with neither.
  */
 export const maintenance = {
   worker: {
@@ -129,6 +134,12 @@ export const maintenance = {
         at: "2099-01-01T18:00:00Z",
         until: "2099-01-01T20:00:00Z",
         message: "Upgrading Aurora.",
+      },
+      apps: {
+        account: {
+          at: "2099-01-01T09:00:00Z",
+          message: "Moving Accounts to a new database.",
+        },
       },
     },
   },

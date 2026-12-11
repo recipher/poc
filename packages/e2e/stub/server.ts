@@ -18,6 +18,7 @@ import {
   isolatedSettingsUrl,
   isolatedWorkerUrl,
   keyFile,
+  maintenanceUrls,
   type Package,
   packages,
   stubPort,
@@ -39,12 +40,17 @@ const isolatedUrls: Partial<Record<Package, string>> = {
 };
 
 /**
- * The URLs that sign in as a package's client: its own, and for the Apps
- * the suite runs in Isolation, their Isolated servers' too.
+ * The URLs that sign in as a package's client: its own, for the Apps the
+ * suite runs in Isolation, their Isolated servers' too, and for Account,
+ * the one with Planned Maintenance's.
  */
 function signInUrls(name: Package) {
   const isolated = isolatedUrls[name];
-  return isolated ? [urls[name], isolated] : [urls[name]];
+  return [
+    urls[name],
+    ...(isolated ? [isolated] : []),
+    ...(name === "account" ? [maintenanceUrls.account] : []),
+  ];
 }
 
 /**
