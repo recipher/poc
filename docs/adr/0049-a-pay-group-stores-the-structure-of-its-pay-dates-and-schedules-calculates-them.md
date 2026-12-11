@@ -12,5 +12,5 @@ Every **Legal Entity** in Entities has one or more **Pay groups**, each with a *
 
 ## Consequences
 
-- Editing a Pay group's Pay frequency or rule changes only the dates Schedules will work out. While nothing stores Pay dates, every field is editable. Once Schedules stores them or something hangs off them, editing needs revisiting.
+- Editing a Pay group's Pay frequency or rule changes only the dates Schedules will work out. While nothing stores Pay dates, every field is editable. Once Schedules stores them or something hangs off them, editing needs revisiting (_amended by [0060](./0060-a-pay-groups-pay-frequency-and-period-start-are-fixed-once-it-has-a-live-schedule.md): the Pay frequency and Period start are fixed once a Pay group has a Live Schedule_).
 - Each Pay date rule can push a date no further than the following Pay period, so Schedules can rely on every Pay date falling in its own period or the next one.
