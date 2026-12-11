@@ -12,6 +12,7 @@ import { useState, type ReactElement } from "react";
 import { partyNames } from "../lib/milestone-sets";
 import {
   calendarDayOf,
+  dateOf,
   milestonesByDay,
   monthsOn,
   partiesInWords,
@@ -51,9 +52,6 @@ const fullDayFormat = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   timeZone: "UTC",
 });
-
-/** `iso` as a Date at its midnight, UTC. */
-const dateOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 /** A Pay date's fill, by its Schedule's tone. */
 const fills: Record<Tone, string> = {

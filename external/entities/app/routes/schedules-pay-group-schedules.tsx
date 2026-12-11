@@ -1,16 +1,5 @@
-import { TrashIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { Checkbox } from "@poc/ui/components/checkbox";
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@poc/ui/components/dialog";
 import {
   Table,
   TableBody,
@@ -28,16 +17,9 @@ import {
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { Fragment, useEffect, useRef, useState } from "react";
-import {
-  data,
-  Form,
-  Link,
-  redirect,
-  useLocation,
-  useNavigation,
-} from "react-router";
+import { data, Link, redirect, useLocation } from "react-router";
 
-import { ApproveSchedules } from "../components/approve-schedules";
+import { SchedulesApprovalBar } from "../components/schedules-approval-bar";
 import { SchedulesMonth } from "../components/schedules-month";
 import { SchedulesYear } from "../components/schedules-year";
 import { entitiesDataContext } from "../data/legal-entities.server";
@@ -336,7 +318,7 @@ function SchedulesTab({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
         {drafts.length > 0 && (
-          <ApprovalBar
+          <SchedulesApprovalBar
             chosen={drafts.filter(({ draft }) => chosen.has(draft.id))}
             payGroupName={payGroupName}
           />
@@ -665,89 +647,6 @@ function DateCell({
         date
       )}
     </TableCell>
-  );
-}
-
-/**
- * Approve n: x new, y replace Live, for the chosen Drafts: it asks to
- * confirm, then posts each chosen Draft's id as `draft`.
- */
-function ApprovalBar({
-  chosen,
-  payGroupName,
-}: {
-  chosen: (Period & { draft: NonNullable<Period["draft"]> })[];
-  payGroupName: string;
-}) {
-  const approving = useNavigation().state === "submitting";
-  return (
-    <div className="flex items-center gap-3">
-      <ApproveSchedules chosen={chosen} payGroupName={payGroupName} />
-      <DiscardButton
-        chosen={chosen}
-        payGroupName={payGroupName}
-        busy={approving}
-      />
-    </div>
-  );
-}
-
-/**
- * Discard n, for the chosen Drafts: it asks to confirm, then posts each
- * chosen Draft's id as `draft`, with `intent=discard`.
- */
-function DiscardButton({
-  chosen,
-  payGroupName,
-  busy,
-}: {
-  chosen: { draft: { id: string } }[];
-  payGroupName: string;
-  busy: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const count = chosen.length;
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button size="sm" variant="outline" disabled={count === 0 || busy}>
-          <TrashIcon aria-hidden className="size-4" />
-          Discard {count}
-        </Button>
-      </DialogTrigger>
-      <DialogContent showCloseButton={false}>
-        <DialogHeader>
-          <DialogTitle>
-            Discard {count} {count === 1 ? "draft" : "drafts"}?
-          </DialogTitle>
-          <DialogDescription>
-            Their periods keep any Live schedules. Generate again to draft them
-            anew.
-          </DialogDescription>
-        </DialogHeader>
-        <Form method="post" onSubmit={() => setOpen(false)}>
-          <input type="hidden" name="payGroupName" value={payGroupName} />
-          {chosen.map(({ draft }) => (
-            <input key={draft.id} type="hidden" name="draft" value={draft.id} />
-          ))}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="outline">
-                Cancel
-              </Button>
-            </DialogClose>
-            <Button
-              type="submit"
-              name="intent"
-              value="discard"
-              variant="destructive"
-            >
-              Discard
-            </Button>
-          </DialogFooter>
-        </Form>
-      </DialogContent>
-    </Dialog>
   );
 }
 

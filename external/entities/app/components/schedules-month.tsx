@@ -12,6 +12,7 @@ import { useState } from "react";
 
 import {
   calendarDayOf,
+  dateOf,
   milestonesByDay,
   monthDays,
   monthOf,
@@ -38,9 +39,6 @@ const monthFormat = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   timeZone: "UTC",
 });
-
-/** `iso` as a Date at its midnight, UTC. */
-const dateOf = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 /**
  * A month at a time, Monday first, with previous, next and Today, moving
