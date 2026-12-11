@@ -7,7 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { location, renderAt } from "../test/render";
-import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
+import { payDateMilestone } from "../lib/milestone-sets";
+import { addMilestoneSet } from "../test/milestone-sets";
+import {
+  addSchedulablePayGroup,
+  funding,
+  holdCountryYears,
+} from "../test/schedules";
 
 // The tests add Legal Entities and generate their Schedules, so they get
 // their own database, each in a Country of its own with a small invented
@@ -165,7 +171,7 @@ describe("/schedules/:payGroupId/generate", () => {
     expect(await (await form()).findByText(/^1 pay period,/)).toBeVisible();
   });
 
-  it("generates the chosen periods' Drafts, landing on the Schedules tab, which shows their dates, striped amber", async () => {
+  it("generates the chosen periods' Drafts, landing on the Generation's result, whose grid shows their dates, striped amber", async () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "CZ");
     await holdCountryYears(owner, "CZ", {
       2026: { "Year’s end": "2026-12-31" },
@@ -175,6 +181,22 @@ describe("/schedules/:payGroupId/generate", () => {
 
     await choose("To", "Jan 2027");
     fireEvent.click((await form()).getByRole("button", { name: "Generate" }));
+
+    const result = await within(await pane()).findByRole("region", {
+      name: "Result",
+    });
+    expect(location()).toMatch(
+      new RegExp(`^/schedules/${payGroupId}/generations/\\w{26}\\?q=payroll$`),
+    );
+    expect(
+      within(result)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Dec 2026 · New · Draft", "Jan 2027 · New · Draft"]);
+
+    fireEvent.click(
+      within(result).getByRole("link", { name: "See them in the grid" }),
+    );
 
     const [december, january, february] = await rows();
     expect(location()).toBe(`/schedules/${payGroupId}?q=payroll`);
@@ -195,6 +217,67 @@ describe("/schedules/:payGroupId/generate", () => {
         .map((cell) => cell.textContent),
     ).toEqual(["Jan 2027New", "Wed 27 Jan", "Fri 29 Jan"]);
     expect(february).toHaveAttribute("data-status", "none");
+  });
+
+  it("warns before generating of the Country-years the chosen range needs that aren't held", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "LT");
+    await holdCountryYears(owner, "LT", { 2026: {} });
+    renderAt(`/schedules/${payGroupId}/generate`, data);
+
+    const warning = await (
+      await form()
+    ).findByRole("note", { name: "Before generating" });
+    expect(warning).toHaveTextContent(
+      "12 of these pay periods will be skipped:Entities doesn’t hold the Holidays for LT 2027",
+    );
+
+    fireEvent.click(
+      within(
+        (await form()).getByRole("group", { name: "Whole year" }),
+      ).getAllByRole("button")[0]!,
+    );
+
+    await vi.waitFor(async () =>
+      expect(
+        (await form()).queryByRole("note", { name: "Before generating" }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it("warns before generating of a missing Party", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "LV");
+    await holdCountryYears(owner, "LV", { 2026: {}, 2027: {} });
+    // Funding kept by the Account, which an Internal Legal Entity hasn't.
+    const milestoneSetId = await addMilestoneSet(owner, {
+      name: `Set ${payGroupId}`,
+      frequency: "monthly",
+      kind: "external",
+      milestones: [
+        { ...funding, account: true, payrollProvider: false },
+        payDateMilestone,
+      ],
+    });
+    await owner
+      .updateTable("payGroups")
+      .set({ milestoneSetId })
+      .where("id", "=", payGroupId)
+      .execute();
+    renderAt(`/schedules/${payGroupId}/generate`, data);
+
+    expect(
+      await (await form()).findByRole("note", { name: "Before generating" }),
+    ).toHaveTextContent("13 of these pay periods will be skipped:No account");
+  });
+
+  it("doesn't warn when every chosen period can be made", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "DK");
+    await holdCountryYears(owner, "DK", { 2026: {}, 2027: {} });
+    renderAt(`/schedules/${payGroupId}/generate`, data);
+
+    await form();
+    expect(
+      (await form()).queryByRole("note", { name: "Before generating" }),
+    ).not.toBeInTheDocument();
   });
 
   it("goes back to the Pay group's page on Cancel", async () => {

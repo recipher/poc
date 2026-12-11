@@ -9,7 +9,11 @@ import {
   schedulablePayPeriods,
   todayInUtc,
 } from "../lib/schedules/pay-periods.ts";
-import { calculateSchedule, sameSchedule } from "../lib/schedules/schedule.ts";
+import {
+  calculateSchedule,
+  sameSchedule,
+  type UnmadeReason,
+} from "../lib/schedules/schedule.ts";
 import { ulid } from "../lib/ulid.ts";
 
 import { loadScheduleInputs } from "./schedule-inputs.server.ts";
@@ -46,6 +50,45 @@ export type GenerateRefusal =
   | "noMilestoneSet";
 
 export type GenerateSchedulesResult = Result<Generation, GenerateRefusal>;
+
+/** A Pay period that can't be made now, by its first day, and why. */
+export interface UnmadePeriod {
+  first: string;
+  reasons: UnmadeReason[];
+}
+
+/**
+ * The Pay periods a Generation of the Pay group `payGroupId` would skip
+ * now, of those it may have Schedules for (from the one containing today,
+ * UTC), each with why, by the same calculation as generating: none for an
+ * unknown id, or one with no Milestone set.
+ */
+export async function unmadePeriods(
+  db: Kysely<DB>,
+  payGroupId: string,
+): Promise<UnmadePeriod[]> {
+  if (!ulid.test(payGroupId)) return [];
+  const structure = await db
+    .selectFrom("payGroups")
+    .select(["frequency", "periodStart"])
+    .where("id", "=", payGroupId)
+    .executeTakeFirst();
+  if (!structure) return [];
+  const periods = schedulablePayPeriods(structure, todayInUtc());
+  if (periods.length === 0) return [];
+  const loaded = await loadScheduleInputs(db, payGroupId, {
+    from: periods[0]!.first,
+    to: periods.at(-1)!.last,
+  });
+  const input = loaded?.input;
+  if (!input) return [];
+  return periods.flatMap((period) => {
+    const outcome = calculateSchedule(input, period);
+    return outcome.kind === "unmade"
+      ? [{ first: period.first, reasons: outcome.reasons }]
+      : [];
+  });
+}
 
 /**
  * Generates the Pay group `payGroupId`'s Schedules for the Pay periods

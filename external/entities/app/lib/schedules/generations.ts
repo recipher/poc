@@ -1,5 +1,8 @@
-import type { PayDateStructure } from "../pay-groups";
+import { partyNames } from "../milestone-sets";
+import type { PayDateStructure, PayFrequency } from "../pay-groups";
 import type { WorkingWeek } from "../working-weeks";
+import { partsOf } from "./days";
+import type { PayPeriod } from "./pay-periods";
 import type { Party, PartyPlace, UnmadeReason } from "./schedule";
 
 /**
@@ -26,3 +29,73 @@ export type StoredParties = Partial<Record<Party, PartyPlace>>;
 
 /** A Schedule's copy of the Working week of each Country it used. */
 export type StoredWorkingWeeks = WorkingWeek[];
+
+/** Why a period was skipped, in words: `GB 2028`, `No payroll provider`. */
+export const unmadeReasonWords = (reason: UnmadeReason) =>
+  reason.kind === "missing-country-year"
+    ? `${reason.country} ${reason.year}`
+    : `No ${partyNames[reason.party].toLowerCase()}`;
+
+const shortMonths = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+/**
+ * The days `first` to `last` in short: by month for Monthly periods, `Dec
+ * 26`, `Mar – Oct 26`, `Dec 26 – Jan 27`; by day for the others, `1–15
+ * Mar 27`, `16 Mar – 12 Apr 27`, `29 Dec 25 – 11 Jan 26`.
+ */
+function shortSpan(first: string, last: string, frequency: PayFrequency) {
+  const start = partsOf(first);
+  const end = partsOf(last);
+  const year = ({ year }: { year: number }) =>
+    String(year % 100).padStart(2, "0");
+  const month = ({ month }: { month: number }) => shortMonths[month - 1]!;
+  if (frequency === "monthly") {
+    if (start.year !== end.year) {
+      return `${month(start)} ${year(start)} – ${month(end)} ${year(end)}`;
+    }
+    return start.month === end.month
+      ? `${month(end)} ${year(end)}`
+      : `${month(start)} – ${month(end)} ${year(end)}`;
+  }
+  if (start.year !== end.year) {
+    return `${start.day} ${month(start)} ${year(start)} – ${end.day} ${month(end)} ${year(end)}`;
+  }
+  return start.month === end.month
+    ? `${start.day}–${end.day} ${month(end)} ${year(end)}`
+    : `${start.day} ${month(start)} – ${end.day} ${month(end)} ${year(end)}`;
+}
+
+/**
+ * What a Generation drafted, in short (#540): each run of back-to-back
+ * drafted periods as one span, `Generated Mar – Oct 26, Dec 26`, or
+ * `Nothing generated`. `periods` are the Generation's, in order, each
+ * marked whether it was drafted.
+ */
+export function draftedSummary(
+  periods: readonly (PayPeriod & { drafted: boolean })[],
+  frequency: PayFrequency,
+): string {
+  const runs: PayPeriod[] = [];
+  let open: PayPeriod | undefined;
+  for (const { first, last, drafted } of periods) {
+    if (!drafted) open = undefined;
+    else if (open) open.last = last;
+    else runs.push((open = { first, last }));
+  }
+  return runs.length === 0
+    ? "Nothing generated"
+    : `Generated ${runs.map(({ first, last }) => shortSpan(first, last, frequency)).join(", ")}`;
+}
