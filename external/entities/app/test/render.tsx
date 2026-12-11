@@ -125,7 +125,9 @@ import SchedulesPayGroup, {
   loader as schedulesPayGroupLoader,
 } from "../routes/schedules-pay-group";
 import SchedulesPayGroupChanges from "../routes/schedules-pay-group-changes";
-import SchedulesPayGroupGenerations from "../routes/schedules-pay-group-generations";
+import SchedulesPayGroupGenerations, {
+  loader as schedulesPayGroupGenerationsLoader,
+} from "../routes/schedules-pay-group-generations";
 import SchedulesPayGroupSchedules, {
   action as schedulesPayGroupSchedulesAction,
   clientAction as schedulesPayGroupSchedulesClientAction,
@@ -376,8 +378,9 @@ export function renderAt(
                         ),
                       },
                       {
-                        path: "generations",
+                        path: "generations/:generationId?",
                         Component: SchedulesPayGroupGenerations,
+                        loader: schedulesPayGroupGenerationsLoader,
                       },
                       {
                         path: "changes",

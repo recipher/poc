@@ -16,9 +16,11 @@ import {
 } from "../components/schedule-pay-group-not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
+  keepScheduleSearch,
   schedulePayGroupPageOf,
   useScheduleSearch,
 } from "../lib/schedule-search";
+import { unmadeReasonWords } from "../lib/schedules/generations";
 import {
   payPeriodLabel,
   schedulablePayPeriods,
@@ -30,6 +32,8 @@ import {
   type ArchivedMeanwhile,
 } from "../lib/submission-toast";
 
+import type { UnmadeReason } from "../lib/schedules/schedule";
+
 import type { Route } from "./+types/schedules-generate";
 
 /**
@@ -37,18 +41,20 @@ import type { Route } from "./+types/schedules-generate";
  * them for (from the one containing today, UTC, to the last starting by
  * the end of next year), and its Milestone set's latest version. An
  * Archived Pay group, or one of an Archived Legal Entity, is read-only, so
- * this shows its page; not found for an unknown or malformed id.
+ * this shows its page; not found for an unknown or malformed id. With
+ * them, the periods generating would skip now, each with why.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
-  const found = await context
-    .get(entitiesDataContext)
-    .findSchedulePayGroup(params.payGroupId);
+  const entities = context.get(entitiesDataContext);
+  const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
   const { payGroup, legalEntity, milestoneSet } = found;
   if (payGroup.archived || legalEntity.archived) {
     throw redirect(schedulePayGroupPageOf(url, payGroup.id));
   }
   return {
+    // The pre-check: the periods generating would skip now, and why.
+    unmade: await entities.unmadePeriods(payGroup.id),
     payGroup: { id: payGroup.id, name: payGroup.name },
     legalName: legalEntity.legalName,
     periods: schedulablePayPeriods(payGroup, todayInUtc()).map((period) => ({
@@ -73,7 +79,8 @@ const refusals = {
 
 /**
  * Generates the Schedules of the periods from `from` to `to`, then goes to
- * the Pay group's Schedules tab, keeping the list's search. A range that
+ * the Generation's result, in the Pay group's Generations tab, keeping
+ * the list's search. A range that
  * isn't offered (today has moved on since the form opened), or a Pay group
  * with no Milestone set, comes back with why; one Archived since the form
  * opened says so, for the `clientAction` to leave for its page.
@@ -110,7 +117,9 @@ export async function action({
         return data({ refusal: refusals[generated.failure] }, { status: 400 });
     }
   }
-  return redirect(page);
+  return redirect(
+    `/schedules/${params.payGroupId}/generations/${generated.value.id}${keepScheduleSearch(url.search)}`,
+  );
 }
 
 /**
@@ -146,7 +155,7 @@ export default function SchedulesGenerate({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { payGroup, legalName, periods, milestoneSet } = loaderData;
+  const { payGroup, legalName, periods, milestoneSet, unmade } = loaderData;
   const search = useScheduleSearch();
   const generating = useNavigation().state === "submitting";
   useLeaveUnsaved();
@@ -159,6 +168,10 @@ export default function SchedulesGenerate({
   ).length;
   const refusal =
     actionData && "refusal" in actionData ? actionData.refusal : undefined;
+  const skipped = unmade.filter(
+    ({ first }) =>
+      from !== undefined && to !== undefined && first >= from && first <= to,
+  );
 
   function chooseYear(year: number) {
     const inYear = periods.filter((period) => period.year === year);
@@ -227,6 +240,7 @@ export default function SchedulesGenerate({
           ? `, built against ${milestoneSet.name}, version ${milestoneSet.version}.`
           : ", with no milestone set to build them against."}
       </p>
+      {skipped.length > 0 && <Skipped skipped={skipped} />}
       {refusal && (
         <p role="alert" className="text-sm font-medium text-destructive">
           {refusal}
@@ -243,6 +257,61 @@ export default function SchedulesGenerate({
         </Button>
       </div>
     </Form>
+  );
+}
+
+/** `A`, `A and B`, `A, B and C`. */
+function listInWords(items: readonly string[]) {
+  return items.length < 2
+    ? (items[0] ?? "")
+    : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}
+
+/**
+ * The pre-check: how many of the chosen periods generating would skip,
+ * and why, each reason once: the Country-years Entities doesn't hold, then
+ * each missing Party.
+ */
+function Skipped({
+  skipped,
+}: {
+  skipped: readonly { reasons: readonly UnmadeReason[] }[];
+}) {
+  const reasons = skipped.flatMap(({ reasons }) => reasons);
+  const countryYears = [
+    ...new Set(
+      reasons
+        .filter(({ kind }) => kind === "missing-country-year")
+        .map(unmadeReasonWords),
+    ),
+  ].sort();
+  const parties = [
+    ...new Set(
+      reasons
+        .filter(({ kind }) => kind === "missing-party")
+        .map(unmadeReasonWords),
+    ),
+  ];
+  return (
+    <div
+      role="note"
+      aria-label="Before generating"
+      className="flex flex-col gap-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950"
+    >
+      <p className="font-medium">
+        {skipped.length} of these pay periods will be skipped:
+      </p>
+      <ul className="list-disc pl-5">
+        {countryYears.length > 0 && (
+          <li>
+            Entities doesn’t hold the Holidays for {listInWords(countryYears)}
+          </li>
+        )}
+        {parties.map((party) => (
+          <li key={party}>{party}</li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
