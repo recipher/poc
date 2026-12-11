@@ -5,7 +5,7 @@ import { statusColour, statusInWords, type PeriodStatus } from "./status";
 describe("a Pay period's status", () => {
   it.each<[PeriodStatus, string, string]>([
     [{ kind: "none" }, "No schedule", "plain"],
-    [{ kind: "live", number: 2 }, "Live v2", "grey"],
+    [{ kind: "live", number: 2 }, "Live v2", "green"],
     [{ kind: "draft" }, "Draft · New", "amber"],
     [{ kind: "draft", replaces: 1 }, "Draft · Replaces v1", "amber"],
     [{ kind: "draft", outOfDate: true }, "Draft · New · Out of date", "red"],

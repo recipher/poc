@@ -259,7 +259,7 @@ describe("the Month calendar", () => {
     });
     expect(await tooltipOf(flag)).toEqual({
       text: expect.stringContaining("Live v1"),
-      colour: "grey",
+      colour: "green",
     });
     expect(
       within(day("Wed 2 Dec 2026")).queryByRole("button", { name: /starts/ }),

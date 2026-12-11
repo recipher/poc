@@ -45,7 +45,7 @@ export interface CalendarPeriod {
 
 /**
  * The Parties' colours, fixed by role (#550): none is a status colour
- * (green, amber, red, grey) or the moved-date blue.
+ * (green, amber, red) or the moved-date blue.
  */
 export const partyColours: Record<Party, { dot: string; soft: string }> = {
   legalEntity: { dot: "bg-violet-500", soft: "border-violet-300 bg-violet-50" },

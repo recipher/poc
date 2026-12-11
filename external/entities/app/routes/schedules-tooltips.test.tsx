@@ -139,7 +139,7 @@ describe("a Pay period's status tooltip", () => {
     });
     expect(await statusOf("Jan 2027")).toEqual({
       text: "Live v1",
-      colour: "grey",
+      colour: "green",
     });
     expect(await statusOf("Feb 2027")).toEqual({
       text: "Draft · New",
@@ -149,6 +149,25 @@ describe("a Pay period's status tooltip", () => {
       text: "No schedule",
       colour: "plain",
     });
+  });
+
+  it("stripes each period as the calendars colour it: Live green, a Draft amber", async () => {
+    const added = await addSchedulablePayGroup(owner, data, "MT");
+    await holdCountryYears(owner, "MT", { 2026: {}, 2027: {} });
+    await generate(added.payGroupId, "2026-12-01", "2026-12-01");
+    await approveAll(added.payGroupId);
+    await generate(added.payGroupId, "2027-01-01", "2027-01-01");
+
+    renderAt(`/schedules/${added.payGroupId}`, data);
+
+    const stripe = async (label: string) =>
+      (await row(label)).querySelector("td")!;
+    expect(await stripe("Dec 2026")).toHaveClass("bg-emerald-500");
+    expect(await stripe("Jan 2027")).toHaveClass("bg-amber-500");
+    expect(await stripe("Feb 2027")).not.toHaveClass(
+      "bg-emerald-500",
+      "bg-amber-500",
+    );
   });
 
   it("names the version a period's Live Schedule is", async () => {
@@ -168,7 +187,7 @@ describe("a Pay period's status tooltip", () => {
 
     expect(await statusOf("Dec 2026")).toEqual({
       text: "Live v2",
-      colour: "grey",
+      colour: "green",
     });
   });
 

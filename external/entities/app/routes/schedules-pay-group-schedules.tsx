@@ -47,7 +47,12 @@ import {
   keepScheduleSearch,
   schedulePayGroupPageOf,
 } from "../lib/schedule-search";
-import { calendarSpan, type CalendarPeriod } from "../lib/schedules/calendar";
+import {
+  calendarSpan,
+  toneOf,
+  tones,
+  type CalendarPeriod,
+} from "../lib/schedules/calendar";
 import { partsOf } from "../lib/schedules/days";
 import {
   dayLabel,
@@ -264,15 +269,12 @@ export async function clientAction({
 
 type Period = Route.ComponentProps["loaderData"]["periods"][number];
 
-/** The status stripe's colour: amber for a Draft, grey for Live. */
-const stripes: Record<string, string | undefined> = {
-  draft: "bg-amber-500",
-  live: "bg-slate-400",
-};
-
-/** A period's stripe colour: red for an Out of date Draft. */
-const stripeOf = (period: Period) =>
-  period.draft?.outOfDate ? "bg-red-600" : stripes[period.status];
+/**
+ * A period's status stripe, as the calendars colour its Schedule: green
+ * Live, amber a Draft, red an Out of date one; none with no Schedule.
+ */
+const stripeOf = ({ periodStatus }: Period) =>
+  periodStatus.kind === "none" ? undefined : tones[toneOf(periodStatus)].stripe;
 
 /** A period with a Draft to choose. */
 type Drafted = Period & { draft: NonNullable<Period["draft"]> };
@@ -432,7 +434,7 @@ function calendarPeriodsOf(
  * shows its dates, with an amber status stripe, a checkbox (should it be
  * `choosable`), and its review: New, or Replaces version n, with each
  * changed date as `Live → Draft` and each changed input named. One with
- * only a Live Schedule shows its dates, with a grey stripe; one with no
+ * only a Live Schedule shows its dates, with a green stripe; one with no
  * Schedule is greyed, its dates blank. Choosing a period that has a Live
  * Schedule opens its versions beneath it. The period `focus`, should
  * there be one, is scrolled to and ringed, its versions open.

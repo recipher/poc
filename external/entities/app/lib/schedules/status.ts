@@ -31,9 +31,12 @@ export function statusInWords(status: PeriodStatus): string {
   }
 }
 
-/** The status tooltip's colour: grey Live, amber Draft, red Out of date. */
+/**
+ * The status tooltip's colour, as the calendars colour a Schedule: green
+ * Live, amber Draft, red Out of date.
+ */
 export function statusColour(status: PeriodStatus): TooltipColour {
   if (status.kind === "none") return "plain";
-  if (status.kind === "live") return "grey";
+  if (status.kind === "live") return "green";
   return status.outOfDate ? "red" : "amber";
 }
