@@ -163,8 +163,21 @@ function payDateByRule(rule: PayDateRule, { first, last }: PayPeriod) {
 }
 
 /** One Party, with its role and place. */
-interface PlacedParty extends PartyPlace {
+export interface PlacedParty extends PartyPlace {
   party: Party;
+}
+
+/**
+ * Why `date` isn't a working day for each of `parties` in `calendar`, as
+ * a calculation would say: empty when every one of them works then.
+ */
+export function whyNotWorkingOn(
+  calendar: Calendar,
+  parties: readonly PlacedParty[],
+  date: string,
+): MoveReason[] {
+  const { whyNotWorking } = workingDays(calendar);
+  return parties.flatMap((party) => whyNotWorking(party, date));
 }
 
 /**

@@ -311,7 +311,9 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     expect(january).toHaveAttribute("data-status", "draft");
     expect(january).toHaveAttribute("data-out-of-date", "true");
     expect(january.querySelector("td")).toHaveClass("bg-red-600");
-    expect(within(january).getByText("Out of date")).toBeInTheDocument();
+    expect(
+      within(january).getByText("Draft · New · Out of date"),
+    ).toBeInTheDocument();
     expect(await row("Dec 2026")).not.toHaveAttribute("data-out-of-date");
   });
 

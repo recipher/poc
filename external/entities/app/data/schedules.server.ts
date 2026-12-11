@@ -13,6 +13,7 @@ import { sql, type Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import type { MilestoneSetWithVersion } from "../lib/milestone-sets.ts";
 import type { PayGroup } from "../lib/pay-groups.ts";
+import type { MoveReason } from "../lib/schedules/schedule.ts";
 import { ulid } from "../lib/ulid.ts";
 
 import type { MilestoneSetsData } from "./milestone-sets.server.ts";
@@ -29,6 +30,7 @@ import {
   type DiscardSchedulesResult,
 } from "./schedule-approval.server.ts";
 import { draftCountsOf } from "./schedule-archive.server.ts";
+import { movesIn } from "./schedule-moves.server.ts";
 import {
   recalculateDrafts,
   type ReviewedPeriod,
@@ -37,6 +39,7 @@ import {
   listDraftsIn,
   listSchedulesIn,
   type DraftListing,
+  type ListedSchedule,
 } from "./schedule-records.server.ts";
 
 /** A Legal Entity, as the Schedules section names it. */
@@ -51,9 +54,9 @@ export interface ScheduleLegalEntity {
 export interface ScheduleListing extends ScheduleLegalEntity {
   /**
    * Its Pay groups, open ones first, then Archived ones, each by name,
-   * ignoring case, then id, each with whether it's Archived, the last day of its last Live Schedule's period: how far its Live
-   * Schedules run, `null` for none, its Drafts and how many of them are
-   * Out of date.
+   * ignoring case, then id, each with whether it's Archived, the last day
+   * of its last Live Schedule's period: how far its Live Schedules run,
+   * `null` for none, its Drafts and how many of them are Out of date.
    */
   payGroups: {
     id: string;
@@ -125,6 +128,13 @@ export interface SchedulesData {
    * Out of date.
    */
   listSchedules(payGroupId: string): Promise<ReviewedPeriod[]>;
+  /**
+   * Why each of `schedules`' dates moved, by Schedule id, worked out
+   * again from the Copy as it is now, as `movesIn` says.
+   */
+  explainMoves(
+    schedules: readonly ListedSchedule[],
+  ): Promise<Map<string, MoveReason[][]>>;
   /**
    * Approves the Pay group `payGroupId`'s Drafts `draftIds` together, by
    * the User, as `approveSchedules` says.
@@ -202,6 +212,8 @@ export function createSchedulesData(
         await listSchedulesIn(db, payGroupId),
       );
     },
+
+    explainMoves: (schedules) => movesIn(db, schedules),
 
     approveSchedules: (payGroupId, draftIds) =>
       approveSchedules(db, author, payGroupId, draftIds),
