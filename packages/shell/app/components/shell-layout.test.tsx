@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AppSlug, UnmigratedSlug, VisibleApps } from "@poc/chrome/apps";
 import type { ImpersonationState } from "@poc/chrome/components/app-layout";
-import type { Announcement } from "@poc/chrome/components/planned-maintenance-banner";
+import type { Planned } from "@poc/chrome/planned-maintenance";
 
 import { ShellLayout } from "./shell-layout";
 
@@ -46,6 +46,7 @@ function renderLayout({
   visibleApps = ["worker", "account", "holidays", "access", "service"],
   impersonation,
   unmigratedHrefs = { payroll: payrollHref, pensions: pensionsHref },
+  maintenance,
   planned,
 }: {
   path?: string;
@@ -54,10 +55,8 @@ function renderLayout({
   visibleApps?: VisibleApps;
   impersonation?: ImpersonationState;
   unmigratedHrefs?: Record<string, string>;
-  planned?: {
-    suite?: Announcement;
-    apps?: Partial<Record<string, Announcement>>;
-  };
+  maintenance?: AppSlug[];
+  planned?: Planned;
 } = {}) {
   const layout = (
     <ShellLayout
@@ -72,6 +71,7 @@ function renderLayout({
       shellUrl={shellUrl}
       appUrls={appUrls}
       unmigratedHrefs={unmigratedHrefs}
+      maintenance={maintenance}
       planned={planned}
       now={Date.now()}
     >
@@ -416,6 +416,21 @@ describe("ShellLayout", () => {
       expect(screen.queryByText(/under maintenance/)).not.toBeInTheDocument();
     });
 
+    it("shows no banner for the current App while it's under Maintenance, but still the suite's", () => {
+      renderLayout({
+        path: "/worker",
+        maintenance: ["worker"],
+        planned: { suite, apps: { worker } },
+      });
+
+      expect(
+        screen.queryByText(/^Worker will be under maintenance/),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByText(/^Pock will be under maintenance from /),
+      ).toBeVisible();
+    });
+
     it("shows the banner of the App moved to, not the last one's", async () => {
       const user = userEvent.setup();
       const nav = renderLayout({
@@ -575,7 +590,7 @@ describe("ShellLayout", () => {
       it("polls every 5 minutes, not before", async () => {
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         const asked = stubFetch(plannedResponse({ apps: {} }));
-        renderLayout({ planned: {} });
+        renderLayout({ planned: { apps: {} } });
 
         await wait(fiveMinutes - 1);
         expect(asked).toHaveLength(0);
@@ -590,7 +605,7 @@ describe("ShellLayout", () => {
       it("polls when the tab is shown again, and not when it's hidden", async () => {
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         const asked = stubFetch(plannedResponse({ apps: { worker } }));
-        renderLayout({ path: "/worker", planned: {} });
+        renderLayout({ path: "/worker", planned: { apps: {} } });
 
         setVisibility("hidden");
         await wait(0);
@@ -607,7 +622,7 @@ describe("ShellLayout", () => {
       it("waits 5 minutes after a poll on being shown before the next", async () => {
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         const asked = stubFetch(plannedResponse({ apps: {} }));
-        renderLayout({ planned: {} });
+        renderLayout({ planned: { apps: {} } });
 
         await wait(fiveMinutes - 60 * 1000);
         setVisibility("visible");
@@ -623,7 +638,7 @@ describe("ShellLayout", () => {
       it("stops polling once the Shell's layout is gone", async () => {
         vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
         const asked = stubFetch(plannedResponse({ apps: {} }));
-        renderLayout({ planned: {} });
+        renderLayout({ planned: { apps: {} } });
 
         cleanup();
         await wait(fiveMinutes);

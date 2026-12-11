@@ -4,27 +4,41 @@ import { WrenchScrewdriverIcon } from "@heroicons/react/16/solid";
 import { useEffect, useState } from "react";
 
 import { findApp } from "../apps";
+import type { PlannedEntry, PlannedFor } from "../planned-maintenance";
 
 /**
- * One announcement of Planned Maintenance (ADR 0054), as `@poc/auth`'s
- * reader gives it: when Maintenance is due to start, when it's expected to
- * end, and what the operator added.
+ * The banners above a page for what's planned (ADR 0054): the suite's, and
+ * the App `slug`'s own beside it, neither winning, since they may be for
+ * different times. A new `slug`'s banner replaces the last one's rather
+ * than carrying its clock over.
  */
-export type Announcement = {
-  /** When Maintenance is due to start, as an ISO 8601 time. */
-  at: string;
-  /** When it's expected to end, as an ISO 8601 time, if the operator said. */
-  until?: string;
-  /** What the operator added, after the sentence. */
-  message?: string;
-};
+export function PlannedMaintenanceBanners({
+  slug,
+  suite,
+  app,
+  now,
+}: PlannedFor & {
+  /** The App whose own announcement `app` is, by slug. */
+  slug?: string;
+  /** When the server rendered them, as milliseconds since the epoch. */
+  now: number;
+}) {
+  return (
+    <>
+      {suite && <PlannedMaintenanceBanner {...suite} now={now} />}
+      {app && (
+        <PlannedMaintenanceBanner key={slug} slug={slug} {...app} now={now} />
+      )}
+    </>
+  );
+}
 
 /**
  * The banner for one announcement of Planned Maintenance (ADR 0054): the App
  * `slug`'s, or the whole suite's ("Pock") without one. One line, which can't
  * be dismissed: "Pock will be under maintenance from Tue 15 Dec, 18:00 (in
  * 2 h) until 20:00.", stopping after the start without `until`, then the
- * `message`. Once `at` has passed, "Pock's maintenance is due to start now."
+ * `message`. Once `at` has passed, "Pock’s maintenance is due to start now."
  * until the announcement goes: never hidden on a timer.
  *
  * Needs no User. The server renders it in UTC as of `now`, the time it
@@ -38,7 +52,7 @@ export function PlannedMaintenanceBanner({
   until,
   message,
   now,
-}: Announcement & {
+}: PlannedEntry & {
   /** The App whose Maintenance it is, by slug; the suite's without one. */
   slug?: string;
   /** When the server rendered it, as milliseconds since the epoch. */
@@ -66,7 +80,7 @@ export function PlannedMaintenanceBanner({
       />
       <span>
         {left <= 0 ? (
-          `${name}'s maintenance is due to start now.`
+          `${name}’s maintenance is due to start now.`
         ) : (
           <>
             {name} will be under maintenance from{" "}

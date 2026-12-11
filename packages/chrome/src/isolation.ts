@@ -4,10 +4,10 @@
  * Access's root layout, can call it as well as a React Router root loader.
  */
 import type { VisibleApps } from "./apps";
+import type { PlannedFor } from "./planned-maintenance";
 import { readSidebarOpen } from "./sidebar-state";
 import { readTheme, type Theme } from "./theme-script";
 import type { ImpersonationState } from "./components/impersonation";
-import type { Announcement } from "./components/planned-maintenance-banner";
 import type { User } from "./components/user-menu";
 
 /** What an Isolated App's root hands `ChromeInIsolation`. */
@@ -25,11 +25,7 @@ export type Isolation = {
  * `plannedFor(slug)` gives it: the suite's announcement and the App's own,
  * as of `now`, when the server rendered it.
  */
-export type PlannedInIsolation = {
-  suite?: Announcement;
-  app?: Announcement;
-  now: number;
-};
+export type PlannedInIsolation = PlannedFor & { now: number };
 
 /**
  * For an Isolated App's root loader or layout: the User, the gated Apps
@@ -50,7 +46,7 @@ export function isolationData(
   user: User,
   visibleApps: VisibleApps,
   impersonation?: ImpersonationState,
-  planned?: { suite?: Announcement; app?: Announcement },
+  planned?: PlannedFor,
 ): Isolation {
   const cookie = request.headers.get("Cookie");
   return {

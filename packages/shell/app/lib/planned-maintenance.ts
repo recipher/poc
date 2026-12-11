@@ -2,7 +2,11 @@
 // loader doesn't run again while a User stays in one App, so the Shell asks
 // its own server what's planned every few minutes and when its tab is shown
 // again, and the banners and the navigation's marks follow the answer.
-import type { Announcement } from "@poc/chrome/components/planned-maintenance-banner";
+import {
+  parseMaintenanceSwitch,
+  plannedOf,
+} from "@poc/auth/maintenance-switch";
+import type { Planned } from "@poc/chrome/planned-maintenance";
 import { useEffect, useState } from "react";
 
 /** Where the Shell asks what's planned: its own server. */
@@ -10,12 +14,6 @@ export const plannedMaintenancePath = "/planned-maintenance";
 
 /** How often the Shell asks, in milliseconds. */
 const interval = 5 * 60 * 1000;
-
-/** What's planned: the suite's announcement and each App's. */
-export interface Planned {
-  suite?: Announcement;
-  apps?: Partial<Record<string, Announcement>>;
-}
 
 /**
  * What's planned, starting from `initial` (the root loader's, and again
@@ -63,38 +61,19 @@ export function usePlannedMaintenance(initial: Planned | undefined) {
   return state.planned;
 }
 
-/** What the Shell's server says is planned, or `undefined` if it fails. */
+/**
+ * What the Shell's server says is planned, read as the switch's reader reads
+ * the switch, since its answer has the switch's shape; or `undefined` if it
+ * fails.
+ */
 async function fetchPlanned(): Promise<Planned | undefined> {
   try {
     const response = await fetch(plannedMaintenancePath, {
       headers: { Accept: "application/json" },
     });
     if (!response.ok) return undefined;
-    const body: unknown = await response.json();
-    return plannedIn(body);
+    return plannedOf(parseMaintenanceSwitch(await response.text()));
   } catch {
     return undefined;
   }
-}
-
-/** The `planned` of a well-formed answer, or `undefined`. */
-function plannedIn(body: unknown): Planned | undefined {
-  if (!isRecord(body) || !isRecord(body.planned)) return undefined;
-  const { suite, apps } = body.planned;
-  if (suite !== undefined && !isAnnouncement(suite)) return undefined;
-  if (apps !== undefined && !isRecord(apps)) return undefined;
-  return {
-    suite,
-    apps: Object.fromEntries(
-      Object.entries(apps ?? {}).filter(([, entry]) => isAnnouncement(entry)),
-    ) as Record<string, Announcement>,
-  };
-}
-
-function isAnnouncement(value: unknown): value is Announcement {
-  return isRecord(value) && typeof value.at === "string";
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

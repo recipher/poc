@@ -706,7 +706,7 @@ describe("on and off with Planned Maintenance", () => {
     });
   });
 
-  it("`on` run again under Maintenance keeps the next window's announcement", async () => {
+  it("`on` run again under Maintenance keeps the announcement of the next Planned Maintenance", async () => {
     const worker = { since, message: "Upgrading." };
     const next = { at: "2026-12-17T18:00:00Z", message: "Again." };
     const store = fakeSsm({

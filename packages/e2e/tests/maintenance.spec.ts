@@ -343,13 +343,18 @@ test.describe("Planned Maintenance announced while the Shell is open", () => {
     await expect(core.getByText(suite)).not.toContainText("UTC");
 
     poll.announced = true;
-    // Shown again: the tab is visible, as a headless one always is.
-    await core
-      .locator("body")
-      .evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-
-    await expect(
-      apps(core).getByRole("link", { name: "Home (maintenance planned)" }),
-    ).toBeVisible();
+    // Shown again: the tab is visible, as a headless one always is. Again
+    // until it shows, since the root loader can run again just after
+    // hydration, and its answer, without Home's announcement, replaces the
+    // poll's.
+    const mark = apps(core).getByRole("link", {
+      name: "Home (maintenance planned)",
+    });
+    await expect(async () => {
+      await core
+        .locator("body")
+        .evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await expect(mark).toBeVisible({ timeout: 2000 });
+    }).toPass();
   });
 });

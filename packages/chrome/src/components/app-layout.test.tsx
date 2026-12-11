@@ -472,7 +472,7 @@ describe("AppLayout", () => {
     ).not.toHaveAttribute("title");
   });
 
-  it("marks an App under Maintenance as that, not as planned, while its next window is announced", () => {
+  it("marks an App under Maintenance as that, not as planned, while its next Planned Maintenance is announced", () => {
     renderLayout({ maintenance: ["worker"], planned: ["worker"] });
 
     expect(

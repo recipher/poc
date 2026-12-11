@@ -98,7 +98,7 @@ describe("the Planned Maintenance banner, as the server renders it", () => {
     );
 
     expect(banner.textContent).toBe(
-      "Worker's maintenance is due to start now. Moving Worker to a new database.",
+      "Worker’s maintenance is due to start now. Moving Worker to a new database.",
     );
   });
 
@@ -154,7 +154,7 @@ describe("the Planned Maintenance banner, in the browser", () => {
       vi.advanceTimersByTime(60_000);
     });
     expect(
-      screen.getByText("Worker's maintenance is due to start now."),
+      screen.getByText("Worker’s maintenance is due to start now."),
     ).toBeInTheDocument();
   });
 });

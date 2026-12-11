@@ -20,10 +20,8 @@ import {
 } from "@aws-sdk/client-ssm";
 import { maintenanceParameter, mappingTags } from "@poc/auth/infra";
 import {
-  type MaintenanceEntry,
   type MaintenanceSwitch,
   parseMaintenanceSwitch,
-  type PlannedEntry,
 } from "@poc/auth/maintenance";
 import type { AppSlug } from "@poc/chrome/apps";
 import { parseArgs } from "node:util";
@@ -439,16 +437,22 @@ function after(
   now: Date,
 ): MaintenanceSwitch {
   if (command.kind === "status") return current;
-  const { target } = command;
-  if (command.kind === "off") return withoutEntry(current, target);
+  const target = slot(command.target);
+  if (command.kind === "off") {
+    const { suite, apps, ...rest } = current;
+    return { ...target.clear({ suite, apps }), ...rest };
+  }
   if (command.kind === "unannounce") return withoutPlanned(current, target);
   if (command.kind === "announce") {
     const { at, until, message } = command;
-    return withPlanned(current, target, {
-      at,
-      ...(until && { until }),
-      ...(message && { message }),
-    });
+    return {
+      ...current,
+      planned: target.set(current.planned ?? {}, {
+        at,
+        ...(until && { until }),
+        ...(message && { message }),
+      }),
+    };
   }
   // Kept on a repeat, so an interrupted run repeated without its flags
   // changes nothing: when Maintenance really started, from which the page
@@ -456,10 +460,11 @@ function after(
   // again. Clearing them is `off`, then `on`. Starting, it clears the
   // target's announcement in the same write, carrying its until and message
   // unless given anew, so the banner and the maintenance page never show
-  // together (ADR 0054); a repeat keeps it, as it's then for the next window.
-  const entry = entryOf(current, target);
-  const { until, message } = entry ?? plannedOf(current, target) ?? {};
-  return withEntry(entry ? current : withoutPlanned(current, target), target, {
+  // together (ADR 0054); a repeat keeps it, as it's then for the next
+  // Planned Maintenance.
+  const entry = target.get(current);
+  const { until, message } = entry ?? target.get(current.planned) ?? {};
+  return target.set(entry ? current : withoutPlanned(current, target), {
     since: entry?.since ?? now.toISOString(),
     ...((command.until ?? until) && { until: command.until ?? until }),
     ...((command.message ?? message) && {
@@ -468,74 +473,43 @@ function after(
   });
 }
 
-/** The announcement `target` (`suite` or an App's slug) has in `current`. */
-function plannedOf(current: MaintenanceSwitch, target: Target) {
-  return target === "suite"
-    ? current.planned?.suite
-    : current.planned?.apps?.[target];
-}
+/** Entries keyed as the switch's are: the suite's, and each App's by slug. */
+type Slots<Entry> = { suite?: Entry; apps?: Record<string, Entry> };
 
-/** The entry `target` (`suite` or an App's slug) has in `current`. */
-function entryOf(current: MaintenanceSwitch, target: Target) {
-  return target === "suite" ? current.suite : current.apps?.[target];
-}
-
-/** `current` with `target`'s entry set to `entry`, the others kept. */
-function withEntry(
-  current: MaintenanceSwitch,
-  target: Target,
-  entry: MaintenanceEntry,
-): MaintenanceSwitch {
-  if (target === "suite") return { ...current, suite: entry };
-  return { ...current, apps: { ...current.apps, [target]: entry } };
-}
-
-/** `current` with `target`'s announcement set to `entry`, the rest kept. */
-function withPlanned(
-  current: MaintenanceSwitch,
-  target: Target,
-  entry: PlannedEntry,
-): MaintenanceSwitch {
-  const planned = current.planned ?? {};
+/**
+ * `target`'s place in entries keyed as the switch's are, in its own entries
+ * or in what's `planned`: `suite`, or its slug under `apps`. Setting or
+ * clearing it keeps the other entries, and clearing drops an emptied `apps`.
+ */
+function slot(target: Target) {
   return {
-    ...current,
-    planned:
-      target === "suite"
-        ? { ...planned, suite: entry }
-        : { ...planned, apps: { ...planned.apps, [target]: entry } },
+    get<Entry>(slots: Slots<Entry> | undefined) {
+      return target === "suite" ? slots?.suite : slots?.apps?.[target];
+    },
+    set<Entry, S extends Slots<Entry>>(slots: S, entry: Entry): S {
+      return target === "suite"
+        ? { ...slots, suite: entry }
+        : { ...slots, apps: { ...slots.apps, [target]: entry } };
+    },
+    clear<Entry>({ suite, apps }: Slots<Entry> = {}): Slots<Entry> {
+      const others = Object.entries(apps ?? {}).filter(
+        ([slug]) => slug !== target,
+      );
+      return {
+        ...(target !== "suite" && suite && { suite }),
+        ...(others.length > 0 && { apps: Object.fromEntries(others) }),
+      };
+    },
   };
 }
 
 /** `current` without `target`'s announcement, the rest kept. */
 function withoutPlanned(
   { planned, ...rest }: MaintenanceSwitch,
-  target: Target,
+  target: ReturnType<typeof slot>,
 ): MaintenanceSwitch {
-  const suite = target === "suite" ? undefined : planned?.suite;
-  const others = Object.entries(planned?.apps ?? {}).filter(
-    ([slug]) => slug !== target,
-  );
-  const left = {
-    ...(suite && { suite }),
-    ...(others.length > 0 && { apps: Object.fromEntries(others) }),
-  };
+  const left = target.clear(planned);
   return { ...rest, ...(Object.keys(left).length > 0 && { planned: left }) };
-}
-
-/** `current` without `target`'s entry, the others, and what's planned, kept. */
-function withoutEntry(
-  { suite, apps, ...rest }: MaintenanceSwitch,
-  target: Target,
-): MaintenanceSwitch {
-  if (target === "suite") return { ...(apps && { apps }), ...rest };
-  const others = Object.fromEntries(
-    Object.entries(apps ?? {}).filter(([slug]) => slug !== target),
-  );
-  return {
-    ...(suite && { suite }),
-    ...(Object.keys(others).length > 0 && { apps: others }),
-    ...rest,
-  };
 }
 
 /**
