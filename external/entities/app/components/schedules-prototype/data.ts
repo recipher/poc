@@ -64,6 +64,8 @@ export interface Generation {
   ranAt: string;
   range: string;
   drafted: number;
+  /** The Pay periods it drafted, in short ranges. */
+  generated?: string;
   unchanged: number;
   skipped: number;
   skippedNote?: string;
@@ -369,6 +371,7 @@ export const generations: Generation[] = [
     ranAt: "10 Dec 2026, 16:42",
     range: "Mar 2027 – Aug 2027",
     drafted: 6,
+    generated: "Mar – Aug 27",
     unchanged: 0,
     skipped: 0,
   },
@@ -376,9 +379,10 @@ export const generations: Generation[] = [
     id: "g2",
     ranBy: "Priya Shah",
     ranAt: "2 Dec 2026, 09:10",
-    range: "Jan 2027",
-    drafted: 1,
-    unchanged: 0,
+    range: "Dec 2026 – Mar 2027",
+    drafted: 2,
+    generated: "Jan 27, Mar 27",
+    unchanged: 2,
     skipped: 0,
   },
   {
@@ -387,6 +391,7 @@ export const generations: Generation[] = [
     ranAt: "13 Nov 2026, 11:05",
     range: "Dec 2026 – Dec 2027",
     drafted: 5,
+    generated: "Dec 26 – Apr 27",
     unchanged: 0,
     skipped: 8,
     skippedNote: "Missing Country-years: GB 2027 (not yet held)",

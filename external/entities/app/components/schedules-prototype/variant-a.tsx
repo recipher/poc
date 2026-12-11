@@ -7,8 +7,10 @@
  * Entity's name. The grid: one row per Pay period, a status stripe (as C's)
  * with the status badge in a tooltip over the Pay period, a dot on a moved
  * date, a replacing Draft's changed dates in bold, tooltips saying why, and
- * a row's versions in a panel below the grid.
+ * a row's versions opening beneath it, accordion-style. Each Generation in
+ * the tab says which Pay periods it drafted, in short ranges.
  */
+import { ChevronDownIcon, ChevronRightIcon } from "@heroicons/react/16/solid";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import { Checkbox } from "@poc/ui/components/checkbox";
@@ -38,7 +40,7 @@ import {
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
 import { cn } from "@poc/ui/lib/utils";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 
 import {
@@ -326,7 +328,6 @@ function Grid({ payGroup }: { payGroup: PayGroup }) {
   const replacing = chosenRows.filter(
     (row) => row.status.kind === "draft-replaces",
   ).length;
-  const openRow = payGroup.rows.find((row) => row.key === open);
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-3 text-sm">
@@ -363,70 +364,126 @@ function Grid({ payGroup }: { payGroup: PayGroup }) {
             <TableBody>
               {payGroup.rows.map((row) => {
                 const draft = row.status.kind.startsWith("draft");
+                const expandable = row.versions.length > 0;
+                const expanded = expandable && open === row.key;
                 return (
-                  <TableRow
-                    key={row.key}
-                    onClick={() => setOpen(open === row.key ? null : row.key)}
-                    className={cn(
-                      "cursor-pointer",
-                      draft && "bg-amber-50/60",
-                      row.status.kind === "none" &&
-                        "bg-muted/40 text-muted-foreground",
-                      open === row.key && "bg-muted",
-                    )}
-                  >
-                    <TableCell
-                      className={cn("w-1 p-0", stripe(row))}
-                      aria-label={statusText(row.status)}
-                    />
-                    <TableCell onClick={(e) => e.stopPropagation()}>
-                      {draft && (
-                        <Checkbox
-                          checked={chosen.has(row.key)}
-                          onCheckedChange={(on) => {
-                            const next = new Set(chosen);
-                            if (on) next.add(row.key);
-                            else next.delete(row.key);
-                            setChosen(next);
-                          }}
-                        />
+                  <Fragment key={row.key}>
+                    <TableRow
+                      aria-expanded={expandable ? expanded : undefined}
+                      onClick={() =>
+                        expandable && setOpen(expanded ? null : row.key)
+                      }
+                      className={cn(
+                        expandable && "cursor-pointer",
+                        draft && "bg-amber-50/60",
+                        row.status.kind === "none" &&
+                          "bg-muted/40 text-muted-foreground",
+                        expanded && "bg-muted",
                       )}
-                    </TableCell>
-                    <TableCell className="font-medium whitespace-nowrap">
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <span className="cursor-default">{row.label}</span>
-                        </TooltipTrigger>
-                        <TooltipContent
-                          side="right"
-                          className="bg-transparent p-0"
+                    >
+                      <TableCell
+                        className={cn("w-1 p-0", stripe(row))}
+                        aria-label={statusText(row.status)}
+                      />
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        {draft && (
+                          <Checkbox
+                            checked={chosen.has(row.key)}
+                            onCheckedChange={(on) => {
+                              const next = new Set(chosen);
+                              if (on) next.add(row.key);
+                              else next.delete(row.key);
+                              setChosen(next);
+                            }}
+                          />
+                        )}
+                      </TableCell>
+                      <TableCell className="font-medium whitespace-nowrap">
+                        <span className="inline-flex w-5 align-middle">
+                          {expandable &&
+                            (expanded ? (
+                              <ChevronDownIcon aria-hidden className="size-4" />
+                            ) : (
+                              <ChevronRightIcon
+                                aria-hidden
+                                className="size-4"
+                              />
+                            ))}
+                        </span>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span className="cursor-default">{row.label}</span>
+                          </TooltipTrigger>
+                          <TooltipContent
+                            side="right"
+                            className="bg-transparent p-0"
+                          >
+                            <StatusBadge row={row} />
+                          </TooltipContent>
+                        </Tooltip>
+                      </TableCell>
+                      {row.status.kind === "none"
+                        ? payGroup.milestones.map((m) => (
+                            <TableCell
+                              key={m.name}
+                              className={cn(
+                                m.name === "Pay date" && "bg-muted/50",
+                              )}
+                            />
+                          ))
+                        : row.cells.map((cell, i) => (
+                            <TableCell
+                              key={i}
+                              className={cn(
+                                "whitespace-nowrap",
+                                payGroup.milestones[i]!.name === "Pay date" &&
+                                  "bg-muted/50 font-medium",
+                              )}
+                            >
+                              <DateCell cell={cell} />
+                            </TableCell>
+                          ))}
+                    </TableRow>
+                    {expanded &&
+                      row.versions.map((v, i) => (
+                        <TableRow
+                          key={`${row.key}-v${v.version}`}
+                          className="bg-muted/30 text-sm hover:bg-muted/30"
                         >
-                          <StatusBadge row={row} />
-                        </TooltipContent>
-                      </Tooltip>
-                    </TableCell>
-                    {row.status.kind === "none"
-                      ? payGroup.milestones.map((m) => (
                           <TableCell
-                            key={m.name}
                             className={cn(
-                              m.name === "Pay date" && "bg-muted/50",
+                              "w-1 p-0",
+                              i === 0 && "bg-emerald-500",
                             )}
                           />
-                        ))
-                      : row.cells.map((cell, i) => (
-                          <TableCell
-                            key={i}
-                            className={cn(
-                              "whitespace-nowrap",
-                              payGroup.milestones[i]!.name === "Pay date" &&
-                                "bg-muted/50 font-medium",
-                            )}
-                          >
-                            <DateCell cell={cell} />
+                          <TableCell />
+                          <TableCell className="pl-8 whitespace-nowrap">
+                            <a href="#" className="underline">
+                              Version {v.version}
+                            </a>{" "}
+                            <span className="text-muted-foreground">
+                              {i === 0 ? "Live" : "Superseded"}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                              Approved by {v.approvedBy}, {v.approvedAt}
+                            </span>
                           </TableCell>
-                        ))}
-                  </TableRow>
+                          {(row.live ?? row.cells).map((cell, ci) => (
+                            <TableCell
+                              key={ci}
+                              className={cn(
+                                "whitespace-nowrap",
+                                i > 0 && "text-muted-foreground",
+                                payGroup.milestones[ci]!.name === "Pay date" &&
+                                  "bg-muted/50",
+                              )}
+                            >
+                              {fmt(cell.date)}
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      ))}
+                  </Fragment>
                 );
               })}
             </TableBody>
@@ -454,36 +511,10 @@ function Grid({ payGroup }: { payGroup: PayGroup }) {
           <strong className="text-foreground">Bold</strong>: differs from Live
         </span>
         <span>
-          Hover a period for its status, a date for why · click a row for its
-          versions
+          Hover a period for its status, a date for why · click a period with a
+          Live schedule for its versions
         </span>
       </p>
-      {openRow && (
-        <aside className="rounded-md border p-4 text-sm">
-          <h3 className="font-medium">{openRow.label}</h3>
-          {openRow.versions.length === 0 ? (
-            <p className="text-muted-foreground">No Live version yet.</p>
-          ) : (
-            <ul className="mt-2 flex flex-col gap-1">
-              {openRow.versions.map((v, i) => (
-                <li key={v.version}>
-                  <a className="underline" href="#">
-                    Version {v.version}
-                  </a>{" "}
-                  {i === 0 ? "(Live)" : "(Superseded)"}, approved by{" "}
-                  {v.approvedBy} on {v.approvedAt}
-                </li>
-              ))}
-            </ul>
-          )}
-          {openRow.status.kind === "draft-replaces" && (
-            <p className="mt-2 text-muted-foreground">
-              Draft replaces version {openRow.status.version}: changed input
-              Milestone set version 2 → 3.
-            </p>
-          )}
-        </aside>
-      )}
     </div>
   );
 }
@@ -494,6 +525,9 @@ function Generations() {
       {generations.map((g) => (
         <li key={g.id} className="flex flex-col py-3">
           <span className="font-medium">{g.range}</span>
+          <span>
+            {g.generated ? `Generated ${g.generated}` : "Nothing generated"}
+          </span>
           <span className="text-muted-foreground">
             {g.ranBy}, {g.ranAt} · {g.drafted} drafted, {g.unchanged} unchanged,{" "}
             {g.skipped} skipped
