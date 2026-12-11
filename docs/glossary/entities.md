@@ -2,7 +2,7 @@
 
 The companies that employ and pay **Workers**, ours and our **Accounts'**, and the **Payroll providers** that run their payroll, as the Entities **App** keeps them.
 
-Uses **App** from [Platform](platform.md), **Administrator** from [Identity](identity.md), **Worker**, **Account** and **Archived** from [Records](records.md), and **Country** from [Holidays](holidays.md).
+Uses **App** from [Platform](platform.md), **Administrator** from [Identity](identity.md), **Worker**, **Account** and **Archived** from [Records](records.md), and **Country** and **Holiday** from [Holidays](holidays.md).
 
 ## Language
 
@@ -69,3 +69,11 @@ _Avoid_: Stakeholder, participant, owner
 **Milestone set version**:
 One unchanging state of a **Milestone set**'s **Milestones**, numbered from 1 within it. Each change to its **Milestones** makes a new one, a revert to an older one included, and the latest is the one new schedules are built against.
 _Avoid_: Revision, snapshot
+
+**Working week**:
+The days of the week a **Country** works, at least one of them. Every **Country**'s is Monday to Friday unless an **Administrator** sets another. It has no dates: a change to it holds for every day, past and future.
+_Avoid_: Work week, weekend, business week
+
+**Working day**:
+A day in its **Country**'s **Working week** that isn't one of its **Holidays**. A day is a working day or it isn't: there are no half days.
+_Avoid_: Business day, workday
