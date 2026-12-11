@@ -25,6 +25,8 @@ The only thing that makes Notifications ([ADR 0019](../../docs/adr/0019-inbox-ma
 
 The Inbox tells only **the Administrator who started the Sync**, the Event's `by`: never an Owner, and nobody when `by` is System or has no email. Its `transactionId` is the bare `detail.id` (one recipient), and the Notification opens the Sync page for that year. A `reason` the Inbox doesn't know yet is worded as "something went wrong", so Holidays can add reasons first.
 
+`Sync finished` is the one Holidays Event its rule takes (`detailTypesOf` in `infra/inbox.ts`), so a Sync's burst of Country-year snapshots (`Holidays changed`, `Holidays announced`), which are Entities' to copy ([ADR 0055](../../docs/adr/0055-holidays-announces-each-country-year-as-a-snapshot-that-replaces-entities-copy-of-it.md)), never reaches it. One that did would be acknowledged, telling nobody.
+
 ### An Email changed
 
 Novu can't rename a subscriber, so the Inbox moves the User to a subscriber under `to` ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)), in `subscriber/email-change.ts`: it creates `to`, copies `from`'s Notification preferences to it, then, on a stage that sends email, triggers `email-changed` to `from`. The old subscriber and its Notifications stay: Settings warns the User of that.
