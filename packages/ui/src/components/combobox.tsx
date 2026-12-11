@@ -108,7 +108,8 @@ function Combobox({
       >
         <Command filter={byLabel}>
           <CommandInput placeholder={searchPlaceholder} />
-          <CommandList>
+          {/* Clear of the search, so a highlighted first option doesn't touch it. */}
+          <CommandList className="p-1">
             <CommandEmpty>Nothing matches.</CommandEmpty>
             <CommandItem
               value={noneKey}
