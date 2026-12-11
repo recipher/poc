@@ -1,4 +1,4 @@
-import { CheckIcon, TrashIcon } from "@heroicons/react/16/solid";
+import { TrashIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { Checkbox } from "@poc/ui/components/checkbox";
 import {
@@ -37,6 +37,7 @@ import {
   useNavigation,
 } from "react-router";
 
+import { ApproveSchedules } from "../components/approve-schedules";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import type { ApproveRefusal } from "../data/schedule-approval.server";
 import { payDateMilestone } from "../lib/milestone-sets";
@@ -51,7 +52,7 @@ import {
   todayInUtc,
 } from "../lib/schedules/pay-periods";
 import { movedInWords } from "../lib/schedules/moves";
-import { replacementOf } from "../lib/schedules/replacement";
+import { draftReviewOf, replacementOf } from "../lib/schedules/replacement";
 import type { MoveReason } from "../lib/schedules/schedule";
 import {
   statusColour,
@@ -146,18 +147,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         periodStatus,
         cells,
         draft: draft && {
-          id: draft.id,
+          ...draftReviewOf(draft, live),
           outOfDate: draft.outOfDate,
-          review: live ? `Replaces version ${live.number}` : "New",
-          // What approving it would change, for the confirmation.
-          changes: replacement && [
-            ...replacement.dates.map(
-              ({ milestone, live, draft }) =>
-                `${milestone}: ${dayLabel(live)} → ${dayLabel(draft)}`,
-            ),
-            ...replacement.inputs,
-          ],
-          inputs: replacement?.inputs ?? [],
         },
         versions: versions.map((version) => ({
           number: version.number,
@@ -515,8 +506,7 @@ function DateCell({
 
 /**
  * Approve n: x new, y replace Live, for the chosen Drafts: it asks to
- * confirm in a dialog listing the replacing ones with what they change,
- * then posts each chosen Draft's id as `draft`.
+ * confirm, then posts each chosen Draft's id as `draft`.
  */
 function ApprovalBar({
   chosen,
@@ -525,67 +515,10 @@ function ApprovalBar({
   chosen: (Period & { draft: NonNullable<Period["draft"]> })[];
   payGroupName: string;
 }) {
-  const [open, setOpen] = useState(false);
   const approving = useNavigation().state === "submitting";
-  const replacing = chosen.filter(({ draft }) => draft.changes);
-  const summary = `Approve ${chosen.length}: ${chosen.length - replacing.length} new, ${replacing.length} replace Live`;
   return (
     <div className="flex items-center gap-3">
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogTrigger asChild>
-          <Button size="sm" disabled={chosen.length === 0 || approving}>
-            <CheckIcon aria-hidden className="size-4" />
-            {summary}
-          </Button>
-        </DialogTrigger>
-        <DialogContent showCloseButton={false}>
-          <DialogHeader>
-            <DialogTitle>{summary}</DialogTitle>
-            <DialogDescription>
-              {replacing.length === 0
-                ? "Each becomes Live, version 1."
-                : "Each becomes Live. These replace their Live schedules:"}
-            </DialogDescription>
-          </DialogHeader>
-          {replacing.length > 0 && (
-            <ul className="flex max-h-80 flex-col gap-2 overflow-y-auto text-sm">
-              {replacing.map(({ first, label, draft }) => (
-                <li key={first}>
-                  <span className="font-medium">
-                    {label} {draft.review.toLowerCase()}
-                  </span>
-                  <ul className="text-muted-foreground">
-                    {draft.changes!.map((change) => (
-                      <li key={change}>{change}</li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
-            </ul>
-          )}
-          <Form method="post" onSubmit={() => setOpen(false)}>
-            <input type="hidden" name="payGroupName" value={payGroupName} />
-            {chosen.map(({ draft }) => (
-              <input
-                key={draft.id}
-                type="hidden"
-                name="draft"
-                value={draft.id}
-              />
-            ))}
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button type="button" variant="outline">
-                  Cancel
-                </Button>
-              </DialogClose>
-              <Button type="submit" name="intent" value="approve">
-                Approve
-              </Button>
-            </DialogFooter>
-          </Form>
-        </DialogContent>
-      </Dialog>
+      <ApproveSchedules chosen={chosen} payGroupName={payGroupName} />
       <DiscardButton
         chosen={chosen}
         payGroupName={payGroupName}

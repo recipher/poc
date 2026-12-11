@@ -21,7 +21,9 @@ import type { PayGroupMilestoneSetData } from "./pay-group-milestone-sets.server
 import { payGroupColumns, payGroupOf } from "./pay-groups.server.ts";
 import {
   generateSchedules,
+  unmadePeriods,
   type GenerateSchedulesResult,
+  type UnmadePeriod,
 } from "./schedule-generation.server.ts";
 import {
   approveSchedules,
@@ -30,6 +32,10 @@ import {
   type DiscardSchedulesResult,
 } from "./schedule-approval.server.ts";
 import { movesIn } from "./schedule-moves.server.ts";
+import {
+  listGenerationsIn,
+  type GenerationListing,
+} from "./schedule-generations.server.ts";
 import {
   recalculateDrafts,
   type ReviewedPeriod,
@@ -116,6 +122,16 @@ export interface SchedulesData {
     payGroupId: string,
     range: { from: string; to: string },
   ): Promise<GenerateSchedulesResult>;
+  /**
+   * The Pay periods a Generation of the Pay group `payGroupId` would skip
+   * now, with why, as `unmadePeriods` says: the Generate form's pre-check.
+   */
+  unmadePeriods(payGroupId: string): Promise<UnmadePeriod[]>;
+  /**
+   * The Pay group `payGroupId`'s Generations, newest first, as
+   * `listGenerationsIn` says: none for an unknown id.
+   */
+  listGenerations(payGroupId: string): Promise<GenerationListing[]>;
   /** The Pay group `payGroupId`'s Drafts, by period: none for an unknown id. */
   listDrafts(payGroupId: string): Promise<DraftListing[]>;
   /**
@@ -189,6 +205,13 @@ export function createSchedulesData(
   return {
     generateSchedules: (payGroupId, range) =>
       generateSchedules(db, author, payGroupId, range),
+
+    unmadePeriods: (payGroupId) => unmadePeriods(db, payGroupId),
+
+    async listGenerations(payGroupId) {
+      if (!ulid.test(payGroupId)) return [];
+      return listGenerationsIn(db, payGroupId);
+    },
 
     async listDrafts(payGroupId) {
       if (!ulid.test(payGroupId)) return [];

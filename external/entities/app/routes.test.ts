@@ -202,6 +202,15 @@ describe("Entities' routes", () => {
       ],
     ],
     [
+      "/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG001/generations/01KJ4M8Z2B3W5Q6R7T8V9PG002",
+      [
+        "routes/sections.tsx",
+        "routes/schedules.tsx",
+        "routes/schedules-pay-group.tsx",
+        "routes/schedules-pay-group-generations.tsx",
+      ],
+    ],
+    [
       "/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG001/changes",
       [
         "routes/sections.tsx",
@@ -233,7 +242,7 @@ describe("Entities' routes", () => {
 
   it.each([
     "/schedules/x/y",
-    "/schedules/x/generations/y",
+    "/schedules/x/generations/y/z",
     "/settings/working-weeks",
     "/settings/changes/2",
     "/entities/x/details",
