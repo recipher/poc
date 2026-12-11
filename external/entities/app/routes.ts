@@ -55,9 +55,11 @@ export default [
       route(":id/edit", "routes/milestone-set-edit.tsx"),
       route(":id/versions/:version", "routes/milestone-set-version.tsx"),
     ]),
-    // Settings and its tabs: Working weeks at its own address.
+    // Settings and its tabs: Working weeks at its own address, then
+    // Changes.
     route("settings", "routes/settings.tsx", [
       index("routes/settings-working-weeks.tsx"),
+      route("changes", "routes/settings-changes.tsx"),
     ]),
   ]),
   route("auth/*", "routes/auth.ts"),

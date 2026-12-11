@@ -1,5 +1,5 @@
 import { newId, type Author, type Result } from "@poc/db";
-import { addChange } from "@poc/history";
+import { addChange, readHistory, type Change } from "@poc/history";
 import { countryName, type Country } from "@poc/ui/lib/countries";
 import type { Kysely, Transaction } from "kysely";
 
@@ -53,6 +53,29 @@ export interface WorkingWeeksData {
    * Refused if it isn't listed, a removed one included, adding no Change.
    */
   removeWorkingWeek(country: Country): Promise<RemoveWorkingWeekResult>;
+  /**
+   * Page `page` (1 by default) of every Working week's Changes as one,
+   * newest first, `size` to a page, a removed Country's included: Settings'
+   * Changes tab. Each Change says its Country.
+   */
+  listWorkingWeekChanges(paging?: {
+    page?: number;
+    size?: number;
+  }): Promise<WorkingWeekChangesPage>;
+}
+
+/** A Change to a Working week, saying which Country's. */
+export interface WorkingWeekChange extends Change {
+  country: Country;
+}
+
+/** A page of every Working week's Changes, newest first. */
+export interface WorkingWeekChangesPage {
+  changes: WorkingWeekChange[];
+  /** The page shown: the last, for one past the end. */
+  page: number;
+  /** How many pages they fill: at least 1. */
+  pages: number;
 }
 
 /** A Working week's columns, as the pages show it. */
@@ -197,6 +220,28 @@ export function createWorkingWeeksData(
 
     removeWorkingWeek(country) {
       return db.transaction().execute((trx) => remove(trx, country));
+    },
+
+    async listWorkingWeekChanges({ page, size } = {}) {
+      // Every Country ever set, a removed one included: a Working week
+      // keeps its id, and so its History, for good.
+      const rows = await db
+        .selectFrom("workingWeeks")
+        .select(["id", "country"])
+        .execute();
+      const countries = new Map(rows.map(({ id, country }) => [id, country]));
+      const { changes, ...pages } = await readHistory(db, {
+        records: rows.map(({ id }) => ({ record: "working-week", id })),
+        page,
+        size,
+      });
+      return {
+        ...pages,
+        changes: changes.map((change) => ({
+          ...change,
+          country: countries.get(change.recordId)!,
+        })),
+      };
     },
   };
 }
