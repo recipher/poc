@@ -173,83 +173,85 @@ export function LegalEntityForm({
       {...checks.form}
     >
       <h2 className="text-xl font-semibold">{title}</h2>
-      {legalEntity
-        ? row(
-            "belongsTo",
-            "Belongs to",
-            // Not submitted: it never changes.
-            (control) => (
-              <Input
-                {...control}
-                value={legalEntity.belongsTo?.name ?? "Internal"}
-                readOnly
-              />
-            ),
-            "A legal entity never moves",
-          )
-        : row("belongsTo", "Belongs to", (control) => (
-            <Combobox
-              {...control}
-              name="belongsTo"
-              none="Choose who it belongs to"
-              searchPlaceholder="Search accounts"
-              options={[
-                { value: "internal", label: "Internal" },
-                ...accounts.map(({ id, name }) => ({
-                  value: id,
-                  label: name,
-                })),
-              ]}
-              defaultValue={value("belongsTo") ?? belongsTo}
-              className="w-full"
-              onValueChange={(chosen) =>
-                setChosenBelongsTo(chosen || undefined)
-              }
-            />
-          ))}
       {!legalEntity && <input type="hidden" name="intent" value="add" />}
-      {row("legalName", "Legal name", text("legalName", { required: true }))}
-      {row("country", "Country", (control) => (
-        <CountrySelect
-          {...control}
-          name="country"
-          defaultValue={country && isCountry(country) ? country : undefined}
-          required
-          className="w-full"
-          onValueChange={setChosenCountry}
-        />
-      ))}
-      {row(
-        "region",
-        region.label,
-        (control) => (
-          <RegionSelect
+      <FormSection title="The legal entity">
+        {legalEntity
+          ? row(
+              "belongsTo",
+              "Belongs to",
+              // Not submitted: it never changes.
+              (control) => (
+                <Input
+                  {...control}
+                  value={legalEntity.belongsTo?.name ?? "Internal"}
+                  readOnly
+                />
+              ),
+              "A legal entity never moves",
+            )
+          : row("belongsTo", "Belongs to", (control) => (
+              <Combobox
+                {...control}
+                name="belongsTo"
+                none="Choose who it belongs to"
+                searchPlaceholder="Search accounts"
+                options={[
+                  { value: "internal", label: "Internal" },
+                  ...accounts.map(({ id, name }) => ({
+                    value: id,
+                    label: name,
+                  })),
+                ]}
+                defaultValue={value("belongsTo") ?? belongsTo}
+                className="w-full"
+                onValueChange={(chosen) =>
+                  setChosenBelongsTo(chosen || undefined)
+                }
+              />
+            ))}
+        {row("legalName", "Legal name", text("legalName", { required: true }))}
+        {row("country", "Country", (control) => (
+          <CountrySelect
             {...control}
-            name="region"
-            country={chosenCountry}
-            defaultValue={value("region")}
+            name="country"
+            defaultValue={country && isCountry(country) ? country : undefined}
+            required
+            className="w-full"
+            onValueChange={setChosenCountry}
+          />
+        ))}
+        {row(
+          "region",
+          region.label,
+          (control) => (
+            <RegionSelect
+              {...control}
+              name="region"
+              country={chosenCountry}
+              defaultValue={value("region")}
+              className="w-full"
+            />
+          ),
+          region.hint,
+        )}
+        {row("payrollProviderId", "Payroll provider", (control) => (
+          <PayrollProviderPicker
+            {...control}
+            name="payrollProviderId"
+            none="Choose a payroll provider"
+            payrollProviders={payrollProviders}
+            countryField="country"
+            country={country && isCountry(country) ? country : undefined}
+            defaultValue={value("payrollProviderId")}
             className="w-full"
           />
-        ),
-        region.hint,
-      )}
-      {row("payrollProviderId", "Payroll provider", (control) => (
-        <PayrollProviderPicker
-          {...control}
-          name="payrollProviderId"
-          none="Choose a payroll provider"
-          payrollProviders={payrollProviders}
-          countryField="country"
-          country={country && isCountry(country) ? country : undefined}
-          defaultValue={value("payrollProviderId")}
-          className="w-full"
-        />
-      ))}
-      {row(
-        "registrationNumber",
-        "Registration number (optional)",
-        text("registrationNumber"),
-      )}
+        ))}
+        {row(
+          "registrationNumber",
+          "Registration number (optional)",
+          text("registrationNumber"),
+        )}
+      </FormSection>
       {!legalEntity && (
         <FormSection title="First pay group">
           <PayGroupFields
