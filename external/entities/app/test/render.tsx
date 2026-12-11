@@ -112,6 +112,17 @@ import PayrollProviders, {
   loader as payrollProvidersLoader,
 } from "../routes/payroll-providers";
 import PayrollProvidersIndex from "../routes/payroll-providers-index";
+import Schedules, { loader as schedulesLoader } from "../routes/schedules";
+import SchedulesIndex from "../routes/schedules-index";
+import SchedulesPayGroup, {
+  ErrorBoundary as SchedulesPayGroupError,
+  loader as schedulesPayGroupLoader,
+} from "../routes/schedules-pay-group";
+import SchedulesPayGroupChanges from "../routes/schedules-pay-group-changes";
+import SchedulesPayGroupGenerations from "../routes/schedules-pay-group-generations";
+import SchedulesPayGroupSchedules, {
+  loader as schedulesPayGroupSchedulesLoader,
+} from "../routes/schedules-pay-group-schedules";
 import Sections from "../routes/sections";
 import Settings, { meta as settingsMeta } from "../routes/settings";
 import SettingsChanges, {
@@ -332,6 +343,35 @@ export function renderAt(
                       milestoneSetEditClientAction,
                       server ?? milestoneSetEditAction,
                     ),
+                  },
+                ],
+              },
+              {
+                path: "/schedules",
+                Component: Schedules,
+                loader: schedulesLoader,
+                children: [
+                  { index: true, Component: SchedulesIndex },
+                  {
+                    path: ":payGroupId",
+                    Component: SchedulesPayGroup,
+                    ErrorBoundary: SchedulesPayGroupError,
+                    loader: schedulesPayGroupLoader,
+                    children: [
+                      {
+                        index: true,
+                        Component: SchedulesPayGroupSchedules,
+                        loader: schedulesPayGroupSchedulesLoader,
+                      },
+                      {
+                        path: "generations",
+                        Component: SchedulesPayGroupGenerations,
+                      },
+                      {
+                        path: "changes",
+                        Component: SchedulesPayGroupChanges,
+                      },
+                    ],
                   },
                 ],
               },

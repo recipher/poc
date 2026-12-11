@@ -1,0 +1,163 @@
+import { contains, offsetOf, pageSize, pagesOf, shownPage } from "@poc/db";
+import type { Country } from "@poc/ui/lib/countries";
+import { sql, type Kysely } from "kysely";
+
+import type { DB } from "../../db/types.ts";
+import type { MilestoneSetWithVersion } from "../lib/milestone-sets.ts";
+import type { PayGroup } from "../lib/pay-groups.ts";
+import { ulid } from "../lib/ulid.ts";
+
+import type { MilestoneSetsData } from "./milestone-sets.server.ts";
+import type { PayGroupMilestoneSetData } from "./pay-group-milestone-sets.server.ts";
+import { payGroupColumns, payGroupOf } from "./pay-groups.server.ts";
+
+/** A Legal Entity, as the Schedules section names it. */
+export interface ScheduleLegalEntity {
+  id: string;
+  legalName: string;
+  /** For its flag. */
+  country: Country;
+}
+
+/** A Legal Entity in the Schedules list, with its Pay groups beneath it. */
+export interface ScheduleListing extends ScheduleLegalEntity {
+  /** Its open Pay groups, by name, ignoring case, then id. */
+  payGroups: { id: string; name: string }[];
+}
+
+/** A page of the Schedules list. */
+export interface SchedulesPage {
+  /** At most a page's size of Legal Entities, by legal name, then id. */
+  legalEntities: ScheduleListing[];
+  /** The page shown: the last, for one past the end. */
+  page: number;
+  /** How many pages the list fills: at least 1, even when it's empty. */
+  pages: number;
+}
+
+/**
+ * A Pay group, as its Schedules page shows it, with its Legal Entity and
+ * the Milestone set it uses now, at its latest version: `undefined` only
+ * should it follow a default there's none of.
+ */
+export interface SchedulePayGroup {
+  payGroup: PayGroup;
+  legalEntity: ScheduleLegalEntity;
+  milestoneSet: MilestoneSetWithVersion | undefined;
+}
+
+/** What the Schedules section reads. */
+export interface SchedulesData {
+  /**
+   * Page `page` (1 by default) of the open Legal Entities whose legal name
+   * contains `query`, ignoring case, by legal name, then id, `size`
+   * (`pageSize` by default) to a page, each with its open Pay groups.
+   * Every one for a blank query. A page past the end is the last.
+   */
+  searchSchedules(
+    query: string,
+    options?: { page?: number; size?: number },
+  ): Promise<SchedulesPage>;
+  /**
+   * The Pay group with `id`, Archived or not, with its Legal Entity and
+   * its effective Milestone set's latest version: `undefined` for an
+   * unknown or malformed id.
+   */
+  findSchedulePayGroup(
+    id: string | undefined,
+  ): Promise<SchedulePayGroup | undefined>;
+}
+
+/**
+ * The Schedules section's reads, from `db`, finding a Pay group's
+ * Milestone set with `milestoneSets`.
+ */
+export function createSchedulesData(
+  db: Kysely<DB>,
+  milestoneSets: Pick<MilestoneSetsData, "findMilestoneSet"> &
+    Pick<PayGroupMilestoneSetData, "findEffectiveMilestoneSet">,
+): SchedulesData {
+  return {
+    async searchSchedules(query, { page = 1, size = pageSize } = {}) {
+      const pattern = contains(query);
+      const matching = db
+        .selectFrom("legalEntities")
+        .where("archived", "=", false)
+        .$if(pattern !== undefined, (qb) =>
+          qb.where("legalName", "ilike", pattern!),
+        );
+      // Counted first, so a page past the end can show the last instead.
+      const { count } = await matching
+        .select((eb) => eb.fn.countAll<string>().as("count"))
+        .executeTakeFirstOrThrow();
+      const pages = pagesOf(Number(count), size);
+      const shownAt = shownPage(page, pages);
+      const legalEntities = await matching
+        .select(["id", "legalName", "country"])
+        .orderBy("legalName")
+        .orderBy("id")
+        .limit(size)
+        .offset(offsetOf(shownAt, size))
+        .execute();
+      const payGroups =
+        legalEntities.length === 0
+          ? []
+          : await db
+              .selectFrom("payGroups")
+              .select(["id", "name", "legalEntityId"])
+              .where(
+                "legalEntityId",
+                "in",
+                legalEntities.map(({ id }) => id),
+              )
+              .where("archived", "=", false)
+              .orderBy(sql`lower(name)`)
+              .orderBy("id")
+              .execute();
+      return {
+        legalEntities: legalEntities.map((legalEntity) => ({
+          ...legalEntity,
+          payGroups: payGroups
+            .filter(({ legalEntityId }) => legalEntityId === legalEntity.id)
+            .map(({ id, name }) => ({ id, name })),
+        })),
+        page: shownAt,
+        pages,
+      };
+    },
+
+    async findSchedulePayGroup(id) {
+      if (id === undefined || !ulid.test(id)) return undefined;
+      const row = await db
+        .selectFrom("payGroups")
+        .innerJoin(
+          "legalEntities",
+          "legalEntities.id",
+          "payGroups.legalEntityId",
+        )
+        .select(payGroupColumns.map((column) => `payGroups.${column}` as const))
+        .select([
+          "legalEntities.legalName",
+          "legalEntities.country as legalEntityCountry",
+        ])
+        .where("payGroups.id", "=", id)
+        .executeTakeFirst();
+      if (!row) return undefined;
+      const { legalName, legalEntityCountry, ...payGroup } = row;
+      const effective = await milestoneSets.findEffectiveMilestoneSet(
+        payGroup.legalEntityId,
+        payGroup.id,
+      );
+      return {
+        payGroup: payGroupOf(payGroup),
+        milestoneSet:
+          effective && (await milestoneSets.findMilestoneSet(effective.id)),
+        legalEntity: {
+          id: payGroup.legalEntityId,
+          legalName,
+          country: legalEntityCountry,
+        },
+      };
+    },
+  };
+}

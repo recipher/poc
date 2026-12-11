@@ -498,8 +498,8 @@ describe("the sections strip", () => {
     expect(live).toHaveAttribute("aria-current", "page");
   });
 
-  it("greys Schedules, which links nowhere", async () => {
-    renderAt("/entities", data);
+  it("links every section, Schedules without the Legal Entities list's query", async () => {
+    renderAt("/entities?q=acme", data);
 
     const strip = await screen.findByRole("navigation", { name: "Sections" });
     expect(
@@ -510,10 +510,11 @@ describe("the sections strip", () => {
       "Legal Entities",
       "Payroll Providers",
       "Milestones",
+      "Schedules",
       "Settings",
     ]);
-    const section = within(strip).getByText("Schedules");
-    expect(section).toHaveAttribute("aria-disabled", "true");
-    expect(section).toHaveClass("text-muted-foreground");
+    expect(
+      within(strip).getByRole("link", { name: "Schedules" }),
+    ).toHaveAttribute("href", "/schedules");
   });
 });
