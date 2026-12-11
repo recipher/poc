@@ -73,7 +73,7 @@ async function openSchedules(page: Page, legalName: string) {
 
 /** Generates, from the Pay group's page, next year's periods, or all. */
 async function generate(page: Page, { wholeYear }: { wholeYear?: number }) {
-  await page.getByRole("link", { name: "Generate" }).click();
+  await page.getByRole("link", { name: "Generate", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Generate schedules" }),
   ).toBeVisible();
@@ -310,7 +310,9 @@ test("an Administrator Archives a Pay group with Drafts, told they're discarded,
       "Archived: its live schedules stay readable. Restore it to generate.",
     ),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Generate" })).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Generate", exact: true }),
+  ).toHaveCount(0);
   await expect(page.getByRole("checkbox")).toHaveCount(0);
   await expect(
     page
