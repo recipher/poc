@@ -34,6 +34,21 @@ import App, {
   middleware,
   shouldRevalidate,
 } from "./root";
+
+// The whole suite's Maintenance is planned (ADR 0054), and Settings', and
+// Worker's, which Settings doesn't show. Read as Settings' sign-in is
+// made, so set before.
+const { planned } = vi.hoisted(() => {
+  const planned = {
+    suite: { at: "2030-06-01T18:00:00Z", message: "Upgrading Aurora." },
+    apps: {
+      settings: { at: "2030-05-01T09:00:00Z", until: "2030-05-01T10:00:00Z" },
+      worker: { at: "2030-05-02T09:00:00Z" },
+    },
+  };
+  process.env.POC_MAINTENANCE = JSON.stringify({ planned });
+  return { planned };
+});
 import Info, { loader as infoLoader } from "./routes/info";
 import Settings, { meta } from "./routes/settings";
 import { fakeAuth0Tenant } from "./test/auth0";
@@ -444,6 +459,21 @@ describe("revalidating", () => {
         args({ ok: true, to: "ada@new.test", sessionEnded: true }),
       ),
     ).toBe(false);
+  });
+});
+
+describe("Planned Maintenance in the root loader", () => {
+  it("gives the suite's and Settings' own in Isolation, for the banners", async () => {
+    vi.stubEnv("POC_ISOLATED", "1");
+    expect((await load(ada)).isolation?.planned).toEqual({
+      suite: planned.suite,
+      app: planned.apps.settings,
+      now: expect.any(Number),
+    });
+  });
+
+  it("gives none in Shell mode, where the Shell shows it", async () => {
+    expect((await load(ada)).isolation?.planned).toBeUndefined();
   });
 });
 

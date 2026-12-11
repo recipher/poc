@@ -10,7 +10,9 @@ import { expect, test } from "./test";
 // Shell, at its Own URL and in Isolation; then the whole suite. As alice,
 // an Administrator, whom it keeps out like everyone else. In Tokyo, so the
 // page's script shows its until, 12:00 UTC, in the browser's time zone.
-// Then the Worker back, which the page's check finds and opens.
+// Then the Worker back, which the page's check finds and opens. Then
+// Planned Maintenance (ADR 0054): the suite's in the Shell, and an App's in
+// Isolation.
 
 const heading = "Worker is under maintenance";
 const message = "The Worker is moving to a new database.";
@@ -190,5 +192,33 @@ test.describe("the whole suite's Planned Maintenance", () => {
     const frame = await page.locator("iframe").boundingBox();
     const line = await banner.boundingBox();
     expect(line!.y + line!.height).toBeLessThanOrEqual(frame!.y + 1);
+  });
+});
+
+test.describe("an App's Planned Maintenance in Isolation", () => {
+  // Account in Isolation, with the suite's announced for 18:00 to 20:00
+  // UTC and its own for 09:00 to 11:00 UTC: 03:00 to 05:00 the next day
+  // and 18:00 to 20:00 in Tokyo. With no Shell, it shows both itself,
+  // above its page and serving it.
+  test("shows the suite's banner and its own above the page", async ({
+    page,
+  }) => {
+    await page.goto(`${maintenanceUrls.isolatedAccount}/`);
+
+    await expect(page.getByRole("heading", { name: "Accounts" })).toBeVisible();
+    await expect(
+      page.getByText(
+        /^Pock will be under maintenance from Fri 2 Jan, 03:00 \(in \d+ days\) until 05:00\. Upgrading Aurora\.$/,
+      ),
+    ).toBeVisible();
+    const own = page.getByText(
+      /^Account will be under maintenance from Thu 1 Jan, 18:00 \(in \d+ days\) until 20:00\. Account is moving to a new database\.$/,
+    );
+    await expect(own).toBeVisible();
+    const heading = await page
+      .getByRole("heading", { name: "Accounts" })
+      .boundingBox();
+    const line = await own.boundingBox();
+    expect(line!.y + line!.height).toBeLessThanOrEqual(heading!.y);
   });
 });

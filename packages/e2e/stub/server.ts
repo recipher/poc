@@ -18,6 +18,7 @@ import {
   isolatedSettingsUrl,
   isolatedWorkerUrl,
   keyFile,
+  maintenanceUrls,
   type Package,
   packages,
   stubPort,
@@ -29,9 +30,13 @@ import { putEvents } from "./events.ts";
 import { attachBroker, topics } from "./nudges.ts";
 import { isBlocked, management, signInUsers } from "./management.ts";
 
-/** The Apps the suite also runs in Isolation, at their Isolated URLs. */
+/**
+ * The Apps the suite also runs in Isolation, at their Isolated URLs:
+ * Account's only for Planned Maintenance (ADR 0054).
+ */
 const isolatedUrls: Partial<Record<Package, string>> = {
   worker: isolatedWorkerUrl,
+  account: maintenanceUrls.isolatedAccount,
   access: isolatedAccessUrl,
   service: isolatedServiceUrl,
   inbox: isolatedInboxUrl,

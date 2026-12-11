@@ -200,6 +200,8 @@ const shellEnv = {
  * set: a Shell framing a Worker under Maintenance, that Worker, the Worker
  * in Isolation under Maintenance, and a Shell with the whole suite under
  * Maintenance. The Workers need no database: nothing gets past the switch.
+ * Then Account in Isolation with Planned Maintenance (ADR 0054), which
+ * serves its pages, so has what the suite's Account has to show them.
  */
 const maintenanceServers = [
   server(
@@ -243,12 +245,29 @@ const maintenanceServers = [
     },
     { port: maintenancePorts.suiteShell, url: maintenanceReadyUrls.suiteShell },
   ),
+  server(
+    "account",
+    {
+      POC_ISOLATED: "1",
+      APP_URL: maintenanceUrls.isolatedAccount,
+      ...authLinks("account"),
+      ...databaseLink("account"),
+      ...nudgeLinks.server,
+      ...fgaLink(),
+      ...fgaWriterLink(),
+      POC_MAINTENANCE: JSON.stringify(maintenance.planned),
+    },
+    {
+      port: maintenancePorts.isolatedAccount,
+      url: maintenanceReadyUrls.isolatedAccount,
+    },
+  ),
 ];
 
 /**
  * Starts the eight dev servers on the suite's own ports, wired as `sst dev`
  * would wire them, five more for the Worker, Access, Service, the Inbox and
- * Settings in Isolation, four under Maintenance, and the stub sign-in
+ * Settings in Isolation, five for Maintenance, and the stub sign-in
  * provider standing in for Auth0, with no AWS involved. `npm run e2e` makes
  * the stub's certificate first.
  */

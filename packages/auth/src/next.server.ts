@@ -21,6 +21,7 @@ import {
   requireSignIn,
   type User,
 } from "./core/auth";
+import { maintenanceReader } from "./maintenance";
 
 export {
   type AuthLinks,
@@ -77,7 +78,8 @@ export function getImpersonation(headers: Headers): ImpersonationState {
 export function createAuth(options: AuthOptions) {
   const client = createAuthClient(options);
 
-  const underMaintenance = maintenanceStep(options);
+  const maintenance = options.maintenance ?? maintenanceReader();
+  const underMaintenance = maintenanceStep({ ...options, maintenance });
 
   /**
    * First in the proxy, before Isolation, sign-in and framing
@@ -86,7 +88,7 @@ export function createAuth(options: AuthOptions) {
    * of a page, given something other than its server components, loads it
    * as a document.
    */
-  const maintenance: ProxyStep = async (): Promise<ProxyResult> => {
+  const closedStep: ProxyStep = async (): Promise<ProxyResult> => {
     const closed = await underMaintenance();
     return closed ? { response: closed } : {};
   };
@@ -122,7 +124,7 @@ export function createAuth(options: AuthOptions) {
   };
 
   return {
-    maintenanceStep: maintenance,
+    maintenanceStep: closedStep,
     step,
     /**
      * Answers a request to `/auth/*`: the `app/auth/[...path]/route.ts`
@@ -136,6 +138,12 @@ export function createAuth(options: AuthOptions) {
      * Isolated App's is its own client's, back to its own `/`.
      */
     signOutUrl: client?.signOutUrl,
+    /**
+     * The Maintenance switch the maintenance step checks (ADR 0048), for the
+     * root layout: in Isolation, it shows the banners for what's planned
+     * (`maintenance.plannedFor(slug)`, ADR 0054).
+     */
+    maintenance,
   };
 }
 

@@ -88,12 +88,16 @@ export const isolatedSettingsReadyUrl = `http://localhost:${isolatedSettingsPort
  * Isolation, likewise; and a Shell with the whole suite under Maintenance.
  * Each at its package's hostname, so the Shells share the suite's Shell's
  * Session. They're waited on at a static asset, since every page is a 503.
+ * And a fifth for Planned Maintenance (ADR 0054): Account in Isolation,
+ * with the suite's and its own announced, which signs in as Account's
+ * client and serves its pages.
  */
 export const maintenancePorts = {
   shell: 5287,
   worker: 5288,
   isolatedWorker: 5289,
   suiteShell: 5290,
+  isolatedAccount: 5291,
 } as const;
 
 export const maintenanceUrls = {
@@ -101,6 +105,7 @@ export const maintenanceUrls = {
   worker: `http://worker.poc.localhost:${maintenancePorts.worker}`,
   isolatedWorker: `http://worker.poc.localhost:${maintenancePorts.isolatedWorker}`,
   suiteShell: `http://platform.poc.localhost:${maintenancePorts.suiteShell}`,
+  isolatedAccount: `http://account.poc.localhost:${maintenancePorts.isolatedAccount}`,
 } as const;
 
 export const maintenanceReadyUrls = Object.fromEntries(
@@ -113,7 +118,9 @@ export const maintenanceReadyUrls = Object.fromEntries(
 /**
  * The switch those servers get as `POC_MAINTENANCE`: the Worker's entry,
  * with an until and a message, beside the whole suite's Planned Maintenance
- * (ADR 0054); or the whole suite's entry, with neither.
+ * (ADR 0054); or the whole suite's entry, with neither; or, for the
+ * Isolated Account, nothing under Maintenance, with the suite's Planned
+ * Maintenance and Account's own announced.
  */
 export const maintenance = {
   worker: {
@@ -133,6 +140,22 @@ export const maintenance = {
     },
   },
   suite: { suite: { since: "2026-12-10T09:00:00Z" } },
+  planned: {
+    planned: {
+      suite: {
+        at: "2099-01-01T18:00:00Z",
+        until: "2099-01-01T20:00:00Z",
+        message: "Upgrading Aurora.",
+      },
+      apps: {
+        account: {
+          at: "2099-01-01T09:00:00Z",
+          until: "2099-01-01T11:00:00Z",
+          message: "Account is moving to a new database.",
+        },
+      },
+    },
+  },
 } as const;
 
 /** The stub sign-in provider, standing in for Auth0's domain. */
