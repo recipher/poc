@@ -4,9 +4,8 @@ import type { Kysely, Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import type { PayDateStructure, PayGroupStructure } from "../lib/pay-groups.ts";
 import {
-  discardDrafts,
+  discardEveryDraft,
   discardReasons,
-  listSchedulesIn,
 } from "./schedule-records.server.ts";
 
 /**
@@ -63,14 +62,10 @@ export async function applyStructureChange(
     return undefined;
   }
   if (await hasLiveSchedules(trx, payGroupId)) return "structureFixed";
-  const drafts = (await listSchedulesIn(trx, payGroupId)).flatMap(
-    ({ first, draft }) => (draft ? [{ first, ...draft }] : []),
-  );
-  await discardDrafts(
+  await discardEveryDraft(
     trx,
     author,
     payGroupId,
-    drafts,
     discardReasons.structureChanged,
   );
   return undefined;

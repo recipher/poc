@@ -23,6 +23,7 @@ import {
   discardDrafts,
   discardReasons,
   insertDraft,
+  lockPayGroupSchedules,
   storedSchedules,
 } from "./schedule-records.server.ts";
 import { inTransaction } from "./writes.server.ts";
@@ -114,14 +115,14 @@ export async function generateSchedules(
 ): Promise<GenerateSchedulesResult> {
   if (!ulid.test(payGroupId)) return { ok: false, failure: "notFound" };
   return inTransaction(db, async (trx) => {
-    const locked = await trx
+    const refused = await lockPayGroupSchedules(trx, payGroupId);
+    if (refused) return { ok: false, failure: refused };
+    const structure = await trx
       .selectFrom("payGroups")
       .select(["frequency", "periodStart"])
       .where("id", "=", payGroupId)
-      .forUpdate()
-      .executeTakeFirst();
-    if (!locked) return { ok: false, failure: "notFound" };
-    const periods = schedulablePayPeriods(locked, todayInUtc()).filter(
+      .executeTakeFirstOrThrow();
+    const periods = schedulablePayPeriods(structure, todayInUtc()).filter(
       ({ first }) => first >= from && first <= to,
     );
     if (
@@ -131,17 +132,11 @@ export async function generateSchedules(
     ) {
       return { ok: false, failure: "outOfRange" };
     }
-    const loaded = (await loadScheduleInputs(trx, payGroupId, {
+    const loaded = await loadScheduleInputs(trx, payGroupId, {
       from,
       to: periods.at(-1)!.last,
-    }))!;
-    if (loaded.payGroup.archived) {
-      return { ok: false, failure: "payGroupArchived" };
-    }
-    if (loaded.legalEntityArchived) {
-      return { ok: false, failure: "legalEntityArchived" };
-    }
-    const { input } = loaded;
+    });
+    const input = loaded?.input;
     if (!input) return { ok: false, failure: "noMilestoneSet" };
 
     const [drafts, lives] = await Promise.all([

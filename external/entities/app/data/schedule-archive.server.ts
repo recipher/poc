@@ -5,9 +5,8 @@ import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
-  discardDrafts,
+  discardEveryDraft,
   discardReasons,
-  listSchedulesIn,
 } from "./schedule-records.server.ts";
 
 /**
@@ -33,14 +32,10 @@ export async function discardDraftsOnArchive(
     .forUpdate()
     .execute();
   for (const { id } of locked) {
-    const drafts = (await listSchedulesIn(trx, id)).flatMap(
-      ({ first, draft }) => (draft ? [{ first, ...draft }] : []),
-    );
-    await discardDrafts(
+    await discardEveryDraft(
       trx,
       author,
       id,
-      drafts,
       legalEntity
         ? discardReasons.legalEntityArchived
         : discardReasons.payGroupArchived,

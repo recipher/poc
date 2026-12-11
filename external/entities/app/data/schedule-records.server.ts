@@ -332,6 +332,22 @@ export type DiscardReason =
   (typeof discardReasons)[keyof typeof discardReasons];
 
 /**
+ * Deletes every Draft of the Pay group `payGroupId`, by `author`, in
+ * `trx`, which must hold its row lock, as `discardDrafts` does.
+ */
+export async function discardEveryDraft(
+  trx: Transaction<DB>,
+  author: Author,
+  payGroupId: string,
+  reason: DiscardReason,
+) {
+  const drafts = (await listSchedulesIn(trx, payGroupId)).flatMap(
+    ({ first, draft }) => (draft ? [{ first, ...draft }] : []),
+  );
+  await discardDrafts(trx, author, payGroupId, drafts, reason);
+}
+
+/**
  * Deletes the Pay group `payGroupId`'s Drafts `drafts`, by `author`, in
  * `trx`, which must hold its row lock (`lockPayGroupSchedules`), each
  * with a `discarded` Change from its dates to none, giving `reason`.
