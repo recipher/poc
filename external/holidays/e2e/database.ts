@@ -34,7 +34,6 @@ try {
     year: 2026,
     by: { id: "alice", name: users.alice.name, email: users.alice.email },
     source: fakeSource(),
-    announce: async () => {},
   });
   if (outcome !== "finished") throw new Error(`2026's Sync ${outcome}`);
 } finally {

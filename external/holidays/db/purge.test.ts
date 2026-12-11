@@ -32,7 +32,6 @@ const syncYear = (year = 2026, source = fakeSource()) =>
     year,
     by: alice,
     source,
-    announce: async () => {},
     sleep: async () => {},
   });
 

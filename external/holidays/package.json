@@ -29,7 +29,8 @@
     "db:seed": "tsx db/scripts.ts seed",
     "db:reset": "tsx db/scripts.ts reset",
     "db:types": "tsx db/scripts.ts types",
-    "purge": "tsx db/purge-script.ts"
+    "purge": "tsx db/purge-script.ts",
+    "announce": "tsx db/announce-script.ts"
   },
   "dependencies": {
     "@aws-sdk/client-lambda": "^3.1186.0",

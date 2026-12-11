@@ -1,11 +1,12 @@
 // @vitest-environment node
 import { testDb } from "@poc/db/testing";
-import type { HolidaysEvent } from "@poc/events";
+import { memoryPublisher } from "@poc/events/server";
 import { readHistory } from "@poc/history";
 import { sql } from "kysely";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
+import type { HolidaysOutboxEvent } from "../data/country-years.server.ts";
 import { createHolidaysData } from "../data/holidays.server.ts";
 import { fakeCountries, fakeHolidays, fakeSource } from "./fake-source.ts";
 import { holidayApiSource } from "./holiday-api.ts";
@@ -22,21 +23,29 @@ vi.setConfig({ testTimeout: 20_000 });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 
-let announced: HolidaysEvent[];
-const announce = async (event: HolidaysEvent) => {
-  announced.push(event);
-};
-
 beforeEach(async () => {
-  announced = [];
-  // Each test starts with no Holidays, Regions or runs. Only the owner may
-  // delete.
-  await sql`truncate holidays, history, regions, syncs`.execute(owner);
+  // Each test starts with no Holidays, Regions, runs, Country-years or
+  // Events. Only the owner may delete.
+  await sql`truncate holidays, history, regions, syncs, country_years, outbox`.execute(
+    owner,
+  );
 });
+
+/** The Events in the outbox, oldest first. */
+const outbox = () =>
+  db
+    .selectFrom("outbox")
+    .select(["source", "detailType", "detail"])
+    .orderBy("id")
+    .execute();
+
+/** The `Sync finished` Events in the outbox, oldest first. */
+const announced = async () =>
+  (await outbox()).filter(({ detailType }) => detailType === "Sync finished");
 
 /** Syncs `year` as Alice, on `source` (the fake's fixtures by default). */
 function syncYear(year = 2026, source: Source = fakeSource()) {
-  return sync(db, { year, by: alice, source, announce, sleep: async () => {} });
+  return sync(db, { year, by: alice, source, sleep: async () => {} });
 }
 
 /** `country`'s Synced Holidays in `year`, by date then name. */
@@ -181,7 +190,7 @@ describe("Syncing a year for the first time", () => {
     // GB's 6, the US's 4 and France's 1: never the UN's.
     const counts = { added: 11, updated: 0, dropped: 0, kept: 0 };
     expect(result).toMatchObject({ outcome: "finished", counts });
-    expect(announced).toEqual([
+    expect(await announced()).toEqual([
       {
         source: "poc.holidays",
         detailType: "Sync finished",
@@ -259,7 +268,7 @@ describe("Syncing a year again", () => {
       counts: { added: 0, updated: 0, dropped: 0, kept: 0 },
     });
     expect(await allChanges()).toEqual(before);
-    expect(announced).toHaveLength(2);
+    expect(await announced()).toHaveLength(2);
   });
 
   it("updates a Holiday nobody has edited to follow the source, with one Change by System", async () => {
@@ -631,7 +640,6 @@ describe("when the source errs", () => {
       year: 2026,
       by: alice,
       source: fakeSource({ refuse: [{ status: 429, times: 2 }] }),
-      announce,
       sleep: async (ms) => {
         waits.push(ms);
       },
@@ -657,7 +665,7 @@ describe("when the source errs", () => {
       reason: "licence",
       countriesDone: result.countries.done,
     });
-    expect(announced).toEqual([
+    expect(await announced()).toEqual([
       expect.objectContaining({
         detail: expect.objectContaining({
           outcome: "failed",
@@ -744,7 +752,6 @@ describe("one Sync at a time", () => {
 
     await runSync(db, id!, {
       source: fakeSource(),
-      announce,
       sleep: async () => {},
     });
 
@@ -758,23 +765,263 @@ describe("one Sync at a time", () => {
   });
 });
 
-describe("announcing", () => {
-  it("logs an announcement that fails, and still finishes", async () => {
+describe("announcing each Country-year", () => {
+  const ulid = expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+
+  /** The `Holidays changed` snapshots in the outbox, oldest first. */
+  const snapshots = async () =>
+    (await outbox()).filter(
+      ({ detailType }) => detailType === "Holidays changed",
+    );
+
+  /** `country`'s snapshots in the outbox, oldest first. */
+  const snapshotsOf = async (country: string) =>
+    (await snapshots()).filter(
+      ({ detail }) => (detail as { country: string }).country === country,
+    );
+
+  const versionOf = async (country: string, year = 2026) =>
+    (
+      await db
+        .selectFrom("countryYears")
+        .select("version")
+        .where("country", "=", country as never)
+        .where("year", "=", year)
+        .executeTakeFirst()
+    )?.version;
+
+  /** GB's 2026 as the fake lists it, as a snapshot carries it. */
+  const gb2026 = [
+    { name: "New Year's Day", date: "2026-01-01", regions: [] },
+    {
+      name: "Easter Monday",
+      date: "2026-04-06",
+      regions: ["GB-ENG", "GB-NIR", "GB-WLS"],
+    },
+    { name: "Royal Wedding", date: "2026-06-12", regions: [] },
+    { name: "St Andrew's Day", date: "2026-11-30", regions: ["GB-SCT"] },
+    { name: "Christmas Day", date: "2026-12-25", regions: [] },
+    {
+      name: "Boxing Day",
+      date: "2026-12-26",
+      observed: "2026-12-28",
+      regions: [],
+    },
+  ];
+
+  it("announces every Country-year on its first merge, at version 1, even with no Holidays", async () => {
+    await syncYear();
+
+    expect(await snapshots()).toHaveLength(249);
+    expect(await snapshotsOf("GB")).toEqual([
+      {
+        source: "poc.holidays",
+        detailType: "Holidays changed",
+        detail: {
+          id: ulid,
+          country: "GB",
+          year: 2026,
+          version: 1,
+          holidays: gb2026,
+        },
+      },
+    ]);
+    // Andorra, which the source doesn't list.
+    expect(await snapshotsOf("AD")).toEqual([
+      expect.objectContaining({
+        detail: {
+          id: ulid,
+          country: "AD",
+          year: 2026,
+          version: 1,
+          holidays: [],
+        },
+      }),
+    ]);
+    expect(await versionOf("GB")).toBe(1);
+    expect(await versionOf("AD")).toBe(1);
+  });
+
+  it("announces nothing for a repeat merge that changes nothing", async () => {
+    await syncYear();
+
+    await syncYear();
+
+    expect(await snapshots()).toHaveLength(249);
+    expect(await versionOf("GB")).toBe(1);
+  });
+
+  it("announces a Country-year whose merge changes it at its next version, and no other", async () => {
+    await syncYear();
+
+    await syncYear(
+      2026,
+      sourceWith((holiday) =>
+        holiday.uuid === "gb-boxing-day"
+          ? { ...holiday, name: "St Stephen's Day" }
+          : holiday,
+      ),
+    );
+
+    expect(await snapshots()).toHaveLength(250);
+    expect((await snapshotsOf("GB"))[1]!.detail).toEqual({
+      id: ulid,
+      country: "GB",
+      year: 2026,
+      version: 2,
+      holidays: gb2026.map((holiday) =>
+        holiday.name === "Boxing Day"
+          ? { ...holiday, name: "St Stephen's Day" }
+          : holiday,
+      ),
+    });
+    expect(await versionOf("GB")).toBe(2);
+    expect(await versionOf("US")).toBe(1);
+  });
+
+  it("leaves Removed and Dropped Holidays out of the snapshot", async () => {
+    await syncYear();
+    await db
+      .updateTable("holidays")
+      .set({ removed: true })
+      .where("uuid", "=", "gb-christmas-day")
+      .execute();
+
+    // The source no longer lists the Royal Wedding, so it's Dropped.
+    await syncYear(
+      2026,
+      sourceWith((holiday) =>
+        holiday.uuid === "gb-royal-wedding" ? undefined : holiday,
+      ),
+    );
+
+    expect((await snapshotsOf("GB"))[1]!.detail).toMatchObject({
+      version: 2,
+      holidays: gb2026.filter(
+        ({ name }) => name !== "Royal Wedding" && name !== "Christmas Day",
+      ),
+    });
+  });
+
+  it("announces nothing for a failed merge, and announces it on its first that succeeds", async () => {
+    await syncYear(
+      2026,
+      sourceWith((holiday) =>
+        holiday.uuid === "gb-st-andrews-day"
+          ? { ...holiday, regions: ["GB-XYZ"] }
+          : holiday,
+      ),
+    );
+
+    expect(await snapshotsOf("GB")).toEqual([]);
+    expect(await versionOf("GB")).toBeUndefined();
+    expect(await snapshots()).toHaveLength(248);
+
+    await syncYear();
+
+    expect(await snapshotsOf("GB")).toEqual([
+      expect.objectContaining({
+        detail: expect.objectContaining({ version: 1, holidays: gb2026 }),
+      }),
+    ]);
+  });
+
+  it("maps Regions to @poc/ui's, leaving out a Holiday none of whose Regions map", async () => {
+    const source = fakeSource({
+      countries: [
+        ...fakeCountries,
+        {
+          country: "SH",
+          regions: [
+            { code: "SH-HL", name: "Saint Helena" },
+            { code: "SH-TA", name: "Tristan da Cunha" },
+          ],
+        },
+        {
+          country: "ZA",
+          regions: [
+            { code: "ZA-GT", name: "Gauteng" },
+            { code: "ZA-WC", name: "Western Cape" },
+          ],
+        },
+      ],
+      holidays: {
+        2026: [
+          ...fakeHolidays[2026]!,
+          inRegions("SH", "Ratting Day", "2026-06-01", ["SH-TA"]),
+          inRegions("SH", "Both Islands Day", "2026-06-02", ["SH-HL", "SH-TA"]),
+          inRegions("ZA", "Gauteng Day", "2026-06-03", ["ZA-GT"]),
+        ],
+      },
+    });
+
+    await syncYear(2026, source);
+
+    // Holidays keeps them as Synced.
+    expect(
+      (await holidaysOf("SH")).map(({ name, regions }) => ({ name, regions })),
+    ).toEqual([
+      { name: "Ratting Day", regions: ["SH-TA"] },
+      { name: "Both Islands Day", regions: ["SH-HL", "SH-TA"] },
+    ]);
+    expect((await snapshotsOf("SH"))[0]!.detail).toMatchObject({
+      holidays: [
+        { name: "Both Islands Day", date: "2026-06-02", regions: ["SH-HL"] },
+      ],
+    });
+    expect((await snapshotsOf("ZA"))[0]!.detail).toMatchObject({
+      holidays: [
+        { name: "Gauteng Day", date: "2026-06-03", regions: ["ZA-GP"] },
+      ],
+    });
+  });
+
+  it("publishes the outbox once the run is done", async () => {
+    const publisher = memoryPublisher<HolidaysOutboxEvent>();
+
+    await sync(db, {
+      year: 2026,
+      by: alice,
+      source: fakeSource(),
+      publisher,
+      sleep: async () => {},
+    });
+
+    expect(publisher.published).toHaveLength(250);
+    expect(publisher.published).toContainEqual(
+      expect.objectContaining({ detailType: "Sync finished" }),
+    );
+    expect(await outbox()).toEqual([]);
+  });
+
+  it("logs a publish that fails, still finishes, and leaves the Events in the outbox for the sweep", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
     const result = await sync(db, {
       year: 2026,
       by: alice,
       source: fakeSource(),
-      announce: async () => {
-        throw new Error("the Bus is down");
-      },
+      publisher: memoryPublisher<HolidaysOutboxEvent>({
+        throws: new Error("the Bus is down"),
+      }),
       sleep: async () => {},
     });
 
     expect(result.outcome).toBe("finished");
     expect(await runOf(result.id)).toMatchObject({ outcome: "finished" });
     expect(error).toHaveBeenCalled();
+    expect(await outbox()).toHaveLength(250);
     error.mockRestore();
   });
 });
+
+/** A Holiday of `country` in `regions`, as the source lists one. */
+function inRegions(
+  country: string,
+  name: string,
+  date: string,
+  regions: string[],
+): SourceHoliday {
+  const uuid = `${country}-${name}`.toLowerCase().replaceAll(" ", "-");
+  return { uuid, country, name, date, regions };
+}

@@ -7,7 +7,10 @@
 // platform's private subnets, behind Holidays' own security group, migrated
 // on every deploy (ADR 0012).
 
-import { platformNetwork } from "@poc/auth/platform-links";
+import {
+  platformNetwork,
+  type platformMaintenance,
+} from "@poc/auth/platform-links";
 import { appConnection, appRole } from "@poc/db/local/constants";
 
 /** Holidays' name for `@poc/db`: its owner role's, database's and `<app>_app`'s. */
@@ -27,6 +30,16 @@ const production = $app.stage === "production";
  * when production goes live**, as the platform's.
  */
 const minCapacity = "0 ACU";
+
+/**
+ * How often `HolidaysOutboxSweep` runs, as the platform's sweeps: daily
+ * while the cluster can pause, since sweeping every minute would keep it
+ * awake, and every minute once it can't, so raising `minCapacity` is
+ * go-live's only edit. A write's own drain, and Sync's Lambda's, publish
+ * their Events at once; the sweep only publishes what a drain left.
+ */
+const outboxSweepSchedule =
+  minCapacity === "0 ACU" ? "rate(1 day)" : "rate(1 minute)";
 
 /**
  * Where Lambda keeps the RDS certificates, so `pg` can verify the cluster's
@@ -103,8 +116,14 @@ export function declareNetwork(): HolidaysNetwork {
  * (`undefined` under `sst dev`). Give it to Holidays' server as
  * `HOLIDAYS_DATABASE_MIGRATION`, so the server waits for the migrator and
  * updates only when the schema changes.
+ *
+ * The migrator links `bus`, the platform's from `platformBus()`, to publish
+ * what the outbox holds once it has migrated (ADR 0044).
  */
-export function declareDatabase(network?: HolidaysNetwork) {
+export function declareDatabase(
+  bus: sst.Linkable<object>,
+  network?: HolidaysNetwork,
+) {
   if (!network) {
     const database = new sst.Linkable("HolidaysDatabase", {
       properties: { ...appConnection(app), ssl: false },
@@ -137,8 +156,9 @@ export function declareDatabase(network?: HolidaysNetwork) {
     handler: "db/migrator.handler",
     vpc: network,
     timeout: "5 minutes",
-    // The master user (the cluster), and the password `holidays_app` gets.
-    link: [cluster, database],
+    // The master user (the cluster), the password `holidays_app` gets, and
+    // the platform's Bus, for what the outbox holds.
+    link: [cluster, database, bus],
     environment: migratorEnvironment,
   });
 
@@ -151,6 +171,47 @@ export function declareDatabase(network?: HolidaysNetwork) {
   });
 
   return { database, migration: latestMigration(invocation) };
+}
+
+/**
+ * `HolidaysOutboxSweep`, as the platform's `declareOutboxSweep`: a `CronV2`
+ * on `outboxSweepSchedule` that publishes whatever Holidays' writes and
+ * Syncs left in its outbox to the platform's Bus, as `holidays_app`
+ * (`db/sweep.handler`), linked to `bus` with only `events:PutEvents` (ADR
+ * 0044). In Holidays' network on deployed stages, out to the Bus through
+ * the platform's NAT; under `sst dev` (no `network`) it runs on the laptop
+ * against the local container. It skips its runs while Holidays, or the
+ * suite, is under Maintenance (ADR 0048).
+ */
+export function declareOutboxSweep({
+  database,
+  bus,
+  network,
+  maintenance,
+}: {
+  database: sst.Linkable<object>;
+  bus: sst.Linkable<object>;
+  network?: HolidaysNetwork;
+  /** The read grant on the Maintenance switch: `platformMaintenance()`'s. */
+  maintenance: ReturnType<typeof platformMaintenance>;
+}) {
+  return new sst.aws.CronV2("HolidaysOutboxSweep", {
+    schedule: outboxSweepSchedule,
+    function: {
+      handler: "db/sweep.handler",
+      vpc: network,
+      link: [database, bus],
+      // A paused cluster takes about 15 s to resume.
+      timeout: "30 seconds",
+      // Reads the Maintenance switch, to skip its runs while Holidays is
+      // under Maintenance (ADR 0048).
+      permissions: maintenance.permissions,
+      environment: {
+        ...(network ? rdsCertificates : {}),
+        ...maintenance.environment,
+      },
+    },
+  });
 }
 
 /**
