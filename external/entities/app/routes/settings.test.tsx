@@ -2,12 +2,14 @@ import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import type { LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
+import type { IsoWeekday } from "../lib/working-weeks";
 import { renderAt } from "../test/render";
+import { networkFailure, serverError } from "../test/server-action";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -20,10 +22,36 @@ const data = createEntitiesData(
 /** Leaves only the seeded Working weeks. */
 afterEach(async () => {
   await owner
+    .deleteFrom("history")
+    .where("recordKind", "=", "working-week")
+    .where(
+      "recordId",
+      "in",
+      owner
+        .selectFrom("workingWeeks")
+        .select("id")
+        .where("country", "in", ["GB", "FR"]),
+    )
+    .execute();
+  await owner
     .deleteFrom("workingWeeks")
     .where("country", "in", ["GB", "FR"])
     .execute();
 });
+
+/** Lists `country` as working `days`, as an Administrator had set it. */
+async function list(country: "GB" | "FR", days: IsoWeekday[]) {
+  await owner
+    .insertInto("workingWeeks")
+    .values({
+      id: newId(),
+      country,
+      days,
+      createdBy: SYSTEM,
+      updatedBy: SYSTEM,
+    })
+    .execute();
+}
 
 /** The Working weeks grid, once it shows. */
 const grid = () => screen.findByRole("table", { name: "Working weeks" });
@@ -35,7 +63,7 @@ async function countryRows() {
     .filter((row) => within(row).queryByRole("rowheader"));
 }
 
-/** The days a row shows as working, by their column's name. */
+/** The days a row shows as working, pressed, by their column's name. */
 function workingDaysOf(row: HTMLElement) {
   const columns = within(row.closest("table")!)
     .getAllByRole("columnheader")
@@ -44,8 +72,19 @@ function workingDaysOf(row: HTMLElement) {
   return within(row)
     .getAllByRole("cell")
     .flatMap((cell, at) =>
-      cell.textContent === "Working day" ? [columns[at]] : [],
+      within(cell).queryByRole("button", { pressed: true })
+        ? [columns[at]]
+        : [],
     );
+}
+
+/** The row of the Country named `name`, once the grid shows. */
+async function rowOf(name: string) {
+  const row = (await countryRows()).find(
+    (each) => within(each).getByRole("rowheader").textContent === name,
+  );
+  if (!row) throw new Error(`No row for ${name}`);
+  return row;
 }
 
 describe("the sections strip", () => {
@@ -170,4 +209,176 @@ describe("/settings", () => {
     expect(names).toContain("United Kingdom");
     expect(names).not.toContain("France");
   });
+});
+
+describe("a Working week's day toggles", () => {
+  it("are a toggle button for each day, labelled with its Country and day, pressed for a Working day", async () => {
+    renderAt("/settings", data);
+
+    const row = await rowOf("Saudi Arabia");
+    expect(
+      within(row)
+        .getAllByRole("button")
+        .map((button) => [
+          button.getAttribute("aria-label"),
+          button.getAttribute("aria-pressed"),
+        ]),
+    ).toEqual([
+      ["Saudi Arabia, Monday", "true"],
+      ["Saudi Arabia, Tuesday", "true"],
+      ["Saudi Arabia, Wednesday", "true"],
+      ["Saudi Arabia, Thursday", "true"],
+      ["Saudi Arabia, Friday", "false"],
+      ["Saudi Arabia, Saturday", "false"],
+      ["Saudi Arabia, Sunday", "true"],
+    ]);
+  });
+
+  it("makes a day working on a click, saving it, with a toast", async () => {
+    await list("GB", [1, 2, 3, 4, 5]);
+    renderAt("/settings", data);
+
+    fireEvent.click(
+      within(await rowOf("United Kingdom")).getByRole("button", {
+        name: "United Kingdom, Saturday",
+      }),
+    );
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Saturday is now a Working day in United Kingdom",
+    );
+    expect(await data.workingWeekOf("GB")).toEqual({
+      country: "GB",
+      days: [1, 2, 3, 4, 5, 6],
+    });
+    expect(
+      within(await rowOf("United Kingdom")).getByRole("button", {
+        name: "United Kingdom, Saturday",
+      }),
+    ).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("makes a day not working on a click, saving it, with a toast", async () => {
+    await list("GB", [1, 2, 3, 4, 5]);
+    renderAt("/settings", data);
+
+    fireEvent.click(
+      within(await rowOf("United Kingdom")).getByRole("button", {
+        name: "United Kingdom, Friday",
+      }),
+    );
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Friday is no longer a Working day in United Kingdom",
+    );
+    expect(await data.workingWeekOf("GB")).toEqual({
+      country: "GB",
+      days: [1, 2, 3, 4],
+    });
+    expect(workingDaysOf(await rowOf("United Kingdom"))).toEqual([
+      "Mon",
+      "Tue",
+      "Wed",
+      "Thu",
+    ]);
+  });
+
+  it("refuses to untick a Country's last Working day, with a toast saying why", async () => {
+    await list("GB", [3]);
+    renderAt("/settings", data);
+
+    fireEvent.click(
+      within(await rowOf("United Kingdom")).getByRole("button", {
+        name: "United Kingdom, Wednesday",
+      }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t change Wednesday in United Kingdom: it’s United Kingdom’s last Working day",
+    );
+    await waitFor(async () =>
+      expect(workingDaysOf(await rowOf("United Kingdom"))).toEqual(["Wed"]),
+    );
+    expect(await data.workingWeekOf("GB")).toEqual({
+      country: "GB",
+      days: [3],
+    });
+  });
+
+  it("sets a day to what it was clicked to become, not flipping what a colleague saved meanwhile", async () => {
+    await list("GB", [1, 2, 3, 4, 5]);
+    renderAt("/settings", data);
+    const saturday = within(await rowOf("United Kingdom")).getByRole("button", {
+      name: "United Kingdom, Saturday",
+    });
+    await data.setWorkingDay("GB", 6, true);
+
+    fireEvent.click(saturday);
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Saturday is now a Working day in United Kingdom",
+    );
+    expect(await data.workingWeekOf("GB")).toEqual({
+      country: "GB",
+      days: [1, 2, 3, 4, 5, 6],
+    });
+  });
+
+  it("refuses a Country removed meanwhile, with a toast, and takes its row away", async () => {
+    await list("GB", [1, 2, 3, 4, 5]);
+    renderAt("/settings", data);
+    const saturday = within(await rowOf("United Kingdom")).getByRole("button", {
+      name: "United Kingdom, Saturday",
+    });
+    await owner
+      .updateTable("workingWeeks")
+      .set({ removed: true })
+      .where("country", "=", "GB")
+      .execute();
+
+    fireEvent.click(saturday);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t change Saturday in United Kingdom: it isn’t listed",
+    );
+    await waitFor(async () =>
+      expect(
+        (await countryRows()).map(
+          (row) => within(row).getByRole("rowheader").textContent,
+        ),
+      ).not.toContain("United Kingdom"),
+    );
+  });
+
+  it.each([
+    ["the network fails", networkFailure],
+    ["the server fails", serverError],
+  ])(
+    "keeps the day as it was when %s, with an error toast",
+    async (_, server) => {
+      renderAt("/settings", data, { server });
+
+      fireEvent.click(
+        within(await rowOf("Saudi Arabia")).getByRole("button", {
+          name: "Saudi Arabia, Friday",
+        }),
+      );
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Couldn’t save the Working weeks: something went wrong. Try again.",
+      );
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      await waitFor(async () =>
+        expect(
+          within(await rowOf("Saudi Arabia")).getByRole("button", {
+            name: "Saudi Arabia, Friday",
+          }),
+        ).toHaveAttribute("aria-pressed", "false"),
+      );
+      expect(await data.workingWeekOf("SA")).toEqual({
+        country: "SA",
+        days: [1, 2, 3, 4, 7],
+      });
+    },
+  );
 });
