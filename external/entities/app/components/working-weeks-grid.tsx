@@ -1,8 +1,7 @@
-import { TrashIcon } from "@heroicons/react/16/solid";
+import { CheckCircleIcon, TrashIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
 import { countryName, type Country } from "@poc/ui/lib/countries";
-import { cn } from "@poc/ui/lib/utils";
 import { Form, useFetcher } from "react-router";
 
 import {
@@ -16,7 +15,7 @@ import {
 /**
  * The Working weeks grid: a row for each Country listed, by name with its
  * flag, in the order given, and a column for each day, Monday to Sunday,
- * each a toggle, filled for a Working day, that saves at once. Each row
+ * each a toggle, ticked for a Working day, that saves at once. Each row
  * ends with its Remove button.
  */
 export function WorkingWeeksGrid({
@@ -93,7 +92,7 @@ function RemoveWorkingWeek({ country }: { country: Country }) {
 }
 
 /**
- * A day of a Country's Working week, as a toggle, pressed and filled for a
+ * A day of a Country's Working week, as a toggle, pressed and ticked for a
  * Working day, labelled like "Saudi Arabia, Tuesday". A click saves at
  * once, setting the day to what the Administrator saw it become, never
  * flipping it, so a stale page undoes nothing. It shows that state while
@@ -123,11 +122,15 @@ function DayToggle({
         type="submit"
         aria-pressed={pressed}
         aria-label={`${name}, ${isoWeekdayNames[day]}`}
-        className={cn(
-          "mx-auto block size-8 rounded-md border outline-none hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50",
-          pressed && "border-primary bg-primary",
+        className="mx-auto flex size-8 items-center justify-center rounded-md outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        {pressed && (
+          <CheckCircleIcon
+            aria-hidden
+            className="size-4 text-green-600 dark:text-green-500"
+          />
         )}
-      />
+      </button>
     </fetcher.Form>
   );
 }

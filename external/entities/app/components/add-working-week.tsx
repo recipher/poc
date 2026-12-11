@@ -5,7 +5,7 @@ import type { Country } from "@poc/ui/lib/countries";
 import { Form } from "react-router";
 
 /**
- * Add, below the Working weeks grid: the shared country select, less the
+ * Add, above the Working weeks grid: the shared country select, less the
  * Countries `listed`, and an Add button, which submits `intent=add` with
  * the Country's code. A Country added starts at Monday to Friday.
  */

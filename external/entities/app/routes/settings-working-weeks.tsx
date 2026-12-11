@@ -106,9 +106,9 @@ export async function clientAction({
 }
 
 /**
- * Settings' Working weeks tab: the grid of the Countries an Administrator
- * has set, each day a toggle that saves at once and each row ending in
- * Remove, and Add, below it, for a Country not listed. Any Country not
+ * Settings' Working weeks tab: Add, for a Country not listed, above the
+ * grid of the Countries an Administrator has set, each day a toggle that
+ * saves at once and each row ending in Remove. Any Country not
  * listed works Monday to Friday (ADR 0053).
  */
 export default function SettingsWorkingWeeks({
@@ -119,9 +119,9 @@ export default function SettingsWorkingWeeks({
 
   return (
     <div className="flex flex-col gap-4">
-      <WorkingWeeksGrid workingWeeks={workingWeeks} />
       {/* Keyed by what's listed, so it's cleared once its Country is. */}
       <AddWorkingWeek key={listed.join()} listed={listed} />
+      <WorkingWeeksGrid workingWeeks={workingWeeks} />
     </div>
   );
 }

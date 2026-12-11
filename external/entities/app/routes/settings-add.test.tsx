@@ -38,7 +38,7 @@ async function listed() {
     .map((header) => header.textContent);
 }
 
-/** The Add form, below the grid, once it shows. */
+/** The Add form, above the grid, once it shows. */
 const addForm = async () =>
   within(await screen.findByRole("form", { name: "Add a country" }));
 
@@ -83,7 +83,7 @@ async function listedMeanwhile(country: "GB" | "FR") {
     .execute();
 }
 
-describe("Add, below the Working weeks grid", () => {
+describe("Add, above the Working weeks grid", () => {
   it("offers only the Countries not listed, by name", async () => {
     await listedMeanwhile("GB");
     renderAt("/settings", data);
