@@ -132,6 +132,102 @@ describe("the switch reader", () => {
   });
 });
 
+describe("what's planned", () => {
+  const plannedSuite = {
+    at: "2026-12-15T18:00:00Z",
+    until: "2026-12-15T20:00:00Z",
+    message: "Upgrading Aurora.",
+  };
+  const plannedWorker = { at: "2026-12-12T09:00:00Z" };
+
+  it("is nothing with no value, or none planned", async () => {
+    expect(await setUp(undefined).reader.planned()).toEqual({ apps: {} });
+    expect(
+      await setUp(JSON.stringify({ apps: { worker } })).reader.planned(),
+    ).toEqual({ apps: {} });
+  });
+
+  it("gives the suite's and each App's planned entries, both when both exist", async () => {
+    const { reader } = setUp(
+      JSON.stringify({
+        planned: { suite: plannedSuite, apps: { worker: plannedWorker } },
+      }),
+    );
+
+    expect(await reader.planned()).toEqual({
+      suite: plannedSuite,
+      apps: { worker: plannedWorker },
+    });
+  });
+
+  it("gives an App's own planned entry beside the suite's, neither winning", async () => {
+    const { reader } = setUp(
+      JSON.stringify({
+        planned: { suite: plannedSuite, apps: { worker: plannedWorker } },
+      }),
+    );
+
+    expect(await reader.plannedFor("worker")).toEqual({
+      suite: plannedSuite,
+      app: plannedWorker,
+    });
+    expect(await reader.plannedFor("account")).toEqual({
+      suite: plannedSuite,
+    });
+  });
+
+  it("puts nothing under Maintenance, nor pauses any writer", async () => {
+    const value = {
+      planned: { suite: plannedSuite, apps: { worker: plannedWorker } },
+    };
+    const { reader } = setUp(JSON.stringify(value));
+
+    expect(await reader.shell()).toBeUndefined();
+    expect(await reader.app("worker")).toBeUndefined();
+    expect(await reader.apps()).toEqual({});
+    expect(await writerPaused("worker", reader)()).toBe(false);
+    expect(await writerPaused("shell", reader)()).toBe(false);
+  });
+
+  it("is read with the switch, from the same 30 s cache", async () => {
+    const { reader, fetch, tick } = setUp(
+      undefined,
+      JSON.stringify({ planned: { suite: plannedSuite } }),
+    );
+
+    expect(await reader.shell()).toBeUndefined();
+    expect(await reader.planned()).toEqual({ apps: {} });
+    tick(30);
+    expect(await reader.planned()).toEqual({
+      suite: plannedSuite,
+      apps: {},
+    });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("is nothing when a read fails before any value", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { reader } = setUp(new Error("SSM is unreachable"));
+
+    expect(await reader.planned()).toEqual({ apps: {} });
+    expect(await reader.plannedFor("worker")).toEqual({});
+    error.mockRestore();
+  });
+
+  it("ignores a planned entry without an at, and entries of the wrong shape", async () => {
+    const { reader } = setUp(
+      JSON.stringify({
+        planned: {
+          suite: { until: "2026-12-15T20:00:00Z" },
+          apps: { worker: "soon", account: { at: 1 } },
+        },
+      }),
+    );
+
+    expect(await reader.planned()).toEqual({ apps: {} });
+  });
+});
+
 describe("the switch's source", () => {
   it("is POC_MAINTENANCE when it's set", async () => {
     const value = JSON.stringify({ apps: { worker } });

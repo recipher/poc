@@ -144,13 +144,16 @@ async function rootData({
     ...frameLoader(frame),
     user,
     // In Isolation, the navigation and header the Shell would draw (ADR
-    // 0006), with the Apps FGA says the User sees (ADR 0036).
+    // 0006), with the Apps FGA says the User sees (ADR 0036), and the
+    // banners for the suite's Planned Maintenance and Holidays' own (ADR
+    // 0054), which in Shell mode the Shell shows.
     isolation: isolated()
       ? isolationData(
           request,
           user,
           await appsVisibleTo(context.get(fgaContext)),
           getImpersonation(context),
+          await auth.maintenance.plannedFor(slug),
         )
       : undefined,
   };

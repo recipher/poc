@@ -220,6 +220,57 @@ describe("ChromeInIsolation", () => {
     expect(screen.getByText("Page content")).toBeInTheDocument();
   });
 
+  it("in Isolation, shows the suite's Planned Maintenance and the App's own above the page", () => {
+    renderAt(
+      "/",
+      <ChromeInIsolation
+        slug="worker"
+        isolation={{
+          user,
+          visibleApps: [],
+          sidebarOpen: true,
+          planned: {
+            suite: {
+              at: "2030-06-01T18:00:00Z",
+              until: "2030-06-01T20:00:00Z",
+              message: "Upgrading Aurora.",
+            },
+            app: { at: "2030-05-01T09:00:00Z" },
+            now: Date.parse("2030-05-01T08:00:00Z"),
+          },
+        }}
+      >
+        <p>Page content</p>
+      </ChromeInIsolation>,
+    );
+
+    expect(
+      screen.getByText(
+        /^Pock will be under maintenance from .* until .*\. Upgrading Aurora\.$/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Worker will be under maintenance from .*\.$/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Page content")).toBeInTheDocument();
+  });
+
+  it("in Isolation, shows no banner when nothing is planned", () => {
+    renderAt(
+      "/",
+      <ChromeInIsolation
+        slug="worker"
+        isolation={{ user, visibleApps: [], sidebarOpen: true }}
+      >
+        <p>Page content</p>
+      </ChromeInIsolation>,
+    );
+
+    expect(
+      screen.queryByText(/will be under maintenance/),
+    ).not.toBeInTheDocument();
+  });
+
   it("under the Shell, shows just the page", () => {
     renderAt(
       "/",

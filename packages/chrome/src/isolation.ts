@@ -4,6 +4,7 @@
  * Access's root layout, can call it as well as a React Router root loader.
  */
 import type { VisibleApps } from "./apps";
+import type { PlannedFor } from "./planned-maintenance";
 import { readSidebarOpen } from "./sidebar-state";
 import { readTheme, type Theme } from "./theme-script";
 import type { ImpersonationState } from "./components/impersonation";
@@ -16,7 +17,15 @@ export type Isolation = {
   sidebarOpen: boolean;
   theme?: Theme;
   impersonation?: ImpersonationState;
+  planned?: PlannedInIsolation;
 };
+
+/**
+ * What's planned for an Isolated App (ADR 0054), as `@poc/auth`'s
+ * `plannedFor(slug)` gives it: the suite's announcement and the App's own,
+ * as of `now`, when the server rendered it.
+ */
+export type PlannedInIsolation = PlannedFor & { now: number };
 
 /**
  * For an Isolated App's root loader or layout: the User, the gated Apps
@@ -26,12 +35,18 @@ export type Isolation = {
  * Given the page's `impersonation` (`@poc/auth`'s `getImpersonation`: ADR
  * 0015), the header offers "Sign in as…", or, while one is running, reads
  * "<Impersonator> signed in as <User>" with only "Switch back".
+ * Given what's `planned` (`@poc/auth`'s `plannedFor(slug)`: ADR 0054), it
+ * shows the banner for the suite's Planned Maintenance and the App's own
+ * above the page, rendered once on the server as of now and never polled,
+ * since `POC_MAINTENANCE` is fixed for the process. Only in Isolation: in
+ * Shell mode the Shell shows them.
  */
 export function isolationData(
   request: { headers: Pick<Headers, "get"> },
   user: User,
   visibleApps: VisibleApps,
   impersonation?: ImpersonationState,
+  planned?: PlannedFor,
 ): Isolation {
   const cookie = request.headers.get("Cookie");
   return {
@@ -40,5 +55,6 @@ export function isolationData(
     sidebarOpen: readSidebarOpen(cookie),
     theme: readTheme(cookie),
     impersonation,
+    ...(planned && { planned: { ...planned, now: Date.now() } }),
   };
 }

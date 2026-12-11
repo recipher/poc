@@ -10,7 +10,9 @@ import { expect, test } from "./test";
 // Shell, at its Own URL and in Isolation; then the whole suite. As alice,
 // an Administrator, whom it keeps out like everyone else. In Tokyo, so the
 // page's script shows its until, 12:00 UTC, in the browser's time zone.
-// Then the Worker back, which the page's check finds and opens.
+// Then the Worker back, which the page's check finds and opens. Then
+// Planned Maintenance (ADR 0054): the suite's in the Shell, then an App's,
+// framed, at its Own URL and in Isolation.
 
 const heading = "Worker is under maintenance";
 const message = "The Worker is moving to a new database.";
@@ -39,8 +41,12 @@ test.describe("an App under Maintenance", () => {
       name: "Worker (under maintenance)",
     });
     await expect(worker).toBeVisible();
+    // Account has only Planned Maintenance.
     await expect(
-      apps(page).getByRole("link", { name: "Account", exact: true }),
+      apps(page).getByRole("link", {
+        name: "Account (maintenance planned)",
+        exact: true,
+      }),
     ).toBeVisible();
     await worker.click();
 
@@ -169,5 +175,186 @@ test.describe("the whole suite under Maintenance", () => {
     await expect(page.getByRole("list", { name: "Apps" })).toContainText(
       "WorkerUnder maintenance",
     );
+  });
+});
+
+test.describe("the whole suite's Planned Maintenance", () => {
+  // The Shell framing the Worker has the suite's announced too, for 18:00
+  // to 20:00 UTC, which is 03:00 to 05:00 the next day in Tokyo.
+  test("has the Shell show its banner above the frame, shutting nothing", async ({
+    page,
+  }) => {
+    await signInToShell(page);
+    await page.goto(`${maintenanceUrls.shell}/home`);
+
+    const banner = page.getByText(
+      /^Pock will be under maintenance from Fri 2 Jan, 03:00 \(in \d+ days\) until 05:00\. Upgrading Aurora\.$/,
+    );
+    await expect(banner).toBeVisible();
+    await expect(apps(page)).toBeVisible();
+    // Above the frame.
+    const frame = await page.locator("iframe").boundingBox();
+    const line = await banner.boundingBox();
+    expect(line!.y + line!.height).toBeLessThanOrEqual(frame!.y + 1);
+  });
+});
+
+test.describe("an App's Planned Maintenance", () => {
+  // The Shell framing the Worker has Account's announced, from 09:00 UTC,
+  // which is 18:00 in Tokyo, with no until; and the suite's.
+  const account =
+    /^Account will be under maintenance from Thu 1 Jan, 18:00 \(in \d+ days\)\. Moving Accounts to a new database\.$/;
+  const suite = /^Pock will be under maintenance from /;
+
+  test("has the Shell show its banner beside the suite's above the frame, and mark it in the navigation, until another App is shown", async ({
+    page,
+  }) => {
+    await signInToShell(page);
+    await page.goto(`${maintenanceUrls.shell}/home`);
+    await expect(page.getByText(suite)).toBeVisible();
+    await expect(page.getByText(account)).toHaveCount(0);
+
+    await apps(page)
+      .getByRole("link", { name: "Account (maintenance planned)" })
+      .click();
+
+    await expect(page).toHaveURL(`${maintenanceUrls.shell}/account`);
+    const banner = page.getByText(account);
+    await expect(banner).toBeVisible();
+    await expect(page.getByText(suite)).toBeVisible();
+    // Shutting nothing: Account is framed and serving.
+    await expect(
+      appIn(page).getByRole("heading", { name: "Accounts" }),
+    ).toBeVisible();
+    const frame = await page.locator("iframe").boundingBox();
+    const line = await banner.boundingBox();
+    expect(line!.y + line!.height).toBeLessThanOrEqual(frame!.y + 1);
+
+    await apps(page).getByRole("link", { name: "Home", exact: true }).click();
+
+    await expect(page).toHaveURL(`${maintenanceUrls.shell}/home`);
+    await expect(page.getByText(account)).toHaveCount(0);
+    await expect(page.getByText(suite)).toBeVisible();
+  });
+
+  test("has the Bridged Shell show its banner at its Own URL", async ({
+    page,
+  }) => {
+    await signInToShell(page);
+    await page.goto(`${maintenanceUrls.account}/`);
+
+    const { core, app } = bridged(page);
+    await expect(app.getByRole("heading", { name: "Accounts" })).toBeVisible();
+    await expect(core.getByText(account)).toBeVisible();
+    await expect(core.getByText(suite)).toBeVisible();
+    await expect(
+      apps(core).getByRole("link", { name: "Account (maintenance planned)" }),
+    ).toBeVisible();
+  });
+
+  test("shows its own and the suite's banner itself in Isolation, above the page", async ({
+    page,
+  }) => {
+    await page.goto(`${maintenanceUrls.isolatedAccount}/`);
+
+    const heading = page.getByRole("heading", { name: "Accounts" });
+    await expect(heading).toBeVisible();
+    await expect(page.getByText(suite)).toBeVisible();
+    const own = page.getByText(account);
+    await expect(own).toBeVisible();
+    const line = await own.boundingBox();
+    expect(line!.y + line!.height).toBeLessThanOrEqual(
+      (await heading.boundingBox())!.y,
+    );
+  });
+});
+
+test.describe("Planned Maintenance announced while the Shell is open", () => {
+  // The Shell polls `/planned-maintenance` every 5 minutes and when its
+  // tab is shown again. `POC_MAINTENANCE` is fixed for the server, so the
+  // poll's real answer, through sign-in, has Home's announcement added on
+  // its way to the page, as if an operator had just run `announce`.
+  const home = /^Home will be under maintenance from /;
+  const suite = /^Pock will be under maintenance from /;
+  const homeAnnouncement = { at: "2099-01-01T12:00:00Z" };
+
+  /**
+   * Adds Home's announcement to each answer of the poll, once `announced`
+   * says so, and fails the poll with `failWith`'s status once that's set.
+   */
+  async function routePoll(page: Page) {
+    const state: { announced: boolean; failWith?: number; polls: number } = {
+      announced: false,
+      polls: 0,
+    };
+    await page.context().route("**/planned-maintenance", async (route) => {
+      state.polls += 1;
+      if (state.failWith)
+        return route.fulfill({ status: state.failWith, body: "" });
+      const response = await route.fetch();
+      const body = (await response.json()) as {
+        planned: { apps: Record<string, unknown> };
+      };
+      if (state.announced) body.planned.apps.home = homeAnnouncement;
+      await route.fulfill({ response, json: body });
+    });
+    return state;
+  }
+
+  test("has the Shell show a new announcement's banner and mark at the next poll, and keep them when a poll fails", async ({
+    page,
+  }) => {
+    await signInToShell(page);
+    const poll = await routePoll(page);
+    await page.clock.install();
+    await page.goto(`${maintenanceUrls.shell}/home`);
+    // Hydrated, and so polling, once the banner leaves UTC for Tokyo time.
+    await expect(page.getByText(suite)).toBeVisible();
+    await expect(page.getByText(suite)).not.toContainText("UTC");
+    await expect(page.getByText(home)).toHaveCount(0);
+
+    poll.announced = true;
+    await page.clock.fastForward("05:00");
+
+    await expect(page.getByText(home)).toBeVisible();
+    await expect(page.getByText(suite)).toBeVisible();
+    await expect(
+      apps(page).getByRole("link", { name: "Home (maintenance planned)" }),
+    ).toBeVisible();
+
+    poll.failWith = 503;
+    await page.clock.fastForward("05:00");
+
+    await expect.poll(() => poll.polls).toBe(2);
+    await expect(page.getByText(home)).toBeVisible();
+    await expect(
+      apps(page).getByRole("link", { name: "Home (maintenance planned)" }),
+    ).toBeVisible();
+  });
+
+  test("has the Bridged Shell poll when its tab is shown again", async ({
+    page,
+  }) => {
+    await signInToShell(page);
+    const poll = await routePoll(page);
+    await page.goto(`${maintenanceUrls.account}/`);
+    const { core, app } = bridged(page);
+    await expect(app.getByRole("heading", { name: "Accounts" })).toBeVisible();
+    await expect(core.getByText(suite)).not.toContainText("UTC");
+
+    poll.announced = true;
+    // Shown again: the tab is visible, as a headless one always is. Again
+    // until it shows, since the root loader can run again just after
+    // hydration, and its answer, without Home's announcement, replaces the
+    // poll's.
+    const mark = apps(core).getByRole("link", {
+      name: "Home (maintenance planned)",
+    });
+    await expect(async () => {
+      await core
+        .locator("body")
+        .evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await expect(mark).toBeVisible({ timeout: 2000 });
+    }).toPass();
   });
 });

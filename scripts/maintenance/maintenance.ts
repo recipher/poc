@@ -1,6 +1,7 @@
 // `npm run maintenance` (ADR 0048): writes and reports a stage's Maintenance
 // switch, and pauses and resumes the buffered subscribers of what it shuts,
-// by disabling and enabling their event source mappings. It takes its AWS
+// by disabling and enabling their event source mappings; and announces and
+// withdraws Planned Maintenance (ADR 0054). It takes its AWS
 // clients injected, so its tests run against fakes. Every command can be
 // run again safely: one that finds the switch, or a mapping, already as it
 // would leave it changes nothing there.
@@ -19,7 +20,6 @@ import {
 } from "@aws-sdk/client-ssm";
 import { maintenanceParameter, mappingTags } from "@poc/auth/infra";
 import {
-  type MaintenanceEntry,
   type MaintenanceSwitch,
   parseMaintenanceSwitch,
 } from "@poc/auth/maintenance";
@@ -30,12 +30,20 @@ import { titleCase } from "../../infra/names.ts";
 import { type Writers, writers } from "../../infra/writers.ts";
 
 export const usage = `Usage:
+  npm run maintenance -- announce <app>|suite --stage <stage> --at <time> [--until <time>] [--message <text>]
+  npm run maintenance -- unannounce <app>|suite --stage <stage>
   npm run maintenance -- on <app>|suite --stage <stage> [--until <time>] [--message <text>]
   npm run maintenance -- off <app>|suite --stage <stage>
   npm run maintenance -- status --stage <stage>
 
---until is a time ahead, as an ISO 8601 date and time with its offset,
-\`Z\` or ±HH:MM, like 2026-12-10T12:00Z or 2026-12-10T12:00+01:00.
+For planned work: \`announce\` it, then at the time \`on\`, deploy, check
+with \`status\`, and \`off\`. An announcement shows a banner and shuts
+nothing; \`on\` clears it, taking its --until and --message unless given
+anew. \`announce\` again replaces the whole announcement.
+
+--at and --until are times ahead, --until after any --at, as an ISO 8601
+date and time with its offset, \`Z\` or ±HH:MM, like 2026-12-10T12:00Z or
+2026-12-10T12:00+01:00.
 
 \`on\` again keeps the --until and --message already set unless given anew,
 even an --until since past: to clear them, run \`off\`, then \`on\`.`;
@@ -61,6 +69,15 @@ type Command =
       message?: string;
     }
   | { kind: "off"; stage: string; target: Target }
+  | {
+      kind: "announce";
+      stage: string;
+      target: Target;
+      at: string;
+      until?: string;
+      message?: string;
+    }
+  | { kind: "unannounce"; stage: string; target: Target }
   | { kind: "status"; stage: string };
 
 /** A buffered subscriber, and its event source mapping on the stage, if found. */
@@ -93,7 +110,12 @@ export async function maintenance(
   const name = maintenanceParameter(command.stage);
   const current = await readSwitch(ssm, command.stage, name);
   const next = after(command, current, now());
-  const subscribers = await findSubscribers(lambda, command.stage);
+  // Announcing touches no writer, so it lists none.
+  const announcing =
+    command.kind === "announce" || command.kind === "unannounce";
+  const subscribers = announcing
+    ? []
+    : await findSubscribers(lambda, command.stage);
 
   const writeSwitch = async () => {
     if (JSON.stringify(next) === JSON.stringify(current)) return;
@@ -112,6 +134,8 @@ export async function maintenance(
     missing = await setMappings(lambda, targeted(subscribers, command.target), {
       enabled: false,
     });
+  } else if (announcing) {
+    await writeSwitch();
   } else if (command.kind === "off") {
     // Only those nothing else in the switch still holds under Maintenance.
     missing = await setMappings(
@@ -124,9 +148,15 @@ export async function maintenance(
     await writeSwitch();
   }
 
-  for (const line of describe(command.stage, next, now(), subscribers)) {
-    print(line);
+  const lines = announcing
+    ? describeSwitch(command.stage, next, now())
+    : describe(command.stage, next, now(), subscribers);
+  if (command.kind === "announce" && underMaintenance(next, command.target)) {
+    lines.push(
+      `${command.target} is under Maintenance now: its banner shows once it's off`,
+    );
   }
+  for (const line of lines) print(line);
   if (missing.length > 0) {
     throw new Error(
       `no event source mapping on stage \`${command.stage}\` for ${remedies(
@@ -247,33 +277,46 @@ async function setMappings(
   return missing;
 }
 
+const kinds = ["on", "off", "announce", "unannounce", "status"] as const;
+
 function parse(args: string[], now: Date): Command {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
     options: {
       stage: { type: "string" },
+      at: { type: "string" },
       until: { type: "string" },
       message: { type: "string" },
     },
   });
-  const [kind, target, ...rest] = positionals;
+  const [given, target, ...rest] = positionals;
   const fail = (reason: string) => new Error(`${reason}\n\n${usage}`);
   if (rest.length > 0) throw fail("Too many arguments.");
-  if (kind !== "on" && kind !== "off" && kind !== "status") {
-    throw fail("Say `on`, `off` or `status`.");
+  const kind = kinds.find((known) => known === given);
+  if (!kind) {
+    throw fail("Say `on`, `off`, `announce`, `unannounce` or `status`.");
   }
   if (kind === "status" ? target !== undefined : !target) {
     throw fail(
       kind === "status"
         ? "`status` takes no App."
-        : `Say which App, or \`suite\`, to turn ${kind}.`,
+        : `Say which App, or \`suite\`, to ${kind === "on" || kind === "off" ? `turn ${kind}` : kind}.`,
     );
   }
-  const { stage, until, message } = values;
+  const { stage, at, until, message } = values;
   if (!stage) throw fail("Say which stage, with `--stage`.");
-  if (kind !== "on" && (until !== undefined || message !== undefined)) {
-    throw fail(`Only \`on\` takes ${until ? "`--until`" : "`--message`"}.`);
+  if (kind !== "announce" && at !== undefined) {
+    throw fail("Only `announce` takes `--at`.");
+  }
+  if (
+    kind !== "on" &&
+    kind !== "announce" &&
+    (until !== undefined || message !== undefined)
+  ) {
+    throw fail(
+      `Only \`on\` and \`announce\` take ${until === undefined ? "`--message`" : "`--until`"}.`,
+    );
   }
   if (kind === "status") return { kind, stage };
   if (!isTarget(target)) {
@@ -281,22 +324,50 @@ function parse(args: string[], now: Date): Command {
       `There's no App \`${target}\`: say one of ${apps.join(", ")}, or \`suite\`.`,
     );
   }
-  if (kind === "off") return { kind, stage, target };
-  const back = until === undefined ? undefined : parseUntil(until);
-  if (back === null) {
-    throw fail(
-      "`--until` needs a date, a time and an offset, like 2026-12-10T12:00Z or 2026-12-10T12:00+01:00.",
-    );
+  if (kind === "off" || kind === "unannounce") return { kind, stage, target };
+
+  /** `text`, the value of `--${flag}`, as a time after `after`. */
+  const time = (flag: string, text: string, after: Date, ahead: string) => {
+    const parsed = parseTime(text);
+    if (parsed === null) {
+      throw fail(
+        `\`--${flag}\` needs a date, a time and an offset, like 2026-12-10T12:00Z or 2026-12-10T12:00+01:00.`,
+      );
+    }
+    if (parsed.getTime() <= after.getTime()) {
+      throw fail(`\`--${flag}\` is ${parsed.toISOString()}, ${ahead}.`);
+    }
+    return parsed;
+  };
+  if (kind === "on") {
+    const back =
+      until === undefined
+        ? undefined
+        : time("until", until, now, "already past: say a time ahead");
+    return {
+      kind,
+      stage,
+      target,
+      ...(back && { until: back.toISOString() }),
+      ...(message && { message }),
+    };
   }
-  if (back && back.getTime() <= now.getTime()) {
-    throw fail(
-      `\`--until\` is ${back.toISOString()}, already past: say a time ahead.`,
-    );
-  }
+  if (at === undefined) throw fail("Say when it starts, with `--at`.");
+  const start = time("at", at, now, "already past: say a time ahead");
+  const back =
+    until === undefined
+      ? undefined
+      : time(
+          "until",
+          until,
+          start,
+          `not after \`--at\` (${start.toISOString()}): say a later time`,
+        );
   return {
     kind,
     stage,
     target,
+    at: start.toISOString(),
     ...(back && { until: back.toISOString() }),
     ...(message && { message }),
   };
@@ -308,8 +379,8 @@ function parse(args: string[], now: Date): Command {
  * null. A date alone, or a time with no offset, would be read in whatever
  * zone the script happens to run in.
  */
-function parseUntil(text: string): Date | null {
-  const groups = untilFormat.exec(text)?.groups;
+function parseTime(text: string): Date | null {
+  const groups = timeFormat.exec(text)?.groups;
   if (!groups) return null;
   const { date = "", hour, minute, second = "00" } = groups;
   const { offsetHour = "00", offsetMinute = "00" } = groups;
@@ -326,7 +397,7 @@ function parseUntil(text: string): Date | null {
   return real ? new Date(text) : null;
 }
 
-const untilFormat =
+const timeFormat =
   /^(?<date>\d{4}-\d{2}-\d{2})T(?<hour>\d{2}):(?<minute>\d{2})(?::(?<second>\d{2})(?:\.\d+)?)?(?:Z|[+-](?<offsetHour>\d{2}):(?<offsetMinute>\d{2}))$/;
 
 /** The Apps the switch has entries for: every one with writers but the Shell. */
@@ -366,17 +437,35 @@ function after(
   now: Date,
 ): MaintenanceSwitch {
   if (command.kind === "status") return current;
-  const { target } = command;
-  if (command.kind === "off") return withoutEntry(current, target);
+  const target = slot(command.target);
+  if (command.kind === "off") {
+    const { suite, apps, ...rest } = current;
+    return { ...target.clear({ suite, apps }), ...rest };
+  }
+  if (command.kind === "unannounce") return withoutPlanned(current, target);
+  if (command.kind === "announce") {
+    const { at, until, message } = command;
+    return {
+      ...current,
+      planned: target.set(current.planned ?? {}, {
+        at,
+        ...(until && { until }),
+        ...(message && { message }),
+      }),
+    };
+  }
   // Kept on a repeat, so an interrupted run repeated without its flags
   // changes nothing: when Maintenance really started, from which the page
   // and `status`'s warning count, and the until and message, unless given
-  // again. Clearing them is `off`, then `on`.
-  const { since, until, message } = entryOf(current, target) ?? {
-    since: now.toISOString(),
-  };
-  return withEntry(current, target, {
-    since,
+  // again. Clearing them is `off`, then `on`. Starting, it clears the
+  // target's announcement in the same write, carrying its until and message
+  // unless given anew, so the banner and the maintenance page never show
+  // together (ADR 0054); a repeat keeps it, as it's then for the next
+  // Planned Maintenance.
+  const entry = target.get(current);
+  const { until, message } = entry ?? target.get(current.planned) ?? {};
+  return target.set(entry ? current : withoutPlanned(current, target), {
+    since: entry?.since ?? now.toISOString(),
     ...((command.until ?? until) && { until: command.until ?? until }),
     ...((command.message ?? message) && {
       message: command.message ?? message,
@@ -384,34 +473,43 @@ function after(
   });
 }
 
-/** The entry `target` (`suite` or an App's slug) has in `current`. */
-function entryOf(current: MaintenanceSwitch, target: Target) {
-  return target === "suite" ? current.suite : current.apps?.[target];
-}
+/** Entries keyed as the switch's are: the suite's, and each App's by slug. */
+type Slots<Entry> = { suite?: Entry; apps?: Record<string, Entry> };
 
-/** `current` with `target`'s entry set to `entry`, the others kept. */
-function withEntry(
-  current: MaintenanceSwitch,
-  target: Target,
-  entry: MaintenanceEntry,
-): MaintenanceSwitch {
-  if (target === "suite") return { ...current, suite: entry };
-  return { ...current, apps: { ...current.apps, [target]: entry } };
-}
-
-/** `current` without `target`'s entry, the others kept. */
-function withoutEntry(
-  { suite, apps }: MaintenanceSwitch,
-  target: Target,
-): MaintenanceSwitch {
-  if (target === "suite") return { ...(apps && { apps }) };
-  const others = Object.fromEntries(
-    Object.entries(apps ?? {}).filter(([slug]) => slug !== target),
-  );
+/**
+ * `target`'s place in entries keyed as the switch's are, in its own entries
+ * or in what's `planned`: `suite`, or its slug under `apps`. Setting or
+ * clearing it keeps the other entries, and clearing drops an emptied `apps`.
+ */
+function slot(target: Target) {
   return {
-    ...(suite && { suite }),
-    ...(Object.keys(others).length > 0 && { apps: others }),
+    get<Entry>(slots: Slots<Entry> | undefined) {
+      return target === "suite" ? slots?.suite : slots?.apps?.[target];
+    },
+    set<Entry, S extends Slots<Entry>>(slots: S, entry: Entry): S {
+      return target === "suite"
+        ? { ...slots, suite: entry }
+        : { ...slots, apps: { ...slots.apps, [target]: entry } };
+    },
+    clear<Entry>({ suite, apps }: Slots<Entry> = {}): Slots<Entry> {
+      const others = Object.entries(apps ?? {}).filter(
+        ([slug]) => slug !== target,
+      );
+      return {
+        ...(target !== "suite" && suite && { suite }),
+        ...(others.length > 0 && { apps: Object.fromEntries(others) }),
+      };
+    },
   };
+}
+
+/** `current` without `target`'s announcement, the rest kept. */
+function withoutPlanned(
+  { planned, ...rest }: MaintenanceSwitch,
+  target: ReturnType<typeof slot>,
+): MaintenanceSwitch {
+  const left = target.clear(planned);
+  return { ...rest, ...(Object.keys(left).length > 0 && { planned: left }) };
 }
 
 /**
@@ -441,6 +539,42 @@ function describe(
 }
 
 function describeSwitch(stage: string, value: MaintenanceSwitch, now: Date) {
+  return [
+    ...describeEntries(stage, value, now),
+    ...describePlanned(stage, value, now),
+  ];
+}
+
+/**
+ * Each announcement, if any, warning of one whose start has passed while
+ * its target isn't under Maintenance, and noting one whose target is.
+ */
+function describePlanned(stage: string, value: MaintenanceSwitch, now: Date) {
+  const { suite, apps = {} } = value.planned ?? {};
+  const announcements = [
+    ...(suite ? [["suite", suite] as const] : []),
+    ...Object.entries(apps),
+  ];
+  if (announcements.length === 0) return [];
+  return [
+    "Planned Maintenance:",
+    ...announcements.map(([target, { at, until, message }]) => {
+      const shut = underMaintenance(value, target);
+      const overdue = !shut && Date.parse(at) <= now.getTime();
+      return [
+        `  ${target}: from ${at}`,
+        until ? `, until ${until}` : "",
+        shut ? " (under Maintenance now)" : "",
+        overdue
+          ? ` (overdue: run \`npm run maintenance -- on ${target} --stage ${stage}\`, or \`unannounce\` it)`
+          : "",
+        message ? `: ${message}` : "",
+      ].join("");
+    }),
+  ];
+}
+
+function describeEntries(stage: string, value: MaintenanceSwitch, now: Date) {
   const entries = [
     ...(value.suite ? [["suite", value.suite] as const] : []),
     ...Object.entries(value.apps ?? {}),

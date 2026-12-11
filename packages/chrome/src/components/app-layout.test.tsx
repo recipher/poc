@@ -41,6 +41,7 @@ function renderLayout({
   visibleApps = everyApp,
   onRetry,
   maintenance,
+  planned,
   unmigrated,
 }: {
   path?: string;
@@ -50,6 +51,7 @@ function renderLayout({
   visibleApps?: VisibleApps;
   onRetry?: () => void;
   maintenance?: readonly string[];
+  planned?: readonly string[];
   unmigrated?: readonly UnmigratedEntry[];
 } = {}) {
   const layout = (
@@ -59,6 +61,7 @@ function renderLayout({
       visibleApps={visibleApps}
       onRetry={onRetry}
       maintenance={maintenance}
+      planned={planned}
       unmigrated={unmigrated}
       current={current}
       links={links}
@@ -453,6 +456,30 @@ describe("AppLayout", () => {
     expect(
       within(nav).getByRole("link", { name: "Account" }),
     ).not.toHaveAttribute("title");
+  });
+
+  it("marks each App with Planned Maintenance, which still leads to it", () => {
+    renderLayout({ planned: ["worker"] });
+    const nav = appsNav();
+
+    const worker = within(nav).getByRole("link", {
+      name: "Worker (maintenance planned)",
+    });
+    expect(worker).toHaveAttribute("href", "/worker");
+    expect(worker).toHaveAttribute("title", "Maintenance planned");
+    expect(
+      within(nav).getByRole("link", { name: "Account" }),
+    ).not.toHaveAttribute("title");
+  });
+
+  it("marks an App under Maintenance as that, not as planned, while its next Planned Maintenance is announced", () => {
+    renderLayout({ maintenance: ["worker"], planned: ["worker"] });
+
+    expect(
+      within(appsNav()).getByRole("link", {
+        name: "Worker (under maintenance)",
+      }),
+    ).toHaveAttribute("title", "Under maintenance");
   });
 
   it("leaves Unmigrated Applications unmarked", () => {

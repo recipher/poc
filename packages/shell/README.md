@@ -45,6 +45,10 @@ The auth middleware sends a signed-out request to sign in, which a beacon can't 
 
 When a sign-out records the Session as ended, the Shell's server puts `Session ended` on the Bus, so Service shows the Session as signed out rather than expired: `app/lib/auth.server.ts` passes `@poc/events`' `announceSessionEnded` as `@poc/auth`'s `onSessionEnded`. It's best-effort: a failure is only logged, and the sign-out goes on to Auth0.
 
+## Planned Maintenance
+
+The root loader passes what's planned ([ADR 0054](../../docs/adr/0054-planned-maintenance-is-announced-in-the-switch-under-its-own-key-and-never-starts-by-itself.md)) to `ShellLayout`, for the banners above the frame and the navigation's marks. The current App's banner waits while that App is under Maintenance, so it never shows beside its maintenance page. It doesn't run again while a User stays in one App, so `app/lib/planned-maintenance.ts` polls `GET /planned-maintenance` (`app/routes/planned-maintenance.ts`) every 5 minutes and when the tab is shown again, in the Shell and a Bridged Shell alike. The route goes through the root's middleware like a page, so under the suite's Maintenance it's a 503 and signed out a 401; on those, or any failure, the banners and marks stay as they were until the next poll. The poll covers Planned Maintenance only: the navigation's under-Maintenance marks follow the root loader.
+
 ## The Assistant
 
 The Assistant lives in the Shell ([ADR 0040](../../docs/adr/0040-the-shell-keeps-conversations-in-dynamodb-keyed-by-the-auth0-user-id.md)), in `@poc/assistant`, whose README covers it, the Shell's part included.
@@ -52,5 +56,5 @@ The Assistant lives in the Shell ([ADR 0040](../../docs/adr/0040-the-shell-keeps
 ## Things the code won't tell you
 
 - **The Shell stays out of the VPC.** It reaches Service only through the Bus, which is public, so linking `bus` is all it needs.
-- **`auth`, `page-views` and `assistant` are no App's slugs**: a static route outranks `:app/*`, so an App with one would be shadowed. `app/routes.ts`' `reservedSlugs` lists them, and a test checks `@poc/chrome`'s registry against it.
+- **`auth`, `page-views`, `planned-maintenance` and `assistant` are no App's slugs**: a static route outranks `:app/*`, so an App with one would be shadowed. `app/routes.ts`' `reservedSlugs` lists them, and a test checks `@poc/chrome`'s registry against it.
 - **e2e covers the journey**: `packages/e2e/tests/trail.spec.ts` (Page views, a Bridge arrival, reaching a Trail) and `isolation.spec.ts` (nothing sent in Isolation).

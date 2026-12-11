@@ -5,11 +5,16 @@ import {
   unmigratedApplications,
   type VisibleApps,
 } from "../apps";
-import type { Isolation } from "../isolation";
+import type { Isolation, PlannedInIsolation } from "../isolation";
 import type { Theme } from "../theme-script";
 import { AppLayout, type ImpersonationState, type User } from "./app-layout";
+import { PlannedMaintenanceBanners } from "./planned-maintenance-banner";
 
-export { type Isolation, isolationData } from "../isolation";
+export {
+  type Isolation,
+  isolationData,
+  type PlannedInIsolation,
+} from "../isolation";
 
 /**
  * An Isolated App's navigation and header around its page (ADR 0006): its
@@ -21,6 +26,8 @@ export { type Isolation, isolationData } from "../isolation";
  * `/auth/logout`, and the theme toggle keeps the App's own choice.
  * Given `impersonation` (ADR 0015), its user menu offers "Sign in as…" and
  * "Switch back" as the Shell's does, posting to the App's own routes.
+ * Above the page, it shows the banner for the suite's Planned Maintenance
+ * and the App's own in `planned` (ADR 0054), as the Shell would.
  */
 export function IsolatedLayout({
   slug,
@@ -29,6 +36,7 @@ export function IsolatedLayout({
   impersonation,
   visibleApps,
   theme,
+  planned,
   children,
 }: {
   slug: AppSlug;
@@ -37,6 +45,7 @@ export function IsolatedLayout({
   impersonation?: ImpersonationState;
   visibleApps: VisibleApps;
   theme?: Theme;
+  planned?: PlannedInIsolation;
   children: React.ReactNode;
 }) {
   return (
@@ -52,6 +61,7 @@ export function IsolatedLayout({
       // With no address, so inert: Isolation needs none (ADR 0041).
       unmigrated={unmigratedApplications}
     >
+      {planned && <PlannedMaintenanceBanners slug={slug} {...planned} />}
       {children}
     </AppLayout>
   );

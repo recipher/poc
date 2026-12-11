@@ -18,6 +18,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import App, { ErrorBoundary, Layout, loader, middleware } from "./root";
 
+// The whole suite's Maintenance is planned (ADR 0054), and Account's, and
+// Worker's, which Account doesn't show. Read as Account's sign-in is
+// made, so set before.
+const { planned } = vi.hoisted(() => {
+  const planned = {
+    suite: { at: "2030-06-01T18:00:00Z", message: "Upgrading Aurora." },
+    apps: {
+      account: { at: "2030-05-01T09:00:00Z", until: "2030-05-01T10:00:00Z" },
+      worker: { at: "2030-05-02T09:00:00Z" },
+    },
+  };
+  process.env.POC_MAINTENANCE = JSON.stringify({ planned });
+  return { planned };
+});
+
 const user = {
   id: "auth0|alice",
   name: "Alice",
@@ -165,6 +180,21 @@ describe("the root loader", () => {
     expect((await load(undefined, fga)).isolation?.visibleApps).toBe(
       "unavailable",
     );
+  });
+});
+
+describe("Planned Maintenance in the root loader", () => {
+  it("gives the suite's and Account's own in Isolation, for the banners", async () => {
+    vi.stubEnv("POC_ISOLATED", "1");
+    expect((await load()).isolation?.planned).toEqual({
+      suite: planned.suite,
+      app: planned.apps.account,
+      now: expect.any(Number),
+    });
+  });
+
+  it("gives none in Shell mode, where the Shell shows it", async () => {
+    expect((await load()).isolation?.planned).toBeUndefined();
   });
 });
 

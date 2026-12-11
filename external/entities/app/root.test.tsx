@@ -19,6 +19,21 @@ import LegalEntities, { meta } from "./routes/legal-entities";
 import LegalEntitiesIndex from "./routes/legal-entities-index";
 import Sections from "./routes/sections";
 
+// The whole suite's Maintenance is planned (ADR 0054), and Entities' own, and
+// Worker's, which Entities doesn't show. Read as Entities' sign-in is made, so
+// set before.
+const { planned } = vi.hoisted(() => {
+  const planned = {
+    suite: { at: "2030-06-01T18:00:00Z", message: "Upgrading Aurora." },
+    apps: {
+      entities: { at: "2030-05-01T09:00:00Z", until: "2030-05-01T10:00:00Z" },
+      worker: { at: "2030-05-02T09:00:00Z" },
+    },
+  };
+  process.env.POC_MAINTENANCE = JSON.stringify({ planned });
+  return { planned };
+});
+
 const administrator = {
   id: "auth0|alice",
   name: "Alice",
@@ -166,6 +181,25 @@ describe("the root loader", () => {
       grantsOf[administrator.id] = { "app:entities": ["can_view"] };
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe("Planned Maintenance in the root loader", () => {
+  it("gives the suite's and Entities' own in Isolation, for the banners", async () => {
+    vi.stubEnv("POC_ISOLATED", "1");
+    try {
+      expect((await load(administrator)).isolation?.planned).toEqual({
+        suite: planned.suite,
+        app: planned.apps.entities,
+        now: expect.any(Number),
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("gives none in Shell mode, where the Shell shows it", async () => {
+    expect((await load(administrator)).isolation?.planned).toBeUndefined();
   });
 });
 

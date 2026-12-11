@@ -14,6 +14,7 @@ import { InboxSetup } from "./components/inbox-setup";
 import { Providers } from "./components/providers";
 import { ShellContract } from "./components/shell-contract";
 import { frame, slug } from "./frame";
+import { auth } from "./lib/auth.server";
 import { fga } from "./lib/fga.server";
 import { notificationsSettingsFor } from "@poc/notifications/server";
 
@@ -41,7 +42,9 @@ export default async function RootLayout({
   const visibleApps = user
     ? await appsVisibleTo(fga.asker(user.email))
     : "unavailable";
-  // In Isolation (ADR 0006), what the navigation and header need.
+  // In Isolation (ADR 0006), what the navigation and header need, and the
+  // banners for the suite's Planned Maintenance and the Inbox's own (ADR
+  // 0054), which in Shell mode the Shell shows.
   const isolation =
     isolated(nextRuntime()) && user
       ? isolationData(
@@ -49,6 +52,7 @@ export default async function RootLayout({
           user,
           visibleApps,
           getImpersonation(requestHeaders),
+          await auth.maintenance.plannedFor(slug),
         )
       : undefined;
   return (
