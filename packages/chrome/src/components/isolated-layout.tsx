@@ -8,7 +8,7 @@ import {
 import type { Isolation, PlannedInIsolation } from "../isolation";
 import type { Theme } from "../theme-script";
 import { AppLayout, type ImpersonationState, type User } from "./app-layout";
-import { PlannedMaintenanceBanner } from "./planned-maintenance-banner";
+import { PlannedMaintenanceBanners } from "./planned-maintenance-banner";
 
 export {
   type Isolation,
@@ -61,16 +61,7 @@ export function IsolatedLayout({
       // With no address, so inert: Isolation needs none (ADR 0041).
       unmigrated={unmigratedApplications}
     >
-      {planned?.suite && (
-        <PlannedMaintenanceBanner {...planned.suite} now={planned.now} />
-      )}
-      {planned?.app && (
-        <PlannedMaintenanceBanner
-          slug={slug}
-          {...planned.app}
-          now={planned.now}
-        />
-      )}
+      {planned && <PlannedMaintenanceBanners slug={slug} {...planned} />}
       {children}
     </AppLayout>
   );

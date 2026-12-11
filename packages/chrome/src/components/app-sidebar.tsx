@@ -79,7 +79,7 @@ function AppNavItem({
     onChoose?.();
   };
   const ariaCurrent = current ? "page" : undefined;
-  // Under Maintenance now says more than its next window's announcement.
+  // Being under Maintenance now says more than Planned Maintenance to come.
   const mark = maintenance
     ? {
         label: "(under maintenance)",

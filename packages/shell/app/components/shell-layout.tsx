@@ -16,7 +16,8 @@ import {
   type UnmigratedEntry,
   type User,
 } from "@poc/chrome/components/app-layout";
-import { PlannedMaintenanceBanner } from "@poc/chrome/components/planned-maintenance-banner";
+import { PlannedMaintenanceBanners } from "@poc/chrome/components/planned-maintenance-banner";
+import type { Planned } from "@poc/chrome/planned-maintenance";
 import { type Theme, useTheme } from "@poc/chrome/theme";
 import { ownHref } from "@poc/frame/shell";
 import type { NotificationsSettings } from "@poc/notifications";
@@ -25,10 +26,7 @@ import { Link, NavLink, useMatch, useRevalidator } from "react-router";
 
 import { useBell } from "../lib/bell";
 import { recordLeaving } from "../lib/page-views";
-import {
-  type Planned,
-  usePlannedMaintenance,
-} from "../lib/planned-maintenance";
+import { usePlannedMaintenance } from "../lib/planned-maintenance";
 
 /** The chrome draws the Shell's own `to` links with these. */
 const router: RouterLinks = { Link, NavLink };
@@ -62,9 +60,11 @@ const router: RouterLinks = { Link, NavLink };
  * loader's) as under Maintenance (ADR 0048). Above the page, and so above
  * an App's frame, it shows the banners for what's in `planned` (ADR 0054),
  * as of `now`, when the loader ran: the suite's, and the current App's
- * beside it, neither winning, since they may be different windows. The
- * navigation marks the Apps with their own announcement; the suite's marks
- * none. Since the root loader doesn't run again while the User stays in one
+ * beside it, neither winning, since they may be for different times. The
+ * App's waits while the App is under Maintenance, so it never shows beside
+ * its maintenance page; under the suite's, the Shell shows only its own
+ * maintenance page. The navigation marks the Apps with their own
+ * announcement; the suite's marks none. Since the root loader doesn't run again while the User stays in one
  * App, it polls the Shell's server for what's planned every 5 minutes and
  * when the tab is shown again, keeping what it has when a poll fails.
  */
@@ -128,7 +128,11 @@ export function ShellLayout({
       return href ? [{ ...application, href }] : [];
     },
   );
-  const currentPlanned = current && planned?.apps?.[current];
+  // Not while it's under Maintenance: its banner shows once that's off.
+  const currentPlanned =
+    current && !maintenance?.includes(current)
+      ? planned?.apps[current]
+      : undefined;
   const topWindowUrl: TopWindowUrl | undefined =
     current && currentUrl
       ? () => ownHref(currentUrl, current, window.location)
@@ -158,18 +162,12 @@ export function ShellLayout({
       bell={bell}
       assistant={assistant.button}
     >
-      {planned?.suite && (
-        <PlannedMaintenanceBanner {...planned.suite} now={now} />
-      )}
-      {currentPlanned && (
-        <PlannedMaintenanceBanner
-          // A new App's banner, not the last one's carried over.
-          key={current}
-          slug={current}
-          {...currentPlanned}
-          now={now}
-        />
-      )}
+      <PlannedMaintenanceBanners
+        slug={current}
+        suite={planned?.suite}
+        app={currentPlanned}
+        now={now}
+      />
       {children}
       {assistant.panel}
       <Toaster theme={shown} />
