@@ -235,7 +235,11 @@ export const countryYearSnapshotDetail = z.object({
   id: ulid,
   country: z.string(),
   year: z.int(),
-  /** Bumped by every write to the Country-year; receivers apply only a higher one. */
+  /**
+   * Bumped by every write to the Country-year, from 1; receivers apply only
+   * a higher one. 0 is a seeded Copy's, as Entities' seed writes, which any
+   * real snapshot replaces.
+   */
   version: z.int().nonnegative(),
   holidays: z.array(snapshotHoliday),
 });
