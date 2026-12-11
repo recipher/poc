@@ -62,13 +62,14 @@ function statusColours({ status }: Row) {
   const outOfDate = "outOfDate" in status && status.outOfDate;
   return cn(
     "border",
+    // The arrow is `@poc/ui`'s, coloured the foreground: recolour it too.
     outOfDate
-      ? "border-red-300 bg-red-50 text-destructive"
+      ? "border-red-300 bg-red-50 text-destructive [&_svg]:bg-red-50 [&_svg]:fill-red-50"
       : status.kind === "live"
-        ? "border-border bg-secondary text-secondary-foreground"
+        ? "border-border bg-secondary text-secondary-foreground [&_svg]:bg-secondary [&_svg]:fill-secondary"
         : status.kind === "none"
-          ? "border-border bg-background text-muted-foreground"
-          : "border-amber-400 bg-amber-50 text-amber-700",
+          ? "border-border bg-background text-muted-foreground [&_svg]:bg-background [&_svg]:fill-background"
+          : "border-amber-400 bg-amber-50 text-amber-700 [&_svg]:bg-amber-50 [&_svg]:fill-amber-50",
   );
 }
 
