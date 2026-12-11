@@ -19,6 +19,12 @@ import {
   TableHeader,
   TableRow,
 } from "@poc/ui/components/table";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@poc/ui/components/tooltip";
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { Fragment, useState } from "react";
@@ -41,23 +47,45 @@ import {
   schedulablePayPeriods,
   todayInUtc,
 } from "../lib/schedules/pay-periods";
+import { movedInWords } from "../lib/schedules/moves";
 import { replacementOf } from "../lib/schedules/replacement";
+import type { MoveReason } from "../lib/schedules/schedule";
+import {
+  statusColour,
+  statusInWords,
+  type PeriodStatus,
+} from "../lib/schedules/status";
 import { toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/schedules-pay-group-schedules";
 
-/** A date cell: its landed date, and the Live one it replaces, if it does. */
+/**
+ * A date cell: its landed date, the Live one it replaces, if it does, and
+ * where and why it moved, if it did.
+ */
 interface Cell {
   date: string;
   live?: string;
+  moved?: string;
 }
 
-/** Each Milestone's cell, by name, from a Schedule's landed dates. */
-const cellsOf = (dates: readonly { milestone: string; landed: string }[]) =>
+/**
+ * Each Milestone's cell, by name, from a Schedule's dates and why each
+ * moved, as the Copy says now.
+ */
+const cellsOf = (
+  dates: readonly { milestone: string; gapAlone: string; landed: string }[],
+  moves: readonly MoveReason[][] = [],
+) =>
   Object.fromEntries(
-    dates.map(({ milestone, landed }): [string, Cell] => [
+    dates.map(({ milestone, gapAlone, landed }, index): [string, Cell] => [
       milestone,
-      { date: dayLabel(landed) },
+      {
+        date: dayLabel(landed),
+        ...(gapAlone !== landed && {
+          moved: movedInWords(gapAlone, moves[index] ?? []),
+        }),
+      },
     ]),
   );
 
@@ -76,10 +104,12 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
   const { payGroup, legalEntity, milestoneSet } = found;
-  const schedules = new Map(
-    (await entities.listSchedules(payGroup.id)).map((period) => [
-      period.first,
-      period,
+  const listed = await entities.listSchedules(payGroup.id);
+  const schedules = new Map(listed.map((period) => [period.first, period]));
+  const moves = await entities.explainMoves(
+    listed.flatMap(({ draft, versions }) => [
+      ...(draft ? [draft] : []),
+      ...versions,
     ]),
   );
   const milestones = milestoneSet?.version.milestones ?? [payDateMilestone];
@@ -95,18 +125,22 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       const { draft, versions = [] } = schedules.get(period.first) ?? {};
       const live = versions[0]?.state === "live" ? versions[0] : undefined;
       const replacement = draft && live && replacementOf(live, draft);
-      const cells = draft
-        ? cellsOf(draft.dates)
-        : live
-          ? cellsOf(live.dates)
-          : undefined;
+      const shown = draft ?? live;
+      const cells = shown && cellsOf(shown.dates, moves.get(shown.id));
       for (const changed of replacement?.dates ?? []) {
         cells![changed.milestone]!.live = dayLabel(changed.live);
       }
+      // What its status tooltip says.
+      const periodStatus: PeriodStatus = draft
+        ? { kind: "draft", replaces: live?.number }
+        : live
+          ? { kind: "live", number: live.number }
+          : { kind: "none" };
       return {
         first: period.first,
         label,
         status: draft ? "draft" : live ? "live" : "none",
+        periodStatus,
         cells,
         draft: draft && {
           id: draft.id,
@@ -125,7 +159,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
           number: version.number,
           state: version.state === "live" ? "Live" : "Superseded",
           approved: `Approved by ${version.approvedBy.name}, ${formatDate(version.approvedAt.toISOString().slice(0, 10))}`,
-          cells: cellsOf(version.dates),
+          cells: cellsOf(version.dates, moves.get(version.id)),
         })),
       };
     }),
@@ -182,13 +216,6 @@ type Period = Route.ComponentProps["loaderData"]["periods"][number];
 const stripes: Record<string, string | undefined> = {
   draft: "bg-amber-500",
   live: "bg-slate-400",
-};
-
-/** The status in words, for the stripe and the Pay period's title. */
-const statusWords: Record<string, string> = {
-  draft: "Draft",
-  live: "Live",
-  none: "No schedule",
 };
 
 /**
@@ -259,131 +286,151 @@ function Grid({
         />
       )}
       {refusal && <Refusal refusal={refusal} />}
-      <Table aria-label="Schedules" className="rounded-md border">
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-1 p-0">
-              <span className="sr-only">Status</span>
-            </TableHead>
-            <TableHead className="w-8 px-2">
-              <span className="sr-only">Chosen</span>
-            </TableHead>
-            <TableHead>Pay period</TableHead>
-            {columns.map((column) => (
-              <TableHead
-                key={column.name}
-                data-pay-date={column.payDate || undefined}
-                className={cn(column.payDate && "bg-muted/50")}
-              >
-                {column.name}
+      <TooltipProvider>
+        <Table aria-label="Schedules" className="rounded-md border">
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-1 p-0">
+                <span className="sr-only">Status</span>
               </TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {periods.map((period) => {
-            const status = statusWords[period.status]!;
-            const opens = period.versions.length > 0;
-            const opened = opens && open === period.first;
-            return (
-              <Fragment key={period.first}>
-                <TableRow
-                  data-status={period.status}
-                  className={cn(
-                    period.status === "none" &&
-                      "bg-muted/40 text-muted-foreground",
-                    opened && "bg-muted",
-                  )}
+              <TableHead className="w-8 px-2">
+                <span className="sr-only">Chosen</span>
+              </TableHead>
+              <TableHead>Pay period</TableHead>
+              {columns.map((column) => (
+                <TableHead
+                  key={column.name}
+                  data-pay-date={column.payDate || undefined}
+                  className={cn(column.payDate && "bg-muted/50")}
                 >
-                  <TableCell className={cn("w-1 p-0", stripes[period.status])}>
-                    <span className="sr-only">{status}</span>
-                  </TableCell>
-                  <TableCell className="w-8 px-2">
-                    {period.draft && drafts.length > 0 && (
-                      <Checkbox
-                        aria-label={`Choose ${period.label}`}
-                        checked={chosen.has(period.draft.id)}
-                        onCheckedChange={(on) =>
-                          choose(period.draft!.id, on === true)
-                        }
-                      />
+                  {column.name}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {periods.map((period) => {
+              const status = statusInWords(period.periodStatus);
+              const opens = period.versions.length > 0;
+              const opened = opens && open === period.first;
+              return (
+                <Fragment key={period.first}>
+                  <TableRow
+                    data-status={period.status}
+                    className={cn(
+                      period.status === "none" &&
+                        "bg-muted/40 text-muted-foreground",
+                      opened && "bg-muted",
                     )}
-                  </TableCell>
-                  <TableCell
-                    data-pay-period
-                    title={status}
-                    className="align-top font-medium whitespace-nowrap"
                   >
-                    {opens ? (
-                      <button
-                        type="button"
-                        aria-expanded={opened}
-                        onClick={() =>
-                          setOpen(opened ? undefined : period.first)
-                        }
-                        className="cursor-pointer text-left hover:underline"
-                      >
-                        {period.label}
-                      </button>
-                    ) : (
-                      period.label
-                    )}
-                    {period.draft && (
-                      <span className="block text-xs font-normal text-muted-foreground">
-                        <span>{period.draft.review}</span>
-                        {period.draft.inputs.map((input) => (
-                          <span key={input} className="block">
-                            {input}
-                          </span>
-                        ))}
-                      </span>
-                    )}
-                  </TableCell>
-                  {columns.map((column) => (
-                    <DateCell
-                      key={column.name}
-                      cell={period.cells?.[column.name]}
-                      payDate={column.payDate}
-                    />
-                  ))}
-                </TableRow>
-                {opened &&
-                  period.versions.map((version) => (
-                    <TableRow
-                      key={version.number}
-                      data-version={version.number}
-                      className="bg-muted/30 text-sm hover:bg-muted/30"
+                    <TableCell
+                      className={cn("w-1 p-0", stripes[period.status])}
                     >
-                      <TableCell className="w-1 p-0" />
-                      <TableCell className="w-8 px-2" />
-                      <TableCell className="pl-6 whitespace-nowrap">
-                        Version {version.number}{" "}
-                        <span className="text-muted-foreground">
-                          {version.state}
-                        </span>
-                        <span className="block text-xs text-muted-foreground">
-                          {version.approved}
-                        </span>
-                      </TableCell>
-                      {columns.map((column) => (
-                        <DateCell
-                          key={column.name}
-                          cell={version.cells[column.name]}
-                          payDate={column.payDate}
+                      <span className="sr-only">{status}</span>
+                    </TableCell>
+                    <TableCell className="w-8 px-2">
+                      {period.draft && drafts.length > 0 && (
+                        <Checkbox
+                          aria-label={`Choose ${period.label}`}
+                          checked={chosen.has(period.draft.id)}
+                          onCheckedChange={(on) =>
+                            choose(period.draft!.id, on === true)
+                          }
                         />
-                      ))}
-                    </TableRow>
-                  ))}
-              </Fragment>
-            );
-          })}
-        </TableBody>
-      </Table>
+                      )}
+                    </TableCell>
+                    <TableCell
+                      data-pay-period
+                      className="align-top font-medium whitespace-nowrap"
+                    >
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          {opens ? (
+                            <button
+                              type="button"
+                              aria-expanded={opened}
+                              onClick={() =>
+                                setOpen(opened ? undefined : period.first)
+                              }
+                              className="cursor-pointer text-left hover:underline"
+                            >
+                              {period.label}
+                            </button>
+                          ) : (
+                            <span tabIndex={0} className="cursor-default">
+                              {period.label}
+                            </span>
+                          )}
+                        </TooltipTrigger>
+                        <TooltipContent
+                          side="right"
+                          colour={statusColour(period.periodStatus)}
+                        >
+                          {status}
+                        </TooltipContent>
+                      </Tooltip>
+                      {period.draft && (
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          <span>{period.draft.review}</span>
+                          {period.draft.inputs.map((input) => (
+                            <span key={input} className="block">
+                              {input}
+                            </span>
+                          ))}
+                        </span>
+                      )}
+                    </TableCell>
+                    {columns.map((column) => (
+                      <DateCell
+                        key={column.name}
+                        cell={period.cells?.[column.name]}
+                        payDate={column.payDate}
+                      />
+                    ))}
+                  </TableRow>
+                  {opened &&
+                    period.versions.map((version) => (
+                      <TableRow
+                        key={version.number}
+                        data-version={version.number}
+                        className="bg-muted/30 text-sm hover:bg-muted/30"
+                      >
+                        <TableCell className="w-1 p-0" />
+                        <TableCell className="w-8 px-2" />
+                        <TableCell className="pl-6 whitespace-nowrap">
+                          Version {version.number}{" "}
+                          <span className="text-muted-foreground">
+                            {version.state}
+                          </span>
+                          <span className="block text-xs text-muted-foreground">
+                            {version.approved}
+                          </span>
+                        </TableCell>
+                        {columns.map((column) => (
+                          <DateCell
+                            key={column.name}
+                            cell={version.cells[column.name]}
+                            payDate={column.payDate}
+                          />
+                        ))}
+                      </TableRow>
+                    ))}
+                </Fragment>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </TooltipProvider>
     </div>
   );
 }
 
-/** A Milestone's date, as `Live → Draft` where a Draft changes it. */
+/**
+ * A Milestone's date, as `Live → Draft` where a Draft changes it, the
+ * Draft's in bold, and with a blue dot where it moved. A tooltip on a
+ * changed or moved date gives the Live date it replaces and where its gap
+ * alone put it, and why.
+ */
 function DateCell({
   cell,
   payDate,
@@ -391,18 +438,45 @@ function DateCell({
   cell: Cell | undefined;
   payDate: boolean;
 }) {
+  const explained = cell?.live !== undefined || cell?.moved !== undefined;
+  const date = (
+    <span tabIndex={explained ? 0 : undefined} className="cursor-default">
+      {cell?.live ? (
+        <strong className="font-semibold">{cell.date}</strong>
+      ) : (
+        cell?.date
+      )}
+      {cell?.moved && (
+        <span
+          data-moved
+          aria-hidden
+          className="ml-1 inline-block size-1.5 rounded-full bg-sky-500 align-middle"
+        />
+      )}
+    </span>
+  );
   return (
     <TableCell
       className={cn("align-top whitespace-nowrap", payDate && "bg-muted/50")}
     >
-      {cell?.live ? (
+      {cell?.live && (
         <>
           <s className="text-muted-foreground">{cell.live}</s>
           {" → "}
-          <strong className="font-semibold">{cell.date}</strong>
         </>
+      )}
+      {explained ? (
+        <Tooltip>
+          <TooltipTrigger asChild>{date}</TooltipTrigger>
+          <TooltipContent>
+            <span className="flex flex-col gap-0.5">
+              {cell.live && <span>Live: {cell.live}</span>}
+              {cell.moved && <span>{cell.moved}</span>}
+            </span>
+          </TooltipContent>
+        </Tooltip>
       ) : (
-        cell?.date
+        date
       )}
     </TableCell>
   );
