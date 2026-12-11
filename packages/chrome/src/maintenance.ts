@@ -3,10 +3,13 @@ import { findApp } from "./apps";
 /**
  * The maintenance page (ADR 0048): what every request to an App under
  * Maintenance, or to the Shell while the whole suite is, gets with its 503.
- * A whole document as a string, plain and server-rendered, needing no User,
- * no stylesheet and no script, since `@poc/auth`'s middleware answers with
- * it before sign-in. It names the App `slug`, or the whole suite without
- * one, and shows the entry's `message` and `until` when given.
+ * A whole document as a string, plain and server-rendered, needing no User
+ * and no stylesheet, since `@poc/auth`'s middleware answers with it before
+ * sign-in. It names the App `slug`, or the whole suite without one, and
+ * shows the entry's `message` and `until` when given: `until` in UTC, which
+ * a one-line inline script rewrites in the browser's time zone, the server
+ * knowing no User's. The only Content-Security-Policy on its responses is
+ * `frame-ancestors`, which lets the script run.
  */
 export function maintenancePage({
   slug,
@@ -40,9 +43,16 @@ export function maintenancePage({
 <p>${escape(message ?? "It’s shut while work is done on it. Try again later.")}</p>
 ${expected}
 </main>
+${expected && `<script>${localTimes}</script>`}
 </body>
 </html>`;
 }
+
+/**
+ * Rewrites each `<time datetime>` in the browser's locale and time zone,
+ * naming the zone, as "1 January 2099 at 09:30 GMT+9".
+ */
+const localTimes = `for (const time of document.querySelectorAll("time[datetime]")) time.textContent = new Date(time.getAttribute("datetime")).toLocaleString(undefined, { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" });`;
 
 /** `date` in UTC, as "11:30 UTC on 10 December 2026". */
 function utc(date: Date) {

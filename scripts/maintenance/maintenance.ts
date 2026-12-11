@@ -34,8 +34,11 @@ export const usage = `Usage:
   npm run maintenance -- off <app>|suite --stage <stage>
   npm run maintenance -- status --stage <stage>
 
-\`on\` again keeps the --until and --message already set unless given anew:
-to clear them, run \`off\`, then \`on\`.`;
+--until is a time ahead, as an ISO 8601 date and time with its offset,
+\`Z\` or ±HH:MM, like 2026-12-10T12:00Z or 2026-12-10T12:00+01:00.
+
+\`on\` again keeps the --until and --message already set unless given anew,
+even an --until since past: to clear them, run \`off\`, then \`on\`.`;
 
 /** The AWS clients the script works through. */
 export type Clients = {
@@ -86,7 +89,7 @@ export async function maintenance(
     print = console.log,
   }: Clients & { now?: () => Date; print?: (line: string) => void },
 ) {
-  const command = parse(args);
+  const command = parse(args, now());
   const name = maintenanceParameter(command.stage);
   const current = await readSwitch(ssm, command.stage, name);
   const next = after(command, current, now());
@@ -244,7 +247,7 @@ async function setMappings(
   return missing;
 }
 
-function parse(args: string[]): Command {
+function parse(args: string[], now: Date): Command {
   const { values, positionals } = parseArgs({
     args,
     allowPositionals: true,
@@ -279,17 +282,52 @@ function parse(args: string[]): Command {
     );
   }
   if (kind === "off") return { kind, stage, target };
-  if (until !== undefined && Number.isNaN(Date.parse(until))) {
-    throw fail(`\`--until\` isn't a time: say one like 2026-12-10T12:00:00Z.`);
+  const back = until === undefined ? undefined : parseUntil(until);
+  if (back === null) {
+    throw fail(
+      "`--until` needs a date, a time and an offset, like 2026-12-10T12:00Z or 2026-12-10T12:00+01:00.",
+    );
+  }
+  if (back && back.getTime() <= now.getTime()) {
+    throw fail(
+      `\`--until\` is ${back.toISOString()}, already past: say a time ahead.`,
+    );
   }
   return {
     kind,
     stage,
     target,
-    ...(until !== undefined && { until: new Date(until).toISOString() }),
+    ...(back && { until: back.toISOString() }),
     ...(message && { message }),
   };
 }
+
+/**
+ * `text` as a time, if it's an ISO 8601 date and time with an explicit
+ * offset, `Z` or `±HH:MM`, seconds and their fractions optional; otherwise
+ * null. A date alone, or a time with no offset, would be read in whatever
+ * zone the script happens to run in.
+ */
+function parseUntil(text: string): Date | null {
+  const groups = untilFormat.exec(text)?.groups;
+  if (!groups) return null;
+  const { date = "", hour, minute, second = "00" } = groups;
+  const { offsetHour = "00", offsetMinute = "00" } = groups;
+  // Date.parse rolls 30 February over into 2 March, and 24:00 into tomorrow.
+  const day = new Date(`${date}T00:00Z`);
+  const real =
+    !Number.isNaN(day.getTime()) &&
+    day.toISOString().startsWith(date) &&
+    Number(hour) < 24 &&
+    Number(minute) < 60 &&
+    Number(second) < 60 &&
+    Number(offsetHour) < 24 &&
+    Number(offsetMinute) < 60;
+  return real ? new Date(text) : null;
+}
+
+const untilFormat =
+  /^(?<date>\d{4}-\d{2}-\d{2})T(?<hour>\d{2}):(?<minute>\d{2})(?::(?<second>\d{2})(?:\.\d+)?)?(?:Z|[+-](?<offsetHour>\d{2}):(?<offsetMinute>\d{2}))$/;
 
 /** The Apps the switch has entries for: every one with writers but the Shell. */
 const apps = Object.keys(writers).filter(

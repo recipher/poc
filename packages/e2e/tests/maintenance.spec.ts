@@ -8,11 +8,14 @@ import { expect, test } from "./test";
 // Maintenance (ADR 0048), through the servers `playwright.config.ts` starts
 // with `POC_MAINTENANCE` set: the Worker under Maintenance, framed by its
 // Shell, at its Own URL and in Isolation; then the whole suite. As alice,
-// an Administrator, whom it keeps out like everyone else.
+// an Administrator, whom it keeps out like everyone else. In Tokyo, so the
+// page's script shows its until, 12:00 UTC, in the browser's time zone.
 
 const heading = "Worker is under maintenance";
 const message = "The Worker is moving to a new database.";
-const expected = "Expected back by 12:00 UTC on 1 January 2099.";
+const expected = "Expected back by 1 January 2099 at 21:00 GMT+9.";
+
+test.use({ locale: "en-GB", timezoneId: "Asia/Tokyo" });
 
 /**
  * Signs alice in to the suite's Shell, whose Session the Shells under
@@ -77,6 +80,18 @@ test.describe("an App under Maintenance", () => {
     expect(response?.status()).toBe(503);
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
     await expect(page.getByText(expected)).toBeVisible();
+  });
+});
+
+test.describe("an App under Maintenance, without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("shows when it's expected back in UTC", async ({ page }) => {
+    await page.goto(`${maintenanceUrls.worker}/workers`);
+
+    await expect(
+      page.getByText("Expected back by 12:00 UTC on 1 January 2099."),
+    ).toBeVisible();
   });
 });
 

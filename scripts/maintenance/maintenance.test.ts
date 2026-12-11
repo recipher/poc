@@ -492,6 +492,42 @@ describe("on", () => {
     expect(store.writes).toEqual([]);
   });
 
+  it("takes an `--until` with an offset, storing it in UTC", async () => {
+    const store = fakeSsm({});
+
+    await run(store, "on worker --stage qa --until 2026-12-10T12:30+01:00");
+    await run(
+      store,
+      "on account --stage qa --until 2026-12-10T12:00:30.5-05:00",
+    );
+
+    expect(store.switch()).toEqual({
+      apps: {
+        worker: {
+          since: "2026-12-10T10:00:00.000Z",
+          until: "2026-12-10T11:30:00.000Z",
+        },
+        account: {
+          since: "2026-12-10T10:00:00.000Z",
+          until: "2026-12-10T17:00:30.500Z",
+        },
+      },
+    });
+  });
+
+  it("keeps an until already set when run again without one, though it's past", async () => {
+    const worker = {
+      since: "2026-12-09T08:00:00.000Z",
+      until: "2026-12-09T12:00:00.000Z",
+    };
+    const store = fakeSsm({ apps: { worker } });
+
+    await run(store, "on worker --stage qa");
+
+    expect(store.switch()).toEqual({ apps: { worker } });
+    expect(store.writes).toEqual([]);
+  });
+
   it("changes only the flag it's given, keeping the other", async () => {
     const worker = {
       since: "2026-12-09T08:00:00.000Z",
@@ -655,12 +691,50 @@ describe("a command", () => {
     ["on payroll --stage qa", /no App `payroll`/],
     ["on shell --stage qa", /no App `shell`/],
     ["on worker --stage qa --until soon", /--until/],
+    ["on worker --stage qa --until 2026-12-10", /--until/],
+    ["on worker --stage qa --until 2026-12-10T12:00", /--until/],
+    ["on worker --stage qa --until 2026-12-10T12:00:00", /--until/],
+    ["on worker --stage qa --until 2026-12-10T12:00+0100", /--until/],
+    ["on worker --stage qa --until 2026-12-10T25:00Z", /--until/],
+    ["on worker --stage qa --until 2026-02-30T12:00Z", /--until/],
+    ["on worker --stage qa --until 2026-12-10T09:00:00Z", /--until/],
+    ["on worker --stage qa --until 2026-12-10T10:00:00Z", /--until/],
     ["off worker --stage qa --message Done", /--message/],
     ["status worker --stage qa", /usage/i],
   ])("`%s` is refused", async (command, error) => {
     const store = fakeSsm({});
 
     await expect(run(store, command)).rejects.toThrow(error);
+    expect(store.writes).toEqual([]);
+  });
+
+  it("refuses an `--until` with no offset, giving an example", async () => {
+    const store = fakeSsm({});
+
+    await expect(
+      run(store, "on worker --stage qa --until 2026-12-10T12:00"),
+    ).rejects.toThrow(
+      "`--until` needs a date, a time and an offset, like 2026-12-10T12:00Z or 2026-12-10T12:00+01:00",
+    );
+  });
+
+  it("refuses an `--until` already past", async () => {
+    await expect(
+      run(fakeSsm({}), "on worker --stage qa --until 2026-12-10T09:59:59Z"),
+    ).rejects.toThrow(
+      "`--until` is 2026-12-10T09:59:59.000Z, already past: say a time ahead",
+    );
+  });
+
+  it("refuses an `--until` in a loose format, writing nothing", async () => {
+    const store = fakeSsm({});
+
+    await expect(
+      maintenance(
+        ["on", "worker", "--stage", "qa", "--until", "Dec 10 2026 12:00"],
+        { ssm: store.ssm, lambda: fakeLambda().lambda, now: () => now },
+      ),
+    ).rejects.toThrow(/--until/);
     expect(store.writes).toEqual([]);
   });
 

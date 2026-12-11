@@ -8,7 +8,7 @@ The navigation and header around a page, shared so an Isolated App can draw the 
 
 A gated App shows `NotPermitted`, in place of any page, to a User FGA says may not view it, and `FgaUnavailable` when FGA didn't answer, never Not permitted. A React Router App's error boundary shows the right one for its gate's 403 or 503 through `GateRefusal`.
 
-**The maintenance page** (`maintenance.ts`, [ADR 0048](../../docs/adr/0048-maintenance-is-a-runtime-switch-in-ssm-checked-before-sign-in-with-subscribers-paused-behind-sqs.md)) is a whole document as a string, not a component: `@poc/auth`'s middleware answers with it before sign-in, so it needs no User, stylesheet or script. It names the App, or Pock for the whole suite, and shows the switch's `message` and `until` (in UTC) when given. The sidebar marks each App in `maintenance` with a wrench, still leading to it; never an Unmigrated Application.
+**The maintenance page** (`maintenance.ts`, [ADR 0048](../../docs/adr/0048-maintenance-is-a-runtime-switch-in-ssm-checked-before-sign-in-with-subscribers-paused-behind-sqs.md)) is a whole document as a string, not a component: `@poc/auth`'s middleware answers with it before sign-in, so it needs no User or stylesheet. It names the App, or Pock for the whole suite, and shows the switch's `message` and `until` when given: `until` in UTC, which a one-line inline script rewrites in the browser's locale and time zone, naming the zone, since the server knows no User's. The only Content-Security-Policy its responses get is `frame-ancestors`, which doesn't govern scripts: one that does would need to allow it by hash. The sidebar marks each App in `maintenance` with a wrench, still leading to it; never an Unmigrated Application.
 
 ## The Notification bell
 

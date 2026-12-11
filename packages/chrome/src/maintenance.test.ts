@@ -1,5 +1,5 @@
 import { screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 import { maintenancePage } from "./maintenance";
 
@@ -11,6 +11,25 @@ function show(html: string) {
 }
 
 const page = document;
+
+/** Runs the page's scripts, as the browser would on loading it. */
+function runScripts(html: string) {
+  const parsed = new DOMParser().parseFromString(html, "text/html");
+  for (const script of parsed.querySelectorAll("script")) {
+    new Function(script.textContent)();
+  }
+}
+
+/** Puts this process, and so the dates the page shows, in time zone `zone`. */
+function inZone(zone: string) {
+  process.env.TZ = zone;
+}
+
+const zone = process.env.TZ;
+afterEach(() => {
+  if (zone === undefined) delete process.env.TZ;
+  else process.env.TZ = zone;
+});
 
 describe("the maintenance page", () => {
   it("names the App under Maintenance, with nothing else to say", () => {
@@ -65,7 +84,25 @@ describe("the maintenance page", () => {
     expect(
       screen.getByText("<script>alert(1)</script> & more"),
     ).toBeInTheDocument();
-    expect(page.querySelector("script")).toBeNull();
+    expect(page.body).not.toContainHTML("<script>alert(1)</script>");
+  });
+
+  it("shows when it's expected back in the browser's time zone, naming it", () => {
+    inZone("Asia/Tokyo");
+    const html = maintenancePage({
+      since: "2026-12-10T09:00:00Z",
+      until: "2099-01-01T00:30:00Z",
+    });
+    show(html);
+
+    runScripts(html);
+
+    const until = page.querySelector("time");
+    expect(until).toHaveAttribute("datetime", "2099-01-01T00:30:00.000Z");
+    expect(until).toHaveTextContent(/9:30/);
+    expect(until).toHaveTextContent(/2099/);
+    expect(until).toHaveTextContent(/GMT\+9/);
+    expect(until).not.toHaveTextContent(/UTC/);
   });
 
   it("leaves out an until that isn't a time", () => {
