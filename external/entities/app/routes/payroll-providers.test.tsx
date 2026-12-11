@@ -283,7 +283,7 @@ describe("/providers/:id", () => {
       level: 2,
       name: "Lohnwerk GmbH",
     });
-    expect(detailsOf(heading)).toEqual({ Location: "Bavaria, Germany" });
+    expect(detailsOf(heading)).toEqual({ Country: "Bavaria, Germany" });
     // Its kind is a badge beside its name.
     expect(heading.parentElement).toHaveTextContent(/^Lohnwerk GmbHExternal$/);
     const tabs = within(

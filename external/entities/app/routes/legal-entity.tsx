@@ -245,7 +245,7 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
             value: <BelongsTo legalEntity={legalEntity} />,
           },
           {
-            label: "Location",
+            label: "Country",
             value: (
               <CountryAndRegion
                 country={legalEntity.country}

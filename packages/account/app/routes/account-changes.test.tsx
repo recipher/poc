@@ -216,7 +216,7 @@ describe("an Account's Changes tab", () => {
       within(header)
         .getAllByRole("term")
         .map((term) => term.textContent),
-    ).toEqual(["Location", "Seats", "Customer since"]);
+    ).toEqual(["Country", "Seats", "Customer since"]);
     expect(within(header).getByText("Ireland")).toBeInTheDocument();
     expect(within(header).getByText("5")).toBeInTheDocument();
     expect(within(header).getByText("2 Feb 2026")).toBeInTheDocument();

@@ -25,7 +25,7 @@ export function accountIdentity(
     ),
     details: [
       {
-        label: "Location",
+        label: "Country",
         value: (
           <CountryAndRegion country={account.country} region={account.region} />
         ),

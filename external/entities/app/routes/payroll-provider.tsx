@@ -115,7 +115,7 @@ export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
         actions={<Actions payrollProvider={payrollProvider} search={search} />}
         details={[
           {
-            label: "Location",
+            label: "Country",
             value: (
               <CountryAndRegion
                 country={payrollProvider.country}

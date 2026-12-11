@@ -40,7 +40,6 @@ export function workerIdentity(
     details: [
       { label: "Location", value: worker.location },
       {
-        // Not "Location", as Account's is: that's the Worker's own field.
         label: "Country",
         value: (
           <CountryAndRegion country={worker.country} region={worker.region} />

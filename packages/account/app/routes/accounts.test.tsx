@@ -129,13 +129,13 @@ describe("Accounts", () => {
     );
   });
 
-  it("shows the account's Region and country by name as its Location, its flag left unannounced", async () => {
+  it("shows the account's Region and country by name as its Country, its flag left unannounced", async () => {
     renderAt(`/accounts/${acme.id}`);
 
     const details = await screen.findByRole("article");
-    const location = within(details).getByText("Location");
-    expect(location.tagName).toBe("DT");
-    const value = location.nextElementSibling as HTMLElement;
+    const country = within(details).getByText("Country");
+    expect(country.tagName).toBe("DT");
+    const value = country.nextElementSibling as HTMLElement;
     expect(value).toHaveTextContent(/^England, United Kingdom$/);
     await waitFor(() =>
       expect(value.querySelector('[data-slot="flag"]')).toBeInTheDocument(),
