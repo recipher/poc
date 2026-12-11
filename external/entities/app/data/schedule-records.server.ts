@@ -291,6 +291,15 @@ export async function lockPayGroupSchedules(
   trx: Transaction<DB>,
   payGroupId: string,
 ): Promise<PayGroupLockRefusal | undefined> {
+  await trx
+    .selectFrom("payGroups")
+    .select("id")
+    .where("id", "=", payGroupId)
+    .forUpdate()
+    .execute();
+  // Read once the lock is held, by a statement of its own, so it sees a
+  // Legal Entity Archived by the archive it waited on: that leaves the
+  // Pay group's row as it was, so the locking read keeps its old view.
   const locked = await trx
     .selectFrom("payGroups")
     .innerJoin("legalEntities", "legalEntities.id", "payGroups.legalEntityId")
@@ -299,7 +308,6 @@ export async function lockPayGroupSchedules(
       "legalEntities.archived as legalEntityArchived",
     ])
     .where("payGroups.id", "=", payGroupId)
-    .forUpdate("payGroups")
     .executeTakeFirst();
   if (!locked) return "notFound";
   if (locked.archived) return "payGroupArchived";

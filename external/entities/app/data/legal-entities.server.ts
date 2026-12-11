@@ -85,6 +85,7 @@ import {
   type WorkingWeeksData,
 } from "./working-weeks.server.ts";
 import { createSchedulesData, type SchedulesData } from "./schedules.server.ts";
+import { discardDraftsOnArchive } from "./schedule-archive.server.ts";
 import { isUniqueClash, updatedBy } from "./writes.server.ts";
 
 /**
@@ -312,7 +313,9 @@ export interface EntitiesData
    * still opens by its id. Allowed whether or not the Account it belongs to
    * is Archived. Archiving an Archived one writes nothing, adds no Change
    * and announces nothing; otherwise it, its Archived Change and its
-   * `Legal Entity archived` Event commit together.
+   * `Legal Entity archived` Event commit together, discarding every Draft
+   * of its Pay groups, whose rows it locks in id order once it's locked
+   * its own. Restoring brings none back.
    */
   archiveLegalEntity(id: string): Promise<Result<LegalEntity, "notFound">>;
   /**
@@ -376,7 +379,9 @@ export interface EntitiesData
    * Change commit together, announcing nothing. Archiving an Archived one
    * writes nothing. Refused if none of the Legal Entity's other Pay groups
    * would be left open: the Legal Entity's row is locked first, so of two
-   * Archives at once, the second sees the first's and is refused.
+   * Archives at once, the second sees the first's and is refused. It
+   * discards the Pay group's Drafts, its Live and Superseded Schedules
+   * staying; restoring brings none back.
    */
   archivePayGroup(
     legalEntityId: string,
@@ -1058,6 +1063,7 @@ export function createEntitiesData(
         if (archived && !(await anotherOpen(trx, legalEntityId, payGroupId))) {
           return { ok: false, failure: "lastOpenPayGroup" };
         }
+        if (archived) await discardDraftsOnArchive(trx, author, [payGroupId]);
         const row = await trx
           .updateTable("payGroups")
           .set({ archived, ...updatedByAuthor })
@@ -1103,6 +1109,19 @@ export function createEntitiesData(
           return {
             result: { ok: true, value: (await findLegalEntityIn(trx, id))! },
           };
+        }
+        if (archived) {
+          const payGroups = await trx
+            .selectFrom("payGroups")
+            .select("id")
+            .where("legalEntityId", "=", id)
+            .execute();
+          await discardDraftsOnArchive(
+            trx,
+            author,
+            payGroups.map(({ id }) => id),
+            { legalEntity: true },
+          );
         }
         const row = await trx
           .updateTable("legalEntities")

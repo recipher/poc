@@ -1,14 +1,14 @@
 import { testDb } from "@poc/db/testing";
 import type { LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { monthlyPayGroup } from "../test/pay-groups";
 import { recipherPayroll } from "../test/payroll-providers";
-import { renderAt } from "../test/render";
+import { location, renderAt } from "../test/render";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 
 // The tests add and Archive Legal Entities and Pay groups, so they get
@@ -205,20 +205,49 @@ describe("/schedules", () => {
     ).toHaveAttribute("href", "/schedules?q=acme&page=2&size=2");
   });
 
-  it("leaves Archived Legal Entities and Pay groups out", async () => {
+  it("lists Archived Pay groups after the open ones, marked, and Archived Legal Entities only with Show archived", async () => {
     const archived = await addLegalEntity("Zephyr Archived Ltd");
+    const archivedOld = await data.addPayGroup(archived, {
+      ...monthlyPayGroup,
+      name: "Alpha monthly",
+    });
+    if (!archivedOld.ok) throw new Error(archivedOld.failure);
+    await data.archivePayGroup(archived, archivedOld.value.id);
     await data.archiveLegalEntity(archived);
     const open = await addLegalEntity("Zephyr Open Ltd");
     const added = await data.addPayGroup(open, {
       ...monthlyPayGroup,
-      name: "Old monthly",
+      name: "Alpha monthly",
     });
     if (!added.ok) throw new Error(added.failure);
     await data.archivePayGroup(open, added.value.id);
     renderAt("/schedules?q=zephyr", data);
 
     expect(await shown()).toEqual([
-      { legalName: "Zephyr Open Ltd", payGroups: ["Monthly"] },
+      {
+        legalName: "Zephyr Open Ltd",
+        payGroups: ["Monthly", "Alpha monthly (archived)"],
+      },
     ]);
+
+    fireEvent.click(
+      within(await list()).getByRole("link", { name: "Show archived" }),
+    );
+
+    await waitFor(() =>
+      expect(location()).toBe("/schedules?q=zephyr&archived"),
+    );
+    await waitFor(async () =>
+      expect(await shown()).toEqual([
+        {
+          legalName: "Zephyr Archived Ltd",
+          // Its open Pay group as it is: only its own Archive marks one.
+          payGroups: ["Monthly", "Alpha monthly (archived)"],
+        },
+      ]),
+    );
+    expect(
+      within(await list()).getByRole("link", { name: "Hide archived" }),
+    ).toHaveAttribute("href", "/schedules?q=zephyr");
   });
 });

@@ -1,11 +1,13 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
+import { monthlyPayGroup } from "../test/pay-groups";
 import { location, renderAt } from "../test/render";
+import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 import { networkFailure, serverError } from "../test/server-action";
 import { expectNoToast } from "../test/toasts";
 
@@ -177,6 +179,57 @@ describe("archiving a Legal Entity", () => {
     expect(await data.findLegalEntity(brightsideInc)).toMatchObject({
       archived: true,
     });
+  });
+
+  it("says it discards its Pay groups' Drafts, only when they have any", async () => {
+    // Friday 11 December 2026, so Dec 2026 is the first Pay period.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
+    try {
+      const { legalEntityId, payGroupId, milestoneSetId } =
+        await addSchedulablePayGroup(owner, data, "LV");
+      const second = await data.addPayGroup(legalEntityId, {
+        ...monthlyPayGroup,
+        name: "Second",
+        milestoneSetId,
+      });
+      if (!second.ok) throw new Error(second.failure);
+      await data.addPayGroup(legalEntityId, {
+        ...monthlyPayGroup,
+        name: "Third",
+        milestoneSetId,
+      });
+      await holdCountryYears(owner, "LV", { 2026: {}, 2027: {} });
+      await data.generateSchedules(payGroupId, {
+        from: "2026-12-01",
+        to: "2027-02-01",
+      });
+      await data.generateSchedules(second.value.id, {
+        from: "2026-12-01",
+        to: "2026-12-01",
+      });
+      renderAt(`/entities/${legalEntityId}`, data);
+      await screen.findByRole("heading", { level: 2 });
+
+      fireEvent.click(
+        within(header()).getByRole("button", { name: "Archive" }),
+      );
+      expect(await screen.findByRole("dialog")).toHaveTextContent(
+        "It discards 4 draft schedules across 2 pay groups, which restoring won’t bring back.",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says nothing of Drafts when there are none", async () => {
+    const { legalEntityId } = await addSchedulablePayGroup(owner, data, "EE");
+    renderAt(`/entities/${legalEntityId}`, data);
+    await screen.findByRole("heading", { level: 2 });
+
+    fireEvent.click(within(header()).getByRole("button", { name: "Archive" }));
+
+    expect(await screen.findByRole("dialog")).not.toHaveTextContent("draft");
   });
 });
 
