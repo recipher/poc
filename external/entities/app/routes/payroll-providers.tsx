@@ -11,7 +11,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
-import { countryName, type Country } from "@poc/ui/lib/countries";
+import {
+  byCountryName,
+  countryName,
+  type Country,
+} from "@poc/ui/lib/countries";
 import { cn } from "@poc/ui/lib/utils";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
@@ -52,7 +56,7 @@ export async function loader({ url, context }: Route.LoaderArgs) {
         ...countries,
         ...(list.country ? [list.country] : []),
       ]),
-    ].sort((a, b) => countryName(a).localeCompare(countryName(b), "en")),
+    ].sort(byCountryName),
     ...page,
   };
 }
