@@ -29,6 +29,10 @@ import {
   type ApproveSchedulesResult,
   type DiscardSchedulesResult,
 } from "./schedule-approval.server.ts";
+import {
+  scheduleCalendarOf,
+  type ScheduleCalendar,
+} from "./schedule-calendar.server.ts";
 import { movesIn } from "./schedule-moves.server.ts";
 import {
   recalculateDrafts,
@@ -133,6 +137,15 @@ export interface SchedulesData {
     schedules: readonly ListedSchedule[],
   ): Promise<Map<string, MoveReason[][]>>;
   /**
+   * The Pay group `payGroupId`'s Parties and their calendar for the
+   * years `from` to `to`, as `scheduleCalendarOf` says: `undefined`
+   * for an unknown or malformed id.
+   */
+  findScheduleCalendar(
+    payGroupId: string,
+    years: { from: number; to: number },
+  ): Promise<ScheduleCalendar | undefined>;
+  /**
    * Approves the Pay group `payGroupId`'s Drafts `draftIds` together, by
    * the User, as `approveSchedules` says.
    */
@@ -205,6 +218,11 @@ export function createSchedulesData(
     },
 
     explainMoves: (schedules) => movesIn(db, schedules),
+
+    async findScheduleCalendar(payGroupId, years) {
+      if (!ulid.test(payGroupId)) return undefined;
+      return scheduleCalendarOf(db, payGroupId, years);
+    },
 
     approveSchedules: (payGroupId, draftIds) =>
       approveSchedules(db, author, payGroupId, draftIds),
