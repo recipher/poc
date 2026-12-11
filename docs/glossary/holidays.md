@@ -43,5 +43,5 @@ Taking one year's **Holidays** for every **Country** and **Region** from the out
 _Avoid_: Import, refresh, load, fetch
 
 **Country-year**:
-One **Country**'s **Holidays** for one year, kept or not: what **Sync** takes for each **Country**, and what another **App** holds of Holidays. Another **App** holds a **Country-year** once it has reached it, even with no **Holidays** in it.
+One **Country**'s **Holidays** for one year, however many it has: what **Sync** takes for each **Country**, and what another **App** holds of Holidays. Another **App** holds a **Country-year** once it has reached it, even with no **Holidays** in it.
 _Avoid_: Holiday year, calendar, holiday list

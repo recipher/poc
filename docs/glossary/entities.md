@@ -87,7 +87,7 @@ One **Pay group**'s dates for one **Pay period**: its **Pay date** and where eac
 _Avoid_: Payroll calendar, timetable, plan
 
 **Draft**:
-A **Schedule** generated but not yet approved. A **Pay group** has at most one for each **Pay period**, and generating again replaces it. An **Administrator** may discard one instead of approving it, and Archiving its **Pay group** or **Legal Entity** discards it.
+A **Schedule** generated but not yet approved. A **Pay group** has at most one for each **Pay period**, and generating again replaces it. An **Administrator** may discard one instead of approving it, and Archiving its **Pay group** or **Legal Entity**, or changing its **Pay group**'s **Pay frequency** or **Period start**, discards it.
 _Avoid_: Proposal, pending schedule
 
 **Out of date**:
@@ -95,7 +95,7 @@ A **Draft** that no longer matches what generating would make now, because somet
 _Avoid_: Stale, invalid, expired
 
 **Live**:
-A **Schedule** an **Administrator** has approved, which never changes. A **Pay group** has at most one in force for each **Pay period**; approving a **Draft** over it makes the next **Schedule version**, and the earlier becomes **Superseded**.
+A **Schedule** an **Administrator** has approved, which never changes and can't be withdrawn. A **Pay group** has at most one in force for each **Pay period**; approving a **Draft** over it makes the next **Schedule version**, and the earlier becomes **Superseded**.
 _Avoid_: Approved, published, final
 
 **Superseded**:
