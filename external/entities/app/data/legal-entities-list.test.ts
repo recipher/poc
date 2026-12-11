@@ -48,7 +48,7 @@ describe("searchLegalEntities", () => {
       id: "01KJDNKQ5538NDAC7GTNTBF3TS",
       legalName: "Acme Construction (Scotland) Ltd",
       country: "GB",
-      region: null,
+      region: "GB-SCT",
       registrationNumber: "SC 123456",
       archived: false,
       belongsTo: { id: acme, name: "Acme Construction", archived: false },
