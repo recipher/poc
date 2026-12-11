@@ -31,10 +31,10 @@ function TooltipTrigger({
 
 /**
  * A tooltip's colour, its body and arrow drawn together: the foreground's
- * when none is given; `plain`, the page's background; or a tint, `grey`,
+ * when none is given; `plain`, the page's background; or a tint, `green`,
  * `amber` or `red`, each with a border, for a tooltip that says a status.
  */
-export type TooltipColour = "plain" | "grey" | "amber" | "red";
+export type TooltipColour = "plain" | "green" | "amber" | "red";
 
 /** Each colour's body, then its arrow's background and fill. */
 const colours: Record<TooltipColour | "default", [string, string]> = {
@@ -43,9 +43,9 @@ const colours: Record<TooltipColour | "default", [string, string]> = {
     "border border-border bg-background text-muted-foreground",
     "bg-background fill-background",
   ],
-  grey: [
-    "border border-border bg-secondary text-secondary-foreground",
-    "bg-secondary fill-secondary",
+  green: [
+    "border border-emerald-400 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200",
+    "bg-emerald-50 fill-emerald-50 dark:bg-emerald-950 dark:fill-emerald-950",
   ],
   amber: [
     "border border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200",

@@ -41,7 +41,7 @@ describe("TooltipContent", () => {
   });
 
   it.each([
-    ["grey", "bg-secondary", "fill-secondary"],
+    ["green", "bg-emerald-50", "fill-emerald-50"],
     ["amber", "bg-amber-50", "fill-amber-50"],
     ["red", "bg-red-50", "fill-red-50"],
     ["plain", "bg-background", "fill-background"],
