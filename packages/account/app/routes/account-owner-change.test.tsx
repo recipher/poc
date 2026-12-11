@@ -43,6 +43,7 @@ function formOf(account: (typeof accounts)[number]) {
     plan: account.plan,
     status: account.status,
     country: account.country,
+    region: account.region ?? "",
     customerSince: account.customerSince,
     seats: String(account.seats),
   };

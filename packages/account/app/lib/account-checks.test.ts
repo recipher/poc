@@ -18,6 +18,7 @@ const valid = {
   plan: "Team",
   status: "Active",
   country: "GB",
+  region: "",
   customerSince: "2026-02-02",
   seats: "10",
 };
@@ -44,6 +45,9 @@ const cases: [string, Partial<typeof valid>][] = [
   ...each("plan", ["Pro", "team"]),
   ...each("status", ["Lapsed", "active"]),
   ...each("country", ["XX", "gb"]),
+  ...each("region", ["GB-SCT", " GB-WLS ", "US-TX", "gb-sct", "Scotland"]),
+  ["a Region with no country", { country: "", region: "GB-SCT" }],
+  ["a Region and seats wrong", { region: "US-TX", seats: "-1" }],
   ...each("ownerEmail", [
     "Ada Byrne",
     "ada@",

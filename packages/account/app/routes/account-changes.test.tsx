@@ -53,6 +53,7 @@ const juniper: AccountInput = {
   plan: "Team",
   status: "Trial",
   country: "IE",
+  region: null,
   customerSince: "2026-02-02",
   seats: 5,
 };
@@ -215,7 +216,7 @@ describe("an Account's Changes tab", () => {
       within(header)
         .getAllByRole("term")
         .map((term) => term.textContent),
-    ).toEqual(["Country", "Seats", "Customer since"]);
+    ).toEqual(["Location", "Seats", "Customer since"]);
     expect(within(header).getByText("Ireland")).toBeInTheDocument();
     expect(within(header).getByText("5")).toBeInTheDocument();
     expect(within(header).getByText("2 Feb 2026")).toBeInTheDocument();
@@ -247,6 +248,7 @@ describe("an Account's Changes tab", () => {
       ["Plan", "Team"],
       ["Status", "Trial"],
       ["Country", "Ireland"],
+      ["Region", "—"],
       ["Customer since", "2 Feb 2026"],
       ["Seats", "5"],
       ["Archived", "No"],
@@ -348,7 +350,7 @@ describe("an Account's Changes tab", () => {
 });
 
 describe("how an Account's Change shows its fields", () => {
-  it("shows plan, status, country, customer since and seats as the header does", async () => {
+  it("shows plan, status, country, Region, customer since and seats as the header does", async () => {
     const larch = { ...juniper, name: "Larch & Sons" };
     const id = await add(larch);
     await data.editAccount(id, {
@@ -356,6 +358,7 @@ describe("how an Account's Change shows its fields", () => {
       plan: "Enterprise",
       status: "Active",
       country: "NZ",
+      region: "NZ-AUK",
       customerSince: "2026-03-09",
       seats: 12,
     });
@@ -366,6 +369,7 @@ describe("how an Account's Change shows its fields", () => {
       ["Plan", "Team → Enterprise"],
       ["Status", "Trial → Active"],
       ["Country", "Ireland → New Zealand"],
+      ["Region", "— → Auckland"],
       ["Customer since", "2 Feb 2026 → 9 Mar 2026"],
       ["Seats", "5 → 12"],
     ]);
@@ -393,11 +397,11 @@ describe("how an Account's Change shows its fields", () => {
         version: 2,
         kind: "edited",
         author: JSON.stringify(SYSTEM),
-        before: JSON.stringify({ plan: "Team", seats: 5, region: null }),
+        before: JSON.stringify({ plan: "Team", seats: 5, territory: null }),
         after: JSON.stringify({
           plan: "Platinum",
           seats: "many",
-          region: "EMEA",
+          territory: "EMEA",
         }),
       })
       .execute();
@@ -407,7 +411,7 @@ describe("how an Account's Change shows its fields", () => {
     expect(fields(edited)).toEqual([
       ["Plan", "Team → Platinum"],
       ["Seats", "5 → many"],
-      ["region", "— → EMEA"],
+      ["territory", "— → EMEA"],
     ]);
   });
 });

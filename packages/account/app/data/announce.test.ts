@@ -92,6 +92,7 @@ describe("npm run announce", () => {
         plan: "Team",
         status: "Trial",
         country: "IE",
+        region: null,
         customerSince: "2026-02-02",
         seats: 5,
       });

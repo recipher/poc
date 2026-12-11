@@ -101,6 +101,7 @@ async function add(name: string, ownerEmail: string) {
     plan: "Team",
     status: "Active",
     country: "GB",
+    region: null,
     customerSince: "2026-02-02",
     seats: 5,
   };

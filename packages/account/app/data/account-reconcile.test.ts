@@ -92,6 +92,7 @@ describe("reconcileTuples, for Account", () => {
     const added = await data.addAccount({
       name: "Novak Painting",
       country: "GB",
+      region: null,
       plan: "Team",
       status: "Active",
       ownerEmail: "mia@novak.test",

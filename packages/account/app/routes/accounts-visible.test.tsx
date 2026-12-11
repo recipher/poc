@@ -132,6 +132,7 @@ describe("the Accounts list, for an Account Owner of two Accounts", () => {
       plan: "Team",
       status: "Active",
       country: "GB",
+      region: null,
       customerSince: "2026-02-02",
       seats: 5,
     });
@@ -169,6 +170,7 @@ describe("the Accounts list, for an Account Owner of one Account", () => {
       plan: "Team",
       status: "Active",
       country: "GB",
+      region: null,
       customerSince: "2026-02-02",
       seats: 5,
     });

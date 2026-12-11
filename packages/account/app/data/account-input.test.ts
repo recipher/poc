@@ -27,6 +27,7 @@ describe("an Account's input", () => {
       plan: "Team",
       status: "Trial",
       country: "IE",
+      region: null,
       customerSince: "2024-02-29",
       seats: 5,
     });
@@ -63,6 +64,38 @@ describe("an Account's input", () => {
       plan: "Choose a plan",
       status: "Choose a status",
       country: "Choose a country",
+    });
+  });
+
+  it("takes an optional Region of the country, by its code, trimmed", () => {
+    expect(accountInput.parse({ ...valid, region: " IE-L " }).region).toBe(
+      "IE-L",
+    );
+    expect(accountInput.parse({ ...valid, region: "" }).region).toBeNull();
+    expect(accountInput.parse({ ...valid, region: "  " }).region).toBeNull();
+  });
+
+  it("refuses a Region that isn't the country's", () => {
+    for (const region of ["GB-SCT", "ie-l", "Leinster"]) {
+      expect(errorsFor({ ...valid, region })).toEqual({
+        region: "Choose one of the country’s regions",
+      });
+    }
+  });
+
+  it("says nothing of the Region while the country is wrong, but still of the rest", () => {
+    expect(
+      errorsFor({ ...valid, country: "XX", region: "GB-SCT", seats: "-1" }),
+    ).toEqual({
+      country: "Choose a country",
+      seats: "Enter a whole number of 0 or more",
+    });
+  });
+
+  it("says the Region's wrong with the other fields' errors", () => {
+    expect(errorsFor({ ...valid, region: "GB-SCT", seats: "-1" })).toEqual({
+      region: "Choose one of the country’s regions",
+      seats: "Enter a whole number of 0 or more",
     });
   });
 

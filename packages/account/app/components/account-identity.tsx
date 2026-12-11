@@ -1,5 +1,5 @@
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
-import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
+import { CountryAndRegion } from "@poc/ui/components/country-and-region";
 import type { RecordIdentity } from "@poc/ui/components/record-header";
 import { formatDate } from "@poc/ui/lib/date";
 
@@ -25,8 +25,10 @@ export function accountIdentity(
     ),
     details: [
       {
-        label: "Country",
-        value: <CountryWithFlag country={account.country} />,
+        label: "Location",
+        value: (
+          <CountryAndRegion country={account.country} region={account.region} />
+        ),
       },
       { label: "Seats", value: account.seats },
       { label: "Customer since", value: formatDate(account.customerSince) },

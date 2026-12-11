@@ -22,6 +22,7 @@ const acme: Selectable<Accounts> = {
   name: "Acme Construction",
   ownerEmail: "priyashah@recipher.co.uk",
   country: "GB",
+  region: "GB-ENG",
   plan: "Enterprise",
   status: "Active",
   customerSince: "2020-02-11",
@@ -69,6 +70,7 @@ const acmeAdded = {
   after: {
     name: "Acme Construction",
     country: "GB",
+    region: "GB-ENG",
     plan: "Enterprise",
     status: "Active",
     ownerEmail: "priyashah@recipher.co.uk",
@@ -206,6 +208,7 @@ describe("Account's seed", () => {
             name: "Acme Construction",
             ownerEmail: "priyashah@recipher.co.uk",
             country: "GB",
+            region: "GB-ENG",
             plan: "Enterprise",
             status: "Active",
             customerSince: "2020-02-11",

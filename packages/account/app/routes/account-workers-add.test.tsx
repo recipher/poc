@@ -37,6 +37,7 @@ const added = await data.addAccount({
   plan: "Team",
   status: "Active",
   country: "GB",
+  region: null,
   customerSince: "2026-02-02",
   seats: 5,
 });
