@@ -66,6 +66,7 @@ function renderLayout({
       shellUrl={shellUrl}
       appUrls={appUrls}
       unmigratedHrefs={unmigratedHrefs}
+      now={Date.now()}
     >
       <p>Page content</p>
     </ShellLayout>

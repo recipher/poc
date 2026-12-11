@@ -116,6 +116,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     // The Apps under Maintenance (ADR 0048), which the sidebar marks. Only
     // Apps: the suite's entry shuts the Shell before it gets here.
     maintenance: appSlugs.filter((slug) => slug in maintenance),
+    // What's planned (ADR 0054): the suite's announcement, which the banner
+    // above the frame shows, and each App's. `now` is when this rendered,
+    // which the banner's first render in the browser repeats.
+    planned: await auth.maintenance.planned(),
+    now: Date.now(),
   };
 }
 

@@ -16,6 +16,10 @@ import {
   type UnmigratedEntry,
   type User,
 } from "@poc/chrome/components/app-layout";
+import {
+  type Announcement,
+  PlannedMaintenanceBanner,
+} from "@poc/chrome/components/planned-maintenance-banner";
 import { type Theme, useTheme } from "@poc/chrome/theme";
 import { ownHref } from "@poc/frame/shell";
 import type { NotificationsSettings } from "@poc/notifications";
@@ -54,7 +58,9 @@ const router: RouterLinks = { Link, NavLink };
  * The navigation lists the Unmigrated Applications with an address in
  * `unmigratedHrefs` (the root loader's), and records leaving for one as a
  * Page view (ADR 0041). It marks the Apps in `maintenance` (the root
- * loader's) as under Maintenance (ADR 0048).
+ * loader's) as under Maintenance (ADR 0048). Above the page, and so above
+ * an App's frame, it shows the banner for the suite's Planned Maintenance in
+ * `planned` (ADR 0054), as of `now`, when the loader ran.
  */
 export function ShellLayout({
   sidebarOpen,
@@ -67,6 +73,8 @@ export function ShellLayout({
   notifications,
   unmigratedHrefs = {},
   maintenance,
+  planned,
+  now,
   children,
 }: {
   sidebarOpen: boolean;
@@ -79,6 +87,8 @@ export function ShellLayout({
   notifications?: NotificationsSettings;
   unmigratedHrefs?: Partial<Record<UnmigratedSlug, string>>;
   maintenance?: readonly AppSlug[];
+  planned?: { suite?: Announcement };
+  now: number;
   children: React.ReactNode;
 }) {
   const current = findApp(useMatch("/:app/*")?.params.app)?.slug;
@@ -139,6 +149,9 @@ export function ShellLayout({
       bell={bell}
       assistant={assistant.button}
     >
+      {planned?.suite && (
+        <PlannedMaintenanceBanner {...planned.suite} now={now} />
+      )}
       {children}
       {assistant.panel}
       <Toaster theme={shown} />
