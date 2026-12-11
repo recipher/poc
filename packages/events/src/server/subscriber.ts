@@ -6,8 +6,10 @@ import {
   accountAnnouncedDetailType,
   type AccountAnnouncedEvent,
   type BusEvent,
+  type CountryYearSnapshotEvent,
   detailSchemas,
   type EmailChangedEvent,
+  holidaysDetailTypes,
   isRecordEvent,
   type RecordEvent,
   settingsDetailTypes,
@@ -183,18 +185,25 @@ export function eventHandler({
  * records, an owning App's or Entities' Legal Entities, which it keeps
  * Copies of; `Account announced`, for an App that keeps a Copy of Accounts
  * to apply as it applies any Account Event, and any other to ignore (ADR
- * 0045); and Settings' `Email changed`, for it to move the records it keys
- * by the old email (ADR 0031).
+ * 0045); Settings' `Email changed`, for it to move the records it keys
+ * by the old email (ADR 0031); and Holidays' Country-year snapshots,
+ * `Holidays changed` and `Holidays announced`, for Entities' Copy of
+ * Holidays (ADR 0055).
  */
 export type ReceivedEvent =
-  RecordEvent | AccountAnnouncedEvent | EmailChangedEvent;
+  | RecordEvent
+  | AccountAnnouncedEvent
+  | EmailChangedEvent
+  | CountryYearSnapshotEvent;
 
 /** Whether `event` is one `subscriberHandler` hands an App's `receive`. */
 function isReceivedEvent(event: BusEvent): event is ReceivedEvent {
   return (
     isRecordEvent(event) ||
     event.detailType === accountAnnouncedDetailType ||
-    event.detailType === settingsDetailTypes.emailChanged
+    event.detailType === settingsDetailTypes.emailChanged ||
+    event.detailType === holidaysDetailTypes.holidaysChanged ||
+    event.detailType === holidaysDetailTypes.holidaysAnnounced
   );
 }
 
@@ -218,7 +227,8 @@ export interface SubscriberOptions<DB> extends BufferedOptions {
  * with `receive` also given one `Kysely` the container
  * keeps, made when the first known Event arrives. It hands `receive` the
  * `ReceivedEvent`s: Events about records, Legal Entities' included, which
- * Copies are kept of, `Account announced`, and Settings' `Email changed`.
+ * Copies are kept of, `Account announced`, Settings' `Email changed`, and
+ * Holidays' Country-year snapshots.
  * Any other (Holidays' `Sync finished`, which no App with a database needs,
  * Worker's and Account's `Email change requested`, which only Settings' own
  * handler takes, or Settings' `Email change refused`, which only the Inbox
