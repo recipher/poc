@@ -43,7 +43,8 @@
     "format:check": "prettier --check .",
     "knip": "knip",
     "prepare": "husky",
-    "postinstall": "sst install"
+    "postinstall": "sst install",
+    "prototype:maintenance": "node packages/chrome/src/maintenance.prototype.ts"
   },
   "lint-staged": {
     "*.{js,ts,tsx}": [
