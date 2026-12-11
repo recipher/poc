@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { urls } from "../playwright.config";
 import { maintenanceUrls } from "../stub/config.ts";
-import { appIn, apps } from "./frames";
+import { appIn, apps, bridged } from "./frames";
 import { expect, test } from "./test";
 
 // Maintenance (ADR 0048), through the servers `playwright.config.ts` starts
@@ -10,10 +10,12 @@ import { expect, test } from "./test";
 // Shell, at its Own URL and in Isolation; then the whole suite. As alice,
 // an Administrator, whom it keeps out like everyone else. In Tokyo, so the
 // page's script shows its until, 12:00 UTC, in the browser's time zone.
+// Then the Worker back, which the page's check finds and opens.
 
 const heading = "Worker is under maintenance";
 const message = "The Worker is moving to a new database.";
-const expected = "Expected back by 1 January 2099 at 21:00 GMT+9.";
+const expected = /Expected back 1 January 2099 at 21:00 GMT\+9 · in \d+ h/;
+const rest = "The rest of Pock is still open: pick another App from the menu.";
 
 test.use({ locale: "en-GB", timezoneId: "Asia/Tokyo" });
 
@@ -47,7 +49,11 @@ test.describe("an App under Maintenance", () => {
     await expect(app.getByRole("heading", { name: heading })).toBeVisible();
     await expect(app.getByText(message)).toBeVisible();
     await expect(app.getByText(expected)).toBeVisible();
-    // The rest of the suite stays usable.
+    // Framed, it drops its own header, sits at the left, and points to the
+    // rest of the suite, which stays usable.
+    await expect(app.getByText("Pock / Status")).toBeHidden();
+    await expect(app.locator("html")).toHaveClass(/framed/);
+    await expect(app.getByText(rest)).toBeVisible();
     await expect(apps(page)).toBeVisible();
   });
 
@@ -61,8 +67,19 @@ test.describe("an App under Maintenance", () => {
     await expect(page).toHaveURL(`${maintenanceUrls.worker}/workers`);
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
     await expect(page.getByText(message)).toBeVisible();
-    // No Bridge: the page is the App's own.
+    // No Bridge: the page is the App's own, with its own header, centred.
     await expect(page.locator("iframe")).toHaveCount(0);
+    await expect(page.getByRole("banner")).toHaveText("Pock / Status");
+    await expect(page.locator("html")).not.toHaveClass(/framed/);
+    await expect(page.getByText(rest)).toBeHidden();
+  });
+
+  test("answers the page's check with 503", async ({ page }) => {
+    const response = await page.request.head(
+      `${maintenanceUrls.worker}/workers`,
+    );
+
+    expect(response.status()).toBe(503);
   });
 
   test("shuts its sign-in too", async ({ page }) => {
@@ -80,6 +97,37 @@ test.describe("an App under Maintenance", () => {
     expect(response?.status()).toBe(503);
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
     await expect(page.getByText(expected)).toBeVisible();
+    await expect(page.getByRole("banner")).toHaveText("Pock / Status");
+  });
+});
+
+test.describe("an App back from Maintenance", () => {
+  // The Worker that isn't under Maintenance, serving its Own URL the page
+  // once, as it did while it was: the page's check then finds it back, its
+  // answer a redirect to sign in, and opens it.
+  test("opens at its Own URL once the page's check finds it back, through sign-in", async ({
+    page,
+  }) => {
+    const ownUrl = `${urls.worker}/workers`;
+    const shut = await page.request.get(`${maintenanceUrls.worker}/workers`);
+    const body = await shut.text();
+    let served = false;
+    await page.route(ownUrl, async (route) => {
+      if (served || route.request().method() !== "GET") {
+        return route.fallback();
+      }
+      served = true;
+      await route.fulfill({ status: 503, contentType: "text/html", body });
+    });
+    await page.clock.install();
+    await page.goto(ownUrl);
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+
+    await page.clock.fastForward(60_000);
+
+    await expect(apps(bridged(page).core)).toBeVisible();
+    await expect(page).toHaveURL(ownUrl);
+    await expect(page.getByRole("heading", { name: heading })).toHaveCount(0);
   });
 });
 
@@ -90,7 +138,7 @@ test.describe("an App under Maintenance, without JavaScript", () => {
     await page.goto(`${maintenanceUrls.worker}/workers`);
 
     await expect(
-      page.getByText("Expected back by 12:00 UTC on 1 January 2099."),
+      page.getByText("Expected back 12:00 UTC on 1 January 2099"),
     ).toBeVisible();
   });
 });
@@ -110,5 +158,9 @@ test.describe("the whole suite under Maintenance", () => {
     ).toBeVisible();
     await expect(page.locator("iframe")).toHaveCount(0);
     await expect(apps(page)).toHaveCount(0);
+    await expect(page.getByRole("banner")).toHaveText("Pock / Status");
+    await expect(page.getByRole("list", { name: "Apps" })).toContainText(
+      "WorkerUnder maintenance",
+    );
   });
 });

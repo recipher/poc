@@ -376,6 +376,16 @@ describe("the maintenance middleware, under Maintenance", () => {
     expect(action.response.status).toBe(503);
   });
 
+  it("answers the page's HEAD check with 503 too", async () => {
+    const { next, response } = await runMaintenance(
+      app("worker", { apps: { worker } }),
+      new Request(`${workerUrl}/workers?q=ada`, { method: "HEAD" }),
+    );
+
+    expect(next).not.toHaveBeenCalled();
+    expect(response.status).toBe(503);
+  });
+
   // A data request's answer must be React Router's own, or the page shows
   // an error: so it reloads the document, which gets the page.
   it("reloads the document at its page for a data request", async () => {

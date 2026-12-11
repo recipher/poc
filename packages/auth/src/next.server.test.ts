@@ -319,6 +319,17 @@ describe("the proxy, under Maintenance", () => {
     ]);
   });
 
+  it("answers the page's HEAD check with 503 too", async () => {
+    const { proxy } = await setUp({}, { apps: { access } });
+
+    const response = await proxy(
+      new NextRequest(`${accessUrl}/users`, { method: "HEAD" }),
+    );
+
+    expect(passedThrough(response)).toBe(false);
+    expect(response.status).toBe(503);
+  });
+
   it("is shut by the suite's entry, without Retry-After when there's no until", async () => {
     const { proxy } = await setUp({}, { suite });
 
