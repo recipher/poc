@@ -53,11 +53,18 @@ test("an Administrator drags a Milestone across the Pay date by keyboard, and it
   }
   expect(await order(milestones)).toEqual(["Approval", "Cutoff", "Pay date"]);
 
-  // Picked up by its handle, moved down over Cutoff, then the Pay date.
+  // Picked up by its handle, moved down over Cutoff, then the Pay date,
+  // each step waiting for its announcement: a key pressed before the last
+  // step lands (a move, or the smooth scroll dnd-kit makes instead of one
+  // near the viewport's foot) is lost.
+  const announced = page.getByRole("status");
   await rowAt(0).getByRole("button", { name: "Drag to reorder" }).focus();
   await page.keyboard.press("Space");
+  await expect(announced).toHaveText("Approval is over Approval.");
   await page.keyboard.press("ArrowDown");
+  await expect(announced).toHaveText("Approval is over Cutoff.");
   await page.keyboard.press("ArrowDown");
+  await expect(announced).toHaveText("Approval is over Pay date.");
   await page.keyboard.press("Space");
 
   await expect
