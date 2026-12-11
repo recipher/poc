@@ -1,13 +1,38 @@
 // @vitest-environment node
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { handler } from "./subscriber.ts";
 
+// SQS, through which a handed-back batch is put back on its queue, isn't
+// here: a client that records what it's sent stands in.
+const sqs = vi.hoisted(() => {
+  process.env.POC_EVENTS_QUEUE_URL =
+    "https://sqs.eu-west-2.amazonaws.com/123456789012/SettingsEvents";
+  return { sent: [] as unknown[] };
+});
+vi.mock("@aws-sdk/client-sqs", () => ({
+  SendMessageCommand: class {
+    input: unknown;
+    constructor(input: unknown) {
+      this.input = input;
+    }
+  },
+  SQSClient: class {
+    async send(command: { input: unknown }) {
+      sqs.sent.push(command.input);
+      return {};
+    }
+  },
+}));
+
 const by = { id: "auth0|1", name: "Alice", email: "alice@example.com" };
 
-/** An EventBridge envelope around `detail`, as `SettingsSubscriber` gets it. */
+/**
+ * A batch of one SQS record, as `SettingsSubscriber` gets it from its
+ * queue, carrying an EventBridge envelope around `detail`.
+ */
 function envelope(detailType: string, source: string, detail: unknown) {
-  return {
+  const event = {
     version: "0",
     id: "6a7e8feb-b491-4cf7-a9f1-bf3703467718",
     "detail-type": detailType,
@@ -17,6 +42,14 @@ function envelope(detailType: string, source: string, detail: unknown) {
     region: "eu-west-2",
     resources: [],
     detail,
+  };
+  return {
+    Records: [
+      {
+        messageId: "message-1",
+        body: JSON.stringify(event),
+      },
+    ],
   };
 }
 
@@ -32,12 +65,62 @@ describe("SettingsSubscriber", () => {
           by,
         }),
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ batchItemFailures: [] });
   });
 
   it("acknowledges a detail-type it doesn't know yet", async () => {
     await expect(
       handler(envelope("Something new", "poc.account", {})),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ batchItemFailures: [] });
+  });
+});
+
+describe("SettingsSubscriber under Maintenance", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  /**
+   * `SettingsSubscriber`'s handler, loaded afresh, as a new container
+   * would, with `POC_MAINTENANCE` set to `maintenance`.
+   */
+  async function subscriber(maintenance: object) {
+    vi.stubEnv("POC_MAINTENANCE", JSON.stringify(maintenance));
+    vi.resetModules();
+    const { handler } = await import("./subscriber.ts");
+    return handler;
+  }
+
+  const since = "2026-12-10T09:00:00Z";
+  const somethingNew = envelope("Something new", "poc.account", {});
+
+  it.each([
+    ["Settings", { apps: { settings: { since } } }],
+    ["the suite", { suite: { since } }],
+  ])(
+    "hands the batch back, taking none of it, while %s is under Maintenance",
+    async (_, maintenance) => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      const handler = await subscriber(maintenance);
+
+      await expect(handler(somethingNew)).resolves.toEqual({
+        batchItemFailures: [],
+      });
+      // Put back on its queue, 15 minutes off, rather than failed.
+      expect(sqs.sent.at(-1)).toMatchObject({
+        QueueUrl:
+          "https://sqs.eu-west-2.amazonaws.com/123456789012/SettingsEvents",
+        DelaySeconds: 900,
+      });
+    },
+  );
+
+  it("takes the batch while only another App is under Maintenance", async () => {
+    const handler = await subscriber({ apps: { account: { since } } });
+
+    await expect(handler(somethingNew)).resolves.toEqual({
+      batchItemFailures: [],
+    });
   });
 });

@@ -1,3 +1,4 @@
+import { SendMessageCommand, SQSClient } from "@aws-sdk/client-sqs";
 import { createDb, type Connection } from "@poc/db";
 import type { Kysely } from "kysely";
 
@@ -17,6 +18,136 @@ export interface EventBridgeEnvelope {
   source: string;
   "detail-type": string;
   detail: unknown;
+}
+
+/**
+ * What SQS hands a buffered subscriber's Lambda (ADR 0048): a batch of
+ * records, each carrying in its `body` the EventBridge Event that the
+ * subscriber's rule put on its queue. The parts it reads.
+ */
+export interface SqsBatch {
+  Records: { messageId: string; body: string }[];
+}
+
+/**
+ * What a buffered subscriber's Lambda answers SQS: the records that failed,
+ * which stay on the queue to be retried, while the rest are deleted. The
+ * event source mapping reports batch item failures.
+ */
+export interface SqsBatchResponse {
+  batchItemFailures: { itemIdentifier: string }[];
+}
+
+/** Whether a buffered subscriber's App stands down, and how it does. */
+export interface BufferedOptions {
+  /**
+   * Whether the App's writers are paused: under Maintenance (ADR 0048),
+   * `writerPaused("<app>")` from `@poc/auth/maintenance`, made once per
+   * container.
+   */
+  paused: () => Promise<boolean>;
+  /**
+   * The subscriber's own queue, `<App>Events`, which a batch handed back is
+   * put back on: by default, `POC_EVENTS_QUEUE_URL`, which
+   * `declareBusSubscriber` sets.
+   */
+  queueUrl?: string;
+  /**
+   * The SQS client a batch handed back is put back through: by default,
+   * one made when first needed.
+   */
+  sqs?: { send(command: SendMessageCommand): Promise<unknown> };
+}
+
+/**
+ * How long a record handed back during Maintenance waits on its queue before
+ * it's handed out again, in seconds: SQS's longest delay, 15 minutes.
+ */
+const handBackDelay = 900;
+
+/**
+ * A buffered subscriber's Lambda handler (ADR 0048), from `handle`, which
+ * takes one EventBridge Event: hands it each record's Event in turn, and
+ * reports each that throws, or isn't JSON, as a batch item failure, logged,
+ * without failing the rest. A failed record is retried until its queue's
+ * `maxReceiveCount`, then lands in `<App>FailedEvents`.
+ *
+ * While `paused`, it hands the whole batch back, handling none of it: the
+ * backstop for a batch that reaches it though `npm run maintenance` paused
+ * its mapping, through the switch's 30 s cache or a mapping that drifted. It
+ * puts a fresh copy of each record on its queue, 15 minutes off, and
+ * acknowledges the original, so however long Maintenance lasts, none of it
+ * counts towards `maxReceiveCount`. A record it couldn't put back, logged,
+ * it reports as failed instead, to come back as usual. A copy put back whose
+ * original then isn't deleted is handled twice, which `handle` tolerates as
+ * it does any duplicate.
+ */
+export function bufferedHandler(
+  handle: (envelope: EventBridgeEnvelope) => Promise<void>,
+  { paused, queueUrl = process.env.POC_EVENTS_QUEUE_URL, sqs }: BufferedOptions,
+): (batch: SqsBatch) => Promise<SqsBatchResponse> {
+  return async ({ Records }) => {
+    if (await paused()) {
+      sqs ??= new SQSClient({});
+      const batchItemFailures = await handBack(sqs, queueUrl, Records);
+      console.warn(
+        `Handed back a batch of ${Records.length}: its App is under Maintenance`,
+      );
+      return { batchItemFailures };
+    }
+    const batchItemFailures: SqsBatchResponse["batchItemFailures"] = [];
+    for (const { messageId, body } of Records) {
+      let what = "an unreadable Event";
+      try {
+        const envelope = JSON.parse(body) as EventBridgeEnvelope;
+        what = `"${envelope["detail-type"]}"`;
+        await handle(envelope);
+      } catch (error) {
+        console.error(
+          `Failed on ${what} (${messageId}), to be retried:`,
+          error,
+        );
+        batchItemFailures.push({ itemIdentifier: messageId });
+      }
+    }
+    return { batchItemFailures };
+  };
+}
+
+/**
+ * Puts a copy of each of `records` on the queue at `queueUrl`, delayed by
+ * `handBackDelay`, and answers those it couldn't, logged, as failures.
+ */
+async function handBack(
+  sqs: NonNullable<BufferedOptions["sqs"]>,
+  queueUrl: string | undefined,
+  records: SqsBatch["Records"],
+): Promise<SqsBatchResponse["batchItemFailures"]> {
+  if (!queueUrl) {
+    console.error(
+      "Couldn't hand a batch back: no POC_EVENTS_QUEUE_URL. It's retried instead.",
+    );
+    return records.map(({ messageId }) => ({ itemIdentifier: messageId }));
+  }
+  const failures: SqsBatchResponse["batchItemFailures"] = [];
+  for (const { messageId, body } of records) {
+    try {
+      await sqs.send(
+        new SendMessageCommand({
+          QueueUrl: queueUrl,
+          MessageBody: body,
+          DelaySeconds: handBackDelay,
+        }),
+      );
+    } catch (error) {
+      console.error(
+        `Couldn't hand back ${messageId}: it's retried instead.`,
+        error,
+      );
+      failures.push({ itemIdentifier: messageId });
+    }
+  }
+  return failures;
 }
 
 export interface EventHandlerOptions {
@@ -67,7 +198,7 @@ function isReceivedEvent(event: BusEvent): event is ReceivedEvent {
   );
 }
 
-export interface SubscriberOptions<DB> {
+export interface SubscriberOptions<DB> extends BufferedOptions {
   /**
    * The App's `<App>Database` link, read when the first Event arrives, not
    * when the handler is made: `() => Resource.WorkerDatabase`.
@@ -82,40 +213,46 @@ export interface SubscriberOptions<DB> {
 }
 
 /**
- * An `<App>Subscriber`'s Lambda handler for an App with a database:
- * `eventHandler`, with `receive` also given one `Kysely` the container
+ * An `<App>Subscriber`'s Lambda handler for an App with a database, which
+ * reads its Events from its queue (`bufferedHandler`): `eventHandler`,
+ * with `receive` also given one `Kysely` the container
  * keeps, made when the first known Event arrives. It hands `receive` the
  * `ReceivedEvent`s: Events about records, Legal Entities' included, which
  * Copies are kept of, `Account announced`, and Settings' `Email changed`.
  * Any other (Holidays' `Sync finished`, which no App with a database needs,
  * Worker's and Account's `Email change requested`, which only Settings' own
  * handler takes, or Settings' `Email change refused`, which only the Inbox
- * tells anyone of) is logged and acknowledged.
+ * tells anyone of) is logged and acknowledged. While `paused`, it hands
+ * each batch back (`bufferedHandler`).
  */
 export function subscriberHandler<DB>({
   connection,
   receive,
-}: SubscriberOptions<DB>): (envelope: EventBridgeEnvelope) => Promise<void> {
+  ...buffered
+}: SubscriberOptions<DB>): (batch: SqsBatch) => Promise<SqsBatchResponse> {
   let db: Kysely<DB> | undefined;
 
-  return eventHandler({
-    receive: async (event) => {
-      if (!isReceivedEvent(event)) {
-        console.warn(
-          `Acknowledged "${event.detailType}" from ${event.source}: no Copy is kept of it`,
-        );
-        return;
-      }
-      // One connection per container, since each handles one Event at a
-      // time. A paused cluster takes about 15 s to resume, inside the 30 s
-      // timeout.
-      db ??= createDb<DB>(connection(), {
-        max: 1,
-        connectionTimeoutMillis: 25_000,
-      });
-      return receive(db, event);
-    },
-  });
+  return bufferedHandler(
+    eventHandler({
+      receive: async (event) => {
+        if (!isReceivedEvent(event)) {
+          console.warn(
+            `Acknowledged "${event.detailType}" from ${event.source}: no Copy is kept of it`,
+          );
+          return;
+        }
+        // One connection per container, since each handles one Event at a
+        // time. A paused cluster takes about 15 s to resume, inside the 30 s
+        // timeout.
+        db ??= createDb<DB>(connection(), {
+          max: 1,
+          connectionTimeoutMillis: 25_000,
+        });
+        return receive(db, event);
+      },
+    }),
+    buffered,
+  );
 }
 
 /** The Event in `envelope`, or `undefined` for an unknown `detail-type`. */

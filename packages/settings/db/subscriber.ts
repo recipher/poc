@@ -3,9 +3,10 @@
 // 0042), as `settings_app`, through `SettingsManagement` and Novu, or
 // announces `Email change refused` on the stage's Bus, through its outbox.
 import { emailChangeOffered } from "@poc/auth/email-change.server";
+import { writerPaused } from "@poc/auth/maintenance";
 import { createDb } from "@poc/db";
 import type { Runtime } from "@poc/frame/isolation.server";
-import { eventHandler } from "@poc/events/server";
+import { bufferedHandler, eventHandler } from "@poc/events/server";
 import type { Kysely } from "kysely";
 import { Resource } from "sst";
 
@@ -59,9 +60,15 @@ function receiveDeps(): ReceiveDeps | undefined {
 }
 
 /**
- * A `detail-type` it doesn't know yet is logged and acknowledged. What
- * `receive` throws is retried, then lands in `SettingsFailedEvents`.
+ * Takes a batch from its queue (`bufferedHandler`, ADR 0048). A
+ * `detail-type` it doesn't know yet is logged and acknowledged. An Event
+ * that `receive` throws on is retried, without the rest of its batch, then
+ * lands in `SettingsFailedEvents`. While Settings, or the suite, is under
+ * Maintenance, it hands each batch back.
  */
-export const handler = eventHandler({
-  receive: (event) => receive(receiveDeps(), event),
-});
+export const handler = bufferedHandler(
+  eventHandler({
+    receive: (event) => receive(receiveDeps(), event),
+  }),
+  { paused: writerPaused("settings") },
+);

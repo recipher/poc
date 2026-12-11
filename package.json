@@ -31,6 +31,7 @@
     "fga:dev": "npm run fga:dev -w @poc/fga",
     "fga:administrator": "node packages/fga/src/deploy/scripts.ts",
     "fga:reconcile": "node scripts/fga-reconcile.ts",
+    "maintenance": "node scripts/maintenance.ts",
     "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces",
     "lint": "eslint sst.config.ts infra eslint.config.js vitest.config.ts vitest.coverage.ts scripts && npm run lint --workspaces",
     "test": "vitest run && npm run test --workspaces --if-present",
@@ -55,6 +56,8 @@
     "sst": "4.17.2"
   },
   "devDependencies": {
+    "@aws-sdk/client-lambda": "^3.1189.0",
+    "@aws-sdk/client-ssm": "^3.1189.0",
     "@eslint/js": "^10.0.1",
     "@types/node": "^24",
     "@vitest/coverage-v8": "^5.1.2",

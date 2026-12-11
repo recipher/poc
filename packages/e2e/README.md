@@ -18,6 +18,8 @@ It needs Docker (Postgres, the local Novu, the local OpenFGA) and ports 3000, 30
 
 **Global setup** (`global-setup.ts`) then, on every run, resets the `e2e` FGA store, recreates each App's e2e database from its seed, and deletes the stub's Users' Novu subscribers, so each run starts clean and never touches dev data.
 
+**Maintenance has servers of its own** ([ADR 0048](../../docs/adr/0048-maintenance-is-a-runtime-switch-in-ssm-checked-before-sign-in-with-subscribers-paused-behind-sqs.md)), since each reads `POC_MAINTENANCE` as it starts: a Shell framing a Worker under Maintenance, that Worker, the Worker in Isolation, and a Shell with the whole suite under Maintenance (`maintenanceUrls` in `stub/config.ts`). The Shells are at the Shell's hostname, so `maintenance.spec.ts` signs in at the suite's Shell first and they share its Session; the stub has no client for their ports.
+
 ## Users
 
 The stub's Users are in `stub/config.ts`'s `users`. **A User's key is their `sub`** (and their `user_id` in Access's directory), so `"bob"` is a Session lookup, not a search term: search by surname, as `trail.spec.ts` does. FGA decides what each sees ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)).
@@ -75,7 +77,7 @@ The stub stands for the shared dev tenant, where Settings' Email change is off; 
 
 ## Events
 
-The stub fakes EventBridge (`stub/events.ts`), so an Event goes end to end with no AWS. It answers `PutEvents`, then routes each Event by `source` to its subscribers (the table in `stub/events.ts`, as `infra/` subscribes them, except that Access doesn't hear Worker's and Account's Events), each a real subscriber handler forked into a process of its own (`stub/subscriber.ts`) and kept, like a Lambda container.
+The stub fakes EventBridge (`stub/events.ts`), so an Event goes end to end with no AWS. It answers `PutEvents`, then routes each Event by `source` to its subscribers (the table in `stub/events.ts`, as `infra/` subscribes them, except that Access doesn't hear Worker's and Account's Events), each a real subscriber handler forked into a process of its own (`stub/subscriber.ts`) and kept, like a Lambda container. A buffered subscriber gets each Event as a batch of one SQS record, as from its queue, and Service's as the Event itself, as from its rule.
 
 - **Nothing retries, and no sweep runs.** A handler's error is logged in the stub's output and the Event dropped; an Event whose drain fails stays in the outbox.
 - **Holidays doesn't run here**, so a test puts a hand-made Event on the stub's `PutEvents` itself, as `notifications.spec.ts` (`Sync finished`) and `email-changed.spec.ts` (`Email changed`) do.

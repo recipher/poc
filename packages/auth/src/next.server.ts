@@ -5,6 +5,7 @@
  */
 import {
   impersonationHeader,
+  type ProxyResult,
   type ProxyStep,
   userHeader,
 } from "@poc/frame/next.server";
@@ -16,6 +17,7 @@ import {
   createAuthClient,
   handleAuth,
   type ImpersonationState,
+  maintenanceStep,
   requireSignIn,
   type User,
 } from "./core/auth";
@@ -75,11 +77,25 @@ export function getImpersonation(headers: Headers): ImpersonationState {
 export function createAuth(options: AuthOptions) {
   const client = createAuthClient(options);
 
+  const underMaintenance = maintenanceStep(options);
+
   /**
-   * In the proxy, after isolation and before framing (`proxySteps`, from
-   * `@poc/frame/next.server`). Hands the route the User (the Impersonated
-   * User, while an Impersonation is running: ADR 0015), or sends a
-   * signed-out request to sign in. `/auth/*` passes through, with no User.
+   * First in the proxy, before Isolation, sign-in and framing
+   * (`proxySteps`, from `@poc/frame/next.server`). Under Maintenance (ADR
+   * 0048), every request gets 503 and the maintenance page. Next's own fetch
+   * of a page, given something other than its server components, loads it
+   * as a document.
+   */
+  const maintenance: ProxyStep = async (): Promise<ProxyResult> => {
+    const closed = await underMaintenance();
+    return closed ? { response: closed } : {};
+  };
+
+  /**
+   * In the proxy, after the maintenance step and Isolation, and before
+   * framing. Hands the route the User (the Impersonated User, while an
+   * Impersonation is running: ADR 0015), or sends a signed-out request to
+   * sign in. `/auth/*` passes through, with no User.
    *
    * A signed-out data request (`Sec-Fetch-Dest: empty`: a route handler's
    * `fetch`, or Next's own fetch of a page's server components) gets a 401,
@@ -106,6 +122,7 @@ export function createAuth(options: AuthOptions) {
   };
 
   return {
+    maintenanceStep: maintenance,
     step,
     /**
      * Answers a request to `/auth/*`: the `app/auth/[...path]/route.ts`

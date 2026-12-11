@@ -7,6 +7,7 @@
 import { accountSource, workerSource } from "@poc/events";
 
 import { bus } from "./bus";
+import { maintenanceServer } from "./maintenance";
 
 /**
  * `Nudges`: the stage's topic prefix, which each App's topic sits under.
@@ -58,7 +59,8 @@ export const nudgeLinks = {
 /**
  * `NudgeForwarder`: publishes each Worker and Account Event as a Nudge on
  * its owning App's topic. A failed publish is logged and dropped, never retried.
- * Outside the VPC: it needs no database.
+ * Outside the VPC: it needs no database. While the whole suite is under
+ * Maintenance (ADR 0048), it drops every Event, reading the switch.
  */
 bus.subscribe(
   "NudgeForwarder",
@@ -68,6 +70,8 @@ bus.subscribe(
     dev: false,
     timeout: "10 seconds",
     retries: 0,
+    permissions: maintenanceServer.permissions,
+    environment: { ...maintenanceServer.environment },
   },
   { pattern: { source: [accountSource, workerSource] } },
 );

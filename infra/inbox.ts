@@ -10,6 +10,7 @@ import { authLinks } from "./auth";
 import { bus } from "./bus";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
 import { fgaLinks } from "./fga";
+import { maintenanceServer } from "./maintenance";
 import { novuLinks } from "./novu";
 import { declareBusSubscriber } from "./subscriber";
 
@@ -24,7 +25,7 @@ const shell = shellUrl();
  * Settings' `Email changed` (ADR 0031), moves a User's Novu subscriber to
  * their new email and tells the old one, and from Settings' `Email change
  * refused`, tells whoever asked for it why (ADR 0042). Failures are kept in
- * `InboxFailedEvents` after Lambda's 2 retries. Only on stages with the `Novu` link. One at a time,
+ * `InboxFailedEvents` after its queue's retries (`infra/subscriber.ts`). Only on stages with the `Novu` link. One at a time,
  * so every stage sharing a Novu environment stays far below its 60
  * triggers a second, even when a reseed announces dozens of Changes.
  */
@@ -55,10 +56,13 @@ export const inbox = new sst.aws.Nextjs("Inbox", {
   path: "packages/inbox",
   link: [...authLinks("inbox"), ...fgaLinks("inbox"), ...novu],
   domain: domain("inbox"),
+  // Reads the Maintenance switch (ADR 0048).
+  permissions: maintenanceServer.permissions,
   // The Shell's URL, for framing and as a sign-in `returnTo`, and the App's own,
   // for signing in. Unset on deployed stages without a domain, which have
   // neither.
   environment: {
+    ...maintenanceServer.environment,
     // Impersonation (ADR 0015), honoured under `sst dev` only.
     ...impersonationEnvironment({ dev: $dev, root: $cli.paths.root }),
     ...(shell && url ? { SHELL_URL: shell, APP_URL: url } : {}),

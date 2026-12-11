@@ -12,6 +12,7 @@
  * `email-change-refused.ts`).
  */
 
+import { writerPaused } from "@poc/auth/maintenance";
 import {
   accountSource,
   type Event,
@@ -24,7 +25,13 @@ import {
   settingsSource,
   shellSource,
 } from "@poc/events";
-import { eventHandler, type EventBridgeEnvelope } from "@poc/events/server";
+import {
+  bufferedHandler,
+  type BufferedOptions,
+  eventHandler,
+  type SqsBatch,
+  type SqsBatchResponse,
+} from "@poc/events/server";
 import { shellHref } from "@poc/frame/shell";
 
 import type { NovuEnvironment } from "../novu/api.ts";
@@ -40,7 +47,7 @@ import { emailChangeRefusedNotification } from "./email-change-refused.ts";
 import { syncNotification } from "./sync.ts";
 import { notificationsAbout } from "./wording.ts";
 
-export interface NotificationsHandlerOptions {
+export interface NotificationsHandlerOptions extends Partial<BufferedOptions> {
   /** The `Novu` link, read when the first Event arrives. */
   novu: () => NovuEnvironment;
   /**
@@ -109,23 +116,29 @@ function notificationTriggers(
 }
 
 /**
- * `InboxSubscriber`'s Lambda handler: validates the EventBridge envelope and
- * triggers a Notification for each User the Event's Change is told to, in
- * turn. For an Email change it moves the User's subscriber, then emails the
- * old address, identified by the change's id, on a stage that sends email
- * only. The first
- * failure throws, so the whole Event is retried, then lands in
- * `InboxFailedEvents`; a retry repeats every step, triggering the earlier
- * Users again with the same `transactionId`, which Novu ignores.
+ * `InboxSubscriber`'s Lambda handler: takes a batch from its queue
+ * (`bufferedHandler`, ADR 0048), validates each record's EventBridge
+ * envelope and triggers a Notification for each User the Event's Change is
+ * told to, in turn. For an Email change it moves the User's subscriber, then
+ * emails the old address, identified by the change's id, on a stage that
+ * sends email only. The first failure fails the whole Event, not the rest of
+ * its batch, so it's retried, then lands in `InboxFailedEvents`; a retry
+ * repeats every step, triggering the earlier Users again with the same
+ * `transactionId`, which Novu ignores. While the Inbox, or the suite, is
+ * under Maintenance, it hands each batch back, so its Notifications wait in
+ * the queue rather than being dropped.
  */
 export function notificationsHandler({
   novu,
   shellUrl,
   sendsEmail,
+  paused = writerPaused("inbox"),
+  sqs,
+  queueUrl,
 }: NotificationsHandlerOptions): (
-  envelope: EventBridgeEnvelope,
-) => Promise<void> {
-  return eventHandler({
+  batch: SqsBatch,
+) => Promise<SqsBatchResponse> {
+  const handle = eventHandler({
     receive: async (event) => {
       // Page views are Service's alone (ADR 0037): the Inbox's rule doesn't
       // name the Shell's source, so only a misrouted one gets here.
@@ -170,4 +183,5 @@ export function notificationsHandler({
       }
     },
   });
+  return bufferedHandler(handle, { paused, sqs, queueUrl });
 }

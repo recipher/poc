@@ -39,7 +39,7 @@ The Shell records every Page view in every App, keyed by the Session, from the L
 
 ### Signed out
 
-The auth middleware sends a signed-out request to sign in, which a beacon can't follow. So `app/root.tsx` wraps it in `passSignedOutAt` for `/page-views` alone: a request the auth middleware would answer itself goes on to the endpoint with no Session, and is dropped with a 204.
+The auth middleware sends a signed-out request to sign in, which a beacon can't follow. So `app/root.tsx` wraps it in `passSignedOutAt` for `/page-views` alone: a request the auth middleware would answer itself goes on to the endpoint with no Session, and is dropped with a 204. The maintenance middleware runs before it, so under the suite's Maintenance a beacon gets the 503 too.
 
 ## Session ended at sign-out
 

@@ -34,7 +34,8 @@ export type { ImpersonationState, LiveAssistant, LiveBell, TopWindowUrl, User };
  * an App whose links are all `href`s leaves it out and ships no router.
  * The sidebar lists each of the `unmigrated` Applications right after the
  * App it follows: at its address, telling `onLeave` when one is chosen, or
- * inert without one.
+ * inert without one. It marks each App in `maintenance` as under
+ * Maintenance (ADR 0048).
  */
 export function AppLayout({
   sidebarOpen,
@@ -49,6 +50,7 @@ export function AppLayout({
   router,
   unmigrated,
   onLeave,
+  maintenance,
   bell,
   assistant,
   children,
@@ -65,6 +67,7 @@ export function AppLayout({
   router?: RouterLinks;
   unmigrated?: readonly (UnmigratedEntry | UnmigratedApplication)[];
   onLeave?: (application: UnmigratedEntry) => void;
+  maintenance?: readonly string[];
   bell?: LiveBell;
   assistant?: LiveAssistant;
   children: React.ReactNode;
@@ -83,6 +86,7 @@ export function AppLayout({
           onRetry={onRetry}
           unmigrated={unmigrated}
           onLeave={onLeave}
+          maintenance={maintenance}
         />
         <SidebarInset>
           <AppHeader

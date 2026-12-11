@@ -61,10 +61,13 @@ const frame = {
 };
 
 export const middleware: Route.MiddlewareFunction[] = [
+  // Under Maintenance (ADR 0048), every request gets the maintenance page,
+  // before anything else runs, Isolation's redirect included.
+  auth.maintenanceMiddleware,
   // In Isolation, nothing may frame any response, sign-in's own included.
   isolationMiddleware(),
-  // Every page requires sign-in, before anything else runs: at the top level
-  // before the Bridge is served, silently when framed.
+  // Every page requires sign-in, before anything else runs but these: at
+  // the top level before the Bridge is served, silently when framed.
   auth.middleware,
   // Asks FGA as the request's User: the Impersonated one, while an
   // Impersonation runs (ADR 0036).
