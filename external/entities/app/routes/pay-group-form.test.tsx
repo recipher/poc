@@ -1,9 +1,10 @@
 import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import type { Country } from "@poc/ui/lib/countries";
 import { pickDate } from "@poc/ui/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
@@ -12,6 +13,7 @@ import type { PayDateStructure } from "../lib/pay-groups";
 import { expectNoSuggestions } from "../test/no-suggestions";
 import { openPayGroupActions } from "../test/pay-group-actions";
 import { recipherPayroll } from "../test/payroll-providers";
+import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 import { location, renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
 
@@ -569,5 +571,142 @@ describe("the Pay groups tab's links to the Pay group form", () => {
     expect(screen.queryByRole("link", { name: "None" })).toBeNull();
     const payGroup = screen.getByText("Pay group", { selector: "dt" });
     expect(payGroup.nextElementSibling).toHaveTextContent(/^None$/);
+  });
+});
+
+describe("the Pay group form, once the Pay group has Schedules (ADR 0060)", () => {
+  /** Today: Friday 11 December 2026, so Dec 2026 is the first period. */
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Approves the Pay group's Draft for Dec 2026, making it Live. */
+  async function approveDecember(payGroupId: string) {
+    const [december] = await data.listSchedules(payGroupId);
+    await data.approveSchedules(payGroupId, [december!.draft!.id]);
+  }
+
+  /**
+   * A Monthly Pay group in `country` with Drafts for Dec 2026 and Jan
+   * 2027, December approved if `live`: its ids.
+   */
+  async function withSchedules(country: Country, live: boolean) {
+    const ids = await addSchedulablePayGroup(owner, data, country);
+    await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
+    await data.generateSchedules(ids.payGroupId, {
+      from: "2026-12-01",
+      to: "2027-01-01",
+    });
+    if (live) await approveDecember(ids.payGroupId);
+    return ids;
+  }
+
+  /** Opens the Edit form of the Pay group `ids` names, `name`. */
+  const openEdit = (
+    {
+      legalEntityId,
+      payGroupId,
+    }: { legalEntityId: string; payGroupId: string },
+    name = "Monthly",
+  ) =>
+    openAt(
+      `/entities/${legalEntityId}/pay-groups/${payGroupId}/edit`,
+      `Edit ${name}`,
+    );
+
+  /** The line under the field labelled `label`. */
+  const helpFor = (label: string) =>
+    document.getElementById(field(label).getAttribute("aria-describedby")!)
+      ?.textContent;
+
+  const keepTheirDates =
+    "Live schedules keep their dates: generate again to apply a change";
+
+  it("shows the Pay frequency read-only, saying why, and hints that Live schedules keep their dates", async () => {
+    await openEdit(await withSchedules("LT", true));
+
+    expect(field("Pay frequency")).toHaveValue("Monthly");
+    expect(field("Pay frequency")).toHaveAttribute("readonly");
+    expect(helpFor("Pay frequency")).toBe(
+      "Fixed: this pay group has live schedules",
+    );
+    expect(helpFor("Pay date rule")).toBe(keepTheirDates);
+    expect(helpFor("Milestone set")).toBe(keepTheirDates);
+    expect(helpFor("Payroll provider")).toBe(keepTheirDates);
+  });
+
+  it("shows the Period start of a Weekly one read-only", async () => {
+    const ids = await withSchedules("LU", true);
+    // Weekly, as the owner, behind the Schedules' back.
+    await owner
+      .updateTable("payGroups")
+      .set({
+        frequency: "weekly",
+        periodStart: "2026-12-07",
+        milestoneSetId: null,
+      })
+      .where("id", "=", ids.payGroupId)
+      .execute();
+    await openEdit(ids);
+
+    expect(field("Pay frequency")).toHaveValue("Weekly");
+    expect(field("Period start")).toHaveValue("7 Dec 2026");
+    expect(field("Period start")).toHaveAttribute("readonly");
+    expect(helpFor("Period start")).toBe(
+      "Fixed: this pay group has live schedules",
+    );
+  });
+
+  it("refuses a new Pay frequency on the server", async () => {
+    const ids = await withSchedules("LV", true);
+    await openEdit(ids);
+    // As a form not shown read-only would send it.
+    form()
+      .getByRole("button", { name: /^Save/ })
+      .closest("form")!
+      .querySelector<HTMLInputElement>('input[name="frequency"]')!.value =
+      "semi-monthly";
+
+    save();
+
+    await waitFor(() =>
+      expect(errorFor("Pay frequency")).toBe(
+        "Fixed: this pay group has live schedules",
+      ),
+    );
+    const [payGroup] = await data.listPayGroups(ids.legalEntityId);
+    expect(payGroup!.frequency).toBe("monthly");
+  });
+
+  it("warns that a new Pay frequency discards the Drafts, with no hint, when none is Live", async () => {
+    await openEdit(await withSchedules("EE", false));
+
+    expect(field("Pay frequency")).not.toHaveAttribute("readonly");
+    expect(helpFor("Pay frequency")).toBe(
+      "Changing this discards 2 draft schedules",
+    );
+    expect(helpFor("Pay date rule")).toBe("");
+  });
+
+  it("says at the field when an approval overtook the save", async () => {
+    const ids = await withSchedules("HR", false);
+    await openEdit(ids);
+    await choose("Pay frequency", "Weekly");
+    await pickDate(field("Period start"), "2026-12-07");
+    await approveDecember(ids.payGroupId);
+
+    save();
+
+    await waitFor(() =>
+      expect(errorFor("Pay frequency")).toBe(
+        "Fixed: this pay group has live schedules now",
+      ),
+    );
+    const [payGroup] = await data.listPayGroups(ids.legalEntityId);
+    expect(payGroup!.frequency).toBe("monthly");
   });
 });

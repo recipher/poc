@@ -11,7 +11,9 @@ import type { Route } from "./+types/pay-group-edit";
 
 /**
  * The Legal Entity's Pay group to edit, Archived or not, its Legal
- * Entity's Country, and the Payroll providers it may name as its own: the
+ * Entity's Country, what its Schedules make of the form (whether its Pay
+ * frequency and Period start are fixed, and how many Drafts changing them
+ * discards), and the Payroll providers it may name as its own: the
  * open ones, and its own, if that's Archived, so a save that doesn't
  * change it keeps it, and the Milestone sets of its Legal Entity's kind
  * likewise. An Archived Legal Entity is read-only, so this shows its
@@ -20,11 +22,13 @@ import type { Route } from "./+types/pay-group-edit";
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
-  const [legalEntity, payGroup, payrollProviders] = await Promise.all([
-    entities.findLegalEntity(params.id),
-    entities.findPayGroup(params.id, params.payGroupId),
-    entities.listPayrollProviders(),
-  ]);
+  const [legalEntity, payGroup, payrollProviders, structure] =
+    await Promise.all([
+      entities.findLegalEntity(params.id),
+      entities.findPayGroup(params.id, params.payGroupId),
+      entities.listPayrollProviders(),
+      entities.findPayGroupStructure(params.payGroupId),
+    ]);
   if (!payGroup) throw data(null, { status: 404 });
   const { country, belongsTo } = openLegalEntity(url, legalEntity);
   const milestoneSetKind = milestoneSetKindOf(belongsTo?.id ?? null);
@@ -39,6 +43,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
       keep: [payGroup.milestoneSetId],
     }),
     milestoneSetKind,
+    structure,
   };
 }
 
@@ -55,7 +60,13 @@ export async function action({
 }: Route.ActionArgs) {
   const entities = context.get(entitiesDataContext);
   return savePayGroup(
-    { request, url, legalEntityId: params.id, entities },
+    {
+      request,
+      url,
+      legalEntityId: params.id,
+      payGroupId: params.payGroupId,
+      entities,
+    },
     (input) => entities.editPayGroup(params.id, params.payGroupId, input),
   );
 }
@@ -91,6 +102,7 @@ export default function PayGroupEdit({
     payrollProviders,
     milestoneSets,
     milestoneSetKind,
+    structure,
   } = loaderData;
   return (
     <PayGroupForm
@@ -102,6 +114,7 @@ export default function PayGroupEdit({
       payrollProviders={payrollProviders}
       milestoneSets={milestoneSets}
       milestoneSetKind={milestoneSetKind}
+      structure={structure}
     />
   );
 }
