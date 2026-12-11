@@ -26,6 +26,8 @@ type CountrySelectProps = {
   id?: string;
   required?: boolean;
   className?: string;
+  /** Called with each country's code as it's chosen. */
+  onValueChange?: (country: Country) => void;
 } & Pick<
   ComponentProps<typeof SelectTrigger>,
   "aria-label" | "aria-invalid" | "aria-describedby"
@@ -41,6 +43,7 @@ export function CountrySelect({
   leaveOut = [],
   required,
   className,
+  onValueChange,
   ...trigger
 }: CountrySelectProps) {
   const [open, setOpen] = useState(false);
@@ -52,7 +55,10 @@ export function CountrySelect({
       defaultValue={defaultValue}
       required={required}
       onOpenChange={setOpen}
-      onValueChange={(code) => setValue(code as Country)}
+      onValueChange={(code) => {
+        setValue(code as Country);
+        onValueChange?.(code as Country);
+      }}
     >
       <SelectTrigger className={className} {...trigger}>
         <SelectValue placeholder="Choose a country">

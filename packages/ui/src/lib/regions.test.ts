@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { countries } from "./countries";
-import { isRegionOf, regionName, regionsOf } from "./regions";
+import { isRegionOf, regionName, regionNoun, regionsOf } from "./regions";
 
 describe("regionsOf", () => {
   it("gives a country's top-level subdivisions, by name", () => {
@@ -56,5 +56,18 @@ describe("regionName", () => {
 
   it("gives back a code that isn't a Region", () => {
     expect(regionName("GB-XXX")).toBe("GB-XXX");
+  });
+});
+
+describe("regionNoun", () => {
+  it("gives what a country calls its Regions", () => {
+    expect(regionNoun("GB")).toBe("Nation");
+    expect(regionNoun("US")).toBe("State");
+    expect(regionNoun("CA")).toBe("Province or territory");
+  });
+
+  it("gives “Region” for any other country, or none", () => {
+    expect(regionNoun("FR")).toBe("Region");
+    expect(regionNoun(undefined)).toBe("Region");
   });
 });

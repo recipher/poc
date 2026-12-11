@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { CountrySelect } from "./country-select";
 
@@ -78,5 +78,26 @@ describe("CountrySelect", () => {
     expect(
       within(listbox).queryByRole("option", { name: "Japan" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("says which country is chosen as it's chosen", async () => {
+    const chosen = vi.fn();
+    render(
+      <form aria-label="Account">
+        <CountrySelect
+          name="country"
+          aria-label="Country"
+          onValueChange={chosen}
+        />
+      </form>,
+    );
+
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Country" }), {
+      key: "Enter",
+    });
+    const listbox = await screen.findByRole("listbox");
+    fireEvent.click(within(listbox).getByRole("option", { name: "Japan" }));
+
+    expect(chosen).toHaveBeenCalledWith("JP");
   });
 });

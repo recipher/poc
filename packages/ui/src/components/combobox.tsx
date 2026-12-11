@@ -34,7 +34,7 @@ type ComboboxProps = {
   className?: string;
 } & Pick<
   React.ComponentProps<"button">,
-  "aria-label" | "aria-invalid" | "aria-describedby"
+  "aria-label" | "aria-invalid" | "aria-describedby" | "disabled"
 >;
 
 // cmdk keys items by value, so "none" needs one no option can have.
