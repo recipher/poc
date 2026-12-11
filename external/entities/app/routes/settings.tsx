@@ -3,9 +3,12 @@ import { Link, Outlet, useLocation } from "react-router";
 
 /**
  * Settings' tabs, in order, each at its path under `/settings`: Working
- * weeks at Settings' own address.
+ * weeks at Settings' own address, then Changes.
  */
-const tabs = [{ label: "Working weeks", path: "" }];
+const tabs = [
+  { label: "Working weeks", path: "" },
+  { label: "Changes", path: "/changes" },
+];
 
 export function meta() {
   return [{ title: "Settings" }];

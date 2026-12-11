@@ -114,6 +114,9 @@ import PayrollProviders, {
 import PayrollProvidersIndex from "../routes/payroll-providers-index";
 import Sections from "../routes/sections";
 import Settings, { meta as settingsMeta } from "../routes/settings";
+import SettingsChanges, {
+  loader as settingsChangesLoader,
+} from "../routes/settings-changes";
 import SettingsWorkingWeeks, {
   action as settingsWorkingWeeksAction,
   clientAction as settingsWorkingWeeksClientAction,
@@ -345,6 +348,11 @@ export function renderAt(
                       settingsWorkingWeeksClientAction,
                       server ?? settingsWorkingWeeksAction,
                     ),
+                  },
+                  {
+                    path: "changes",
+                    Component: SettingsChanges,
+                    loader: settingsChangesLoader,
                   },
                 ],
               },
