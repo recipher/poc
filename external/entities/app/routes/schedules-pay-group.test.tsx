@@ -1,7 +1,7 @@
 import { testDb } from "@poc/db/testing";
 import type { LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Country } from "@poc/ui/lib/countries";
@@ -413,5 +413,78 @@ describe("/schedules/:payGroupId/changes", () => {
       "Funding: Mon 28 Dec → —",
       "Pay date: Thu 31 Dec → —",
     ]);
+  });
+});
+
+describe("an Archived Pay group's page", () => {
+  afterEach(async () => {
+    // A Schedule holds its Milestone set's version, which goes next.
+    await owner.deleteFrom("schedules").execute();
+  });
+
+  /**
+   * A Pay group in `country` with Dec 2026 Live and Drafts for Jan and
+   * Feb 2027, beside another Pay group of its Legal Entity: their ids.
+   */
+  async function liveAndDrafts(country: Country) {
+    const { legalEntityId, payGroupId, milestoneSetId } =
+      await addSchedulablePayGroup(owner, data, country);
+    await data.addPayGroup(legalEntityId, {
+      ...monthlyPayGroup,
+      name: "Second",
+      milestoneSetId,
+    });
+    await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
+    await data.generateSchedules(payGroupId, {
+      from: "2026-12-01",
+      to: "2027-02-01",
+    });
+    const [december] = await data.listSchedules(payGroupId);
+    await data.approveSchedules(payGroupId, [december!.draft!.id]);
+    return { legalEntityId, payGroupId };
+  }
+
+  /** Expects the page read-only: Live still shown, nothing to act on. */
+  async function expectReadOnly(why: string) {
+    expect(await within(await pane()).findByText(why)).toBeVisible();
+    const [december, january] = await rows();
+    expect(december).toHaveAttribute("data-status", "live");
+    expect(january).toHaveAttribute("data-status", "none");
+    expect(within(await grid()).queryAllByRole("checkbox")).toEqual([]);
+    for (const action of [/Generate/, /Approve/, /Discard/]) {
+      expect(within(await pane()).queryByRole("link", { name: action })).toBe(
+        null,
+      );
+      expect(
+        within(await pane()).queryByRole("button", { name: action }),
+      ).toBeNull();
+    }
+  }
+
+  it("shows its Live Schedules read-only, saying why, its Changes still read", async () => {
+    const { legalEntityId, payGroupId } = await liveAndDrafts("MT");
+    await data.archivePayGroup(legalEntityId, payGroupId);
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    await expectReadOnly(
+      "Archived: its live schedules stay readable. Restore it to generate.",
+    );
+
+    fireEvent.click(
+      within(await pane()).getByRole("link", { name: "Changes" }),
+    );
+    expect(
+      await within(await pane()).findAllByText(/Pay group archived/),
+    ).toHaveLength(2);
+  });
+
+  it("is read-only once its Legal Entity is Archived, saying so", async () => {
+    const { legalEntityId, payGroupId } = await liveAndDrafts("IS");
+    await data.archiveLegalEntity(legalEntityId);
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    await expectReadOnly(
+      "Its legal entity is archived: its live schedules stay readable. Restore it to generate.",
+    );
   });
 });

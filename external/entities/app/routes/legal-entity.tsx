@@ -41,19 +41,26 @@ const tabs = [
 ];
 
 /**
- * The Legal Entity, Archived or not, whatever the list shows, and its open
- * Pay groups, for its header: Not found for an unknown or malformed id.
+ * The Legal Entity, Archived or not, whatever the list shows, its open
+ * Pay groups, for its header, and its Pay groups' Drafts, which Archiving
+ * it would discard: Not found for an unknown or malformed id.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
-  const [legalEntity, payGroups] = await Promise.all([
+  const [legalEntity, payGroups, drafts] = await Promise.all([
     entities.findLegalEntity(params.id),
     entities.listPayGroups(params.id),
+    entities.countDrafts(params.id),
   ]);
   if (!legalEntity) throw data(null, { status: 404 });
+  const counts = Object.values(drafts);
   return {
     legalEntity,
     openPayGroups: payGroups.filter((payGroup) => !payGroup.archived),
+    drafts: {
+      count: counts.reduce((sum, count) => sum + count, 0),
+      payGroups: counts.length,
+    },
   };
 }
 
@@ -184,9 +191,11 @@ function payGroupsDetail(
 function Actions({
   legalEntity,
   search,
+  drafts,
 }: {
   legalEntity: LegalEntityRecord;
   search: string;
+  drafts: { count: number; payGroups: number };
 }) {
   if (legalEntity.archived) {
     // Restoring is quick to undo, so it doesn't ask.
@@ -214,7 +223,7 @@ function Actions({
           Edit
         </Link>
       </Button>
-      <ArchiveLegalEntity legalName={legalEntity.legalName} />
+      <ArchiveLegalEntity legalName={legalEntity.legalName} drafts={drafts} />
     </div>
   );
 }
@@ -226,7 +235,7 @@ function Actions({
  * them.
  */
 export default function LegalEntity({ loaderData }: Route.ComponentProps) {
-  const { legalEntity, openPayGroups } = loaderData;
+  const { legalEntity, openPayGroups, drafts } = loaderData;
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
@@ -238,7 +247,9 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
       <RecordHeader
         title={legalEntity.legalName}
         badges={legalEntity.archived && <ArchivedBadge />}
-        actions={<Actions legalEntity={legalEntity} search={search} />}
+        actions={
+          <Actions legalEntity={legalEntity} search={search} drafts={drafts} />
+        }
         details={[
           {
             label: "Belongs to",

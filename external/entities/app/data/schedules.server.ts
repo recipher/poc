@@ -31,6 +31,7 @@ import {
   type ApproveSchedulesResult,
   type DiscardSchedulesResult,
 } from "./schedule-approval.server.ts";
+import { draftCountsOf } from "./schedule-archive.server.ts";
 import {
   scheduleCalendarOf,
   type ScheduleCalendar,
@@ -62,14 +63,15 @@ export interface ScheduleLegalEntity {
 /** A Legal Entity in the Schedules list, with its Pay groups beneath it. */
 export interface ScheduleListing extends ScheduleLegalEntity {
   /**
-   * Its open Pay groups, by name, ignoring case, then id, each with the
-   * last day of its last Live Schedule's period: how far its Live
-   * Schedules run, `null` for none, its Drafts and how many of them are
-   * Out of date.
+   * Its Pay groups, open ones first, then Archived ones, each by name,
+   * ignoring case, then id, each with whether it's Archived, the last day
+   * of its last Live Schedule's period: how far its Live Schedules run,
+   * `null` for none, its Drafts and how many of them are Out of date.
    */
   payGroups: {
     id: string;
     name: string;
+    archived: boolean;
     liveTo: string | null;
     drafts: number;
     outOfDate: number;
@@ -100,14 +102,15 @@ export interface SchedulePayGroup {
 /** What the Schedules section reads. */
 export interface SchedulesData {
   /**
-   * Page `page` (1 by default) of the open Legal Entities whose legal name
-   * contains `query`, ignoring case, by legal name, then id, `size`
-   * (`pageSize` by default) to a page, each with its open Pay groups.
-   * Every one for a blank query. A page past the end is the last.
+   * Page `page` (1 by default) of the open Legal Entities, or with
+   * `archived` the Archived ones, whose legal name contains `query`,
+   * ignoring case, by legal name, then id, `size` (`pageSize` by default)
+   * to a page, each with its Pay groups. Every one for a blank query. A
+   * page past the end is the last.
    */
   searchSchedules(
     query: string,
-    options?: { page?: number; size?: number },
+    options?: { archived?: boolean; page?: number; size?: number },
   ): Promise<SchedulesPage>;
   /**
    * The Pay group with `id`, Archived or not, with its Legal Entity and
@@ -177,6 +180,12 @@ export interface SchedulesData {
     payGroupId: string,
     draftIds: readonly string[],
   ): Promise<DiscardSchedulesResult>;
+  /**
+   * How many Drafts each of the Legal Entity `legalEntityId`'s Pay groups
+   * has, by the Pay group's id, only those with any: what Archiving it, or
+   * them, would discard. None for an unknown id.
+   */
+  countDrafts(legalEntityId: string): Promise<Record<string, number>>;
   /**
    * Page `page` (1 by default) of the History of the Pay group
    * `payGroupId`'s Schedules, every period's as one, newest first, `size`
@@ -253,6 +262,11 @@ export function createSchedulesData(
     discardSchedules: (payGroupId, draftIds) =>
       discardSchedules(db, author, payGroupId, draftIds),
 
+    async countDrafts(legalEntityId) {
+      if (!ulid.test(legalEntityId)) return {};
+      return draftCountsOf(db, legalEntityId);
+    },
+
     async listScheduleChanges(payGroupId, { page, size } = {}) {
       // A period's History outlives its Schedules, so the History itself
       // says which periods have one. A ULID holds no `%` or `_`.
@@ -275,11 +289,14 @@ export function createSchedulesData(
       });
     },
 
-    async searchSchedules(query, { page = 1, size = pageSize } = {}) {
+    async searchSchedules(
+      query,
+      { archived = false, page = 1, size = pageSize } = {},
+    ) {
       const pattern = contains(query);
       const matching = db
         .selectFrom("legalEntities")
-        .where("archived", "=", false)
+        .where("archived", "=", archived)
         .$if(pattern !== undefined, (qb) =>
           qb.where("legalName", "ilike", pattern!),
         );
@@ -301,7 +318,7 @@ export function createSchedulesData(
           ? []
           : await db
               .selectFrom("payGroups")
-              .select(["id", "name", "legalEntityId"])
+              .select(["id", "name", "archived", "legalEntityId"])
               .select((eb) =>
                 eb
                   .selectFrom("schedules")
@@ -317,7 +334,7 @@ export function createSchedulesData(
                 "in",
                 legalEntities.map(({ id }) => id),
               )
-              .where("archived", "=", false)
+              .orderBy("archived")
               .orderBy(sql`lower(name)`)
               .orderBy("id")
               .execute();
@@ -328,9 +345,9 @@ export function createSchedulesData(
         legalEntities: legalEntities.map((legalEntity) => ({
           ...legalEntity,
           payGroups: payGroups.flatMap(
-            ({ id, name, liveTo, legalEntityId }, index) =>
+            ({ legalEntityId, liveTo, ...payGroup }, index) =>
               legalEntityId === legalEntity.id
-                ? [{ id, name, liveTo: liveTo ?? null, ...counts[index]! }]
+                ? [{ ...payGroup, liveTo: liveTo ?? null, ...counts[index]! }]
                 : [],
           ),
         })),

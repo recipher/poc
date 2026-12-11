@@ -115,6 +115,19 @@ export interface PayDateStructure {
 }
 
 /**
+ * What a Pay group's Schedules make of its Edit form (ADR 0060): whether
+ * its Pay frequency and Period start are `fixed`, as it has a Live or
+ * Superseded Schedule, and how many `drafts` changing them would discard.
+ */
+export interface PayGroupStructure {
+  fixed: boolean;
+  drafts: number;
+}
+
+/** Beneath a Pay frequency and Period start that Live Schedules fix. */
+export const fixedHint = "Fixed: this pay group has live schedules";
+
+/**
  * A Pay group as the pages show one: no audit columns. It belongs to the
  * Legal Entity `legalEntityId` for good. `payrollProviderId` is its own
  * Payroll provider, or `null` when it follows its Legal Entity's (ADR

@@ -25,10 +25,11 @@ import type { Route } from "./+types/legal-entity-pay-groups";
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
-  const [legalEntity, payGroups, payrollProviders] = await Promise.all([
+  const [legalEntity, payGroups, payrollProviders, drafts] = await Promise.all([
     entities.findLegalEntity(params.id),
     entities.listPayGroups(params.id),
     entities.listPayrollProviders(),
+    entities.countDrafts(params.id),
   ]);
   const named = payGroups.map(({ milestoneSetId }) => milestoneSetId);
   const milestoneSetsById = new Map(
@@ -76,6 +77,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
                 ? `${own.name} (archived)`
                 : own.name
               : payGroup.payrollProviderId,
+        // What Archiving it would discard.
+        drafts: drafts[payGroup.id] ?? 0,
         // The default it follows now, if it names none.
         defaultMilestoneSetId: defaultMilestoneSetIds.get(payGroup.id) ?? null,
         ownMilestoneSet:
@@ -258,6 +261,7 @@ export default function LegalEntityPayGroups({
                   payGroup={payGroup}
                   editTo={{ pathname: `${base}/${payGroup.id}/edit`, search }}
                   last={open === 1}
+                  drafts={payGroup.drafts}
                 />
               )}
             </span>

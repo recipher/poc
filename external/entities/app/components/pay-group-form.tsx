@@ -10,7 +10,7 @@ import {
 } from "../lib/pay-group-checks";
 import type { MilestoneSetKind } from "../lib/milestone-sets";
 import type { MilestoneSetOption } from "../lib/pay-group-milestone-sets";
-import type { PayGroup } from "../lib/pay-groups";
+import type { PayGroup, PayGroupStructure } from "../lib/pay-groups";
 import type { PayrollProvider } from "../lib/payroll-providers";
 import { useListSearch } from "../lib/search";
 import { useLeaveUnsaved } from "../lib/submission-toast";
@@ -44,6 +44,8 @@ type PayGroupFormProps = {
    */
   milestoneSets: readonly MilestoneSetOption[];
   milestoneSetKind: MilestoneSetKind;
+  /** To edit one, what its Schedules make of the form (ADR 0060). */
+  structure?: PayGroupStructure;
 };
 
 /**
@@ -65,6 +67,7 @@ export function PayGroupForm({
   payrollProviders,
   milestoneSets,
   milestoneSetKind,
+  structure,
 }: PayGroupFormProps) {
   const search = useListSearch();
   useLeaveUnsaved();
@@ -92,6 +95,7 @@ export function PayGroupForm({
         country={country}
         milestoneSets={milestoneSets}
         milestoneSetKind={milestoneSetKind}
+        structure={structure}
       />
       <div className="flex gap-2">
         <Button type="submit" disabled={saving}>
