@@ -2,7 +2,8 @@
  * PROTOTYPE (#540) variant A, "Master–detail": Schedules laid out like the
  * other sections. A column of Legal Entities with their Pay groups nested,
  * beside the chosen Pay group's page with tabs (Schedules, Generations,
- * Changes). Generate replaces the page as a form, as Edit does elsewhere.
+ * Changes). Generate replaces the page as a form, as Edit does elsewhere, and lands
+ * on the Generation's result, opened out in the Generations tab.
  * The list is searched and paged, each Pay group lined up under its Legal
  * Entity's name. The grid: one row per Pay period, a status stripe (as C's)
  * with the status badge in a tooltip over the Pay period, a dot on a moved
@@ -10,8 +11,6 @@
  * a row's versions opening beneath it, accordion-style. Each Generation in
  * the tab says which Pay periods it drafted, in short ranges.
  */
-import { ChevronDownIcon, ChevronRightIcon } from "@heroicons/react/16/solid";
-import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import { Checkbox } from "@poc/ui/components/checkbox";
 import { Flag } from "@poc/ui/components/flag";
@@ -55,32 +54,21 @@ import {
   summary,
 } from "./data";
 
-export function StatusBadge({ row }: { row: Row }) {
-  const { status } = row;
+/**
+ * A status tooltip's colours: the date tooltips' shape, in the colours the
+ * status badge had (grey Live, amber Draft, red Out of date).
+ */
+function statusColours({ status }: Row) {
   const outOfDate = "outOfDate" in status && status.outOfDate;
-  return (
-    <Badge
-      variant={
-        outOfDate
-          ? "destructive"
-          : status.kind === "live"
-            ? "secondary"
-            : status.kind === "none"
-              ? "ghost"
-              : "outline"
-      }
-      className={cn(
-        status.kind.startsWith("draft") &&
-          !outOfDate &&
-          "border-amber-400 text-amber-700",
-        // It sits in a tooltip, over the page.
-        (status.kind === "none" ||
-          (status.kind.startsWith("draft") && !outOfDate)) &&
-          "bg-background",
-      )}
-    >
-      {statusText(status)}
-    </Badge>
+  return cn(
+    "border",
+    outOfDate
+      ? "border-red-300 bg-red-50 text-destructive"
+      : status.kind === "live"
+        ? "border-border bg-secondary text-secondary-foreground"
+        : status.kind === "none"
+          ? "border-border bg-background text-muted-foreground"
+          : "border-amber-400 bg-amber-50 text-amber-700",
   );
 }
 
@@ -208,12 +196,20 @@ function PayGroupPage({
     "schedules",
   );
   const [generating, setGenerating] = useState(false);
+  // The Generation just run, which the Generations tab opens on.
+  const [justRan, setJustRan] = useState(false);
   if (generating) {
     return (
       <GenerateForm
         payGroup={payGroup}
         legalName={legalName}
-        onDone={() => setGenerating(false)}
+        onDone={(ran) => {
+          setGenerating(false);
+          if (ran) {
+            setJustRan(true);
+            setTab("generations");
+          }
+        }}
       />
     );
   }
@@ -252,7 +248,9 @@ function PayGroupPage({
         ))}
       </nav>
       {tab === "schedules" && <Grid payGroup={payGroup} />}
-      {tab === "generations" && <Generations />}
+      {tab === "generations" && (
+        <Generations justRan={justRan} onGrid={() => setTab("schedules")} />
+      )}
       {tab === "changes" && (
         <p className="text-sm text-muted-foreground">
           (The Pay group’s Changes: generated, approved, discarded, per Pay
@@ -399,26 +397,15 @@ function Grid({ payGroup }: { payGroup: PayGroup }) {
                         )}
                       </TableCell>
                       <TableCell className="font-medium whitespace-nowrap">
-                        <span className="inline-flex w-5 align-middle">
-                          {expandable &&
-                            (expanded ? (
-                              <ChevronDownIcon aria-hidden className="size-4" />
-                            ) : (
-                              <ChevronRightIcon
-                                aria-hidden
-                                className="size-4"
-                              />
-                            ))}
-                        </span>
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <span className="cursor-default">{row.label}</span>
                           </TooltipTrigger>
                           <TooltipContent
                             side="right"
-                            className="bg-transparent p-0"
+                            className={statusColours(row)}
                           >
-                            <StatusBadge row={row} />
+                            {statusText(row.status)}
                           </TooltipContent>
                         </Tooltip>
                       </TableCell>
@@ -519,21 +506,102 @@ function Grid({ payGroup }: { payGroup: PayGroup }) {
   );
 }
 
-function Generations() {
+/** A Generation's result, its line opened out. */
+const result = {
+  drafted: [
+    "Mar 2027 (replaces version 1)",
+    "Apr 2027 (replaces version 1)",
+    "May 2027",
+    "Jun 2027",
+    "Jul 2027",
+    "Aug 2027",
+  ],
+  unchanged: ["Jan 2027 and Feb 2027 match Live"],
+  skipped: [
+    "Sep 2027 – Dec 2027: no Holidays held for GB 2028 (needed by Dec 2027’s RTI filed)",
+  ],
+};
+
+/**
+ * The Pay group's Generations, newest first, each opening out into its
+ * result: the one just run opens on it, as Generate lands here.
+ */
+function Generations({
+  justRan,
+  onGrid,
+}: {
+  justRan: boolean;
+  onGrid: () => void;
+}) {
+  const shown = justRan
+    ? [
+        {
+          ...generations[0]!,
+          id: "new",
+          ranBy: "You",
+          ranAt: "just now",
+          range: "Jan 2027 – Dec 2027",
+          generated: "Mar – Aug 27",
+          unchanged: 2,
+          skipped: 4,
+          skippedNote: undefined,
+        },
+        ...generations,
+      ]
+    : generations;
+  const [open, setOpen] = useState<string | null>(justRan ? "new" : null);
   return (
     <ul className="flex flex-col divide-y text-sm">
-      {generations.map((g) => (
-        <li key={g.id} className="flex flex-col py-3">
-          <span className="font-medium">{g.range}</span>
-          <span>
-            {g.generated ? `Generated ${g.generated}` : "Nothing generated"}
-          </span>
-          <span className="text-muted-foreground">
-            {g.ranBy}, {g.ranAt} · {g.drafted} drafted, {g.unchanged} unchanged,{" "}
-            {g.skipped} skipped
-          </span>
-          {g.skippedNote && (
-            <span className="text-muted-foreground">{g.skippedNote}</span>
+      {shown.map((g) => (
+        <li
+          key={g.id}
+          className={cn("flex flex-col", open === g.id && "bg-muted/30")}
+        >
+          <button
+            type="button"
+            aria-expanded={open === g.id}
+            onClick={() => setOpen(open === g.id ? null : g.id)}
+            className="flex flex-col px-2 py-3 text-left hover:bg-muted/50"
+          >
+            <span className="font-medium">{g.range}</span>
+            <span>
+              {g.generated ? `Generated ${g.generated}` : "Nothing generated"}
+            </span>
+            <span className="text-muted-foreground">
+              {g.ranBy}, {g.ranAt} · {g.drafted} drafted, {g.unchanged}{" "}
+              unchanged, {g.skipped} skipped
+            </span>
+            {g.skippedNote && (
+              <span className="text-muted-foreground">{g.skippedNote}</span>
+            )}
+          </button>
+          {open === g.id && (
+            <div className="flex flex-col gap-3 px-2 pb-4">
+              {(
+                [
+                  ["Drafted", result.drafted],
+                  ["Unchanged", result.unchanged],
+                  ["Skipped", result.skipped],
+                ] as const
+              ).map(([heading, items]) => (
+                <section key={heading}>
+                  <h4 className="text-xs font-medium text-muted-foreground uppercase">
+                    {heading}
+                  </h4>
+                  <ul>
+                    {items.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+              <span className="flex gap-2">
+                <Button size="sm">Approve its 6 drafts…</Button>
+                <Button size="sm" variant="outline" onClick={onGrid}>
+                  See them in the grid
+                </Button>
+              </span>
+            </div>
           )}
         </li>
       ))}
@@ -548,7 +616,7 @@ function GenerateForm({
 }: {
   payGroup: PayGroup;
   legalName: string;
-  onDone: () => void;
+  onDone: (ran: boolean) => void;
 }) {
   const periods = payGroup.rows;
   const [from, setFrom] = useState(periods[0]?.key);
@@ -609,8 +677,8 @@ function GenerateForm({
         replaced; periods matching Live make no draft.
       </p>
       <div className="flex gap-2">
-        <Button onClick={onDone}>Generate {count}</Button>
-        <Button variant="outline" onClick={onDone}>
+        <Button onClick={() => onDone(true)}>Generate {count}</Button>
+        <Button variant="outline" onClick={() => onDone(false)}>
           Cancel
         </Button>
       </div>
