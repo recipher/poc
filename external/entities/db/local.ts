@@ -37,6 +37,10 @@ export const entities: LocalApp = {
       "milestone_set_versions.made_by": "Author",
       "milestones.side": "MilestoneSide",
       "milestones.role": "MilestoneRole | null",
+      "working_weeks.country": "Country",
+      "working_weeks.days": "IsoWeekday[]",
+      "working_weeks.created_by": "Author",
+      "working_weeks.updated_by": "Author",
     },
     imports: {
       Author: "@poc/db#Author",
@@ -51,6 +55,7 @@ export const entities: LocalApp = {
       MilestoneSetKind: "../app/lib/milestone-sets.ts#MilestoneSetKind",
       MilestoneSide: "../app/lib/milestone-sets.ts#MilestoneSide",
       MilestoneRole: "../app/lib/milestone-sets.ts#MilestoneRole",
+      IsoWeekday: "../app/lib/working-weeks.ts#IsoWeekday",
     },
   },
 };

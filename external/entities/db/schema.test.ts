@@ -595,3 +595,55 @@ describe("milestones", () => {
     }
   });
 });
+
+/** Inserts `country`'s Working week, Monday to Friday unless `days` says. */
+const insertWorkingWeek = (
+  country: string,
+  days: (number | null)[] = [1, 2, 3, 4, 5],
+) =>
+  owner
+    .insertInto("workingWeeks")
+    .values({
+      id: newId(),
+      country,
+      days,
+      createdBy: SYSTEM,
+      updatedBy: SYSTEM,
+    } as never)
+    .execute();
+
+describe("working_weeks", () => {
+  it("hold one row per Country, removed ones included", async () => {
+    await insertWorkingWeek("GB");
+    await owner
+      .updateTable("workingWeeks")
+      .set({ removed: true })
+      .where("country", "=", "GB")
+      .execute();
+
+    await expect(insertWorkingWeek("GB", [1, 2, 3, 4])).rejects.toThrow(
+      /working_weeks_country_key/,
+    );
+  });
+
+  it("need at least one working day", async () => {
+    await expect(insertWorkingWeek("FR", [])).rejects.toThrow(
+      /working_weeks_days_check/,
+    );
+  });
+
+  it.each([[[0, 1]], [[1, 8]], [[1, null]]])(
+    "take only ISO weekdays, 1 to 7, not %j",
+    async (days) => {
+      await expect(insertWorkingWeek("FR", days)).rejects.toThrow(
+        /working_weeks_days_check/,
+      );
+    },
+  );
+
+  it("take any of the seven days", async () => {
+    await expect(
+      insertWorkingWeek("FR", [1, 2, 3, 4, 5, 6, 7]),
+    ).resolves.toBeDefined();
+  });
+});
