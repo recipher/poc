@@ -1,4 +1,4 @@
-// The Schedules tab's Year calendar (#541, calendar 2).
+// The Schedules tab's Year calendar.
 import { Button } from "@poc/ui/components/button";
 import {
   Tooltip,

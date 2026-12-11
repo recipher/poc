@@ -1,4 +1,4 @@
-// Recalculating Drafts (#539): a Draft that today's data would no longer
+// Recalculating Drafts: a Draft that today's data would no longer
 // make as it is is Out of date, and must be generated again before it can
 // be approved.
 import type { Kysely } from "kysely";

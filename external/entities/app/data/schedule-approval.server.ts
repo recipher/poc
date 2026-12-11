@@ -1,5 +1,5 @@
-// Approving a Pay group's Drafts (#539): each becomes Live, the next
-// version of its period, Superseding the Live one before it. Or
+// Approving a Pay group's Drafts: each becomes Live, the next version of
+// its period, Superseding the Live one before it (ADR 0057). Or
 // discarding them.
 import type { Author, Result } from "@poc/db";
 import type { Kysely, Transaction } from "kysely";

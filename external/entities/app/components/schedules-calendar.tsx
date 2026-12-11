@@ -1,4 +1,4 @@
-// What the Schedules calendars draw alike (#541): the Pay group's Parties'
+// What the Schedules calendars draw alike: the Pay group's Parties'
 // "Holidays of" toggles, their dots, and the key to the chips' looks. The
 // Month and Year views both use them.
 import { CountryAndRegion } from "@poc/ui/components/country-and-region";

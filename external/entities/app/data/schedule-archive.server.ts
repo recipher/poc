@@ -1,4 +1,4 @@
-// What Archiving a Pay group or Legal Entity does to its Schedules (#546):
+// What Archiving a Pay group or Legal Entity does to its Schedules:
 // it discards their Drafts, and leaves their Live and Superseded ones.
 import type { Author } from "@poc/db";
 import type { Kysely, Transaction } from "kysely";

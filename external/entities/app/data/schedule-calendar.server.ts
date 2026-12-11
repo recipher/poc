@@ -1,4 +1,4 @@
-// What the Schedules calendars draw beside the Schedules (#541): the Pay
+// What the Schedules calendars draw beside the Schedules: the Pay
 // group's Parties now, and their Holidays and Working weeks as the Copy
 // holds them now (ADR 0059).
 import { isCountry } from "@poc/ui/lib/countries";

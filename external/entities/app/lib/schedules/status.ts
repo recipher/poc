@@ -1,4 +1,4 @@
-// A Pay period's status (#540): what its row's stripe and its tooltip say,
+// A Pay period's status: what its row's stripe and its tooltip say,
 // in the List and wherever a calendar flags a period.
 import type { TooltipColour } from "@poc/ui/components/tooltip";
 

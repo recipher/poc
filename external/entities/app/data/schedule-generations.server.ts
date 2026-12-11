@@ -1,4 +1,4 @@
-// A Pay group's Generations as they're read back (#540): what each did,
+// A Pay group's Generations as they're read back: what each did,
 // and what has become of each Draft it left since.
 import type { Author } from "@poc/db";
 import type { Kysely } from "kysely";

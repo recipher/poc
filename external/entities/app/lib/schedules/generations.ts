@@ -99,7 +99,7 @@ function shortSpan(first: string, last: string, frequency: PayFrequency) {
 }
 
 /**
- * What a Generation drafted, in short (#540): each run of back-to-back
+ * What a Generation drafted, in short: each run of back-to-back
  * drafted periods as one span, `Generated Mar – Oct 26, Dec 26`, or
  * `Nothing generated`. `periods` are the Generation's, in order, each
  * marked whether it was drafted.

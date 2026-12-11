@@ -1,5 +1,5 @@
 /**
- * The Schedule calculation (#543, ADRs 0049, 0051 and 0058): pure and
+ * The Schedule calculation (ADRs 0049, 0051 and 0058): pure and
  * synchronous, plain data in and out, ISO `YYYY-MM-DD` dates. Everything
  * that makes, compares or recalculates a Schedule goes through it. The Pay
  * date rule, moving dates and the chain stay private.

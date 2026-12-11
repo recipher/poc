@@ -317,9 +317,9 @@ export async function lockPayGroupSchedules(
 
 /**
  * Why a Draft was discarded, as its `discarded` Change says: chosen and
- * discarded, or found matching its Live Schedule by a Generation; later,
- * its Pay group or Legal Entity archived (#566), or its Pay frequency or
- * Period start changed (#565).
+ * discarded, or found matching its Live Schedule by a Generation; its
+ * Pay group or Legal Entity archived; or its Pay frequency or Period
+ * start changed (ADR 0060).
  */
 export const discardReasons = {
   discarded: "Discarded",

@@ -37,7 +37,7 @@ const portugalMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG015";
  * Gives six of the seeded Pay groups Schedules, between them every state
  * a Schedule has but Out of date, through the App's own generate and
  * approve, by System, each Generation from the Pay period containing today
- * (UTC), as Generations must start (#548):
+ * (UTC), as Generations must start:
  *
  * - Recipher Ltd's Monthly salaried: Live to the end of next year, then,
  *   its Pay date rule changed, its first three periods generated again

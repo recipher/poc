@@ -1,6 +1,6 @@
-// The Schedule inputs loader (#550): everything the calculation needs for
-// one Pay group over one span, read once. Generating, and later the
-// Generate form's pre-check and recalculating Drafts, all use it.
+// The Schedule inputs loader: everything the calculation needs for one
+// Pay group over one span, read once. Generating, the Generate form's
+// pre-check and recalculating Drafts all use it.
 import type { Country } from "@poc/ui/lib/countries";
 import type { Kysely } from "kysely";
 

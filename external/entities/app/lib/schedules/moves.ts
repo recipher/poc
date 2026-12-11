@@ -1,4 +1,4 @@
-// Why a stored Schedule's dates moved (#540, #543): never stored, but
+// Why a stored Schedule's dates moved: never stored, but
 // worked out again from the Copy of Holidays as it is now whenever it's
 // shown (ADR 0059), so a later Holiday edit or a purge can leave a moved
 // date with no reason, said as just where it moved from.

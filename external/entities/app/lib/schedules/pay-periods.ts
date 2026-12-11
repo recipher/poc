@@ -2,7 +2,7 @@ import type { PayDateStructure, PayFrequency } from "../pay-groups";
 import { addDays, dayNumber, isoFrom, monthEnd, partsOf } from "./days";
 
 /**
- * A Pay period, known within its Pay group by its first day (#537), with
+ * A Pay period, known within its Pay group by its first day, with
  * its last: both ISO dates.
  */
 export interface PayPeriod {
@@ -75,7 +75,7 @@ export const todayInUtc = () => new Date().toISOString().slice(0, 10);
 /**
  * The Pay periods a Pay group may have Schedules for, from `today`: from
  * the one containing it to the last starting by the end of next calendar
- * year (#540).
+ * year.
  */
 export function schedulablePayPeriods(
   structure: PayPeriodStructure,
@@ -101,7 +101,7 @@ const monthNames = [
 ] as const;
 
 /**
- * A Pay period by its dates, never a number (#537): Monthly `Mar 2027`,
+ * A Pay period by its dates, never a number: Monthly `Mar 2027`,
  * Semi-monthly `1–15 Mar 2027`, and the others by their range, `5–18 Jan
  * 2026`, `26 Jan – 1 Feb 2026`, `29 Dec 2025 – 11 Jan 2026`.
  */

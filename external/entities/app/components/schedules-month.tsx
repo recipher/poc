@@ -1,4 +1,4 @@
-// The Schedules tab's Month calendar (#541, calendar 1).
+// The Schedules tab's Month calendar.
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import {

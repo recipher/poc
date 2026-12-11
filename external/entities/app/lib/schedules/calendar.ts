@@ -1,4 +1,4 @@
-// The Schedules calendars (#541, calendars 1 and 2): each day's Holidays and
+// The Schedules calendars, Month and Year: each day's Holidays and
 // non-working Parties, the Milestones on each day, the months shown, the
 // span they move over, and the colours. Pure, plain ISO dates: the Month
 // view uses it, and so does the Year view.
@@ -44,7 +44,7 @@ export interface CalendarPeriod {
 }
 
 /**
- * The Parties' colours, fixed by role (#550): none is a status colour
+ * The Parties' colours, fixed by role: none is a status colour
  * (green, amber, red) or the moved-date blue.
  */
 export const partyColours: Record<Party, { dot: string; soft: string }> = {

@@ -18,7 +18,7 @@ export async function up(db: Kysely<any>): Promise<void> {
   // Pay period whose first day is `from_first_day` to the one whose first
   // day is `to_first_day`, and what it did to each period in `outcomes`,
   // by first day: `drafted`, `unchanged` (matches its Live Schedule),
-  // `kept` (matches its Draft) or `skipped`, with its reasons (#545). It
+  // `kept` (matches its Draft) or `skipped`, with its reasons. It
   // never changes: a Draft moved on to a later Generation doesn't change
   // what an earlier one says it did.
   await db.schema

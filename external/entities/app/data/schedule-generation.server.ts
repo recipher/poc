@@ -1,5 +1,5 @@
-// Generating a Pay group's Schedules (#539): a Generation, and a Draft for
-// each period that needs one.
+// Generating a Pay group's Schedules: a Generation, and a Draft for each
+// period that needs one (ADR 0057).
 import { newId, type Author, type Result } from "@poc/db";
 import type { Kysely } from "kysely";
 

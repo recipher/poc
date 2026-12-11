@@ -1,4 +1,4 @@
-// What a Draft would change about the Live Schedule it replaces (#539),
+// What a Draft would change about the Live Schedule it replaces,
 // as its review shows it before approving.
 import { payDateRuleInWords } from "../pay-groups";
 import { isoWeekdayShortNames } from "../working-weeks";
