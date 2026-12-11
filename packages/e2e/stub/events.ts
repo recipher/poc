@@ -7,7 +7,16 @@
 import { type ChildProcess, fork } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
-import { holidaysDetailTypes, owningAppDetailTypes } from "@poc/events";
+import {
+  accountSource,
+  entitiesSource,
+  holidaysDetailTypes,
+  holidaysSource,
+  owningAppDetailTypes,
+  settingsSource,
+  shellSource,
+  workerSource,
+} from "@poc/events";
 
 import {
   busLinks,
@@ -51,12 +60,12 @@ export function isReceiver(app: unknown): app is Receiver {
  * detailTypesOf}).
  */
 const subscriptions: Record<string, Receiver[]> = {
-  "poc.account": ["worker", "home", "inbox", "settings"],
-  "poc.worker": ["account", "home", "inbox", "settings"],
-  "poc.holidays": ["inbox"],
-  "poc.settings": ["worker", "account", "inbox", "access"],
-  "poc.shell": ["service"],
-  "poc.entities": ["account"],
+  [accountSource]: ["worker", "home", "inbox", "settings"],
+  [workerSource]: ["account", "home", "inbox", "settings"],
+  [holidaysSource]: ["inbox"],
+  [settingsSource]: ["worker", "account", "inbox", "access"],
+  [shellSource]: ["service"],
+  [entitiesSource]: ["account"],
 };
 
 /**
@@ -67,10 +76,10 @@ const detailTypesOf: Partial<
   Record<Receiver, Partial<Record<string, string[]>>>
 > = {
   settings: {
-    "poc.worker": [owningAppDetailTypes.emailChangeRequested],
-    "poc.account": [owningAppDetailTypes.emailChangeRequested],
+    [workerSource]: [owningAppDetailTypes.emailChangeRequested],
+    [accountSource]: [owningAppDetailTypes.emailChangeRequested],
   },
-  inbox: { "poc.holidays": [holidaysDetailTypes.syncFinished] },
+  inbox: { [holidaysSource]: [holidaysDetailTypes.syncFinished] },
 };
 
 /**
