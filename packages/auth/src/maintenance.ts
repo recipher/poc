@@ -20,13 +20,13 @@ import {
   type MaintenanceSwitch,
   parseMaintenanceSwitch,
   plannedOf,
-} from "./maintenance-switch";
+} from "./maintenance-switch.ts";
 
 export {
   type MaintenanceEntry,
   type MaintenanceSwitch,
   parseMaintenanceSwitch,
-} from "./maintenance-switch";
+} from "./maintenance-switch.ts";
 
 /**
  * Reads the switch's raw value: its JSON, or undefined when it has none.
