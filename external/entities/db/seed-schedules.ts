@@ -30,9 +30,11 @@ const brightsideSemiMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG008";
 const graniteFortnightly = "01KJ4M8Z2B3W5Q6R7T8V9PG012";
 /** Harbour Property Group Portugal, Lda.'s Four-weekly. */
 const portugalFourWeekly = "01KJ4M8Z2B3W5Q6R7T8V9PG014";
+/** Harbour Property Group Portugal, Lda.'s Monthly. */
+const portugalMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG015";
 
 /**
- * Gives five of the seeded Pay groups Schedules, between them every state
+ * Gives six of the seeded Pay groups Schedules, between them every state
  * a Schedule has but Out of date, through the App's own generate and
  * approve, by System, each Generation from the Pay period containing today
  * (UTC), as Generations must start (#548):
@@ -45,9 +47,12 @@ const portugalFourWeekly = "01KJ4M8Z2B3W5Q6R7T8V9PG014";
  *   the rest Drafts, its Pay date rule changed and the sixth generated
  *   again, so one Draft replaces a Live Schedule.
  * - Granite & Co Pty Ltd's Fortnightly: Live to the end of next year.
- * - Harbour Property Group Portugal, Lda.'s Four-weekly: one Generation
- *   over this year and next, skipping the periods next year's missing PT
- *   Country-year touches (`seedHolidays`), and any it made approved.
+ * - Harbour Property Group Portugal, Lda.'s Four-weekly: Live, as far as
+ *   it can be: in Portugal, it skips the periods next year's missing PT
+ *   Country-year touches (`seedHolidays`), in December all of them.
+ * - Harbour Property Group Portugal, Lda.'s Monthly: one Generation over
+ *   this year and next, skipping the periods that touch PT next year, and
+ *   leaving those it made Drafts.
  *
  * The other nine Pay groups get none. A Pay group that has had any
  * Generation, or is gone or Archived, is left exactly as it is, so a
@@ -97,6 +102,10 @@ export async function seedSchedules(db: Kysely<DB>) {
   await seeding(db, portugalFourWeekly, async (periods) => {
     await generate(db, portugalFourWeekly, periods);
     await approveDrafts(db, portugalFourWeekly);
+  });
+
+  await seeding(db, portugalMonthly, async (periods) => {
+    await generate(db, portugalMonthly, periods);
   });
 }
 

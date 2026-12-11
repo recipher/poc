@@ -33,6 +33,8 @@ const brightsideSemiMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG008";
 const graniteFortnightly = "01KJ4M8Z2B3W5Q6R7T8V9PG012";
 /** Harbour Property Group Portugal, Lda.'s Four-weekly. */
 const portugalFourWeekly = "01KJ4M8Z2B3W5Q6R7T8V9PG014";
+/** Harbour Property Group Portugal, Lda.'s Monthly. */
+const portugalMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG015";
 
 const withSchedules = [
   recipherMonthly,
@@ -40,6 +42,7 @@ const withSchedules = [
   brightsideSemiMonthly,
   graniteFortnightly,
   portugalFourWeekly,
+  portugalMonthly,
 ];
 
 /** Each period's states, newest first: `draft`, then `live 2`, `superseded 1`. */
@@ -165,8 +168,27 @@ describe("Entities' seeded Schedules", () => {
     for (const period of periods) expect(period.states).toEqual(["live 1"]);
   });
 
-  it("give Harbour Property Group Portugal's one Generation, over this year and next, skipping the periods next year's missing PT Country-year touches", async () => {
-    const generations = await data.listGenerations(portugalFourWeekly);
+  it("make one Four-weekly Live for every period it could make", async () => {
+    // In Portugal too, so it can make none touching next year: in
+    // December, that's every one.
+    const [generation, ...others] =
+      await data.listGenerations(portugalFourWeekly);
+
+    expect(others).toEqual([]);
+    for (const period of generation!.periods) {
+      if (period.kind === "skipped") continue;
+      expect(period).toMatchObject({
+        kind: "drafted",
+        now: { state: "approved", number: 1 },
+      });
+    }
+    for (const { states } of await statesOf(portugalFourWeekly)) {
+      expect(states).toEqual(["live 1"]);
+    }
+  });
+
+  it("give Harbour Property Group Portugal's Monthly one Generation, over this year and next, skipping the periods next year's missing PT Country-year touches", async () => {
+    const generations = await data.listGenerations(portugalMonthly);
 
     expect(generations).toHaveLength(1);
     const [{ periods }] = generations as [(typeof generations)[0]];
@@ -187,11 +209,13 @@ describe("Entities' seeded Schedules", () => {
     )) {
       expect(period.kind).toBe("skipped");
     }
-    // Any period it could make, it made Live: the Four-weekly.
-    for (const period of periods.filter(({ kind }) => kind !== "skipped")) {
+    // Any period it could make, it left a Draft.
+    const drafted = periods.filter(({ kind }) => kind !== "skipped");
+    expect(drafted.length).toBeGreaterThan(0);
+    for (const period of drafted) {
       expect(period).toMatchObject({
         kind: "drafted",
-        now: { state: "approved", number: 1 },
+        now: { state: "draft" },
       });
     }
   });

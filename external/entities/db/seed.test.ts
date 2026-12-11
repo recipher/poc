@@ -166,7 +166,7 @@ describe("Entities' seed", () => {
     expect(await owner.selectFrom("outbox").selectAll().execute()).toEqual([]);
   });
 
-  it("gives every seeded Legal Entity an open Pay group, and a couple of them two", async () => {
+  it("gives every seeded Legal Entity an open Pay group, and three of them two", async () => {
     const rows = await payGroups();
     const counts = seededLegalEntities.map(
       ({ id }) =>
@@ -174,7 +174,7 @@ describe("Entities' seed", () => {
     );
 
     expect(Math.min(...counts)).toBe(1);
-    expect(counts.filter((count) => count === 2)).toHaveLength(2);
+    expect(counts.filter((count) => count === 2)).toHaveLength(3);
     expect(Math.max(...counts)).toBe(2);
   });
 
