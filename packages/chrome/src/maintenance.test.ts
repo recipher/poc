@@ -55,7 +55,7 @@ describe("the maintenance page", () => {
     expect(heading).toHaveTextContent("Under maintenance");
     const updates = screen.getByRole("list", { name: "Updates" });
     expect(updates).toHaveTextContent(
-      "It’s closed while work is carried out on it.",
+      "Closed until maintenance work is completed.",
     );
     expect(within(updates).getByText(/09:00 UTC/)).toHaveAttribute(
       "datetime",

@@ -58,7 +58,7 @@ export function maintenancePage({
 ${progress(started, back)}
 <section aria-labelledby="updates">
 <h2 id="updates">Updates</h2>
-<ol aria-labelledby="updates" class="updates"><li>${started ? time(started) : ""}<p>${escape(message ?? "It’s closed while work is carried out on it.")}</p></li></ol>
+<ol aria-labelledby="updates" class="updates"><li>${started ? time(started) : ""}<p>${escape(message ?? "Closed until maintenance work is completed.")}</p></li></ol>
 </section>
 ${app ? "" : appList()}
 ${app ? `<p class="elsewhere">The rest of Pock is still open — pick another App from the menu.</p>` : ""}
