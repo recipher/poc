@@ -1,5 +1,16 @@
+import { TrashIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { Checkbox } from "@poc/ui/components/checkbox";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@poc/ui/components/dialog";
 import {
   Table,
   TableBody,
@@ -11,13 +22,23 @@ import {
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { Fragment, useState } from "react";
-import { data, Link, redirect, useLocation } from "react-router";
+import {
+  data,
+  Form,
+  Link,
+  redirect,
+  useLocation,
+  useNavigation,
+} from "react-router";
 
 import { ApproveSchedules } from "../components/approve-schedules";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import type { ApproveRefusal } from "../data/schedule-approval.server";
 import { payDateMilestone } from "../lib/milestone-sets";
-import { schedulePayGroupPageOf } from "../lib/schedule-search";
+import {
+  keepScheduleSearch,
+  schedulePayGroupPageOf,
+} from "../lib/schedule-search";
 import {
   dayLabel,
   payPeriodLabel,
@@ -91,7 +112,10 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         label,
         status: draft ? "draft" : live ? "live" : "none",
         cells,
-        draft: draft && draftReviewOf(draft, live),
+        draft: draft && {
+          ...draftReviewOf(draft, live),
+          outOfDate: draft.outOfDate,
+        },
         versions: versions.map((version) => ({
           number: version.number,
           state: version.state === "live" ? "Live" : "Superseded",
@@ -103,7 +127,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
-/** Why nothing was approved, as the page says it. */
+/** Why nothing was approved or discarded, as the page says it. */
 const refusals: Record<Exclude<ApproveRefusal, "notFound">, string> = {
   changed:
     "Some of these drafts have changed since the page loaded. Reload to see them as they are now.",
@@ -115,9 +139,11 @@ const refusals: Record<Exclude<ApproveRefusal, "notFound">, string> = {
 };
 
 /**
- * Approves the chosen Drafts (`draft`, one per Draft) together, then
- * shows the page again, keeping the list's search; if any refusal
- * applies, approves none and says why.
+ * Approves (`intent=approve`) or discards (`intent=discard`) the chosen
+ * Drafts (`draft`, one per Draft) together, then shows the page again,
+ * keeping the list's search; if any refusal applies, does nothing and
+ * says why. Approving with Out of date Drafts chosen names them, offering
+ * to generate their range again.
  */
 export async function action({
   request,
@@ -126,14 +152,36 @@ export async function action({
   context,
 }: Route.ActionArgs) {
   const form = await request.formData();
-  const approved = await context
-    .get(entitiesDataContext)
-    .approveSchedules(params.payGroupId, form.getAll("draft").map(String));
-  if (!approved.ok) {
-    if (approved.failure === "notFound") throw data(null, { status: 404 });
-    return data({ refusal: refusals[approved.failure] }, { status: 400 });
+  const entities = context.get(entitiesDataContext);
+  const chosen = form.getAll("draft").map(String);
+  const done =
+    form.get("intent") === "discard"
+      ? await entities.discardSchedules(params.payGroupId, chosen)
+      : await entities.approveSchedules(params.payGroupId, chosen);
+  if (done.ok) return redirect(schedulePayGroupPageOf(url, params.payGroupId));
+  if (done.failure === "notFound") throw data(null, { status: 404 });
+  if (done.failure !== "outOfDate") {
+    return data({ refusal: refusals[done.failure] }, { status: 400 });
   }
-  return redirect(schedulePayGroupPageOf(url, params.payGroupId));
+  const found = await entities.findSchedulePayGroup(params.payGroupId);
+  if (!found) throw data(null, { status: 404 });
+  const labels = done.outOfDate.map((period) =>
+    payPeriodLabel(period, found.payGroup.frequency),
+  );
+  const named = new Intl.ListFormat("en-GB").format(labels);
+  return data(
+    {
+      refusal:
+        labels.length === 1
+          ? `${named} is out of date: generate it again to approve it.`
+          : `${named} are out of date: generate them again to approve them.`,
+      generateAgain: {
+        from: done.outOfDate[0]!.first,
+        to: done.outOfDate.at(-1)!.first,
+      },
+    },
+    { status: 400 },
+  );
 }
 
 /**
@@ -162,6 +210,12 @@ const statusWords: Record<string, string> = {
   none: "No schedule",
 };
 
+/** A period's stripe colour and status in words: red for Out of date. */
+const statusOf = (period: Period) =>
+  period.draft?.outOfDate
+    ? { stripe: "bg-red-600", words: "Out of date" }
+    : { stripe: stripes[period.status], words: statusWords[period.status]! };
+
 /**
  * The Schedules tab's grid: one row per Pay period, by its label, and a
  * column per Milestone of the version, the Pay date's shaded, with an
@@ -182,7 +236,7 @@ export default function SchedulesPayGroupSchedules({
     period.draft ? [{ ...period, draft: period.draft }] : [],
   );
   const refusal =
-    actionData && "refusal" in actionData ? actionData.refusal : undefined;
+    actionData && "refusal" in actionData ? actionData : undefined;
   // Every Draft chosen afresh whenever the Drafts change.
   return (
     <Grid
@@ -207,7 +261,7 @@ function Grid({
   periods: Period[];
   drafts: (Period & { draft: NonNullable<Period["draft"]> })[];
   payGroupName: string;
-  refusal: string | undefined;
+  refusal: Refused | undefined;
 }) {
   const [chosen, setChosen] = useState(
     () => new Set(drafts.map(({ draft }) => draft.id)),
@@ -229,7 +283,7 @@ function Grid({
           payGroupName={payGroupName}
         />
       )}
-      {refusal && <Refusal refusal={refusal} />}
+      {refusal && <Refusal {...refusal} />}
       <Table aria-label="Schedules" className="rounded-md border">
         <TableHeader>
           <TableRow>
@@ -253,20 +307,21 @@ function Grid({
         </TableHeader>
         <TableBody>
           {periods.map((period) => {
-            const status = statusWords[period.status]!;
+            const { stripe, words: status } = statusOf(period);
             const opens = period.versions.length > 0;
             const opened = opens && open === period.first;
             return (
               <Fragment key={period.first}>
                 <TableRow
                   data-status={period.status}
+                  data-out-of-date={period.draft?.outOfDate || undefined}
                   className={cn(
                     period.status === "none" &&
                       "bg-muted/40 text-muted-foreground",
                     opened && "bg-muted",
                   )}
                 >
-                  <TableCell className={cn("w-1 p-0", stripes[period.status])}>
+                  <TableCell className={cn("w-1 p-0", stripe)}>
                     <span className="sr-only">{status}</span>
                   </TableCell>
                   <TableCell className="w-8 px-2">
@@ -390,16 +445,98 @@ function ApprovalBar({
   chosen: (Period & { draft: NonNullable<Period["draft"]> })[];
   payGroupName: string;
 }) {
+  const approving = useNavigation().state === "submitting";
   return (
     <div className="flex items-center gap-3">
       <ApproveSchedules chosen={chosen} payGroupName={payGroupName} />
+      <DiscardButton
+        chosen={chosen}
+        payGroupName={payGroupName}
+        busy={approving}
+      />
     </div>
   );
 }
 
-/** Why nothing was approved, with Reload. */
-function Refusal({ refusal }: { refusal: string }) {
+/**
+ * Discard n, for the chosen Drafts: it asks to confirm, then posts each
+ * chosen Draft's id as `draft`, with `intent=discard`.
+ */
+function DiscardButton({
+  chosen,
+  payGroupName,
+  busy,
+}: {
+  chosen: { draft: { id: string } }[];
+  payGroupName: string;
+  busy: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const count = chosen.length;
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline" disabled={count === 0 || busy}>
+          <TrashIcon aria-hidden className="size-4" />
+          Discard {count}
+        </Button>
+      </DialogTrigger>
+      <DialogContent showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>
+            Discard {count} {count === 1 ? "draft" : "drafts"}?
+          </DialogTitle>
+          <DialogDescription>
+            Their periods keep any Live schedules. Generate again to draft them
+            anew.
+          </DialogDescription>
+        </DialogHeader>
+        <Form method="post" onSubmit={() => setOpen(false)}>
+          <input type="hidden" name="payGroupName" value={payGroupName} />
+          {chosen.map(({ draft }) => (
+            <input key={draft.id} type="hidden" name="draft" value={draft.id} />
+          ))}
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button type="button" variant="outline">
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button
+              type="submit"
+              name="intent"
+              value="discard"
+              variant="destructive"
+            >
+              Discard
+            </Button>
+          </DialogFooter>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Why nothing was approved or discarded, and the range of periods to
+ * generate again, should it be Out of date Drafts.
+ */
+interface Refused {
+  refusal: string;
+  generateAgain?: { from: string; to: string };
+}
+
+/**
+ * Why nothing was approved or discarded, with Reload, or, for Out of date
+ * Drafts, Generate again, opening the form on their range.
+ */
+function Refusal({ refusal, generateAgain }: Refused) {
   const { pathname, search } = useLocation();
+  const again = new URLSearchParams(keepScheduleSearch(search));
+  if (generateAgain) {
+    again.set("from", generateAgain.from);
+    again.set("to", generateAgain.to);
+  }
   return (
     <p
       role="alert"
@@ -407,9 +544,15 @@ function Refusal({ refusal }: { refusal: string }) {
     >
       {refusal}
       <Button size="xs" variant="outline" asChild>
-        <Link to={{ pathname, search }} replace>
-          Reload
-        </Link>
+        {generateAgain ? (
+          <Link to={{ pathname: `${pathname}/generate`, search: `?${again}` }}>
+            Generate again
+          </Link>
+        ) : (
+          <Link to={{ pathname, search }} replace>
+            Reload
+          </Link>
+        )}
       </Button>
     </p>
   );

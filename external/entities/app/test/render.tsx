@@ -124,7 +124,9 @@ import SchedulesPayGroup, {
   ErrorBoundary as SchedulesPayGroupError,
   loader as schedulesPayGroupLoader,
 } from "../routes/schedules-pay-group";
-import SchedulesPayGroupChanges from "../routes/schedules-pay-group-changes";
+import SchedulesPayGroupChanges, {
+  loader as schedulesPayGroupChangesLoader,
+} from "../routes/schedules-pay-group-changes";
 import SchedulesPayGroupGenerations, {
   loader as schedulesPayGroupGenerationsLoader,
 } from "../routes/schedules-pay-group-generations";
@@ -385,6 +387,7 @@ export function renderAt(
                       {
                         path: "changes",
                         Component: SchedulesPayGroupChanges,
+                        loader: schedulesPayGroupChangesLoader,
                       },
                     ],
                   },

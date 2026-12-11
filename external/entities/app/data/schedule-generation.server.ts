@@ -20,6 +20,8 @@ import { loadScheduleInputs } from "./schedule-inputs.server.ts";
 import {
   addScheduleChange,
   changeDatesOf,
+  discardDrafts,
+  discardReasons,
   insertDraft,
   storedSchedules,
 } from "./schedule-records.server.ts";
@@ -205,17 +207,19 @@ export async function generateSchedules(
           break;
         case "unchanged":
           if (draft) {
-            await trx
-              .deleteFrom("schedules")
-              .where("id", "=", draft.id)
-              .execute();
-            await addScheduleChange(trx, {
-              ...change,
-              kind: "discarded",
-              reason: "Matched Live",
-              before: changeDatesOf(draft.schedule),
-              after: null,
-            });
+            await discardDrafts(
+              trx,
+              author,
+              payGroupId,
+              [
+                {
+                  id: draft.id,
+                  first: outcome.first,
+                  dates: changeDatesOf(draft.schedule),
+                },
+              ],
+              discardReasons.matchedLive,
+            );
           }
           break;
         case "drafted":

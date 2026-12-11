@@ -277,6 +277,78 @@ export async function insertDraft(
   return id;
 }
 
+/** Why a Pay group's Schedules can't be approved or discarded now. */
+export type PayGroupLockRefusal =
+  "notFound" | "payGroupArchived" | "legalEntityArchived";
+
+/**
+ * Takes the Pay group `payGroupId`'s row lock in `trx`, which every write
+ * of its Schedules holds, so they run one after the other: a refusal for
+ * an unknown Pay group, or one that is, or whose Legal Entity is,
+ * Archived.
+ */
+export async function lockPayGroupSchedules(
+  trx: Transaction<DB>,
+  payGroupId: string,
+): Promise<PayGroupLockRefusal | undefined> {
+  const locked = await trx
+    .selectFrom("payGroups")
+    .innerJoin("legalEntities", "legalEntities.id", "payGroups.legalEntityId")
+    .select([
+      "payGroups.archived",
+      "legalEntities.archived as legalEntityArchived",
+    ])
+    .where("payGroups.id", "=", payGroupId)
+    .forUpdate("payGroups")
+    .executeTakeFirst();
+  if (!locked) return "notFound";
+  if (locked.archived) return "payGroupArchived";
+  if (locked.legalEntityArchived) return "legalEntityArchived";
+  return undefined;
+}
+
+/**
+ * Why a Draft was discarded, as its `discarded` Change says: chosen and
+ * discarded, or found matching its Live Schedule by a Generation; later,
+ * its Pay group or Legal Entity archived (#566), or its Pay frequency or
+ * Period start changed (#565).
+ */
+export const discardReasons = {
+  discarded: "Discarded",
+  matchedLive: "Matched Live",
+  payGroupArchived: "Pay group archived",
+  legalEntityArchived: "Legal entity archived",
+  structureChanged: "Pay frequency or period start changed",
+} as const;
+export type DiscardReason =
+  (typeof discardReasons)[keyof typeof discardReasons];
+
+/**
+ * Deletes the Pay group `payGroupId`'s Drafts `drafts`, by `author`, in
+ * `trx`, which must hold its row lock (`lockPayGroupSchedules`), each
+ * with a `discarded` Change from its dates to none, giving `reason`.
+ */
+export async function discardDrafts(
+  trx: Transaction<DB>,
+  author: Author,
+  payGroupId: string,
+  drafts: readonly { id: string; first: string; dates: StoredDate[] }[],
+  reason: DiscardReason,
+) {
+  for (const { id, first, dates } of drafts) {
+    await trx.deleteFrom("schedules").where("id", "=", id).execute();
+    await addScheduleChange(trx, {
+      payGroupId,
+      first,
+      kind: "discarded",
+      by: author,
+      reason,
+      before: dates,
+      after: null,
+    });
+  }
+}
+
 /** The kinds of Change a Schedule's History holds. */
 export type ScheduleChangeKind = "generated" | "approved" | "discarded";
 

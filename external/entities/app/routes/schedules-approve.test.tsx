@@ -8,7 +8,7 @@ import type { Country } from "@poc/ui/lib/countries";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
-import { renderAt } from "../test/render";
+import { location, renderAt } from "../test/render";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 
 // The tests add Legal Entities, generate their Schedules and approve
@@ -276,5 +276,126 @@ describe("approving Drafts from the Schedules tab", () => {
       );
       expect(await versionsOf(payGroupId)).toEqual([1, 0]);
     });
+  });
+});
+
+describe("Out of date Drafts, and discarding Drafts", () => {
+  /** A Pay group in `country` with Drafts for Dec 2026 to Mar 2027. */
+  async function fourDrafts(country: Country) {
+    const added = await addSchedulablePayGroup(owner, data, country);
+    await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
+    await data.generateSchedules(added.payGroupId, {
+      from: "2026-12-01",
+      to: "2027-03-01",
+    });
+    return added;
+  }
+
+  /** Makes the last days of Jan and Feb 2027 Holidays in `country`. */
+  async function moveJanuaryAndFebruary(country: Country) {
+    await holdCountryYears(
+      owner,
+      country,
+      { 2027: { Midwinter: "2027-01-29", Thaw: "2027-02-26" } },
+      2,
+    );
+  }
+
+  it("marks a Draft Out of date once its inputs change, in red", async () => {
+    const { payGroupId } = await fourDrafts("PT");
+    await moveJanuaryAndFebruary("PT");
+
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    const january = await row("Jan 2027");
+    expect(january).toHaveAttribute("data-status", "draft");
+    expect(january).toHaveAttribute("data-out-of-date", "true");
+    expect(january.querySelector("td")).toHaveClass("bg-red-600");
+    expect(within(january).getByText("Out of date")).toBeInTheDocument();
+    expect(await row("Dec 2026")).not.toHaveAttribute("data-out-of-date");
+  });
+
+  it("approves nothing with an Out of date Draft chosen, naming them, and Generate again opens on their range", async () => {
+    const { payGroupId } = await fourDrafts("IE");
+    renderAt(`/schedules/${payGroupId}?q=payroll`, data);
+    await row("Jan 2027");
+    await moveJanuaryAndFebruary("IE");
+
+    fireEvent.click(
+      await within(await pane()).findByRole("button", {
+        name: "Approve 4: 4 new, 0 replace Live",
+      }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Approve",
+      }),
+    );
+
+    const refusal = await within(await pane()).findByRole("alert");
+    expect(refusal).toHaveTextContent(
+      "Jan 2027 and Feb 2027 are out of date: generate them again to approve them.",
+    );
+    expect(
+      (await data.listSchedules(payGroupId)).every(
+        ({ versions }) => versions.length === 0,
+      ),
+    ).toBe(true);
+    fireEvent.click(
+      within(refusal).getByRole("link", { name: "Generate again" }),
+    );
+    const heading = await within(await pane()).findByRole("heading", {
+      name: "Generate schedules",
+    });
+    const form = within(heading.closest("form")!);
+    expect(form.getByLabelText("From")).toHaveTextContent("Jan 2027");
+    expect(form.getByLabelText("To")).toHaveTextContent("Feb 2027");
+    expect(location()).toBe(
+      `/schedules/${payGroupId}/generate?q=payroll&from=2027-01-01&to=2027-02-01`,
+    );
+  });
+
+  it("discards the chosen Drafts once confirmed", async () => {
+    const { payGroupId } = await fourDrafts("NL");
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    fireEvent.click(
+      within(await row("Feb 2027")).getByRole("checkbox", {
+        name: "Choose Feb 2027",
+      }),
+    );
+    fireEvent.click(
+      await within(await pane()).findByRole("button", { name: "Discard 3" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Discard 3 drafts?",
+    });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Discard" }));
+
+    await expect
+      .poll(async () => (await row("Dec 2026")).dataset.status)
+      .toBe("none");
+    expect((await row("Jan 2027")).dataset.status).toBe("none");
+    expect((await row("Feb 2027")).dataset.status).toBe("draft");
+    expect((await row("Mar 2027")).dataset.status).toBe("none");
+    expect(
+      (await data.listSchedules(payGroupId)).map(({ first }) => first),
+    ).toEqual(["2027-02-01"]);
+  });
+
+  it("counts each Pay group's Drafts and Out of date ones in the list", async () => {
+    const { payGroupId, legalEntityId } = await fourDrafts("SK");
+    await moveJanuaryAndFebruary("SK");
+    const { legalName } = (await data.findLegalEntity(legalEntityId))!;
+
+    renderAt(
+      `/schedules/${payGroupId}?q=${encodeURIComponent(legalName)}`,
+      data,
+    );
+
+    const listed = await screen.findByRole("listitem", { name: legalName });
+    expect(listed).toHaveTextContent(
+      "No live schedules · 4 drafts · 2 out of date",
+    );
   });
 });
