@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isCountry } from "./countries";
+import { byCountryName, isCountry, type Country } from "./countries";
 
 describe("isCountry", () => {
   it("accepts an assigned code", () => {
@@ -12,5 +12,13 @@ describe("isCountry", () => {
     expect(isCountry("EU")).toBe(false);
     expect(isCountry("gb")).toBe(false);
     expect(isCountry("")).toBe(false);
+  });
+});
+
+describe("byCountryName", () => {
+  it("orders countries by their names, not their codes", () => {
+    const codes: Country[] = ["GB", "DE", "AX", "AL"];
+
+    expect(codes.sort(byCountryName)).toEqual(["AX", "AL", "DE", "GB"]);
   });
 });

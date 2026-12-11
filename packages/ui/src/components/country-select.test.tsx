@@ -55,4 +55,28 @@ describe("CountrySelect", () => {
     fireEvent.click(within(listbox).getByRole("option", { name: "Japan" }));
     expect(submitted(form, "country")).toBe("JP");
   });
+
+  it("leaves out the countries it's told to", async () => {
+    render(
+      <form aria-label="Working week">
+        <CountrySelect
+          name="country"
+          aria-label="Country"
+          leaveOut={["AF", "JP"]}
+        />
+      </form>,
+    );
+
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Country" }), {
+      key: "Enter",
+    });
+
+    const listbox = await screen.findByRole("listbox");
+    const options = within(listbox).getAllByRole("option");
+    expect(options).toHaveLength(247);
+    expect(options[0]).toHaveTextContent("Åland Islands");
+    expect(
+      within(listbox).queryByRole("option", { name: "Japan" }),
+    ).not.toBeInTheDocument();
+  });
 });

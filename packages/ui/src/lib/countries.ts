@@ -270,5 +270,9 @@ export function countryName(country: Country): string {
   return names.of(country) ?? country;
 }
 
+/** Orders countries by their names, for `sort`: "Åland Islands" before "Albania". */
+export const byCountryName = (a: Country, b: Country) =>
+  countryName(a).localeCompare(countryName(b), "en");
+
 /** The box each country's flag is drawn in: 36 wide by 26 high. */
 export const flagViewBox = "0 5 36 26";

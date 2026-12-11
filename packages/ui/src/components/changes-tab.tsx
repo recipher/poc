@@ -89,6 +89,7 @@ const kindLabels: Record<string, string> = {
   edited: "Edited",
   archived: "Archived",
   restored: "Restored",
+  removed: "Removed",
   started: "History starts here",
 };
 
