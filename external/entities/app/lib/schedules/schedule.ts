@@ -1,0 +1,362 @@
+/**
+ * The Schedule calculation (#543, ADRs 0049, 0051 and 0058): pure and
+ * synchronous, plain data in and out, ISO `YYYY-MM-DD` dates. Everything
+ * that makes, compares or recalculates a Schedule goes through it. The Pay
+ * date rule, moving dates and the chain stay private.
+ */
+
+import type { Country } from "@poc/ui/lib/countries";
+
+import type { Milestone, Parties } from "../milestone-sets";
+import {
+  weekdays,
+  type PayDateRule,
+  type PayDateStructure,
+} from "../pay-groups";
+import { mondayToFriday, type WorkingWeek } from "../working-weeks";
+import { addDays, isoFrom, isoWeekdayOf, monthEnd, partsOf } from "./days";
+import type { PayPeriod } from "./pay-periods";
+
+/** A Party's place: its id, its Country and its Region's code, if it has one. */
+export interface PartyPlace {
+  id: string;
+  country: Country;
+  region: string | null;
+}
+
+/** A Party, by its role in a Milestone. */
+export type Party = keyof Parties;
+
+/**
+ * A Pay group's Parties: its Legal Entity, its Account (none for an Internal
+ * one) and its effective Payroll provider (ADR 0050), if it has one.
+ */
+export interface ScheduleParties {
+  legalEntity: PartyPlace;
+  account: PartyPlace | null;
+  payrollProvider: PartyPlace | null;
+}
+
+/**
+ * A Holiday as the Copy holds it: its name, its date, its Observed date if
+ * it has one, and the codes of the Regions that keep it, none for one kept
+ * by the whole Country.
+ */
+export interface Holiday {
+  name: string;
+  date: string;
+  observed?: string | null;
+  regions: readonly string[];
+}
+
+/** A Country-year the Copy holds: no Holidays still counts as held. */
+export interface CountryYear {
+  country: Country;
+  year: number;
+  holidays: readonly Holiday[];
+}
+
+/**
+ * What decides the Working days: the Working weeks set, Monday to Friday
+ * for a Country not among them (ADR 0053), and the Country-years held.
+ */
+export interface Calendar {
+  workingWeeks: readonly WorkingWeek[];
+  countryYears: readonly CountryYear[];
+}
+
+/** Everything a Schedule is calculated from, as plain data. */
+export interface ScheduleInput {
+  structure: PayDateStructure;
+  milestoneSetVersion: { id: string; milestones: readonly Milestone[] };
+  parties: ScheduleParties;
+  calendar: Calendar;
+}
+
+/**
+ * Why a date moved off a day, for one of its Parties: a Holiday kept in
+ * `place` (its Country's code, or its Region's for a Region's Holiday), or
+ * a day outside its Country's Working week.
+ */
+export type MoveReason =
+  | { kind: "holiday"; name: string; party: Party; place: string }
+  | { kind: "outside-working-week"; party: Party; country: Country };
+
+/**
+ * One Milestone's dates, the Pay date included: where its gap alone put
+ * it, counted from where its neighbour landed (the Pay date's from its
+ * rule), and where it landed, moved off non-working days away from the Pay
+ * date. `movedBecause` says why its gap-alone date wasn't a working day,
+ * empty when it didn't move. Reasons are shown, never stored (ADR 0059).
+ */
+export interface ScheduleDate {
+  milestone: string;
+  gapAlone: string;
+  landed: string;
+  movedBecause: MoveReason[];
+}
+
+/**
+ * What a Schedule was built from (ADR 0059): its Milestone set version,
+ * the Pay date structure, the Parties its Milestones keep, with their
+ * places, and the Working week of each of their Countries.
+ */
+export interface ScheduleInputs {
+  milestoneSetVersionId: string;
+  frequency: PayDateStructure["frequency"];
+  periodStart: string | null;
+  rule: PayDateRule;
+  parties: Partial<Record<Party, PartyPlace>>;
+  workingWeeks: WorkingWeek[];
+}
+
+/** A Pay period's Schedule: each Milestone's dates, in order, and its inputs. */
+export interface Schedule {
+  period: PayPeriod;
+  dates: ScheduleDate[];
+  inputs: ScheduleInputs;
+}
+
+/**
+ * Why a Schedule can't be made: a Country-year a day it checks needs that
+ * isn't held, or a Party a Milestone names that the Pay group hasn't, and
+ * so a Milestone with none left.
+ */
+export type UnmadeReason =
+  | { kind: "missing-country-year"; country: Country; year: number }
+  | { kind: "missing-party"; party: Party };
+
+/** A Schedule, or the reasons it can't be made. */
+export type ScheduleOutcome =
+  | { kind: "made"; schedule: Schedule }
+  | { kind: "unmade"; reasons: UnmadeReason[] };
+
+const parties: readonly Party[] = ["legalEntity", "account", "payrollProvider"];
+
+/** Where the Pay date rule puts the Pay date for `period`, before any move. */
+function payDateByRule(rule: PayDateRule, { first, last }: PayPeriod) {
+  switch (rule.kind) {
+    case "last-day":
+      return last;
+    case "days-before-end":
+      return addDays(last, -rule.days);
+    case "days-after-end":
+      return addDays(last, rule.days);
+    case "weekday": {
+      const weekday = weekdays.indexOf(rule.weekday) + 1;
+      if (rule.placement === "last-of-period") {
+        const back = (isoWeekdayOf(last) - weekday + 7) % 7;
+        return addDays(last, -back);
+      }
+      const on = (weekday - isoWeekdayOf(last) + 7) % 7 || 7;
+      return addDays(last, on);
+    }
+    case "day-of-month": {
+      const { year, month } = partsOf(first);
+      const end = monthEnd(
+        isoFrom(year, rule.month === "period-month" ? month : month + 1, 1),
+      );
+      const last = partsOf(end);
+      return isoFrom(last.year, last.month, Math.min(rule.day, last.day));
+    }
+  }
+}
+
+/** One Party, with its role and place. */
+interface PlacedParty extends PartyPlace {
+  party: Party;
+}
+
+/**
+ * The Working days of a calendar, for one Party at a time: walking day by
+ * day, it notes each Country-year it needed and doesn't hold.
+ */
+function workingDays({ workingWeeks, countryYears }: Calendar) {
+  const missing = new Map<string, UnmadeReason>();
+  const held = new Set(
+    countryYears.map(({ country, year }) => `${country} ${year}`),
+  );
+
+  /** Why `date` isn't a working day for `party`: empty when it is. */
+  function whyNotWorking(party: PlacedParty, date: string): MoveReason[] {
+    const year = partsOf(date).year;
+    if (!held.has(`${party.country} ${year}`)) {
+      missing.set(`${party.country} ${year}`, {
+        kind: "missing-country-year",
+        country: party.country,
+        year,
+      });
+    }
+    const reasons: MoveReason[] = countryYears
+      .filter(({ country }) => country === party.country)
+      .flatMap(({ holidays }) => holidays)
+      .filter(
+        (holiday) =>
+          (holiday.observed ?? holiday.date) === date &&
+          (holiday.regions.length === 0 ||
+            (party.region !== null && holiday.regions.includes(party.region))),
+      )
+      .map((holiday) => ({
+        kind: "holiday",
+        name: holiday.name,
+        party: party.party,
+        place: holiday.regions.length === 0 ? party.country : party.region!,
+      }));
+    if (
+      !workingWeekOf(workingWeeks, party.country).includes(isoWeekdayOf(date))
+    ) {
+      reasons.push({
+        kind: "outside-working-week",
+        party: party.party,
+        country: party.country,
+      });
+    }
+    return reasons;
+  }
+
+  return { whyNotWorking, missing };
+}
+
+/** `country`'s Working week: Monday to Friday unless one is set. */
+function workingWeekOf(workingWeeks: readonly WorkingWeek[], country: Country) {
+  return (
+    workingWeeks.find((each) => each.country === country)?.days ??
+    mondayToFriday
+  );
+}
+
+/**
+ * The Schedule of `period` for `input`: the Pay date by its rule, then each
+ * Milestone out from it by its gap from where its neighbour landed, each
+ * moved off its Parties' non-working days, away from the Pay date (the Pay
+ * date earlier, unless its rule puts it after the period ends). Or the
+ * reasons it can't be made.
+ */
+export function calculateSchedule(
+  input: ScheduleInput,
+  period: PayPeriod,
+): ScheduleOutcome {
+  const { structure, milestoneSetVersion, calendar } = input;
+  const { milestones } = milestoneSetVersion;
+  const { whyNotWorking, missing } = workingDays(calendar);
+  const missingParties = new Set<Party>();
+
+  /** A Milestone's Parties the Pay group has, noting any it has none of. */
+  function partiesOf(milestone: Milestone): PlacedParty[] {
+    const named = parties.filter((party) => milestone[party]);
+    const kept = named.flatMap((party) => {
+      const place = input.parties[party];
+      return place === null ? [] : [{ party, ...place }];
+    });
+    if (kept.length === 0) {
+      for (const party of named) missingParties.add(party);
+    }
+    return kept;
+  }
+
+  /** `gapAlone` moved a day at a time by `step` until every Party works. */
+  function land(milestone: Milestone, gapAlone: string, step: 1 | -1) {
+    const kept = partiesOf(milestone);
+    const reasonsOn = (date: string) =>
+      kept.flatMap((party) => whyNotWorking(party, date));
+    const movedBecause = reasonsOn(gapAlone);
+    let landed = gapAlone;
+    while (reasonsOn(landed).length > 0) landed = addDays(landed, step);
+    return { milestone: milestone.name, gapAlone, landed, movedBecause };
+  }
+
+  const payDateAt = milestones.findIndex(({ side }) => side === "pay-date");
+  const dates: ScheduleDate[] = [];
+  const payDate = payDateByRule(structure.rule, period);
+  dates[payDateAt] = land(
+    milestones[payDateAt]!,
+    payDate,
+    payDate > period.last ? 1 : -1,
+  );
+  for (let index = payDateAt - 1; index >= 0; index--) {
+    const milestone = milestones[index]!;
+    const from = dates[index + 1]!.landed;
+    dates[index] = land(milestone, addDays(from, -milestone.days), -1);
+  }
+  for (let index = payDateAt + 1; index < milestones.length; index++) {
+    const milestone = milestones[index]!;
+    const from = dates[index - 1]!.landed;
+    dates[index] = land(milestone, addDays(from, milestone.days), 1);
+  }
+
+  if (missingParties.size > 0 || missing.size > 0) {
+    return {
+      kind: "unmade",
+      reasons: [
+        ...parties
+          .filter((party) => missingParties.has(party))
+          .map((party): UnmadeReason => ({ kind: "missing-party", party })),
+        ...[...missing.keys()].sort().map((key) => missing.get(key)!),
+      ],
+    };
+  }
+
+  const used = new Map<Party, PartyPlace>();
+  for (const milestone of milestones) {
+    for (const { party, ...place } of partiesOf(milestone)) {
+      used.set(party, place);
+    }
+  }
+  const countries = [
+    ...new Set([...used.values()].map((each) => each.country)),
+  ];
+  return {
+    kind: "made",
+    schedule: {
+      period,
+      dates,
+      inputs: {
+        milestoneSetVersionId: milestoneSetVersion.id,
+        frequency: structure.frequency,
+        periodStart: structure.periodStart,
+        rule: structure.rule,
+        parties: Object.fromEntries(
+          parties
+            .filter((party) => used.has(party))
+            .map((party) => [party, used.get(party)!]),
+        ),
+        workingWeeks: countries.sort().map((country) => ({
+          country,
+          days: workingWeekOf(calendar.workingWeeks, country),
+        })),
+      },
+    },
+  };
+}
+
+/** `value` as JSON with every object's keys in order, as storage may not keep them. */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_, each: unknown) =>
+    each && typeof each === "object" && !Array.isArray(each)
+      ? Object.fromEntries(
+          Object.entries(each).sort(([a], [b]) => (a < b ? -1 : 1)),
+        )
+      : each,
+  );
+}
+
+/**
+ * Whether `a` and `b` are the same Schedule: the same period, each
+ * Milestone's gap-alone and landed dates, and the same inputs. Why a date
+ * moved is ignored, as it's never stored (ADR 0059). It decides whether a
+ * period matches its Live Schedule or Draft, and whether a Draft is Out of
+ * date.
+ */
+export function sameSchedule(a: Schedule, b: Schedule): boolean {
+  const compared = ({ period, dates, inputs }: Schedule) =>
+    canonical({
+      period,
+      dates: dates.map(({ milestone, gapAlone, landed }) => ({
+        milestone,
+        gapAlone,
+        landed,
+      })),
+      inputs,
+    });
+  return compared(a) === compared(b);
+}
