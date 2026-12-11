@@ -270,6 +270,78 @@ describe("the default Milestone sets", () => {
   });
 });
 
+describe("the seeded Working weeks", () => {
+  const seedWorkingWeeks = migrations["2026121016_seed_working_weeks"]!;
+
+  const workingWeeks = (db: Kysely<DB>) =>
+    db
+      .selectFrom("workingWeeks")
+      .selectAll()
+      .orderBy("country")
+      .execute();
+
+  it("are the 13 Countries timeanddate.com lists with other weeks, by System", async () => {
+    const rows = await workingWeeks(owner);
+
+    expect(rows.map(({ country, days }) => [country, days])).toEqual([
+      ["BD", [1, 2, 3, 4, 7]],
+      ["BH", [1, 2, 3, 4, 7]],
+      ["BN", [1, 2, 3, 4, 6]],
+      ["EG", [1, 2, 3, 4, 7]],
+      ["IL", [1, 2, 3, 4, 7]],
+      ["IR", [1, 2, 3, 4, 6, 7]],
+      ["JO", [1, 2, 3, 4, 7]],
+      ["KW", [1, 2, 3, 4, 7]],
+      ["NP", [1, 2, 3, 4, 5, 7]],
+      ["OM", [1, 2, 3, 4, 7]],
+      ["QA", [1, 2, 3, 4, 7]],
+      ["SA", [1, 2, 3, 4, 7]],
+      ["SY", [1, 2, 3, 4, 7]],
+    ]);
+    for (const row of rows) {
+      expect(row).toEqual(
+        expect.objectContaining({
+          id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+          removed: false,
+          version: 1,
+          createdBy: SYSTEM,
+          updatedBy: SYSTEM,
+        }),
+      );
+    }
+  });
+
+  it("each have an Added Change by System, record kind working-week", async () => {
+    const saudiArabia = (await workingWeeks(owner)).find(
+      ({ country }) => country === "SA",
+    )!;
+
+    const { changes } = await readHistory(owner, {
+      record: "working-week",
+      id: saudiArabia.id,
+    });
+    expect(changes).toEqual([
+      expect.objectContaining({
+        kind: "added",
+        version: 1,
+        by: SYSTEM,
+        before: null,
+        after: { country: "SA", days: [1, 2, 3, 4, 7], removed: false },
+      }),
+    ]);
+  });
+
+  it("are added only for Countries not already set", async () => {
+    await rolledBack(async (trx) => {
+      const before = await workingWeeks(trx);
+
+      await seedWorkingWeeks.up(trx);
+
+      expect(await workingWeeks(trx)).toEqual(before);
+    });
+  });
+});
+
 describe("the Legal Entities' Payroll providers backfill", () => {
   const backfill =
     migrations["2026121008_backfill_legal_entity_payroll_providers"]!;

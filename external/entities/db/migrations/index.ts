@@ -15,6 +15,7 @@ import * as seedDefaultMilestoneSets from "./2026121012_seed_default_milestone_s
 import * as addPayGroupMilestoneSet from "./2026121013_add_pay_group_milestone_set.ts";
 import * as addHistoryReason from "./2026121014_add_history_reason.ts";
 import * as createWorkingWeeks from "./2026121015_create_working_weeks.ts";
+import * as seedWorkingWeeks from "./2026121016_seed_working_weeks.ts";
 
 /**
  * Entities' migrations, by their timestamp-prefixed names, run in order on
@@ -41,4 +42,5 @@ export const migrations: Migrations = {
   "2026121013_add_pay_group_milestone_set": addPayGroupMilestoneSet,
   "2026121014_add_history_reason": addHistoryReason,
   "2026121015_create_working_weeks": createWorkingWeeks,
+  "2026121016_seed_working_weeks": seedWorkingWeeks,
 };
