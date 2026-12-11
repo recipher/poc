@@ -9,17 +9,22 @@ import { findApp } from "./apps";
  * shows the entry's `message` and `until` when given: `until` in UTC, which
  * a one-line inline script rewrites in the browser's time zone, the server
  * knowing no User's. The only Content-Security-Policy on its responses is
- * `frame-ancestors`, which lets the script run.
+ * `frame-ancestors`, which lets the script run. With `local`, it says that
+ * `POC_MAINTENANCE` on the server shut it, which `npm run maintenance`
+ * can't change: that's only ever set in Isolation, e2e and tests.
  */
 export function maintenancePage({
   slug,
   until,
   message,
+  local = false,
 }: {
   slug?: string;
   since: string;
   until?: string;
   message?: string;
+  /** Whether `POC_MAINTENANCE` on the server, not the switch, shut it. */
+  local?: boolean;
 }): string {
   const name = (slug && findApp(slug)?.label) ?? "Pock";
   const heading = `${name} is under maintenance`;
@@ -42,6 +47,7 @@ export function maintenancePage({
 <h1>${escape(heading)}</h1>
 <p>${escape(message ?? "It’s shut while work is done on it. Try again later.")}</p>
 ${expected}
+${local ? `<p><small><code>POC_MAINTENANCE</code> on this server shut it, so <code>npm run maintenance</code> can’t reopen it: restart the server without <code>POC_MAINTENANCE</code>.</small></p>` : ""}
 </main>
 ${expected && `<script>${localTimes}</script>`}
 </body>

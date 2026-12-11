@@ -80,19 +80,26 @@ export function maintenanceSource(
  * it has none, and reads again 30 s later.
  */
 export function maintenanceReader({
-  fetch = maintenanceSource(),
+  fetch,
   now = Date.now,
+  local = fetch === undefined && process.env.POC_MAINTENANCE !== undefined,
 }: {
   fetch?: MaintenanceFetch;
   now?: () => number;
+  /**
+   * Whether `fetch` reads `POC_MAINTENANCE`, not the switch's parameter,
+   * so the maintenance page can say `npm run maintenance` can't change it.
+   */
+  local?: boolean;
 } = {}) {
+  const source = fetch ?? maintenanceSource();
   let value: MaintenanceSwitch = {};
   let readAt: number | undefined;
   let reading: Promise<MaintenanceSwitch> | undefined;
 
   async function read(): Promise<MaintenanceSwitch> {
     try {
-      value = parseMaintenanceSwitch(await fetch());
+      value = parseMaintenanceSwitch(await source());
     } catch (error) {
       console.error("Couldn't read the Maintenance switch", error);
     }
@@ -111,6 +118,8 @@ export function maintenanceReader({
   }
 
   return {
+    /** Whether this server's switch is `POC_MAINTENANCE`, not the parameter. */
+    local,
     /** The entry the Shell is under: the suite's only. */
     async shell(): Promise<MaintenanceEntry | undefined> {
       return (await current()).suite;

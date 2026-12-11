@@ -2,6 +2,7 @@ import { RouterContextProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fakeAuth0 } from "./core/fake-auth0";
+import { maintenanceReader } from "./maintenance";
 import type { SignOutRecord } from "./core/sign-out-record";
 import {
   appAuth,
@@ -315,6 +316,36 @@ describe("the maintenance middleware, under Maintenance", () => {
     const page = await response.text();
     expect(page).toContain("Worker is under maintenance");
     expect(page).toContain("Moving Worker to a new database.");
+  });
+
+  it("says POC_MAINTENANCE shut it, when it did", async () => {
+    const { response } = await runMaintenance(
+      app("worker", { apps: { worker } }),
+      new Request(`${workerUrl}/workers`),
+    );
+
+    expect(await response.text()).toContain(
+      "<code>POC_MAINTENANCE</code> on this server shut it",
+    );
+  });
+
+  it("says nothing of POC_MAINTENANCE when the switch's parameter shut it", async () => {
+    const { response } = await runMaintenance(
+      createAuth({
+        ...links,
+        client: shellClient,
+        name: "worker",
+        url: workerUrl,
+        role: { kind: "app", shellUrl },
+        maintenance: maintenanceReader({
+          fetch: async () => JSON.stringify({ apps: { worker } }),
+        }),
+      }),
+      new Request(`${workerUrl}/workers`),
+    );
+
+    expect(response.status).toBe(503);
+    expect(await response.text()).not.toContain("POC_MAINTENANCE");
   });
 
   it("shuts an App in Isolation too", async () => {

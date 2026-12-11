@@ -43,6 +43,8 @@ POC_IMPERSONATE=bob@example.com,carol@example.com
 
 Set `POC_MAINTENANCE` to the switch's JSON to see an App, or the whole suite, under Maintenance without AWS ([ADR 0048](adr/0048-maintenance-is-a-runtime-switch-in-ssm-checked-before-sign-in-with-subscribers-paused-behind-sqs.md)): `{"apps":{"worker":{"since":"2026-12-10T09:00:00Z","until":"2026-12-10T11:00:00Z","message":"…"}}}`, or `{"suite":{"since":"…"}}`. Each server reads it as it starts, so set it on the command line of `npm run dev` or `npm run dev:isolated`. The Shell marks a shut App in its navigation and frames its maintenance page; under the suite's entry the Shell shows the page itself.
 
+`POC_MAINTENANCE` and `npm run maintenance` don't mix: use one or the other. A server started with `POC_MAINTENANCE` never reads the switch's parameter, so `on` and `off` change nothing it serves, and `status`, which reports the parameter, can't show it. To reopen an App you shut this way, stop `npm run dev` (or `dev:isolated`) and start it again without `POC_MAINTENANCE`. The maintenance page says when `POC_MAINTENANCE` shut it.
+
 ## Maintenance on a stage
 
 On a deployed stage, or one under `sst dev`, the switch is the SSM parameter `/poc/<stage>/platform/maintenance`, which every package's server reads, named by its `POC_MAINTENANCE_PARAMETER`, and caches for 30 s; `POC_MAINTENANCE`, when set, wins. The deploy creates it empty and never changes its value, so only `npm run maintenance` turns Maintenance on or off, with your own AWS credentials:

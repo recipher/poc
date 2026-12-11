@@ -73,6 +73,20 @@ describe("the maintenance page", () => {
     expect(until).toHaveAttribute("datetime", "2026-12-10T11:30:00.000Z");
   });
 
+  it("says when POC_MAINTENANCE on this server shut it, and how to reopen", () => {
+    show(maintenancePage({ since: "2026-12-10T09:00:00Z", local: true }));
+
+    expect(page.body).toHaveTextContent(
+      "POC_MAINTENANCE on this server shut it, so npm run maintenance can’t reopen it: restart the server without POC_MAINTENANCE.",
+    );
+  });
+
+  it("says nothing of POC_MAINTENANCE when the switch shut it", () => {
+    show(maintenancePage({ since: "2026-12-10T09:00:00Z" }));
+
+    expect(page.body).not.toHaveTextContent("POC_MAINTENANCE");
+  });
+
   it("shows the message as text, never as markup", () => {
     show(
       maintenancePage({

@@ -299,5 +299,8 @@ export function shellAuthOptions(
 
 /** The Maintenance switch, from `env` (see `maintenanceSource`). */
 function envMaintenance(env: Env): MaintenanceReader {
-  return maintenanceReader({ fetch: maintenanceSource(env) });
+  return maintenanceReader({
+    fetch: maintenanceSource(env),
+    local: env.POC_MAINTENANCE !== undefined,
+  });
 }
