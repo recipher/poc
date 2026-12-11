@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { seed } from "./seed.ts";
 import { seededAccounts } from "./seeded-accounts.ts";
+import { seededCountryYears } from "./seeded-holiday-country-years.ts";
 import { seededLegalEntities } from "./seeded-legal-entities.ts";
 import { seededPayrollProviders } from "./seeded-payroll-providers.ts";
 import type { DB } from "./types.ts";
@@ -730,6 +731,109 @@ describe("Entities' seeded Pay groups' Payroll providers", () => {
         kind: "added",
         after: expect.objectContaining({ payrollProviderId: northgate }),
       }),
+    ]);
+  });
+});
+
+describe("Entities' seeded Copy of Holidays", () => {
+  const nextYear = new Date().getUTCFullYear() + 1;
+
+  const held = () =>
+    owner
+      .selectFrom("holidayCountryYears")
+      .selectAll()
+      .orderBy("country")
+      .orderBy("year")
+      .execute();
+
+  const heldOf = (country: string, year: number) =>
+    owner
+      .selectFrom("holidayCountryYears")
+      .selectAll()
+      .where("country", "=", country)
+      .where("year", "=", year)
+      .executeTakeFirst();
+
+  afterEach(async () => {
+    await owner
+      .deleteFrom("holidayCountryYears")
+      .where("version", ">", 0)
+      .execute();
+    await owner
+      .deleteFrom("holidayCountryYears")
+      .where("country", "=", "PT")
+      .where("year", "=", nextYear)
+      .execute();
+    await runSeed(owner, seed);
+  });
+
+  it("holds the fixture's Country-years at version 0, but PT for next year", async () => {
+    expect(await held()).toEqual(
+      seededCountryYears
+        .filter(({ country, year }) => !(country === "PT" && year === nextYear))
+        .map((countryYear) => ({ ...countryYear, version: 0 })),
+    );
+  });
+
+  it("takes out PT for next year that an earlier seed held, a year ago", async () => {
+    await owner
+      .insertInto("holidayCountryYears")
+      .values({
+        country: "PT",
+        year: nextYear,
+        version: 0,
+        holidays: JSON.stringify([]),
+      })
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(await heldOf("PT", nextYear)).toBeUndefined();
+  });
+
+  it("never rolls back a Country-year an Event moved past version 0", async () => {
+    const real = [
+      { name: "Christmas Day", date: `${nextYear}-12-25`, regions: [] },
+    ];
+    await owner
+      .updateTable("holidayCountryYears")
+      .set({ version: 1, holidays: JSON.stringify(real) })
+      .where("country", "=", "GB")
+      .where("year", "=", nextYear)
+      .execute();
+    await owner
+      .insertInto("holidayCountryYears")
+      .values({
+        country: "PT",
+        year: nextYear,
+        version: 2,
+        holidays: JSON.stringify(real),
+      })
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(await heldOf("GB", nextYear)).toEqual({
+      country: "GB",
+      year: nextYear,
+      version: 1,
+      holidays: real,
+    });
+    expect(await heldOf("PT", nextYear)).toMatchObject({
+      version: 2,
+      holidays: real,
+    });
+  });
+});
+
+describe("Entities' seeded Regions", () => {
+  it("gives Acme Construction (Scotland) Ltd the Region GB-SCT, and no other Legal Entity one", async () => {
+    const withRegions = (await legalEntities())
+      .filter((row) => row.region !== null)
+      .map(({ legalName, region }) => ({ legalName, region }));
+
+    expect(withRegions).toEqual([
+      { legalName: "Acme Construction (Scotland) Ltd", region: "GB-SCT" },
     ]);
   });
 });

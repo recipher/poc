@@ -5,6 +5,8 @@ import type {
   AccountDetailType,
   AccountEvent,
   AccountRecord,
+  CountryYearSnapshotDetail,
+  CountryYearSnapshotEvent,
   LegalEntityEvent,
 } from "@poc/events";
 import { describe, expect, it } from "vitest";
@@ -230,5 +232,178 @@ describe("receiving Account's Events into Entities' Copy of Accounts", () => {
     await receive(db, own);
 
     expect(await copyOf(id)).toBeUndefined();
+  });
+});
+
+/** A hand-made Country-year snapshot, as Holidays announces it. */
+function snapshot(
+  detailType: CountryYearSnapshotEvent["detailType"],
+  detail: Omit<CountryYearSnapshotDetail, "id">,
+): CountryYearSnapshotEvent {
+  events += 1;
+  return {
+    source: "poc.holidays",
+    detailType,
+    detail: {
+      id: `01KH0000000000000000000H${String(events).padStart(2, "0")}`,
+      ...detail,
+    },
+  };
+}
+
+const christmas = { name: "Christmas Day", date: "2031-12-25", regions: [] };
+const standrews = {
+  name: "Saint Andrew's Day",
+  date: "2031-11-30",
+  observed: "2031-12-01",
+  regions: ["GB-SCT"],
+};
+
+const countryYear = (country: string, year: number) =>
+  db
+    .selectFrom("holidayCountryYears")
+    .select(["country", "year", "version", "holidays"])
+    .where("country", "=", country)
+    .where("year", "=", year)
+    .executeTakeFirst();
+
+describe("receiving Holidays' snapshots into Entities' Copy of Holidays", () => {
+  it("holds a Country-year it hasn't seen, with its Holidays", async () => {
+    await receive(
+      db,
+      snapshot("Holidays changed", {
+        country: "GB",
+        year: 2031,
+        version: 1,
+        holidays: [christmas, standrews],
+      }),
+    );
+
+    expect(await countryYear("GB", 2031)).toEqual({
+      country: "GB",
+      year: 2031,
+      version: 1,
+      holidays: [christmas, standrews],
+    });
+  });
+
+  it("replaces a Country-year with a newer snapshot of it, Holidays announced too", async () => {
+    await receive(
+      db,
+      snapshot("Holidays changed", {
+        country: "IE",
+        year: 2031,
+        version: 1,
+        holidays: [christmas, standrews],
+      }),
+    );
+
+    await receive(
+      db,
+      snapshot("Holidays announced", {
+        country: "IE",
+        year: 2031,
+        version: 2,
+        holidays: [christmas],
+      }),
+    );
+
+    expect(await countryYear("IE", 2031)).toEqual({
+      country: "IE",
+      year: 2031,
+      version: 2,
+      holidays: [christmas],
+    });
+  });
+
+  it("ignores an older snapshot arriving after a newer one, or a repeat of the one it holds", async () => {
+    await receive(
+      db,
+      snapshot("Holidays changed", {
+        country: "NL",
+        year: 2031,
+        version: 3,
+        holidays: [christmas],
+      }),
+    );
+
+    await receive(
+      db,
+      snapshot("Holidays changed", {
+        country: "NL",
+        year: 2031,
+        version: 2,
+        holidays: [standrews],
+      }),
+    );
+    await receive(
+      db,
+      snapshot("Holidays announced", {
+        country: "NL",
+        year: 2031,
+        version: 3,
+        holidays: [],
+      }),
+    );
+
+    expect(await countryYear("NL", 2031)).toMatchObject({
+      version: 3,
+      holidays: [christmas],
+    });
+  });
+
+  it("holds a Country-year whose snapshot has no Holidays, as the purge leaves one", async () => {
+    await receive(
+      db,
+      snapshot("Holidays changed", {
+        country: "DE",
+        year: 2031,
+        version: 1,
+        holidays: [christmas],
+      }),
+    );
+
+    await receive(
+      db,
+      snapshot("Holidays changed", {
+        country: "DE",
+        year: 2031,
+        version: 2,
+        holidays: [],
+      }),
+    );
+
+    expect(await countryYear("DE", 2031)).toEqual({
+      country: "DE",
+      year: 2031,
+      version: 2,
+      holidays: [],
+    });
+  });
+
+  it("keeps each year of a Country apart", async () => {
+    await receive(
+      db,
+      snapshot("Holidays changed", {
+        country: "JP",
+        year: 2031,
+        version: 1,
+        holidays: [christmas],
+      }),
+    );
+    await receive(
+      db,
+      snapshot("Holidays changed", {
+        country: "JP",
+        year: 2032,
+        version: 1,
+        holidays: [],
+      }),
+    );
+
+    expect(await countryYear("JP", 2031)).toMatchObject({
+      holidays: [christmas],
+    });
+    expect(await countryYear("JP", 2032)).toMatchObject({ holidays: [] });
   });
 });

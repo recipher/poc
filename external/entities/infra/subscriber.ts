@@ -1,6 +1,6 @@
-// `EntitiesSubscriber`: Entities hears Account's Events by a rule on the
-// platform's Bus, in Entities' own SST app (ADR 0043), and applies them to
-// its Copy of Accounts. Copied from the platform's `declareBusSubscriber`
+// `EntitiesSubscriber`: Entities hears Account's Events and Holidays'
+// snapshots by a rule on the platform's Bus, in Entities' own SST app (ADR
+// 0043), and applies them to its Copies of Accounts and Holidays. Copied from the platform's `declareBusSubscriber`
 // (`infra/subscriber.ts`) and `declareSubscriber` (`infra/database.ts`),
 // which are the reference: when the platform changes how it declares a
 // subscriber, change this to match. The difference is the Bus: the
@@ -13,7 +13,7 @@ import {
   platformBusArn,
   type platformMaintenance,
 } from "@poc/auth/platform-links";
-import { accountSource } from "@poc/events";
+import { accountSource, holidaysSource } from "@poc/events";
 
 import { type EntitiesNetwork, rdsCertificates } from "./database";
 
@@ -36,9 +36,19 @@ const maxReceiveCount = 5;
 const visibilityTimeout = "3 minutes";
 
 /**
- * `EntitiesSubscriber`: a Lambda for Account's Events (`poc.account`) on the
- * platform's Bus, applying them to Entities' Copy of Accounts as
- * `entities_app` (`db/subscriber.handler`). In the platform's private
+ * How many `EntitiesSubscriber`s `EntitiesEventSourceMapping` runs at once:
+ * SQS's least. A first Sync or `npm run announce` in Holidays sends a
+ * snapshot per Country-year, a few hundred together (ADR 0055), and each
+ * Lambda holds a connection to Entities' cluster, so they're applied a few
+ * batches at a time instead, while the rest wait on `EntitiesEvents`.
+ */
+const maximumConcurrency = 2;
+
+/**
+ * `EntitiesSubscriber`: a Lambda for Account's Events (`poc.account`) and
+ * Holidays' Country-year snapshots (`poc.holidays`, ADR 0055) on the
+ * platform's Bus, applying them to Entities' Copies of Accounts and
+ * Holidays as `entities_app` (`db/subscriber.handler`). In the platform's private
  * subnets on deployed stages, with a 30 s timeout. It takes `migration` as
  * `ENTITIES_DATABASE_MIGRATION`, so it updates only after Entities'
  * migrations have run. It nudges nobody: Entities' pages refetch on
@@ -47,7 +57,7 @@ const visibilityTimeout = "3 minutes";
  * It's buffered, as the platform's are (ADR 0048): its rule puts each Event
  * on `EntitiesEvents`, a standard queue kept 14 days, which feeds the Lambda
  * through `EntitiesEventSourceMapping`, in batches of up to 10 records, each
- * carrying the EventBridge Event. Its handler reports the records that
+ * carrying the EventBridge Event, at most `maximumConcurrency` at once. Its handler reports the records that
  * failed, and only those go back on the queue. `npm run maintenance` pauses
  * it by disabling the mapping, which it finds by `mappingTags`, and resumes
  * it by enabling it: the mapping's `enabled` is the script's, so a deploy
@@ -99,7 +109,7 @@ export function declareSubscriber({
     platformBusArn({ stage: $app.stage }),
     events,
     {
-      pattern: { source: [accountSource] },
+      pattern: { source: [accountSource, holidaysSource] },
       transform: {
         target: (args) => {
           args.deadLetterConfig = { arn: failedEvents.arn };
@@ -145,6 +155,7 @@ export function declareSubscriber({
       functionName: subscriber.arn,
       batchSize: 10,
       functionResponseTypes: ["ReportBatchItemFailures"],
+      scalingConfig: { maximumConcurrency },
       // How `npm run maintenance` finds it on the stage.
       tags: {
         [mappingTags.stage]: $app.stage,

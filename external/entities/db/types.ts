@@ -18,6 +18,7 @@ import type {
 import type { PayrollProviderKind } from "../app/lib/payroll-providers.ts";
 import type { IsoWeekday } from "../app/lib/working-weeks.ts";
 import type { Author } from "@poc/db";
+import type { SnapshotHoliday } from "@poc/events";
 import type { Country } from "@poc/ui/lib/countries";
 import type { ColumnType } from "kysely";
 
@@ -59,6 +60,13 @@ export interface History {
   recordId: string;
   recordKind: string;
   version: number;
+}
+
+export interface HolidayCountryYears {
+  country: string;
+  holidays: ColumnType<SnapshotHoliday[], string, string>;
+  version: number;
+  year: number;
 }
 
 export interface LegalEntities {
@@ -171,6 +179,7 @@ export interface WorkingWeeks {
 export interface DB {
   accountCopies: AccountCopies;
   history: History;
+  holidayCountryYears: HolidayCountryYears;
   legalEntities: LegalEntities;
   milestones: Milestones;
   milestoneSets: MilestoneSets;
