@@ -14,6 +14,13 @@ import { isUniqueClash, updatedBy } from "./writes.server.ts";
 export type AddWorkingWeekResult = Result<WorkingWeek, "alreadyListed">;
 
 /**
+ * What removing a Country's Working week did: took it off the list, giving
+ * the Working week it has now, Monday to Friday, or refused it because it
+ * isn't listed (`notListed`).
+ */
+export type RemoveWorkingWeekResult = Result<WorkingWeek, "notListed">;
+
+/**
  * What Entities' loaders read and its actions write of its Working weeks
  * (ADR 0053), for one request's User: the Countries an Administrator has
  * set, and any Country's, for Schedules. Working weeks announce no Events.
@@ -38,6 +45,14 @@ export interface WorkingWeeksData {
    * (or a removed one's row lock) lets one through and refuses the other.
    */
   addWorkingWeek(country: Country): Promise<AddWorkingWeekResult>;
+  /**
+   * Takes `country` off the list, back to Monday to Friday, by the User,
+   * with a Removed Change: an Edited one whose `removed` becomes `true`,
+   * and whose days, unless already Monday to Friday, become it. The row
+   * stays, marked removed, so Add can bring it back with its History.
+   * Refused if it isn't listed, a removed one included, adding no Change.
+   */
+  removeWorkingWeek(country: Country): Promise<RemoveWorkingWeekResult>;
 }
 
 /** A Working week's columns, as the pages show it. */
@@ -123,6 +138,38 @@ export function createWorkingWeeksData(
     return { ok: true, value: { country: row.country, days: row.days } };
   }
 
+  /** Takes `country` off the list in `trx`, or refuses it if it isn't. */
+  async function remove(
+    trx: Transaction<DB>,
+    country: Country,
+  ): Promise<RemoveWorkingWeekResult> {
+    const current = await trx
+      .selectFrom("workingWeeks")
+      .select(workingWeekChangeColumns)
+      .where("country", "=", country)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!current || current.removed) {
+      return { ok: false, failure: "notListed" };
+    }
+    const days = [...mondayToFriday];
+    const row = await trx
+      .updateTable("workingWeeks")
+      .set({ days, removed: true, ...updatedByAuthor })
+      .where("id", "=", current.id)
+      .returning(workingWeekChangeColumns)
+      .executeTakeFirstOrThrow();
+    // `ChangeKind` has no Removed: the Changes tab reads `removed` as it.
+    await addChange(trx, {
+      record: "working-week",
+      kind: "edited",
+      by: author,
+      before: current,
+      after: row,
+    });
+    return { ok: true, value: { country, days } };
+  }
+
   return {
     async listWorkingWeeks() {
       const rows = await listed().execute();
@@ -146,6 +193,10 @@ export function createWorkingWeeksData(
         if (!isUniqueClash(error, "working_weeks_country_key")) throw error;
         return { ok: false, failure: "alreadyListed" };
       }
+    },
+
+    removeWorkingWeek(country) {
+      return db.transaction().execute((trx) => remove(trx, country));
     },
   };
 }
