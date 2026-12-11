@@ -381,6 +381,26 @@ describe("the proxy, under Maintenance", () => {
   });
 });
 
+describe("the Maintenance switch, for the root layout", () => {
+  it("gives what's planned for Access, the suite's and its own, shutting nothing", async () => {
+    const suite = { at: "2099-01-01T18:00:00Z", message: "Upgrading Aurora." };
+    const own = { at: "2099-01-02T09:00:00Z" };
+    const { auth, proxy } = await setUp(
+      {},
+      { planned: { suite, apps: { access: own } } },
+    );
+
+    expect(await auth.maintenance.plannedFor("access")).toEqual({
+      suite,
+      app: own,
+    });
+    const response = await proxy(
+      request("/users", { "Sec-Fetch-Dest": "document" }),
+    );
+    expect(response.status).not.toBe(503);
+  });
+});
+
 describe("the User header", () => {
   it("carries a name a header couldn't hold as it is", async () => {
     const { proxy, signIn } = await setUp();

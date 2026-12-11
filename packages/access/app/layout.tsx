@@ -16,6 +16,7 @@ import { ShellLink } from "./components/shell-link";
 import { SignedIn } from "./components/signed-in";
 import { Toasts } from "./components/toasts";
 import { frame, slug } from "./frame";
+import { auth } from "./lib/auth.server";
 import { fga } from "./lib/fga.server";
 import { mayUseAccess } from "./lib/gate.server";
 
@@ -40,7 +41,8 @@ export default async function RootLayout({
   // `FgaUnavailable`, which gives the error boundary, never "Not permitted".
   const permitted = await mayUseAccess(user);
   // In Isolation (ADR 0006), what the navigation and header need, with the
-  // Apps the User sees.
+  // Apps the User sees, and the banners for the suite's Planned Maintenance
+  // and Access's own (ADR 0054), which in Shell mode the Shell shows.
   const isolation =
     isolated(nextRuntime()) && user
       ? isolationData(
@@ -48,6 +50,7 @@ export default async function RootLayout({
           user,
           await appsVisibleTo(fga.asker(user.email)),
           getImpersonation(requestHeaders),
+          await auth.maintenance.plannedFor(slug),
         )
       : undefined;
   return (

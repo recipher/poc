@@ -234,7 +234,9 @@ const shellEnv = {
  * Account with Planned Maintenance (ADR 0054), that Worker, the Worker in
  * Isolation under Maintenance, a Shell with the whole suite under
  * Maintenance, and that Account, in Shell mode, which leaves its banner to
- * the Shell. The Workers need no database: nothing gets past the switch.
+ * the Shell; then Account in Isolation with the same switch, which shows
+ * the banners itself. The Workers need no database: nothing gets past the
+ * switch.
  */
 const maintenanceServers = [
   server(
@@ -286,6 +288,18 @@ const maintenanceServers = [
       appUrl: maintenanceUrls.account,
     }),
     { port: maintenancePorts.account, url: maintenanceReadyUrls.account },
+  ),
+  server(
+    "account",
+    {
+      ...appEnv("account", { appUrl: maintenanceUrls.isolatedAccount }),
+      POC_ISOLATED: "1",
+      POC_MAINTENANCE: JSON.stringify(maintenance.worker),
+    },
+    {
+      port: maintenancePorts.isolatedAccount,
+      url: maintenanceReadyUrls.isolatedAccount,
+    },
   ),
 ];
 

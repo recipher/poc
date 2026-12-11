@@ -82,12 +82,13 @@ export const isolatedSettingsUrl = `http://settings.poc.localhost:${isolatedSett
 export const isolatedSettingsReadyUrl = `http://localhost:${isolatedSettingsPort}/favicon.ico`;
 
 /**
- * Five more for Maintenance (ADR 0048), the Shells and Workers each with
- * `POC_MAINTENANCE` set ({@link maintenance}), since a server reads it as it
+ * Six more for Maintenance (ADR 0048), the Shells, the Workers and the
+ * Isolated Account each with `POC_MAINTENANCE` set ({@link maintenance}), since a server reads it as it
  * starts: a Shell and the Worker it frames, with the Worker under
  * Maintenance; the Worker in Isolation, likewise; a Shell with the whole
  * suite under Maintenance; and the Account that first Shell frames, with
- * Planned Maintenance in that Shell's switch (ADR 0054). Each at its
+ * Planned Maintenance in that Shell's switch (ADR 0054), and Account in
+ * Isolation with that switch, which shows the banners itself. Each at its
  * package's hostname, so the Shells share the suite's Shell's Session.
  * They're waited on at a static asset, since every page of the Workers and
  * the suite's Shell is a 503.
@@ -98,6 +99,7 @@ export const maintenancePorts = {
   isolatedWorker: 5289,
   suiteShell: 5290,
   account: 5291,
+  isolatedAccount: 5292,
 } as const;
 
 export const maintenanceUrls = {
@@ -106,6 +108,7 @@ export const maintenanceUrls = {
   isolatedWorker: `http://worker.poc.localhost:${maintenancePorts.isolatedWorker}`,
   suiteShell: `http://platform.poc.localhost:${maintenancePorts.suiteShell}`,
   account: `http://account.poc.localhost:${maintenancePorts.account}`,
+  isolatedAccount: `http://account.poc.localhost:${maintenancePorts.isolatedAccount}`,
 } as const;
 
 export const maintenanceReadyUrls = Object.fromEntries(

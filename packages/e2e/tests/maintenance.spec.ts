@@ -10,7 +10,9 @@ import { expect, test } from "./test";
 // Shell, at its Own URL and in Isolation; then the whole suite. As alice,
 // an Administrator, whom it keeps out like everyone else. In Tokyo, so the
 // page's script shows its until, 12:00 UTC, in the browser's time zone.
-// Then the Worker back, which the page's check finds and opens.
+// Then the Worker back, which the page's check finds and opens. Then
+// Planned Maintenance (ADR 0054): the suite's in the Shell, then an App's,
+// framed, at its Own URL and in Isolation.
 
 const heading = "Worker is under maintenance";
 const message = "The Worker is moving to a new database.";
@@ -248,6 +250,22 @@ test.describe("an App's Planned Maintenance", () => {
     await expect(
       apps(core).getByRole("link", { name: "Account (maintenance planned)" }),
     ).toBeVisible();
+  });
+
+  test("shows its own and the suite's banner itself in Isolation, above the page", async ({
+    page,
+  }) => {
+    await page.goto(`${maintenanceUrls.isolatedAccount}/`);
+
+    const heading = page.getByRole("heading", { name: "Accounts" });
+    await expect(heading).toBeVisible();
+    await expect(page.getByText(suite)).toBeVisible();
+    const own = page.getByText(account);
+    await expect(own).toBeVisible();
+    const line = await own.boundingBox();
+    expect(line!.y + line!.height).toBeLessThanOrEqual(
+      (await heading.boundingBox())!.y,
+    );
   });
 });
 

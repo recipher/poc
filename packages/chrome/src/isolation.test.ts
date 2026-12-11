@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { isolationData } from "./isolation";
 
@@ -7,6 +7,10 @@ const user = {
   name: "Ada Lovelace",
   email: "ada@example.com",
 };
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe("isolationData", () => {
   it("reads the sidebar's saved mode and the chosen theme from the request's cookie", () => {
@@ -43,6 +47,17 @@ describe("isolationData", () => {
     expect(isolationData(request, user, [], impersonation).impersonation).toBe(
       impersonation,
     );
+  });
+
+  it("hands on what's planned for the banners, as of when it was read", () => {
+    vi.useFakeTimers({ now: Date.parse("2030-05-01T08:00:00Z") });
+    const request = new Request("https://worker.example/");
+    const suite = { at: "2030-06-01T18:00:00Z", message: "Upgrading Aurora." };
+    const app = { at: "2030-05-01T09:00:00Z" };
+
+    expect(
+      isolationData(request, user, [], undefined, { suite, app }).planned,
+    ).toEqual({ suite, app, now: Date.parse("2030-05-01T08:00:00Z") });
   });
 
   it("has no theme when none is chosen", () => {

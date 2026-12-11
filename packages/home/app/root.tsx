@@ -116,13 +116,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     ...frameLoader(frame),
     user,
     // In Isolation, the navigation and header the shell would draw (ADR
-    // 0006), with the Apps the User sees.
+    // 0006), with the Apps the User sees, and the banners for the suite's
+    // Planned Maintenance and Home's own (ADR 0054), which in Shell mode the
+    // Shell shows.
     isolation: isolated()
       ? isolationData(
           request,
           user,
           await visibleAppsOf(context),
           getImpersonation(context),
+          await auth.maintenance.plannedFor(slug),
         )
       : undefined,
   };
