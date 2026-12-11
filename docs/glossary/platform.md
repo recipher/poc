@@ -42,6 +42,10 @@ _Avoid_: Minimum version
 An **App**, or the **Shell** and every **App** together, shut to every **User** while work is done on it, with what it would have done in the background waiting until it reopens.
 _Avoid_: Maintenance mode, downtime, outage
 
+**Planned Maintenance**:
+**Maintenance** an operator has announced ahead of time, which **Users** are warned of until it starts. Announcing it never starts it.
+_Avoid_: Scheduled maintenance, maintenance window, downtime notice
+
 **Location**:
 Where the user is inside an **App**: its path, query and fragment. The **App** owns it; the **Shell** only follows it.
 
