@@ -1,7 +1,7 @@
 // `npm run announce`: publishes one `Holidays announced` per Country-year to
 // the stage's Bus (ADR 0045, ADR 0055), under `sst shell`, which gives it
 // the stage's `HolidaysDatabase` and `Bus` links and AWS credentials. It
-// reads Holidays as `holidays_app`. `PGHOST` (and `PGPORT`, 5432 by default)
+// connects as `holidays_app`. `PGHOST` (and `PGPORT`, 5432 by default)
 // point it at a Session Manager port forward to a deployed stage's private
 // cluster instead, over TLS without verifying, as the certificate names the
 // cluster's host. See the README's "Refilling Entities' Copy".

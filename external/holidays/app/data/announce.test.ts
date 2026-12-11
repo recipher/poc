@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import type { CountryYearSnapshotEvent } from "@poc/events";
 import { memoryPublisher, PublishError } from "@poc/events/server";
@@ -96,6 +97,43 @@ describe("npm run announce", () => {
     ]);
     expect(await versions()).toEqual(before.versions);
     expect(await outbox(db)).toEqual(before.outbox);
+  });
+
+  it("first gives a Country-year with Holidays and no version, as the deploy before wrote it, version 1, and announces it", async () => {
+    // As the deploy before `country_years` wrote it, after its backfill.
+    await owner
+      .insertInto("holidays")
+      .values({
+        id: newId(),
+        country: "FR",
+        year: 2027,
+        name: "Jour de l’An",
+        date: "2027-01-01",
+        observed: null,
+        createdBy: { id: "system", name: "System", email: "" },
+        updatedBy: { id: "system", name: "System", email: "" },
+      })
+      .execute();
+    const publisher = memoryPublisher<CountryYearSnapshotEvent>();
+
+    expect(await announceCountryYears(db, publisher)).toBe(1);
+    expect(publisher.published).toEqual([
+      {
+        source: "poc.holidays",
+        detailType: "Holidays announced",
+        detail: {
+          id: ulid,
+          country: "FR",
+          year: 2027,
+          version: 1,
+          holidays: [{ name: "Jour de l’An", date: "2027-01-01", regions: [] }],
+        },
+      },
+    ]);
+    // So its next write is version 2, which Entities applies over this.
+    expect(await versions()).toEqual([
+      { country: "FR", year: 2027, version: 1 },
+    ]);
   });
 
   it("publishes 10 at a time, trying every batch, then names the refused ones", async () => {
