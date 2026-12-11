@@ -25,7 +25,7 @@ const sections: {
     keep: keepPayrollProviderSearch,
   },
   { label: "Milestones", path: "/milestones", keep: keepMilestoneSetSearch },
-  { label: "Schedules" },
+  { label: "Schedules", path: "/schedules", keep: noSearch },
   { label: "Settings", path: "/settings", keep: noSearch },
 ];
 

@@ -55,6 +55,8 @@ export default [
       route(":id/edit", "routes/milestone-set-edit.tsx"),
       route(":id/versions/:version", "routes/milestone-set-version.tsx"),
     ]),
+    // PROTOTYPE (#540), throwaway: the Schedules section's variants.
+    route("schedules", "routes/schedules-prototype.tsx"),
     // Settings and its tabs: Working weeks at its own address, then
     // Changes.
     route("settings", "routes/settings.tsx", [
