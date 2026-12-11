@@ -1,0 +1,167 @@
+import { newId, SYSTEM } from "@poc/db";
+import { testDb } from "@poc/db/testing";
+import type { LegalEntityEvent } from "@poc/events";
+import { memoryPublisher } from "@poc/events/server";
+import { readHistory } from "@poc/history";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+
+import type { DB } from "../../db/types.ts";
+import { createEntitiesData } from "../data/legal-entities.server";
+import { renderAt } from "../test/render";
+import { networkFailure } from "../test/server-action";
+
+// The cases add Working weeks, so they get their own database.
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+const data = createEntitiesData(
+  db,
+  { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+  memoryPublisher<LegalEntityEvent>(),
+);
+
+/** Leaves only the seeded Working weeks. */
+afterEach(async () => {
+  await owner
+    .deleteFrom("workingWeeks")
+    .where("country", "in", ["GB", "FR"])
+    .execute();
+});
+
+/** The Working weeks grid, once it shows. */
+const grid = () => screen.findByRole("table", { name: "Working weeks" });
+
+/** The names of the Countries the grid lists, in order. */
+async function listed() {
+  return within(await grid())
+    .getAllByRole("rowheader")
+    .map((header) => header.textContent);
+}
+
+/** The Add form, below the grid, once it shows. */
+const addForm = async () =>
+  within(await screen.findByRole("form", { name: "Add a country" }));
+
+/** The Add form's Country select. */
+const countrySelect = async () =>
+  (await addForm()).getByRole("combobox", { name: "Country" });
+
+/** Opens the Country select's list. */
+async function openSelect() {
+  const select = await countrySelect();
+  fireEvent.click(select);
+  fireEvent.keyDown(select, { key: "Enter" });
+}
+
+/** The Countries the select offers, by name, once it's opened. */
+async function offered() {
+  await openSelect();
+  const options = await screen.findAllByRole("option");
+  const names = options.map((option) => option.textContent);
+  fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
+  return names;
+}
+
+/** Chooses `country` in the select, then clicks Add. */
+async function add(country: string) {
+  await openSelect();
+  fireEvent.click(await screen.findByRole("option", { name: country }));
+  fireEvent.click((await addForm()).getByRole("button", { name: "Add" }));
+}
+
+/** Lists `country` at Monday to Friday, as another Administrator would. */
+async function listedMeanwhile(country: "GB" | "FR") {
+  await owner
+    .insertInto("workingWeeks")
+    .values({
+      id: newId(),
+      country,
+      days: [1, 2, 3, 4, 5],
+      createdBy: SYSTEM,
+      updatedBy: SYSTEM,
+    })
+    .execute();
+}
+
+describe("Add, below the Working weeks grid", () => {
+  it("offers only the Countries not listed, by name", async () => {
+    await listedMeanwhile("GB");
+    renderAt("/settings", data);
+
+    const names = await offered();
+    expect(names).toContain("France");
+    expect(names).toContain("Afghanistan");
+    expect(names).not.toContain("United Kingdom");
+    expect(names).not.toContain("Saudi Arabia");
+    expect(names).toHaveLength(249 - 14);
+  });
+
+  it("lists the Country chosen at Monday to Friday, with a toast, and stops offering it", async () => {
+    renderAt("/settings", data);
+
+    await add("United Kingdom");
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Added United Kingdom",
+    );
+    await waitFor(async () =>
+      expect(await listed()).toContain("United Kingdom"),
+    );
+    const names = await listed();
+    expect(names.indexOf("United Kingdom")).toBe(names.indexOf("Syria") + 1);
+    expect(await data.workingWeekOf("GB")).toEqual({
+      country: "GB",
+      days: [1, 2, 3, 4, 5],
+    });
+    expect(await offered()).not.toContain("United Kingdom");
+  });
+
+  it("records an Added Change by the Administrator", async () => {
+    renderAt("/settings", data);
+
+    await add("France");
+
+    await screen.findByRole("status");
+    const { id } = await owner
+      .selectFrom("workingWeeks")
+      .select("id")
+      .where("country", "=", "FR")
+      .executeTakeFirstOrThrow();
+    const { changes } = await readHistory(db, {
+      record: "working-week",
+      id,
+    });
+    expect(changes).toEqual([
+      expect.objectContaining({
+        kind: "added",
+        by: expect.objectContaining({ name: "Alice" }),
+      }),
+    ]);
+  });
+
+  it("refuses a Country listed since the page opened, with a toast, and shows it listed", async () => {
+    renderAt("/settings", data);
+    await countrySelect();
+    await listedMeanwhile("GB");
+
+    await add("United Kingdom");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t add United Kingdom: it’s already listed",
+    );
+    await waitFor(async () =>
+      expect(await listed()).toContain("United Kingdom"),
+    );
+  });
+
+  it("keeps the page as it was when the network fails, with an error toast", async () => {
+    renderAt("/settings", data, { server: networkFailure });
+
+    await add("France");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t save France: something went wrong. Try again.",
+    );
+    expect(await listed()).not.toContain("France");
+  });
+});
