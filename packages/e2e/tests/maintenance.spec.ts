@@ -39,8 +39,12 @@ test.describe("an App under Maintenance", () => {
       name: "Worker (under maintenance)",
     });
     await expect(worker).toBeVisible();
+    // Account has only Planned Maintenance.
     await expect(
-      apps(page).getByRole("link", { name: "Account", exact: true }),
+      apps(page).getByRole("link", {
+        name: "Account (maintenance planned)",
+        exact: true,
+      }),
     ).toBeVisible();
     await worker.click();
 
@@ -190,5 +194,59 @@ test.describe("the whole suite's Planned Maintenance", () => {
     const frame = await page.locator("iframe").boundingBox();
     const line = await banner.boundingBox();
     expect(line!.y + line!.height).toBeLessThanOrEqual(frame!.y + 1);
+  });
+});
+
+test.describe("an App's Planned Maintenance", () => {
+  // The Shell framing the Worker has Account's announced, from 09:00 UTC,
+  // which is 18:00 in Tokyo, with no until; and the suite's.
+  const account =
+    /^Account will be under maintenance from Thu 1 Jan, 18:00 \(in \d+ days\)\. Moving Accounts to a new database\.$/;
+  const suite = /^Pock will be under maintenance from /;
+
+  test("has the Shell show its banner beside the suite's above the frame, and mark it in the navigation, until another App is shown", async ({
+    page,
+  }) => {
+    await signInToShell(page);
+    await page.goto(`${maintenanceUrls.shell}/home`);
+    await expect(page.getByText(suite)).toBeVisible();
+    await expect(page.getByText(account)).toHaveCount(0);
+
+    await apps(page)
+      .getByRole("link", { name: "Account (maintenance planned)" })
+      .click();
+
+    await expect(page).toHaveURL(`${maintenanceUrls.shell}/account`);
+    const banner = page.getByText(account);
+    await expect(banner).toBeVisible();
+    await expect(page.getByText(suite)).toBeVisible();
+    // Shutting nothing: Account is framed and serving.
+    await expect(
+      appIn(page).getByRole("heading", { name: "Accounts" }),
+    ).toBeVisible();
+    const frame = await page.locator("iframe").boundingBox();
+    const line = await banner.boundingBox();
+    expect(line!.y + line!.height).toBeLessThanOrEqual(frame!.y + 1);
+
+    await apps(page).getByRole("link", { name: "Home", exact: true }).click();
+
+    await expect(page).toHaveURL(`${maintenanceUrls.shell}/home`);
+    await expect(page.getByText(account)).toHaveCount(0);
+    await expect(page.getByText(suite)).toBeVisible();
+  });
+
+  test("has the Bridged Shell show its banner at its Own URL", async ({
+    page,
+  }) => {
+    await signInToShell(page);
+    await page.goto(`${maintenanceUrls.account}/`);
+
+    const { core, app } = bridged(page);
+    await expect(app.getByRole("heading", { name: "Accounts" })).toBeVisible();
+    await expect(core.getByText(account)).toBeVisible();
+    await expect(core.getByText(suite)).toBeVisible();
+    await expect(
+      apps(core).getByRole("link", { name: "Account (maintenance planned)" }),
+    ).toBeVisible();
   });
 });

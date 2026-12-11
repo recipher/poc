@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AppSlug, UnmigratedSlug, VisibleApps } from "@poc/chrome/apps";
 import type { ImpersonationState } from "@poc/chrome/components/app-layout";
+import type { Announcement } from "@poc/chrome/components/planned-maintenance-banner";
 
 import { ShellLayout } from "./shell-layout";
 
@@ -45,6 +46,7 @@ function renderLayout({
   visibleApps = ["worker", "account", "holidays", "access", "service"],
   impersonation,
   unmigratedHrefs = { payroll: payrollHref, pensions: pensionsHref },
+  planned,
 }: {
   path?: string;
   shellUrl?: string;
@@ -52,6 +54,10 @@ function renderLayout({
   visibleApps?: VisibleApps;
   impersonation?: ImpersonationState;
   unmigratedHrefs?: Record<string, string>;
+  planned?: {
+    suite?: Announcement;
+    apps?: Partial<Record<string, Announcement>>;
+  };
 } = {}) {
   const layout = (
     <ShellLayout
@@ -66,6 +72,7 @@ function renderLayout({
       shellUrl={shellUrl}
       appUrls={appUrls}
       unmigratedHrefs={unmigratedHrefs}
+      planned={planned}
       now={Date.now()}
     >
       <p>Page content</p>
@@ -369,5 +376,76 @@ describe("ShellLayout", () => {
     expect(within(nav).getByRole("link", { name: "Home" })).not.toHaveAttribute(
       "aria-current",
     );
+  });
+
+  describe("Planned Maintenance", () => {
+    const suite = {
+      at: "2099-06-01T18:00:00Z",
+      until: "2099-06-01T20:00:00Z",
+      message: "Upgrading Aurora.",
+    };
+    const worker = { at: "2099-05-01T09:00:00Z", message: "Moving Worker." };
+    const account = { at: "2099-05-02T09:00:00Z" };
+
+    it("shows the current App's banner, in its name, above the page", () => {
+      renderLayout({ path: "/worker/people", planned: { apps: { worker } } });
+
+      const banner = screen.getByText(
+        /^Worker will be under maintenance from .*Moving Worker\.$/,
+      );
+      expect(
+        banner.compareDocumentPosition(screen.getByText("Page content")) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it("shows both the suite's banner and the current App's", () => {
+      renderLayout({ path: "/worker", planned: { suite, apps: { worker } } });
+
+      expect(
+        screen.getByText(/^Pock will be under maintenance from .*Aurora\.$/),
+      ).toBeVisible();
+      expect(
+        screen.getByText(/^Worker will be under maintenance from /),
+      ).toBeVisible();
+    });
+
+    it("shows no other App's banner", () => {
+      renderLayout({ path: "/home", planned: { apps: { worker } } });
+
+      expect(screen.queryByText(/under maintenance/)).not.toBeInTheDocument();
+    });
+
+    it("shows the banner of the App moved to, not the last one's", async () => {
+      const user = userEvent.setup();
+      const nav = renderLayout({
+        path: "/worker",
+        planned: { apps: { worker, account } },
+      });
+
+      await user.click(
+        within(nav).getByRole("link", {
+          name: "Account (maintenance planned)",
+        }),
+      );
+
+      expect(
+        screen.getByText(/^Account will be under maintenance from /),
+      ).toBeVisible();
+      expect(screen.queryByText(/^Worker will be/)).not.toBeInTheDocument();
+    });
+
+    it("marks the Apps with their own announcement in the navigation, and none for the suite's", () => {
+      const nav = renderLayout({ planned: { suite, apps: { worker } } });
+
+      expect(
+        within(nav).getByRole("link", { name: "Worker (maintenance planned)" }),
+      ).toHaveAttribute("title", "Maintenance planned");
+      for (const name of ["Home", "Account"]) {
+        expect(within(nav).getByRole("link", { name })).not.toHaveAttribute(
+          "title",
+        );
+      }
+    });
   });
 });
