@@ -2,15 +2,17 @@ import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { payDateStructureColumnsOf } from "../data/pay-groups.server";
 import type { PayDateStructure } from "../lib/pay-groups";
 import { openPayGroupActions } from "../test/pay-group-actions";
+import { monthlyPayGroup } from "../test/pay-groups";
 import { recipherPayroll } from "../test/payroll-providers";
 import { location, renderAt } from "../test/render";
+import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 import { networkFailure, serverError } from "../test/server-action";
 
 // The tests add Legal Entities and Pay groups, and Archive and restore
@@ -369,5 +371,46 @@ describe("restoring a Legal Entity", () => {
     expect(await action("Monthly", "Archive")).not.toHaveAttribute(
       "aria-disabled",
     );
+  });
+});
+
+describe("the Archive dialog", () => {
+  beforeEach(() => {
+    // Friday 11 December 2026, so Dec 2026 is the first Pay period.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("says it discards the Pay group's Drafts, only when it has any", async () => {
+    const { legalEntityId, payGroupId, milestoneSetId } =
+      await addSchedulablePayGroup(owner, data, "LT");
+    await data.addPayGroup(legalEntityId, {
+      ...monthlyPayGroup,
+      name: "Second",
+      milestoneSetId,
+    });
+    await holdCountryYears(owner, "LT", { 2026: {}, 2027: {} });
+    await data.generateSchedules(payGroupId, {
+      from: "2026-12-01",
+      to: "2027-02-01",
+    });
+    renderAt(`/entities/${legalEntityId}`, data);
+
+    fireEvent.click(await action("Monthly", "Archive"));
+    expect(
+      await screen.findByRole("dialog", { name: "Archive Monthly?" }),
+    ).toHaveTextContent(
+      "It discards its 3 draft schedules, which restoring won’t bring back.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    fireEvent.click(await action("Second", "Archive"));
+    expect(
+      await screen.findByRole("dialog", { name: "Archive Second?" }),
+    ).not.toHaveTextContent("draft");
   });
 });

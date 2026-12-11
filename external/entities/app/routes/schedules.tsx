@@ -16,8 +16,8 @@ import {
 import type { Route } from "./+types/schedules";
 
 /**
- * The list's page of Legal Entities, each with its Pay groups, searched and
- * paged as the query says.
+ * The list's page of Legal Entities, open or Archived, each with its Pay
+ * groups, searched and paged as the query says.
  */
 export async function loader({ url, context }: Route.LoaderArgs) {
   // `url`, not `request.url`, which ends `.data` on a client-side navigation.
@@ -39,7 +39,7 @@ export function meta() {
  * of them: the list at `/schedules`, the Pay group's page without it.
  */
 export default function Schedules({ loaderData }: Route.ComponentProps) {
-  const { query, size, legalEntities, page, pages } = loaderData;
+  const { query, archived, size, legalEntities, page, pages } = loaderData;
   const { pathname } = useLocation();
   const search = useScheduleSearch();
   const navigateList = useScheduleListNavigate();
@@ -91,7 +91,9 @@ export default function Schedules({ loaderData }: Route.ComponentProps) {
                           )
                         }
                       >
-                        {payGroup.name}
+                        {payGroup.archived
+                          ? `${payGroup.name} (archived)`
+                          : payGroup.name}
                       </NavLink>
                       <p className="truncate pr-3 pl-11 text-xs text-muted-foreground">
                         {payGroup.liveTo
@@ -118,14 +120,15 @@ export default function Schedules({ loaderData }: Route.ComponentProps) {
           <p className="text-sm text-muted-foreground">
             {query.trim() ? (
               <>
-                No legal entities match{" "}
+                No {archived ? "archived legal entities" : "legal entities"}{" "}
+                match{" "}
                 <strong className="font-semibold text-foreground">
                   {query}
                 </strong>
                 .
               </>
             ) : (
-              "No legal entities."
+              `No ${archived ? "archived legal entities" : "legal entities"}.`
             )}
           </p>
         )}
@@ -133,11 +136,27 @@ export default function Schedules({ loaderData }: Route.ComponentProps) {
         <Pager
           page={page}
           pages={pages}
-          href={(to) => pathname + scheduleSearchFor({ query, page: to, size })}
+          href={(to) =>
+            pathname + scheduleSearchFor({ query, archived, page: to, size })
+          }
           renderLink={({ href, ...props }) => (
             <Link to={href} preventScrollReset {...props} />
           )}
         />
+        <Link
+          to={{
+            pathname: "/schedules",
+            search: scheduleSearchFor({
+              query,
+              archived: !archived,
+              page: 1,
+              size,
+            }),
+          }}
+          className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+        >
+          {archived ? "Hide archived" : "Show archived"}
+        </Link>
       </section>
       <section
         aria-label="Selected pay group"

@@ -39,8 +39,14 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return {
     payGroup: { id: payGroup.id, name: payGroup.name },
     legalEntity,
-    // Nothing new is made for an Archived Pay group or Legal Entity.
+    // Nothing new is made for an Archived Pay group or Legal Entity: its
+    // page is read-only, saying why.
     generates: !payGroup.archived && !legalEntity.archived,
+    readOnly: payGroup.archived
+      ? "Archived: its live schedules stay readable. Restore it to generate."
+      : legalEntity.archived
+        ? "Its legal entity is archived: its live schedules stay readable. Restore it to generate."
+        : undefined,
     payDates: payDateStructureInWords(payGroup),
     milestoneSet: milestoneSet && {
       name: milestoneSet.name,
@@ -57,12 +63,13 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * A Pay group's page, beside the Schedules list: its header, with its
  * Legal Entity, how its Pay dates are worked out, and its Milestone set at
  * its latest version, with Generate unless it or its Legal Entity is
- * Archived, above its tabs and the tab below them.
+ * Archived, when a line beneath says why it's read-only, above its tabs
+ * and the tab below them.
  */
 export default function SchedulesPayGroup({
   loaderData,
 }: Route.ComponentProps) {
-  const { payGroup, legalEntity, generates, payDates, milestoneSet } =
+  const { payGroup, legalEntity, generates, readOnly, payDates, milestoneSet } =
     loaderData;
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
@@ -107,6 +114,7 @@ export default function SchedulesPayGroup({
           },
         ]}
       />
+      {readOnly && <p className="text-sm text-muted-foreground">{readOnly}</p>}
       <TabBar
         label="Pay group"
         tabs={tabs.map((tab) => ({

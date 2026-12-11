@@ -4,17 +4,19 @@ import { listSearchIn } from "./list-search";
 
 /**
  * What the Schedules list shows: page `page`, `size` to a page, of the
- * Legal Entities whose legal name matches `query`, with their Pay groups.
+ * Legal Entities whose legal name matches `query`, open or, with
+ * `archived`, Archived, with their Pay groups.
  */
 export interface ScheduleListSearch {
   query: string;
+  archived: boolean;
   page: number;
   size: number;
 }
 
 /**
- * The Schedules list's search: `?q=…` for a query, `page=N` for a page
- * after the first, and `size=N` for other than `pageSize` to a page.
+ * The Schedules list's search: `?q=…` for a query, `archived` for the
+ * Archived Legal Entities, `page=N` for a page after the first, and `size=N` for other than `pageSize` to a page.
  * Nothing for the first page of every Legal Entity.
  */
 export const {
@@ -27,10 +29,11 @@ export const {
   useListNavigate: useScheduleListNavigate,
 } = listSearchIn<ScheduleListSearch>({
   path: "/schedules",
-  paramsOf({ query, page, size }) {
+  paramsOf({ query, archived, page, size }) {
     const params = new URLSearchParams();
     const q = query.trim();
     if (q) params.set("q", q);
+    if (archived) params.set("archived", "");
     if (page > 1) params.set("page", String(page));
     if (size !== pageSize) params.set("size", String(size));
     return params;
@@ -39,6 +42,7 @@ export const {
     const params = new URLSearchParams(search);
     return {
       query: params.get("q") ?? "",
+      archived: params.has("archived"),
       page: pageOf(params.get("page")),
       size: sizeOf(params.get("size")),
     };
