@@ -633,7 +633,7 @@ describe("on and off with Planned Maintenance", () => {
     apps: { account: { at: "2026-12-12T09:00:00Z" } },
   };
 
-  it("`on` leaves what's planned untouched", async () => {
+  it("`on` leaves the other targets' announcements untouched", async () => {
     const store = fakeSsm({ planned });
 
     await run(store, "on worker --stage qa");
@@ -644,15 +644,79 @@ describe("on and off with Planned Maintenance", () => {
     });
   });
 
-  it("`on suite` leaves what's planned untouched", async () => {
+  it("`on` clears its App's announcement in the same write, carrying its until and message", async () => {
+    const worker = {
+      at: "2026-12-10T10:00:00Z",
+      until: "2026-12-10T12:00:00Z",
+      message: "Upgrading.",
+    };
+    const store = fakeSsm({ planned: { ...planned, apps: { worker } } });
+
+    await run(store, "on worker --stage qa");
+
+    expect(store.writes).toHaveLength(1);
+    expect(store.switch()).toEqual({
+      apps: {
+        worker: {
+          since: "2026-12-10T10:00:00.000Z",
+          until: "2026-12-10T12:00:00Z",
+          message: "Upgrading.",
+        },
+      },
+      planned: { suite: planned.suite },
+    });
+  });
+
+  it("`on` takes an until and message given anew over the announcement's", async () => {
+    const worker = {
+      at: "2026-12-10T10:00:00Z",
+      until: "2026-12-10T12:00:00Z",
+      message: "Upgrading.",
+    };
+    const store = fakeSsm({ planned: { apps: { worker } } });
+
+    await run(
+      store,
+      "on worker --stage qa --until 2026-12-10T13:00Z --message Longer",
+    );
+
+    expect(store.switch()).toEqual({
+      apps: {
+        worker: {
+          since: "2026-12-10T10:00:00.000Z",
+          until: "2026-12-10T13:00:00.000Z",
+          message: "Longer",
+        },
+      },
+    });
+  });
+
+  it("`on suite` clears only the suite's announcement, carrying its message", async () => {
     const store = fakeSsm({ planned });
 
     await run(store, "on suite --stage qa");
 
+    expect(store.writes).toHaveLength(1);
     expect(store.switch()).toEqual({
-      suite: { since: "2026-12-10T10:00:00.000Z" },
-      planned,
+      suite: {
+        since: "2026-12-10T10:00:00.000Z",
+        message: "Upgrading Aurora.",
+      },
+      planned: { apps: planned.apps },
     });
+  });
+
+  it("`on` run again under Maintenance keeps the next window's announcement", async () => {
+    const worker = { since, message: "Upgrading." };
+    const next = { at: "2026-12-17T18:00:00Z", message: "Again." };
+    const store = fakeSsm({
+      apps: { worker },
+      planned: { apps: { worker: next } },
+    });
+
+    await run(store, "on worker --stage qa");
+
+    expect(store.writes).toEqual([]);
   });
 
   it("`off` leaves what's planned untouched", async () => {
@@ -669,6 +733,156 @@ describe("on and off with Planned Maintenance", () => {
     await run(store, "off suite --stage qa");
 
     expect(store.switch()).toEqual({ planned });
+  });
+});
+
+describe("announce", () => {
+  const since = "2026-12-09T08:00:00.000Z";
+
+  it("announces an App's Planned Maintenance, keeping the other entries", async () => {
+    const suite = { at: "2026-12-15T18:00:00.000Z" };
+    const store = fakeSsm({ apps: { account: { since } }, planned: { suite } });
+
+    await run(
+      store,
+      "announce worker --stage qa --at 2026-12-12T18:00+01:00 --until 2026-12-12T20:00Z --message Upgrading",
+    );
+
+    expect(store.switch()).toEqual({
+      apps: { account: { since } },
+      planned: {
+        suite,
+        apps: {
+          worker: {
+            at: "2026-12-12T17:00:00.000Z",
+            until: "2026-12-12T20:00:00.000Z",
+            message: "Upgrading",
+          },
+        },
+      },
+    });
+  });
+
+  it("announces the whole suite's Planned Maintenance, keeping the Apps'", async () => {
+    const worker = { at: "2026-12-12T17:00:00.000Z" };
+    const store = fakeSsm({ planned: { apps: { worker } } });
+
+    await run(store, "announce suite --stage qa --at 2026-12-15T18:00Z");
+
+    expect(store.switch()).toEqual({
+      planned: { suite: { at: "2026-12-15T18:00:00.000Z" }, apps: { worker } },
+    });
+  });
+
+  it("changes nothing when it's run again", async () => {
+    const store = fakeSsm({});
+    const command =
+      "announce worker --stage qa --at 2026-12-12T18:00Z --message Upgrading";
+
+    await run(store, command);
+    await run(store, command);
+
+    expect(store.writes).toHaveLength(1);
+  });
+
+  it("replaces the whole entry when run again, not merging it", async () => {
+    const store = fakeSsm({
+      planned: {
+        apps: {
+          worker: {
+            at: "2026-12-12T18:00:00.000Z",
+            until: "2026-12-12T20:00:00.000Z",
+            message: "Upgrading",
+          },
+        },
+      },
+    });
+
+    await run(store, "announce worker --stage qa --at 2026-12-13T18:00Z");
+
+    expect(store.switch()).toEqual({
+      planned: { apps: { worker: { at: "2026-12-13T18:00:00.000Z" } } },
+    });
+  });
+
+  it("is allowed while the App is under Maintenance, saying so", async () => {
+    const store = fakeSsm({ apps: { worker: { since } } });
+
+    const printed = await run(
+      store,
+      "announce worker --stage qa --at 2026-12-13T18:00Z",
+    );
+
+    expect(store.switch()).toEqual({
+      apps: { worker: { since } },
+      planned: { apps: { worker: { at: "2026-12-13T18:00:00.000Z" } } },
+    });
+    expect(printed).toContain(
+      "worker is under Maintenance now: its banner shows once it's off",
+    );
+  });
+
+  it("leaves the writers alone", async () => {
+    const log: string[] = [];
+    const store = fakeSsm({}, log);
+
+    await run(
+      store,
+      "announce suite --stage qa --at 2026-12-13T18:00Z",
+      fakeLambda({}, log),
+    );
+
+    expect(log).toEqual(["write switch"]);
+  });
+});
+
+describe("unannounce", () => {
+  const planned = {
+    suite: { at: "2026-12-15T18:00:00.000Z" },
+    apps: {
+      worker: { at: "2026-12-12T18:00:00.000Z" },
+      account: { at: "2026-12-13T18:00:00.000Z" },
+    },
+  };
+  const apps = { worker: { since: "2026-12-09T08:00:00.000Z" } };
+
+  it("withdraws an App's announcement, keeping the other entries", async () => {
+    const store = fakeSsm({ apps, planned });
+
+    await run(store, "unannounce worker --stage qa");
+
+    expect(store.switch()).toEqual({
+      apps,
+      planned: {
+        suite: planned.suite,
+        apps: { account: planned.apps.account },
+      },
+    });
+  });
+
+  it("withdraws the suite's announcement, keeping the Apps'", async () => {
+    const store = fakeSsm({ planned });
+
+    await run(store, "unannounce suite --stage qa");
+
+    expect(store.switch()).toEqual({ planned: { apps: planned.apps } });
+  });
+
+  it("leaves nothing planned once the last announcement is withdrawn", async () => {
+    const store = fakeSsm({ planned: { suite: planned.suite } });
+
+    await run(store, "unannounce suite --stage qa");
+
+    expect(store.switch()).toEqual({});
+  });
+
+  it("changes nothing when it's run again", async () => {
+    const store = fakeSsm({ apps, planned });
+
+    await run(store, "unannounce worker --stage qa");
+    await run(store, "unannounce worker --stage qa");
+
+    expect(store.writes).toHaveLength(1);
   });
 });
 
@@ -699,6 +913,54 @@ describe("status", () => {
     expect(await printedSwitch(fakeSsm({}), "status --stage qa")).toBe(
       "On qa: nothing is under Maintenance",
     );
+  });
+
+  it("lists each announcement", async () => {
+    const store = fakeSsm({
+      planned: {
+        suite: { at: "2026-12-15T18:00:00.000Z", message: "Upgrading Aurora." },
+        apps: {
+          worker: {
+            at: "2026-12-12T18:00:00.000Z",
+            until: "2026-12-12T20:00:00.000Z",
+          },
+        },
+      },
+    });
+
+    expect(await printedSwitch(store, "status --stage qa")).toBe(
+      [
+        "On qa: nothing is under Maintenance",
+        "Planned Maintenance:",
+        "  suite: from 2026-12-15T18:00:00.000Z: Upgrading Aurora.",
+        "  worker: from 2026-12-12T18:00:00.000Z, until 2026-12-12T20:00:00.000Z",
+      ].join("\n"),
+    );
+    expect(store.writes).toEqual([]);
+  });
+
+  it("warns of an announcement whose start has passed", async () => {
+    const store = fakeSsm({
+      planned: { apps: { worker: { at: "2026-12-10T09:00:00.000Z" } } },
+    });
+
+    expect(await run(store, "status --stage qa")).toContain(
+      "  worker: from 2026-12-10T09:00:00.000Z (overdue: run `npm run maintenance -- on worker --stage qa`, or `unannounce` it)",
+    );
+  });
+
+  it("notes, without warning, an announcement for an App under Maintenance now", async () => {
+    const store = fakeSsm({
+      suite: { since: "2026-12-10T08:00:00.000Z" },
+      planned: { apps: { worker: { at: "2026-12-10T09:00:00.000Z" } } },
+    });
+
+    const printed = await run(store, "status --stage qa");
+
+    expect(printed).toContain(
+      "  worker: from 2026-12-10T09:00:00.000Z (under Maintenance now)",
+    );
+    expect(printed).not.toContain("overdue");
   });
 
   it("warns of an entry over 7 days old", async () => {
@@ -747,6 +1009,27 @@ describe("a command", () => {
     ["on worker --stage qa --until 2026-12-10T10:00:00Z", /--until/],
     ["off worker --stage qa --message Done", /--message/],
     ["status worker --stage qa", /usage/i],
+    ["announce worker --stage qa", /--at/],
+    ["announce --stage qa --at 2026-12-12T18:00Z", /usage/i],
+    ["announce worker --stage qa --at tomorrow", /--at/],
+    ["announce worker --stage qa --at 2026-12-12T18:00", /--at/],
+    ["announce worker --stage qa --at 2026-12-10T09:00Z", /--at/],
+    [
+      "announce worker --stage qa --at 2026-12-12T18:00Z --until 6pm",
+      /--until/,
+    ],
+    [
+      "announce worker --stage qa --at 2026-12-12T18:00Z --until 2026-12-12T18:00Z",
+      /--until/,
+    ],
+    [
+      "announce worker --stage qa --at 2026-12-12T18:00Z --until 2026-12-12T17:00Z",
+      /--until/,
+    ],
+    ["on worker --stage qa --at 2026-12-12T18:00Z", /--at/],
+    ["unannounce worker --stage qa --message Done", /--message/],
+    ["unannounce worker --stage qa --at 2026-12-12T18:00Z", /--at/],
+    ["unannounce --stage qa", /usage/i],
   ])("`%s` is refused", async (command, error) => {
     const store = fakeSsm({});
 
@@ -782,6 +1065,37 @@ describe("a command", () => {
       ),
     ).rejects.toThrow(/--until/);
     expect(store.writes).toEqual([]);
+  });
+
+  it("gives the usage of every command, and the order for planned work", async () => {
+    const refusal = run(fakeSsm({}), "pause worker --stage qa");
+
+    await expect(refusal).rejects.toThrow(
+      /announce <app>\|suite --stage <stage> --at <time> \[--until <time>\] \[--message <text>\]/,
+    );
+    await expect(refusal).rejects.toThrow(/unannounce <app>\|suite/);
+    await expect(refusal).rejects.toThrow(
+      /`announce` it, then at the time `on`, deploy, check\s+with `status`, and `off`/,
+    );
+  });
+
+  it("refuses an `--at` already past", async () => {
+    await expect(
+      run(fakeSsm({}), "announce worker --stage qa --at 2026-12-10T09:59Z"),
+    ).rejects.toThrow(
+      "`--at` is 2026-12-10T09:59:00.000Z, already past: say a time ahead",
+    );
+  });
+
+  it("refuses an `--until` not after `--at`", async () => {
+    await expect(
+      run(
+        fakeSsm({}),
+        "announce worker --stage qa --at 2026-12-12T18:00Z --until 2026-12-12T18:00+01:00",
+      ),
+    ).rejects.toThrow(
+      "`--until` is 2026-12-12T17:00:00.000Z, not after `--at` (2026-12-12T18:00:00.000Z): say a later time",
+    );
   });
 
   it("is refused on a stage without the switch", async () => {
