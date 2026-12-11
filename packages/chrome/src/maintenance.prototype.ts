@@ -55,6 +55,7 @@ document.querySelectorAll("[data-next]").forEach(function(el){el.textContent=Str
 tick();setInterval(tick,1000);
 setInterval(function(){fetch(location.href,{method:"HEAD",cache:"no-store"}).then(function(r){if(r.status!==503)location.reload()}).catch(function(){})},60000);
 document.querySelectorAll("[data-framed]").forEach(function(el){el.hidden=window.parent===window});
+document.querySelectorAll("[data-top]").forEach(function(el){el.hidden=window.parent!==window});
 document.querySelectorAll("[data-reload]").forEach(function(el){el.addEventListener("click",function(){location.reload()})});
 })();`;
 
@@ -135,6 +136,8 @@ li p{margin:.125rem 0 0}
 table{width:100%;border-collapse:collapse;font-size:.875rem}
 td{padding:.625rem 0;border-bottom:1px solid var(--border)}td:last-child{text-align:right;color:var(--amber-fg)}
 footer{margin-top:2.5rem;font-size:.8125rem;color:var(--muted-fg)}
+.elsewhere{margin:2rem 0 0;padding:.75rem 1rem;border-radius:var(--radius);background:var(--muted);font-size:.875rem}
+header[hidden]{display:none}
 `;
   const timeline = entry.until
     ? `<div class="track" data-since="${entry.since}" data-progress="${entry.until}"></div>
@@ -147,12 +150,13 @@ footer{margin-top:2.5rem;font-size:.8125rem;color:var(--muted-fg)}
   return doc(
     `${n} is under maintenance`,
     css,
-    `<header>${wrench} Pock <span>/ Status</span></header>
+    `<header data-top>${wrench} Pock <span>/ Status</span></header>
 <main>
 <div class="status"><h1>${n}</h1><span class="pill"><span class="dot"></span>Under maintenance</span></div>
 ${timeline}
 <section><h2>Updates</h2><ol><li><time data-local="day" datetime="${entry.since}">${entry.since}</time><p>${esc(entry.message ?? defaultMessage)}</p></li></ol></section>
 ${apps}
+${target === "suite" ? "" : `<p class="elsewhere" data-framed hidden>The rest of Pock is still open: pick another App from the menu.</p>`}
 <footer>This page checks again every minute and opens ${n} when it’s back. Next check in <span data-next>60</span> s.</footer>
 </main>`,
     theme,
