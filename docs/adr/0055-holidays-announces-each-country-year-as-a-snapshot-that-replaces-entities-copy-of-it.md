@@ -1,7 +1,5 @@
 # Holidays announces each Country-year as a snapshot that replaces Entities' Copy of it
 
-Status: Proposed
-
 Schedules needs each **Party**'s **Working days**, so Entities needs **Holidays**, which only Holidays owns ([0010](./0010-each-app-owns-its-database.md)). So Entities keeps a **Copy** of them, fed by **Events** ([0014](./0014-apps-share-data-by-events-into-copies.md)), and Holidays announces them through an outbox, drain and `HolidaysOutboxSweep`, as any App whose records others copy does ([0044](./0044-an-external-app-whose-records-others-copy-announces-them-through-an-outbox.md)). **But the Event isn't a record: it's a Country-year.** Every write announces the whole of each **Country-year** it touched, as one snapshot, and Entities replaces what it holds of that Country-year with it. This is a second shape of record Event beside 0014's, which carries one record after its write.
 
 - **What a snapshot carries:** its **Country**, year and version, and only the Holidays that count, each with its name, date, **Observed date** if it has one, and **Regions** (none meaning the whole Country). **Removed** and **Dropped** Holidays aren't in it, nor are the markers, `uuid`s or History: a Holiday that comes back simply turns up in the next snapshot. Region codes are mapped from the outside source's to `@poc/ui`'s by a hand-kept table in Holidays, whose own data stays as Synced. A Holiday none of whose Regions map is left out, since no Regions would mean the whole Country.

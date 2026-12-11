@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
 import { location, renderAt, shownAt } from "../test/render";
+import { snapshotsOf } from "../test/outbox";
 import { networkFailure, serverError } from "../test/server-action";
 import { expectNoToast } from "../test/toasts";
 
@@ -193,6 +194,31 @@ describe("adding a Holiday", () => {
 
     fireEvent.click(form().getByRole("link", { name: "Cancel" }));
     await waitFor(() => expect(location()).toBe("/countries/gb/2026?q=uni"));
+  });
+});
+
+describe("announcing an Add", () => {
+  it("bumps its Country-year and announces it with the Holiday in it", async () => {
+    // Ireland's 2026, which no other test here writes to.
+    renderAt("/countries/ie/2026/holidays/new", data);
+    await screen.findByRole("region", { name: "New holiday" });
+
+    type("Name", "St Brigid's Day");
+    await pickDate(field("Date"), "2026-02-02");
+    saveUnchecked();
+    await screen.findByRole("article", { name: "St Brigid's Day" });
+
+    expect(await snapshotsOf(db, "IE", 2026)).toEqual([
+      {
+        id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+        country: "IE",
+        year: 2026,
+        version: 1,
+        holidays: [
+          { name: "St Brigid's Day", date: "2026-02-02", regions: [] },
+        ],
+      },
+    ]);
   });
 });
 

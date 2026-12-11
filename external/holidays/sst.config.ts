@@ -32,7 +32,7 @@ export default $config({
   },
   async run() {
     const { impersonationEnvironment } = await import("@poc/auth/infra");
-    const { platformLinks, platformMaintenance } =
+    const { platformBus, platformLinks, platformMaintenance } =
       await import("@poc/auth/platform-links");
     const { holidaysAuth } = await import("./infra/auth");
     const { holidaysFga } = await import("./infra/fga");
@@ -40,6 +40,7 @@ export default $config({
       declareDatabase,
       declareLocalDatabase,
       declareNetwork,
+      declareOutboxSweep,
       withRdsCertificates,
     } = await import("./infra/database");
     const { devUrl, domain, hostUrl } = await import("./infra/domain");
@@ -58,16 +59,24 @@ export default $config({
     // behind its own security group (ADR 0026), migrated on every deploy.
     if ($dev) declareLocalDatabase();
     const network = $dev ? undefined : declareNetwork();
-    const { database, migration } = declareDatabase(network);
 
-    // Sync's Lambda, which the site invokes to run a Sync on HolidayAPI and
-    // which alone announces on the platform's Bus (ADR 0028).
-    const sync = declareSync({ database, migration, network });
+    // The platform's Bus, with only `events:PutEvents` on it, linked to
+    // what drains Holidays' outbox and nothing else: the site, after each
+    // write; Sync's Lambda, after each run; the migrator; and the sweep
+    // (ADR 0044, ADR 0055).
+    const bus = platformBus({ stage: $app.stage });
+    const { database, migration } = declareDatabase(bus, network);
 
-    // The platform's Maintenance switch (ADR 0048), which the server reads,
-    // with `ssm:GetParameter` on it alone. Sync's Lambda doesn't: a Sync
-    // already running finishes, and the maintenance page stops new ones.
+    // Sync's Lambda, which the site invokes to run a Sync on HolidayAPI
+    // (ADR 0028).
+    const sync = declareSync({ database, bus, migration, network });
+
+    // The platform's Maintenance switch (ADR 0048), which the server and the
+    // sweep read, with `ssm:GetParameter` on it alone. Sync's Lambda
+    // doesn't: a Sync already running finishes, and the maintenance page
+    // stops new ones.
     const maintenance = platformMaintenance({ stage: $app.stage });
+    declareOutboxSweep({ database, bus, network, maintenance });
 
     const holidays = new sst.aws.React("Holidays", {
       path: ".",
@@ -77,8 +86,11 @@ export default $config({
       link: [
         holidaysAuth(url),
         database,
-        // To invoke it, and nothing else: the key and the Bus are its own.
+        // To invoke it, and nothing else: the key is its own.
         sync,
+        // Where its writes publish their Country-years, through the
+        // platform's NAT on deployed stages.
+        bus,
         // Where it asks FGA who may see it, as its own read-only client.
         holidaysFga(),
         // `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and

@@ -4,6 +4,9 @@ import * as createHolidays from "./2026120800_create_holidays.ts";
 import * as createHolidaysHistory from "./2026120801_create_holidays_history.ts";
 import * as createRegions from "./2026120802_create_regions.ts";
 import * as createSyncs from "./2026120803_create_syncs.ts";
+import * as createCountryYears from "./2026121100_create_country_years.ts";
+import * as backfillCountryYears from "./2026121101_backfill_country_years.ts";
+import * as createOutbox from "./2026121102_create_outbox.ts";
 
 /**
  * Holidays' migrations, by their timestamp-prefixed names, run in order on
@@ -16,4 +19,7 @@ export const migrations: Migrations = {
   "2026120801_create_holidays_history": createHolidaysHistory,
   "2026120802_create_regions": createRegions,
   "2026120803_create_syncs": createSyncs,
+  "2026121100_create_country_years": createCountryYears,
+  "2026121101_backfill_country_years": backfillCountryYears,
+  "2026121102_create_outbox": createOutbox,
 };

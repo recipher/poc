@@ -16,6 +16,7 @@ export const holidays: LocalApp = {
   types: {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
     columns: {
+      "country_years.country": "Country",
       "holidays.country": "Country",
       "holidays.created_by": "Author",
       "holidays.updated_by": "Author",

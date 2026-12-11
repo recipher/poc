@@ -23,9 +23,9 @@ Columns with a fixed set of values (status, plan, country) are plain strings in 
 
 ## Sync finished
 
-Holidays announces `Sync finished` (`poc.holidays`) once a Sync's outcome is committed, on the platform's Bus, which its Sync Lambda links through `platformBus()` from `@poc/auth/platform-links` ([ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)). Its `id` is the Sync's own ULID and `by` the User who started it.
+Holidays announces `Sync finished` (`poc.holidays`) once a Sync's outcome is committed, on the platform's Bus, which its Sync Lambda links through `platformBus()` from `@poc/auth/platform-links` ([ADR 0028](../../docs/adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), through its outbox, in the outcome's transaction ([ADR 0055](../../docs/adr/0055-holidays-announces-each-country-year-as-a-snapshot-that-replaces-entities-copy-of-it.md)). Its `id` is the Sync's own ULID and `by` the User who started it.
 
-It's part of the Shell–App contract (`@poc/frame`'s README): Holidays vendors `@poc/events` for it, so it changes only by adding fields. The Inbox's rule takes it, and no other Holidays Event, to tell the Administrator who started the Sync. Holidays has no outbox: it publishes with `eventBridgePublisher` directly, once, and only logs a failure.
+It's part of the Shell–App contract (`@poc/frame`'s README): Holidays vendors `@poc/events` for it, so it changes only by adding fields. The Inbox's rule takes it, and no other Holidays Event, to tell the Administrator who started the Sync.
 
 ## Country-year snapshots
 

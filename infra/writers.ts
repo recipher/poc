@@ -65,7 +65,11 @@ export const writers = {
   },
   // External Apps, declared in their own SST apps (`external/<slug>/infra/`).
   // A Sync already running finishes; the maintenance page stops new ones.
-  holidays: { subscribers: [], jobs: [], external: true },
+  holidays: {
+    subscribers: [],
+    jobs: ["HolidaysOutboxSweep"],
+    external: true,
+  },
   entities: {
     subscribers: [{ name: "EntitiesSubscriber", buffered: true }],
     jobs: ["EntitiesOutboxSweep"],

@@ -42,6 +42,13 @@ describe("holidays_app", () => {
     ).rejects.toThrow(/permission denied/);
   });
 
+  it("deletes from the outbox, as a drain does, but never a Country-year", async () => {
+    await expect(sql`delete from outbox`.execute(app)).resolves.toBeDefined();
+    await expect(sql`delete from country_years`.execute(app)).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+
   it("never deletes a Holiday, and only adds to History", async () => {
     await expect(sql`delete from holidays`.execute(app)).rejects.toThrow(
       /permission denied/,
