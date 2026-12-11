@@ -399,18 +399,19 @@ function withEntry(
   return { ...current, apps: { ...current.apps, [target]: entry } };
 }
 
-/** `current` without `target`'s entry, the others kept. */
+/** `current` without `target`'s entry, the others, and what's planned, kept. */
 function withoutEntry(
-  { suite, apps }: MaintenanceSwitch,
+  { suite, apps, ...rest }: MaintenanceSwitch,
   target: Target,
 ): MaintenanceSwitch {
-  if (target === "suite") return { ...(apps && { apps }) };
+  if (target === "suite") return { ...(apps && { apps }), ...rest };
   const others = Object.fromEntries(
     Object.entries(apps ?? {}).filter(([slug]) => slug !== target),
   );
   return {
     ...(suite && { suite }),
     ...(Object.keys(others).length > 0 && { apps: others }),
+    ...rest,
   };
 }
 

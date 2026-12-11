@@ -20,14 +20,25 @@ import App, { ErrorBoundary, Layout, loader, middleware } from "./root";
 
 // Service under Maintenance, which Ada doesn't see unless a test says so,
 // and Payroll, an Unmigrated Application, which Maintenance leaves alone.
+// The whole suite's Maintenance is planned (ADR 0054), and Worker's.
 // Read as the Shell's sign-in is made, so set before.
-vi.hoisted(() => {
+const { planned } = vi.hoisted(() => {
+  const planned = {
+    suite: {
+      at: "2030-06-01T18:00:00Z",
+      until: "2030-06-01T20:00:00Z",
+      message: "Upgrading Aurora.",
+    },
+    apps: { worker: { at: "2030-05-01T09:00:00Z" } },
+  };
   process.env.POC_MAINTENANCE = JSON.stringify({
     apps: {
       service: { since: "2026-12-10T09:00:00Z" },
       payroll: { since: "2026-12-10T09:00:00Z" },
     },
+    planned,
   });
+  return { planned };
 });
 
 const { resource, novu } = vi.hoisted(() => ({
@@ -233,6 +244,9 @@ describe("the root loader", () => {
       unmigratedHrefs: { payroll: "https://payroll.example" },
       // The Apps under Maintenance, for the sidebar to mark.
       maintenance: ["service"],
+      // What's planned, for the banner, as of when it rendered.
+      planned,
+      now: expect.any(Number),
     });
   });
 
@@ -388,6 +402,19 @@ describe("the root route", () => {
 
     expect(await screen.findByText("The page")).toBeVisible();
     expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
+  });
+
+  it("shows the suite's Planned Maintenance banner above the page", async () => {
+    renderRoot();
+
+    const banner = await screen.findByText(
+      /Pock will be under maintenance from .*Upgrading Aurora\./,
+    );
+    expect(banner).toBeVisible();
+    expect(
+      banner.compareDocumentPosition(screen.getByText("The page")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it("selects nothing in the sidebar while the Inbox is shown", async () => {

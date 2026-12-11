@@ -112,7 +112,8 @@ export const maintenanceReadyUrls = Object.fromEntries(
 
 /**
  * The switch those servers get as `POC_MAINTENANCE`: the Worker's entry,
- * with an until and a message, or the whole suite's, with neither.
+ * with an until and a message, beside the whole suite's Planned Maintenance
+ * (ADR 0054); or the whole suite's entry, with neither.
  */
 export const maintenance = {
   worker: {
@@ -121,6 +122,13 @@ export const maintenance = {
         since: "2026-12-10T09:00:00Z",
         until: "2099-01-01T12:00:00Z",
         message: "The Worker is moving to a new database.",
+      },
+    },
+    planned: {
+      suite: {
+        at: "2099-01-01T18:00:00Z",
+        until: "2099-01-01T20:00:00Z",
+        message: "Upgrading Aurora.",
       },
     },
   },

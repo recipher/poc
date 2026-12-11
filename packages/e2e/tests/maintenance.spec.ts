@@ -171,3 +171,24 @@ test.describe("the whole suite under Maintenance", () => {
     );
   });
 });
+
+test.describe("the whole suite's Planned Maintenance", () => {
+  // The Shell framing the Worker has the suite's announced too, for 18:00
+  // to 20:00 UTC, which is 03:00 to 05:00 the next day in Tokyo.
+  test("has the Shell show its banner above the frame, shutting nothing", async ({
+    page,
+  }) => {
+    await signInToShell(page);
+    await page.goto(`${maintenanceUrls.shell}/home`);
+
+    const banner = page.getByText(
+      /^Pock will be under maintenance from Fri 2 Jan, 03:00 \(in \d+ days\) until 05:00\. Upgrading Aurora\.$/,
+    );
+    await expect(banner).toBeVisible();
+    await expect(apps(page)).toBeVisible();
+    // Above the frame.
+    const frame = await page.locator("iframe").boundingBox();
+    const line = await banner.boundingBox();
+    expect(line!.y + line!.height).toBeLessThanOrEqual(frame!.y + 1);
+  });
+});

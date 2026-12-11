@@ -626,6 +626,52 @@ describe("off", () => {
   });
 });
 
+describe("on and off with Planned Maintenance", () => {
+  const since = "2026-12-09T08:00:00.000Z";
+  const planned = {
+    suite: { at: "2026-12-15T18:00:00Z", message: "Upgrading Aurora." },
+    apps: { account: { at: "2026-12-12T09:00:00Z" } },
+  };
+
+  it("`on` leaves what's planned untouched", async () => {
+    const store = fakeSsm({ planned });
+
+    await run(store, "on worker --stage qa");
+
+    expect(store.switch()).toEqual({
+      apps: { worker: { since: "2026-12-10T10:00:00.000Z" } },
+      planned,
+    });
+  });
+
+  it("`on suite` leaves what's planned untouched", async () => {
+    const store = fakeSsm({ planned });
+
+    await run(store, "on suite --stage qa");
+
+    expect(store.switch()).toEqual({
+      suite: { since: "2026-12-10T10:00:00.000Z" },
+      planned,
+    });
+  });
+
+  it("`off` leaves what's planned untouched", async () => {
+    const store = fakeSsm({ apps: { worker: { since } }, planned });
+
+    await run(store, "off worker --stage qa");
+
+    expect(store.switch()).toEqual({ planned });
+  });
+
+  it("`off suite` leaves what's planned untouched", async () => {
+    const store = fakeSsm({ suite: { since }, planned });
+
+    await run(store, "off suite --stage qa");
+
+    expect(store.switch()).toEqual({ planned });
+  });
+});
+
 describe("status", () => {
   it("prints each entry in the switch", async () => {
     const store = fakeSsm({
