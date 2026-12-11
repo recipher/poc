@@ -294,7 +294,7 @@ describe("a Working week's day toggles", () => {
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t change Wednesday in United Kingdom: it’s United Kingdom’s last Working day",
+      "Couldn’t change Wednesday in United Kingdom: it’s its last Working day",
     );
     await waitFor(async () =>
       expect(workingDaysOf(await rowOf("United Kingdom"))).toEqual(["Wed"]),
@@ -365,7 +365,7 @@ describe("a Working week's day toggles", () => {
       );
 
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Couldn’t save the Working weeks: something went wrong. Try again.",
+        "Couldn’t save Saudi Arabia: something went wrong. Try again.",
       );
       expect(screen.queryByRole("status")).not.toBeInTheDocument();
       await waitFor(async () =>

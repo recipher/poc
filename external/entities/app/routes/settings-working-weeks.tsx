@@ -1,17 +1,15 @@
-import { toastError, toastSuccess } from "@poc/ui/components/sonner";
-import { countryName, isCountry } from "@poc/ui/lib/countries";
-import { data, isRouteErrorResponse } from "react-router";
+import { toastError } from "@poc/ui/components/sonner";
+import { isCountry } from "@poc/ui/lib/countries";
+import { data, redirect } from "react-router";
 
+import { AddWorkingWeek } from "../components/add-working-week";
 import { WorkingWeeksGrid } from "../components/working-weeks-grid";
 import {
   entitiesDataContext,
   type EntitiesData,
 } from "../data/legal-entities.server";
-import {
-  isoWeekdayNames,
-  isoWeekdays,
-  type IsoWeekday,
-} from "../lib/working-weeks";
+import { toastSubmission } from "../lib/submission-toast";
+import { isoWeekdayNames, isoWeekdays } from "../lib/working-weeks";
 
 import type { Route } from "./+types/settings-working-weeks";
 
@@ -23,104 +21,117 @@ export async function loader({ context }: Route.LoaderArgs) {
 }
 
 /**
- * What a Working weeks write did, for its toast: done, or refused, as
- * `message` says.
+ * What a form's `intent` writes, from what it submitted, or `undefined`
+ * for a form that's malformed. Each says how it went as a `Result`.
  */
-export interface Outcome {
-  ok: boolean;
-  message: string;
-}
+type Write = (
+  entities: EntitiesData,
+  form: FormData,
+) => Promise<{ ok: true } | { ok: false; failure: string }> | undefined;
 
-/**
- * Each of the action's intents: what it writes from the form it's sent,
- * and what its toast says. A form it can't read is a 400.
- */
-const intents: Record<
-  string,
-  (form: FormData, entities: EntitiesData) => Promise<Outcome>
-> = {
-  // Sets a day to what the Administrator saw it become, never flipping it.
-  async "set-day"(form, entities) {
-    const country = String(form.get("country"));
-    const day = Number(form.get("day"));
+/** What each of the page's forms' `intent`s writes. */
+const writes: Record<string, Write> = {
+  add(entities, form) {
+    const country = form.get("country");
+    if (typeof country !== "string" || !isCountry(country)) return undefined;
+    return entities.addWorkingWeek(country);
+  },
+  // Sets the day to what the Administrator saw it become, never flipping
+  // it, so a stale page undoes nothing.
+  "set-day"(entities, form) {
+    const country = form.get("country");
+    const day = isoWeekdayIn(form);
     const working = form.get("working");
     if (
+      typeof country !== "string" ||
       !isCountry(country) ||
-      !isoWeekdays.includes(day as IsoWeekday) ||
+      day === undefined ||
       (working !== "true" && working !== "false")
     ) {
-      throw data(null, { status: 400 });
+      return undefined;
     }
-    const name = countryName(country);
-    const dayName = isoWeekdayNames[day as IsoWeekday];
-    const set = await entities.setWorkingDay(
-      country,
-      day as IsoWeekday,
-      working === "true",
-    );
-    if (set.ok) {
-      return {
-        ok: true,
-        message:
-          working === "true"
-            ? `${dayName} is now a Working day in ${name}`
-            : `${dayName} is no longer a Working day in ${name}`,
-      };
-    }
-    return {
-      ok: false,
-      message:
-        set.failure === "noWorkingDays"
-          ? `Couldn’t change ${dayName} in ${name}: it’s ${name}’s last Working day`
-          : `Couldn’t change ${dayName} in ${name}: it isn’t listed`,
-    };
+    return entities.setWorkingDay(country, day, working === "true");
   },
 };
 
+/** The form's `day`, if it's an ISO weekday. */
+function isoWeekdayIn(form: FormData) {
+  const day = Number(form.get("day"));
+  return isoWeekdays.find((each) => each === day);
+}
+
+/** What each refusal the page didn't foresee says, after "Couldn’t …". */
+const refusals: Record<string, string> = {
+  alreadyListed: "it’s already listed",
+  notListed: "it isn’t listed",
+  noWorkingDays: "it’s its last Working day",
+};
+
 /**
- * Writes the Working weeks as the form's `intent` says, and says how it
- * went, for the toast. Refusals are answers, not errors: the page reloads
- * either way, showing what's saved.
+ * What each `intent` couldn't do, from what it submitted, in a refusal's
+ * toast, before the Country's name.
+ */
+const refusedVerbs: Record<string, (form: FormData) => string> = {
+  add: () => "add",
+  "set-day": (form) => `change ${isoWeekdayNames[isoWeekdayIn(form)!]} in`,
+};
+
+/**
+ * Writes what the form's `intent` says, then shows the grid again. A
+ * refusal the page didn't foresee, such as an Add of a Country someone
+ * listed meanwhile, is returned, for the `clientAction` to say why, and
+ * the grid loads again, as it is now.
  */
 export async function action({ request, context }: Route.ActionArgs) {
   const form = await request.formData();
   const intent = form.get("intent");
   const write =
-    typeof intent === "string" && Object.hasOwn(intents, intent)
-      ? intents[intent]
+    typeof intent === "string" && Object.hasOwn(writes, intent)
+      ? writes[intent]
       : undefined;
-  if (!write) throw data(null, { status: 400 });
-  return write(form, context.get(entitiesDataContext));
+  const written = await write?.(context.get(entitiesDataContext), form);
+  if (!written) throw data(null, { status: 400 });
+  if (!written.ok) return { refused: written.failure };
+  return redirect("/settings");
 }
 
 /**
- * Shows the server action's outcome as a toast: a success, or an error
- * saying why it was refused. A failure it didn't expect (a network failure
- * or a 5xx) shows an error toast too, leaving the page as it was.
+ * Says what it did once it's done, "Added United Kingdom", or keeps the
+ * page as it was, with an error toast, if it fails. A refusal says why,
+ * "Couldn’t add United Kingdom: it’s already listed", or "Couldn’t change
+ * Wednesday in United Kingdom: it’s its last Working day". Each form submits
+ * its Country's `countryName` for the toast.
  */
-export async function clientAction({ serverAction }: Route.ClientActionArgs) {
-  try {
-    const outcome = await serverAction();
-    if (outcome.ok) toastSuccess(outcome.message);
-    else toastError(outcome.message);
-    return outcome;
-  } catch (error) {
-    if (error instanceof Response) throw error;
-    if (isRouteErrorResponse(error) && error.status < 500) throw error;
-    toastError(
-      "Couldn’t save the Working weeks: something went wrong. Try again.",
-    );
-    return data<Outcome>({ ok: false, message: "" }, { status: 500 });
+export async function clientAction({
+  request,
+  serverAction,
+}: Route.ClientActionArgs) {
+  const form = await request.clone().formData();
+  const written = await toastSubmission(serverAction, request, "countryName");
+  if (written && typeof written === "object" && "refused" in written) {
+    const verb = refusedVerbs[String(form.get("intent"))]?.(form) ?? "save";
+    const why = refusals[written.refused] ?? "it changed meanwhile";
+    toastError(`Couldn’t ${verb} ${String(form.get("countryName"))}: ${why}`);
   }
+  return written;
 }
 
 /**
  * Settings' Working weeks tab: the grid of the Countries an Administrator
- * has set, each day a toggle that saves at once. Any Country not listed
- * works Monday to Friday (ADR 0053).
+ * has set, each day a toggle that saves at once, and Add, below it, for a Country not listed. Any Country not
+ * listed works Monday to Friday (ADR 0053).
  */
 export default function SettingsWorkingWeeks({
   loaderData,
 }: Route.ComponentProps) {
-  return <WorkingWeeksGrid workingWeeks={loaderData.workingWeeks} />;
+  const { workingWeeks } = loaderData;
+  const listed = workingWeeks.map(({ country }) => country);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <WorkingWeeksGrid workingWeeks={workingWeeks} />
+      {/* Keyed by what's listed, so it's cleared once its Country is. */}
+      <AddWorkingWeek key={listed.join()} listed={listed} />
+    </div>
+  );
 }

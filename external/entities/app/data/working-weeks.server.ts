@@ -1,7 +1,7 @@
-import type { Author, Result } from "@poc/db";
+import { newId, type Author, type Result } from "@poc/db";
 import { addChange } from "@poc/history";
 import { countryName, type Country } from "@poc/ui/lib/countries";
-import type { Kysely } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
@@ -9,7 +9,13 @@ import {
   type IsoWeekday,
   type WorkingWeek,
 } from "../lib/working-weeks.ts";
-import { updatedBy } from "./writes.server.ts";
+import { isUniqueClash, updatedBy } from "./writes.server.ts";
+
+/**
+ * What adding a Country's Working week did: listed it, or refused it
+ * because it's already listed (`alreadyListed`).
+ */
+export type AddWorkingWeekResult = Result<WorkingWeek, "alreadyListed">;
 
 /**
  * What setting a day of a Country's Working week did: set it, or refused
@@ -22,9 +28,9 @@ export type SetWorkingDayResult = Result<
 >;
 
 /**
- * What Entities' loaders read of its Working weeks (ADR 0053): the
- * Countries an Administrator has set, and any Country's, for Schedules.
- * Working weeks announce no Events.
+ * What Entities' loaders read and its actions write of its Working weeks
+ * (ADR 0053), for one request's User: the Countries an Administrator has
+ * set, and any Country's, for Schedules. Working weeks announce no Events.
  */
 export interface WorkingWeeksData {
   /**
@@ -38,6 +44,14 @@ export interface WorkingWeeksData {
    * The one place that rule is kept.
    */
   workingWeekOf(country: Country): Promise<WorkingWeek>;
+  /**
+   * Lists `country` at Monday to Friday, by the User, with an Added Change
+   * of its Country, days and `removed`. A removed Country comes back as
+   * the same record, a version on, so its History continues. Refused if
+   * it's already listed: of two Adds of one Country at once, the unique key
+   * (or a removed one's row lock) lets one through and refuses the other.
+   */
+  addWorkingWeek(country: Country): Promise<AddWorkingWeekResult>;
   /**
    * Makes `day` a Working day of the listed `country`, or not, as
    * `working` says, by the User: an absolute value, never a flip, so a
@@ -59,16 +73,22 @@ export interface WorkingWeeksData {
 const workingWeekColumns = ["country", "days"] as const;
 
 /**
- * The columns a Working week's Changes hold, record kind `working-week`:
- * its Country, days and whether it's removed, beside the id and version
- * `addChange` keeps apart.
+ * A Working week's columns as a write returns them for its Change: its
+ * Country, days and `removed`, beside the id and version `addChange`
+ * keeps apart.
  */
-const changeColumns = ["id", "version", "country", "days", "removed"] as const;
+const workingWeekChangeColumns = [
+  "id",
+  "version",
+  "country",
+  "days",
+  "removed",
+] as const;
 
 /**
  * Entities' Working weeks, read and written as `author`, whom writes
- * record as their Author. `createEntitiesData` gives them with the rest
- * of Entities' data.
+ * record as their Author. `createEntitiesData` gives them with the rest of
+ * Entities' data.
  */
 export function createWorkingWeeksData(
   db: Kysely<DB>,
@@ -82,6 +102,55 @@ export function createWorkingWeeksData(
       .selectFrom("workingWeeks")
       .select(workingWeekColumns)
       .where("removed", "=", false);
+
+  /**
+   * Lists `country` at Monday to Friday in `trx`, inserting its row or
+   * bringing back its removed one, or refuses it if it's listed.
+   */
+  async function add(
+    trx: Transaction<DB>,
+    country: Country,
+  ): Promise<AddWorkingWeekResult> {
+    const current = await trx
+      .selectFrom("workingWeeks")
+      .select(["id", "removed"])
+      .where("country", "=", country)
+      // Locked, so of two Adds bringing it back, the second sees it listed.
+      .forUpdate()
+      .executeTakeFirst();
+    if (current && !current.removed) {
+      return { ok: false, failure: "alreadyListed" };
+    }
+    const days = [...mondayToFriday];
+    const row = current
+      ? await trx
+          .updateTable("workingWeeks")
+          .set({ days, removed: false, ...updatedByAuthor })
+          .where("id", "=", current.id)
+          .returning(workingWeekChangeColumns)
+          .executeTakeFirstOrThrow()
+      : await trx
+          .insertInto("workingWeeks")
+          .values({
+            id: newId(),
+            country,
+            days,
+            createdBy: author,
+            updatedBy: author,
+          })
+          .returning(workingWeekChangeColumns)
+          .executeTakeFirstOrThrow();
+    // No `before`, even for one brought back, so every Added Change holds
+    // its Country, days and `removed`, as the seed's do.
+    await addChange(trx, {
+      record: "working-week",
+      kind: "added",
+      by: author,
+      before: null,
+      after: row,
+    });
+    return { ok: true, value: { country: row.country, days: row.days } };
+  }
 
   return {
     async listWorkingWeeks() {
@@ -98,13 +167,23 @@ export function createWorkingWeeksData(
       return row ?? { country, days: [...mondayToFriday] };
     },
 
+    async addWorkingWeek(country) {
+      try {
+        return await db.transaction().execute((trx) => add(trx, country));
+      } catch (error) {
+        // Another Add inserted it first.
+        if (!isUniqueClash(error, "working_weeks_country_key")) throw error;
+        return { ok: false, failure: "alreadyListed" };
+      }
+    },
+
     async setWorkingDay(country, day, working) {
       return db
         .transaction()
         .execute(async (trx): Promise<SetWorkingDayResult> => {
           const current = await trx
             .selectFrom("workingWeeks")
-            .select(changeColumns)
+            .select(workingWeekChangeColumns)
             .where("country", "=", country)
             .where("removed", "=", false)
             // Locked, so a day set at the same moment waits, then reads
@@ -124,7 +203,7 @@ export function createWorkingWeeksData(
             .updateTable("workingWeeks")
             .set({ days, ...updatedByAuthor })
             .where("id", "=", current.id)
-            .returning(changeColumns)
+            .returning(workingWeekChangeColumns)
             .executeTakeFirstOrThrow();
           await addChange(trx, {
             record: "working-week",

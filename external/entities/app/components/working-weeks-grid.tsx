@@ -81,16 +81,20 @@ function DayToggle({
   const pressed = fetcher.formData
     ? fetcher.formData.get("working") === "true"
     : working;
+  const name = countryName(country);
   return (
     <fetcher.Form method="post">
       <input type="hidden" name="intent" value="set-day" />
       <input type="hidden" name="country" value={country} />
       <input type="hidden" name="day" value={day} />
       <input type="hidden" name="working" value={String(!pressed)} />
+      {/* For the toast. */}
+      <input type="hidden" name="countryName" value={name} />
+      <input type="hidden" name="dayName" value={isoWeekdayNames[day]} />
       <button
         type="submit"
         aria-pressed={pressed}
-        aria-label={`${countryName(country)}, ${isoWeekdayNames[day]}`}
+        aria-label={`${name}, ${isoWeekdayNames[day]}`}
         className={cn(
           "mx-auto block size-8 rounded-md border outline-none hover:border-primary focus-visible:ring-3 focus-visible:ring-ring/50",
           pressed && "border-primary bg-primary",
