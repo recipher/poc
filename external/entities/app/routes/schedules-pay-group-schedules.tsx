@@ -27,7 +27,7 @@ import {
 } from "@poc/ui/components/tooltip";
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   data,
   Form,
@@ -38,6 +38,8 @@ import {
 } from "react-router";
 
 import { ApproveSchedules } from "../components/approve-schedules";
+import { SchedulesMonth } from "../components/schedules-month";
+import { SchedulesYear } from "../components/schedules-year";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import type { ApproveRefusal } from "../data/schedule-approval.server";
 import { payDateMilestone } from "../lib/milestone-sets";
@@ -45,9 +47,12 @@ import {
   keepScheduleSearch,
   schedulePayGroupPageOf,
 } from "../lib/schedule-search";
+import { calendarSpan, type CalendarPeriod } from "../lib/schedules/calendar";
+import { partsOf } from "../lib/schedules/days";
 import {
   dayLabel,
   payPeriodLabel,
+  payPeriodsFromTo,
   schedulablePayPeriods,
   todayInUtc,
 } from "../lib/schedules/pay-periods";
@@ -69,7 +74,11 @@ import type { Route } from "./+types/schedules-pay-group-schedules";
  */
 interface Cell {
   date: string;
+  /** Its landed date, ISO, for the calendars. */
+  on: string;
   live?: string;
+  /** The Live date it replaces, ISO, for the calendars. */
+  liveOn?: string;
   moved?: string;
 }
 
@@ -86,6 +95,7 @@ const cellsOf = (
       milestone,
       {
         date: dayLabel(landed),
+        on: landed,
         ...(gapAlone !== landed && {
           moved: movedInWords(gapAlone, moves[index] ?? []),
         }),
@@ -117,14 +127,34 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     ]),
   );
   const milestones = milestoneSet?.version.milestones ?? [payDateMilestone];
+  const today = todayInUtc();
+  const schedulable = schedulablePayPeriods(payGroup, today);
+  // From the earliest period with a Schedule, should it be past.
+  const span = calendarSpan([...schedules.keys()], today);
+  const shownFrom = [
+    listed[0]?.first ?? today,
+    schedulable[0]!.first,
+  ].sort()[0]!;
+  const { parties, calendar } = (await entities.findScheduleCalendar(
+    payGroup.id,
+    { from: partsOf(span.from).year, to: partsOf(span.to).year },
+  )) ?? { parties: [], calendar: { workingWeeks: [], countryYears: [] } };
   return {
     payGroupName: payGroup.name,
+    today,
+    span,
+    parties,
+    calendar,
     approves: !payGroup.archived && !legalEntity.archived,
     columns: milestones.map(({ name, side }) => ({
       name,
       payDate: side === "pay-date",
     })),
-    periods: schedulablePayPeriods(payGroup, todayInUtc()).map((period) => {
+    periods: payPeriodsFromTo(
+      payGroup,
+      shownFrom,
+      schedulable.at(-1)!.first,
+    ).map((period) => {
       const label = payPeriodLabel(period, payGroup.frequency);
       const { draft, versions = [] } = schedules.get(period.first) ?? {};
       const live = versions[0]?.state === "live" ? versions[0] : undefined;
@@ -133,6 +163,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       const cells = shown && cellsOf(shown.dates, moves.get(shown.id));
       for (const changed of replacement?.dates ?? []) {
         cells![changed.milestone]!.live = dayLabel(changed.live);
+        cells![changed.milestone]!.liveOn = changed.live;
       }
       // What its status tooltip says.
       const periodStatus: PeriodStatus = draft
@@ -143,6 +174,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       return {
         first: period.first,
         label,
+        // Wholly past: its Drafts can no longer be approved.
+        past: period.first < schedulable[0]!.first,
         status: draft ? "draft" : live ? "live" : "none",
         periodStatus,
         cells,
@@ -241,74 +274,199 @@ const stripes: Record<string, string | undefined> = {
 const stripeOf = (period: Period) =>
   period.draft?.outOfDate ? "bg-red-600" : stripes[period.status];
 
+/** A period with a Draft to choose. */
+type Drafted = Period & { draft: NonNullable<Period["draft"]> };
+
 /**
- * The Schedules tab's grid: one row per Pay period, by its label, and a
- * column per Milestone of the version, the Pay date's shaded, with an
- * approval bar above it while there are Drafts to approve. A period with
- * a Draft shows its dates, with an amber status stripe, a checkbox
- * (ticked at first), and its review: New, or Replaces version n, with
- * each changed date as `Live → Draft` and each changed input named. One
- * with only a Live Schedule shows its dates, with a grey stripe; one with
- * no Schedule is greyed, its dates blank. Choosing a period that has a
- * Live Schedule opens its versions beneath it.
+ * The Schedules tab: the approval bar, while there are Drafts to approve,
+ * over a List | Month | Year switch, the List first. Choosing a period in
+ * either calendar opens the List on it.
  */
 export default function SchedulesPayGroupSchedules({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { columns, periods, approves, payGroupName } = loaderData;
+  const { periods, approves } = loaderData;
+  // Only a period not wholly past has a Draft to approve.
   const drafts = periods.flatMap((period) =>
-    period.draft ? [{ ...period, draft: period.draft }] : [],
+    period.draft && !period.past ? [{ ...period, draft: period.draft }] : [],
   );
   const refusal =
     actionData && "refusal" in actionData ? actionData : undefined;
   // Every Draft chosen afresh whenever the Drafts change.
   return (
-    <Grid
+    <SchedulesTab
       key={drafts.map(({ draft }) => draft.id).join()}
-      columns={columns}
-      periods={periods}
+      {...loaderData}
       drafts={approves ? drafts : []}
-      payGroupName={payGroupName}
       refusal={refusal}
     />
   );
 }
 
-function Grid({
+/** The Schedules tab's views. */
+const views = ["List", "Month", "Year"] as const;
+
+function SchedulesTab({
   columns,
   periods,
   drafts,
   payGroupName,
   refusal,
+  parties,
+  calendar,
+  span,
+  today,
+}: Route.ComponentProps["loaderData"] & {
+  drafts: Drafted[];
+  refusal: Refused | undefined;
+}) {
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(
+    () => new Set(drafts.map(({ draft }) => draft.id)),
+  );
+  const [view, setView] = useState<(typeof views)[number]>("List");
+  // The period chosen in a calendar, opened in the List.
+  const [focus, setFocus] = useState<string>();
+  const choosable = new Set(drafts.map(({ draft }) => draft.id));
+  const CalendarView = view === "Year" ? SchedulesYear : SchedulesMonth;
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        {drafts.length > 0 && (
+          <ApprovalBar
+            chosen={drafts.filter(({ draft }) => chosen.has(draft.id))}
+            payGroupName={payGroupName}
+          />
+        )}
+        <div
+          role="group"
+          aria-label="View"
+          className="ml-auto flex rounded-md border p-0.5 text-sm"
+        >
+          {views.map((each) => (
+            <button
+              key={each}
+              type="button"
+              aria-pressed={view === each}
+              onClick={() => setView(each)}
+              className={cn(
+                "cursor-pointer rounded px-3 py-1",
+                view === each
+                  ? "bg-foreground text-background"
+                  : "text-muted-foreground hover:bg-muted",
+              )}
+            >
+              {each}
+            </button>
+          ))}
+        </div>
+      </div>
+      {refusal && <Refusal {...refusal} />}
+      {view === "List" ? (
+        <Grid
+          key={focus}
+          columns={columns}
+          periods={periods}
+          choosable={choosable}
+          chosen={chosen}
+          onChosen={setChosen}
+          focus={focus}
+        />
+      ) : (
+        <CalendarView
+          parties={parties}
+          calendar={calendar}
+          periods={calendarPeriodsOf(
+            periods,
+            columns,
+            (id) => choosable.has(id) && !chosen.has(id),
+          )}
+          span={span}
+          today={today}
+          onPeriod={(first) => {
+            setFocus(first);
+            setView("List");
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/**
+ * The periods as the calendars show them, each Milestone of a Schedule
+ * in the columns' order (none without one), a Draft `unchosen` should it
+ * be.
+ */
+function calendarPeriodsOf(
+  periods: readonly Period[],
+  columns: readonly { name: string; payDate: boolean }[],
+  unchosen: (draftId: string) => boolean,
+): CalendarPeriod[] {
+  return periods.map((period) => ({
+    first: period.first,
+    label: period.label,
+    status: period.periodStatus,
+    unchosen: period.draft !== undefined && unchosen(period.draft.id),
+    dates: columns.flatMap(({ name, payDate }) => {
+      const cell = period.cells?.[name];
+      return cell
+        ? [
+            {
+              milestone: name,
+              on: cell.on,
+              payDate,
+              live: cell.liveOn,
+              moved: cell.moved,
+            },
+          ]
+        : [];
+    }),
+  }));
+}
+
+/**
+ * The List: one row per Pay period, by its label, and a column per
+ * Milestone of the version, the Pay date's shaded. A period with a Draft
+ * shows its dates, with an amber status stripe, a checkbox (should it be
+ * `choosable`), and its review: New, or Replaces version n, with each
+ * changed date as `Live → Draft` and each changed input named. One with
+ * only a Live Schedule shows its dates, with a grey stripe; one with no
+ * Schedule is greyed, its dates blank. Choosing a period that has a Live
+ * Schedule opens its versions beneath it. The period `focus`, should
+ * there be one, is scrolled to and ringed, its versions open.
+ */
+function Grid({
+  columns,
+  periods,
+  choosable,
+  chosen,
+  onChosen,
+  focus,
 }: {
   columns: { name: string; payDate: boolean }[];
   periods: Period[];
-  drafts: (Period & { draft: NonNullable<Period["draft"]> })[];
-  payGroupName: string;
-  refusal: Refused | undefined;
+  choosable: ReadonlySet<string>;
+  chosen: ReadonlySet<string>;
+  onChosen: (chosen: ReadonlySet<string>) => void;
+  focus: string | undefined;
 }) {
-  const [chosen, setChosen] = useState(
-    () => new Set(drafts.map(({ draft }) => draft.id)),
-  );
-  const [open, setOpen] = useState<string>();
+  const [open, setOpen] = useState(focus);
+  const focused = useRef<HTMLTableRowElement>(null);
+  useEffect(() => {
+    focused.current?.scrollIntoView({ block: "center" });
+  }, []);
 
   function choose(id: string, on: boolean) {
     const next = new Set(chosen);
     if (on) next.add(id);
     else next.delete(id);
-    setChosen(next);
+    onChosen(next);
   }
 
   return (
     <div className="flex flex-col gap-3">
-      {drafts.length > 0 && (
-        <ApprovalBar
-          chosen={drafts.filter(({ draft }) => chosen.has(draft.id))}
-          payGroupName={payGroupName}
-        />
-      )}
-      {refusal && <Refusal {...refusal} />}
       <TooltipProvider>
         <Table aria-label="Schedules" className="rounded-md border">
           <TableHeader>
@@ -339,19 +497,23 @@ function Grid({
               return (
                 <Fragment key={period.first}>
                   <TableRow
+                    ref={focus === period.first ? focused : undefined}
                     data-status={period.status}
                     data-out-of-date={period.draft?.outOfDate || undefined}
+                    data-focused={focus === period.first || undefined}
                     className={cn(
                       period.status === "none" &&
                         "bg-muted/40 text-muted-foreground",
                       opened && "bg-muted",
+                      focus === period.first &&
+                        "ring-2 ring-sky-400 ring-inset",
                     )}
                   >
                     <TableCell className={cn("w-1 p-0", stripeOf(period))}>
                       <span className="sr-only">{status}</span>
                     </TableCell>
                     <TableCell className="w-8 px-2">
-                      {period.draft && drafts.length > 0 && (
+                      {period.draft && choosable.has(period.draft.id) && (
                         <Checkbox
                           aria-label={`Choose ${period.label}`}
                           checked={chosen.has(period.draft.id)}

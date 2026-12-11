@@ -1,0 +1,118 @@
+// What the Schedules calendars draw alike (#541): the Pay group's Parties'
+// "Holidays of" toggles, their dots, and the key to the chips' looks. The
+// Month and Year views both use them.
+import { CountryAndRegion } from "@poc/ui/components/country-and-region";
+import { cn } from "@poc/ui/lib/utils";
+import { useId } from "react";
+
+import { partyNames } from "../lib/milestone-sets";
+import {
+  partyColours,
+  tones,
+  type CalendarParty,
+} from "../lib/schedules/calendar";
+import type { Party } from "../lib/schedules/schedule";
+
+/**
+ * "Holidays of" each Party, with its colour, role, name, Country and
+ * Region, as a toggle: one off hides its Holidays.
+ */
+export function PartyToggles({
+  parties,
+  hidden,
+  onToggle,
+}: {
+  parties: readonly CalendarParty[];
+  hidden: ReadonlySet<Party>;
+  onToggle: (party: Party) => void;
+}) {
+  const label = useId();
+  return (
+    <div
+      role="group"
+      aria-labelledby={label}
+      className="flex flex-wrap items-center gap-2 text-xs"
+    >
+      <span id={label} className="text-muted-foreground">
+        Holidays of
+      </span>
+      {parties.map(({ party, name, country, region }) => (
+        <button
+          key={party}
+          type="button"
+          aria-pressed={!hidden.has(party)}
+          onClick={() => onToggle(party)}
+          className={cn(
+            "flex cursor-pointer items-center gap-1.5 rounded-full border px-2 py-0.5",
+            hidden.has(party) ? "opacity-50" : partyColours[party].soft,
+          )}
+        >
+          <span
+            aria-hidden
+            className={cn("size-2 rounded-full", partyColours[party].dot)}
+          />
+          <span className="font-medium">{partyNames[party]}</span>
+          <span className="text-muted-foreground">{name}</span>
+          <CountryAndRegion country={country} region={region} />
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Dots in the colours of the Parties keeping a Holiday. */
+export function PartyDots({ parties }: { parties: readonly Party[] }) {
+  return (
+    <span aria-hidden className="inline-flex shrink-0 gap-0.5">
+      {parties.map((party) => (
+        <span
+          key={party}
+          className={cn(
+            "inline-block size-1.5 rounded-full",
+            partyColours[party].dot,
+          )}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** What the chips' looks mean. */
+export function CalendarKey() {
+  return (
+    <p className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+      {(
+        [
+          ["live", "Live"],
+          ["draft", "Draft"],
+          ["out-of-date", "Out of date"],
+        ] as const
+      ).map(([tone, label]) => (
+        <span key={tone} className="flex items-center gap-1">
+          <span
+            aria-hidden
+            className={cn(
+              "inline-block h-3 w-4 rounded-sm border",
+              tones[tone].chip,
+            )}
+          />
+          {label}
+        </span>
+      ))}
+      <span className="flex items-center gap-1">
+        <span
+          aria-hidden
+          className="inline-block h-3 w-4 rounded-sm border border-dashed border-muted-foreground/50"
+        />
+        Live date a draft moves
+      </span>
+      <span className="flex items-center gap-1">
+        <span
+          aria-hidden
+          className="inline-block size-1.5 rounded-full bg-sky-500"
+        />
+        Moved off a non-working day
+      </span>
+    </p>
+  );
+}

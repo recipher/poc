@@ -1,0 +1,108 @@
+// What the Schedules calendars draw beside the Schedules (#541): the Pay
+// group's Parties now, and their Holidays and Working weeks as the Copy
+// holds them now (ADR 0059).
+import { isCountry } from "@poc/ui/lib/countries";
+import type { Kysely } from "kysely";
+
+import type { DB } from "../../db/types.ts";
+import { effectivePayrollProviderId } from "../lib/pay-groups.ts";
+import type { CalendarParty } from "../lib/schedules/calendar.ts";
+import type { Calendar, CountryYear } from "../lib/schedules/schedule.ts";
+
+/** A Pay group's Parties, and the calendar of their working days. */
+export interface ScheduleCalendar {
+  parties: CalendarParty[];
+  calendar: Calendar;
+}
+
+/**
+ * The Pay group `payGroupId`'s Parties, in role order (its Legal Entity,
+ * its Account, should it have one, and its effective Payroll provider,
+ * ADR 0050), each with its name, Country and Region; with the Working
+ * weeks set and the Country-years the Copy holds of their Countries for
+ * the years `from` to `to`. `undefined` for an unknown id.
+ */
+export async function scheduleCalendarOf(
+  db: Kysely<DB>,
+  payGroupId: string,
+  { from, to }: { from: number; to: number },
+): Promise<ScheduleCalendar | undefined> {
+  const row = await db
+    .selectFrom("payGroups")
+    .innerJoin("legalEntities", "legalEntities.id", "payGroups.legalEntityId")
+    .leftJoin("accountCopies", "accountCopies.id", "legalEntities.accountId")
+    .select([
+      "payGroups.payrollProviderId",
+      "legalEntities.id as legalEntityId",
+      "legalEntities.legalName",
+      "legalEntities.country as legalEntityCountry",
+      "legalEntities.region as legalEntityRegion",
+      "legalEntities.payrollProviderId as legalEntityPayrollProviderId",
+      "accountCopies.id as accountId",
+      "accountCopies.name as accountName",
+      "accountCopies.country as accountCountry",
+    ])
+    .where("payGroups.id", "=", payGroupId)
+    .executeTakeFirst();
+  if (!row) return undefined;
+
+  const parties: CalendarParty[] = [
+    {
+      party: "legalEntity",
+      id: row.legalEntityId,
+      name: row.legalName,
+      country: row.legalEntityCountry,
+      region: row.legalEntityRegion,
+    },
+  ];
+  if (
+    row.accountId !== null &&
+    row.accountName !== null &&
+    row.accountCountry !== null &&
+    isCountry(row.accountCountry)
+  ) {
+    parties.push({
+      party: "account",
+      id: row.accountId,
+      name: row.accountName,
+      country: row.accountCountry,
+      region: null,
+    });
+  }
+  const payrollProviderId = effectivePayrollProviderId(
+    row,
+    row.legalEntityPayrollProviderId,
+  );
+  const payrollProvider =
+    payrollProviderId === null
+      ? undefined
+      : await db
+          .selectFrom("payrollProviders")
+          .select(["id", "name", "country", "region"])
+          .where("id", "=", payrollProviderId)
+          .executeTakeFirst();
+  if (payrollProvider) {
+    parties.push({ party: "payrollProvider", ...payrollProvider });
+  }
+
+  const countries = [...new Set(parties.map(({ country }) => country))];
+  const [workingWeeks, countryYears] = await Promise.all([
+    db
+      .selectFrom("workingWeeks")
+      .select(["country", "days"])
+      .where("removed", "=", false)
+      .where("country", "in", countries)
+      .execute(),
+    db
+      .selectFrom("holidayCountryYears")
+      .select(["country", "year", "holidays"])
+      .where("country", "in", countries)
+      .where("year", ">=", from)
+      .where("year", "<=", to)
+      .execute(),
+  ]);
+  return {
+    parties,
+    calendar: { workingWeeks, countryYears: countryYears as CountryYear[] },
+  };
+}
