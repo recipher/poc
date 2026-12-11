@@ -1126,6 +1126,29 @@ describe("Who InboxSubscriber tells about a Sync finished", () => {
     expect(fake.triggers).toEqual([]);
   });
 
+  it.each(["Holidays changed", "Holidays announced"])(
+    "tells nobody about a %s, a Country-year's snapshot for Entities' Copy, and acknowledges it",
+    async (detailType) => {
+      const fake = fakeNovu(novu);
+
+      await expect(
+        handler()(
+          envelope(detailType, "poc.holidays", {
+            id: "01KH00000000000000000000H1",
+            country: "GB",
+            year: 2027,
+            version: 2,
+            holidays: [
+              { name: "Good Friday", date: "2027-03-26", regions: [] },
+            ],
+          }),
+        ),
+      ).resolves.toEqual(acknowledged);
+
+      expect(fake.triggers).toEqual([]);
+    },
+  );
+
   it("sends a repeat under the same transactionId, the Sync's id, so Novu ignores it", async () => {
     const fake = fakeNovu(novu);
 

@@ -16,7 +16,7 @@ import { writerPaused } from "@poc/auth/maintenance";
 import {
   accountSource,
   type Event,
-  holidaysSource,
+  holidaysDetailTypes,
   type HolidaysEvent,
   owningAppDetailTypes,
   isNoteAddedEvent,
@@ -175,8 +175,14 @@ export function notificationsHandler({
         return;
       }
       // Nobody is told about an Account announced again, which only refills
-      // Copies (ADR 0045), nor about a Legal Entity's Events.
-      if (!isOwningAppRecordEvent(event) && event.source !== holidaysSource)
+      // Copies (ADR 0045), nor about a Legal Entity's Events, nor about a
+      // Country-year's snapshot, which is Entities' to copy (ADR 0055) and
+      // which the Inbox's rule doesn't name, so only a misrouted one gets
+      // here.
+      if (
+        !isOwningAppRecordEvent(event) &&
+        event.detailType !== holidaysDetailTypes.syncFinished
+      )
         return;
       for (const each of notificationTriggers(event, shellUrl)) {
         await trigger(novu(), each);
