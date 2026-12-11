@@ -498,7 +498,7 @@ describe("the sections strip", () => {
     expect(live).toHaveAttribute("aria-current", "page");
   });
 
-  it("greys Schedules and Settings, which link nowhere", async () => {
+  it("greys Schedules, which links nowhere", async () => {
     renderAt("/entities", data);
 
     const strip = await screen.findByRole("navigation", { name: "Sections" });
@@ -506,11 +506,14 @@ describe("the sections strip", () => {
       within(strip)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Legal Entities", "Payroll Providers", "Milestones"]);
-    for (const name of ["Schedules", "Settings"]) {
-      const section = within(strip).getByText(name);
-      expect(section).toHaveAttribute("aria-disabled", "true");
-      expect(section).toHaveClass("text-muted-foreground");
-    }
+    ).toEqual([
+      "Legal Entities",
+      "Payroll Providers",
+      "Milestones",
+      "Settings",
+    ]);
+    const section = within(strip).getByText("Schedules");
+    expect(section).toHaveAttribute("aria-disabled", "true");
+    expect(section).toHaveClass("text-muted-foreground");
   });
 });

@@ -7,9 +7,8 @@ import {
 
 export default [
   index("routes/home.tsx"),
-  // The sections strip across the top of every section's pages. Legal
-  // Entities, Payroll Providers and Milestones are live: Schedules and
-  // Settings have no routes.
+  // The sections strip across the top of every section's pages. All but
+  // Schedules are live: Schedules has no routes.
   layout("routes/sections.tsx", [
     // The list, beside a Legal Entity or Add.
     route("entities", "routes/legal-entities.tsx", [
@@ -55,6 +54,10 @@ export default [
       // does one of its versions, read-only.
       route(":id/edit", "routes/milestone-set-edit.tsx"),
       route(":id/versions/:version", "routes/milestone-set-version.tsx"),
+    ]),
+    // Settings and its tabs: Working weeks at its own address.
+    route("settings", "routes/settings.tsx", [
+      index("routes/settings-working-weeks.tsx"),
     ]),
   ]),
   route("auth/*", "routes/auth.ts"),

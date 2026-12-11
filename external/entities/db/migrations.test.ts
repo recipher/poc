@@ -274,11 +274,7 @@ describe("the seeded Working weeks", () => {
   const seedWorkingWeeks = migrations["2026121016_seed_working_weeks"]!;
 
   const workingWeeks = (db: Kysely<DB>) =>
-    db
-      .selectFrom("workingWeeks")
-      .selectAll()
-      .orderBy("country")
-      .execute();
+    db.selectFrom("workingWeeks").selectAll().orderBy("country").execute();
 
   it("are the 13 Countries timeanddate.com lists with other weeks, by System", async () => {
     const rows = await workingWeeks(owner);

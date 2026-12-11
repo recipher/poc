@@ -175,6 +175,14 @@ describe("Entities' routes", () => {
         "routes/milestone-set-edit.tsx",
       ],
     ],
+    [
+      "/settings",
+      [
+        "routes/sections.tsx",
+        "routes/settings.tsx",
+        "routes/settings-working-weeks.tsx",
+      ],
+    ],
     ["/auth/callback", ["routes/auth.ts"]],
   ])("serve %s", (path, files) => {
     expect(filesAt(path)).toEqual(files);
@@ -182,7 +190,7 @@ describe("Entities' routes", () => {
 
   it.each([
     "/schedules",
-    "/settings",
+    "/settings/working-weeks",
     "/entities/x/details",
     "/entities/x/changes/2",
     "/entities/x/pay-groups",

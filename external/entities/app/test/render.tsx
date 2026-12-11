@@ -113,6 +113,10 @@ import PayrollProviders, {
 } from "../routes/payroll-providers";
 import PayrollProvidersIndex from "../routes/payroll-providers-index";
 import Sections from "../routes/sections";
+import Settings, { meta as settingsMeta } from "../routes/settings";
+import SettingsWorkingWeeks, {
+  loader as settingsWorkingWeeksLoader,
+} from "../routes/settings-working-weeks";
 import { overTheNetwork, withServer } from "./server-action";
 import { TestRoot } from "./test-root";
 
@@ -323,6 +327,18 @@ export function renderAt(
                       milestoneSetEditClientAction,
                       server ?? milestoneSetEditAction,
                     ),
+                  },
+                ],
+              },
+              {
+                path: "/settings",
+                Component: Settings,
+                meta: settingsMeta,
+                children: [
+                  {
+                    index: true,
+                    Component: SettingsWorkingWeeks,
+                    loader: settingsWorkingWeeksLoader,
                   },
                 ],
               },

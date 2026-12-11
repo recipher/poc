@@ -13,11 +13,7 @@ const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const data = createEntitiesData(
-  db,
-  alice,
-  memoryPublisher<LegalEntityEvent>(),
-);
+const data = createEntitiesData(db, alice, memoryPublisher<LegalEntityEvent>());
 
 /** The seeded Countries. */
 const seeded = [
