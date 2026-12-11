@@ -1,3 +1,5 @@
+import { SparklesIcon } from "@heroicons/react/16/solid";
+import { Button } from "@poc/ui/components/button";
 import { Flag } from "@poc/ui/components/flag";
 import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
@@ -37,6 +39,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return {
     payGroup: { id: payGroup.id, name: payGroup.name },
     legalEntity,
+    // Nothing new is made for an Archived Pay group or Legal Entity.
+    generates: !payGroup.archived && !legalEntity.archived,
     payDates: payDateStructureInWords(payGroup),
     milestoneSet: milestoneSet && {
       name: milestoneSet.name,
@@ -52,12 +56,14 @@ export function meta({ loaderData }: Route.MetaArgs) {
 /**
  * A Pay group's page, beside the Schedules list: its header, with its
  * Legal Entity, how its Pay dates are worked out, and its Milestone set at
- * its latest version, above its tabs and the tab below them.
+ * its latest version, with Generate unless it or its Legal Entity is
+ * Archived, above its tabs and the tab below them.
  */
 export default function SchedulesPayGroup({
   loaderData,
 }: Route.ComponentProps) {
-  const { payGroup, legalEntity, payDates, milestoneSet } = loaderData;
+  const { payGroup, legalEntity, generates, payDates, milestoneSet } =
+    loaderData;
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useScheduleSearch();
@@ -68,6 +74,16 @@ export default function SchedulesPayGroup({
       <BackToSchedules />
       <RecordHeader
         title={payGroup.name}
+        actions={
+          generates && (
+            <Button size="sm" asChild>
+              <Link to={{ pathname: `${base}/generate`, search }}>
+                <SparklesIcon aria-hidden className="size-4" />
+                Generate
+              </Link>
+            </Button>
+          )
+        }
         details={[
           {
             label: "Legal entity",

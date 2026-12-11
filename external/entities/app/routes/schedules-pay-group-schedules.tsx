@@ -12,6 +12,7 @@ import { data } from "react-router";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { payDateMilestone } from "../lib/milestone-sets";
 import {
+  dayLabel,
   payPeriodLabel,
   schedulablePayPeriods,
   todayInUtc,
@@ -21,17 +22,28 @@ import type { Route } from "./+types/schedules-pay-group-schedules";
 
 /**
  * The Pay group's Pay periods, from the one containing today (UTC) to the
- * last starting by the end of next calendar year, each with its label, and
+ * last starting by the end of next calendar year, each with its label and
+ * its Draft's dates, if it has one, and
  * its Milestone set's latest version's Milestones, the grid's columns: the
  * Pay date alone should it have no set. Not found for an unknown or
  * malformed id.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
-  const found = await context
-    .get(entitiesDataContext)
-    .findSchedulePayGroup(params.payGroupId);
+  const entities = context.get(entitiesDataContext);
+  const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
   const { payGroup, milestoneSet } = found;
+  const drafts = new Map(
+    (await entities.listDrafts(payGroup.id)).map((draft) => [
+      draft.first,
+      Object.fromEntries(
+        draft.dates.map(({ milestone, landed }) => [
+          milestone,
+          dayLabel(landed),
+        ]),
+      ),
+    ]),
+  );
   const milestones = milestoneSet?.version.milestones ?? [payDateMilestone];
   return {
     columns: milestones.map(({ name, side }) => ({
@@ -41,6 +53,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     periods: schedulablePayPeriods(payGroup, todayInUtc()).map((period) => ({
       first: period.first,
       label: payPeriodLabel(period, payGroup.frequency),
+      // Its Draft's landed dates, by Milestone, if it has one.
+      draft: drafts.get(period.first),
     })),
   };
 }
@@ -48,8 +62,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 /**
  * The Schedules tab's grid: one row per Pay period, by its label, and a
  * column per Milestone of the version, the Pay date's shaded. A period
- * with no Schedule, which is every one until Schedules are stored, is
- * greyed, its dates blank, and its status cell says "No schedule".
+ * with a Draft shows its landed dates, with an amber status stripe; one
+ * with no Schedule is greyed, its dates blank. The status cell says which.
  */
 export default function SchedulesPayGroupSchedules({
   loaderData,
@@ -75,30 +89,42 @@ export default function SchedulesPayGroupSchedules({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {periods.map((period) => (
-          <TableRow
-            key={period.first}
-            data-status="none"
-            className="bg-muted/40 text-muted-foreground"
-          >
-            <TableCell className="w-1 p-0">
-              <span className="sr-only">No schedule</span>
-            </TableCell>
-            <TableCell
-              data-pay-period
-              title="No schedule"
-              className="font-medium whitespace-nowrap"
+        {periods.map((period) => {
+          const status = period.draft ? "Draft" : "No schedule";
+          return (
+            <TableRow
+              key={period.first}
+              data-status={period.draft ? "draft" : "none"}
+              className={cn(
+                !period.draft && "bg-muted/40 text-muted-foreground",
+              )}
             >
-              {period.label}
-            </TableCell>
-            {columns.map((column) => (
               <TableCell
-                key={column.name}
-                className={cn(column.payDate && "bg-muted/50")}
-              />
-            ))}
-          </TableRow>
-        ))}
+                className={cn("w-1 p-0", period.draft && "bg-amber-500")}
+              >
+                <span className="sr-only">{status}</span>
+              </TableCell>
+              <TableCell
+                data-pay-period
+                title={status}
+                className="font-medium whitespace-nowrap"
+              >
+                {period.label}
+              </TableCell>
+              {columns.map((column) => (
+                <TableCell
+                  key={column.name}
+                  className={cn(
+                    "whitespace-nowrap",
+                    column.payDate && "bg-muted/50",
+                  )}
+                >
+                  {period.draft?.[column.name]}
+                </TableCell>
+              ))}
+            </TableRow>
+          );
+        })}
       </TableBody>
     </Table>
   );

@@ -533,7 +533,10 @@ export function createEntitiesData(
     ...milestoneSets,
     ...payGroupMilestoneSets,
     ...createWorkingWeeksData(db, author),
-    ...createSchedulesData(db, { ...milestoneSets, ...payGroupMilestoneSets }),
+    ...createSchedulesData(db, author, {
+      ...milestoneSets,
+      ...payGroupMilestoneSets,
+    }),
 
     async searchLegalEntities(
       query,

@@ -50,6 +50,10 @@ const verbs = {
     },
   },
   // Revert submits the `version` it reverts to.
+  generate: {
+    failed: "generate schedules for",
+    done: (name) => `Generated schedules for ${name}`,
+  },
   revert: {
     failed: "revert",
     done: (name, submitted) =>
@@ -151,19 +155,22 @@ function isArchivedMeanwhile(value: unknown): value is ArchivedMeanwhile {
 /**
  * `toastSubmission` for a form that edits a Legal Entity or its Pay group,
  * which its Legal Entity's Archive can overtake, or a Payroll provider,
- * which its own Archive can: if the server action says
- * it was Archived since the form opened (`ArchivedMeanwhile`), shows its
- * page, with an error toast (`leaveUnsaved`); what was typed is lost.
+ * which its own Archive can, or that generates a Pay group's Schedules: if
+ * the server action says it was Archived since the form opened
+ * (`ArchivedMeanwhile`), shows its page, with an error toast
+ * (`leaveUnsaved`) naming what the form did ("Couldn’t save …",
+ * "Couldn’t generate schedules for …"); what was typed is lost.
  */
 export async function toastSaveUnlessArchived<T>(
   serverAction: () => Promise<T>,
   request: Request,
   nameField: string,
 ) {
+  const { failed } = verbsFor(await request.clone().formData());
   const saved = await toastSubmission(serverAction, request, nameField);
   if (isArchivedMeanwhile(saved)) {
     return leaveUnsaved(
-      `Couldn’t save ${saved.archivedName}: it was archived by someone else`,
+      `Couldn’t ${failed} ${saved.archivedName}: it was archived by someone else`,
       saved.page,
     );
   }

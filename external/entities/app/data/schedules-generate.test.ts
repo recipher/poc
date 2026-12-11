@@ -1,0 +1,421 @@
+// @vitest-environment node
+import { testDb } from "@poc/db/testing";
+import type { LegalEntityEvent } from "@poc/events";
+import { memoryPublisher } from "@poc/events/server";
+import { readHistory } from "@poc/history";
+import { sql } from "kysely";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { DB } from "../../db/types.ts";
+import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules.ts";
+import {
+  createEntitiesData,
+  type EntitiesData,
+} from "./legal-entities.server.ts";
+
+// The cases add Legal Entities and generate their Schedules, so they get
+// their own database. Each uses a Country of its own, with a small
+// invented calendar.
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+
+const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
+const data = createEntitiesData(db, alice, memoryPublisher<LegalEntityEvent>());
+
+/** Today: Friday 11 December 2026, so Dec 2026 is the first period. */
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+type Generated = Awaited<ReturnType<EntitiesData["generateSchedules"]>>;
+
+/** The History of the Pay group's Schedules for the period starting `first`. */
+async function changesOf(payGroupId: string, first: string) {
+  const { changes } = await readHistory(db, {
+    record: "schedule",
+    id: `${payGroupId}/${first}`,
+  });
+  return changes;
+}
+
+/** Each Draft's landed dates, by its period's first day. */
+async function landed(payGroupId: string) {
+  return Object.fromEntries(
+    (await data.listDrafts(payGroupId)).map(({ first, dates }) => [
+      first,
+      dates.map((date) => date.landed),
+    ]),
+  );
+}
+
+/** What the Generation did to each period. */
+function outcomesOf(generated: Generated) {
+  if (!generated.ok) throw new Error(generated.failure);
+  return generated.value.outcomes;
+}
+
+/**
+ * Makes the Pay group's Draft for the period starting `first` Live, as
+ * approving will.
+ */
+async function makeLive(payGroupId: string, first: string) {
+  await owner
+    .updateTable("schedules")
+    .set({
+      state: "live",
+      number: 1,
+      approvedAt: new Date(),
+      approvedBy: alice,
+    })
+    .where("payGroupId", "=", payGroupId)
+    .where("periodFirstDay", "=", first)
+    .where("state", "=", "draft")
+    .execute();
+}
+
+/** Waits until `count` of this database's connections wait on a lock. */
+async function waitingOnLocks(count: number) {
+  await expect
+    .poll(async () => {
+      const { rows } = await sql<{ waiting: number }>`
+        select count(distinct pid)::int as waiting from pg_locks
+        where not granted and pid in (
+          select pid from pg_stat_activity where datname = current_database()
+        )`.execute(owner);
+      return rows[0]!.waiting;
+    })
+    .toBe(count);
+}
+
+/** Funding and the Pay date of Dec 2026, on a calendar with no Holidays. */
+const plainDecember = [
+  { milestone: "Funding", gapAlone: "2026-12-29", landed: "2026-12-29" },
+  { milestone: "Pay date", gapAlone: "2026-12-31", landed: "2026-12-31" },
+];
+
+describe("generateSchedules", () => {
+  it("drafts each period of the range, by the User, moving dates off Holidays and weekends", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "FR");
+    await holdCountryYears(owner, "FR", {
+      2026: { "Year’s end": "2026-12-31" },
+      2027: {},
+    });
+
+    const generated = await data.generateSchedules(payGroupId, {
+      from: "2026-12-01",
+      to: "2027-02-01",
+    });
+
+    expect(generated).toEqual({
+      ok: true,
+      value: expect.objectContaining({
+        payGroupId,
+        from: "2026-12-01",
+        to: "2027-02-01",
+        madeBy: alice,
+        outcomes: [
+          { first: "2026-12-01", kind: "drafted" },
+          { first: "2027-01-01", kind: "drafted" },
+          { first: "2027-02-01", kind: "drafted" },
+        ],
+      }),
+    });
+    expect(await data.listDrafts(payGroupId)).toEqual([
+      {
+        first: "2026-12-01",
+        last: "2026-12-31",
+        dates: [
+          {
+            milestone: "Funding",
+            gapAlone: "2026-12-28",
+            landed: "2026-12-28",
+          },
+          {
+            milestone: "Pay date",
+            gapAlone: "2026-12-31",
+            landed: "2026-12-30",
+          },
+        ],
+      },
+      {
+        first: "2027-01-01",
+        last: "2027-01-31",
+        dates: [
+          {
+            milestone: "Funding",
+            gapAlone: "2027-01-27",
+            landed: "2027-01-27",
+          },
+          {
+            milestone: "Pay date",
+            gapAlone: "2027-01-31",
+            landed: "2027-01-29",
+          },
+        ],
+      },
+      {
+        first: "2027-02-01",
+        last: "2027-02-28",
+        dates: [
+          {
+            milestone: "Funding",
+            gapAlone: "2027-02-24",
+            landed: "2027-02-24",
+          },
+          {
+            milestone: "Pay date",
+            gapAlone: "2027-02-28",
+            landed: "2027-02-26",
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("records each new Draft's `generated` Change, by the User, with its dates after", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "ES");
+    await holdCountryYears(owner, "ES", { 2026: {}, 2027: {} });
+
+    await data.generateSchedules(payGroupId, {
+      from: "2026-12-01",
+      to: "2026-12-01",
+    });
+
+    expect(await changesOf(payGroupId, "2026-12-01")).toEqual([
+      expect.objectContaining({
+        kind: "generated",
+        version: 1,
+        by: alice,
+        before: null,
+        after: { dates: plainDecember },
+      }),
+    ]);
+  });
+
+  it("keeps a Draft that matches, moving it to the new Generation, with no Change", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "IT");
+    await holdCountryYears(owner, "IT", { 2026: {}, 2027: {} });
+    const range = { from: "2026-12-01", to: "2027-01-01" };
+    await data.generateSchedules(payGroupId, range);
+
+    const again = await data.generateSchedules(payGroupId, range);
+
+    expect(outcomesOf(again)).toEqual([
+      { first: "2026-12-01", kind: "kept" },
+      { first: "2027-01-01", kind: "kept" },
+    ]);
+    const { generationId } = await owner
+      .selectFrom("schedules")
+      .select("generationId")
+      .where("payGroupId", "=", payGroupId)
+      .where("periodFirstDay", "=", "2026-12-01")
+      .executeTakeFirstOrThrow();
+    expect(generationId).toBe(again.ok && again.value.id);
+    expect(await changesOf(payGroupId, "2026-12-01")).toHaveLength(1);
+  });
+
+  it("replaces a Draft that no longer matches, with a `generated` Change from its dates to the new ones", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "BE");
+    await holdCountryYears(owner, "BE", { 2026: {}, 2027: {} });
+    const range = { from: "2026-12-01", to: "2027-01-01" };
+    await data.generateSchedules(payGroupId, range);
+    await holdCountryYears(
+      owner,
+      "BE",
+      { 2026: { "Old Year": "2026-12-31" } },
+      2,
+    );
+
+    const again = await data.generateSchedules(payGroupId, range);
+
+    expect(outcomesOf(again)).toEqual([
+      { first: "2026-12-01", kind: "drafted" },
+      { first: "2027-01-01", kind: "kept" },
+    ]);
+    expect(await landed(payGroupId)).toEqual({
+      "2026-12-01": ["2026-12-28", "2026-12-30"],
+      "2027-01-01": ["2027-01-27", "2027-01-29"],
+    });
+    expect(await changesOf(payGroupId, "2026-12-01")).toEqual([
+      expect.objectContaining({
+        kind: "generated",
+        version: 2,
+        before: { dates: plainDecember },
+        after: {
+          dates: [
+            {
+              milestone: "Funding",
+              gapAlone: "2026-12-28",
+              landed: "2026-12-28",
+            },
+            {
+              milestone: "Pay date",
+              gapAlone: "2026-12-31",
+              landed: "2026-12-30",
+            },
+          ],
+        },
+      }),
+      expect.objectContaining({ kind: "generated", version: 1 }),
+    ]);
+  });
+
+  it("skips a period it can't calculate, with its reasons, leaving its Draft as it was", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "AT");
+    await holdCountryYears(owner, "AT", { 2026: {}, 2027: {} });
+    await data.generateSchedules(payGroupId, {
+      from: "2026-12-01",
+      to: "2026-12-01",
+    });
+    // No longer held, as only the owner can make it.
+    await owner
+      .deleteFrom("holidayCountryYears")
+      .where("country", "=", "AT")
+      .where("year", "=", 2026)
+      .execute();
+
+    const again = await data.generateSchedules(payGroupId, {
+      from: "2026-12-01",
+      to: "2027-01-01",
+    });
+
+    expect(outcomesOf(again)).toEqual([
+      {
+        first: "2026-12-01",
+        kind: "skipped",
+        reasons: [{ kind: "missing-country-year", country: "AT", year: 2026 }],
+      },
+      { first: "2027-01-01", kind: "drafted" },
+    ]);
+    expect(await landed(payGroupId)).toEqual({
+      "2026-12-01": ["2026-12-29", "2026-12-31"],
+      "2027-01-01": ["2027-01-27", "2027-01-29"],
+    });
+    expect(await changesOf(payGroupId, "2026-12-01")).toHaveLength(1);
+  });
+
+  it("makes no Draft for a period that matches its Live Schedule, discarding the one it had", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "DK");
+    await holdCountryYears(owner, "DK", { 2026: {}, 2027: {} });
+    const range = { from: "2026-12-01", to: "2026-12-01" };
+    await data.generateSchedules(payGroupId, range);
+    await makeLive(payGroupId, "2026-12-01");
+    await holdCountryYears(owner, "DK", { 2026: { Nytår: "2026-12-31" } }, 2);
+    await data.generateSchedules(payGroupId, range);
+    await holdCountryYears(owner, "DK", { 2026: {} }, 3);
+
+    const again = await data.generateSchedules(payGroupId, range);
+
+    expect(outcomesOf(again)).toEqual([
+      { first: "2026-12-01", kind: "unchanged" },
+    ]);
+    expect(await data.listDrafts(payGroupId)).toEqual([]);
+    expect((await changesOf(payGroupId, "2026-12-01"))[0]).toEqual(
+      expect.objectContaining({
+        kind: "discarded",
+        version: 3,
+        by: alice,
+        reason: "Matched Live",
+        before: {
+          dates: [
+            {
+              milestone: "Funding",
+              gapAlone: "2026-12-28",
+              landed: "2026-12-28",
+            },
+            {
+              milestone: "Pay date",
+              gapAlone: "2026-12-31",
+              landed: "2026-12-30",
+            },
+          ],
+        },
+        after: {},
+      }),
+    );
+  });
+
+  it("refuses a range outside the periods from today's to the end of next year", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "FI");
+
+    for (const range of [
+      { from: "2026-11-01", to: "2026-12-01" },
+      { from: "2027-12-01", to: "2028-01-01" },
+      { from: "2027-02-01", to: "2027-01-01" },
+      { from: "2027-01-02", to: "2027-02-01" },
+    ]) {
+      expect(await data.generateSchedules(payGroupId, range)).toEqual({
+        ok: false,
+        failure: "outOfRange",
+      });
+    }
+    expect(await data.listDrafts(payGroupId)).toEqual([]);
+  });
+
+  it("refuses an Archived Pay group or Legal Entity, and an unknown one", async () => {
+    const range = { from: "2026-12-01", to: "2026-12-01" };
+    const archivedPayGroup = await addSchedulablePayGroup(owner, data, "SE");
+    const archivedLegalEntity = await addSchedulablePayGroup(owner, data, "SE");
+    await holdCountryYears(owner, "SE", { 2026: {}, 2027: {} });
+    await owner
+      .updateTable("payGroups")
+      .set({ archived: true })
+      .where("id", "=", archivedPayGroup.payGroupId)
+      .execute();
+    await owner
+      .updateTable("legalEntities")
+      .set({ archived: true })
+      .where("id", "=", archivedLegalEntity.legalEntityId)
+      .execute();
+
+    expect(
+      await data.generateSchedules(archivedPayGroup.payGroupId, range),
+    ).toEqual({ ok: false, failure: "payGroupArchived" });
+    expect(
+      await data.generateSchedules(archivedLegalEntity.payGroupId, range),
+    ).toEqual({ ok: false, failure: "legalEntityArchived" });
+    expect(
+      await data.generateSchedules(archivedLegalEntity.legalEntityId, range),
+    ).toEqual({ ok: false, failure: "notFound" });
+    expect(await data.listDrafts(archivedPayGroup.payGroupId)).toEqual([]);
+    expect(await data.listDrafts(archivedLegalEntity.payGroupId)).toEqual([]);
+  });
+
+  it("runs two Generations for one Pay group one after the other", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "NO");
+    await holdCountryYears(owner, "NO", { 2026: {}, 2027: {} });
+    const range = { from: "2026-12-01", to: "2027-01-01" };
+
+    // The Pay group's row held, so both Generations start before either
+    // can run.
+    let generating: Promise<Generated[]> | undefined;
+    await owner.transaction().execute(async (trx) => {
+      await trx
+        .selectFrom("payGroups")
+        .select("id")
+        .where("id", "=", payGroupId)
+        .forUpdate()
+        .execute();
+      generating = Promise.all([
+        data.generateSchedules(payGroupId, range),
+        data.generateSchedules(payGroupId, range),
+      ]);
+      await waitingOnLocks(2);
+    });
+    const results = await generating!;
+
+    expect(
+      results.map((generated) => outcomesOf(generated).map(({ kind }) => kind)),
+    ).toEqual(
+      expect.arrayContaining([
+        ["drafted", "drafted"],
+        ["kept", "kept"],
+      ]),
+    );
+    expect(await data.listDrafts(payGroupId)).toHaveLength(2);
+  });
+});

@@ -1,0 +1,237 @@
+import { testDb } from "@poc/db/testing";
+import type { LegalEntityEvent } from "@poc/events";
+import { memoryPublisher } from "@poc/events/server";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { DB } from "../../db/types.ts";
+import { createEntitiesData } from "../data/legal-entities.server";
+import { location, renderAt } from "../test/render";
+import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
+
+// The tests add Legal Entities and generate their Schedules, so they get
+// their own database, each in a Country of its own with a small invented
+// calendar.
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+const data = createEntitiesData(
+  db,
+  { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+  memoryPublisher<LegalEntityEvent>(),
+);
+
+/** Today: Friday 11 December 2026, in Dec 2026. */
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** The chosen Pay group's pane. */
+const pane = () => screen.findByRole("region", { name: "Selected pay group" });
+
+/** The Generate form, once it shows. */
+async function form() {
+  const heading = await within(await pane()).findByRole("heading", {
+    name: "Generate schedules",
+  });
+  return within(heading.closest("form")!);
+}
+
+/** The select labelled `label`'s value as it shows it. */
+async function shown(label: string) {
+  return (await form()).getByLabelText(label).textContent;
+}
+
+/** Picks `option` from the select labelled `label`. */
+async function choose(label: string, option: string) {
+  const field = (await form()).getByLabelText(label);
+  fireEvent.click(field);
+  fireEvent.keyDown(field, { key: "Enter" });
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+}
+
+/** The options the select labelled `label` offers. */
+async function options(label: string) {
+  const field = (await form()).getByLabelText(label);
+  fireEvent.click(field);
+  fireEvent.keyDown(field, { key: "Enter" });
+  const offered = (await screen.findAllByRole("option")).map(
+    (option) => option.textContent,
+  );
+  fireEvent.keyDown(await screen.findByRole("listbox"), { key: "Escape" });
+  return offered;
+}
+
+/** The Schedules grid's rows, below its headings. */
+async function rows() {
+  const grid = await within(await pane()).findByRole("table", {
+    name: "Schedules",
+  });
+  return within(grid).getAllByRole("row").slice(1);
+}
+
+describe("/schedules/:payGroupId/generate", () => {
+  it("opens from the Pay group's page, in place of it, keeping the list's query", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "PL");
+    renderAt(`/schedules/${payGroupId}?q=payroll`, data);
+
+    fireEvent.click(
+      await within(await pane()).findByRole("link", { name: "Generate" }),
+    );
+
+    await form();
+    expect(location()).toBe(`/schedules/${payGroupId}/generate?q=payroll`);
+    expect(
+      within(await pane()).queryByRole("navigation", { name: "Pay group" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers the periods from the one containing today to the last starting next year, all of them at first", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "PL");
+    renderAt(`/schedules/${payGroupId}/generate`, data);
+
+    const offered = [
+      "Dec 2026",
+      "Jan 2027",
+      "Feb 2027",
+      "Mar 2027",
+      "Apr 2027",
+      "May 2027",
+      "Jun 2027",
+      "Jul 2027",
+      "Aug 2027",
+      "Sep 2027",
+      "Oct 2027",
+      "Nov 2027",
+      "Dec 2027",
+    ];
+    expect(await options("From")).toEqual(offered);
+    expect(await options("To")).toEqual(offered);
+    expect(await shown("From")).toBe("Dec 2026");
+    expect(await shown("To")).toBe("Dec 2027");
+  });
+
+  it("says how many periods are chosen, and which Milestone set version they're built against", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "PL");
+    const set = await owner
+      .selectFrom("payGroups")
+      .innerJoin(
+        "milestoneSets",
+        "milestoneSets.id",
+        "payGroups.milestoneSetId",
+      )
+      .select("milestoneSets.name")
+      .where("payGroups.id", "=", payGroupId)
+      .executeTakeFirstOrThrow();
+    renderAt(`/schedules/${payGroupId}/generate`, data);
+
+    expect(
+      await (
+        await form()
+      ).findByText(`13 pay periods, built against ${set.name}, version 1.`),
+    ).toBeVisible();
+
+    await choose("From", "Nov 2027");
+
+    expect(
+      await (
+        await form()
+      ).findByText(`2 pay periods, built against ${set.name}, version 1.`),
+    ).toBeVisible();
+  });
+
+  it("has a button for each year, choosing the periods starting in it", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "PL");
+    renderAt(`/schedules/${payGroupId}/generate`, data);
+
+    const years = within(
+      (await form()).getByRole("group", { name: "Whole year" }),
+    ).getAllByRole("button");
+    expect(years.map((year) => year.textContent)).toEqual(["2026", "2027"]);
+
+    fireEvent.click(years[1]!);
+
+    expect(await shown("From")).toBe("Jan 2027");
+    expect(await shown("To")).toBe("Dec 2027");
+    expect(await (await form()).findByText(/^12 pay periods/)).toBeVisible();
+
+    fireEvent.click(years[0]!);
+
+    expect(await shown("From")).toBe("Dec 2026");
+    expect(await shown("To")).toBe("Dec 2026");
+    expect(await (await form()).findByText(/^1 pay period,/)).toBeVisible();
+  });
+
+  it("generates the chosen periods' Drafts, landing on the Schedules tab, which shows their dates, striped amber", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "CZ");
+    await holdCountryYears(owner, "CZ", {
+      2026: { "Year’s end": "2026-12-31" },
+      2027: {},
+    });
+    renderAt(`/schedules/${payGroupId}/generate?q=payroll`, data);
+
+    await choose("To", "Jan 2027");
+    fireEvent.click((await form()).getByRole("button", { name: "Generate" }));
+
+    const [december, january, february] = await rows();
+    expect(location()).toBe(`/schedules/${payGroupId}?q=payroll`);
+    for (const row of [december, january]) {
+      expect(row).toHaveAttribute("data-status", "draft");
+      expect(within(row!).getAllByRole("cell")[0]).toHaveTextContent("Draft");
+    }
+    expect(
+      within(december!)
+        .getAllByRole("cell")
+        .slice(1)
+        .map((cell) => cell.textContent),
+    ).toEqual(["Dec 2026", "Mon 28 Dec", "Wed 30 Dec"]);
+    expect(
+      within(january!)
+        .getAllByRole("cell")
+        .slice(1)
+        .map((cell) => cell.textContent),
+    ).toEqual(["Jan 2027", "Wed 27 Jan", "Fri 29 Jan"]);
+    expect(february).toHaveAttribute("data-status", "none");
+  });
+
+  it("goes back to the Pay group's page on Cancel", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "PL");
+    renderAt(`/schedules/${payGroupId}/generate?q=payroll`, data);
+
+    fireEvent.click((await form()).getByRole("link", { name: "Cancel" }));
+
+    expect(
+      await within(await pane()).findByRole("table", { name: "Schedules" }),
+    ).toBeVisible();
+    expect(location()).toBe(`/schedules/${payGroupId}?q=payroll`);
+  });
+
+  it("shows an Archived Pay group's page instead, with no Generate", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "PL");
+    await owner
+      .updateTable("payGroups")
+      .set({ archived: true })
+      .where("id", "=", payGroupId)
+      .execute();
+    renderAt(`/schedules/${payGroupId}/generate`, data);
+
+    expect(
+      await within(await pane()).findByRole("table", { name: "Schedules" }),
+    ).toBeVisible();
+    expect(location()).toBe(`/schedules/${payGroupId}`);
+    expect(
+      within(await pane()).queryByRole("link", { name: "Generate" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("is not found for an unknown Pay group", async () => {
+    renderAt("/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG999/generate", data);
+
+    expect(
+      await screen.findByRole("heading", { name: "Pay group not found" }),
+    ).toBeVisible();
+  });
+});

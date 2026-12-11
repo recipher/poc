@@ -65,6 +65,9 @@ export default [
         route("generations", "routes/schedules-pay-group-generations.tsx"),
         route("changes", "routes/schedules-pay-group-changes.tsx"),
       ]),
+      // Generate replaces the Pay group's page, its header and tabs, as
+      // Edit does elsewhere.
+      route(":payGroupId/generate", "routes/schedules-generate.tsx"),
     ]),
     // Settings and its tabs: Working weeks at its own address, then
     // Changes.
