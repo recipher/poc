@@ -12,6 +12,7 @@ import {
 } from "@poc/ui/components/sidebar";
 import {
   ArrowTopRightOnSquareIcon,
+  ClockIcon,
   WrenchScrewdriverIcon,
 } from "@heroicons/react/16/solid";
 import { ArrowPathIcon } from "@heroicons/react/20/solid";
@@ -54,6 +55,7 @@ function AppNavItem({
   onChoose,
   leaves = false,
   maintenance = false,
+  planned = false,
 }: {
   app: Pick<App | UnmigratedApplication, "label" | "icon">;
   link: AppLink | undefined;
@@ -64,6 +66,11 @@ function AppNavItem({
   leaves?: boolean;
   /** Whether it's under Maintenance (ADR 0048): marked so, after its label. */
   maintenance?: boolean;
+  /**
+   * Whether it has Planned Maintenance (ADR 0054): marked so, after its
+   * label, unless it's under Maintenance already.
+   */
+  planned?: boolean;
 }) {
   // On small screens the sidebar is a drawer over the page: choosing closes it.
   const { setOpenMobile } = useSidebar();
@@ -72,6 +79,20 @@ function AppNavItem({
     onChoose?.();
   };
   const ariaCurrent = current ? "page" : undefined;
+  // Under Maintenance now says more than its next window's announcement.
+  const mark = maintenance
+    ? {
+        label: "(under maintenance)",
+        title: "Under maintenance",
+        Icon: WrenchScrewdriverIcon,
+      }
+    : planned
+      ? {
+          label: "(maintenance planned)",
+          title: "Maintenance planned",
+          Icon: ClockIcon,
+        }
+      : undefined;
   const content = (
     <>
       {/* Faded until current. */}
@@ -81,11 +102,11 @@ function AppNavItem({
           icon when the sidebar is collapsed. */}
       <span className="truncate">
         {app.label}
-        {/* Named in the label, for the wrench after it. */}
-        {maintenance && (
+        {/* Named in the label, for the icon after it. */}
+        {mark && (
           <>
             {" "}
-            <span className="sr-only">(under maintenance)</span>
+            <span className="sr-only">{mark.label}</span>
           </>
         )}
       </span>
@@ -93,9 +114,9 @@ function AppNavItem({
         // 16px, against the button's 20px icons; hidden with the label.
         <ArrowTopRightOnSquareIcon className="ml-auto size-4! opacity-60 group-data-[collapsible=icon]:hidden" />
       )}
-      {maintenance && (
+      {mark && (
         // 16px, as the leaving mark; hidden with the label.
-        <WrenchScrewdriverIcon
+        <mark.Icon
           aria-hidden
           className="ml-auto size-4! opacity-60 group-data-[collapsible=icon]:hidden"
         />
@@ -103,8 +124,8 @@ function AppNavItem({
     </>
   );
   // In the title too, which shows while the sidebar is collapsed.
-  const title = maintenance
-    ? "Under maintenance"
+  const title = mark
+    ? mark.title
     : leaves
       ? "Opens outside the platform"
       : undefined;
@@ -158,8 +179,9 @@ function AppNavItem({
  * and `onLeave` hears it chosen first; without one, its entry is inert.
  *
  * It marks each App whose slug is in `maintenance` as under Maintenance
- * (ADR 0048), still leading to it, where it shows the maintenance page.
- * Unmigrated Applications are never marked.
+ * (ADR 0048), still leading to it, where it shows the maintenance page,
+ * and each other App whose slug is in `planned` as having Planned
+ * Maintenance (ADR 0054). Unmigrated Applications are never marked.
  */
 export function AppSidebar({
   current,
@@ -169,6 +191,7 @@ export function AppSidebar({
   unmigrated = [],
   onLeave,
   maintenance = [],
+  planned = [],
 }: {
   current?: AppSlug;
   links: AppLinks;
@@ -177,6 +200,7 @@ export function AppSidebar({
   unmigrated?: readonly (UnmigratedEntry | UnmigratedApplication)[];
   onLeave?: (application: UnmigratedEntry) => void;
   maintenance?: readonly string[];
+  planned?: readonly string[];
 }) {
   const inSidebar = apps.filter((app) => !inHeader(app));
   /** The entries for `list`'s Apps the User sees, and those that follow them. */
@@ -204,6 +228,7 @@ export function AppSidebar({
             link={links[app.slug]}
             current={app.slug === current}
             maintenance={maintenance.includes(app.slug)}
+            planned={planned.includes(app.slug)}
           />,
         );
       }

@@ -35,7 +35,8 @@ export type { ImpersonationState, LiveAssistant, LiveBell, TopWindowUrl, User };
  * The sidebar lists each of the `unmigrated` Applications right after the
  * App it follows: at its address, telling `onLeave` when one is chosen, or
  * inert without one. It marks each App in `maintenance` as under
- * Maintenance (ADR 0048).
+ * Maintenance (ADR 0048), and each in `planned` as having Planned
+ * Maintenance (ADR 0054).
  */
 export function AppLayout({
   sidebarOpen,
@@ -51,6 +52,7 @@ export function AppLayout({
   unmigrated,
   onLeave,
   maintenance,
+  planned,
   bell,
   assistant,
   children,
@@ -68,6 +70,7 @@ export function AppLayout({
   unmigrated?: readonly (UnmigratedEntry | UnmigratedApplication)[];
   onLeave?: (application: UnmigratedEntry) => void;
   maintenance?: readonly string[];
+  planned?: readonly string[];
   bell?: LiveBell;
   assistant?: LiveAssistant;
   children: React.ReactNode;
@@ -87,6 +90,7 @@ export function AppLayout({
           unmigrated={unmigrated}
           onLeave={onLeave}
           maintenance={maintenance}
+          planned={planned}
         />
         <SidebarInset>
           <AppHeader

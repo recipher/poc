@@ -355,7 +355,7 @@ describe("the root route", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Home", "Worker", "Account"]);
+    ).toEqual(["Home", "Worker (maintenance planned)", "Account"]);
   });
 
   it("marks each App under Maintenance in the sidebar, and no Unmigrated Application", async () => {
@@ -393,7 +393,9 @@ describe("the root route", () => {
     );
 
     expect(
-      await within(nav).findByRole("link", { name: "Worker" }),
+      await within(nav).findByRole("link", {
+        name: "Worker (maintenance planned)",
+      }),
     ).toBeVisible();
   });
 
@@ -415,6 +417,21 @@ describe("the root route", () => {
       banner.compareDocumentPosition(screen.getByText("The page")) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it("shows Worker's own Planned Maintenance banner beside the suite's in Worker, and marks Worker in the sidebar", async () => {
+    renderRoot({ url: "https://poc.example/worker" });
+
+    expect(
+      await screen.findByText(/^Worker will be under maintenance from /),
+    ).toBeVisible();
+    expect(
+      screen.getByText(/^Pock will be under maintenance from /),
+    ).toBeVisible();
+    const nav = screen.getByRole("navigation", { name: "Apps" });
+    expect(
+      within(nav).getByRole("link", { name: "Worker (maintenance planned)" }),
+    ).toBeVisible();
   });
 
   it("selects nothing in the sidebar while the Inbox is shown", async () => {

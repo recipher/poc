@@ -166,6 +166,39 @@ function server(
   };
 }
 
+/**
+ * A React Router App's links and env, as `sst dev` gives them, framed by
+ * the Shell at `shellUrl` at its own `appUrl`.
+ */
+function appEnv(
+  app: (typeof apps)[number],
+  { shellUrl = urls.shell, appUrl = urls[app] } = {},
+) {
+  return {
+    SHELL_URL: shellUrl,
+    APP_URL: appUrl,
+    ...authLinks(app),
+    // The database, and the stub's Realtime for their pages' Nudges.
+    ...(app === "worker" || app === "account" || app === "home"
+      ? { ...databaseLink(app), ...nudgeLinks.server }
+      : {}),
+    // Settings' database, for when Users last asked for a password link,
+    // and Service's, for the Trail.
+    ...(app === "settings" || app === "service" ? databaseLink(app) : {}),
+    ...(app === "service" ? serviceManagementLinks : {}),
+    ...(writers.includes(app) ? busLinks : {}),
+    // Worker and Account write their records' tuples to the local
+    // OpenFGA's e2e store.
+    ...(app === "worker" || app === "account"
+      ? { ...fgaLink(), ...fgaWriterLink() }
+      : {}),
+    // For the Notifications tab, and the Email change's link: the local
+    // Novu's e2e organisation.
+    ...(app === "settings" ? { ...novuLink(), ...emailChangeLinks } : {}),
+    ...(app === "account" || app === "worker" ? emailChangeFlag() : {}),
+  };
+}
+
 /** The Shell's links and env, as `sst dev` gives them. */
 const shellEnv = {
   SHELL_URL: urls.shell,
@@ -196,12 +229,14 @@ const shellEnv = {
 };
 
 /**
- * The servers under Maintenance (ADR 0048), each with `POC_MAINTENANCE`
- * set: a Shell framing a Worker under Maintenance, that Worker, the Worker
- * in Isolation under Maintenance, and a Shell with the whole suite under
- * Maintenance. The Workers need no database: nothing gets past the switch.
- * Then Account in Isolation with Planned Maintenance (ADR 0054), which
- * serves its pages, so has what the suite's Account has to show them.
+ * The servers for Maintenance (ADR 0048), the Shells and Workers with
+ * `POC_MAINTENANCE` set: a Shell framing a Worker under Maintenance and an
+ * Account with Planned Maintenance (ADR 0054), that Worker, the Worker in
+ * Isolation under Maintenance, a Shell with the whole suite under
+ * Maintenance, and that Account, in Shell mode, which leaves its banner to
+ * the Shell; then Account in Isolation with the same switch, which shows
+ * the banners itself. The Workers need no database: nothing gets past the
+ * switch.
  */
 const maintenanceServers = [
   server(
@@ -209,6 +244,7 @@ const maintenanceServers = [
     {
       ...shellEnv,
       SST_RESOURCE_Worker: resource(maintenanceUrls.worker),
+      SST_RESOURCE_Account: resource(maintenanceUrls.account),
       POC_MAINTENANCE: JSON.stringify(maintenance.worker),
     },
     { port: maintenancePorts.shell, url: maintenanceReadyUrls.shell },
@@ -247,15 +283,18 @@ const maintenanceServers = [
   ),
   server(
     "account",
+    appEnv("account", {
+      shellUrl: maintenanceUrls.shell,
+      appUrl: maintenanceUrls.account,
+    }),
+    { port: maintenancePorts.account, url: maintenanceReadyUrls.account },
+  ),
+  server(
+    "account",
     {
+      ...appEnv("account", { appUrl: maintenanceUrls.isolatedAccount }),
       POC_ISOLATED: "1",
-      APP_URL: maintenanceUrls.isolatedAccount,
-      ...authLinks("account"),
-      ...databaseLink("account"),
-      ...nudgeLinks.server,
-      ...fgaLink(),
-      ...fgaWriterLink(),
-      POC_MAINTENANCE: JSON.stringify(maintenance.planned),
+      POC_MAINTENANCE: JSON.stringify(maintenance.worker),
     },
     {
       port: maintenancePorts.isolatedAccount,
@@ -314,31 +353,7 @@ export default defineConfig({
       reuseExistingServer: true,
     },
     server("shell", shellEnv),
-    ...apps.map((app) =>
-      server(app, {
-        SHELL_URL: urls.shell,
-        APP_URL: urls[app],
-        ...authLinks(app),
-        // The database, and the stub's Realtime for their pages' Nudges.
-        ...(app === "worker" || app === "account" || app === "home"
-          ? { ...databaseLink(app), ...nudgeLinks.server }
-          : {}),
-        // Settings' database, for when Users last asked for a password link,
-        // and Service's, for the Trail.
-        ...(app === "settings" || app === "service" ? databaseLink(app) : {}),
-        ...(app === "service" ? serviceManagementLinks : {}),
-        ...(writers.includes(app) ? busLinks : {}),
-        // Worker and Account write their records' tuples to the local
-        // OpenFGA's e2e store.
-        ...(app === "worker" || app === "account"
-          ? { ...fgaLink(), ...fgaWriterLink() }
-          : {}),
-        // For the Notifications tab, and the Email change's link: the local
-        // Novu's e2e organisation.
-        ...(app === "settings" ? { ...novuLink(), ...emailChangeLinks } : {}),
-        ...(app === "account" || app === "worker" ? emailChangeFlag() : {}),
-      }),
-    ),
+    ...apps.map((app) => server(app, appEnv(app))),
     // Access gets its own `distDir`, since a `next dev` locks the one it
     // uses, and `sst dev`'s may be running in the same package.
     server("access", {
