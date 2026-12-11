@@ -30,11 +30,31 @@ export type StoredParties = Partial<Record<Party, PartyPlace>>;
 /** A Schedule's copy of the Working week of each Country it used. */
 export type StoredWorkingWeeks = WorkingWeek[];
 
-/** Why a period was skipped, in words: `GB 2028`, `No payroll provider`. */
-export const unmadeReasonWords = (reason: UnmadeReason) =>
-  reason.kind === "missing-country-year"
-    ? `${reason.country} ${reason.year}`
-    : `No ${partyNames[reason.party].toLowerCase()}`;
+/** `A`, `A and B`, `A, B and C`. */
+export function listInWords(items: readonly string[]) {
+  return items.length < 2
+    ? (items[0] ?? "")
+    : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+}
+
+/**
+ * Why a period was skipped, in words: `GB 2028`, `No payroll provider`,
+ * `No working day shared by legal entity and payroll provider`, `No
+ * working day for legal entity`.
+ */
+export function unmadeReasonWords(reason: UnmadeReason) {
+  const named = (party: Party) => partyNames[party].toLowerCase();
+  switch (reason.kind) {
+    case "missing-country-year":
+      return `${reason.country} ${reason.year}`;
+    case "missing-party":
+      return `No ${named(reason.party)}`;
+    case "no-shared-working-day":
+      return reason.parties.length === 1
+        ? `No working day for ${named(reason.parties[0]!)}`
+        : `No working day shared by ${listInWords(reason.parties.map(named))}`;
+  }
+}
 
 const shortMonths = [
   "Jan",

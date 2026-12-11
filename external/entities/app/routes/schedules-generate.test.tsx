@@ -1,3 +1,4 @@
+import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import type { LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
@@ -267,6 +268,53 @@ describe("/schedules/:payGroupId/generate", () => {
     expect(
       await (await form()).findByRole("note", { name: "Before generating" }),
     ).toHaveTextContent("13 of these pay periods will be skipped:No account");
+  });
+
+  it("warns before generating of Parties whose Working weeks share no day", async () => {
+    const { payGroupId, payrollProviderId } = await addSchedulablePayGroup(
+      owner,
+      data,
+      "FI",
+    );
+    await holdCountryYears(owner, "FI", { 2026: {}, 2027: {} });
+    await holdCountryYears(owner, "SA", { 2026: {}, 2027: {} });
+    // Funding kept by the Legal Entity in Finland, working Monday to
+    // Friday, and the Payroll provider in Saudi Arabia, working weekends.
+    await owner
+      .updateTable("payrollProviders")
+      .set({ country: "SA" })
+      .where("id", "=", payrollProviderId)
+      .execute();
+    await owner
+      .insertInto("workingWeeks")
+      .values({
+        id: newId(),
+        country: "SA",
+        days: [6, 7],
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((conflict) =>
+        conflict.column("country").doUpdateSet({ days: [6, 7] }),
+      )
+      .execute();
+    const milestoneSetId = await addMilestoneSet(owner, {
+      name: `Set ${payGroupId}`,
+      frequency: "monthly",
+      milestones: [{ ...funding, legalEntity: true }, payDateMilestone],
+    });
+    await owner
+      .updateTable("payGroups")
+      .set({ milestoneSetId })
+      .where("id", "=", payGroupId)
+      .execute();
+    renderAt(`/schedules/${payGroupId}/generate`, data);
+
+    expect(
+      await (await form()).findByRole("note", { name: "Before generating" }),
+    ).toHaveTextContent(
+      "13 of these pay periods will be skipped:No working day shared by legal entity and payroll provider",
+    );
   });
 
   it("doesn't warn when every chosen period can be made", async () => {

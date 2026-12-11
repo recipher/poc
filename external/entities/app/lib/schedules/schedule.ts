@@ -13,7 +13,12 @@ import {
   type PayDateRule,
   type PayDateStructure,
 } from "../pay-groups";
-import { mondayToFriday, type WorkingWeek } from "../working-weeks";
+import {
+  isoWeekdays,
+  mondayToFriday,
+  type IsoWeekday,
+  type WorkingWeek,
+} from "../working-weeks";
 import { addDays, isoFrom, isoWeekdayOf, monthEnd, partsOf } from "./days";
 import type { PayPeriod } from "./pay-periods";
 
@@ -119,12 +124,15 @@ export interface Schedule {
 
 /**
  * Why a Schedule can't be made: a Country-year a day it checks needs that
- * isn't held, or a Party a Milestone names that the Pay group hasn't, and
- * so a Milestone with none left.
+ * isn't held; a Party a Milestone names that the Pay group hasn't, and so
+ * a Milestone with none left; or a Milestone whose Parties share no
+ * working day to land on, their Working weeks never overlapping or none
+ * of their days working within a month of its date.
  */
 export type UnmadeReason =
   | { kind: "missing-country-year"; country: Country; year: number }
-  | { kind: "missing-party"; party: Party };
+  | { kind: "missing-party"; party: Party }
+  | { kind: "no-shared-working-day"; parties: Party[] };
 
 /** A Schedule, or the reasons it can't be made. */
 export type ScheduleOutcome =
@@ -132,6 +140,9 @@ export type ScheduleOutcome =
   | { kind: "unmade"; reasons: UnmadeReason[] };
 
 const parties: readonly Party[] = ["legalEntity", "account", "payrollProvider"];
+
+/** How many days a date moves looking for a working day before giving up. */
+const furthestMove = 31;
 
 /** Where the Pay date rule puts the Pay date for `period`, before any move. */
 function payDateByRule(rule: PayDateRule, { first, last }: PayPeriod) {
@@ -253,6 +264,7 @@ export function calculateSchedule(
   const { milestones } = milestoneSetVersion;
   const { whyNotWorking, missing } = workingDays(calendar);
   const missingParties = new Set<Party>();
+  const unshared = new Map<string, UnmadeReason>();
 
   /** A Milestone's Parties the Pay group has, noting any it has none of. */
   function partiesOf(milestone: Milestone): PlacedParty[] {
@@ -267,15 +279,44 @@ export function calculateSchedule(
     return kept;
   }
 
-  /** `gapAlone` moved a day at a time by `step` until every Party works. */
+  /**
+   * `gapAlone` moved a day at a time by `step` until every Party works.
+   * When their Working weeks share no day, or no day within `furthestMove`
+   * works, it notes them and leaves the date where it was.
+   */
   function land(milestone: Milestone, gapAlone: string, step: 1 | -1) {
     const kept = partiesOf(milestone);
     const reasonsOn = (date: string) =>
       kept.flatMap((party) => whyNotWorking(party, date));
     const movedBecause = reasonsOn(gapAlone);
+    const at = (landed: string) => ({
+      milestone: milestone.name,
+      gapAlone,
+      landed,
+      movedBecause,
+    });
+    const giveUp = () => {
+      const named = kept.map(({ party }) => party);
+      unshared.set(named.join(" "), {
+        kind: "no-shared-working-day",
+        parties: named,
+      });
+      return at(gapAlone);
+    };
+    const sharedDays = kept.reduce<readonly IsoWeekday[]>(
+      (days, { country }) => {
+        const week = workingWeekOf(calendar.workingWeeks, country);
+        return days.filter((day) => week.includes(day));
+      },
+      isoWeekdays,
+    );
+    if (sharedDays.length === 0) return giveUp();
     let landed = gapAlone;
-    while (reasonsOn(landed).length > 0) landed = addDays(landed, step);
-    return { milestone: milestone.name, gapAlone, landed, movedBecause };
+    for (let moved = 0; reasonsOn(landed).length > 0; moved++) {
+      if (moved === furthestMove) return giveUp();
+      landed = addDays(landed, step);
+    }
+    return at(landed);
   }
 
   const payDateAt = milestones.findIndex(({ side }) => side === "pay-date");
@@ -297,7 +338,7 @@ export function calculateSchedule(
     dates[index] = land(milestone, addDays(from, milestone.days), 1);
   }
 
-  if (missingParties.size > 0 || missing.size > 0) {
+  if (missingParties.size > 0 || missing.size > 0 || unshared.size > 0) {
     return {
       kind: "unmade",
       reasons: [
@@ -305,6 +346,7 @@ export function calculateSchedule(
           .filter((party) => missingParties.has(party))
           .map((party): UnmadeReason => ({ kind: "missing-party", party })),
         ...[...missing.keys()].sort().map((key) => missing.get(key)!),
+        ...unshared.values(),
       ],
     };
   }

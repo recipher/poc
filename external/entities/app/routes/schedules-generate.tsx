@@ -20,7 +20,7 @@ import {
   schedulePayGroupPageOf,
   useScheduleSearch,
 } from "../lib/schedule-search";
-import { unmadeReasonWords } from "../lib/schedules/generations";
+import { listInWords, unmadeReasonWords } from "../lib/schedules/generations";
 import {
   payPeriodLabel,
   schedulablePayPeriods,
@@ -277,17 +277,10 @@ export default function SchedulesGenerate({
   );
 }
 
-/** `A`, `A and B`, `A, B and C`. */
-function listInWords(items: readonly string[]) {
-  return items.length < 2
-    ? (items[0] ?? "")
-    : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
-}
-
 /**
  * The pre-check: how many of the chosen periods generating would skip,
  * and why, each reason once: the Country-years Entities doesn't hold, then
- * each missing Party.
+ * each missing Party and each Milestone's Parties with no working day.
  */
 function Skipped({
   skipped,
@@ -305,7 +298,7 @@ function Skipped({
   const parties = [
     ...new Set(
       reasons
-        .filter(({ kind }) => kind === "missing-party")
+        .filter(({ kind }) => kind !== "missing-country-year")
         .map(unmadeReasonWords),
     ),
   ];

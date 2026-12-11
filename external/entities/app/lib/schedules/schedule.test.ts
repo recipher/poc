@@ -677,6 +677,52 @@ describe("calculateSchedule's reasons it can't make one", () => {
     ]);
   });
 
+  it("names the Parties of a Milestone whose Working weeks share no day", () => {
+    expect(
+      reasonsOf(
+        input({
+          structure: lastDay,
+          milestones: [
+            milestone("Approval", "before", 1, ["le", "provider"]),
+            payDateMilestone,
+          ],
+          parties: {
+            legalEntity: gb,
+            account: null,
+            payrollProvider: { id: "pp-ae", country: "AE", region: null },
+          },
+          held: ["GB 2027", "AE 2027"],
+          weeks: { AE: [6, 7] },
+        }),
+        "2027-03-01",
+      ),
+    ).toEqual([
+      {
+        kind: "no-shared-working-day",
+        parties: ["legalEntity", "payrollProvider"],
+      },
+    ]);
+  });
+
+  it("gives up on a date with no working day within a month of it", () => {
+    const everyDay = Array.from({ length: 365 }, (_, index) => ({
+      country: "GB" as const,
+      name: "Holiday",
+      date: new Date(Date.UTC(2027, 0, 1 + index)).toISOString().slice(0, 10),
+      regions: [],
+    }));
+    expect(
+      reasonsOf(
+        input({
+          structure: lastDay,
+          held: ["GB 2026", "GB 2027"],
+          holidays: everyDay,
+        }),
+        "2027-12-01",
+      ),
+    ).toEqual([{ kind: "no-shared-working-day", parties: ["legalEntity"] }]);
+  });
+
   it("names a Party a Milestone needs and the Pay group hasn't", () => {
     expect(
       reasonsOf(
