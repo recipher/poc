@@ -83,7 +83,7 @@ A day in a **Party**'s **Country**'s **Working week** that isn't one of that **C
 _Avoid_: Business day, workday
 
 **Schedule**:
-One **Pay group**'s dates for one **Pay period**: its **Pay date** and where each **Milestone** of one **Milestone set version** lands. It keeps what it was built from, so later changes never move it. Each is either a **Draft** or **Live**.
+One **Pay group**'s dates for one **Pay period**: its **Pay date** and where each **Milestone** of one **Milestone set version** lands. It keeps what it was built from, so later changes never move it. Each is a **Draft**, **Live** or **Superseded**.
 _Avoid_: Payroll calendar, timetable, plan
 
 **Draft**:
@@ -91,9 +91,17 @@ A **Schedule** generated but not yet approved. A **Pay group** has at most one f
 _Avoid_: Proposal, pending schedule
 
 **Live**:
-A **Schedule** an **Administrator** has approved, which never changes. A **Pay group** has at most one in force for each **Pay period**; approving a **Draft** over it makes the next **Schedule version**, and the earlier stays readable, superseded.
+A **Schedule** an **Administrator** has approved, which never changes. A **Pay group** has at most one in force for each **Pay period**; approving a **Draft** over it makes the next **Schedule version**, and the earlier becomes **Superseded**.
 _Avoid_: Approved, published, final
+
+**Superseded**:
+A **Schedule** that was **Live** until a later approval replaced it, kept unchanged and readable.
+_Avoid_: Old, archived, replaced, historic
 
 **Schedule version**:
 One of the **Live** **Schedules** a **Pay group** has had for one **Pay period**, numbered from 1, the latest in force.
 _Avoid_: Revision, schedule history
+
+**Generation**:
+One **Administrator**'s run making **Drafts** for one **Pay group**, over one **Pay period** or a run of them. A **Draft** belongs to the latest **Generation** that covered its **Pay period**.
+_Avoid_: Run, batch, job, build
