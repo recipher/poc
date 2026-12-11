@@ -29,8 +29,8 @@ export interface Replacement {
   inputs: string[];
 }
 
-/** Each Party's name, as a changed input names it. */
-const partyNames: Record<Party, string> = {
+/** Each Party's name, as a changed input or a moved date names it. */
+export const partyNames: Record<Party, string> = {
   legalEntity: "Legal entity",
   account: "Account",
   payrollProvider: "Payroll provider",
