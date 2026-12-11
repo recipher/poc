@@ -37,7 +37,7 @@ export function RegionSelect({
       {...props}
       options={regions.map(({ code, name }) => ({ value: code, label: name }))}
       none={`No ${noun}`}
-      searchPlaceholder={`Search ${noun}s`}
+      searchPlaceholder="Search by name"
       defaultValue={defaultValue ?? ""}
       disabled={regions.length === 0}
     />
