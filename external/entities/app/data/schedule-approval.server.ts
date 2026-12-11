@@ -1,15 +1,22 @@
 // Approving a Pay group's Drafts (#539): each becomes Live, the next
-// version of its period, Superseding the Live one before it.
+// version of its period, Superseding the Live one before it. Or
+// discarding them.
 import type { Author, Result } from "@poc/db";
-import type { Kysely } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { todayInUtc } from "../lib/schedules/pay-periods.ts";
+import { todayInUtc, type PayPeriod } from "../lib/schedules/pay-periods.ts";
 import { ulid } from "../lib/ulid.ts";
 
+import { recalculateDrafts } from "./schedule-recalculation.server.ts";
 import {
   addScheduleChange,
+  discardDrafts,
+  discardReasons,
   listSchedulesIn,
+  lockPayGroupSchedules,
+  type PayGroupLockRefusal,
+  type PeriodSchedules,
 } from "./schedule-records.server.ts";
 
 /** A Draft approved: its period's first day and the version it became. */
@@ -22,16 +29,40 @@ export interface Approved {
  * Why nothing was approved: the Pay group is unknown, it or its Legal
  * Entity is Archived, a chosen period is wholly past (UTC), or a chosen
  * Draft isn't one of its Drafts any more (replaced, discarded or approved
- * since the page loaded).
+ * since the page loaded). Out of date Drafts are refused apart, named
+ * (`OutOfDateRefusal`).
  */
-export type ApproveRefusal =
-  | "notFound"
-  | "payGroupArchived"
-  | "legalEntityArchived"
-  | "periodPast"
-  | "changed";
+export type ApproveRefusal = PayGroupLockRefusal | "periodPast" | "changed";
 
-export type ApproveSchedulesResult = Result<Approved[], ApproveRefusal>;
+/** Nothing approved, as these chosen Drafts' periods are Out of date. */
+export interface OutOfDateRefusal {
+  ok: false;
+  failure: "outOfDate";
+  outOfDate: PayPeriod[];
+}
+
+export type ApproveSchedulesResult =
+  Result<Approved[], ApproveRefusal> | OutOfDateRefusal;
+
+/**
+ * The Pay group's periods whose Drafts are `draftIds`, in `trx`, once it
+ * holds the Pay group's row lock: a refusal should it be unknown or
+ * Archived, or any id not be one of its Drafts now.
+ */
+async function chosenPeriods(
+  trx: Transaction<DB>,
+  payGroupId: string,
+  draftIds: readonly string[],
+): Promise<Result<PeriodSchedules[], PayGroupLockRefusal | "changed">> {
+  const refused = await lockPayGroupSchedules(trx, payGroupId);
+  if (refused) return { ok: false, failure: refused };
+  const chosen = new Set(draftIds);
+  const periods = (await listSchedulesIn(trx, payGroupId)).filter(
+    ({ draft }) => draft && chosen.has(draft.id),
+  );
+  if (periods.length !== chosen.size) return { ok: false, failure: "changed" };
+  return { ok: true, value: periods };
+}
 
 /**
  * Approves the Pay group `payGroupId`'s Drafts `draftIds`, by `author`,
@@ -40,7 +71,8 @@ export type ApproveSchedulesResult = Result<Approved[], ApproveRefusal>;
  * and the Live Schedule it replaces, if any, Superseded. Each gets an
  * `approved` Change, from the Superseded dates, if any, to its own, each
  * with its number. Order and gaps don't matter. Nothing is approved if
- * any refusal applies. The approved, by period.
+ * any refusal applies, nor if any chosen Draft, recalculated, is Out of
+ * date. The approved, by period.
  */
 export async function approveSchedules(
   db: Kysely<DB>,
@@ -50,32 +82,18 @@ export async function approveSchedules(
 ): Promise<ApproveSchedulesResult> {
   if (!ulid.test(payGroupId)) return { ok: false, failure: "notFound" };
   return db.transaction().execute(async (trx) => {
-    const locked = await trx
-      .selectFrom("payGroups")
-      .innerJoin("legalEntities", "legalEntities.id", "payGroups.legalEntityId")
-      .select([
-        "payGroups.archived",
-        "legalEntities.archived as legalEntityArchived",
-      ])
-      .where("payGroups.id", "=", payGroupId)
-      .forUpdate("payGroups")
-      .executeTakeFirst();
-    if (!locked) return { ok: false, failure: "notFound" };
-    if (locked.archived) return { ok: false, failure: "payGroupArchived" };
-    if (locked.legalEntityArchived) {
-      return { ok: false, failure: "legalEntityArchived" };
-    }
-
-    const chosen = new Set(draftIds);
-    const periods = (await listSchedulesIn(trx, payGroupId)).filter(
-      ({ draft }) => draft && chosen.has(draft.id),
-    );
-    if (periods.length !== chosen.size) {
-      return { ok: false, failure: "changed" };
-    }
+    const chosen = await chosenPeriods(trx, payGroupId, draftIds);
+    if (!chosen.ok) return chosen;
+    const periods = chosen.value;
     const today = todayInUtc();
     if (periods.some(({ last }) => last < today)) {
       return { ok: false, failure: "periodPast" };
+    }
+    const outOfDate = (await recalculateDrafts(trx, payGroupId, periods))
+      .filter(({ draft }) => draft!.outOfDate)
+      .map(({ first, last }) => ({ first, last }));
+    if (outOfDate.length > 0) {
+      return { ok: false, failure: "outOfDate", outOfDate };
     }
 
     const approvedAt = new Date();
@@ -108,5 +126,41 @@ export async function approveSchedules(
       approved.push({ first, number });
     }
     return { ok: true, value: approved };
+  });
+}
+
+/** Why nothing was discarded: as for approving, but any period will do. */
+export type DiscardRefusal = PayGroupLockRefusal | "changed";
+
+export type DiscardSchedulesResult = Result<
+  { first: string }[],
+  DiscardRefusal
+>;
+
+/**
+ * Discards the Pay group `payGroupId`'s Drafts `draftIds`, by `author`,
+ * together in one transaction, once it holds the Pay group's row lock,
+ * each with a `discarded` Change, "Discarded". Nothing is discarded if
+ * the Pay group is unknown, it or its Legal Entity is Archived, or any id
+ * isn't one of its Drafts now. The discarded, by period.
+ */
+export async function discardSchedules(
+  db: Kysely<DB>,
+  author: Author,
+  payGroupId: string,
+  draftIds: readonly string[],
+): Promise<DiscardSchedulesResult> {
+  if (!ulid.test(payGroupId)) return { ok: false, failure: "notFound" };
+  return db.transaction().execute(async (trx) => {
+    const chosen = await chosenPeriods(trx, payGroupId, draftIds);
+    if (!chosen.ok) return chosen;
+    await discardDrafts(
+      trx,
+      author,
+      payGroupId,
+      chosen.value.map(({ first, draft }) => ({ first, ...draft! })),
+      discardReasons.discarded,
+    );
+    return { ok: true, value: chosen.value.map(({ first }) => ({ first })) };
   });
 }

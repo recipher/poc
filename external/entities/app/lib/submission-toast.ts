@@ -57,6 +57,14 @@ const verbs = {
       return `Approved ${count} ${count === 1 ? "schedule" : "schedules"} for ${name}`;
     },
   },
+  // Discarding submits each chosen Draft as `draft`.
+  discard: {
+    failed: "discard drafts of",
+    done: (name, submitted) => {
+      const count = submitted.getAll("draft").length;
+      return `Discarded ${count} ${count === 1 ? "draft" : "drafts"} of ${name}`;
+    },
+  },
   generate: {
     failed: "generate schedules for",
     done: (name) => `Generated schedules for ${name}`,

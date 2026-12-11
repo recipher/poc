@@ -23,6 +23,7 @@ import {
   payPeriodLabel,
   schedulablePayPeriods,
   todayInUtc,
+  type PayPeriod,
 } from "../lib/schedules/pay-periods";
 import {
   toastSaveUnlessArchived,
@@ -48,19 +49,34 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   if (payGroup.archived || legalEntity.archived) {
     throw redirect(schedulePayGroupPageOf(url, payGroup.id));
   }
+  const periods = schedulablePayPeriods(payGroup, todayInUtc());
   return {
     payGroup: { id: payGroup.id, name: payGroup.name },
     legalName: legalEntity.legalName,
-    periods: schedulablePayPeriods(payGroup, todayInUtc()).map((period) => ({
+    periods: periods.map((period) => ({
       first: period.first,
       year: Number(period.first.slice(0, 4)),
       label: payPeriodLabel(period, payGroup.frequency),
     })),
+    range: rangeIn(url.searchParams, periods),
     milestoneSet: milestoneSet && {
       name: milestoneSet.name,
       version: milestoneSet.version.number,
     },
   };
+}
+
+/**
+ * The range the form opens on: `?from=…&to=…` (first days), as Generate
+ * again asks for, where both are offered, From no later than To; every
+ * offered period otherwise.
+ */
+function rangeIn(params: URLSearchParams, periods: readonly PayPeriod[]) {
+  const offered = new Set(periods.map(({ first }) => first));
+  const [from, to] = [params.get("from"), params.get("to")];
+  return from && to && offered.has(from) && offered.has(to) && from <= to
+    ? { from, to }
+    : { from: periods[0]?.first, to: periods.at(-1)?.first };
 }
 
 /** Why the form's range can't be generated, as it says it. */
@@ -146,12 +162,12 @@ export default function SchedulesGenerate({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { payGroup, legalName, periods, milestoneSet } = loaderData;
+  const { payGroup, legalName, periods, range, milestoneSet } = loaderData;
   const search = useScheduleSearch();
   const generating = useNavigation().state === "submitting";
   useLeaveUnsaved();
-  const [from, setFrom] = useState(periods[0]?.first);
-  const [to, setTo] = useState(periods.at(-1)?.first);
+  const [from, setFrom] = useState(range.from);
+  const [to, setTo] = useState(range.to);
   const years = [...new Set(periods.map(({ year }) => year))];
   const count = periods.filter(
     ({ first }) =>
