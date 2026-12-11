@@ -54,7 +54,9 @@ describe("the maintenance page", () => {
     expect(heading).toHaveTextContent("Worker");
     expect(heading).toHaveTextContent("Under maintenance");
     const updates = screen.getByRole("list", { name: "Updates" });
-    expect(updates).toHaveTextContent("It’s shut while work is done on it.");
+    expect(updates).toHaveTextContent(
+      "It’s closed while work is carried out on it.",
+    );
     expect(within(updates).getByText(/09:00 UTC/)).toHaveAttribute(
       "datetime",
       "2026-12-10T09:00:00.000Z",
@@ -220,7 +222,7 @@ function escapeRegExp(text: string) {
 
 describe("the maintenance page, framed or not", () => {
   const rest =
-    "The rest of Pock is still open: pick another App from the menu.";
+    "The rest of Pock is still open — pick another App from the menu.";
 
   /** Shows `html` as loaded at the top level, or framed by the Shell. */
   function load(html: string, framed: boolean) {

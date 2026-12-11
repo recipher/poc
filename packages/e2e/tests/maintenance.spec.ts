@@ -15,7 +15,7 @@ import { expect, test } from "./test";
 const heading = "Worker is under maintenance";
 const message = "The Worker is moving to a new database.";
 const expected = /Expected back 1 January 2099 at 21:00 GMT\+9 · in \d+ h/;
-const rest = "The rest of Pock is still open: pick another App from the menu.";
+const rest = "The rest of Pock is still open — pick another App from the menu.";
 
 test.use({ locale: "en-GB", timezoneId: "Asia/Tokyo" });
 
@@ -55,6 +55,13 @@ test.describe("an App under Maintenance", () => {
     await expect(app.locator("html")).toHaveClass(/framed/);
     await expect(app.getByText(rest)).toBeVisible();
     await expect(apps(page)).toBeVisible();
+    // Where every App's pages start in the frame: 1.5rem from its top and left.
+    const frame = await page.locator("iframe").boundingBox();
+    const title = await app
+      .getByRole("heading", { name: heading })
+      .boundingBox();
+    expect(Math.round(title!.y - frame!.y)).toBe(24);
+    expect(Math.round(title!.x - frame!.x)).toBe(24);
   });
 
   test("shows the maintenance page at its Own URL, with 503 and Retry-After, before any sign-in", async ({

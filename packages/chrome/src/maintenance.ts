@@ -13,8 +13,9 @@ import { themeScript } from "./theme-script";
  * Its times are in UTC, which its inline script rewrites in the browser's
  * time zone, the server knowing no User's; the script also keeps the bar
  * current and checks again each minute, opening the App once it's back.
- * Framed by the Shell, it drops its own header, sits at the left as an App's
- * pages do and, for an App, points to the rest of the suite. The only
+ * Framed by the Shell, it drops its own header, starts where an App's
+ * pages do (1.5rem in from the top and left) and, for an App, points to the
+ * rest of the suite. The only
  * Content-Security-Policy on its responses is `frame-ancestors`, which lets
  * the scripts run. With `local`, it says that `POC_MAINTENANCE` on the server
  * shut it, which `npm run maintenance` can't change: that's only ever set in
@@ -57,10 +58,10 @@ export function maintenancePage({
 ${progress(started, back)}
 <section aria-labelledby="updates">
 <h2 id="updates">Updates</h2>
-<ol aria-labelledby="updates" class="updates"><li>${started ? time(started) : ""}<p>${escape(message ?? "It’s shut while work is done on it.")}</p></li></ol>
+<ol aria-labelledby="updates" class="updates"><li>${started ? time(started) : ""}<p>${escape(message ?? "It’s closed while work is carried out on it.")}</p></li></ol>
 </section>
 ${app ? "" : appList()}
-${app ? `<p class="elsewhere">The rest of Pock is still open: pick another App from the menu.</p>` : ""}
+${app ? `<p class="elsewhere">The rest of Pock is still open — pick another App from the menu.</p>` : ""}
 ${local ? `<p class="note"><code>POC_MAINTENANCE</code> on this server shut it, so <code>npm run maintenance</code> can’t reopen it: restart the server without <code>POC_MAINTENANCE</code>.</p>` : ""}
 </main>
 <footer hidden>This page checks again every minute and opens ${escape(name)} when it’s back. Next check in <span data-next>60</span> s.</footer>
@@ -277,7 +278,7 @@ h2{margin:0 0 1rem;font-size:.75rem;font-weight:600;text-transform:uppercase;let
 footer{margin-top:2.5rem;font-size:.8125rem;color:var(--muted-foreground)}
 footer[hidden]{display:none}
 .framed .top{display:none}
-.framed .column{margin:0}
+.framed .column{margin:0;padding-top:1.5rem}
 .framed .elsewhere{display:block}
 @media (prefers-reduced-motion:reduce){.dot{animation:none}.fill{transition:none}}
 `;

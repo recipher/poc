@@ -13,7 +13,7 @@ A gated App shows `NotPermitted`, in place of any page, to a User FGA says may n
 - **Its look is inlined**: `@poc/ui`'s light and dark tokens (a test checks them against `globals.css`) with an amber accent, the theme from `themeScript`, and the wrench as an inline SVG.
 - **Its times are UTC `<time datetime>`s** until its script shows them in the browser's locale and time zone, since the server knows no User's. Without JavaScript the page still reads right; the server fills the bar as of the request.
 - **Its script keeps the bar and "in 1 h 35 min" current each second, and checks each minute** with a `HEAD` of the page's own URL (`maintenanceStep` answers it 503 too), reloading once the answer isn't a server error. It doesn't follow redirects (`redirect: "manual"`): an App that's back redirects a signed-out check to Auth0, whose missing CORS headers would fail it, so the redirect itself counts as back, and the reload goes through sign-in.
-- **Framed by the Shell it lays itself out for the frame**: a head script marks `<html>` `framed` before paint, which hides the page's "Pock / Status" header, moves it to the left where an App's pages start, and, for an App, says the rest of Pock is still open.
+- **Framed by the Shell it lays itself out for the frame**: a head script marks `<html>` `framed` before paint, which hides the page's "Pock / Status" header, moves it to where an App's pages start, 1.5rem in from the top and left, and, for an App, says the rest of Pock is still open.
 - **The only Content-Security-Policy its responses get is `frame-ancestors`**, which doesn't govern scripts. One that does (`script-src`) would need to allow its inline scripts by hash, `themeScript` included.
 
 ## The Notification bell
