@@ -1,5 +1,4 @@
 import { Button } from "@poc/ui/components/button";
-import { CountrySelect } from "@poc/ui/components/country-select";
 import { DatePicker } from "@poc/ui/components/date-picker";
 import { Input } from "@poc/ui/components/input";
 import { FormField, type FieldControl } from "@poc/ui/components/form-field";
@@ -16,6 +15,14 @@ import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { useOwnerChange } from "@poc/ui/components/owner-change-dialog";
 import type { FormEvent, ReactNode } from "react";
 import { Form, Link, useNavigation, type To } from "react-router";
+
+// PROTOTYPE: the region prototype's form fields.
+import { LocationFields } from "./prototype-region/location-fields";
+import {
+  saveRegion,
+  usePrototypeRegion,
+  usePrototypeVariant,
+} from "./prototype-region/store";
 
 import { accountStatuses, plans } from "../../db/values.ts";
 import type { Account } from "../data/accounts.server";
@@ -77,6 +84,9 @@ export function AccountForm({
     field: "ownerEmail",
   });
   const saving = useNavigation().state === "submitting";
+  // PROTOTYPE: which form, and the region to start from.
+  const { variant } = usePrototypeVariant();
+  const region = usePrototypeRegion(account ?? { id: "new", country: "GB" });
   const checks = useInlineChecks({
     fields: accountFields,
     check: checkAccount,
@@ -138,6 +148,11 @@ export function AccountForm({
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     checks.form.onSubmit(event);
     ownerChange.onSubmit(event);
+    // PROTOTYPE: keep the region for the displays; a new Account's is lost.
+    if (account) {
+      const submitted = new FormData(event.currentTarget).get("region");
+      saveRegion(account.id, typeof submitted === "string" ? submitted : "");
+    }
   };
 
   return (
@@ -163,15 +178,16 @@ export function AccountForm({
                 text("ownerEmail", { type: "email", readOnly: true }),
                 "Only an Administrator can change the Owner",
               )}
-          {row("country", "Country", (control) => (
-            <CountrySelect
-              {...control}
-              name="country"
-              defaultValue={oneOf(countries, "country") as Country | undefined}
-              required
-              className="w-full"
-            />
-          ))}
+          <LocationFields
+            // Remounts once the browser reads the saved region.
+            key={`${variant}/${region}`}
+            variant={variant}
+            defaultCountry={oneOf(countries, "country") as Country | undefined}
+            defaultRegion={account ? region : ""}
+            countryRow={(label, control, hint) =>
+              row("country", label, control, hint)
+            }
+          />
           {row("customerSince", "Customer since", (control) => (
             <DatePicker
               {...control}

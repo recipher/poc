@@ -10,6 +10,11 @@ import { recordActions } from "@poc/fga/react-router.server";
 import { data, Form, Link, Outlet, useLocation } from "react-router";
 
 import { accountIdentity } from "../components/account-identity";
+// PROTOTYPE: the region prototype.
+import {
+  usePrototypeRegion,
+  usePrototypeVariant,
+} from "../components/prototype-region/store";
 import { ArchiveAccount } from "../components/archive-account";
 import { accountDataContext } from "../data/accounts.server";
 import { accountPageActions } from "../lib/account-actions.server";
@@ -96,6 +101,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
  */
 export default function Account({ loaderData }: Route.ComponentProps) {
   const { account, may } = loaderData;
+  const { variant } = usePrototypeVariant();
+  const region = usePrototypeRegion(account);
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
@@ -106,7 +113,7 @@ export default function Account({ loaderData }: Route.ComponentProps) {
   useNudges({ kinds: ["account"], id: account.id });
 
   const identity = {
-    ...accountIdentity(account),
+    ...accountIdentity(account, variant, region),
     actions: account.archived
       ? // Restoring is quick to undo, so it doesn't ask.
         may.can_archive && (

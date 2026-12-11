@@ -10,6 +10,11 @@ import { data } from "react-router";
 
 import { AccountForm } from "../components/account-form";
 import { accountIdentity } from "../components/account-identity";
+// PROTOTYPE: the region prototype.
+import {
+  usePrototypeRegion,
+  usePrototypeVariant,
+} from "../components/prototype-region/store";
 import { accountDataContext } from "../data/accounts.server";
 import { accountPageActions } from "../lib/account-actions.server";
 import { readAccount, toAccount } from "../lib/account-form.server";
@@ -128,6 +133,8 @@ export default function AccountEdit({
   actionData,
 }: Route.ComponentProps) {
   const { account, ownerEditable, asksOwnerChange } = loaderData;
+  const { variant } = usePrototypeVariant();
+  const region = usePrototypeRegion(account);
   const search = useListSearch();
   const oneAccount = useOneRecord();
   useLeaveUnsaved();
@@ -147,7 +154,7 @@ export default function AccountEdit({
   return oneAccount ? (
     <ProfileSplit
       label="Account"
-      profile={<RecordProfile {...accountIdentity(account)} />}
+      profile={<RecordProfile {...accountIdentity(account, variant, region)} />}
     >
       {form}
     </ProfileSplit>

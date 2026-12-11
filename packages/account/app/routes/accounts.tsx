@@ -19,6 +19,14 @@ import {
 } from "react-router";
 
 import { PlanBadge } from "../components/badges";
+// PROTOTYPE: the region prototype.
+import { ListRowRegion } from "../components/prototype-region/location-display";
+import { PrototypeSwitcher } from "../components/prototype-region/prototype-switcher";
+import {
+  usePrototypeRegion,
+  usePrototypeVariant,
+  type Variant,
+} from "../components/prototype-region/store";
 import { accountDataContext } from "../data/accounts.server";
 import {
   listSearchOfRequest,
@@ -132,9 +140,19 @@ export default function Accounts({ loaderData }: Route.ComponentProps) {
   // Added, changed, Archived and restored Accounts show without a reload.
   useNudges({ kinds: ["account"] });
   if (loaderData.view === "one") {
-    return <Outlet context={oneRecordOutlet} />;
+    return (
+      <>
+        <Outlet context={oneRecordOutlet} />
+        <PrototypeSwitcher />
+      </>
+    );
   }
-  return <AccountsList {...loaderData} />;
+  return (
+    <>
+      <AccountsList {...loaderData} />
+      <PrototypeSwitcher />
+    </>
+  );
 }
 
 /** The list, beside the Account selected or the form open, if any. */
@@ -148,6 +166,7 @@ function AccountsList({
   page,
   pages,
 }: Extract<Route.ComponentProps["loaderData"], { view: "list" }>) {
+  const { variant } = usePrototypeVariant();
   const { pathname } = useLocation();
   const search = useListSearch();
   const selected = pathname !== "/";
@@ -205,6 +224,7 @@ function AccountsList({
                       <span className="font-medium">{account.name}</span>
                       <span className="text-sm text-muted-foreground">
                         {account.status}
+                        <RowRegion account={account} variant={variant} />
                       </span>
                     </span>
                   </span>
@@ -247,4 +267,16 @@ function AccountsList({
       </section>
     </main>
   );
+}
+
+/** PROTOTYPE: a row's made-up region, for the variants that show it. */
+function RowRegion({
+  account,
+  variant,
+}: {
+  account: Parameters<typeof usePrototypeRegion>[0];
+  variant: Variant;
+}) {
+  const region = usePrototypeRegion(account);
+  return <ListRowRegion variant={variant} region={region} />;
 }
