@@ -370,6 +370,8 @@ function Grid({ payGroup }: { payGroup: PayGroup }) {
                     className={cn(
                       "cursor-pointer",
                       draft && "bg-amber-50/60",
+                      row.status.kind === "none" &&
+                        "bg-muted/40 text-muted-foreground",
                       open === row.key && "bg-muted",
                     )}
                   >
@@ -407,10 +409,10 @@ function Grid({ payGroup }: { payGroup: PayGroup }) {
                       ? payGroup.milestones.map((m) => (
                           <TableCell
                             key={m.name}
-                            className="text-muted-foreground"
-                          >
-                            –
-                          </TableCell>
+                            className={cn(
+                              m.name === "Pay date" && "bg-muted/50",
+                            )}
+                          />
                         ))
                       : row.cells.map((cell, i) => (
                           <TableCell
