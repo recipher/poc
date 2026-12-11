@@ -16,10 +16,7 @@ import {
   type UnmigratedEntry,
   type User,
 } from "@poc/chrome/components/app-layout";
-import {
-  type Announcement,
-  PlannedMaintenanceBanner,
-} from "@poc/chrome/components/planned-maintenance-banner";
+import { PlannedMaintenanceBanner } from "@poc/chrome/components/planned-maintenance-banner";
 import { type Theme, useTheme } from "@poc/chrome/theme";
 import { ownHref } from "@poc/frame/shell";
 import type { NotificationsSettings } from "@poc/notifications";
@@ -28,6 +25,10 @@ import { Link, NavLink, useMatch, useRevalidator } from "react-router";
 
 import { useBell } from "../lib/bell";
 import { recordLeaving } from "../lib/page-views";
+import {
+  type Planned,
+  usePlannedMaintenance,
+} from "../lib/planned-maintenance";
 
 /** The chrome draws the Shell's own `to` links with these. */
 const router: RouterLinks = { Link, NavLink };
@@ -63,7 +64,9 @@ const router: RouterLinks = { Link, NavLink };
  * as of `now`, when the loader ran: the suite's, and the current App's
  * beside it, neither winning, since they may be different windows. The
  * navigation marks the Apps with their own announcement; the suite's marks
- * none.
+ * none. Since the root loader doesn't run again while the User stays in one
+ * App, it polls the Shell's server for what's planned every 5 minutes and
+ * when the tab is shown again, keeping what it has when a poll fails.
  */
 export function ShellLayout({
   sidebarOpen,
@@ -76,7 +79,7 @@ export function ShellLayout({
   notifications,
   unmigratedHrefs = {},
   maintenance,
-  planned,
+  planned: loaded,
   now,
   children,
 }: {
@@ -90,10 +93,7 @@ export function ShellLayout({
   notifications?: NotificationsSettings;
   unmigratedHrefs?: Partial<Record<UnmigratedSlug, string>>;
   maintenance?: readonly AppSlug[];
-  planned?: {
-    suite?: Announcement;
-    apps?: Partial<Record<string, Announcement>>;
-  };
+  planned?: Planned;
   now: number;
   children: React.ReactNode;
 }) {
@@ -113,6 +113,7 @@ export function ShellLayout({
   // Kept per User: the Impersonated User during an Impersonation.
   const assistant = useAssistantPanel(current, { userSub: user.id, shellUrl });
   const { revalidate } = useRevalidator();
+  const planned = usePlannedMaintenance(loaded);
   const links: AppLinks = Object.fromEntries(
     apps.map(({ slug }) => [
       slug,

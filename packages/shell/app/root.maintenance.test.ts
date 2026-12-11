@@ -94,6 +94,20 @@ describe("the Shell under the suite's Maintenance", () => {
     expect(ran).not.toHaveBeenCalled();
   });
 
+  it("answers the poll for what's planned with the maintenance page", async () => {
+    const middleware = await rootMiddleware({ suite: { since } });
+
+    const { response, ran } = await respond(
+      middleware,
+      new Request("https://poc.example/planned-maintenance", {
+        headers: { "Sec-Fetch-Dest": "empty" },
+      }),
+    );
+
+    expect(response.status).toBe(503);
+    expect(ran).not.toHaveBeenCalled();
+  });
+
   it("lets a signed-out beacon on while only an App is under Maintenance", async () => {
     const middleware = await rootMiddleware({ apps: { worker: { since } } });
 

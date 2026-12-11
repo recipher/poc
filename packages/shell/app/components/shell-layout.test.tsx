@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -446,6 +446,190 @@ describe("ShellLayout", () => {
           "title",
         );
       }
+    });
+
+    describe("polling for what's planned", () => {
+      const fiveMinutes = 5 * 60 * 1000;
+
+      afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+      });
+
+      /**
+       * Stubs `fetch` with `answers`, one per call in turn (the last
+       * repeated), each a response or an error to throw, and records the
+       * paths asked for.
+       */
+      function stubFetch(...answers: (Response | Error)[]) {
+        const asked: string[] = [];
+        vi.stubGlobal(
+          "fetch",
+          vi.fn((input: RequestInfo | URL) => {
+            asked.push(String(input));
+            const answer = answers[Math.min(asked.length, answers.length) - 1];
+            return answer instanceof Error
+              ? Promise.reject(answer)
+              : Promise.resolve(answer!.clone());
+          }),
+        );
+        return asked;
+      }
+
+      const plannedResponse = (planned: object) => Response.json({ planned });
+
+      /** Lets `ms` pass, and the polls it brings settle. */
+      async function wait(ms: number) {
+        await act(() => vi.advanceTimersByTimeAsync(ms));
+      }
+
+      function setVisibility(state: DocumentVisibilityState) {
+        vi.spyOn(document, "visibilityState", "get").mockReturnValue(state);
+        act(() => {
+          document.dispatchEvent(new Event("visibilitychange"));
+        });
+      }
+
+      it("adds the banner and mark of an announcement a poll returns", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const asked = stubFetch(plannedResponse({ apps: { worker } }));
+        const nav = renderLayout({ path: "/worker", planned: { apps: {} } });
+
+        await wait(fiveMinutes);
+
+        expect(asked).toEqual(["/planned-maintenance"]);
+        expect(
+          screen.getByText(/^Worker will be under maintenance from /),
+        ).toBeVisible();
+        expect(
+          within(nav).getByRole("link", {
+            name: "Worker (maintenance planned)",
+          }),
+        ).toBeVisible();
+      });
+
+      it("removes the banners and mark when a poll returns none", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        stubFetch(plannedResponse({ apps: {} }));
+        const nav = renderLayout({
+          path: "/worker",
+          planned: { suite, apps: { worker } },
+        });
+
+        await wait(fiveMinutes);
+
+        expect(screen.queryByText(/under maintenance/)).not.toBeInTheDocument();
+        expect(
+          within(nav).getByRole("link", { name: "Worker" }),
+        ).not.toHaveAttribute("title");
+      });
+
+      it.each([
+        [
+          "a 401",
+          () => Response.json({ error: "sign-in required" }, { status: 401 }),
+        ],
+        ["a 503", () => new Response("Under maintenance", { status: 503 })],
+        ["a network failure", () => new TypeError("Failed to fetch")],
+        ["an answer that isn't JSON", () => new Response("<html></html>")],
+      ])("keeps the banners and marks after %s", async (_, answer) => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const asked = stubFetch(answer());
+        const nav = renderLayout({
+          path: "/worker",
+          planned: { suite, apps: { worker } },
+        });
+
+        await wait(fiveMinutes);
+
+        expect(asked).toHaveLength(1);
+        expect(
+          screen.getByText(/^Pock will be under maintenance from /),
+        ).toBeVisible();
+        expect(
+          screen.getByText(/^Worker will be under maintenance from /),
+        ).toBeVisible();
+        expect(
+          within(nav).getByRole("link", {
+            name: "Worker (maintenance planned)",
+          }),
+        ).toBeVisible();
+      });
+
+      it("tries again at the next poll after a failure", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        stubFetch(
+          new TypeError("Failed to fetch"),
+          plannedResponse({ apps: { worker } }),
+        );
+        renderLayout({ path: "/worker", planned: { apps: {} } });
+
+        await wait(fiveMinutes);
+        await wait(fiveMinutes);
+
+        expect(
+          screen.getByText(/^Worker will be under maintenance from /),
+        ).toBeVisible();
+      });
+
+      it("polls every 5 minutes, not before", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const asked = stubFetch(plannedResponse({ apps: {} }));
+        renderLayout({ planned: {} });
+
+        await wait(fiveMinutes - 1);
+        expect(asked).toHaveLength(0);
+        await wait(1);
+        expect(asked).toHaveLength(1);
+        await wait(fiveMinutes - 1);
+        expect(asked).toHaveLength(1);
+        await wait(1);
+        expect(asked).toHaveLength(2);
+      });
+
+      it("polls when the tab is shown again, and not when it's hidden", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const asked = stubFetch(plannedResponse({ apps: { worker } }));
+        renderLayout({ path: "/worker", planned: {} });
+
+        setVisibility("hidden");
+        await wait(0);
+        expect(asked).toHaveLength(0);
+
+        setVisibility("visible");
+        await wait(0);
+        expect(asked).toEqual(["/planned-maintenance"]);
+        expect(
+          screen.getByText(/^Worker will be under maintenance from /),
+        ).toBeVisible();
+      });
+
+      it("waits 5 minutes after a poll on being shown before the next", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const asked = stubFetch(plannedResponse({ apps: {} }));
+        renderLayout({ planned: {} });
+
+        await wait(fiveMinutes - 60 * 1000);
+        setVisibility("visible");
+        await wait(0);
+        expect(asked).toHaveLength(1);
+
+        await wait(fiveMinutes - 1);
+        expect(asked).toHaveLength(1);
+        await wait(1);
+        expect(asked).toHaveLength(2);
+      });
+
+      it("stops polling once the Shell's layout is gone", async () => {
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        const asked = stubFetch(plannedResponse({ apps: {} }));
+        renderLayout({ planned: {} });
+
+        cleanup();
+        await wait(fiveMinutes);
+
+        expect(asked).toHaveLength(0);
+      });
     });
   });
 });
