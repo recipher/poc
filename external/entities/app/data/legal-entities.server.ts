@@ -522,7 +522,7 @@ export function createEntitiesData(
     ...createPayrollProviderUseData(db),
     ...createMilestoneSetsData(db, author),
     ...createPayGroupMilestoneSetData(db),
-    ...createWorkingWeeksData(db),
+    ...createWorkingWeeksData(db, author),
 
     async searchLegalEntities(
       query,
