@@ -1,0 +1,176 @@
+import { testDb } from "@poc/db/testing";
+import type { LegalEntityEvent } from "@poc/events";
+import { memoryPublisher } from "@poc/events/server";
+import { fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { DB } from "../../db/types.ts";
+import { createEntitiesData } from "../data/legal-entities.server";
+import { renderAt } from "../test/render";
+import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
+
+// The tests generate and approve Schedules, so they get their own
+// database, each in a Country of its own with a small invented calendar.
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+const data = createEntitiesData(
+  db,
+  { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+  memoryPublisher<LegalEntityEvent>(),
+);
+
+/** Today: Friday 11 December 2026, in Dec 2026. */
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+/** The Schedules tab's pane. */
+const pane = async () =>
+  within(await screen.findByRole("region", { name: "Selected pay group" }));
+
+/** Chooses the view `name` of the Schedules tab. */
+async function view(name: "List" | "Month") {
+  const views = (await pane()).getByRole("group", { name: "View" });
+  fireEvent.click(within(views).getByRole("button", { name }));
+}
+
+/** The Schedules grid's row for the period labelled `label`. */
+async function row(label: string) {
+  const grid = await (await pane()).findByRole("table", { name: "Schedules" });
+  return within(grid)
+    .getByText(label, {
+      selector: "[data-pay-period] *, [data-pay-period]",
+    })
+    .closest("tr")!;
+}
+
+/** The Month view's day `label`, e.g. `Tue 29 Dec 2026`. */
+const day = async (label: string) =>
+  (await pane()).findByRole("group", { name: label });
+
+/** Generates Dec 2026 to Jan 2027 for a Pay group in `country`. */
+async function scheduled(country: "EE" | "LV" | "MT" | "CY") {
+  const added = await addSchedulablePayGroup(owner, data, country);
+  await holdCountryYears(owner, country, {
+    2026: { Midwinter: "2026-12-29" },
+    2027: {},
+  });
+  const generated = await data.generateSchedules(added.payGroupId, {
+    from: "2026-12-01",
+    to: "2027-01-01",
+  });
+  if (!generated.ok) throw new Error(generated.failure);
+  return added;
+}
+
+describe("the Schedules tab's views", () => {
+  it("shows the List, then the Month calendar, with the approval bar over both", async () => {
+    const { payGroupId } = await scheduled("EE");
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    expect(await row("Dec 2026")).toBeInTheDocument();
+    const views = (await pane()).getByRole("group", { name: "View" });
+    expect(within(views).getByRole("button", { name: "List" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    await view("Month");
+    const shown = await pane();
+    expect(
+      shown.getByRole("heading", { name: "December 2026" }),
+    ).toBeInTheDocument();
+    expect(shown.queryByRole("table", { name: "Schedules" })).toBeNull();
+    expect(
+      shown.getByRole("button", { name: /^Approve 2: 2 new/ }),
+    ).toBeInTheDocument();
+    // The Payroll provider's Holiday, from the Copy; Funding moved off it.
+    const midwinter = await day("Tue 29 Dec 2026");
+    expect(within(midwinter).getByText("Midwinter")).toBeInTheDocument();
+    expect(
+      within(await day("Mon 28 Dec 2026")).getByRole("button", {
+        name: "Funding Dec ’26",
+      }),
+    ).toHaveAttribute("data-tone", "draft");
+  });
+
+  it("fades a Draft unchosen in the List", async () => {
+    const { payGroupId } = await scheduled("LV");
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    fireEvent.click(
+      within(await row("Dec 2026")).getByRole("checkbox", {
+        name: "Choose Dec 2026",
+      }),
+    );
+    await view("Month");
+
+    expect(
+      within(await day("Thu 31 Dec 2026")).getByRole("button", {
+        name: "Pay date Dec ’26",
+      }),
+    ).toHaveAttribute("data-faded");
+    expect(
+      (await pane()).getByRole("button", { name: /^Approve 1: 1 new/ }),
+    ).toBeInTheDocument();
+  });
+
+  it("reaches back to the earliest period with a Schedule, its past Drafts not to approve", async () => {
+    const { payGroupId } = await scheduled("CY");
+    // A month on, Dec's Draft is wholly past.
+    vi.setSystemTime(new Date("2027-01-10T12:00:00Z"));
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    const december = await row("Dec 2026");
+    expect(within(december).queryByRole("checkbox")).toBeNull();
+    expect(
+      within(await row("Jan 2027")).getByRole("checkbox", {
+        name: "Choose Jan 2027",
+      }),
+    ).toBeChecked();
+    expect(
+      (await pane()).getByRole("button", { name: /^Approve 1: 1 new/ }),
+    ).toBeInTheDocument();
+
+    await view("Month");
+    const shown = await pane();
+    expect(
+      shown.getByRole("heading", { name: "January 2027" }),
+    ).toBeInTheDocument();
+    fireEvent.click(shown.getByRole("button", { name: "Previous month" }));
+    expect(
+      shown.getByRole("heading", { name: "December 2026" }),
+    ).toBeInTheDocument();
+    expect(
+      shown.getByRole("button", { name: "Previous month" }),
+    ).toBeDisabled();
+  });
+
+  it("opens the List on the period of a chip chosen, its versions open", async () => {
+    const { payGroupId } = await scheduled("MT");
+    const ids = (await data.listSchedules(payGroupId)).flatMap(({ draft }) =>
+      draft ? [draft.id] : [],
+    );
+    const approved = await data.approveSchedules(payGroupId, ids);
+    if (!approved.ok) throw new Error(approved.failure);
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    await view("Month");
+    fireEvent.click(
+      within(await day("Thu 31 Dec 2026")).getByRole("button", {
+        name: "Pay date Dec ’26",
+      }),
+    );
+
+    const december = await row("Dec 2026");
+    expect(december).toHaveAttribute("data-focused");
+    expect(
+      within(december).getByRole("button", { name: "Dec 2026" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    expect(await row("Jan 2027")).not.toHaveAttribute("data-focused");
+  });
+});
