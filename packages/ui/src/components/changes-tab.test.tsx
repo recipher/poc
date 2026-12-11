@@ -79,4 +79,25 @@ describe("ChangesTab", () => {
     expect(archive).toHaveTextContent(/^Archived\s*Pay group Monthly\s*Alice/);
     expect(restore).toHaveTextContent(/^Restored\s*Alice/);
   });
+
+  it("shows a Removed Change as Removed, with its fields", () => {
+    render(
+      <ChangesTab
+        changes={[{ ...archived, kind: "removed", subject: "France" }]}
+        page={1}
+        pages={1}
+        href={(to) => `?changes-page=${to}`}
+        renderLink={(link) => <a {...link} />}
+        fields={{ archived: { label: "Archived", format: yesNo } }}
+      />,
+    );
+    const [removed] = within(
+      screen.getByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+
+    expect(removed).toHaveTextContent(/^Removed\s*France\s*Alice/);
+    expect(within(removed!).getByRole("definition")).toHaveTextContent(
+      "No → Yes",
+    );
+  });
 });

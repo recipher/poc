@@ -5,11 +5,19 @@ import { keepMilestoneSetSearch } from "../lib/milestone-set-search";
 import { keepPayrollProviderSearch } from "../lib/payroll-provider-search";
 import { keepListSearch } from "../lib/search";
 
+/** No query: a section with no list keeps none. */
+const noSearch = () => "";
+
 /**
- * The live sections, in the strip's order: each at its path, its link
- * keeping its own list's query, `keep`, from a page in that section.
+ * The sections, in the strip's order: each live one at its path, its link
+ * keeping its own list's query, `keep`, from a page in that section. One
+ * with no path is greyed and unclickable, and has no routes.
  */
-const live = [
+const sections: {
+  label: string;
+  path?: string;
+  keep?: (search: string) => string;
+}[] = [
   { label: "Legal Entities", path: "/entities", keep: keepListSearch },
   {
     label: "Payroll Providers",
@@ -17,10 +25,9 @@ const live = [
     keep: keepPayrollProviderSearch,
   },
   { label: "Milestones", path: "/milestones", keep: keepMilestoneSetSearch },
+  { label: "Schedules" },
+  { label: "Settings", path: "/settings", keep: noSearch },
 ];
-
-/** The sections still to come: greyed, unclickable, with no routes. */
-const later = ["Schedules", "Settings"];
 
 /** Whether `pathname` is in the section at `path`. */
 const isIn = (pathname: string, path: string) =>
@@ -28,9 +35,9 @@ const isIn = (pathname: string, path: string) =>
 
 /**
  * Entities' sections, in a strip across the top at every width, above the
- * section's own pages. Legal Entities, Payroll Providers and Milestones are
- * live: the current section's link keeps its list's query, and the others'
- * have none, as each section keeps only its own.
+ * section's own pages. All but Schedules are live: the current section's
+ * link keeps its list's query, and the others' have none, as each section
+ * keeps only its own. Settings has no list, so keeps none.
  */
 export default function Sections() {
   const { pathname, search } = useLocation();
@@ -38,34 +45,31 @@ export default function Sections() {
     <div className="flex min-h-svh flex-col">
       <nav aria-label="Sections" className="border-b px-6 pt-4">
         <ul className="flex gap-6 text-sm">
-          {live.map((section) => (
-            <li key={section.label}>
-              <NavLink
-                to={{
-                  pathname: section.path,
-                  search: isIn(pathname, section.path)
-                    ? section.keep(search)
-                    : "",
-                }}
-                className={({ isActive }) =>
-                  cn(
-                    "-mb-px block border-b-2 border-transparent pb-2 font-medium hover:text-foreground",
-                    isActive ? "border-foreground" : "text-muted-foreground",
-                  )
-                }
-              >
-                {section.label}
-              </NavLink>
-            </li>
-          ))}
-          {later.map((section) => (
-            <li key={section}>
-              <span
-                aria-disabled="true"
-                className="block cursor-default pb-2 text-muted-foreground opacity-50"
-              >
-                {section}
-              </span>
+          {sections.map(({ label, path, keep = noSearch }) => (
+            <li key={label}>
+              {path ? (
+                <NavLink
+                  to={{
+                    pathname: path,
+                    search: isIn(pathname, path) ? keep(search) : "",
+                  }}
+                  className={({ isActive }) =>
+                    cn(
+                      "-mb-px block border-b-2 border-transparent pb-2 font-medium hover:text-foreground",
+                      isActive ? "border-foreground" : "text-muted-foreground",
+                    )
+                  }
+                >
+                  {label}
+                </NavLink>
+              ) : (
+                <span
+                  aria-disabled="true"
+                  className="block cursor-default pb-2 text-muted-foreground opacity-50"
+                >
+                  {label}
+                </span>
+              )}
             </li>
           ))}
         </ul>

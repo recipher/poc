@@ -16,6 +16,7 @@ import type {
   WeekdayPlacement,
 } from "../app/lib/pay-groups.ts";
 import type { PayrollProviderKind } from "../app/lib/payroll-providers.ts";
+import type { IsoWeekday } from "../app/lib/working-weeks.ts";
 import type { Author } from "@poc/db";
 import type { Country } from "@poc/ui/lib/countries";
 import type { ColumnType } from "kysely";
@@ -153,6 +154,18 @@ export interface PayrollProviders {
   version: Generated<number>;
 }
 
+export interface WorkingWeeks {
+  country: Country;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  days: IsoWeekday[];
+  id: string;
+  removed: Generated<boolean>;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
+}
+
 export interface DB {
   accountCopies: AccountCopies;
   history: History;
@@ -163,4 +176,5 @@ export interface DB {
   outbox: Outbox;
   payGroups: PayGroups;
   payrollProviders: PayrollProviders;
+  workingWeeks: WorkingWeeks;
 }

@@ -76,6 +76,10 @@ import {
   createPayrollProvidersData,
   type PayrollProvidersData,
 } from "./payroll-providers.server.ts";
+import {
+  createWorkingWeeksData,
+  type WorkingWeeksData,
+} from "./working-weeks.server.ts";
 import { isUniqueClash, updatedBy } from "./writes.server.ts";
 
 /**
@@ -222,14 +226,16 @@ export type SavePayGroupResult =
  * User: its Legal Entities and their Pay groups here, its Payroll providers
  * from `PayrollProvidersData`, what uses them from
  * `PayrollProviderUseData`, its Milestone sets from `MilestoneSetsData`,
- * and the ones its Pay groups use from `PayGroupMilestoneSetData`.
+ * the ones its Pay groups use from `PayGroupMilestoneSetData`, and its
+ * Working weeks from `WorkingWeeksData`.
  */
 export interface EntitiesData
   extends
     PayrollProvidersData,
     PayrollProviderUseData,
     MilestoneSetsData,
-    PayGroupMilestoneSetData {
+    PayGroupMilestoneSetData,
+    WorkingWeeksData {
   /**
    * Page `page` (1 by default) of the Legal Entities whose legal name or
    * registration number contains `query`, ignoring case (and spaces, in a
@@ -516,6 +522,7 @@ export function createEntitiesData(
     ...createPayrollProviderUseData(db),
     ...createMilestoneSetsData(db, author),
     ...createPayGroupMilestoneSetData(db),
+    ...createWorkingWeeksData(db, author),
 
     async searchLegalEntities(
       query,

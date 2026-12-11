@@ -1,6 +1,11 @@
 import { useState, type ComponentProps } from "react";
 
-import { countries, countryName, type Country } from "../lib/countries";
+import {
+  byCountryName,
+  countries,
+  countryName,
+  type Country,
+} from "../lib/countries";
 import { Flag } from "./flag";
 import {
   Select,
@@ -10,14 +15,14 @@ import {
   SelectValue,
 } from "./select";
 
-const byName = [...countries].sort((a, b) =>
-  countryName(a).localeCompare(countryName(b), "en"),
-);
+const byName = [...countries].sort(byCountryName);
 
 type CountrySelectProps = {
   /** The form field it submits the country's code as. */
   name: string;
   defaultValue?: Country;
+  /** Countries it doesn't offer, such as those already chosen elsewhere. */
+  leaveOut?: readonly Country[];
   id?: string;
   required?: boolean;
   className?: string;
@@ -27,12 +32,13 @@ type CountrySelectProps = {
 >;
 
 /**
- * Picks one of the 249 countries, by name with its flag, and submits its
- * code. The flags load only once the list opens.
+ * Picks one of the 249 countries, less any it `leaveOut`, by name with its
+ * flag, and submits its code. The flags load only once the list opens.
  */
 export function CountrySelect({
   name,
   defaultValue,
+  leaveOut = [],
   required,
   className,
   ...trigger
@@ -59,14 +65,16 @@ export function CountrySelect({
         </SelectValue>
       </SelectTrigger>
       <SelectContent>
-        {byName.map((country) => (
-          <SelectItem key={country} value={country}>
-            {open && (
-              <Flag country={country} decorative className="h-4 w-auto" />
-            )}
-            {countryName(country)}
-          </SelectItem>
-        ))}
+        {byName
+          .filter((country) => !leaveOut.includes(country))
+          .map((country) => (
+            <SelectItem key={country} value={country}>
+              {open && (
+                <Flag country={country} decorative className="h-4 w-auto" />
+              )}
+              {countryName(country)}
+            </SelectItem>
+          ))}
       </SelectContent>
     </Select>
   );

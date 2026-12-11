@@ -7,6 +7,8 @@ import {
   useNavigate,
 } from "react-router";
 
+import { isoWeekdayIn, isoWeekdayNames } from "./working-weeks";
+
 /**
  * Ported from Account's submission toasts: what a `clientAction` gives the
  * page when its submission wasn't saved and an error toast has said why:
@@ -30,11 +32,22 @@ interface Verbs {
 const verbs = {
   save: { failed: "save", done: (name) => `Saved ${name}` },
   add: { failed: "save", done: (name) => `Added ${name}` },
+  remove: { failed: "remove", done: (name) => `Removed ${name}` },
   archive: { failed: "archive", done: (name) => `Archived ${name}` },
   restore: { failed: "restore", done: (name) => `Restored ${name}` },
   "make-default": {
     failed: "make default",
     done: (name) => `${name} is now the default`,
+  },
+  // A Working week's day toggle submits its `day` and `working`.
+  "set-day": {
+    failed: "save",
+    done: (name, submitted) => {
+      const day = isoWeekdayNames[isoWeekdayIn(submitted)!];
+      return submitted.get("working") === "true"
+        ? `${day} is now a Working day in ${name}`
+        : `${day} is no longer a Working day in ${name}`;
+    },
   },
   // Revert submits the `version` it reverts to.
   revert: {
@@ -64,7 +77,8 @@ function isRedirect(value: unknown): value is Response {
 /**
  * Runs a route's server action for its `clientAction`, and says how the
  * submission went, naming what it did and the record its form names in
- * `nameField`, such as `legalName` or `milestoneSetName`.
+ * `nameField`, such as `legalName` or `milestoneSetName`, or, for a form
+ * that submits only a code, the name `nameField` gives from the form.
  *
  * - **Saved**: every save redirects, so a redirect, returned or thrown (as
  *   React Router throws a server action's), shows a success toast, "Saved
@@ -83,12 +97,15 @@ function isRedirect(value: unknown): value is Response {
 export async function toastSubmission<T>(
   serverAction: () => Promise<T>,
   request: Request,
-  nameField: string,
+  nameField: string | ((submitted: FormData) => string),
 ) {
   // A clone, as the server action still has to read the body.
   const form = await request.clone().formData();
   const verbs = verbsFor(form);
-  const name = String(form.get(nameField));
+  const name =
+    typeof nameField === "string"
+      ? String(form.get(nameField))
+      : nameField(form);
   try {
     const result = await serverAction();
     if (isRedirect(result)) toastSuccess(verbs.done(name, form));
