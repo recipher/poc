@@ -278,6 +278,43 @@ describe("payroll_providers' names", () => {
   });
 });
 
+describe("legal_entities' and payroll_providers' Regions", () => {
+  /** Inserts, one at a time, a Legal Entity and a Payroll provider in `region`. */
+  const withRegion = (region: string | null) => [
+    () =>
+      owner
+        .insertInto("legalEntities")
+        .values({
+          id: newId(),
+          legalName: "Regional Ltd",
+          country: "GB",
+          region,
+          registrationNumber: null,
+          accountId: null,
+          payrollProviderId: recipherPayroll,
+          createdBy: SYSTEM,
+          updatedBy: SYSTEM,
+        })
+        .execute(),
+    () => insertPayrollProvider({ name: `Regional ${newId()}`, region }),
+  ];
+
+  it.each([null, "GB-SCT", "FR-971"])("take %s", async (region) => {
+    for (const insert of withRegion(region)) {
+      await expect(insert()).resolves.toBeDefined();
+    }
+  });
+
+  it.each(["", "gb-sct", "Scotland", "GB-ABCD"])(
+    "refuse %j, not shaped as an ISO 3166-2 code",
+    async (region) => {
+      for (const insert of withRegion(region)) {
+        await expect(insert()).rejects.toThrow(/region_check/);
+      }
+    },
+  );
+});
+
 describe("payroll_providers' kinds", () => {
   it.each(["internal", "external"])("take %s", async (kind) => {
     await expect(insertPayrollProvider({ kind })).resolves.toBeDefined();

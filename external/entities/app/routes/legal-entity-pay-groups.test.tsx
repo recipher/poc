@@ -329,7 +329,7 @@ describe("/entities/:id, its header's Pay groups", () => {
     const shown = await details();
     expect(Object.keys(shown)).toEqual([
       "Belongs to",
-      "Country",
+      "Location",
       "Payroll provider",
       "Registration number",
       "Pay group",

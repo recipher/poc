@@ -48,6 +48,12 @@ async function choose(label: string, option: string) {
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
+/** Picks `option` from the searchable pick labelled `label`. */
+async function pick(label: string, option: string) {
+  fireEvent.click(field(label));
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+}
+
 const save = () =>
   fireEvent.click(form().getByRole("button", { name: /^Save/ }));
 
@@ -107,6 +113,10 @@ describe("/providers/new", () => {
     expect(radio("Internal")).not.toBeChecked();
     expect(radio("External")).not.toBeChecked();
     expect(field("Country")).toHaveTextContent("Choose a country");
+    expect(field("Region (optional)")).toBeDisabled();
+    expect(field("Region (optional)")).toHaveAccessibleDescription(
+      "Choose a country first",
+    );
   });
 
   it("offers no browser suggestions on its name", async () => {
@@ -139,6 +149,21 @@ describe("/providers/new", () => {
     expect(await screen.findByText("Added Lohnbüro Berlin")).toBeVisible();
     expect(within(page).getByText("External")).toBeVisible();
     expect(within(page).getByText("Germany")).toBeVisible();
+  });
+
+  it("adds one with a Region of its Country, showing them together", async () => {
+    await openAdd();
+
+    await fillIn("Lohnbüro München");
+    await pick("State (optional)", "Bavaria");
+    save();
+
+    const page = await screen.findByRole("article");
+    await within(page).findByRole("heading", {
+      level: 2,
+      name: "Lohnbüro München",
+    });
+    expect(within(page).getByText("Bavaria, Germany")).toBeVisible();
   });
 
   it("allows a name another Country already has", async () => {

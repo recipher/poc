@@ -49,6 +49,7 @@ async function addLegalEntity(
     belongsTo: "internal",
     legalName,
     country: "GB",
+    region: null,
     registrationNumber: null,
     payrollProviderId: recipherPayroll,
     firstPayGroup: { ...fortnightly, ...firstPayGroup },

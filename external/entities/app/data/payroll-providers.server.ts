@@ -159,13 +159,14 @@ export const payrollProviderColumns = [
   "name",
   "kind",
   "country",
+  "region",
   "archived",
 ] as const;
 
 /**
  * The fields a Payroll provider's Changes hold, record kind
- * `payroll-provider`: its name, kind, Country and Archived, beside the id
- * and version `addChange` keeps apart.
+ * `payroll-provider`: its name, kind, Country, Region and Archived, beside
+ * the id and version `addChange` keeps apart.
  */
 export function payrollProviderChangeFields({
   id,
@@ -173,9 +174,10 @@ export function payrollProviderChangeFields({
   name,
   kind,
   country,
+  region,
   archived,
 }: PayrollProvider & { version: number }) {
-  return { id, version, name, kind, country, archived };
+  return { id, version, name, kind, country, region, archived };
 }
 
 /**
@@ -316,7 +318,8 @@ export function createPayrollProvidersData(
             if (
               current.name === input.name &&
               current.kind === input.kind &&
-              current.country === input.country
+              current.country === input.country &&
+              current.region === input.region
             ) {
               return { ok: true, value: payrollProviderOf(current) };
             }
@@ -399,7 +402,8 @@ function payrollProviderOf({
   name,
   kind,
   country,
+  region,
   archived,
 }: PayrollProvider): PayrollProvider {
-  return { id, name, kind, country, archived };
+  return { id, name, kind, country, region, archived };
 }

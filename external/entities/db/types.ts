@@ -70,6 +70,7 @@ export interface LegalEntities {
   id: string;
   legalName: string;
   payrollProviderId: string;
+  region: string | null;
   registrationNumber: string | null;
   updatedAt: Generated<Timestamp>;
   updatedBy: Author;
@@ -149,6 +150,7 @@ export interface PayrollProviders {
   id: string;
   kind: PayrollProviderKind;
   name: string;
+  region: string | null;
   updatedAt: Generated<Timestamp>;
   updatedBy: Author;
   version: Generated<number>;

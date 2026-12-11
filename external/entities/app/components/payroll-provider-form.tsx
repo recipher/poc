@@ -1,10 +1,12 @@
 import { Button } from "@poc/ui/components/button";
 import { CountrySelect } from "@poc/ui/components/country-select";
+import { RegionSelect, regionField } from "@poc/ui/components/region-select";
 import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { isCountry, type Country } from "@poc/ui/lib/countries";
 import { cn } from "@poc/ui/lib/utils";
+import { useState } from "react";
 import { Form, Link, useNavigation, type To } from "react-router";
 
 import {
@@ -38,7 +40,7 @@ type PayrollProviderFormProps = {
 /**
  * A Payroll provider's fields, to add one or edit one: its name,
  * unique within its Country, its kind, Internal or External, as a radio
- * pair, and its Country. The browser checks each field as the
+ * pair, its Country, and its optional Region within it. The browser checks each field as the
  * Administrator leaves it, counting what's left to fix on Save; the server
  * is the authority, and its errors show the same way. Adding one submits
  * `intent` `add`, and its name as `payrollProviderName`, for its toast.
@@ -63,6 +65,12 @@ export function PayrollProviderForm({
   const country = values
     ? values.country
     : (payrollProvider?.country ?? initial?.country);
+  /** The Country chosen so far, whose Regions the Region field offers. */
+  const [chosenCountry, setChosenCountry] = useState(() =>
+    country && isCountry(country) ? country : undefined,
+  );
+  const region = regionField(chosenCountry);
+  const regionValue = values ? values.region : payrollProvider?.region;
   const kindField = checks.field("kind");
   const kindHelp = `${kindField.id}-help`;
 
@@ -145,6 +153,18 @@ export function PayrollProviderForm({
             name="country"
             defaultValue={country && isCountry(country) ? country : undefined}
             required
+            className="w-full"
+            onValueChange={setChosenCountry}
+          />
+        )}
+      </FormField>
+      <FormField {...checks.field("region")} {...region}>
+        {(control) => (
+          <RegionSelect
+            {...control}
+            name="region"
+            country={chosenCountry}
+            defaultValue={regionValue}
             className="w-full"
           />
         )}

@@ -107,6 +107,8 @@ export interface LegalEntity {
   id: string;
   legalName: string;
   country: Country;
+  /** Its Region within `country`, by code, or `null` for none. */
+  region: string | null;
   registrationNumber: string | null;
   archived: boolean;
   belongsTo: AccountListing | null;
@@ -404,6 +406,7 @@ function selectShown<Q extends ReturnType<typeof withAccounts>>(query: Q) {
     "legalEntities.id",
     "legalEntities.legalName",
     "legalEntities.country",
+    "legalEntities.region",
     "legalEntities.registrationNumber",
     "legalEntities.archived",
     "legalEntities.accountId",
@@ -420,6 +423,7 @@ function legalEntityOf(row: {
   id: string;
   legalName: string;
   country: Country;
+  region: string | null;
   registrationNumber: string | null;
   archived: boolean;
   accountId: string | null;
@@ -687,6 +691,7 @@ export function createEntitiesData(
           if (
             current.legalName === input.legalName &&
             current.country === input.country &&
+            current.region === input.region &&
             current.registrationNumber === input.registrationNumber &&
             current.payrollProviderId === input.payrollProviderId
           ) {
@@ -1088,6 +1093,7 @@ const writtenColumns = [
   "id",
   "legalName",
   "country",
+  "region",
   "registrationNumber",
   "accountId",
   "payrollProviderId",
@@ -1137,6 +1143,7 @@ function recordOf({
   id,
   legalName,
   country,
+  region,
   registrationNumber,
   accountId,
   archived,
@@ -1148,6 +1155,7 @@ function recordOf({
     id,
     legalName,
     country,
+    region,
     registrationNumber,
     accountId,
     archived,
@@ -1180,6 +1188,7 @@ function changeFieldsOf(row: WrittenLegalEntity) {
     version,
     legalName,
     country,
+    region,
     registrationNumber,
     payrollProviderId,
     archived,
@@ -1189,6 +1198,7 @@ function changeFieldsOf(row: WrittenLegalEntity) {
     version,
     legalName,
     country,
+    region,
     registrationNumber,
     payrollProviderId,
     archived,
@@ -1201,6 +1211,7 @@ const editedColumns = [
   "version",
   "legalName",
   "country",
+  "region",
   "registrationNumber",
   "payrollProviderId",
   "archived",

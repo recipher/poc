@@ -109,6 +109,7 @@ async function leftInTheOutbox(legalName: string) {
     belongsTo: "01KH2DJ200SHCYE5YWRWCEN6CD",
     legalName,
     country: "GB",
+    region: null,
     registrationNumber: null,
     payrollProviderId: recipherPayroll,
     firstPayGroup: monthlyPayGroup,

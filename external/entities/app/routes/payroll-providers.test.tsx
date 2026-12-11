@@ -283,7 +283,7 @@ describe("/providers/:id", () => {
       level: 2,
       name: "Lohnwerk GmbH",
     });
-    expect(detailsOf(heading)).toEqual({ Country: "Germany" });
+    expect(detailsOf(heading)).toEqual({ Location: "Bavaria, Germany" });
     // Its kind is a badge beside its name.
     expect(heading.parentElement).toHaveTextContent(/^Lohnwerk GmbHExternal$/);
     const tabs = within(
@@ -313,12 +313,12 @@ describe("/providers/:id", () => {
     ]);
   });
 
-  it("shows its Country with its flag", async () => {
+  it("shows its Region and Country with its flag", async () => {
     renderAt(`/providers/${recipherPayroll}`, data);
 
     const page = await screen.findByRole("article");
-    const country = page.querySelector('[data-slot="country-with-flag"]')!;
-    expect(country).toHaveTextContent("United Kingdom");
+    const country = page.querySelector('[data-slot="country-and-region"]')!;
+    expect(country).toHaveTextContent(/^England, United Kingdom$/);
     expect(country.querySelector("svg, img")).not.toBeNull();
   });
 
@@ -408,6 +408,7 @@ describe("/providers/:id/changes", () => {
       Name: "Recipher Payroll",
       Kind: "Internal",
       Country: "United Kingdom",
+      Region: "England",
       Archived: "No",
     });
   });
@@ -417,6 +418,7 @@ describe("/providers/:id/changes", () => {
       name: "Paie Parisienne",
       kind: "external",
       country: "FR",
+      region: null,
     });
     if (!added.ok) throw new Error(added.failure);
     renderAt(`/providers/${added.value.id}/changes`, data);
