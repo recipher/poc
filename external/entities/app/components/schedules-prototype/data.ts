@@ -1,5 +1,5 @@
 /**
- * PROTOTYPE (#540), throwaway: stub data for the Schedules section's
+ * PROTOTYPE (#540, #541), throwaway: stub data for the Schedules section's
  * screens. In memory, nothing persisted, dates worked out roughly (gaps
  * counted out from the Pay date, moved off weekends and a few Holidays).
  */
@@ -10,11 +10,29 @@ export type Status =
   | { kind: "draft-new"; outOfDate?: boolean }
   | { kind: "draft-replaces"; version: number; outOfDate?: boolean };
 
+export type PartyKey = "legalEntity" | "account" | "provider";
+
+/** A Party of the Pay group, with its Country, Region and Holidays held. */
+export interface Party {
+  key: PartyKey;
+  role: string;
+  name: string;
+  country: LegalEntity["country"];
+  /** Where it is, Region if it has one: "England", "Scotland", "Ireland". */
+  place: string;
+  holidays: Record<string, string>;
+  /** Its colour on the calendar. */
+  dot: string;
+  soft: string;
+  text: string;
+}
+
 export interface MilestoneDef {
   name: string;
   /** Calendar days from its neighbour on the way out from the Pay date. */
   gap: number;
   parties: string;
+  partyKeys: PartyKey[];
 }
 
 export interface Cell {
@@ -47,6 +65,7 @@ export interface PayGroup {
   milestoneSet: string;
   milestoneSetVersion: number;
   milestones: MilestoneDef[];
+  parties: Party[];
   rows: Row[];
 }
 
@@ -71,7 +90,7 @@ export interface Generation {
   skippedNote?: string;
 }
 
-const holidaysGB: Record<string, string> = {
+const england: Record<string, string> = {
   "2026-12-25": "Christmas Day",
   "2026-12-28": "Boxing Day (observed)",
   "2027-01-01": "New Year’s Day",
@@ -84,31 +103,138 @@ const holidaysGB: Record<string, string> = {
   "2027-12-28": "Boxing Day (observed)",
 };
 
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-const addDays = (d: Date, n: number) =>
+const scotland: Record<string, string> = {
+  "2026-11-30": "St Andrew’s Day",
+  "2026-12-25": "Christmas Day",
+  "2026-12-28": "Boxing Day (observed)",
+  "2027-01-01": "New Year’s Day",
+  "2027-01-04": "2nd January (observed)",
+  "2027-03-26": "Good Friday",
+  "2027-05-03": "Early May bank holiday",
+  "2027-05-31": "Spring bank holiday",
+  "2027-08-02": "Summer bank holiday",
+  "2027-11-30": "St Andrew’s Day",
+  "2027-12-27": "Christmas Day (observed)",
+  "2027-12-28": "Boxing Day (observed)",
+};
+
+const ireland: Record<string, string> = {
+  "2026-12-25": "Christmas Day",
+  "2026-12-28": "St Stephen’s Day (observed)",
+  "2027-01-01": "New Year’s Day",
+  "2027-02-01": "St Brigid’s Day",
+  "2027-03-17": "St Patrick’s Day",
+  "2027-03-29": "Easter Monday",
+  "2027-05-03": "May Day",
+  "2027-06-07": "June bank holiday",
+  "2027-08-02": "August bank holiday",
+  "2027-10-25": "October bank holiday",
+  "2027-12-27": "Christmas Day (observed)",
+  "2027-12-28": "St Stephen’s Day (observed)",
+};
+
+/** Acme's Pay groups' Parties: three places, three sets of Holidays. */
+const acmeParties: Party[] = [
+  {
+    key: "legalEntity",
+    role: "Legal Entity",
+    name: "Acme Construction UK Ltd",
+    country: "GB",
+    place: "England",
+    holidays: england,
+    dot: "bg-violet-500",
+    soft: "bg-violet-100",
+    text: "text-violet-700",
+  },
+  {
+    key: "account",
+    role: "Account",
+    name: "Acme Construction",
+    country: "GB",
+    place: "Scotland",
+    holidays: scotland,
+    dot: "bg-teal-500",
+    soft: "bg-teal-100",
+    text: "text-teal-700",
+  },
+  {
+    key: "provider",
+    role: "Payroll provider",
+    name: "Liffey Payroll Ltd",
+    country: "IE",
+    place: "Ireland",
+    holidays: ireland,
+    dot: "bg-orange-500",
+    soft: "bg-orange-100",
+    text: "text-orange-700",
+  },
+];
+
+export const iso = (d: Date) => d.toISOString().slice(0, 10);
+export const addDays = (d: Date, n: number) =>
   new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + n));
 
-function nonWorking(d: Date): string | undefined {
+/** Why a day isn't a working day for every one of these Parties, if it isn't. */
+function nonWorking(d: Date, keys: PartyKey[]): string | undefined {
   const day = d.getUTCDay();
   if (day === 0) return "Sunday";
   if (day === 6) return "Saturday";
-  return holidaysGB[iso(d)];
+  for (const party of acmeParties) {
+    const name = keys.includes(party.key) && party.holidays[iso(d)];
+    if (name) return `${name}: ${party.role}, ${party.place}`;
+  }
+  return undefined;
 }
 
 function lastWorkingDay(year: number, month: number) {
   let d = new Date(Date.UTC(year, month + 1, 0));
-  while (nonWorking(d)) d = addDays(d, -1);
+  while (nonWorking(d, ["legalEntity"])) d = addDays(d, -1);
   return d;
 }
 
 const monthly: MilestoneDef[] = [
-  { name: "Inputs cut-off", gap: 3, parties: "Account" },
-  { name: "Payroll run", gap: 2, parties: "Payroll provider" },
-  { name: "Client approval", gap: 2, parties: "Account" },
-  { name: "Funding", gap: 2, parties: "Legal Entity" },
-  { name: "Pay date", gap: 0, parties: "Legal Entity" },
-  { name: "Payslips out", gap: 1, parties: "Payroll provider" },
-  { name: "RTI filed", gap: 2, parties: "Payroll provider" },
+  {
+    name: "Inputs cut-off",
+    gap: 3,
+    parties: "Account",
+    partyKeys: ["account"],
+  },
+  {
+    name: "Payroll run",
+    gap: 2,
+    parties: "Payroll provider, Legal Entity",
+    partyKeys: ["provider", "legalEntity"],
+  },
+  {
+    name: "Client approval",
+    gap: 2,
+    parties: "Account",
+    partyKeys: ["account"],
+  },
+  {
+    name: "Funding",
+    gap: 2,
+    parties: "Legal Entity",
+    partyKeys: ["legalEntity"] as PartyKey[],
+  },
+  {
+    name: "Pay date",
+    gap: 0,
+    parties: "Legal Entity",
+    partyKeys: ["legalEntity"] as PartyKey[],
+  },
+  {
+    name: "Payslips out",
+    gap: 1,
+    parties: "Payroll provider",
+    partyKeys: ["provider"],
+  },
+  {
+    name: "RTI filed",
+    gap: 2,
+    parties: "Payroll provider",
+    partyKeys: ["provider"],
+  },
 ];
 
 /** The Milestones' dates for a Pay date, counted out from it both ways. */
@@ -121,8 +247,8 @@ function cellsFor(payDate: Date, defs: MilestoneDef[], shift = 0): Cell[] {
     const gapAlone = addDays(from, -(defs[i + 1]!.gap + (i === 0 ? shift : 0)));
     let date = gapAlone;
     let movedFor: string | undefined;
-    while (nonWorking(date)) {
-      movedFor ??= nonWorking(date);
+    while (nonWorking(date, defs[i]!.partyKeys)) {
+      movedFor ??= nonWorking(date, defs[i]!.partyKeys);
       date = addDays(date, -1);
     }
     cells[i] = { date, gapAlone, movedFor };
@@ -133,8 +259,8 @@ function cellsFor(payDate: Date, defs: MilestoneDef[], shift = 0): Cell[] {
     const gapAlone = addDays(from, defs[i]!.gap);
     let date = gapAlone;
     let movedFor: string | undefined;
-    while (nonWorking(date)) {
-      movedFor ??= nonWorking(date);
+    while (nonWorking(date, defs[i]!.partyKeys)) {
+      movedFor ??= nonWorking(date, defs[i]!.partyKeys);
       date = addDays(date, 1);
     }
     cells[i] = { date, gapAlone, movedFor };
@@ -229,9 +355,19 @@ function monthlyRows(): Row[] {
 }
 
 const weekly: MilestoneDef[] = [
-  { name: "Timesheets in", gap: 2, parties: "Account" },
-  { name: "Payroll run", gap: 1, parties: "Payroll provider" },
-  { name: "Pay date", gap: 0, parties: "Legal Entity" },
+  { name: "Timesheets in", gap: 2, parties: "Account", partyKeys: ["account"] },
+  {
+    name: "Payroll run",
+    gap: 1,
+    parties: "Payroll provider",
+    partyKeys: ["provider"],
+  },
+  {
+    name: "Pay date",
+    gap: 0,
+    parties: "Legal Entity",
+    partyKeys: ["legalEntity"] as PartyKey[],
+  },
 ];
 
 function weeklyRows(): Row[] {
@@ -239,7 +375,7 @@ function weeklyRows(): Row[] {
   let start = new Date(Date.UTC(2026, 11, 7));
   for (let w = 0; w < 10; w++) {
     let payDate = addDays(start, 11);
-    while (nonWorking(payDate)) payDate = addDays(payDate, -1);
+    while (nonWorking(payDate, ["legalEntity"])) payDate = addDays(payDate, -1);
     const end = addDays(start, 6);
     rows.push({
       key: iso(start),
@@ -274,6 +410,7 @@ export const legalEntities: LegalEntity[] = [
         milestoneSet: "UK external monthly",
         milestoneSetVersion: 3,
         milestones: monthly,
+        parties: acmeParties,
         rows: monthlyRows(),
       },
       {
@@ -283,6 +420,7 @@ export const legalEntities: LegalEntity[] = [
         milestoneSet: "UK external weekly",
         milestoneSetVersion: 1,
         milestones: weekly,
+        parties: acmeParties,
         rows: weeklyRows(),
       },
     ],
@@ -299,7 +437,15 @@ export const legalEntities: LegalEntity[] = [
         structure: "Semi-monthly, paid on the period’s last working day",
         milestoneSet: "Default",
         milestoneSetVersion: 1,
-        milestones: [{ name: "Pay date", gap: 0, parties: "Legal Entity" }],
+        milestones: [
+          {
+            name: "Pay date",
+            gap: 0,
+            parties: "Legal Entity",
+            partyKeys: ["legalEntity"] as PartyKey[],
+          },
+        ],
+        parties: [],
         rows: [],
       },
     ],
@@ -316,7 +462,15 @@ export const legalEntities: LegalEntity[] = [
         structure: "Monthly, paid on the 25th or the working day before",
         milestoneSet: "Default",
         milestoneSetVersion: 1,
-        milestones: [{ name: "Pay date", gap: 0, parties: "Legal Entity" }],
+        milestones: [
+          {
+            name: "Pay date",
+            gap: 0,
+            parties: "Legal Entity",
+            partyKeys: ["legalEntity"] as PartyKey[],
+          },
+        ],
+        parties: [],
         rows: [],
       },
       {
@@ -326,7 +480,15 @@ export const legalEntities: LegalEntity[] = [
         archived: true,
         milestoneSet: "Default",
         milestoneSetVersion: 1,
-        milestones: [{ name: "Pay date", gap: 0, parties: "Legal Entity" }],
+        milestones: [
+          {
+            name: "Pay date",
+            gap: 0,
+            parties: "Legal Entity",
+            partyKeys: ["legalEntity"] as PartyKey[],
+          },
+        ],
+        parties: [],
         rows: [],
       },
     ],
@@ -354,7 +516,15 @@ export const legalEntities: LegalEntity[] = [
         structure: "Monthly, paid on the last working day",
         milestoneSet: "Default",
         milestoneSetVersion: 1,
-        milestones: [{ name: "Pay date", gap: 0, parties: "Legal Entity" }],
+        milestones: [
+          {
+            name: "Pay date",
+            gap: 0,
+            parties: "Legal Entity",
+            partyKeys: ["legalEntity"] as PartyKey[],
+          },
+        ],
+        parties: [],
         rows: [],
       },
     ],

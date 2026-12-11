@@ -39,9 +39,10 @@ import {
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
 import { cn } from "@poc/ui/lib/utils";
-import { Fragment, useState } from "react";
+import { type ComponentType, Fragment, useEffect, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router";
 
+import type { CalendarProps } from "./calendar-shared";
 import {
   type Cell,
   type PayGroup,
@@ -76,7 +77,12 @@ function statusColours({ status }: Row) {
 /** Legal Entities a page. */
 const size = 5;
 
-export default function VariantA() {
+export default function VariantA({
+  Calendar,
+}: {
+  /** PROTOTYPE (#541): the calendar variant the Schedules tab offers. */
+  Calendar?: ComponentType<CalendarProps>;
+}) {
   const [selected, setSelected] = useState<string | null>("acme-monthly");
   const found = findPayGroup(selected);
   const [params, setParams] = useSearchParams();
@@ -179,6 +185,7 @@ export default function VariantA() {
             key={found.payGroup.id}
             legalName={found.legalEntity.legalName}
             payGroup={found.payGroup}
+            Calendar={Calendar}
           />
         ) : null}
       </section>
@@ -189,9 +196,11 @@ export default function VariantA() {
 function PayGroupPage({
   legalName,
   payGroup,
+  Calendar,
 }: {
   legalName: string;
   payGroup: PayGroup;
+  Calendar?: ComponentType<CalendarProps>;
 }) {
   const [tab, setTab] = useState<"schedules" | "generations" | "changes">(
     "schedules",
@@ -248,7 +257,9 @@ function PayGroupPage({
           </button>
         ))}
       </nav>
-      {tab === "schedules" && <Grid payGroup={payGroup} />}
+      {tab === "schedules" && (
+        <SchedulesTab payGroup={payGroup} Calendar={Calendar} />
+      )}
       {tab === "generations" && (
         <Generations justRan={justRan} onGrid={() => setTab("schedules")} />
       )}
@@ -308,14 +319,27 @@ function DateCell({ cell }: { cell: Cell }) {
   );
 }
 
-function Grid({ payGroup }: { payGroup: PayGroup }) {
+/**
+ * PROTOTYPE (#541): the Schedules tab, its approval bar over a Grid or
+ * Calendar switch. A Pay period chosen in the calendar opens in the grid.
+ */
+function SchedulesTab({
+  payGroup,
+  Calendar,
+}: {
+  payGroup: PayGroup;
+  Calendar?: ComponentType<CalendarProps>;
+}) {
   const drafts = payGroup.rows.filter((row) =>
     row.status.kind.startsWith("draft"),
   );
   const [chosen, setChosen] = useState<Set<string>>(
     new Set(drafts.map((row) => row.key)),
   );
-  const [open, setOpen] = useState<string | null>(null);
+  const [view, setView] = useState<"grid" | "calendar">(
+    Calendar ? "calendar" : "grid",
+  );
+  const [focus, setFocus] = useState<string | null>(null);
   if (payGroup.rows.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
@@ -340,7 +364,73 @@ function Grid({ payGroup }: { payGroup: PayGroup }) {
         <Button size="sm" variant="outline" disabled={chosenRows.length === 0}>
           Discard
         </Button>
+        {Calendar && (
+          <span className="ml-auto flex rounded-md border p-0.5">
+            {(["grid", "calendar"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => setView(v)}
+                className={cn(
+                  "rounded px-3 py-1 capitalize",
+                  view === v
+                    ? "bg-foreground text-background"
+                    : "text-muted-foreground hover:bg-muted",
+                )}
+              >
+                {v}
+              </button>
+            ))}
+          </span>
+        )}
       </div>
+      {view === "calendar" && Calendar ? (
+        <TooltipProvider>
+          <Calendar
+            payGroup={payGroup}
+            chosen={chosen}
+            onPeriod={(key) => {
+              setFocus(key);
+              setView("grid");
+            }}
+          />
+        </TooltipProvider>
+      ) : (
+        <Grid
+          payGroup={payGroup}
+          chosen={chosen}
+          setChosen={setChosen}
+          focus={focus}
+        />
+      )}
+    </div>
+  );
+}
+
+function Grid({
+  payGroup,
+  chosen,
+  setChosen,
+  focus,
+}: {
+  payGroup: PayGroup;
+  chosen: Set<string>;
+  setChosen: (chosen: Set<string>) => void;
+  focus: string | null;
+}) {
+  const [open, setOpen] = useState<string | null>(() =>
+    payGroup.rows.find((row) => row.key === focus)?.versions.length
+      ? focus
+      : null,
+  );
+  useEffect(() => {
+    if (focus)
+      document
+        .getElementById(`period-${focus}`)
+        ?.scrollIntoView({ block: "center" });
+  }, [focus]);
+  return (
+    <div className="flex flex-col gap-3">
       <TooltipProvider>
         <div className="overflow-x-auto rounded-md border">
           <Table>
@@ -368,6 +458,7 @@ function Grid({ payGroup }: { payGroup: PayGroup }) {
                 return (
                   <Fragment key={row.key}>
                     <TableRow
+                      id={`period-${row.key}`}
                       aria-expanded={expandable ? expanded : undefined}
                       onClick={() =>
                         expandable && setOpen(expanded ? null : row.key)
@@ -378,6 +469,7 @@ function Grid({ payGroup }: { payGroup: PayGroup }) {
                         row.status.kind === "none" &&
                           "bg-muted/40 text-muted-foreground",
                         expanded && "bg-muted",
+                        focus === row.key && "ring-2 ring-sky-400 ring-inset",
                       )}
                     >
                       <TableCell

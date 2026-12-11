@@ -1,18 +1,20 @@
 /**
- * PROTOTYPE (#540), throwaway: three variants of the Schedules section on
- * `/schedules`, switched with `?variant=A|B|C`. Stub data, nothing saved.
+ * PROTOTYPE (#541), throwaway: #540's variant A (the chosen Schedules
+ * section) with a Grid / Calendar switch on its Schedules tab, and three
+ * calendars switched with `?variant=1|2|3`. Stub data, nothing saved.
  */
 import { useSearchParams } from "react-router";
 
 import { PrototypeSwitcher } from "../components/prototype-switcher";
+import CalendarLanes from "../components/schedules-prototype/calendar-lanes";
+import CalendarMonth from "../components/schedules-prototype/calendar-month";
+import CalendarYear from "../components/schedules-prototype/calendar-year";
 import VariantA from "../components/schedules-prototype/variant-a";
-import VariantB from "../components/schedules-prototype/variant-b";
-import VariantC from "../components/schedules-prototype/variant-c";
 
 const variants = [
-  { key: "A", name: "Master–detail", Component: VariantA },
-  { key: "B", name: "Overview table", Component: VariantB },
-  { key: "C", name: "Work queue", Component: VariantC },
+  { key: "1", name: "Month", Component: CalendarMonth },
+  { key: "2", name: "Year", Component: CalendarYear },
+  { key: "3", name: "Party lanes", Component: CalendarLanes },
 ];
 
 export function meta() {
@@ -21,11 +23,11 @@ export function meta() {
 
 export default function SchedulesPrototype() {
   const [params] = useSearchParams();
-  const { Component } =
+  const { key, Component } =
     variants.find(({ key }) => key === params.get("variant")) ?? variants[0]!;
   return (
     <>
-      <Component />
+      <VariantA key={key} Calendar={Component} />
       <PrototypeSwitcher variants={variants} />
     </>
   );
