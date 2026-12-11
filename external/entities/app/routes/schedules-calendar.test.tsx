@@ -33,7 +33,7 @@ const pane = async () =>
   within(await screen.findByRole("region", { name: "Selected pay group" }));
 
 /** Chooses the view `name` of the Schedules tab. */
-async function view(name: "List" | "Month") {
+async function view(name: "List" | "Month" | "Year") {
   const views = (await pane()).getByRole("group", { name: "View" });
   fireEvent.click(within(views).getByRole("button", { name }));
 }
@@ -53,7 +53,7 @@ const day = async (label: string) =>
   (await pane()).findByRole("group", { name: label });
 
 /** Generates Dec 2026 to Jan 2027 for a Pay group in `country`. */
-async function scheduled(country: "EE" | "LV" | "MT" | "CY") {
+async function scheduled(country: "EE" | "LV" | "MT" | "CY" | "FI" | "DK") {
   const added = await addSchedulablePayGroup(owner, data, country);
   await holdCountryYears(owner, country, {
     2026: { Midwinter: "2026-12-29" },
@@ -172,5 +172,78 @@ describe("the Schedules tab's views", () => {
       within(december).getByRole("button", { name: "Dec 2026" }),
     ).toHaveAttribute("aria-expanded", "true");
     expect(await row("Jan 2027")).not.toHaveAttribute("data-focused");
+  });
+
+  it("moves the Year calendar a year at a time over its span", async () => {
+    const { payGroupId } = await scheduled("FI");
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    await view("Year");
+    const shown = await pane();
+    expect(shown.queryByRole("table", { name: "Schedules" })).toBeNull();
+    expect(
+      shown.getByRole("button", { name: /^Approve 2: 2 new/ }),
+    ).toBeInTheDocument();
+    const years = shown.getByRole("group", { name: "Year" });
+    expect(
+      within(years)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual(["2026", "2027"]);
+    // Dec's Pay date, a Draft; Funding moved off Midwinter to the 28th.
+    expect(
+      shown.getByRole("button", { name: "Thu 31 Dec 2026" }),
+    ).toHaveAttribute("data-mark", "filled");
+    expect(
+      shown.getByRole("button", { name: "Mon 28 Dec 2026" }),
+    ).toHaveAttribute("data-mark", "ringed");
+
+    fireEvent.click(within(years).getByRole("button", { name: "2027" }));
+    expect(
+      within(shown.getByRole("group", { name: "January 2027" })).getByRole(
+        "listitem",
+      ),
+    ).toHaveTextContent("Jan 2027Draft · New");
+    // A period with no Schedule yet is listed too.
+    expect(
+      within(shown.getByRole("group", { name: "February 2027" })).getByRole(
+        "listitem",
+      ),
+    ).toHaveTextContent("Feb 2027No schedule");
+  });
+
+  it("opens the List on the period chosen in the Year calendar", async () => {
+    const { payGroupId } = await scheduled("DK");
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    await view("Year");
+    let shown = await pane();
+    fireEvent.click(shown.getByRole("button", { name: "2027" }));
+    fireEvent.click(
+      within(
+        within(shown.getByRole("group", { name: "January 2027" })).getByRole(
+          "listitem",
+        ),
+      ).getByRole("button"),
+    );
+
+    expect(await row("Jan 2027")).toHaveAttribute("data-focused");
+    const views = (await pane()).getByRole("group", { name: "View" });
+    expect(within(views).getByRole("button", { name: "List" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+
+    // And from a Milestone of the chosen day.
+    await view("Year");
+    shown = await pane();
+    fireEvent.click(shown.getByRole("button", { name: "Thu 31 Dec 2026" }));
+    fireEvent.click(
+      within(shown.getByRole("region", { name: "Chosen day" })).getByRole(
+        "button",
+        { name: /Pay date · Dec 2026/ },
+      ),
+    );
+    expect(await row("Dec 2026")).toHaveAttribute("data-focused");
   });
 });

@@ -39,6 +39,7 @@ import {
 
 import { ApproveSchedules } from "../components/approve-schedules";
 import { SchedulesMonth } from "../components/schedules-month";
+import { SchedulesYear } from "../components/schedules-year";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import type { ApproveRefusal } from "../data/schedule-approval.server";
 import { payDateMilestone } from "../lib/milestone-sets";
@@ -278,8 +279,8 @@ type Drafted = Period & { draft: NonNullable<Period["draft"]> };
 
 /**
  * The Schedules tab: the approval bar, while there are Drafts to approve,
- * over a List | Month switch, the List first. Choosing a period in the
- * Month calendar opens the List on it.
+ * over a List | Month | Year switch, the List first. Choosing a period in
+ * either calendar opens the List on it.
  */
 export default function SchedulesPayGroupSchedules({
   loaderData,
@@ -304,7 +305,7 @@ export default function SchedulesPayGroupSchedules({
 }
 
 /** The Schedules tab's views. */
-const views = ["List", "Month"] as const;
+const views = ["List", "Month", "Year"] as const;
 
 function SchedulesTab({
   columns,
@@ -327,6 +328,7 @@ function SchedulesTab({
   // The period chosen in a calendar, opened in the List.
   const [focus, setFocus] = useState<string>();
   const choosable = new Set(drafts.map(({ draft }) => draft.id));
+  const CalendarView = view === "Year" ? SchedulesYear : SchedulesMonth;
 
   return (
     <div className="flex flex-col gap-3">
@@ -372,7 +374,7 @@ function SchedulesTab({
           focus={focus}
         />
       ) : (
-        <SchedulesMonth
+        <CalendarView
           parties={parties}
           calendar={calendar}
           periods={calendarPeriodsOf(
@@ -393,40 +395,35 @@ function SchedulesTab({
 }
 
 /**
- * The periods with a Schedule as the calendars show them, each Milestone
- * in the columns' order, a Draft `unchosen` should it be.
+ * The periods as the calendars show them, each Milestone of a Schedule
+ * in the columns' order (none without one), a Draft `unchosen` should it
+ * be.
  */
 function calendarPeriodsOf(
   periods: readonly Period[],
   columns: readonly { name: string; payDate: boolean }[],
   unchosen: (draftId: string) => boolean,
 ): CalendarPeriod[] {
-  return periods.flatMap((period) => {
-    const { cells } = period;
-    if (!cells) return [];
-    return [
-      {
-        first: period.first,
-        label: period.label,
-        status: period.periodStatus,
-        unchosen: period.draft !== undefined && unchosen(period.draft.id),
-        dates: columns.flatMap(({ name, payDate }) => {
-          const cell = cells[name];
-          return cell
-            ? [
-                {
-                  milestone: name,
-                  on: cell.on,
-                  payDate,
-                  live: cell.liveOn,
-                  moved: cell.moved,
-                },
-              ]
-            : [];
-        }),
-      },
-    ];
-  });
+  return periods.map((period) => ({
+    first: period.first,
+    label: period.label,
+    status: period.periodStatus,
+    unchosen: period.draft !== undefined && unchosen(period.draft.id),
+    dates: columns.flatMap(({ name, payDate }) => {
+      const cell = period.cells?.[name];
+      return cell
+        ? [
+            {
+              milestone: name,
+              on: cell.on,
+              payDate,
+              live: cell.liveOn,
+              moved: cell.moved,
+            },
+          ]
+        : [];
+    }),
+  }));
 }
 
 /**
