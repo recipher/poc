@@ -27,6 +27,21 @@ import Countries, { loader as countriesLoader, meta } from "./routes/countries";
 import CountriesIndex from "./routes/countries-index";
 import Sync, { loader as syncLoader } from "./routes/sync";
 
+// The whole suite's Maintenance is planned (ADR 0054), and Holidays' own, and
+// Worker's, which Holidays doesn't show. Read as Holidays' sign-in is made, so
+// set before.
+const { planned } = vi.hoisted(() => {
+  const planned = {
+    suite: { at: "2030-06-01T18:00:00Z", message: "Upgrading Aurora." },
+    apps: {
+      holidays: { at: "2030-05-01T09:00:00Z", until: "2030-05-01T10:00:00Z" },
+      worker: { at: "2030-05-02T09:00:00Z" },
+    },
+  };
+  process.env.POC_MAINTENANCE = JSON.stringify({ planned });
+  return { planned };
+});
+
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
@@ -163,6 +178,25 @@ describe("the root loader", () => {
       grantsOf[administrator.id] = { "app:holidays": ["can_view"] };
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe("Planned Maintenance in the root loader", () => {
+  it("gives the suite's and Holidays' own in Isolation, for the banners", async () => {
+    vi.stubEnv("POC_ISOLATED", "1");
+    try {
+      expect((await load(administrator)).isolation?.planned).toEqual({
+        suite: planned.suite,
+        app: planned.apps.holidays,
+        now: expect.any(Number),
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("gives none in Shell mode, where the Shell shows it", async () => {
+    expect((await load(administrator)).isolation?.planned).toBeUndefined();
   });
 });
 
