@@ -29,25 +29,64 @@ function TooltipTrigger({
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
 }
 
+/**
+ * A tooltip's colour, its body and arrow drawn together: the foreground's
+ * when none is given; `plain`, the page's background; or a tint, `grey`,
+ * `amber` or `red`, each with a border, for a tooltip that says a status.
+ */
+export type TooltipColour = "plain" | "grey" | "amber" | "red";
+
+/** Each colour's body, then its arrow's background and fill. */
+const colours: Record<TooltipColour | "default", [string, string]> = {
+  default: ["bg-foreground text-background", "bg-foreground fill-foreground"],
+  plain: [
+    "border border-border bg-background text-muted-foreground",
+    "bg-background fill-background",
+  ],
+  grey: [
+    "border border-border bg-secondary text-secondary-foreground",
+    "bg-secondary fill-secondary",
+  ],
+  amber: [
+    "border border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200",
+    "bg-amber-50 fill-amber-50 dark:bg-amber-950 dark:fill-amber-950",
+  ],
+  red: [
+    "border border-red-300 bg-red-50 text-destructive dark:border-red-800 dark:bg-red-950",
+    "bg-red-50 fill-red-50 dark:bg-red-950 dark:fill-red-950",
+  ],
+};
+
 function TooltipContent({
   className,
   sideOffset = 0,
+  colour,
   children,
   ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Content>) {
+}: React.ComponentProps<typeof TooltipPrimitive.Content> & {
+  colour?: TooltipColour | undefined;
+}) {
+  const [body, arrow] = colours[colour ?? "default"];
   return (
     <TooltipPrimitive.Portal>
       <TooltipPrimitive.Content
         data-slot="tooltip-content"
+        data-colour={colour}
         sideOffset={sideOffset}
         className={cn(
-          "z-50 inline-flex w-fit max-w-xs origin-(--radix-tooltip-content-transform-origin) items-center gap-1.5 rounded-md bg-foreground px-3 py-1.5 text-xs text-background has-data-[slot=kbd]:pr-1.5 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "z-50 inline-flex w-fit max-w-xs origin-(--radix-tooltip-content-transform-origin) items-center gap-1.5 rounded-md px-3 py-1.5 text-xs has-data-[slot=kbd]:pr-1.5 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          body,
           className,
         )}
         {...props}
       >
         {children}
-        <TooltipPrimitive.Arrow className="z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground" />
+        <TooltipPrimitive.Arrow
+          className={cn(
+            "z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px]",
+            arrow,
+          )}
+        />
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>
   );
