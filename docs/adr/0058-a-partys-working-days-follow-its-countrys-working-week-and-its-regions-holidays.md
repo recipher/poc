@@ -1,7 +1,5 @@
 # A Party's Working days follow its Country's Working week and its Region's Holidays
 
-Status: Proposed
-
 0053 kept the **Working week** per **Country** because a **Party** was only in a Country, and said to revisit that when Parties gained **Regions** ([0053](./0053-working-weeks-are-set-by-hand-in-entities-undated-and-monday-to-friday-unless-set.md)). Holidays already keeps a **Holiday** for a whole Country or for some of its Regions, and a Legal Entity and a Payroll provider may have a Region. So **a Party's Working days are its Country's Working week, less the Holidays kept for the whole Country and, if it has a Region, those kept for its Region. The Working week stays per Country.** A Holiday makes its **Observed date** non-working when it has one, else its date. **Removed** and **Dropped** ones don't count, **Added** and **Corrected** ones do as they stand. Nothing else is non-working: no Party has days of its own.
 
 ## Considered Options
