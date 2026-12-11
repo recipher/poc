@@ -27,6 +27,8 @@ export interface SeededLegalEntity {
   id: string;
   legalName: string;
   country: string;
+  /** Its Region within its Country, by its ISO 3166-2 code, if any. */
+  region: string | null;
   registrationNumber: string | null;
   accountId: string | null;
   payrollProviderId: string;
@@ -47,7 +49,8 @@ export interface SeededLegalEntity {
  * and every other Account 1. Each is in its Account's Country but Acme's
  * Irish one and Harbour's Portuguese one. Harbour's Brazilian one has no
  * registration number, Granite's and Harbour's Portuguese one share one in
- * two Countries, and Acme's Scottish one is stored as typed, `SC 123456`.
+ * two Countries, and Acme's Scottish one is stored as typed, `SC 123456`,
+ * and is the one in a Region, `GB-SCT`, so Schedules show Region Holidays.
  *
  * Recipher's own Payroll providers run the Internal ones, Northgate the
  * British ones of Acme's and Liffey the Irish one, and Recipher Payroll, in
@@ -60,6 +63,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     accountId: null,
     legalName: "Recipher Ltd",
     country: "GB",
+    region: null,
     registrationNumber: "09876543",
     payrollProviderId: payrollProviderId("Recipher Payroll"),
   },
@@ -68,6 +72,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     accountId: null,
     legalName: "Recipher B.V.",
     country: "NL",
+    region: null,
     registrationNumber: "81234567",
     payrollProviderId: payrollProviderId("Recipher Payroll NL"),
   },
@@ -76,6 +81,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     accountId: accountId("Acme Construction"),
     legalName: "Acme Construction Ltd",
     country: "GB",
+    region: null,
     registrationNumber: "04567812",
     payrollProviderId: payrollProviderId("Northgate Payroll Services"),
   },
@@ -84,6 +90,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     accountId: accountId("Acme Construction"),
     legalName: "Acme Construction (Scotland) Ltd",
     country: "GB",
+    region: "GB-SCT",
     registrationNumber: "SC 123456",
     payrollProviderId: payrollProviderId("Northgate Payroll Services"),
   },
@@ -92,6 +99,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     accountId: accountId("Acme Construction"),
     legalName: "Acme Construction Ireland Ltd",
     country: "IE",
+    region: null,
     registrationNumber: "654321",
     payrollProviderId: payrollProviderId("Liffey Payroll Bureau"),
   },
@@ -100,6 +108,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     accountId: accountId("Brightside Homes"),
     legalName: "Brightside Homes, Inc.",
     country: "US",
+    region: null,
     registrationNumber: "84-1234567",
     payrollProviderId: payrollProviderId("Recipher Payroll"),
   },
@@ -108,6 +117,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     accountId: accountId("Dunmore Estates"),
     legalName: "Dunmore Estates (Pty) Ltd",
     country: "ZA",
+    region: null,
     registrationNumber: "2015/123456/07",
     payrollProviderId: payrollProviderId("Recipher Payroll"),
   },
@@ -116,6 +126,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     accountId: accountId("Evergreen Maintenance"),
     legalName: "Evergreen Maintenance K.K.",
     country: "JP",
+    region: null,
     registrationNumber: "1010001234567",
     payrollProviderId: payrollProviderId("Recipher Payroll"),
   },
@@ -124,6 +135,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     accountId: accountId("Fairway Lettings"),
     legalName: "Fairway Lettings Private Limited",
     country: "IN",
+    region: null,
     registrationNumber: "U70100MH2015PTC123456",
     payrollProviderId: payrollProviderId("Recipher Payroll"),
   },
@@ -132,6 +144,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     accountId: accountId("Granite & Co"),
     legalName: "Granite & Co Pty Ltd",
     country: "AU",
+    region: null,
     registrationNumber: "509123456",
     payrollProviderId: payrollProviderId("Recipher Payroll"),
   },
@@ -140,6 +153,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     accountId: accountId("Harbour Property Group"),
     legalName: "Harbour Property Group Ltda.",
     country: "BR",
+    region: null,
     registrationNumber: null,
     payrollProviderId: payrollProviderId("Recipher Payroll"),
   },
@@ -148,6 +162,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     accountId: accountId("Harbour Property Group"),
     legalName: "Harbour Property Group Portugal, Lda.",
     country: "PT",
+    region: null,
     registrationNumber: "509123456",
     payrollProviderId: payrollProviderId("Recipher Payroll"),
   },

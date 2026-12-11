@@ -244,6 +244,29 @@ describe("a subscriber's handler", () => {
     expect(received).toEqual([]);
   });
 
+  it.each(["Holidays changed", "Holidays announced"])(
+    "hands receive Holidays' %s, for Entities' Copy of Holidays",
+    async (detailType) => {
+      const { received, receive } = recording();
+      const handler = subscriberHandler({ ...open, connection, receive });
+      const detail = {
+        id: "01KH00000000000000000000H1",
+        country: "GB",
+        year: 2027,
+        version: 3,
+        holidays: [{ name: "Christmas Day", date: "2027-12-25", regions: [] }],
+      };
+
+      await expect(
+        handler(batch(envelope(detailType, detail, "poc.holidays"))),
+      ).resolves.toEqual(acknowledged);
+
+      expect(received.map(({ event }) => event)).toEqual([
+        { source: "poc.holidays", detailType, detail },
+      ]);
+    },
+  );
+
   it("hands receive Account announced, for an App's Copy of Accounts", async () => {
     const { received, receive } = recording();
     const handler = subscriberHandler({ ...open, connection, receive });
