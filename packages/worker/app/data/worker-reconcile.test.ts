@@ -89,6 +89,7 @@ describe("reconcileTuples, for Worker", () => {
       location: "York",
       status: "Active",
       country: "GB",
+      region: null,
       email: "mia@novak.test",
       startDate: "2026-02-02",
       accountId: acme.id,

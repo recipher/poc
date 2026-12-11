@@ -61,6 +61,7 @@ export type Worker = Pick<
   | "status"
   | "location"
   | "country"
+  | "region"
   | "email"
   | "startDate"
   | "accountId"
@@ -237,6 +238,7 @@ const columns = [
   "status",
   "location",
   "country",
+  "region",
   "email",
   "startDate",
   "accountId",

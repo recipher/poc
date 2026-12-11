@@ -1,5 +1,6 @@
 import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
 import { countries } from "@poc/ui/lib/countries";
+import { isRegionOf } from "@poc/ui/lib/regions";
 import { z } from "zod";
 
 import { workerStatuses } from "../../db/values.ts";
@@ -18,26 +19,52 @@ const required = (message: string) =>
  * Whether the email is taken is the database's to say. Server only, so the
  * browser gets no zod.
  */
-export const workerInput = z.object({
-  name: required(messages.name),
-  role: required(messages.role),
-  location: required(messages.location),
-  status: z.enum(workerStatuses, { error: messages.status }),
-  country: z.enum(countries, { error: messages.country }),
-  email: z
-    .string({ error: messages.email })
-    .trim()
-    .pipe(z.email({ error: messages.email })),
-  startDate: z.iso.date({ error: messages.startDate }),
-  // The Account's id, or "" or nothing for none. Whether the Worker may work
-  // for it is the data's to say, and whether the User may choose it, or
-  // none, FGA's.
-  accountId: z
-    .string({ error: messages.accountId })
-    .trim()
-    .optional()
-    .transform((id) => id || null),
-});
+export const workerInput = z
+  .object({
+    name: required(messages.name),
+    role: required(messages.role),
+    location: required(messages.location),
+    status: z.enum(workerStatuses, { error: messages.status }),
+    country: z.enum(countries, { error: messages.country }),
+    /** Its Region within `country`, by code: none (`null`) when blank. */
+    region: z
+      .string({ error: messages.region })
+      .trim()
+      .optional()
+      .transform((region) => region || null),
+    email: z
+      .string({ error: messages.email })
+      .trim()
+      .pipe(z.email({ error: messages.email })),
+    startDate: z.iso.date({ error: messages.startDate }),
+    // The Account's id, or "" or nothing for none. Whether the Worker may work
+    // for it is the data's to say, and whether the User may choose it, or
+    // none, FGA's.
+    accountId: z
+      .string({ error: messages.accountId })
+      .trim()
+      .optional()
+      .transform((id) => id || null),
+  })
+  .superRefine(
+    ({ country, region }, ctx) => {
+      if (region && !isRegionOf(country, region)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["region"],
+          message: messages.region,
+        });
+      }
+    },
+    // Whenever the country and Region are each fine, though another field
+    // isn't, so it's said at once, as the form says it.
+    {
+      when: ({ issues }) =>
+        issues.every(
+          ({ path }) => !["country", "region"].includes(String(path?.[0])),
+        ),
+    },
+  );
 
 /** A Worker's every field, parsed: what `addWorker` and `editWorker` take. */
 export type WorkerInput = z.output<typeof workerInput>;

@@ -34,6 +34,7 @@ function input(fields: Partial<WorkerInput> = {}): WorkerInput {
     location: "York",
     status: "Active",
     country: "GB",
+    region: null,
     email: `mia${n}@novak.test`,
     startDate: "2026-02-02",
     accountId: dunmore,

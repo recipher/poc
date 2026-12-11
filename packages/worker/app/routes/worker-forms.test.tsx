@@ -126,6 +126,12 @@ async function choose(label: string, option: string) {
   fireEvent.click(await screen.findByRole("option", { name: option }));
 }
 
+/** Picks `option` from the Combobox labelled `label`. */
+async function pick(label: string, option: string) {
+  fireEvent.click(within(pane()).getByRole("combobox", { name: label }));
+  fireEvent.click(await screen.findByRole("option", { name: option }));
+}
+
 /** Moves focus out of the field labelled `label`, as tabbing away does. */
 const leave = (label: string) => fireEvent.focusOut(field(label));
 
@@ -199,6 +205,56 @@ describe("adding a Worker", () => {
     );
   });
 
+  it("asks for a Region once a country is chosen, in its word, and clears it for a new country", async () => {
+    renderAt("/workers/new");
+    await screen.findByRole("heading", { name: "New worker" });
+
+    const region = (label: string) =>
+      within(pane()).getByRole("combobox", { name: label });
+    expect(region("Region (optional)")).toBeDisabled();
+    expect(region("Region (optional)")).toHaveAccessibleDescription(
+      "Choose a country first",
+    );
+
+    await choose("Country", "United Kingdom");
+    await pick("Nation (optional)", "Wales");
+    expect(region("Nation (optional)")).toHaveTextContent(/^Wales$/);
+
+    await choose("Country", "Canada");
+    expect(region("Province or territory (optional)")).toHaveTextContent(
+      /^No province or territory$/,
+    );
+  });
+
+  it("saves a Region with the country, showing them together", async () => {
+    renderAt("/workers/new");
+    await screen.findByRole("heading", { name: "New worker" });
+
+    type("Name", "Mia Novak Wales");
+    type("Role", "Painter");
+    type("Location", "Cardiff");
+    await choose("Status", "Active");
+    await choose("Country", "United Kingdom");
+    await pick("Nation (optional)", "Wales");
+    type("Email", "mia.novak.wales@example.com");
+    await pickDate(field("Start date"), "2026-02-02");
+    save();
+
+    expect(
+      await screen.findByRole("heading", { name: "Mia Novak Wales" }),
+    ).toBeInTheDocument();
+    expect(
+      within(pane()).getByText("Wales, United Kingdom"),
+    ).toBeInTheDocument();
+    expect(
+      await owner
+        .selectFrom("workers")
+        .select(["country", "region"])
+        .where("name", "=", "Mia Novak Wales")
+        .executeTakeFirst(),
+    ).toEqual({ country: "GB", region: "GB-WLS" });
+  });
+
   it("shows each invalid field's error, keeping what was typed, without a toast", async () => {
     renderAt("/workers/new");
     await screen.findByRole("heading", { name: "New worker" });
@@ -268,6 +324,7 @@ describe("the form's inline errors", () => {
     expect(field("Start date")).toHaveAttribute("id", "worker-startDate");
     for (const [label, id] of [
       ["Country", "worker-country"],
+      ["Region (optional)", "worker-region"],
       ["Status", "worker-status"],
       ["Account", "worker-accountId"],
     ]) {
@@ -348,6 +405,7 @@ describe("editing a Worker", () => {
     for (const [label, value] of [
       ["Status", "Active"],
       ["Country", "Croatia"],
+      ["Region (optional)", "Split-Dalmatia"],
     ]) {
       expect(
         within(pane()).getByRole("combobox", { name: label }),
@@ -544,6 +602,18 @@ describe("the new and edit actions", () => {
           country: "Choose a country",
           startDate: "Choose a date",
         },
+        values: fields,
+      },
+    });
+  });
+
+  it("refuses a Region that isn't the country's, keeping the input", async () => {
+    const fields = { ...valid, region: "US-TX" };
+
+    expect(await add(fields)).toMatchObject({
+      init: { status: 400 },
+      data: {
+        errors: { region: "Choose one of the country’s regions" },
         values: fields,
       },
     });

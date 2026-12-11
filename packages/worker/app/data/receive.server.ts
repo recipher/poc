@@ -48,7 +48,7 @@ export async function receive(
     return moveWorkerEmail(db, publisher, writer, event.detail);
   }
   if (event.source !== accountSource) return;
-  const { id, name, country, ownerEmail, archived, version } =
+  const { id, name, country, region, ownerEmail, archived, version } =
     event.detail.account;
   const changed = await db.transaction().execute(async (trx) => {
     const [before] = await accountOwners(trx, [id]);
@@ -59,6 +59,8 @@ export async function receive(
         id,
         name,
         country,
+        // None from a publisher before Accounts had a Region.
+        region: region ?? null,
         ownerEmail: ownerEmail ?? null,
         archived,
         version,

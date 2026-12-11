@@ -39,6 +39,7 @@ export interface AccountCopies {
   id: string;
   name: string;
   ownerEmail: string | null;
+  region: string | null;
   version: number;
 }
 
@@ -97,6 +98,7 @@ export interface Workers {
   id: string;
   location: string;
   name: string;
+  region: string | null;
   role: string;
   startDate: string;
   status: WorkerStatus;

@@ -1,5 +1,5 @@
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
-import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
+import { CountryAndRegion } from "@poc/ui/components/country-and-region";
 import type { RecordIdentity } from "@poc/ui/components/record-header";
 import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
 import { formatDate } from "@poc/ui/lib/date";
@@ -40,8 +40,11 @@ export function workerIdentity(
     details: [
       { label: "Location", value: worker.location },
       {
+        // Not "Location", as Account's is: that's the Worker's own field.
         label: "Country",
-        value: <CountryWithFlag country={worker.country} />,
+        value: (
+          <CountryAndRegion country={worker.country} region={worker.region} />
+        ),
       },
       {
         label: "Email",

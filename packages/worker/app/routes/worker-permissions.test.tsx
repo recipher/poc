@@ -426,6 +426,7 @@ describe("the edit form", () => {
       location: "York",
       status: "Active",
       country: "GB",
+      region: null,
       email: "noor@unplaced.test",
       startDate: "2026-02-02",
       accountId: null,
