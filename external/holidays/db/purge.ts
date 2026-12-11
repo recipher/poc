@@ -1,6 +1,7 @@
 import { sql, type Kysely } from "kysely";
 
 import { record } from "../app/data/changes.server.ts";
+import { announceCountryYear } from "../app/data/country-years.server.ts";
 import { stuckAfter } from "../app/sync/sync.server.ts";
 import type { SyncReason } from "../app/sync/types.ts";
 import type { DB } from "./types.ts";
@@ -8,12 +9,16 @@ import type { DB } from "./types.ts";
 /** Why HolidayAPI stopped a run, which the licence error shows. */
 const stoppedReasons: SyncReason[] = ["licence", "key-refused"];
 
-/** How many rows the purge deleted, from each table. */
+/**
+ * How many rows the purge deleted, from each table, and how many
+ * Country-years it announced again.
+ */
 export interface Purged {
   holidays: number;
   changes: number;
   regions: number;
   syncs: number;
+  announced: number;
 }
 
 /**
@@ -23,6 +28,11 @@ export interface Purged {
  * insert-only); the Regions no Added Holiday uses; and every Sync run but
  * the latest HolidayAPI stopped, which keeps the licence error showing.
  * Added Holidays and their History stay.
+ *
+ * Then, in the same transaction, it announces every Country-year Holidays
+ * holds again (ADR 0056), bumped to its next version, so Entities' Copy
+ * drops what was deleted: its outbox gets a snapshot of each, holding only
+ * its Added Holidays, or none. A drain, or the sweep, publishes them.
  *
  * `db` connects as the database's owner: it throws, deleting nothing, as
  * `holidays_app`, which may never delete History, or while a Sync runs,
@@ -94,11 +104,24 @@ export async function purge(db: Kysely<DB>): Promise<Purged> {
       )
       .executeTakeFirst();
 
+    // Entities' Copy holds what was deleted too (ADR 0056): each
+    // Country-year goes out again, bumped, as what's left of it.
+    const held = await trx
+      .selectFrom("countryYears")
+      .select(["country", "year"])
+      .orderBy("country")
+      .orderBy("year")
+      .execute();
+    for (const { country, year } of held) {
+      await announceCountryYear(trx, country, year);
+    }
+
     return {
       holidays: Number(holidays.numDeletedRows),
       changes: Number(changes.numDeletedRows),
       regions: Number(regions.numDeletedRows),
       syncs: Number(syncs.numDeletedRows),
+      announced: held.length,
     };
   });
 }

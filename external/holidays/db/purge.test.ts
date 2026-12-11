@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createHolidaysData } from "../app/data/holidays.server.ts";
 import { fakeHolidays, fakeSource } from "../app/sync/fake-source.ts";
 import { startSync, sync } from "../app/sync/sync.server.ts";
+import { outbox, snapshotsOf } from "../app/test/outbox.ts";
 import { purge } from "./purge.ts";
 import type { DB } from "./types.ts";
 
@@ -21,9 +22,11 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createHolidaysData(db, alice);
 
 beforeEach(async () => {
-  // Each test starts with no Holidays, Regions or runs. Only the owner may
-  // delete.
-  await sql`truncate holidays, history, regions, syncs`.execute(owner);
+  // Each test starts with no Holidays, Regions, runs or Country-years, and
+  // an empty outbox. Only the owner may delete.
+  await sql`truncate holidays, history, regions, syncs, country_years, outbox`.execute(
+    owner,
+  );
 });
 
 /** Syncs `year` as Alice on the fake, or on `source`. */
@@ -60,12 +63,14 @@ describe("the purge", () => {
     });
 
     // The fake's 11 Holidays in Great Britain, the United States and
-    // France, each with one Change by System, their 6 Regions, and the run.
+    // France, each with one Change by System, their 6 Regions, and the run;
+    // and 2026 announced again for each of `@poc/ui`'s 249 Countries.
     expect(await purge(owner)).toEqual({
       holidays: 11,
       changes: 11,
       regions: 6,
       syncs: 1,
+      announced: 249,
     });
 
     expect(await listed("GB")).toEqual(["Company Day"]);
@@ -166,25 +171,82 @@ describe("the purge", () => {
     expect(await data.licenceError()).toBeUndefined();
   });
 
+  it("announces each Country-year again, at its next version, holding only its Added Holidays", async () => {
+    await syncYear();
+    await data.addHoliday("GB", 2026, {
+      name: "Company Day",
+      date: "2026-09-01",
+      observed: null,
+    });
+    const before = (await snapshotsOf(db, "GB", 2026)).at(-1)!;
+    await sql`truncate outbox`.execute(owner);
+
+    await purge(owner);
+
+    expect(await snapshotsOf(db, "GB", 2026)).toEqual([
+      {
+        id: expect.any(String),
+        country: "GB",
+        year: 2026,
+        version: before.version + 1,
+        holidays: [{ name: "Company Day", date: "2026-09-01", regions: [] }],
+      },
+    ]);
+  });
+
+  it("announces a Country-year left with no Added Holidays as empty", async () => {
+    await syncYear();
+    const before = (await snapshotsOf(db, "US", 2026)).at(-1)!;
+    expect(before.holidays).toHaveLength(4);
+    await sql`truncate outbox`.execute(owner);
+
+    await purge(owner);
+
+    expect(await snapshotsOf(db, "US", 2026)).toEqual([
+      expect.objectContaining({ version: before.version + 1, holidays: [] }),
+    ]);
+  });
+
+  it("announces every Country-year it holds, once each, Country-years it never had Holidays in included", async () => {
+    await syncYear(2026);
+    await syncYear(2027);
+    await sql`truncate outbox`.execute(owner);
+
+    await purge(owner);
+
+    // A year's first Sync holds every one of `@poc/ui`'s 249 Countries.
+    const snapshots = (await outbox(db)).map(
+      ({ detail }) => detail as { country: string; year: number },
+    );
+    expect(snapshots).toHaveLength(2 * 249);
+    expect(
+      new Set(snapshots.map(({ country, year }) => `${country} ${year}`)).size,
+    ).toBe(2 * 249);
+  });
+
   it("runs only as the database's owner, never as holidays_app", async () => {
     await syncYear();
+    await sql`truncate outbox`.execute(owner);
 
     await expect(purge(db)).rejects.toThrow(
       "Run the purge as the database's owner, not holidays_app.",
     );
 
     expect(await listed("FR")).toEqual(["Bastille Day"]);
+    expect(await outbox(db)).toEqual([]);
   });
 
   it("refuses while a Sync runs, which would put HolidayAPI's Holidays back", async () => {
     await syncYear();
     await startSync(db, { year: 2027, by: alice });
+    await sql`truncate outbox`.execute(owner);
 
     await expect(purge(owner)).rejects.toThrow(
       "A Sync is running: wait for it to stop, then purge.",
     );
 
     expect(await listed("FR")).toEqual(["Bastille Day"]);
+    expect(await outbox(db)).toEqual([]);
   });
 
   it("deletes a run that stopped responding", async () => {
