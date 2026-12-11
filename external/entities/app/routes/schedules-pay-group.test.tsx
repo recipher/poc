@@ -186,6 +186,7 @@ describe("/schedules/:payGroupId", () => {
 
     expect(await columns()).toEqual([
       "Status",
+      "Chosen",
       "Pay period",
       "Cutoff",
       "Pay date",
@@ -219,7 +220,7 @@ describe("/schedules/:payGroupId", () => {
       const cells = within(row).getAllByRole("cell");
       expect(cells[0]).toHaveTextContent("No schedule");
       expect(row).toHaveAttribute("data-status", "none");
-      expect(cells.slice(2).map((cell) => cell.textContent)).toEqual([
+      expect(cells.slice(3).map((cell) => cell.textContent)).toEqual([
         "",
         "",
         "",
@@ -230,7 +231,12 @@ describe("/schedules/:payGroupId", () => {
   it("grids a Weekly Pay group's periods, counted from its Period start, from this week's to the last starting next year", async () => {
     renderAt(`/schedules/${recipherWeekly}`, data);
 
-    expect(await columns()).toEqual(["Status", "Pay period", "Pay date"]);
+    expect(await columns()).toEqual([
+      "Status",
+      "Chosen",
+      "Pay period",
+      "Pay date",
+    ]);
     const shown = await periods();
     expect(shown).toHaveLength(56);
     expect(shown.slice(0, 3)).toEqual([

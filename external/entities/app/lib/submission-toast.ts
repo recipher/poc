@@ -49,11 +49,19 @@ const verbs = {
         : `${day} is no longer a Working day in ${name}`;
     },
   },
-  // Revert submits the `version` it reverts to.
+  // Approving submits each chosen Draft as `draft`.
+  approve: {
+    failed: "approve schedules for",
+    done: (name, submitted) => {
+      const count = submitted.getAll("draft").length;
+      return `Approved ${count} ${count === 1 ? "schedule" : "schedules"} for ${name}`;
+    },
+  },
   generate: {
     failed: "generate schedules for",
     done: (name) => `Generated schedules for ${name}`,
   },
+  // Revert submits the `version` it reverts to.
   revert: {
     failed: "revert",
     done: (name, submitted) =>

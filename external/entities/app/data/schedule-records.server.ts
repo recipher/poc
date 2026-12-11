@@ -7,7 +7,11 @@ import type { Kysely, Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import type { ScheduleState } from "../lib/schedules/generations.ts";
 import type { PayPeriod } from "../lib/schedules/pay-periods.ts";
-import type { Schedule, ScheduleInput } from "../lib/schedules/schedule.ts";
+import type {
+  Schedule,
+  ScheduleInput,
+  ScheduleInputs,
+} from "../lib/schedules/schedule.ts";
 
 /** One Milestone's stored dates: where its gap alone put it and where it landed. */
 export interface StoredDate {
@@ -129,6 +133,107 @@ export async function listDraftsIn(
 }
 
 /**
+ * A stored Schedule as the grid shows it: its id, its dates, the number
+ * of the Milestone set version it was built against, and what it was
+ * built from.
+ */
+export interface ListedSchedule {
+  id: string;
+  dates: StoredDate[];
+  milestoneSetVersion: number;
+  inputs: ScheduleInputs;
+}
+
+/** A Live or Superseded Schedule: a version of its period's dates. */
+export interface ListedVersion extends ListedSchedule {
+  number: number;
+  state: "live" | "superseded";
+  approvedAt: Date;
+  approvedBy: Author;
+}
+
+/**
+ * A Pay period that has Schedules: its Draft, if it has one, and its
+ * versions, newest first, the first Live should it have any.
+ */
+export interface PeriodSchedules extends PayPeriod {
+  draft: ListedSchedule | undefined;
+  versions: ListedVersion[];
+}
+
+/**
+ * The Pay group `payGroupId`'s Schedules, Drafts, Live and Superseded,
+ * gathered by period, by first day: only the periods that have any.
+ */
+export async function listSchedulesIn(
+  db: Kysely<DB>,
+  payGroupId: string,
+): Promise<PeriodSchedules[]> {
+  const rows = await db
+    .selectFrom("schedules")
+    .innerJoin(
+      "milestoneSetVersions",
+      "milestoneSetVersions.id",
+      "schedules.milestoneSetVersionId",
+    )
+    .select([
+      "schedules.id",
+      "schedules.periodFirstDay",
+      "schedules.periodLastDay",
+      "schedules.state",
+      "schedules.number",
+      "schedules.approvedAt",
+      "schedules.approvedBy",
+      "schedules.milestoneSetVersionId",
+      "milestoneSetVersions.number as milestoneSetVersion",
+      "schedules.structure",
+      "schedules.parties",
+      "schedules.workingWeeks",
+    ])
+    .where("schedules.payGroupId", "=", payGroupId)
+    .orderBy("schedules.periodFirstDay")
+    .orderBy("schedules.number", (ob) => ob.desc().nullsFirst())
+    .execute();
+  const dates = await datesOf(
+    db,
+    rows.map(({ id }) => id),
+  );
+  const periods = new Map<string, PeriodSchedules>();
+  for (const row of rows) {
+    const period = periods.get(row.periodFirstDay) ?? {
+      first: row.periodFirstDay,
+      last: row.periodLastDay,
+      draft: undefined,
+      versions: [],
+    };
+    periods.set(row.periodFirstDay, period);
+    const listed: ListedSchedule = {
+      id: row.id,
+      dates: dates.get(row.id) ?? [],
+      milestoneSetVersion: row.milestoneSetVersion,
+      inputs: {
+        milestoneSetVersionId: row.milestoneSetVersionId,
+        ...row.structure,
+        parties: row.parties,
+        workingWeeks: row.workingWeeks,
+      },
+    };
+    if (row.state === "draft") {
+      period.draft = listed;
+    } else {
+      period.versions.push({
+        ...listed,
+        number: row.number!,
+        state: row.state,
+        approvedAt: row.approvedAt!,
+        approvedBy: row.approvedBy!,
+      });
+    }
+  }
+  return [...periods.values()];
+}
+
+/**
  * Adds `schedule`, made from `input`, as the Pay group `payGroupId`'s
  * Draft for its period, in the Generation `generationId`. Its id.
  */
@@ -187,8 +292,9 @@ export const changeDatesOf = ({ dates }: Schedule): StoredDate[] =>
  * Adds a Change to the History of the Pay group `payGroupId`'s Schedules
  * for the period starting `first`, record id `<payGroupId>/<first>`, a
  * version on from its last, in `trx`: `before` holds the dates it had,
- * `after` the dates it has, none for a Draft that's gone. Its Pay group's
- * lock keeps its versions in order. Announces nothing.
+ * `after` the dates it has, none for a Draft that's gone, each with its
+ * version `number` should it be Live or Superseded (none for a Draft's).
+ * Its Pay group's lock keeps its versions in order. Announces nothing.
  */
 export async function addScheduleChange(
   trx: Transaction<DB>,
@@ -200,6 +306,7 @@ export async function addScheduleChange(
     reason,
     before,
     after,
+    numbers = {},
   }: {
     payGroupId: string;
     first: string;
@@ -208,6 +315,8 @@ export async function addScheduleChange(
     reason?: string;
     before: StoredDate[] | null;
     after: StoredDate[] | null;
+    /** The version numbers `before` and `after` are, should they be any. */
+    numbers?: { before?: number; after?: number };
   },
 ) {
   const recordId = `${payGroupId}/${first}`;
@@ -226,8 +335,12 @@ export async function addScheduleChange(
       version: (last ?? 0) + 1,
       kind,
       author: JSON.stringify({ id: by.id, name: by.name, email: by.email }),
-      before: before ? JSON.stringify({ dates: before }) : null,
-      after: JSON.stringify(after ? { dates: after } : {}),
+      before: before
+        ? JSON.stringify({ number: numbers.before, dates: before })
+        : null,
+      after: JSON.stringify(
+        after ? { number: numbers.after, dates: after } : {},
+      ),
       reason: reason ?? null,
     })
     .execute();

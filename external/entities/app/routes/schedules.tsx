@@ -1,6 +1,7 @@
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
+import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
@@ -92,6 +93,11 @@ export default function Schedules({ loaderData }: Route.ComponentProps) {
                       >
                         {payGroup.name}
                       </NavLink>
+                      <p className="truncate pr-3 pl-11 text-xs text-muted-foreground">
+                        {payGroup.liveTo
+                          ? `Live to ${formatDate(payGroup.liveTo)}`
+                          : "No live schedules"}
+                      </p>
                     </li>
                   ))}
                 </ul>
