@@ -30,6 +30,7 @@ interface Verbs {
 const verbs = {
   save: { failed: "save", done: (name) => `Saved ${name}` },
   add: { failed: "save", done: (name) => `Added ${name}` },
+  remove: { failed: "remove", done: (name) => `Removed ${name}` },
   archive: { failed: "archive", done: (name) => `Archived ${name}` },
   restore: { failed: "restore", done: (name) => `Restored ${name}` },
   "make-default": {

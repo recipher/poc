@@ -35,15 +35,21 @@ const writes: Record<string, Write> = {
     if (typeof country !== "string" || !isCountry(country)) return undefined;
     return entities.addWorkingWeek(country);
   },
+  remove(entities, form) {
+    const country = form.get("country");
+    if (typeof country !== "string" || !isCountry(country)) return undefined;
+    return entities.removeWorkingWeek(country);
+  },
 };
 
 /** What each refusal the page didn't foresee says, after "Couldn’t …". */
 const refusals: Record<string, string> = {
   alreadyListed: "it’s already listed",
+  notListed: "it’s not listed",
 };
 
 /** What each `intent` couldn't do, in a refusal's toast. */
-const refusedVerbs: Record<string, string> = { add: "add" };
+const refusedVerbs: Record<string, string> = { add: "add", remove: "remove" };
 
 /**
  * Writes what the form's `intent` says, then shows the grid again. A

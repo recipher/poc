@@ -1,5 +1,9 @@
+import { TrashIcon } from "@heroicons/react/16/solid";
+import { Button } from "@poc/ui/components/button";
 import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
+import { countryName, type Country } from "@poc/ui/lib/countries";
 import { cn } from "@poc/ui/lib/utils";
+import { Form } from "react-router";
 
 import {
   isoWeekdays,
@@ -10,7 +14,7 @@ import {
 /**
  * The Working weeks grid: a row for each Country listed, by name with its
  * flag, in the order given, and a column for each day, Monday to Sunday,
- * each Working day filled.
+ * each Working day filled. Each row ends with its Remove button.
  */
 export function WorkingWeeksGrid({
   workingWeeks,
@@ -33,6 +37,8 @@ export function WorkingWeeksGrid({
               {isoWeekdayShortNames[day]}
             </th>
           ))}
+          {/* Remove's column, unnamed, as its buttons name themselves. */}
+          <td />
         </tr>
       </thead>
       <tbody>
@@ -56,9 +62,36 @@ export function WorkingWeeksGrid({
                 </td>
               );
             })}
+            <td className="py-2 pl-2">
+              <RemoveWorkingWeek country={country} />
+            </td>
           </tr>
         ))}
       </tbody>
     </table>
+  );
+}
+
+/**
+ * A row's Remove: an icon-only button, labelled "Remove Saudi Arabia",
+ * which submits `intent=remove` with the Country's code, and its name for
+ * the toast, asking nothing first: Add brings it back.
+ */
+function RemoveWorkingWeek({ country }: { country: Country }) {
+  const name = countryName(country);
+  return (
+    <Form method="post">
+      <input type="hidden" name="intent" value="remove" />
+      <input type="hidden" name="country" value={country} />
+      <input type="hidden" name="countryName" value={name} />
+      <Button
+        type="submit"
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Remove ${name}`}
+      >
+        <TrashIcon aria-hidden className="size-4" />
+      </Button>
+    </Form>
   );
 }
