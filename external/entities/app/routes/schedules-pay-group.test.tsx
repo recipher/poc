@@ -4,6 +4,8 @@ import { memoryPublisher } from "@poc/events/server";
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { Country } from "@poc/ui/lib/countries";
+
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { payDateMilestone, type Milestone } from "../lib/milestone-sets";
@@ -14,6 +16,7 @@ import {
 import { monthlyPayGroup } from "../test/pay-groups";
 import { recipherPayroll } from "../test/payroll-providers";
 import { renderAt } from "../test/render";
+import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 
 // The tests add Legal Entities and Milestone sets, so they get their own
 // database.
@@ -172,11 +175,11 @@ describe("/schedules/:payGroupId", () => {
     ).toHaveAttribute("aria-current", "page");
   });
 
-  it("says there are no Changes yet, on its Changes tab", async () => {
+  it("says no Changes are recorded yet, on its Changes tab", async () => {
     renderAt(`/schedules/${recipherMonthly}/changes`, data);
 
     expect(
-      await within(await pane()).findByText("No changes yet."),
+      await within(await pane()).findByText("No changes recorded yet"),
     ).toBeVisible();
   });
 
@@ -272,4 +275,143 @@ describe("/schedules/:payGroupId", () => {
       ).toBeVisible();
     },
   );
+});
+
+describe("/schedules/:payGroupId/changes", () => {
+  afterEach(async () => {
+    // A Schedule holds its Milestone set's version, which goes next.
+    await owner.deleteFrom("schedules").execute();
+  });
+
+  /** Moves the Payroll provider `payrollProviderId` to `country`. */
+  async function movePayrollProvider(
+    payrollProviderId: string,
+    country: Country,
+  ) {
+    await owner
+      .updateTable("payrollProviders")
+      .set({ country })
+      .where("id", "=", payrollProviderId)
+      .execute();
+  }
+
+  /** Approves every Draft of the Pay group, through the data. */
+  async function approveAll(payGroupId: string) {
+    const ids = (await data.listSchedules(payGroupId)).flatMap(({ draft }) =>
+      draft ? [draft.id] : [],
+    );
+    const approved = await data.approveSchedules(payGroupId, ids);
+    if (!approved.ok) throw new Error(approved.failure);
+  }
+
+  /** Each Change, newest first: its heading, then its fields' lines. */
+  async function changes() {
+    const list = await within(await pane()).findByRole("list", {
+      name: "Changes",
+    });
+    return within(list)
+      .getAllByRole("listitem")
+      .filter((item) => item.parentElement === list)
+      .map((item) => [
+        item.querySelector("header")!.textContent,
+        ...[...item.querySelectorAll("dt")].map(
+          (label) =>
+            `${label.textContent}: ${label.nextElementSibling!.textContent}`,
+        ),
+      ]);
+  }
+
+  it("lists generated Changes newest first across periods, each headed by its period, with its dates before and after", async () => {
+    const { payGroupId, payrollProviderId } = await addSchedulablePayGroup(
+      owner,
+      data,
+      "HU",
+    );
+    await holdCountryYears(owner, "HU", { 2026: {}, 2027: {} });
+    await holdCountryYears(owner, "RO", {
+      2026: { Midwinter: "2026-12-29" },
+      2027: {},
+    });
+    await data.generateSchedules(payGroupId, {
+      from: "2026-12-01",
+      to: "2027-01-01",
+    });
+    await movePayrollProvider(payrollProviderId, "RO");
+    await data.generateSchedules(payGroupId, {
+      from: "2026-12-01",
+      to: "2026-12-01",
+    });
+
+    renderAt(`/schedules/${payGroupId}/changes`, data);
+
+    expect(await changes()).toEqual([
+      [
+        "GeneratedDec 2026Alice",
+        "Funding: Tue 29 Dec → Mon 28 Dec",
+        "Pay date: Thu 31 Dec → Thu 31 Dec",
+      ],
+      ["GeneratedJan 2027Alice", "Funding: Wed 27 Jan", "Pay date: Fri 29 Jan"],
+      ["GeneratedDec 2026Alice", "Funding: Tue 29 Dec", "Pay date: Thu 31 Dec"],
+    ]);
+  });
+
+  it("names an approved Change's version, with the Superseded one's dates before", async () => {
+    const { payGroupId, payrollProviderId } = await addSchedulablePayGroup(
+      owner,
+      data,
+      "GR",
+    );
+    await holdCountryYears(owner, "GR", { 2026: {} });
+    await holdCountryYears(owner, "LU", { 2026: { Midwinter: "2026-12-29" } });
+    const december = { from: "2026-12-01", to: "2026-12-01" };
+    await data.generateSchedules(payGroupId, december);
+    await approveAll(payGroupId);
+    await movePayrollProvider(payrollProviderId, "LU");
+    await data.generateSchedules(payGroupId, december);
+    await approveAll(payGroupId);
+
+    renderAt(`/schedules/${payGroupId}/changes`, data);
+
+    expect(await changes()).toEqual([
+      [
+        "ApprovedDec 2026Alice",
+        "Version: 1 → 2",
+        "Funding: Tue 29 Dec → Mon 28 Dec",
+        "Pay date: Thu 31 Dec → Thu 31 Dec",
+      ],
+      ["GeneratedDec 2026Alice", "Funding: Mon 28 Dec", "Pay date: Thu 31 Dec"],
+      [
+        "ApprovedDec 2026Alice",
+        "Version: 1",
+        "Funding: Tue 29 Dec",
+        "Pay date: Thu 31 Dec",
+      ],
+      ["GeneratedDec 2026Alice", "Funding: Tue 29 Dec", "Pay date: Thu 31 Dec"],
+    ]);
+  });
+
+  it("reads a discarded Change's reason, its Draft's dates going to none", async () => {
+    const { payGroupId, payrollProviderId } = await addSchedulablePayGroup(
+      owner,
+      data,
+      "CY",
+    );
+    await holdCountryYears(owner, "CY", { 2026: {} });
+    await holdCountryYears(owner, "LT", { 2026: { Midwinter: "2026-12-29" } });
+    const december = { from: "2026-12-01", to: "2026-12-01" };
+    await data.generateSchedules(payGroupId, december);
+    await approveAll(payGroupId);
+    await movePayrollProvider(payrollProviderId, "LT");
+    await data.generateSchedules(payGroupId, december);
+    await movePayrollProvider(payrollProviderId, "CY");
+    await data.generateSchedules(payGroupId, december);
+
+    renderAt(`/schedules/${payGroupId}/changes`, data);
+
+    expect((await changes())[0]).toEqual([
+      "DiscardedDec 2026AliceMatched Live",
+      "Funding: Mon 28 Dec → —",
+      "Pay date: Thu 31 Dec → —",
+    ]);
+  });
 });

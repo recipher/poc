@@ -6,6 +6,7 @@ import {
   shownPage,
   type Author,
 } from "@poc/db";
+import { readHistory, type RecordChangesPage } from "@poc/history";
 import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
 
@@ -126,6 +127,17 @@ export interface SchedulesData {
     payGroupId: string,
     draftIds: readonly string[],
   ): Promise<ApproveSchedulesResult>;
+  /**
+   * Page `page` (1 by default) of the History of the Pay group
+   * `payGroupId`'s Schedules, every period's as one, newest first, `size`
+   * (`pageSize` by default) to a page: each Change's `recordId` is
+   * `<payGroupId>/<its period's first day>`. None for an unknown id. A
+   * page past the end is the last.
+   */
+  listScheduleChanges(
+    payGroupId: string,
+    options?: { page?: number; size?: number },
+  ): Promise<RecordChangesPage>;
 }
 
 /**
@@ -156,6 +168,28 @@ export function createSchedulesData(
 
     approveSchedules: (payGroupId, draftIds) =>
       approveSchedules(db, author, payGroupId, draftIds),
+
+    async listScheduleChanges(payGroupId, { page, size } = {}) {
+      // A period's History outlives its Schedules, so the History itself
+      // says which periods have one. A ULID holds no `%` or `_`.
+      const periods = ulid.test(payGroupId)
+        ? await db
+            .selectFrom("history")
+            .select("recordId")
+            .distinct()
+            .where("recordKind", "=", "schedule")
+            .where("recordId", "like", `${payGroupId}/%`)
+            .execute()
+        : [];
+      return readHistory(db, {
+        records: periods.map(({ recordId }) => ({
+          record: "schedule",
+          id: recordId,
+        })),
+        page,
+        size,
+      });
+    },
 
     async searchSchedules(query, { page = 1, size = pageSize } = {}) {
       const pattern = contains(query);

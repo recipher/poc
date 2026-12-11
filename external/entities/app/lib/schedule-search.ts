@@ -20,6 +20,7 @@ export interface ScheduleListSearch {
 export const {
   searchFor: scheduleSearchFor,
   listSearchOf: scheduleListSearchOf,
+  tabSearchFor: scheduleTabSearchFor,
   keepSearch: keepScheduleSearch,
   pageOf: schedulePayGroupPageOf,
   useKeptSearch: useScheduleSearch,
