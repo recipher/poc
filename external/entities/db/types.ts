@@ -16,6 +16,13 @@ import type {
   WeekdayPlacement,
 } from "../app/lib/pay-groups.ts";
 import type { PayrollProviderKind } from "../app/lib/payroll-providers.ts";
+import type {
+  PeriodOutcome,
+  ScheduleState,
+  StoredParties,
+  StoredStructure,
+  StoredWorkingWeeks,
+} from "../app/lib/schedules/generations.ts";
 import type { IsoWeekday } from "../app/lib/working-weeks.ts";
 import type { Author } from "@poc/db";
 import type { SnapshotHoliday } from "@poc/events";
@@ -47,6 +54,16 @@ export interface AccountCopies {
   id: string;
   name: string;
   version: number;
+}
+
+export interface Generations {
+  fromFirstDay: string;
+  id: string;
+  madeAt: Generated<Timestamp>;
+  madeBy: Author;
+  outcomes: ColumnType<PeriodOutcome[], string, never>;
+  payGroupId: string;
+  toFirstDay: string;
 }
 
 export interface History {
@@ -164,6 +181,30 @@ export interface PayrollProviders {
   version: Generated<number>;
 }
 
+export interface ScheduleDates {
+  gapAlone: string;
+  landed: string;
+  position: number;
+  scheduleId: string;
+  side: MilestoneSide;
+}
+
+export interface Schedules {
+  approvedAt: Timestamp | null;
+  approvedBy: Author | null;
+  generationId: string;
+  id: string;
+  milestoneSetVersionId: string;
+  number: number | null;
+  parties: StoredParties;
+  payGroupId: string;
+  periodFirstDay: string;
+  periodLastDay: string;
+  state: ScheduleState;
+  structure: StoredStructure;
+  workingWeeks: ColumnType<StoredWorkingWeeks, string, never>;
+}
+
 export interface WorkingWeeks {
   country: Country;
   createdAt: Generated<Timestamp>;
@@ -178,6 +219,7 @@ export interface WorkingWeeks {
 
 export interface DB {
   accountCopies: AccountCopies;
+  generations: Generations;
   history: History;
   holidayCountryYears: HolidayCountryYears;
   legalEntities: LegalEntities;
@@ -187,5 +229,7 @@ export interface DB {
   outbox: Outbox;
   payGroups: PayGroups;
   payrollProviders: PayrollProviders;
+  scheduleDates: ScheduleDates;
+  schedules: Schedules;
   workingWeeks: WorkingWeeks;
 }

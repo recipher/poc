@@ -1,7 +1,5 @@
 # A Schedule is one record in three states, and `entities_app` may delete only Drafts
 
-Status: Proposed
-
 A **Pay group** has at most one **Draft** and at most one **Live** **Schedule** for each **Pay period**, and a Live one never changes ([0052](./0052-schedules-are-built-against-a-milestone-set-version-which-never-changes.md) keeps its Milestones fixed; this keeps the rest). **A Schedule is one record, in `schedules` with its dates in `schedule_dates`, whose `state` is `draft`, `live` or `superseded`.** Approving sets a Draft Live, numbers it as the next **Schedule version** and sets the earlier Live one **Superseded**, in one transaction. Partial unique indexes allow one Draft and one Live per Pay group and Pay period.
 
 **A trigger on both tables replaces `never_change` there**, refusing anyone but the owner:

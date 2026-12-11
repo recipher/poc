@@ -1,4 +1,11 @@
-import { contains, offsetOf, pageSize, pagesOf, shownPage } from "@poc/db";
+import {
+  contains,
+  offsetOf,
+  pageSize,
+  pagesOf,
+  shownPage,
+  type Author,
+} from "@poc/db";
 import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
 
@@ -10,6 +17,11 @@ import { ulid } from "../lib/ulid.ts";
 import type { MilestoneSetsData } from "./milestone-sets.server.ts";
 import type { PayGroupMilestoneSetData } from "./pay-group-milestone-sets.server.ts";
 import { payGroupColumns, payGroupOf } from "./pay-groups.server.ts";
+import {
+  generateSchedules,
+  type GenerateSchedulesResult,
+} from "./schedule-generation.server.ts";
+import { listDraftsIn, type DraftListing } from "./schedule-records.server.ts";
 
 /** A Legal Entity, as the Schedules section names it. */
 export interface ScheduleLegalEntity {
@@ -42,7 +54,7 @@ export interface SchedulesPage {
  */
 export interface SchedulePayGroup {
   payGroup: PayGroup;
-  legalEntity: ScheduleLegalEntity;
+  legalEntity: ScheduleLegalEntity & { archived: boolean };
   milestoneSet: MilestoneSetWithVersion | undefined;
 }
 
@@ -66,18 +78,38 @@ export interface SchedulesData {
   findSchedulePayGroup(
     id: string | undefined,
   ): Promise<SchedulePayGroup | undefined>;
+  /**
+   * Generates the Pay group `payGroupId`'s Schedules for the Pay periods
+   * whose first days are `from` to `to`, by the User, as
+   * `generateSchedules` says.
+   */
+  generateSchedules(
+    payGroupId: string,
+    range: { from: string; to: string },
+  ): Promise<GenerateSchedulesResult>;
+  /** The Pay group `payGroupId`'s Drafts, by period: none for an unknown id. */
+  listDrafts(payGroupId: string): Promise<DraftListing[]>;
 }
 
 /**
- * The Schedules section's reads, from `db`, finding a Pay group's
- * Milestone set with `milestoneSets`.
+ * The Schedules section's reads and writes, in `db`, by `author`, finding
+ * a Pay group's Milestone set with `milestoneSets`.
  */
 export function createSchedulesData(
   db: Kysely<DB>,
+  author: Author,
   milestoneSets: Pick<MilestoneSetsData, "findMilestoneSet"> &
     Pick<PayGroupMilestoneSetData, "findEffectiveMilestoneSet">,
 ): SchedulesData {
   return {
+    generateSchedules: (payGroupId, range) =>
+      generateSchedules(db, author, payGroupId, range),
+
+    async listDrafts(payGroupId) {
+      if (!ulid.test(payGroupId)) return [];
+      return listDraftsIn(db, payGroupId);
+    },
+
     async searchSchedules(query, { page = 1, size = pageSize } = {}) {
       const pattern = contains(query);
       const matching = db
@@ -139,11 +171,17 @@ export function createSchedulesData(
         .select([
           "legalEntities.legalName",
           "legalEntities.country as legalEntityCountry",
+          "legalEntities.archived as legalEntityArchived",
         ])
         .where("payGroups.id", "=", id)
         .executeTakeFirst();
       if (!row) return undefined;
-      const { legalName, legalEntityCountry, ...payGroup } = row;
+      const {
+        legalName,
+        legalEntityCountry,
+        legalEntityArchived,
+        ...payGroup
+      } = row;
       const effective = await milestoneSets.findEffectiveMilestoneSet(
         payGroup.legalEntityId,
         payGroup.id,
@@ -156,6 +194,7 @@ export function createSchedulesData(
           id: payGroup.legalEntityId,
           legalName,
           country: legalEntityCountry,
+          archived: legalEntityArchived,
         },
       };
     },

@@ -113,6 +113,12 @@ import PayrollProviders, {
 } from "../routes/payroll-providers";
 import PayrollProvidersIndex from "../routes/payroll-providers-index";
 import Schedules, { loader as schedulesLoader } from "../routes/schedules";
+import SchedulesGenerate, {
+  action as schedulesGenerateAction,
+  clientAction as schedulesGenerateClientAction,
+  ErrorBoundary as SchedulesGenerateError,
+  loader as schedulesGenerateLoader,
+} from "../routes/schedules-generate";
 import SchedulesIndex from "../routes/schedules-index";
 import SchedulesPayGroup, {
   ErrorBoundary as SchedulesPayGroupError,
@@ -372,6 +378,16 @@ export function renderAt(
                         Component: SchedulesPayGroupChanges,
                       },
                     ],
+                  },
+                  {
+                    path: ":payGroupId/generate",
+                    Component: SchedulesGenerate,
+                    ErrorBoundary: SchedulesGenerateError,
+                    loader: schedulesGenerateLoader,
+                    action: withServer(
+                      schedulesGenerateClientAction,
+                      server ?? schedulesGenerateAction,
+                    ),
                   },
                 ],
               },

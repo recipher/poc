@@ -43,6 +43,15 @@ export const entities: LocalApp = {
       "working_weeks.updated_by": "Author",
       "holiday_country_years.holidays":
         "ColumnType<SnapshotHoliday[], string, string>",
+      "generations.made_by": "Author",
+      "generations.outcomes": "ColumnType<PeriodOutcome[], string, never>",
+      "schedules.state": "ScheduleState",
+      "schedules.approved_by": "Author | null",
+      "schedules.structure": "StoredStructure",
+      "schedules.parties": "StoredParties",
+      "schedules.working_weeks":
+        "ColumnType<StoredWorkingWeeks, string, never>",
+      "schedule_dates.side": "MilestoneSide",
     },
     imports: {
       Author: "@poc/db#Author",
@@ -59,6 +68,12 @@ export const entities: LocalApp = {
       MilestoneRole: "../app/lib/milestone-sets.ts#MilestoneRole",
       IsoWeekday: "../app/lib/working-weeks.ts#IsoWeekday",
       SnapshotHoliday: "@poc/events#SnapshotHoliday",
+      PeriodOutcome: "../app/lib/schedules/generations.ts#PeriodOutcome",
+      ScheduleState: "../app/lib/schedules/generations.ts#ScheduleState",
+      StoredStructure: "../app/lib/schedules/generations.ts#StoredStructure",
+      StoredParties: "../app/lib/schedules/generations.ts#StoredParties",
+      StoredWorkingWeeks:
+        "../app/lib/schedules/generations.ts#StoredWorkingWeeks",
     },
   },
 };

@@ -18,6 +18,7 @@ import * as createWorkingWeeks from "./2026121015_create_working_weeks.ts";
 import * as seedWorkingWeeks from "./2026121016_seed_working_weeks.ts";
 import * as addRegion from "./2026121017_add_region.ts";
 import * as createHolidayCountryYears from "./2026121018_create_holiday_country_years.ts";
+import * as createSchedules from "./2026121019_create_schedules.ts";
 
 /**
  * Entities' migrations, by their timestamp-prefixed names, run in order on
@@ -47,4 +48,5 @@ export const migrations: Migrations = {
   "2026121016_seed_working_weeks": seedWorkingWeeks,
   "2026121017_add_region": addRegion,
   "2026121018_create_holiday_country_years": createHolidayCountryYears,
+  "2026121019_create_schedules": createSchedules,
 };

@@ -121,3 +121,18 @@ export function payPeriodLabel(
   }
   return `${start.day}–${end.day} ${monthOf(end)} ${end.year}`;
 }
+
+const dayFormat = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
+/**
+ * A Schedule's date as the grid shows it, `Wed 30 Dec`: its row's period
+ * gives the year. Fixed to one locale and time zone, so the server and the
+ * browser render the same text.
+ */
+export const dayLabel = (iso: string) =>
+  dayFormat.format(new Date(`${iso}T00:00:00Z`));

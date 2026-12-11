@@ -21,6 +21,7 @@ export const {
   searchFor: scheduleSearchFor,
   listSearchOf: scheduleListSearchOf,
   keepSearch: keepScheduleSearch,
+  pageOf: schedulePayGroupPageOf,
   useKeptSearch: useScheduleSearch,
   useListNavigate: useScheduleListNavigate,
 } = listSearchIn<ScheduleListSearch>({
