@@ -159,7 +159,7 @@ describe("Remove, at the end of each Working weeks row", () => {
     fireEvent.click(button);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t remove United Kingdom: it’s not listed",
+      "Couldn’t remove United Kingdom: it isn’t listed",
     );
     await waitFor(async () =>
       expect(await listed()).not.toContain("United Kingdom"),

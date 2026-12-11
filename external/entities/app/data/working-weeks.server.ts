@@ -4,7 +4,11 @@ import { countryName, type Country } from "@poc/ui/lib/countries";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { mondayToFriday, type WorkingWeek } from "../lib/working-weeks.ts";
+import {
+  mondayToFriday,
+  type IsoWeekday,
+  type WorkingWeek,
+} from "../lib/working-weeks.ts";
 import { isUniqueClash, updatedBy } from "./writes.server.ts";
 
 /**
@@ -19,6 +23,16 @@ export type AddWorkingWeekResult = Result<WorkingWeek, "alreadyListed">;
  * isn't listed (`notListed`).
  */
 export type RemoveWorkingWeekResult = Result<WorkingWeek, "notListed">;
+
+/**
+ * What setting a day of a Country's Working week did: set it, or refused
+ * it because the Country isn't listed (`notListed`), or because it would
+ * leave the Country no Working day (`noWorkingDays`).
+ */
+export type SetWorkingDayResult = Result<
+  WorkingWeek,
+  "notListed" | "noWorkingDays"
+>;
 
 /**
  * What Entities' loaders read and its actions write of its Working weeks
@@ -53,6 +67,21 @@ export interface WorkingWeeksData {
    * Refused if it isn't listed, a removed one included, adding no Change.
    */
   removeWorkingWeek(country: Country): Promise<RemoveWorkingWeekResult>;
+  /**
+   * Makes `day` a Working day of the listed `country`, or not, as
+   * `working` says, by the User: an absolute value, never a flip, so a
+   * stale page or a colleague's click at the same moment undoes nothing.
+   * It and its Edited Change, of the days before and after, commit
+   * together; a day already as `working` says writes nothing. The row is
+   * locked while it's read and written, so two days set at once both land.
+   * Refused for a Country not listed, and for unticking its last Working
+   * day.
+   */
+  setWorkingDay(
+    country: Country,
+    day: IsoWeekday,
+    working: boolean,
+  ): Promise<SetWorkingDayResult>;
   /**
    * Page `page` (1 by default) of every Working week's Changes as one,
    * newest first, `size` to a page, a removed Country's included: Settings'
@@ -220,6 +249,45 @@ export function createWorkingWeeksData(
 
     removeWorkingWeek(country) {
       return db.transaction().execute((trx) => remove(trx, country));
+    },
+
+    async setWorkingDay(country, day, working) {
+      return db
+        .transaction()
+        .execute(async (trx): Promise<SetWorkingDayResult> => {
+          const current = await trx
+            .selectFrom("workingWeeks")
+            .select(workingWeekChangeColumns)
+            .where("country", "=", country)
+            .where("removed", "=", false)
+            // Locked, so a day set at the same moment waits, then reads
+            // this one's days.
+            .forUpdate()
+            .executeTakeFirst();
+          if (!current) return { ok: false, failure: "notListed" };
+          const others = current.days.filter((other) => other !== day);
+          const days = working
+            ? [...others, day].sort((a, b) => a - b)
+            : others;
+          if (days.length === 0) return { ok: false, failure: "noWorkingDays" };
+          if (days.length === current.days.length) {
+            return { ok: true, value: { country, days: current.days } };
+          }
+          const row = await trx
+            .updateTable("workingWeeks")
+            .set({ days, ...updatedByAuthor })
+            .where("id", "=", current.id)
+            .returning(workingWeekChangeColumns)
+            .executeTakeFirstOrThrow();
+          await addChange(trx, {
+            record: "working-week",
+            kind: "edited",
+            by: author,
+            before: current,
+            after: row,
+          });
+          return { ok: true, value: { country, days: row.days } };
+        });
     },
 
     async listWorkingWeekChanges({ page, size } = {}) {

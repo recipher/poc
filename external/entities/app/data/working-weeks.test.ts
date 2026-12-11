@@ -4,6 +4,7 @@ import { testDb } from "@poc/db/testing";
 import type { LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { readHistory } from "@poc/history";
+import { sql } from "kysely";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -48,13 +49,74 @@ async function addRemoved(country: "GB" | "FR", days = [1, 2, 3]) {
     .execute();
 }
 
-/** Leaves only the seeded Working weeks. */
+/** The seeded Working weeks' days, to put back after each case. */
+const seededDays = await owner
+  .selectFrom("workingWeeks")
+  .select(["country", "days"])
+  .execute();
+
+/** Leaves only the seeded Working weeks, as seeded, with their Changes. */
 afterEach(async () => {
+  await owner
+    .deleteFrom("history")
+    .where("recordKind", "=", "working-week")
+    .where((eb) =>
+      eb.or([
+        eb("kind", "!=", "added"),
+        eb(
+          "recordId",
+          "in",
+          eb
+            .selectFrom("workingWeeks")
+            .select("id")
+            .where("country", "not in", seeded as never),
+        ),
+      ]),
+    )
+    .execute();
   await owner
     .deleteFrom("workingWeeks")
     .where("country", "not in", seeded as never)
     .execute();
+  for (const { country, days } of seededDays) {
+    await owner
+      .updateTable("workingWeeks")
+      .set({ days, removed: false, version: 1 })
+      .where("country", "=", country)
+      .execute();
+  }
 });
+
+/**
+ * Lists `country` as working `days`, by System, as an Administrator had
+ * set it.
+ */
+async function list(country: "GB" | "FR", days: number[]) {
+  await owner
+    .insertInto("workingWeeks")
+    .values({
+      id: newId(),
+      country,
+      days: days as never,
+      createdBy: SYSTEM,
+      updatedBy: SYSTEM,
+    })
+    .execute();
+}
+
+/** Waits until `count` of the database's sessions are waiting on a lock. */
+async function waitingOnLocks(count: number) {
+  await expect
+    .poll(async () => {
+      const { rows } = await sql<{ waiting: number }>`
+        select count(distinct pid)::int as waiting from pg_locks
+        where not granted and pid in (
+          select pid from pg_stat_activity where datname = current_database()
+        )`.execute(owner);
+      return rows[0]!.waiting;
+    })
+    .toBe(count);
+}
 
 describe("listWorkingWeeks", () => {
   it("lists the seeded Countries by name, each with its working days", async () => {
@@ -302,5 +364,123 @@ describe("removeWorkingWeek", () => {
       expect.objectContaining({ kind: "edited", version: 2 }),
       expect.objectContaining({ kind: "added", version: 1 }),
     ]);
+  });
+});
+
+describe("setWorkingDay", () => {
+  it("makes a day working, by the User, with an Edited Change of its days", async () => {
+    await list("GB", [1, 2, 3, 4, 5]);
+
+    const set = await data.setWorkingDay("GB", 6, true);
+
+    expect(set).toEqual({
+      ok: true,
+      value: { country: "GB", days: [1, 2, 3, 4, 5, 6] },
+    });
+    expect(await data.workingWeekOf("GB")).toEqual({
+      country: "GB",
+      days: [1, 2, 3, 4, 5, 6],
+    });
+    const changes = await changesOf("GB");
+    expect(changes).toHaveLength(1);
+    expect(changes[0]).toEqual(
+      expect.objectContaining({
+        kind: "edited",
+        version: 2,
+        by: "Alice",
+        before: { days: [1, 2, 3, 4, 5] },
+        after: { days: [1, 2, 3, 4, 5, 6] },
+      }),
+    );
+  });
+
+  it("makes a seeded Country's day not working", async () => {
+    expect(await data.setWorkingDay("SA", 7, false)).toEqual({
+      ok: true,
+      value: { country: "SA", days: [1, 2, 3, 4] },
+    });
+
+    expect((await changesOf("SA"))[0]).toEqual(
+      expect.objectContaining({
+        kind: "edited",
+        by: "Alice",
+        before: { days: [1, 2, 3, 4, 7] },
+        after: { days: [1, 2, 3, 4] },
+      }),
+    );
+  });
+
+  it("writes nothing for a day already as it says, either way", async () => {
+    await list("GB", [1, 2, 3, 4, 5]);
+
+    expect(await data.setWorkingDay("GB", 3, true)).toEqual({
+      ok: true,
+      value: { country: "GB", days: [1, 2, 3, 4, 5] },
+    });
+    expect(await data.setWorkingDay("GB", 6, false)).toEqual({
+      ok: true,
+      value: { country: "GB", days: [1, 2, 3, 4, 5] },
+    });
+    expect(await changesOf("GB")).toEqual([]);
+  });
+
+  it("refuses to untick a Country's last Working day", async () => {
+    await list("GB", [3]);
+
+    expect(await data.setWorkingDay("GB", 3, false)).toEqual({
+      ok: false,
+      failure: "noWorkingDays",
+    });
+    expect(await data.workingWeekOf("GB")).toEqual({
+      country: "GB",
+      days: [3],
+    });
+    expect(await changesOf("GB")).toEqual([]);
+  });
+
+  it("refuses a Country not listed, a removed one included", async () => {
+    await addRemoved("FR");
+
+    expect(await data.setWorkingDay("GB", 6, true)).toEqual({
+      ok: false,
+      failure: "notListed",
+    });
+    expect(await data.setWorkingDay("FR", 6, true)).toEqual({
+      ok: false,
+      failure: "notListed",
+    });
+    expect(await changesOf("FR")).toEqual([]);
+  });
+
+  it("lands two days of one Country set at once", async () => {
+    await list("GB", [1, 2, 3, 4, 5]);
+
+    // The Working week's row held, so both sets are under way at once.
+    let setting: Promise<unknown[]> | undefined;
+    await owner.transaction().execute(async (trx) => {
+      await trx
+        .selectFrom("workingWeeks")
+        .select("id")
+        .where("country", "=", "GB")
+        .forUpdate()
+        .execute();
+      setting = Promise.all([
+        data.setWorkingDay("GB", 6, true),
+        data.setWorkingDay("GB", 1, false),
+      ]);
+      await waitingOnLocks(2);
+    });
+
+    expect(await setting).toEqual([
+      expect.objectContaining({ ok: true }),
+      expect.objectContaining({ ok: true }),
+    ]);
+    expect(await data.workingWeekOf("GB")).toEqual({
+      country: "GB",
+      days: [2, 3, 4, 5, 6],
+    });
+    expect(
+      (await changesOf("GB")).map(({ version }) => version).sort(),
+    ).toEqual([2, 3]);
   });
 });

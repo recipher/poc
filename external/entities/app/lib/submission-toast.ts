@@ -37,6 +37,14 @@ const verbs = {
     failed: "make default",
     done: (name) => `${name} is now the default`,
   },
+  // A Working week's day toggle submits the day's name and `working`.
+  "set-day": {
+    failed: "save",
+    done: (name, submitted) =>
+      submitted.get("working") === "true"
+        ? `${String(submitted.get("dayName"))} is now a Working day in ${name}`
+        : `${String(submitted.get("dayName"))} is no longer a Working day in ${name}`,
+  },
   // Revert submits the `version` it reverts to.
   revert: {
     failed: "revert",
