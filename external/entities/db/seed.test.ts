@@ -202,10 +202,11 @@ describe("Entities' seed", () => {
   });
 
   it("gives each Pay group an Added Change by System, with its fields", async () => {
+    // Not Recipher Ltd's, whose Schedules' seed changes its Pay date rule.
     const [payGroup] = await owner
       .selectFrom("payGroups")
       .selectAll()
-      .where("legalEntityId", "=", recipherLtd)
+      .where("legalEntityId", "=", acmeConstructionLtd)
       .where("frequency", "=", "monthly")
       .execute();
     const { changes } = await readHistory(owner, {
@@ -225,7 +226,7 @@ describe("Entities' seed", () => {
         kind: "added",
         by: SYSTEM,
         after: {
-          legalEntityId: recipherLtd,
+          legalEntityId: acmeConstructionLtd,
           name: payGroup!.name,
           frequency: "monthly",
           periodStart: null,
@@ -246,6 +247,15 @@ describe("Entities' seed", () => {
       (row) => row.legalEntityId === recipherLtd,
     );
     const ids = recipherLtds.map(({ id }) => id);
+    // Their seeded Schedules, and Generations, first.
+    await owner
+      .deleteFrom("schedules")
+      .where("payGroupId", "in", ids)
+      .execute();
+    await owner
+      .deleteFrom("generations")
+      .where("payGroupId", "in", ids)
+      .execute();
     await owner.deleteFrom("payGroups").where("id", "in", ids).execute();
     await owner.deleteFrom("history").where("recordId", "in", ids).execute();
     const [clashing, missing] = recipherLtds;

@@ -500,6 +500,9 @@ describe("the Legal Entities' Payroll providers backfill", () => {
 
   it("creates nothing on an empty database, as production's starts", async () => {
     await beforeRequired(async (trx) => {
+      // The seed's Schedules, and their Generations, first.
+      await trx.deleteFrom("schedules").execute();
+      await trx.deleteFrom("generations").execute();
       await trx.deleteFrom("payGroups").execute();
       await trx.deleteFrom("legalEntities").execute();
 

@@ -1,5 +1,5 @@
 import type { Author } from "@poc/db";
-import { sql } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 
 import { ulid } from "../lib/ulid.ts";
 
@@ -58,4 +58,18 @@ export async function refuseNewChoice<Row, Refusal>(
   if (!ulid.test(chosen)) return unavailable;
   const row = await read(chosen);
   return row ? refuse(row) : unavailable;
+}
+
+/**
+ * Runs `write` in a transaction of `db`'s: `db` itself, should it be one,
+ * such as the seed's (`runSeed`), since Kysely can't begin one inside
+ * another, else a new one.
+ */
+export function inTransaction<Database, R>(
+  db: Kysely<Database>,
+  write: (trx: Transaction<Database>) => Promise<R>,
+): Promise<R> {
+  return db.isTransaction
+    ? write(db as Transaction<Database>)
+    : db.transaction().execute(write);
 }

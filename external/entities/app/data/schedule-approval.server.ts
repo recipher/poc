@@ -18,6 +18,7 @@ import {
   type PayGroupLockRefusal,
   type PeriodSchedules,
 } from "./schedule-records.server.ts";
+import { inTransaction } from "./writes.server.ts";
 
 /** A Draft approved: its period's first day and the version it became. */
 export interface Approved {
@@ -81,7 +82,7 @@ export async function approveSchedules(
   draftIds: readonly string[],
 ): Promise<ApproveSchedulesResult> {
   if (!ulid.test(payGroupId)) return { ok: false, failure: "notFound" };
-  return db.transaction().execute(async (trx) => {
+  return inTransaction(db, async (trx) => {
     const chosen = await chosenPeriods(trx, payGroupId, draftIds);
     if (!chosen.ok) return chosen;
     const periods = chosen.value;
@@ -151,7 +152,7 @@ export async function discardSchedules(
   draftIds: readonly string[],
 ): Promise<DiscardSchedulesResult> {
   if (!ulid.test(payGroupId)) return { ok: false, failure: "notFound" };
-  return db.transaction().execute(async (trx) => {
+  return inTransaction(db, async (trx) => {
     const chosen = await chosenPeriods(trx, payGroupId, draftIds);
     if (!chosen.ok) return chosen;
     await discardDrafts(

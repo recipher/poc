@@ -15,6 +15,7 @@ import {
 } from "../app/data/payroll-providers.server.ts";
 import { defaultMilestoneSet } from "../app/data/pay-group-milestone-sets.server.ts";
 import { applyCountryYears } from "../app/data/holiday-country-years.server.ts";
+import { seedSchedules } from "./seed-schedules.ts";
 import { seededAccounts } from "./seeded-accounts.ts";
 import { seededCountryYears } from "./seeded-holiday-country-years.ts";
 import { seededLegalEntities } from "./seeded-legal-entities.ts";
@@ -32,8 +33,9 @@ const seededAt = new Date("2026-01-01T00:00:00Z");
  * Payroll provider differs, which its Events don't carry), and leaves the
  * others exactly as they are. The seeded Payroll providers come first, so
  * a Legal Entity can use one, then the Legal Entities, then the seeded Pay
- * groups, Entities' Copy of the platform's seeded Accounts, and its Copy
- * of Holidays (`seedHolidays`).
+ * groups, Entities' Copy of the platform's seeded Accounts, its Copy of
+ * Holidays (`seedHolidays`), and, last, as they use all of those, some of
+ * the Pay groups' Schedules (`seedSchedules`).
  */
 export const seed: Seed<DB> = async (db) => {
   const held = await seedPayrollProviders(db);
@@ -50,6 +52,7 @@ export const seed: Seed<DB> = async (db) => {
   await seedPayGroups(db, held);
   await seedCopy(db, "accountCopies", seededAccounts);
   await seedHolidays(db);
+  await seedSchedules(db);
 };
 
 /**
