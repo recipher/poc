@@ -79,11 +79,14 @@ export interface ScheduleInput {
 /**
  * Why a date moved off a day, for one of its Parties: a Holiday kept in
  * `place` (its Country's code, or its Region's for a Region's Holiday), or
- * a day outside its Country's Working week.
+ * a day outside its Country's Working week. `partyName` is the Party's
+ * name now, should it be said by it: the Operations team's, when its
+ * moves are explained (ADR 0059).
  */
-export type MoveReason =
-  | { kind: "holiday"; name: string; party: Party; place: string }
-  | { kind: "outside-working-week"; party: Party; country: Country };
+export type MoveReason = { party: Party; partyName?: string } & (
+  | { kind: "holiday"; name: string; place: string }
+  | { kind: "outside-working-week"; country: Country }
+);
 
 /**
  * One Milestone's dates, the Pay date included: where its gap alone put

@@ -10,7 +10,12 @@ import type { DB } from "../../db/types.ts";
 import { applyCountryYears } from "../data/holiday-country-years.server";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { renderAt } from "../test/render";
-import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
+import {
+  addOperationsTeamIn,
+  addSchedulablePayGroup,
+  fundingByOperationsTeam,
+  holdCountryYears,
+} from "../test/schedules";
 
 // The tests generate and approve Schedules, so they get their own
 // database, each in a Country of its own with a small invented calendar.
@@ -306,6 +311,55 @@ describe("a moved date", () => {
     expect(
       march.querySelector("[data-slot=tooltip-trigger]"),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("a date moved for the Operations team", () => {
+  /**
+   * A Pay group in PL whose Legal Entity's team is in Geneva, keeping
+   * Funding, whose Dec 2026 gap-alone day, Tue 29 Dec, is Geneva's
+   * Holiday, so it moves to Mon 28 Dec. Dec is Live. The team's id.
+   */
+  async function movedInGeneva() {
+    const team = await addOperationsTeamIn(data, "CH", "CH-GE");
+    const added = await addSchedulablePayGroup(owner, data, "PL", {
+      operationsTeamId: team,
+    });
+    await holdCountryYears(owner, "PL", { 2026: {}, 2027: {} });
+    await applyCountryYears(owner, [
+      {
+        country: "CH",
+        year: 2026,
+        version: 1,
+        holidays: [
+          { name: "Geneva Day", date: "2026-12-29", regions: ["CH-GE"] },
+        ],
+      },
+      { country: "CH", year: 2027, version: 1, holidays: [] },
+    ]);
+    await fundingByOperationsTeam(data, added.milestoneSetId);
+    await generate(added.payGroupId, "2026-12-01", "2026-12-01");
+    await approveAll(added.payGroupId);
+    return { ...added, team };
+  }
+
+  it("names the team by its name now, renamed since the Schedule was made", async () => {
+    const { payGroupId, team } = await movedInGeneva();
+    const renamed = await data.editOperationsTeam(team, {
+      name: `Geneva Payroll Team ${team}`,
+      country: "CH",
+      region: "CH-GE",
+    });
+    if (!renamed.ok) throw new Error(renamed.failure);
+
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    expect(await cellOf(await row("Dec 2026"), "Funding")).toHaveTextContent(
+      "Mon 28 Dec",
+    );
+    expect(await dateTooltipOf("Dec 2026", "Funding")).toBe(
+      `Moved from Tue 29 Dec (Geneva Day: Geneva Payroll Team ${team}, CH-GE)`,
+    );
   });
 });
 

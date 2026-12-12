@@ -144,6 +144,7 @@ export function SchedulesYear({
                   const { holidays, off } = calendarDayOf(calendar, shown, day);
                   return {
                     holidays,
+                    parties,
                     milestones: milestones.get(day) ?? [],
                     // Greyed only when nobody shown works.
                     nonWorking: shown.length > 0 && off.length === shown.length,
@@ -182,9 +183,13 @@ function yearsOf(span: { from: string; to: string }): number[] {
   return years;
 }
 
-/** What a small month draws on a day. */
+/**
+ * What a small month draws on a day, with the Pay group's Parties, to
+ * name those keeping its Holidays.
+ */
 interface YearDay {
   holidays: DayHoliday[];
+  parties: readonly CalendarParty[];
   milestones: DayMilestone[];
   nonWorking: boolean;
 }
@@ -279,6 +284,7 @@ function Month({
 function Day({
   day,
   holidays,
+  parties,
   milestones,
   nonWorking,
   today,
@@ -302,7 +308,7 @@ function Day({
         ? "ghost"
         : undefined;
   const underline = [
-    ...new Set(holidays.flatMap(({ parties }) => parties)),
+    ...new Set(holidays.flatMap(({ parties: keeping }) => keeping)),
   ] as Party[];
   const button = (
     <button
@@ -354,7 +360,12 @@ function Day({
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
       <TooltipContent>
-        <DayInWords day={day} holidays={holidays} milestones={milestones} />
+        <DayInWords
+          day={day}
+          holidays={holidays}
+          parties={parties}
+          milestones={milestones}
+        />
       </TooltipContent>
     </Tooltip>
   );
@@ -364,18 +375,20 @@ function Day({
 function DayInWords({
   day,
   holidays,
+  parties,
   milestones,
 }: {
   day: string;
   holidays: readonly DayHoliday[];
+  parties: readonly CalendarParty[];
   milestones: readonly DayMilestone[];
 }): ReactElement {
   return (
     <span className="flex flex-col gap-0.5">
       <span className="font-medium">{dayLabel(day)}</span>
-      {holidays.map(({ name, parties }) => (
+      {holidays.map(({ name, parties: keeping }) => (
         <span key={name}>
-          {name}: {partiesInWords(parties)}
+          {name}: {partiesInWords(keeping, parties)}
         </span>
       ))}
       {milestones.map(({ period, date, ghost }) => (
@@ -420,7 +433,7 @@ function ChosenDay({
       </h4>
       {off.length > 0 && holidays.length === 0 && (
         <p className="text-muted-foreground">
-          Not a working day for {partiesInWords(off)}
+          Not a working day for {partiesInWords(off, parties)}
         </p>
       )}
       {holidays.map(({ name, parties: keeping }) => (

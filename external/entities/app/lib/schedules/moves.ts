@@ -17,21 +17,24 @@ import {
 /**
  * A stored Schedule as its moves are explained: each Milestone's dates,
  * in its Milestone set version's order, the roles of the Parties each of
- * those Milestones keeps, and the Parties' places and Working weeks it
- * was built with.
+ * those Milestones keeps, the Parties' places and Working weeks it was
+ * built with, and the name now of the Operations team it was built with,
+ * should it have one (ADR 0059).
  */
 export interface ExplainedSchedule {
   dates: readonly { gapAlone: string; landed: string }[];
   keeps: readonly (readonly Party[])[];
   inputs: Pick<ScheduleInputs, "parties" | "workingWeeks">;
+  operationsTeamName?: string | undefined;
 }
 
 /**
  * Why each of `schedule`'s dates moved off its gap-alone day, in its
  * order: for each Party its Milestone keeps, with the place and Working
  * week the Schedule was built with, the Holidays `countryYears` (the Copy
- * now) has on that day and whether it's outside the Working week. Empty
- * for a date that didn't move, or one the Copy no longer explains.
+ * now) has on that day and whether it's outside the Working week, the
+ * Operations team's with its name now, should it be given. Empty for a
+ * date that didn't move, or one the Copy no longer explains.
  */
 export function movesOf(
   schedule: ExplainedSchedule,
@@ -44,7 +47,12 @@ export function movesOf(
       const place = schedule.inputs.parties[party];
       return place ? [{ party, ...place }] : [];
     });
-    return whyNotWorkingOn(calendar, parties, gapAlone);
+    return whyNotWorkingOn(calendar, parties, gapAlone).map((reason) =>
+      reason.party === "operationsTeam" &&
+      schedule.operationsTeamName !== undefined
+        ? { ...reason, partyName: schedule.operationsTeamName }
+        : reason,
+    );
   });
 }
 
@@ -58,7 +66,9 @@ const listed = (names: readonly string[]) =>
  * A moved date's tooltip: `Moved from Fri 26 Mar` (its gap-alone day),
  * then why: each Holiday, or the weekday outside a Working week, with
  * whose it is and where (a Country, or a Region for a Region's Holiday),
- * `(Good Friday: Legal entity and Payroll provider, GB)`. Nothing more
+ * `(Good Friday: Legal entity and Payroll provider, GB)`, each Party by
+ * its role, or by its name should the reason give it: `(Good Friday:
+ * Legal entity and UK Payroll Team, GB)`. Nothing more
  * when there's no reason now.
  */
 export function movedInWords(
@@ -66,19 +76,19 @@ export function movedInWords(
   reasons: readonly MoveReason[],
 ): string {
   // Each Holiday or weekday, by what and where, with whose it is.
-  const whose = new Map<string, { what: string; at: string; by: Party[] }>();
+  const whose = new Map<string, { what: string; at: string; by: string[] }>();
   for (const reason of reasons) {
     const [what, at] =
       reason.kind === "holiday"
         ? [reason.name, reason.place]
         : [isoWeekdayNames[isoWeekdayOf(gapAlone)], reason.country];
     const each = whose.get(`${what} ${at}`) ?? { what, at, by: [] };
-    if (!each.by.includes(reason.party)) each.by.push(reason.party);
+    const who = reason.partyName ?? partyNames[reason.party];
+    if (!each.by.includes(who)) each.by.push(who);
     whose.set(`${what} ${at}`, each);
   }
   const why = [...whose.values()].map(
-    ({ what, at, by }) =>
-      `${what}: ${listed(by.map((party) => partyNames[party]))}, ${at}`,
+    ({ what, at, by }) => `${what}: ${listed(by)}, ${at}`,
   );
   const from = `Moved from ${dayLabel(gapAlone)}`;
   return why.length === 0 ? from : `${from} (${why.join("; ")})`;

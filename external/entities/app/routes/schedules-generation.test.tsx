@@ -7,7 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { location, renderAt } from "../test/render";
-import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
+import {
+  addSchedulablePayGroup,
+  fundingByOperationsTeam,
+  holdCountryYears,
+} from "../test/schedules";
 
 // The tests add Legal Entities, generate their Schedules and approve
 // them, so they get their own database, each in a Country of its own with
@@ -90,6 +94,22 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
     expect(
       (await result()).queryByRole("heading", { name: "Unchanged" }),
     ).not.toBeInTheDocument();
+  });
+
+  it("skips a period whose Milestone needs the Operations team when its Legal Entity has none", async () => {
+    const { payGroupId, legalEntityId, milestoneSetId } =
+      await addSchedulablePayGroup(owner, data, "LT");
+    await owner
+      .updateTable("legalEntities")
+      .set({ operationsTeamId: null })
+      .where("id", "=", legalEntityId)
+      .execute();
+    await holdCountryYears(owner, "LT", { 2026: {}, 2027: {} });
+    await fundingByOperationsTeam(data, milestoneSetId);
+    const id = await generate(payGroupId, "2026-12-01", "2026-12-01");
+    renderAt(`/schedules/${payGroupId}/generations/${id}`, data);
+
+    expect(await listed("Skipped")).toEqual(["Dec 2026 · No operations team"]);
   });
 
   it("says what has become of each Draft since: approved, replaced by a later Generation, or still a Draft", async () => {

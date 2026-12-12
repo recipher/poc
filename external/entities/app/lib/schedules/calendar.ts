@@ -48,7 +48,8 @@ export interface CalendarPeriod {
 
 /**
  * The Parties' colours, fixed by role: none is a status colour
- * (green, amber, red) or the moved-date blue.
+ * (green, amber, red), the moved-date blue or a grey, which would read as
+ * a non-working day.
  */
 export const partyColours: Record<Party, { dot: string; soft: string }> = {
   legalEntity: { dot: "bg-violet-500", soft: "border-violet-300 bg-violet-50" },
@@ -58,8 +59,8 @@ export const partyColours: Record<Party, { dot: string; soft: string }> = {
     soft: "border-pink-300 bg-pink-50",
   },
   operationsTeam: {
-    dot: "bg-slate-500",
-    soft: "border-slate-300 bg-slate-50",
+    dot: "bg-fuchsia-500",
+    soft: "border-fuchsia-300 bg-fuchsia-50",
   },
 };
 
@@ -120,10 +121,22 @@ export function milestonesByDay(
   return days;
 }
 
-/** Parties' roles in words, `Legal entity and Payroll provider`. */
-export const partiesInWords = (parties: readonly Party[]) =>
+/**
+ * Parties in words, `Legal entity and Payroll provider`: each by its role,
+ * but the Operations team by its name among `named`, the Pay group's
+ * Parties, should it be there, `Legal entity and UK Payroll Team`.
+ */
+export const partiesInWords = (
+  parties: readonly Party[],
+  named: readonly CalendarParty[],
+) =>
   new Intl.ListFormat("en-GB").format(
-    parties.map((party) => partyNames[party]),
+    parties.map(
+      (party) =>
+        (party === "operationsTeam" &&
+          named.find((each) => each.party === party)?.name) ||
+        partyNames[party],
+    ),
   );
 
 /** A Holiday on a day, once, with the Parties that keep it. */
