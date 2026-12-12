@@ -19,7 +19,7 @@ import { data, useLocation, useNavigate } from "react-router";
 
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
-  requireLegalEntityViewable,
+  requireLegalEntityView,
   workersViewable,
 } from "../lib/legal-entity-access.server";
 import { listSearchOf, searchFor } from "../lib/search";
@@ -40,16 +40,21 @@ const all = "all";
  * their Account. Each Worker says whether their name links to their page
  * in Worker: only for a User Worker lets open it there. Its page 404s for
  * an unknown id first, then is Not permitted to a User who may not view
- * the Legal Entity (ADR 0062).
+ * the Legal Entity (ADR 0062). Its Employer of record's Accounts' users
+ * see only those Accounts' Workers, and their Pay groups (ADR 0064).
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
   const legalEntity = await entities.findLegalEntity(params.id);
   if (!legalEntity) throw data(null, { status: 404 });
-  await requireLegalEntityViewable(context, legalEntity.belongsTo?.id ?? null);
+  const view = await requireLegalEntityView(context, {
+    id: legalEntity.id,
+    accountId: legalEntity.belongsTo?.id ?? null,
+  });
   const asked = new URLSearchParams(url.search).get(payGroupParam);
   const { workers, payGroups } = await entities.listLegalEntityWorkers(
     legalEntity.id,
+    view.employerOfRecord ? { accounts: view.accounts } : {},
   );
   const payGroup = payGroups.some(({ id }) => id === asked)
     ? asked!

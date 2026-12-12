@@ -1,8 +1,9 @@
 // Who may see which Legal Entities (ADR 0062). An Administrator sees every
 // one. Anyone else past the App gate, an Account's Owner or Payroll
-// manager, sees only the Legal Entities of the Accounts they hold
-// `can_view_legal_entities` on, and so never an Internal one, which belongs
-// to no Account.
+// manager, sees the Legal Entities of the Accounts they hold
+// `can_view_legal_entities` on, and an Internal one only as the Employer of
+// record of one of those Accounts' EOR workers (ADR 0064): its overview and
+// those Workers, while Entities' Copy of Workers holds one there.
 import type { Viewable } from "@poc/fga";
 import { askFga } from "@poc/fga/react-router.server";
 import type { RouterContextProvider } from "react-router";
@@ -29,7 +30,8 @@ export function viewableAccounts(
  * one, as everywhere, whatever FGA holds of the Account; anyone else needs
  * `can_view_legal_entities` on it, so never sees an Internal one (`null`).
  * For every page of a Legal Entity, its Pay groups and its Schedules, by
- * its address too.
+ * its address too, but its overview and Workers tab, which its Employer of
+ * record's Accounts see too (`requireLegalEntityView`).
  */
 export async function requireLegalEntityViewable(
   context: Readonly<RouterContextProvider>,
@@ -42,6 +44,65 @@ export async function requireLegalEntityViewable(
       asker.check(`account:${accountId}`, "can_view_legal_entities"),
     ));
   if (!viewable) notPermitted();
+}
+
+/**
+ * How the request's User sees a Legal Entity: as anyone who may view it
+ * does, or as the Employer of record of the Accounts `accounts`, whose
+ * Workers alone they see.
+ */
+export type LegalEntityView =
+  { employerOfRecord: false } | { employerOfRecord: true; accounts: string[] };
+
+/**
+ * How the request's User sees the Legal Entity `id`, belonging to the
+ * Account `accountId`, or Internal (`null`): an Administrator, and anyone
+ * with `can_view_legal_entities` on its Account, as anyone may view it; on
+ * an Internal one, anyone else with `can_view_legal_entities` on an Account
+ * that Entities' Copy of Workers, read live, shows has a Worker, not
+ * Archived, in one of its Pay groups, as those Accounts' Employer of record
+ * (ADR 0064). Throws Not permitted, as `requireLegalEntityViewable` does,
+ * to anyone else. For its overview and its Workers tab, by its address
+ * too; every other page of it stays `requireLegalEntityViewable`'s.
+ */
+export async function requireLegalEntityView(
+  context: Readonly<RouterContextProvider>,
+  { id, accountId }: { id: string; accountId: string | null },
+): Promise<LegalEntityView> {
+  if (accountId !== null) {
+    await requireLegalEntityViewable(context, accountId);
+    return { employerOfRecord: false };
+  }
+  if (await isAdministrator(context)) return { employerOfRecord: false };
+  const accounts = await employerOfRecordFor(context, { legalEntityId: id });
+  if (accounts.length === 0) notPermitted();
+  return { employerOfRecord: true, accounts };
+}
+
+/**
+ * The Accounts the request's User holds `can_view_legal_entities` on that
+ * have a Worker, not Archived, in `within`, as Entities' Copy of Workers
+ * holds them now. Their Accounts come from the cached ListObjects filter
+ * (ADR 0035), each confirmed by a live Check, so that access ends at the
+ * next request once the Copy, or FGA, says so.
+ */
+async function employerOfRecordFor(
+  context: Readonly<RouterContextProvider>,
+  within: { legalEntityId: string },
+): Promise<string[]> {
+  const entities = context.get(entitiesDataContext);
+  const viewable = await viewableAccounts(context);
+  // Only an Administrator sees every Account, and they've been let in.
+  if (viewable === "all") return [];
+  const employing = await entities.employingAccounts(within, viewable);
+  const confirmed = await askFga(context, (asker) =>
+    Promise.all(
+      employing.map((id) =>
+        asker.check(`account:${id}`, "can_view_legal_entities"),
+      ),
+    ),
+  );
+  return employing.filter((_, index) => confirmed[index]);
 }
 
 /**
