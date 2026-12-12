@@ -139,6 +139,13 @@ test("an Administrator generates a year, sees the Generation's result, and appro
   for (const month of months.slice(3)) {
     await expect(rowOf(page, month)).toHaveAttribute("data-status", "draft");
   }
+  // Each row's status stripe keeps its width, however many Milestone
+  // columns the grid has.
+  const stripe = await rowOf(page, months[0])
+    .getByRole("cell")
+    .first()
+    .boundingBox();
+  expect(stripe!.width).toBeGreaterThanOrEqual(4);
 
   // The result now says which were approved.
   await page.getByRole("link", { name: "Generations" }).click();
