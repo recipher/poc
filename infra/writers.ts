@@ -75,11 +75,11 @@ export const writers = {
     jobs: ["EntitiesOutboxSweep"],
     external: true,
   },
-  // Admitted, but not yet built: none until its own SST app, in
-  // `external/time/`, declares `TimeSubscriber`, when this row gains it and
-  // is marked external.
+  // None yet: `TimeSubscriber` joins this row when Time's own SST app
+  // declares it.
   time: {
     subscribers: [],
     jobs: [],
+    external: true,
   },
 } as const satisfies Record<WriterOwner, Writers>;
