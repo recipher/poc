@@ -18,11 +18,14 @@ type app
     # On app:account, written by the Account App while a User is an Account
     # member of any Account (ADR 0062).
     define account_member: [user]
+    # On app:entities and app:payroll, written by the Account App while a
+    # User is a Payroll manager of any Account (ADR 0062).
+    define payroll_manager: [user]
     # On app:worker, written by the Account App while a User is a Workforce
     # manager of any Account (ADR 0062).
     define workforce_manager: [user]
     define creator: member from account_app or workforce_manager
-    define can_view: member or account_member or workforce_manager or administrator from platform
+    define can_view: member or account_member or payroll_manager or workforce_manager or administrator from platform
     define can_create: creator or administrator from platform
 
 type account
@@ -39,6 +42,7 @@ type account
     define can_archive: administrator from platform
     define can_add_worker: owner or workforce_manager or administrator from platform
     define can_view_workers: owner or workforce_manager or administrator from platform
+    define can_view_legal_entities: owner or payroll_manager or administrator from platform
 
 type worker
   relations

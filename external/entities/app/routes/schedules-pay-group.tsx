@@ -11,6 +11,7 @@ import {
 } from "../components/schedule-pay-group-not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { isAdministrator } from "../lib/administrator.server";
+import { requireLegalEntityViewable } from "../lib/legal-entity-access.server";
 import { payDateStructureInWords, payGroupAnchor } from "../lib/pay-groups";
 import { useScheduleSearch } from "../lib/schedule-search";
 
@@ -21,10 +22,12 @@ import type { Route } from "./+types/schedules-pay-group";
  * Schedules, the index, at the page's own address, then Generations and
  * Changes.
  */
-const tabs = [
+const tabs: { label: string; path: string; administrator?: true }[] = [
   { label: "Schedules", path: "" },
-  { label: "Generations", path: "/generations" },
-  { label: "Changes", path: "/changes" },
+  // How its Schedules were made, and its History, which only an
+  // Administrator sees.
+  { label: "Generations", path: "/generations", administrator: true },
+  { label: "Changes", path: "/changes", administrator: true },
 ];
 
 /**
@@ -37,19 +40,21 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     .findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
   const { payGroup, legalEntity, milestoneSet } = found;
+  await requireLegalEntityViewable(context, legalEntity.accountId);
+  const administrator = await isAdministrator(context);
+  // Restoring and generating are an Administrator's alone.
+  const restore = administrator ? " Restore it to generate." : "";
   return {
     payGroup: { id: payGroup.id, name: payGroup.name },
     legalEntity,
+    administrator,
     // Nothing new is made for an Archived Pay group or Legal Entity: its
     // page is read-only, saying why. Only an Administrator generates.
-    generates:
-      !payGroup.archived &&
-      !legalEntity.archived &&
-      (await isAdministrator(context)),
+    generates: !payGroup.archived && !legalEntity.archived && administrator,
     readOnly: payGroup.archived
-      ? "Archived: its live schedules stay readable. Restore it to generate."
+      ? `Archived: its live schedules stay readable.${restore}`
       : legalEntity.archived
-        ? "Its legal entity is archived: its live schedules stay readable. Restore it to generate."
+        ? `Its legal entity is archived: its live schedules stay readable.${restore}`
         : undefined,
     payDates: payDateStructureInWords(payGroup),
     milestoneSet: milestoneSet && {
@@ -74,8 +79,15 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export default function SchedulesPayGroup({
   loaderData,
 }: Route.ComponentProps) {
-  const { payGroup, legalEntity, generates, readOnly, payDates, milestoneSet } =
-    loaderData;
+  const {
+    payGroup,
+    legalEntity,
+    administrator,
+    generates,
+    readOnly,
+    payDates,
+    milestoneSet,
+  } = loaderData;
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useScheduleSearch();
@@ -130,12 +142,16 @@ export default function SchedulesPayGroup({
           },
           {
             label: "Milestone set",
-            value: milestoneSet ? (
+            // Milestone sets are an Administrator's alone, so only they
+            // get a link.
+            value: !milestoneSet ? (
+              "None"
+            ) : administrator ? (
               <Link to={`/milestones/${milestoneSet.id}`} className="underline">
                 {milestoneSet.name}, version {milestoneSet.version}
               </Link>
             ) : (
-              "None"
+              `${milestoneSet.name}, version ${milestoneSet.version}`
             ),
           },
         ]}
@@ -143,14 +159,16 @@ export default function SchedulesPayGroup({
       {readOnly && <p className="text-sm text-muted-foreground">{readOnly}</p>}
       <TabBar
         label="Pay group"
-        tabs={tabs.map((tab) => ({
-          label: tab.label,
-          href: `${base}${tab.path}${search}`,
-          // A Generation opened out is still the Generations tab.
-          current:
-            path === `${base}${tab.path}` ||
-            (tab.path !== "" && path.startsWith(`${base}${tab.path}/`)),
-        }))}
+        tabs={tabs
+          .filter((tab) => administrator || !tab.administrator)
+          .map((tab) => ({
+            label: tab.label,
+            href: `${base}${tab.path}${search}`,
+            // A Generation opened out is still the Generations tab.
+            current:
+              path === `${base}${tab.path}` ||
+              (tab.path !== "" && path.startsWith(`${base}${tab.path}/`)),
+          }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />
       <Outlet />

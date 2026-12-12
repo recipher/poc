@@ -237,6 +237,7 @@ export const recordRelations = {
     "can_add_worker",
     "can_view_workers",
     "can_manage_members",
+    "can_view_legal_entities",
   ],
 } as const satisfies Record<string, readonly string[]>;
 

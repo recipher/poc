@@ -41,14 +41,26 @@ export const shellClientId = "poc-e2e-shell";
 
 /**
  * The stub's Users, who sign in without a password: alice is an
- * Administrator, in the suite's FGA store, and bob isn't. Keyed by id, their
- * ID tokens' `sub`. FGA alone decides who may use Entities, and the
+ * Administrator, in the suite's FGA store, bob isn't, and paula is a
+ * Payroll manager of Acme Construction (`payrollManager`). Keyed by id,
+ * their ID tokens' `sub`. FGA alone decides who may use Entities, and the
  * Isolated navigation.
  */
 export const users = {
   alice: { name: "Alice Martin", email: "alice@example.com" },
   bob: { name: "Bob Okafor", email: "bob@example.com" },
+  paula: { name: "Paula Grant", email: "paula@example.com" },
 } as const;
+
+/**
+ * The seeded Account whose Payroll manager paula is, in the suite's FGA
+ * store as the Account App would write it (ADR 0062): Acme Construction,
+ * with three Legal Entities.
+ */
+export const payrollManagerOf = {
+  id: "01KH2DJ200SHCYE5YWRWCEN6CD",
+  name: "Acme Construction",
+};
 
 export type UserName = keyof typeof users;
 

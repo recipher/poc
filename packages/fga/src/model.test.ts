@@ -17,7 +17,7 @@ describe("gated", () => {
 });
 
 describe("fixedTuples", () => {
-  it("links each gated App and Unmigrated Application to the platform, and the Account App to the Worker App and Payroll", () => {
+  it("links each gated App and Unmigrated Application to the platform, and the Account App to the Worker App, Payroll and Entities", () => {
     expect(fixedTuples).toEqual(
       expect.arrayContaining([
         { user: "platform:poc", relation: "platform", object: "app:worker" },
@@ -29,9 +29,14 @@ describe("fixedTuples", () => {
         { user: "platform:poc", relation: "platform", object: "app:payroll" },
         { user: "app:account", relation: "account_app", object: "app:worker" },
         { user: "app:account", relation: "account_app", object: "app:payroll" },
+        {
+          user: "app:account",
+          relation: "account_app",
+          object: "app:entities",
+        },
       ]),
     );
-    expect(fixedTuples).toHaveLength(9);
+    expect(fixedTuples).toHaveLength(10);
   });
 });
 
