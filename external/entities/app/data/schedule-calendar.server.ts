@@ -17,8 +17,9 @@ export interface ScheduleCalendar {
 
 /**
  * The Pay group `payGroupId`'s Parties, in role order (its Legal Entity,
- * its Account, should it have one, and its effective Payroll provider,
- * ADR 0050), each with its name, Country and Region; with the Working
+ * its Account, should it have one, its effective Payroll provider, ADR
+ * 0050, and its Legal Entity's Operations team, should it have them), each
+ * with its name, Country and Region; with the Working
  * weeks set and the Country-years the Copy holds of their Countries for
  * the years `from` to `to`. `undefined` for an unknown id.
  */
@@ -31,6 +32,11 @@ export async function scheduleCalendarOf(
     .selectFrom("payGroups")
     .innerJoin("legalEntities", "legalEntities.id", "payGroups.legalEntityId")
     .leftJoin("accountCopies", "accountCopies.id", "legalEntities.accountId")
+    .leftJoin(
+      "operationsTeams",
+      "operationsTeams.id",
+      "legalEntities.operationsTeamId",
+    )
     .select([
       "payGroups.payrollProviderId",
       "legalEntities.id as legalEntityId",
@@ -41,6 +47,10 @@ export async function scheduleCalendarOf(
       "accountCopies.id as accountId",
       "accountCopies.name as accountName",
       "accountCopies.country as accountCountry",
+      "operationsTeams.id as operationsTeamId",
+      "operationsTeams.name as operationsTeamName",
+      "operationsTeams.country as operationsTeamCountry",
+      "operationsTeams.region as operationsTeamRegion",
     ])
     .where("payGroups.id", "=", payGroupId)
     .executeTakeFirst();
@@ -83,6 +93,19 @@ export async function scheduleCalendarOf(
           .executeTakeFirst();
   if (payrollProvider) {
     parties.push({ party: "payrollProvider", ...payrollProvider });
+  }
+  if (
+    row.operationsTeamId !== null &&
+    row.operationsTeamName !== null &&
+    row.operationsTeamCountry !== null
+  ) {
+    parties.push({
+      party: "operationsTeam",
+      id: row.operationsTeamId,
+      name: row.operationsTeamName,
+      country: row.operationsTeamCountry,
+      region: row.operationsTeamRegion,
+    });
   }
 
   const countries = [...new Set(parties.map(({ country }) => country))];

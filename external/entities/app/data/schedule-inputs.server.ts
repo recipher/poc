@@ -36,8 +36,9 @@ export interface LoadedScheduleInputs {
  * The Pay group with `payGroupId` and its Schedules' input for the days
  * `from` to `to` (ISO dates), read in `db`: its Pay date structure; its
  * effective Milestone set's latest version; its Legal Entity, its Account,
- * if it has one, and its effective Payroll provider (ADR 0050), each with
- * its Country and Region; the Working weeks set; and the Country-years the
+ * if it has one, its effective Payroll provider (ADR 0050) and its Legal
+ * Entity's Operations team, if it has them, each with its Country and
+ * Region; the Working weeks set; and the Country-years the
  * Copy holds of those Countries from the year before `from` to the year
  * after `to`. `undefined` for an unknown or malformed id.
  */
@@ -51,6 +52,11 @@ export async function loadScheduleInputs(
     .selectFrom("payGroups")
     .innerJoin("legalEntities", "legalEntities.id", "payGroups.legalEntityId")
     .leftJoin("accountCopies", "accountCopies.id", "legalEntities.accountId")
+    .leftJoin(
+      "operationsTeams",
+      "operationsTeams.id",
+      "legalEntities.operationsTeamId",
+    )
     .select(payGroupColumns.map((column) => `payGroups.${column}` as const))
     .select([
       "legalEntities.archived as legalEntityArchived",
@@ -59,6 +65,9 @@ export async function loadScheduleInputs(
       "legalEntities.payrollProviderId as legalEntityPayrollProviderId",
       "accountCopies.id as accountId",
       "accountCopies.country as accountCountry",
+      "operationsTeams.id as operationsTeamId",
+      "operationsTeams.country as operationsTeamCountry",
+      "operationsTeams.region as operationsTeamRegion",
     ])
     .where("payGroups.id", "=", payGroupId)
     .executeTakeFirst();
@@ -70,6 +79,9 @@ export async function loadScheduleInputs(
     legalEntityPayrollProviderId,
     accountId,
     accountCountry,
+    operationsTeamId,
+    operationsTeamCountry,
+    operationsTeamRegion,
     ...payGroupRow
   } = row;
   const payGroup = payGroupOf(payGroupRow);
@@ -117,8 +129,14 @@ export async function loadScheduleInputs(
         ? null
         : { id: accountId, country: accountCountry as Country, region: null },
     payrollProvider: payrollProvider ?? null,
-    // No Operations team yet: a Milestone naming it alone is unmade, for
-    // want of it.
+    operationsTeam:
+      operationsTeamId === null || operationsTeamCountry === null
+        ? null
+        : {
+            id: operationsTeamId,
+            country: operationsTeamCountry,
+            region: operationsTeamRegion,
+          },
   } satisfies Record<string, PartyPlace | null>;
 
   const countries = [

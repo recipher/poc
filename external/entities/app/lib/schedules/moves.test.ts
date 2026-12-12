@@ -88,6 +88,40 @@ describe("movesOf", () => {
 
     expect(movesOf(sundays, countryYears)[1]).toEqual([]);
   });
+
+  it("names the Operations team by its name now, should it be given", () => {
+    // Approval: the Operations team, in Scotland; moved Fri 26 → Thu 25.
+    const operated: ExplainedSchedule = {
+      dates: [{ gapAlone: "2027-03-26", landed: "2027-03-25" }],
+      keeps: [["operationsTeam"]],
+      inputs: {
+        parties: {
+          operationsTeam: { id: "ot", country: "GB", region: "GB-SCT" },
+        },
+        workingWeeks: [{ country: "GB", days: [1, 2, 3, 4, 5] }],
+      },
+      operationsTeamName: "Scotland Payroll Team",
+    };
+
+    expect(movesOf(operated, countryYears)).toEqual([
+      [
+        {
+          kind: "holiday",
+          name: "Good Friday",
+          party: "operationsTeam",
+          partyName: "Scotland Payroll Team",
+          place: "GB",
+        },
+        {
+          kind: "holiday",
+          name: "Spring Day",
+          party: "operationsTeam",
+          partyName: "Scotland Payroll Team",
+          place: "GB-SCT",
+        },
+      ],
+    ]);
+  });
 });
 
 describe("movedInWords", () => {
@@ -129,6 +163,40 @@ describe("movedInWords", () => {
     ).toBe(
       "Moved from Fri 26 Mar (Good Friday: Legal entity and Payroll provider, GB; Spring Day: Legal entity, GB-SCT)",
     );
+  });
+
+  it("names the Operations team by its name, with the other Parties", () => {
+    expect(
+      movedInWords("2027-03-26", [
+        {
+          kind: "holiday",
+          name: "Good Friday",
+          party: "legalEntity",
+          place: "GB",
+        },
+        {
+          kind: "holiday",
+          name: "Good Friday",
+          party: "operationsTeam",
+          partyName: "UK Payroll Team",
+          place: "GB",
+        },
+      ]),
+    ).toBe(
+      "Moved from Fri 26 Mar (Good Friday: Legal entity and UK Payroll Team, GB)",
+    );
+  });
+
+  it("names the Operations team by its role without its name", () => {
+    expect(
+      movedInWords("2027-03-27", [
+        {
+          kind: "outside-working-week",
+          party: "operationsTeam",
+          country: "GB",
+        },
+      ]),
+    ).toBe("Moved from Sat 27 Mar (Saturday: Operations team, GB)");
   });
 
   it("names a day outside the Working week by its weekday", () => {

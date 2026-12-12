@@ -56,7 +56,7 @@ function calendar({
   };
 }
 
-type PartyName = "le" | "account" | "provider";
+type PartyName = "le" | "account" | "provider" | "team";
 
 /** A Milestone `days` from its neighbour on `side`, kept by `parties`. */
 function milestone(
@@ -73,7 +73,7 @@ function milestone(
     legalEntity: parties.includes("le"),
     account: parties.includes("account"),
     payrollProvider: parties.includes("provider"),
-    operationsTeam: false,
+    operationsTeam: parties.includes("team"),
   };
 }
 
@@ -599,6 +599,174 @@ describe("calculateSchedule's moves", () => {
     expect(datesOf(scheduleOf(made, "2027-01-01"))).toEqual({
       Funding: ["2026-12-26", "2026-12-24"],
       "Pay date": ["2027-01-05", "2027-01-05"],
+    });
+  });
+});
+
+describe("calculateSchedule's Operations team", () => {
+  // A Legal Entity in GB, with its Payroll provider, operated by a team in
+  // Scotland unless given: Approval, the team's and the Payroll
+  // provider's, 1 day before a Pay date on the last day.
+  const team = { id: "ot-sct", country: "GB", region: "GB-SCT" } as const;
+  const teamInput = (
+    extra: Partial<Parameters<typeof input>[0]> & {
+      operationsTeam?: ScheduleParties["operationsTeam"];
+      approvalBy?: PartyName[];
+      gap?: number;
+    } = {},
+  ) => {
+    const {
+      operationsTeam = team,
+      approvalBy = ["team"],
+      gap = 1,
+      ...rest
+    } = extra;
+    return input({
+      structure: lastDay,
+      milestones: [
+        milestone("Approval", "before", gap, approvalBy),
+        payDateMilestone,
+      ],
+      parties: {
+        legalEntity: gb,
+        account: null,
+        payrollProvider: gbProvider,
+        operationsTeam,
+      },
+      ...rest,
+    });
+  };
+
+  it("moves a Milestone off a day outside the team's Country's Working week", () => {
+    // Fri 30 Apr is the Pay date, and Approval's on the same day, but the
+    // team's in AE, which works Sunday to Thursday.
+    const schedule = scheduleOf(
+      teamInput({
+        gap: 0,
+        operationsTeam: { id: "ot-ae", country: "AE", region: null },
+        held: ["GB 2027", "AE 2027"],
+        weeks: { AE: [7, 1, 2, 3, 4] },
+      }),
+      "2027-04-01",
+    );
+    expect(schedule.dates[0]).toEqual({
+      milestone: "Approval",
+      gapAlone: "2027-04-30",
+      landed: "2027-04-29",
+      movedBecause: [
+        {
+          kind: "outside-working-week",
+          party: "operationsTeam",
+          country: "AE",
+        },
+      ],
+    });
+  });
+
+  it("moves a Milestone off a Holiday of the team's whole Country", () => {
+    const schedule = scheduleOf(
+      teamInput({
+        operationsTeam: { id: "ot-ie", country: "IE", region: null },
+        held: ["GB 2027", "IE 2027"],
+        holidays: [
+          { country: "IE", name: "Team Day", date: "2027-03-30", regions: [] },
+        ],
+      }),
+      "2027-03-01",
+    );
+    expect(schedule.dates[0]).toEqual({
+      milestone: "Approval",
+      gapAlone: "2027-03-30",
+      landed: "2027-03-29",
+      movedBecause: [
+        {
+          kind: "holiday",
+          name: "Team Day",
+          party: "operationsTeam",
+          place: "IE",
+        },
+      ],
+    });
+  });
+
+  it("moves a Milestone off a Holiday of the team's Region, and not another's", () => {
+    const holidays = [
+      {
+        country: "GB" as const,
+        name: "St Andrew's Day",
+        date: "2027-11-29",
+        regions: ["GB-SCT"],
+      },
+    ];
+    const inScotland = scheduleOf(teamInput({ holidays }), "2027-11-01");
+    expect(inScotland.dates[0]).toEqual({
+      milestone: "Approval",
+      gapAlone: "2027-11-29",
+      landed: "2027-11-26",
+      movedBecause: [
+        {
+          kind: "holiday",
+          name: "St Andrew's Day",
+          party: "operationsTeam",
+          place: "GB-SCT",
+        },
+      ],
+    });
+    const inEngland = scheduleOf(
+      teamInput({
+        operationsTeam: { id: "ot-uk", country: "GB", region: null },
+        holidays,
+      }),
+      "2027-11-01",
+    );
+    expect(datesOf(inEngland)).toEqual({
+      Approval: ["2027-11-29", "2027-11-29"],
+      "Pay date": ["2027-11-30", "2027-11-30"],
+    });
+  });
+
+  it("lands a Milestone only on a day that works for the team and each other Party", () => {
+    // The team's Holiday is Tue 30 Mar, the Payroll provider's Mon 29
+    // Mar: Approval, kept by both, lands on Fri 26 Mar.
+    const schedule = scheduleOf(
+      teamInput({
+        approvalBy: ["team", "provider"],
+        operationsTeam: { id: "ot-ie", country: "IE", region: null },
+        held: ["GB 2027", "IE 2027"],
+        holidays: [
+          { country: "IE", name: "Team Day", date: "2027-03-30", regions: [] },
+          {
+            country: "GB",
+            name: "Provider Day",
+            date: "2027-03-29",
+            regions: [],
+          },
+        ],
+      }),
+      "2027-03-01",
+    );
+    expect(datesOf(schedule)).toEqual({
+      Approval: ["2027-03-30", "2027-03-26"],
+      "Pay date": ["2027-03-31", "2027-03-31"],
+    });
+  });
+
+  it("keeps the team's id, Country and Region among the Schedule's inputs", () => {
+    const schedule = scheduleOf(teamInput(), "2027-03-01");
+    expect(schedule.inputs.parties).toEqual({
+      legalEntity: gb,
+      operationsTeam: team,
+    });
+  });
+
+  it("can't make one when a Milestone names the team and the Legal Entity has none", () => {
+    const outcome = calculateSchedule(teamInput({ operationsTeam: null }), {
+      first: "2027-03-01",
+      last: "2027-03-31",
+    });
+    expect(outcome).toEqual({
+      kind: "unmade",
+      reasons: [{ kind: "missing-party", party: "operationsTeam" }],
     });
   });
 });

@@ -24,7 +24,7 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-/** Leaves only the seeded defaults. */
+/** Leaves only the seeded sets. */
 afterEach(() => removeAddedMilestoneSets(owner));
 
 /** A Milestone, before the Pay date unless `changes` say otherwise. */

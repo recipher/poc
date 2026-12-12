@@ -2,6 +2,7 @@ import { SYSTEM } from "@poc/db";
 import { addChange } from "@poc/history";
 import type { Kysely } from "kysely";
 
+import { createMilestoneSetsData } from "../app/data/milestone-sets.server.ts";
 import { milestoneSetChangeValue } from "../app/data/pay-group-milestone-sets.server.ts";
 import {
   payDateStructureColumnsOf,
@@ -18,6 +19,7 @@ import {
   todayInUtc,
   type PayPeriod,
 } from "../app/lib/schedules/pay-periods.ts";
+import { seededMilestoneSet } from "./seeded-milestone-sets.ts";
 import type { DB } from "./types.ts";
 
 /** Recipher Ltd's Monthly salaried. */
@@ -46,7 +48,10 @@ const portugalMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG015";
  * - Brightside Homes, Inc.'s Semi-monthly: its first six periods Live and
  *   the rest Drafts, its Pay date rule changed and the sixth generated
  *   again, so one Draft replaces a Live Schedule.
- * - Granite & Co Pty Ltd's Fortnightly: Live to the end of next year.
+ * - Granite & Co Pty Ltd's Fortnightly: Live to the end of next year,
+ *   following `seededMilestoneSet`, whose Milestones but the Pay date are
+ *   the Operations team's, so they land on the UK Payroll Team's Working
+ *   days in GB as well as the Legal Entity's in AU.
  * - Harbour Property Group Portugal, Lda.'s Four-weekly: Live, as far as
  *   it can be: in Portugal, it skips the periods next year's missing PT
  *   Country-year touches (`seedHolidays`), in December all of them.
@@ -95,6 +100,7 @@ export async function seedSchedules(db: Kysely<DB>) {
   });
 
   await seeding(db, graniteFortnightly, async (periods) => {
+    await followSeededMilestoneSet(db, graniteFortnightly);
     await generate(db, graniteFortnightly, periods);
     await approveDrafts(db, graniteFortnightly);
   });
@@ -221,6 +227,66 @@ async function changeRule(
       ...payGroupOf(row),
       version: row.version,
       milestoneSet,
+    }),
+  });
+}
+
+/**
+ * Has the Pay group name `seededMilestoneSet`, by System, with its Edited
+ * Change, as an Administrator's Edit would: the set added first, through
+ * the App, should there be none of its name.
+ */
+async function followSeededMilestoneSet(db: Kysely<DB>, payGroupId: string) {
+  const { name, frequency, kind } = seededMilestoneSet;
+  const held = await db
+    .selectFrom("milestoneSets")
+    .select("id")
+    .where("name", "=", name)
+    .where("frequency", "=", frequency)
+    .where("kind", "=", kind)
+    .executeTakeFirst();
+  let milestoneSetId = held?.id;
+  if (!milestoneSetId) {
+    const added = await createMilestoneSetsData(db, SYSTEM).addMilestoneSet(
+      seededMilestoneSet,
+    );
+    if (!added.ok) {
+      throw new Error(`Couldn't seed ${name}: ${added.failure}`);
+    }
+    milestoneSetId = added.value.id;
+  }
+
+  const current = await db
+    .selectFrom("payGroups")
+    .select([...payGroupColumns, "version"])
+    .where("id", "=", payGroupId)
+    .forUpdate()
+    .executeTakeFirstOrThrow();
+  if (current.milestoneSetId === milestoneSetId) return;
+  const row = await db
+    .updateTable("payGroups")
+    .set({
+      milestoneSetId,
+      version: current.version + 1,
+      updatedAt: new Date(),
+      updatedBy: SYSTEM,
+    })
+    .where("id", "=", payGroupId)
+    .returning([...payGroupColumns, "version"])
+    .executeTakeFirstOrThrow();
+  await addChange(db, {
+    record: "pay-group",
+    kind: "edited",
+    by: SYSTEM,
+    before: payGroupChangeFields({
+      ...payGroupOf(current),
+      version: current.version,
+      milestoneSet: await milestoneSetChangeValue(db, current.milestoneSetId),
+    }),
+    after: payGroupChangeFields({
+      ...payGroupOf(row),
+      version: row.version,
+      milestoneSet: await milestoneSetChangeValue(db, milestoneSetId),
     }),
   });
 }

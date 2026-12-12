@@ -8,7 +8,12 @@ import { readHistory } from "@poc/history";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules.ts";
+import {
+  addOperationsTeamIn,
+  addSchedulablePayGroup,
+  fundingByOperationsTeam,
+  holdCountryYears,
+} from "../test/schedules.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
 // The cases add Legal Entities, generate their Schedules, then change what
@@ -58,9 +63,14 @@ async function outOfDate(payGroupId: string) {
   );
 }
 
-/** A Pay group in `country` with Drafts for Dec 2026 to Feb 2027. */
-async function threeDrafts(country: Country) {
-  const added = await addSchedulablePayGroup(owner, data, country);
+/**
+ * A Pay group in `country` with Drafts for Dec 2026 to Feb 2027, operated
+ * by `operationsTeamId`, should it be given.
+ */
+async function threeDrafts(country: Country, operationsTeamId?: string) {
+  const added = await addSchedulablePayGroup(owner, data, country, {
+    operationsTeamId,
+  });
   await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
   await data.generateSchedules(added.payGroupId, {
     from: "2026-12-01",
@@ -143,6 +153,120 @@ describe("Out of date Drafts", () => {
         ({ versions }) => versions.length === 0,
       ),
     ).toBe(true);
+  });
+});
+
+describe("Out of date Drafts of a Pay group operated by an Operations team", () => {
+  /**
+   * A Legal Entity in PT, operated by a team in PL, whose Funding the team
+   * keeps: Dec 2026 Live, Jan and Feb 2027 Drafts. The team's id, and the
+   * Pay group's.
+   */
+  async function operated() {
+    const team = await addOperationsTeamIn(data, "PL");
+    const added = await addSchedulablePayGroup(owner, data, "PT", {
+      operationsTeamId: team,
+    });
+    for (const country of ["PT", "PL", "HU"] as const) {
+      await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
+    }
+    await fundingByOperationsTeam(data, added.milestoneSetId);
+    await data.generateSchedules(added.payGroupId, {
+      from: "2026-12-01",
+      to: "2026-12-01",
+    });
+    await data.approveSchedules(
+      added.payGroupId,
+      Object.values(await draftIds(added.payGroupId)),
+    );
+    await data.generateSchedules(added.payGroupId, {
+      from: "2027-01-01",
+      to: "2027-02-01",
+    });
+    return { ...added, team };
+  }
+
+  /** The Operations team the Pay group's Live Dec 2026 Schedule keeps. */
+  async function liveTeam(payGroupId: string) {
+    const [december] = await data.listSchedules(payGroupId);
+    return december!.versions[0]!.inputs.parties.operationsTeam;
+  }
+
+  /** Saves the team `id`'s Country and Region, keeping its name. */
+  async function moveTeam(id: string, country: Country, region: string | null) {
+    const team = (await data.findOperationsTeam(id))!;
+    const edited = await data.editOperationsTeam(id, {
+      name: team.name,
+      country,
+      region,
+    });
+    if (!edited.ok) throw new Error(edited.failure);
+  }
+
+  it("are none while the team is as it was", async () => {
+    const { payGroupId } = await operated();
+
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2027-01-01": false,
+      "2027-02-01": false,
+    });
+  });
+
+  it("are every one once the Legal Entity has another team, Live Schedules keeping the one they had", async () => {
+    const { payGroupId, legalEntityId, team } = await operated();
+    const other = await addOperationsTeamIn(data, "PL");
+    await owner
+      .updateTable("legalEntities")
+      .set({ operationsTeamId: other })
+      .where("id", "=", legalEntityId)
+      .execute();
+
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2027-01-01": true,
+      "2027-02-01": true,
+    });
+    expect(await liveTeam(payGroupId)).toEqual({
+      id: team,
+      country: "PL",
+      region: null,
+    });
+  });
+
+  it("are every one once the team's Country changes, Live Schedules keeping the one they had", async () => {
+    const { payGroupId, team } = await operated();
+    await moveTeam(team, "HU", null);
+
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2027-01-01": true,
+      "2027-02-01": true,
+    });
+    expect(await liveTeam(payGroupId)).toEqual({
+      id: team,
+      country: "PL",
+      region: null,
+    });
+  });
+
+  it("are every one once the team's Region changes", async () => {
+    const { payGroupId, team } = await operated();
+    await moveTeam(team, "PL", "PL-14");
+
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2027-01-01": true,
+      "2027-02-01": true,
+    });
+  });
+
+  it("are none, for a set whose Milestones don't need the team, once it changes", async () => {
+    const team = await addOperationsTeamIn(data, "PL");
+    const { payGroupId } = await threeDrafts("PT", team);
+    await moveTeam(team, "HU", null);
+
+    expect(Object.values(await outOfDate(payGroupId))).toEqual([
+      false,
+      false,
+      false,
+    ]);
   });
 });
 

@@ -160,7 +160,7 @@ export function SchedulesMonth({
                   <span
                     key={name}
                     data-holiday
-                    title={partiesInWords(keeping)}
+                    title={partiesInWords(keeping, parties)}
                     className="flex items-center gap-1 px-1 text-[11px] text-muted-foreground"
                   >
                     <PartyDots parties={keeping} />

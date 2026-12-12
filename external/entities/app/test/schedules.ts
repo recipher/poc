@@ -30,7 +30,8 @@ export const funding: Milestone = {
  * Adds, as the owner and through `data`, an Internal Legal Entity in
  * `country` whose Payroll provider is in `country` too, and whose one
  * Pay group, Monthly, paid on the last day of the period, names a new
- * Milestone set: Funding, then the Pay date. Its ids. Every test file's
+ * Milestone set: Funding, then the Pay date. It's operated by the UK
+ * Payroll Team, unless given `operationsTeamId`. Its ids. Every test file's
  * Countries are its own, so its calendars are small and invented, never
  * the seeded Copy's.
  */
@@ -38,6 +39,7 @@ export async function addSchedulablePayGroup(
   owner: Kysely<DB>,
   data: EntitiesData,
   country: Country,
+  { operationsTeamId = ukPayrollTeam }: { operationsTeamId?: string } = {},
 ) {
   const payrollProviderId = newId();
   await owner
@@ -63,7 +65,7 @@ export async function addSchedulablePayGroup(
     region: null,
     registrationNumber: null,
     payrollProviderId,
-    operationsTeamId: ukPayrollTeam,
+    operationsTeamId,
     firstPayGroup: { ...monthlyPayGroup, milestoneSetId },
   });
   if (!added.ok) throw new Error(added.failure);
@@ -98,4 +100,41 @@ export async function holdCountryYears(
       ),
     })),
   );
+}
+
+/**
+ * Adds, through `data`, an Operations team in `country` and `region`, if
+ * given, with a name of its own. Its id.
+ */
+export async function addOperationsTeamIn(
+  data: EntitiesData,
+  country: Country,
+  region: string | null = null,
+) {
+  const added = await data.addOperationsTeam({
+    name: `Team ${newId()}`,
+    country,
+    region,
+  });
+  if (!added.ok) throw new Error(added.failure);
+  return added.value.id;
+}
+
+/**
+ * Saves, through `data`, the Milestone set `milestoneSetId` of a Pay group
+ * `addSchedulablePayGroup` added with Funding kept by the Operations team
+ * alone.
+ */
+export async function fundingByOperationsTeam(
+  data: EntitiesData,
+  milestoneSetId: string,
+) {
+  const saved = await data.saveMilestoneSet(milestoneSetId, {
+    name: (await data.findMilestoneSet(milestoneSetId))!.name,
+    milestones: [
+      { ...funding, payrollProvider: false, operationsTeam: true },
+      payDateMilestone,
+    ],
+  });
+  if (!saved.ok) throw new Error(saved.failure);
 }

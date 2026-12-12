@@ -27,7 +27,7 @@ const data = createEntitiesData(db, alice, memoryPublisher<LegalEntityEvent>());
 /** Acme Construction, a seeded Account in Entities' Copy. */
 const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
 
-/** Leaves only the seeded defaults, still the defaults. */
+/** Leaves only the seeded sets, the seeded defaults still the defaults. */
 afterEach(() => removeAddedMilestoneSets(owner));
 
 /** The id of the Milestone set called `name`. */
