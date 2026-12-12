@@ -2,13 +2,11 @@ import { InformationCircleIcon } from "@heroicons/react/16/solid";
 import { recordActions } from "@poc/fga/react-router.server";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { toastError, toastSuccess } from "@poc/ui/components/sonner";
+import { useState } from "react";
 import { data, redirect } from "react-router";
 
-import {
-  AddMemberForm,
-  MemberControls,
-  RoleBadges,
-} from "../components/member-forms";
+import { AddMemberForm } from "../components/member-forms";
+import { MemberItem } from "../components/member-item";
 import { accountDataContext } from "../data/accounts.server";
 import { memberRefusals } from "../lib/account-checks";
 import {
@@ -162,8 +160,9 @@ export async function clientAction({
 /**
  * The Account's Members tab, at the Account's address plus `/members`: its
  * Account members, by email, with their roles. A User who may manage them
- * gets the form to add one above the list, and each one's roles to change,
- * or Remove. Its section keeps `id="members"`, so `#members` opens it.
+ * gets the form to add one above the list, and a menu on each one to
+ * change their roles, one member's at a time, each switch saving as it's
+ * flipped, or Remove them. Its section keeps `id="members"`, so `#members` opens it.
  */
 export default function AccountMembers({
   loaderData,
@@ -172,6 +171,8 @@ export default function AccountMembers({
   const { members, name, mayManage } = loaderData;
   // Each member added starts the form again, empty.
   const added = useNotesAdded(addsAMember);
+  // Whose roles are being changed: one member's at a time.
+  const [changing, setChanging] = useState<string | null>(null);
 
   return (
     <section id="members" className="flex flex-col gap-4">
@@ -192,23 +193,17 @@ export default function AccountMembers({
       ) : (
         <ul aria-label="Account members" className="flex flex-col divide-y">
           {members.map((member) => (
-            <li key={member.email} className="flex flex-col gap-2 py-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <span className="text-sm font-medium break-all">
-                  {member.email}
-                </span>
-                <RoleBadges roles={member.roles} />
-              </div>
-              {mayManage && (
-                // Keyed by their roles, so a save shows them as saved.
-                <MemberControls
-                  key={member.roles.join()}
-                  name={name}
-                  email={member.email}
-                  roles={member.roles}
-                />
-              )}
-            </li>
+            <MemberItem
+              key={member.email}
+              name={name}
+              email={member.email}
+              roles={member.roles}
+              mayManage={mayManage}
+              changing={changing === member.email}
+              onChangingChange={(open) =>
+                setChanging(open ? member.email : null)
+              }
+            />
           ))}
         </ul>
       )}
