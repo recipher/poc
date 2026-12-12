@@ -36,24 +36,29 @@ function TooltipTrigger({
  */
 export type TooltipColour = "plain" | "green" | "amber" | "red";
 
-/** Each colour's body, then its arrow's background and fill. */
+/**
+ * Each colour's body, then its arrow's background and fill, and for a
+ * bordered body, the same border on the arrow's two outer sides: the arrow
+ * is a square turned 45°, its right and bottom sides the point, so the
+ * outline runs unbroken round the pointer.
+ */
 const colours: Record<TooltipColour | "default", [string, string]> = {
   default: ["bg-foreground text-background", "bg-foreground fill-foreground"],
   plain: [
     "border border-border bg-background text-muted-foreground",
-    "bg-background fill-background",
+    "border-r border-b border-border bg-background fill-background",
   ],
   green: [
     "border border-emerald-400 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200",
-    "bg-emerald-50 fill-emerald-50 dark:bg-emerald-950 dark:fill-emerald-950",
+    "border-r border-b border-emerald-400 bg-emerald-50 fill-emerald-50 dark:border-emerald-700 dark:bg-emerald-950 dark:fill-emerald-950",
   ],
   amber: [
     "border border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200",
-    "bg-amber-50 fill-amber-50 dark:bg-amber-950 dark:fill-amber-950",
+    "border-r border-b border-amber-400 bg-amber-50 fill-amber-50 dark:border-amber-700 dark:bg-amber-950 dark:fill-amber-950",
   ],
   red: [
     "border border-red-300 bg-red-50 text-destructive dark:border-red-800 dark:bg-red-950",
-    "bg-red-50 fill-red-50 dark:bg-red-950 dark:fill-red-950",
+    "border-r border-b border-red-300 bg-red-50 fill-red-50 dark:border-red-800 dark:bg-red-950 dark:fill-red-950",
   ],
 };
 

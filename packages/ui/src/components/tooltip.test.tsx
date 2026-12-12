@@ -41,19 +41,25 @@ describe("TooltipContent", () => {
   });
 
   it.each([
-    ["green", "bg-emerald-50", "fill-emerald-50"],
-    ["amber", "bg-amber-50", "fill-amber-50"],
-    ["red", "bg-red-50", "fill-red-50"],
-    ["plain", "bg-background", "fill-background"],
+    ["green", "bg-emerald-50", "fill-emerald-50", "border-emerald-400"],
+    ["amber", "bg-amber-50", "fill-amber-50", "border-amber-400"],
+    ["red", "bg-red-50", "fill-red-50", "border-red-300"],
+    ["plain", "bg-background", "fill-background", "border-border"],
   ] as const)(
-    "colours its body and arrow together in %s",
-    (colour, background, fill) => {
+    "colours its body and arrow together in %s, the arrow's outer sides bordered as the body is",
+    (colour, background, fill, border) => {
       const { body, arrow } = open(colour);
 
       expect(body).toHaveAttribute("data-colour", colour);
-      expect(body).toHaveClass(background);
+      expect(body).toHaveClass(background, border);
       expect(body).not.toHaveClass("bg-foreground");
-      expect(arrow).toHaveClass(background, fill);
+      expect(arrow).toHaveClass(
+        background,
+        fill,
+        border,
+        "border-r",
+        "border-b",
+      );
       expect(arrow).not.toHaveClass("bg-foreground");
     },
   );
