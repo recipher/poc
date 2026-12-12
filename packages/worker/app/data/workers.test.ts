@@ -48,7 +48,7 @@ async function add(role: string, name: string) {
 }
 
 describe("Worker's data", () => {
-  it("finds a Worker by id, with today's fields, its Account and no audit columns", async () => {
+  it("finds a Worker by id, with today's fields, its Account, its Pay group, not Misassigned, and no audit columns", async () => {
     expect(await data.findWorker("01KE5Q8600QHD3G5NVDNREMKPT")).toEqual({
       id: "01KE5Q8600QHD3G5NVDNREMKPT",
       name: "Sanne Visser",
@@ -60,6 +60,7 @@ describe("Worker's data", () => {
       email: "sannevisser@recipher.co.uk",
       startDate: "2021-03-15",
       accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+      payGroupId: null,
       archived: false,
       account: {
         id: "01KH2DJ200SHCYE5YWRWCEN6CD",
@@ -67,6 +68,8 @@ describe("Worker's data", () => {
         country: "GB",
         archived: false,
       },
+      payGroup: null,
+      misassigned: [],
     });
   });
 

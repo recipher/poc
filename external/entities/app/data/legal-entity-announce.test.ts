@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { testDb } from "@poc/db/testing";
-import type { LegalEntityEvent } from "@poc/events";
+import type { EntitiesEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -20,13 +20,20 @@ const iso = expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/);
 
 const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
 
-let publisher = memoryPublisher<LegalEntityEvent>();
+let publisher = memoryPublisher<EntitiesEvent>();
 let data = createEntitiesData(db, alice, publisher);
 
 beforeEach(() => {
-  publisher = memoryPublisher<LegalEntityEvent>();
+  publisher = memoryPublisher<EntitiesEvent>();
   data = createEntitiesData(db, alice, publisher);
 });
+
+/** The Legal Entity Events published, leaving out Pay groups'. */
+function legalEntityEvents() {
+  return publisher.published.filter(
+    (event) => "legalEntity" in event.detail,
+  ) as Extract<EntitiesEvent, { detail: { legalEntity: unknown } }>[];
+}
 
 /** What's left in the outbox, by detail-type. */
 async function outbox() {
@@ -67,7 +74,12 @@ describe("announcing Legal Entities", () => {
     });
     if (!result.ok) throw new Error(result.failure);
 
-    expect(publisher.published).toEqual([
+    expect(publisher.published.map(({ detailType }) => detailType)).toEqual([
+      "Legal Entity added",
+      // Its first Pay group's, after it.
+      "Pay group added",
+    ]);
+    expect(legalEntityEvents()).toEqual([
       {
         source: "poc.entities",
         detailType: "Legal Entity added",
@@ -104,7 +116,7 @@ describe("announcing Legal Entities", () => {
       operationsTeamId: ukPayrollTeam,
     });
 
-    expect(publisher.published.at(-1)).toEqual({
+    expect(legalEntityEvents().at(-1)).toEqual({
       source: "poc.entities",
       detailType: "Legal Entity changed",
       detail: {
@@ -133,7 +145,7 @@ describe("announcing Legal Entities", () => {
 
   it("announces nothing for a save that changes nothing", async () => {
     const id = await added("HRB 7");
-    const announced = publisher.published.length;
+    const batches = publisher.batches.length;
 
     await data.editLegalEntity(id, {
       legalName: "Acme Construction GmbH",
@@ -144,8 +156,7 @@ describe("announcing Legal Entities", () => {
       operationsTeamId: ukPayrollTeam,
     });
 
-    expect(publisher.published).toHaveLength(announced);
-    expect(publisher.batches).toHaveLength(announced);
+    expect(publisher.batches).toHaveLength(batches);
   });
 
   it("announces an Archive and a restore, each whole", async () => {
@@ -155,13 +166,15 @@ describe("announcing Legal Entities", () => {
     await data.restoreLegalEntity(id);
 
     expect(
-      publisher.published.slice(-2).map(({ detailType, detail }) => ({
-        detailType,
-        archived: detail.legalEntity.archived,
-        version: detail.legalEntity.version,
-        legalName: detail.legalEntity.legalName,
-        before: detail.before,
-      })),
+      legalEntityEvents()
+        .slice(-2)
+        .map(({ detailType, detail }) => ({
+          detailType,
+          archived: detail.legalEntity.archived,
+          version: detail.legalEntity.version,
+          legalName: detail.legalEntity.legalName,
+          before: detail.before,
+        })),
     ).toEqual([
       {
         detailType: "Legal Entity archived",
@@ -191,12 +204,13 @@ describe("announcing Legal Entities", () => {
     expect(publisher.batches).toHaveLength(announced);
     expect(publisher.published.map(({ detailType }) => detailType)).toEqual([
       "Legal Entity added",
+      "Pay group added",
       "Legal Entity archived",
     ]);
   });
 
   it("keeps an Event the Bus refuses in the outbox, and the write stands", async () => {
-    const refusing = memoryPublisher<LegalEntityEvent>({
+    const refusing = memoryPublisher<EntitiesEvent>({
       throws: new Error("The Bus is down"),
     });
     const refused = createEntitiesData(db, alice, refusing);
@@ -225,12 +239,14 @@ describe("announcing Legal Entities", () => {
           }),
         }),
       },
+      expect.objectContaining({ detailType: "Pay group added" }),
     ]);
 
-    // The next write's drain publishes it.
+    // The next write's drain publishes them.
     await data.archiveLegalEntity(result.value.id);
     expect(publisher.published.map(({ detailType }) => detailType)).toEqual([
       "Legal Entity added",
+      "Pay group added",
       "Legal Entity archived",
     ]);
     expect(await outbox()).toEqual([]);

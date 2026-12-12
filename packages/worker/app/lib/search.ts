@@ -5,18 +5,20 @@ import { useLocation, useNavigate } from "react-router";
 
 /**
  * What the list shows: page `page`, `size` to a page, of the Workers matching
- * `query`, Archived or in use.
+ * `query`, Archived or in use, and with `misassigned`, only the Misassigned
+ * ones, for an Administrator.
  */
 export interface ListSearch {
   query: string;
   archived: boolean;
+  misassigned: boolean;
   page: number;
   size: number;
 }
 
 /**
  * The list's search: `?q=…` for a query, `archived` for the Archived
- * Workers, `page=N` for a page after the first and `size=N` for other than
+ * Workers, `misassigned` for only the Misassigned ones, `page=N` for a page after the first and `size=N` for other than
  * `pageSize` to a page, or nothing for the first page of every Worker in
  * use.
  */
@@ -25,11 +27,12 @@ export function searchFor(list: ListSearch) {
 }
 
 /** The list's search as params, in the order `searchFor` writes them. */
-function listParams({ query, archived, page, size }: ListSearch) {
+function listParams({ query, archived, misassigned, page, size }: ListSearch) {
   const params = new URLSearchParams();
   const q = query.trim();
   if (q) params.set("q", q);
   if (archived) params.set("archived", "");
+  if (misassigned) params.set("misassigned", "");
   if (page > 1) params.set("page", String(page));
   if (size !== pageSize) params.set("size", String(size));
   return params;
@@ -41,6 +44,7 @@ export function listSearchOf(search: string): ListSearch {
   return {
     query: params.get("q") ?? "",
     archived: params.has("archived"),
+    misassigned: params.has("misassigned"),
     page: pageOf(params.get("page")),
     size: sizeOf(params.get("size")),
   };
@@ -92,19 +96,23 @@ export function listSearchOfRequest(request: Request) {
 
 /**
  * Searches from the current page: keeps its path, so a selection stays open,
- * whether the list shows Archived Workers and its page size, starts again at
+ * whether the list shows Archived or only Misassigned Workers and its page
+ * size, starts again at
  * the first page, and replaces the history entry, so each search isn't a step back.
  */
 export function useSearch() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
-  const { archived, size } = listSearchOf(search);
+  const { archived, misassigned, size } = listSearchOf(search);
   return useCallback(
     (query: string) =>
       void navigate(
-        { pathname, search: searchFor({ query, archived, page: 1, size }) },
+        {
+          pathname,
+          search: searchFor({ query, archived, misassigned, page: 1, size }),
+        },
         { replace: true, preventScrollReset: true },
       ),
-    [navigate, pathname, archived, size],
+    [navigate, pathname, archived, misassigned, size],
   );
 }

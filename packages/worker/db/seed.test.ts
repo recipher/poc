@@ -29,6 +29,7 @@ const sanne: Selectable<Workers> = {
   startDate: "2021-03-15",
   // Acme Construction.
   accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+  payGroupId: null,
   archived: false,
   version: 1,
   createdAt: seededAt,
@@ -96,6 +97,7 @@ const sanneAdded = {
     email: "sannevisser@recipher.co.uk",
     startDate: "2021-03-15",
     accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+    payGroupId: null,
     archived: false,
   },
 };
@@ -262,6 +264,7 @@ describe("Worker's seed", () => {
             email: "sannevisser@recipher.co.uk",
             startDate: "2021-03-15",
             accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+            payGroupId: null,
             archived: false,
             version: 4,
             updatedAt: reseeded.updatedAt.toISOString(),
@@ -528,6 +531,92 @@ describe("Worker's seeded Copy of Accounts", () => {
       archived: false,
       version: 1,
     });
+  });
+});
+
+describe("Worker's seeded Copies of Entities' Legal Entities and Pay groups", () => {
+  const legalEntities = () =>
+    owner.selectFrom("legalEntityCopies").selectAll().orderBy("id").execute();
+  const payGroups = () =>
+    owner.selectFrom("payGroupCopies").selectAll().orderBy("id").execute();
+  const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
+
+  it("holds Entities' 12 seeded Legal Entities, 2 of them Internal, at version 1 and none Archived", async () => {
+    const held = await legalEntities();
+
+    expect(held).toHaveLength(12);
+    expect(held.filter(({ accountId }) => accountId === null)).toEqual([
+      {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9XYZA1",
+        legalName: "Recipher Ltd",
+        country: "GB",
+        accountId: null,
+        archived: false,
+        version: 1,
+      },
+      {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9XYZA2",
+        legalName: "Recipher B.V.",
+        country: "NL",
+        accountId: null,
+        archived: false,
+        version: 1,
+      },
+    ]);
+    expect(held).toContainEqual({
+      id: "01KJ8S8JD20R3NM8C9GS2AZFK5",
+      legalName: "Acme Construction Ireland Ltd",
+      country: "IE",
+      accountId: acme,
+      archived: false,
+      version: 1,
+    });
+    expect(held.filter(({ accountId }) => accountId === acme)).toHaveLength(3);
+  });
+
+  it("holds Entities' 15 seeded Pay groups, each of a seeded Legal Entity, at version 1 and none Archived", async () => {
+    const held = await payGroups();
+    const legalEntityIds = (await legalEntities()).map(({ id }) => id);
+
+    expect(held).toHaveLength(15);
+    expect(held[1]).toEqual({
+      id: "01KJ4M8Z2B3W5Q6R7T8V9PG002",
+      name: "Weekly hourly",
+      legalEntityId: "01KJ4M8Z2B3W5Q6R7T8V9XYZA1",
+      archived: false,
+      version: 1,
+    });
+    for (const payGroup of held) {
+      expect(legalEntityIds).toContain(payGroup.legalEntityId);
+      expect(payGroup).toMatchObject({ archived: false, version: 1 });
+    }
+  });
+
+  it("never rolls back a Pay group or Legal Entity that Events have moved on", async () => {
+    const [legalEntity] = await legalEntities();
+    const [payGroup] = await payGroups();
+    const movedLegalEntity = {
+      ...legalEntity,
+      country: "IE",
+      archived: true,
+      version: 3,
+    };
+    const movedPayGroup = { ...payGroup, name: "Renamed", version: 2 };
+    await owner
+      .updateTable("legalEntityCopies")
+      .set(movedLegalEntity)
+      .where("id", "=", legalEntity.id)
+      .execute();
+    await owner
+      .updateTable("payGroupCopies")
+      .set(movedPayGroup)
+      .where("id", "=", payGroup.id)
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(await legalEntities()).toContainEqual(movedLegalEntity);
+    expect(await payGroups()).toContainEqual(movedPayGroup);
   });
 });
 
