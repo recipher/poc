@@ -5,13 +5,12 @@ import { CountryAndRegion } from "@poc/ui/components/country-and-region";
 import { cn } from "@poc/ui/lib/utils";
 import { useId } from "react";
 
-import { partyNames } from "../lib/milestone-sets";
+import { partyNames, type Party } from "../lib/milestone-sets";
 import {
   partyColours,
   tones,
   type CalendarParty,
 } from "../lib/schedules/calendar";
-import type { Party } from "../lib/schedules/schedule";
 
 /**
  * "Holidays of" each Party, with its colour, role, name, Country and

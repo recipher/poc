@@ -4,14 +4,10 @@
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { partyKinds } from "../lib/milestone-sets.ts";
+import { partyKinds, type Party } from "../lib/milestone-sets.ts";
 import { partsOf } from "../lib/schedules/days.ts";
 import { movesOf } from "../lib/schedules/moves.ts";
-import type {
-  CountryYear,
-  MoveReason,
-  Party,
-} from "../lib/schedules/schedule.ts";
+import type { CountryYear, MoveReason } from "../lib/schedules/schedule.ts";
 
 import type { ListedSchedule } from "./schedule-records.server.ts";
 

@@ -2,7 +2,7 @@
 // worked out again from the Copy of Holidays as it is now whenever it's
 // shown (ADR 0059), so a later Holiday edit or a purge can leave a moved
 // date with no reason, said as just where it moved from.
-import { partyNameOf, partyNames } from "../milestone-sets";
+import { partyNameOf, partyNames, type Party } from "../milestone-sets";
 import { isoWeekdayNames } from "../working-weeks";
 import { isoWeekdayOf } from "./days";
 import { dayLabel } from "./pay-periods";
@@ -10,7 +10,6 @@ import {
   whyNotWorkingOn,
   type CountryYear,
   type MoveReason,
-  type Party,
   type ScheduleInputs,
 } from "./schedule";
 

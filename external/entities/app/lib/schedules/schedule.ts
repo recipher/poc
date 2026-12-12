@@ -29,8 +29,6 @@ export interface PartyPlace {
   region: string | null;
 }
 
-export type { Party };
-
 /**
  * A Pay group's Parties: its Legal Entity, its Account (none for an Internal
  * one) and its effective Payroll provider (ADR 0050), if it has one. A
