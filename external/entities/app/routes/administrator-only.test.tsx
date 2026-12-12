@@ -14,6 +14,7 @@ import {
 import { action as archiveLegalEntity } from "./legal-entity";
 import { action as editLegalEntity } from "./legal-entity-edit";
 import { action as addLegalEntity } from "./legal-entity-new";
+import { action as changeClosures } from "./legal-entity-holidays";
 import { action as archivePayGroup } from "./legal-entity-pay-groups";
 import { action as archiveMilestoneSet } from "./milestone-set";
 import { action as editMilestoneSet } from "./milestone-set-edit";
@@ -161,6 +162,7 @@ describe("a User who isn't an Administrator", () => {
     ["editing a Legal Entity", editLegalEntity, { id: recipherLtd }],
     ["archiving a Legal Entity", archiveLegalEntity, { id: recipherLtd }],
     ["archiving a Pay group", archivePayGroup, { id: recipherLtd }],
+    ["changing a Legal Entity's Closures", changeClosures, { id: recipherLtd }],
     ["adding a Pay group", addPayGroup, { id: recipherLtd }],
     [
       "editing a Pay group",

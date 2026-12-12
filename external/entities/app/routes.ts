@@ -14,9 +14,11 @@ export default [
       index("routes/legal-entities-index.tsx"),
       route("new", "routes/legal-entity-new.tsx"),
       // The Legal Entity's page and its tabs: Pay groups at the page's own
-      // address, then Changes.
+      // address, then Holidays, at the current year or the one given, and
+      // Changes.
       route(":id", "routes/legal-entity.tsx", [
         index("routes/legal-entity-pay-groups.tsx"),
+        route("holidays/:year?", "routes/legal-entity-holidays.tsx"),
         route("changes", "routes/legal-entity-changes.tsx"),
       ]),
       // Edit replaces the Legal Entity's page, its header and tab, as do

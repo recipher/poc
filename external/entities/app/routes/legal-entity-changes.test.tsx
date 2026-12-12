@@ -117,13 +117,14 @@ describe("/entities/:id/changes, its Changes", () => {
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
+      "Holidays",
       "Changes",
     ]);
-    expect(tabs[1]).toHaveAttribute(
+    expect(tabs[2]).toHaveAttribute(
       "href",
       `/entities/${id}/changes?q=recipher`,
     );
-    expect(tabs[1]).toHaveAttribute("aria-current", "page");
+    expect(tabs[2]).toHaveAttribute("aria-current", "page");
     expect(tabs[0]).not.toHaveAttribute("aria-current");
   });
 
@@ -178,6 +179,25 @@ describe("/entities/:id/changes, its Changes", () => {
     expect(fieldsOf(added!)).toMatchObject({
       "Belongs to": "Brightside Living",
       "Registration number": "None",
+    });
+  });
+
+  it("shows a Closure added and removed by its weekday, date and name, or None", async () => {
+    const id = await add("internal", "Closed SAS");
+    const party = { party: "legalEntity", id } as const;
+    await data.addClosure(party, { date: "2026-12-24", name: "Christmas Eve" });
+    await data.addClosure(party, { date: "2026-08-14", name: null });
+    await data.removeClosure(party, "2026-12-24");
+    renderAt(`/entities/${id}/changes`, data);
+
+    const [removed, unnamed, added] = await changes();
+    expect(added).toHaveTextContent(/^Edited\s*Alice/);
+    expect(fieldsOf(added!)).toEqual({
+      Closure: "None → Thu 24 Dec 2026 · Christmas Eve",
+    });
+    expect(fieldsOf(unnamed!)).toEqual({ Closure: "None → Fri 14 Aug 2026" });
+    expect(fieldsOf(removed!)).toEqual({
+      Closure: "Thu 24 Dec 2026 · Christmas Eve → None",
     });
   });
 
