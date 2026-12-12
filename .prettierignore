@@ -15,3 +15,6 @@ coverage
 
 # External Apps run their own checks
 external
+
+# Throwaway prototypes, on prototype/* branches only
+prototypes
