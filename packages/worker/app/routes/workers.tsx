@@ -24,7 +24,12 @@ import {
 
 import { workerDataContext } from "../data/workers.server";
 import { notPermittedReason } from "../lib/not-permitted";
-import { listSearchOfRequest, searchFor, useSearch } from "../lib/search";
+import {
+  type ListSearch,
+  listSearchOfRequest,
+  searchFor,
+  useSearch,
+} from "../lib/search";
 
 import type { Route } from "./+types/workers";
 
@@ -106,12 +111,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 }
 
 /** What the list says when it lists nothing. */
-function emptyMessage(
-  query: string,
-  archived: boolean,
-  misassigned: boolean,
-  eor: boolean,
-) {
+function emptyMessage({ query, archived, misassigned, eor }: ListSearch) {
   const workers = [
     archived && "archived",
     misassigned && "misassigned",
@@ -218,6 +218,20 @@ function NoWorkers({ canCreate }: { canCreate: boolean }) {
   );
 }
 
+/** The list's filters to only some Workers, by what each calls them. */
+const filterNames = { misassigned: "misassigned", eor: "EOR workers" };
+
+/**
+ * What the link that turns `filter` on or off says: "Show" those Workers
+ * while it's off, and while it's on, "Show all", of those the other filter
+ * keeps, if it's on too.
+ */
+function filterLabel(filter: keyof typeof filterNames, list: ListSearch) {
+  if (!list[filter]) return `Show ${filterNames[filter]}`;
+  const other = filter === "eor" ? "misassigned" : "eor";
+  return list[other] ? `Show all ${filterNames[other]}` : "Show all";
+}
+
 /** How a link under the list that filters it looks. */
 const filterLink =
   "text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
@@ -239,6 +253,12 @@ function WorkersList({
   const { pathname, search } = useLocation();
   const selected = pathname !== "/";
   const onSearch = useSearch();
+  const list: ListSearch = { query, archived, misassigned, eor, page, size };
+  /** The list's first page, with `filter` turned on or off. */
+  const toggled = (filter: "archived" | keyof typeof filterNames) => ({
+    pathname: "/",
+    search: searchFor({ ...list, [filter]: !list[filter], page: 1 }),
+  });
 
   return (
     <main className="flex min-h-svh flex-col gap-6 p-6 md:flex-row">
@@ -307,80 +327,28 @@ function WorkersList({
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            {emptyMessage(query, archived, misassigned, eor)}
-          </p>
+          <p className="text-sm text-muted-foreground">{emptyMessage(list)}</p>
         )}
         {/* Previous and Next keep the path, so the selection stays open. */}
         <Pager
           page={page}
           pages={pages}
-          href={(to) =>
-            pathname +
-            searchFor({ query, archived, misassigned, eor, page: to, size })
-          }
+          href={(to) => pathname + searchFor({ ...list, page: to })}
           renderLink={({ href, ...props }) => (
             <Link to={href} preventScrollReset {...props} />
           )}
         />
         <div className="flex flex-wrap gap-x-4 gap-y-1">
-          <Link
-            to={{
-              pathname: "/",
-              search: searchFor({
-                query,
-                archived: !archived,
-                misassigned,
-                eor,
-                page: 1,
-                size,
-              }),
-            }}
-            className={filterLink}
-          >
+          <Link to={toggled("archived")} className={filterLink}>
             {archived ? "Hide archived" : "Show archived"}
           </Link>
           {administrator && (
-            <Link
-              to={{
-                pathname: "/",
-                search: searchFor({
-                  query,
-                  archived,
-                  misassigned: !misassigned,
-                  eor,
-                  page: 1,
-                  size,
-                }),
-              }}
-              className={filterLink}
-            >
-              {misassigned
-                ? eor
-                  ? "Show all EOR workers"
-                  : "Show all"
-                : "Show misassigned"}
+            <Link to={toggled("misassigned")} className={filterLink}>
+              {filterLabel("misassigned", list)}
             </Link>
           )}
-          <Link
-            to={{
-              pathname: "/",
-              search: searchFor({
-                query,
-                archived,
-                misassigned,
-                eor: !eor,
-                page: 1,
-                size,
-              }),
-            }}
-            className={filterLink}
-          >
-            {eor
-              ? misassigned
-                ? "Show all misassigned"
-                : "Show all"
-              : "Show EOR workers"}
+          <Link to={toggled("eor")} className={filterLink}>
+            {filterLabel("eor", list)}
           </Link>
         </div>
       </section>

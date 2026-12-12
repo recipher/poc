@@ -44,13 +44,16 @@ import type { Route } from "./+types/legal-entity";
 const tabs: {
   label: string;
   path: string;
-  /** Who sees it: anyone who may view the Legal Entity, unless it says. */
-  for?: "administrator" | "anyone";
+  /**
+   * Who sees it: anyone who may view the Legal Entity, unless it says, an
+   * Administrator alone, or its Employer of record's viewer too.
+   */
+  for?: "administrator" | "employer of record too";
 }[] = [
   { label: "Pay groups", path: "" },
   // Who it pays, from Entities' Copy of Workers (ADR 0064), which whoever
   // may view it sees, as its Employer of record too.
-  { label: "Workers", path: "/workers", for: "anyone" },
+  { label: "Workers", path: "/workers", for: "employer of record too" },
   // Its Holidays and Closures, which whoever may view it sees.
   { label: "Holidays", path: "/holidays" },
   // Its History, which only an Administrator sees.
@@ -60,14 +63,14 @@ const tabs: {
 /**
  * Whether a tab shows to a User: an Administrator sees every one, someone
  * seeing the Legal Entity as their Employer of record only those for
- * anyone, and anyone else all but an Administrator's.
+ * them too, and anyone else all but an Administrator's.
  */
 function shows(
   tab: (typeof tabs)[number],
   { administrator, employerOfRecord }: Viewer,
 ) {
   if (administrator) return true;
-  if (employerOfRecord) return tab.for === "anyone";
+  if (employerOfRecord) return tab.for === "employer of record too";
   return tab.for !== "administrator";
 }
 

@@ -1,9 +1,8 @@
 import {
-  accountAnnouncedDetailType,
   accountNoteAddedDetail,
   accountRecord,
   isNoteAddedEvent,
-  workerAnnouncedDetailType,
+  isOwningAppAnnouncedEvent,
   workerNoteAddedDetail,
   workerRecord,
 } from "@poc/events";
@@ -64,11 +63,7 @@ export function forwardedNudge({
   detail,
 }: ForwardedEnvelope): Nudged | undefined {
   if (!Object.hasOwn(kindBySource, source)) return undefined;
-  if (
-    detailType === accountAnnouncedDetailType ||
-    detailType === workerAnnouncedDetailType
-  )
-    return undefined;
+  if (isOwningAppAnnouncedEvent({ source, detailType })) return undefined;
   const kind = kindBySource[source as keyof typeof kindBySource];
   // A Note added's names its record by id alone.
   const ids = isNoteAddedEvent({ source, detailType })

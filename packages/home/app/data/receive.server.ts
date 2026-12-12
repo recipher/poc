@@ -3,11 +3,10 @@
 // nudges Home's pages (ADR 0016). `HomeSubscriber`'s handler
 // (`db/subscriber.ts`) calls it, as `home_app`.
 import {
-  accountAnnouncedDetailType,
   accountSource,
   type Event,
+  isOwningAppAnnouncedEvent,
   isOwningAppRecordEvent,
-  workerAnnouncedDetailType,
   workerSource,
 } from "@poc/events";
 import { applyToCopy, type ReceivedEvent } from "@poc/events/server";
@@ -41,11 +40,7 @@ export async function receive(
   event: ReceivedEvent,
   nudger: Nudger,
 ): Promise<void> {
-  if (
-    !isOwningAppRecordEvent(event) &&
-    event.detailType !== accountAnnouncedDetailType &&
-    event.detailType !== workerAnnouncedDetailType
-  )
+  if (!isOwningAppRecordEvent(event) && !isOwningAppAnnouncedEvent(event))
     return;
   const { id, status, archived, version } =
     event.source === workerSource ? event.detail.worker : event.detail.account;

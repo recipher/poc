@@ -923,6 +923,23 @@ export function isOwningAppRecordEvent(event: BusEvent): event is Event {
 }
 
 /**
+ * Whether `event` is an Account or a Worker announced again (ADR 0045),
+ * from its `source` and `detailType` alone: an envelope off the Bus will
+ * do. It changes no record, only fills a Copy.
+ */
+export function isOwningAppAnnouncedEvent(event: {
+  source: string;
+  detailType: string;
+}): event is AccountAnnouncedEvent | WorkerAnnouncedEvent {
+  return (
+    (event.source === accountSource &&
+      event.detailType === accountAnnouncedDetailType) ||
+    (event.source === workerSource &&
+      event.detailType === workerAnnouncedDetailType)
+  );
+}
+
+/**
  * Whether `event` is one of Entities' five about a Legal Entity: its four
  * record Events, or `Legal Entity announced`.
  */

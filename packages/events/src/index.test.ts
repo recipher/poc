@@ -21,6 +21,7 @@ import {
   holidaysDetailTypes,
   holidaysSource,
   isLegalEntityEvent,
+  isOwningAppAnnouncedEvent,
   isOwningAppRecordEvent,
   isPayGroupEvent,
   isRecordEvent,
@@ -528,6 +529,38 @@ describe("isOwningAppRecordEvent", () => {
         source: accountSource,
         detailType: accountAnnouncedDetailType,
         detail: { id: "e4", by, account },
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("isOwningAppAnnouncedEvent", () => {
+  it("is true of an Account or a Worker announced again", () => {
+    expect(
+      isOwningAppAnnouncedEvent({
+        source: "poc.account",
+        detailType: "Account announced",
+      }),
+    ).toBe(true);
+    expect(
+      isOwningAppAnnouncedEvent({
+        source: "poc.worker",
+        detailType: "Worker announced",
+      }),
+    ).toBe(true);
+  });
+
+  it("is false of their record Events, and of a Legal Entity announced", () => {
+    expect(
+      isOwningAppAnnouncedEvent({
+        source: "poc.worker",
+        detailType: "Worker changed",
+      }),
+    ).toBe(false);
+    expect(
+      isOwningAppAnnouncedEvent({
+        source: "poc.entities",
+        detailType: "Legal Entity announced",
       }),
     ).toBe(false);
   });

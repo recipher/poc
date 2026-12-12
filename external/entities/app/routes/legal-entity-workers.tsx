@@ -20,6 +20,7 @@ import { data, useLocation, useNavigate } from "react-router";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   requireLegalEntityView,
+  viewableAccounts,
   workersViewable,
 } from "../lib/legal-entity-access.server";
 import { listSearchOf, searchFor } from "../lib/search";
@@ -40,8 +41,10 @@ const all = "all";
  * their Account. Each Worker says whether their name links to their page
  * in Worker: only for a User Worker lets open it there. Its page 404s for
  * an unknown id first, then is Not permitted to a User who may not view
- * the Legal Entity (ADR 0062). Its Employer of record's Accounts' users
- * see only those Accounts' Workers, and their Pay groups (ADR 0064).
+ * the Legal Entity (ADR 0062). Anyone but an Administrator sees only the
+ * Workers of the Accounts whose Legal Entities they may view, from the
+ * cached list filter (ADR 0035), and those Workers' Pay groups: its
+ * Employer of record's Accounts' users only those Accounts' (ADR 0064).
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
@@ -54,7 +57,11 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   const asked = new URLSearchParams(url.search).get(payGroupParam);
   const { workers, payGroups } = await entities.listLegalEntityWorkers(
     legalEntity.id,
-    view.employerOfRecord ? { accounts: view.accounts } : {},
+    {
+      accounts: view.employerOfRecord
+        ? view.accounts
+        : await viewableAccounts(context),
+    },
   );
   const payGroup = payGroups.some(({ id }) => id === asked)
     ? asked!

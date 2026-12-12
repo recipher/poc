@@ -67,18 +67,11 @@ export type LegalEntityView =
  * to anyone else. For its overview and its Workers tab, by its address
  * too; every other page of it stays `requireLegalEntityViewable`'s.
  */
-export async function requireLegalEntityView(
+export function requireLegalEntityView(
   context: Readonly<RouterContextProvider>,
   { id, accountId }: { id: string; accountId: string | null },
 ): Promise<LegalEntityView> {
-  if (accountId !== null) {
-    await requireLegalEntityViewable(context, accountId);
-    return { employerOfRecord: false };
-  }
-  if (await isAdministrator(context)) return { employerOfRecord: false };
-  const accounts = await employerOfRecordFor(context, { legalEntityId: id });
-  if (accounts.length === 0) notPermitted();
-  return { employerOfRecord: true, accounts };
+  return requireView(context, accountId, { legalEntityId: id });
 }
 
 /**
@@ -91,16 +84,32 @@ export async function requireLegalEntityView(
  * Schedules tab, by its address too, its Live Schedules alone: its other
  * tabs, and its Drafts, are an Administrator's.
  */
-export async function requirePayGroupView(
+export function requirePayGroupView(
   context: Readonly<RouterContextProvider>,
   { payGroupId, accountId }: { payGroupId: string; accountId: string | null },
+): Promise<LegalEntityView> {
+  return requireView(context, accountId, { payGroupId });
+}
+
+/** Where an Employer of record's Accounts have the Workers they're let in by. */
+type Within = { legalEntityId: string } | { payGroupId: string };
+
+/**
+ * `requireLegalEntityView` and `requirePayGroupView`, for a Legal Entity
+ * belonging to the Account `accountId`, or Internal (`null`), whose
+ * Employer of record's Accounts are those with a Worker in `within`.
+ */
+async function requireView(
+  context: Readonly<RouterContextProvider>,
+  accountId: string | null,
+  within: Within,
 ): Promise<LegalEntityView> {
   if (accountId !== null) {
     await requireLegalEntityViewable(context, accountId);
     return { employerOfRecord: false };
   }
   if (await isAdministrator(context)) return { employerOfRecord: false };
-  const accounts = await employerOfRecordFor(context, { payGroupId });
+  const accounts = await employerOfRecordFor(context, within);
   if (accounts.length === 0) notPermitted();
   return { employerOfRecord: true, accounts };
 }
@@ -114,7 +123,7 @@ export async function requirePayGroupView(
  */
 async function employerOfRecordFor(
   context: Readonly<RouterContextProvider>,
-  within: { legalEntityId: string } | { payGroupId: string },
+  within: Within,
 ): Promise<string[]> {
   const entities = context.get(entitiesDataContext);
   const viewable = await viewableAccounts(context);
