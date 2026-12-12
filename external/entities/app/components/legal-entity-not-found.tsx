@@ -30,7 +30,10 @@ export function LegalEntityNotFound({ error }: { error: unknown }) {
     >
       <div className="flex items-start gap-1">
         <BackToList />
-        <h2 id="legal-entity-not-found" className="text-xl leading-9 font-semibold">
+        <h2
+          id="legal-entity-not-found"
+          className="text-xl leading-9 font-semibold"
+        >
           Legal entity not found
         </h2>
       </div>

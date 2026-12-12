@@ -33,7 +33,10 @@ export function PayrollProviderNotFound({ error }: { error: unknown }) {
     >
       <div className="flex items-start gap-1">
         <BackToPayrollProviders />
-        <h2 id="payroll-provider-not-found" className="text-xl leading-9 font-semibold">
+        <h2
+          id="payroll-provider-not-found"
+          className="text-xl leading-9 font-semibold"
+        >
           Payroll provider not found
         </h2>
       </div>

@@ -33,7 +33,10 @@ export function SchedulePayGroupNotFound({ error }: { error: unknown }) {
     >
       <div className="flex items-start gap-1">
         <BackToSchedules />
-        <h2 id="pay-group-not-found" className="text-xl leading-9 font-semibold">
+        <h2
+          id="pay-group-not-found"
+          className="text-xl leading-9 font-semibold"
+        >
           Pay group not found
         </h2>
       </div>

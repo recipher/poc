@@ -33,7 +33,10 @@ export function MilestoneSetNotFound({ error }: { error: unknown }) {
     >
       <div className="flex items-start gap-1">
         <BackToMilestoneSets />
-        <h2 id="milestone-set-not-found" className="text-xl leading-9 font-semibold">
+        <h2
+          id="milestone-set-not-found"
+          className="text-xl leading-9 font-semibold"
+        >
           Milestone set not found
         </h2>
       </div>
