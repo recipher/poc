@@ -287,8 +287,8 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
 
   return (
     <article className="flex flex-col gap-4">
-      <BackToList />
       <RecordHeader
+        back={<BackToList />}
         title={legalEntity.legalName}
         badges={legalEntity.archived && <ArchivedBadge />}
         actions={

@@ -10,7 +10,7 @@ export function BackToList() {
     <Link
       to={{ pathname: "/entities", search }}
       aria-label="All legal entities"
-      className="-ml-2 inline-flex size-9 items-center justify-center self-start rounded-md hover:bg-muted md:hidden"
+      className="-ml-2 inline-flex size-9 shrink-0 items-center justify-center self-start rounded-md hover:bg-muted md:hidden"
     >
       <ArrowLeftIcon aria-hidden className="size-5" />
     </Link>
@@ -28,10 +28,12 @@ export function LegalEntityNotFound({ error }: { error: unknown }) {
       aria-labelledby="legal-entity-not-found"
       className="flex flex-col gap-4"
     >
-      <BackToList />
-      <h2 id="legal-entity-not-found" className="text-xl font-semibold">
-        Legal entity not found
-      </h2>
+      <div className="flex items-start gap-1">
+        <BackToList />
+        <h2 id="legal-entity-not-found" className="text-xl leading-9 font-semibold">
+          Legal entity not found
+        </h2>
+      </div>
       <p className="text-sm text-muted-foreground">
         Pick a legal entity from the list.
       </p>

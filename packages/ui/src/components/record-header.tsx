@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { cn } from "../lib/utils";
+
 /** One of a record's details: its label, and its value. */
 export interface RecordDetail {
   label: string;
@@ -27,6 +29,9 @@ export interface RecordIdentity {
  * matter most, spaced apart with no separators, and its other `details` as
  * a label/value list on a tinted panel, left out when there are none, for
  * a page that shows them on a tab instead. Each App picks its own fields.
+ * `back`, if given, is a link back to the list, shown on the title's left
+ * (a `size-9` icon link, which the title's line height matches); it hides
+ * itself where the list shows beside the page.
  */
 function RecordHeader({
   title,
@@ -34,14 +39,20 @@ function RecordHeader({
   actions,
   summary,
   details,
-}: RecordIdentity) {
+  back,
+}: RecordIdentity & { back?: React.ReactNode }) {
   return (
     <header className="flex flex-col gap-2">
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-semibold">{title}</h2>
-            {badges}
+          <div className="flex items-start gap-1">
+            {back}
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className={cn("text-xl font-semibold", back && "leading-9")}>
+                {title}
+              </h2>
+              {badges}
+            </div>
           </div>
           {summary && (
             <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">

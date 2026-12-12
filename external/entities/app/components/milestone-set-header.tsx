@@ -21,14 +21,17 @@ export function MilestoneSetHeader({
   badges,
   actions,
   details,
+  back,
 }: {
   milestoneSet: Omit<MilestoneSet, "id" | "latestVersion">;
   badges?: React.ReactNode;
   actions?: React.ReactNode;
   details: RecordDetail[];
+  back?: React.ReactNode;
 }) {
   return (
     <RecordHeader
+      back={back}
       title={milestoneSet.name}
       badges={
         <>

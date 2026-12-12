@@ -96,8 +96,8 @@ export default function SchedulesPayGroup({
 
   return (
     <article className="flex flex-col gap-4">
-      <BackToSchedules />
       <RecordHeader
+        back={<BackToSchedules />}
         title={payGroup.name}
         actions={
           generates && (

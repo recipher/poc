@@ -207,8 +207,8 @@ export default function MilestoneSetVersion({
 
   return (
     <article className="flex flex-col gap-4">
-      <BackToMilestoneSets />
       <MilestoneSetHeader
+        back={<BackToMilestoneSets />}
         milestoneSet={milestoneSet}
         badges={
           <Badge variant="outline">

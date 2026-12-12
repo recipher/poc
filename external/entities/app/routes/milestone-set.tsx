@@ -145,8 +145,8 @@ export default function MilestoneSet({ loaderData }: Route.ComponentProps) {
 
   return (
     <article className="flex flex-col gap-4">
-      <BackToMilestoneSets />
       <MilestoneSetHeader
+        back={<BackToMilestoneSets />}
         milestoneSet={milestoneSet}
         actions={<MilestoneSetActions milestoneSet={milestoneSet} />}
         details={[
