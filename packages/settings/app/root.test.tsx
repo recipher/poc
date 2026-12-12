@@ -489,30 +489,44 @@ describe("the root route", () => {
     expect(document.title).toBe("Settings");
   });
 
-  it("says a missing page couldn't be found", async () => {
+  it("shows a missing page as the Not found status page, without a top bar", async () => {
     await renderRoot({ user: ada, thrown: data(null, { status: 404 }) });
 
-    expect(await screen.findByRole("heading", { name: "404" })).toBeVisible();
     expect(
-      screen.getByText("The requested page could not be found."),
-    ).toBeVisible();
+      await screen.findByRole("heading", { level: 1, name: "Settings" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Not found")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Back to Settings" }),
+    ).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
   });
 
-  it("gives another error response's status text", async () => {
-    await renderRoot({
-      user: ada,
-      thrown: new Response(null, { status: 403, statusText: "Forbidden" }),
-    });
+  it("shows a server error as the Something went wrong status page, without a top bar", async () => {
+    await renderRoot({ user: ada, thrown: data(null, { status: 500 }) });
 
-    expect(await screen.findByRole("heading", { name: "Error" })).toBeVisible();
-    expect(screen.getByText("Forbidden")).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Settings" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Something went wrong")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Back to Settings" }),
+    ).toHaveAttribute("href", "/");
+    expect(
+      screen.getByRole("button", { name: "Try again" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
   });
 
-  it("shows a thrown error's message and stack on a dev server", async () => {
-    await renderRoot({ user: ada, thrown: new Error("Something broke") });
+  it("shows the status page inside the Isolation chrome in Isolation", async () => {
+    vi.stubEnv("POC_ISOLATED", "1");
+    await renderRoot({ user: ada, thrown: data(null, { status: 404 }) });
 
-    expect(await screen.findByRole("heading", { name: "Oops!" })).toBeVisible();
-    expect(screen.getByText("Something broke")).toBeVisible();
-    expect(screen.getByText(/at /, { selector: "code" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Settings" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Not found")).toBeInTheDocument();
+    // The Isolation chrome's header, with the User's menu.
+    expect(screen.getByRole("banner")).toBeInTheDocument();
   });
 });

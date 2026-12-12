@@ -159,7 +159,7 @@ test.describe("a User who isn't an Administrator", () => {
     // Shell says not found.
     await page.goto(`${urls.access}/`);
     await expect(
-      bridged(page).core.getByRole("heading", { name: "404" }),
+      bridged(page).core.getByText("Not found", { exact: true }),
     ).toBeVisible();
 
     const status = await page.evaluate(
