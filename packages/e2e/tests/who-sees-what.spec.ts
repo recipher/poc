@@ -40,7 +40,7 @@ async function expectNotFound(page: Page, path: string) {
   const response = await page.goto(`${urls.shell}${path}`);
 
   expect(response?.status(), path).toBe(404);
-  await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+  await expect(page.getByText("Not found", { exact: true })).toBeVisible();
   await expect(page.locator("iframe")).toHaveCount(0);
 }
 
@@ -498,7 +498,7 @@ test.describe("a User who owns nothing", () => {
     await page.goto(`${urls.access}/anything`);
     const { core } = bridged(page);
 
-    await expect(core.getByRole("heading", { name: "404" })).toBeVisible();
+    await expect(core.getByText("Not found", { exact: true })).toBeVisible();
     await expect(core.locator("iframe")).toHaveCount(0);
     await expect(page).toHaveURL(`${urls.access}/anything`);
   });
