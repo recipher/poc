@@ -1,7 +1,8 @@
 // An App's tuple outbox and its drain (ADR 0034): a trigger on the App's
 // records adds a row whenever one's Owner (or other parent) changes; a drain
 // writes each record's tuples as its row says now, and keeps its Owners'
-// membership of the App, under a lock per email.
+// membership of the App, and any other membership its records grant (ADR
+// 0062), under a lock per email.
 
 import { createDb, type Connection } from "@poc/db";
 import { sql, type ColumnType, type Kysely } from "kysely";
@@ -53,6 +54,12 @@ export interface TupleSource<DB, State> {
    */
   owning(db: Kysely<DB>, emails: string[]): Promise<string[]>;
   /**
+   * The memberships of Apps the records grant beyond their Owners'
+   * `app:<type>#member`, such as an Account member's
+   * `app:account#account_member` (ADR 0062). None by default.
+   */
+  grants?: AppGrant<DB, State>[];
+  /**
    * The id of every record of the type, Archived ones included, for the
    * reconcile to enqueue (`reconcileTuples`).
    */
@@ -60,12 +67,33 @@ export interface TupleSource<DB, State> {
   /**
    * Clears the list cache (ADR 0035, `listCache`) of the Users whose lists
    * a batch's changes touch: `emails`, every Owner email the batch named
-   * (trimmed and lowercased), and any the App finds from `states`, each
+   * and every email its `grants` checked (trimmed and lowercased), and any
+   * the App finds from `states`, each
    * state the batch named or read, such as a Worker's Account's Owners.
    * The drain calls it in its transaction, once FGA has taken the batch's
    * tuples. Nothing by default, for an App without a list cache.
    */
   clearLists?(db: Kysely<DB>, emails: string[], states: State[]): Promise<void>;
+}
+
+/**
+ * A membership of an App a record grants Users beyond its Owner, as
+ * `relation` on `object`: kept for an email, under the same lock as its
+ * `member`, while any record of the type grants it to them, Archived ones
+ * included, as the App's database says.
+ */
+export interface AppGrant<DB, State> {
+  /** The App's object, as `app:account`. */
+  object: string;
+  /** The relation, as `account_member`. */
+  relation: string;
+  /**
+   * The emails `state` names that might hold it, held or not: a drain
+   * checks each of them with `holding`.
+   */
+  emails(state: State): string[];
+  /** Which of `emails` (each trimmed and lowercased) hold it now. */
+  holding(db: Kysely<DB>, emails: string[]): Promise<string[]>;
 }
 
 /**
@@ -98,7 +126,9 @@ export interface DrainOptions {
  * - for each email the batch touches, in the order of their locks, it takes
  *   a Postgres advisory lock, held until the transaction ends, asks the
  *   database whether the email still owns a record (`owning`), and writes
- *   or deletes its `app:<type>#member`;
+ *   or deletes its `app:<type>#member`, and likewise, for each of the
+ *   source's `grants`, whether a record still grants it to the emails the
+ *   states name (`holding`), writing or deleting its tuple;
  * - once FGA has taken them all, it clears those emails' cached lists
  *   (`clearLists`), deletes the rows and commits, so the
  *   next drain for the same email sees the latest state.
@@ -168,28 +198,53 @@ export async function drainTupleOutbox<DB, State>(
         }
 
         const touched = [...emails];
-        await lockEmails(trx, source.type, touched);
-        const owning = new Set(
-          touched.length === 0 ? [] : await source.owning(trx, touched),
-        );
-        const member = (email: string): Tuple => ({
-          user: `user:${email}`,
-          relation: "member",
-          object: `app:${source.type}`,
-        });
+        const granted = (source.grants ?? []).map((grant) => ({
+          grant,
+          emails: [
+            ...new Set(
+              states.flatMap((state) =>
+                grant.emails(state).flatMap((email) => normalised(email) ?? []),
+              ),
+            ),
+          ],
+        }));
+        const locked = [
+          ...new Set([...touched, ...granted.flatMap(({ emails }) => emails)]),
+        ];
+        await lockEmails(trx, source.type, locked);
+        const memberships = [
+          {
+            object: `app:${source.type}`,
+            relation: "member",
+            emails: touched,
+            holding: (emails: string[]) => source.owning(trx, emails),
+          },
+          ...granted.map(({ grant, emails }) => ({
+            object: grant.object,
+            relation: grant.relation,
+            emails,
+            holding: (emails: string[]) => grant.holding(trx, emails),
+          })),
+        ];
+        const membershipWrites: Tuple[] = [];
+        const membershipDeletes: Tuple[] = [];
+        for (const { object, relation, emails, holding } of memberships) {
+          if (emails.length === 0) continue;
+          const held = new Set(await holding(emails));
+          for (const email of emails) {
+            const tuple = { user: `user:${email}`, relation, object };
+            (held.has(email) ? membershipWrites : membershipDeletes).push(
+              tuple,
+            );
+          }
+        }
         await writer.write({
-          writes: [
-            ...writes,
-            ...touched.filter((email) => owning.has(email)).map(member),
-          ],
-          deletes: [
-            ...stale,
-            ...touched.filter((email) => !owning.has(email)).map(member),
-          ],
+          writes: [...writes, ...membershipWrites],
+          deletes: [...stale, ...membershipDeletes],
         });
         await source.clearLists?.(
           trx,
-          [...new Set([...touched, ...also])],
+          [...new Set([...locked, ...also])],
           states,
         );
 
@@ -292,9 +347,10 @@ function tuplesOf<DB, State>(source: TupleSource<DB, State>) {
 }
 
 /**
- * Takes the advisory lock of each email's membership of `app:<type>`, held
- * until the transaction ends, in the order of the locks' keys, so two
- * drains never wait on each other's.
+ * Takes the advisory lock of each email's memberships through `<type>`'s
+ * records (`app:<type>#member` and any `grants`), held until the
+ * transaction ends, in the order of the locks' keys, so two drains never
+ * wait on each other's.
  */
 export async function lockEmails<DB>(
   trx: Kysely<DB>,

@@ -235,6 +235,7 @@ export const recordRelations = {
     "can_archive",
     "can_change_owner",
     "can_add_worker",
+    "can_manage_members",
   ],
 } as const satisfies Record<string, readonly string[]>;
 

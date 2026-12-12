@@ -114,6 +114,23 @@ describe("an Account Event's detail", () => {
     }
   });
 
+  it("accepts an Account with or without its members", () => {
+    for (const record of [
+      account,
+      { ...account, members: [] },
+      {
+        ...account,
+        members: [
+          { email: "pam@x.test", roles: ["payroll_manager"] },
+          { email: "wes@x.test", roles: ["workforce_manager", "later_role"] },
+        ],
+      },
+    ]) {
+      const detail = { id: "01KH00000000000000000000E1", by, account: record };
+      expect(accountDetail.parse(detail)).toEqual(detail);
+    }
+  });
+
   it("accepts a detail with or without the changed fields' before", () => {
     const changed = {
       id: "01KH00000000000000000000E1",
@@ -934,7 +951,7 @@ describe("the field labels", () => {
     ]);
   });
 
-  it("label an Account's changeable fields as its form does, in form order", () => {
+  it("label an Account's changeable fields as its form does, in form order, then its members", () => {
     expect(Object.entries(accountFields)).toEqual([
       ["name", "Name"],
       ["ownerEmail", "Owner email"],
@@ -944,6 +961,7 @@ describe("the field labels", () => {
       ["region", "Region"],
       ["customerSince", "Customer since"],
       ["seats", "Seats"],
+      ["members", "Members"],
     ]);
   });
 

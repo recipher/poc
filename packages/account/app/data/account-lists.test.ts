@@ -151,6 +151,30 @@ describe("Account's drain clears the lists of the emails it touches", () => {
     expect(await fetchedAt("lee-moved@lists.test")).toEqual(new Date(0));
   });
 
+  it("clears a member's when they're added, their roles change, or they're removed", async () => {
+    const account = input({ ownerEmail: "lee-members@lists.test" });
+    const added = await data.addAccount(account);
+    if (!added.ok) throw new Error("not added");
+    const { id } = added.value;
+    const pam = "pam-members@lists.test";
+
+    await cached(pam, "bystander@lists.test");
+    await data.addMember(id, { email: pam, roles: ["payroll_manager"] });
+    expect(await fetchedAt(pam)).toEqual(new Date(0));
+    expect(await fetchedAt("bystander@lists.test")).toEqual(fetched);
+
+    await cached(pam);
+    await data.changeMemberRoles(id, {
+      email: pam,
+      roles: ["workforce_manager"],
+    });
+    expect(await fetchedAt(pam)).toEqual(new Date(0));
+
+    await cached(pam);
+    await data.removeMember(id, pam);
+    expect(await fetchedAt(pam)).toEqual(new Date(0));
+  });
+
   it("clears nothing when FGA doesn't take the tuples, leaving them for the next drain", async () => {
     const account = input();
     writer.failing = true;

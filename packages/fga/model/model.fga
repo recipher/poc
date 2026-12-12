@@ -15,16 +15,23 @@ type app
     define platform: [platform]
     define account_app: [app]
     define member: [user] or member from account_app
+    # On app:account, written by the Account App while a User is an Account
+    # member of any Account (ADR 0062).
+    define account_member: [user]
     define creator: member from account_app
-    define can_view: member or administrator from platform
+    define can_view: member or account_member or administrator from platform
     define can_create: creator or administrator from platform
 
 type account
   relations
     define platform: [platform]
     define owner: [user]
-    define can_view: owner or administrator from platform
+    # Account roles, held by its Account members (ADR 0062).
+    define payroll_manager: [user]
+    define workforce_manager: [user]
+    define can_view: owner or payroll_manager or workforce_manager or administrator from platform
     define can_edit: owner or administrator from platform
+    define can_manage_members: owner or administrator from platform
     define can_change_owner: administrator from platform
     define can_archive: administrator from platform
     define can_add_worker: owner or administrator from platform

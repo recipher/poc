@@ -28,6 +28,7 @@ const tabs = [
   { label: "Workers", path: "" },
   { label: "Legal Entities", path: "/legal-entities" },
   { label: "Notes", path: "/notes" },
+  { label: "Members", path: "/members" },
   { label: "Changes", path: "/changes" },
 ];
 

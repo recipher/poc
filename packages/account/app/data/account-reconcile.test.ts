@@ -108,6 +108,45 @@ describe("reconcileTuples, for Account", () => {
     expect(store.tuples).toContainEqual(member("mia@novak.test"));
   });
 
+  it("writes every member's roles and membership again, and deletes the membership of a User who is no member", async () => {
+    const data = createAccountData(db, alice, memoryPublisher(), store);
+    const added = await data.addAccount({
+      name: "Orla Painting",
+      country: "GB",
+      region: null,
+      plan: "Team",
+      status: "Active",
+      ownerEmail: "orla@orla.test",
+      customerSince: "2026-02-02",
+      seats: 12,
+    });
+    if (!added.ok) throw new Error("not added");
+    const { id } = added.value;
+    await data.addMember(id, {
+      email: "pam@orla.test",
+      roles: ["payroll_manager"],
+    });
+    const accountMember = (email: string) => ({
+      user: `user:${email}`,
+      relation: "account_member",
+      object: "app:account",
+    });
+    const payroll = {
+      user: "user:pam@orla.test",
+      relation: "payroll_manager",
+      object: `account:${id}`,
+    };
+    store = fakeTupleStore([accountMember("gone@orla.test")]);
+
+    const { removed } = await reconcileTuples(db, store, accountTuples);
+
+    expect(store.tuples).toEqual(
+      expect.arrayContaining([payroll, accountMember("pam@orla.test")]),
+    );
+    expect(store.tuples).not.toContainEqual(accountMember("gone@orla.test"));
+    expect(removed).toBe(1);
+  });
+
   it("changes nothing when run a second time", async () => {
     store = fakeTupleStore([member("nobody@example.com")]);
     await reconcileTuples(db, store, accountTuples);

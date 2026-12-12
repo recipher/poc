@@ -50,6 +50,8 @@ const announced = (account: object, before?: object) => ({
   id: expect.stringMatching(/^[0-9A-Z]{26}$/),
   by: alice,
   account: {
+    // No members, unless the test says.
+    members: [],
     ...account,
     updatedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
     updatedBy: alice,
@@ -140,6 +142,97 @@ describe("Account's writes announce Events", () => {
       },
     ]);
     expect(await outbox()).toEqual([]);
+  });
+
+  it("announces each change to the members as a change to the Account, with its members before and after", async () => {
+    const { data, publisher } = writer();
+    const { id, fields } = byName("Evergreen Maintenance");
+    const pam = { email: "pam@recipher.co.uk", roles: ["payroll_manager"] };
+    const wes = { email: "wes@recipher.co.uk", roles: ["workforce_manager"] };
+
+    await data.addMember(id, { email: pam.email, roles: ["payroll_manager"] });
+    await data.addMember(id, {
+      email: wes.email,
+      roles: ["workforce_manager"],
+    });
+    await data.changeMemberRoles(id, {
+      email: pam.email,
+      roles: ["payroll_manager", "workforce_manager"],
+    });
+    await data.removeMember(id, wes.email);
+
+    const both = {
+      ...pam,
+      roles: ["payroll_manager", "workforce_manager"],
+    };
+    expect(publisher.published).toEqual([
+      {
+        source: "poc.account",
+        detailType: "Account changed",
+        detail: announced(
+          { id, ...fields, archived: false, version: 2, members: [pam] },
+          { members: [] },
+        ),
+      },
+      {
+        source: "poc.account",
+        detailType: "Account changed",
+        detail: announced(
+          { id, ...fields, archived: false, version: 3, members: [pam, wes] },
+          { members: [pam] },
+        ),
+      },
+      {
+        source: "poc.account",
+        detailType: "Account changed",
+        detail: announced(
+          { id, ...fields, archived: false, version: 4, members: [both, wes] },
+          { members: [pam, wes] },
+        ),
+      },
+      {
+        source: "poc.account",
+        detailType: "Account changed",
+        detail: announced(
+          { id, ...fields, archived: false, version: 5, members: [both] },
+          { members: [both, wes] },
+        ),
+      },
+    ]);
+  });
+
+  it("announces the members a write leaves, and the member made Owner dropped", async () => {
+    const { data, publisher } = writer();
+    const { id, fields } = byName("Harbour Property Group");
+    const pam = { email: "pam@recipher.co.uk", roles: ["payroll_manager"] };
+    await data.addMember(id, { email: pam.email, roles: ["payroll_manager"] });
+    publisher.published.length = 0;
+
+    await data.archiveAccount(id);
+    await data.restoreAccount(id);
+    await data.editAccount(id, { ...fields, ownerEmail: pam.email });
+
+    expect(publisher.published.map((event) => event.detail)).toEqual([
+      announced(
+        { id, ...fields, archived: true, version: 3, members: [pam] },
+        { archived: false },
+      ),
+      announced(
+        { id, ...fields, archived: false, version: 4, members: [pam] },
+        { archived: true },
+      ),
+      announced(
+        {
+          id,
+          ...fields,
+          ownerEmail: pam.email,
+          archived: false,
+          version: 5,
+          members: [],
+        },
+        { ownerEmail: fields.ownerEmail, members: [pam] },
+      ),
+    ]);
   });
 
   it("announces nothing, and keeps the version, when nothing changes", async () => {
